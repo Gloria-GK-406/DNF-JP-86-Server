@@ -1,0 +1,26 @@
+---
+kind: rks-verification
+decision: pass
+target: 03e8a94b582e680dc6df4fb70d056f91cc024056
+---
+
+# #405 本地候选验证
+
+结论为本地候选具备进入 A21 实机验证的条件。独立审核见 [change-review.md](../reviews/change-review.md)。
+
+| 条件 | 当前证据 |
+|---|---|
+| SC-1 普通卡及商城卡 | 真 TCP 使用当前 dev PVF。普通卡激活时保留资产，沿正常回选显示入口。取消后重新激活、商城商品 100902 购买和重复购买拒绝均有断言。 |
+| SC-2 原子性与边界 | 断言重名、空名、超长、世界内提交、旧名与位置不符、名单有空位和旧序号重放。双账号争同名只有一个成功。故障注入让扣卡写入失败，断言旧名、卡片和历史均回滚，重连后可正常再提交。 |
+| SC-3 持久化与身份 | 重登仍选中同一角色 ID。好友关系及公会成员读取新名称。队伍窗口、好友和公会界面的实际显示留到双端测试。 |
+| SC-4 取证和人测 | [0x01FE](../../../../protocol/game/client-to-server/0x01FE.md)、[0x0087](../../../../protocol/game/client-to-server/0x0087.md)、[角色名单](../../../../protocol/game/server-to-client/NOTI-0x0002.md) 已记录静态与实现边界。后续操作见 [user-test.md](../user-test.md)。 |
+
+开发挂载 PVF 的 SHA-256 为 `a97132dda0970b3e0ce7c3de8052acf0be2664f52e26c819b1d8cb6d427cfcd2`。以下筛选回归共 2,402 项通过，0 失败，0 跳过。迁移项目完整套件 75 项通过。
+
+```powershell
+$env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+dotnet test Server/86JP.Server.slnx --filter 'Category=Unit|FullyQualifiedName~CharacterRenameWireTests|FullyQualifiedName~CharacterLifecycleServiceTests|FullyQualifiedName~CeraShop|FullyQualifiedName~CharacterRenameMigrationTests' -m:2
+dotnet test Tool/DbMigrate.Tests
+```
+
+A21 实机待确认普通卡真实入口、取消、成功或拒绝提示、普通卡与商城卡的自动回选帧序、婚姻申请期拦截和双端身份显示。
