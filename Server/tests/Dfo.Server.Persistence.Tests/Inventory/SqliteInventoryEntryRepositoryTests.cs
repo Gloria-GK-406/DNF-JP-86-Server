@@ -124,7 +124,7 @@ public sealed class SqliteInventoryEntryRepositoryTests
                 characterResult.EquipmentLocks,
                 item => Assert.Equal(
                     new InventoryEquipmentLockStorageRecord(
-                        new CharacterId(21), 9, InventoryContainerType.Equipment, 7, 1, 0),
+                        new CharacterId(21), 31, InventoryContainerType.Equipment, 7, 1, 0),
                     item));
             Assert.Collection(
                 accountResult.EquipmentLocks,
@@ -241,7 +241,7 @@ public sealed class SqliteInventoryEntryRepositoryTests
     [InlineData("duplicate-lock-id")]
     [InlineData("duplicate-lock-slot")]
     [InlineData("invalid-lock")]
-    public async Task LoadAsync_RejectsInvalidAuxiliaryInventoryState(string invalidCase)
+    public async Task Character_load_validates_item_effects_and_ignores_unbound_legacy_lock_rows(string invalidCase)
     {
         var databasePath = CreateDatabase();
         try
@@ -275,11 +275,13 @@ public sealed class SqliteInventoryEntryRepositoryTests
             };
             await ExecuteAsync(databasePath, commandText);
 
-            await Assert.ThrowsAsync<InvalidDataException>(async () =>
-                await Adopted(databasePath).PerCall.LoadCharacterAsync(
-                    new AccountId(14),
-                    new CharacterId(24),
-                    CancellationToken.None));
+            var repository = Adopted(databasePath).PerCall;
+            if (invalidCase == "duplicate-item-value")
+                await Assert.ThrowsAsync<InvalidDataException>(async () =>
+                    await repository.LoadCharacterAsync(new AccountId(14), new CharacterId(24), CancellationToken.None));
+            else
+                Assert.Empty((await repository.LoadCharacterAsync(
+                    new AccountId(14), new CharacterId(24), CancellationToken.None)).EquipmentLocks);
         }
         finally
         {

@@ -174,6 +174,7 @@ public sealed class PersistenceModule : IServerModule
             provider => new SqliteCharacterGoldLimitTable(provider.GetRequiredService<SqliteDatabase>()));
         services.TryAddSingleton<IConsumableCooldownTable, SqliteConsumableCooldownTable>();
         services.TryAddSingleton<ITimedItemEffectTable, SqliteTimedItemEffectTable>();
+        services.TryAddSingleton<IEquipmentUnlockDeadlineTable, SqliteEquipmentUnlockDeadlineTable>();
         services.TryAddSingleton<ICharacterItemEffectTable>(
             provider => new SqliteCharacterItemEffectTable(provider.GetRequiredService<SqliteDatabase>()));
         services.TryAddSingleton<ICharacterItemLockTable>(

@@ -47,6 +47,8 @@ internal static class EntryServices
         TimeProvider? timeProvider = null) =>
         new(characters,
             inventory,
+            TestRequired.Absent<IEquipmentLockDomainService>(
+                (method, _) => method.Name == "CompleteAtEntryAsync" ? ValueTask.CompletedTask : null),
             inventory,
             characterEntries,
             accountEntries,

@@ -18,6 +18,7 @@ namespace Dfo.Server.Application.Characters;
 public sealed class SelectCharacterPreparationService(
     ICharacterRosterDomainService rosters,
     ICharacterInventoryEntryDomainService characterInventoryEntries,
+    IEquipmentLockDomainService equipmentLocks,
     IAccountInventoryEntryDomainService accountInventoryEntries,
     ICharacterEntryStateDomainService characterEntries,
     IAccountEntryStateDomainService accountEntries,
@@ -124,6 +125,7 @@ public sealed class SelectCharacterPreparationService(
             throw new InvalidDataException("Selected character is absent from the account roster.");
         }
 
+        await equipmentLocks.CompleteAtEntryAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
         var characterInventory = await characterInventoryEntries.LoadAsync(accountId, character.Identity.CharacterId, cancellationToken)
             .ConfigureAwait(false);
         var accountInventory = await accountInventoryEntries.LoadAsync(

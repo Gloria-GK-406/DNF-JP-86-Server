@@ -27,10 +27,14 @@ internal sealed class CharacterInventoryEntryDomainService(ICharacterInventoryEn
         if (containers.FindContainer(characterId, InventoryContainerType.Main) is { IsPersistent: false } current)
         {
             var items = await current.GetAllAsync(cancellationToken).ConfigureAwait(false);
-            result = result with { Containers = result.Containers.Select(value => value.ContainerType == InventoryContainerType.Main
-                ? new InventoryContainerState(value.ContainerType, current.Shape.Parameter,
-                    items.Select(item => new InventoryItemState(item.ItemUid, item.StorageSlotIndex, item.Snapshot.ToCore())).ToArray())
-                : value).ToArray() };
+            result = result with
+            {
+                Containers = result.Containers.Select(value => value.ContainerType == InventoryContainerType.Main
+                    ? new InventoryContainerState(value.ContainerType, current.Shape.Parameter,
+                        items.Select(item => new InventoryItemState(item.ItemUid, item.StorageSlotIndex, item.Snapshot.ToCore())).ToArray())
+                    : value).ToArray(),
+                EquipmentLocks = result.EquipmentLocks.Where(value => value.ContainerType != InventoryContainerType.Main).ToArray(),
+            };
         }
         return result;
     }
@@ -292,7 +296,6 @@ internal static class InventoryEntryProjection
         IReadOnlyList<InventoryEquipmentLockStorageRecord> source,
         CharacterId characterId)
     {
-        var lockIds = new HashSet<int>();
         var slots = new HashSet<(InventoryContainerType ContainerType, int SlotIndex)>();
         foreach (var item in source)
         {
@@ -302,7 +305,6 @@ internal static class InventoryEntryProjection
                 || item.State is < byte.MinValue or > byte.MaxValue
                 || item.RemainingSeconds < 0
                 || !Enum.IsDefined(item.ContainerType)
-                || !lockIds.Add(item.EquipmentLockId)
                 || !slots.Add((item.ContainerType, item.SlotIndex)))
             {
                 throw new InvalidDataException(

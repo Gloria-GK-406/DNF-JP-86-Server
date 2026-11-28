@@ -412,6 +412,9 @@ public enum ClientMessageType
     GameMoveItemSpace = 0x0001_0013,
     GameSetTradeState = 0x0001_0018,
     GameSortItem = 0x0001_0014,
+    GameEquipmentLock = 0x0001_010B,
+    GameEquipmentUnlock = 0x0001_010C,
+    GameEquipmentUnlockCancel = 0x0001_010D,
     GameSortLock = 0x0001_02CA,
     GameSortUnlock = 0x0001_02CB,
 
@@ -863,6 +866,10 @@ public enum ServerMessageType
     // Where a moved item ended up, or why it did not move. See Game/MoveItemSpace.
     GameMoveItemSpace = 0x0001_0013,
     GameSortItem = 0x0001_0014,
+    GameEquipmentUnlocked = 0x0000_00FC,
+    GameEquipmentLock = 0x0001_010B,
+    GameEquipmentUnlock = 0x0001_010C,
+    GameEquipmentUnlockCancel = 0x0001_010D,
     GameSortLock = 0x0001_02CA,
     GameSortUnlock = 0x0001_02CB,
 

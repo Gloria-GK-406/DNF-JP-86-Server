@@ -409,12 +409,13 @@ public sealed class InventoryLoadCharacterizationTests
         CharacterItemValues[0].SortOrder = 0
         CharacterItemValues[0].ItemId = 5101
         CharacterItemValues[0].Value = 5102
+        CharacterItemValues[0].IsTimedEffect = False
         EquipmentLocks[0].CharacterId.Value = 57
-        EquipmentLocks[0].EquipmentLockId = 2
+        EquipmentLocks[0].EquipmentLockId = 121
         EquipmentLocks[0].ContainerType = Avatar
-        EquipmentLocks[0].SlotIndex = 61
-        EquipmentLocks[0].State = 71
-        EquipmentLocks[0].RemainingSeconds = 81
+        EquipmentLocks[0].SlotIndex = 9
+        EquipmentLocks[0].State = 1
+        EquipmentLocks[0].RemainingSeconds = 0
         CharacterRentals[0].CharacterId.Value = 57
         CharacterRentals[0].ItemId = 9001
         CharacterRentals[0].InventoryTemplateId = 9101

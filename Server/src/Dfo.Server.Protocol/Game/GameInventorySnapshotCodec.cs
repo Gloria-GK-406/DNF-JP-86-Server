@@ -95,7 +95,7 @@ internal static class GameInventorySnapshotCodec
         foreach (var value in locks)
         {
             writer.Write((byte)value.ContainerType); writer.Write(checked((ushort)value.SlotIndex)); writer.Write(value.State);
-            if (value.RemainingSeconds != 0) writer.Write(value.RemainingSeconds);
+            if (value.State == 2) writer.Write(value.RemainingSeconds);
         }
         return stream.ToArray();
     }
