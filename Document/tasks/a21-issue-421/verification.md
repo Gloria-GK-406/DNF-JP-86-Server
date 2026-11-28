@@ -1,0 +1,32 @@
+---
+kind: rks-verification
+decision: manual_required
+---
+
+# #421 候选验证
+
+候选已接入配偶定位与传送。离婚和旁观简况当前只有静态证据与补证步骤。两项未开放。验收边界见 [TaskContract](TaskContract.md)，实机操作见 [双端验收](user-test.md)。
+
+## 自动验证
+
+| 检查 | 结果 |
+|---|---|
+| `dotnet build Server/86JP.Server.slnx` | 通过，零警告和错误 |
+| Application 定向回归 | 63 项通过。真实命令分发及隔离 SQLite 验证同区与跨区、关系及场景拒绝、并发确认与同帧重放、配偶重连、位置写失败时回滚两项扣量 |
+| Protocol 定向回归 | 66 项通过，覆盖既有婚姻切片与通用传送 codec |
+| Host 协议注册审计 | 4 项通过，核对正常生产组合的 opcode 注册 |
+| Networking 真实 TCP | 1 项通过。探测两枚空闲端口，未选角的客户端收到正确宽度的不可用回复且连接继续可用 |
+| 匹配 dev PVF | 1 项通过。解析了道具用途、材料数量、可用场景及冷却 |
+| #421 协议文档对账 | C2S 03FB/03FC、S2C CMD 03FB 的注册、catalog 与页面链接一致 |
+
+可用 `dotnet test <项目目录> --no-build --filter <筛选> --verbosity minimal` 复跑：
+
+- Application：`MarriageTravelTests`、`GameplayWriteEntryTableTests`、`MarriageConsumableProtectionTests`、`TeleportConsumableTests`、`MarriageArchitectureTests`、`MarriageProtocolRegistrationTests`。
+- Protocol：`Marriage`、`TeleportCodecTests`。Host：`OpcodeArchitectureTests`。Networking：`MarriageProposalIntegrationTests`。
+- Infrastructure：在进程内将 `PVF_ARCHIVE_PATH` 指向匹配 dev 档案，筛选 `Spouse_travel_ticket_reads_its_material_and_native_use_places`。
+
+额外运行的跨任务检查保留三处已有落差。状态普查报告基线中的 `EquipmentCompoundDomainService.MaterialSpaces` 和 `PlayerTradeDomainService.active`，本次的确认状态已列入写入校验。旧协议对账脚本在基线已有大量解析错误，目前无法解析现用的枚举式 decoder 注册。另一个不涉及传送的批量任务券测试期望最高 84 级，所用 dev PVF 读出 86 级。上述问题均在本次功能范围之外。
+
+## 待验收
+
+A21 实机需核对原生确认、同区及跨区落地、背包同步与重登。离婚需补双方费用、共享资产及在线／离线投影，旁观简况需补身份字段、可见范围和刷新时机。客户端文件、玩家库与主干服务没有用于本轮自动验证。

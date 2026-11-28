@@ -43,7 +43,7 @@ internal sealed class TownPositionEffectHandler(IOnlineCharacterRuntimeDomainSer
             {
                 Change = transit.Cross(context.Session!,
                     new(effect.ChannelId, effect.Destination.TownId, effect.Destination.AreaId),
-                    effect.Destination.X, effect.Destination.Y, false, effect.Destination.Direction);
+                    effect.Destination.X, effect.Destination.Y, effect.SharesDestinationPresence, effect.Destination.Direction);
             }
             return ValueTask.CompletedTask;
         }

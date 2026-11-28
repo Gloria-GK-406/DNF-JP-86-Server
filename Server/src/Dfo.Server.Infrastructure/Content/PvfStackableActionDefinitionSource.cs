@@ -3,6 +3,7 @@ using Dfo.Pvf.Schema;
 using System.Globalization;
 using Dfo.Pvf;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Guilds;
 
 namespace Dfo.Server.Infrastructure.Content;
@@ -19,6 +20,7 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
         internal static readonly PvfField<IReadOnlyList<PvfToken>> ExpirationDateField = PvfField.Tokens("[expiration date]", optional: true);
         internal static readonly PvfField<int> LevelupRangeField = PvfField.Int32("[levelup range]", optional: true);
         internal static readonly PvfField<IReadOnlyList<string>> ImpossibleContentsField = PvfField.Strings("[impossible contents]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<int>> NeedMaterialField = PvfField.Int32List("[need material]", optional: true);
     }
 
     private readonly Lock gate = new();
@@ -103,6 +105,17 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
                 extensionCost = operands[1].Value;
         }
         var blockedInHardcore = false;
+        RecipeAmount? partnerTeleportMaterial = null;
+        if (actionName == StackableActionDefinition.PartnerTeleportAction)
+        {
+            var operands = document.Read(Fields.ActionTypeField);
+            if (operands is [_, { Kind: PvfTokenKind.Int32, Value: 1 }]
+                && document.TryRead(Fields.NeedMaterialField, out var materials)
+                && materials is [> 0, > 0])
+                partnerTeleportMaterial = new(materials[0], materials[1]);
+            else
+                unreadable = true;
+        }
         IReadOnlyList<int>? listedQuestClear = null;
         if (actionName == "[any quest clear]")
         {
@@ -154,6 +167,7 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             LevelIncrease = increase, BlockedInHardcore = blockedInHardcore,
             EntryDungeonId = entryDungeon, EntryIncrease = entryIncrease, ListedQuestClear = listedQuestClear,
             GuildDungeonExtensionCost = extensionCost,
+            PartnerTeleportMaterial = partnerTeleportMaterial,
         };
     }
 

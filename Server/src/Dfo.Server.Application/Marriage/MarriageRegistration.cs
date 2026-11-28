@@ -57,6 +57,7 @@ internal static class MarriageRegistration
         services.TryAddSingleton<Dfo.Server.Application.Marriage.LovePoints>();
         services.TryAddSingleton<Dfo.Server.Application.Marriage.MarriageDomainService>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService>(sp => sp.GetRequiredService<Dfo.Server.Application.Marriage.MarriageDomainService>());
+        services.TryAddSingleton<Dfo.Server.Abstractions.Marriage.IMarriageTravelDomainService, MarriageTravelDomainService>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Marriage.IMarriageCoupleDomainService>(sp => sp.GetRequiredService<Dfo.Server.Application.Marriage.MarriageDomainService>());
         services.TryAddSingleton<Dfo.Server.Abstractions.Marriage.IMarriageVenueDomainService>(sp => sp.GetRequiredService<Dfo.Server.Application.Marriage.MarriageDomainService>());
         services.AddDomainSubscriber<DungeonMapCleared, Dfo.Server.Application.Marriage.MarriageTrialClearSubscriber>(

@@ -17,7 +17,7 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
     {
         var rule = await judgement.RuleForAsync(itemId, ct).ConfigureAwait(false);
         if (rule?.Action is "[love point coupon]" or "[upgrade wedding ring]" or "[repair coupon]" or "[repair equipment]"
-            or "[class change]")
+            or "[class change]" or StackableActionDefinition.PartnerTeleportAction)
             rule = rule with { HasUnreadableDeclaration = true };
         // These tickets have dedicated settlement; ordinary use would only spend them.
         if (rule is not null && (itemId is 490002848 or AuraSkinSlotRuleService.ActionTicketItemId

@@ -683,8 +683,7 @@ internal sealed class LearningFixture : IAsyncDisposable
         await Services.DisposeAsync();
         if (ownsPath)
         {
-            using var connection = new SqliteConnection(ConnectionString);
-            SqliteConnection.ClearPool(connection);
+            SqliteTestPools.ClearOwned(Path);
             File.Delete(Path);
         }
     }

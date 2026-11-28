@@ -4,6 +4,7 @@ using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
 using Dfo.Server.Protocol.Game.MarriageProposal;
 using Dfo.Server.Protocol.Game.MarriageHousing;
+using Dfo.Server.Protocol.Game.MarriageTravel;
 using Dfo.Server.Protocol.Game.CollectionBox;
 using Dfo.Server.Protocol.Game.RoomMechanisms;
 using Dfo.Server.Protocol.Game.EplpRechallenge;
@@ -226,6 +227,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddTournamentSlice();
         services.AddMarriageProposalSlice();
         services.AddMarriageHousingSlice();
+        services.AddMarriageTravelSlice();
         services.AddGameNotiMessageEncoder<WeddingAvatarNotification, WeddingAvatarEncoder>();
         services.AddGameNotiMessageEncoder<WeddingLovePointNotification, WeddingLovePointNotificationEncoder>();
         services.AddRentalSlice();

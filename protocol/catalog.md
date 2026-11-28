@@ -52,6 +52,18 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 
 [CMD 0x00CA](game/client-to-server/0x00CA.md) 已接普通分解的 6 字节请求及同号结果。永久无镶嵌的普通、上级、稀有装扮分别产出 2、3、3 枚徽章，使用本服奖池。消费和发放同事务，徽章栏满则回滚。用户已确认普通分解、拒绝和重登，记为 ClientVerified。[CMD 0x01C2](game/client-to-server/0x01C2.md) 有独立请求与结果窗，现行 PVF 仅发现历史活动配置。[实机与资产对账](../Document/tasks/a21-issue-414/verification.md)
 
+## 2026-11-28 A21 配偶定位与传送（#421，待实机）
+
+| cmd | type | 功能 | 证据 | 记录 |
+|---|---|---|---|---|
+| `0x01` | `0x03FB` | 配偶定位预检 | ClientStatic / CurrentImplementation | [请求](game/client-to-server/0x03FB.md) |
+| `0x01` CMD | `0x03FB` | 配偶位置或不可用 | ClientStatic / CurrentImplementation | [回包](game/server-to-client/CMD-0x03FB.md) |
+| `0x01` | `0x03FC` | 确认后传送 | ClientStatic / CurrentImplementation | [请求](game/client-to-server/0x03FC.md) |
+| `0x00` NOTI | `0x03D2` | 退婚和离婚结果 | ClientStatic | [通知](game/server-to-client/NOTI-0x03D2.md) |
+| `0x00` NOTI | `0x03DD` | 他人夫妻简况 | ClientStatic | [通知](game/server-to-client/NOTI-0x03DD.md) |
+
+[03F0 离婚动作](game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)与 [03F1 协议答复](game/client-to-server/0x03F1.md#421-协议离婚答复clientstatic)已有静态证据，离婚与旁观投影仍待补证。本轮无 A21 WireCaptured 或 ClientVerified。[实机验证与补证](../Document/tasks/a21-issue-421/user-test.md)。
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
