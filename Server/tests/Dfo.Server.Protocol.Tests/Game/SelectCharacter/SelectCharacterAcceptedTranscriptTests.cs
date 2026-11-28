@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
@@ -314,22 +315,26 @@ public sealed class SelectCharacterAcceptedTranscriptTests
     }
 
     [Fact]
-    public void AcceptedEntryTranscript_DarkKnightFrameBytesMatchAcceptedBaseline()
+    public void AcceptedEntryTranscript_DarkKnightFrameUsesTheNativePageLayout()
     {
         var source = SelectCharacterPayloadTestData.CreateComplete();
+        var page = new DarkKnightComboEntryState(0, Convert.FromHexString("00017600012E00"));
         var result = source with
         {
             Character = source.Character with
             {
                 Identity = source.Character.Identity with { Job = 9 },
             },
+            CharacterEntry = source.CharacterEntry with
+            {
+                Skills = source.CharacterEntry.Skills with { DarkKnightCombos = [page] },
+            },
         };
         var frame = CaptureCurrentTranscript(result).Single(
             value => BinaryPrimitives.ReadUInt16LittleEndian(value.AsSpan(1, 2)) == 0x01C0);
 
-        Assert.Equal(
-            "53E1FD5ECF783E20C92F1B2B0549010A934265656D4A6A3AB8D24DFC957D0C65",
-            Sha256(frame));
+        Assert.Equal((byte)0, frame[0]);
+        Assert.Equal(Convert.FromHexString("000100017600012E00"), frame[15..]);
     }
 
     [Fact]

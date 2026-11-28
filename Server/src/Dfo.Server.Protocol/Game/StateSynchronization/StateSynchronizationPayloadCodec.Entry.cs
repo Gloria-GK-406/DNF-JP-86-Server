@@ -4,6 +4,7 @@ using System.Text.Json;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Protocol.Game.DarkKnightCombo;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
@@ -501,11 +502,8 @@ internal static partial class StateSynchronizationPayloadCodec
         using var stream = new MemoryStream(20); using var writer = new BinaryWriter(stream); foreach (var item in deck) writer.Write(item); return stream.ToArray();
     }
 
-    public static byte[] EncodeDarkKnightCombos(IReadOnlyList<DarkKnightComboEntryState> combos)
-    {
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
-        foreach (var combo in combos.OrderBy(value => value.PageIndex)) writer.Write(combo.EncodedBody); return stream.ToArray();
-    }
+    public static byte[] EncodeDarkKnightCombos(IReadOnlyList<DarkKnightComboEntryState> combos) =>
+        DarkKnightComboPayloadCodec.EncodeNotification(combos);
 
     public static byte[] EncodePetWelcome(CharacterId characterId, PetWelcomeEntryState welcome)
     {

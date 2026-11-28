@@ -301,6 +301,8 @@ public enum ClientMessageType
     // Persistent seen-notice sets, independent of the map-entry telemetry family.
     GameNoticeSeen = 0x0001_01DE,
     GameInformNoticeSecond = 0x0001_01F8,
+    GameSaveDarkKnightCombo = 0x0001_01FD,
+    GameResetDarkKnightExtension = 0x0001_01FF,
     GameSecurityStatus = 0x0001_0252,
     GameRuntimeTingStatistic = 0x0001_02B3,
     GameEnterSelectDungeon = 0x0001_000F,
@@ -559,6 +561,7 @@ public enum ServerMessageType
     GameResetSkillCommands = 0x0001_014C,
     GameLuckyCharacterBurning = 0x0001_0233,
     GameSwitchSkillBuild = 0x0001_0104,
+    GameResetDarkKnightExtension = 0x0001_01FF,
     GameShopPurchaseCount = 0x0001_02CC,
     GameInitialConnection = 0x0000_0001,
     GameLogin = 0x0001_0001,

@@ -55,5 +55,25 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 连段恢复通知
+
+**ClientStatic，Confirmed。** 同 [0x01FD](../client-to-server/0x01FD.md#a21-连段页写入) 的客户端和 b1 证据。
+VA `0x0115B10A`–`0x0115B122` 先读 `u8 refresh` 和 `u8 pageCount`。
+`0x0115B180`–`0x0115B1BE` 逐页读预设索引、切到该页，再读根记录数。
+`0x0115B1D2`、`0x0115B267`、`0x0115B284` 依次读根 ID、子项数和有序子 ID，走到
+`0x0115B420` 将向量赋给该根技能。结束时 `0x0115B455` 恢复原活动页。刷新标志非零时还走
+`0x0115B45A`–`0x0115B4A0` 的技能与窗口刷新。
+
+```text
+u8 refresh
+u8 pageCount
+pageCount × {
+    u8 pageIndex
+    u8 rootCount
+    rootCount × { u16 rootSkillId, u8 childCount, childCount × u16 childSkillId }
+}
+```
+
+**CurrentImplementation。** 选角在 [NOTI 0x0013](NOTI-0x0013.md) 后发送。沿用每页一块的 SQLite 形式，出站增加刷新标志 `0` 与有效页数，按页号拼接。合法旧页块直接读取。无有效页时发送 `00 00`。结构不合规或与行页号不符的旧块跳过出站，原行保留。
+
+**Unknown。** 实机重登和两页恢复待验收。

@@ -114,6 +114,7 @@ internal static class CharactersRegistration
         services.TryAddSingleton<ICharacterEntryStateRepository, CharacterEntryAssembly>();
         services.TryAddSingleton<
             ICharacterDarkKnightComboDomainService, CharacterDarkKnightComboDomainService>();
+        services.TryAddSingleton<ICharacterDarkKnightComboEditDomainService, DarkKnightComboEditDomainService>();
         services.TryAddSingleton<IItemUseRuleService, ItemUseRuleService>();
         services.TryAddSingleton<ICharacterProfileEntryProjection, CharacterProfileEntryProjection>();
         services.TryAddSingleton<ICharacterSkillQuestEntryProjection, CharacterSkillQuestEntryProjection>();
