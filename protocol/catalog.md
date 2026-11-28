@@ -572,6 +572,10 @@ CurrentImplementation：[CMD001F](game/client-to-server/0x001F.md)成功响应�
 
 CurrentImplementation：[NOTI000D](game/server-to-client/NOTI-0x000D.md)区分永久0、正数剩余秒与负数到期；存储的int.MaxValue按普通截止时刻编码，不再作为永久别名。期限计算和快照／增量／穿戴使用同一投影规则，详见[期限说明](../Document/Avatar-Permanent-20260909.md)。此项同步已有实现修复，不增加ClientVerified或新wire identity。
 
+## 装扮属性调整与染色（#416）
+
+**ClientStatic / CurrentImplementation，待 A21 实机验证**。[CMD 01CC](game/client-to-server/0x01CC.md) 接通属性调整，按 PVF 验证选项并同事务消费箱子及额外材料。[CMD 01F3](game/client-to-server/0x01F3.md) 接通确定色号染色与洗色。两条路径更新原装扮实例，成功结果后投影库存绝对状态，同一物理请求已提交后重放只投影当前库存。[实机验收](../Document/tasks/a21-issue-416/user-test.md)
+
 ## 2026-10-20 循环任务客户端原生提交（核心流程已验收）
 
 ClientStatic / High：已定位 [NOTI0105](game/server-to-client/NOTI-0x0105.md) 驱动循环看板目标检查及 C2S CMD0022 的入口。CurrentImplementation：循环清场发送 ready 通知；已达标时先同步完整已接任务进度，异步进度随后达标时按 023F → 0105 再检查。结算仍由客户端提交请求驱动，不恢复服务端代办完成/取消。2026-10-20 部署 `70d8ba9f` 后，用户确认结果符合预期，本轮原生自动提交及成功看板记为 ClientVerified / Confirmed；body 09 的来源仍为参照实现，不升级为官方 WireCaptured，也不代表全部边界分支已验收。[实现与验收](../Document/CycleQuestNativeSubmit-20261020.md)。
@@ -1103,7 +1107,9 @@ CMD `0x01DE` / NOTI `0x01A1` = Primary；CMD `0x01F8` / NOTI `0x01B9` = Secondar
 | `0x01` | `0x0123` | `DELETE_UNITED_SERVER_FRIEND` | Mutation / 有响应 | 实现服务端功能（好友，#60，待实机） | [0x0123.md](game/client-to-server/0x0123.md) |
 | `0x01` | `0x01A3` | `CREATE_GROUP` | Mutation / 无 CMD 应答，结果经 NOTI `0x016A` 推给双方 | 实现服务端功能（1:1 对话，#61，待实机） | [0x01A3.md](game/client-to-server/0x01A3.md) |
 | `0x01` | `0x01BA` | `MERCENARY_INFO` | Query / 有响应；**另在入场批次主动发一帧** | 实现服务端功能 | [0x01BA.md](game/client-to-server/0x01BA.md) |
+| `0x01` | `0x01CC` | `AVATAR_OPTION_CHANGE` | Mutation / 有响应 | ClientStatic / CurrentImplementation，待实机 | [0x01CC.md](game/client-to-server/0x01CC.md) |
 | `0x01` | `0x01DD` | `COMPATIBILITY_INDEX` | Report / 无响应 | 双向验证结束 | [0x01DD.md](game/client-to-server/0x01DD.md) |
+| `0x01` | `0x01F3` | `USE_DYE` | Mutation / 有响应 | ClientStatic / CurrentImplementation，待实机 | [0x01F3.md](game/client-to-server/0x01F3.md) |
 | `0x01` | `0x01F8` | `INFORM_NOTICE_2ND` | 已读记录 / 无 ACK | 持久化已实现，待实机 | [0x01F8.md](game/client-to-server/0x01F8.md) |
 | `0x01` | `0x0207` | `OPEN_CERAPACKAGE` | Mutation / 有响应 | 实现服务端功能（A21，装扮礼包实机通过） | [0x0207.md](game/client-to-server/0x0207.md) |
 | `0x01` | `0x0252` | `SECURITY_STATUS` | Report / 无响应 | 实现服务端功能 | [0x0252.md](game/client-to-server/0x0252.md) |
@@ -1131,6 +1137,8 @@ CMD `0x01DE` / NOTI `0x01A1` = Primary；CMD `0x01F8` / NOTI `0x01B9` = Secondar
 | `0x01` CMD | `0x000E` | `WALKOUT_PARTY_MEMBER` refusal | Response / `00 13` | 实现服务端拒绝分支；上游与自动化字节向量确认，A21 实机待验证 | [0x000E.md](game/client-to-server/0x000E.md) |
 | `0x01` CMD | `0x0040` | `BUY_CERASHOP_ITEM` response | Response | 实现服务端功能（A21，宠物蛋实机成功；装扮修复待复测） | [CMD-0x0040.md](game/server-to-client/CMD-0x0040.md) |
 | `0x01` CMD | `0x0041` | `GEN_CERATICKET` response | Response | 实现服务端功能（失败分支，待实机） | [0x0041.md](game/client-to-server/0x0041.md) |
+| `0x01` CMD | `0x01CC` | `AVATAR_OPTION_CHANGE` response | Response | ClientStatic / CurrentImplementation，待实机 | [0x01CC.md](game/client-to-server/0x01CC.md) |
+| `0x01` CMD | `0x01F3` | `USE_DYE` response | Response | ClientStatic / CurrentImplementation，待实机 | [0x01F3.md](game/client-to-server/0x01F3.md) |
 | `0x00` NOTI | `0x01F7` | `SERVER_NOTICE_MESSAGE` | Notification | 实现服务端功能（mode=0，商城反馈待实机） | [NOTI-0x01F7.md](game/server-to-client/NOTI-0x01F7.md) |
 | `0x00` NOTI | `0x0289` | `HONOR_LEVEL_INFO` | Notification | A21 ClientVerified（荣誉进度、跨品级及同账号两名满级角色共享）；字段见 ClientStatic、WireCaptured | [NOTI-0x0289.md](game/server-to-client/NOTI-0x0289.md) |
 | `0x00` NOTI | `0x0003` | `USER_STATE` | Notification | 实现服务端功能 | [NOTI-0x0003.md](game/server-to-client/NOTI-0x0003.md) |
