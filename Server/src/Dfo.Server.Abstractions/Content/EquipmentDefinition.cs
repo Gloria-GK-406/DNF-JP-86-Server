@@ -11,6 +11,7 @@ public sealed record EquipmentDefinition(
     ushort? MaxDurability)
 {
     public string AttachType { get; init; } = string.Empty;
+    public bool IsGrowthEquipment { get; init; }
     /// <summary>Normalized raw declarations from <c>[impossible contents]</c>.</summary>
     public IReadOnlySet<string> ImpossibleContents { get; init; } = FrozenSet<string>.Empty;
 }
