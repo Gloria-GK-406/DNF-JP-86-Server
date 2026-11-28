@@ -407,6 +407,7 @@ public enum ClientMessageType
     GameWithdrawTitle = 0x0001_019D,
     GameSetTitleAppearance = 0x0001_0239,
     GameAchievementTrigger = 0x0001_01A1,
+    GameChangeKnightShieldDeck = 0x0001_0292,
 
     // An item changing slots, the quick-slot bar included. See Game/MoveItemSpace.
     GameMoveItemSpace = 0x0001_0013,
@@ -865,6 +866,7 @@ public enum ServerMessageType
 
     // Where a moved item ended up, or why it did not move. See Game/MoveItemSpace.
     GameMoveItemSpace = 0x0001_0013,
+    GameChangeKnightShieldDeck = 0x0001_0292,
     GameSortItem = 0x0001_0014,
     GameEquipmentUnlocked = 0x0000_00FC,
     GameEquipmentLock = 0x0001_010B,

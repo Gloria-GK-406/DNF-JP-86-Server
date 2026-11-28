@@ -137,6 +137,23 @@ internal sealed class SqliteCharacterShieldDeckTable(SqliteDatabase database)
             parameters => parameters.AddWithValue("@cid", characterId.Value),
             reader => new ShieldSlotRow(reader.GetInt32(0), reader.GetInt32(1)),
             cancellationToken);
+
+    public async ValueTask ReplaceAsync(CharacterId characterId, IReadOnlyList<ShieldSlotRow> slots,
+        CancellationToken cancellationToken)
+    {
+        await database.ExecuteAsync(
+            "DELETE FROM character_knight_shield_deck WHERE character_id=@cid",
+            parameters => parameters.AddWithValue("@cid", characterId.Value), cancellationToken).ConfigureAwait(false);
+        foreach (var slot in slots)
+            await database.ExecuteAsync(
+                "INSERT INTO character_knight_shield_deck(character_id, slot_index, shield_item_id) VALUES(@cid,@slot,@item)",
+                parameters =>
+                {
+                    parameters.AddWithValue("@cid", characterId.Value);
+                    parameters.AddWithValue("@slot", slot.SlotIndex);
+                    parameters.AddWithValue("@item", slot.ShieldItemId);
+                }, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>The <c>character_active_quests</c> table.</summary>

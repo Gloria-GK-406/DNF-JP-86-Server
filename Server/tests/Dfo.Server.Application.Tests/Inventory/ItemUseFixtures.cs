@@ -312,7 +312,8 @@ internal static class MoveWholeTestDriver
             TestRequired.Absent<Dfo.Server.Abstractions.Characters.ICharacterVisibleSessionDomainService>((method, _) =>
                 method.Name == "Resolve" ? Array.Empty<Dfo.Server.Data.World.SelectedSessionIdentity>() : null),
             TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.ICommandProjections>(),
-            TestRequired.Absent<IPlayerTradeDomainService>())));
+            TestRequired.Absent<IPlayerTradeDomainService>(),
+            TestRequired.Absent<Dfo.Server.Abstractions.Characters.IKnightShieldDeckDomainService>())));
     private sealed class Bus(GameMoveItemSpaceCommandHandler handler):ICommandBus
     {
         public ValueTask<TInternal> SendInternalAsync<TInternal>(ICommand<TInternal> command, InternalCommandOrigin origin, CancellationToken ct = default) where TInternal : notnull =>

@@ -64,8 +64,8 @@ internal sealed class CharacterSkillQuestEntryProjection : ICharacterSkillQuestE
                 .Select(value => new DarkKnightComboEntryState(value.PageIndex, [.. value.Body]))
                 .ToArray()
             : null;
-        var deck = skills.Job == 12
-            ? Enumerable.Range(0, 5)
+        var deck = skills.Job == KnightShieldDeck.Job
+            ? Enumerable.Range(0, KnightShieldDeck.SlotCount)
                 .Select(slot => skills.KnightShieldSlots
                     .FirstOrDefault(value => value.SlotIndex == slot).ShieldItemId)
                 .ToArray()

@@ -476,8 +476,11 @@ internal static partial class StateSynchronizationPayloadCodec
 
     public static byte[] EncodeKnightShieldDeck(IReadOnlyList<int> deck)
     {
-        if (deck.Count != 5) throw new InvalidDataException("Knight shield deck must contain exactly five slots.");
-        using var stream = new MemoryStream(20); using var writer = new BinaryWriter(stream); foreach (var item in deck) writer.Write(item); return stream.ToArray();
+        if (deck.Count != KnightShieldDeck.SlotCount) throw new InvalidDataException("Knight shield deck must contain exactly five slots.");
+        using var stream = new MemoryStream(KnightShieldDeck.SlotCount * sizeof(int));
+        using var writer = new BinaryWriter(stream);
+        foreach (var item in deck) writer.Write(item);
+        return stream.ToArray();
     }
 
     public static byte[] EncodePetWelcome(CharacterId characterId, PetWelcomeEntryState welcome)

@@ -38,7 +38,8 @@ public sealed partial class GameMoveItemSpaceCommandHandler(
     IAccountInventoryEntryDomainService accountInventories,
     TimeProvider time,
     Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService housing,
-    ICharacterVisibleSessionDomainService visibility, ICommandProjections projections, IPlayerTradeDomainService trades)
+    ICharacterVisibleSessionDomainService visibility, ICommandProjections projections, IPlayerTradeDomainService trades,
+    IKnightShieldDeckDomainService shieldDecks)
     : ICommandHandler<GameMoveItemSpaceCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(
@@ -48,6 +49,8 @@ public sealed partial class GameMoveItemSpaceCommandHandler(
     {
         var context = command.Dispatch;
         var message = command.Input;
+        if (IsKnightShieldSpace(message.SourceSlot.Space) || IsKnightShieldSpace(message.DestinationSlot.Space))
+            return await MoveKnightShieldAsync(execution, context.Connection, message, cancellationToken).ConfigureAwait(false);
         if (message.SourceSlot.Space == TradeSpace || message.DestinationSlot.Space == TradeSpace)
         {
             var change = await MoveTradeAsync(execution, context.Connection, message.Metadata, message.SourceSlot,

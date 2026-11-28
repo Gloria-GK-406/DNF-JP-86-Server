@@ -98,6 +98,14 @@ ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件�
 
 **WireCaptured / ClientVerified（部分）**　2026-11-30 确认上锁、申请解锁成功及重进角色的非空 `00FB`。修复版取消交易后按 `0010 → 000D → 00FB` 恢复锁状态。真实 TCP 回归通过，用户在 A21 确认两个锁图标正常。见 [隔离环境实测](../Document/tasks/a21-issue-412/Verification.md#2026-11-30-隔离环境实测)。
 
+## A21 精灵骑士盾牌栏配置（#409，待实机）
+
+ClientStatic 确认 [CMD 0x0292](game/client-to-server/0x0292.md) 的 20 字节请求与 22 字节成功回执，
+以及 [NOTI 0x0245](game/server-to-client/NOTI-0x0245.md) 的五槽读取。CurrentImplementation 接入
+全量保存及 [CMD 0x0013](game/client-to-server/0x0013.md#a21-盾牌栏移动409) 的盾牌栏移位，
+用当前职业和已解锁的 PVF 盾牌目录核对目标。选角从相同 SQLite 表读回，返回选角时发空投影。
+[自动验证和实机步骤](../Document/tasks/a21-issue-409/user-test.md)。
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1179,6 +1187,7 @@ CMD `0x01DE` / NOTI `0x01A1` = Primary；CMD `0x01F8` / NOTI `0x01B9` = Secondar
 | `0x01` | `0x0207` | `OPEN_CERAPACKAGE` | Mutation / 有响应 | 实现服务端功能（A21，装扮礼包实机通过） | [0x0207.md](game/client-to-server/0x0207.md) |
 | `0x01` | `0x0252` | `SECURITY_STATUS` | Report / 无响应 | 实现服务端功能 | [0x0252.md](game/client-to-server/0x0252.md) |
 | `0x01` | `0x0286` | `CHARAC_VIEW_HIDDEN_CHARAC_INFO` | Query / 有响应 | 实现服务端功能 | [0x0286.md](game/client-to-server/0x0286.md) |
+| `0x01` | `0x0292` | `CHANGE_DECK_INFO` | Mutation / 有响应 | 已接持久化，待实机 | [0x0292.md](game/client-to-server/0x0292.md) |
 | `0x01` | `0x02A8` | `LOAD_EXTEND_CHARACS` | Report / 无响应 | 双向验证结束 | [0x02A8.md](game/client-to-server/0x02A8.md) |
 | `0x01` | `0x02B3` | `STATICS_RUNTIME_TING` | Report / 无响应 | 实现服务端功能 | [0x02B3.md](game/client-to-server/0x02B3.md) |
 | `0x01` | `0x02B5` | `CHECK_DOUBLE_CHARACTER_NAME` | Query / 有响应 | 实现服务端功能 | [0x02B5.md](game/client-to-server/0x02B5.md) |
@@ -1641,6 +1650,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0239` | `SetTitleAppearanceDecoder` | 仅证明 decoder 已注册 | [0x0239](game/client-to-server/0x0239.md) |
 | `0x01` | `0x0252` | `SecurityStatusDecoder` | 仅证明 decoder 已注册 | [0x0252](game/client-to-server/0x0252.md) |
 | `0x01` | `0x0286` | `HiddenCharacterInfoMessageDecoder` | 仅证明 decoder 已注册 | [0x0286](game/client-to-server/0x0286.md) |
+| `0x01` | `0x0292` | `ChangeKnightShieldDeckDecoder` | 仅证明 decoder 已注册 | [0x0292](game/client-to-server/0x0292.md) |
 | `0x01` | `0x02A8` | `RosterFollowUpMessageDecoder` | 仅证明 decoder 已注册 | [0x02A8](game/client-to-server/0x02A8.md) |
 | `0x01` | `0x02B3` | `RuntimeTingStatisticDecoder` | 仅证明 decoder 已注册 | [0x02B3](game/client-to-server/0x02B3.md) |
 | `0x01` | `0x02B5` | `CheckCharacterNameMessageDecoder` | 仅证明 decoder 已注册 | [0x02B5](game/client-to-server/0x02B5.md) |
@@ -1825,6 +1835,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0239` | `CloneTitleStateMessage`、`SetTitleAppearanceResponse` | 仅证明 encoder 可产生该 identity | [0x0239](game/client-to-server/0x0239.md) |
 | `0x01` CMD | `0x0252` | `SecurityStatusAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x0252](game/client-to-server/0x0252.md) |
 | `0x01` CMD | `0x0286` | `HiddenCharacterInfoResponse` | 仅证明 encoder 可产生该 identity | [0x0286](game/client-to-server/0x0286.md) |
+| `0x01` CMD | `0x0292` | `ChangeKnightShieldDeckResponse` | 仅证明 encoder 可产生该 identity | [0x0292](game/client-to-server/0x0292.md) |
 | `0x01` CMD | `0x02A8` | `RosterFollowUpResponse` | 仅证明 encoder 可产生该 identity | [0x02A8](game/client-to-server/0x02A8.md) |
 | `0x01` CMD | `0x02B5` | `CheckCharacterNameResponse` | 仅证明 encoder 可产生该 identity | [0x02B5](game/client-to-server/0x02B5.md) |
 | `0x01` CMD | `0x02B6` | `SelectDungeonRefusal` | 仅证明 encoder 可产生该 identity | [0x02B6](game/client-to-server/0x02B6.md) |

@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Protocol.Game.GuildMemberInfo;
@@ -77,7 +78,7 @@ internal static class SelectedCharacterStateMessageFactory
         // The captured sequence carries neither of these job-specific frames, so their position
         // relative to the skill block is left exactly where it already was rather than moved on
         // no evidence.
-        if (result.Character.Identity.Job == 12
+        if (result.Character.Identity.Job == KnightShieldDeck.Job
             && result.CharacterEntry.Skills.KnightShieldDeck is { } knightDeck)
             messages.Add(new KnightShieldDeckMessage(knightDeck));
         if (result.Events?.LuckyCharacters is { Revision: > 0 } lucky)

@@ -240,7 +240,7 @@ internal sealed class CharacterEntryAssembly(
         foreach (var slot in await shieldDeck.ReadAsync(characterId, cancellationToken)
                      .ConfigureAwait(false))
         {
-            if (slot.SlotIndex is < 0 or > 4 || slot.ShieldItemId <= 0)
+            if ((uint)slot.SlotIndex >= KnightShieldDeck.SlotCount || slot.ShieldItemId <= 0)
             {
                 throw new InvalidDataException("Knight Shield state is out of range.");
             }
@@ -253,7 +253,7 @@ internal sealed class CharacterEntryAssembly(
             throw new InvalidDataException("Dark Knight combo state is inapplicable.");
         }
 
-        if (job != 12 && shields.Count != 0)
+        if (job != KnightShieldDeck.Job && shields.Count != 0)
         {
             throw new InvalidDataException("Knight Shield state is inapplicable.");
         }
