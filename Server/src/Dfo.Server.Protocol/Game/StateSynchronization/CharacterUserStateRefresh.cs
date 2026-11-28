@@ -6,7 +6,8 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Protocol.Game.StateSynchronization;
 
-internal sealed record CharacterUserStateRefresh(SelectedSessionIdentity Owner, bool RefreshGuildMedalAura = false)
+internal sealed record CharacterUserStateRefresh(SelectedSessionIdentity Owner, bool RefreshGuildMedalAura = false,
+    bool PublicOnly = false)
     : INotification<CharacterUserStateRefresh>;
 
 internal sealed class CharacterUserStateRefreshHandler(ISelectedSessionDomainService sessions,
@@ -23,6 +24,7 @@ internal sealed class CharacterUserStateRefreshHandler(ISelectedSessionDomainSer
         var current = await views.TryLoadAsync(owner, ct).ConfigureAwait(false);
         if (current is null || !sessions.IsInWorld(receiver)
             || !sessions.IsInWorld(owner) || !visibility.Resolve(owner).Contains(receiver)) return [];
-        return CharacterUserStateProjection.Compose(current, receiver == owner, notification.RefreshGuildMedalAura);
+        return CharacterUserStateProjection.Compose(current, receiver == owner, notification.RefreshGuildMedalAura,
+            notification.PublicOnly);
     }
 }

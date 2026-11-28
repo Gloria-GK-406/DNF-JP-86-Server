@@ -15,7 +15,7 @@ CMD	0x00C9	7	后续徽章条目数 count（u8），决定重复组个数	Confirm
 CMD	0x00C9	g1:0	[重复组] 徽章所在槽位 EmblemSlot（int16）	Confirmed	上游 Network/Handlers/InventoryHandler.Equipment.cs:487 读 int16@offset 作 EmblemSlot（每项步长 7 字节，见 :491）
 CMD	0x00C9	g1:2	[重复组] 徽章物品模板 ID EmblemItemTemplateId（int32）	Confirmed	上游 Network/Handlers/InventoryHandler.Equipment.cs:488 读 int32@offset+2 作 EmblemItemTemplateId
 CMD	0x00C9	g1:6	[重复组] 徽章插入的插槽序号 socketIndex（u8）	Confirmed	上游 Network/Handlers/InventoryHandler.Equipment.cs:489 读 body[offset+6] 作 SocketIndex
-CMD	0x00FE	0	心情/表情值 moodValue（u16）；落库为角色 mood 并回推 NOTI 0x0002 外观	Confirmed	上游 Network/Handlers/SettingsHandler.cs:130-131 读 u16@0 作 moodValue 并调用 SaveMoodValue
+CMD	0x00FE	0	角色心情 ID	Confirmed	A21 VA 0253AB4F–0253AB52 取心情表记录 ID，VA 0253AC94 写 u16
 CMD	0x0104	0	客户端上报的当前技能树页索引（u8，仅接受 0/1）；上游只把它当回退取值，实际按库中值取反切换	Confirmed	上游 Network/Handlers/SkillHandler.cs:451-455 在 body.Length==1 时读 body[0]，经 TryNormalizeSkillTreeIndex(:474-479 要求 raw<=1) 归一
 CMD	0x0129	0	秘密商店开关标志（u8，仅接受 0/1）：1=打开、0=关闭	Confirmed	上游 Network/Parsers/SecretShopOpenCloseRequest.cs:8-10 校验 body.Length==1 且 body[0]<=1，open = body[0]==1
 CMD	0x0133	0	存入金库的金币数量 amount（int32，必须 > 0）	Confirmed	上游 Network/Handlers/InventoryHandler.Trade.cs:488-489 读 int32@0 作 amount，:505 传入 TryDepositCargoGold

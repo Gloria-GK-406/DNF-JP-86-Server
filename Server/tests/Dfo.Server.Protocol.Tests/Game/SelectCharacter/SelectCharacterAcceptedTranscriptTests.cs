@@ -24,7 +24,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
     // the reference capture writes both blocks as constants with named patch points, and the two
     // constants reproduce the captured bytes exactly -- subtype 0's last 64 bytes and subtype 1's
     // last 187 both compare byte for byte against the reference session, with the only difference
-    // being subtype 0's channel slot at +59 holding the value the reference carries. The lengths
+    // being subtype 0's mood slot at +59 holding the value the reference carries. The lengths
     // reconcile too: subtype 0 is 157 bytes plus name and appearance on both sides, and subtype 1
     // is 330 once the reference's three equipment entries and three extra skills are taken out.
     // See patterns/data/traces/a21-entry-batch-diff-20260825.md.
@@ -253,17 +253,24 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         {
             Entitlements = new([new Dfo.Server.Data.Accounts.AccountPremiumEntryState(69, 1_700_001_000)]),
         }};
+        var publicState = source.CharacterEntry.Public;
         var result = source with
         {
             Character = source.Character with
             {
                 Identity = source.Character.Identity with { Job = 12 },
             },
+            // The reference record carried mood 2. Pin its role value in the fixture.
+            CharacterEntry = source.CharacterEntry with
+            {
+                Public = publicState with { Condition = publicState.Condition with { MoodValue = 2 } },
+            },
         };
 
         var frames = CaptureCurrentTranscript(result);
         // Check the live fields before restoring the two historical literals for the byte baseline.
         Assert.Equal(checked((byte)result.CharacterEntry.Public.VisibilityBits), frames[1][^17]);
+        Assert.Equal(2, BinaryPrimitives.ReadUInt16LittleEndian(frames[1].AsSpan(frames[1].Length - 5)));
         Assert.Equal(checked((byte)result.CharacterEntry.Public.Extras.SkillTreeIndex), frames[1][^3]);
         frames[1][^17] = 0;
         frames[1][^3] = 0xFF;

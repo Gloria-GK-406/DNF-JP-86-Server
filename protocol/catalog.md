@@ -1509,6 +1509,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x00ED` | `TeleportDecoder` | 仅证明 decoder 已注册 | [0x00ED](game/client-to-server/0x00ED.md) |
 | `0x01` | `0x00FA` | `SessionMetricsMessageDecoder` | 仅证明 decoder 已注册 | [0x00FA](game/client-to-server/0x00FA.md) |
 | `0x01` | `0x00FB` | `SharedEffectDecoder` | 仅证明 decoder 已注册 | [0x00FB](game/client-to-server/0x00FB.md) |
+| `0x01` | `0x00FE` | `CharacterMoodDecoder` | 仅证明 decoder 已注册 | [0x00FE](game/client-to-server/0x00FE.md) |
 | `0x01` | `0x00FF` | `AltarDeathBatchDecoder` | 仅证明 decoder 已注册 | [0x00FF](game/client-to-server/0x00FF.md) |
 | `0x01` | `0x0102` | `AltarPrepareDecoder` | 仅证明 decoder 已注册 | [0x0102](game/client-to-server/0x0102.md) |
 | `0x01` | `0x0104` | `SwitchSkillBuildDecoder` | 仅证明 decoder 已注册 | [0x0104](game/client-to-server/0x0104.md) |
@@ -1695,6 +1696,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x00D7` | `VendingMachineResponse` | 仅证明 encoder 可产生该 identity | [0x00D7](game/client-to-server/0x00D7.md) |
 | `0x01` CMD | `0x00ED` | `TeleportResponse` | 仅证明 encoder 可产生该 identity | [0x00ED](game/client-to-server/0x00ED.md) |
 | `0x01` CMD | `0x00FB` | `SharedEffectAck` | 仅证明 encoder 可产生该 identity | [0x00FB](game/client-to-server/0x00FB.md) |
+| `0x01` CMD | `0x00FE` | `CharacterMoodResponse` | 仅证明 encoder 可产生该 identity | [0x00FE](game/client-to-server/0x00FE.md) |
 | `0x01` CMD | `0x0104` | `SwitchSkillBuildResponse` | 仅证明 encoder 可产生该 identity | [0x0104](game/client-to-server/0x0104.md) |
 | `0x01` CMD | `0x0110` | `EnchantByBeadResponse` | 仅证明 encoder 可产生该 identity | [0x0110](game/client-to-server/0x0110.md) |
 | `0x01` CMD | `0x0122` | `AddFriendResponse` | 仅证明 encoder 可产生该 identity | [0x0122](game/client-to-server/0x0122.md) |
@@ -2064,6 +2066,14 @@ CMD [0012](game/client-to-server/0x0012.md)增加operation=3特效消费；晶�
 C5／C6／170事务保存接线完成，C0补选角生命周期保护；AD／1C7／187在登录／选角恢复。
 1C7从旧二进制槽表改为当前A21文本。当前为ServerImplemented、ClientStatic，未新增ClientVerified。
 详见[设置族](patterns/game-settings.md)及[静态证据](patterns/data/traces/a21-settings-text-static-20261013.md)。
+
+## 角色心情 #410（待 A21 实机）
+
+ClientStatic / ContentStatic / CurrentImplementation。城镇普通心情经双向
+[CMD 0x00FE](game/client-to-server/0x00FE.md) 保存并回执，
+[NOTI 0x0002 subtype 0](game/server-to-client/NOTI-0x0002.md#角色心情) 向当前可见会话投影同一心情。
+拒绝、并发、入场字段和重连重读已有隔离自动验证，功能 WireCaptured 与 ClientVerified 待采集。
+[双端验收](../Document/tasks/a21-issue-410/user-test.md)。
 
 ## 2026-11-07 券开光 0x010F（镇魂释魂，待实机）
 
