@@ -22,6 +22,15 @@ public interface ICharacterRepository
         AccountId accountId,
         CancellationToken cancellationToken);
 
+    /// <summary>Finds the entry at a client roster position in the order used to send the roster.</summary>
+    /// <remarks>Position still advances consecutively when stored slot indices have gaps.</remarks>
+    async ValueTask<CharacterSummary?> FindByRosterPositionAsync(
+        AccountId accountId, ushort position, CancellationToken cancellationToken)
+    {
+        var roster = await ListByAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+        return position < roster.Count ? roster[position] : null;
+    }
+
     /// <summary>The same characters, each with what it is currently drawn wearing.</summary>
     /// <remarks>
     /// Separate from <see cref="ListByAccountAsync"/> rather than folded into it, and the reason is

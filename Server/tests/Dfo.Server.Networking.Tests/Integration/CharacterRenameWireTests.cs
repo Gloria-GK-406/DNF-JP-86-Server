@@ -29,7 +29,7 @@ public sealed class CharacterRenameWireTests
         await using var host = await CharacterizationHost.StartAsync(null, ct);
         await host.ExecuteSqlAsync(
             "INSERT INTO initialization_settings(kind,revision,input,updated_at,updated_by) VALUES('character',1," +
-            $"'{{\"Level\":30,\"PersonalCargoLevel\":8,\"Items\":[{{\"ItemId\":{Card},\"Count\":2}}]}}',0,'CharacterRenameWireTests');", ct);
+            $"'{{\"Level\":30,\"PersonalCargoLevel\":8,\"Items\":[{{\"ItemId\":{Card},\"Count\":3}}]}}',0,'CharacterRenameWireTests');", ct);
         var (memberId, ticket) = await host.RegisterAndIssueTicketAsync("rename-test", ct);
         using var tcp = new TcpClient { NoDelay = true };
         await tcp.ConnectAsync(IPAddress.Loopback, host.GamePort, ct);
@@ -38,6 +38,8 @@ public sealed class CharacterRenameWireTests
         await player.CreateCharacterAsync("NameBefore", ct);
         await player.CreateCharacterAsync("TakenName", ct);
         var id = Scalar<long>(host, "SELECT character_id FROM characters WHERE name='NameBefore'");
+        // The client still selects and renames roster position zero when stored slots begin at two.
+        await host.ExecuteSqlAsync("UPDATE characters SET slot_index=slot_index+2;", ct);
 
         await player.SelectCharacterAsync(ct);
         var slot = Scalar<long>(host, CardSql("slot_index", id));
@@ -47,7 +49,7 @@ public sealed class CharacterRenameWireTests
         await player.SendAsync(0x002C, ordinaryUse, ct);
         var refused = await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct);
         Assert.Equal(0, refused.Body[0]);
-        Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
+        Assert.Equal(3, Scalar<long>(host, CardSql("count", id)));
         Assert.Equal([0, 2], await SubmitAsync(player, "NameBefore", "NameAfter", ct));
         await player.SendAsync(ActivateCard, [0, 0], ct);
         Assert.Equal([0, 1], (await player.ReadUntilAsync(frame => frame.Is(1, ActivateCard), ct)).Body.ToArray());
@@ -58,13 +60,13 @@ public sealed class CharacterRenameWireTests
             var activated = await player.ReadUntilAsync(frame => frame.Is(1, ActivateCard), answerTimeout.Token);
             Assert.Equal([1], activated.Body.ToArray());
         }
-        Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
+        Assert.Equal(3, Scalar<long>(host, CardSql("count", id)));
 
         AssertFlags(await ReturnAsync(player, ct), "NameBefore", 1, 0);
         // A21 can close the rename dialog locally. Selecting the actor and returning again
         // exercises the same state transition without a rename submission.
         await player.SelectCharacterAsync(ct);
-        Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
+        Assert.Equal(3, Scalar<long>(host, CardSql("count", id)));
         await player.SendAsync(ActivateCard, BitConverter.GetBytes(checked((ushort)slot)), ct);
         Assert.Equal([1], (await player.ReadUntilAsync(frame => frame.Is(1, ActivateCard), ct)).Body.ToArray());
         AssertFlags(await ReturnAsync(player, ct), "NameBefore", 1, 0);
@@ -72,15 +74,36 @@ public sealed class CharacterRenameWireTests
         Assert.Equal([0, 1], await SubmitAsync(player, "NameBefore", "OverlyLongName", ct));
         Assert.Equal([0, 1], await SubmitAsync(player, "NameBefore", "", ct));
         Assert.Equal([0, 2], await SubmitAsync(player, "TakenName", "NameAfter", ct));
-        Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
+        Assert.Equal(3, Scalar<long>(host, CardSql("count", id)));
         Assert.Equal("NameBefore", Scalar<string>(host, $"SELECT name FROM characters WHERE character_id={id}"));
 
         Assert.Equal([1], await SubmitAsync(player, "NameBefore", "NameAfter", ct));
-        Assert.Equal(1, Scalar<long>(host, CardSql("count", id)));
+        var firstRename = player.LastOutboundSequence;
+        Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
         Assert.Equal("NameAfter", Scalar<string>(host, $"SELECT name FROM characters WHERE character_id={id}"));
         Assert.Equal([0, 2], await SubmitAsync(player, "NameBefore", "NameAgain", ct));
-        Assert.Equal(1, Scalar<long>(host, CardSql("count", id)));
+        Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
         Assert.Equal(id, Scalar<long>(host, "SELECT character_id FROM characters WHERE name='NameAfter'"));
+
+        // Restore the old name and activate another card. The old request is once again
+        // payable and its old name matches, but its original frame sequence is stale.
+        await ActivateAndReturnAsync();
+        Assert.Equal([1], await SubmitAsync(player, "NameAfter", "NameBefore", ct));
+        await ActivateAndReturnAsync();
+        var seen = player.Frames.Count();
+        await player.SendAsync(Rename, [0, .. WireClient.DStrings("NameBefore", "NameAfter"), 4], ct, firstRename);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(seen), frame => frame.Is(1, Rename));
+        Assert.Equal("NameBefore", Scalar<string>(host, $"SELECT name FROM characters WHERE character_id={id}"));
+        Assert.Equal(1, Scalar<long>(host, CardSql("count", id)));
+
+        async Task ActivateAndReturnAsync()
+        {
+            await player.SelectCharacterAsync(ct);
+            await player.SendAsync(ActivateCard, BitConverter.GetBytes(checked((ushort)slot)), ct);
+            Assert.Equal([1], (await player.ReadUntilAsync(frame => frame.Is(1, ActivateCard), ct)).Body.ToArray());
+            _ = await ReturnAsync(player, ct);
+        }
     }
 
     [PvfFact]

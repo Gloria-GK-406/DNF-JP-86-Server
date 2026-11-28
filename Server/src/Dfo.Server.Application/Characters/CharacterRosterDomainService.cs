@@ -79,17 +79,14 @@ internal sealed class CharacterRosterDomainService(
         ushort rosterIndex,
         CancellationToken cancellationToken)
     {
-        var roster = await characterRepository.ListByAccountAsync(accountId, cancellationToken)
-            .ConfigureAwait(false);
-        if (rosterIndex >= roster.Count)
-        {
-            throw new KeyNotFoundException(
+        var character = await characterRepository.FindByRosterPositionAsync(accountId, rosterIndex, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new KeyNotFoundException(
                 $"Account '{accountId}' has no character at roster position '{rosterIndex}'.");
-        }
 
         return await LoadForSelectionAsync(
             accountId,
-            roster[rosterIndex].SlotIndex,
+            character.SlotIndex,
             cancellationToken).ConfigureAwait(false);
     }
 

@@ -98,10 +98,9 @@ internal sealed class CharacterRenameDomainService(
 
         if (sessions.Find(account) is not null)
             return CharacterRenameStatus.Unavailable;
-        var characters = await roster.ListByAccountAsync(account, ct).ConfigureAwait(false);
-        if (rosterPosition >= characters.Count)
+        var character = await roster.FindByRosterPositionAsync(account, rosterPosition, ct).ConfigureAwait(false);
+        if (character is null)
             return CharacterRenameStatus.Unavailable;
-        var character = characters[rosterPosition];
         if (!character.Name.AsSpan().SequenceEqual(oldName) || sessions.FindByCharacter(character.CharacterId) is not null
             || await MarriageBlocksRenameAsync(account, character.CharacterId, ct).ConfigureAwait(false))
             return CharacterRenameStatus.Unavailable;

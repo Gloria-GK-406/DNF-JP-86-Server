@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.CharacterRename;
 
-public sealed record ActivateCharacterRenameCardRequest(GameMessageMetadata Metadata, ushort? Slot) : IClientNetworkMessage
+public sealed record ActivateCharacterRenameCardRequest(GameMessageMetadata Metadata, BusinessSlot? Slot) : IClientNetworkMessage
 {
     public ClientMessageType MessageType => ClientMessageType.GameActivateCharacterRenameCard;
 }
@@ -24,8 +24,20 @@ public sealed record RenameCharacterRequest(GameMessageMetadata Metadata, byte R
 
 internal sealed class ActivateCharacterRenameCardDecoder : IGameMessageDecoder
 {
-    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
-        new ActivateCharacterRenameCardRequest(metadata, body.Length == sizeof(ushort) ? BinaryPrimitives.ReadUInt16LittleEndian(body) : null);
+    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body)
+    {
+        if (body.Length != sizeof(ushort))
+            return new ActivateCharacterRenameCardRequest(metadata, null);
+        var slot = new GameSlot(InventoryContainerType.Main, BinaryPrimitives.ReadUInt16LittleEndian(body));
+        try
+        {
+            return new ActivateCharacterRenameCardRequest(metadata, A21InventoryLayout.ToBusinessSlot(slot));
+        }
+        catch (InventorySlotMappingException)
+        {
+            return new ActivateCharacterRenameCardRequest(metadata, null);
+        }
+    }
 }
 
 internal sealed class RenameCharacterDecoder : IGameMessageDecoder
@@ -113,14 +125,14 @@ internal sealed class GameActivateCharacterRenameCardCommandHandler(ISelectedSes
     public async ValueTask<CharacterRenameCardStatus> HandleAsync(
         CommandExecutionContext context, GameActivateCharacterRenameCardCommand command, CancellationToken ct)
     {
+        if (GameRequestFreshness.IsStale(command.Request.Metadata))
+            return CharacterRenameCardStatus.Unavailable;
         var connection = command.Dispatch.Connection.ConnectionId;
         var status = CharacterRenameCardStatus.Unavailable;
-        if (command.Request.Slot is >= 3 and <= 288 and (< 9 or >= 65) and var slot
-            && sessions.TryGetInWorld(connection, out var session))
+        if (command.Request.Slot is { } slot && sessions.TryGetInWorld(connection, out var session))
         {
-            var address = A21InventoryLayout.ToBusinessSlot(new(InventoryContainerType.Main, slot));
             status = await units.WriteAsync(context, new("activate-character-rename-card", []),
-                (_, token) => rename.ActivateAsync(session, address, token), ct).ConfigureAwait(false);
+                (_, token) => rename.ActivateAsync(session, slot, token), ct).ConfigureAwait(false);
         }
         await outbox.RegisterCmdAsync(connection, new ActivateCharacterRenameCardResponse(status), ct).ConfigureAwait(false);
         return status;
@@ -134,6 +146,8 @@ internal sealed class GameRenameCharacterCommandHandler(IOnlineUserQueryDomainSe
     public async ValueTask<CharacterRenameStatus> HandleAsync(
         CommandExecutionContext context, GameRenameCharacterCommand command, CancellationToken ct)
     {
+        if (GameRequestFreshness.IsStale(command.Request.Metadata))
+            return CharacterRenameStatus.Unavailable;
         var connection = command.Dispatch.Connection.ConnectionId;
         var status = CharacterRenameStatus.Unavailable;
         if (users.TryGetByConnection(connection, out var user) && user?.AccountId is { } account
