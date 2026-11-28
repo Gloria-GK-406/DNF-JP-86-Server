@@ -1,4 +1,4 @@
-# NOTI `0x02C4` `EVENT_TEN_MINUTE_STATE`
+# NOTI `0x02C4` `LIST_GUILD_SUPPORT_CHARAC`
 
 <!-- rks:machine:begin -->
 
@@ -68,5 +68,6 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+**ClientStatic · Confirmed。** `0x012154B0` 开始顺读两个 `u8`。第二字节为 2 时跳到
+`0x012158E3`，读一个 `u32` 后走单条记录处理分支。另一分支再读一个 `u8`（`0x01215522`），
+用其控制条目迭代。采样需覆盖空／非空名单和移除单条记录，确认分支标记、条目布局和刷新时机。

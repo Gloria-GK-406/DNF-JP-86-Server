@@ -108,6 +108,10 @@ A21 真实点击已捕获[更换图标](game/client-to-server/0x0312.md)与[编�
 
 A21 已捕获[购买公会内容](game/client-to-server/0x02F8.md)，请求行号 13 和 1 对应组队传送次数和永久公会属性。双端线路验证两笔购买、已购列表与永久属性。[组队传送](game/client-to-server/0x01B3.md)末字节区分光环（1）和公会（2）。双端线路验证光环请求保留公会次数，公会传送成功后扣 1 次。[购买界面和公会传送已通过原生客户端验收](../Document/tasks/guild-system/a21-guild-contents.md)。
 
+公会志愿兵 [#389](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/389) 处于延期准备阶段。已核对 PVF 类别 2 权益，并按 A21 客户端静态证据记录
+[登记](game/client-to-server/0x02FE.md)、[移除](game/client-to-server/0x02FF.md)、[租用](game/client-to-server/0x0300.md)、[取消](game/client-to-server/0x0301.md)、[详情](game/client-to-server/0x0302.md)、[出战](game/client-to-server/0x0303.md)
+及独立的 [租用投影](game/server-to-client/NOTI-0x02C3.md)、[名单](game/server-to-client/NOTI-0x02C4.md)、[可被租用次数投影](game/server-to-client/NOTI-0x02C5.md)。双向线证和 A21 玩法验收待采，[准备契约](../Document/tasks/a21-issue-389/TaskContract.md)记录前置和采样边界。
+
 [公会积分内容](game/client-to-server/0x02EA.md) 实机确认发送空请求。修正后沿用原有捐赠明细，按条数返回所属公会最近 50 条。用户确认 A21 列表已显示。
 
 [公会基地入口状态](game/server-to-client/NOTI-0x00BF.md) 已接入初始阶段。隔离线路覆盖赛丽亚入口、同公会可见、跨公会隔离、未入会拒绝、返回与重登。A21 已实际进入大厅并发出[公会仓库空请求](game/client-to-server/0x0105.md)。[基地入口记录](../Document/tasks/guild-system/a21-guild-hall.md)。

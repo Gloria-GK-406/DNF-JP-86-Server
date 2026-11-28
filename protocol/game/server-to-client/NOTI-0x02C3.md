@@ -1,4 +1,4 @@
-# NOTI `0x02C3` `AUTO_USE_SPECIAL_BUFF_ITEM_USE_ITEM`
+# NOTI `0x02C3` `RENT_GUILD_SUPPORT_CHARAC`
 
 <!-- rks:machine:begin -->
 
@@ -90,5 +90,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+**ClientStatic · Confirmed。** `0x012159D0` 先读一枚 `u8`，为零直接走返回分支；
+非零继续读第二枚 `u8`，其为零同样走返回分支（`0x01215A0C`–`0x01215A37`）。
+继续处理的分支在 `0x01215F9C` 将一个字节值写入客户端对象 `+0x90`，与
+[CMD 0x0303](../client-to-server/0x0303.md) 成功分支更新的位置相同。
+完整布局、两个首字节的含义、登录恢复与取消时的刷新顺序待实机核对。
