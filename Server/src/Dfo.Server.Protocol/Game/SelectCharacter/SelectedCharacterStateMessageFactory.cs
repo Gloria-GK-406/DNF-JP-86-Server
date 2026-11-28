@@ -174,9 +174,8 @@ internal static class SelectedCharacterStateMessageFactory
         // entries in slots 0xB1..0xB5. Sending a zero-count frame here and the real delta later
         // produced two frames where the reference has one, in neither of its positions.
 
-        // NOTI 0x019F and 0x019D are deliberately absent. The reference entry sequence carries
-        // neither: it answers 0x019F on the client's own request after entry, and never sends
-        // 0x019D in this window. Both encoders stay registered for the paths that do ask.
+        // The archived A21 reference entry batch carries neither NOTI 0x019F nor 0x019D.
+        // The trigger for a non-empty support projection is still being verified in #411.
         if (result.World.Content.PetWelcome is { Lines.Count: > 0 } welcome)
             messages.Add(new PetWelcomeStateMessage(result.Character.Identity.CharacterId, welcome));
         return messages;

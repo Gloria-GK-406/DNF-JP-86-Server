@@ -114,13 +114,19 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- rks:a12:end -->
 
-## A21
+## A21 非空记录取证
 
-**2026-08-24。** 上面的机器区由 **A12** 客户端（SHA-256 `F78F0AEA…`）的静态普查生成。
-本节记录 **A21** 客户端（SHA-256 `1F8244D3…`）上不同的部分。判据除另有注明外，都是一份
-A21 参照会话，归档于
-[a21-world-entry-20260823.log](../../patterns/data/traces/a21-world-entry-20260823.log)
-（section L 是入场序列的逐帧顺序）。
+`ClientStatic`。原始 A21 `1F8244D3…`，对应 `ClientEvidence/binaries/DNF.unpacked-b1-full-e5a34bbf.exe` SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。本节优先于机器区里由参照源码附会的非空字段语义。
 
-**A21 的入场序列里没有这一帧。** 参照会话是在客户端进城之后、
-应它自己的请求才发（参照第 84 帧）。本仓原先在入场批次里主动下发，现已撤回；编码器保留。
+- `Confirmed`。RVA `0x0120E7A3` 读 `u16` 个数；循环内 `0x0120E7FF` 读 `u16` 映射键，传 `0x019E2EF0`（`0x0120E808`）。找不到映射对象时处理提前结束。对象存在时按上下文走 `0x01212A00` 或 `0x012161F0`。
+- `Confirmed`。第一分支 `0x01212A88` 调 `0x00FE16A0` 使用本地文案（`0x026C14C0` 参数 `0x26F`），`0x01212A94` 调 `0x00FE2930` 直接读一个 `u8`，`0x01212AA0` 调 `0x00FE16F0` 读职业上下文的两个单字节。当前编码器和参照编码器都在映射键后先写 `i32` 名称长度与名称字节，和这一分支冲突。
+- `Confirmed`。第一分支在上述头部后读另一个 `u16`，再调属性、装备读取 helper，并在 `0x01212ADB–0x01212B6B` 依次读 `u8` 数量、`u8` 附带值、技能循环 `u8/u16/u8`。技能循环以接收到的 `u16` 匹配选中技能并取等级。机器区把数量后的字节叫作“支援兵等级”，实际消费者尚需差分确认它的业务含义。
+- `Confirmed`。第二分支 `0x012161F0 → 0x01207C20` 在配置对象、状态及装备路径上有不同条件。两条解析路径完整的可选字段、映射键对应的实体和触发场景仍待实帧／运行时读取跟踪。
+
+`70Reference`。`Research/1995chen-dnf/build/dnf_data/home/template/init/df_game_r`（SHA-256 `DD0AE672B1DCE3FF9C6C403BEAEC71B3EF666B14DEB567D4CAB0DA99D8711F9E`）中，`CUser::SendTagCharacInfo`（`0x086903F8`）调用 `CUser::MakeTagCharacInfo`（`0x08690776`）。70 的 record 确实先写 `get_unique_id()` 的 `u16`，再写 `i32` 名称长度和名称，随后用 `u8` 写选中技能，技能项也是 `u8/u8/u8`。这部分只作对照，与 A21 的定宽技能字段存在版本差异。
+
+`WireCaptured`。归档 [A21 入场对账](../../patterns/data/traces/a21-world-entry-20260823.log) 的 [L] 参照入场顺序未列本帧；历史本仓一侧的对照记为 2 字节。历史 A12 空体读取记录仍见上节。现有归档无法给出非空选定或进图投影的 A21 样本。
+
+`CurrentImplementation`。 [地下城入口](../../../Server/src/Dfo.Server.Protocol/Game/DungeonEntry/) 仍有 `count=0` 发送路径。 [状态同步编码器](../../../Server/src/Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationPayloadCodec.Entry.cs) 的非空形状未接入选角出站，当前已知读序冲突使其不能用于 #411。空 `count` 分支本身只证明不进入记录循环，取消后 UI 与角色状态清理时序待取证。
+
+`Unknown`。城镇选择、取消、更换、重登及普通进图的真实出站位置，非空记录读取终点、召唤的模式限制和反馈。先用可完成该流程的参照服采城镇选择、取消、重登、普通地下城入场及首次召唤，记录双向帧、读取 RVA 和界面状态。 [取证与验收步骤](../../../Document/tasks/a21-issue-411/user-test.md)。
