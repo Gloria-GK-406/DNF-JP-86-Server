@@ -36,6 +36,8 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IAvatarTreatmentDomainService, AvatarTreatmentDomainService>();
         services.TryAddSingleton<IItemSocketRuleService, ItemSocketRuleService>();
         services.TryAddSingleton<IItemSocketDomainService, ItemSocketDomainService>();
+        services.TryAddSingleton<EmblemOperationRuleService>();
+        services.TryAddSingleton<IEmblemOperationDomainService, EmblemOperationDomainService>();
         services.TryAddSingleton<LegacyWornItemNormalizer>();
         services.TryAddSingleton<IItemSlotRuleService, ItemSlotRuleService>();
         services.TryAddSingleton<IInventoryExpansionRuleService, InventoryExpansionRuleService>();

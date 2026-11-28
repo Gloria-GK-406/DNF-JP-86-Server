@@ -17,6 +17,7 @@ public interface IEquipmentCollection
 /// <summary>A transaction-bound identity. Rules decide the values these operations apply.</summary>
 public interface IEquipmentInstance : IItemSocketInstance
 {
+    ValueTask<ItemReference> ClearEmblemsAsync(CancellationToken ct);
     ItemReference Reference { get; }
     int ItemUid { get; }
     ValueTask<ItemReference> SetReinforcementLevelAsync(byte level, CancellationToken cancellationToken);

@@ -184,7 +184,9 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IEquipmentDefinitionSource, PvfEquipmentDefinitionSource>();
         services.TryAddSingleton<IEquipmentEmancipateDefinitionSource, PvfEquipmentEmancipateDefinitionSource>();
         services.TryAddSingleton<IEquipmentGrowthDefinitionSource, PvfEquipmentGrowthDefinitionSource>();
-        services.TryAddSingleton<IItemSocketDefinitionSource, PvfItemSocketDefinitionSource>();
+        services.TryAddSingleton<PvfItemSocketDefinitionSource>();
+        services.TryAddSingleton<IItemSocketDefinitionSource>(provider => provider.GetRequiredService<PvfItemSocketDefinitionSource>());
+        services.TryAddSingleton<IEmblemDefinitionSource>(provider => provider.GetRequiredService<PvfItemSocketDefinitionSource>());
         services.TryAddSingleton<IEquipmentQualityDefinitionSource, PvfEquipmentQualityDefinitionSource>();
         services.TryAddSingleton<IEquipmentResealContentSource, PvfEquipmentResealContentSource>();
         services.TryAddSingleton<IAvatarCompoundDefinitionSource, PvfAvatarCompoundDefinitionSource>();
