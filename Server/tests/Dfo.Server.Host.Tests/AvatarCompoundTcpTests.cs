@@ -5,6 +5,6 @@ public sealed class AvatarCompoundTcpTests
     public async Task Packaged_host_routes_compound_and_malformed_requests_to_CMD_refusal_without_disconnect()
     {
         await using var harness = await EndToEndHostHarness.StartAsync();
-        await harness.VerifyAvatarCompoundRefusalAsync();
+        await harness.VerifyGameCmdRefusalAsync(0x0063, 0x17, [22, 21]);
     }
 }

@@ -235,17 +235,17 @@ internal sealed class EndToEndHostHarness : IAsyncDisposable
         using var finalSwitch = await LoginGameAsync(advertisedGame, newMId, newTicket);
     }
 
-    public async Task VerifyAvatarCompoundRefusalAsync()
+    public async Task VerifyGameCmdRefusalAsync(ushort opcode, byte error, IReadOnlyList<int> bodyLengths)
     {
         using var client = await ConnectThroughAdvertisedRouteAsync(new(GameHost, AdvertisedGamePort));
         _ = await ReadGameFrameAsync(client.GetStream(), timeout.Token);
-        foreach (var length in new[] { 22, 21 })
+        foreach (var length in bodyLengths)
         {
-            await client.GetStream().WriteAsync(EncodeGameClientFrame(1, 0x0063, new byte[length]), timeout.Token);
+            await client.GetStream().WriteAsync(EncodeGameClientFrame(1, opcode, new byte[length]), timeout.Token);
             var response = await ReadGameFrameAsync(client.GetStream(), timeout.Token);
             Assert.Equal((byte)1, response.Command);
-            Assert.Equal((ushort)0x0063, response.Type);
-            Assert.Equal(new byte[] { 0, 0x17 }, response.Body);
+            Assert.Equal(opcode, response.Type);
+            Assert.Equal(new byte[] { 0, error }, response.Body);
         }
     }
 
