@@ -7,8 +7,8 @@ using Dfo.Server.Data.ExpertJobs;
 
 namespace Dfo.Server.Infrastructure.Content;
 
-internal sealed class PvfEquipmentEnchantContentSource(PvfArchiveProvider provider)
-    : IEquipmentEnchantContentSource, IMonsterCardUpgradeDefinitionSource, Dfo.Server.Abstractions.Content.IContentWarmup
+internal sealed partial class PvfEquipmentEnchantContentSource(PvfArchiveProvider provider)
+    : IEquipmentEnchantContentSource, IMonsterCardUpgradeDefinitionSource, IMonsterCardCompoundDefinitionSource, IContentWarmup
 {
     private static class Fields
     {
@@ -28,7 +28,7 @@ internal sealed class PvfEquipmentEnchantContentSource(PvfArchiveProvider provid
     private Dictionary<int, string>? equipment;
     private readonly Dictionary<(int Bead, int Target), EquipmentEnchantDefinition?> cache = [];
     private readonly Dictionary<int, IReadOnlyList<string>> gemEffects = [];
-    private readonly Dictionary<int, MonsterCardUpgradeItem?> upgradeCards = [];
+    private readonly Dictionary<int, MonsterCardContent?> monsterCards = [];
     private MonsterCardUpgradeDefinition? cardUpgrade;
     private IReadOnlyDictionary<int, HashSet<int>>? expertBeadCards;
 
@@ -129,14 +129,18 @@ internal sealed class PvfEquipmentEnchantContentSource(PvfArchiveProvider provid
     {
         ct.ThrowIfCancellationRequested();
         lock (gate)
-        {
-            if (!upgradeCards.TryGetValue(itemId, out var card))
-                upgradeCards[itemId] = card = ReadUpgradeCard(itemId);
-            return ValueTask.FromResult(card);
-        }
+            return ValueTask.FromResult(GetCachedMonsterCard(itemId) is { UpgradeRanks: { } ranks } card
+                ? new MonsterCardUpgradeItem(card.Rarity, ranks) : null);
     }
 
-    private MonsterCardUpgradeItem? ReadUpgradeCard(int itemId)
+    private MonsterCardContent? GetCachedMonsterCard(int itemId)
+    {
+        if (!monsterCards.TryGetValue(itemId, out var card))
+            monsterCards[itemId] = card = ReadMonsterCard(itemId);
+        return card;
+    }
+
+    private MonsterCardContent? ReadMonsterCard(int itemId)
     {
         var archive = provider.Archive;
         StackablesIndex(archive);
@@ -148,8 +152,10 @@ internal sealed class PvfEquipmentEnchantContentSource(PvfArchiveProvider provid
         var rarity = root.Read(PvfField.Int32("[rarity]"));
         if (rarity is < 0 or > 3) return null;
         var ranks = ReadDeclaredEnchantRanks(card.Sections);
-        return ranks is null ? null : new(rarity, ranks.Length == 0 ? [(byte)0] : ranks);
+        return new(rarity, ranks is { Length: 0 } ? [(byte)0] : ranks);
     }
+
+    private sealed record MonsterCardContent(int Rarity, IReadOnlyList<byte>? UpgradeRanks);
 
     public ValueTask<EquipmentEnchantDefinition?> ResolveExpertBeadAsync(int beadItemId, byte upgradeCount,
         int? equipmentItemId, CancellationToken ct)

@@ -38,6 +38,12 @@ ClientStatic 确认 [CMD 0x01F7](game/client-to-server/0x01F7.md) 的主背包�
 CurrentImplementation 接入开发 PVF 的第 1、2 册和金币入口，共用职业变更事务并刷新本人及同城观察者。用书成功只扣源书一本。
 2026-11-29 用户实机确认两册换职和扣书、旁观端特效、金币改选首笔免费、第二笔扣 100113、余额不足拒绝，以及重登后的余额和报价。 [验收记录](../Document/tasks/a21-issue-406/verification.md)
 
+## A21 怪物卡片合成器（#417，待实机）
+
+ClientStatic 确认 [CMD 0x019E](game/client-to-server/0x019E.md) 主背包槽位与原生结果读序。
+CurrentImplementation 接入普通合成器的同稀有度两卡合成，事务处理扣除、结果发放和槽位同步。
+采用现行 PVF 专表的 70 参考口径作为待实机候选。 [实机步骤](../Document/tasks/a21-issue-417/user-test.md)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1545,6 +1551,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0198` | `WarehouseDecoder` | 仅证明 decoder 已注册 | [0x0198](game/client-to-server/0x0198.md) |
 | `0x01` | `0x019C` | `StoreTitleDecoder` | 仅证明 decoder 已注册 | [0x019C](game/client-to-server/0x019C.md) |
 | `0x01` | `0x019D` | `WithdrawTitleDecoder` | 仅证明 decoder 已注册 | [0x019D](game/client-to-server/0x019D.md) |
+| `0x01` | `0x019E` | `MonsterCardCompoundDecoder` | 仅证明 decoder 已注册 | [0x019E](game/client-to-server/0x019E.md) |
 | `0x01` | `0x01A1` | `AchievementTriggerDecoder` | 仅证明 decoder 已注册 | [0x01A1](game/client-to-server/0x01A1.md) |
 | `0x01` | `0x01A2` | `LevelUpTicketDecoder` | 仅证明 decoder 已注册 | [0x01A2](game/client-to-server/0x01A2.md) |
 | `0x01` | `0x01A8` | `QueryTitleBookDecoder` | 仅证明 decoder 已注册 | [0x01A8](game/client-to-server/0x01A8.md) |
@@ -1728,6 +1735,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0198` | `CargoCapacityUpgradeMessage`、`WarehouseResponse` | 仅证明 encoder 可产生该 identity | [0x0198](game/client-to-server/0x0198.md) |
 | `0x01` CMD | `0x019C` | `TitleBookMutationResponse` | 仅证明 encoder 可产生该 identity | [0x019C](game/client-to-server/0x019C.md) |
 | `0x01` CMD | `0x019D` | `TitleBookMutationResponse` | 仅证明 encoder 可产生该 identity | [0x019D](game/client-to-server/0x019D.md) |
+| `0x01` CMD | `0x019E` | `MonsterCardCompoundResponse` | 仅证明 encoder 可产生该 identity | [0x019E](game/client-to-server/0x019E.md) |
 | `0x01` CMD | `0x01A1` | `AchievementTriggerResponse` | 仅证明 encoder 可产生该 identity | [0x01A1](game/client-to-server/0x01A1.md) |
 | `0x01` CMD | `0x01A2` | `LevelUpTicketResponse` | 仅证明 encoder 可产生该 identity | [0x01A2](game/client-to-server/0x01A2.md) |
 | `0x01` CMD | `0x01B6` | `ChangeRandomOptionResponse` | 仅证明 encoder 可产生该 identity | [0x01B6](game/client-to-server/0x01B6.md) |

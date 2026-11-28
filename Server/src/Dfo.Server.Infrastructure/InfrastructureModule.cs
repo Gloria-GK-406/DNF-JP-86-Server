@@ -198,6 +198,8 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IEquipmentEnchantContentSource>(sp => sp.GetRequiredService<PvfEquipmentEnchantContentSource>());
         services.TryAddSingleton<Dfo.Server.Abstractions.Inventory.IMonsterCardUpgradeDefinitionSource>(
             sp => sp.GetRequiredService<PvfEquipmentEnchantContentSource>());
+        services.TryAddSingleton<Dfo.Server.Abstractions.Inventory.IMonsterCardCompoundDefinitionSource>(
+            sp => sp.GetRequiredService<PvfEquipmentEnchantContentSource>());
         services.TryAddSingleton<IExpertJobDefinitionSource, PvfExpertJobDefinitionSource>();
         services.TryAddSingleton<IEquipmentMagicSealContentSource, PvfEquipmentMagicSealContentSource>();
         services.TryAddSingleton<IEquipmentOutworldContentSource, PvfEquipmentOutworldContentSource>();

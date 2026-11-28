@@ -116,6 +116,8 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IEquipmentEnchantRuleService, EquipmentEnchantRuleService>();
         services.TryAddSingleton<MonsterCardUpgradeRuleService>();
         services.TryAddSingleton<IMonsterCardUpgradeDomainService, MonsterCardUpgradeDomainService>();
+        services.TryAddSingleton<MonsterCardCompoundRuleService>();
+        services.TryAddSingleton<IMonsterCardCompoundDomainService, MonsterCardCompoundDomainService>();
         services.TryAddSingleton<IEquipmentUpgradeRuleService, EquipmentUpgradeRuleService>();
         services.TryAddSingleton<IEquipmentReinforcementFailureRuleService, EquipmentReinforcementFailureRuleService>();
         services.TryAddSingleton<IEquipmentRepairDomainService, EquipmentRepairDomainService>();
