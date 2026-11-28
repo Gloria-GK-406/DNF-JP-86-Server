@@ -1,5 +1,9 @@
 # 协议清单
 
+## 2026-11-28 角色更名卡与选角改名（#405，待 A21 实机验证）
+
+**ClientStatic / CurrentImplementation。** [CMD 0x01FE](game/client-to-server/0x01FE.md) 关联角色更名卡确认回调，本仓登记卡片来源；[NOTI 0x0002](game/server-to-client/NOTI-0x0002.md#2026-11-28-选角更名标志) 提供名单入口；[CMD 0x0087](game/client-to-server/0x0087.md) 同事务写新名和扣一张卡。原生自动回选触发方、商城卡购买后流程、取消和双端显示待采样。 [人测步骤](../Document/tasks/a21-issue-405/user-test.md)
+
 ## A21 Game 未接协议审计
 
 [逐号分类与 GitHub 功能任务](../Document/tasks/a21-protocol-backlog/README.md) 按方向、族与类型保留本轮初筛的 1,437 个身份。来源包含 ClientStatic、原有线证、同版参照与主线源码对账。本文的注册覆盖与各实际玩家操作的进度分别判读。
@@ -1495,6 +1499,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0079` | `ChangePartyLeaderDecoder` | 仅证明 decoder 已注册 | [0x0079](game/client-to-server/0x0079.md) |
 | `0x01` | `0x007A` | `CreatureScriptMessageReportDecoder` | 仅证明 decoder 已注册 | [0x007A](game/client-to-server/0x007A.md) |
 | `0x01` | `0x007B` | `CharacterStatisticDecoder` | 仅证明 decoder 已注册 | [0x007B](game/client-to-server/0x007B.md) |
+| `0x01` | `0x0087` | `RenameCharacterDecoder` | 仅证明 decoder 已注册 | [0x0087](game/client-to-server/0x0087.md) |
 | `0x01` | `0x0084` | `BackToVillageDecoder` | 仅证明 decoder 已注册 | [0x0084](game/client-to-server/0x0084.md) |
 | `0x01` | `0x0086` | `MailboxActionDecoder` | 仅证明 decoder 已注册 | [0x0086](game/client-to-server/0x0086.md) |
 | `0x01` | `0x008F` | `TaggedIdReportMessageDecoder` | 仅证明 decoder 已注册 | [0x008F](game/client-to-server/0x008F.md) |
@@ -1550,6 +1555,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x01E5` | `AccountStrikerSkillInfoDecoder` | 仅证明 decoder 已注册 | [0x01E5](game/client-to-server/0x01E5.md) |
 | `0x01` | `0x01E8` | `AccountStrikerSelectDecoder` | 仅证明 decoder 已注册 | [0x01E8](game/client-to-server/0x01E8.md) |
 | `0x01` | `0x01C0` | `SaveCharacterOptionDecoder` | 仅证明 decoder 已注册 | [0x01C0](game/client-to-server/0x01C0.md) |
+| `0x01` | `0x01FE` | `ActivateCharacterRenameCardDecoder` | 仅证明 decoder 已注册 | [0x01FE](game/client-to-server/0x01FE.md) |
 | `0x01` | `0x01C8` | `ResetRandomOptionDecoder` | 仅证明 decoder 已注册 | [0x01C8](game/client-to-server/0x01C8.md) |
 | `0x01` | `0x01CA` | `TournamentStatusDecoder` | 仅证明 decoder 已注册 | [0x01CA](game/client-to-server/0x01CA.md) |
 | `0x01` | `0x01CB` | `TournamentSelectionDecoder` | 仅证明 decoder 已注册 | [0x01CB](game/client-to-server/0x01CB.md) |
@@ -1693,6 +1699,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0078` | `BlacklistListResponse`、`BlacklistListStateMessage` | 仅证明 encoder 可产生该 identity | [0x0078](game/client-to-server/0x0078.md) |
 | `0x01` CMD | `0x0084` | `BackToVillageResponse` | 仅证明 encoder 可产生该 identity | [0x0084](game/client-to-server/0x0084.md) |
 | `0x01` CMD | `0x0086` | `MailboxActionResponse` | 仅证明 encoder 可产生该 identity | [0x0086](game/client-to-server/0x0086.md) |
+| `0x01` CMD | `0x0087` | `RenameCharacterResponse` | 仅证明 encoder 可产生该 identity | [0x0087](game/client-to-server/0x0087.md) |
 | `0x01` CMD | `0x008F` | `TutorialFlagAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x008F](game/client-to-server/0x008F.md) |
 | `0x01` CMD | `0x00A0` | `OpeningRewardPopup`、`PackageOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x00A0](game/client-to-server/0x00A0.md) |
 | `0x01` CMD | `0x00C9` | `ItemSocketResponse` | 仅证明 encoder 可产生该 identity | [0x00C9](game/client-to-server/0x00C9.md) |
@@ -1733,6 +1740,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x01CB` | `TournamentSelectionResponse` | 仅证明 encoder 可产生该 identity | [0x01CB](game/client-to-server/0x01CB.md) |
 | `0x01` CMD | `0x01E4` | `TutorialLevelUpResponse` | 仅证明 encoder 可产生该 identity | [0x01E4](game/client-to-server/0x01E4.md) |
 | `0x01` CMD | `0x01F7` | `CareerChangeReply` | 仅证明 encoder 可产生该 identity | [0x01F7](game/client-to-server/0x01F7.md) |
+| `0x01` CMD | `0x01FE` | `ActivateCharacterRenameCardResponse` | 仅证明 encoder 可产生该 identity | [0x01FE](game/client-to-server/0x01FE.md) |
 | `0x01` CMD | `0x0204` | `QuestClearCouponResponse` | 仅证明 encoder 可产生该 identity | [0x0204](game/client-to-server/0x0204.md) |
 | `0x01` CMD | `0x0207` | `AvatarPackageOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x0207](game/client-to-server/0x0207.md) |
 | `0x01` CMD | `0x0211` | `EntranceSummonResponse` | 仅证明 encoder 可产生该 identity | [0x0211](game/client-to-server/0x0211.md) |

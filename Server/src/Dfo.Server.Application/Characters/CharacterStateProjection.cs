@@ -61,7 +61,7 @@ internal static class CharacterStateProjection
                 0,
                 summary.Appearances ?? throw new InvalidDataException(
                     "The account roster this frame is drawn from did not work out appearances."),
-                summary.CloneTitleItemId) { Display = summary.Display });
+                summary.CloneTitleItemId) { Display = summary.Display, RenameSource = summary.RenameSource });
         }
         return new CharacterRosterEntryState(
             // +5/+6 stay zero on both roster paths: the reference writes zero here and A21 is not

@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Content;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Application.Characters;
 
 namespace Dfo.Server.Application.Inventory;
 
@@ -48,7 +49,9 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                         throw Refuse(CeraShopRejection.PurchaseRestricted, "A restricted product may occur only once in a cart.");
                     restrictions.Add(restriction);
                 }
-                if (product.IsService)
+                var characterRename = product is { ProductId: CharacterRenameDomainService.MallProduct,
+                    ItemId: CharacterRenameDomainService.MallCard, Category: "[premium]", IsService: true, Count: 1 };
+                if (product.IsService && !characterRename)
                 {
                     if (!entry.AvatarChoices.IsEmpty || !entry.Selections.IsEmpty
                         || entry.Attribute is not (0 or 255) || entry.Variant is not (0 or 255))
@@ -94,6 +97,9 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                 var choices = new Choices(entry);
                 var root = await content.GetItemAsync(product.ItemId, cancellationToken).ConfigureAwait(false)
                     ?? throw Refuse(CeraShopRejection.UnsupportedProduct, $"Missing item {product.ItemId}.");
+                // Hold the purchased right as a card until the character confirms a new name.
+                if (characterRename && root.Kind == CeraShopItemKind.Service)
+                    root = root with { Kind = CeraShopItemKind.Stackable };
                 if (root.Kind != CeraShopItemKind.Package && (!entry.AvatarChoices.IsEmpty || !entry.Selections.IsEmpty))
                     throw Refuse(CeraShopRejection.InvalidChoice, "Options lists require a package declaration.");
                 await ExpandAsync(root, product.Count, Expiration(price.Period, now), entry.Attribute,

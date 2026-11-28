@@ -27,7 +27,7 @@ internal static class AccountCharacterRosterPayloadCodec
         roster.SlotLimit, roster.SlotLimit, 0, 0, 0, 0,
         roster.Characters.Select(x => new CharacterRosterMemberState(x.CharacterId, x.SlotIndex, x.Name,
             x.Job, x.GrowType, x.Level, 0, 0, 0, x.Appearances ?? throw new InvalidDataException("Roster appearance is unavailable."),
-            x.CloneTitleItemId) { Display = x.Display }).ToArray()));
+            x.CloneTitleItemId) { Display = x.Display, RenameSource = x.RenameSource }).ToArray()));
 
     public static byte[] EncodeRosterState(CharacterRosterEntryState roster)
     {
@@ -46,8 +46,8 @@ internal static class AccountCharacterRosterPayloadCodec
         {
             WriteUInt16(body, character.SlotIndex);
             WriteBytesWithLength(body, character.Name);
-            body.Add(0x00);
-            body.Add(0x00);
+            body.Add(character.RenameSource != CharacterRenameSource.None ? (byte)1 : (byte)0);
+            body.Add(character.RenameSource == CharacterRenameSource.MallCard ? (byte)1 : (byte)0);
             body.Add(character.Job);
             body.Add(character.GrowType);
             body.Add(character.Level);

@@ -11,7 +11,8 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class CharacterRosterDomainService(
     ICharacterRepository characterRepository,
     ICharacterCreationRuleService creationRules,
-    Dfo.Server.Abstractions.Initialization.IInitializationDomainService initialization)
+    Dfo.Server.Abstractions.Initialization.IInitializationDomainService initialization,
+    ICharacterRenameDomainService rename)
     : ICharacterRosterDomainService
 {
     public async ValueTask<AccountCharacterRoster> GetAccountRosterAsync(
@@ -37,8 +38,14 @@ internal sealed class CharacterRosterDomainService(
         var characters = await characterRepository.ListByAccountWithAppearanceAsync(
             accountId,
             cancellationToken).ConfigureAwait(false);
+        var drawn = new List<CharacterSummary>(characters.Count);
+        foreach (var character in characters)
+        {
+            var source = await rename.SourceAsync(accountId, character, cancellationToken).ConfigureAwait(false);
+            drawn.Add(character with { RenameSource = source });
+        }
         return new AccountCharacterRoster(
-            accountId, creationRules.AccountSlotLimit, characters);
+            accountId, creationRules.AccountSlotLimit, drawn);
     }
 
     public async ValueTask<ActiveCharacterState> LoadForSelectionAsync(
@@ -96,8 +103,7 @@ internal sealed class CharacterRosterDomainService(
             return ToNameStatus(shape);
         }
 
-        return await characterRepository.NameExistsAsync(rawName, cancellationToken)
-            .ConfigureAwait(false)
+        return await NameIsUnavailableAsync(rawName, cancellationToken).ConfigureAwait(false)
             ? CharacterNameStatus.AlreadyTaken
             : CharacterNameStatus.Available;
     }
@@ -126,7 +132,7 @@ internal sealed class CharacterRosterDomainService(
             return new CharacterCreationResult(CharacterCreationStatus.NoFreeSlot, null);
         }
 
-        if (await repository.NameExistsAsync(rawName, cancellationToken).ConfigureAwait(false))
+        if (await NameIsUnavailableAsync(rawName, cancellationToken).ConfigureAwait(false))
         {
             return new CharacterCreationResult(CharacterCreationStatus.NameTaken, null);
         }
@@ -203,6 +209,10 @@ internal sealed class CharacterRosterDomainService(
                 CharacterDeletionStatus.Deleted, target.CharacterId, target.SlotIndex)
             : new CharacterDeletionResult(CharacterDeletionStatus.SlotEmpty, null);
     }
+
+    private async ValueTask<bool> NameIsUnavailableAsync(byte[] name, CancellationToken ct) =>
+        await characterRepository.NameExistsAsync(name, ct).ConfigureAwait(false)
+        || await rename.IsNameReservedAsync(name, ct).ConfigureAwait(false);
 
     private static CharacterNameStatus ToNameStatus(CharacterNameShape shape) => shape switch
     {

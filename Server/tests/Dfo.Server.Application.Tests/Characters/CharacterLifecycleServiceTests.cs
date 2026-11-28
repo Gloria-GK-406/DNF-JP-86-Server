@@ -30,6 +30,7 @@ public sealed class CharacterLifecycleServiceTests
         var repository = new FakeRepository(existing);
         var services = new ServiceCollection();
         services.AddSingleton<ICharacterRepository>(repository);
+        services.AddSingleton(Dfo.Server.Testing.TestRequired.Absent<ICharacterRenameDomainService>());
         services.AddSingleton<IInitializationDomainService>(new CreationInitialization(repository));
         services.AddSingleton(stats);
         services.AddSingleton<IInitialSkillDefinitionSource>(new FakeInitialSkillSource());

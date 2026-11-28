@@ -16,6 +16,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
 using Dfo.Server.Application.Creatures;
+using Dfo.Server.Application.Characters;
 
 namespace Dfo.Server.Application.Inventory;
 
@@ -27,7 +28,7 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
     ICeraShopPurchaseRestrictionDomainService restrictions, IApplyEffectsDomainService effects,
     ICreatureDomainService creatureDomains, IInventoryExpansionDomainService expansion,
     IInventoryCapacityRuleService capacityRules, ICharacterNameTagDomainService nameTags,
-    IGuildRedPacketPurchasePolicy redPackets) : ICeraShopDomainService
+    IGuildRedPacketPurchasePolicy redPackets, ICharacterRenameDomainService renames) : ICeraShopDomainService
 {
     public async ValueTask<CeraShopPurchaseResult> PurchaseAsync(SelectedSessionIdentity session, CeraShopPurchaseInput input,
         DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken cancellationToken)
@@ -46,6 +47,11 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         var quoted = await rules.QuoteAsync(input, progress.Level, now, cancellationToken).ConfigureAwait(false);
         if (quoted.Quote is not { } quote)
             return CeraShopPurchaseResult.Refused(quoted.Rejection, quoted.Detail);
+        var renameCards = quote.Grants.Where(grant => grant.Item.ItemId == CharacterRenameDomainService.MallCard)
+            .Select(grant => grant.Count).ToArray();
+        if (renameCards.Length > 0 && (renameCards is not [1]
+            || !await renames.CanPurchaseMallCardAsync(session, progress.Level, now, cancellationToken).ConfigureAwait(false)))
+            return CeraShopPurchaseResult.Refused(CeraShopRejection.PurchaseRestricted, "Character rename card is unavailable.");
         quote = redPackets.Prepare(quote, now);
         IReadOnlyList<DomainEffect> restrictionEffects = [];
         if (!quote.Restrictions.IsEmpty)

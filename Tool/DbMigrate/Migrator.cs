@@ -68,6 +68,7 @@ public static class Migrator
             [50] = connection => CharacterDatabaseSchema.DeclareNpcFavor(connection),
             [51] = AddCareerChangeState,
             [52] = AddGuildVolunteers,
+            [53] = connection => CharacterDatabaseSchema.DeclareCharacterRenames(connection),
         };
 
     private static void AddGuildVolunteers(SqliteConnection connection)

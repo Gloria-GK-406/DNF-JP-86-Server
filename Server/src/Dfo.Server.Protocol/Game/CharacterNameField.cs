@@ -19,7 +19,7 @@ internal static class CharacterNameField
     public const int LengthPrefixSize = sizeof(int);
 
     /// <summary>Reads the name starting at <paramref name="offset"/>, or fails cleanly.</summary>
-    public static bool TryRead(ReadOnlySpan<byte> body, int offset, out byte[] name)
+    public static bool TryRead(ReadOnlySpan<byte> body, int offset, out byte[] name, bool allowEmpty = false)
     {
         name = [];
         if (offset < 0 || body.Length < offset + LengthPrefixSize)
@@ -28,7 +28,7 @@ internal static class CharacterNameField
         }
 
         var declaredLength = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
-        if (declaredLength <= 0)
+        if (declaredLength < 0 || declaredLength == 0 && !allowEmpty)
         {
             return false;
         }
