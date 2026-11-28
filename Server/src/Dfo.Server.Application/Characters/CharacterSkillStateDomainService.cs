@@ -11,7 +11,7 @@ internal sealed class CharacterSkillStateDomainService(
     ICharacterSkillRuleService rules, IDomainTransactionAccessor transactions, ICharacterSkillBuildTable builds,
     IPremiumServiceDomainService premiums, IPremiumServiceRuleService premiumRules,
     ICharacterPvpSkillStateTable duelBuilds,
-    IExpertJobQueryDomainService expertJobs)
+    IExpertJobQueryDomainService expertJobs, ICharacterEntryPreparationRuleService entrySkills)
     : ICharacterSkillStateDomainService
 {
     public async ValueTask<CharacterSkillBuilds> BuildsAsync(CharacterId id, CancellationToken ct,
@@ -63,6 +63,23 @@ internal sealed class CharacterSkillStateDomainService(
         var current = await builds.ReadAsync(id, ct);
         // Include allocated locked pages so unlocking cannot resurrect pre-reset learning.
         await ResetPagesAsync(id, current.Builds.Select(build => build.Id.Value).ToHashSet(), ct);
+    }
+
+    internal async ValueTask ResetAfterCareerChangeAsync(CharacterId id, CharacterCareer career, byte level,
+        CancellationToken ct)
+    {
+        await ResetAllAsync(id, ct).ConfigureAwait(false);
+        if (await duelBuilds.FindAsync(id, ct).ConfigureAwait(false) is not { SkillsInitialized: not 0 }) return;
+        var replacement = await entrySkills.InitialDuelSkillPagesAsync(career.Job, career.PackedGrowType, level, ct)
+            .ConfigureAwait(false);
+        var previous = await skills.ReadEntryAsync(id, ct, SkillGroup.Duel).ConfigureAwait(false);
+        foreach (var skill in previous)
+            if (await skills.RemoveAsync(id, skill.PageIndex, skill.Slot, ct, SkillGroup.Duel).ConfigureAwait(false) != 1)
+                throw new InvalidOperationException("Duel skill row changed during career reset.");
+        foreach (var page in replacement)
+            foreach (var skill in page.Skills)
+                await skills.InsertAsync(id, page.PageIndex, skill.Slot, checked((int)skill.SkillId), skill.Level, ct,
+                    SkillGroup.Duel, [.. skill.ExtraValues]).ConfigureAwait(false);
     }
 
     private async ValueTask ResetPagesAsync(CharacterId id, IReadOnlySet<int> pages, CancellationToken ct)

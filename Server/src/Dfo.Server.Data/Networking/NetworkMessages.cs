@@ -360,6 +360,8 @@ public enum ClientMessageType
     // Consuming one item off a pile. See Game/UseStackable.
     GameDailyReviveCoin = 0x0001_00CF,
     GameUseStackable = 0x0001_002C,
+    GameCareerChangeBook = 0x0001_01F7,
+    GamePaidCareerChange = 0x0001_0310,
     GameRenameCreature = 0x0001_0064,
     GameHatchCreature = 0x0001_0066,
     GameCreatureResponseReport = 0x0001_0065,
@@ -519,6 +521,7 @@ public enum ServerMessageType
     GameAvatarPackageOpening = 0x0001_0207,
     GameGenCeraTicket = 0x0001_0041,
     GameServerNotice = 0x0000_01F7,
+    GameCharacterManageInfo = 0x0000_0466,
     GameServerBroadcast = 0x0000_0056,
     GameCeraShopPurchase = 0x0001_0040,
     GameBuyItem = 0x0001_0015,
@@ -775,6 +778,8 @@ public enum ServerMessageType
     // Whether the item was consumed. See Game/UseStackable.
     GameDailyReviveCoin = 0x0001_00CF,
     GameUseStackable = 0x0001_002C,
+    GameCareerChangeBook = 0x0001_01F7,
+    GamePaidCareerChange = 0x0001_0310,
     GameRenameCreature = 0x0001_0064,
     GameHatchCreature = 0x0001_0066,
     GameDisjointMachineUse = 0x0001_00EB,

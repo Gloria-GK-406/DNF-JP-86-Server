@@ -30,7 +30,8 @@ internal static class CharacterIdList
 }
 
 /// <summary>The <c>characters</c> table.</summary>
-internal sealed class SqliteCharacterTable(SqliteDatabase database) : ICharacterTable, ICharacterTutorialRepository
+internal sealed class SqliteCharacterTable(SqliteDatabase database)
+    : ICharacterTable, ICharacterTutorialRepository, ICharacterCareerChangeTable
 {
     /// <summary>
     /// A character's name, however it was stored.
@@ -93,7 +94,8 @@ internal sealed class SqliteCharacterTable(SqliteDatabase database) : ICharacter
         database.ReadFirstAsync(
             $"""
             SELECT character_id, slot_index, {Name}, job, grow_type, level, created_at,
-                   town_id, area_id, pos_x, pos_y, direction, tutorial_completed, last_inn_town_id
+                   town_id, area_id, pos_x, pos_y, direction, tutorial_completed, last_inn_town_id,
+                   paid_career_changes, MAX(level,highest_level)
             FROM characters
             WHERE account_id = @aid AND slot_index = @slot AND delete_flag = 0
             LIMIT 1;
@@ -113,6 +115,7 @@ internal sealed class SqliteCharacterTable(SqliteDatabase database) : ICharacter
             {
                 TutorialCompleted = reader.GetInt32(12) != 0,
                 LastInnTownId = checked((byte)reader.GetInt32(13)),
+                CareerChange = new(reader.GetInt32(14), reader.GetInt32(15)),
                 Position = new CharacterPositionState(
                     checked((byte)reader.GetInt32(7)), checked((byte)reader.GetInt32(8)),
                     checked((short)reader.GetInt32(9)), checked((short)reader.GetInt32(10)),
@@ -177,11 +180,12 @@ internal sealed class SqliteCharacterTable(SqliteDatabase database) : ICharacter
     public ValueTask<CharacterStandingRow?> FindStandingAsync(
         CharacterId characterId, CancellationToken cancellationToken) =>
         database.ReadFirstAsync(
-            "SELECT job,grow_type,level FROM characters "
+            "SELECT job,grow_type,level,paid_career_changes,MAX(level,highest_level) FROM characters "
             + "WHERE character_id=@cid AND delete_flag=0",
             parameters => parameters.AddWithValue("@cid", characterId.Value),
             reader => new CharacterStandingRow(
-                reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2)),
+                reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2))
+            { CareerChange = new(reader.GetInt32(3), reader.GetInt32(4)) },
             cancellationToken);
 
     /// <remarks>
@@ -264,10 +268,26 @@ internal sealed class SqliteCharacterTable(SqliteDatabase database) : ICharacter
             "UPDATE characters SET aura_skin_slot=1 WHERE character_id=@cid AND delete_flag=0",
             parameters => parameters.AddWithValue("@cid", characterId.Value), cancellationToken);
 
+    public ValueTask<int> SetCareerAsync(CharacterId character, int expectedGrowType, int growType,
+        int expectedPaidCount, bool paid, CancellationToken cancellationToken) =>
+        database.ExecuteAsync(
+            """
+            UPDATE characters SET grow_type=@grow,paid_career_changes=MIN(2147483647,paid_career_changes+@increment)
+            WHERE character_id=@id AND delete_flag=0 AND grow_type=@before AND paid_career_changes=@count
+            """,
+            parameters =>
+            {
+                parameters.AddWithValue("@id", character.Value);
+                parameters.AddWithValue("@grow", growType);
+                parameters.AddWithValue("@before", expectedGrowType);
+                parameters.AddWithValue("@count", expectedPaidCount);
+                parameters.AddWithValue("@increment", paid ? 1 : 0);
+            }, cancellationToken);
+
     public ValueTask<int> SetProgressAsync(
         CharacterId characterId, int level, long experience, CancellationToken cancellationToken) =>
         database.ExecuteAsync(
-            "UPDATE characters SET level=@level,exp=@exp WHERE character_id=@cid",
+            "UPDATE characters SET level=@level,exp=@exp,highest_level=MAX(highest_level,level,@level) WHERE character_id=@cid",
             parameters =>
             {
                 parameters.AddWithValue("@cid", characterId.Value);

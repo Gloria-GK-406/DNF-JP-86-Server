@@ -66,7 +66,32 @@ public static class Migrator
             [48] = connection => CharacterDatabaseSchema.DeclareConsumableCooldowns(connection),
             [49] = connection => CharacterDatabaseSchema.DeclareTimedItemEffects(connection),
             [50] = connection => CharacterDatabaseSchema.DeclareNpcFavor(connection),
+            [51] = AddCareerChangeState,
         };
+
+    private static void AddCareerChangeState(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        if (!Shape.HasColumn(connection, transaction, "characters", "paid_career_changes"))
+        {
+            command.CommandText = """
+                ALTER TABLE characters ADD COLUMN paid_career_changes INTEGER NOT NULL DEFAULT 0
+                    CHECK(paid_career_changes BETWEEN 0 AND 2147483647);
+                """;
+            command.ExecuteNonQuery();
+        }
+        if (!Shape.HasColumn(connection, transaction, "characters", "highest_level"))
+        {
+            command.CommandText = """
+                ALTER TABLE characters ADD COLUMN highest_level INTEGER NOT NULL DEFAULT 1 CHECK(highest_level >= 1);
+                UPDATE characters SET highest_level=MAX(1,level);
+                """;
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
 
     private static void AddGuildMedalAura(SqliteConnection connection)
     {

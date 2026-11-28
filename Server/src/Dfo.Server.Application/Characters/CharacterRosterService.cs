@@ -175,6 +175,7 @@ internal sealed class CharacterRosterService(
         {
             TutorialCompleted = row.TutorialCompleted,
             LastInnTownId = row.LastInnTownId,
+            CareerChange = row.CareerChange,
         };
     }
 

@@ -190,7 +190,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         return false;
     }
 
-    private static bool MatchesGrowType(QuestDefinition quest, byte characterGrowType)
+    internal static bool MatchesGrowType(QuestDefinition quest, byte characterGrowType)
     {
         if (quest.GrowTypeRequirement is not { } requiredGrowType)
             return true;

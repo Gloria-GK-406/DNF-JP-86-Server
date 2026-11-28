@@ -162,8 +162,8 @@ internal sealed class ItemUseRuleService(
             return rule with { Jobs = new ItemJobRestriction(IsExactAll: false, jobs) };
         }
 
-        // Random fatigue recovery requires town presence. The assault exclusion grants no place.
-        if (rule is { Action: "[random recovery fatigue]", Places.UnrecognizedTokens.Count: > 0 }
+        // These town actions declare an assault exclusion, which grants no place.
+        if (rule is { Action: "[random recovery fatigue]" or "[class change]", Places.UnrecognizedTokens.Count: > 0 }
             && rule.Places.UnrecognizedTokens.All(token => token.Equals("[dont use assult]", StringComparison.OrdinalIgnoreCase)))
         {
             var places = rule.Places.Places.Where(place => place != ItemUsePlace.Unrecognized).ToArray();

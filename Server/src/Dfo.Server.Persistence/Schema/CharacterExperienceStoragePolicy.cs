@@ -28,7 +28,8 @@ internal sealed class CharacterExperienceStoragePolicy(SqliteDatabase database) 
             DROP TRIGGER IF EXISTS character_level_update_projection;
             UPDATE characters SET exp=CAST(MIN({maximum},MAX(0,exp)) AS INTEGER)
             WHERE exp<0 OR exp>{maximum} OR typeof(exp)<>'integer';
-            UPDATE characters SET level=({level}) WHERE level<>({level});
+            UPDATE characters SET level=({level}),highest_level=MAX(highest_level,level,({level}))
+            WHERE level<>({level}) OR highest_level<level;
             CREATE TRIGGER character_exp_insert_guard BEFORE INSERT ON characters
             WHEN typeof(NEW.exp)<>'integer' OR NEW.exp<0 OR NEW.exp>{maximum}
             BEGIN SELECT RAISE(ABORT,'Character experience outside playable range'); END;
@@ -36,11 +37,17 @@ internal sealed class CharacterExperienceStoragePolicy(SqliteDatabase database) 
             WHEN typeof(NEW.exp)<>'integer' OR NEW.exp<0 OR NEW.exp>{maximum}
             BEGIN SELECT RAISE(ABORT,'Character experience outside playable range'); END;
             CREATE TRIGGER character_level_insert_projection AFTER INSERT ON characters
-            WHEN NEW.level<>({newLevel})
-            BEGIN UPDATE characters SET level=({level}) WHERE character_id=NEW.character_id; END;
+            WHEN NEW.level<>({newLevel}) OR NEW.highest_level<({newLevel})
+            BEGIN
+                UPDATE characters SET level=({level}),highest_level=MAX(highest_level,({level}))
+                WHERE character_id=NEW.character_id;
+            END;
             CREATE TRIGGER character_level_update_projection AFTER UPDATE OF exp,level ON characters
-            WHEN NEW.level<>({newLevel})
-            BEGIN UPDATE characters SET level=({level}) WHERE character_id=NEW.character_id; END;
+            WHEN NEW.level<>({newLevel}) OR NEW.highest_level<({newLevel})
+            BEGIN
+                UPDATE characters SET level=({level}),highest_level=MAX(highest_level,({level}))
+                WHERE character_id=NEW.character_id;
+            END;
             """;
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         transaction.Commit();
