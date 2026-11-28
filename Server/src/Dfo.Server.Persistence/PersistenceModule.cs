@@ -119,6 +119,7 @@ public sealed class PersistenceModule : IServerModule
             provider => new SqliteCharacterTable(provider.GetRequiredService<SqliteDatabase>()));
         services.TryAddSingleton<ICharacterTutorialRepository>(provider => (ICharacterTutorialRepository)provider.GetRequiredService<ICharacterTable>());
         services.TryAddSingleton<ICharacterSkillBuildTable, SqliteCharacterSkillBuildTable>();
+        services.TryAddSingleton<ICharacterNpcFavorTable, SqliteCharacterNpcFavorTable>();
         services.TryAddSingleton<ICharacterSkillTable>(
             provider => new SqliteCharacterSkillTable(
                 provider.GetRequiredService<SqliteDatabase>()));

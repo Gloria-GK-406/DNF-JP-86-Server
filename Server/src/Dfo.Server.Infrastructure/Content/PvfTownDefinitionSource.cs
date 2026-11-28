@@ -334,7 +334,7 @@ internal sealed class PvfTownDefinitionSource : ITownDefinitionSource, Dfo.Serve
                     || row[index + 2].Kind != PvfTokenKind.Int32 || row[index + 3].Kind != PvfTokenKind.Int32
                     || row[index + 4].Kind != PvfTokenKind.Int32)
                     return null;
-                positions.Add(new(row[index + 2].Value, row[index + 3].Value));
+                positions.Add(new(row[index + 2].Value, row[index + 3].Value) { NpcId = row[index].Value });
             }
         }
         return positions;

@@ -49,7 +49,10 @@ public readonly record struct TownTransitArea(MapRectangle Bounds, int LinkedTow
     public bool IsLocal => LinkedTownId == Unlinked && LinkedAreaId == Unlinked;
 }
 
-public readonly record struct TownNpcPosition(int X, int Y);
+public readonly record struct TownNpcPosition(int X, int Y)
+{
+    public int NpcId { get; init; }
+}
 
 /// <summary>
 /// The parts of a map's geometry that entry needs: where a character can be moved from,

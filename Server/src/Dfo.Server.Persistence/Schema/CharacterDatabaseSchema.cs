@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 50;
+    public const int Version = 51;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -168,6 +168,7 @@ internal static class CharacterDatabaseSchema
         Apply(connection, transaction, Tables);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
+        DeclareNpcFavor(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
         DeclareGuilds(connection, transaction);
         DeclareGuildDonationHistory(connection, transaction);
@@ -219,6 +220,23 @@ internal static class CharacterDatabaseSchema
                 item_id INTEGER NOT NULL CHECK (item_id > 0),
                 expires_at_utc_ticks INTEGER NOT NULL CHECK (expires_at_utc_ticks > 0),
                 PRIMARY KEY (character_id, item_id)
+            );
+            """,
+        ]);
+    }
+
+    internal static void DeclareNpcFavor(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS character_npc_favor (
+                character_id INTEGER NOT NULL REFERENCES characters(character_id) ON DELETE CASCADE,
+                npc_id INTEGER NOT NULL CHECK (npc_id > 0),
+                points INTEGER NOT NULL CHECK (points BETWEEN 0 AND 2147483647),
+                gifts_used INTEGER NOT NULL CHECK (gifts_used BETWEEN 1 AND 255),
+                period_start_utc_ticks INTEGER NOT NULL CHECK (period_start_utc_ticks > 0),
+                PRIMARY KEY (character_id, npc_id)
             );
             """,
         ]);

@@ -6,6 +6,10 @@
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
+## 2026-11-28 NPC 晶体赠礼（#420，待 A21 实机验证）
+
+[CMD 0x032A](game/client-to-server/0x032A.md) 已接入赠礼请求与回执。A21 原生成功回执读取点数和日限计数。当前实现按 PVF 受理晶体赠礼，同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。[NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 已追到内外层计数，推送时机与重登的客户端展示待实机取证。 [测试步骤](../Document/tasks/a21-issue-420/user-test.md)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。

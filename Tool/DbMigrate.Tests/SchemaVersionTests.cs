@@ -6,6 +6,29 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_fifty_adds_empty_npc_favor_storage_and_keeps_characters()
+    {
+        var path = Unversioned.NewPath("npc-favor-v50");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE character_npc_favor;
+                PRAGMA user_version=50;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',20);
+                """);
+            var migrated = Migrator.Migrate(path, backup: false);
+            Assert.Equal((50L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(20, Scalar(path, "SELECT level FROM characters WHERE character_id=71"));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM character_npc_favor"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_forty_nine_adds_timed_effects_and_preserves_legacy_effect_magnitudes()
     {
         var path = Unversioned.NewPath("timed-item-effects-v49");

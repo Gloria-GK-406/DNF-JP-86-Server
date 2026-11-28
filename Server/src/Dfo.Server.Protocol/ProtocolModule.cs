@@ -93,6 +93,7 @@ using Dfo.Server.Protocol.Game.AvatarPackageOpening;
 using Dfo.Server.Protocol.Game.GenCeraTicket;
 using Dfo.Server.Protocol.Game.SellItem;
 using Dfo.Server.Protocol.Game.RepairItem;
+using Dfo.Server.Protocol.Game.NpcFavor;
 using Dfo.Server.Protocol.Game.DisjointItem;
 using Dfo.Server.Protocol.Game.ReinforceItem;
 using Dfo.Server.Protocol.Game.EnchantByBead;
@@ -248,6 +249,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddShopPurchaseCountSlice();
         services.AddSellItemSlice();
         services.AddRepairItemSlice();
+        services.AddNpcFavorGiftSlice();
         services.AddDisjointItemSlice();
         services.AddExpertJobGiveUpSlice();
         services.AddExpertJobProductionSlice();
