@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Data.Chat;
 using Dfo.Server.Data.Networking;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
@@ -22,8 +23,9 @@ public sealed record SendChatRequest(
     public ClientMessageType MessageType => ClientMessageType.GameSendChat;
 }
 
-/// <summary>CMD <c>0x01A9</c>: a chat line carrying an item link. Not supported; its body is not read.</summary>
-public sealed record ItemLinkChatRequest(GameMessageMetadata Metadata) : IClientNetworkMessage
+/// <summary>CMD <c>0x01A9</c>: a chat line and the lookup keys from its preview records.</summary>
+public sealed record ItemLinkChatRequest(GameMessageMetadata Metadata, SendChatRequest? Chat,
+    IReadOnlyList<ChatItemLinkKey> Links) : IClientNetworkMessage
 {
     public ClientMessageType MessageType => ClientMessageType.GameItemLinkChat;
 }
@@ -88,4 +90,19 @@ public sealed record MegaphoneMessage(byte Mode, byte ServerId, byte ChannelId, 
     public const int TextLimit = 511;
 
     public ServerMessageType MessageType => ServerMessageType.GameMegaphoneMessage;
+}
+
+public sealed record ItemLinkChatLine(ChatLineMessage Line, IReadOnlyList<ChatItemDisplay> Items) : IGameNotiMessage
+{
+    public ServerMessageType MessageType => ServerMessageType.GameItemLinkChatLine;
+}
+
+public sealed record NamedItemLinkChatLine(WhisperMessage Line, IReadOnlyList<ChatItemDisplay> Items) : IGameNotiMessage
+{
+    public ServerMessageType MessageType => ServerMessageType.GameNamedItemLinkChatLine;
+}
+
+public sealed record ItemLinkMegaphone(MegaphoneMessage Line, IReadOnlyList<ChatItemDisplay> Items) : IGameNotiMessage
+{
+    public ServerMessageType MessageType => ServerMessageType.GameItemLinkMegaphone;
 }

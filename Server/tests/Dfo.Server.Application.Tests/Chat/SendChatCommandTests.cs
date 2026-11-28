@@ -267,7 +267,7 @@ public sealed partial class SendChatCommandTests
     }
 
     [Fact]
-    public async Task Item_link_line_is_refused_under_its_own_type_without_delivery()
+    public async Task Malformed_item_link_line_is_refused_under_its_own_type_without_delivery()
     {
         using var w = new ChatWorld();
         var b = w.Add(2, FirstChannel, SpeakerArea);
@@ -361,9 +361,9 @@ public sealed partial class SendChatCommandTests
         private readonly Dictionary<CharacterId, NetworkConnectionContext> connections = [];
         private ushort sequence;
 
-        public ChatWorld()
+        public ChatWorld(Action<IServiceCollection>? configure = null)
         {
-            Fixture = new ShopFixture();
+            Fixture = new ShopFixture(configure);
             connections[Fixture.Session.CharacterId] = Fixture.Connection;
         }
 

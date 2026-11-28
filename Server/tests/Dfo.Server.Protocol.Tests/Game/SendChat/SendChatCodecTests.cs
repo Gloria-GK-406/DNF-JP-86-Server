@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Chat;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.SendChat;
@@ -61,9 +62,56 @@ public sealed class SendChatCodecTests
     public void Truncated_or_out_of_range_frames_are_refused_by_the_decoder(string hex) =>
         Assert.Throws<InvalidDataException>(() => new SendChatDecoder().Decode(Metadata, Convert.FromHexString(hex)));
 
+    [Theory]
+    [InlineData("FFFFFFFF")]
+    [InlineData("03000000000000010000006100")]
+    [InlineData("03000000000000010000006101")]
+    [InlineData("03000000000000010000006104")]
+    public void Malformed_item_link_body_decodes_to_a_chat_refusal_input(string body)
+    {
+        var request = DecodeLink(body);
+        Assert.Null(request.Chat);
+        Assert.Empty(request.Links);
+    }
+
     [Fact]
-    public void Item_link_request_is_decoded_without_reading_its_body() =>
-        Assert.IsType<ItemLinkChatRequest>(new ItemLinkChatDecoder().Decode(Metadata, Convert.FromHexString("FFFFFFFF")));
+    public void Item_link_reads_only_template_and_seed_after_the_whisper_fields()
+    {
+        // ServerS4A21 02906e6 fixture prefix, followed by the rest of the fixed preview record.
+        const string capture = "01060000000000190000007F7F5B5BBBC6BDF0C3CE5DC5E5C2B3CBB9B5C4C8D9D3FE5D7F"
+            + "060000007465737436350101FF00FFFF8C75FA05FEC99A3B0000000000000000C9F499";
+        var request = DecodeLink(capture.PadRight(188 * 2, '0'));
+        Assert.NotNull(request.Chat);
+        Assert.Equal("test65"u8.ToArray(), request.Chat.TargetName);
+        Assert.Equal((byte)1, request.Chat.TargetServerGroup);
+        Assert.Equal(new ChatItemLinkKey(0x05FA758C, 999999998), Assert.Single(request.Links));
+        Assert.Null(DecodeLink(capture.PadRight(189 * 2, '0')).Chat);
+    }
+
+    [Fact]
+    public void Item_link_preview_is_built_from_public_fields_and_preserves_record_order()
+    {
+        ChatItemDisplay item = new(new(123, 456), "現物", 17, 38, true, 101, 2, 3, 34);
+        ChatItemDisplay[] items = [item, item with { Key = new(789, 123) }];
+        var text = ItemLinkChatPayload.ProjectText("\u007fa\u007f[fake]\u007fb\u007f[also fake]\u007fc"u8, items, 255);
+        Assert.Equal("\u007fa\u007f[現物]\u007fb\u007f[現物]\u007fc"u8.ToArray(), text);
+        var body = ItemLinkChatPayload.Append([3], items);
+        Assert.Equal(new byte[] { 3, 2 }, body[..2]);
+        Assert.Equal(282, body.Length);
+        Assert.Equal(Convert.FromHexString("000000007B000000C801000011022600010000006500000003002200"),
+            body.AsSpan(2, 28).ToArray());
+        Assert.All(body.AsSpan(30, 112).ToArray(), value => Assert.Equal(0, value));
+        Assert.Equal(items.Select(value => value.Key), ParseKeys(body.AsSpan(1)));
+    }
+
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("\u007fx\u007f[")]
+    [InlineData("\u007f\u007f[link]\u007f\u007f[extra]\u007f")]
+    [InlineData("\u007f\u001e\u007f[link]\u007f")]
+    public void Item_link_refuses_missing_or_extra_markers(string text) =>
+        Assert.Null(ItemLinkChatPayload.ProjectText(System.Text.Encoding.UTF8.GetBytes(text),
+            [new(new(1, 1), "item", 0, 0, false, 0, 0, 0, 0)], 255));
 
     [Fact]
     public void Chat_line_is_mode_sender_zero_group_and_text()
@@ -155,4 +203,13 @@ public sealed class SendChatCodecTests
 
     private static SendChatRequest Decode(string hex) =>
         Assert.IsType<SendChatRequest>(new SendChatDecoder().Decode(Metadata, Convert.FromHexString(hex)));
+
+    private static ItemLinkChatRequest DecodeLink(string hex) =>
+        Assert.IsType<ItemLinkChatRequest>(new ItemLinkChatDecoder().Decode(Metadata with { Type = 0x01A9 }, Convert.FromHexString(hex)));
+
+    private static IReadOnlyList<ChatItemLinkKey> ParseKeys(ReadOnlySpan<byte> trailer)
+    {
+        Assert.True(ItemLinkChatPayload.TryReadKeys(trailer, out var keys));
+        return keys;
+    }
 }

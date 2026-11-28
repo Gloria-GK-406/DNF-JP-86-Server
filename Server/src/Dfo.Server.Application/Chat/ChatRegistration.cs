@@ -11,6 +11,7 @@ internal static class ChatRegistration
     {
         services.TryAddSingleton<IChatConversationDomainService, ChatConversationDomainService>();
         services.TryAddSingleton<IChatScopeDomainService, ChatScopeDomainService>();
+        services.TryAddSingleton<IChatItemLinkDomainService, ChatItemLinkDomainService>();
         return services;
     }
 }

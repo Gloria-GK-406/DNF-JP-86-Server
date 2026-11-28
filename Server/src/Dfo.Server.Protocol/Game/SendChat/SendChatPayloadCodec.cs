@@ -18,13 +18,16 @@ internal sealed class SendChatDecoder : IGameMessageDecoder
 
     private const int FixedLength = 1 + 2 + 4;
 
-    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body)
+    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
+        DecodeChat(metadata, body, out _);
+
+    internal static SendChatRequest DecodeChat(GameMessageMetadata metadata, ReadOnlySpan<byte> body, out int offset)
     {
         if (body.Length < FixedLength) throw new InvalidDataException("SEND_CHAT is shorter than its fixed fields.");
         var mode = body[0];
         var target = BinaryPrimitives.ReadUInt16LittleEndian(body[1..]);
         var aux = BinaryPrimitives.ReadUInt32LittleEndian(body[3..]);
-        var offset = FixedLength;
+        offset = FixedLength;
         var text = ReadDString(body, ref offset, DecodedTextLimit, "text");
         byte[]? name = null;
         byte? group = null;
@@ -32,7 +35,7 @@ internal sealed class SendChatDecoder : IGameMessageDecoder
         {
             name = ReadDString(body, ref offset, DecodedNameLimit, "target name");
             if (offset >= body.Length) throw new InvalidDataException("SEND_CHAT is missing the target server group.");
-            group = body[offset];
+            group = body[offset++];
         }
         // Bytes past the known fields are left unread rather than refused: the layout is from static
         // analysis only, and a trailing field this reading does not know is no reason to drop the player.
@@ -51,13 +54,6 @@ internal sealed class SendChatDecoder : IGameMessageDecoder
         offset += length;
         return value;
     }
-}
-
-internal sealed class ItemLinkChatDecoder : IGameMessageDecoder
-{
-    // Item-link lines are refused whatever they carry, so the body is never read.
-    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
-        new ItemLinkChatRequest(metadata);
 }
 
 internal sealed class SendChatRefusalEncoder : GameCmdMessageEncoder<SendChatRefusal>
@@ -103,7 +99,7 @@ internal sealed class WhisperEncoder : GameNotiMessageEncoder<WhisperMessage>
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(WhisperMessage message) =>
         OnePayload(message, EncodeBody(message));
 
-    internal static byte[] EncodeBody(WhisperMessage message)
+    internal static byte[] EncodeBody(WhisperMessage message, byte serverGroup = 0)
     {
         ChatDString.Require(message.SenderName, 1, WhisperMessage.NameLimit, "whisper sender name");
         ChatDString.Require(message.Text, 1, WhisperMessage.TextLimit, "whisper text");
@@ -113,8 +109,7 @@ internal sealed class WhisperEncoder : GameNotiMessageEncoder<WhisperMessage>
         // Status 0 is an ordinary incoming whisper.
         writer.Write((byte)0);
         ChatDString.Write(writer, message.SenderName);
-        // The sender's server: the only one there is.
-        writer.Write((byte)0);
+        writer.Write(serverGroup);
         ChatDString.Write(writer, message.Text);
         writer.Flush();
         return stream.ToArray();

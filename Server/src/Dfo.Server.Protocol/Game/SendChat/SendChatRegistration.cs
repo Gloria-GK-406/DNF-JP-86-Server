@@ -18,10 +18,13 @@ internal static class SendChatRegistration
         services.AddGameNotiMessageEncoder<ChatLineMessage, ChatLineEncoder>();
         services.AddGameNotiMessageEncoder<WhisperMessage, WhisperEncoder>();
         services.AddGameNotiMessageEncoder<MegaphoneMessage, MegaphoneEncoder>();
+        services.AddGameNotiMessageEncoder<ItemLinkChatLine, ItemLinkChatLineEncoder>();
+        services.AddGameNotiMessageEncoder<NamedItemLinkChatLine, NamedItemLinkChatLineEncoder>();
+        services.AddGameNotiMessageEncoder<ItemLinkMegaphone, ItemLinkMegaphoneEncoder>();
         services.AddNotificationHandler<ChatMessagePosted, ChatMessagePostedHandler>();
         services.AddProtocolCommandHandler<GameSendChatCommand, bool, GameSendChatCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameSendChat, typeof(SendChatRequest)));
-        services.AddProtocolCommandHandler<GameItemLinkChatCommand, bool, GameItemLinkChatCommandHandler>(
+        services.AddProtocolCommandHandler<GameItemLinkChatCommand, bool, GameSendChatCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameItemLinkChat, typeof(ItemLinkChatRequest)));
         services.RegisterProtocolMessageHandler<SendChatHandler, SendChatRequest, GameSendChatCommand>(ClientMessageType.GameSendChat);
         services.RegisterProtocolMessageHandler<ItemLinkChatHandler, ItemLinkChatRequest, GameItemLinkChatCommand>(ClientMessageType.GameItemLinkChat);

@@ -427,7 +427,7 @@ CurrentImplementation：`Game/Blacklist/` 切片。CMD 0x0076 按名拉黑，成
 CurrentImplementation：CMD 0x0011 一个入口按 mode 分流——区域 3/45/46、队伍 2/9 回推 NOTI 0x000C（含发言者，
 因客户端发言后不本地显示，ClientStatic / Confirmed），私聊 1/7 用 NOTI 0x0041 只投给对方，频道喇叭 13 与服务器喇叭
 11/12/57 扣物品后用 NOTI 0x0076，公会 6 用 NOTI 0x0041 发送带发言者名的消息，1:1 会话 43 用 NOTI 0x016F 只投会话对方（见下段）；其余 mode（含本地窗口的
-33／37）与 0x01A9 回 `[0, 0x11]`，成功不回应答。布局均为 ClientStatic，0x0076 含义 High；已更正 0x0011 的 u32（喇叭槽位／
+33／37）回 `[0, 0x11]`，成功不回应答。布局均为 ClientStatic，0x0076 含义 High；已更正 0x0011 的 u32（喇叭槽位／
 会话 id）。无 WireCaptured、无 ClientVerified；reason 0x11 的显示、私聊发送方那一行、喇叭数量显示待实机。
 
 1:1 对话窗口（CurrentImplementation，待实机）：CMD 0x01A3 按名开会话，没有 CMD 应答，结果是推给双方的 NOTI 0x016A，名单
@@ -441,8 +441,6 @@ ClientStatic（Confirmed／High 分列各页）；70Reference 证实 70 未实�
 |---|---|---|---|---|
 | `0x01` | `0x0011` | `SendChatDecoder` / `GameSendChatCommand` | 自动测试；待实机 | [0x0011](game/client-to-server/0x0011.md) |
 | `0x01` CMD | `0x0011` | `SendChatRefusal`（仅拒绝时） | 自动编码验证 | [0x0011](game/client-to-server/0x0011.md) |
-| `0x01` | `0x01A9` | `ItemLinkChatDecoder`（不读正文） | 一律拒绝；自动测试 | [0x01A9](game/client-to-server/0x01A9.md) |
-| `0x01` CMD | `0x01A9` | `ItemLinkChatRefusal` | 自动编码验证 | [0x01A9](game/client-to-server/0x01A9.md) |
 | `0x00` NOTI | `0x000C` | `ChatLineMessage` | 最大 body 263；自动编码验证 | [NOTI-0x000C](game/server-to-client/NOTI-0x000C.md) |
 | `0x00` NOTI | `0x0041` | `WhisperMessage` | 最大 body 296；自动编码验证 | [NOTI-0x0041](game/server-to-client/NOTI-0x0041.md) |
 | `0x00` NOTI | `0x0076` | `MegaphoneMessage` | 最大 body 554；自动编码验证 | [NOTI-0x0076](game/server-to-client/NOTI-0x0076.md) |
@@ -452,6 +450,18 @@ ClientStatic（Confirmed／High 分列各页）；70Reference 证实 70 未实�
 | `0x00` NOTI | `0x016A` | `ConversationOpenedMessage` | 最大 body 268；自动编码验证；真实 TCP | [NOTI-0x016A](game/server-to-client/NOTI-0x016A.md) |
 | `0x00` NOTI | `0x016E` | `ConversationLeftMessage` | 最大 body 135；自动编码验证；真实 TCP | [NOTI-0x016E](game/server-to-client/NOTI-0x016E.md) |
 | `0x00` NOTI | `0x016F` | `ConversationMessage` | 最大 body 1162；自动编码验证；真实 TCP | [NOTI-0x016F](game/server-to-client/NOTI-0x016F.md) |
+
+## 物品链接聊天（#419，CurrentImplementation，待 A21 实机）
+
+请求跟随 `0x0011` 前缀，由 A21 动态选择 `0x01A9` 并附计数与 140B 预览记录。服务端对当前普通背包装备作唯一匹配，生成链接名及有界公开预览。接收端使用原生本地预览，候选无新持久化状态。ClientStatic 与外部历史实机记载见各协议页。本仓尚无本功能 WireCaptured 或 ClientVerified。
+
+| 族 | Type | 实现 | 边界 | 文档 |
+|---|---|---|---|---|
+| `0x01` | `0x01A9` | `ItemLinkChatDecoder` / `GameItemLinkChatCommand` | 同区、队伍、私聊、公会、既有喇叭 | [0x01A9](game/client-to-server/0x01A9.md) |
+| `0x01` CMD | `0x01A9` | `ItemLinkChatRefusal` | 仅拒绝，自动编码验证 | [0x01A9](game/client-to-server/0x01A9.md) |
+| `0x00` NOTI | `0x0173` | `ItemLinkChatLine` | 同区、队伍，最大 body 684B | [0x0173](game/server-to-client/NOTI-0x0173.md) |
+| `0x00` NOTI | `0x0174` | `NamedItemLinkChatLine` | 私聊、公会，最大 body 717B | [0x0174](game/server-to-client/NOTI-0x0174.md) |
+| `0x00` NOTI | `0x0175` | `ItemLinkMegaphone` | 喇叭，最大 body 975B | [0x0175](game/server-to-client/NOTI-0x0175.md) |
 
 ## 2026-11-11 辅助装备／魔法石开槽任务（#308，ClientVerified）
 
