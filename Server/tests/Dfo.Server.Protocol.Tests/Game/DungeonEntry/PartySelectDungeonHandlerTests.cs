@@ -45,7 +45,7 @@ public sealed class PartySelectDungeonHandlerTests
         await TestGameplay.RunAsync(async () =>
         {
             var sessions = new Sessions(Leader, Member);
-            var runtime = new Runtime(SelectCharacterPayloadTestData.CreateComplete(), [Leader, Member]);
+            var runtime = new PartyRuntime((Leader, EntryFor(Leader, [new(150, 1)])), (Member, EntryFor(Member, [])));
             var sender = new Sender();
             var ruins = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IDarkElfRuinsDomainService>(),
                 (method, args) => method.Name == nameof(IDarkElfRuinsDomainService.SelectionAsync)
@@ -65,6 +65,10 @@ public sealed class PartySelectDungeonHandlerTests
                 Assert.True(cacheAt >= 0);
                 Assert.True(cacheAt < frames.FindIndex(x => x is UserStateNotification), "Selection state consumed the old ruins cache.");
                 Assert.True(cacheAt < frames.FindIndex(x => x is DungeonPermissionStateMessage));
+                var permissions = Assert.Single(frames.OfType<DungeonPermissionStateMessage>());
+                Assert.True(frames.IndexOf(permissions) < frames.FindIndex(x => x is EnterSelectDungeonNotification));
+                Assert.Equal(member == Leader ? new byte[] { 1, 0, 150, 0, 0, 0, 1 } : new byte[] { 0, 0 },
+                    permissions.EncodeBody());
                 var value = Assert.Single(frames.OfType<Dfo.Server.Protocol.Game.DarkElfRuins.RuinsLicenseNotification>()).Selection;
                 Assert.Equal(member == Leader ? 2 : 3, value.License);
             }
@@ -914,11 +918,19 @@ public sealed class PartySelectDungeonHandlerTests
 
     private static SelectCharacterResult Entry() => SelectCharacterPayloadTestData.Create();
 
-    private static SelectCharacterResult EntryFor(SelectedSessionIdentity session)
+    private static SelectCharacterResult EntryFor(SelectedSessionIdentity session,
+        IReadOnlyList<CharacterDungeonProgressState>? dungeons = null)
     {
         var entry = SelectCharacterPayloadTestData.CreateComplete();
         return entry with
         {
+            CharacterEntry = entry.CharacterEntry with
+            {
+                Progression = entry.CharacterEntry.Progression with
+                {
+                    Dungeons = dungeons ?? entry.CharacterEntry.Progression.Dungeons,
+                },
+            },
             Character = entry.Character with
             {
                 Identity = entry.Character.Identity with

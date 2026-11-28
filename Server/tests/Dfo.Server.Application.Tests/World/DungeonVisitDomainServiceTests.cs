@@ -6,6 +6,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Parties;
+using Dfo.Server.Application.Quests;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Accounts;
@@ -602,6 +603,109 @@ public sealed class DungeonVisitDomainServiceTests
     }
 
     [Fact]
+    public async Task Ordinary_selection_of_a_story_map_cannot_use_the_leaders_difficulty_for_a_locked_member()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            DungeonRunParticipant[] party =
+            [
+                new(new AccountId(11), new CharacterId(1), 0, IsLeader: true),
+                new(new AccountId(22), new CharacterId(2), 1, IsLeader: false),
+            ];
+            var definition = new DungeonDefinition(Layout.DungeonId, "dungeon/story-map.dgn", 27, true, [],
+                SupportedDifficulties: [0, 1, 2]) { HasStoryMode = true };
+            var layouts = new RecordingLayouts(definition: definition);
+            var cells = new RecordingCellFactory();
+            var runs = TestParties.Runs();
+            TestParties.EnsureEntryParty(runs, party);
+            var fatigue = new TestFatigue();
+            var visits = DungeonVisitTestFactory.Create(layouts, runs, new ImmediateSelection(), cells,
+                new MaximumDifficulty(DungeonDifficulty.Adventure, normalCharacter: party[1].CharacterId),
+                new DungeonDifficultyRuleService(TestRequired.Admissions(new SingleDefinition(definition))), fatigue);
+            var facts = new DungeonEntryFacts(DungeonDifficulty.Adventure, [1856], []);
+
+            var refused = await visits.TryEnterPartyAsync(party, Layout.DungeonId, facts, default);
+
+            Assert.Equal(DungeonEntryFailure.DifficultyNotUnlocked, refused.Failure);
+            Assert.Equal(party[1].Slot, refused.BlockedSlot);
+            Assert.Null(refused.Entry);
+            Assert.All(party, member => Assert.Null(runs.Find(member.CharacterId)));
+            Assert.Equal(0, cells.CallCount);
+            Assert.Empty(fatigue.Spent);
+
+            var accepted = await visits.TryEnterPartyAsync(party, Layout.DungeonId,
+                facts with { Difficulty = DungeonDifficulty.Normal }, default);
+            var entered = Assert.IsType<DungeonPartyEntry>(accepted.Entry);
+            Assert.Single(entered.Visits.Values.Select(visit => visit.Run.RunId).Distinct());
+            Assert.All(entered.Visits.Values, visit => Assert.Equal(DungeonDifficulty.Normal, visit.Run.Difficulty));
+            Assert.Equal(1, cells.CallCount);
+        });
+    }
+
+    [SkippableFact]
+    public async Task Ordinary_spider_kingdom_requires_each_member_to_meet_its_level_quest_gate_and_difficulty()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+            using var content = ContentArchive.CreateContentProvider();
+            const int dungeonId = 150;
+            var admissions = content.GetRequiredService<IDungeonAdmissionDefinitionSource>();
+            var questContent = new QuestContentRuleService(content.GetRequiredService<IQuestDefinitionSource>(),
+                content.GetRequiredService<IQuestParameterSource>());
+            var admissionRules = new DungeonAdmissionRuleService(admissions, questContent);
+            var definition = Assert.IsType<DungeonAdmissionDefinition>(await admissionRules.GetAsync(dungeonId, default));
+            Assert.Equal((byte)27, definition.MinimumRequiredLevel);
+            Assert.Equal(new byte[] { 0, 1, 2 }, definition.SupportedDifficulties);
+            Assert.Equal(new[] { 1856, 1857, 1859, 1863, 1864 },
+                (await admissionRules.OrdinaryOpeningQuestsAsync(definition, default)).Order());
+
+            DungeonRunParticipant[] party = [new(new(11), new(71), 0, true), new(new(22), new(72), 1, false)];
+            var runs = TestParties.Runs();
+            TestParties.EnsureEntryParty(runs, party);
+            var cells = new RecordingCellFactory();
+            var fatigue = new TestFatigue();
+            var logs = new RecordingQuestLogs();
+            logs.Cleared[71] = [new(1856, 1)];
+            logs.Cleared[72] = [new(1856, 0)];
+            logs.Carried[72] = [new(0, 14930, 0)];
+            var follower = new CurrentCharacterStub { Id = party[1].CharacterId, Progress = new(26, 0) };
+            var leader = new CurrentCharacterStub { Id = party[0].CharacterId, Progress = new(27, 0) };
+            var characters = new CharacterDomainStub(id => id == follower.Id ? follower : leader);
+            var structures = new DungeonStructureRuleService(content.GetRequiredService<IDungeonDefinitionSource>(),
+                content.GetRequiredService<IDungeonMapDefinitionSource>(), content.GetRequiredService<IQuestDefinitionSource>());
+            var visits = DungeonVisitTestFactory.Create(structures, runs, new ImmediateSelection(), cells,
+                new MaximumDifficulty(DungeonDifficulty.Adventure, normalCharacter: follower.Id),
+                new DungeonDifficultyRuleService(admissions), fatigue, characters: characters,
+                admissionRules: admissionRules, quests: logs);
+            var facts = new DungeonEntryFacts(DungeonDifficulty.Normal, [1856, 14930], [1856]);
+
+            await AssertRefusalAsync(DungeonEntryFailure.LevelTooLow, facts);
+            follower.Progress = new(27, 0);
+            await AssertRefusalAsync(DungeonEntryFailure.MissingPrerequisite, facts);
+            logs.Carried[72].Add(new(1, 1857, 0));
+            await AssertRefusalAsync(DungeonEntryFailure.DifficultyNotUnlocked, facts with { Difficulty = DungeonDifficulty.Adventure });
+
+            var accepted = await visits.TryEnterPartyAsync(party, dungeonId, facts, default);
+            var entry = Assert.IsType<DungeonPartyEntry>(accepted.Entry);
+            Assert.Equal(DungeonRunPurpose.Ordinary, entry.Layout.Purpose);
+            Assert.Single(entry.Visits.Values.Select(visit => visit.Run.RunId).Distinct());
+            Assert.Equal(1, cells.CallCount);
+
+            async Task AssertRefusalAsync(DungeonEntryFailure expected, DungeonEntryFacts request)
+            {
+                var refused = await visits.TryEnterPartyAsync(party, dungeonId, request, default);
+                Assert.Equal(expected, refused.Failure);
+                Assert.Equal(party[1].Slot, refused.BlockedSlot);
+                Assert.Null(refused.Entry);
+                Assert.All(party, member => Assert.Null(runs.Find(member.CharacterId)));
+                Assert.Equal(0, cells.CallCount);
+                Assert.Empty(fatigue.Spent);
+            }
+        });
+    }
+
+    [Fact]
     public async Task Adventure_is_fixed_for_layout_first_room_next_room_and_revisit()
     {
         await TestGameplay.RunAsync(async () =>
@@ -837,10 +941,10 @@ public sealed class DungeonVisitDomainServiceTests
         });
     }
 
-    private sealed class RecordingLayouts(DungeonLayout? layout = null) : IDungeonStructureRuleService
+    private sealed class RecordingLayouts(DungeonLayout? layout = null, DungeonDefinition? definition = null) : IDungeonStructureRuleService
     {
         public ValueTask<DungeonDefinition?> GetDefinitionAsync(int dungeonId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<DungeonDefinition?>(new(dungeonId, "test", 1, (layout ?? Layout).ConsumesFatigue, []));
+            ValueTask.FromResult<DungeonDefinition?>(definition ?? new(dungeonId, "test", 1, (layout ?? Layout).ConsumesFatigue, []));
         public ValueTask<DungeonMapSelection> SelectMapAsync(DungeonLayout value, MazeCell? from, MazeCell target, CancellationToken cancellationToken) =>
             ValueTask.FromResult(DungeonMapSelection.Selected(value.Cells[target].MapCandidates[0]));
         public int CallCount { get; private set; }
@@ -919,10 +1023,18 @@ public sealed class DungeonVisitDomainServiceTests
     {
         public bool DefersSelectionState(byte characterLevel, bool tutorialCompleted = false) => false;
     }
-    private sealed class MaximumDifficulty(DungeonDifficulty maximum = DungeonDifficulty.Tier4, bool storageFailure = false) : Dfo.Server.Abstractions.Characters.ICharacterDungeonDifficultyDomainService
+    private sealed class SingleDefinition(DungeonDefinition definition) : IDungeonDefinitionSource
+    {
+        public ValueTask<DungeonDefinition?> GetAsync(int dungeonId, CancellationToken ct) =>
+            ValueTask.FromResult(dungeonId == definition.DungeonId ? definition : null);
+    }
+
+    private sealed class MaximumDifficulty(DungeonDifficulty maximum = DungeonDifficulty.Tier4, bool storageFailure = false,
+        CharacterId? normalCharacter = null) : Dfo.Server.Abstractions.Characters.ICharacterDungeonDifficultyDomainService
     {
         public ValueTask<DungeonDifficulty> GetMaximumAsync(CharacterId characterId, int dungeonId, CancellationToken token) => storageFailure
-            ? throw new InvalidDataException("unexpected difficulty storage failure") : ValueTask.FromResult(maximum);
+            ? throw new InvalidDataException("unexpected difficulty storage failure")
+            : ValueTask.FromResult(characterId == normalCharacter ? DungeonDifficulty.Normal : maximum);
         public ValueTask<IReadOnlyList<Dfo.Server.Abstractions.Characters.CharacterDungeonDifficulty>> GetRecordedAsync(CharacterId characterId, CancellationToken token) => throw new NotSupportedException();
         public ValueTask<DungeonDifficulty> UnlockAsync(CharacterId characterId, int dungeonId, DungeonDifficulty difficulty, CancellationToken token) => throw new NotSupportedException();
         public ValueTask<Dfo.Server.Abstractions.Characters.CharacterDungeonDifficulty?> UnlockAfterClearAsync(CharacterId characterId, int dungeonId, DungeonDifficulty cleared, CancellationToken token) => throw new NotSupportedException();

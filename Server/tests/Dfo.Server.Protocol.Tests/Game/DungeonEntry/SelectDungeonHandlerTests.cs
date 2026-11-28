@@ -182,6 +182,9 @@ public sealed class SelectDungeonHandlerTests
     [InlineData(DungeonEntryFailure.AlreadyInDungeon, false, 0x13)]
     [InlineData(DungeonEntryFailure.ConfigurationInvalid, false, SelectDungeonRefusal.DungeonUnavailable)]
     [InlineData(DungeonEntryFailure.HellConfigurationInvalid, true, SelectDungeonRefusal.DungeonUnavailable)]
+    [InlineData(DungeonEntryFailure.MissingPrerequisite, false, SelectDungeonRefusal.MissingPrerequisite)]
+    [InlineData(DungeonEntryFailure.LevelTooLow, false, SelectDungeonRefusal.LevelTooLow)]
+    [InlineData(DungeonEntryFailure.DifficultyNotUnlocked, false, SelectDungeonRefusal.InvalidDungeonOrDifficulty)]
     public async Task Refusals_preserve_the_actual_reason_and_allow_retry(DungeonEntryFailure failure, bool hell, byte code)
     {
         var sender = new RecordingSender();

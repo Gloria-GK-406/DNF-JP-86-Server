@@ -420,6 +420,8 @@ public sealed partial class BossTowerDomainServiceTests
     private static TowerActionContext Context(BossTowerSnapshot run, SelectedSessionIdentity session) => new(session, run.RunId, run.Room.Version);
     internal sealed class Rules : IBossTowerRuleService, IDungeonAdmissionRuleService
     {
+        public ValueTask<IReadOnlySet<int>> OrdinaryOpeningQuestsAsync(DungeonAdmissionDefinition definition, CancellationToken ct) =>
+            throw new NotSupportedException();
         public TimeSpan LoadingTimeout => TimeSpan.FromSeconds(120);
         public TimeSpan ResultTimeout => TimeSpan.FromSeconds(20);
         public bool CanTrade(int npcId, int shopId) => npcId == 1010 && shopId == 1118;

@@ -15,6 +15,8 @@ public sealed record DungeonAdmissionOptions
     public bool Mirror { get; init; }
     public IReadOnlyDictionary<CharacterId, int> GoldCosts { get; init; } = new Dictionary<CharacterId, int>();
     public bool RequireMinimumLevel { get; init; }
+    /// <summary>Use ordinary map prerequisites and unlocked tiers even if the map also supports story entry.</summary>
+    public bool EnforceOrdinaryOpening { get; init; }
     /// <summary>False only for domains that have already validated their own independent difficulty progression.</summary>
     public bool EnforceOrdinaryDifficulty { get; init; } = true;
     public bool? ConsumesFatigue { get; init; }

@@ -1355,6 +1355,8 @@ public sealed partial class IllusionTowerDomainServiceTests
     {
         public async ValueTask<DungeonAdmissionDefinition?> GetAsync(int id, CancellationToken ct) =>
             await layouts.GetDefinitionAsync(id, ct).ConfigureAwait(false) is { } d ? DungeonAdmissionDefinition.From(d) : null;
+        public ValueTask<IReadOnlySet<int>> OrdinaryOpeningQuestsAsync(DungeonAdmissionDefinition definition, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
     private sealed class NoAltarContent : IAltarDungeonContentSource
     {

@@ -73,6 +73,8 @@ internal static class TestRequired
         public async ValueTask<DungeonAdmissionDefinition?> GetAsync(int dungeonId, CancellationToken ct) =>
             await structures.GetDefinitionAsync(dungeonId, ct).ConfigureAwait(false) is { } definition
                 ? DungeonAdmissionDefinition.From(definition) : null;
+        public ValueTask<IReadOnlySet<int>> OrdinaryOpeningQuestsAsync(DungeonAdmissionDefinition definition, CancellationToken ct) =>
+            ValueTask.FromResult<IReadOnlySet<int>>(System.Collections.Immutable.ImmutableHashSet<int>.Empty);
     }
 
     private sealed class EmptyQuests : IQuestDefinitionSource

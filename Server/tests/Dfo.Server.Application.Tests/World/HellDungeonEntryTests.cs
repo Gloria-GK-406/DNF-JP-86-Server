@@ -618,6 +618,8 @@ public sealed class HellDungeonEntryTests
     {
         public async ValueTask<DungeonAdmissionDefinition?> GetAsync(int id, CancellationToken ct) =>
             await GetDefinitionAsync(id, ct) is { } definition ? DungeonAdmissionDefinition.From(definition) : null;
+        public ValueTask<IReadOnlySet<int>> OrdinaryOpeningQuestsAsync(DungeonAdmissionDefinition definition, CancellationToken ct) =>
+            throw new NotSupportedException();
         public ValueTask<DungeonDefinition?> GetDefinitionAsync(int id, CancellationToken token) => failureBoundary == "definition"
             ? throw new InvalidDataException("invalid test maze") : ValueTask.FromResult<DungeonDefinition?>(new(id, "test", 70, true, [], basis) { RequiredItems = required ?? [] });
         public ValueTask<DungeonLayout?> ResolveAsync(int id, DungeonEntryFacts facts, int seed, CancellationToken token) => failureBoundary == "resolve"
