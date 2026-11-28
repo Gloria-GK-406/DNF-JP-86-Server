@@ -766,9 +766,10 @@ DGN120／121／122以独立大会领域服务复用统一门禁、单Cell四轮�
 异界继续使用 [CMD0010](game/client-to-server/0x0010.md)，CMD 业务层按 PVF 的 [dimension dungeon] 分流独立领域服务；不只按7100硬编码。
 成功准备后 DirectAsync 更新持久化 UsageQuota，失败及事务回滚不扣；[NOTI0326](game/server-to-client/NOTI-0x0326.md)
 投影普通/额外剩余次数，登录及每日周期切换刷新。装备使用全职业去重池、难度类别权重、精英概率与Boss基础/追加掉落，翻牌亦取消职业锁池；数值为本服策略，非原生概率。
-当前代码 fa7acdee 已部署，用户接受已测试单人基础可玩一期与跨职业掉落表现（有限范围ClientVerified）；未新增逐字段归档实帧，不把耗尽、日切、多人或全部地图记为实机通过。
+一期部署代码为 fa7acdee，用户接受已测试单人基础可玩一期与跨职业掉落表现（有限范围 ClientVerified）。耗尽、日切、多人及全部地图各自仍待逐项实机。
 抗魔不足削属性按用户观察归客户端行为，本期不重复实现服务端削属性；准确公式仍未闭合。
-专属机关与 [NOTI0222](game/server-to-client/NOTI-0x0222.md) 另由 [#145](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/145) 核查；不能把电梯协议泛化为所有机关。
+专属机关由 [#145](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/145) 延期追踪。[2026-11-29 采样准备](../Document/tasks/a21-issue-145/EvidenceAndSampling.md)复核了三套 PVF 与一期盘点，列出哥布林碉堡、虚无箱子/地板和米歇尔的逐房样本。
+[NOTI0222](game/server-to-client/NOTI-0x0222.md#2026-11-29-a21-标志及-dgn3524-选图路径) 的 A21 handler 读取一字节并写入布尔状态，已定位的读取分支关联 DGN3524「异次元攻坚战」选图（ClientStatic）。实际线长与发送时点待取证，普通异界房间机关尚无适用证据。
 [实现](../Document/DimensionDungeon-20261010.md)、[掉落策略](../Document/DimensionDungeonDropPolicy-20261010.md)、[验收与机制边界](../Document/DimensionDungeonCloseout-20261010.md)。#74/#54继续开放。
 
 ## 2026-10-10 镜像阿拉德（CurrentImplementation，未部署）
