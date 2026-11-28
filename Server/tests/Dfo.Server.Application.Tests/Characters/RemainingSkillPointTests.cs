@@ -262,6 +262,12 @@ public sealed class RemainingSkillPointTests
             CharacterId characterId, int pageIndex, int slot, int level,
             CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) => throw Unneeded();
 
+        public ValueTask<int> SetCommandAsync(CharacterId characterId, int pageIndex, int skillId, byte[] keys,
+            CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) => throw Unneeded();
+
+        public ValueTask ClearCommandsAsync(CharacterId characterId, int pageIndex, CancellationToken cancellationToken,
+            SkillGroup group = SkillGroup.Pve) => throw Unneeded();
+
         public ValueTask<int> RemoveAsync(
             CharacterId characterId, int pageIndex, int slot,
             CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) => throw Unneeded();

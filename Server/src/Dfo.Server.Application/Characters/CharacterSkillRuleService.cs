@@ -120,6 +120,7 @@ internal sealed class CharacterSkillRule : ICharacterSkillRule
     public int SkillId => definition.SkillId;
     public string Name => definition.Name;
     public string Description => definition.Description;
+    public bool CanCustomizeCommand => definition.IsActive && definition.AllowsCommandCustomization;
     public bool ConsumesColorlessCube => definition.ConsumesColorlessCube;
     public IReadOnlyList<SkillPrerequisite> Prerequisites => definition.Prerequisites;
 

@@ -18,6 +18,8 @@ public interface ICharacterSkillDomainService
 
     // The caller holds the relevant execution gates and an ambient write transaction.
     ValueTask<bool> SwapSlotsAsync(int first, int second, CancellationToken cancellationToken);
+    ValueTask<bool> SetCommandsAsync(IReadOnlyList<SkillCommandChange> changes, CancellationToken cancellationToken);
+    ValueTask<bool> ResetCommandsAsync(CancellationToken cancellationToken);
     ValueTask<CharacterSkillLearningResult> LearnAsync(SelectedSessionIdentity session,
         IReadOnlyList<CharacterSkillLearningChange> changes, IEffectFootprintRecorder footprint,
         CancellationToken cancellationToken);

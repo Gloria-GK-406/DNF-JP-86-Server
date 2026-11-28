@@ -224,6 +224,12 @@ public interface ICharacterSkillTable
         CharacterId characterId, int pageIndex, int slot, int level, CancellationToken cancellationToken,
         SkillGroup group = SkillGroup.Pve);
 
+    ValueTask<int> SetCommandAsync(CharacterId characterId, int pageIndex, int skillId, byte[] keys,
+        CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve);
+
+    ValueTask ClearCommandsAsync(CharacterId characterId, int pageIndex, CancellationToken cancellationToken,
+        SkillGroup group = SkillGroup.Pve);
+
     /// <summary>Takes one skill away. Says how many rows that touched.</summary>
     ValueTask<int> RemoveAsync(
         CharacterId characterId, int pageIndex, int slot, CancellationToken cancellationToken,

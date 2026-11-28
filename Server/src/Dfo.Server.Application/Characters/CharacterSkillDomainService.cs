@@ -83,6 +83,61 @@ internal sealed class CharacterSkillDomainService(
         && changes.All(change => change.SkillId != 0 && change.Refund <= 1 && change.Increment != 0)
         && changes.Select(change => change.SkillId).Distinct().Count() == changes.Count;
 
+    public async ValueTask<bool> SetCommandsAsync(IReadOnlyList<SkillCommandChange> changes, CancellationToken ct)
+    {
+        RequireCommandTransaction();
+        if (!await factsReader.CanEditAsync(characterId, group, build, ct).ConfigureAwait(false))
+            return false;
+        if (changes.Count == 0)
+            return true;
+
+        var facts = await factsReader.ReadAsync(characterId, group, ct).ConfigureAwait(false);
+        if (facts is null || FindPage(facts) is not { } page)
+            return false;
+
+        var learned = page.Skills.Where(skill => skill.Level > 0).Select(skill => skill.SkillId).ToHashSet();
+        var seen = new HashSet<ushort>();
+        foreach (var change in changes)
+            if (!learned.Contains(change.SkillId) || !seen.Add(change.SkillId)
+                || rules.Get(facts.Career.Job, change.SkillId) is not { CanCustomizeCommand: true }
+                || !IsValidCommand(change.Keys))
+                return false;
+
+        foreach (var change in changes)
+            if (await skills.SetCommandAsync(characterId, build.Value, change.SkillId, [.. change.Keys], ct, group)
+                .ConfigureAwait(false) != 1)
+                throw new InvalidOperationException("The customized skill row changed during its transaction.");
+
+        return true;
+    }
+
+    public async ValueTask<bool> ResetCommandsAsync(CancellationToken ct)
+    {
+        RequireCommandTransaction();
+        if (!await factsReader.CanEditAsync(characterId, group, build, ct).ConfigureAwait(false))
+            return false;
+
+        await skills.ClearCommandsAsync(characterId, build.Value, ct, group).ConfigureAwait(false);
+        return true;
+    }
+
+    private void RequireCommandTransaction()
+    {
+        if (transactions.Current is null)
+            throw new InvalidOperationException("Skill command changes require a transaction.");
+    }
+
+    private static bool IsValidCommand(IReadOnlyList<byte> keys)
+    {
+        if (keys.Count == 0)
+            return true;
+        // A21 validates the serialized vector before separating modifier codes 9..12.
+        if (keys.Count > 5 || keys.Any(key => key is 7 or > 12))
+            return false;
+
+        return keys[^1] is 4 or 8 || (keys.Count > 1 && keys[^1] is 5 or 6);
+    }
+
     public async ValueTask<CharacterSkillLearningResult> LearnAsync(SelectedSessionIdentity session,
         IReadOnlyList<CharacterSkillLearningChange> changes, IEffectFootprintRecorder footprint, CancellationToken ct)
     {

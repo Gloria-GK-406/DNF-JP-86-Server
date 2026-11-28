@@ -115,6 +115,34 @@ internal sealed class SqliteCharacterSkillTable(SqliteDatabase database) : IChar
             },
             cancellationToken);
 
+    public ValueTask<int> SetCommandAsync(CharacterId characterId, int pageIndex, int skillId, byte[] keys,
+        CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) =>
+        database.ExecuteAsync(
+            "UPDATE character_skills SET extra_values=@keys "
+            + "WHERE character_id=@cid AND mode=@mode AND page_index=@page AND skill_id=@skill",
+            parameters =>
+            {
+                parameters.AddWithValue("@cid", characterId.Value);
+                parameters.AddWithValue("@mode", Mode(group));
+                parameters.AddWithValue("@page", pageIndex);
+                parameters.AddWithValue("@skill", skillId);
+                parameters.AddWithValue("@keys", keys.Length == 0 ? DBNull.Value : keys);
+            },
+            cancellationToken);
+
+    public async ValueTask ClearCommandsAsync(CharacterId characterId, int pageIndex,
+        CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) =>
+        _ = await database.ExecuteAsync(
+            "UPDATE character_skills SET extra_values=NULL "
+            + "WHERE character_id=@cid AND mode=@mode AND page_index=@page AND extra_values IS NOT NULL",
+            parameters =>
+            {
+                parameters.AddWithValue("@cid", characterId.Value);
+                parameters.AddWithValue("@mode", Mode(group));
+                parameters.AddWithValue("@page", pageIndex);
+            },
+            cancellationToken).ConfigureAwait(false);
+
     private static string Mode(SkillGroup group) => group switch
     {
         SkillGroup.Pve => "pve",
@@ -124,8 +152,7 @@ internal sealed class SqliteCharacterSkillTable(SqliteDatabase database) : IChar
 
     /// <summary>One row, however the caller means to use it.</summary>
     /// <remarks>
-    /// Nothing stored is read: a row with no extra values reads as an empty array, which is what
-    /// both reads answered before they were one.
+    /// A row with no custom command uses the client's default and reads as an empty array.
     /// </remarks>
     private static CharacterSkillEntryRow Skill(Microsoft.Data.Sqlite.SqliteDataReader reader) =>
         new(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3),
