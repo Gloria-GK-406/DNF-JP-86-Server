@@ -62,7 +62,10 @@ NOTI	0x0013	7	该技能条目附带的额外字节数 ExtraValues.Count	High	上
 NOTI	0x0013	8	该技能条目的第 1 个额外字节 ExtraValues[0]（上游只透传原值）	High	上游 Network/Builders/Init/SkillInfoBodyBuilder.cs:29-30 foreach WriteByte(extraValue)
 NOTI	0x0013	9	所有技能页写完之后的尾部 u16 之一 Tail0（上游只保存原值，未进一步解析语义）	Hypothesis	上游 Network/Builders/Init/SkillInfoBodyBuilder.cs:33 WriteUInt16(skill.Tail0)；字段定义 Game/SelectCharacter/Snapshots/SkillInfoSnapshot.cs:27
 NOTI	0x0013	11	所有技能页写完之后的尾部 u16 之二 Tail1（上游只保存原值，未进一步解析语义）	Hypothesis	上游 Network/Builders/Init/SkillInfoBodyBuilder.cs:34 WriteUInt16(skill.Tail1)；字段定义 Game/SelectCharacter/Snapshots/SkillInfoSnapshot.cs:29
-NOTI	0x0331	0	金币携带上限的扩充等级 UpgradeLevel	Confirmed	上游 Network/Handlers/GoldLimitHandler.cs:39-40 SendPacketAsync(Build(0x00, 0x0331, new[] { result.Limits.UpgradeLevel }))
+NOTI	0x0331	0	IPGNO 列表条目计数	Confirmed	ClientStatic A21 VA 0118B7B1–0118B7F9，循环读取该数量的 u32
+NOTI	0x0331	g1:0	传给对象查找的标识	Confirmed	ClientStatic A21 VA 0118B7D4–0118B7ED，ReadU32 后传给 02300D10
+NOTI	0x039B	0	角色金币携带及普通拍卖上架的共用绝对档位	Confirmed	ClientStatic A21 VA 0119144D–01191466，写入 03B3E00C
+CMD	0x03BA	0	15 字节块，偏移 14 为目标档位，前 14 字节用途未知	Confirmed	ClientStatic A21 VA 00F33460–00F3348D，当前档位加一后写入块的末字节
 CMD	0x00CA	0	待分解时装所在槽位 SlotIndex（int16，上游校验 >= 0）	Confirmed	上游 Network/Parsers/Inventory/AvatarDisjointRequestParser.cs:15-21 BitConverter.ToInt16(body, 0)
 CMD	0x00CA	2	客户端附带的物品模板 ID ExpectedItemTemplateId（仅当 body 长度 >= 6 时读取，否则记 0）	Confirmed	上游 Network/Parsers/Inventory/AvatarDisjointRequestParser.cs:22 body.Length >= 6 ? BitConverter.ToInt32(body, 2) : 0
 CMD	0x01CC	0	源物品（属性调整箱）槽位 SourceSlotIndex（int16）	Confirmed	上游 Network/Parsers/Inventory/AvatarOptionChangeRequestParser.cs:16 BitConverter.ToInt16(body, 0)

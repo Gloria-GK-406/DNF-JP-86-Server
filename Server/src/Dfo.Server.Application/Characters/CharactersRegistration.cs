@@ -49,6 +49,7 @@ internal static class CharactersRegistration
         services.TryAddSingleton<
             ICharacterEntryPreparationRuleService, CharacterEntryPreparationRuleService>();
         services.TryAddSingleton<IGoldLimitRuleService, GoldLimitRuleService>();
+        services.TryAddSingleton<ICharacterGoldLimitUpgradeDomainService, CharacterGoldLimitUpgradeDomainService>();
         services.TryAddSingleton<ICarriedGoldRuleService, CarriedGoldRuleService>();
         // The adventure group (冒险团): one rule over the archive's table, one owner that works it out
         // from the account's characters each time it is asked.

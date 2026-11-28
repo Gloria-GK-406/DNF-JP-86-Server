@@ -139,6 +139,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "guild volunteer registration and rental changes are town-only across all dungeon engines"),
         new(Rule.Stale, "Game/CareerChange/GameCareerChangeCommand.cs", "HandleAsync", 1,
             "0x01F7 and 0x0310 drop replayed confirmations before locating the session or charging."),
+        new(Rule.Stale, "Game/GoldLimitUpgrade/GoldLimitUpgradeSlice.cs", "HandleAsync", 1,
+            "A replayed gold limit request cannot charge the current character."),
         new(Rule.Stale, "Game/MonsterCardUpgrade/MonsterCardUpgradeSlice.cs", "HandleAsync", 1,
             "A repeated NPC upgrade must not consume a second card."),
         new(Rule.Stale, "Game/NpcFavor/NpcFavorGiftSlice.cs", "HandleAsync", 1,

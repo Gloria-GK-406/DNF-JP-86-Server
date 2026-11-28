@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Auction;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Application.Auction;
+using Dfo.Server.Application.Characters;
 using Dfo.Server.Data.Inventory;
 using Microsoft.Extensions.Configuration;
 using Xunit;
@@ -11,7 +12,7 @@ namespace Dfo.Server.Application.Tests.Auction;
 public sealed class AuctionRuleServiceTests
 {
     private static AuctionRuleService Rules(AuctionItemDefinition? definition = null, bool sendable = true) =>
-        new(new Definitions(definition), new Transfers(sendable), new ConfigurationBuilder().Build());
+        new(new Definitions(definition), new Transfers(sendable), new GoldLimitRuleService(), new ConfigurationBuilder().Build());
 
     [Fact]
     public void The_item_market_has_the_70_terms()
@@ -75,6 +76,20 @@ public sealed class AuctionRuleServiceTests
         Assert.Equal(expected, Rules().CheckPricing(AuctionMarket.Items, new(start, buyout, unit), quantity, pile));
 
     [Theory]
+    [InlineData(0, 0, 400_000_000)]
+    [InlineData(600_000_000, 500_000_000, 500_000_000)]
+    [InlineData(800_000_000, 800_000_000, 800_000_000)]
+    public void Both_item_auction_prices_use_the_shared_tier(int carry, int auction, int cap)
+    {
+        var limits = new InventoryGoldLimitState(carry, auction);
+        var rules = Rules();
+        Assert.Equal(AuctionRefusal.None, rules.CheckPricing(AuctionMarket.Items, new(cap - 1, cap, null), 1, false, limits));
+        Assert.Equal(AuctionRefusal.InvalidPrice, rules.CheckPricing(AuctionMarket.Items, new(cap + 1, null, null), 1, false, limits));
+        Assert.Equal(AuctionRefusal.InvalidPrice, rules.CheckPricing(AuctionMarket.Items, new(null, cap + 1, null), 1, false, limits));
+        Assert.Equal(AuctionRefusal.None, rules.CheckPricing(AuctionMarket.GoldConsignment, new(null, cap + 1, null), 1, false, limits));
+    }
+
+    [Theory]
     [InlineData(40119, AuctionItemFamily.Stackable, true)]
     [InlineData(10101, AuctionItemFamily.Weapon, true)]
     [InlineData(10101, AuctionItemFamily.Armor, false)]
@@ -122,7 +137,8 @@ public sealed class AuctionRuleServiceTests
 
 public sealed class GoldConsignmentRuleTests
 {
-    private static AuctionRuleService Rules() => new(new NoDefinitions(), new AnyTransfer(), new ConfigurationBuilder().Build());
+    private static AuctionRuleService Rules() => new(new NoDefinitions(), new AnyTransfer(),
+        new GoldLimitRuleService(), new ConfigurationBuilder().Build());
 
     [Fact]
     public void The_consignment_market_is_open_with_three_listings_for_a_day()

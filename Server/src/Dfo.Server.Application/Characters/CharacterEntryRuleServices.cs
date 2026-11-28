@@ -10,15 +10,24 @@ namespace Dfo.Server.Application.Characters;
 /// </remarks>
 internal sealed class GoldLimitRuleService : IGoldLimitRuleService
 {
+    // A21's item-auction base ceiling and shared upgrade ladder. At tier zero the carry limit
+    // comes from the character's level in PVF instead.
+    private static readonly int[] Limits = [400_000_000, 500_000_000, 600_000_000, 700_000_000, 800_000_000];
+
     public int UpgradeLevel(int carryLimit, int auctionLimit)
     {
         var value = Math.Min(carryLimit, auctionLimit);
-        if (value >= 800_000_000) return 4;
-        if (value >= 700_000_000) return 3;
-        if (value >= 600_000_000) return 2;
-        if (value >= 500_000_000) return 1;
+        for (var tier = Limits.Length - 1; tier > 0; tier--)
+            if (value >= Limits[tier]) return tier;
         return 0;
     }
+
+    public GoldLimitUpgradeOffer? OfferFor(int characterLevel, int carryLimit, int auctionLimit, byte targetTier) =>
+        characterLevel >= 60 && targetTier < Limits.Length && targetTier == UpgradeLevel(carryLimit, auctionLimit) + 1
+            ? new GoldLimitUpgradeOffer(5_000_000, Limits[targetTier])
+            : null;
+
+    public int AuctionListingLimitFor(int carryLimit, int auctionLimit) => Limits[UpgradeLevel(carryLimit, auctionLimit)];
 }
 
 /// <summary>How much gold a character may carry.</summary>

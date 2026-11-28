@@ -726,7 +726,7 @@
 | `0x03B5` | `COMPOUND_UNIQUE_ITEM` | 布局部分可得 | `≥ 5` | [0x03B5.md](client-to-server/0x03B5.md) |
 | `0x03B8` | `EMBLEM_COLLECT_ITEM` | 布局已闭合 | `26` | [0x03B8.md](client-to-server/0x03B8.md) |
 | `0x03B9` | `READ_HUNTING_SKILL` | 布局已闭合 | `15` | [0x03B9.md](client-to-server/0x03B9.md) |
-| `0x03BA` | `UPGRADE_CARRY_GOLD` | 布局已闭合 | `15` | [0x03BA.md](client-to-server/0x03BA.md) |
+| `0x03BA` | `UPGRADE_CARRY_GOLD` | ClientStatic / CurrentImplementation，待实机 | `15` | [0x03BA.md](client-to-server/0x03BA.md) |
 | `0x03C1` | `USER_CHOICE_EVENT` | 布局已闭合 | `16` | [0x03C1.md](client-to-server/0x03C1.md) |
 | `0x03C2` | `EVENT_ATTENDANCE_REWARD` | 布局已闭合 | `16` | [0x03C2.md](client-to-server/0x03C2.md) |
 | `0x03C3` | `QQ_PCROOM_BENEFIT_REWARD` | 布局已闭合 | `16` | [0x03C3.md](client-to-server/0x03C3.md) |
@@ -1547,7 +1547,7 @@ NOTI 是单向推送通道，客户端从不发送。其 body 没有 CMD 的两�
 | `0x032B` | `EVENT_DNFTREND_REWARD_STATE` | 布局部分可得 | `≥ 1` | [NOTI-0x032B.md](server-to-client/NOTI-0x032B.md) |
 | `0x032C` | `EVENT_DNFTREND_ALL_REWARD_STATE` | 布局部分可得 | `≥ 24` | [NOTI-0x032C.md](server-to-client/NOTI-0x032C.md) |
 | `0x032D` | `AUTO_USE_SPECIAL_BUFF_ITEM_USE_ITEM` | 布局部分可得 | `≥ 4` | [NOTI-0x032D.md](server-to-client/NOTI-0x032D.md) |
-| `0x0331` | `LIMIT_IPGNO` | 布局部分可得 | `≥ 1 + n×4` | [NOTI-0x0331.md](server-to-client/NOTI-0x0331.md) |
+| `0x0331` | `LIMIT_IPGNO` | ClientStatic；零条目 WireCaptured | `1 + n×4` | [NOTI-0x0331.md](server-to-client/NOTI-0x0331.md) |
 | `0x0332` | `CHARAC_PREMIUM_NAME_TAG` | 布局部分可得 | `≥ 8` | [NOTI-0x0332.md](server-to-client/NOTI-0x0332.md) |
 | `0x0333` | `BOSS_TOWER_INFO` | 布局部分可得 | `≥ 8` | [NOTI-0x0333.md](server-to-client/NOTI-0x0333.md) |
 | `0x0334` | `START_BOSS_TOWER_MAP` | 布局部分可得 | `≥ 11` | [NOTI-0x0334.md](server-to-client/NOTI-0x0334.md) |
@@ -1594,7 +1594,7 @@ NOTI 是单向推送通道，客户端从不发送。其 body 没有 CMD 的两�
 | `0x0393` | `PUZZLE_STATE_INFO` | 布局部分可得 | `≥ 6` | [NOTI-0x0393.md](server-to-client/NOTI-0x0393.md) |
 | `0x0396` | `FIRST_LOGIN_INFO` | 布局部分可得 | `≥ 2` | [NOTI-0x0396.md](server-to-client/NOTI-0x0396.md) |
 | `0x039A` | `USE_GOLD_COUNT_FOR_PVP_SKILL` | 布局已闭合 | `4` | [NOTI-0x039A.md](server-to-client/NOTI-0x039A.md) |
-| `0x039B` | `UPGRADE_CARRY_GOLD` | 布局部分可得 | `≥ 1` | [NOTI-0x039B.md](server-to-client/NOTI-0x039B.md) |
+| `0x039B` | `UPGRADE_CARRY_GOLD` | ClientStatic / CurrentImplementation，待实机 | `1` | [NOTI-0x039B.md](server-to-client/NOTI-0x039B.md) |
 | `0x03A2` | `USER_CHOICE_INFO` | 布局部分可得 | `≥ 11` | [NOTI-0x03A2.md](server-to-client/NOTI-0x03A2.md) |
 | `0x03A3` | `EVENT_RETURN_USER_INFO` | 布局部分可得 | `≥ 5` | [NOTI-0x03A3.md](server-to-client/NOTI-0x03A3.md) |
 | `0x03A4` | `EVENT_ATTENDANCE_DATA` | 布局部分可得 | `≥ 6` | [NOTI-0x03A4.md](server-to-client/NOTI-0x03A4.md) |
