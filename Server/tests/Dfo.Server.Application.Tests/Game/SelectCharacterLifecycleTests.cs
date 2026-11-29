@@ -173,6 +173,28 @@ public sealed partial class SelectCharacterLifecycleTests
     }
 
     [Fact]
+    public async Task Selected_character_receives_stored_active_mood_after_the_scene_roster()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var fixture = await Fixture.CreateAsync(mood: 4);
+
+            await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None);
+
+            var ownerMessages = fixture.Sender.DirectMessages
+                .Where(delivery => delivery.Target == fixture.ConnectionId)
+                .Select(delivery => delivery.Message)
+                .ToList();
+            var sceneRoster = ownerMessages.FindIndex(message => message is AccountRosterStateMessage);
+            Assert.True(sceneRoster >= 0);
+            var refresh = Assert.Single(ownerMessages.Skip(sceneRoster + 1).OfType<CurrentUserStateMessage>());
+            Assert.Equal(fixture.Result.Character.Identity.CharacterId, refresh.Character.Identity.CharacterId);
+            Assert.Equal((ushort)4, System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(
+                refresh.EncodeBody().AsSpan()[^5..]));
+        });
+    }
+
+    [Fact]
     public async Task RequiredOwnerFailure_CompensatesExactAttemptAndClosesOnlyItsConnection()
     {
         await TestGameplay.RunAsync(async () =>
@@ -830,13 +852,29 @@ public sealed partial class SelectCharacterLifecycleTests
             IDarkElfRuinsDomainService? ruins = null,
             Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService? relations = null,
             ICharacterIdentityQueryDomainService? identities = null,
-            IReadOnlyList<OnlineTicketRefillRegistration>? ticketRefills = null)
+            IReadOnlyList<OnlineTicketRefillRegistration>? ticketRefills = null,
+            int mood = 0)
         {
             return await TestGameplay.RunAsync(async () =>
             {
                 var accountId = new AccountId(501);
                 var connectionId = new NetworkConnectionId("Game:lifecycle");
                 var result = await CharacterEntryInventoryTests.CreateLifecycleResultAsync(accountId, 501, 3);
+                if (mood != 0)
+                {
+                    var publicState = result.CharacterEntry.Public;
+                    result = result with
+                    {
+                        CharacterEntry = result.CharacterEntry with
+                        {
+                            Public = publicState with
+                            {
+                                Condition = publicState.Condition with { MoodValue = mood },
+                                Identity = new CharacterPublicIdentityEntryState(0, 0, 0),
+                            },
+                        },
+                    };
+                }
                 if (invalidWireIdentity)
                     result = result with
                     {
