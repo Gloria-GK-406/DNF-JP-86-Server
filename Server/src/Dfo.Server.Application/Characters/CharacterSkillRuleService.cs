@@ -33,6 +33,9 @@ internal sealed class CharacterSkillRuleService(ISkillRuleDefinitionSource sourc
 
     public IReadOnlyList<ICharacterSkillRule> GetAll(byte job) => For(job).All;
 
+    internal bool MeetsBaseLevel(byte job, int skillId, int characterLevel) =>
+        For(job).Content.Skills.TryGetValue(skillId, out var skill) && skill.RequiredLevel <= characterLevel;
+
     public bool IsHotkeySlot(int slot) =>
         slot is >= 0 and < SkillHotkeySlots.FirstRowEnd
             or >= SkillHotkeySlots.SecondRowStart and < SkillHotkeySlots.SecondRowEnd;

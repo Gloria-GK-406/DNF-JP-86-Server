@@ -16,6 +16,7 @@ internal static class GuildRegistration
         services.TryAddSingleton<GuildEconomyRuleService>();
         services.TryAddSingleton<GuildProfileRuleService>();
         services.TryAddSingleton<GuildProductRuleService>();
+        services.TryAddSingleton<GuildVolunteerRuleService>();
         services.TryAddSingleton<GuildMonthlyContributionRuleService>();
         services.TryAddSingleton<IGuildHallAccessDomainService, GuildHallAccessDomainService>();
         services.TryAddSingleton<IGuildMembershipDomainService, GuildMembershipDomainService>();

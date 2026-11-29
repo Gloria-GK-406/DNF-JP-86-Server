@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Characters;
@@ -10,8 +9,7 @@ namespace Dfo.Server.Application.Guilds;
 
 internal sealed class GuildVolunteerDomainService(
     IGuildDomainStore guilds, IGuildBenefitDomainService benefits, IGuildVolunteerStore volunteers,
-    IGuildEconomySource economy, IAccountStrikerDefinitionSource definitions, ICharacterRosterDomainService rosters,
-    ISkillRuleDefinitionSource skillRules,
+    GuildVolunteerRuleService volunteerRules, ICharacterRosterDomainService rosters,
     StrikerCharacterProjection appearances, ICharacterDomainService characters, IDungeonRunQueryDomainService runs,
     TimeProvider clock) : IGuildVolunteerDomainService
 {
@@ -36,7 +34,7 @@ internal sealed class GuildVolunteerDomainService(
 
     public async ValueTask<GuildVolunteerResult> RegisterAsync(CharacterId actor, CancellationToken ct)
     {
-        if (Rules() is not { } rules || await ActiveMembershipAsync(actor, ct).ConfigureAwait(false) is not { } membership)
+        if (volunteerRules.ReadRecruitment() is not { } rules || await ActiveMembershipAsync(actor, ct).ConfigureAwait(false) is not { } membership)
             return new(GuildVolunteerStatus.NoEntitlement);
         var roster = await guilds.ReadRosterEntriesAsync(actor, ct).ConfigureAwait(false);
         if (await ActorAsync(roster, new(actor, rules.RegistrationRents), ct).ConfigureAwait(false) is null)
@@ -75,7 +73,7 @@ internal sealed class GuildVolunteerDomainService(
     public async ValueTask<GuildVolunteerResult> RentAsync(CharacterId buyer, CharacterId volunteer, ushort skill,
         CancellationToken ct)
     {
-        if (Rules() is not { } rules || await ActiveMembershipAsync(buyer, ct).ConfigureAwait(false) is not { } membership)
+        if (volunteerRules.ReadRecruitment() is not { } rules || await ActiveMembershipAsync(buyer, ct).ConfigureAwait(false) is not { } membership)
             return new(GuildVolunteerStatus.NoEntitlement);
         var panel = await ReadAsync(buyer, ct).ConfigureAwait(false);
         var actor = panel.Actors.SingleOrDefault(candidate => candidate.Member.Membership.Character == volunteer);
@@ -116,7 +114,7 @@ internal sealed class GuildVolunteerDomainService(
     public async ValueTask<GuildVolunteerResult> UseAsync(CharacterId buyer, DungeonRunState expected, CancellationToken ct)
     {
         var current = runs.Find(buyer);
-        if (Rules() is not { } rules || current is null || !AllowsUse(current, expected, buyer, rules))
+        if (volunteerRules.ReadRecruitment() is not { } rules || current is null || !GuildVolunteerRuleService.AllowsUse(current, expected, buyer, rules))
             return new(GuildVolunteerStatus.Unavailable);
 
         var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
@@ -125,23 +123,13 @@ internal sealed class GuildVolunteerDomainService(
             || lease.NextUseAt > now
             || await ActiveSkillsAsync(lease.Volunteer, ct).ConfigureAwait(false) is not { } skills
             || !skills.Available.Contains(lease.Skill)
-            || runs.Find(buyer) is not { } latest || !AllowsUse(latest, expected, buyer, rules))
+            || runs.Find(buyer) is not { } latest || !GuildVolunteerRuleService.AllowsUse(latest, expected, buyer, rules))
             return new(GuildVolunteerStatus.Unavailable);
         return await volunteers.TryConsumeUseAsync(lease, now, checked(now + (long)rules.Cooldown.TotalMilliseconds), ct)
             .ConfigureAwait(false)
             ? new(GuildVolunteerStatus.Success, RemainingUses: checked((byte)(lease.RemainingUses - 1)))
             : new(GuildVolunteerStatus.Unavailable);
     }
-
-    private static bool AllowsUse(DungeonRunState current, DungeonRunState expected, CharacterId buyer, GuildVolunteerRules rules) =>
-        current.RunId == expected.RunId && current.RoomVersion == expected.RoomVersion
-        && current.Layout.Mode.Kind == DungeonRunKind.Ordinary && !current.Layout.IsPractice
-        && !current.IsSettled && !current.DeadParticipants.Contains(buyer)
-        && current.ReadyParticipants.Contains(buyer)
-        && !rules.ForbiddenDungeons.Contains(current.Layout.DungeonId)
-        && !rules.ForbiddenMaps.Contains(current.CurrentRoomMapId);
-
-    private GuildVolunteerRules? Rules() => economy.ReadContentCatalog()?.Volunteers;
 
     private async ValueTask<GuildMembership?> ActiveMembershipAsync(CharacterId viewer, CancellationToken ct)
     {
@@ -155,15 +143,14 @@ internal sealed class GuildVolunteerDomainService(
     {
         if (roster.SingleOrDefault(member => member.Membership.Character == registration.Character) is not { } member)
             return null;
-        var definition = definitions.Load();
-        if (await ActiveSkillsAsync(member, definition, ct).ConfigureAwait(false) is not { } skills)
+        if (await ActiveSkillsAsync(member, ct).ConfigureAwait(false) is not { } skills)
             return null;
         var account = await rosters.GetAccountRosterAsync(member.Account, ct).ConfigureAwait(false);
         if (account.Characters.SingleOrDefault(candidate => candidate.CharacterId == registration.Character) is not { } candidate)
             return null;
         return new(member, registration.RemainingRents,
             await appearances.BuildAsync(member.Account, candidate, skills.Page,
-                definition.DefaultAvatars.GetValueOrDefault((skills.Career.Job, skills.Career.GrowType)) ?? [], clock.GetUtcNow(), ct)
+                skills.DefaultAvatars, clock.GetUtcNow(), ct)
                 .ConfigureAwait(false), skills.Available);
     }
 
@@ -171,27 +158,21 @@ internal sealed class GuildVolunteerDomainService(
     {
         var roster = await guilds.ReadRosterEntriesAsync(volunteer, ct).ConfigureAwait(false);
         return roster.FirstOrDefault(row => row.Membership.Character == volunteer) is { } member
-            ? await ActiveSkillsAsync(member, definitions.Load(), ct).ConfigureAwait(false)
+            ? await ActiveSkillsAsync(member, ct).ConfigureAwait(false)
             : null;
     }
 
-    private async ValueTask<VolunteerSkills?> ActiveSkillsAsync(GuildRosterEntry member, AccountStrikerDefinition definition,
-        CancellationToken ct)
+    private async ValueTask<VolunteerSkills?> ActiveSkillsAsync(GuildRosterEntry member, CancellationToken ct)
     {
-        var career = CharacterCareer.FromPacked(checked((byte)member.Job), member.GrowType);
-        if (member.Level < definition.MinimumLevel || career.Awakening == 0)
+        if (volunteerRules.FindAppearance(member) is not { } appearance)
             return null;
         var page = await appearances.ReadActivePageAsync(member.Membership.Character, ct).ConfigureAwait(false);
         var active = new CharacterSkillPageState(page?.PageIndex ?? 0, page?.Skills
             .Where(skill => skill.Slot is >= 0 and <= byte.MaxValue && skill.SkillId is > 0 and <= ushort.MaxValue)
             .OrderBy(skill => skill.Slot).Take(byte.MaxValue).ToArray() ?? []);
-        var rules = skillRules.Get(career.Job).Skills;
-        var available = definition.SkillScripts.Keys
-            .Where(key => key.Job == career.Job && key.GrowType == career.GrowType
-                && rules.TryGetValue(key.Skill, out var rule) && rule.RequiredLevel <= member.Level)
-            .Select(key => checked((ushort)key.Skill)).Order().ToArray();
-        return new(career, active, available);
+        return new(active, appearance.AvailableSkills, appearance.DefaultAvatars);
     }
 
-    private sealed record VolunteerSkills(CharacterCareer Career, CharacterSkillPageState Page, IReadOnlyList<ushort> Available);
+    private sealed record VolunteerSkills(CharacterSkillPageState Page, IReadOnlyList<ushort> Available,
+        IReadOnlyList<int> DefaultAvatars);
 }

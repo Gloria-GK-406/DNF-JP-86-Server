@@ -76,7 +76,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
     private readonly IGameCommandOutbox mapOutbox;
     private readonly IGuardianAltarDomainService guardian;
     private readonly Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid;
-    private readonly IGuildVolunteerDomainService? volunteers;
+    private readonly IGuildVolunteerDomainService volunteers;
     private readonly TimeProvider clock;
     public GameMapLoadingCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunEntryDomainService runs,
         IDungeonVisitDomainService visits, IDungeonRunProjectionDomainService registry, IPartyService parties,
@@ -86,7 +86,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
         ICommandConnectionClosures closures, IOnlineUserQueryDomainService onlineUsers,
         ILogger<GameMapLoadingCommandHandler> logger, IGuardianAltarDomainService guardian,
         Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid,
-        IGuildVolunteerDomainService? volunteers = null, TimeProvider? clock = null)
+        IGuildVolunteerDomainService volunteers, TimeProvider clock)
 
     {
         this.sessions = sessions; this.projections = projections; this.logger = logger; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.outbox = outbox; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties;
@@ -95,7 +95,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
         this.guardian = guardian;
         this.antonRaid = antonRaid;
         this.volunteers = volunteers;
-        this.clock = clock ?? TimeProvider.System;
+        this.clock = clock;
     }
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameFinishLoadingCommand command, CancellationToken token)
     {
@@ -114,7 +114,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
         }
         var completed = await CompleteOrdinaryLoadingAsync(id, token).ConfigureAwait(false);
         var selected = sessions.FindByConnection(id);
-        if (completed && selected is not null && volunteers is not null
+        if (completed && selected is not null
             && runs.Find(selected.CharacterId) is { Layout.Mode.Kind: DungeonRunKind.Ordinary, Layout.IsPractice: false, RoomVersion: 0 })
             await GuildVolunteerDelivery.SendAsync(volunteers, workUnits, outbox, execution, selected, clock.GetUtcNow(),
                 includeRoster: false, token).ConfigureAwait(false);

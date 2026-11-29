@@ -119,6 +119,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "A replayed skill report cannot increment the PvP mission counter"),
         new(Rule.Stale, "Game/GuardianGem/GuardianGemSlice.cs", "HandleAsync", 1,
             "A repeated socket request must not consume another gem."),
+        new(Rule.Stale, "Game/GuildVolunteers/GameGuildVolunteerCommandHandler.cs", "HandleAsync", 1,
+            "guild volunteers drop replayed requests before resolving the actor, charging gold or consuming a use"),
         new(Rule.Stale, "Game/CareerChange/GameCareerChangeCommand.cs", "HandleAsync", 1,
             "0x01F7 and 0x0310 drop replayed confirmations before locating the session or charging."),
         new(Rule.Stale, "Game/MonsterCardUpgrade/MonsterCardUpgradeSlice.cs", "HandleAsync", 1,

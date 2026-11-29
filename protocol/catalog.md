@@ -108,7 +108,7 @@ A21 真实点击已捕获[更换图标](game/client-to-server/0x0312.md)与[编�
 
 A21 已捕获[购买公会内容](game/client-to-server/0x02F8.md)，请求行号 13 和 1 对应组队传送次数和永久公会属性。双端线路验证两笔购买、已购列表与永久属性。[组队传送](game/client-to-server/0x01B3.md)末字节区分光环（1）和公会（2）。双端线路验证光环请求保留公会次数，公会传送成功后扣 1 次。[购买界面和公会传送已通过原生客户端验收](../Document/tasks/guild-system/a21-guild-contents.md)。
 
-公会志愿兵 [#389](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/389) 处于延期准备阶段。已核对 PVF 类别 2 权益，并按 A21 客户端静态证据记录
+公会志愿兵 [#389](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/389) 已进入候选验收。已核对 PVF 类别 2 权益，并按 A21 客户端静态证据记录
 [登记](game/client-to-server/0x02FE.md)、[移除](game/client-to-server/0x02FF.md)、[租用](game/client-to-server/0x0300.md)、[取消](game/client-to-server/0x0301.md)、[详情](game/client-to-server/0x0302.md)、[出战](game/client-to-server/0x0303.md)
 及独立的 [租用投影](game/server-to-client/NOTI-0x02C3.md)、[名单](game/server-to-client/NOTI-0x02C4.md)、[可被租用次数投影](game/server-to-client/NOTI-0x02C5.md)。登记、自行移除、租用及三类通知有 v3.3 隔离参照服线证。六条请求与三类投影均接入候选实现。候选服已捕获详情请求的公会 ID，并按客户端读取顺序补齐详情回执中的角色名与战斗属性块。A21 实机已确认首次正常显示详情、志愿兵出现并施放技能、出战扣一次及重登后恢复为 24/25。技能命中效果、取消与跨频道恢复仍待实机验收。[实施契约](../Document/tasks/a21-issue-389/TaskContract.md)
 
