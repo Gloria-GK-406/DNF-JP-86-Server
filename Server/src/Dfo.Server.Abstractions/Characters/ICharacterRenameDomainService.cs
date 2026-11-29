@@ -8,13 +8,12 @@ namespace Dfo.Server.Abstractions.Characters;
 public enum CharacterRenameStatus { Renamed, Unavailable, NameTaken, InvalidLength, InvalidCharacters }
 public enum CharacterRenameCardStatus { Activated, Unavailable, OutsideTown, MarriageInProgress }
 
-public sealed record CharacterRenameCard(BusinessSlot Slot, int ItemId);
+public sealed record CharacterRenameCardActivation(CharacterRenameCardStatus Status, ItemSnapshot? Remaining = null);
 
 public interface ICharacterRenameDomainService
 {
-    ValueTask<CharacterRenameCardStatus> ActivateAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct);
+    ValueTask<CharacterRenameCardActivation> ActivateAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct);
     ValueTask<bool> CanPurchaseMallCardAsync(SelectedSessionIdentity session, int level, DateTimeOffset at, CancellationToken ct);
-    ValueTask LeaveRenameAsync(CharacterId character, CancellationToken ct);
     ValueTask<CharacterRenameSource> SourceAsync(AccountId account, CharacterSummary character, CancellationToken ct);
     ValueTask<bool> IsNameReservedAsync(byte[] name, CancellationToken ct);
     ValueTask<CharacterRenameStatus> RenameAsync(AccountId account, byte rosterPosition, byte[] oldName, byte[] newName, CancellationToken ct);
@@ -22,8 +21,8 @@ public interface ICharacterRenameDomainService
 
 public interface ICharacterRenameDomainStore
 {
-    ValueTask<CharacterRenameCard?> PendingAsync(CharacterId character, CancellationToken ct);
-    ValueTask SetPendingAsync(CharacterId character, CharacterRenameCard card, CancellationToken ct);
+    ValueTask<bool> HasPendingAsync(CharacterId character, CancellationToken ct);
+    ValueTask<bool> TrySetPendingAsync(CharacterId character, BusinessSlot source, int itemId, CancellationToken ct);
     ValueTask ClearPendingAsync(CharacterId character, CancellationToken ct);
     ValueTask<bool> ChangedSinceAsync(CharacterId character, long since, CancellationToken ct);
     ValueTask<bool> IsNameReservedAsync(byte[] name, long since, CancellationToken ct);

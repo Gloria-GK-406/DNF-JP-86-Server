@@ -42,8 +42,7 @@ public sealed class SelectCharacterPreparationService(
     Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService housing, Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService capsules, ICollectionBoxDomainService collections, ISouthernDaleQuestDomainService southern,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange,
     INpcFavorDomainService npcFavor,
-    IAccountStrikerSelectionDomainService strikerSelections,
-    ICharacterRenameDomainService renames) : ISelectCharacterPreparationDomainService
+    IAccountStrikerSelectionDomainService strikerSelections) : ISelectCharacterPreparationDomainService
 {
     public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
         SelectedSessionIdentity session,
@@ -124,8 +123,6 @@ public sealed class SelectCharacterPreparationService(
         {
             throw new InvalidDataException("Selected character is absent from the account roster.");
         }
-
-        await renames.LeaveRenameAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
 
         var characterInventory = await characterInventoryEntries.LoadAsync(accountId, character.Identity.CharacterId, cancellationToken)
             .ConfigureAwait(false);

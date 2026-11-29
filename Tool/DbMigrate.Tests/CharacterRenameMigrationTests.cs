@@ -6,9 +6,9 @@ namespace DbMigrate.Tests;
 public sealed class CharacterRenameMigrationTests
 {
     [Fact]
-    public void Version_50_keeps_existing_characters_and_adds_empty_rename_state()
+    public void Version_53_keeps_existing_characters_and_adds_empty_rename_state()
     {
-        var path = Unversioned.NewPath("character-rename-v50");
+        var path = Unversioned.NewPath("character-rename-v53");
         try
         {
             _ = Unversioned.Open(path);
@@ -21,13 +21,13 @@ public sealed class CharacterRenameMigrationTests
                 INSERT INTO accounts(account_id,m_id) VALUES(1,'rename-migration');
                 INSERT INTO characters(character_id,account_id,name,name_bytes)
                     VALUES(1,1,'Before',X'4265666F7265');
-                PRAGMA user_version=50;
+                PRAGMA user_version=53;
                 """;
             command.ExecuteNonQuery();
             connection.Close();
 
             var result = Migrator.Migrate(path, backup: false);
-            Assert.Equal((50L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
+            Assert.Equal((53L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
 
             connection.Open();
             command.CommandText = "SELECT hex(name_bytes) FROM characters WHERE character_id=1";

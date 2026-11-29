@@ -36,3 +36,20 @@ A21 实机待确认普通卡真实入口、取消、成功或拒绝提示、普�
 
 修正后的原生对话框待用户复验。普通卡确认后自动回选仍缺 A21 触发帧证据。本轮测试服继续运行
 用户已连接的旧构建。
+
+## 确认使用即扣卡
+
+本轮结论为 `manual_required`。更改测试预期后，旧构建激活成功仍留下三张卡，预期为两张。
+实现修正后，四项更名 TCP 用例覆盖激活即扣一张、背包刷新、重复使用、重名及超长拒绝、
+最后一张卡扣空后跨重连提交、旧序号重放及注入扣卡故障后的完整回滚。商城扣费、并发争名和身份关系也通过。
+筛选回归 2,409 项通过。76 项数据库迁移测试通过，包含 v51 未扣费标记被移除且既有角色名和历史保留。
+
+```powershell
+$env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+dotnet test Server/86JP.Server.slnx --filter 'Category=Unit|FullyQualifiedName~CharacterRenameWireTests|FullyQualifiedName~CharacterLifecycleServiceTests|FullyQualifiedName~CeraShop|FullyQualifiedName~ReturnToSelection' -m:2
+dotnet test Tool/DbMigrate.Tests
+```
+
+扫描分支 `task/a21-protocol-static-followup @ b848ce638` 复核 `0x01FE` 的背包位置和
+成功回调，自动回选仍列为取证项。现有客户端主动发 `0x0007` 的 `0x035E` 路径属于王者战换代表。
+待实机确认普通卡的库存刷新、更名卡界面及自动回选的触发和帧序。复验按 [用户步骤](../user-test.md) 执行。

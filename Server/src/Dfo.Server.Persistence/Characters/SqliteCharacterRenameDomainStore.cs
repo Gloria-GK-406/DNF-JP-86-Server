@@ -10,22 +10,21 @@ internal sealed class SqliteCharacterRenameDomainStore(SqliteDatabase database) 
 {
     private static readonly object Present = new();
 
-    public ValueTask<CharacterRenameCard?> PendingAsync(CharacterId character, CancellationToken ct) =>
-        database.ReadFirstAsync("SELECT space, slot_index, item_id FROM character_rename_pending WHERE character_id=@cid",
-            p => p.AddWithValue("@cid", character.Value),
-            r => new CharacterRenameCard(new((BusinessInventorySpace)r.GetInt32(0), r.GetInt32(1)), r.GetInt32(2)), ct);
+    public async ValueTask<bool> HasPendingAsync(CharacterId character, CancellationToken ct) =>
+        await database.ReadFirstAsync("SELECT 1 FROM character_rename_pending WHERE character_id=@cid",
+            p => p.AddWithValue("@cid", character.Value), _ => Present, ct).ConfigureAwait(false) is not null;
 
-    public async ValueTask SetPendingAsync(CharacterId character, CharacterRenameCard card, CancellationToken ct) =>
-        _ = await database.ExecuteAsync("""
+    public async ValueTask<bool> TrySetPendingAsync(CharacterId character, BusinessSlot source, int itemId, CancellationToken ct) =>
+        await database.ExecuteAsync("""
             INSERT INTO character_rename_pending(character_id,space,slot_index,item_id) VALUES(@cid,@space,@slot,@item)
-            ON CONFLICT(character_id) DO UPDATE SET space=excluded.space,slot_index=excluded.slot_index,item_id=excluded.item_id
+            ON CONFLICT(character_id) DO NOTHING
             """, p =>
         {
             p.AddWithValue("@cid", character.Value);
-            p.AddWithValue("@space", (int)card.Slot.Space);
-            p.AddWithValue("@slot", card.Slot.Index);
-            p.AddWithValue("@item", card.ItemId);
-        }, ct).ConfigureAwait(false);
+            p.AddWithValue("@space", (int)source.Space);
+            p.AddWithValue("@slot", source.Index);
+            p.AddWithValue("@item", itemId);
+        }, ct).ConfigureAwait(false) == 1;
 
     public async ValueTask ClearPendingAsync(CharacterId character, CancellationToken ct) =>
         _ = await database.ExecuteAsync("DELETE FROM character_rename_pending WHERE character_id=@cid",
