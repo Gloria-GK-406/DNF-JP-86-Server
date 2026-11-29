@@ -78,4 +78,3 @@
 | 普通小队成员换位 | [C2S CMD 0x014F](../../../protocol/game/client-to-server/0x014F.md)、[#59](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/59) | A21 普通队伍窗口有独立源槽和目标控件。现行队长委任保持成员槽位，换位与双端名册需独立验收。 |
 | 聊天会话邀请与多人扩员 | [S2C NOTI 0x016B](../../../protocol/game/server-to-client/NOTI-0x016B.md)、[C2S CMD 0x01A4](../../../protocol/game/client-to-server/0x01A4.md) | A21 既有聊天窗支持选名邀请和成员加入消息，主线会话固定双人。第三人开窗、名单同步与退出责任待三端验收。 |
 | 聊天表情宏配置 | [S2C NOTI 0x019C](../../../protocol/game/server-to-client/NOTI-0x019C.md)、[C2S CMD 0x01D9](../../../protocol/game/client-to-server/0x01D9.md) | A21 有常驻表情设置、保存、重置和配置下发，主线未接。待核配置归属、登录下发和字节编码。 |
-| 常驻紧急任务获取 | [S2C CMD 0x01C6](../../../protocol/game/client-to-server/0x01C6.md#a21-静态复核s2c-cmd-0x01c6) | 现行 PVF 有紧急任务，客户端成功应答登记任务并提示。需确认原生触发与对应请求字段。 |
