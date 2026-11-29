@@ -71,6 +71,8 @@ internal static class CharactersRegistration
         services.TryAddSingleton<ICharacterSkillResetRuleService, CharacterSkillResetRuleService>();
         services.TryAddSingleton<ICharacterAppearanceRuleService, CharacterAppearanceRuleService>();
         services.TryAddSingleton<ICharacterAppearanceDomainService, CharacterAppearanceDomainService>();
+        services.TryAddSingleton<CharacterMoodRuleService>();
+        services.TryAddSingleton<ICharacterMoodDomainService, CharacterMoodDomainService>();
         services.TryAddSingleton<ICharacterOptionsDomainService, CharacterOptionsDomainService>();
         services.TryAddSingleton<ICharacterSkillLearningDomainService, CharacterSkillLearningDomainService>();
         services.TryAddSingleton<ICharacterStateProjectionDomainService, CharacterStateProjectionDomainService>();

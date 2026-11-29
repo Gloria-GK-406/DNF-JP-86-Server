@@ -54,6 +54,7 @@ PVF 表索引 84。数据库 `level` 仅为 SQL 兼容投影，启动时归一�
 | 物品、耐久、修理结果 | 物品领域；外观、进图与回城读取当前库存，不维护会话物品副本 |
 | 客户端设置 blob | 账号 `IClientSettingsDomainService` 与角色 `ICharacterOptionsDomainService`，见下节 |
 | 角色兼容设置 | `ICharacterSettingsDomainService`；外观领域及账号主设置保存读取可见性回退位 |
+| 角色心情 | `ICharacterMoodDomainService` 经 `character_condition.mood_value` 保存，公开 USERINFO 与入场读取同一值。[协议和适用范围](../protocol/game/client-to-server/0x00FE.md) |
 | 暗骑连招 | `IDarkKnightComboDomainStore` / `IDarkKnightComboBook`；领域书本门面无生产消费方，不能由接口存在推断玩法已接入 |
 | 疲劳 | `ICharacterFatigueDomainService`；入场及新房间记账由 `DungeonVisitDomainService` 调用 |
 | 在线身份与会话阶段 | `OnlineStateRegistry`；通过领域门面读写 |

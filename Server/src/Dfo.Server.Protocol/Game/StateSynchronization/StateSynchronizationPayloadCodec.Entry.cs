@@ -760,7 +760,8 @@ internal static partial class StateSynchronizationPayloadCodec
         // A21 reads it at 013E75A3 and builds the stall object a player clicks to open a store (01784A50).
         writer.Write(entry.HasPrivateStorePermission ? (byte)1 : (byte)0);
         WriteCreatureTriple(writer, creature, pet);
-        var tail = BuildSubtypeZeroTail(job, entry.HasBlackDiamond, visibility, extras.SkillTreeIndex, entry.Honor);
+        var tail = BuildSubtypeZeroTail(job, entry.HasBlackDiamond, visibility, extras.SkillTreeIndex, entry.Honor,
+            checked((ushort)c.MoodValue));
         if (entry.GuildIdentity is { } guild)
         {
             // ServerS4A21's same-client builder replaces the empty union at +6..+15
@@ -851,12 +852,8 @@ internal static partial class StateSynchronizationPayloadCodec
     /// counters, fatigue, channel, emotion, PvP standing -- laid out as the older client wanted
     /// them, and it came to 81 bytes. A21 puts 64 there.
     ///
-    /// The bytes are not a guess. The reference session's subtype zero ends with exactly this block,
-    /// and the A21 server that produced that capture writes it as a constant with three patch
-    /// points (`UserInfoSubtype0Builder.A21AfterAliveNoGuild`): the expert-job type at +23, its
-    /// experience at +24, and what it calls a channel id at +59. Comparing that constant against
-    /// the captured 64 bytes leaves exactly one difference -- offset 59, holding 2, which is that
-    /// third patch point at its default. Everything else matches byte for byte.
+    /// A21 reads the mood at VA 013E7D79 and applies it to the described actor through
+    /// VA 0258BE00 or 0258BB50. The historical reference's value 2 at +59 is a mood ID.
     ///
     /// Offset 1 carries the ClientStatic black-diamond name marker. At 39 and 43, A21's
     /// honor setter consumes the level and progress for the described character's account.
@@ -883,21 +880,11 @@ internal static partial class StateSynchronizationPayloadCodec
     private const int SubtypeZeroTailHonorLevelOffset = 39;
     private const int SubtypeZeroTailHonorExperienceOffset = 43;
     private const int SubtypeZeroTailVisibilityOffset = 47;
-    private const int SubtypeZeroTailChannelOffset = 59;
+    private const int SubtypeZeroTailMoodOffset = 59;
     private const int SubtypeZeroTailSkillTreeIndexOffset = 61;
 
-    /// <summary>The channel value the reference carries, and the upstream default.</summary>
-    /// <remarks>
-    /// Two, on a session whose channel is advertised as 11 -- so this is not the channel number.
-    /// The upstream calls it a channel id and substitutes two whenever it holds zero, which is
-    /// every session this server has observed. What it selects is unestablished, so it is written
-    /// as the value the reference carries rather than derived from a channel field that would only
-    /// look related.
-    /// </remarks>
-    private const ushort SubtypeZeroTailChannel = 2;
-
     private static byte[] BuildSubtypeZeroTail(CharacterExpertJobStorageRecord job, bool hasBlackDiamond,
-        byte visibilityBits, int skillTreeIndex, AccountHonorLevel honor)
+        byte visibilityBits, int skillTreeIndex, AccountHonorLevel honor, ushort mood)
     {
         var tail = SubtypeZeroFixedTail.ToArray();
         // A21 read at VA013E2DB0 -> user info +0x2E8; name renderer selects diamond frame 3.
@@ -914,8 +901,7 @@ internal static partial class StateSynchronizationPayloadCodec
             tail.AsSpan(SubtypeZeroTailExpertJobExperienceOffset), experience);
         BinaryPrimitives.WriteUInt32LittleEndian(tail.AsSpan(SubtypeZeroTailHonorLevelOffset), honor.Level);
         BinaryPrimitives.WriteUInt32LittleEndian(tail.AsSpan(SubtypeZeroTailHonorExperienceOffset), honor.Experience);
-        BinaryPrimitives.WriteUInt16LittleEndian(
-            tail.AsSpan(SubtypeZeroTailChannelOffset), SubtypeZeroTailChannel);
+        BinaryPrimitives.WriteUInt16LittleEndian(tail.AsSpan(SubtypeZeroTailMoodOffset), mood);
         tail[SubtypeZeroTailSkillTreeIndexOffset] = SkillTreeIndexOnTheWire(skillTreeIndex);
         return tail;
     }

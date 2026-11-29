@@ -112,6 +112,8 @@ public sealed record CharacterExpertJobRow(
 /// <summary>The <c>character_condition</c> table.</summary>
 public interface ICharacterConditionTable
 {
+    ValueTask SaveMoodAsync(CharacterId characterId, ushort mood, CancellationToken cancellationToken);
+
     ValueTask SaveCrystalSelectionAsync(CharacterId characterId, byte mode, byte selection, CancellationToken cancellationToken);
 
     ValueTask<CharacterConditionRow?> FindAsync(

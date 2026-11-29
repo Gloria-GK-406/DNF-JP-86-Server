@@ -87,6 +87,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x014C rejects a stale reset before resolving the active skill page"),
         new(Rule.Stale, "Game/LuckyCharacter/GameLuckyCharacterBurningCommand.cs", "HandleAsync", 1,
             "0x0233 fatigue burning: an old enable or disable request cannot replace the current setting"),
+        new(Rule.Stale, "Game/CharacterMood/CharacterMoodSlice.cs", "HandleAsync", 1,
+            "0x00FE character mood: an old selection cannot overwrite the current setting"),
         new(Rule.ParticipationLookup, "Game/WeeklyAttendance/WeeklyAttendanceSlice.cs",
             "ComposeAsync(NotificationRecipient, EventsChanged, CancellationToken)", 1,
             "A lucky character refresh preserves the entry skill state while the character occupies a dungeon"),

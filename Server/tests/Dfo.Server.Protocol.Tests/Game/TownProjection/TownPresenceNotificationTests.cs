@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
@@ -64,6 +65,37 @@ public sealed class TownPresenceNotificationTests
     }
 
     [Fact]
+    public void Both_sides_receive_the_other_characters_active_mood_after_the_area_roster()
+    {
+        var source = SelectCharacterPayloadTestData.CreateComplete();
+        var newcomer = Participant(source, new CharacterId(60), x: 100, mood: 4);
+        var existing = Participant(source, new CharacterId(61), x: 300, mood: 1);
+        var ordinary = Participant(source, new CharacterId(62), x: 500);
+        var state = new TownPresenceSynchronizationState(1, 0, newcomer, [existing, ordinary]);
+
+        AssertMoodAfterRoster(TownPresenceMessages.ForNewcomer(state), 61, 1);
+        AssertMoodAfterRoster(TownPresenceMessages.ForExistingCharacter(state, new CharacterId(61)), 60, 4);
+    }
+
+    private static void AssertMoodAfterRoster(
+        IEnumerable<IServerNetworkMessage> messages,
+        ushort expectedWireUserId,
+        ushort expectedMood)
+    {
+        // Before the roster, the public record supplies identity and appearance for spawning.
+        var arrivals = messages.TakeWhile(message => message is not AreaUsersNotification)
+            .OfType<CurrentUserStateMessage>();
+        var initial = Assert.Single(arrivals, message => message.Character.Identity.CharacterId.Value == expectedWireUserId);
+        var afterRoster = messages.SkipWhile(message => message is not AreaUsersNotification).Skip(1);
+        var refresh = Assert.IsType<CurrentUserStateMessage>(Assert.Single(afterRoster));
+        var body = refresh.EncodeBody();
+        Assert.Equal((byte)0, body[0]);
+        Assert.Equal(expectedWireUserId, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(41)));
+        Assert.Equal(expectedMood, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(body.Length - 5)));
+        Assert.Equal(initial.EncodeBody(), body);
+    }
+
+    [Fact]
     public async Task Position_event_composes_the_A21_position_notification()
     {
         var messages = await new TownPositionChangedHandler().ComposeAsync(
@@ -103,15 +135,17 @@ public sealed class TownPresenceNotificationTests
     private static TownParticipantEntryState Participant(
         Dfo.Server.Data.Game.SelectCharacterResult source,
         CharacterId characterId,
-        short x)
+        short x,
+        int mood = 0)
     {
         var character = source.Character with
         {
             Identity = source.Character.Identity with { CharacterId = characterId },
         };
+        var publicState = source.CharacterEntry.Public;
         return new TownParticipantEntryState(
             character,
-            source.CharacterEntry.Public,
+            publicState with { Condition = publicState.Condition with { MoodValue = mood } },
             [],
             source.CharacterEntry.Features.Pets,
             source.World.Channel.Spawn with

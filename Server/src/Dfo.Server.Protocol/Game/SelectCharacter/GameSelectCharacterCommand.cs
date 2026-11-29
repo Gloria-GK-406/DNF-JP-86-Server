@@ -341,7 +341,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         var friends = await ReadRelationsAsync(execution, session, cancellationToken).ConfigureAwait(false);
         var (record, team) = await ReadPvpEntryAsync(execution, session, cancellationToken).ConfigureAwait(false);
         var messages = WithPvpRecord(stateMessages.CreateValidated(prepared, friends), record, team);
-        ValidateSupplementalMessages(BuildPrePublicationMessages(session, prepared, refreshRoster));
+        _ = BuildPrePublicationMessages(session, prepared, refreshRoster);
         ValidateSupplementalMessages(
             [new TrailingEquipmentLockSnapshotMessage(
                 prepared.CharacterInventory, prepared.AccountInventory)]);
@@ -587,7 +587,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         }
     }
 
-    private static IReadOnlyList<SupplementalSynchronizationMessage> BuildPrePublicationMessages(
+    private static IReadOnlyList<IGameServerMessage> BuildPrePublicationMessages(
             SelectedSessionIdentity session,
             SelectCharacterResult result, bool refreshRoster)
     {
@@ -613,6 +613,12 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         // layout is derived from a capture that actually contains it.
         _ = result.CharacterEntry.Skills.ProtocolMirror
             ?? throw new InvalidDataException("Skill protocol mirror is unavailable.");
+        ValidateSupplementalMessages(messages);
+        // A21 builds the local town actor from the post-entry roster. The USERINFO at
+        // the start of selection cannot restore the actor's mood before that actor exists.
+        if (refreshRoster && !result.World.Channel.Spawn.IsTransient
+            && result.CharacterEntry.Public.Condition.MoodValue != 0)
+            return [.. messages, .. CharacterUserStateProjection.Compose(result, publicOnly: true)];
         return messages;
     }
 

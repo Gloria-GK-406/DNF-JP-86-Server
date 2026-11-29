@@ -359,14 +359,16 @@ public sealed class TownAreaProjectionDeliveryTests
                 .Delivery.RequiredDirectMessages;
             Assert.Equal(
                 [second.CharacterId, existing.CharacterId],
-                firstFrames.OfType<CurrentUserStateMessage>()
+                firstFrames.TakeWhile(message => message is not AreaUsersNotification)
+                    .OfType<CurrentUserStateMessage>()
                     .Select(message => message.Character.Identity.CharacterId));
             var secondFrames = sender.Deliveries
                 .Single(value => value.ConnectionId == second.ConnectionId)
                 .Delivery.RequiredDirectMessages;
             Assert.Equal(
                 [first.CharacterId, existing.CharacterId],
-                secondFrames.OfType<CurrentUserStateMessage>()
+                secondFrames.TakeWhile(message => message is not AreaUsersNotification)
+                    .OfType<CurrentUserStateMessage>()
                     .Select(message => message.Character.Identity.CharacterId));
         });
     }
