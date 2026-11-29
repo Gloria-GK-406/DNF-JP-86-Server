@@ -92,6 +92,7 @@ internal static class CharactersRegistration
         // characters, sits above initialization and appearance, which both reach the entity.
         services.TryAddSingleton<ICharacterDomainService, CharacterDomainService>();
         services.TryAddSingleton<ICharacterRosterDomainService, CharacterRosterDomainService>();
+        services.TryAddSingleton<AccountStrikerRuleService>();
         services.TryAddSingleton<AccountStrikerDomainService>();
         services.TryAddSingleton<IAccountStrikerSkillQueryDomainService>(provider => provider.GetRequiredService<AccountStrikerDomainService>());
         services.TryAddSingleton<IAccountStrikerSelectionDomainService>(provider => provider.GetRequiredService<AccountStrikerDomainService>());

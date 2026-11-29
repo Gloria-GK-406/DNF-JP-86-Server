@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Application.Inventory;
@@ -11,7 +10,7 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class AccountStrikerDomainService(
     ICharacterRosterDomainService rosters,
     ICharacterSkillStateDomainService skills,
-    IAccountStrikerDefinitionSource definitions,
+    AccountStrikerRuleService rules,
     ICharacterMercenarySupportTable relations,
     ICharacterEntryStateDomainService entries,
     ICharacterInventoryEntryDomainService inventories,
@@ -81,12 +80,7 @@ internal sealed class AccountStrikerDomainService(
         AccountId account, CharacterId owner, CharacterSummary candidate, int skillId,
         DateTimeOffset preparedAt, CancellationToken ct)
     {
-        var career = CharacterCareer.FromPacked(candidate.Job, candidate.GrowType);
-        var key = ((int)career.Job, (int)career.GrowType);
-        var definition = definitions.Load();
-        if (definition.MaximumSelections != 1 || candidate.Level < definition.MinimumLevel
-            || (career.Awakening == 0 && career.Job is not (9 or 10))
-            || !definition.SkillScripts.TryGetValue((key.Item1, key.Item2, skillId), out var strikerScript))
+        if (rules.Resolve(candidate, skillId) is not { } eligible)
             return null;
 
         var active = await ReadActivePageAsync(candidate.CharacterId, ct).ConfigureAwait(false);
@@ -101,9 +95,8 @@ internal sealed class AccountStrikerDomainService(
         inventory = await SupportCreatureMarkerProjection.CompleteAsync(inventory, preparationRules, preparedAt, ct)
             .ConfigureAwait(false);
         entry = CharacterStateProjection.CompleteAppearanceProjection(appearance, support, entry, inventory);
-        return new(owner, 0, candidate.CharacterId, skillId, strikerScript,
-            new AccountSupportCharacterEntryState(support, entry, inventory, active,
-                definition.DefaultAvatars.GetValueOrDefault(key) ?? []));
+        return new(owner, 0, candidate.CharacterId, skillId, eligible.ScriptId,
+            new AccountSupportCharacterEntryState(support, entry, inventory, active, eligible.DefaultAvatars));
     }
 
     private async ValueTask<CharacterSkillPageState?> ReadActivePageAsync(CharacterId character, CancellationToken ct)
