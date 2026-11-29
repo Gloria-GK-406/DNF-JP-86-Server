@@ -8,13 +8,23 @@ namespace Dfo.Server.Protocol.Game.GuildVolunteers;
 
 internal static class GuildVolunteerPayloadCodec
 {
-    internal static byte[] ActorReply(ushort owner, GuildVolunteerActor actor, ushort skill, DateTimeOffset now, bool detail) =>
+    internal static byte[] RentReply(ushort owner, GuildVolunteerActor actor, ushort skill, DateTimeOffset now) =>
         Build(writer =>
         {
             writer.Write((byte)1);
             WriteActor(writer, owner, actor, skill, now);
-            if (detail)
-                writer.Write(actor.RemainingRents);
+        });
+
+    internal static byte[] DetailReply(ushort owner, GuildVolunteerActor actor, ushort skill, DateTimeOffset now) =>
+        Build(writer =>
+        {
+            writer.Write((byte)1);
+            WriteActorIds(writer, owner, actor);
+            // CMD 0302 constructs its own display name and enters the equipment reader after the skill.
+            WriteIdentity(writer, actor);
+            writer.Write(skill);
+            WriteEquipmentAndSkills(writer, actor, now);
+            writer.Write(actor.RemainingRents);
         });
 
     internal static GuildVolunteerNotice Rental(ushort owner, GuildVolunteerPanel panel, CharacterId character, DateTimeOffset now)
@@ -88,12 +98,23 @@ internal static class GuildVolunteerPayloadCodec
     private static void WriteActor(BinaryWriter writer, ushort owner, GuildVolunteerActor actor, ushort skill, DateTimeOffset now)
     {
         var appearance = actor.Appearance;
-        writer.Write(owner);
-        writer.Write(actor.Member.Membership.Character.Value);
+        WriteActorIds(writer, owner, actor);
         WriteDstr(writer, appearance.Character.Identity.Name);
         WriteIdentity(writer, actor);
         writer.Write(skill);
         WriteExtendedCombatStats(writer, appearance.Entry.Public.DerivedStats);
+        WriteEquipmentAndSkills(writer, actor, now);
+    }
+
+    private static void WriteActorIds(BinaryWriter writer, ushort owner, GuildVolunteerActor actor)
+    {
+        writer.Write(owner);
+        writer.Write(actor.Member.Membership.Character.Value);
+    }
+
+    private static void WriteEquipmentAndSkills(BinaryWriter writer, GuildVolunteerActor actor, DateTimeOffset now)
+    {
+        var appearance = actor.Appearance;
         var equipment = Equipment(actor);
         writer.Write(checked((byte)equipment.Count));
         foreach (var item in equipment)

@@ -55,9 +55,9 @@ internal sealed class GameGuildVolunteerCommandHandler(
         {
             ClientMessageType.GameGuildVolunteerRemove => RemovedReply(actor.CharacterId, result.Removed!.Value),
             ClientMessageType.GameGuildVolunteerRent =>
-                GuildVolunteerPayloadCodec.ActorReply(actor.WireUserId, result.Actor!, result.Lease!.Skill, now, detail: false),
+                GuildVolunteerPayloadCodec.RentReply(actor.WireUserId, result.Actor!, result.Lease!.Skill, now),
             ClientMessageType.GameGuildVolunteerDetail =>
-                GuildVolunteerPayloadCodec.ActorReply(actor.WireUserId, result.Actor!, result.Actor!.AvailableSkills[0], now, detail: true),
+                GuildVolunteerPayloadCodec.DetailReply(actor.WireUserId, result.Actor!, result.Actor!.AvailableSkills[0], now),
             ClientMessageType.GameGuildVolunteerUse => [1, result.RemainingUses!.Value],
             _ => new byte[] { 1 },
         };

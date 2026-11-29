@@ -50,7 +50,10 @@ public sealed class AccountStrikerSkillInfoFlowTests
         Assert.Equal(new byte[] { 0, 0x22 },
             await server.GuildCommandAsync(leader, 0x0302, [11, 0, 0, 0, 28, 0, 0, 0]));
         var detail = await server.GuildCommandAsync(leader, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
-        Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0 }, detail[..7]);
+        Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0, 80, 4, 17, 44, 0, 0 }, detail[..13]);
+        Assert.Equal(29, detail.Length);
+        Assert.Equal(new byte[] { 1 }, detail[17..18]); // Skill count follows the empty equipment list and title.
+        Assert.Equal(new byte[] { 3, 44, 0, 5 }, detail[19..23]);
         Assert.Equal(100, detail[^1]);
         Assert.Equal(new byte[] { 0, 0x22 },
             await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 43, 0, 0, 0]));
@@ -88,7 +91,7 @@ public sealed class AccountStrikerSkillInfoFlowTests
         Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(next, 0x0301, []));
         Assert.Empty((await server.GuildVolunteersAsync(next)).Leases);
         var afterCancel = await server.GuildCommandAsync(next, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
-        Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0 }, afterCancel[..7]);
+        Assert.Equal(detail[..^1], afterCancel[..^1]);
         Assert.Equal(99, afterCancel[^1]);
         Assert.Equal(99, await server.ReadNumberAsync("SELECT remaining_rents FROM guild_volunteers"));
         Assert.Equal(25_000, await server.ReadNumberAsync("SELECT carried_gold FROM character_stats WHERE character_id=11"));
