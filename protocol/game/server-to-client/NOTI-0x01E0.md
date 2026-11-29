@@ -64,3 +64,5 @@ BodyLength = 未知（字段集合已知不完整）
 **ClientStatic / High**。ActionBehavior 312（RVA `0x0227EE20`）和 314（`0x0227EF30`）调用同管理器的 [C2S `0x0224`](../client-to-server/0x0224.md) 跨房上报。定位的客户端间路径 `0x01EF81D5 → 0x00A470B0` 负责从源房移除，目标房仍由本通知消费。
 
 **ContentStatic / CurrentImplementation**。dev `dungeon/dungeon.lst` 登记拉古斯湖 3054、3056、3057。其脚本有 `[map move monster]`，示例 3054 的 61666 在 `monster/monster.lst` 指向本地矿车。待将脚本标签与原生动作、当前正常入场和服务端下发依次相连。本地已获取的主线 `5fdebb56d` 未接 `0x01E0/0x0224`，暂保留待取证。同号 [CMD `0x01E0`](../client-to-server/0x01E0.md) 属宠物任务。
+
+**后续静态复核**。[CMD `0x0224` 的上报证据](../client-to-server/0x0224.md#a21-静态复核c2s-cmd-0x0224) 已确认拉古斯湖三个难度的起始房不在当前 dev 采用的地图索引内。起始房注册和脚本调用的两条缺口分别记录。
