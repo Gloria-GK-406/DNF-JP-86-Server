@@ -50,5 +50,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x011B）
+
+**ClientStatic / Confirmed**。A21 原生枚举拼写 `ENUM_NOTIPACKET_ONLIE_PRELIMINARY_TEAM`。RVA `0x00D88DBD–0x00D88DCB` 注册 `0x00D682A0`。接收读取 `u16` 会话用户 ID、`u32` 队伍键和队名。RVA `0x00D68309 → 0x0234FCB0 → 0x0234FC10` 读 `u32` 字节长度与正文，正常名字正文总长 `10 + N`。命中用户时将队伍键写入 `CNUser` 内嵌资料 `+0x2C8`，并以同一键在公会索引记录存队名。
+
+**ClientStatic / Confirmed**。登录接收 RVA `0x00D0FBEC/FA` 读两项 `u8`，日志字符串称 `isOnlinePreliminaryID` 和 `teamCount`。HUD RVA `0x00F3AE30` 在 `teamCount > 1` 时遍历房间队员，通过队伍键读队名并按战斗队别绘制两行颜色。旧房间列表 `0x02161FD0–0x0216202D` 也据队名比较。静态频道枚举中 `CHANNEL_ONLINE_PRELIMINARY_PVP` 为 14，`CHANNEL_PRE_TOURNAMENT_PVP` 为 31。两种入口及其 `0x0227/0x0228` 相关帧序仍待验证。
+
+**CurrentImplementation / Unknown**。主线 `d949b066c` 同号已登记的是 C2S CMD `PI`。常规 1vs1 和 3v3 擂台有独立匹配与进度协议及[实机验收](../../../Document/tasks/pvp-duel/verification/acceptance-review-20261126.md#L13)。现行线上预选的开放条件、当前 JP 频道映射和通知原帧待证。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。
