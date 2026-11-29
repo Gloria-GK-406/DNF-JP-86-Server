@@ -4,7 +4,7 @@
 
 | 方向／族／编号 | 本仓裁定 | 用途与判断 | 证据 | 后续取证或实现边界 |
 |---|---|---|---|---|
-| [S2C CMD 0x01BF](../../../../protocol/game/client-to-server/0x01BF.md) | 待取证 | 突袭奖励请求结果。A21 仅见 CMD 转发器 0x022D0F20，静态未见同号发包点；名称不能将其并入当前安图恩或热门限时玩法。 | [protocol/game/client-to-server/0x01BF.md:19](../../../../protocol/game/client-to-server/0x01BF.md#L19) | 交叉比对突袭领奖按钮与 CMD 接收表，确认是独立奖励入口还是历史响应。 |
+| [S2C CMD 0x01BF](../../../../protocol/game/client-to-server/0x01BF.md) | 活动或跨区候选 | 街决斗发起前的金币费用回执，成功打开费用确认窗后再发邀请。日服费用查询入口与规则待证 | [A21 静态复核](../../../../protocol/game/client-to-server/0x01BF.md#a21-静态复核s2c-cmd-0x01bf) | 从合法街决斗入口留原生费用查询、成功及金币不足回执，核实际扣费和后续邀请顺序 |
 | [S2C NOTI 0x01BF](../../../../protocol/game/server-to-client/NOTI-0x01BF.md) | 活动或跨区候选 | 回归玩家上线提示。NOTI 有独立 A21 接收入口 0x00D759A0；回归身份和触发频次仍只有上游名提示。 | [protocol/game/server-to-client/NOTI-0x01BF.md:19](../../../../protocol/game/server-to-client/NOTI-0x01BF.md#L19) | 对比普通与回归账号首次登录的服务端出包。 |
 | [C2S CMD 0x01C1](../../../../protocol/game/client-to-server/0x01C1.md) | 待取证 | 随机兑换领取。A21 构包固定 9B，组合宽度为 u16/u8/u16/u32，能区分于直接背包消耗，尚未定位窗口或兑换配置。 | [protocol/game/client-to-server/0x01C1.md:19](../../../../protocol/game/client-to-server/0x01C1.md#L19) | 从两条发包路径回溯确认兑换 NPC、界面和奖励来源。 |
 | [S2C CMD 0x01C1](../../../../protocol/game/client-to-server/0x01C1.md) | 随请求评估 | 随机兑换领取结果。A21 同号响应有接收项，其同号 C2S CMD 0x01C1 有 9B 构包，当前没有独立主动通知证据。 | [protocol/game/client-to-server/0x01C1.md:19](../../../../protocol/game/client-to-server/0x01C1.md#L19) | 确认兑换成功和失败时回包是否与道具变更通知并发。 |
