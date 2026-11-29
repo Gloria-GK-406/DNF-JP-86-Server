@@ -52,8 +52,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02DD）
+
+**ClientStatic / Confirmed**。RVA `0x00672CF0/0x00672D2F/0x00672D3B` 读 `u8 n + n × (u8 worldCode,i32 changedAt)`，正文 `1+5n`。回调先清列表，零条也刷新已开窗。区服经 `0x0124B380` 查 DSTR `0x11814+worldCode`，开发中文资源中 `1/2` 为广东1／北京1。时间经本地时间转换显示为年月日。正文无目标 ID，也无新旧名称。
+
+**ClientStatic / Confirmed**。RVA `0x006738C0` 初始化 `UI/CharacterInfoWindow/namehistory.xui`，`0x00673A69` 注册本通知。行渲染 `0x00673490–0x006736C6` 绑定日期、区服、姓名，本路径把姓名栏置空。同频道分支 `0x00671C4A–0x00671CC4` 发 [CMD `0x0008`](../client-to-server/0x0008.md) 的 `u16 target + u8 5`。跨频道另有 `0x0331/1` 和 [NOTI `0x02F1`](NOTI-0x02F1.md)。ServerS4A21 对有效同频道目标只向请求者发空表，实际日服受众待证。
+
+**CurrentImplementation**。已获取主线 `8bc0f5a7b` 的 [PR #435](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/435) 已交付改名与历史写入，普通卡切回角色有 A21 记录。目前本履历查询未接，GET_USERINFO 只见模式 `2/3`。已存历史包含旧名与时间，区服来源及纳入事件范围待实机。
 
 ## 待实机补全
 
