@@ -49,5 +49,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01B7）
+
+**ClientStatic / Confirmed**。RVA `0x00D88FD3–0x00D88FDF` 注册 `0x00D689E0–0x00D68B26`。`0x00D68A04` 读两字节并按有符号扩展，`0x0123D0B0` 写状态对象 `+0xF44`，某些场景强制清零。正值在 RVA `0x00D68A4D/0x00D68AB8` 选日文 DSTR `0x6A16/0x6A15`。文案指持有穿戴等级被调整的装备，于是可穿该等级以内其他装备，并注明不与霸王契约叠加。
+
+**ClientStatic / Confirmed**。`0x0123D0A0` 读该值，`0x00AE7733–0x00AE777C` 比较 `角色等级 < 装备要求等级 ≤ 补偿上限`，所需减免与既有契约减免取较大，不相加。线上值为绝对等级上限。
+
+**CurrentImplementation / Unknown**。主线穿戴判定使用角色等级、PVF 与有效霸王契约，单件实例有 `EmancipateEquipmentLevel` 字段且随库存编码，未查到当前判定读取或本通知接线。现行取得、来源装备、多件规则和原生下发仍待证。dev `dstr.dat` SHA-256 `da151f228267746221f13f598a388479266a8abf21a0ab542e62753eb5df43d7`。
+
+登记 A21 b1 镜像基址 `0x00400000`，SHA-256 `CA7ECA4E7A3701B7FC8E259115AEB28502778A33DF73EED3D501DDEEAE388D14`。
