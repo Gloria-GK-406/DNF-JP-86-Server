@@ -52,5 +52,16 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x017C）
+
+**ClientStatic / Confirmed**。RVA `0x00D88F47` 注册 `0x00D6F970`。支持的阶段读取 `u8 stage + u8 count + count×u16 characterId`，`0x015E2EF0` 按会话角色 ID 查目标。动画统一取自 `Character/Common/Animation/Teleport/`。
+
+| 阶段 | 可见动作 |
+| --- | --- |
+| 1 | RVA `0x00D6FAD5–0x00D6FDE2` 播放起始四层光效和星星 |
+| 2 | RVA `0x00D6FA56 → 0x01396FC0 → 0x0138F300` 清等待并播放结束、圈与光效 |
+| 3 | RVA `0x00D6F9D7 → 0x013936C0 → 0x0138F1B0` 设置等待并播放常态与闪避等待动画 |
+
+**CurrentImplementation / Unknown**。主线 `9412ff7c4` 已有[公会来源传送位置迁移](NOTI-0x017A.md#a21-静态复核s2c-noti-0x017a)实机证据，未查到本通知发送或原始动画时序。S4A21 的同名构包器实际写 `0x017B`，现行适用来源和向谁发动画仍待原帧。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。
