@@ -1,6 +1,6 @@
 ---
 kind: rks-verification
-decision: manual_required
+decision: pass
 ---
 
 # #413 实施与验证
@@ -25,6 +25,8 @@ dotnet test Server/tests/Dfo.Server.Protocol.Tests --no-restore --nologo -m:2
 dotnet test Server/tests/Dfo.Server.Host.Tests --no-build --filter FullyQualifiedName~LauncherAuthenticationEndToEndTests --nologo -m:2
 ```
 
-## 待实机
+## A21 实机结果
 
-当前无 `WireCaptured` 或 `ClientVerified` 证据。用 [实机验收](user-test.md) 核对石头右键、二次确认与取消、收发顺序、库存与界面刷新。六种额外材料变体继续拒绝，等待成本证据。动作参数为 `4014` 的装备石等待对应配置证据。[任务契约](TaskContract.md) · [协议记录](../../../protocol/game/client-to-server/0x022E.md)
+2026-11-29 用户确认装备、宠物两条正常跨界流程符合预期并通过验收。首轮 CargoB 进城崩溃已定位至 `NOTI 0x0061` 宠物附件缺少状态选择字节。回归用例在旧编码器上将首段长度读为 0，补齐后读取 4 和 8，邮件键与领取键保持有效。同一隔离库换上修复后，实机进入 CargoB，用户完成验收。只读核对原宠物 UID、名字、状态与进度值在领取后完整保留。
+
+额外材料及 `4014` 变体仍按契约拒绝。逐项实机覆盖及证据见 [用户验收](user-test.md)。[任务契约](TaskContract.md) · [跨界协议](../../../protocol/game/client-to-server/0x022E.md) · [邮件协议](../../../protocol/game/server-to-client/NOTI-0x0061.md)
