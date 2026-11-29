@@ -93,3 +93,4 @@
 | NPC 好感解锁的外观染色 | [CMD 0x032A](../../../protocol/game/client-to-server/0x032A.md)、[NOTI 0x02E7](../../../protocol/game/server-to-client/NOTI-0x02E7.md#a21-静态复核s2c-noti-0x02e7) | #420 余项。A21 有专用窗口、四部位调色及快照字段，普通好感变色属已交付的称名投影。原生日服入口、染色权限和重登状态待核。 |
 | 远古地下城的古代之门关注与遭遇 | [NOTI 0x02FC](../../../protocol/game/server-to-client/NOTI-0x02FC.md#a21-静态复核s2c-noti-0x02fc) | 普通和魂远古均有地图内容。001B、0023 要同步同一状态。队伍归属、真实出现概率与重置条件待采。 |
 | 达芙妮的装扮重铸 | [CMD 0x0320](../../../protocol/game/client-to-server/0x0320.md#a21-静态复核c2s-cmd-0x0320) | 暗黑城 NPC 的六件和一件转换。独立核两种模式的产出、属性、徽章处理和失败边界。 |
+| 公会代表角色切换与退会交接 | [CMD 0x0329](../../../protocol/game/client-to-server/0x0329.md#a21-静态复核c2s-cmd-0x0329) | 现行名单默认每账号一名代表。原生支持主动选择、退会前交接，需核实际顺序、持久化与拒绝条件。 |
