@@ -102,6 +102,7 @@ using Dfo.Server.Protocol.Game.MagicSeal;
 using Dfo.Server.Protocol.Game.Outworld;
 using Dfo.Server.Protocol.Game.CompoundItem;
 using Dfo.Server.Protocol.Game.EquipmentCompound;
+using Dfo.Server.Protocol.Game.CargoTransport;
 using Dfo.Server.Protocol.Game.UpgradeChronicle;
 using Dfo.Server.Protocol.Game.EpicCraft;
 using Dfo.Server.Protocol.Game.ResetItemQuality;
@@ -242,6 +243,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddBuyItemSlice();
         services.AddSecretShopSlice();
         services.AddWarehouseSlice();
+        services.AddCargoTransportSlice();
         services.AddNotificationHandler<Dfo.Server.Abstractions.Accounts.AccountWalletChanged, AccountWalletChangedHandler>();
         services.AddNotificationHandler<OpeningCompleted, OpeningCompletedHandler>();
         services.AddEpicCraftSlice();

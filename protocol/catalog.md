@@ -24,6 +24,10 @@
 
 ClientStatic 记录 [CMD `0x02E0`](game/client-to-server/0x02E0.md)、[CMD `0x02E1`](game/client-to-server/0x02E1.md)、[NOTI `0x02A8`](game/server-to-client/NOTI-0x02A8.md)、[NOTI `0x02A9`](game/server-to-client/NOTI-0x02A9.md)、[NOTI `0x02AA`](game/server-to-client/NOTI-0x02AA.md) 和 [NOTI `0x02AB`](game/server-to-client/NOTI-0x02AB.md) 的构包和消费分支。普通组队中是否启用为 Unknown。功能提案与用户对实际游玩的记忆不符，已移出实现范围。 [#404](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/404)
 
+## 2026-11-29 装备与宠物跨界石（#413，正常流程通过 A21 用户验收）
+
+[CMD 0x022E](game/client-to-server/0x022E.md) 接入 9 字节确认、同号应答与事务后刷新。装备入账号金库，宠物经邮件交给本账号的另一角色。[NOTI 0x0061](game/server-to-client/NOTI-0x0061.md) 已补齐宠物附件摘要的状态选择字节。测试覆盖原实例身份和详情、拒绝、故障回滚、请求重放和角色切换后读取。带额外材料或缺少装备类型配置的变体暂拒绝。[验收记录](../Document/tasks/a21-issue-413/user-test.md)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1524,6 +1528,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0207` | `AvatarPackageOpeningDecoder` | 仅证明 decoder 已注册 | [0x0207](game/client-to-server/0x0207.md) |
 | `0x01` | `0x0211` | `EntranceSummonDecoder` | 仅证明 decoder 已注册 | [0x0211](game/client-to-server/0x0211.md) |
 | `0x01` | `0x0218` | `CrystalContractDecoder` | 仅证明 decoder 已注册 | [0x0218](game/client-to-server/0x0218.md) |
+| `0x01` | `0x022E` | `CargoTransportDecoder` | CurrentImplementation，正常流程通过 A21 用户验收 | [0x022E](game/client-to-server/0x022E.md) |
 | `0x01` | `0x0233` | `LuckyCharacterBurningDecoder` | 仅证明 decoder 已注册 | [0x0233](game/client-to-server/0x0233.md) |
 | `0x01` | `0x0239` | `SetTitleAppearanceDecoder` | 仅证明 decoder 已注册 | [0x0239](game/client-to-server/0x0239.md) |
 | `0x01` | `0x0252` | `SecurityStatusDecoder` | 仅证明 decoder 已注册 | [0x0252](game/client-to-server/0x0252.md) |
@@ -1695,6 +1700,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0207` | `AvatarPackageOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x0207](game/client-to-server/0x0207.md) |
 | `0x01` CMD | `0x0211` | `EntranceSummonResponse` | 仅证明 encoder 可产生该 identity | [0x0211](game/client-to-server/0x0211.md) |
 | `0x01` CMD | `0x0218` | `CrystalContractResponse` | 仅证明 encoder 可产生该 identity | [0x0218](game/client-to-server/0x0218.md) |
+| `0x01` CMD | `0x022E` | `CargoTransportResponse` | CurrentImplementation，正常流程通过 A21 用户验收 | [0x022E](game/client-to-server/0x022E.md) |
 | `0x01` CMD | `0x0233` | `LuckyCharacterBurningResponse` | 仅证明 encoder 可产生该 identity | [0x0233](game/client-to-server/0x0233.md) |
 | `0x01` CMD | `0x0239` | `CloneTitleStateMessage`、`SetTitleAppearanceResponse` | 仅证明 encoder 可产生该 identity | [0x0239](game/client-to-server/0x0239.md) |
 | `0x01` CMD | `0x0252` | `SecurityStatusAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x0252](game/client-to-server/0x0252.md) |
@@ -1790,7 +1796,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0029` | `PvpLobbySnapshotMessage` | 仅证明 encoder 可产生该 identity | [0x0029](game/server-to-client/NOTI-0x0029.md) |
 | `0x00` NOTI | `0x0035` | `CeraBalanceStateMessage`、`CeraBalanceUpdateMessage` | 仅证明 encoder 可产生该 identity | [0x0035](game/server-to-client/NOTI-0x0035.md) |
 | `0x00` NOTI | `0x0042` | `PremiumGrantedMessage` | 仅证明 encoder 可产生该 identity | [0x0042](game/server-to-client/NOTI-0x0042.md) |
-| `0x00` NOTI | `0x0061` | `MailboxStateMessage` | 仅证明 encoder 可产生该 identity | [0x0061](game/server-to-client/NOTI-0x0061.md) |
+| `0x00` NOTI | `0x0061` | `MailboxStateMessage` | CurrentImplementation，已验收普通邮件及跨界宠物附件 | [0x0061](game/server-to-client/NOTI-0x0061.md) |
 | `0x00` NOTI | `0x0063` | `MailboxAlarm` | 仅证明 encoder 可产生该 identity | [0x0063](game/server-to-client/NOTI-0x0063.md) |
 | `0x00` NOTI | `0x0064` | `CreatureDeathNotification` | 仅证明 encoder 可产生该 identity | [0x0064](game/server-to-client/NOTI-0x0064.md) |
 | `0x00` NOTI | `0x0065` | `CreatureRenameNotification` | 仅证明 encoder 可产生该 identity | [0x0065](game/server-to-client/NOTI-0x0065.md) |

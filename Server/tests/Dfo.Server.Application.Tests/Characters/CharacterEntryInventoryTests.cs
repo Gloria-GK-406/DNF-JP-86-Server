@@ -910,6 +910,8 @@ public sealed class CharacterEntryInventoryTests
             CancellationToken cancellationToken) => ValueTask.FromResult(true);
         public ValueTask<bool> DeclaresAreaAsync(int townId, int areaId,
             CancellationToken cancellationToken) => ValueTask.FromResult(true);
+        public ValueTask<bool> IsSeriaRoomAsync(Dfo.Server.Abstractions.World.TownAreaKey area, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(false);
         public ValueTask<bool> SharesTownPresenceAsync(int townId, int areaId,
             CancellationToken cancellationToken) => ValueTask.FromResult(true);
         public bool IsHouseholdTown(int townId) => Dfo.Server.Application.World.CoupleRoomRules.IsHouseholdTown(townId);

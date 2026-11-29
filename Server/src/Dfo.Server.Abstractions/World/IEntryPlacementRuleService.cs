@@ -93,6 +93,9 @@ public interface IEntryPlacementRuleService
     /// </remarks>
     ValueTask<bool> DeclaresAreaAsync(int townId, int areaId, CancellationToken cancellationToken);
 
+    /// <summary>Whether the town content identifies this area as its Seria room.</summary>
+    ValueTask<bool> IsSeriaRoomAsync(TownAreaKey area, CancellationToken cancellationToken);
+
     /// <summary>
     /// Whether the content describes one shared town-presence space at this area.
     /// </summary>

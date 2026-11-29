@@ -7,6 +7,7 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.Mailbox;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 namespace Dfo.Server.Protocol.Tests.Game.Mailbox;
@@ -183,6 +184,51 @@ public sealed class MailboxProtocolTests
         Assert.Equal(2681762, reader.ReadInt32());
         Assert.Equal(1, reader.ReadByte());
         Assert.Equal(95, reader.ReadInt32()); // the icon shows the amount as its count
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public void Hatched_creature_mail_summary_keeps_A21_length_blocks_and_claim_key_aligned()
+    {
+        const int itemId = 63023;
+        var core = new byte[82];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(1), itemId);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(21), -1);
+        var pet = new CharacterMailboxAttachmentEntryState(224, 0, 5, 0, 0, 0, itemId, "creature", 1, 0, 0, 0, 0, 0, -1, 0, core, "");
+        var letter = new CharacterMailboxMessageEntryState(97, 0, [], 1, 0, [], [],
+            0, 3600, 1770000000, 1, [pet]);
+        var encoded = StateSynchronizationPayloadCodec.EncodeMailbox(new(0, [letter]));
+        using var reader = new BinaryReader(new MemoryStream(encoded));
+        Assert.Equal(1, reader.ReadByte());
+        Assert.Equal(0, reader.ReadByte());
+        Assert.Equal(MailboxIds.Attachment(224), reader.ReadUInt32());
+        Assert.Equal(0, reader.ReadInt32());
+        Assert.Empty(ReadDstr(reader));
+        Assert.Equal(0, reader.ReadInt32());
+        Assert.Equal(itemId, reader.ReadInt32());
+        Assert.Equal(1, reader.ReadByte());
+        reader.ReadBytes(4 + 2 + 1 + 4 + 1 + 1 + 2);
+
+        // A21 reads this branch for PVF type 0x19 before reading the common expiry.
+        Assert.Equal(-1, reader.ReadInt32());
+        var state = reader.ReadByte();
+        if (state == 1) reader.ReadBytes(3 * sizeof(uint));
+        Assert.Equal(0, reader.ReadInt32());
+        Assert.Equal(0, reader.ReadByte()); // no emblems
+        Assert.Equal(0, reader.ReadUInt16()); // rune
+        Assert.Equal(0, reader.ReadByte()); // no random options
+        reader.ReadBytes(3 + 2 + 5);
+        Assert.Equal(4, reader.ReadInt32());
+        Assert.Equal(new byte[4], reader.ReadBytes(4));
+        Assert.Equal(8, reader.ReadInt32());
+        Assert.Equal(new byte[8], reader.ReadBytes(8));
+        Assert.Equal(0, reader.ReadByte());
+        Assert.Equal(3600, reader.ReadInt32());
+        Assert.Equal(97, reader.ReadInt32());
+        Assert.Equal(0, reader.ReadByte());
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(97, reader.ReadInt32());
     }
 
     private static byte[] Body(IReadOnlyList<byte[]> frames) => Assert.Single(frames)[15..];

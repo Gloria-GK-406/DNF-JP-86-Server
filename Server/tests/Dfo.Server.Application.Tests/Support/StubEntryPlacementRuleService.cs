@@ -37,6 +37,9 @@ internal sealed class StubEntryPlacementRuleService(ChannelEntryPolicyState? sta
         int areaId,
         CancellationToken cancellationToken) => ValueTask.FromResult(townId > 0 && areaId >= 0);
 
+    public ValueTask<bool> IsSeriaRoomAsync(TownAreaKey area, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(false);
+
     public ValueTask<bool> SharesTownPresenceAsync(
         int townId,
         int areaId,
@@ -79,6 +82,8 @@ internal sealed class FailingEntryPlacementRuleService : IEntryPlacementRuleServ
         int townId,
         int areaId,
         CancellationToken cancellationToken) => ValueTask.FromResult(false);
+    public ValueTask<bool> IsSeriaRoomAsync(TownAreaKey area, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(false);
 
     public ValueTask<bool> SharesTownPresenceAsync(
         int townId,

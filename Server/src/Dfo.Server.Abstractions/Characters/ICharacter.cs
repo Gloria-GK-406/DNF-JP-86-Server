@@ -176,6 +176,9 @@ public interface ICharacterItemUseDomainService
     ValueTask<ItemUsability> CanUseAtAsync(CharacterId character, int itemId, DateTimeOffset at,
         CancellationToken cancellationToken);
 
+    /// <summary>Where the character stands for item-use rules, or null without dungeon or town presence.</summary>
+    ValueTask<ItemUsePlace?> PlaceAsync(CharacterId character, CancellationToken cancellationToken);
+
     /// <summary>What the character is and where it stands, or null when it is neither standing anywhere nor readable.</summary>
     ValueTask<ItemUseCandidate?> FactsAsync(CharacterId character, ItemCooldownPolicy? cooldown, DateTimeOffset at,
         CancellationToken cancellationToken);

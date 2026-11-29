@@ -112,6 +112,7 @@ internal sealed class PvfEquipmentDefinitionSource(PvfArchiveProvider provider) 
         {
             AttachType = attach is null ? string.Empty : Normalize(archive.ResolveString(attach[0].Value)),
             ImpossibleContents = declarations.ToFrozenSet(StringComparer.Ordinal),
+            IsGrowthEquipment = sections.ContainsKey("[equipment grow]"),
         };
     }
 

@@ -587,7 +587,13 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(hasItem ? core!.EnchantUpgradeCount : (byte)0);
         writer.Write(hasItem ? core!.AmplifyType : (byte)0);
         writer.Write(hasItem ? core!.AmplifyValue : (ushort)0);
-        if (creature) writer.Write(core!.Marker16);
+        if (creature)
+        {
+            writer.Write(core!.Marker16);
+            // A21 PVF type 0x19 reads a selector here. Zero omits the optional three u32s;
+            // the full creature state travels with the attachment on claim.
+            writer.Write((byte)0);
+        }
         writer.Write(hasItem ? core!.ExpireTime : 0);
         var emblems = hasItem
             ? new[] { core!.EmblemId1, core.EmblemId2 }.Take(Math.Min(2, (int)core.EmblemSocketCount)).ToArray()

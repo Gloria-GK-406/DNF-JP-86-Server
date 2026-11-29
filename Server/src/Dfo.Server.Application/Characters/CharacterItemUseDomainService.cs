@@ -22,7 +22,8 @@ internal sealed class CharacterItemUseDomainService(
     IItemUseRuleService judgement,
     ConsumableCooldownDomainService cooldowns, TimeProvider clock,
     ITownAreaDomainService townAreas,
-    IDungeonParticipationDomainService participation) : ICharacterItemUseDomainService
+    IDungeonParticipationDomainService participation,
+    IEntryPlacementRuleService placement) : ICharacterItemUseDomainService
 {
     public ValueTask<ItemUsability> CanUseAsync(CharacterId character, int itemId, CancellationToken cancellationToken) =>
         CanUseAtAsync(character, itemId, clock.GetUtcNow(), cancellationToken);
@@ -33,10 +34,7 @@ internal sealed class CharacterItemUseDomainService(
         var rule = await judgement.RuleForAsync(itemId, cancellationToken)
             .ConfigureAwait(false);
 
-        // An unreadable declaration is refused rather than waved through. The archive names job
-        // families and places this contract does not model -- a misspelt [prist], a [seria room] --
-        // and reading "restriction I do not understand" as "no restriction" hands out exactly the
-        // items the archive meant to withhold.
+        // Unreadable restrictions cannot authorize an item use.
         if (rule is null || !rule.IsReadable)
         {
             return ItemUsability.NotAUsableItem;
@@ -51,30 +49,21 @@ internal sealed class CharacterItemUseDomainService(
         CharacterId character, ItemCooldownPolicy? cooldown, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var entity = characters.Get(character);
-        if (townAreas.Find(character) is null && !InDungeon(character)
+        if (await PlaceAsync(character, cancellationToken).ConfigureAwait(false) is not { } place
             || await entity.IdentityAsync(cancellationToken).ConfigureAwait(false) is not { } identity
             || await entity.ProgressAsync(cancellationToken).ConfigureAwait(false) is not { } progress)
             return null;
-        return new(progress.Level, CharacterJobFamilies.Resolve(identity.Job), Place(character),
+        return new(progress.Level, CharacterJobFamilies.Resolve(identity.Job), place,
             await cooldowns.IsActiveAsync(character, cooldown, at, cancellationToken).ConfigureAwait(false));
     }
 
-    private bool InDungeon(CharacterId character) => participation.Find(character) is not null;
-
-    /// <summary>
-    /// Where the character is, as far as the archive's vocabulary goes.
-    /// </summary>
-    /// <remarks>
-    /// A dungeon is the only other place this server could put anyone, so a character who is playing
-    /// and holds no dungeon seat is in a town whether or not anyone recorded them there.
-    /// <para>
-    /// The default therefore reads as "town" rather than "unknown". That is the permissive direction:
-    /// a character inside a dungeon whose membership record is missing would be allowed a village-only
-    /// item. The one caller there is refuses a character with no record of its own before reaching
-    /// here, so along that path the default only ever covers a record that says the character is
-    /// standing in a town.
-    /// </para>
-    /// </remarks>
-    private ItemUsePlace Place(CharacterId character) =>
-        InDungeon(character) ? ItemUsePlace.Dungeon : ItemUsePlace.Village;
+    public async ValueTask<ItemUsePlace?> PlaceAsync(CharacterId character, CancellationToken cancellationToken)
+    {
+        if (participation.Find(character) is not null)
+            return ItemUsePlace.Dungeon;
+        if (townAreas.Find(character) is not { } town)
+            return null;
+        return await placement.IsSeriaRoomAsync(town.Area, cancellationToken).ConfigureAwait(false)
+            ? ItemUsePlace.SeriaRoom : ItemUsePlace.Village;
+    }
 }

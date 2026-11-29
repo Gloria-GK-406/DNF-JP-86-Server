@@ -44,6 +44,8 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IInventoryCapacityDomainService, InventoryCapacityDomainService>();
         services.TryAddSingleton<ICargoItemRuleService, CargoItemRuleService>();
         services.TryAddSingleton<ICargoTransferDomainService, CargoTransferDomainService>();
+        services.TryAddSingleton<CargoTransportStoneRuleService>();
+        services.TryAddSingleton<ICargoTransportStoneDomainService, CargoTransportStoneDomainService>();
         // Where an item belongs, which slot it is worn in, and whether it is equipment at all --
         // the one place the archive's item definitions are read for those three answers.
         services.TryAddSingleton<IItemPlacementRuleService, ItemPlacementRuleService>();

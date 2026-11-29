@@ -581,7 +581,7 @@ public sealed class CharacterItemUseTests
             new CharacterDomainStub(id => new PlayingCharacter(id, new NoCarriedGold(), new StoredCarryLimitOnly(), row,
                 new NoSkillPointLedger(), null!, null!, new Dfo.Server.Application.Tests.Support.TestExperienceRules(), null!, Dfo.Server.Testing.TestRequired.InitialHonor, null!, null!)),
             judgement, new ConsumableCooldownDomainService(table ?? new(), runtime, null!), clock ?? TimeProvider.System,
-            town, seats ?? NobodyThere.Create<IDungeonParticipationDomainService>()));
+            town, seats ?? NobodyThere.Create<IDungeonParticipationDomainService>(), new StubEntryPlacementRuleService()));
 
     private static Usability Build(
         out Fixture fixture,

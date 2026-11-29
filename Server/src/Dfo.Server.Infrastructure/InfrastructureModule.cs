@@ -109,6 +109,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Auction.IAuctionItemDefinitionSource, PvfAuctionItemDefinitionSource>();
         services.TryAddSingleton<IInventoryExpansionDefinitionSource, PvfInventoryExpansionDefinitionSource>();
         services.TryAddSingleton<ICargoItemDefinitionSource, PvfCargoItemDefinitionSource>();
+        services.TryAddSingleton<ICargoTransportStoneDefinitionSource, PvfCargoTransportStoneDefinitionSource>();
         services.TryAddSingleton<IItemCatalogSource, PvfItemCatalogSource>();
         services.TryAddSingleton<IItemTooltipSource, PvfItemTooltipSource>();
         services.TryAddSingleton<IQuestParameterSource, PvfQuestParameterSource>();
