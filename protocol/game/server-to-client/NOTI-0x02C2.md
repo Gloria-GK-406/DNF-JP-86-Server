@@ -53,5 +53,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02C2）
+
+**ClientStatic / Confirmed**。RVA `0x00D89537` 登记 `0x00D63020`，读取 `u8 resetGroup + u8 n + n × (u32 productId, u32 countValue)`，正文 `2+8n`。`0x00722C60` 清两张商品表中匹配分组的计数，空表也清，`0x0072A530` 按商品号查表 `+0xE44/+0xEF8`、写条目 `+0x1C`。回调只更新商品表。既有静态资料称剩余购买量，本轮确认计数覆盖，实际显示口径待样本差分。
+
+**ContentStatic / High**。商城解析器 RVA `0x0271FFAF → 0x02722BC3` 把 `[purchasing limit]` 四整数行写入同一商品表。dev 原生加载的 `Etc/CeraShop.etc` 与 `Etc/MileageShop_chn.etc` 均无该分节，加载位分别为 `0x0074762C/0x0074768A`。旁路 `etc/(r)cerashop.etc` 有七条，但未见本原生加载链引用。
+
+**CurrentImplementation**。已获取主线 `38c407fb8` 的商城账号限制沿 [NOTI `0x0344`](NOTI-0x0344.md) 同步限制 ID、结束时间与购买标记，NPC 商店另有计数。本号属于限量商品目录条件，主线未发，ServerS4A21 仅有枚举。同号 [CMD `0x02C2`](../client-to-server/0x02C2.md) 是独立入场。
