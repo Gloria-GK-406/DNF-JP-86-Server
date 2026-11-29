@@ -161,7 +161,8 @@ internal static class ProductionSelectionStages
         new(users,sessions,characters,TestRequired.InitialHonor,null!,new CleanupAdapter(cleanup),null!,null!,null!,null!,
             new Dfo.Server.Protocol.Game.Party.PartyProjectionStreamRegistry(),(Dfo.Server.Abstractions.Execution.IOutboundOrdering)ProtocolAlgorithmFixture.Default(typeof(Dfo.Server.Abstractions.Execution.IOutboundOrdering)),
             representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
-            luckyCharacters: null!, raidSquads: null!);
+            luckyCharacters: null!, raidSquads: null!,
+            rename: TestRequired.Absent<ICharacterRenameDomainService>(), clock: TimeProvider.System);
     private sealed class InlineUnits : ICommandWorkUnits
     {
         public ValueTask<T> WriteAsync<T>(CommandExecutionContext context,CommandWorkUnitDeclaration declaration,Func<CommandWorkUnit,CancellationToken,ValueTask<T>> action,CancellationToken ct=default) where T:notnull => action(null!,ct);

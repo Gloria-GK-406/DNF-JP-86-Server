@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 53;
+    public const int Version = 54;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -169,6 +169,7 @@ internal static class CharacterDatabaseSchema
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
         DeclareNpcFavor(connection, transaction);
+        DeclareCharacterRenames(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
         DeclareGuilds(connection, transaction);
         DeclareGuildDonationHistory(connection, transaction);
@@ -209,6 +210,29 @@ internal static class CharacterDatabaseSchema
             );
             """,
         ]);
+    }
+
+    internal static void DeclareCharacterRenames(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS character_rename_pending (
+                character_id INTEGER PRIMARY KEY REFERENCES characters(character_id) ON DELETE CASCADE,
+                space INTEGER NOT NULL,
+                slot_index INTEGER NOT NULL CHECK(slot_index >= 0),
+                item_id INTEGER NOT NULL CHECK(item_id > 0)
+            );
+            CREATE TABLE IF NOT EXISTS character_rename_history (
+                character_id INTEGER NOT NULL REFERENCES characters(character_id) ON DELETE CASCADE,
+                old_name BLOB NOT NULL,
+                changed_at INTEGER NOT NULL,
+                reserved INTEGER NOT NULL CHECK(reserved IN (0,1))
+            );
+            CREATE INDEX IF NOT EXISTS ix_character_rename_history_character ON character_rename_history(character_id,changed_at);
+            CREATE INDEX IF NOT EXISTS ix_character_rename_history_name ON character_rename_history(old_name,changed_at) WHERE reserved=1;
+            """;
+        command.ExecuteNonQuery();
     }
 
     internal static void DeclareTimedItemEffects(SqliteConnection connection, SqliteTransaction? transaction = null)

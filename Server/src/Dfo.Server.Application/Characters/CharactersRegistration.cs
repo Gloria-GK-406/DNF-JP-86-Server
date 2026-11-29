@@ -126,6 +126,8 @@ internal static class CharactersRegistration
         // Both are decisions, so both are here.
         // The character side's decisions. Reading and writing stayed in persistence.
         services.TryAddSingleton<ICharacterRepository, CharacterRosterService>();
+        services.TryAddSingleton<CharacterRenameRuleService>();
+        services.TryAddSingleton<ICharacterRenameDomainService, CharacterRenameDomainService>();
         services.TryAddSingleton<IExpertSkillContractReconciliationRepository,
             ExpertSkillContractReconciliationService>();
         services.TryAddSingleton<IDungeonPersistentEffectRecoveryRepository,

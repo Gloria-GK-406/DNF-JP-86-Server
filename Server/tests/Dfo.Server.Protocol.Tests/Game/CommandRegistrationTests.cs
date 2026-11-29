@@ -1,6 +1,7 @@
 using Dfo.Server.Testing;
 using Dfo.Server.Protocol.Game.AccountRoster;
 using Dfo.Server.Protocol.Game.CharacterName;
+using Dfo.Server.Protocol.Game.CharacterRename;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Application;
 using Dfo.Server.Abstractions.Hosting;
@@ -41,7 +42,8 @@ public sealed class CommandRegistrationTests : IDisposable
     [Theory]
     [InlineData(typeof(GameSelectCharacterCommand))]
     [InlineData(typeof(GameReturnToSelectionCommand))]
-    public void Only_the_two_real_lifecycle_commands_receive_fixed_cleanup(Type command)
+    [InlineData(typeof(GameActivateCharacterRenameCardCommand))]
+    public void Named_lifecycle_commands_receive_fixed_cleanup(Type command)
     {
         using var provider=BuildProductionGraph();
         var row=Assert.Single(provider.GetServices<CommandHandlerRegistration>(),x=>x.CommandType==command);

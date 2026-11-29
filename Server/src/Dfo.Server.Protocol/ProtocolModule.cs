@@ -69,6 +69,7 @@ using Dfo.Server.Protocol.Game.AccountRoster;
 using Dfo.Server.Protocol.Game.AuctionService;
 using Dfo.Server.Protocol.Game.EquipmentGrowth;
 using Dfo.Server.Protocol.Game.CharacterName;
+using Dfo.Server.Protocol.Game.CharacterRename;
 using Dfo.Server.Protocol.Game.InformNotice;
 using Dfo.Server.Protocol.Game.ClientHardwareDetail;
 using Dfo.Server.Protocol.Game.ClientSpecProfile;
@@ -318,6 +319,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddGameNotiMessageEncoder<DespairApcInfoNotification, DespairApcInfoEncoder>();
         services.AddRosterFollowUpSlice();
         services.AddCharacterNameSlice();
+        services.AddCharacterRenameSlice();
         services.AddCreateCharacterSlice();
         services.AddDeleteCharacterSlice();
         services.AddMercenaryInfoSlice();

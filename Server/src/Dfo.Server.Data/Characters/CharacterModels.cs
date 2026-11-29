@@ -32,7 +32,10 @@ public sealed record CharacterSummary(
     IReadOnlyList<Game.CharacterRosterAppearanceState>? Appearances)
 {
     public CharacterAppearance? Display { get; init; }
+    public CharacterRenameSource RenameSource { get; init; }
 }
+
+public enum CharacterRenameSource { None, ActivatedCard, MallCard }
 
 public sealed record AccountCharacterRoster(
     AccountId AccountId,

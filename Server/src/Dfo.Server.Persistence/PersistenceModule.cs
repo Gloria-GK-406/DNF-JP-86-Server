@@ -73,6 +73,7 @@ public sealed class PersistenceModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ISouthernDaleDomainStore, Dfo.Server.Persistence.Characters.SqliteSouthernDaleDomainStore>();
         services.TryAddSingleton<Dfo.Server.Abstractions.World.IDarkElfRuinsDomainStore, Dfo.Server.Persistence.Characters.SqliteDarkElfRuinsDomainStore>();
         services.TryAddSingleton<ICharacterNameTagDomainStore, SqliteCharacterNameTagDomainStore>();
+        services.TryAddSingleton<ICharacterRenameDomainStore, SqliteCharacterRenameDomainStore>();
         services.TryAddSingleton<ICharacterIdentityRepository, SqliteCharacterIdentityRepository>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Relations.ICharacterRelationDomainStore, Dfo.Server.Persistence.Relations.SqliteCharacterRelationDomainStore>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Guilds.IGuildPointAccount, Dfo.Server.Persistence.Guilds.SqliteGuildPointAccount>();

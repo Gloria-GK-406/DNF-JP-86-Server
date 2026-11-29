@@ -60,7 +60,8 @@ public sealed class ReturnToSelectionTests
             var request = new CommandRequestContext.ProtocolNonEffect(dispatch, input, new ProtocolFrameMetadata.Game(input.Metadata), () => true);
             try
             {
-                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request }, new(dispatch, input), default);
+                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request },
+                    new GameReturnToSelectionCommand(dispatch, input), default);
             }
             finally { await request.DrainOperationsAsync(); request.Close(); }
         });
@@ -109,7 +110,8 @@ public sealed class ReturnToSelectionTests
             var request = new CommandRequestContext.ProtocolNonEffect(dispatch, input, new ProtocolFrameMetadata.Game(input.Metadata), () => true);
             try
             {
-                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request }, new(dispatch, input), default);
+                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request },
+                    new GameReturnToSelectionCommand(dispatch, input), default);
             }
             finally { await request.DrainOperationsAsync(); request.Close(); }
         });

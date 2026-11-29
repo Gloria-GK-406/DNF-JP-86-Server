@@ -49,6 +49,7 @@ internal sealed class WireClient(string label, TcpClient client) : IDisposable
     public IReadOnlyList<TranscriptEntry> Transcript => transcript;
 
     public IEnumerable<WireFrame> Frames => transcript.OfType<TranscriptFrame>().Select(entry => entry.Frame);
+    public ushort LastOutboundSequence => sequence;
 
     /// <summary>Character id of the one character this client created; also its wire user id.</summary>
     public ushort WireUserId { get; set; }
@@ -56,13 +57,13 @@ internal sealed class WireClient(string label, TcpClient client) : IDisposable
     public void Step(string name) => transcript.Add(new TranscriptStep(name));
 
     /// <summary>Sends a CMD request. The inbound sequence advances by one per frame, as the client's does.</summary>
-    public async Task SendAsync(ushort type, byte[] body, CancellationToken cancellationToken)
+    public async Task SendAsync(ushort type, byte[] body, CancellationToken cancellationToken, ushort? replaySequence = null)
     {
         var frame = new byte[RequestHeaderLength + body.Length];
         frame[0] = 0x01;
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(1), type);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(3), checked((uint)frame.Length));
-        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(12), ++sequence);
+        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(12), replaySequence ?? ++sequence);
         body.CopyTo(frame.AsSpan(RequestHeaderLength));
         await stream.WriteAsync(frame, cancellationToken);
     }

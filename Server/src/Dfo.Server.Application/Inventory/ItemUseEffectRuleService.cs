@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Quests;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Guilds;
@@ -31,12 +32,13 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
 
     public async ValueTask<ItemUseRule?> OrdinaryUseRuleAsync(int itemId, CancellationToken ct)
     {
-        if (itemId == GuildDungeonExtensionTicket.ItemId)
+        if (itemId is GuildDungeonExtensionTicket.ItemId or CharacterRenameRuleService.MallCard)
             return null;
         var rule = await RuleForAsync(itemId, ct).ConfigureAwait(false);
         var isLostLandAction = rule is { AllowedDungeonIds: [4000], Action: "[move map]" or "[riding]" };
         return isLostLandAction || rule?.StackableType == "[teleport potion]"
             || rule?.Action is GuildDungeonExtensionTicket.Action or "[add fatigue]" or "[random recovery fatigue]"
+                or CharacterRenameRuleService.CardAction
             ? null : rule;
     }
 

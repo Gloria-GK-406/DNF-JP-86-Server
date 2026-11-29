@@ -88,6 +88,7 @@ public sealed record CharacterRosterMemberState(
     uint CloneTitleItemId)
 {
     public Dfo.Server.Data.Characters.CharacterAppearance? Display { get; init; }
+    public CharacterRenameSource RenameSource { get; init; }
 }
 
 public sealed record CharacterRosterEntryState(
