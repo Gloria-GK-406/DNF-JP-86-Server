@@ -51,5 +51,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01AC）
+
+**ClientStatic / Confirmed**。RVA `0x00D88FB9` 注册，`0x00D6B1F7/0x00D6B200/0x00D6B20C` 依次读 `u8/u32/u32`，消费 9 字节。首值后续未引用。偏移 1 是个人里程余额，写入后由 `0x0072AA59–0x0072ABEE` 取值，拼日文 `0x8D62`「マイレージ」。偏移 5 与 NOTI `0x021A` 偏移 9 共用另一值，含义未证。
+
+**ClientStatic / ContentStatic**。NOTI `0x021A` 从偏移 1、5 取旧值及新值，RVA `0x00D754BD–0x00D75585` 显示差额和余额。该包可切换网吧奖励文案。dev/release 有 `etc/mileageshop.etc`、`etc/mileageshop_chn.etc` 及里程道具，商城客户端也有兑换文案。现行日服获得与兑换入口仍为 **Unknown**。所查 `dstr.dat` SHA-256 `DA151F228267746221F13F598A388479266A8ABF21A0AB542E62753EB5DF43D7`。
+
+**CurrentImplementation**。主线 `9412ff7c4` 的商城钱包为点券和两种代币，未见个人里程快照发送。公会 [CMD `0x02EA`](../client-to-server/0x02EA.md) 是独立的公会里程历史。所查无可归因原帧，复核使用登记 b1 完整镜像，SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。
