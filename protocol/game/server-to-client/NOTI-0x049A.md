@@ -50,8 +50,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x049A）
+
+**ClientStatic / Confirmed**。RVA `0x00D89575–0x00D89583` 注册 `0x00D63260`，固定 `u32 dungeonId + u8 remainingEntries` 共 5 字节。`0x00CCD290` 按号插入或覆盖绝对余量，`0x00351C1C` 查询以 DSTR `0xA684` 显示剩余次数，资格检查亦查同一表。正常选图将同一副本 ID 交 [CMD 0x000F](../client-to-server/0x000F.md)。两份登记镜像指令一致。
+
+**ClientStatic / ContentStatic**。`0x02642DCA–0x02642E06` 解析 NPC `[account dungeon incount display]`，`0x015AAC8F–0x015AAC95` 投影实例，`0x01351761–0x01351800` 查同表。两套账号配置均列 `8014/8015/8016/6001/6003/6004/3524`，普通 NPC 索引均有 `207→3524` 异次元攻坚战与 `1125→6004` 史诗之路破碎森林，日文索引未定位该标签。
+
+**CurrentImplementation**。已获取主线 `8cdeef153` 未接。选角 02C1、一般配额 0227 已有独立投影，0432 写另一角色状态。ServerS4A21 与第三方同版只见枚举，归档未定位本号实帧。
 
 ## 待实机补全
 
