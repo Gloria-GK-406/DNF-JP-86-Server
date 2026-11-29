@@ -19,8 +19,6 @@ public sealed class CycleDungeonContentTests
             provider.GetRequiredService<IQuestParameterSource>());
         var availability = new QuestAvailabilityRuleService(quests, provider.GetRequiredService<ICreatureDefinitionSource>(),
             TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>());
-        var offers = new WorldContentEntryRuleService(provider.GetRequiredService<IDailyActivityDefinitionSource>(),
-            provider.GetRequiredService<ICollectionBoxDefinitionSource>(), provider.GetRequiredService<ICreatureDefinitionSource>(), availability);
         var rules = new CycleDungeonRuleService(provider.GetRequiredService<ICycleDungeonDefinitionSource>(), quests, availability);
         var eligible = new WorldContentSubject(88, 12, 0, new Dictionary<int, int> { [2228] = 1, [2211] = 1 },
             [15203], [], [], 0, 0);

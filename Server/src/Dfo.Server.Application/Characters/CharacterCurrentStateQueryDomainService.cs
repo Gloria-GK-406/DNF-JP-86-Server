@@ -22,7 +22,7 @@ internal sealed class CharacterCurrentStateQueryDomainService(
     IAccountEntryStateDomainService accounts,
     ICharacterAppearanceRuleService appearanceRules,
     IEquippedCreatureQuery equippedCreature,
-    IWorldContentEntryRuleService worldContent,
+    IWorldContentEntryDomainService worldContent,
     ICharacterEntryPreparationRuleService rules,
     ICharacterSkillStateDomainService skillState,
     IChannelEntryDomainService channels,

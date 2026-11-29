@@ -12,8 +12,9 @@ namespace Dfo.Server.Application.Quests;
 internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService quests,
     ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs) : IQuestAvailabilityRuleService
 {
-    public async ValueTask<AvailableQuestEntryState> ReadAvailableAsync(
+    internal async ValueTask<QuestOfferCandidates> EvaluateOffersAsync(
         WorldContentSubject subject,
+        bool useDailyCycle,
         CancellationToken cancellationToken)
     {
         var catalog = await quests.AllAsync(cancellationToken).ConfigureAwait(false);
@@ -27,39 +28,91 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
             : null;
         var requirement = CharacterJobFamilies.Resolve(subject.Job);
         var offerable = new List<OfferableQuestState>();
+        var eligibleDailies = new List<QuestDefinition>();
+        var carriedDailies = new List<QuestDefinition>();
+        var hasManagedDailies = false;
         var seenQuestIds = new HashSet<int>();
 
         foreach (var quest in catalog)
         {
             if (quest.QuestId is <= 0 or > 29_999 || !seenQuestIds.Add(quest.QuestId))
                 continue;
+            var usesDailyOffers = useDailyCycle && IsManagedDaily(quest);
+            hasManagedDailies |= usesDailyOffers;
+            if (subject.CarriedQuestIds.Contains(quest.QuestId))
+            {
+                // Preserve an existing daily's slot even if the character has since lost its
+                // ordinary offer prerequisites. Carried quests stay off the outbound offer list.
+                if (usesDailyOffers)
+                    carriedDailies.Add(quest);
+                continue;
+            }
             if (!await MeetsRequirementsAsync(quest, subject, requirement, trainingAvailability,
                     equippedCreature, cancellationToken).ConfigureAwait(false))
-                continue;
-            // Being carried is not being offerable. The reference server's own list builder is not
-            // given the carried set at all and so cannot make this distinction; its list names a
-            // quest the character is already holding, the client believes it and raises its accept
-            // prompt again, and the second acceptance is refused. Deviating from its bytes on
-            // purpose -- recorded in Docs/ProtocolScaffoldDissonances.md.
-            if (subject.CarriedQuestIds.Contains(quest.QuestId))
                 continue;
             if (!IsOfferableGrade(quest.Grade)
                 && !(quest.Grade == QuestGrade.Wedding && subject.EligibleWeddingQuestIds.Contains(quest.QuestId)))
                 continue;
+            if (usesDailyOffers)
+            {
+                eligibleDailies.Add(quest);
+                continue;
+            }
             // A repeatable quest is offered again once cleared; that is what repeatable
             // means. Excluding every cleared quest would retire the dailies permanently
             // after their first completion.
             if (!IsRepeatable(quest.Grade) && subject.ClearedQuestFlags.ContainsKey(quest.QuestId))
                 continue;
 
-            offerable.Add(new OfferableQuestState(
-                quest.QuestId,
-                quest.Name,
-                quest.GrowTypeRequirement ?? QuestDefinition.AnyGrowType));
+            offerable.Add(Offer(quest));
         }
 
-        return new AvailableQuestEntryState(offerable);
+        return new(offerable, eligibleDailies, carriedDailies, hasManagedDailies);
     }
+
+    // Giant Dragon and other fixed dailies keep their own lifecycle policies.
+    internal static bool IsManagedDaily(QuestDefinition quest) =>
+        quest is { Grade: QuestGrade.Daily, QuestId: 1994 or 4533 }
+            or { Grade: QuestGrade.DailyRandom, DailyRandomGroupId: not null };
+
+    internal static Dictionary<DailyOfferSlot, int> SelectDailyOffers(QuestOfferCandidates candidates, int seed)
+    {
+        var selected = new Dictionary<DailyOfferSlot, int>();
+        foreach (var quest in candidates.CarriedDailies)
+            selected.TryAdd(DailyOfferSlot.For(quest), quest.QuestId);
+        var random = new Random(seed);
+        foreach (var group in candidates.EligibleDailies.GroupBy(DailyOfferSlot.For))
+        {
+            if (selected.ContainsKey(group.Key))
+                continue;
+            var variants = group.ToArray();
+            selected.Add(group.Key, variants[random.Next(variants.Length)].QuestId);
+        }
+        return selected;
+    }
+
+    internal static AvailableQuestEntryState ProjectSelectedOffers(
+        QuestOfferCandidates candidates, IReadOnlySet<int> selected)
+    {
+        var carriedGroups = candidates.CarriedDailies.Select(quest => quest.DailyRandomGroupId).OfType<int>().ToHashSet();
+        return new([.. candidates.Ordinary, .. candidates.EligibleDailies
+            .Where(quest => selected.Contains(quest.QuestId)
+                && (quest.DailyRandomGroupId is not { } group || !carriedGroups.Contains(group)))
+            .Select(Offer)]);
+    }
+
+    internal sealed record QuestOfferCandidates(IReadOnlyList<OfferableQuestState> Ordinary,
+        IReadOnlyList<QuestDefinition> EligibleDailies, IReadOnlyList<QuestDefinition> CarriedDailies,
+        bool HasManagedDailies);
+
+    internal readonly record struct DailyOfferSlot(bool IsGroup, int Id)
+    {
+        public static DailyOfferSlot For(QuestDefinition quest) =>
+            quest.DailyRandomGroupId is { } group ? new(true, group) : new(false, quest.QuestId);
+    }
+
+    private static OfferableQuestState Offer(QuestDefinition quest) =>
+        new(quest.QuestId, quest.Name, quest.GrowTypeRequirement ?? QuestDefinition.AnyGrowType);
 
     public async ValueTask<bool> MeetsRequirementsAsync(QuestDefinition quest,
         WorldContentSubject subject, CancellationToken cancellationToken)

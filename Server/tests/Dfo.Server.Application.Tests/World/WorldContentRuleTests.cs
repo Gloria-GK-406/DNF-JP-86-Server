@@ -5,6 +5,9 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
+using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Transactions;
+using Dfo.Server.Application.Configuration;
 
 namespace Dfo.Server.Application.Tests.World;
 
@@ -128,6 +131,40 @@ public sealed class WorldContentRuleTests
         var result = await service.LoadAsync(Subject(clearedQuestIds: [1]), CancellationToken.None);
 
         Assert.Empty(result.AvailableQuests.Quests);
+    }
+
+    [Fact]
+    public async Task A_random_daily_group_offers_one_variant()
+    {
+        var service = Service(
+        [
+            Quest(1995, grade: QuestGrade.DailyRandom) with { DailyRandomGroupId = 2 },
+            Quest(1996, grade: QuestGrade.DailyRandom) with { DailyRandomGroupId = 2 },
+        ]);
+
+        await TestGameplay.RunAsync(async () =>
+        {
+            var result = await service.LoadAsync(Subject() with { CharacterId = new(1) }, CancellationToken.None);
+            Assert.Contains(Assert.Single(result.AvailableQuests.Quests).QuestId, new[] { 1995, 1996 });
+        });
+    }
+
+    [Fact]
+    public async Task Daily_eligibility_and_projection_use_only_supplied_facts()
+    {
+        var quest = Quest(1995, grade: QuestGrade.DailyRandom) with { DailyRandomGroupId = 2 };
+        var source = new QuestContentRuleService(new StubQuestSource([quest, quest with { QuestId = 1996 }], []),
+            new NoQuestParameters());
+        var rules = new QuestAvailabilityRuleService(source, new StubCreatureSource([]),
+            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>());
+
+        var candidates = await rules.EvaluateOffersAsync(Subject() with { CharacterId = new(1) }, true, default);
+
+        Assert.Equal([1995, 1996], candidates.EligibleDailies.Select(entry => entry.QuestId));
+        var selected = Assert.Single(QuestAvailabilityRuleService.SelectDailyOffers(candidates, seed: 37));
+        Assert.Equal(selected, Assert.Single(QuestAvailabilityRuleService.SelectDailyOffers(candidates, seed: 37)));
+        Assert.Equal(1996, Assert.Single(QuestAvailabilityRuleService.ProjectSelectedOffers(candidates,
+            new HashSet<int> { 1996 }).Quests).QuestId);
     }
 
     [Fact]
@@ -595,7 +632,7 @@ public sealed class WorldContentRuleTests
         Assert.Equal(["correct"], result.PetWelcome!.Lines);
     }
 
-    private static WorldContentEntryRuleService Service(
+    private static WorldContentEntryDomainService Service(
         IReadOnlyList<QuestDefinition>? quests = null,
         IReadOnlyList<TrainingQuestAvailability>? trainingAvailability = null,
         IReadOnlyList<DailyActivityGroupDefinition>? dailyActivities = null,
@@ -606,10 +643,21 @@ public sealed class WorldContentRuleTests
             new StubDailyActivitySource(dailyActivities ?? []), new StubCollectionBoxSource(collectionBoxes ?? []),
             new StubCreatureSource(creatures ?? [], creatureIdByEquipment));
 
-    private static WorldContentEntryRuleService Compose(QuestContentRuleService quests, StubDailyActivitySource dailyActivities,
+    private static WorldContentEntryDomainService Compose(QuestContentRuleService quests, StubDailyActivitySource dailyActivities,
         StubCollectionBoxSource collectionBoxes, StubCreatureSource creatures) =>
-        new(dailyActivities, collectionBoxes, creatures, new QuestAvailabilityRuleService(quests, creatures,
-            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>()));
+        new(new WorldContentEntryRuleService(dailyActivities, collectionBoxes, creatures),
+            NewQuestOffers(new QuestAvailabilityRuleService(quests, creatures,
+                TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>())));
+
+    internal static QuestOfferDomainService NewQuestOffers(QuestAvailabilityRuleService availability) => new(
+        availability, new DailyResetRuleService(new DailySettings()), TimeProvider.System,
+        TestRequired.Absent<IDomainTransactionAccessor>());
+
+    private sealed class DailySettings : IServerConfigService
+    {
+        public T GetConfig<T>(string key) => key == "Game:DailyResetTime"
+            ? (T)(object)TimeSpan.FromHours(6) : throw new InvalidOperationException(key);
+    }
 
     /// <summary>
     /// Finishing a quest makes the quest that required it offerable.

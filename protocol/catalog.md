@@ -2095,6 +2095,10 @@ ClientStatic / ContentStatic / CurrentImplementation。城镇普通心情经双�
 CurrentImplementation + 自动测试，待实机。
 
 
+## 远古每日任务与每日挑战状态（#144，实机准备）
+
+现行 dev 和 release PVF 未登记艾丽丝常驻远古每日任务 ID。独立的远古每日挑战保有内容定义，[NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-选角状态投影) 有选角状态投影。挑战通关及领奖协议尚未接入，选角显示仍待 A21 采样。见 [#144 任务清单与实机步骤](../Document/tasks/a21-issue-144/acceptance.md)。
+
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 
 [NOTI0002](game/server-to-client/NOTI-0x0002.md#完整刷新中的实时-userstate285) 的实时身份投影覆盖当前视图与重试快照；[CMD002D](game/client-to-server/0x002D.md#完整刷新与本地换房前置条件285) 保留本地状态0提前返回的静态结论。普通/幻影/Boss参与模式编码、资料不变与重试内外状态有自动化回归；#212 训练已有有限实机证据，不能替代 #285 dungeon93、本次训练及多人验收。#285 现场只有日志与只读运行时证据，无覆盖瞬间的完整双向录包。见[验收入口](../Document/tasks/285-runtime-userstate/acceptance.md)。

@@ -145,7 +145,7 @@ public sealed class CharacterMoodProtocolCommandFlowTests
         var f = new ShopFixture(s =>
         {
             s.AddSingleton<ICharacterMoodContentSource, TestMoods>();
-            s.AddSingleton<IWorldContentEntryRuleService, StubWorldContentEntryRuleService>();
+            s.AddSingleton<IWorldContentEntryDomainService, StubWorldContentEntryRuleService>();
         });
         f.Sql("""
             INSERT INTO character_condition(character_id,pc_room_state,mood_value) VALUES(1,0,7),(2,0,0);

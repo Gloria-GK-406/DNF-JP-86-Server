@@ -383,17 +383,18 @@ public sealed class WorldContentArchiveTests
     }
 
     // The offered quests are what these tests read, so availability is the real rule over the archive.
-    private static WorldContentEntryRuleService CreateService(IServiceProvider provider)
+    private static WorldContentEntryDomainService CreateService(IServiceProvider provider)
     {
         var quests = new QuestContentRuleService(
             provider.GetRequiredService<IQuestDefinitionSource>(),
             provider.GetRequiredService<IQuestParameterSource>());
         var creatures = provider.GetRequiredService<ICreatureDefinitionSource>();
-        return new(provider.GetRequiredService<IDailyActivityDefinitionSource>(),
-            provider.GetRequiredService<ICollectionBoxDefinitionSource>(),
-            creatures, questAvailability: new Dfo.Server.Application.Quests.QuestAvailabilityRuleService(quests, creatures,
-                new Dfo.Server.Application.ExpertJobs.ExpertJobRuleService(
-                    provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>())));
+        var availability = new QuestAvailabilityRuleService(quests, creatures,
+            new Dfo.Server.Application.ExpertJobs.ExpertJobRuleService(
+                provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>()));
+        return new(new WorldContentEntryRuleService(provider.GetRequiredService<IDailyActivityDefinitionSource>(),
+            provider.GetRequiredService<ICollectionBoxDefinitionSource>(), creatures),
+            WorldContentRuleTests.NewQuestOffers(availability));
     }
 
     private static WorldContentSubject Subject(

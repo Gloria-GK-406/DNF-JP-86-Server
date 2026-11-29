@@ -179,6 +179,7 @@ internal static class CharacterStateProjection
             equippedCreature.GetItemId(characterInventory),
             entry.Public.DerivedStats.EquippedCreatureLevel)
         {
+            CharacterId = character.Identity.CharacterId,
             ExpertJob = (ExpertJobType)entry.Public.ExpertJob.Type,
             ExpertJobExperience = checked((uint)entry.Public.ExpertJob.Experience),
         };

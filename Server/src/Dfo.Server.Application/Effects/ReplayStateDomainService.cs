@@ -40,7 +40,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
     IEquippedCreatureQuery equippedCreatures,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService giantDragonCrystals,
     ISouthernDaleQuestDomainService southernDaleQuests,
-    Dfo.Server.Abstractions.Quests.IQuestAvailabilityRuleService questAvailability,
+    Dfo.Server.Application.Quests.QuestOfferDomainService questOffers,
     ICharacterFatigueDomainService fatigueBalances,
     IItemUsageDomainService itemUsages,
     IPremiumServiceDomainService premiumServices,
@@ -143,11 +143,11 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
                 entry.Features.Collections.CollectionBoxes.Select(x => new CollectionBoxProgressSubject(x.BoxIndex,
                     x.Slots.Select(y => y.ItemId).ToImmutableArray())).ToImmutableArray(),
                 equippedCreatures.GetItemId(characterInventory!), entry.Public.DerivedStats.EquippedCreatureLevel)
-            { ExpertJob = (ExpertJobType)entry.Public.ExpertJob.Type,
+            { CharacterId = session.CharacterId, ExpertJob = (ExpertJobType)entry.Public.ExpertJob.Type,
                 ExpertJobExperience = checked((uint)entry.Public.ExpertJob.Experience),
                 GiantDragonCrystalExchangeAvailable = await giantDragonCrystals.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false),
                 SouthernDaleQuestAvailable = await southernDaleQuests.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false) };
-            var offers = await questAvailability.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
+            var offers = await questOffers.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
             quests = new(entry.Quests.ActiveQuests.ToImmutableArray(), entry.Quests.VisibilityFlags.ToImmutableArray(), offers.Quests.ToImmutableArray());
         }
         CharacterFatigueBalance? fatigue = null;

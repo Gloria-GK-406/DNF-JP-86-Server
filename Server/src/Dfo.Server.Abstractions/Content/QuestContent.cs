@@ -252,6 +252,9 @@ public sealed record QuestDefinition(
     /// <summary>Individual story stage from epic_N_*.qst; the region's shared minimum level is not the stage.</summary>
     public int? StoryStageLevel { get; init; }
 
+    /// <summary>The group declared by the PVF for a random daily quest.</summary>
+    public int? DailyRandomGroupId { get; init; }
+
     public bool AppliesToAnyGrowType => GrowTypeRequirement is null;
 
     public QuestKillObjectiveDefinition KillObjectives { get; init; }
@@ -292,13 +295,10 @@ public sealed record QuestDefinition(
     public IReadOnlyList<int> ClearedQuestRequirements { get; init; }
         = ClearedQuestRequirements ?? [];
 
-    /// <summary>Whether clearing this quest leaves it available to accept again.</summary>
-    /// <remarks>
-    /// Read from the grade rather than from a flag of its own, which is where the reference server
-    /// reads it: the three repeating grades are the daily pair and the plainly named repeat.
-    /// </remarks>
-    public bool IsRepeatable => Grade
-        is QuestGrade.Daily or QuestGrade.SpecialDaily or QuestGrade.NormallyRepeat or QuestGrade.Circle;
+    /// <summary>Whether an old clear mark permits acceptance when the quest is offered.</summary>
+    public bool IsRepeatable =>
+        Grade is QuestGrade.Daily or QuestGrade.SpecialDaily or QuestGrade.NormallyRepeat or QuestGrade.Circle
+        || Grade == QuestGrade.DailyRandom && DailyRandomGroupId.HasValue;
 }
 
 /// <summary>One item a quest hands over at the moment it is accepted.</summary>

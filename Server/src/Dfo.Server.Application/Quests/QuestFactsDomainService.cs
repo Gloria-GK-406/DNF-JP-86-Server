@@ -54,7 +54,7 @@ internal sealed class QuestFactsDomainService(ICharacterContainerDomainService c
         return new WorldContentSubject(progress.Level, identity.Job, identity.GrowType,
             cleared.Where(x => x.Mark != 0).ToDictionary(x => x.QuestId, x => (int)x.Mark),
             carried.Select(x => x.QuestId).ToArray(), [], [], creature?.ItemTemplateId ?? 0, creature?.Level ?? 0)
-        { ExpertJob = expertJob.Type, ExpertJobExperience = expertJob.Experience,
+        { CharacterId = character, ExpertJob = expertJob.Type, ExpertJobExperience = expertJob.Experience,
             GiantDragonCrystalExchangeAvailable = await crystalExchange.CanAcceptAsync(character, ct).ConfigureAwait(false),
             EligibleWeddingQuestIds = await marriage.EligibleQuestIdsAsync(account, character, ct).ConfigureAwait(false),
             SouthernDaleQuestAvailable = await southern.CanAcceptAsync(character, ct).ConfigureAwait(false) };

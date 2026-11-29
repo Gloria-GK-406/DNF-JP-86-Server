@@ -28,6 +28,81 @@ namespace Dfo.Server.Application.Tests.Quests;
 public sealed class OrdinaryQuestEffectTests
 {
     [Fact]
+    public async Task Ancient_dailies_keep_the_carried_variant_and_consume_only_successful_deliveries()
+    {
+        var clock = new DailyQuestClock { Now = DateTimeOffset.Parse("2026-11-29T05:59:59+08:00") };
+        var rules = new Rules();
+        rules.Quest = rules.Quest with { QuestId = 1994, Grade = QuestGrade.Daily };
+        var random = rules.Quest with { QuestId = 1995, Grade = QuestGrade.DailyRandom, DailyRandomGroupId = 2 };
+        rules.Others.AddRange([random, random with { QuestId = 1996 }]);
+        using var shop = Shop(services =>
+        {
+            services.AddSingleton<IQuestContentRuleService>(rules);
+            services.AddSingleton<TimeProvider>(clock);
+        });
+        var commands = new QuestTestCommands(shop);
+        var queries = shop.Services.GetRequiredService<IQuestQueryDomainService>();
+        shop.Sql("INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(1,1995,1),(1,1996,1)");
+
+        Task<int[]> Offers() => TestGameplay.RunAsync(shop.Services, async () =>
+            (await queries.ReadAvailableAsync(new(1), new(1), default)).Quests.Select(quest => quest.QuestId).ToArray());
+
+        var first = await Offers();
+        Assert.Contains(1994, first);
+        var selected = checked((ushort)Assert.Single(first, id => id is 1995 or 1996));
+        var other = (ushort)(selected == 1995 ? 1996 : 1995);
+        Assert.Equal(first, await Offers());
+        Assert.False((await commands.SendAsync(new QuestAcceptTestInput(new(1), new(1), other))).Accepted);
+        Assert.True((await commands.SendAsync(new QuestAcceptTestInput(new(1), new(1), selected))).Accepted);
+
+        clock.Now = clock.Now.AddSeconds(1);
+        Assert.Equal(new[] { 1994 }, await Offers());
+        Assert.False((await commands.SendAsync(new QuestFinishTestInput(new(1), new(1), selected, ushort.MaxValue, 1, 0))).Finished);
+        Assert.Equal(1, shop.Scalar($"SELECT trigger_value FROM character_active_quests WHERE quest_id={selected}"));
+        shop.Sql($"UPDATE character_active_quests SET trigger_value=0 WHERE quest_id={selected}");
+        Assert.True((await commands.SendAsync(new QuestFinishTestInput(new(1), new(1), selected, ushort.MaxValue, 1, 0))).Finished);
+        Assert.Equal(new[] { 1994 }, await Offers());
+        Assert.False((await commands.SendAsync(new QuestAcceptTestInput(new(1), new(1), selected))).Accepted);
+        Assert.False((await commands.SendAsync(new QuestAcceptTestInput(new(1), new(1), other))).Accepted);
+
+        Assert.True((await commands.SendAsync(new QuestAcceptTestInput(new(1), new(1), 1994))).Accepted);
+        shop.Sql("UPDATE character_active_quests SET trigger_value=0 WHERE quest_id=1994");
+        Assert.True((await commands.SendAsync(new QuestFinishTestInput(new(1), new(1), 1994, ushort.MaxValue, 1, 0))).Finished);
+        Assert.Empty(await Offers());
+        Assert.False((await commands.SendAsync(new QuestAcceptTestInput(new(1), new(1), 1994))).Accepted);
+
+        clock.Now = clock.Now.AddDays(1);
+        var next = await Offers();
+        Assert.Contains(1994, next);
+        Assert.Single(next, id => id is 1995 or 1996);
+    }
+
+    [Fact]
+    public async Task Ancient_dailies_from_the_same_group_in_an_old_save_can_both_be_delivered()
+    {
+        var rules = new Rules();
+        rules.Quest = rules.Quest with { QuestId = 1995, Grade = QuestGrade.DailyRandom, DailyRandomGroupId = 2 };
+        rules.Others.Add(rules.Quest with { QuestId = 1996 });
+        using var shop = Shop(services => services.AddSingleton<IQuestContentRuleService>(rules));
+        var commands = new QuestTestCommands(shop);
+        shop.Sql("INSERT INTO character_active_quests(character_id,slot,quest_id,trigger_value) VALUES(1,0,1995,0),(1,1,1996,0)");
+
+        // Deliver the member that was not chosen to represent the occupied group.
+        Assert.True((await commands.SendAsync(new QuestFinishTestInput(new(1), new(1), 1996, ushort.MaxValue, 1, 0))).Finished);
+        Assert.True((await commands.SendAsync(new QuestFinishTestInput(new(1), new(1), 1995, ushort.MaxValue, 1, 0))).Finished);
+        var queries = shop.Services.GetRequiredService<IQuestQueryDomainService>();
+        var offers = await TestGameplay.RunAsync(shop.Services, async () =>
+            await queries.ReadAvailableAsync(new(1), new(1), default));
+        Assert.Empty(offers.Quests);
+    }
+
+    private sealed class DailyQuestClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
     public async Task Reward_fills_every_pile_instead_of_silently_losing_the_remainder()
     {
         using var shop = Shop(s => s.AddSingleton<IQuestContentRuleService>(new Rules()));
