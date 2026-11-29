@@ -15,8 +15,8 @@
 ### 启动与就绪检查
 
 1. 在隔离 Host 进程配置中显式指定绝对 `Database__Path` 和 `PVF_ARCHIVE_PATH`。开启 `LauncherAuth__Enabled` 与 `Networking__Enabled`。同机 Gate 的 `LauncherAuth__ListenUrl` 用 loopback，`PublicChannel` 使用专用 Channel 端口。
-2. 使用配置频道时设 `Channel__UseScriptCatalog=false`。逐项覆盖 `Networking__ChannelPort`、`Networking__GamePorts__*` 及 `Channel__Channels__*__Host/Port`，避免配置数组继承默认端口。核对 `Game__EndpointHost`、`GameLogin` 公布端点与实际连接。用本任务 Host 的 `GET /api/gate/v1/status` 与两端选角探活，确认真实客户端连到本任务 PID 和测试库。参考 [Host 启动路径](../../host-component-composition.md) 与 [Gate 接口](../../GateApi.md)。
-3. ClientStore 的客户端参数使用 `client new <新目录> --channel a21-102-acceptance --profile trace --server <本任务Gate地址>`。新目录建议取任务工作树下的 `artifacts/a21-issue-102/live/client-a` 与 `client-b` 的绝对路径。分别运行 `client verify <新目录>`。使用 ClientStore 现有本机配置提供的 gate token 在隔离 Host 内配对，凭据不写进命令行或验收记录。专用通道的组件固定后，核对 A、B 的游戏文件哈希和 `Launcher.ini` 中的服务器地址。
+2. 使用配置频道时设 `Channel__UseScriptCatalog=false`。逐项覆盖 `Networking__ChannelPort`、`Networking__GamePorts__*` 及 `Channel__Channels__*__Host/Port`，避免配置数组继承默认端口。核对 `Game__EndpointHost`、`GameLogin` 公布端点与实际连接。用本任务 Host 的 `GET /api/gate/v1/status` 与两端选角探活，确认真实客户端连到本任务 PID 和测试库。真实组队使用 `Networking__UdpDiscoveryEnabled=true`，开机前检查 UDP 12311、12312，开机后验证探测响应并核对两端重新选角后的端口上报。参考 [Host 启动路径](../../host-component-composition.md)、[Gate 接口](../../GateApi.md) 和 [A21 双人 UDP 验收证据](../guild-system/a21-guild-dungeon-party-buff.md#a21-实机验收)。
+3. ClientStore 的客户端参数使用 `client new <新目录> --channel a21-102-acceptance --profile trace --server <本任务Gate地址>`。新目录与 ClientStore 对象仓在同一盘，本轮使用 E 盘两个专用目录 `Client-102-Lead`、`Client-102-Peer`。分别运行 `client verify <新目录>`。使用 ClientStore 现有本机配置提供的 gate token 在隔离 Host 内配对，凭据不写进命令行或验收记录。专用通道的组件固定后，核对 A、B 的游戏文件哈希和 `Launcher.ini` 中的服务器地址。
 4. 两端登录后检查能同时站在暗黑城的漂流洞穴入口、组队及回城，能记录两个连接各自的包。确认日志可用后再开始正式用例。端口、角色 ID 和客户端目录以这一步的实际分配为准。
 
 ## 账号与角色
