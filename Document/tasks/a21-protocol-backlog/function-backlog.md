@@ -81,3 +81,4 @@
 | 近期同玩队友名单及频道状态 | [CMD 0x02A3](../../../protocol/game/client-to-server/0x02A3.md)、[NOTI 0x025F](../../../protocol/game/server-to-client/NOTI-0x025F.md#a21-静态复核s2c-noti-0x025f) | A21「直近の仲間」有独立名单、同玩时间及频道列。主线缺查询与频道通知。原生验收须确认历史生成条件、名单更新及在线状态变化。 |
 | 决斗定级完成面板及定级奖励 | [S2C NOTI 0x0261](../../../protocol/game/server-to-client/NOTI-0x0261.md#a21-静态复核s2c-noti-0x0261) | #83 下的独立定级流程。第 20 场转正已验收，完成面板、奖励到账及两种展示值的时序待补。 |
 | 黄金洞穴炼金炉破坏计数与领主掉落增益 | [CMD 0x0265](../../../protocol/game/client-to-server/0x0265.md#a21-静态复核c2s-cmd-0x0265) | 现行 dev DGN153 有炼金炉动作和奖励配置，主线缺专用计数与回执。核普通房单次破坏、剧情迷宫目标、奖励结算及组队范围。 |
+| 普通巨龙通关队伍增益卡 | [NOTI 0x0268](../../../protocol/game/server-to-client/NOTI-0x0268.md#a21-静态复核s2c-noti-0x0268) | #167 下的独立结算操作。三张普通地图配有六张专用卡，现有计时结晶和翻牌已另行实现。卡分配、展示顺序、资格与效果待补证。 |
