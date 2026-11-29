@@ -80,3 +80,4 @@
 | 任务提示追踪清单保存 | [C2S CMD 0x01FB](../../../protocol/game/client-to-server/0x01FB.md#a21-静态复核c2s-cmd-0x01fb) | 复用已有按角色存储及选角四槽。接玩家清单替换后验证空清单、顺序和隔离。 |
 | 近期同玩队友名单及频道状态 | [CMD 0x02A3](../../../protocol/game/client-to-server/0x02A3.md)、[NOTI 0x025F](../../../protocol/game/server-to-client/NOTI-0x025F.md#a21-静态复核s2c-noti-0x025f) | A21「直近の仲間」有独立名单、同玩时间及频道列。主线缺查询与频道通知。原生验收须确认历史生成条件、名单更新及在线状态变化。 |
 | 决斗定级完成面板及定级奖励 | [S2C NOTI 0x0261](../../../protocol/game/server-to-client/NOTI-0x0261.md#a21-静态复核s2c-noti-0x0261) | #83 下的独立定级流程。第 20 场转正已验收，完成面板、奖励到账及两种展示值的时序待补。 |
+| 黄金洞穴炼金炉破坏计数与领主掉落增益 | [CMD 0x0265](../../../protocol/game/client-to-server/0x0265.md#a21-静态复核c2s-cmd-0x0265) | 现行 dev DGN153 有炼金炉动作和奖励配置，主线缺专用计数与回执。核普通房单次破坏、剧情迷宫目标、奖励结算及组队范围。 |
