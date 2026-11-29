@@ -17,7 +17,7 @@ namespace Dfo.Server.Application.Tests.World;
 public sealed class DimensionDungeonTests
 {
     [SkippableFact]
-    public async Task All_six_real_cells_materialize_with_the_boss_and_personal_chronicle_loot()
+    public async Task All_six_real_cells_materialize_with_the_boss_and_shared_chronicle_loot()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -53,8 +53,14 @@ public sealed class DimensionDungeonTests
             Assert.All(cells, cell => Assert.NotEmpty(cell.Actors));
             var boss = Assert.Single(cells[^1].Actors, actor => actor.Actor.Code == 61809);
             Assert.True(boss.Actor.IsBoss);
-            Assert.InRange(boss.PendingLoot.Count(item => item.Kind == DropItemKind.Equipment && item.OwnerCharacterId == new Dfo.Server.Data.Characters.CharacterId(71)), 1, 2);
-            Assert.Equal(2, Assert.Single(boss.PendingLoot, item => item.ItemId == 3311 && item.OwnerCharacterId == new Dfo.Server.Data.Characters.CharacterId(71)).Count);
+            var chroniclePool = fixture.Services.GetRequiredService<IDimensionDungeonContentSource>().Load().Pools.Values
+                .SelectMany(pool => pool.Normal.Concat(pool.Set)).Select(item => item.ItemId).ToHashSet();
+            var equipment = boss.PendingLoot.Where(item => chroniclePool.Contains(item.ItemId)).ToArray();
+            Assert.InRange(equipment.Length, 1, 2);
+            Assert.All(equipment, item => Assert.Null(item.OwnerCharacterId));
+            var fragments = Assert.Single(boss.PendingLoot, item => item.ItemId == 3311);
+            Assert.Equal(2, fragments.Count);
+            Assert.Null(fragments.OwnerCharacterId);
         });
     }
 

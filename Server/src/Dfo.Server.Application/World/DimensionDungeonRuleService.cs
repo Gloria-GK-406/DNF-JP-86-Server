@@ -24,25 +24,36 @@ internal sealed class DimensionDungeonRuleService(IDimensionDungeonContentSource
         return new(period, used, Math.Max(0, config.DailyEntries - used),
             Math.Max(0, config.ExtraEntries - Math.Max(0, used - config.DailyEntries)));
     }
-    public IReadOnlyList<RolledDrop> DrawMonster(MonsterDropRequest request, ulong seed)
+    public bool HasMonsterReward(MonsterDropRequest request) =>
+        request.Context.SourceType == IndependentDropSourceType.Monster
+        && IsDimension(request.Context.DungeonId)
+        && (request.MonsterRank is 1 or 2 or 3 || Elites.Contains(request.MonsterCode));
+
+    public DimensionChroniclePool MergePartyPools(IEnumerable<(int Job, int GrowType)> careers)
     {
-        if (!IsDimension(request.Context.DungeonId) || request.Context.SourceType != IndependentDropSourceType.Monster)
-            return [];
+        var pools = cache.Value.Content.Pools;
+        return MergePools(careers.Select(career => (career.Job, career.GrowType & 15))
+            .Distinct().Order()
+            .Select(career => pools.GetValueOrDefault(career))
+            .OfType<DimensionChroniclePool>());
+    }
+
+    public IReadOnlyList<RolledDrop> DrawMonster(MonsterDropRequest request, ulong seed, DimensionChroniclePool? partyPool = null)
+    {
+        if (!HasMonsterReward(request)) return [];
         if ((int)request.Context.Difficulty >= Policies.Length)
             throw new ArgumentOutOfRangeException(nameof(request), "Unknown dimension difficulty.");
         var boss = request.MonsterRank == 3;
-        if (!boss && request.MonsterRank is not (1 or 2) && !Elites.Contains(request.MonsterCode)) return [];
         var policy = Policies[(int)request.Context.Difficulty];
         var random = new DropRandom(DropRandom.ForRound(seed, request.Draw));
         var result = new List<RolledDrop>();
         if (request.Draw.Round == 0 || request.Draw.Entry == DropDrawEntry.DimensionEquipment)
         {
-            // Called once per recipient: never multiply these trials by party size again.
             var count = boss ? 1 : 0;
             count += IndependentDropRules.SuccessfulAttempts(1, 1,
                 boss ? policy.BossExtraChance : policy.EliteChance, 1000000, random);
             for (var i = 0; i < count; i++)
-                if (Pick(cache.Value.Pool, policy.SetWeight, random) is { } item) result.Add(item);
+                if (Pick(partyPool ?? cache.Value.Pool, policy.SetWeight, random) is { } item) result.Add(item);
         }
         // Materials are a separate source and do not depend on the equipment chance.
         if (request.Draw.Round == 0 || request.Draw.Entry == DropDrawEntry.DimensionMaterial)
@@ -72,14 +83,18 @@ internal sealed class DimensionDungeonRuleService(IDimensionDungeonContentSource
         return candidates.Count == 0 ? null : candidates[random.Next(candidates.Count) - 1];
     }
 
-    private static Prepared Prepare(DimensionDungeonContent content)
+    private static Prepared Prepare(DimensionDungeonContent content) =>
+        new(content, MergePools(content.Pools.Values));
+
+    private static DimensionChroniclePool MergePools(IEnumerable<DimensionChroniclePool> pools)
     {
-        var set = content.Pools.Values.SelectMany(pool => pool.Set).DistinctBy(item => item.ItemId)
+        var candidates = pools.ToArray();
+        var set = candidates.SelectMany(pool => pool.Set).DistinctBy(item => item.ItemId)
             .OrderBy(item => item.ItemId).ToArray();
         var setIds = set.Select(item => item.ItemId).ToHashSet();
-        var normal = content.Pools.Values.SelectMany(pool => pool.Normal)
+        var normal = candidates.SelectMany(pool => pool.Normal)
             .Where(item => !setIds.Contains(item.ItemId)).DistinctBy(item => item.ItemId)
             .OrderBy(item => item.ItemId).ToArray();
-        return new(content, new(normal, set));
+        return new(normal, set);
     }
 }

@@ -90,6 +90,38 @@ internal sealed partial class MonsterDropDomainService
         return dropRules.DrawFor(kill, adjuster.Adjust(kill.CharacterId, rates), includeItems, attempt);
     }
 
+    private async ValueTask<IReadOnlyList<RolledDrop>> GenerateDimensionGroundAsync(
+        MonsterDropRequest request, CancellationToken cancellationToken)
+    {
+        var context = request.Context;
+        var seed = DropRandom.SeedFor(context.Seed, context.MapId, context.Cell.X, context.Cell.Y, context.ActorSequence)
+            ^ 0x44494D454E53494FUL;
+        DimensionChroniclePool? partyPool = null;
+        if (context.PartyMemberCount == 1)
+        {
+            // Preserve the solo draw and keep the multiplayer seed independent of the leader.
+            seed ^= unchecked((ulong)context.CharacterId.Value * 0x9E3779B97F4A7C15UL);
+        }
+        else
+        {
+            var careers = new List<(int Job, int GrowType)>(context.PartyMemberCount);
+            foreach (var participant in context.Participants)
+            {
+                var identity = await characters.Get(participant.CharacterId).IdentityAsync(cancellationToken)
+                    .ConfigureAwait(false) ?? throw new InvalidOperationException(
+                        $"Dimension drops: missing character {participant.CharacterId}.");
+                careers.Add((identity.Job, identity.GrowType));
+            }
+            partyPool = dimensions.MergePartyPools(careers);
+        }
+
+        IReadOnlyList<RolledDrop> Draw(MonsterDropRequest round) => dimensions.DrawMonster(round, seed, partyPool);
+        // The first round supplies both base rewards. Additional rounds are independent per entry.
+        return Rounds(request, DropDrawEntry.DimensionEquipment, context.DrawMultipliers, Draw)
+            .Concat(Rounds(request, DropDrawEntry.DimensionMaterial, context.DrawMultipliers, Draw, first: 1))
+            .ToArray();
+    }
+
     /// <summary>Repeats one draw unit for each round of its entry, from <paramref name="first"/> on.</summary>
     private static IEnumerable<RolledDrop> Rounds(MonsterDropRequest request, DropDrawEntry entry,
         DropDrawMultipliers multipliers, Func<MonsterDropRequest, IReadOnlyList<RolledDrop>> draw, int first = 0)

@@ -53,6 +53,8 @@ internal sealed partial class MonsterDropDomainService(
         result.AddRange(GenerateSpecialMode(request));
         if (includeOrdinaryItems && !context.SharedEquipmentBonuses.IsDefaultOrEmpty)
             result.AddRange(GenerateSharedEquipmentBonuses(request));
+        if (dimensions.HasMonsterReward(request))
+            result.AddRange(await GenerateDimensionGroundAsync(request, cancellationToken).ConfigureAwait(false));
         return result;
     }
 
@@ -64,21 +66,8 @@ internal sealed partial class MonsterDropDomainService(
         var matches = context.Participants.Where(p => p.CharacterId == characterId).ToArray();
         if (matches.Length != 1)
             throw new ArgumentException("Personal drop recipient must belong to the run.", nameof(characterId));
-        var result = new List<RolledDrop>(await questDrops.DrawAsync(
-            QuestEnemyDropRequest.FromMonster(new MonsterDropRequest(monsterId, context)), matches[0], cancellationToken).ConfigureAwait(false));
-        if (context.SourceType == IndependentDropSourceType.Monster && dimensions.IsDimension(context.DungeonId))
-        {
-            var seed = DropRandom.SeedFor(context.Seed, context.MapId, context.Cell.X, context.Cell.Y, context.ActorSequence)
-                ^ unchecked((ulong)characterId.Value * 0x9E3779B97F4A7C15UL) ^ 0x44494D454E53494FUL;
-            var multipliers = context.DrawMultipliers;
-            var request = new MonsterDropRequest(monsterId, context);
-            IReadOnlyList<RolledDrop> Draw(MonsterDropRequest round) => dimensions.DrawMonster(round, seed);
-            // Round zero draws equipment and material together, as a multiplier of one always has.
-            result.AddRange(Rounds(request, DropDrawEntry.DimensionEquipment, multipliers, Draw)
-                .Concat(Rounds(request, DropDrawEntry.DimensionMaterial, multipliers, Draw, first: 1))
-                .Select(item => item with { OwnerCharacterId = characterId }));
-        }
-        return result;
+        return await questDrops.DrawAsync(
+            QuestEnemyDropRequest.FromMonster(new MonsterDropRequest(monsterId, context)), matches[0], cancellationToken).ConfigureAwait(false);
     }
 
     public async ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(

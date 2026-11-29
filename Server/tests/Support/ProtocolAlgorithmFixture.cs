@@ -290,7 +290,10 @@ internal static class ProtocolAlgorithmFixture
         public bool IsDimension(int dungeon) => false;
         public int Initialize() => throw new NotSupportedException();
         public Dfo.Server.Abstractions.UsageQuotas.DimensionQuotaSnapshot Snapshot(DateOnly period, int used) => throw new NotSupportedException();
-        public IReadOnlyList<Dfo.Server.Abstractions.World.RolledDrop> DrawMonster(Dfo.Server.Abstractions.World.MonsterDropRequest request, ulong seed) => throw new NotSupportedException();
+        public bool HasMonsterReward(Dfo.Server.Abstractions.World.MonsterDropRequest request) => false;
+        public Dfo.Server.Abstractions.World.DimensionChroniclePool MergePartyPools(IEnumerable<(int Job, int GrowType)> careers) => throw new NotSupportedException();
+        public IReadOnlyList<Dfo.Server.Abstractions.World.RolledDrop> DrawMonster(Dfo.Server.Abstractions.World.MonsterDropRequest request, ulong seed,
+            Dfo.Server.Abstractions.World.DimensionChroniclePool? partyPool = null) => throw new NotSupportedException();
         public Dfo.Server.Abstractions.World.ClearRewardCardFace? DrawCard(int dungeon, Dfo.Server.Abstractions.World.ClearRewardCardFace ordinary, ulong seed) => throw new NotSupportedException();
     }
     private sealed class NoWeakness : IWeaknessDomainService
