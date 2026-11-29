@@ -72,3 +72,4 @@
 | 玩家通过原生界面提交违规举报 | [C2S CMD 0x0089](../../../protocol/game/client-to-server/0x0089.md#a21-静态复核c2s-cmd-0x0089) | 已有举报和结果界面。待核正常提交、重复、限额、无效目标及运营处理边界。 |
 | 组队随机深渊关注度及入场 | [S2C NOTI 0x00CF](../../../protocol/game/server-to-client/NOTI-0x00CF.md#a21-静态复核s2c-noti-0x00cf) | 客户端结算、选图、独立更新共用关注度。随 [#140](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/140) 核对累积、消耗及真实推送。 |
 | 组队史诗装备归属选择 | [S2C NOTI 0x011C](../../../protocol/game/server-to-client/NOTI-0x011C.md)、[C2S CMD 0x012C](../../../protocol/game/client-to-server/0x012C.md)、[S2C NOTI 0x011D](../../../protocol/game/server-to-client/NOTI-0x011D.md) | A21 有史诗专窗、选择、超时与结果入口。本服普通拾取和翻牌不包含该流程。掉落的资格、实际发帧和最终归属规则待两端验收。 |
+| 选角拖拽换位 | [C2S CMD 0x0127](../../../protocol/game/client-to-server/0x0127.md)、[#27](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/27) | 普通源槽与目标槽构包已确认，主线缺持久交换。同页、跨页、空槽和另一布局分支逐项实机确认。 |
