@@ -49,5 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x006E）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。
+
+注册 RVA `0x00D9AA11–0x00D9AA1C` 指向 `0x00D8EA80`。VA `0x0118EAA3` 读取一个 `i8`。正值在 `0x0118EAB1–0x0118EABE` 用原值格式化 DSTR `0xDC3` 的获点文案，零或负值在 `0x0118EAD5–0x0118EAE3` 以绝对值格式化 `0xDC2` 的失点文案。两种文案见 A21 `dstr.dat`（SHA-256 `60E9857773831B341BAE0D490FCAEAF0AF184B9776717E2FCF293E1BC7F92F10`）日文资源 `0x68`。VA `0x0118EB1C/0x0118EB23` 提交聊天系统提示，此 handler 未写胜点状态。
+
+**CurrentImplementation（`86259f8a9`）**。本服无该通知。待查原生日服的具体公会战模式、与 [`NOTI 0x006D`](NOTI-0x006D.md) 的帧序和胜点的权威同步路径。
