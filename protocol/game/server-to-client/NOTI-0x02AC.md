@@ -53,8 +53,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02AC）
+
+**ClientStatic / Confirmed**。RVA `0x021D3A65` 注册 `0x021CEF90`。入口先清已完成课题集合，读 `u8 present`，零时结束，消费 1 字节。非零且角色存在时读 `u8 job`，匹配当前职业才读 `u8 n + n × u8 课题索引`，完整分支 `3+n` 字节。集合去重，职业不符只消费头两项。真实推送和标志值待线证。
+
+**ClientStatic / Confirmed**。 [CMD `0x019B`](../client-to-server/0x019B.md) 在发送前查同一集合，跳过已经完成的课题。成功回执新增索引后若恰达 12 项，经 `0x021CF0C0` 入队隐藏任务提示，绘制用 `Interface2/PvP02/Mission/Mission.img`。本列表通知只覆盖集合，无即时弹窗或发奖读取。 [CMD `0x0249`](../client-to-server/0x0249.md) 同用结算组件，记录受模式判定约束的最高分，和课题索引各走各的状态。
+
+**ContentStatic / CurrentImplementation**。dev `pvp_mission/mission.lst` 的 `551–563` 分职业配置「连击达人！」，要求索引 `0–11`，奖励配置 400 胜利徽章。已获取主线 `20673b082` 有 CH60 模式 6 进退记录，尚无原生连招页、课题与本通知接线。 [NOTI `0x0143`](NOTI-0x0143.md) 为独立决斗今日任务，ServerS4A21 对本号仅有枚举。
 
 ## 待实机补全
 
