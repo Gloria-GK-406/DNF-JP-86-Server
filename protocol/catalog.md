@@ -32,7 +32,7 @@ ClientStatic 记录 [CMD `0x02E0`](game/client-to-server/0x02E0.md)、[CMD `0x02
 
 ClientStatic 确认 [CMD 0x01F7](game/client-to-server/0x01F7.md) 的主背包槽与目标、[CMD 0x0310](game/client-to-server/0x0310.md) 的目标与回执次数，以及 [NOTI 0x0466](game/server-to-client/NOTI-0x0466.md) 对报价和历史门槛的用途。
 CurrentImplementation 接入开发 PVF 的第 1、2 册和金币入口，共用职业变更事务并刷新本人及同城观察者。用书成功只扣源书一本。
-2026-11-29 用户实机确认第 1 册换职和旁观端特效。修正兑换材料误扣后，零材料复测、取消及付费重登报价待 A21 验收。 [验收步骤](../Document/tasks/a21-issue-406/user-test.md)
+2026-11-29 用户实机确认第 1 册换职和旁观端特效，也确认修正版两册扣书复测通过。金币改选及重登报价待 A21 验收。 [验收步骤](../Document/tasks/a21-issue-406/user-test.md)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
