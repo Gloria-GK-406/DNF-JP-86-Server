@@ -2,12 +2,14 @@ using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.World;
 
-/// <summary>Random entry is deliberately disabled until its eligibility/probability rules exist.</summary>
+/// <summary>Chooses the entry path before its admission and random-hell checks run.</summary>
 public sealed class DungeonEntryDecisionDomainService : IDungeonEntryDecisionDomainService
 {
     public DungeonEntryKind ResolveEntryKind(DungeonEntryContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.RequestMode == 1 ? DungeonEntryKind.ManualHell : DungeonEntryKind.Normal;
+        if (context.RequestMode == 1)
+            return DungeonEntryKind.ManualHell;
+        return RandomHellRules.CanConsider(context) ? DungeonEntryKind.RandomHell : DungeonEntryKind.Normal;
     }
 }

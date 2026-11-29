@@ -2,6 +2,7 @@ using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
@@ -101,9 +102,91 @@ public sealed class HellDungeonEntryTests
     [InlineData(0, 1, DungeonEntryKind.Normal)]
     [InlineData(3, 0, DungeonEntryKind.Normal)]
     [InlineData(4, 0, DungeonEntryKind.Normal)]
-    public void Only_manual_mode_routes_to_hell(byte mode, byte practice, DungeonEntryKind expected) =>
+    public void Non_random_dungeon_only_routes_explicit_hell_mode(byte mode, byte practice, DungeonEntryKind expected) =>
         Assert.Equal(expected, new DungeonEntryDecisionDomainService().ResolveEntryKind(
             new(150, DungeonEntryFacts.None, mode, practice, Party)));
+
+    [Theory]
+    [InlineData(0, 0, 2, DungeonEntryKind.RandomHell)]
+    [InlineData(0, 1, 2, DungeonEntryKind.Normal)]
+    [InlineData(0, 0, 1, DungeonEntryKind.Normal)]
+    [InlineData(1, 0, 2, DungeonEntryKind.ManualHell)]
+    [Trait("Category", "Unit")]
+    public void Supported_dungeon_only_considers_random_hell_for_ordinary_party_entry(
+        byte mode, byte practice, int members, DungeonEntryKind expected) =>
+        Assert.Equal(expected, new DungeonEntryDecisionDomainService().ResolveEntryKind(
+            new(73, DungeonEntryFacts.None, mode, practice, Party.Take(members).ToArray())));
+
+    [Theory]
+    [InlineData(62.99, 0)]
+    [InlineData(63, 63)]
+    [InlineData(80.99, 80)]
+    [InlineData(100, 100)]
+    [Trait("Category", "Unit")]
+    public void Random_hell_uses_the_whole_interest_value_only_after_threshold(double interest, int chance) =>
+        Assert.Equal(chance, RandomHellRules.ChancePercent((decimal)interest));
+
+    [Theory]
+    [InlineData(62, 76, false, false, DungeonRunKind.Ordinary)]
+    [InlineData(100, 69, false, false, DungeonRunKind.Ordinary)]
+    [InlineData(100, 76, true, false, DungeonRunKind.Ordinary)]
+    [InlineData(100, 76, false, true, null)]
+    [InlineData(100, 76, false, false, DungeonRunKind.Hell)]
+    public async Task Random_hell_preserves_ordinary_admission_and_resets_only_after_a_committed_hit(
+        int initialInterest, byte basis, bool invalidHellLayout, bool missingOrdinaryMaterial, DungeonRunKind? expected)
+    {
+        await using var f = new LearningFixture(configure: services =>
+        {
+            new Dfo.Server.Protocol.ProtocolModule().ConfigureServices(services,
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+            var structures = new Structures(
+                missingOrdinaryMaterial ? [new(3330, 1, true)] : null,
+                invalidHellLayout ? "final-layout" : null, basis);
+            services.AddSingleton<IItemPlacementDefinitionSource>(new Placements());
+            services.AddSingleton<IDungeonStructureRuleService>(structures);
+            services.AddSingleton<IDungeonAdmissionRuleService>(structures);
+            services.AddSingleton<IDungeonDifficultyRuleService>(new TestDungeonDifficultyRules());
+            services.AddSingleton<IHellDungeonDefinitionSource>(new Content());
+            services.AddSingleton<IDespairTowerContentSource>(new NoDespairFloors());
+            services.AddSingleton<IDungeonRoomActorSource>(new RoomActors());
+            services.AddSingleton<IDungeonCellFactory>(new Cells());
+        });
+        await f.SeedAsync();
+        var interest = f.Services.GetRequiredService<IPartyHellInterestDomainService>();
+        var key = TestGameplay.Run(f.Services, () =>
+        {
+            var realParty = TestParties.Form(f.Services.GetRequiredService<IPartyService>(), Party);
+            Assert.Equal(1m, interest.Read(realParty));
+            Assert.Equal(initialInterest, interest.Add(realParty, initialInterest - 1));
+            if (missingOrdinaryMaterial)
+                foreach (var member in Party)
+                    Register(f, member.CharacterId);
+            return realParty;
+        });
+
+        var context = Context() with { DungeonId = 73, RequestMode = 0 };
+        if (expected == DungeonRunKind.Hell)
+        {
+            await TestGameplay.RunAsync(f.Services, async () =>
+            {
+                await using var transaction = f.Scope.Begin();
+                var trial = await f.Services.GetRequiredService<IHellDungeonEntryDomainService>()
+                    .EnterRandomAsync(context, default);
+                Assert.NotNull(trial.Entry);
+                Assert.Equal(100m, interest.Read(key));
+            });
+            Assert.Equal(100m, interest.Read(key));
+        }
+
+        var result = await DungeonEntryRouteDriver.EnterAsync(f.Services, context);
+        Assert.Equal(expected, result.Entry?.Layout.Mode.Kind);
+        Assert.Equal(expected == DungeonRunKind.Hell ? 1m : initialInterest, interest.Read(key));
+        foreach (var member in Party)
+            Assert.Equal(expected is null ? 0 : 1,
+                (await Fatigue(f).BalanceOfAsync(member.CharacterId, default)).Used);
+        if (missingOrdinaryMaterial)
+            Assert.Equal(DungeonEntryFailure.MissingRequiredItem, result.Failure);
+    }
 
     [Theory]
     [InlineData(45, 10)]
@@ -456,7 +539,8 @@ public sealed class HellDungeonEntryTests
         var fatigue = Fatigue(f);
         var visits = new DungeonVisitDomainService(structures, runs, new Selection(), new Cells(failureBoundary), fatigue, admission, luckyCharacters: new Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.NoLuckyCharacters(), fatigueCosts: Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.WithoutFatigueBenefits(fatigue), clock: TimeProvider.System, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.DungeonVisitDomainService>.Instance, tower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>());
         return (new HellDungeonEntryDomainService(new FaultingHellRules(RuleService(new Content { Rules = rules ?? Rules }), failureBoundary),
-            structures, visits, admission), runs);
+            structures, visits, admission, TestRequired.Absent<IDimensionDungeonDomainService>(),
+            TestRequired.Absent<IPartyService>(), TestRequired.Absent<IPartyHellInterestDomainService>(), f.Scope), runs);
     }
 
     private static void Register(LearningFixture f, CharacterId character)
@@ -509,14 +593,15 @@ public sealed class HellDungeonEntryTests
             boundary == "prepare" ? throw new InvalidDataException("invalid hell plan") : inner.PrepareAsync(rules, layout, seed, token);
         public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte level) => inner.TicketAlternatives(rules, level);
     }
-    private sealed class Structures(IReadOnlyList<DungeonRequiredItem>? required = null, string? failureBoundary = null) : IDungeonStructureRuleService, IDungeonAdmissionRuleService
+    private sealed class Structures(IReadOnlyList<DungeonRequiredItem>? required = null, string? failureBoundary = null,
+        byte basis = 80) : IDungeonStructureRuleService, IDungeonAdmissionRuleService
     {
         public async ValueTask<DungeonAdmissionDefinition?> GetAsync(int id, CancellationToken ct) =>
             await GetDefinitionAsync(id, ct) is { } definition ? DungeonAdmissionDefinition.From(definition) : null;
         public ValueTask<DungeonDefinition?> GetDefinitionAsync(int id, CancellationToken token) => failureBoundary == "definition"
-            ? throw new InvalidDataException("invalid test maze") : ValueTask.FromResult<DungeonDefinition?>(new(150, "test", 70, true, [], 80) { RequiredItems = required ?? [] });
+            ? throw new InvalidDataException("invalid test maze") : ValueTask.FromResult<DungeonDefinition?>(new(id, "test", 70, true, [], basis) { RequiredItems = required ?? [] });
         public ValueTask<DungeonLayout?> ResolveAsync(int id, DungeonEntryFacts facts, int seed, CancellationToken token) => failureBoundary == "resolve"
-            ? throw new InvalidDataException("invalid test maze") : ValueTask.FromResult<DungeonLayout?>(Layout);
+            ? throw new InvalidDataException("invalid test maze") : ValueTask.FromResult<DungeonLayout?>(Layout with { DungeonId = id, BasisLevel = basis });
         public ValueTask<DungeonLayout> PrepareLayoutAsync(DungeonLayout layout, CancellationToken token)
         {
             Assert.IsType<DungeonRunMode.Hell>(layout.Mode);

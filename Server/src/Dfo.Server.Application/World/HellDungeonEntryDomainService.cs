@@ -1,14 +1,69 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Parties;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService hellRules,
     IDungeonStructureRuleService structures, IDungeonVisitDomainService visits,
-    IDungeonAdmissionDomainService admission) : IHellDungeonEntryDomainService
+    IDungeonAdmissionDomainService admission, IDimensionDungeonDomainService ordinaryEntry,
+    IPartyService parties, IPartyHellInterestDomainService interest, IDomainTransactionAccessor transactions) : IHellDungeonEntryDomainService
 {
-    public ValueTask<DungeonEntryAttempt> EnterRandomAsync(DungeonEntryContext context, CancellationToken ct) =>
-        ValueTask.FromResult(DungeonEntryAttempt.Refused(DungeonEntryFailure.HellUnavailable));
+    public async ValueTask<DungeonEntryAttempt> EnterRandomAsync(DungeonEntryContext context, CancellationToken ct)
+    {
+        if (!RandomHellRules.CanConsider(context))
+            return await ordinaryEntry.EnterAsync(context, ct).ConfigureAwait(false);
+
+        var key = parties.KeyOf(context.Participants[0].CharacterId);
+        var chance = RandomHellRules.ChancePercent(interest.Read(key) ?? 0m);
+        if (chance == 0
+            || parties.FindByKey(key) is not { } roster || roster.Members.Length != context.Participants.Count
+            || context.Participants.Any(member => !roster.Members.Any(current => current.CharacterId == member.CharacterId)))
+            return await ordinaryEntry.EnterAsync(context, ct).ConfigureAwait(false);
+
+        var layout = await TryPrepareRandomLayoutAsync(context, chance, ct).ConfigureAwait(false);
+        if (layout is null)
+            return await ordinaryEntry.EnterAsync(context, ct).ConfigureAwait(false);
+
+        var result = await admission.ExecuteAsync(context, new(),
+            (receipt, token) => visits.EnterGrantedPartyAsync(context.Participants, layout, context.Facts, receipt, token),
+            ct).ConfigureAwait(false);
+        if (result.Entry is not null)
+            ResetAfterEntry(key);
+        return result;
+    }
+
+    private async ValueTask<DungeonLayout?> TryPrepareRandomLayoutAsync(DungeonEntryContext context, int chance, CancellationToken ct)
+    {
+        try
+        {
+            if (await structures.GetDefinitionAsync(context.DungeonId, ct).ConfigureAwait(false)
+                    is not { BasisLevel: >= 70, ConsumesFatigue: true }
+                || await hellRules.GetRulesAsync(context.DungeonId, ct).ConfigureAwait(false) is not { Enabled: true } rules
+                || Random.Shared.Next(1, 101) > chance)
+                return null;
+
+            return await PrepareHellLayoutAsync(context, rules, ct).ConfigureAwait(false);
+        }
+        catch (InvalidDataException)
+        {
+            // The ordinary route still validates its own configuration and admission.
+            return null;
+        }
+    }
+
+    private void ResetAfterEntry(PartyKey key)
+    {
+        if (transactions.Current is not { } transaction)
+            throw new InvalidOperationException("Random hell admission requires the caller's transaction.");
+        transaction.RegisterAfterCommit((typeof(HellDungeonEntryDomainService), key), _ =>
+        {
+            interest.Reset(key);
+            return ValueTask.CompletedTask;
+        });
+    }
 
     public async ValueTask<DungeonEntryAttempt> EnterManualAsync(DungeonEntryContext context, CancellationToken ct)
     {
@@ -34,17 +89,25 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
             DungeonLayout? layout;
             try
             {
-                var seed = Random.Shared.Next();
-                layout = await structures.ResolveTopologyAsync(context.DungeonId, context.Facts, seed, token).ConfigureAwait(false);
-                if (layout is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid);
-                var plan = await hellRules.PrepareAsync(rules, layout, seed, token).ConfigureAwait(false);
-                if (plan is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid);
-                layout = await structures.PrepareLayoutAsync(layout with { Mode = new DungeonRunMode.Hell(plan),
-                    StartRoomMapId = layout.StartCell == plan.Cell ? plan.MapId : layout.StartRoomMapId }, token).ConfigureAwait(false);
+                layout = await PrepareHellLayoutAsync(context, rules, token).ConfigureAwait(false);
             }
             catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid, error.Message); }
+            if (layout is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid);
             return await visits.EnterGrantedPartyAsync(context.Participants, layout, context.Facts, receipt, token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
         return result.Failure == DungeonEntryFailure.ConfigurationInvalid ? result with { Failure = DungeonEntryFailure.HellConfigurationInvalid } : result;
+    }
+
+    private async ValueTask<DungeonLayout?> PrepareHellLayoutAsync(DungeonEntryContext context, HellDungeonDefinition rules, CancellationToken ct)
+    {
+        var seed = Random.Shared.Next();
+        var layout = await structures.ResolveTopologyAsync(context.DungeonId, context.Facts, seed, ct).ConfigureAwait(false);
+        if (layout is null || await hellRules.PrepareAsync(rules, layout, seed, ct).ConfigureAwait(false) is not { } plan)
+            return null;
+        return await structures.PrepareLayoutAsync(layout with
+        {
+            Mode = new DungeonRunMode.Hell(plan),
+            StartRoomMapId = layout.StartCell == plan.Cell ? plan.MapId : layout.StartRoomMapId,
+        }, ct).ConfigureAwait(false);
     }
 }

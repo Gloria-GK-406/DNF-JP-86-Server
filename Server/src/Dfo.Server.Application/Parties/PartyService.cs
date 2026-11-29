@@ -21,7 +21,7 @@ public sealed partial class PartyService(
     IPartyModeRuleService modeRules,
     TimeProvider clock,
     IPartyMemberSessionEndpointSource sessionEndpoints,
-    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService
+    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService
 {
     internal static readonly TimeSpan InvitationLifetime = TimeSpan.FromSeconds(30);
 
@@ -562,7 +562,11 @@ public sealed partial class PartyService(
         return new PartySnapshot(
             0, party.Generation, party.Revision, party.LeaderWireUserId,
             party.Settings, party.Title, members.ToImmutable(), Key: party.Key,
-            LeadershipVersion: party.LeadershipVersion) { IsLeased = party.Lease is not null };
+            LeadershipVersion: party.LeadershipVersion)
+        {
+            IsLeased = party.Lease is not null,
+            HellInterest = party.Lease is null ? (uint)party.HellInterest : 0,
+        };
     }
 
     private PartyDirectoryScope? DirectoryScopeOf(PartyInstance party) =>
@@ -621,6 +625,7 @@ public sealed partial class PartyService(
         }
 
         internal PartyLease? Lease { get; }
+        internal decimal HellInterest { get; set; } = InitialHellInterest;
         internal CharacterId LeaderCharacterId { get; private set; }
         internal long LeadershipVersion { get; set; } = 1;
         internal PartyKey Key { get; }

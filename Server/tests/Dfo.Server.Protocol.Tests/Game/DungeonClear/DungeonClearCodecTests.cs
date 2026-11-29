@@ -25,6 +25,19 @@ namespace Dfo.Server.Protocol.Tests.Game.DungeonClear;
 public sealed class DungeonClearCodecTests
 {
     [Fact]
+    public void Hell_interest_is_written_at_the_start_of_the_fixed_trailer()
+    {
+        var cards = new[] { Holding(0, 31001, 1) };
+        var baseline = DungeonClearPayloadCodec.EncodeClearDungeonReward(1000, 0, freeCards: cards);
+        var body = DungeonClearPayloadCodec.EncodeClearDungeonReward(1000, 0, freeCards: cards, hellInterest: 80);
+
+        Assert.Equal(baseline.Length, body.Length);
+        Assert.Equal(80u, BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(body.Length - 22)));
+        body.AsSpan(body.Length - 22, 4).Clear();
+        Assert.Equal(baseline, body);
+    }
+
+    [Fact]
     public void Lucky_clear_and_fatigue_burning_use_separate_slots()
     {
         var baseline = DungeonClearPayloadCodec.EncodeClearDungeonReward(1000, 0);

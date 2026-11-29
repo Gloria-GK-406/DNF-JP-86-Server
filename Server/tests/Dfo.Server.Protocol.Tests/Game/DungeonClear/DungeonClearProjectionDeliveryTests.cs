@@ -27,6 +27,21 @@ public sealed class DungeonClearProjectionDeliveryTests
     private static readonly SelectedSessionIdentity Helper = Session(2, "helper", 1);
 
     [Fact]
+    [Trait("Category", "Unit")]
+    public async Task Shared_clear_delivers_the_same_hell_interest_to_both_current_members()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var world = Build([Leader, Helper], [Leader, Helper]);
+            var change = world.Runs.TryOpenClear(Leader.CharacterId, world.Run.RunId, world.Run.RoomVersion)!;
+            Assert.Equal(2, await world.Projection.DeliverAsync(Leader, change with { HellInterest = 80 }, default));
+            foreach (var member in new[] { Leader, Helper })
+                Assert.Equal(80u, Assert.Single(world.Sender.For(member.ConnectionId)
+                    .OfType<HellPartyInterestNotification>()).Value);
+        });
+    }
+
+    [Fact]
     public async Task Gabriel_appears_for_both_members_and_delivers_their_goods_before_open()
     {
         await TestGameplay.RunAsync(async () =>

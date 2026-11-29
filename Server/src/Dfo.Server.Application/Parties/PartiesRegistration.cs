@@ -24,6 +24,8 @@ internal static class PartiesRegistration
             provider.GetRequiredService<PartyService>());
         services.TryAddSingleton<IPartyLeaseService>(provider =>
             provider.GetRequiredService<PartyService>());
+        services.TryAddSingleton<IPartyHellInterestDomainService>(provider =>
+            provider.GetRequiredService<PartyService>());
         return services;
     }
 }

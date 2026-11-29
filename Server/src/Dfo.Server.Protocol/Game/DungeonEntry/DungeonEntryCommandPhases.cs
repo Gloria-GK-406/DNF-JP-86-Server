@@ -162,6 +162,13 @@ internal sealed partial class GameSelectDungeonCommandHandler
             foreach (var member in orderedAttachments)
                 if (entryIntents.Consume(member.Session) is null && member.Session != requester)
                     lackedSelectionPreludes.Add(member.Session);
+            var selectionHellInterest = 0u;
+            if (roster.HellInterest != 0)
+            {
+                var currentRoster = parties.FindParty(roster.LeaderMember.Character);
+                if (currentRoster.Key == roster.Key)
+                    selectionHellInterest = currentRoster.HellInterest;
+            }
 
             // Keep the projection in party slot order ahead of the map load.
             var supportRelations = layout.Mode.Kind is DungeonRunKind.Ordinary && message.PracticeMode == 0
@@ -220,7 +227,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 }
                 if (lackedSelectionPrelude || visits.DefersSelectionState(currentProgress.Level, refreshed[receiver.Session.CharacterId].Character.TutorialCompleted))
                 {
-                    frames.Add(new EnterSelectDungeonNotification(allWireUserIds));
+                    frames.Add(new EnterSelectDungeonNotification(allWireUserIds, HellInterest: selectionHellInterest));
                 }
 
                 if (layout.Mode is DungeonRunMode.Mirror { Plan: var mission })

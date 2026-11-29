@@ -161,7 +161,7 @@ public sealed class QuestClearVerticalTests
                 var afterDeath = Assert.IsType<DungeonRunState>(runs.CommitActorDeath(death));
                 var clear = new DungeonClearDomainService(
                     runs,
-                    new ClearedBossRoom(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>());
+                    new ClearedBossRoom(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
                 var bossClear = Assert.IsType<DungeonClearChange>(await clear.TryOpenClearAsync(
                     LeaderAccount, Leader, run.RunId, run.RoomVersion, default));
                 return (run, afterDeath, clear, bossClear);

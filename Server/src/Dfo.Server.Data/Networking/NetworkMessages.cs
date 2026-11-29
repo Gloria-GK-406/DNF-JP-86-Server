@@ -776,6 +776,7 @@ public enum ServerMessageType
     GameBossTowerContinue = 0x0000_0336,
     GameDungeonInfo = 0x0000_001C,
     GameHellPartyMonsterInfo = 0x0000_02A7,
+    GameHellPartyInterest = 0x0000_00CF,
     GameStartMap = 0x0000_001D,
     GameSupportTag = 0x0000_019F,
 

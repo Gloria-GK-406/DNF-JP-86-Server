@@ -1,4 +1,6 @@
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Guilds;
+using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -12,7 +14,9 @@ public sealed class DungeonClearDomainService(
     IDungeonRunSettlementDomainService runs,
     IMonsterKillDomainService rooms,
     IDungeonSettlementRuleService settlementRules,
-    IGuildMembershipQueryDomainService guilds) : IDungeonClearDomainService
+    IGuildMembershipQueryDomainService guilds,
+    ICharacterDomainService characters,
+    IPartyHellInterestDomainService interest) : IDungeonClearDomainService
 {
     public async ValueTask<DungeonClearChange?> TryOpenClearAsync(
         AccountId accountId,
@@ -65,6 +69,29 @@ public sealed class DungeonClearDomainService(
                     memberships.Add(participant.CharacterId, membership.Member.MembershipId);
             }
         }
-        return runs.TryOpenClear(activeParticipant.CharacterId, expectedRunId, expectedRoomVersion, memberships);
+        var gain = await ReadHellInterestGainAsync(run, cancellationToken).ConfigureAwait(false);
+        var clear = runs.TryOpenClear(activeParticipant.CharacterId, expectedRunId, expectedRoomVersion, memberships);
+        if (clear is not null && gain is { } amount && interest.Add(run.PartyKey, amount) is { } value)
+            return clear with { HellInterest = (uint)value };
+        return clear;
+    }
+
+    private async ValueTask<decimal?> ReadHellInterestGainAsync(DungeonRunState run, CancellationToken ct)
+    {
+        if (run.ClearedAt is not null || run.Layout.Mode.Kind != DungeonRunKind.Ordinary
+            || run.Layout.IsPractice || !run.Layout.ConsumesFatigue || run.Layout.BasisLevel < 70
+            || !RandomHellRules.Supports(run.Layout.DungeonId, run.Participants.Count)
+            || !Enum.IsDefined(run.Difficulty) || interest.Read(run.PartyKey) is null)
+            return null;
+
+        var highestLevel = 0;
+        foreach (var participant in run.Participants)
+        {
+            var progress = await characters.Get(participant.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
+            if (progress is null)
+                return null;
+            highestLevel = Math.Max(highestLevel, progress.Level);
+        }
+        return RandomHellRules.ClearGain(run.Layout.BasisLevel, highestLevel, run.Difficulty, run.Participants.Count);
     }
 }

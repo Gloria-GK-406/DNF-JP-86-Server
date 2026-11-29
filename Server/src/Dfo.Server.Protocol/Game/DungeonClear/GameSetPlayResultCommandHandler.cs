@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
@@ -34,7 +35,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
     ILogger<GameSetPlayResultCommandHandler> logger,
     IDungeonCardPresentationControl cardPresentation,
     Dfo.Server.Abstractions.DomainEvents.ICommandProjections eventNotices,
-    IDarkElfRuinsDomainService ruins)
+    IDarkElfRuinsDomainService ruins,
+    IPartyHellInterestDomainService partyInterest)
     : ICommandHandler<GameSetPlayResultCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetPlayResultCommand command, CancellationToken cancellationToken)
@@ -107,6 +109,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
         var durableCommitted = false;
         try
         {
+            var hellInterest = run.PartyKey.Kind == PartyKeyKind.Real
+                ? (uint)(partyInterest.Read(run.PartyKey) ?? 0m) : 0u;
             var settled = attempt.Cards;
             var partyCards = attempt.MemberCards?.Select(member => new PartyCardReward(member.Seat, member.Cards.Cards.Free.Slots,
                 member.Cards.Cards.Free.Gold) { BlackDiamond = member.Cards.Cards.BlackDiamond }).ToList();
@@ -143,7 +147,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                                 message.ClientRankPoint,
                                 settlement.QuestMaze),
                             new ClearDungeonRewardNotification(
-                                0, 0, freeCards, cardGold, paidFlipCost, partyCards, BlackDiamond: settled.Cards.BlackDiamond),
+                                0, 0, freeCards, cardGold, paidFlipCost, partyCards,
+                                BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest),
                         ],
                         []),
                     cancellationToken).ConfigureAwait(false);
@@ -245,9 +250,11 @@ internal sealed partial class GameSetPlayResultCommandHandler(
 
             // Render the earned reward, independent of any progression ceiling.
             frames.Add(award is null
-                ? new ClearDungeonRewardNotification(0, 0, freeCards, cardGold, paidFlipCost, partyCards, BlackDiamond: settled.Cards.BlackDiamond)
+                ? new ClearDungeonRewardNotification(0, 0, freeCards, cardGold, paidFlipCost, partyCards,
+                    BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest)
                 : new ClearDungeonRewardNotification(
-                    award.Breakdown.Base, award.Breakdown.ClearRank, freeCards, cardGold, paidFlipCost, partyCards, run.KillExperience, award.Breakdown, settled.Cards.BlackDiamond));
+                    award.Breakdown.Base, award.Breakdown.ClearRank, freeCards, cardGold, paidFlipCost, partyCards,
+                    run.KillExperience, award.Breakdown, settled.Cards.BlackDiamond, hellInterest));
 
             if (paid.Despair is { } tower)
                 frames.AddRange(DespairTowerProjection.Rewards(tower, result.World.PreparedAt));

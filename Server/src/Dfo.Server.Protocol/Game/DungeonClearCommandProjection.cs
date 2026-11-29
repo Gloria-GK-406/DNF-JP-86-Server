@@ -42,6 +42,8 @@ internal static class DungeonClearCommandProjection
                 if (shop is not null)
                     frames.Add(new SecretShopItemsNotification([.. shop.Items.Where(item => item.RemainingCount > 0)]));
             }
+            if (change.HellInterest is { } interest)
+                frames.Add(new HellPartyInterestNotification(interest));
             if (quests.IsCycleClear(run))
             {
                 // The map-clear subscriber is asynchronous. Resynchronize an already-ready

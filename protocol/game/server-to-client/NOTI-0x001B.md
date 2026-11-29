@@ -4,7 +4,7 @@
 
 **ClientStatic / Confirmed。** b1 `VA 0x01190202` 从正文 offset 0 读取 `u32`，写入与 [NOTI 0x00CF](NOTI-0x00CF.md#a21-队伍深渊关注度) 相同的关注度标量 `VA 0x03A5CEC0`。`0x011902A7–0x0119034A` 还原当前队伍人数后，人数 ≤1 时以 0 覆盖该值。offset 4 的下一 `u32` 写入另一个保护标量 `VA 0x03A5CEC8`，之后两个 `u8` 计数分别控制 `u16` 数组。第二标量及两个数组的业务语义仍待验证。镜像与指令依据见 [NOTI 0x00CF](NOTI-0x00CF.md#a21-队伍深渊关注度) 和 [A21 地图通知前缀](../../../Document/abyss-research-20261007/client.md#地图通知真实前缀)。
 
-**CurrentImplementation。** [当前 encoder](../../../Server/src/Dfo.Server.Protocol/Game/DungeonSelection/DungeonSelectionSlice.cs) 将前两个 32 位字段都写为 0。真实服是否在进选图时投递非零关注度，以及其与 `0x00CF` 的先后，仍待成对抓包。
+**CurrentImplementation。** 首字段写本次选图队伍关注度的整数部分，虚拟队伍写 0。第二字段写 0。真实服是否在进选图时投递非零关注度，以及其与 `0x00CF` 的先后，仍待成对抓包。[当前编码器](../../../Server/src/Dfo.Server.Protocol/Game/DungeonSelection/DungeonSelectionSlice.cs)
 
 <!-- rks:machine:begin -->
 

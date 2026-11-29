@@ -135,6 +135,7 @@ internal static class GameProtocol
     public const ushort UdpHostNotificationType = 0x001A;
 
     public const ushort EnterSelectDungeonNotificationType = 0x001B;
+    public const ushort HellPartyInterestNotificationType = 0x00CF;
 
     public const ushort SelectDungeonType = 0x0010;
 
