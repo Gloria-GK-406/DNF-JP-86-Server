@@ -78,3 +78,4 @@
 | 聊天会话邀请与多人扩员 | [S2C NOTI 0x016B](../../../protocol/game/server-to-client/NOTI-0x016B.md)、[C2S CMD 0x01A4](../../../protocol/game/client-to-server/0x01A4.md) | A21 既有聊天窗支持选名邀请和成员加入消息，主线会话固定双人。第三人开窗、名单同步与退出责任待三端验收。 |
 | 聊天表情宏配置 | [S2C NOTI 0x019C](../../../protocol/game/server-to-client/NOTI-0x019C.md)、[C2S CMD 0x01D9](../../../protocol/game/client-to-server/0x01D9.md) | A21 有常驻表情设置、保存、重置和配置下发，主线未接。待核配置归属、登录下发和字节编码。 |
 | 任务提示追踪清单保存 | [C2S CMD 0x01FB](../../../protocol/game/client-to-server/0x01FB.md#a21-静态复核c2s-cmd-0x01fb) | 复用已有按角色存储及选角四槽。接玩家清单替换后验证空清单、顺序和隔离。 |
+| 近期同玩队友名单及频道状态 | [CMD 0x02A3](../../../protocol/game/client-to-server/0x02A3.md)、[NOTI 0x025F](../../../protocol/game/server-to-client/NOTI-0x025F.md#a21-静态复核s2c-noti-0x025f) | A21「直近の仲間」有独立名单、同玩时间及频道列。主线缺查询与频道通知。原生验收须确认历史生成条件、名单更新及在线状态变化。 |

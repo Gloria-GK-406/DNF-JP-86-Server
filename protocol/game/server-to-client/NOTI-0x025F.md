@@ -52,5 +52,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x025F）
+
+**ClientStatic / Confirmed**。handler VA `0x024112E0` 对应上表 RVA `0x020112E0`。代码在 VA `0x0241131C` 读 `u32 count`，循环经 `0x0241134F/0x0241137C/0x0241138E` 读 `u8 serverGroup + dstr name + u16 channel`。正常非空名字是 `1–255` 字节，带 `u32` 长度。空表 4 字节，正常总长 `4 + Σ(7 + nameByteLength)`。VA `0x02411444` 的客户端日志逐项写明 `server/name/channel`。VA `0x0108D740` 按服务器组和名字在 `RecentPartnerManager` 查既有行，VA `0x0108D813` 写 `+0x54`，未命中跳过。
+
+**ClientStatic / Confirmed**。资源字符串 `33086`「直近の仲間」、`36349`「状態」对应 `TodayPartner.cpp` 窗口 `0x09`。状态绘制 VA `0x02413D35 → 0x02410C20` 优先使用本地已知角色图标，其余按无符号频道号绘制，值 `0` 不画频道数字。窗口打开时 VA `0x02414E02` 发空体 [CMD `0x02A3`](../client-to-server/0x02A3.md)，其成功响应经 VA `0x02410920 → 0x01090FA0 → 0x01090290` 重建名单。与该通知独立的同玩时间存名单行 `+0x34`，VA `0x02413351` 以时间差按日分档显示「一緒にプレイしたところ」。本通知只投影既有行的当前频道。
+
+**CurrentImplementation**。普通好友 [NOTI `0x0111`](NOTI-0x0111.md) 与黑名单使用其他管理对象。已获取主线 `2c83ccebc` 和发布标签 `v0.3.5` 未见近期队友查询及本通知接线，ServerS4A21 与旧 86JP 对本通知仅留枚举。功能缺口归近期队友名单与频道状态，日服真实推送时点、频道含义及历史生成规则待实机。
