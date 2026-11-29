@@ -92,6 +92,8 @@ internal static class TownPresenceMessages
         foreach (var character in state.ExistingCharacters)
             AddCharacter(messages, character);
         messages.Add(AreaRoster(state));
+        foreach (var character in state.ExistingCharacters)
+            AddActiveMoodRefresh(messages, character);
         return messages;
     }
 
@@ -102,6 +104,7 @@ internal static class TownPresenceMessages
         var messages = new List<IGameServerMessage>(5);
         AddCharacter(messages, state.Newcomer);
         messages.Add(AreaRoster(state, recipientCharacterId));
+        AddActiveMoodRefresh(messages, state.Newcomer);
         return messages;
     }
 
@@ -111,11 +114,7 @@ internal static class TownPresenceMessages
     {
         var wireUserId = SelectedSessionIdentity.ToWireUserId(
             participant.Character.Identity.CharacterId);
-        messages.Add(new CurrentUserStateMessage(
-            participant.Character,
-            participant.Public,
-            participant.Equipment,
-            participant.Pets));
+        messages.Add(CurrentState(participant));
         messages.Add(new TownReadyStateMessage(participant.Character.Identity.CharacterId,
             participant.Public.ActiveGuildMedalAura ?? Dfo.Server.Data.Guilds.GuildMedalAura.None));
         messages.Add(new UserVisibilityMessage(
@@ -126,6 +125,19 @@ internal static class TownPresenceMessages
             participant.Spawn,
             participant.Spawn.AreaId));
     }
+
+    private static void AddActiveMoodRefresh(
+        ICollection<IGameServerMessage> messages,
+        TownParticipantEntryState participant)
+    {
+        // A21 reads mood from USERINFO only into an existing scene actor. Keep the
+        // first USERINFO for spawning, then replay active moods after AREA_USERS.
+        if (participant.Public.Condition.MoodValue != 0)
+            messages.Add(CurrentState(participant));
+    }
+
+    private static CurrentUserStateMessage CurrentState(TownParticipantEntryState participant) =>
+        new(participant.Character, participant.Public, participant.Equipment, participant.Pets);
 
     private static AreaUsersNotification AreaRoster(TownPresenceSynchronizationState state)
     {

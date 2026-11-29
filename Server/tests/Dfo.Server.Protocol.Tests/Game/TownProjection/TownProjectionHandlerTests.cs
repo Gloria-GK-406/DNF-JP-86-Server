@@ -319,7 +319,9 @@ public sealed class TownProjectionHandlerTests
                 message => Assert.IsType<TownReadyStateMessage>(message),
                 message => Assert.IsType<UserVisibilityMessage>(message),
                 message => Assert.IsType<UserAreaNotification>(message),
-                message => Assert.IsType<AreaUsersNotification>(message));
+                message => Assert.IsType<AreaUsersNotification>(message),
+                message => Assert.Equal(newPeer.CharacterId,
+                    Assert.IsType<CurrentUserStateMessage>(message).Character.Identity.CharacterId));
             Assert.Equal(
                 [
                     "town-direct",
