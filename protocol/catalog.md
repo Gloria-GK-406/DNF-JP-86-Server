@@ -13,8 +13,8 @@
 ## 2026-11-29 账号内支援兵（#411，候选服已验证单人主流程）
 
 - [CMD 0x01E5](game/client-to-server/0x01E5.md) 主线查询同账号角色的当前普通技能页。参照服原生 A21 实测命中 `1123` 的幻影剑舞。
-- [CMD 0x01E8](game/client-to-server/0x01E8.md) 候选服 A21 已验证选定与更换技能。取消及拒绝的原生 UI 待补测。
-- [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧。候选服 A21 已验证重连后召唤及更换技能后再次召唤，均完成单人普通副本。 [验收记录](../Document/tasks/a21-issue-411/verification.md)
+- [CMD 0x01E8](game/client-to-server/0x01E8.md) 候选服 A21 已验证选定、更换技能和取消。拒绝的原生 UI 待补测。
+- [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧。候选服 A21 已验证重连后召唤、更换技能后再次召唤，以及取消后重连进普通图无法召唤。 [验收记录](../Document/tasks/a21-issue-411/verification.md)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 

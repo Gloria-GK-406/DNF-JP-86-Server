@@ -139,6 +139,6 @@ BodyLength = 未知（字段集合已知不完整）
 
 `CurrentImplementation`。选定、重进选角及普通图入场共用正文编码器。城镇只投影当前角色拥有的关系。普通非练习入口按参与者顺序聚合有效关系，其余副本入口保留空形状。取消发空形状。角色资格、当前技能页和装备来自当前服务端状态。 [状态同步编码器](../../../Server/src/Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationPayloadCodec.Entry.cs)
 
-`ClientVerified`。候选分支 `2c5c23fa0` 的原生 A21 实测，玩家重开客户端后进图召唤幻影剑舞并通关，回城换为猛龙断空斩后再次进图召唤并通关。 [候选实机记录](../../../Document/tasks/a21-issue-411/verification.md)
+`ClientVerified`。候选分支 `2c5c23fa0` 的原生 A21 实测，玩家重开客户端后进图召唤幻影剑舞并通关，回城换为猛龙断空斩后再次进图召唤并通关。取消后重开客户端，支援兵页保持空白，进普通图无法召唤。 [候选实机记录](../../../Document/tasks/a21-issue-411/verification.md)
 
-`Unknown`。取消后的 UI 和重进反馈、组队双方的实际读取分支、练习与特殊副本行为、召唤次数或冷却均待候选分支 A21 补测。 [验收步骤](../../../Document/tasks/a21-issue-411/user-test.md)
+`Unknown`。组队双方的实际读取分支、练习与特殊副本行为、召唤次数或冷却均待候选分支 A21 补测。 [验收步骤](../../../Document/tasks/a21-issue-411/user-test.md)
