@@ -42,7 +42,7 @@ public sealed record DungeonPartyEntry(
 public enum DungeonEntryFailure { DungeonNotFound, DifficultyNotUnlocked, InsufficientFatigue, AlreadyInDungeon,
     HellUnavailable, HellQuestNotCleared, MissingHellTicket, HellConfigurationInvalid,
     MissingRequiredItem, LevelTooLow, MissingPrerequisite, DailyEntryLimitReached, MemberEntryLimitReached,
-    ConfigurationInvalid, InsufficientGold, OutsideOpeningHours }
+    ConfigurationInvalid, InsufficientGold, OutsideOpeningHours, MissingOrdinaryMapOpening }
 
 public sealed record DungeonEntryAttempt(DungeonPartyEntry? Entry, DungeonEntryFailure? Failure, byte? BlockedSlot = null,
     string? Detail = null)

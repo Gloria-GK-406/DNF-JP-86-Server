@@ -76,7 +76,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                     return Refuse(DungeonEntryFailure.LevelTooLow, member.Slot);
             }
             if (openingQuests is { Count: > 0 } && !await HasOpeningQuestAsync(member, openingQuests, ct).ConfigureAwait(false))
-                return Refuse(DungeonEntryFailure.MissingPrerequisite, member.Slot);
+                return Refuse(DungeonEntryFailure.MissingOrdinaryMapOpening, member.Slot);
             if (options.RequiredQuestIds.Count > 0)
             {
                 var cleared = await quests

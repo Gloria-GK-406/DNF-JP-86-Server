@@ -697,7 +697,7 @@ public sealed class DungeonVisitDomainServiceTests
 
             await AssertRefusalAsync(DungeonEntryFailure.LevelTooLow, facts);
             follower.Progress = new(27, 0);
-            await AssertRefusalAsync(DungeonEntryFailure.MissingPrerequisite, facts);
+            await AssertRefusalAsync(DungeonEntryFailure.MissingOrdinaryMapOpening, facts);
             logs.Carried[72].Add(new(1, 1857, 0));
 
             var accepted = await visits.TryEnterPartyAsync(party, dungeonId, facts, default);

@@ -3,6 +3,12 @@ using Dfo.Server.Data.Networking;
 
 namespace Dfo.Server.Protocol.Game;
 
+internal static class GameServerNoticeModes
+{
+    /// <summary>An A21 chat-box system line (category 0x1E).</summary>
+    public const byte ChatLine = 2;
+}
+
 internal sealed record GameServerNoticeMessage(string Text, byte Mode = 0) : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameServerNotice;

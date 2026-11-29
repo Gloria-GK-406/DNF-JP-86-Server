@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Execution;
 using System.Collections.Immutable;
+using System.Text;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
@@ -79,7 +80,18 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 logger.Log(attempt.Failure is DungeonEntryFailure.ConfigurationInvalid or DungeonEntryFailure.HellConfigurationInvalid
                         ? LogLevel.Warning : LogLevel.Debug, "Dungeon {DungeonId} entry refused: {Failure}, code=0x{ErrorCode:X2}, memberSlot={BlockedSlot}, requestedDifficulty={RequestedDifficulty}, detail={Detail}",
                     message.DungeonId, attempt.Failure, error, attempt.BlockedSlot ?? 0, message.Difficulty, attempt.Detail);
-                await RefuseAsync(requesterConnection, error, attempt.BlockedSlot ?? 0, cancellationToken).ConfigureAwait(false);
+                if (!mirror && attempt.Failure == DungeonEntryFailure.MissingOrdinaryMapOpening && attempt.BlockedSlot is { } slot
+                    && attachments.Members.FirstOrDefault(member => member.Slot == slot && member.Session != requester).Runtime is { } blocked)
+                {
+                    var name = Encoding.UTF8.GetString(blocked.Character.Identity.Name);
+                    await outbox.RegisterExplicitAsync(requesterConnection,
+                        new GameExplicitMessageDelivery([
+                            new SelectDungeonRefusal(error, slot),
+                            new GameServerNoticeMessage($"队员[{name}]尚未解锁该地下城，无法进入。", GameServerNoticeModes.ChatLine),
+                        ], []), cancellationToken).ConfigureAwait(false);
+                }
+                else
+                    await RefuseAsync(requesterConnection, error, attempt.BlockedSlot ?? 0, cancellationToken).ConfigureAwait(false);
                 return;
             }
             logger.LogWarning(
