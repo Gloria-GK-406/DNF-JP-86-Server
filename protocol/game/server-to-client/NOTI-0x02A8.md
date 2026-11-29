@@ -54,6 +54,8 @@ BodyLength = 未知（字段集合已知不完整）
 本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
 并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
 
-## A21 分类补记
+## A21 重入提示
 
-ClientStatic（High）：客户端重入管理器依次读取 u32、u32、u8，专项报告记为队伍索引、副本键和状态标记。原分片引用的参照构建器只写 u16，无从证实本号首项含义，现已撤回。实际登录/断线后的发送时机和三项值域待双端抓线。 [A21 读取](https://github.com/Gloria-GK-406/DNF-JP-86-ClientHack/blob/6f40e149ec10452dac9b599803aafc90e2f587f3/Docs/a21-units/unit-004.md#L67)
+ClientStatic（Confirmed）。`0x00731590–0x007316CC` 依次读 `u32, u32, u8`。首项经 `0x019E8670` 从 [NOTI 0x0009](NOTI-0x0009.md) 使用的队伍表找对象。窗口尚未打开时，须有该对象且 `0x019E6D50` 算出的空位数为正，才能打开窗口 `0x22`。`0x019E6D50` 用队伍容量减去八个槽中非空的数量。`0x009C6E20` 将前两项分别存入 `+0x1B0`、`+0x1B4`，`0x00A26960` 将尾字节写到 `+0x1B8`。取消请求回送首项。 [CMD 0x02E1](../client-to-server/0x02E1.md)
+
+ClientStatic（High）。尾字节进入 `0x009C84D0` 的窗口状态分支。第二个 `u32` 的业务值、尾字节取值和实际发帧时序为 Unknown。确认请求的副本定义 ID 来自队伍对象。 [确认构包与适用范围](../client-to-server/0x02E0.md#a21-重入确认的静态路径)

@@ -52,6 +52,6 @@ BodyLength = 未知（字段集合已知不完整）
 本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
 并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
 
-## A21 分类补记
+## A21 重入预约标记
 
-ClientStatic（Confirmed）：读取 u16 角色索引并调用 addReservedEntryInfo。取消提示由 [NOTI 0x02AA](NOTI-0x02AA.md) 消费，实际角色索引取值与推送时点待双端抓线。 [A21 读取](https://github.com/Gloria-GK-406/DNF-JP-86-ClientHack/blob/6f40e149ec10452dac9b599803aafc90e2f587f3/Docs/a21-units/unit-004.md#L68)
+ClientStatic（Confirmed）。`0x00734921` 读取一个 `u16`，`0x00734955` 交给 `addReservedEntryInfo`。`0x00734622` 将其加入预约集合，`0x0073462B` 用同一个值找客户端角色对象。角色标识取值及各阶段收件端为 Unknown。 [取消投影](NOTI-0x02AA.md) · [适用范围与分析镜像](../client-to-server/0x02E0.md#a21-重入确认的静态路径)
