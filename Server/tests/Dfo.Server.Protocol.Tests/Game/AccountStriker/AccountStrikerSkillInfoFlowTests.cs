@@ -49,6 +49,13 @@ public sealed class AccountStrikerSkillInfoFlowTests
             await server.GuildCommandAsync(outsider, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]));
         Assert.Equal(new byte[] { 0, 0x22 },
             await server.GuildCommandAsync(leader, 0x0302, [11, 0, 0, 0, 28, 0, 0, 0]));
+        await server.ExecuteSqlAsync("""
+            INSERT INTO character_skills(character_id,mode,page_index,slot,skill_id,level)
+            VALUES(28,'pve',0,256,12345,1),(28,'pve',0,4,70000,1);
+            """);
+        var actor = Assert.Single((await server.GuildVolunteersAsync(leader)).Actors);
+        Assert.Equal(new uint[] { 44, 70000, 12345 }, actor.Appearance.SkillPage.Skills.Select(skill => skill.SkillId));
+
         var detail = await server.GuildCommandAsync(leader, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
         Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0 }, detail[..7]);
         Assert.Equal(15u, BinaryPrimitives.ReadUInt32LittleEndian(detail.AsSpan(7)));
@@ -108,6 +115,37 @@ public sealed class AccountStrikerSkillInfoFlowTests
         Assert.Empty(view.Actors);
         Assert.Empty(view.Leases);
         Assert.Equal(0, await server.ReadNumberAsync("SELECT COUNT(*) FROM guild_volunteer_rentals"));
+    }
+
+    [Theory]
+    [InlineData(DungeonParticipationMode.BossTower)]
+    [InlineData(DungeonParticipationMode.IllusionTower)]
+    public async Task Tower_occupancy_blocks_guild_volunteer_mutations(DungeonParticipationMode mode)
+    {
+        await using var server = new ServerFixture();
+        await server.SeedGuildAsync();
+        var leader = server.Connect("leader", account: 1, character: 11);
+        var volunteer = server.Connect("volunteer", account: 2, character: 28);
+        var tower = new DungeonParticipationOwner(mode, Guid.NewGuid());
+        var refused = new byte[] { 0, 0x22 };
+        var rent = new byte[] { 28, 0, 0, 0, 44, 0, 0, 0 };
+
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(leader, 0x02F8, [4, 0, 0, 0]));
+        server.TowerOccupancy.Add(volunteer.CharacterId, tower);
+        Assert.Equal(refused, await server.GuildCommandAsync(volunteer, 0x02FE, []));
+        server.TowerOccupancy.Clear();
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(volunteer, 0x02FE, []));
+
+        server.TowerOccupancy.Add(leader.CharacterId, tower);
+        Assert.Equal(refused, await server.GuildCommandAsync(leader, 0x0300, rent));
+        Assert.Equal(50_000, await server.ReadNumberAsync("SELECT carried_gold FROM character_stats WHERE character_id=11"));
+        server.TowerOccupancy.Clear();
+        Assert.Equal(1, (await server.GuildCommandAsync(leader, 0x0300, rent))[0]);
+
+        server.TowerOccupancy.Add(leader.CharacterId, tower);
+        Assert.Equal(refused, await server.GuildCommandAsync(leader, 0x0301, []));
+        Assert.Equal(refused, await server.GuildCommandAsync(leader, 0x02FF, [28, 0, 0, 0]));
+        Assert.Equal(25, await server.ReadNumberAsync("SELECT remaining_uses FROM guild_volunteer_rentals"));
     }
 
     [Fact]
@@ -301,6 +339,7 @@ public sealed class AccountStrikerSkillInfoFlowTests
 
         public RecordedOutbound Output { get; }
         public DungeonRunState? CurrentRun { get; set; }
+        public Dictionary<CharacterId, DungeonParticipationOwner> TowerOccupancy { get; } = new();
 
         public ServerFixture(bool withSupportEquipment = false)
         {
@@ -321,6 +360,14 @@ public sealed class AccountStrikerSkillInfoFlowTests
             registration.AddSingleton<ISkillRuleDefinitionSource, StrikerSkillRules>();
             registration.AddSingleton<IDungeonRunQueryDomainService>(TestRequired.Absent<IDungeonRunQueryDomainService>(
                 (_, args) => args![0] is CharacterId id && CurrentRun?.Participant?.CharacterId == id ? CurrentRun : null));
+            registration.AddSingleton(TestRequired.Absent<IDungeonParticipationDomainService>((method, args) =>
+            {
+                if (method.Name != nameof(IDungeonParticipationDomainService.Find) || args![0] is not CharacterId id)
+                    return null;
+                return TowerOccupancy.GetValueOrDefault(id)
+                    ?? (CurrentRun is { } run && run.Participant?.CharacterId == id
+                        ? new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, run.RunId.Value) : null);
+            }));
             registration.AddSingleton<IGuildEconomySource>(TestRequired.Absent<IGuildEconomySource>((_, _) => new GuildContentCatalog(
                 new Dictionary<uint, GuildContentDefinition> { [4] = new(4, GuildContentKind.Volunteer, 0, 1000, 1) },
                 null, null, null, Volunteers: new(100, 25,

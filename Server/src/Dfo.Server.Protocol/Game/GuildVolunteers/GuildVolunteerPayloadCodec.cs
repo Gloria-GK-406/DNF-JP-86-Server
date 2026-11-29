@@ -130,8 +130,12 @@ internal static class GuildVolunteerPayloadCodec
 
     private static void WriteSkills(BinaryWriter writer, GuildVolunteerActor actor)
     {
-        var skills = actor.Appearance.SkillPage.Skills;
-        writer.Write(checked((byte)skills.Count));
+        var skills = actor.Appearance.SkillPage.Skills
+            .Where(skill => skill.Slot is >= 0 and <= byte.MaxValue && skill.SkillId is > 0 and <= ushort.MaxValue)
+            .OrderBy(skill => skill.Slot)
+            .Take(byte.MaxValue)
+            .ToArray();
+        writer.Write(checked((byte)skills.Length));
         writer.Write(SkillTreeIndexOnTheWire(actor.Appearance.Entry.Public.Extras.SkillTreeIndex));
         foreach (var skill in skills)
         {

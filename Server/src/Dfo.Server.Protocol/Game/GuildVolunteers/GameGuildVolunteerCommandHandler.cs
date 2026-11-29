@@ -13,7 +13,8 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Protocol.Game.GuildVolunteers;
 
 internal sealed class GameGuildVolunteerCommandHandler(
-    IGuildVolunteerDomainService volunteers, ISelectedSessionDomainService sessions, IDungeonRunQueryDomainService runs,
+    IGuildVolunteerDomainService volunteers, ISelectedSessionDomainService sessions,
+    IDungeonParticipationDomainService participation, IDungeonRunQueryDomainService runs,
     ICommandWorkUnits units, IGameCommandOutbox outbox, ICommandProjections projections, TimeProvider clock)
     : ICommandHandler<GameGuildVolunteerCommand, bool>
 {
@@ -30,18 +31,18 @@ internal sealed class GameGuildVolunteerCommandHandler(
 
         var recipient = new SelectedSessionRecipient(actor, connection, request.Metadata);
         var operation = new CommandWorkUnitDeclaration("guild-volunteer", [recipient]);
-        var run = runs.Find(actor.CharacterId);
         var result = request.MessageType switch
         {
             ClientMessageType.GameGuildVolunteerDetail =>
                 await units.WriteAsync(execution, operation,
                     (_, token) => ReadDetailAsync(actor.CharacterId, new GuildId(request.Argument), request.Target, token), ct)
                     .ConfigureAwait(false),
-            ClientMessageType.GameGuildVolunteerUse when run is not null =>
+            ClientMessageType.GameGuildVolunteerUse when runs.Find(actor.CharacterId) is { } run =>
                 await units.WriteAsync(execution, operation,
                     (_, token) => volunteers.UseAsync(actor.CharacterId, run, token), ct).ConfigureAwait(false),
             ClientMessageType.GameGuildVolunteerRegister or ClientMessageType.GameGuildVolunteerRemove
-                or ClientMessageType.GameGuildVolunteerRent or ClientMessageType.GameGuildVolunteerCancel when run is null =>
+                or ClientMessageType.GameGuildVolunteerRent or ClientMessageType.GameGuildVolunteerCancel
+                when participation.Find(actor.CharacterId) is null =>
                 await units.WriteAsync(execution, operation, (_, token) => MutateAsync(actor.CharacterId, request, token), ct)
                     .ConfigureAwait(false),
             _ => new GuildVolunteerResult(GuildVolunteerStatus.Unavailable),

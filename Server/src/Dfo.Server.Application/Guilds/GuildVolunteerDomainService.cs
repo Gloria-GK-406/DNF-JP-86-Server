@@ -167,10 +167,7 @@ internal sealed class GuildVolunteerDomainService(
         if (volunteerRules.FindAppearance(member) is not { } appearance)
             return null;
         var page = await appearances.ReadActivePageAsync(member.Membership.Character, ct).ConfigureAwait(false);
-        var active = new CharacterSkillPageState(page?.PageIndex ?? 0, page?.Skills
-            .Where(skill => skill.Slot is >= 0 and <= byte.MaxValue && skill.SkillId is > 0 and <= ushort.MaxValue)
-            .OrderBy(skill => skill.Slot).Take(byte.MaxValue).ToArray() ?? []);
-        return new(active, appearance.AvailableSkills, appearance.DefaultAvatars);
+        return new(page ?? new(0, []), appearance.AvailableSkills, appearance.DefaultAvatars);
     }
 
     private sealed record VolunteerSkills(CharacterSkillPageState Page, IReadOnlyList<ushort> Available,

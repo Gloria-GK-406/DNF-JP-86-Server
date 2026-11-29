@@ -121,6 +121,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "A repeated socket request must not consume another gem."),
         new(Rule.Stale, "Game/GuildVolunteers/GameGuildVolunteerCommandHandler.cs", "HandleAsync", 1,
             "guild volunteers drop replayed requests before resolving the actor, charging gold or consuming a use"),
+        new(Rule.ParticipationLookup, "Game/GuildVolunteers/GameGuildVolunteerCommandHandler.cs", "HandleAsync", 1,
+            "guild volunteer registration and rental changes are town-only across all dungeon engines"),
         new(Rule.Stale, "Game/CareerChange/GameCareerChangeCommand.cs", "HandleAsync", 1,
             "0x01F7 and 0x0310 drop replayed confirmations before locating the session or charging."),
         new(Rule.Stale, "Game/MonsterCardUpgrade/MonsterCardUpgradeSlice.cs", "HandleAsync", 1,
