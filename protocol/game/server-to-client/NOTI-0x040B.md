@@ -49,8 +49,11 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x040B）
+
+**ClientStatic / Confirmed**。RVA `0x00D8940C–0x00D8941E` 登记 `0x00D68DF0`，`0x00D68E16` 一次读 4 字节。`0x00D68E1B–0x00D68E3F` 把小端 `i32 clearCount` 交 DSTR `0x11D21` 的 `%d`，经 `0x01660620` 提交系统聊天，仅显示。两份登记镜像一致。
+
+**ContentStatic / CurrentImplementation**。两版中文均写「冒险家已经通关了%d次坠落的泰拉遗迹！」，韩文同义，日文是数字占位。两套 PVF 保留活动排名配置与亡者峡谷入口资格证 `10004114`，现行地下城索引未定位该活动。已获取主线 `8cdeef153` 无本通知，[同号 CMD](../client-to-server/0x040B.md) 属台服占卜。ServerS4A21 与第三方同版只见枚举，归档未定位实帧。
 
 ## 待实机补全
 
