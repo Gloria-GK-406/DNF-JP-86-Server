@@ -70,3 +70,13 @@ dotnet test Tool/DbMigrate.Tests
 商城卡购买、改名和再次购买的间隔提示通过。购买日志记下商品 `100902` 与扣费后余额 11,200。隔离库核对角色 ID 37 由 `Mall405` 改为 `1221`，卡片余额为零，旧名保留标志已写入，点券仍为 11,200。用户看到 89 天提示，与 90 天窗口内的剩余整天数一致。再次购买的服务端拒绝已有 TCP 用例。
 
 待实机确认的范围包括取消、重名／超长提示、断线重登、好友／公会／队伍双端显示、商城购买后的自动回选及到期再购。双向原始帧未归档。见 [实机记录](../user-test.md#2026-11-29-商城卡购买及改名实机通过)。
+
+## PR 前整合验证
+
+在主干 `20673b082` 上重跑 Release 筛选回归，2,516 项通过，包含 78 项迁移测试。主干数据库从 v53 升至 v54，新增两张更名表。变基前的实机记录继续指向当时运行的构建和隔离数据库。生产项目引用检查通过。
+
+```powershell
+$env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+dotnet test Server/86JP.Server.slnx -c Release --filter 'Category=Unit|FullyQualifiedName~CharacterRenameWireTests|FullyQualifiedName~ReturnToSelection|FullyQualifiedName~CeraShop|FullyQualifiedName~DbMigrate.Tests|FullyQualifiedName~CareerChange|FullyQualifiedName~NpcFavor' -m:2
+python -B Tool/ProjectReferences/check.py
+```
