@@ -46,5 +46,10 @@ BodyLength = 2
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00EB）
+
+**ClientStatic / Confirmed**。RVA `0x00D5FA46` 注册接收器 `0x00D475D0`。它读取一个 `u16`，零扩展后在 `0x00D475EB` 覆写 32 位全局值 RVA `0x0377AD94` 并返回。在两份登记镜像内按全局 VA 寻找直接引用，各只检出这一处写入。间接或受保护代码仍可能消费该值，未找到 UI 读点。
+
+**ContentStatic / CurrentImplementation**。dev 与 release 的 `worldmap/towers.wdm` 均在亡者峡谷列出无尽祭坛 `11006`、极限祭坛 `11007`，入场表各为 3 次。开发内容的对应 `.dgn` 分别使用 `[blood dungeon]` 类型 1／2，为 15／7 波。开发包还保留 `stackable/event/bloodtower/` 活动道具，`etc/eventnotice.etc` 未找到关联项。服务端 `d949b066c` 使用 NOTI `0x0227` 同步角色每日入场配额，NOTI `0x00D7`、`0x00D2` 管波次，NOTI `0x00D0`、`0x00D1` 管本局结算。见[祭坛现行交付](../../../Document/tasks/altar-dungeons/research-and-implementation.md#L28)。`0x00EB` 未接线，协议页未见原帧，其收件范围、重置周期及当前玩家影响仍为 **Unknown**。
+
+镜像基址 `0x00400000`，RVA 转储 SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`，b1 完整镜像 SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。
