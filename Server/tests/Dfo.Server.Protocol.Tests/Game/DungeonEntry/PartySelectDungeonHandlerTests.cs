@@ -424,36 +424,41 @@ public sealed class PartySelectDungeonHandlerTests
     }
 
     [Theory]
-    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 1, true)]
-    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 0, false)]
-    [InlineData(DungeonEntryFailure.MissingPrerequisite, 1, false)]
-    public async Task Only_a_teammate_missing_the_map_opening_adds_a_notice_to_the_leaders_refusal(
-        DungeonEntryFailure failure, byte slot, bool showNotice)
+    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 1, false, "未开图队员")]
+    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 1, true, "未开图队员")]
+    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 0, true, "队长")]
+    [InlineData(DungeonEntryFailure.MissingPrerequisite, 1, true, null)]
+    public async Task A_missing_map_opening_notifies_all_party_members_but_no_bystanders(
+        DungeonEntryFailure failure, byte slot, bool includeThird, string? blockedName)
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var world = World(entryRefusal: new(null, failure, slot));
+            var party = Snapshot();
+            if (includeThird)
+                party = party with { Members = party.Members.Add(new(Character(Bystander), 2, null, 100)) };
+            var world = World(departureObserver: Bystander, entryRefusal: new(null, failure, slot), roster: party);
             world.Intents.Record(Leader, DungeonEntryIntent.Interactive);
 
+            var expected = blockedName is null ? null : new GameServerNoticeMessage(
+                $"队员[{blockedName}]尚未解锁该地下城，无法进入。", 2);
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 var before = world.Sender.Messages(Leader.ConnectionId).Count;
                 await world.Handler.HandleAsync(Dispatch(Leader), Request(), CancellationToken.None);
                 var frames = world.Sender.Messages(Leader.ConnectionId).Skip(before).ToArray();
 
-                Assert.Equal(showNotice ? 2 : 1, frames.Length);
+                Assert.Equal(expected is null ? 1 : 2, frames.Length);
                 var refusal = Assert.IsType<SelectDungeonRefusal>(frames[0]);
                 Assert.Equal(SelectDungeonRefusal.MissingPrerequisite, refusal.ErrorCode);
                 Assert.Equal(slot, refusal.Context);
-                if (showNotice)
-                {
-                    var notice = Assert.IsType<GameServerNoticeMessage>(frames[1]);
-                    Assert.Equal(2, notice.Mode);
-                    Assert.Equal("队员[未开图队员]尚未解锁该地下城，无法进入。", notice.Text);
-                }
+                if (expected is not null)
+                    Assert.Equal(expected, Assert.IsType<GameServerNoticeMessage>(frames[1]));
             }
 
-            Assert.Empty(world.Sender.Messages(Member.ConnectionId));
+            Assert.Equal<IGameServerMessage>(expected is null ? [] : [expected, expected],
+                world.Sender.Messages(Member.ConnectionId));
+            Assert.Equal<IGameServerMessage>(expected is not null && includeThird ? [expected, expected] : [],
+                world.Sender.Messages(Bystander.ConnectionId));
             Assert.Empty(world.Registry.Find(world.Visits.RunId));
             Assert.Empty(world.Fatigue.Spent);
         });
@@ -876,13 +881,14 @@ public sealed class PartySelectDungeonHandlerTests
         bool departureFailure = false,
         NetworkConnectionId? failRequiredConnection = null,
         Dfo.Server.Protocol.Tests.Outbox.XoDelivery? outbound = null,
-        DungeonEntryAttempt? entryRefusal = null)
+        DungeonEntryAttempt? entryRefusal = null,
+        PartySnapshot? roster = null)
     {
         var members = departureObserver is null ? new[] { Leader, Member } : [Leader, Member, departureObserver];
         var sessions = new Sessions(members);
         var runtimeMembers = memberRuntimeAvailable ? members : members.Where(member => member != Member).ToArray();
         var runtime = new PartyRuntime(runtimeMembers.Select(member => (member, EntryFor(member,
-            name: entryRefusal is not null && member == Member ? "未开图队员"u8.ToArray() : null))).ToArray());
+            name: entryRefusal is null ? null : member == Leader ? "队长"u8.ToArray() : "未开图队员"u8.ToArray()))).ToArray());
         var runs = new RollbackRuns();
         var visits = new PartyVisits(runs);
         IDungeonVisitDomainService entryVisits = entryRefusal is null ? visits : new RefusedVisits(entryRefusal);
@@ -935,7 +941,7 @@ public sealed class PartySelectDungeonHandlerTests
             state,
             sessions,
             new RuntimeCurrentView(runtime),
-            new Parties(Snapshot()),
+            new Parties(roster ?? Snapshot()),
             runs,
             registry,
             intents,
