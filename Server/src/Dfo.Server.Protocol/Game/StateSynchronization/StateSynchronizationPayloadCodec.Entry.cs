@@ -41,69 +41,64 @@ internal static partial class StateSynchronizationPayloadCodec
 
     public static byte[] EncodeCreatures(IReadOnlyList<CharacterPetRuntimeState> pets) => GameInstanceDelivery.EncodeCreatures(pets);
 
+    internal static bool CanEncodeSupportSkills(AccountCharacterRelationEntryState relation) =>
+        relation.SupportProjection is { SkillPage.Skills: var skills }
+        && skills.Count is > 0 and <= byte.MaxValue
+        && skills.All(skill => skill.Slot is >= 0 and <= byte.MaxValue && skill.SkillId is > 0 and <= ushort.MaxValue);
+
     public static byte[] EncodeSupportCharacter(
-        CharacterId ownerCharacterId,
-        IReadOnlyList<AccountCharacterRelationEntryState> characterRelations,
-        DateTimeOffset preparedAt)
+        IReadOnlyList<AccountCharacterRelationEntryState> relations, DateTimeOffset preparedAt)
     {
-        if (characterRelations.Any(value =>
-                value.SupportProjection is not null && value.OwnerCharacterId != ownerCharacterId))
-            throw new InvalidDataException("Support-character projection belongs to a different selected owner.");
-        var relations = characterRelations
-            .Where(value => value.OwnerCharacterId == ownerCharacterId).ToArray();
-        if (relations.Length == 0)
-            return new byte[2];
-        if (relations.Length != 1 || relations[0].Slot != 0)
-            throw new InvalidDataException("Support-character projection requires one owner relation in slot zero.");
-        var relation = relations[0];
+        if (relations.Select(relation => relation.OwnerCharacterId).Distinct().Count() != relations.Count)
+            throw new InvalidDataException("A character can project only one support selection.");
+
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(checked((ushort)relations.Count));
+        foreach (var relation in relations)
+            WriteSupportCharacter(writer, relation, preparedAt);
+        return stream.ToArray();
+    }
+
+    private static void WriteSupportCharacter(
+        BinaryWriter writer, AccountCharacterRelationEntryState relation, DateTimeOffset preparedAt)
+    {
         var projection = relation.SupportProjection ?? throw Missing("Account.Relations.SupportProjection");
-        if (relation.OwnerCharacterId != ownerCharacterId
+        if (relation.Slot != 0
             || projection.Character.Identity.CharacterId != relation.SupportCharacterId
             || projection.Entry.CharacterId != relation.SupportCharacterId
             || projection.Inventory.CharacterId != relation.SupportCharacterId)
             throw new InvalidDataException("Support-character projection does not match the owner relation.");
-        var stats = projection.Entry.Public.DerivedStats;
-        var extras = projection.Entry.Public.Extras;
-        var equipment = projection.Inventory.Containers
-            .Where(value => value.ContainerType == InventoryContainerType.Equipment)
-            .SelectMany(value => value.Items).Where(value => value.SlotIndex is >= 0 and <= 29 or 31)
-            .OrderBy(value => value.SlotIndex).ToArray();
-        var page = projection.Entry.Skills.Pages.SingleOrDefault(
-            value => value.PageIndex == extras.SkillTreeIndex);
-        var skills = page?.Skills.OrderBy(value => value.Slot).ToArray() ?? [];
-        if (equipment.Length > byte.MaxValue || skills.Length is 0 or > byte.MaxValue)
-            throw new InvalidDataException("Support-character equipment or active skill page is invalid.");
 
-        using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream);
-        writer.Write(checked((ushort)ownerCharacterId.Value));
+        var equipment = projection.Inventory.Containers.SingleOrDefault(
+            container => container.ContainerType == InventoryContainerType.Equipment)?.Items ?? [];
+        if (equipment.Count > byte.MaxValue || !CanEncodeSupportSkills(relation))
+            throw new InvalidDataException("Support-character equipment or active skill page is invalid.");
+        var skills = projection.SkillPage.Skills.OrderBy(skill => skill.Slot).ToArray();
+
+        writer.Write(SelectedSessionIdentity.ToWireUserId(relation.OwnerCharacterId));
         WriteDstr(writer, projection.Character.Identity.Name);
         writer.Write(projection.Character.Progression.Level);
         writer.Write(projection.Character.Identity.Job);
         writer.Write(projection.Character.Identity.GrowType);
         writer.Write(checked((ushort)relation.SkillId));
-        writer.Write(82u);
-        writer.Write(EncodeSupportStats(projection.Entry.Public));
-        writer.Write(checked((byte)equipment.Length));
+        WriteExtendedCombatStats(writer, projection.Entry.Public.DerivedStats);
+        writer.Write(checked((byte)equipment.Count));
         foreach (var item in equipment)
             WriteNoti2EquippedItem(writer, item, preparedAt);
         writer.Write(projection.Entry.Public.CloneTitleItemId);
         writer.Write(checked((byte)skills.Length));
-        writer.Write(SkillTreeIndexOnTheWire(extras.SkillTreeIndex));
+        writer.Write(SkillTreeIndexOnTheWire(projection.Entry.Public.Extras.SkillTreeIndex));
         foreach (var skill in skills)
         {
             writer.Write(checked((byte)skill.Slot));
             writer.Write(checked((ushort)skill.SkillId));
-            writer.Write(skill.Level);
+            writer.Write(Math.Max((byte)1, skill.Level));
         }
-        writer.Write((byte)0);
-        writer.Write(0u);
 
-        using var body = new MemoryStream();
-        using var bodyWriter = new BinaryWriter(body);
-        bodyWriter.Write((ushort)1);
-        bodyWriter.Write(stream.ToArray());
-        return body.ToArray();
+        // The client accepted this complete trailer on the town, login and dungeon projections.
+        writer.Write((byte)0x6F);
+        writer.Write(0u);
     }
 
     private static void WriteNoti2EquippedItem(
@@ -280,34 +275,6 @@ internal static partial class StateSynchronizationPayloadCodec
     /// positions are normalized before this entry projection runs.
     /// </remarks>
     private const int Noti2CreatureSlot = 25;
-
-    private static byte[] EncodeSupportStats(CharacterPublicEntryState entry)
-    {
-        var stats = entry.DerivedStats; var extras = entry.Extras;
-        using var stream = new MemoryStream(82);
-        using var writer = new BinaryWriter(stream);
-        writer.Write(checked((uint)stats.HpMaximum));
-        writer.Write(checked((uint)stats.MpMaximum));
-        writer.Write(checked((short)stats.PhysicalAttack));
-        writer.Write(checked((short)stats.PhysicalDefense));
-        writer.Write(checked((short)stats.MagicalAttack));
-        writer.Write(checked((short)stats.MagicalDefense));
-        writer.Write(checked((short)stats.FireResistance));
-        writer.Write(checked((short)stats.WaterResistance));
-        writer.Write(checked((short)stats.DarkResistance));
-        writer.Write(checked((short)stats.LightResistance));
-        writer.Write(new byte[34]);
-        writer.Write(checked((uint)stats.InventoryLimit));
-        writer.Write(checked((ushort)stats.HpRegenSpeed));
-        writer.Write(checked((ushort)stats.MpRegenSpeed));
-        writer.Write(checked((uint)stats.MoveSpeed));
-        writer.Write(checked((ushort)stats.AttackSpeed));
-        writer.Write(checked((ushort)stats.CastSpeed));
-        writer.Write(checked((ushort)stats.HitRecovery));
-        writer.Write(checked((ushort)stats.JumpPower));
-        writer.Write(checked((uint)stats.Weight));
-        return stream.ToArray();
-    }
 
     public static byte[] EncodeSkills(CharacterSkillsEntryState skills)
     {

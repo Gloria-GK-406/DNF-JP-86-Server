@@ -51,6 +51,44 @@ namespace Dfo.Server.Protocol.Tests.Game.DungeonEntry;
 /// </remarks>
 public sealed class SelectDungeonHandlerTests
 {
+    [Theory]
+    [InlineData((byte)0, (short)0, true)]
+    [InlineData((byte)0, (short)256, false)]
+    [InlineData((byte)1, (short)0, false)]
+    public async Task Ordinary_entry_projects_the_current_owners_striker_before_map_load(
+        byte practiceMode, short skillSlot, bool expectsStriker)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var template = SelectCharacterPayloadTestData.CreateComplete();
+            var candidate = template.Character.Identity.CharacterId;
+            var page = new CharacterSkillPageState(0, [new CharacterSkillState(skillSlot, 73, 1, [])]);
+            var projection = new AccountSupportCharacterEntryState(
+                template.Character, template.CharacterEntry, template.CharacterInventory, page);
+            var relation = new AccountCharacterRelationEntryState(Identity.CharacterId, 0, candidate, 73, 63, projection);
+            var current = Entry();
+            current = current with
+            {
+                Account = current.Account with
+                {
+                    Relations = current.Account.Relations with { CharacterRelations = [relation] },
+                },
+            };
+            var sender = new RecordingSender();
+            var handler = Handler(new RecordingVisits(), sender, selected: current);
+
+            await handler.HandleAsync(Dispatch(), Request() with { PracticeMode = practiceMode }, default);
+
+            var frames = sender.Sent.OfType<IGameServerMessage>().ToList();
+            var support = frames.FindIndex(x => x is SupportCharacterStateMessage or SupportTagNotification);
+            Assert.InRange(support, 0, frames.FindIndex(x => x.MessageType == ServerMessageType.GameDungeonInfo) - 1);
+            if (expectsStriker)
+                Assert.Same(relation, Assert.Single(Assert.IsType<SupportCharacterStateMessage>(frames[support]).Relations));
+            else
+                Assert.IsType<SupportTagNotification>(frames[support]);
+        });
+    }
+
     [Fact]
     public async Task Mirror_load_pushes_mission_before_maps_without_a_second_entry_ack()
     {
@@ -748,11 +786,12 @@ public sealed class SelectDungeonHandlerTests
         RecordingFatigue? fatigue = null,
         DungeonEntryIntent? intent = null,
         IIllusionTowerDomainService? tower = null,
-        ICommandBus? commands = null)
+        ICommandBus? commands = null,
+        SelectCharacterResult? selected = null)
     {
         var actualSender = sender ?? new RecordingSender();
         var sessions = new OneSession(Identity);
-        var runtimes = new OneRuntimeSession(Entry());
+        var runtimes = new OneRuntimeSession(selected ?? Entry());
         var actualFatigue = fatigue ?? new RecordingFatigue();
         var intents = new IntentStore(intent ?? DungeonEntryIntent.Interactive);
         var runs = new NoopRuns();

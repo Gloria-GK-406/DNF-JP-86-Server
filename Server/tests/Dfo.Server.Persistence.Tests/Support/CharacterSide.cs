@@ -65,7 +65,8 @@ internal sealed class CharacterSide
         new ItemGrantDomainService(null!, new ItemPlacementRuleService(new WornPieces(), new NoWornSlots()),
             new ItemLifecycleDomainService(this.itemStore, this.Scope, new ItemPlacementRuleService(new WornPieces(), new NoWornSlots()), clock: TimeProvider.System, expiration: null!),
             this.itemStore, this.Scope, null!, null!, new InventoryCapacityDomainService(new SqliteCharacterContainerStateTable(this.database), new SqliteAccountCargoStateTable(this.database), new InventoryCapacityRuleService())), appearances: TestRequired.WornAppearances,
-        expertJobState: new SqliteExpertJobStateStore(this.database, new SqliteCharacterExpertJobTable(this.database), new SqliteCharacterExpertRecipeTable(this.database)));
+        expertJobState: new SqliteExpertJobStateStore(this.database, new SqliteCharacterExpertJobTable(this.database), new SqliteCharacterExpertRecipeTable(this.database)),
+        strikerSelections: new SqliteCharacterMercenarySupportTable(this.database));
 
     /// <summary>
     /// Every template a worn piece, which is what a character's starting gear is.

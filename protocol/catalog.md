@@ -10,6 +10,12 @@
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
 
+## 2026-11-29 账号内支援兵（#411，候选服已验证单人主流程）
+
+- [CMD 0x01E5](game/client-to-server/0x01E5.md) 主线查询同账号角色的当前普通技能页。参照服原生 A21 实测命中 `1123` 的幻影剑舞。
+- [CMD 0x01E8](game/client-to-server/0x01E8.md) 候选服 A21 已验证选定、更换技能和取消。拒绝的原生 UI 待补测。
+- [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧。候选服 A21 已验证重连后召唤、更换技能后再次召唤，以及取消后重连进普通图无法召唤。 [验收记录](../Document/tasks/a21-issue-411/verification.md)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1494,6 +1500,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x01B6` | `ChangeRandomOptionDecoder` | 仅证明 decoder 已注册 | [0x01B6](game/client-to-server/0x01B6.md) |
 | `0x01` | `0x01B7` | `ForgingDecoder` | 仅证明 decoder 已注册 | [0x01B7](game/client-to-server/0x01B7.md) |
 | `0x01` | `0x01BA` | `MercenaryInfoMessageDecoder` | 仅证明 decoder 已注册 | [0x01BA](game/client-to-server/0x01BA.md) |
+| `0x01` | `0x01E5` | `AccountStrikerSkillInfoDecoder` | 仅证明 decoder 已注册 | [0x01E5](game/client-to-server/0x01E5.md) |
+| `0x01` | `0x01E8` | `AccountStrikerSelectDecoder` | 仅证明 decoder 已注册 | [0x01E8](game/client-to-server/0x01E8.md) |
 | `0x01` | `0x01C0` | `SaveCharacterOptionDecoder` | 仅证明 decoder 已注册 | [0x01C0](game/client-to-server/0x01C0.md) |
 | `0x01` | `0x01C8` | `ResetRandomOptionDecoder` | 仅证明 decoder 已注册 | [0x01C8](game/client-to-server/0x01C8.md) |
 | `0x01` | `0x01CA` | `TournamentStatusDecoder` | 仅证明 decoder 已注册 | [0x01CA](game/client-to-server/0x01CA.md) |
@@ -1665,6 +1673,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x01B6` | `ChangeRandomOptionResponse` | 仅证明 encoder 可产生该 identity | [0x01B6](game/client-to-server/0x01B6.md) |
 | `0x01` CMD | `0x01B7` | `ForgingResponse` | 仅证明 encoder 可产生该 identity | [0x01B7](game/client-to-server/0x01B7.md) |
 | `0x01` CMD | `0x01BA` | `MercenaryInfoResponse`、`MercenarySupportStateMessage` | 仅证明 encoder 可产生该 identity | [0x01BA](game/client-to-server/0x01BA.md) |
+| `0x01` CMD | `0x01E5` | `AccountStrikerSkillInfoResponse` | 仅证明 encoder 可产生该 identity | [0x01E5](game/client-to-server/0x01E5.md) |
+| `0x01` CMD | `0x01E8` | `AccountStrikerSelectRefusal` | 仅证明 encoder 可产生该 identity | [0x01E8](game/client-to-server/0x01E8.md) |
 | `0x01` CMD | `0x01C8` | `ResetRandomOptionResponse` | 仅证明 encoder 可产生该 identity | [0x01C8](game/client-to-server/0x01C8.md) |
 | `0x01` CMD | `0x01CA` | `TournamentStatusResponse` | 仅证明 encoder 可产生该 identity | [0x01CA](game/client-to-server/0x01CA.md) |
 | `0x01` CMD | `0x01CB` | `TournamentSelectionResponse` | 仅证明 encoder 可产生该 identity | [0x01CB](game/client-to-server/0x01CB.md) |

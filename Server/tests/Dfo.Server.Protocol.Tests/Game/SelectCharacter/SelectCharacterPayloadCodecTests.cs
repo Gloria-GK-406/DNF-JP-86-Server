@@ -326,7 +326,8 @@ public sealed class SelectCharacterPayloadCodecTests
         };
         var relation = new AccountCharacterRelationEntryState(
             source.Character.Identity.CharacterId, 0, supportId, 77, 88,
-            new AccountSupportCharacterEntryState(support, supportEntry, supportInventory));
+            new AccountSupportCharacterEntryState(support, supportEntry, supportInventory,
+                supportEntry.Skills.Pages.Single(page => page.PageIndex == 0)));
         source = source with
         {
             Account = source.Account with
@@ -357,35 +358,35 @@ public sealed class SelectCharacterPayloadCodecTests
         // takes, from the thirty that are stored. That is the only reason this figure and every
         // offset after the avatar's jewel run moved; the entry is otherwise unchanged, and the
         // offsets before the run are the same numbers they were.
-        Assert.Equal(335, populated.Length);
-        Assert.Equal(3, populated[100]);
+        Assert.Equal(341, populated.Length);
+        Assert.Equal(3, populated[106]);
 
         // Ordinary slot: NOTI-2 begins with u8 slot and uses dynamic sections.
-        Assert.Equal(1, populated[101]);
-        Assert.Equal(111, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(102)));
-        Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(113)));
-        Assert.Equal(1, populated[137]);
-        Assert.Equal(123, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(138)));
-        Assert.Equal(1, populated[150]);
-        Assert.Equal(456, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(151)));
-        Assert.Equal(1, populated[157]);
-        Assert.Equal([7, 8, 9, 10, 0xFF], populated.AsSpan(158, 5).ToArray());
+        Assert.Equal(1, populated[107]);
+        Assert.Equal(111, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(108)));
+        Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(119)));
+        Assert.Equal(1, populated[143]);
+        Assert.Equal(123, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(144)));
+        Assert.Equal(1, populated[156]);
+        Assert.Equal(456, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(157)));
+        Assert.Equal(1, populated[163]);
+        Assert.Equal([7, 8, 9, 10, 0xFF], populated.AsSpan(164, 5).ToArray());
 
         // Avatar slot: remaining seconds, clear-avatar u32, jewel socket and colors.
-        Assert.Equal(2, populated[182]);
-        Assert.Equal(222, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(183)));
-        Assert.Equal(300u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(187)));
-        Assert.Equal(333u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(194)));
-        Assert.Equal(18, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(206)));
+        Assert.Equal(2, populated[188]);
+        Assert.Equal(222, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(189)));
+        Assert.Equal(300u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(193)));
+        Assert.Equal(333u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(200)));
+        Assert.Equal(18, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(212)));
         Assert.Equal(Enumerable.Range(0, 18).Select(value => (byte)value),
-            populated.AsSpan(210, 18).ToArray());
-        Assert.Equal(0x1122, BinaryPrimitives.ReadUInt16LittleEndian(populated.AsSpan(232)));
-        Assert.Equal(0x3344, BinaryPrimitives.ReadUInt16LittleEndian(populated.AsSpan(234)));
+            populated.AsSpan(216, 18).ToArray());
+        Assert.Equal(0x1122, BinaryPrimitives.ReadUInt16LittleEndian(populated.AsSpan(238)));
+        Assert.Equal(0x3344, BinaryPrimitives.ReadUInt16LittleEndian(populated.AsSpan(240)));
 
         // Candidate creature slot 25 carries the NOTI-2 creature marker after the enchant block.
-        Assert.Equal(25, populated[264]);
-        Assert.Equal(444, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(265)));
-        Assert.Equal(555u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(288)));
+        Assert.Equal(25, populated[270]);
+        Assert.Equal(444, BinaryPrimitives.ReadInt32LittleEndian(populated.AsSpan(271)));
+        Assert.Equal(555u, BinaryPrimitives.ReadUInt32LittleEndian(populated.AsSpan(294)));
         Assert.Equal([0, 0], empty);
         Assert.Throws<InvalidDataException>(() => EncodeSelectedStateBody(
             source with
@@ -433,20 +434,25 @@ public sealed class SelectCharacterPayloadCodecTests
                     },
                 },
             }, 0x019F));
-        Assert.Throws<InvalidDataException>(() => EncodeSelectedStateBody(
-            source with
+        var otherOwner = source with
+        {
+            Account = source.Account with
             {
-                Account = source.Account with
+                Relations = source.Account.Relations with
                 {
-                    Relations = source.Account.Relations with
-                    {
-                        CharacterRelations = [relation with
-                        {
-                            OwnerCharacterId = new CharacterId(999),
-                        }],
-                    },
+                    CharacterRelations = [relation with { OwnerCharacterId = new CharacterId(999) }],
                 },
-            }, 0x019F));
+            },
+        };
+        var loginMessages = SelectedCharacterStateMessageFactory.Create(
+            source, Dfo.Server.Protocol.Game.FriendListRefresh.None).ToList();
+        var supportIndex = loginMessages.FindIndex(message => message is SupportCharacterStateMessage);
+        Assert.Equal(0x00CD, loginMessages[supportIndex - 1].Type);
+        Assert.Equal(populated, loginMessages[supportIndex].EncodeBody());
+        Assert.Equal(0x00B1, loginMessages[supportIndex + 1].Type);
+        Assert.DoesNotContain(SelectedCharacterStateMessageFactory.Create(
+            otherOwner, Dfo.Server.Protocol.Game.FriendListRefresh.None),
+            message => message is SupportCharacterStateMessage);
     }
 
     [Fact]
@@ -897,13 +903,10 @@ public sealed class SelectCharacterPayloadCodecTests
                 result.CharacterEntry.Skills.DarkKnightCombos
                 ?? throw new InvalidDataException("Dark Knight combo state is unavailable."));
         }
-        // Both left the A21 entry sequence but keep their encoders, so they are built here for the
-        // same reason 0x0245 and 0x01C0 are: the body is still worth pinning, and reaching it
-        // through the batch would silently stop testing anything the day it is not in the batch.
+        // Cover the empty and malformed support bodies as well as the live entry batch.
         else if (type == 0x019F)
         {
             message = new SupportCharacterStateMessage(
-                result.Character.Identity.CharacterId,
                 result.Account.Relations.CharacterRelations,
                 result.World.PreparedAt);
         }
@@ -987,7 +990,7 @@ internal static class SelectCharacterPayloadTestData
                 new AccountWalletEntryState(1234, 2, 3, 4),
                 new AccountEntitlementEntryState(
                     [new AccountPremiumEntryState(7, 1_700_000_600)]),
-                null!, null!),
+                null!, new AccountRelationCompatibilityEntryState([], [], [], 0)),
             new GameWorldEntryState(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), null!, null!),
             null!,
             new AccountCharacterRoster(accountId, 24, []));

@@ -120,6 +120,11 @@ internal static class SelectedCharacterStateMessageFactory
         messages.Add(new EquipmentLockStateMessage(
             result.CharacterInventory.EquipmentLocks, result.AccountInventory.Cargo.EquipmentLocks));
         messages.Add(new ExpertJobStateMessage(result.CharacterEntry.Features.ExpertJob));
+        var supports = result.Account.Relations.CharacterRelations
+            .Where(relation => relation.OwnerCharacterId == result.Character.Identity.CharacterId
+                && StateSynchronizationPayloadCodec.CanEncodeSupportSkills(relation)).ToArray();
+        if (supports.Length != 0)
+            messages.Add(new SupportCharacterStateMessage(supports, result.World.PreparedAt));
         messages.Add(new DailyReviveCoinStateMessage(result.CharacterEntry.Progression.DailyReviveCoinClaimed));
         messages.Add(new CubeProgressionStateMessage(
             result.CharacterEntry.Progression.CubeType, result.CharacterEntry.Progression.CubeGrade));
@@ -174,9 +179,6 @@ internal static class SelectedCharacterStateMessageFactory
         // entries in slots 0xB1..0xB5. Sending a zero-count frame here and the real delta later
         // produced two frames where the reference has one, in neither of its positions.
 
-        // NOTI 0x019F and 0x019D are deliberately absent. The reference entry sequence carries
-        // neither: it answers 0x019F on the client's own request after entry, and never sends
-        // 0x019D in this window. Both encoders stay registered for the paths that do ask.
         if (result.World.Content.PetWelcome is { Lines.Count: > 0 } welcome)
             messages.Add(new PetWelcomeStateMessage(result.Character.Identity.CharacterId, welcome));
         return messages;

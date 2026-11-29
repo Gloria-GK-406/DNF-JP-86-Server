@@ -60,7 +60,8 @@ public sealed record AccountCharacterRelationEntryState(
 public sealed record AccountSupportCharacterEntryState(
     ActiveCharacterState Character,
     CharacterEntryState Entry,
-    CharacterInventoryEntryState Inventory);
+    CharacterInventoryEntryState Inventory,
+    CharacterSkillPageState SkillPage);
 
 public sealed record AccountRosterReferenceEntryState(
     CharacterId CharacterId,

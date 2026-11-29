@@ -163,6 +163,13 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 if (entryIntents.Consume(member.Session) is null && member.Session != requester)
                     lackedSelectionPreludes.Add(member.Session);
 
+            // Keep the projection in party slot order ahead of the map load.
+            var supportRelations = layout.Mode.Kind is DungeonRunKind.Ordinary && message.PracticeMode == 0
+                ? orderedAttachments.SelectMany(member =>
+                    (refreshed[member.Session.CharacterId].Account?.Relations.CharacterRelations ?? [])
+                    .Where(relation => relation.OwnerCharacterId == member.Session.CharacterId
+                        && StateSynchronizationPayloadCodec.CanEncodeSupportSkills(relation))).ToArray()
+                : [];
             foreach (var receiver in orderedAttachments)
             {
                 var visit = entered.Visits[receiver.Session.CharacterId];
@@ -218,7 +225,9 @@ internal sealed partial class GameSelectDungeonCommandHandler
 
                 if (layout.Mode is DungeonRunMode.Mirror { Plan: var mission })
                     frames.Add(new Dfo.Server.Protocol.Game.MirrorDungeonEntry.MirrorDungeonMissionNotification(mission.QuestId));
-                frames.Add(new SupportTagNotification());
+                frames.Add(supportRelations.Length == 0
+                    ? new SupportTagNotification()
+                    : new SupportCharacterStateMessage(supportRelations, refreshed[receiver.Session.CharacterId].World.PreparedAt));
                 foreach (var debit in entered.InventoryChanges.Where(x => x.CharacterId == receiver.Session.CharacterId))
                 {
                     var slot = A21InventoryLayout.ToGameSlot(debit.Slot);
