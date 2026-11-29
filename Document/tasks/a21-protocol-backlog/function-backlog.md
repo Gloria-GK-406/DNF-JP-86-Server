@@ -95,3 +95,4 @@
 | 达芙妮的装扮重铸 | [CMD 0x0320](../../../protocol/game/client-to-server/0x0320.md#a21-静态复核c2s-cmd-0x0320) | 暗黑城 NPC 的六件和一件转换。独立核两种模式的产出、属性、徽章处理和失败边界。 |
 | 公会代表角色切换与退会交接 | [CMD 0x0329](../../../protocol/game/client-to-server/0x0329.md#a21-静态复核c2s-cmd-0x0329) | 现行名单默认每账号一名代表。原生支持主动选择、退会前交接，需核实际顺序、持久化与拒绝条件。 |
 | 主菜单按钮显隐偏好的同步与持久化 | [CMD 0x034E](../../../protocol/game/client-to-server/0x034E.md#a21-静态复核c2s-cmd-0x034e) | A21 已有编辑、保存和回读。主线缺对应 164 字节表的同步，保存归属和重登帧序待采。 |
+| 综合匹配准备期逐席名单 | [NOTI 0x0368](../../../protocol/game/server-to-client/NOTI-0x0368.md#a21-静态复核s2c-noti-0x0368)、[NOTI 0x0369](../../../protocol/game/server-to-client/NOTI-0x0369.md) | 随 [#81](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/81) 核独立席位到达、退出、满席倒数。已配对名单和进场已有对应协议。 |
