@@ -49,6 +49,7 @@ internal sealed class GameSendChatCommandHandler(
     ISelectedSessionDomainService sessions,
     IChatScopeDomainService scopes,
     IChatConversationDomainService conversations,
+    IChatItemLinkDomainService itemLinks,
     ICharacterDomainService characters,
     IMailboxQueryDomainService directory,
     IChannelEntryDomainService channels,
@@ -59,44 +60,70 @@ internal sealed class GameSendChatCommandHandler(
     IGameCommandOutbox outbox,
     IGuildContributionDomainService contributions,
     TimeProvider clock,
-    ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>
+    ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
+    ICommandHandler<GameItemLinkChatCommand, bool>
 {
     private readonly GuildDailyContributionDelivery guildDailyContribution = new(contributions, units, sessions, outbox, clock, logger);
 
-    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
+    public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct) =>
+        PostAsync(execution, command.Dispatch, command.Input, null, ct);
+
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameItemLinkChatCommand command, CancellationToken ct)
     {
-        var connection = command.Dispatch.Connection;
-        var request = command.Input;
+        if (command.Input.Chat is { } chat)
+            return await PostAsync(execution, command.Dispatch, chat, command.Input.Links, ct).ConfigureAwait(false);
+        if (sessions.FindByConnection(command.Dispatch.Connection.ConnectionId) is { } speaker && sessions.IsInWorld(speaker))
+            await RefuseAsync(speaker, null, true, "MalformedLink", ct).ConfigureAwait(false);
+        return false;
+    }
+
+    private async ValueTask<bool> PostAsync(CommandExecutionContext execution, NetworkDispatchContext dispatch,
+        SendChatRequest request, IReadOnlyList<ChatItemLinkKey>? links, CancellationToken ct)
+    {
+        var connection = dispatch.Connection;
+        var isItemLink = links is not null;
         if (sessions.FindByConnection(connection.ConnectionId) is not { } speaker || !sessions.IsInWorld(speaker))
             return false;
         if (ChatWireModes.Route(request.Mode) is not { } route)
-            return await RefuseAsync(speaker, request, "UnsupportedMode", ct).ConfigureAwait(false);
+            return await RefuseAsync(speaker, request, isItemLink, "UnsupportedMode", ct).ConfigureAwait(false);
+        if (isItemLink && (route.Kind == ChatKind.Conversation || request.TargetServerGroup > GameProtocol.ServerIndex))
+            return await RefuseAsync(speaker, request, true, "UnsupportedLinkRoute", ct).ConfigureAwait(false);
         // Refused rather than cut: a cut line is not what the player wrote.
         if (request.Text.Length == 0 || request.Text.Length > route.TextLimit)
-            return await DeclineAsync(speaker, route, request, "TextLength", ct).ConfigureAwait(false);
+            return await DeclineAsync(speaker, route, request, isItemLink, "TextLength", ct).ConfigureAwait(false);
         if (!ChatPreSendChecks.Passes(speaker))
-            return await DeclineAsync(speaker, route, request, "PreSendCheck", ct).ConfigureAwait(false);
+            return await DeclineAsync(speaker, route, request, isItemLink, "PreSendCheck", ct).ConfigureAwait(false);
         ChatConversationId? conversation = null;
         if (route.Kind == ChatKind.Conversation)
         {
             conversation = new ChatConversationId(request.Aux);
             if (conversations.Find(conversation.Value)?.MemberFor(speaker) is null)
-                return await DeclineAsync(speaker, route, request, "NotInConversation", ct).ConfigureAwait(false);
+                return await DeclineAsync(speaker, route, request, isItemLink, "NotInConversation", ct).ConfigureAwait(false);
         }
 
         var recipient = new SelectedSessionRecipient(speaker, connection, request.Metadata);
+        IReadOnlyList<ChatItemDisplay>? items = null;
+        if (links is not null)
+        {
+            // Resolving the current container enlists the transaction's binding guard.
+            items = await units.WriteAsync(execution, new("ChatItemLinks", [recipient]),
+                (_, token) => itemLinks.ReadAsync(speaker.CharacterId, links, token), ct).ConfigureAwait(false);
+            if (items.Count == 0 || ItemLinkChatPayload.ProjectText(request.Text, items, route.TextLimit) is not { } text)
+                return await RefuseAsync(speaker, request, true, "InvalidItemLink", ct).ConfigureAwait(false);
+            request = request with { Text = text };
+        }
         var facts = route.NameLimit is null ? new ChatFacts(null, null, null, null)
             : await units.ReadOnlyAsync(execution, new("ChatParticipants", [recipient]),
                 token => ReadFactsAsync(speaker, route, request, token), ct).ConfigureAwait(false);
         if (route.NameLimit is { } nameLimit && (facts.SpeakerName is not { Length: > 0 } name || name.Length > nameLimit))
-            return await DeclineAsync(speaker, route, request, "SpeakerName", ct).ConfigureAwait(false);
+            return await DeclineAsync(speaker, route, request, isItemLink, "SpeakerName", ct).ConfigureAwait(false);
 
         byte channelId = 0;
         if (route.MegaphoneItemId is not null)
         {
             var channel = await channels.ResolveAsync(speaker.ListenerPort, ct).ConfigureAwait(false);
             if (channel.ChannelId is < 0 or > byte.MaxValue)
-                return await RefuseAsync(speaker, request, "ChannelId", ct).ConfigureAwait(false);
+                return await RefuseAsync(speaker, request, isItemLink, "ChannelId", ct).ConfigureAwait(false);
             channelId = (byte)channel.ChannelId;
         }
 
@@ -104,11 +131,11 @@ internal sealed class GameSendChatCommandHandler(
         if (route.MegaphoneItemId is { } itemId)
         {
             if (MegaphoneSlot(request.Aux) is not { } slot)
-                return await RefuseAsync(speaker, request, "UnmappedSlot", ct).ConfigureAwait(false);
+                return await RefuseAsync(speaker, request, isItemLink, "UnmappedSlot", ct).ConfigureAwait(false);
             var consumed = await units.WriteAsync(execution, new("ChatMegaphone", [recipient]),
                 (_, token) => materials.ConsumeAsync(speaker, [new MaterialCost(slot, itemId, 1)], token), ct).ConfigureAwait(false);
             if (!consumed.Success)
-                return await RefuseAsync(speaker, request, consumed.Rejection!, ct).ConfigureAwait(false);
+                return await RefuseAsync(speaker, request, isItemLink, consumed.Rejection!, ct).ConfigureAwait(false);
             followUp = [SlotState(consumed.Debits.Single())];
         }
 
@@ -126,9 +153,13 @@ internal sealed class GameSendChatCommandHandler(
                 members = [.. members.Where(member => !blockers.Contains(member))];
         }
         if (members.Count != 0)
+        {
+            var line = Line(speaker, route.Kind, request, facts.SpeakerName, channelId, conversation);
+            if (items is not null) line = WithItems(line, items);
             await projections.ProjectAsync(new NotificationAudience.TheseCharacters(members),
-                new ChatMessagePosted(Line(speaker, route.Kind, request, facts.SpeakerName, channelId, conversation), speaker.CharacterId, followUp), ct)
+                new ChatMessagePosted(line, speaker.CharacterId, followUp), ct)
                 .ConfigureAwait(false);
+        }
         else if (followUp.Count != 0)
             await outbox.RegisterExplicitAsync(connection.ConnectionId, new(followUp, []), ct).ConfigureAwait(false);
         if (route.Kind == ChatKind.Guild && members.Count != 0)
@@ -180,6 +211,14 @@ internal sealed class GameSendChatCommandHandler(
         _ => throw new NotSupportedException($"Chat kind '{kind}' has no frame."),
     };
 
+    private static IGameNotiMessage WithItems(IGameNotiMessage line, IReadOnlyList<ChatItemDisplay> items) => line switch
+    {
+        ChatLineMessage local => new ItemLinkChatLine(local, items),
+        WhisperMessage named => new NamedItemLinkChatLine(named, items),
+        MegaphoneMessage megaphone => new ItemLinkMegaphone(megaphone, items),
+        _ => throw new NotSupportedException($"Chat message '{line.MessageType}' has no item-link frame."),
+    };
+
     private static BusinessSlot? MegaphoneSlot(uint aux)
     {
         if (aux > ushort.MaxValue) return null;
@@ -199,20 +238,22 @@ internal sealed class GameSendChatCommandHandler(
 
     // A conversation line that cannot go is dropped without a word: see the class remarks.
     private async ValueTask<bool> DeclineAsync(SelectedSessionIdentity speaker, ChatRoute route, SendChatRequest request,
-        string reason, CancellationToken ct)
+        bool isItemLink, string reason, CancellationToken ct)
     {
         if (route.Kind != ChatKind.Conversation)
-            return await RefuseAsync(speaker, request, reason, ct).ConfigureAwait(false);
+            return await RefuseAsync(speaker, request, isItemLink, reason, ct).ConfigureAwait(false);
         logger.LogInformation("Conversation line dropped character={Character} conversation={Conversation} bytes={Bytes} reason={Reason}",
             speaker.CharacterId, request.Aux, request.Text.Length, reason);
         return false;
     }
 
-    private async ValueTask<bool> RefuseAsync(SelectedSessionIdentity speaker, SendChatRequest request, string reason, CancellationToken ct)
+    private async ValueTask<bool> RefuseAsync(SelectedSessionIdentity speaker, SendChatRequest? request,
+        bool isItemLink, string reason, CancellationToken ct)
     {
         logger.LogInformation("Chat refused character={Character} mode={Mode} bytes={Bytes} reason={Reason}",
-            speaker.CharacterId, request.Mode, request.Text.Length, reason);
-        await outbox.RegisterCmdAsync(speaker.ConnectionId, new SendChatRefusal(), ct).ConfigureAwait(false);
+            speaker.CharacterId, request?.Mode, request?.Text.Length, reason);
+        IGameCmdMessage refusal = isItemLink ? new ItemLinkChatRefusal() : new SendChatRefusal();
+        await outbox.RegisterCmdAsync(speaker.ConnectionId, refusal, ct).ConfigureAwait(false);
         return false;
     }
 
@@ -225,22 +266,6 @@ public sealed record GameItemLinkChatCommand(NetworkDispatchContext Dispatch, It
 {
     public IClientNetworkMessage Message => Input;
     public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
-}
-
-/// <summary>Item-link lines are not delivered yet; the refusal keeps the client's input from waiting.</summary>
-internal sealed class GameItemLinkChatCommandHandler(
-    ISelectedSessionDomainService sessions,
-    IGameCommandOutbox outbox,
-    ILogger<GameItemLinkChatCommandHandler> logger) : ICommandHandler<GameItemLinkChatCommand, bool>
-{
-    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameItemLinkChatCommand command, CancellationToken ct)
-    {
-        if (sessions.FindByConnection(command.Dispatch.Connection.ConnectionId) is not { } speaker || !sessions.IsInWorld(speaker))
-            return false;
-        logger.LogInformation("Item-link chat refused character={Character}", speaker.CharacterId);
-        await outbox.RegisterCmdAsync(speaker.ConnectionId, new ItemLinkChatRefusal(), ct).ConfigureAwait(false);
-        return false;
-    }
 }
 
 public sealed class SendChatHandler(ICommandBus commands) : ClientMessageHandler<SendChatRequest>,

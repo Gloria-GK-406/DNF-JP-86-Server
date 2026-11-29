@@ -31,6 +31,48 @@ public sealed class ChatWireTests
     }
 
     [PvfFact]
+    public async Task A_link_carries_current_equipment_and_the_archive_name_to_another_client()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        await using var server = await CharacterizationHost.StartAsync(null, timeout.Token);
+        const int itemId = 100070166;
+        const int seed = 999999998;
+        // Insert the captured template as a world item in this fixture's private character bag.
+        var core = new byte[82];
+        core[0] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(1), itemId);
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), seed);
+        core[9] = 8;
+        BinaryPrimitives.WriteUInt16LittleEndian(core.AsSpan(10), 22);
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(21), -1);
+        core[66] = 0xFF;
+        using var a = await server.EnterWorldAsync("a", "link-a", "LinkSpeaker", timeout.Token, () =>
+            server.ExecuteSqlAsync($"""
+                INSERT INTO items(item_core) VALUES(X'{Convert.ToHexString(core)}');
+                INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
+                SELECT 'character',character_id,0,20,'world',last_insert_rowid(),last_insert_rowid(),1
+                FROM characters WHERE CAST(name AS TEXT)='LinkSpeaker';
+                """, timeout.Token));
+        using var b = await server.EnterWorldAsync("b", "link-b", "LinkReader", timeout.Token);
+        await a.MoveToSharedAreaAsync(timeout.Token);
+        await b.MoveToSharedAreaAsync(timeout.Token);
+
+        var record = new byte[140];
+        BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(4), itemId);
+        BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(8), seed);
+        record[12] = 31;
+        await a.SendAsync(0x01A9, [.. Line(3, "\u007f\u007f[client label]\u007f"u8), 1, .. record], timeout.Token);
+
+        var delivered = await b.ReadUntilAsync(frame => frame.Is(0x00, 0x0173), timeout.Token);
+        var body = delivered.Body.ToArray();
+        Assert.Equal([3, .. BitConverter.GetBytes(a.WireUserId), 0, .. Counted("\u007f\u007f[永恒烈焰铠甲]\u007f"u8)], body[..^141]);
+        Assert.Equal(1, body[^141]);
+        Assert.Equal(itemId, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(body.Length - 136)));
+        Assert.Equal((byte)8, body[^128]);
+        Assert.Equal((ushort)22, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(body.Length - 126)));
+    }
+
+    [PvfFact]
     public async Task A_conversation_opens_on_both_sides_carries_a_line_to_the_other_and_tells_who_left()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
