@@ -49,5 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00A8）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。
+
+原生枚举为 `ENUM_NOTIPACKET_HAS_NO_GO_WITH_APC_QUEST_IN_PARTY`。登记 RVA `0x00D88A4E` 指向 `0x00D63600`。`0x00D6360B` 读 `u16` 任务 ID，`0x00D63620` 查任务定义，`0x00D63653–0x00D636C7` 遍历当前地图并按任务定义整数向量的第二项起匹配对象，`0x00D636D6` 将命中对象的 `+0x7F0` 清零。字段原名及清零引起的实际行为仍待证。
+
+**ContentStatic / CurrentImplementation**。dev 任务 `12001` 的参数为 `4812,26514`，对应 APC 同行规则候选。本服 `86259f8a9` 的[任务迷宫筛选](../../../Server/src/Dfo.Server.Application/World/DungeonStructureRuleService.cs#L293)会为队伍排除单人任务迷宫，尚未接此 APC 同步。待核原生组队会话里实际入图、该帧的下发与 APC 行为。
