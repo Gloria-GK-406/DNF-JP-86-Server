@@ -37,7 +37,7 @@ state: ready
 | ClientStatic（未知协议扫描） | `task/a21-protocol-static-followup` 的 `b848ce638` 复核 `0x01FE` 确认位置与成功处理器，将自动回选调用继续列为未知。 | `0x035E` 另有客户端主动发 `0x0007` 的正例，其调用只属于王者战换代表。 |
 | 70Reference | `1995chen-dnf` `504b4a37` 可见更名公告文案，现有资料未找到可用于 A21 角色更名入口判定的同等路径。 | 只作历史背景。 |
 | CurrentImplementation | 角色名单使用 `ICharacterRosterDomainService`。身份读写、离线物品容器和好友／公会 ID 关系均已有所有者。 | 在现有命令执行器内复用，协议回执与界面投影在事务完成后登记。 |
-| WireCaptured / ClientVerified | 本任务未找到实际 A21 角色卡与更名提交的双向样本。 | 用户测试时采集，本地自动验证记录单列。 |
+| ClientVerified | 用户在隔离构建 `30d03a0bc` 确认普通卡使用后自动回选、显示更名卡说明、提交新名并重新进城后卡少一张。 | 本轮覆盖普通卡成功路径。双向原始帧尚未归档。 |
 
 ## 验收
 
