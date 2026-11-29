@@ -99,3 +99,4 @@
 | 绝望之塔已通过楼层的称号补记 | [NOTI 0x036C](../../../protocol/game/server-to-client/NOTI-0x036C.md#a21-静态复核s2c-noti-0x036c) | 以服务端通关事实核对历史楼层。塔进度与称号簿主流程已有，重登与跨过多个称号层的补记待核。 |
 | 冠军怪击破计量、达成与翻牌 | [NOTI 0x036E](../../../protocol/game/server-to-client/NOTI-0x036E.md#a21-静态复核s2c-noti-0x036e) | 图内计量、目标数、结算另有独立路径。优先从寂静城 190 对照启用、达成和翻牌。 |
 | 城镇金币增加的角色动效 | [NOTI 0x0385](../../../protocol/game/server-to-client/NOTI-0x0385.md#a21-静态复核s2c-noti-0x0385) | 余额同步已验，新增的是本地城镇角色上方显示正差额。原生发送范围与去重待采。 |
+| 自动加点的场景附加技能方案 | [CMD 0x03B9](../../../protocol/game/client-to-server/0x03B9.md#a21-静态复核c2s-cmd-0x03b9) | 普通职业预设本地回放，技能提交已接。场景推荐或沿用方案的查询、分组和数据来源待采。 |
