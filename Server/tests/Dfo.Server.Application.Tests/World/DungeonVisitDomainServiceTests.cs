@@ -602,14 +602,19 @@ public sealed class DungeonVisitDomainServiceTests
         });
     }
 
-    [Fact]
-    public async Task Ordinary_selection_of_a_story_map_cannot_use_the_leaders_difficulty_for_a_locked_member()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task Ordinary_difficulty_follows_the_current_leader(bool leaderHasAdventure, bool rechallenge)
     {
         await TestGameplay.RunAsync(async () =>
         {
+            var lockedCharacter = new CharacterId(1);
             DungeonRunParticipant[] party =
             [
-                new(new AccountId(11), new CharacterId(1), 0, IsLeader: true),
+                new(new AccountId(11), lockedCharacter, 0, IsLeader: true),
                 new(new AccountId(22), new CharacterId(2), 1, IsLeader: false),
             ];
             var definition = new DungeonDefinition(Layout.DungeonId, "dungeon/story-map.dgn", 27, true, [],
@@ -618,32 +623,42 @@ public sealed class DungeonVisitDomainServiceTests
             var cells = new RecordingCellFactory();
             var runs = TestParties.Runs();
             TestParties.EnsureEntryParty(runs, party);
+            if (leaderHasAdventure)
+            {
+                Assert.True(TestParties.Of(runs).TransferLeadership(party[0].CharacterId, party[1].CharacterId).Succeeded);
+                party[0] = party[0] with { IsLeader = false };
+                party[1] = party[1] with { IsLeader = true };
+            }
             var fatigue = new TestFatigue();
             var visits = DungeonVisitTestFactory.Create(layouts, runs, new ImmediateSelection(), cells,
-                new MaximumDifficulty(DungeonDifficulty.Adventure, normalCharacter: party[1].CharacterId),
+                new MaximumDifficulty(DungeonDifficulty.Adventure, normalCharacter: lockedCharacter),
                 new DungeonDifficultyRuleService(TestRequired.Admissions(new SingleDefinition(definition))), fatigue);
-            var facts = new DungeonEntryFacts(DungeonDifficulty.Adventure, [1856], []);
+            var intent = rechallenge ? DungeonEntryIntent.OrdinaryRechallenge(Layout.DungeonId) : DungeonEntryIntent.Interactive;
+            var facts = new DungeonEntryFacts(DungeonDifficulty.Adventure, [1856], [], intent);
 
-            var refused = await visits.TryEnterPartyAsync(party, Layout.DungeonId, facts, default);
+            var attempt = await visits.TryEnterPartyAsync(party, Layout.DungeonId, facts, default);
+            if (!leaderHasAdventure)
+            {
+                Assert.Equal(DungeonEntryFailure.DifficultyNotUnlocked, attempt.Failure);
+                Assert.Equal(party[0].Slot, attempt.BlockedSlot);
+                Assert.Null(attempt.Entry);
+                Assert.All(party, member => Assert.Null(runs.Find(member.CharacterId)));
+                Assert.Equal(0, cells.CallCount);
+                Assert.Empty(fatigue.Spent);
+                facts = facts with { Difficulty = DungeonDifficulty.Normal };
+                attempt = await visits.TryEnterPartyAsync(party, Layout.DungeonId, facts, default);
+            }
 
-            Assert.Equal(DungeonEntryFailure.DifficultyNotUnlocked, refused.Failure);
-            Assert.Equal(party[1].Slot, refused.BlockedSlot);
-            Assert.Null(refused.Entry);
-            Assert.All(party, member => Assert.Null(runs.Find(member.CharacterId)));
-            Assert.Equal(0, cells.CallCount);
-            Assert.Empty(fatigue.Spent);
-
-            var accepted = await visits.TryEnterPartyAsync(party, Layout.DungeonId,
-                facts with { Difficulty = DungeonDifficulty.Normal }, default);
-            var entered = Assert.IsType<DungeonPartyEntry>(accepted.Entry);
+            var entered = Assert.IsType<DungeonPartyEntry>(attempt.Entry);
             Assert.Single(entered.Visits.Values.Select(visit => visit.Run.RunId).Distinct());
-            Assert.All(entered.Visits.Values, visit => Assert.Equal(DungeonDifficulty.Normal, visit.Run.Difficulty));
+            Assert.Equal(2, entered.Visits.Count);
+            Assert.All(entered.Visits.Values, visit => Assert.Equal(facts.Difficulty, visit.Run.Difficulty));
             Assert.Equal(1, cells.CallCount);
         });
     }
 
     [SkippableFact]
-    public async Task Ordinary_spider_kingdom_requires_each_member_to_meet_its_level_quest_gate_and_difficulty()
+    public async Task Ordinary_spider_kingdom_requires_each_members_level_and_quest_gate_even_with_a_qualified_leader()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -678,18 +693,18 @@ public sealed class DungeonVisitDomainServiceTests
                 new MaximumDifficulty(DungeonDifficulty.Adventure, normalCharacter: follower.Id),
                 new DungeonDifficultyRuleService(admissions), fatigue, characters: characters,
                 admissionRules: admissionRules, quests: logs);
-            var facts = new DungeonEntryFacts(DungeonDifficulty.Normal, [1856, 14930], [1856]);
+            var facts = new DungeonEntryFacts(DungeonDifficulty.Adventure, [1856, 14930], [1856]);
 
             await AssertRefusalAsync(DungeonEntryFailure.LevelTooLow, facts);
             follower.Progress = new(27, 0);
             await AssertRefusalAsync(DungeonEntryFailure.MissingPrerequisite, facts);
             logs.Carried[72].Add(new(1, 1857, 0));
-            await AssertRefusalAsync(DungeonEntryFailure.DifficultyNotUnlocked, facts with { Difficulty = DungeonDifficulty.Adventure });
 
             var accepted = await visits.TryEnterPartyAsync(party, dungeonId, facts, default);
             var entry = Assert.IsType<DungeonPartyEntry>(accepted.Entry);
             Assert.Equal(DungeonRunPurpose.Ordinary, entry.Layout.Purpose);
             Assert.Single(entry.Visits.Values.Select(visit => visit.Run.RunId).Distinct());
+            Assert.All(entry.Visits.Values, visit => Assert.Equal(DungeonDifficulty.Adventure, visit.Run.Difficulty));
             Assert.Equal(1, cells.CallCount);
 
             async Task AssertRefusalAsync(DungeonEntryFailure expected, DungeonEntryFacts request)

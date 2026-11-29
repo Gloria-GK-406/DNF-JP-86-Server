@@ -24,7 +24,8 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     {
         if (context.Participants.Count == 0 || context.Participants.Select(x => x.CharacterId).Distinct().Count() != context.Participants.Count
             || context.Participants.Select(x => x.AccountId).Distinct().Count() != context.Participants.Count
-            || context.Participants.Select(x => x.Slot).Distinct().Count() != context.Participants.Count)
+            || context.Participants.Select(x => x.Slot).Distinct().Count() != context.Participants.Count
+            || options.EnforceOrdinaryOpening && context.Participants.Count(member => member.IsLeader) != 1)
             return Refuse(DungeonEntryFailure.MissingPrerequisite);
         if (context.DungeonId == CoupleDungeonRule.DungeonId && (!await couples.EligibleAsync(context, ct).ConfigureAwait(false)))
             return Refuse(DungeonEntryFailure.MissingPrerequisite);
@@ -83,7 +84,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                 if (options.RequiredQuestIds.Any(id => !cleared.Any(x => x.QuestId == id && (options.MirrorCatalog is null || x.Mark != 0))))
                     return Refuse(options.HellTickets is null ? DungeonEntryFailure.MissingPrerequisite : DungeonEntryFailure.HellQuestNotCleared, member.Slot);
             }
-            if (!options.Mirror && options.EnforceOrdinaryDifficulty)
+            if (!options.Mirror && options.EnforceOrdinaryDifficulty && (!options.EnforceOrdinaryOpening || member.IsLeader))
             {
                 var maximum = await difficulties.GetMaximumAsync(member.CharacterId, context.DungeonId, ct).ConfigureAwait(false);
                 var cycle = context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle;
