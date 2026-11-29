@@ -50,5 +50,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01CD）
+
+**ClientStatic / Confirmed**。RVA `0x00A41A7B/86` 分别读 `u8`，`0x00A41AD2/D8` 存匹配状态 `+0x14/+0x18`。对照 CMD [`0x0209`](../client-to-server/0x0209.md) 成功分支 `0x00A426E5–0x00A42799` 与取消请求 [`0x020A`](../client-to-server/0x020A.md) 的 `0x00A3FD11–0x00A3FD2E`，字段为匹配范围／组与玩法类别。
+
+**ClientStatic / Confirmed**。RVA `0x00A41B19` 分派事件 2，综合匹配控制器 `0x00E13AE5/EC` 注册监听，虚表入口 `0x00E0FA80` 处理事件时在 `0x00E0FB71` 调用 `0x00E0F800`。空体 [NOTI `0x01FA`](NOTI-0x01FA.md) 在 `0x00E0F8EB` 跳入该函数。共享处理访问对阵和加载窗口 `0x4C/0x4D`、大厅窗口 `0x0F`，更新完成状态。同号 [C2S CMD](../client-to-server/0x01CD.md) 独立用于角色状态回报。
+
+**CurrentImplementation / ClientVerified**。本地已获取的主线 `5fdebb56d` 用 `0x01FA` 与 `0x011A`、准备、房间状态和开战通知收尾。既有记录覆盖普通 1vs1、擂台和巅峰王者战，现行这些模式归为复用已覆盖。[决斗验收](../../../Document/tasks/pvp-duel/verification/acceptance-review-20261126.md) · [擂台及练习实机](../../../Document/tasks/pvp-duel/练习决斗设计.md)
+
+**Unknown**。dev 资源的综合匹配与另列的频道或僵尸匹配定义不足以把本号绑定到某一独立模式。历史路径仍需合法原生实帧，以确认入口、字段值和与 `0x01FA` 的先后关系。
