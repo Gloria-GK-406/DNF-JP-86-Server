@@ -150,4 +150,9 @@ public interface ITownDefinitionSource
     /// areas each reference a map and only the one being entered is needed.
     /// </remarks>
     ValueTask<MapGeometry?> GetMapGeometryAsync(string mapPath, CancellationToken cancellationToken);
+
+    /// <summary>NPC IDs declared for this map, present in both variants when its region is unspecified.</summary>
+    async ValueTask<IReadOnlyList<int>> GetNpcIdsAsync(string mapPath, CancellationToken cancellationToken) =>
+        (await GetMapGeometryAsync(mapPath, cancellationToken).ConfigureAwait(false))?.NpcPositions
+            ?.Select(npc => npc.NpcId).Distinct().ToArray() ?? [];
 }

@@ -26,11 +26,23 @@ public sealed class PvfNpcFavorDefinitionSourceTests
         {
             foreach (var area in town.Areas)
             {
-                var geometry = await towns.GetMapGeometryAsync(area.MapPath, default);
-                if (geometry?.NpcPositions?.Any(npc => npc.NpcId == 1) == true)
+                if ((await towns.GetNpcIdsAsync(area.MapPath, default)).Contains(1))
                     locations.Add((town.TownId, area.AreaId));
             }
         }
         Assert.NotEmpty(locations);
+    }
+
+    [SkippableFact]
+    public async Task Underfoot_inn_places_Seria_through_both_imported_maps()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var towns = new PvfTownDefinitionSource(provider);
+        var underfoot = await towns.GetAsync(2, default);
+        var gate = Assert.IsType<TownAreaDefinition>(underfoot?.Gate);
+        var npcs = await towns.GetNpcIdsAsync(gate.MapPath, default);
+        Assert.Contains(2, npcs);
+        Assert.DoesNotContain(20212, npcs);
     }
 }

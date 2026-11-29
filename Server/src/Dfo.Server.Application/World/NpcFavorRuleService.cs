@@ -20,9 +20,8 @@ internal sealed class NpcFavorRuleService(INpcFavorDefinitionSource content, ITo
 
         var location = await towns.GetAsync(area.TownId, ct).ConfigureAwait(false);
         if (location?.AreaAt(area.AreaId) is not { } definition) return null;
-        var geometry = await towns.GetMapGeometryAsync(definition.MapPath, ct).ConfigureAwait(false);
-        return geometry?.NpcPositions?.Any(npc => npc.NpcId == npcId ||
-            gifts.SharedNpcIds.GetValueOrDefault(npc.NpcId) == npcId) == true
+        var npcIds = await towns.GetNpcIdsAsync(definition.MapPath, ct).ConfigureAwait(false);
+        return npcIds.Any(id => id == npcId || gifts.SharedNpcIds.GetValueOrDefault(id) == npcId)
             ? new(gifts.ItemCount, gifts.DailyLimit, cap, range)
             : null;
     }

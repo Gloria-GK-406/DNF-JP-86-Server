@@ -81,6 +81,39 @@ internal sealed class PvfTownDefinitionSource : ITownDefinitionSource, Dfo.Serve
         }
     }
 
+    public ValueTask<IReadOnlyList<int>> GetNpcIdsAsync(string mapPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(mapPath);
+        var archive = _provider.Archive;
+        var path = $"{MapDirectory}/{mapPath.Replace('\\', '/')}";
+        if (archive.FindFile(path) >= 0)
+            return ValueTask.FromResult<IReadOnlyList<int>>(ReadNpcIds(archive, path));
+
+        // An unqualified town gate can select either regional script. Only NPCs declared by
+        // both variants can be authorized without a regional map identity in the session.
+        var split = path.LastIndexOf('/') + 1;
+        var rVariant = ReadNpcIds(archive, path.Insert(split, "(r)"));
+        var fVariant = ReadNpcIds(archive, path.Insert(split, "(f)"));
+        return ValueTask.FromResult<IReadOnlyList<int>>(rVariant.Intersect(fVariant).ToArray());
+    }
+
+    private static int[] ReadNpcIds(PvfArchive archive, string path)
+    {
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (visited.Add(path) && PvfDocument.TryOpen(archive, path, PvfPreamble.Ignore) is { } map)
+        {
+            if (map.Sections.Any(section => section.Name.Equals("[NPC]", StringComparison.OrdinalIgnoreCase)))
+                return ReadNpcPositions(map)?.Select(npc => npc.NpcId).Distinct().ToArray() ?? [];
+            var imports = map.Sections.Where(section => section.Name.Equals("[import script]", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (imports is not [{ Values: [var import] }] || !import.IsString)
+                break;
+            var imported = archive.ResolveString(import.Value).Replace('\\', '/');
+            path = $"{MapDirectory}/{imported}";
+        }
+        return [];
+    }
+
     private Catalog Load()
     {
         if (_catalog is not null)
