@@ -50,5 +50,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x009B）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。注册 RVA `0x00D5F845` 指向 `0x00D46E30`。handler 依序读两个 `u32`，调用 RVA `0x01608F60` 写入势力战单例 `+0x0C/+0x10`。构造器 RVA `0x01608DF0` 加载 `etc/power.etc`。明确的界面字段读取点仍待证。
+
+**70Reference / Confirmed，A21 字段语义 / High**。70 ELF SHA-256 `CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7` 的 `Inter_ReplyPowerWarScore::dispatch_sig` 在 VA `0x084D4713` 构头并依序写两个 dword，广播后以相同顺序交给 `CPowerManager::SetPowerWarPoint`。VA `0x08480E78` 将首值用于枚举侧 1，次值用于另一侧。支持双方总分的解释，A21 显示阵营映射仍未闭合。
+
+**ContentStatic / CurrentImplementation**。dev PVF 有势力战配置、报名窗口及有关 NPC。本服 `86259f8a9` 无此通知。待用日服可达的原生轨迹对照一次双方计分变化与下发。
