@@ -13,13 +13,12 @@ internal sealed class CareerChangeInventory(IBusinessInventorySlotDomainService 
 
     public async ValueTask<bool> HasCareerEquipmentAsync(CharacterId character, CharacterCareer career, CancellationToken ct)
     {
-        if (career.Job == 12 && containers.FindContainer(character, InventoryContainerType.KnightShieldEquipped) is { } shields
-            && (await shields.GetAllAsync(ct).ConfigureAwait(false)).Count > 0)
-            return true;
+        var hasKnightShield = containers.FindContainer(character, InventoryContainerType.KnightShieldEquipped) is { } shields
+            && (await shields.GetAllAsync(ct).ConfigureAwait(false)).Count > 0;
         var bound = slots.Find(character, SecondaryWeaponSlot);
         var secondary = bound is null ? null : await bound.Container.GetAsync(bound.Slot.Index, ct).ConfigureAwait(false);
-        return secondary is not null && (career.Job == 12
-            || await rules.IsSupportWeaponAsync(career, secondary, SecondaryWeaponSlot, ct).ConfigureAwait(false));
+        return await rules.HasEquipmentConflictAsync(career, hasKnightShield, secondary?.ItemId, SecondaryWeaponSlot, ct)
+            .ConfigureAwait(false);
     }
 
     public async ValueTask<CareerChangeResult> ConsumeBookAsync(SelectedSessionIdentity session, BusinessSlot source,

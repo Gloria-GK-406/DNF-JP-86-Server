@@ -4,7 +4,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Quests;
 
-internal sealed class CareerChangeQuests(ICharacterQuestLogDomainService logs, IQuestContentRuleService content,
+internal sealed class CareerChangeQuests(ICharacterQuestLogDomainService logs, IQuestAvailabilityRuleService rules,
     ISeekingQuestProgressDomainService seeking)
 {
     public async ValueTask<IReadOnlySet<int>?> PrepareAsync(SelectedSessionIdentity session, CharacterCareer before,
@@ -12,23 +12,9 @@ internal sealed class CareerChangeQuests(ICharacterQuestLogDomainService logs, I
     {
         var log = logs.LogOf(session.AccountId, session.CharacterId);
         var active = await log.CarriedAsync(ct).ConfigureAwait(false);
-        var carriedIds = active.Select(quest => quest.QuestId).ToHashSet();
         var tracked = await log.TrackedAsync(ct).ConfigureAwait(false);
-        var incompatible = new HashSet<int>();
-        foreach (var id in carriedIds.Union(tracked))
-        {
-            var definition = await content.FindAsync(id, ct).ConfigureAwait(false);
-            if (definition is null) continue;
-            if (definition.JobChangeQuestCode is 1 or 2 or 3 && carriedIds.Contains(id))
-                return null;
-            if (QuestAvailabilityRuleService.MatchesGrowType(definition, before.PackedGrowType)
-                && !QuestAvailabilityRuleService.MatchesGrowType(definition, after.PackedGrowType))
-            {
-                if (definition.GiveUpRestriction is 1 or 2 && carriedIds.Contains(id)) return null;
-                incompatible.Add(id);
-            }
-        }
-        return incompatible;
+        return await rules.PlanCareerChangeAsync(active.Select(quest => quest.QuestId).ToHashSet(),
+            tracked, before, after, ct).ConfigureAwait(false);
     }
 
     public async ValueTask ApplyAsync(SelectedSessionIdentity session, IReadOnlySet<int> incompatible, CancellationToken ct)

@@ -8,6 +8,7 @@ using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure.Content;
@@ -112,6 +113,22 @@ public sealed class CareerChangeIntegrationTests
             fixture.Sender.Messages.OfType<CareerChangeReply>().Last().Result.Status);
         Assert.Equal((1, 150, 1), (fixture.Count(2660702), fixture.Count(Material), Growth(fixture)));
         Assert.Equal(7, fixture.Scalar("SELECT trigger_value FROM character_active_quests WHERE character_id=1"));
+    }
+
+    [SkippableFact]
+    public async Task Knight_with_secondary_equipment_keeps_the_book_and_career()
+    {
+        using var fixture = Fixture(30, 1);
+        fixture.Sql("UPDATE characters SET job=12 WHERE character_id=1;");
+        await fixture.Seed(65, 2660702, 1);
+        var secondary = A21InventoryLayout.ToGameSlot(new(BusinessInventorySpace.WornEquipment, 12));
+        await fixture.SeedCore(secondary.Index, StackableItemCore.Create(1, 27312, 1), secondary.Space);
+
+        await SendBook(fixture, 2);
+
+        Assert.Equal(CareerChangeStatus.EquipmentConflict,
+            Assert.Single(fixture.Sender.Messages.OfType<CareerChangeReply>()).Result.Status);
+        Assert.Equal((1, 1), (Growth(fixture), fixture.Count(2660702)));
     }
 
     [SkippableFact]

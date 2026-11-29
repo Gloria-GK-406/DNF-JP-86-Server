@@ -46,7 +46,12 @@ internal sealed class CareerChangeRuleService(IPaidCareerChangeContentSource pai
             ? null : CareerChangeStatus.InvalidBook;
     }
 
-    public ValueTask<bool> IsSupportWeaponAsync(CharacterCareer career, ItemReference item, BusinessSlot weaponSlot,
-        CancellationToken ct) =>
-        equipment.MayCarryAsSupportWeaponAsync(career, item.ItemId, weaponSlot, ct);
+    public async ValueTask<bool> HasEquipmentConflictAsync(CharacterCareer career, bool hasKnightShield,
+        int? secondaryWeaponId, BusinessSlot weaponSlot, CancellationToken ct)
+    {
+        if (CharacterJobFamilies.Resolve(career.Job) == QuestJobRequirement.Knight)
+            return hasKnightShield || secondaryWeaponId.HasValue;
+        return secondaryWeaponId is { } itemId
+            && await equipment.MayCarryAsSupportWeaponAsync(career, itemId, weaponSlot, ct).ConfigureAwait(false);
+    }
 }
