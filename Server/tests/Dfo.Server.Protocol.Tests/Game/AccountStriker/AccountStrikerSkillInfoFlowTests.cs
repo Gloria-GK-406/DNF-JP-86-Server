@@ -50,10 +50,13 @@ public sealed class AccountStrikerSkillInfoFlowTests
         Assert.Equal(new byte[] { 0, 0x22 },
             await server.GuildCommandAsync(leader, 0x0302, [11, 0, 0, 0, 28, 0, 0, 0]));
         var detail = await server.GuildCommandAsync(leader, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
-        Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0, 80, 4, 17, 44, 0, 0 }, detail[..13]);
-        Assert.Equal(29, detail.Length);
-        Assert.Equal(new byte[] { 1 }, detail[17..18]); // Skill count follows the empty equipment list and title.
-        Assert.Equal(new byte[] { 3, 44, 0, 5 }, detail[19..23]);
+        Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0, 80, 4, 17, 44, 0 }, detail[..12]);
+        Assert.Equal(121, detail.Length);
+        Assert.Equal(88u, BinaryPrimitives.ReadUInt32LittleEndian(detail.AsSpan(12)));
+        const int equipmentOffset = 12 + sizeof(uint) + 88;
+        Assert.Equal(new byte[5], detail[equipmentOffset..(equipmentOffset + 5)]); // Empty equipment list and title.
+        Assert.Equal(1, detail[equipmentOffset + 5]);
+        Assert.Equal(new byte[] { 3, 44, 0, 5 }, detail[(equipmentOffset + 7)..(equipmentOffset + 11)]);
         Assert.Equal(100, detail[^1]);
         Assert.Equal(new byte[] { 0, 0x22 },
             await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 43, 0, 0, 0]));

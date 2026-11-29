@@ -20,9 +20,10 @@ internal static class GuildVolunteerPayloadCodec
         {
             writer.Write((byte)1);
             WriteActorIds(writer, owner, actor);
-            // CMD 0302 constructs its own display name and enters the equipment reader after the skill.
+            // CMD 0302 constructs its display name locally and reads combat stats before equipment.
             WriteIdentity(writer, actor);
             writer.Write(skill);
+            WriteExtendedCombatStats(writer, actor.Appearance.Entry.Public.DerivedStats);
             WriteEquipmentAndSkills(writer, actor, now);
             writer.Write(actor.RemainingRents);
         });
