@@ -59,4 +59,4 @@ BodyLength = 未知（字段集合已知不完整）
 
 指令取自 `ClientEvidence/binaries/DNF.unpacked-b1-debug-ca7eca4e.exe`，SHA-256 `CA7ECA4E7A3701B7FC8E259115AEB28502778A33DF73EED3D501DDEEAE388D14`，ImageBase `0x00400000`。文案取自开发版与上游参照的 `dstr.dat` FILE/102，两份取样一致。用 [SC01 解码](../../patterns/data/probes/cmd-reason-messages-20260818.md#dstrdat-是个纯资源-dll解密只有三行)复查字符串 `25038 / 31375`。
 
-**CurrentImplementation。** 基线没有 `NOTI 0x00CF` encoder，选图通知的对应初始量写 0。**WireCaptured / ClientVerified** 待取证。实际推送时机、收件人、退队重组恢复和随机触发前后顺序仍待双向采样。见 [#140 取证步骤](../../../Document/tasks/a21-issue-140/evidence-and-acceptance.md#实机取证顺序)。
+**CurrentImplementation。** 基线没有 `NOTI 0x00CF` encoder，选图通知的对应初始量写 0。**ClientRuntime / 用户观察。** 2026-11-29 隔离服双人队打开选图后返城，两端客户端标量均为 80，用户悬停右上角关注度图标观察到「高」。该次使用 001B 与 00CF 两条投影。原服实际推送时机、收件人、退队重组恢复和随机触发时序仍待双向采样。见 [#140 取证步骤](../../../Document/tasks/a21-issue-140/evidence-and-acceptance.md#实机取证顺序)。
