@@ -97,3 +97,4 @@
 | 主菜单按钮显隐偏好的同步与持久化 | [CMD 0x034E](../../../protocol/game/client-to-server/0x034E.md#a21-静态复核c2s-cmd-0x034e) | A21 已有编辑、保存和回读。主线缺对应 164 字节表的同步，保存归属和重登帧序待采。 |
 | 综合匹配准备期逐席名单 | [NOTI 0x0368](../../../protocol/game/server-to-client/NOTI-0x0368.md#a21-静态复核s2c-noti-0x0368)、[NOTI 0x0369](../../../protocol/game/server-to-client/NOTI-0x0369.md) | 随 [#81](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/81) 核独立席位到达、退出、满席倒数。已配对名单和进场已有对应协议。 |
 | 绝望之塔已通过楼层的称号补记 | [NOTI 0x036C](../../../protocol/game/server-to-client/NOTI-0x036C.md#a21-静态复核s2c-noti-0x036c) | 以服务端通关事实核对历史楼层。塔进度与称号簿主流程已有，重登与跨过多个称号层的补记待核。 |
+| 冠军怪击破计量、达成与翻牌 | [NOTI 0x036E](../../../protocol/game/server-to-client/NOTI-0x036E.md#a21-静态复核s2c-noti-0x036e) | 图内计量、目标数、结算另有独立路径。优先从寂静城 190 对照启用、达成和翻牌。 |
