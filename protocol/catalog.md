@@ -38,11 +38,11 @@ ClientStatic 确认 [CMD 0x01F7](game/client-to-server/0x01F7.md) 的主背包�
 CurrentImplementation 接入开发 PVF 的第 1、2 册和金币入口，共用职业变更事务并刷新本人及同城观察者。用书成功只扣源书一本。
 2026-11-29 用户实机确认两册换职和扣书、旁观端特效、金币改选首笔免费、第二笔扣 100113、余额不足拒绝，以及重登后的余额和报价。 [验收记录](../Document/tasks/a21-issue-406/verification.md)
 
-## A21 怪物卡片合成器（#417，待实机）
+## 2026-11-29 A21 怪物卡片合成器（#417，普通成功路径实机通过）
 
 ClientStatic 确认 [CMD 0x019E](game/client-to-server/0x019E.md) 主背包槽位与原生结果读序。
 CurrentImplementation 接入普通合成器的同稀有度两卡合成，事务处理扣除、结果发放和槽位同步。
-采用现行 PVF 专表的 70 参考口径作为待实机候选。 [实机步骤](../Document/tasks/a21-issue-417/user-test.md)
+ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资产保留。完整帧顺序和拒绝界面待补证。 [实机记录](../Document/tasks/a21-issue-417/user-test.md)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
