@@ -16,9 +16,9 @@
 - [CMD 0x01E8](game/client-to-server/0x01E8.md) 候选服 A21 已验证选定、更换技能和取消。拒绝的原生 UI 待补测。
 - [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧。候选服 A21 已验证重连后召唤、更换技能后再次召唤，以及取消后重连进普通图无法召唤。 [验收记录](../Document/tasks/a21-issue-411/verification.md)
 
-## 2026-11-28 A21 逐技能自定义指令与恢复默认（#407，待实机）
+## 2026-11-29 A21 逐技能自定义指令与恢复默认（#407，普通频道实机通过）
 
-[修改指令](game/client-to-server/0x014B.md)按条数解码完整技能 ID 和变长指令，[恢复默认](game/client-to-server/0x014C.md)为空请求。A21 静态确认两者成功仅消费结果标记。服务端在当前角色、技能组及活动页保存和清除覆盖值，由 [SKILLINFO](game/server-to-client/NOTI-0x0013.md#a21-逐技能发动指令) 投影给重登。独立线路与 SQLite 验证范围见 [#407 验收步骤](../Document/tasks/a21-issue-407/user-test.md)，原生发动、跨页和决斗表现待实机。
+[修改指令](game/client-to-server/0x014B.md)按条数解码完整技能 ID 和变长指令，[恢复默认](game/client-to-server/0x014C.md)为空请求。A21 静态确认两者成功仅消费结果标记。CH11 实机确认指令保存、重登恢复及恢复默认显示。测试库确认重置只清除当前页覆盖值，第 2 页仍保存鬼斩的自定义指令。重登走 [SKILLINFO](game/server-to-client/NOTI-0x0013.md#a21-逐技能发动指令)。原生对战发动与决斗频道实机待补。[验收记录](../Document/tasks/a21-issue-407/user-test.md)
 
 ## 组队重入协议族（#404 已废弃）
 

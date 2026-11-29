@@ -5,7 +5,19 @@ decision: manual_required
 
 # #407 A21 实机验收
 
-状态为待 A21 实机验证。[任务契约](TaskContract.md) · [修改协议](../../../protocol/game/client-to-server/0x014B.md) · [恢复默认协议](../../../protocol/game/client-to-server/0x014C.md)
+普通频道的修改、重登与恢复默认已获 A21 实机确认，用户同意进入 PR 流程。[任务契约](TaskContract.md) · [修改协议](../../../protocol/game/client-to-server/0x014B.md) · [恢复默认协议](../../../protocol/game/client-to-server/0x014C.md)
+
+## 2026-11-29 实机结果
+
+Client-86 连接候选服，在 CH11 使用解锁了两套技能页的 `Skill407`。用户确认自定义指令在正常退出并重登后保留，随后确认恢复默认表现符合预期。
+
+| 操作 | 客户端、服务器及存储证据 |
+|---|---|
+| 修改与重登 | 13:46:23 和 13:46:46 服务端分别发出 `01/014B` 成功回执，帧长 16 字节。13:50:31 重登后发出 `00/0013`，帧长 99 字节。用户确认重登结果符合预期。 |
+| 恢复默认与页隔离 | 13:51:33 服务端发出 `01/014C` 成功回执，帧长 16 字节。随后只读核对测试库，第 1 页格挡及鬼斩的覆盖值均为 NULL，第 2 页鬼斩的覆盖值仍为 `01 04`。两页中的格挡和鬼斩仍是 1 级，槽位分别为 3 和 1。 |
+| 鬼斩默认提示 | 客户端显示 `↑&Z`。实测客户端的 `skill/Swordman/HardAttack.skl` 定义 `(UP) & (SKILL)`，提示为按住上方向键后按 Z，用户确认符合预期。 |
+
+实际玩家操作、服务端发送日志和测试库分别提供界面、帧身份及存储证据。原生双向帧原文、技能实际发动、决斗候场和跨角色／账号键位的客户端差分仍待补充。账户键位和决斗配置隔离已由自动验证覆盖。
 
 ## 自动验证
 
@@ -20,9 +32,7 @@ dotnet build Server/86JP.Server.slnx --no-restore --nologo -m:2
 dotnet test Server/86JP.Server.slnx --no-build --nologo -m:2 --filter 'Category=Unit|FullyQualifiedName~SkillCommandCustomization|FullyQualifiedName~SkillLearningIntegrationTests|FullyQualifiedName~CharacterSkillLearningTests|FullyQualifiedName~PvfSkillPointTypedReadingTests'
 ```
 
-待实机核对原生指令编辑窗口的提交、两页切换和恢复显示、技能实际发动、决斗候场及重登。账号键位和技能栏位置按以下步骤与实际玩家环境比对。
-
-## 准备
+## 补测准备
 
 在授权的测试时间准备可跟踪双向帧的 A21 客户端和对应构建。使用一个有两套解锁技能页的角色，每页至少有两个允许编辑指令的已学主动技能。选一个两页共有的技能 A 和另一个技能 B。预先记录两页的指令、技能栏位置、技能等级和账号键位。同账号准备另一角色作对照。
 
