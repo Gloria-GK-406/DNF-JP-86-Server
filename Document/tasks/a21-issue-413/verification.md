@@ -31,3 +31,9 @@ dotnet test Server/tests/Dfo.Server.Host.Tests -c Release --no-build --filter Fu
 2026-11-29 用户确认装备、宠物两条正常跨界流程符合预期并通过验收。首轮 CargoB 进城崩溃已定位至 `NOTI 0x0061` 宠物附件缺少状态选择字节。回归用例在旧编码器上将首段长度读为 0，补齐后读取 4 和 8，邮件键与领取键保持有效。同一隔离库换上修复后，实机进入 CargoB，用户完成验收。只读核对原宠物 UID、名字、状态与进度值在领取后完整保留。
 
 额外材料及 `4014` 变体仍按契约拒绝。逐项实机覆盖及证据见 [用户验收](user-test.md)。[任务契约](TaskContract.md) · [跨界协议](../../../protocol/game/client-to-server/0x022E.md) · [邮件协议](../../../protocol/game/server-to-client/NOTI-0x0061.md)
+
+## PR 审核修订
+
+迁移赛丽亚房间判定到通用物品使用事实链。城镇规则以同一 PVF `Gate` 标记识别赛丽亚房间，地下城参与状态优先。跨界石校验原会话与当前位置，再直接使用物品使用服务提供的事实。两种跨界的限制、错误码和结算步骤沿用实机验收范围。
+
+新回归用例 `Item_use_recognizes_the_account_cargo_stones_declared_room` 在旧实现的赛丽亚房间得到 `PlaceNotAllowed`。修订后，当前 PVF 的装备石在房内通过通用物品使用判定，移到普通城镇后返回 `PlaceNotAllowed`。变基到 `c31d3a8c4` 后，Release 构建、服务端单元套件、项目引用检查、259 项定向 Application 测试及隔离 Host 登录测试通过。全量 Protocol 套件 2,643 项通过，唯一失败仍是上文的选角第 32 帧，期待与实际哈希均与已经记录的基线一致。
