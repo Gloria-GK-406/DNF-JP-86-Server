@@ -50,5 +50,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x010B）
+
+**ClientStatic / Confirmed**。RVA `0x00D9ADC5–0x00D9ADD3` 注册 `0x00D8AB20`。RVA `0x00D8AB32/3B` 连续读取两个 `u32`，固定消费 8 字节。RVA `0x022D0FC0` 将其依次写入势力战子对象 `+0x1D8/+0x1DC`，RVA `0x022CFCE0` 按阵营 `1/2` 分别取值。[NOTI `0x0084` END_ASSAULT](NOTI-0x0084.md) 的 RVA `0x00D46BBF/0x00D46C1E/0x00D46C31` 取同一子对象。
+
+**ClientStatic / ContentStatic**。RVA `0x0223D570–0x0223D688` 按两方读取 `raw`，阶段非零时显示 `raw + 1` 的「連勝挑戦」及「能力値」比例。RVA `0x022D00B0` 和 `0x022D0E80` 以角色所属阵营的对应值参与属性计算。dev 与 upstream-ref 的日文 DSTR `0x4B2B–0x4B2D` 资源一致，明示连胜疲劳阶段与能力扣减。两份 PVF 的 `etc/power.etc` 中 `[straight victory penalty]` 一致。RVA `0x027EAE14` 查 `raw` 未超过上限的首行，超出全部上限用末行，`0x0160A594–0x0160A5B0` 取第三列算能力比例。例如 `raw=10` 对应下一次第 11 场连胜挑战，能力比例 95%。
+
+**CurrentImplementation / Unknown**。S4A21 只见枚举，主线 `d949b066c` 无生产者，已核归档未见原帧。现行日服是否开放关联玩法，以及实际发送时点待证。
+
+登记 RVA 镜像基址 `0x00400000`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`。
