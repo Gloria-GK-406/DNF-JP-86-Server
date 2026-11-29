@@ -56,5 +56,11 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x007A）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。
+
+- 登记 RVA `0x00D5F6F7–0x00D5F707` 指向 `0x00D53600`。头依序为 `u8` 技能页、`u32` SP 汇总、`u32` TP 汇总、`u16` 条数。VA `0x01153798/0x011537A4/0x011537B0/0x011537BC` 每项读 `u16` 技能 ID、`u16` 降级数、`u32` 返还 SP 和 `u32` 返还 TP。静态消费 `11+12×条数` 字节。页值 `FF` 按页 0 处理，VA `0x0115397C` 恢复原页。
+- VA `0x011536C2–0x0115377A` 显示返还汇总，`0x0115389F` 查技能名并用 DSTR `0x4B84/0x4B85` 显示逐项降级和返还，`0x011539A7` 打开汇总窗口。A21 `dstr.dat` 日文 `0x4B82` 文案说明不再符合学习条件的技能转成 SP 和 TP。
+
+**CurrentImplementation（`86259f8a9`）**。本服已接[技能资格调整](../../../Server/src/Dfo.Server.Application/Characters/CharacterSkillStateDomainService.cs#L130)及普通洗点，无此下行通知。需要原生资格变化帧来核对附带提示与技能等级、点数账户快照的时序。
