@@ -36,6 +36,38 @@ internal sealed class CharacterSkillLearningDomainService(
     public ValueTask<int?> SwitchAsync(SelectedSessionIdentity session, int expectedCurrent, int target, CancellationToken ct) =>
         SwitchCoreAsync(session, expectedCurrent, target, ct);
 
+    public async ValueTask<bool> SetCommandsAsync(SelectedSessionIdentity session,
+        IReadOnlyList<SkillCommandChange> changes, CancellationToken ct)
+    {
+        var page = await GetCommandPageAsync(session, ct).ConfigureAwait(false);
+        return page is not null && await page.SetCommandsAsync(changes, ct).ConfigureAwait(false);
+    }
+
+    public async ValueTask<bool> ResetCommandsAsync(SelectedSessionIdentity session, CancellationToken ct)
+    {
+        var page = await GetCommandPageAsync(session, ct).ConfigureAwait(false);
+        return page is not null && await page.ResetCommandsAsync(ct).ConfigureAwait(false);
+    }
+
+    private async ValueTask<ICharacterSkillDomainService?> GetCommandPageAsync(SelectedSessionIdentity session,
+        CancellationToken ct)
+    {
+        var view = await currentViews.TryLoadAsync(session, ct).ConfigureAwait(false);
+        if (view is null)
+            return null;
+
+        var group = view.World.Channel.SkillGroup;
+        if (group == SkillGroup.Pve && onlineCharacters.StandingOf(session) is null)
+            return null;
+        var refusal = await RefuseGroupEditAsync(session, group, CharacterSkillGroupEditOperation.CustomizeCommands, ct)
+            .ConfigureAwait(false);
+        if (refusal != CharacterSkillLearningRejection.None)
+            return null;
+
+        var builds = await state.BuildsAsync(session.CharacterId, ct, group).ConfigureAwait(false);
+        return skillStore.Get(session.CharacterId, group, builds.Active);
+    }
+
     public ValueTask<int?> ToggleAsync(SelectedSessionIdentity session, int? expectedCurrent, CancellationToken ct) =>
         SwitchCoreAsync(session, expectedCurrent, null, ct);
 

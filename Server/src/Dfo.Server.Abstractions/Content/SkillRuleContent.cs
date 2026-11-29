@@ -18,6 +18,7 @@ public sealed record SkillRuleDefinition(
     bool IsActive, int RawGroup, int NumberOfGrowTypes)
 {
     public bool ConsumesColorlessCube { get; init; }
+    public bool AllowsCommandCustomization { get; init; } = true;
 }
 
 public sealed record SkillRuleCatalog(

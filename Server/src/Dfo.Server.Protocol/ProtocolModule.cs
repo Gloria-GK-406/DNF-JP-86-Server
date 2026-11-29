@@ -110,6 +110,8 @@ using Dfo.Server.Protocol.Game.AvatarCompound;
 using Dfo.Server.Protocol.Game.Forging;
 using Dfo.Server.Protocol.Game.EquipmentDurability;
 using Dfo.Server.Protocol.Game.LearnSkill;
+using Dfo.Server.Protocol.Game.CustomizeSkillCommands;
+using Dfo.Server.Protocol.Game.ResetSkillCommands;
 using Dfo.Server.Protocol.Game.LuckyCharacter;
 using Dfo.Server.Protocol.Game.ShopPurchaseCount;
 using Dfo.Server.Protocol.Game.SecretShop;
@@ -328,6 +330,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddUnansweredReportsSlice();
         services.AddMoveItemSpaceSlice();
         services.AddLearnSkillSlice();
+        services.AddCustomizeSkillCommandsSlice();
+        services.AddResetSkillCommandsSlice();
         services.AddLuckyCharacterSlice();
         services.AddMagicBoxBatchOpeningSlice();
         services.AddMagicBoxSingleOpeningSlice();

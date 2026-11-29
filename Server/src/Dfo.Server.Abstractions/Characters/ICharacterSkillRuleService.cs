@@ -9,6 +9,7 @@ public interface ICharacterSkillRule
     int SkillId { get; }
     string Name { get; }
     string Description { get; }
+    bool CanCustomizeCommand { get; }
     bool ConsumesColorlessCube { get; }
     IReadOnlyList<SkillPrerequisite> Prerequisites { get; }
     int? GetMaxLevel(CharacterCareer career, int characterLevel);
@@ -26,6 +27,7 @@ public interface ICharacterSkillRuleService
     IReadOnlyList<ICharacterSkillRule> GetAll(byte job);
     bool IsHotkeySlot(int slot);
     bool IsSkillSwapSlot(int slot);
+    bool IsValidCommandSequence(IReadOnlyList<byte> keys);
     CharacterSkillPointBudget GetTotalPoints(byte job, int characterLevel);
     CharacterSkillPointBudget GetTotalPoints(byte job, int characterLevel, CharacterSkillPointBasisState basis);
     CharacterSkillPointLedger GetLedger(CharacterCareer career, int characterLevel,

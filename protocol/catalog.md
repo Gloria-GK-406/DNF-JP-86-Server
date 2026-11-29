@@ -16,6 +16,10 @@
 - [CMD 0x01E8](game/client-to-server/0x01E8.md) 候选服 A21 已验证选定、更换技能和取消。拒绝的原生 UI 待补测。
 - [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧。候选服 A21 已验证重连后召唤、更换技能后再次召唤，以及取消后重连进普通图无法召唤。 [验收记录](../Document/tasks/a21-issue-411/verification.md)
 
+## 2026-11-29 A21 逐技能自定义指令与恢复默认（#407，普通频道实机通过）
+
+[修改指令](game/client-to-server/0x014B.md)按条数解码完整技能 ID 和变长指令，[恢复默认](game/client-to-server/0x014C.md)为空请求。A21 静态确认两者成功仅消费结果标记。CH11 实机确认指令保存、重登恢复及恢复默认显示。测试库确认重置只清除当前页覆盖值，第 2 页仍保存鬼斩的自定义指令。重登走 [SKILLINFO](game/server-to-client/NOTI-0x0013.md#a21-逐技能发动指令)。原生对战发动与决斗频道实机待补。[验收记录](../Document/tasks/a21-issue-407/user-test.md)
+
 ## 组队重入协议族（#404 已废弃）
 
 ClientStatic 记录 [CMD `0x02E0`](game/client-to-server/0x02E0.md)、[CMD `0x02E1`](game/client-to-server/0x02E1.md)、[NOTI `0x02A8`](game/server-to-client/NOTI-0x02A8.md)、[NOTI `0x02A9`](game/server-to-client/NOTI-0x02A9.md)、[NOTI `0x02AA`](game/server-to-client/NOTI-0x02AA.md) 和 [NOTI `0x02AB`](game/server-to-client/NOTI-0x02AB.md) 的构包和消费分支。普通组队中是否启用为 Unknown。功能提案与用户对实际游玩的记忆不符，已移出实现范围。 [#404](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/404)
@@ -1492,6 +1496,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x013B` | `MailboxSendMultiDecoder` | 仅证明 decoder 已注册 | [0x013B](game/client-to-server/0x013B.md) |
 | `0x01` | `0x013D` | `AltarDifficultyDecoder` | 仅证明 decoder 已注册 | [0x013D](game/client-to-server/0x013D.md) |
 | `0x01` | `0x0144` | `MailboxQueryDecoder` | 仅证明 decoder 已注册 | [0x0144](game/client-to-server/0x0144.md) |
+| `0x01` | `0x014B` | `CustomizeSkillCommandsDecoder` | 仅证明 decoder 已注册 | [0x014B](game/client-to-server/0x014B.md) |
+| `0x01` | `0x014C` | `ResetSkillCommandsDecoder` | 仅证明 decoder 已注册 | [0x014C](game/client-to-server/0x014C.md) |
 | `0x01` | `0x0170` | `SaveQuickChatDecoder` | 仅证明 decoder 已注册 | [0x0170](game/client-to-server/0x0170.md) |
 | `0x01` | `0x0191` | `UnsealRandomOptionDecoder` | 仅证明 decoder 已注册 | [0x0191](game/client-to-server/0x0191.md) |
 | `0x01` | `0x0198` | `WarehouseDecoder` | 仅证明 decoder 已注册 | [0x0198](game/client-to-server/0x0198.md) |
@@ -1669,6 +1675,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x013B` | `MailboxSendResponse` | 仅证明 encoder 可产生该 identity | [0x013B](game/client-to-server/0x013B.md) |
 | `0x01` CMD | `0x013D` | `AltarDifficultyResponse` | 仅证明 encoder 可产生该 identity | [0x013D](game/client-to-server/0x013D.md) |
 | `0x01` CMD | `0x0144` | `MailboxQueryResponse` | 仅证明 encoder 可产生该 identity | [0x0144](game/client-to-server/0x0144.md) |
+| `0x01` CMD | `0x014B` | `CustomizeSkillCommandsResponse` | 仅证明 encoder 可产生该 identity | [0x014B](game/client-to-server/0x014B.md) |
+| `0x01` CMD | `0x014C` | `ResetSkillCommandsResponse` | 仅证明 encoder 可产生该 identity | [0x014C](game/client-to-server/0x014C.md) |
 | `0x01` CMD | `0x0198` | `CargoCapacityUpgradeMessage`、`WarehouseResponse` | 仅证明 encoder 可产生该 identity | [0x0198](game/client-to-server/0x0198.md) |
 | `0x01` CMD | `0x019C` | `TitleBookMutationResponse` | 仅证明 encoder 可产生该 identity | [0x019C](game/client-to-server/0x019C.md) |
 | `0x01` CMD | `0x019D` | `TitleBookMutationResponse` | 仅证明 encoder 可产生该 identity | [0x019D](game/client-to-server/0x019D.md) |

@@ -262,6 +262,12 @@ public sealed class RemainingSkillPointTests
             CharacterId characterId, int pageIndex, int slot, int level,
             CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) => throw Unneeded();
 
+        public ValueTask<int> SetCommandAsync(CharacterId characterId, int pageIndex, int skillId, byte[] keys,
+            CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) => throw Unneeded();
+
+        public ValueTask ClearCommandsAsync(CharacterId characterId, int pageIndex, CancellationToken cancellationToken,
+            SkillGroup group = SkillGroup.Pve) => throw Unneeded();
+
         public ValueTask<int> RemoveAsync(
             CharacterId characterId, int pageIndex, int slot,
             CancellationToken cancellationToken, SkillGroup group = SkillGroup.Pve) => throw Unneeded();
@@ -298,6 +304,7 @@ public sealed class RemainingSkillPointTests
         public IReadOnlyList<ICharacterSkillRule> GetAll(byte job) => throw new NotSupportedException();
         public bool IsHotkeySlot(int slot) => throw new NotSupportedException();
         public bool IsSkillSwapSlot(int slot) => throw new NotSupportedException();
+        public bool IsValidCommandSequence(IReadOnlyList<byte> keys) => throw new NotSupportedException();
         public CharacterSkillPointBudget GetTotalPoints(byte job, int level) => throw new NotSupportedException();
         public CharacterSkillPointBudget GetTotalPoints(byte job, int level, CharacterSkillPointBasisState basis) =>
             throw new NotSupportedException();

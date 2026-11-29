@@ -91,6 +91,22 @@ public sealed class PvfSkillPointTypedReadingTests
         Assert.Equal(new[] { (1, 10), (2, 20) }, catalog.SpTable);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void Command_customization_is_enabled_unless_the_skill_disables_it(int? flag, bool expected)
+    {
+        var builder = BaseArchive();
+        var script = builder.AddScript("skill", "test.skl");
+        if (flag is { } value)
+            script.Tag("[command customizing]").Int(value);
+        script.End();
+        using var file = new BuiltArchive(builder);
+        var skill = Assert.Single(new PvfSkillPointDefinitionSource(file.Provider).Get(0).Skills).Value;
+        Assert.Equal(expected, skill.AllowsCommandCustomization);
+    }
+
     [Fact]
     public void The_real_nested_fixed_level_form_keeps_a_zero_base_and_its_interval()
     {

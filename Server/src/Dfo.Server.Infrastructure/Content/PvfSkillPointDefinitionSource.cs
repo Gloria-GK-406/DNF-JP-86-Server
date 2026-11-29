@@ -35,6 +35,7 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
         internal static readonly PvfField<int> IntervalLevelField = PvfField.Int32("[interval level]", optional: true);
         internal static readonly PvfField<int> AddLevelPerIntervalField = PvfField.Int32("[add level per interval]", optional: true);
         internal static readonly PvfField<string> TypeField = PvfField.String("[type]", optional: true);
+        internal static readonly PvfField<int> CommandCustomizingField = PvfField.Int32("[command customizing]", optional: true);
         internal static readonly PvfField<int> SkillClassField = PvfField.Int32("[skill class]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> SkillFitnessGrowtypeField = PvfField.Int32List("[skill fitness growtype]", optional: true);
         internal static readonly PvfField<bool> InitialValueField = PvfField.Marker("[initial value]", optional: true);
@@ -48,7 +49,7 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
             GrowtypeMaximumLevelField, SecondGrowtypeMaximumLevelField, RequiredLevelField,
             RequiredLevelRangeField, FixedLevelSkillField, FixedLevelSkillEndField, ApplyContractSkillmasterField,
             IntervalLevelField, AddLevelPerIntervalField,
-            TypeField, SkillClassField, SkillFitnessGrowtypeField, InitialValueField, SkillField, AwakeningSkillField,
+            TypeField, CommandCustomizingField, SkillClassField, SkillFitnessGrowtypeField, InitialValueField, SkillField, AwakeningSkillField,
         }.ToFrozenDictionary(field => field.Name, StringComparer.OrdinalIgnoreCase);
     }
 
@@ -148,6 +149,7 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
             ReadStringSection(archive, path, Fields.TypeField).Contains("active", StringComparison.OrdinalIgnoreCase),
             First(archive, sections, path, Fields.SkillClassField), Values(Fields.SkillFitnessGrowtypeField).Count)
         {
+            AllowsCommandCustomization = First(archive, sections, path, Fields.CommandCustomizingField, 1) != 0,
             ConsumesColorlessCube = sections.TryGetValue("[consume item]", out var consume)
                 && consume.Count >= 3 && consume[0] is { Kind: PvfTokenKind.Int32, Value: 3037 }
                 && consume.Skip(1).Any(value => value is { Kind: PvfTokenKind.Int32, Value: > 0 }),
