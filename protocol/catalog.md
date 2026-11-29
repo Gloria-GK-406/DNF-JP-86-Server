@@ -806,7 +806,7 @@ DGN120／121／122以独立大会领域服务复用统一门禁、单Cell四轮�
 
 ## 2026-11-28 随机深渊前置取证（#140）
 
-**ClientStatic / Confirmed。** [NOTI 00CF](game/server-to-client/NOTI-0x00CF.md#a21-队伍深渊关注度) 和 [NOTI 001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 写入同一客户端关注度标量，人数 ≤1 时清零。[NOTI 001C](game/server-to-client/NOTI-0x001C.md#a21-深渊房间坐标) offset 8/9 连接到建图时的深渊房坐标比较。实际推送、随机入场、通关累计和触发后的生命周期待采样。随机分支延期，生产路由当期只选择普通或主动深渊。见 [证据与实机取证步骤](../Document/tasks/a21-issue-140/evidence-and-acceptance.md)。
+**ClientStatic / Confirmed。** [NOTI 00CF](game/server-to-client/NOTI-0x00CF.md#a21-队伍深渊关注度) 和 [NOTI 001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 写入同一客户端关注度标量，人数 ≤1 时清零。[NOTI 001C](game/server-to-client/NOTI-0x001C.md#a21-深渊房间坐标) offset 8/9 连接到建图时的深渊房坐标比较。[NOTI 0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算深渊关注度) 的结算尾首 `u32` 也写入关注度，隔离服双端抓到该字段为零。普通深渊界面低于 PVF 门槛 63 时显示「无」。原服推送、随机入场、累计规则和生命周期待采样。随机分支延期，生产路由当期只选择普通或主动深渊。见 [证据与实机取证步骤](../Document/tasks/a21-issue-140/evidence-and-acceptance.md)。
 
 ## 2026-10-07 主动深渊入场（CurrentImplementation）
 

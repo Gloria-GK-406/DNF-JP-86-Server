@@ -55,6 +55,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ClientStatic / Confirmed。** 界面路径 `VA 0x0230F9BE–0x0230FB13` 重查人数，人数 ≤1 时清零，再读取同一标量用于界面计算。`VA 0x0230FE8C` 查中文资源 `25038`，提示组队通关会提高下一次遇到深渊派对的机会，并写明「低于Lv70的地下城内不会出现深渊派对」。同一界面的数值提示分支 `VA 0x023102A2–0x023103BA` 读取标量后，以有符号整数转浮点，乘以约 `1/99` 和 `100`，上限取 `100`，截断为整数后参与 `31375`「关注度」文字格式化。这是该分支的界面换算，服务端的累计单位、上限和触发概率为 Unknown。
 
+**ClientStatic / Confirmed。** 普通深渊提示分支在 VA `0x023101DB` 和 `0x02310277` 先比较关注度是否为正，以及是否低于 HellParty 配置的 `+0x9C`。失败保留字符串 `31381`「无」。VA `0x029CE200–0x029CE233` 将 `[guide line value]` 读到同一偏移。开发 PVF 的值为 63，两台正运行的测试客户端均读到 63。服务端随机规则仍需另立证据。[NOTI 0x0023](NOTI-0x0023.md#a21-通关结算深渊关注度) 的结算尾部也写入该标量。
+
 指令取自 `ClientEvidence/binaries/DNF.unpacked-b1-debug-ca7eca4e.exe`，SHA-256 `CA7ECA4E7A3701B7FC8E259115AEB28502778A33DF73EED3D501DDEEAE388D14`，ImageBase `0x00400000`。文案取自开发版与上游参照的 `dstr.dat` FILE/102，两份取样一致。用 [SC01 解码](../../patterns/data/probes/cmd-reason-messages-20260818.md#dstrdat-是个纯资源-dll解密只有三行)复查字符串 `25038 / 31375`。
 
 **CurrentImplementation。** 基线没有 `NOTI 0x00CF` encoder，选图通知的对应初始量写 0。**WireCaptured / ClientVerified** 待取证。实际推送时机、收件人、退队重组恢复和随机触发前后顺序仍待双向采样。见 [#140 取证步骤](../../../Document/tasks/a21-issue-140/evidence-and-acceptance.md#实机取证顺序)。
