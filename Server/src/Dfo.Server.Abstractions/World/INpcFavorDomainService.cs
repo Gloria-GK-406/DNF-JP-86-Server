@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -18,4 +19,5 @@ public sealed record NpcGiftResult(NpcGiftRefusal Refusal, int Points = 0, ushor
 public interface INpcFavorDomainService
 {
     ValueTask<NpcGiftResult> GiveAsync(SelectedSessionIdentity session, int npcId, BusinessSlot source, CancellationToken ct);
+    ValueTask<IReadOnlyList<NpcFavorSnapshotEntry>> GetSnapshotAsync(CharacterId character, DateTimeOffset at, CancellationToken ct);
 }

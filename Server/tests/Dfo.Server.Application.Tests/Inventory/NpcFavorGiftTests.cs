@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.World;
 using Dfo.Server.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,25 @@ public sealed class NpcFavorGiftTests
         Assert.Equal(200, Points(f, 1));
         Assert.Equal(100, Points(f, 2));
         Assert.Equal(50, f.SharedCount(ClearCube));
+    }
+
+    [Fact]
+    public async Task Snapshot_restores_selected_character_and_rolls_over_daily_usage_without_writing()
+    {
+        using var f = Fixture();
+        await f.SeedShared(ClearCube, 100);
+        await Send(f);
+
+        var favor = f.Services.GetRequiredService<INpcFavorDomainService>();
+        Assert.Equal(new NpcFavorSnapshotEntry(Npc, 100, 1),
+            Assert.Single(await favor.GetSnapshotAsync(new(1), f.Clock.GetUtcNow(), default)));
+        Assert.Empty(await favor.GetSnapshotAsync(new(2), f.Clock.GetUtcNow(), default));
+
+        f.Clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(new NpcFavorSnapshotEntry(Npc, 100, 0),
+            Assert.Single(await favor.GetSnapshotAsync(new(1), f.Clock.GetUtcNow(), default)));
+        Assert.Equal(1, Used(f));
+        Assert.Equal(0, f.SharedCount(ClearCube));
     }
 
     [Fact]

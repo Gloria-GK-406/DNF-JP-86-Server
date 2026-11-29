@@ -11,6 +11,8 @@ internal sealed record NpcGiftRule(int ItemCount, byte DailyLimit, int MaximumPo
 
 internal sealed class NpcFavorRuleService(INpcFavorDefinitionSource content, ITownDefinitionSource towns)
 {
+    public int PointCap(int npcId) => content.Gifts()?.PointCaps.GetValueOrDefault(npcId) ?? 0;
+
     public async ValueTask<NpcGiftRule?> FindGiftAsync(TownAreaKey area, int npcId, int level, int itemId, CancellationToken ct)
     {
         var gifts = content.Gifts();

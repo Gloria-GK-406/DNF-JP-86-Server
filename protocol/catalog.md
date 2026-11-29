@@ -6,9 +6,9 @@
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
-## 2026-11-29 NPC 晶体赠礼（#420，赛丽亚赠礼已实机验证）
+## 2026-11-29 NPC 晶体赠礼（#420，赠礼已实机验证，待重登验收）
 
-[CMD 0x032A](game/client-to-server/0x032A.md) 已接入赠礼请求与回执。当前实现按 PVF 受理晶体赠礼，同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段专属台词与表情。[NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 已追到内外层计数，推送时机与重登的客户端展示待实机取证。 [测试步骤](../Document/tasks/a21-issue-420/user-test.md)
+[CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复保存的好感数据，打线已通过，正式重登展示待用户验收。 [测试步骤](../Document/tasks/a21-issue-420/user-test.md)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 

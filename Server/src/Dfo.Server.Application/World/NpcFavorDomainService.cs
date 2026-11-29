@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -35,7 +36,7 @@ internal sealed class NpcFavorDomainService(ISelectedSessionDomainService sessio
         var period = dailyReset.PeriodStart(now).UtcTicks;
         var previous = await states.ReadAsync(session.CharacterId, npcId, ct).ConfigureAwait(false);
         var points = previous?.Points ?? 0;
-        var used = previous?.PeriodStartUtcTicks == period ? previous.GiftsUsed : (byte)0;
+        var used = GiftsUsedInPeriod(previous, period);
         if (used >= rule.DailyLimit) return new(NpcGiftRefusal.DailyLimit);
         if (points >= rule.MaximumPoints) return new(NpcGiftRefusal.PointCap);
 
@@ -47,4 +48,22 @@ internal sealed class NpcFavorDomainService(ISelectedSessionDomainService sessio
         await states.SaveAsync(session.CharacterId, npcId, next, ct).ConfigureAwait(false);
         return new(NpcGiftRefusal.None, next.Points, increase, next.GiftsUsed, debit.Debits.Single().Remaining);
     }
+
+    public async ValueTask<IReadOnlyList<NpcFavorSnapshotEntry>> GetSnapshotAsync(
+        CharacterId character, DateTimeOffset at, CancellationToken ct)
+    {
+        var period = dailyReset.PeriodStart(at).UtcTicks;
+        var records = await states.ReadAllAsync(character, ct).ConfigureAwait(false);
+        var snapshot = new List<NpcFavorSnapshotEntry>(records.Count);
+        foreach (var record in records)
+        {
+            var cap = rules.PointCap(record.NpcId);
+            if (cap > 0)
+                snapshot.Add(new(record.NpcId, Math.Min(record.State.Points, cap), GiftsUsedInPeriod(record.State, period)));
+        }
+        return snapshot;
+    }
+
+    private static byte GiftsUsedInPeriod(CharacterNpcFavorState? state, long period) =>
+        state?.PeriodStartUtcTicks == period ? state.GiftsUsed : (byte)0;
 }

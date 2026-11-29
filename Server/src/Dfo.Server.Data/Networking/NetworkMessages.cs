@@ -593,6 +593,7 @@ public enum ServerMessageType
     GameGuildBoardOpened = 0x0001_0154,
     GameGuildBoardWritten = 0x0001_0155,
     GameNpcFavorGift = 0x0001_032A,
+    GameNpcFavorPointInfo = 0x0000_02E7,
     GameUseGuardianGem = 0x0001_033A,
     GameCompoundGuardianGem = 0x0001_0340,
     GameCompoundGuildMedal = 0x0001_0358,

@@ -250,6 +250,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddSellItemSlice();
         services.AddRepairItemSlice();
         services.AddNpcFavorGiftSlice();
+        services.AddNpcFavorPointInfoSlice();
         services.AddDisjointItemSlice();
         services.AddExpertJobGiveUpSlice();
         services.AddExpertJobProductionSlice();
