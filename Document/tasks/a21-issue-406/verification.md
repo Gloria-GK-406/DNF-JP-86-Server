@@ -1,13 +1,13 @@
 ---
 kind: rks-verification
-decision: manual_required
+decision: pass
 ---
 
 # #406 交付验证
 
 服务端候选已在任务工作区验证，经正常登记的 decoder、handler、命令总线、SQLite 工作单元与出站编码器。
 测试读取开发 PVF `content:0.3.3-dev.1` 并使用隔离数据库。第一册换职和旁观端特效有首版实机结果，
-修正版两册扣书和金币入口已实机对账，用户确认金币不足时正常拒绝。重登后报价待补证。
+修正版两册扣书和金币入口已实机对账，用户确认金币不足时正常拒绝，以及重登后职业、余额和报价均保持。
 
 | 检查 | 结果 |
 | --- | --- |
@@ -17,7 +17,7 @@ decision: manual_required
 | 修正版隔离 Host Release 构建 | 0 警告、0 错误。隔离 Host 的 gate、Channel 和 Game 端口通过就绪检查，沿用原隔离数据库和 PVF。 |
 | `dotnet test Server/tests/Dfo.Server.Protocol.Tests --no-build` | 2,635 通过，1 失败。新协议和陈旧帧结构守护单独运行 14 项，全通过。新增进场投影用例覆盖通知位置及五字节编码。 |
 | `dotnet test Server/tests/Dfo.Server.Persistence.Tests --no-build --filter FullyQualifiedName~CharacterExperienceStoragePolicyTests` | 1 通过。验证已有等级在移除 XP 后仍保留最高记录，并覆盖插入、等级重投影和重新安装规则。 |
-| `dotnet test Tool/DbMigrate.Tests --no-build` | 75 通过。v50 升到 v51 时保持职业、现等级、经验，初始次数为 0，最高等级从已有角色行初始化。 |
+| `dotnet test Tool/DbMigrate.Tests --no-build` | 首版候选 75 通过。v50 升到候选库 v51 时保持职业、现等级、经验，初始次数为 0，最高等级从已有角色行初始化。主干集成结构见下节。 |
 
 第一次对新增入口的注册测试在基线因两个 decoder 未登记而失败。当前分支已通过该测试。
 在首版 `ba51e7216` 上，仅更新后的 `CareerChangeIntegrationTests` 复现 5 项失败。
@@ -27,6 +27,16 @@ decision: manual_required
 `SelectCharacterAcceptedTranscriptTests.AcceptedEntryTranscript_StaticBytesExceptReferenceOnlyTitleExtensionMatchAcceptedBaseline`。
 从 `86259f8a9` 导出的源代码独立编译并单独运行该用例，复现相同的第 32 帧哈希差异
 （期望 `5FC962E0…`，实际 `390445D4…`），归于基线。保留该测试的原有断言。
+
+## 主干集成复验
+
+变基至 `d949b066c` 后，保留主干 v51 的 NPC 好感迁移，将改转职迁移顺延为 v51 → v52。
+选角的改转职通知仍紧随本地角色状态与公会身份，NPC 好感通知仍紧随城镇准备。
+
+- 解决方案构建通过，0 警告、0 错误。应用集成与架构回归 171 项通过，包含改转职、首次转职与觉醒、商店、好感与技能指令。
+- DbMigrate 76 项及最高等级持久化 1 项通过。v51 → v52 保留好感点数、次数、周期与原职业、等级、经验。
+- 协议单元及好感进场回归 1,014 项通过，包含两类进场通知同时存在的顺序检查。
+- 带开发 PVF 的协议全量 2,648 项通过。独立导出并编译 `d949b066c`，同一进场快照用例复现完全相同的第 32 帧哈希差异。该用例未标为 Unit，在 PR 单元门范围外。
 
 ## 实机边界
 
@@ -47,4 +57,5 @@ decision: manual_required
 实扣 100113 金币，第三次没有产生费用或继续计数。日志诊断指针同上，第 8696、8750–8754、8808 行。
 当时余额低于第三档 133484，用户确认客户端的金币不足拒绝表现正常。
 
-后续按[编号流程](user-test.md)补验重登后报价、余额和 `0x0466`。完整原始双向帧和两册之外的书券仍待取证。
+15:03:36 重登，服务器发出 `0x0466`（20 字节，日志第 9182 行）。用户确认职业保持，
+钱包仍是 100000 金币，下一档仍为 133484。未再次结算。完整原始双向帧和两册之外的书券仍待取证。

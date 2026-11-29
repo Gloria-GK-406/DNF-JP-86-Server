@@ -3,6 +3,8 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.CareerChange;
+using Dfo.Server.Protocol.Game.GuildMemberInfo;
+using Dfo.Server.Protocol.Game.NpcFavor;
 using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Tests.Game.SelectCharacter;
@@ -61,11 +63,22 @@ public sealed class CareerChangeCodecTests
     {
         var result = SelectCharacterPayloadTestData.CreateComplete();
         var history = new Dfo.Server.Data.Characters.CharacterCareerChangeState(3, 50);
-        result = result with { Character = result.Character with { CareerChange = history } };
+        result = result with
+        {
+            Character = result.Character with { CareerChange = history },
+            NpcFavor = [new(2, 200, 3)],
+        };
 
         var frames = new SelectedCharacterStateMessageFactoryService().CreateValidated(result, FriendListRefresh.None);
         var projection = Assert.Single(frames.OfType<CharacterManageInfoMessage>());
         Assert.Equal(history, projection.State);
-        Assert.Contains(frames.TakeWhile(frame => !ReferenceEquals(frame, projection)), frame => frame is CurrentUserStateMessage);
+        Assert.Collection(frames.Take(4),
+            frame => Assert.IsType<CharacterEntryAcceptedMessage>(frame),
+            frame => Assert.IsType<CurrentUserStateMessage>(frame),
+            frame => Assert.IsType<GuildMemberInfoMessage>(frame),
+            frame => Assert.Same(projection, frame));
+        var ready = Assert.Single(frames.OfType<TownReadyStateMessage>());
+        var favor = Assert.Single(frames.OfType<NpcFavorPointInfo>());
+        Assert.Same(favor, frames.SkipWhile(frame => !ReferenceEquals(frame, ready)).Skip(1).First());
     }
 }
