@@ -2,7 +2,7 @@
 
 ## 2026-11-28 角色更名卡与选角改名（#405，待 A21 实机验证）
 
-**ClientStatic / CurrentImplementation。** [CMD 0x01FE](game/client-to-server/0x01FE.md) 关联角色更名卡确认回调，本仓登记卡片来源；[NOTI 0x0002](game/server-to-client/NOTI-0x0002.md#2026-11-28-选角更名标志) 提供名单入口；[CMD 0x0087](game/client-to-server/0x0087.md) 同事务写新名和扣一张卡。原生自动回选触发方、商城卡购买后流程、取消和双端显示待采样。 [人测步骤](../Document/tasks/a21-issue-405/user-test.md)
+**ClientStatic / CurrentImplementation。** [CMD 0x01FE](game/client-to-server/0x01FE.md) 关联角色更名卡确认回调并登记卡片来源。[NOTI 0x0002](game/server-to-client/NOTI-0x0002.md#2026-11-28-选角更名标志) 为有效更名卡写 `01 01`。[CMD 0x0087](game/client-to-server/0x0087.md) 同事务写新名和扣一张卡。2026-11-29 实机确认普通卡经手动回选可改名扣卡，并复现旧版 `01 00` 的运营强制更名界面。修正后的卡片界面、普通卡自动回选和商城购买流程待复验。 [人测步骤](../Document/tasks/a21-issue-405/user-test.md)
 
 ## A21 Game 未接协议审计
 

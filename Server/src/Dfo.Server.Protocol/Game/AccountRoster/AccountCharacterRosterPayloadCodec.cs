@@ -46,8 +46,10 @@ internal static class AccountCharacterRosterPayloadCodec
         {
             WriteUInt16(body, character.SlotIndex);
             WriteBytesWithLength(body, character.Name);
-            body.Add(character.RenameSource != CharacterRenameSource.None ? (byte)1 : (byte)0);
-            body.Add(character.RenameSource == CharacterRenameSource.MallCard ? (byte)1 : (byte)0);
+            byte hasRenameCard = character.RenameSource is CharacterRenameSource.ActivatedCard or CharacterRenameSource.MallCard
+                ? (byte)1 : (byte)0;
+            body.Add(hasRenameCard);
+            body.Add(hasRenameCard); // The second flag selects the card-specific A21 dialog.
             body.Add(character.Job);
             body.Add(character.GrowType);
             body.Add(character.Level);

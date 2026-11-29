@@ -62,14 +62,14 @@ public sealed class CharacterRenameWireTests
         }
         Assert.Equal(3, Scalar<long>(host, CardSql("count", id)));
 
-        AssertFlags(await ReturnAsync(player, ct), "NameBefore", 1, 0);
+        AssertFlags(await ReturnAsync(player, ct), "NameBefore", 1, 1);
         // A21 can close the rename dialog locally. Selecting the actor and returning again
         // exercises the same state transition without a rename submission.
         await player.SelectCharacterAsync(ct);
         Assert.Equal(3, Scalar<long>(host, CardSql("count", id)));
         await player.SendAsync(ActivateCard, BitConverter.GetBytes(checked((ushort)slot)), ct);
         Assert.Equal([1], (await player.ReadUntilAsync(frame => frame.Is(1, ActivateCard), ct)).Body.ToArray());
-        AssertFlags(await ReturnAsync(player, ct), "NameBefore", 1, 0);
+        AssertFlags(await ReturnAsync(player, ct), "NameBefore", 1, 1);
         Assert.Equal([0, 0x18], await SubmitAsync(player, "NameBefore", "TakenName", ct));
         Assert.Equal([0, 1], await SubmitAsync(player, "NameBefore", "OverlyLongName", ct));
         Assert.Equal([0, 1], await SubmitAsync(player, "NameBefore", "", ct));
