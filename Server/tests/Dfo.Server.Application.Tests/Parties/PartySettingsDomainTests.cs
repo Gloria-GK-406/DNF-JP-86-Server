@@ -438,6 +438,9 @@ public sealed class PartySettingsDomainTests
 
         public byte MaximumCapacity => inner.MaximumCapacity;
         public PartySettings DefaultSettings { get; set; } = defaultSettings;
+        public decimal InitialHellInterest => inner.InitialHellInterest;
+
+        public decimal AccumulateHellInterest(decimal current, decimal gain) => inner.AccumulateHellInterest(current, gain);
 
         public PartySettings Normalize(PartySettings settings) => inner.Normalize(settings);
 

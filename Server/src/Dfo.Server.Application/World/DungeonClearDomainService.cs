@@ -78,20 +78,19 @@ public sealed class DungeonClearDomainService(
 
     private async ValueTask<decimal?> ReadHellInterestGainAsync(DungeonRunState run, CancellationToken ct)
     {
-        if (run.ClearedAt is not null || run.Layout.Mode.Kind != DungeonRunKind.Ordinary
-            || run.Layout.IsPractice || !run.Layout.ConsumesFatigue || run.Layout.BasisLevel < 70
-            || !RandomHellRules.Supports(run.Layout.DungeonId, run.Participants.Count)
-            || !Enum.IsDefined(run.Difficulty) || interest.Read(run.PartyKey) is null)
+        if (run.ClearedAt is not null
+            || !settlementRules.CanEarnHellInterest(run.Layout, run.Difficulty, run.Participants.Count)
+            || interest.Read(run.PartyKey) is null)
             return null;
 
-        var highestLevel = 0;
+        var levels = new List<byte>(run.Participants.Count);
         foreach (var participant in run.Participants)
         {
             var progress = await characters.Get(participant.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
             if (progress is null)
                 return null;
-            highestLevel = Math.Max(highestLevel, progress.Level);
+            levels.Add(progress.Level);
         }
-        return RandomHellRules.ClearGain(run.Layout.BasisLevel, highestLevel, run.Difficulty, run.Participants.Count);
+        return settlementRules.HellInterestGain(run.Layout.BasisLevel, run.Difficulty, levels);
     }
 }

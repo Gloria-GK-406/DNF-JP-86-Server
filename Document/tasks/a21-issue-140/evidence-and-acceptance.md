@@ -29,8 +29,8 @@
 
 ## 当前实现与参照
 
-- **CurrentImplementation。** `CMD 0010` 先走活动、塔、镜像和循环等现有分流。模式 1 使用原有主动深渊。模式 0 对候选图和真实队伍判定概率，命中时执行普通准入并使用现有深渊房构建。本服使用 PVF 的 `BasisLevel`，原服精确属性仍是 Unknown。[路由](../../../Server/src/Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs) · [判定规则](../../../Server/src/Dfo.Server.Application/World/RandomHellRules.cs) · [领域入口](../../../Server/src/Dfo.Server.Application/World/HellDungeonEntryDomainService.cs)
-- **CurrentImplementation。** `PartyService` 持有队伍关注度。真实 `PartyKey` 跨队长交接保持。通关服务在共享结算首次打开时累计，随机深渊成功提交时重置到 1。协议层从同一队伍值投影选图、通关变化与结算。[队伍关注度](../../../Server/src/Dfo.Server.Application/Parties/PartyService.HellInterest.cs) · [通关事实](../../../Server/src/Dfo.Server.Application/World/DungeonClearDomainService.cs)
+- **CurrentImplementation。** `CMD 0010` 先走活动、塔、镜像和循环等现有分流。模式 1 使用原有主动深渊。模式 0 由深渊入场规则服务判定候选图、人数、地下城基础等级及随机命中，命中后由领域服务执行普通准入并构建既有深渊房。本服使用 PVF 的 `BasisLevel`，原服精确属性仍是 Unknown。[路由](../../../Server/src/Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs) · [入场规则](../../../Server/src/Dfo.Server.Application/World/HellDungeonEntryRuleService.cs) · [领域入口](../../../Server/src/Dfo.Server.Application/World/HellDungeonEntryDomainService.cs)
+- **CurrentImplementation。** `PartyService` 持有队伍关注度。真实 `PartyKey` 跨队长交接保持。首次打开共享结算时，通关服务将队员等级和本局事实传给结算规则服务计算增量，队伍规则服务提供初始值及累计上限。随机深渊成功提交时重置到 1。协议层从同一队伍值投影选图、通关变化与结算。[队伍关注度](../../../Server/src/Dfo.Server.Application/Parties/PartyService.HellInterest.cs) · [结算规则](../../../Server/src/Dfo.Server.Application/World/DungeonSettlementRuleService.cs)
 - **70Reference。** `Research/1995chen-dnf` 的 `504b4a3721dea6eb151d3fd536549ba3edbcdeeb` 下，70 ELF 路径显示最终随机入场人数为至少两人，还检查角色与地下城等级差、队伍等级差。通关更新 Party 标量，主动和随机入场会消耗，`0xCF` 投递该标量的比例。这套门槛、消耗及比例是 70 的取证结果，A21 对应项仍须确认。[70 指令记录](../../abyss-research-20261007/70-reference.md)
 - **上游与第三方参照。** [#140](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/140) 记录 ServerS4A21 历史锚点 `c20dba5fa52c2faf4b5087a3b477676be8434e8f`。本轮只读核对 HEAD `1870c85860375f7232a022b6b1b98e78cf840e4f` 的 `DungeonEntryHandler.cs:2690`，仍从主动请求 flag 写 `run.HellMode` 并要求非教程和深渊图。第三方 `Research/third-party-s4a21-v3.3/decompiled/DfoServer/DfoServer.Network.Handlers.Dungeon/DungeonEntryHandler.cs:1717` 也由主动 flag 写入。两者源码检索的 `HELLPARTY_VALUE` 命中为协议枚举，相关入场、结算路径未发现随机判定与通关累计。可用这些环境复现主动路径；需要另外确认具备随机深渊的 A21 参照环境。[既有上游对照](../../abyss-research-20261007/upstream.md)
 
@@ -64,7 +64,7 @@
 
 ## 正式路径回归
 
-- 使用 .NET `10.0.302` 与 dev PVF，运行 `Server/86JP.Server.slnx` 的 `Category=Unit`，并补跑深渊入场、通关开结算、通关条件、结算处理器和结算投影测试。共通过 2,366 项。
-- 入场测试覆盖不足阈值、地下城基础等级 69、深渊布局构建失败、普通材料不足、入场事务回滚和 100 点提交重置，并保留主动深渊回归。
+- 使用 .NET `10.0.302` 与 dev PVF，运行 `Server/86JP.Server.slnx` 的 `Category=Unit`，并补跑深渊入场、通关开结算、通关条件、结算处理器和结算投影测试。共通过 2,368 项。
+- 入场测试覆盖不足阈值、关注度 63 时抽值 63 命中与 64 未命中、地下城基础等级 69、深渊布局构建失败、普通材料不足、入场事务回滚、100 点提交重置和主动深渊。
 - 通关测试覆盖两端共享值、重复通关通知保护、等级差、练习模式与地图边界。包测试固定 `001B` 首字段、`00CF` 的帧类型与 4 字节正文，以及 `0023` 固定尾部首字段。
 - 客户端实机使用隔离原型；正式实现按同一规则接入既有领域和协议边界。原生服务端累计、概率及长期样本仍未验证。

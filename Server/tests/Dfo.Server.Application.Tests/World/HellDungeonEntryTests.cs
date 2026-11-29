@@ -103,7 +103,7 @@ public sealed class HellDungeonEntryTests
     [InlineData(3, 0, DungeonEntryKind.Normal)]
     [InlineData(4, 0, DungeonEntryKind.Normal)]
     public void Non_random_dungeon_only_routes_explicit_hell_mode(byte mode, byte practice, DungeonEntryKind expected) =>
-        Assert.Equal(expected, new DungeonEntryDecisionDomainService().ResolveEntryKind(
+        Assert.Equal(expected, new DungeonEntryDecisionDomainService(RuleService(new Content())).ResolveEntryKind(
             new(150, DungeonEntryFacts.None, mode, practice, Party)));
 
     [Theory]
@@ -114,7 +114,7 @@ public sealed class HellDungeonEntryTests
     [Trait("Category", "Unit")]
     public void Supported_dungeon_only_considers_random_hell_for_ordinary_party_entry(
         byte mode, byte practice, int members, DungeonEntryKind expected) =>
-        Assert.Equal(expected, new DungeonEntryDecisionDomainService().ResolveEntryKind(
+        Assert.Equal(expected, new DungeonEntryDecisionDomainService(RuleService(new Content())).ResolveEntryKind(
             new(73, DungeonEntryFacts.None, mode, practice, Party.Take(members).ToArray())));
 
     [Theory]
@@ -124,7 +124,21 @@ public sealed class HellDungeonEntryTests
     [InlineData(100, 100)]
     [Trait("Category", "Unit")]
     public void Random_hell_uses_the_whole_interest_value_only_after_threshold(double interest, int chance) =>
-        Assert.Equal(chance, RandomHellRules.ChancePercent((decimal)interest));
+        Assert.Equal(chance, RuleService(new Content()).RandomEntryChance((decimal)interest));
+
+    [Theory]
+    [InlineData(63, true)]
+    [InlineData(64, false)]
+    [Trait("Category", "Unit")]
+    public async Task The_rule_service_rolls_from_the_seed_at_the_percentage_boundary(int draw, bool hits)
+    {
+        var seed = Enumerable.Range(0, 1000).First(value => new Random(value).Next(1, 101) == draw);
+        var ruleService = RuleService(new Content());
+        var hit = await ruleService.RollRandomEntryAsync(73, new(73, "test", 70, true, [], 76),
+            ruleService.RandomEntryChance(63m), seed, default);
+
+        Assert.Equal(hits, hit is not null);
+    }
 
     [Theory]
     [InlineData(62, 76, false, false, DungeonRunKind.Ordinary)]
@@ -587,6 +601,12 @@ public sealed class HellDungeonEntryTests
     }
     private sealed class FaultingHellRules(IHellDungeonEntryRuleService inner, string? boundary) : IHellDungeonEntryRuleService
     {
+        public bool CanConsiderRandomEntry(int dungeonId, byte requestMode, byte practiceMode, int participantCount) =>
+            inner.CanConsiderRandomEntry(dungeonId, requestMode, practiceMode, participantCount);
+        public int RandomEntryChance(decimal interest) => inner.RandomEntryChance(interest);
+        public ValueTask<HellDungeonDefinition?> RollRandomEntryAsync(int dungeonId, DungeonDefinition? definition,
+            int chance, int seed, CancellationToken cancellationToken) =>
+            inner.RollRandomEntryAsync(dungeonId, definition, chance, seed, cancellationToken);
         public ValueTask<HellDungeonDefinition?> GetRulesAsync(int id, CancellationToken token) =>
             boundary == "rules" ? throw new InvalidDataException("invalid hell rules") : inner.GetRulesAsync(id, token);
         public ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout, int seed, CancellationToken token) =>

@@ -600,6 +600,12 @@ public sealed class GetItemHandlerTests
 
     private sealed class CompleteSettlement : IDungeonSettlementRuleService
     {
+        public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
+            throw new NotSupportedException();
+
+        public decimal HellInterestGain(byte basisLevel, DungeonDifficulty difficulty, IReadOnlyList<byte> participantLevels) =>
+            throw new NotSupportedException();
+
         public bool AreClearConditionsMet(IReadOnlyList<Dfo.Server.Abstractions.Content.DungeonClearCondition> conditions,
             DungeonClearConditionFacts facts) =>
             new Dfo.Server.Application.World.DungeonSettlementRuleService().AreClearConditionsMet(conditions, facts);

@@ -6,9 +6,6 @@ namespace Dfo.Server.Application.Parties;
 
 public sealed partial class PartyService
 {
-    private const decimal InitialHellInterest = 1m;
-    private const decimal MaximumHellInterest = 100m;
-
     decimal? IPartyHellInterestDomainService.Read(PartyKey key)
     {
         lock (sync)
@@ -23,7 +20,7 @@ public sealed partial class PartyService
         {
             if (FindOrdinaryParty(key) is not { } party)
                 return null;
-            party.HellInterest = Math.Min(MaximumHellInterest, party.HellInterest + amount);
+            party.HellInterest = modeRules.AccumulateHellInterest(party.HellInterest, amount);
             return party.HellInterest;
         }
     }
@@ -34,7 +31,7 @@ public sealed partial class PartyService
         lock (sync)
         {
             if (FindOrdinaryParty(key) is { } party)
-                party.HellInterest = InitialHellInterest;
+                party.HellInterest = modeRules.InitialHellInterest;
         }
     }
 

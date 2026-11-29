@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
@@ -17,6 +18,14 @@ internal sealed class DungeonSettlementRuleService
     public bool AreClearConditionsMet(IReadOnlyList<Dfo.Server.Abstractions.Content.DungeonClearCondition> conditions,
         DungeonClearConditionFacts facts) =>
         DungeonClearConditionRules.AreMet(conditions, facts);
+
+    public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
+        layout.Mode.Kind == DungeonRunKind.Ordinary && !layout.IsPractice && layout.ConsumesFatigue
+        && layout.BasisLevel >= RandomHellRules.MinimumDungeonLevel
+        && RandomHellRules.Supports(layout.DungeonId, participantCount) && Enum.IsDefined(difficulty);
+
+    public decimal HellInterestGain(byte basisLevel, DungeonDifficulty difficulty, IReadOnlyList<byte> participantLevels) =>
+        RandomHellRules.ClearGain(basisLevel, participantLevels.Max(), difficulty, participantLevels.Count);
 
     public ValueTask<DungeonSettlementRules> ForAsync(
         AccountId accountId,

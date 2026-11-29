@@ -13,11 +13,12 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
 {
     public async ValueTask<DungeonEntryAttempt> EnterRandomAsync(DungeonEntryContext context, CancellationToken ct)
     {
-        if (!RandomHellRules.CanConsider(context))
+        if (!hellRules.CanConsiderRandomEntry(context.DungeonId, context.RequestMode, context.PracticeMode,
+                context.Participants.Count))
             return await ordinaryEntry.EnterAsync(context, ct).ConfigureAwait(false);
 
         var key = parties.KeyOf(context.Participants[0].CharacterId);
-        var chance = RandomHellRules.ChancePercent(interest.Read(key) ?? 0m);
+        var chance = hellRules.RandomEntryChance(interest.Read(key) ?? 0m);
         if (chance == 0
             || parties.FindByKey(key) is not { } roster || roster.Members.Length != context.Participants.Count
             || context.Participants.Any(member => !roster.Members.Any(current => current.CharacterId == member.CharacterId)))
@@ -39,13 +40,10 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
     {
         try
         {
-            if (await structures.GetDefinitionAsync(context.DungeonId, ct).ConfigureAwait(false)
-                    is not { BasisLevel: >= 70, ConsumesFatigue: true }
-                || await hellRules.GetRulesAsync(context.DungeonId, ct).ConfigureAwait(false) is not { Enabled: true } rules
-                || Random.Shared.Next(1, 101) > chance)
-                return null;
-
-            return await PrepareHellLayoutAsync(context, rules, ct).ConfigureAwait(false);
+            var definition = await structures.GetDefinitionAsync(context.DungeonId, ct).ConfigureAwait(false);
+            var rules = await hellRules.RollRandomEntryAsync(context.DungeonId, definition, chance,
+                Random.Shared.Next(), ct).ConfigureAwait(false);
+            return rules is null ? null : await PrepareHellLayoutAsync(context, rules, ct).ConfigureAwait(false);
         }
         catch (InvalidDataException)
         {
