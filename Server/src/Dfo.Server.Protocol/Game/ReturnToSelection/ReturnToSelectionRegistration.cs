@@ -15,6 +15,7 @@ internal static class ReturnToSelectionRegistration
     {
         services.AddGameCmdMessageDecoder<ReturnToSelectionMessageDecoder>(ClientMessageType.GameReturnToSelection);
         services.AddGameCmdMessageEncoder<ReturnToSelectionResponse, ReturnToSelectionResponseEncoder>();
+        services.AddScoped<ReturnToSelectionFlow>();
         services.AddProtocolCommandHandler<GameReturnToSelectionCommand, bool, GameReturnToSelectionCommandHandler>(
             CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle,
             new ProtocolCommandMessageBinding(ClientMessageType.GameReturnToSelection, typeof(ReturnToSelectionRequest)));

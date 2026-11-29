@@ -58,7 +58,16 @@ public sealed record GameReturnToSelectionCommand(NetworkDispatchContext Dispatc
     public IClientNetworkMessage Message => Input;
     public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
 }
-internal sealed partial class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomainService users,
+internal sealed class GameReturnToSelectionCommandHandler(ReturnToSelectionFlow flow) : ICommandHandler<GameReturnToSelectionCommand, bool>
+{
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameReturnToSelectionCommand command, CancellationToken ct)
+    {
+        await flow.ReturnAsync(execution, command.Dispatch, expected: null, ct).ConfigureAwait(false);
+        return true;
+    }
+}
+
+internal sealed class ReturnToSelectionFlow(IOnlineUserQueryDomainService users,
     ISelectedSessionDomainService sessions, ICharacterRosterDomainService rosterCharacters,
     IAccountHonorDomainService honor,
     ICommandWorkUnits units, ICommandSelectedSessionCleanup cleanup, IGameCommandOutbox outbox,
@@ -67,14 +76,11 @@ internal sealed partial class GameReturnToSelectionCommandHandler(IOnlineUserQue
     IOutboundOrdering ordering,
     IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch,
     Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService luckyCharacters,
-    Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection raidSquads) : ICommandHandler<GameReturnToSelectionCommand, bool>
+    Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection raidSquads)
 {
-
-
-
-    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameReturnToSelectionCommand command, CancellationToken ct)
+    public async ValueTask ReturnAsync(CommandExecutionContext execution, NetworkDispatchContext context,
+        SelectedSessionIdentity? expected, CancellationToken ct)
     {
-        var context = command.Dispatch;
         var connectionId = context.Connection.ConnectionId;
         if (!users.TryGetByConnection(connectionId, out var online) || online?.AccountId is not { } accountId)
             throw new InvalidOperationException("Return-to-selection requires an authenticated connection.");
@@ -82,6 +88,8 @@ internal sealed partial class GameReturnToSelectionCommandHandler(IOnlineUserQue
         try
         {
             var prepared = await PrepareAsync(execution, accountId, connectionId, online.Generation, ct).ConfigureAwait(false);
+            if (expected is not null && prepared.Session != expected)
+                throw new InvalidOperationException("The character that activated the rename card is no longer selected.");
             var completed = await CompleteAsync(execution, prepared, ct).ConfigureAwait(false);
             if (completed is { } plan) await DeliverCleanupAsync(plan, ct).ConfigureAwait(false);
             if (prepared.ResetKnightDeck)
@@ -108,7 +116,6 @@ internal sealed partial class GameReturnToSelectionCommandHandler(IOnlineUserQue
             await closures.RequestCloseAsync(context.Connection, CancellationToken.None).ConfigureAwait(false);
             failure.Throw();
         }
-        return true;
     }
     private ValueTask<PreparedReturnToSelection> PrepareAsync(CommandExecutionContext execution,
         Dfo.Server.Data.Accounts.AccountId accountId, NetworkConnectionId connectionId, long generation, CancellationToken ct) =>

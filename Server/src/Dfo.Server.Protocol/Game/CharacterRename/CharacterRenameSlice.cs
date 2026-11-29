@@ -7,6 +7,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.ReturnToSelection;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.CharacterRename;
@@ -119,7 +120,8 @@ public sealed class RenameCharacterHandler(ICommandBus commands)
 }
 
 internal sealed class GameActivateCharacterRenameCardCommandHandler(ISelectedSessionDomainService sessions,
-    ICharacterRenameDomainService rename, ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock)
+    ICharacterRenameDomainService rename, ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock,
+    ReturnToSelectionFlow returnToSelection)
     : ICommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus>
 {
     public async ValueTask<CharacterRenameCardStatus> HandleAsync(
@@ -146,6 +148,7 @@ internal sealed class GameActivateCharacterRenameCardCommandHandler(ISelectedSes
                 ? GameInventoryDelivery.Notification(new(gameSlot.Space, [new(null, gameSlot.Index, remaining.ToCore())], at))
                 : GameInventoryDelivery.ClearedSlotNotification(gameSlot.Space, gameSlot.Index, at);
             await outbox.RegisterNotiAsync(connection, inventory, ct).ConfigureAwait(false);
+            await returnToSelection.ReturnAsync(context, command.Dispatch, session, ct).ConfigureAwait(false);
         }
         return activation.Status;
     }
@@ -181,6 +184,7 @@ internal static class CharacterRenameRegistration
         services.AddGameCmdMessageDecoder<ActivateCharacterRenameCardDecoder>(ClientMessageType.GameActivateCharacterRenameCard);
         services.AddGameCmdMessageEncoder<ActivateCharacterRenameCardResponse, ActivateCharacterRenameCardEncoder>();
         services.AddProtocolCommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus, GameActivateCharacterRenameCardCommandHandler>(
+            CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle,
             new ProtocolCommandMessageBinding(ClientMessageType.GameActivateCharacterRenameCard, typeof(ActivateCharacterRenameCardRequest)));
         services.RegisterProtocolMessageHandler<ActivateCharacterRenameCardHandler, ActivateCharacterRenameCardRequest, GameActivateCharacterRenameCardCommand>(
             ClientMessageType.GameActivateCharacterRenameCard);

@@ -67,7 +67,8 @@ public sealed class CommandHandlerRegistry
             if (!Enum.IsDefined(item.SelectedSessionCleanup)
                 || item.SelectedSessionCleanup != CommandSelectedSessionCleanupCapability.None
                     && (item.Route != CommandRouteKind.Protocol || item.ProtocolMessages is not { Count: 1 }
-                        || item.ProtocolMessages.Any(x => x.MessageType is not (ClientMessageType.GameSelectCharacter or ClientMessageType.GameReturnToSelection)
+                        || item.ProtocolMessages.Any(x => x.MessageType is not (ClientMessageType.GameSelectCharacter
+                                or ClientMessageType.GameReturnToSelection or ClientMessageType.GameActivateCharacterRenameCard)
                             || typeof(IEffectSettlementRequest).IsAssignableFrom(x.MessageClrType))))
                 throw new InvalidOperationException("Selected-session cleanup requires its named non-effect lifecycle protocol binding.");
             if (!Enum.IsDefined(item.SelfSettlement)) throw new InvalidOperationException("Unknown self-settlement capability.");

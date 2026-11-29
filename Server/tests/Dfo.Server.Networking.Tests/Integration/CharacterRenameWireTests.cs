@@ -62,10 +62,14 @@ public sealed class CharacterRenameWireTests
         }
         Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
         await AssertCardDeltaAsync(player, slot, Card, 2, ct);
+        using (var returnTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            returnTimeout.CancelAfter(TimeSpan.FromSeconds(4));
+            AssertFlags(await ReadReturnedRosterAsync(player, returnTimeout.Token), "NameBefore", 1, 1);
+        }
         await player.SendAsync(ActivateCard, BitConverter.GetBytes(checked((ushort)slot)), ct);
         Assert.Equal([0, 1], (await player.ReadUntilAsync(frame => frame.Is(1, ActivateCard), ct)).Body.ToArray());
         Assert.Equal(2, Scalar<long>(host, CardSql("count", id)));
-        AssertFlags(await ReturnAsync(player, ct), "NameBefore", 1, 1);
         Assert.Equal([0, 0x18], await SubmitAsync(player, "NameBefore", "TakenName", ct));
         Assert.Equal([0, 1], await SubmitAsync(player, "NameBefore", "OverlyLongName", ct));
         Assert.Equal([0, 1], await SubmitAsync(player, "NameBefore", "", ct));
@@ -106,7 +110,7 @@ public sealed class CharacterRenameWireTests
             await player.SendAsync(ActivateCard, BitConverter.GetBytes(checked((ushort)slot)), ct);
             Assert.Equal([1], (await player.ReadUntilAsync(frame => frame.Is(1, ActivateCard), ct)).Body.ToArray());
             await AssertCardDeltaAsync(player, slot, remaining == 0 ? -1 : Card, remaining, ct);
-            _ = await ReturnAsync(player, ct);
+            _ = await ReadReturnedRosterAsync(player, ct);
         }
     }
 
@@ -143,7 +147,7 @@ public sealed class CharacterRenameWireTests
         await relogged.SendAsync(ActivateCard, BitConverter.GetBytes(checked((ushort)slot)), ct);
         Assert.Equal([1], (await relogged.ReadUntilAsync(frame => frame.Is(1, ActivateCard), ct)).Body.ToArray());
         await AssertCardDeltaAsync(relogged, slot, -1, 0, ct);
-        AssertFlags(await ReturnAsync(relogged, ct), "NameBefore", 1, 1);
+        AssertFlags(await ReadReturnedRosterAsync(relogged, ct), "NameBefore", 1, 1);
     }
 
     [PvfFact]
@@ -276,6 +280,11 @@ public sealed class CharacterRenameWireTests
     private static async Task<WireFrame> ReturnAsync(WireClient player, CancellationToken ct)
     {
         await player.SendAsync(7, [], ct);
+        return await ReadReturnedRosterAsync(player, ct);
+    }
+
+    private static async Task<WireFrame> ReadReturnedRosterAsync(WireClient player, CancellationToken ct)
+    {
         Assert.Equal([1], (await player.ReadUntilAsync(frame => frame.Is(1, 7), ct)).Body.ToArray());
         return await player.ReadUntilAsync(frame => frame.Is(0, 2) && frame.Body[0] == 2, ct);
     }
