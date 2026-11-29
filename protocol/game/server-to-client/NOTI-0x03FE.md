@@ -46,8 +46,11 @@ BodyLength = 4
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x03FE）
+
+**ClientStatic / Confirmed**。RVA `0x00D892DC–0x00D892EA` 注册 `0x00D62510`，`0x00D6251F` 仅读 `u32 purchaseCount`，`0x00D6252A` 写缓存后返回。窗 `0x2D6` 的 `0x00B0E68F–0x00B0E6C8` 读计数与上限，格式化 `0x11D08`。达到上限时该渲染分支清本地显示值和缓存。此动作只涉及客户端显示，服务器规则及到账待证。两份登记镜像一致。
+
+**ContentStatic / CurrentImplementation**。两套 PVF 的 `chn_BuyCountGiftSecond.evt` 与 `chn_BuyCountGiftItemSecond.xui` 配同一活动，第 2–5 次各一件奖，商品名单不同。简中 DSTR `72968` 是保护券累购次数，日文为残缺中文。已获取主线 `c17afb271` 无本通知，[NOTI 0x03F3](NOTI-0x03F3.md) 为第一期，[NOTI 0x0344](NOTI-0x0344.md) 为普通限购，另有同号 [婚房 CMD](../client-to-server/0x03FE.md)。ServerS4A21 仅枚举，归档未定位实帧。
 
 ## 待实机补全
 
