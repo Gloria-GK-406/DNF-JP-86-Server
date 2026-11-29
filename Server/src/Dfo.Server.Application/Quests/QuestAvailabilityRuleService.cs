@@ -3,6 +3,7 @@ using Dfo.Server.Data.ExpertJobs;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Application.Characters;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Quests;
@@ -188,6 +189,24 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         }
 
         return false;
+    }
+
+    public async ValueTask<IReadOnlySet<int>?> PlanCareerChangeAsync(IReadOnlySet<int> carriedQuestIds,
+        IReadOnlyList<int> trackedQuestIds, CharacterCareer before, CharacterCareer after, CancellationToken ct)
+    {
+        var incompatible = new HashSet<int>();
+        foreach (var questId in carriedQuestIds.Union(trackedQuestIds))
+        {
+            var definition = await quests.FindAsync(questId, ct).ConfigureAwait(false);
+            if (definition is null) continue;
+            var isCarried = carriedQuestIds.Contains(questId);
+            if (isCarried && definition.JobChangeQuestCode is 1 or 2 or 3) return null;
+            if (!MatchesGrowType(definition, before.PackedGrowType) || MatchesGrowType(definition, after.PackedGrowType))
+                continue;
+            if (isCarried && definition.GiveUpRestriction is 1 or 2) return null;
+            incompatible.Add(questId);
+        }
+        return incompatible;
     }
 
     private static bool MatchesGrowType(QuestDefinition quest, byte characterGrowType)

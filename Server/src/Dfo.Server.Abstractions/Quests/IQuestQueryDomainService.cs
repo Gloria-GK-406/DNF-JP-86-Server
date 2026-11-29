@@ -39,6 +39,9 @@ public interface IQuestAvailabilityRuleService
     ValueTask<AvailableQuestEntryState> ReadAvailableAsync(WorldContentSubject subject, CancellationToken ct);
     ValueTask<bool> MeetsRequirementsAsync(QuestDefinition quest, WorldContentSubject subject, CancellationToken ct);
     ValueTask<bool> IsExpertJobQuestAsync(QuestDefinition quest, CancellationToken ct);
+    /// <summary>Incompatible quests to remove, or null when an accepted quest blocks the change.</summary>
+    ValueTask<IReadOnlySet<int>?> PlanCareerChangeAsync(IReadOnlySet<int> carriedQuestIds,
+        IReadOnlyList<int> trackedQuestIds, CharacterCareer before, CharacterCareer after, CancellationToken ct);
 }
 /// <summary>Both reads are side-effect free. Accepted/ready is distinct from settled/completed.</summary>
 public interface IQuestQueryDomainService

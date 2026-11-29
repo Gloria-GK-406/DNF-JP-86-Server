@@ -15,6 +15,7 @@ public sealed record CharacterSummaryRow(
     public CharacterPositionState Position { get; init; } = new(0, 0, 0, 0, 5);
     public bool TutorialCompleted { get; init; }
     public byte LastInnTownId { get; init; }
+    public CharacterCareerChangeState? CareerChange { get; init; }
 }
 
 /// <summary>How far along a character is.</summary>
@@ -26,7 +27,16 @@ public sealed record CharacterProgressRow(int Level, long Experience);
 /// travel together because every one of those questions needs all three at once, and reading them
 /// apart would let two of them come from different moments.
 /// </remarks>
-public sealed record CharacterStandingRow(int Job, int GrowType, int Level);
+public sealed record CharacterStandingRow(int Job, int GrowType, int Level)
+{
+    public CharacterCareerChangeState CareerChange { get; init; } = new(0, Level);
+}
+
+public interface ICharacterCareerChangeTable
+{
+    ValueTask<int> SetCareerAsync(CharacterId character, int expectedGrowType, int growType, int expectedPaidCount,
+        bool paid, CancellationToken cancellationToken);
+}
 
 /// <summary>Which character this is, said without saying how far it has got.</summary>
 /// <remarks>

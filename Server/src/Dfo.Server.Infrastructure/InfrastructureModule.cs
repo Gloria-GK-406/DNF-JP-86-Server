@@ -205,6 +205,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IItemUseRuleDefinitionSource, PvfItemUseRuleDefinitionSource>();
         services.TryAddSingleton<IExperienceItemDefinitionSource, PvfExperienceItemDefinitionSource>();
         services.TryAddSingleton<IStackableActionDefinitionSource, PvfStackableActionDefinitionSource>();
+        services.TryAddSingleton<IPaidCareerChangeContentSource, PvfPaidCareerChangeContentSource>();
         services.TryAddSingleton<IItemUsageRuleSource, PvfItemUsageRuleSource>();
         services.TryAddSingleton(ReadChannelEntryOptions(configuration));
         AddContentWarmups(services);

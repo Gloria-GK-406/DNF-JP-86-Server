@@ -27,7 +27,11 @@ internal sealed class SelectedCharacterStateMessageFactoryService
             entry.Add(message);
             // The client can apply its private guild rank after the selected actor exists.
             if (message is CurrentUserStateMessage)
+            {
                 entry.Add(GuildMemberInfoMessage.From(result.CharacterEntry.GuildMember));
+                if (result.Character.CareerChange is { } careerChange)
+                    entry.Add(new Dfo.Server.Protocol.Game.CareerChange.CharacterManageInfoMessage(careerChange));
+            }
             // The successful SELECT_CHARACTER response clears the previous character's favor cache.
             if (message is TownReadyStateMessage && result.NpcFavor.Count > 0)
                 entry.Add(new NpcFavorPointInfo(result.NpcFavor));

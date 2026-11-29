@@ -193,6 +193,8 @@ public sealed record CharacterIdentityState(
 
 public sealed record CharacterProgressionState(byte Level, uint Experience);
 
+public sealed record CharacterCareerChangeState(int PaidCount, int HighestLevel);
+
 public sealed record CharacterFatigueState(ushort Total, ushort Used)
 {
     public int ConsumedToday { get; init; }
@@ -213,6 +215,7 @@ public sealed record ActiveCharacterState(
     DateTimeOffset CreatedAt)
 {
     public bool TutorialCompleted { get; init; }
+    public CharacterCareerChangeState? CareerChange { get; init; }
     /// <summary>Last ordinary town with a usable Seria arrival gate; zero for legacy saves.</summary>
     public byte LastInnTownId { get; init; }
 }

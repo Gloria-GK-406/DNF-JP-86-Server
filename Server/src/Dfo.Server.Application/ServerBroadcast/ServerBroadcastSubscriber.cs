@@ -40,7 +40,7 @@ internal sealed class ServerBroadcastSubscriber(
     public ValueTask HandleAsync(DomainEventEnvelope<CharacterGrowTypeChanged> message, CancellationToken ct)
     {
         var change = message.Payload;
-        return rules.IsSecondAwakening(change.GrowType)
+        return !change.IsCareerChange && rules.IsSecondAwakening(change.GrowType)
             ? PostAsync(ServerBroadcastKind.SecondAwakening, change.CharacterId, new ServerBroadcastContent.SecondAwakening(), ct)
             : ValueTask.CompletedTask;
     }

@@ -47,6 +47,12 @@ public sealed class CharacterExperienceStoragePolicyTests
             Assert.Equal(120, changed.Experience);
             Assert.Equal(2, (await table.ReadByAccountAsync(new(1), default))[0].Level);
             Assert.Equal(2, (await table.FindStandingAsync(new(1), default))!.Level);
+            Assert.Equal(86, (await table.FindStandingAsync(new(1), default))!.CareerChange.HighestLevel);
+            Sql("UPDATE characters SET exp=460 WHERE character_id=2; UPDATE characters SET exp=0 WHERE character_id=2;");
+            Assert.Equal(50, (await table.FindStandingAsync(new(2), default))!.CareerChange.HighestLevel);
+            Sql("INSERT INTO characters(character_id,account_id,name,exp,slot_index) VALUES(3,1,'fresh',460,3); "
+                + "UPDATE characters SET exp=0 WHERE character_id=3;");
+            Assert.Equal(4, (await table.FindStandingAsync(new(3), default))!.CareerChange.HighestLevel);
             await policy.InstallAsync(scale, default);
             Assert.Equal(changed, await table.FindProgressAsync(new(1), default));
         }

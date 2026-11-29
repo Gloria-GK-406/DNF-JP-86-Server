@@ -63,7 +63,11 @@ internal static class CharactersRegistration
         services.TryAddSingleton<CharacterSkillFactsReader>();
         services.TryAddSingleton<CharacterSkillRefundService>();
         services.TryAddSingleton<ICharacterSkillDomainStoreService, CharacterSkillDomainStoreService>();
-        services.TryAddSingleton<ICharacterSkillStateDomainService, CharacterSkillStateDomainService>();
+        services.TryAddSingleton<CharacterSkillStateDomainService>();
+        services.TryAddSingleton<ICharacterSkillStateDomainService>(sp => sp.GetRequiredService<CharacterSkillStateDomainService>());
+        services.TryAddSingleton<CareerChangeRuleService>();
+        services.TryAddSingleton<CareerChangeInventory>();
+        services.TryAddSingleton<ICareerChangeDomainService, CareerChangeDomainService>();
         services.TryAddSingleton<ICharacterSkillResetRuleService, CharacterSkillResetRuleService>();
         services.TryAddSingleton<ICharacterAppearanceRuleService, CharacterAppearanceRuleService>();
         services.TryAddSingleton<ICharacterAppearanceDomainService, CharacterAppearanceDomainService>();

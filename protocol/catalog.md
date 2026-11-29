@@ -28,6 +28,12 @@ ClientStatic 记录 [CMD `0x02E0`](game/client-to-server/0x02E0.md)、[CMD `0x02
 
 [CMD 0x022E](game/client-to-server/0x022E.md) 接入 9 字节确认、同号应答与事务后刷新。装备入账号金库，宠物经邮件交给本账号的另一角色。[NOTI 0x0061](game/server-to-client/NOTI-0x0061.md) 已补齐宠物附件摘要的状态选择字节。测试覆盖原实例身份和详情、拒绝、故障回滚、请求重放和角色切换后读取。带额外材料或缺少装备类型配置的变体暂拒绝。[验收记录](../Document/tasks/a21-issue-413/user-test.md)
 
+## A21 转职变更书与金币改选（#406，A21 实机验收通过）
+
+ClientStatic 确认 [CMD 0x01F7](game/client-to-server/0x01F7.md) 的主背包槽与目标、[CMD 0x0310](game/client-to-server/0x0310.md) 的目标与回执次数，以及 [NOTI 0x0466](game/server-to-client/NOTI-0x0466.md) 对报价和历史门槛的用途。
+CurrentImplementation 接入开发 PVF 的第 1、2 册和金币入口，共用职业变更事务并刷新本人及同城观察者。用书成功只扣源书一本。
+2026-11-29 用户实机确认两册换职和扣书、旁观端特效、金币改选首笔免费、第二笔扣 100113、余额不足拒绝，以及重登后的余额和报价。 [验收记录](../Document/tasks/a21-issue-406/verification.md)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1523,6 +1529,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x01DD` | `ClientHardwareDetailMessageDecoder` | 仅证明 decoder 已注册 | [0x01DD](game/client-to-server/0x01DD.md) |
 | `0x01` | `0x01DE` | `NoticeSeenDecoder` | 仅证明 decoder 已注册 | [0x01DE](game/client-to-server/0x01DE.md) |
 | `0x01` | `0x01E4` | `TutorialLevelUpDecoder` | 仅证明 decoder 已注册 | [0x01E4](game/client-to-server/0x01E4.md) |
+| `0x01` | `0x01F7` | `CareerChangeBookDecoder` | 仅证明 decoder 已注册 | [0x01F7](game/client-to-server/0x01F7.md) |
 | `0x01` | `0x01F8` | `InformNoticeSecondDecoder` | 仅证明 decoder 已注册 | [0x01F8](game/client-to-server/0x01F8.md) |
 | `0x01` | `0x0204` | `QuestClearCouponDecoder` | 仅证明 decoder 已注册 | [0x0204](game/client-to-server/0x0204.md) |
 | `0x01` | `0x0207` | `AvatarPackageOpeningDecoder` | 仅证明 decoder 已注册 | [0x0207](game/client-to-server/0x0207.md) |
@@ -1544,6 +1551,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x02CC` | `ShopPurchaseCountDecoder` | 仅证明 decoder 已注册 | [0x02CC](game/client-to-server/0x02CC.md) |
 | `0x01` | `0x02EF` | `FpsPerformanceStatisticDecoder` | 仅证明 decoder 已注册 | [0x02EF](game/client-to-server/0x02EF.md) |
 | `0x01` | `0x0308` | `PrepareCycleDungeonEntryDecoder` | 仅证明 decoder 已注册 | [0x0308](game/client-to-server/0x0308.md) |
+| `0x01` | `0x0310` | `PaidCareerChangeDecoder` | 仅证明 decoder 已注册 | [0x0310](game/client-to-server/0x0310.md) |
 | `0x01` | `0x0313` | `EpicCraftDecoder` | 仅证明 decoder 已注册 | [0x0313](game/client-to-server/0x0313.md) |
 | `0x01` | `0x0323` | `UserChannelDecoder` | 仅证明 decoder 已注册 | [0x0323](game/client-to-server/0x0323.md) |
 | `0x01` | `0x032C` | `RuinsPlayResultDecoder` | 仅证明 decoder 已注册 | [0x032C](game/client-to-server/0x032C.md) |
@@ -1696,6 +1704,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x01CA` | `TournamentStatusResponse` | 仅证明 encoder 可产生该 identity | [0x01CA](game/client-to-server/0x01CA.md) |
 | `0x01` CMD | `0x01CB` | `TournamentSelectionResponse` | 仅证明 encoder 可产生该 identity | [0x01CB](game/client-to-server/0x01CB.md) |
 | `0x01` CMD | `0x01E4` | `TutorialLevelUpResponse` | 仅证明 encoder 可产生该 identity | [0x01E4](game/client-to-server/0x01E4.md) |
+| `0x01` CMD | `0x01F7` | `CareerChangeReply` | 仅证明 encoder 可产生该 identity | [0x01F7](game/client-to-server/0x01F7.md) |
 | `0x01` CMD | `0x0204` | `QuestClearCouponResponse` | 仅证明 encoder 可产生该 identity | [0x0204](game/client-to-server/0x0204.md) |
 | `0x01` CMD | `0x0207` | `AvatarPackageOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x0207](game/client-to-server/0x0207.md) |
 | `0x01` CMD | `0x0211` | `EntranceSummonResponse` | 仅证明 encoder 可产生该 identity | [0x0211](game/client-to-server/0x0211.md) |
@@ -1713,6 +1722,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x02CB` | `SortLockResponse` | 仅证明 encoder 可产生该 identity | [0x02CB](game/client-to-server/0x02CB.md) |
 | `0x01` CMD | `0x02CC` | `ShopPurchaseCountResponse` | 仅证明 encoder 可产生该 identity | [0x02CC](game/client-to-server/0x02CC.md) |
 | `0x01` CMD | `0x0308` | `PrepareCycleDungeonEntryResponse` | 仅证明 encoder 可产生该 identity | [0x0308](game/client-to-server/0x0308.md) |
+| `0x01` CMD | `0x0310` | `CareerChangeReply` | 仅证明 encoder 可产生该 identity | [0x0310](game/client-to-server/0x0310.md) |
 | `0x01` CMD | `0x0313` | `EpicCraftResponse` | 仅证明 encoder 可产生该 identity | [0x0313](game/client-to-server/0x0313.md) |
 | `0x01` CMD | `0x032C` | `RuinsAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x032C](game/client-to-server/0x032C.md) |
 | `0x01` CMD | `0x032D` | `RuinsAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x032D](game/client-to-server/0x032D.md) |
@@ -1927,6 +1937,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x042B` | `GoldSilverHornQuotaMessage` | 仅证明 encoder 可产生该 identity | [0x042B](game/server-to-client/NOTI-0x042B.md) |
 | `0x00` NOTI | `0x042D` | `WeeklyAttendanceStateMessage` | 仅证明 encoder 可产生该 identity | [0x042D](game/server-to-client/NOTI-0x042D.md) |
 | `0x00` NOTI | `0x0465` | `EpicBookStateMessage` | 仅证明 encoder 可产生该 identity | [0x0465](game/server-to-client/NOTI-0x0465.md) |
+| `0x00` NOTI | `0x0466` | `CharacterManageInfoMessage` | 仅证明 encoder 可产生该 identity | [0x0466](game/server-to-client/NOTI-0x0466.md) |
 | `0x00` NOTI | `0x04B8` | `JoustStateMessage` | 仅证明 encoder 可产生该 identity | [0x04B8](game/server-to-client/NOTI-0x04B8.md) |
 | `0x00` NOTI | `0x04B9` | `JoustInfoMessage` | 仅证明 encoder 可产生该 identity | [0x04B9](game/server-to-client/NOTI-0x04B9.md) |
 | `0x00` NOTI | `0x04BA` | `JoustBetsMessage` | 仅证明 encoder 可产生该 identity | [0x04BA](game/server-to-client/NOTI-0x04BA.md) |

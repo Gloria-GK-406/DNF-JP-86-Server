@@ -288,6 +288,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddQuestAcceptanceSlice();
         services.AddQuestGiveUpSlice();
         services.AddQuestCompletionSlice();
+        Dfo.Server.Protocol.Game.CareerChange.CareerChangeRegistration.AddCareerChangeSlice(services);
         services.AddTaggedIdReportSlice();
         services.AddStoryPauseSlice();
         services.AddEntranceSummonSlice();
