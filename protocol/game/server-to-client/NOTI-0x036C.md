@@ -49,5 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x036C）
+
+**ClientStatic / Confirmed**。RVA `0x00EF78E0–0x00EF78F3` 登记。`0x00EF7808` 只读一个 16 位小端值，`0x00EF780D` 符号扩展。`0x00EF7750` 将它作为楼层上界，从第 1 层逐项查映射。存在映射且称号成就已载入时，经 `0x00EF77CE/0x00EF77E2 → 0x00A53B80` 触发共享 [CMD 0x01A1](../client-to-server/0x01A1.md)，观察到的增量参数为 `(1,0,0)`，实际进度按服务器通关事实核对。本回调不直接开窗、删称号或改库存。两份登记镜像一致。
+
+**ContentStatic / Confirmed**。`0x00EF799F` 定位 `etc/TowerOfDespair.etc`，`0x00EF7B16–0x00EF7BAC` 读取 `[each layer matching dungeon]` 并以楼层存三元组的第三项。dev 和 upstream 的 100 层有 49 个对应称号条件 `6600–6648`。两套任务和称号簿资源均定位到绝望之塔分类。
+
+**CurrentImplementation**。已获取主线 `c17afb271` 读取楼层映射并推进真实通关层数。已核称号条件 `[condition under clear]` 子型 6 仅两项，如 `11008 -1`，现行通用规则要求三项。已接 01A1 权威事实校对，无本通知或按已有通关层数补记的接线。ServerS4A21 与第三方同版只见枚举，归档未定位实帧。
