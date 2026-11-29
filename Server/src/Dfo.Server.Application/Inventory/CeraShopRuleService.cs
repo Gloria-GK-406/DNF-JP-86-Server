@@ -49,8 +49,8 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                         throw Refuse(CeraShopRejection.PurchaseRestricted, "A restricted product may occur only once in a cart.");
                     restrictions.Add(restriction);
                 }
-                var characterRename = product is { ProductId: CharacterRenameDomainService.MallProduct,
-                    ItemId: CharacterRenameDomainService.MallCard, Category: "[premium]", IsService: true, Count: 1 };
+                var characterRename = product is { ProductId: CharacterRenameRuleService.MallProduct,
+                    ItemId: CharacterRenameRuleService.MallCard, Category: "[premium]", IsService: true, Count: 1 };
                 if (product.IsService && !characterRename)
                 {
                     if (!entry.AvatarChoices.IsEmpty || !entry.Selections.IsEmpty

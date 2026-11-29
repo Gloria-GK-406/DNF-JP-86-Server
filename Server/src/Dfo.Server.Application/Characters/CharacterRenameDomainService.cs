@@ -18,6 +18,7 @@ internal sealed class CharacterRenameDomainService(
     ISelectedSessionDomainService sessions,
     IBusinessInventorySlotDomainService slots,
     ICharacterBusinessInventoryDomainService inventories,
+    CharacterRenameRuleService rules,
     IItemUseRuleService itemRules,
     IItemPlacementRuleService placements,
     ICharacterItemUseDomainService itemUse,
@@ -25,33 +26,24 @@ internal sealed class CharacterRenameDomainService(
     IMarriageQueryDomainService marriages,
     TimeProvider clock) : ICharacterRenameDomainService
 {
-    internal const string CardAction = "[character name change]";
-    internal const int MallCard = 2682290;
-    internal const int MallProduct = 100902;
-    private const int MaxNameCharacters = 12;
-    private static readonly TimeSpan MallCooldown = TimeSpan.FromDays(90);
-    private static readonly TimeSpan OldNameRetention = TimeSpan.FromDays(180);
-
     public async ValueTask<CharacterRenameCardActivation> ActivateAsync(
         SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct)
     {
-        if (!sessions.IsInWorld(session) || !SupportsCard(slot.Space))
+        if (!sessions.IsInWorld(session) || !rules.SupportsCard(slot.Space))
             return new(CharacterRenameCardStatus.Unavailable);
 
         var now = clock.GetUtcNow();
         if (slots.Find(session.CharacterId, slot)?.Container is not { IsPersistent: true } bag)
             return new(CharacterRenameCardStatus.Unavailable);
         var item = await bag.GetAsync(slot.Index, ct).ConfigureAwait(false);
-        if (item is null || !UsableCard(item, now)
-            || await itemRules.RuleForAsync(item.ItemId, ct).ConfigureAwait(false) is not { Action: CardAction, IsReadable: true } rule)
+        if (item is null || await rules.OrdinaryCardRuleAsync(item, now, ct).ConfigureAwait(false) is not { } rule)
             return new(CharacterRenameCardStatus.Unavailable);
 
         var facts = await itemUse.FactsAsync(session.CharacterId, itemRules.CooldownFor(item.ItemId, rule), now, ct)
             .ConfigureAwait(false);
-        if (facts?.Place is not (ItemUsePlace.Village or ItemUsePlace.SeriaRoom))
-            return new(CharacterRenameCardStatus.OutsideTown);
-        if (itemRules.Judge(rule, facts) != ItemUsability.Allowed)
-            return new(CharacterRenameCardStatus.Unavailable);
+        var status = rules.JudgeActivation(rule, facts);
+        if (status != CharacterRenameCardStatus.Activated)
+            return new(status);
         if (await MarriageBlocksRenameAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false))
             return new(CharacterRenameCardStatus.MarriageInProgress);
 
@@ -78,24 +70,22 @@ internal sealed class CharacterRenameDomainService(
             || await MarriageBlocksRenameAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false))
             return false;
 
-        var held = await inventories.FindCarriedItemsAsync(session.CharacterId, MallCard, ct).ConfigureAwait(false);
-        return held is not null && !held.Any(item => item.Count > 0 && !item.Snapshot.Lifetime.IsExpired(at));
+        var held = await inventories.FindCarriedItemsAsync(session.CharacterId, rules.MallItemId, ct).ConfigureAwait(false);
+        return held is not null && !held.Any(item => rules.IsHeldMallCard(item, at));
     }
 
     public ValueTask<bool> IsNameReservedAsync(byte[] name, CancellationToken ct) =>
-        renames.IsNameReservedAsync(name, (clock.GetUtcNow() - OldNameRetention).ToUnixTimeSeconds(), ct);
+        renames.IsNameReservedAsync(name, rules.OldNameCutoff(clock.GetUtcNow()), ct);
 
     public async ValueTask<CharacterRenameStatus> RenameAsync(
         AccountId account, byte rosterPosition, byte[] oldName, byte[] newName, CancellationToken ct)
     {
-        var shape = CharacterNameRules.Inspect(newName, 2, MaxNameCharacters * 3);
+        var shape = rules.InspectName(newName);
         if (shape is CharacterNameShape.TooLong or CharacterNameShape.TooShort)
             return CharacterRenameStatus.InvalidLength;
         if (shape != CharacterNameShape.WellFormed)
             return CharacterRenameStatus.InvalidCharacters;
         var displayName = Encoding.UTF8.GetString(newName);
-        if (displayName.Length > MaxNameCharacters)
-            return CharacterRenameStatus.InvalidLength;
 
         if (sessions.Find(account) is not null)
             return CharacterRenameStatus.Unavailable;
@@ -126,14 +116,10 @@ internal sealed class CharacterRenameDomainService(
         return CharacterRenameStatus.Renamed;
     }
 
-    internal static bool SupportsCard(BusinessInventorySpace space) => space is
-        BusinessInventorySpace.QuickSlot or BusinessInventorySpace.Consumable or BusinessInventorySpace.Material
-        or BusinessInventorySpace.Quest or BusinessInventorySpace.ExpertMaterial;
-
     private async ValueTask<MallCardPayment?> FindMallPaymentAsync(CharacterSummary character, DateTimeOffset now, CancellationToken ct)
     {
         if (!await MallEligibleAsync(character.CharacterId, character.Level, now, ct).ConfigureAwait(false)
-            || await placements.PlacementForAsync(MallCard, ct).ConfigureAwait(false) is not { } placement)
+            || await placements.PlacementForAsync(rules.MallItemId, ct).ConfigureAwait(false) is not { } placement)
             return null;
         var inventory = inventories.GetPersistentStore(new(InventoryOwnerType.Character, character.CharacterId.Value),
             BusinessInventoryStoreKind.Item);
@@ -144,31 +130,23 @@ internal sealed class CharacterRenameDomainService(
         return await FindMallCardAsync(inventory, placement.Destination.Space, now, ct).ConfigureAwait(false);
     }
 
-    private static async ValueTask<MallCardPayment?> FindMallCardAsync(IBusinessInventoryStore inventory,
+    private async ValueTask<MallCardPayment?> FindMallCardAsync(IBusinessInventoryStore inventory,
         BusinessInventorySpace space, DateTimeOffset now, CancellationToken ct)
     {
         var bag = inventory.GetContainer(space);
         var items = await bag.GetAllAsync(ct).ConfigureAwait(false);
-        var card = items.FirstOrDefault(item => item.ItemId == MallCard && UsableCard(item, now));
+        var card = items.FirstOrDefault(item => rules.IsUsableMallCard(item, now));
         return card is null ? null : new(bag, card);
     }
 
     private async ValueTask<bool> MallEligibleAsync(CharacterId character, int level, DateTimeOffset at, CancellationToken ct) =>
-        await itemRules.RuleForAsync(MallCard, ct).ConfigureAwait(false) is { IsReadable: true, MinimumLevel: > 0 } rule
-        && level >= rule.MinimumLevel
-        && !await renames.ChangedSinceAsync(character, (at - MallCooldown).ToUnixTimeSeconds(), ct).ConfigureAwait(false);
+        await rules.MallLevelAllowedAsync(level, ct).ConfigureAwait(false)
+        && !await renames.ChangedSinceAsync(character, rules.MallHistoryCutoff(at), ct).ConfigureAwait(false);
 
     private async ValueTask<bool> MarriageBlocksRenameAsync(AccountId account, CharacterId character, CancellationToken ct)
     {
         var state = await marriages.SnapshotAsync(account, character, ct).ConfigureAwait(false);
-        return state.IsEngaged && !state.IsMarried;
-    }
-
-    private static bool UsableCard(ItemReference item, DateTimeOffset now)
-    {
-        var snapshot = item.Snapshot;
-        return item.IsPile && item.Count > 0 && !snapshot.IsMirror && snapshot.SortLockFlag == 0
-            && snapshot.EquipmentLockId == 0 && !snapshot.Lifetime.IsExpired(now);
+        return rules.MarriageBlocksRename(state.IsEngaged, state.IsMarried);
     }
 
     private sealed record MallCardPayment(IBusinessItemContainer Bag, ItemReference Item);

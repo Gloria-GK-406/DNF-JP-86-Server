@@ -80,3 +80,9 @@ $env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pv
 dotnet test Server/86JP.Server.slnx -c Release --filter 'Category=Unit|FullyQualifiedName~CharacterRenameWireTests|FullyQualifiedName~ReturnToSelection|FullyQualifiedName~CeraShop|FullyQualifiedName~DbMigrate.Tests|FullyQualifiedName~CareerChange|FullyQualifiedName~NpcFavor' -m:2
 python -B Tool/ProjectReferences/check.py
 ```
+
+## PR #435 架构审核整改
+
+将更名名称校验、商城等级与冷却窗口、旧名保留窗口和卡片资格委托给角色更名规则服务。领域服务读取角色、历史和库存事实，并负责事务内扣卡及状态写入。手动回选和普通卡激活各自显式安排工作单元、会话清理、失败处理与发包，只共用清理和名单投影步骤。
+
+整改后的 Release 筛选回归 2,456 项通过，包括四项更名 TCP 测试、回选失败投递、命令注册和重放守护。生产项目引用检查通过。

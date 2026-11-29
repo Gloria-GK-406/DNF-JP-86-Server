@@ -156,12 +156,13 @@ internal static class ProductionSelectionStages
             guildDungeons: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService>(),
             contributions: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildContributionDomainService>(),
             volunteers: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildVolunteerDomainService>());
-    internal static ReturnToSelectionFlow Return(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,
+    internal static GameReturnToSelectionCommandHandler Return(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,
         ICharacterRosterDomainService characters,ISelectedSessionCleanupDomainService cleanup) =>
         new(users,sessions,characters,TestRequired.InitialHonor,null!,new CleanupAdapter(cleanup),null!,null!,null!,null!,
             new Dfo.Server.Protocol.Game.Party.PartyProjectionStreamRegistry(),(Dfo.Server.Abstractions.Execution.IOutboundOrdering)ProtocolAlgorithmFixture.Default(typeof(Dfo.Server.Abstractions.Execution.IOutboundOrdering)),
             representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
-            luckyCharacters: null!, raidSquads: null!);
+            luckyCharacters: null!, raidSquads: null!,
+            rename: TestRequired.Absent<ICharacterRenameDomainService>(), clock: TimeProvider.System);
     private sealed class InlineUnits : ICommandWorkUnits
     {
         public ValueTask<T> WriteAsync<T>(CommandExecutionContext context,CommandWorkUnitDeclaration declaration,Func<CommandWorkUnit,CancellationToken,ValueTask<T>> action,CancellationToken ct=default) where T:notnull => action(null!,ct);

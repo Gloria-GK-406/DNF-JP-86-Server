@@ -52,8 +52,7 @@ public sealed class ReturnToSelectionTests
         var cleanup = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<ICommandSelectedSessionCleanup>(),
             (method, _) => method.Name == nameof(ICommandSelectedSessionCleanup.CleanupAsync)
                 ? (true, (object)ValueTask.FromResult(SelectedSessionCleanupNotificationPlan.Empty(session))) : (false, null));
-        var handler = new GameReturnToSelectionCommandHandler(
-            ProtocolAlgorithmFixture.Create<ReturnToSelectionFlow>(sessions, characters, cleanup, sender));
+        var handler = ProtocolAlgorithmFixture.Create<GameReturnToSelectionCommandHandler>(sessions, characters, cleanup, sender);
         var input = new ReturnToSelectionRequest(GameMessageMetadata.Empty);
         var dispatch = new NetworkDispatchContext(new(session.ConnectionId, NetworkEndpointKind.Game, 10011));
         await TestGameplay.RunAsync(async () =>
@@ -61,7 +60,8 @@ public sealed class ReturnToSelectionTests
             var request = new CommandRequestContext.ProtocolNonEffect(dispatch, input, new ProtocolFrameMetadata.Game(input.Metadata), () => true);
             try
             {
-                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request }, new(dispatch, input), default);
+                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request },
+                    new GameReturnToSelectionCommand(dispatch, input), default);
             }
             finally { await request.DrainOperationsAsync(); request.Close(); }
         });
@@ -102,8 +102,7 @@ public sealed class ReturnToSelectionTests
                 ? (true, (object)ValueTask.FromResult(SelectedSessionCleanupNotificationPlan.Empty(session) with { FriendDeparture = departure }))
                 : (false, null));
         var projections = new RecordingProjections();
-        var handler = new GameReturnToSelectionCommandHandler(
-            ProtocolAlgorithmFixture.Create<ReturnToSelectionFlow>(sessions, characters, cleanup, sender, projections));
+        var handler = ProtocolAlgorithmFixture.Create<GameReturnToSelectionCommandHandler>(sessions, characters, cleanup, sender, projections);
         var input = new ReturnToSelectionRequest(GameMessageMetadata.Empty);
         var dispatch = new NetworkDispatchContext(new(session.ConnectionId, NetworkEndpointKind.Game, 10011));
         await TestGameplay.RunAsync(async () =>
@@ -111,7 +110,8 @@ public sealed class ReturnToSelectionTests
             var request = new CommandRequestContext.ProtocolNonEffect(dispatch, input, new ProtocolFrameMetadata.Game(input.Metadata), () => true);
             try
             {
-                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request }, new(dispatch, input), default);
+                await handler.HandleAsync(new(Guid.NewGuid(), typeof(GameReturnToSelectionCommand), handler.GetType()) { Request = request },
+                    new GameReturnToSelectionCommand(dispatch, input), default);
             }
             finally { await request.DrainOperationsAsync(); request.Close(); }
         });

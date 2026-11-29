@@ -79,9 +79,9 @@ public sealed class ReturnToSelectionDeliveryFailureTests
         {
             var sessions = TestSessions.Directory(out var state);
             sessions.InWorld(state, new AccountId(8501), new CharacterId(1), Connection.Value);
-            command = new(ProtocolAlgorithmFixture.Create<ReturnToSelectionFlow>(
+            command = ProtocolAlgorithmFixture.Create<GameReturnToSelectionCommandHandler>(
                 users, sessions, new Roster(), new Cleanup(stages), new TestOutbox(outbound),
-                new TestClosures(outbound)));
+                new TestClosures(outbound));
         }
         public ValueTask<bool> HandleAsync(CommandExecutionContext execution,
             GameReturnToSelectionCommand input, CancellationToken ct) => command.HandleAsync(

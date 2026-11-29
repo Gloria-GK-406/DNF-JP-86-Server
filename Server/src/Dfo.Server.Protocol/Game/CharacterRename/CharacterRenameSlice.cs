@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.OnlineUsers;
-using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Inventory;
@@ -119,41 +118,6 @@ public sealed class RenameCharacterHandler(ICommandBus commands)
         _ = await commands.SendAsync(new GameRenameCharacterCommand(context, message), ct).ConfigureAwait(false);
 }
 
-internal sealed class GameActivateCharacterRenameCardCommandHandler(ISelectedSessionDomainService sessions,
-    ICharacterRenameDomainService rename, ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock,
-    ReturnToSelectionFlow returnToSelection)
-    : ICommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus>
-{
-    public async ValueTask<CharacterRenameCardStatus> HandleAsync(
-        CommandExecutionContext context, GameActivateCharacterRenameCardCommand command, CancellationToken ct)
-    {
-        if (GameRequestFreshness.IsStale(command.Request.Metadata))
-            return CharacterRenameCardStatus.Unavailable;
-        var connection = command.Dispatch.Connection.ConnectionId;
-        if (command.Request.Slot is not { } slot || !sessions.TryGetInWorld(connection, out var session))
-        {
-            await outbox.RegisterCmdAsync(connection, new ActivateCharacterRenameCardResponse(CharacterRenameCardStatus.Unavailable), ct)
-                .ConfigureAwait(false);
-            return CharacterRenameCardStatus.Unavailable;
-        }
-
-        var activation = await units.WriteAsync(context, new("activate-character-rename-card", []),
-            (_, token) => rename.ActivateAsync(session, slot, token), ct).ConfigureAwait(false);
-        await outbox.RegisterCmdAsync(connection, new ActivateCharacterRenameCardResponse(activation.Status), ct).ConfigureAwait(false);
-        if (activation.Status == CharacterRenameCardStatus.Activated)
-        {
-            var gameSlot = A21InventoryLayout.ToGameSlot(slot);
-            var at = clock.GetUtcNow();
-            var inventory = activation.Remaining is { } remaining
-                ? GameInventoryDelivery.Notification(new(gameSlot.Space, [new(null, gameSlot.Index, remaining.ToCore())], at))
-                : GameInventoryDelivery.ClearedSlotNotification(gameSlot.Space, gameSlot.Index, at);
-            await outbox.RegisterNotiAsync(connection, inventory, ct).ConfigureAwait(false);
-            await returnToSelection.ReturnAsync(context, command.Dispatch, session, ct).ConfigureAwait(false);
-        }
-        return activation.Status;
-    }
-}
-
 internal sealed class GameRenameCharacterCommandHandler(IOnlineUserQueryDomainService users,
     ICharacterRenameDomainService rename, ICommandWorkUnits units, IGameCommandOutbox outbox)
     : ICommandHandler<GameRenameCharacterCommand, CharacterRenameStatus>
@@ -183,7 +147,7 @@ internal static class CharacterRenameRegistration
     {
         services.AddGameCmdMessageDecoder<ActivateCharacterRenameCardDecoder>(ClientMessageType.GameActivateCharacterRenameCard);
         services.AddGameCmdMessageEncoder<ActivateCharacterRenameCardResponse, ActivateCharacterRenameCardEncoder>();
-        services.AddProtocolCommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus, GameActivateCharacterRenameCardCommandHandler>(
+        services.AddProtocolCommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus, GameReturnToSelectionCommandHandler>(
             CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle,
             new ProtocolCommandMessageBinding(ClientMessageType.GameActivateCharacterRenameCard, typeof(ActivateCharacterRenameCardRequest)));
         services.RegisterProtocolMessageHandler<ActivateCharacterRenameCardHandler, ActivateCharacterRenameCardRequest, GameActivateCharacterRenameCardCommand>(
