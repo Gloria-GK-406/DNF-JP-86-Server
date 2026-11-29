@@ -58,5 +58,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x020A）
+
+**ClientStatic / Confirmed**。A21 NOTI 注册 RVA `0x00E32E47–0x00E32E58` 绑定 `0x00E32A20`。正文 `2 + 16 × count`，首 `u16` 是数量，每项依次是 `u16 房间 ID、u16 房主 UID、u8 城镇、u8 区域、各 2B 的 X/Y、u8 状态、i32 装备模板、u8 强化等级`。A21 零扩展坐标。
+
+**ClientStatic / Confirmed**。RVA `0x00E32A5C–0x00E32A60` 在空表返回，`0x00E32AC3` 查不到房主时跳过该项。`0x00E32B78 → 0x0100D190 → 0x00A1B2C0` 按房间 ID 唯一插入，重复键保留已有记录。入表前设置地图气泡，同城镇和区域时经 `0x013834A0` 定位。气泡读取房间的状态、模板和强化等级。完整预览见 [NOTI `0x0207` 的关联链](NOTI-0x0207.md)。
+
+**ServerS4A21 / CurrentImplementation**。参照端 `Reconcile` 向新满足条件的会话发同监听端口、同区有效房间，无房时跳过，已结算房间另补 [`0x0201`](NOTI-0x0201.md)。建房和关房分别走 `0x020D/0x020E`。本地已获取的主线 `2c83ccebc` 有普通强化，未见直播接线。同号[决斗取消 CMD](../client-to-server/0x020A.md) 独立。
