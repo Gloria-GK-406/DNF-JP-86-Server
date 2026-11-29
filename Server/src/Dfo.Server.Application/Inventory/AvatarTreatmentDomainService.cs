@@ -9,8 +9,7 @@ namespace Dfo.Server.Application.Inventory;
 
 internal sealed class AvatarTreatmentDomainService(ISelectedSessionDomainService sessions,
     ITownAreaDomainService towns, IDungeonParticipationDomainService participation, IBusinessInventorySlotDomainService slots,
-    ICharacterBusinessInventoryDomainService inventory, AvatarTreatmentRuleService rules,
-    IOpeningEffectPlanRuleService materialPlans, IMaterialConsumptionDomainService materials, TimeProvider clock)
+    AvatarTreatmentRuleService rules, IMaterialConsumptionDomainService materials, TimeProvider clock)
     : IAvatarTreatmentDomainService
 {
     public async ValueTask<AvatarTreatmentResult> ApplyAsync(SelectedSessionIdentity session, AvatarTreatmentInput input,
@@ -37,33 +36,14 @@ internal sealed class AvatarTreatmentDomainService(ISelectedSessionDomainService
         var plan = await rules.PlanAsync(supply.ItemId, avatar.Snapshot, input.Selection, ct).ConfigureAwait(false);
         if (plan is not { } edit) return new(AvatarTreatmentRejection.NotApplicable);
 
-        var held = new List<OpeningHeldItem> { new(input.Source, supply) };
-        foreach (var id in edit.Costs.Select(cost => cost.ItemId).Distinct())
-        {
-            var candidates = await inventory.FindCarriedItemsAsync(session.CharacterId, id, ct).ConfigureAwait(false);
-            if (candidates is null) continue;
-            held.AddRange(candidates.Where(item => item.BusinessSlot is { } slot && slot.Space.IsCarriedItemSpace()
-                && !Unavailable(item.Snapshot, at)).Select(item => new OpeningHeldItem(item.BusinessSlot!.Value, item)));
-        }
-        RecipeEffectCosts costs;
-        try
-        {
-            costs = materialPlans.MaterialCosts(edit.Costs.Prepend(new RecipeAmount(supply.ItemId, 1)), 1, held, at);
-        }
-        catch (OpeningRejectedException error) when (error.Reason is OpeningRejection.MissingMaterial or OpeningRejection.InvalidRequest)
-        {
-            return new(AvatarTreatmentRejection.MaterialUnavailable);
-        }
-
         footprint.DemandActive(session);
-        var paid = await materials.ConsumeAsync(session,
-            costs.Items.Select(cost => new MaterialCost(cost.Slot, cost.ItemId, cost.Count)).ToArray(), ct).ConfigureAwait(false);
+        var paid = await materials.ConsumeAsync(session, [new(input.Source, supply.ItemId, 1)], ct).ConfigureAwait(false);
         if (!paid.Success) return new(AvatarTreatmentRejection.MaterialUnavailable);
 
         var updated = await target!.Container.UpdateAsync(avatar, item => edit.Option is { } option
             ? item with { Attribute = option }
             : item with { AvatarDetail = item.AvatarDetail! with { Color1 = edit.Color!.Value } }, ct).ConfigureAwait(false);
-        footprint.RecordInventorySlots(session, [input.Target, .. paid.Debits.Select(debit => debit.Cost.Slot)]);
+        footprint.RecordInventorySlots(session, [input.Target, input.Source]);
         return new(AvatarTreatmentRejection.None, new(session, input, updated.Snapshot, paid.Debits, at));
     }
 

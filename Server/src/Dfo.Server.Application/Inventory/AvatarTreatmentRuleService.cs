@@ -7,7 +7,7 @@ namespace Dfo.Server.Application.Inventory;
 internal sealed class AvatarTreatmentRuleService(IAvatarTreatmentDefinitionSource content,
     IAvatarAppearanceDefinitionSource appearance)
 {
-    internal async ValueTask<(byte? Option, ushort? Color, IReadOnlyList<RecipeAmount> Costs)?> PlanAsync(
+    internal async ValueTask<(byte? Option, ushort? Color)?> PlanAsync(
         int material, ItemSnapshot target, AvatarOptionSelection? selection, CancellationToken ct)
     {
         var definition = await content.GetTargetAsync(target.ItemId, ct).ConfigureAwait(false);
@@ -18,13 +18,13 @@ internal sealed class AvatarTreatmentRuleService(IAvatarTreatmentDefinitionSourc
             if (box is null || !definition.Options.Contains(option) || target.Attribute == option
                 || !(definition.Grade == box.Grade || box.IncludesNormal && definition.Grade == 1))
                 return null;
-            return (option, null, box.Costs);
+            return (option, null);
         }
 
         var color = await content.GetDyeAsync(material, ct).ConfigureAwait(false);
         if (color is null || !definition.FirstColorEnabled || definition.Grade is not (1 or 2)
             || target.AvatarDetail!.Color1 == color || await appearance.IsCloneAsync(target.ItemId, ct).ConfigureAwait(false) != false)
             return null;
-        return (null, color, []);
+        return (null, color);
     }
 }

@@ -1,9 +1,7 @@
-using System.Collections.Immutable;
 using Dfo.Pvf;
 using Dfo.Pvf.Schema;
 using Dfo.Pvf.Tokens;
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Content;
 
 namespace Dfo.Server.Infrastructure.Content;
@@ -15,7 +13,6 @@ internal sealed class PvfAvatarTreatmentDefinitionSource(PvfArchiveProvider prov
     private static readonly PvfField<int> DyeType = PvfField.Int32("[dye type]", optional: true);
     private static readonly PvfField<IReadOnlyList<int>> DyeInfo = PvfField.Int32List("[dye info]", optional: true);
     private static readonly PvfField<IReadOnlyList<int>> EnableDye = PvfField.Int32List("[enable dye]", optional: true);
-    private static readonly PvfField<IReadOnlyList<int>> NeedMaterial = PvfField.Int32List("[need material]", optional: true);
     private static readonly PvfField<IReadOnlyList<PvfToken>> OptionChange = PvfField.Tokens("[avatar select ability change]", optional: true);
     private static readonly PvfField<IReadOnlyList<PvfToken>> StackableType = PvfField.Tokens("[stackable type]", optional: true);
     private static readonly PvfField<IReadOnlyList<string>> Jobs = PvfField.Strings("[usable job]", optional: true);
@@ -33,17 +30,8 @@ internal sealed class PvfAvatarTreatmentDefinitionSource(PvfArchiveProvider prov
             || document.Sections.Any(section => section.Name is "[usable avatar index]" or "[avatar select ability except]"))
             return null;
 
-        var costs = ImmutableArray.CreateBuilder<RecipeAmount>();
-        if (root.TryRead(NeedMaterial, out var values))
-        {
-            if (values.Count == 0 || values.Count % 2 != 0) return null;
-            for (var index = 0; index < values.Count; index += 2)
-            {
-                if (values[index] <= 0 || values[index] == itemId || values[index + 1] <= 0) return null;
-                costs.Add(new(values[index], values[index + 1]));
-            }
-        }
-        return new(grade.Value, includesNormal.Value == 1, costs.ToImmutable());
+        // [need material] prices the item in the shop. The use operation spends the box.
+        return new(grade.Value, includesNormal.Value == 1);
     }
 
     public async ValueTask<ushort?> GetDyeAsync(int itemId, CancellationToken ct)
@@ -51,8 +39,7 @@ internal sealed class PvfAvatarTreatmentDefinitionSource(PvfArchiveProvider prov
         var document = await GetMaterialAsync(itemId, "[dye]", ct).ConfigureAwait(false);
         if (document is null) return null;
         var root = document.AtRoot();
-        return root.Read(DyeType) == 1 && !document.Sections.Any(section => section.Name == "[need material]")
-            && root.TryRead(DyeInfo, out var colors)
+        return root.Read(DyeType) == 1 && root.TryRead(DyeInfo, out var colors)
             && colors is [>= 0 and <= short.MaxValue, 1000] ? (ushort)colors[0] : null;
     }
 

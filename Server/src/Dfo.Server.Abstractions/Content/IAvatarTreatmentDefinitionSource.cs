@@ -1,9 +1,8 @@
 using System.Collections.Immutable;
-using Dfo.Server.Abstractions.Inventory;
 
 namespace Dfo.Server.Abstractions.Content;
 
-public sealed record AvatarOptionChangeMaterial(int Grade, bool IncludesNormal, ImmutableArray<RecipeAmount> Costs);
+public sealed record AvatarOptionChangeMaterial(int Grade, bool IncludesNormal);
 public sealed record AvatarTreatmentTarget(int Grade, ImmutableArray<int> Options, bool FirstColorEnabled);
 
 public interface IAvatarTreatmentDefinitionSource

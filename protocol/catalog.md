@@ -574,7 +574,7 @@ CurrentImplementation：[NOTI000D](game/server-to-client/NOTI-0x000D.md)区分�
 
 ## 装扮属性调整与染色（#416）
 
-**ClientStatic / CurrentImplementation，待 A21 实机验证**。[CMD 01CC](game/client-to-server/0x01CC.md) 接通属性调整，按 PVF 验证选项并同事务消费箱子及额外材料。[CMD 01F3](game/client-to-server/0x01F3.md) 接通确定色号染色与洗色。两条路径更新原装扮实例，成功结果后投影库存绝对状态，同一物理请求已提交后重放只投影当前库存。[实机验收](../Document/tasks/a21-issue-416/user-test.md)
+**ClientStatic / CurrentImplementation**。[CMD 01CC](game/client-to-server/0x01CC.md) 按 PVF 验证选项，使用时只扣调整箱。用户实机确认高级箱保存了上衣选项，旧版提示框缺失所选属性。库存和穿戴投影已校正，提示框、扣除与技能加成待复验。[CMD 01F3](game/client-to-server/0x01F3.md) 接通确定色号染色与洗色，待实机。两条路径更新原装扮实例，成功后投影库存绝对状态，已提交的同一物理请求重放只投影当前库存。[实机验收](../Document/tasks/a21-issue-416/user-test.md)
 
 ## 2026-10-20 循环任务客户端原生提交（核心流程已验收）
 

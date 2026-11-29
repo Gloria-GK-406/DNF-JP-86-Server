@@ -54,6 +54,18 @@ public sealed class JewelSocketHasOneWireLengthTests
         }
     }
 
+    [Fact]
+    public void Avatar_ability_occupies_the_u16_after_the_generic_attribute_byte()
+    {
+        foreach (var frame in new[] { ItemListFrame(), SupportCharacterFrame(), UserInfoFrame() })
+        {
+            var itemOffset = IndexOfRun(frame, BitConverter.GetBytes(222));
+            Assert.True(itemOffset >= 0);
+            Assert.Equal(0, frame[itemOffset + 8]);
+            Assert.Equal((ushort)4, BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(itemOffset + 9)));
+        }
+    }
+
     private const int StoredJewelBytes = 30;
 
     /// <summary>What the reference A21 server sends, and what these frames are expected to send.</summary>

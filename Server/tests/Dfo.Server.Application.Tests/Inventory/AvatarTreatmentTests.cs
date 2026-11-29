@@ -26,22 +26,29 @@ public sealed class AvatarTreatmentTests
     private const byte Target = 5;
 
     [SkippableTheory]
-    [InlineData(Box, Hat, 12)]
-    [InlineData(RareBox, RareHat, 52)]
-    [InlineData(FreeBox, Hat, 0)]
-    public async Task Option_change_spends_its_declared_cost_and_replays_only_current_inventory(int item, int avatar, int cost)
+    [InlineData(Box, Hat, 4, 0)]
+    [InlineData(RareBox, RareHat, 4, 65)]
+    [InlineData(FreeBox, Hat, 4, 0)]
+    [InlineData(Box, Coat, 3, 65)]
+    public async Task Option_change_spends_one_box_and_preserves_shop_currency_on_use_and_replay(
+        int item, int avatar, byte option, int shopCurrencyCount)
     {
-        using var shop = await Prepare(item, avatar, cost + 1);
+        using var shop = await Prepare(item, avatar, shopCurrencyCount);
         var uid = AvatarUid(shop);
-        var request = Option(item, avatar, 4);
+        var request = Option(item, avatar, option);
         await Send(shop, 0x01CC, request);
 
-        Assert.Equal(new byte[] { 1, Target, 0, 4 }, shop.Sender.Outbound.Frames.First()[15..]);
-        Assert.Equal(cost == 0 ? 3 : 4, shop.Sender.Outbound.Frames.Count);
+        Assert.Equal(new byte[] { 1, Target, 0, option }, shop.Sender.Outbound.Frames.First()[15..]);
+        Assert.Equal(3, shop.Sender.Outbound.Frames.Count);
+        var avatarDelta = shop.Sender.Outbound.Frames[2][15..];
+        Assert.Equal(1, avatarDelta[0]);
+        const int itemOffset = 3;
+        Assert.Equal(0, avatarDelta[itemOffset + 0x0A]);
+        Assert.Equal((ushort)option, BinaryPrimitives.ReadUInt16LittleEndian(avatarDelta.AsSpan(itemOffset + 0x0B)));
         Assert.Equal(1, shop.Count(item));
-        Assert.Equal(1, shop.Count(Fee));
+        Assert.Equal(shopCurrencyCount, shop.Count(Fee));
         var updated = await Read(shop);
-        Assert.Equal((byte)4, updated.Attribute);
+        Assert.Equal(option, updated.Attribute);
         Assert.Equal(uid, updated.ItemUid!.Value.Value);
         Assert.Equal(12345, updated.InstanceValue);
 
@@ -49,28 +56,27 @@ public sealed class AvatarTreatmentTests
         Assert.True(EffectRequestTransport.IsStateReplay(shop.Sender.Batches.Last()));
         Assert.Single(shop.Sender.Outbound.Frames, frame => frame[0] == 1);
         Assert.Equal(1, shop.Count(item));
-        Assert.Equal(1, shop.Count(Fee));
+        Assert.Equal(shopCurrencyCount, shop.Count(Fee));
         await ReenterAndVerify(shop, updated);
     }
 
     [SkippableTheory]
-    [InlineData(40, 12, false)]
-    [InlineData(4, 11, false)]
-    [InlineData(4, 12, true)]
-    public async Task Invalid_option_insufficient_fee_or_wrong_target_id_spends_nothing(byte option, int fee, bool wrongId)
+    [InlineData(40, false)]
+    [InlineData(4, true)]
+    public async Task Invalid_option_or_wrong_target_id_spends_nothing(byte option, bool wrongId)
     {
-        using var shop = await Prepare(Box, Hat, fee);
+        using var shop = await Prepare(Box, Hat, 12);
         var original = await Read(shop);
         await Send(shop, 0x01CC, Option(Box, wrongId ? RareHat : Hat, option));
 
         Assert.Equal(new byte[] { 0, 0 }, Assert.Single(shop.Sender.Outbound.Frames)[15..]);
         Assert.Equal(2, shop.Count(Box));
-        Assert.Equal(fee, shop.Count(Fee));
+        Assert.Equal(12, shop.Count(Fee));
         Assert.Equal(original.ToCore(), (await Read(shop)).ToCore());
     }
 
     [SkippableFact]
-    public async Task Failure_updating_the_existing_avatar_rolls_back_taken_box_and_fee_and_allows_retry()
+    public async Task Failure_updating_the_existing_avatar_rolls_back_taken_box_and_allows_retry()
     {
         using var shop = await Prepare(Box, Hat, 12);
         var original = await Read(shop);
@@ -88,7 +94,7 @@ public sealed class AvatarTreatmentTests
         await Send(shop, 0x01CC, request);
         Assert.Equal(new byte[] { 1, Target, 0, 4 }, shop.Sender.Outbound.Frames[1][15..]);
         Assert.Equal(1, shop.Count(Box));
-        Assert.Equal(0, shop.Count(Fee));
+        Assert.Equal(12, shop.Count(Fee));
         Assert.Equal((byte)4, (await Read(shop)).Attribute);
     }
 
