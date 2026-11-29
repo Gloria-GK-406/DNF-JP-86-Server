@@ -50,5 +50,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01FC）
+
+**ClientStatic / Confirmed**。A21 在 RVA `0x00E13A63` 注册 `0x00E0DB30`，读 `u8 + u16`，首字节读后未使用。在综合大厅 `0x0F PVPSelectModeWindow` 存在时以 `u16` 为键，经 `0x00E997F0 → 0x00E98A80` 查询。有效且不同则更新 `this+0x1EC`，由 `0x00E98890` 写控件 `0x04/0x22` 的显示。普通 1vs1、擂台、巅峰的本地选择也调用同一函数。点击开始在 `0x00E9CA12–0x00E9CA3A` 从该对象取匹配组和类别构造 [CMD `0x0209`](../client-to-server/0x0209.md)。
+
+**CurrentImplementation / High**。本地已获取的主线 `5fdebb56d` 有 `0x0209/0x020A` 排队和取消、`0x01FB` 预加载/取消、`0x01FA` 完成、`0x023D → 0x01FE` 更新等待人数，缺本通知和 [`0x023C`](../client-to-server/0x023C.md) 模式上报。后者在 RVA `0x00E952B0` 也读同一选项，已有队伍状态刷新触发证据。它是否导致服务端推 `0x01FC` 尚待证。
+
+**ContentStatic / ClientVerified**。dev 规则及选择窗有 1vs1、擂台、巅峰和预选。[已有实机](../../../Document/tasks/pvp-duel/verification/acceptance-review-20261126.md) 覆盖现行匹配路径。服务端主动改变选项需另核，最小操作是仅切一次模式并观察前序请求、通知收件人与显示。
