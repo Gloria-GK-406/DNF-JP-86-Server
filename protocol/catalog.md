@@ -451,9 +451,9 @@ ClientStatic（Confirmed／High 分列各页）；70Reference 证实 70 未实�
 | `0x00` NOTI | `0x016E` | `ConversationLeftMessage` | 最大 body 135；自动编码验证；真实 TCP | [NOTI-0x016E](game/server-to-client/NOTI-0x016E.md) |
 | `0x00` NOTI | `0x016F` | `ConversationMessage` | 最大 body 1162；自动编码验证；真实 TCP | [NOTI-0x016F](game/server-to-client/NOTI-0x016F.md) |
 
-## 物品链接聊天（#419，CurrentImplementation，待 A21 实机）
+## 物品链接聊天（#419，CurrentImplementation，ClientVerified）
 
-请求跟随 `0x0011` 前缀，由 A21 动态选择 `0x01A9` 并附计数与 140B 预览记录。服务端对当前普通背包装备作唯一匹配，生成链接名及有界公开预览。接收端使用原生本地预览，候选无新持久化状态。ClientStatic 与外部历史实机记载见各协议页。本仓尚无本功能 WireCaptured 或 ClientVerified。
+请求跟随 `0x0011` 前缀，由 A21 动态选择 `0x01A9` 并附计数与 140B 预览记录。服务端对当前普通背包装备作唯一匹配，生成链接名及有界公开预览。接收端使用原生本地预览。2026-11-29 用户确认同区、队伍、公会、私聊、喇叭、屏蔽和装备移出背包的行为符合预期。本轮没有归档 A21 原始帧。 [实机记录](../Document/tasks/a21-issue-419/user-test.md#2026-11-29-实机验收)
 
 | 族 | Type | 实现 | 边界 | 文档 |
 |---|---|---|---|---|
