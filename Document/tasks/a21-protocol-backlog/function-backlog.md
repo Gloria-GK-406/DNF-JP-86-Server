@@ -90,3 +90,4 @@
 | 邮件快捷选择本人角色 | [CMD 0x0314](../../../protocol/game/client-to-server/0x0314.md)、[NOTI 0x02CE](../../../protocol/game/server-to-client/NOTI-0x02CE.md#a21-静态复核s2c-noti-0x02ce) | A21 写信树按服务器组取角色名。手输收件人已验，树的服务端投影未接，服务器分组和实际跨世界寄件能力分别验证。 |
 | 角色详情的同频道更名履历 | [NOTI 0x02DD](../../../protocol/game/server-to-client/NOTI-0x02DD.md#a21-静态复核s2c-noti-0x02dd) | 改名交易与历史写入已合主线。A21 履历另走 0x0008 mode 5，显示日期和区服。数据来源及历史披露范围待采。 |
 | 剧情地下城难度选择引导 | [NOTI 0x02DE](../../../protocol/game/server-to-client/NOTI-0x02DE.md#a21-静态复核s2c-noti-0x02de) | A21 有简单／困难的原生引导、配置及本机设置保存，主线普通难度许可另走既有投影。服务器触发和实际入图使用待验。 |
+| NPC 好感解锁的外观染色 | [CMD 0x032A](../../../protocol/game/client-to-server/0x032A.md)、[NOTI 0x02E7](../../../protocol/game/server-to-client/NOTI-0x02E7.md#a21-静态复核s2c-noti-0x02e7) | #420 余项。A21 有专用窗口、四部位调色及快照字段，普通好感变色属已交付的称名投影。原生日服入口、染色权限和重登状态待核。 |
