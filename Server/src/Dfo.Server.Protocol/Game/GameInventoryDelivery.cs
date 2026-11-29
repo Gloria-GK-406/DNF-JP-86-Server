@@ -77,8 +77,7 @@ internal static class GameInventoryItemEntry
         writer.Write(core.ItemKind == 8
             ? ItemLifetimeOnTheWire.RemainingSeconds(ItemLifetime.At(avatar!.ExpireDate), preparedAt)
             : core.Value);
-        writer.Write(core.Attribute);
-        writer.Write(core.Durability);
+        WriteAttributeAndDurability(writer, core);
         writer.Write(core.SealFlag);
         writer.Write(core.EnchantCardId);
         writer.Write(core.EnchantUpgradeCount);
@@ -191,6 +190,15 @@ internal static class GameInventoryItemEntry
         writer.Write(ColourLength);
         writer.Write((ushort)(avatar?.Color1 ?? 0));
         writer.Write((ushort)(avatar?.Color2 ?? 0));
+    }
+
+    /// <summary>For avatar entries the u16 durability field carries the selected ability.</summary>
+    internal static void WriteAttributeAndDurability(BinaryWriter writer, InventoryItemCoreState core)
+    {
+        var avatar = core.ItemKind == 8;
+        // Existing avatar rows store the selection in Attribute. Project it in the A21 ability slot.
+        writer.Write(avatar ? (byte)0 : core.Attribute);
+        writer.Write(avatar ? (ushort)core.Attribute : core.Durability);
     }
 
     private const int ColourLength = 4;

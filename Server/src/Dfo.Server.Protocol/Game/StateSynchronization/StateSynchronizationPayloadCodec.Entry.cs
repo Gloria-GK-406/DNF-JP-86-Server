@@ -121,8 +121,7 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(unchecked((uint)(core.ItemKind == avatarKind
             ? ItemLifetimeOnTheWire.RemainingSeconds(ItemLifetime.At(item.AvatarDetail!.ExpireDate), preparedAt)
             : core.Value)));
-        writer.Write(core.Attribute);
-        writer.Write(core.Durability);
+        GameInventoryItemEntry.WriteAttributeAndDurability(writer, core);
         var appearance = core.AppearanceItemId ?? item.AvatarDetail?.ClearAvatarId ?? 0;
         writer.Write(core.ItemKind == avatarKind && appearance > 0 && appearance != core.ItemId
             ? unchecked((uint)appearance)

@@ -97,3 +97,5 @@ CMD	ExpertJobGiveUpAcknowledgement	0x00EF	Game/ExpertJobs/ExpertJobGiveUpSlice.c
 NOTI	DisjointMachineOwnerChanged	0x00CB	Game/ExpertJobs/DisjointMachineSlice.cs	message identity is GameDisjointMachineOwnerChanged
 NOTI	EnchanterStoreOwnerChanged	0x0216	Game/ExpertJobs/EnchanterStoreSlice.cs	message identity is GameEnchanterStoreOwnerChanged
 NOTI	ExpertStoreOpenedMessage	0x021B	Game/ExpertJobs/ExpertStoreSlice.cs	message identity is GameExpertStoreOpened
+CMD	AvatarTreatmentResponse	0x01CC	Game/AvatarTreatment/AvatarTreatmentSlice.cs	option result selects GameAvatarOptionChange
+CMD	AvatarTreatmentResponse	0x01F3	Game/AvatarTreatment/AvatarTreatmentSlice.cs	dye result selects GameUseDye

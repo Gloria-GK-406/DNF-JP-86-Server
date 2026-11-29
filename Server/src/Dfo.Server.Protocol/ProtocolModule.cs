@@ -29,6 +29,7 @@ using Dfo.Server.Protocol.Game.MirrorDungeonEntry;
 using Dfo.Server.Application.Execution;
 using Dfo.Server.Protocol.Game.DarkElfRuins;
 using Dfo.Server.Protocol.Game.ItemSockets;
+using Dfo.Server.Protocol.Game.AvatarTreatment;
 using Dfo.Server.Protocol.Game.Rental;
 using Dfo.Server.Protocol.Game.Achievements;
 using Dfo.Server.Protocol.Game.CycleDungeonEntry;
@@ -249,6 +250,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddNotificationHandler<OpeningCompleted, OpeningCompletedHandler>();
         services.AddEpicCraftSlice();
         services.AddItemSocketsSlice();
+        services.AddAvatarTreatmentSlice();
         services.AddResetItemQualitySlice();
         services.AddResetRandomOptionSlice();
         services.AddAvatarCompoundSlice();
