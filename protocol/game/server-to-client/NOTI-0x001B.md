@@ -1,10 +1,10 @@
 # NOTI `0x001B` `ENTER_SELECT_DUNGEON`
 
-## 2026-10-07 深渊状态相关静态补证
+## A21 深渊关注度初始投影
 
-RVA`00D90190`的前两个u32分别写全局`VA03A5CEC0/03A5CEC8`，首个与NOTI00CF共享标量；随后读取两个u8计数，各自对应u16数组。**ClientStatic / Confirmed**仅涵盖读长、顺序与共享状态；不能直接将两个列表命名为深渊任务阻挡/成员权限，也未在本轮重新闭合所有后续分支。
+**ClientStatic / Confirmed。** b1 `VA 0x01190202` 从正文 offset 0 读取 `u32`，写入与 [NOTI 0x00CF](NOTI-0x00CF.md#a21-队伍深渊关注度) 相同的关注度标量 `VA 0x03A5CEC0`。`0x011902A7–0x0119034A` 还原当前队伍人数后，人数 ≤1 时以 0 覆盖该值。offset 4 的下一 `u32` 写入另一个保护标量 `VA 0x03A5CEC8`，之后两个 `u8` 计数分别控制 `u16` 数组。第二标量及两个数组的业务语义仍待验证。镜像与指令依据见 [NOTI 0x00CF](NOTI-0x00CF.md#a21-队伍深渊关注度) 和 [A21 地图通知前缀](../../../Document/abyss-research-20261007/client.md#地图通知真实前缀)。
 
-绑定b1 SHA256`CA7ECA4E7A3701B7FC8E259115AEB28502778A33DF73EED3D501DDEEAE388D14`；见[客户端前缀证据](../../../Document/abyss-research-20261007/client.md#地图通知真实前缀)。当前普通选图实际发送值属于CurrentImplementation，深渊动态投影仍需实测。
+**CurrentImplementation。** 首字段写本次选图队伍关注度的整数部分，虚拟队伍写 0。第二字段写 0。真实服是否在进选图时投递非零关注度，以及其与 `0x00CF` 的先后，仍待成对抓包。[当前编码器](../../../Server/src/Dfo.Server.Protocol/Game/DungeonSelection/DungeonSelectionSlice.cs)
 
 <!-- rks:machine:begin -->
 

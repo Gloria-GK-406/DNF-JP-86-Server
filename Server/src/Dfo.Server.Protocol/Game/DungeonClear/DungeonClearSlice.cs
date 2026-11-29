@@ -103,7 +103,8 @@ internal sealed record ClearDungeonRewardNotification(
     IReadOnlyList<PartyCardReward>? PartyCards = null,
     DungeonKillExperienceSummary? KillExperience = null,
     ExperienceBreakdown? Experience = null,
-    ClearRewardCardFace? BlackDiamond = null)
+    ClearRewardCardFace? BlackDiamond = null,
+    uint HellInterest = 0)
     : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameClearDungeonReward;
@@ -252,7 +253,8 @@ internal static class DungeonClearPayloadCodec
         IReadOnlyList<PartyCardReward>? partyCards = null,
         DungeonKillExperienceSummary? killExperience = null,
         ExperienceBreakdown? experience = null,
-        ClearRewardCardFace? blackDiamond = null)
+        ClearRewardCardFace? blackDiamond = null,
+        uint hellInterest = 0)
     {
         using var stream = new MemoryStream(ClearRewardBodyLength);
         using var writer = new BinaryWriter(stream);
@@ -317,8 +319,8 @@ internal static class DungeonClearPayloadCodec
         var bonusEntries = WriteBlackDiamondRow(writer, blackDiamond, partyCards);
 
         // The twenty-two byte trailer, field for field as the client reads it: two figures into
-        // protected globals, a UI branch switch, a flag, and three more figures. All zero.
-        writer.Write(0);
+        // protected globals, a UI branch switch, a flag, and three more figures.
+        writer.Write(hellInterest);
         writer.Write(0);
         writer.Write((byte)0);
         writer.Write((byte)0);
@@ -609,7 +611,7 @@ internal sealed class ClearDungeonRewardEncoder
                 message.FreeCards,
                 message.CardGold,
                 message.PaidFlipCost,
-                message.PartyCards, message.KillExperience, message.Experience, message.BlackDiamond));
+                message.PartyCards, message.KillExperience, message.Experience, message.BlackDiamond, message.HellInterest));
 }
 
 /// <summary>

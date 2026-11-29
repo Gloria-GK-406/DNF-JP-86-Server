@@ -29,6 +29,31 @@ public sealed class PartyServiceTests
             new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
 
     [Fact]
+    public void Hell_interest_is_capped_and_lives_as_long_as_the_party_instance()
+    {
+        TestGameplay.Run(() =>
+        {
+            var parties = NewService();
+            IPartyHellInterestDomainService interest = parties;
+            DungeonRunParticipant[] roster = [new(new(1), new(1), 0, true), new(new(2), new(2), 1, false)];
+            Assert.Null(interest.Read(PartyKey.Virtual(roster[0].CharacterId)));
+
+            var key = TestParties.Form(parties, roster);
+            Assert.Equal(100m, interest.Add(key, 120m));
+            Assert.True(parties.TransferLeadership(roster[0].CharacterId, roster[1].CharacterId).Succeeded);
+            Assert.Equal(key, parties.KeyOf(roster[1].CharacterId));
+            Assert.Equal(100m, interest.Read(key));
+
+            Assert.True(parties.LeaveParty(roster[0].CharacterId).Succeeded);
+            Assert.True(parties.LeaveParty(roster[1].CharacterId).Succeeded);
+            Assert.Null(interest.Read(key));
+            var next = TestParties.Form(parties, roster);
+            Assert.NotEqual(key, next);
+            Assert.Equal(1m, interest.Read(next));
+        });
+    }
+
+    [Fact]
     public void Leased_squads_exchange_full_rosters_and_keep_their_keys_until_returned()
     {
         TestGameplay.Run(() =>

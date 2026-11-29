@@ -9,6 +9,21 @@ internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource s
     public ValueTask<HellDungeonDefinition?> GetRulesAsync(int dungeonId, CancellationToken token) =>
         source.GetAsync(dungeonId, token);
 
+    public bool CanConsiderRandomEntry(int dungeonId, byte requestMode, byte practiceMode, int participantCount) =>
+        requestMode == 0 && practiceMode == 0 && RandomHellRules.Supports(dungeonId, participantCount);
+
+    public int RandomEntryChance(decimal interest) => RandomHellRules.ChancePercent(interest);
+
+    public async ValueTask<HellDungeonDefinition?> RollRandomEntryAsync(int dungeonId, DungeonDefinition? definition,
+        int chance, int seed, CancellationToken cancellationToken)
+    {
+        if (definition is not { BasisLevel: >= RandomHellRules.MinimumDungeonLevel, ConsumesFatigue: true }
+            || await GetRulesAsync(dungeonId, cancellationToken).ConfigureAwait(false) is not { Enabled: true } rules)
+            return null;
+
+        return RandomHellRules.Hits(chance, seed) ? rules : null;
+    }
+
     public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel)
     {
         // Upstream admission convention, not a PVF-defined count. See Document/tasks/manual-hell-entry/implementation.md.

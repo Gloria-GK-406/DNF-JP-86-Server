@@ -1,6 +1,9 @@
+using System.Buffers.Binary;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Networking.Framing;
 using Dfo.Server.Protocol.Game.DungeonSelection;
+using Dfo.Server.Protocol.Game.Dungeons;
 
 namespace Dfo.Server.Protocol.Tests.Game.RosterScreenQueries;
 
@@ -17,6 +20,21 @@ public sealed class DungeonSelectionCodecTests
 {
     private static readonly EntrySpawnState Spawn =
         new(TownId: 3, AreaId: 7, X: 0x1234, Y: -2, Direction: 5, AreaState: 3, IsTransient: false);
+
+    [Fact]
+    public void Selection_and_dedicated_notification_encode_the_same_hell_interest_field()
+    {
+        ushort[] users = [0x0102, 0x0304];
+        var selecting = DungeonSelectionPayloadCodec.EncodeEnterSelectDungeon(users, hellInterest: 80);
+        Assert.Equal(80u, BinaryPrimitives.ReadUInt32LittleEndian(selecting));
+        selecting.AsSpan(0, 4).Clear();
+        Assert.Equal(DungeonSelectionPayloadCodec.EncodeEnterSelectDungeon(users), selecting);
+
+        var notification = Assert.Single(new HellPartyInterestEncoder().Encode(new HellPartyInterestNotification(80)));
+        Assert.Equal(0, notification[0]);
+        Assert.Equal(0x00CF, BinaryPrimitives.ReadUInt16LittleEndian(notification.AsSpan(1)));
+        Assert.Equal("50000000", Convert.ToHexString(notification.AsSpan(GameServerFrameEncoder.HeaderLength)));
+    }
 
     [Fact]
     public void EnterSelectDungeon_ReadsItsSelectionWord()

@@ -48,6 +48,10 @@ public sealed record HellEntryPlan(byte Difficulty, MazeCell Cell, int MapId, IR
 public interface IHellDungeonEntryRuleService
 {
     ValueTask<HellDungeonDefinition?> GetRulesAsync(int dungeonId, CancellationToken cancellationToken);
+    bool CanConsiderRandomEntry(int dungeonId, byte requestMode, byte practiceMode, int participantCount);
+    int RandomEntryChance(decimal interest);
+    ValueTask<HellDungeonDefinition?> RollRandomEntryAsync(int dungeonId, DungeonDefinition? definition,
+        int chance, int seed, CancellationToken cancellationToken);
     ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout,
         int seed, CancellationToken cancellationToken);
     IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel);

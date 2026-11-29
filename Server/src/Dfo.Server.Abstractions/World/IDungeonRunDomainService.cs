@@ -384,7 +384,10 @@ public sealed record DungeonPickupChange(
 public sealed record DungeonClearChange(
     DungeonRunId RunId,
     long Revision,
-    IReadOnlyList<CharacterId> Recipients);
+    IReadOnlyList<CharacterId> Recipients)
+{
+    public uint? HellInterest { get; init; }
+}
 
 /// <summary>One displayed card column owned by one current dungeon participant.</summary>
 public sealed record DungeonCardSelection(

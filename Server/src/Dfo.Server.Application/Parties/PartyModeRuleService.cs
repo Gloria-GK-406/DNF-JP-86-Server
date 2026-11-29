@@ -12,6 +12,10 @@ internal sealed class PartyModeRuleService : IPartyModeRuleService
 
     public PartySettings DefaultSettings => NormalDefaults;
 
+    public decimal InitialHellInterest => 1m;
+
+    public decimal AccumulateHellInterest(decimal current, decimal gain) => Math.Min(100m, current + gain);
+
     public PartySettings Normalize(PartySettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);

@@ -21,7 +21,7 @@ public sealed partial class PartyService(
     IPartyModeRuleService modeRules,
     TimeProvider clock,
     IPartyMemberSessionEndpointSource sessionEndpoints,
-    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService
+    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService
 {
     internal static readonly TimeSpan InvitationLifetime = TimeSpan.FromSeconds(30);
 
@@ -105,7 +105,7 @@ public sealed partial class PartyService(
 
             var created = new PartyInstance(
                 checked(++nextGeneration), character, settings, title,
-                modeRules.MaximumCapacity);
+                modeRules.MaximumCapacity, modeRules.InitialHellInterest);
             parties.Add(created.Key, created);
             membership.Add(character.CharacterId, created);
             var createdSnapshot = Snapshot(created);
@@ -241,7 +241,7 @@ public sealed partial class PartyService(
                     return PartyOperationResult.Reject(MapAdmission(admission));
                 party = new PartyInstance(
                     checked(nextGeneration + 1), inviter, defaults,
-                    PartyTitle.Empty, modeRules.MaximumCapacity);
+                    PartyTitle.Empty, modeRules.MaximumCapacity, modeRules.InitialHellInterest);
                 createsParty = true;
                 previousDirectoryScope = null;
             }
@@ -562,7 +562,11 @@ public sealed partial class PartyService(
         return new PartySnapshot(
             0, party.Generation, party.Revision, party.LeaderWireUserId,
             party.Settings, party.Title, members.ToImmutable(), Key: party.Key,
-            LeadershipVersion: party.LeadershipVersion) { IsLeased = party.Lease is not null };
+            LeadershipVersion: party.LeadershipVersion)
+        {
+            IsLeased = party.Lease is not null,
+            HellInterest = party.Lease is null ? (uint)party.HellInterest : 0,
+        };
     }
 
     private PartyDirectoryScope? DirectoryScopeOf(PartyInstance party) =>
@@ -597,10 +601,12 @@ public sealed partial class PartyService(
             PartyCharacterSnapshot leader,
             PartySettings settings,
             PartyTitle title,
-            byte maximumCapacity) : this(generation, settings, title, maximumCapacity)
+            byte maximumCapacity,
+            decimal initialHellInterest) : this(generation, settings, title, maximumCapacity)
         {
             Members[0] = new PartyMemberState(leader, 0);
             LeaderCharacterId = leader.CharacterId;
+            HellInterest = initialHellInterest;
         }
 
         internal PartyInstance(
@@ -621,6 +627,7 @@ public sealed partial class PartyService(
         }
 
         internal PartyLease? Lease { get; }
+        internal decimal HellInterest { get; set; }
         internal CharacterId LeaderCharacterId { get; private set; }
         internal long LeadershipVersion { get; set; } = 1;
         internal PartyKey Key { get; }

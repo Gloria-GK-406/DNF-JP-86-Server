@@ -804,6 +804,10 @@ DGN120／121／122以独立大会领域服务复用统一门禁、单Cell四轮�
 
 [CMD0010](game/client-to-server/0x0010.md) 的 `MissingHellTicket` 使用 A21 深渊专用码 `0x1B`，不再沿用普通材料不足 `0x11`。客户端分支与文案为 ClientStatic / Confirmed；回归覆盖拒绝帧和重试意图，修正后的控件恢复仍待实机验收。
 
+## 2026-11-28 随机深渊前置取证（#140）
+
+**ClientStatic / CurrentImplementation。** [NOTI 00CF](game/server-to-client/NOTI-0x00CF.md#a21-队伍深渊关注度)、[NOTI 001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [NOTI 0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算深渊关注度) 投影同一队伍关注度。客户端侧人数 ≤1 时清零。普通深渊界面低于 PVF 门槛 63 时显示「无」。生产路由按已批准的 JP86 规则在普通准入上判定随机命中，并沿用 [NOTI 001C](game/server-to-client/NOTI-0x001C.md#a21-深渊房间坐标) 的深渊房投影。隔离双端实机确认固定命中及结算值 80 时显示「高」。原服累计、概率和生命周期仍待取证。[规则与实机记录](../Document/tasks/a21-issue-140/evidence-and-acceptance.md)
+
 ## 2026-10-07 主动深渊入场（CurrentImplementation）
 
 [CMD0010](game/client-to-server/0x0010.md) 模式1经CMD类型判定和主动深渊领域服务，检查全队任务/等级/门票并冻结共享方案；随机深渊保留桩。[001C](game/server-to-client/NOTI-0x001C.md)/[001D](game/server-to-client/NOTI-0x001D.md)/[02A7](game/server-to-client/NOTI-0x02A7.md)消费同一方案，普通编码保留原向量。02A7资源消费链补证为ClientStatic；尚未部署/实机验收。柱、波次、掉落与结算不在此次范围。见[实现说明](../Document/tasks/manual-hell-entry/implementation.md)。
@@ -1849,6 +1853,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x00B7` | `AuctionServiceStateNotice` | 仅证明 encoder 可产生该 identity | [0x00B7](game/server-to-client/NOTI-0x00B7.md) |
 | `0x00` NOTI | `0x00CA` | `VillageObjectListMessage` | 仅证明 encoder 可产生该 identity | [0x00CA](game/server-to-client/NOTI-0x00CA.md) |
 | `0x00` NOTI | `0x00CD` | `ExpertJobStateMessage` | 仅证明 encoder 可产生该 identity | [0x00CD](game/server-to-client/NOTI-0x00CD.md) |
+| `0x00` NOTI | `0x00CF` | `HellPartyInterestNotification` | 仅证明 encoder 可产生该 identity | [0x00CF](game/server-to-client/NOTI-0x00CF.md) |
 | `0x00` NOTI | `0x00D0` | `AltarRankingMessage` | 仅证明 encoder 可产生该 identity | [0x00D0](game/server-to-client/NOTI-0x00D0.md) |
 | `0x00` NOTI | `0x00D1` | `AltarRewardMessage` | 仅证明 encoder 可产生该 identity | [0x00D1](game/server-to-client/NOTI-0x00D1.md) |
 | `0x00` NOTI | `0x00D2` | `AltarWaveMessage` | 仅证明 encoder 可产生该 identity | [0x00D2](game/server-to-client/NOTI-0x00D2.md) |

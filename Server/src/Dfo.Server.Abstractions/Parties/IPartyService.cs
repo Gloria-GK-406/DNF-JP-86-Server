@@ -65,12 +65,16 @@ public enum PartyModeRuleFailure
     InvalidModeTarget,
 }
 
-/// <summary>The single source for default party settings and shared setting invariants.</summary>
+/// <summary>Default party settings and the shared rules of each party mode.</summary>
 public interface IPartyModeRuleService
 {
     byte MaximumCapacity { get; }
 
     PartySettings DefaultSettings { get; }
+
+    decimal InitialHellInterest { get; }
+
+    decimal AccumulateHellInterest(decimal current, decimal gain);
 
     PartySettings Normalize(PartySettings settings);
 

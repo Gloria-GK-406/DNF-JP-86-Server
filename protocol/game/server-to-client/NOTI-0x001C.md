@@ -1,14 +1,12 @@
 # NOTI `0x001C` `DUNGEON_INFO`
 
-## 2026-10-07 主动深渊当前投影
+## A21 深渊房间坐标
 
-**CurrentImplementation / UpstreamImplementation**：offset8/9 写入共享run冻结的深渊cell X/Y，普通维持0/0；offset10维持普通0，主动+练习组合在准入时拒绝。原生RVA00D523AE/BC将两字节写入对象+AF4/+AFC，坐标业务语义仍按上游参照，不升级为ClientVerified。普通32B样本不是所有条件分支的固定包长证明。见[实现边界](../../../Document/tasks/manual-hell-entry/implementation.md)。
+**ClientStatic / Confirmed。** A21 b1 `VA 0x011523AE / 0x011523BC` 读取正文 offset 8/9 的两个 `u8`，路径 `0x011523C8–0x011524B1` 分别写入客户端地下城对象 `+0xAF4 / +0xAFC`。建图 `CNRDDungeon::createMap` 在 `0x0174820E` 调用深渊房处理。处理函数 `0x01745685 / 0x017456EF` 将这两个受保护值分别与当前房间 `+0xA40 / +0xA44` 比对。坐标匹配、至少一个本地副本深渊标记有效、全局深渊标记有效后，该分支才加载 `Etc/RandomHell.etc` 并查组。这里证明客户端消费坐标的条件，随机触发方、触发时序和后续字段取值待实机。镜像身份同 [NOTI 0x00CF](NOTI-0x00CF.md#a21-队伍深渊关注度)。
 
-## 2026-10-07 深渊动态结构的边界
+**CurrentImplementation。** offset 8/9 写共享 run 冻结的主动深渊房间坐标，普通编码写 0/0。offset 10 当前写 0，主动加练习的组合在准入时拒绝。详见[主动深渊实现](../../../Document/tasks/manual-hell-entry/implementation.md)。
 
-本轮实际阅读RVA`00D51E10`：前缀为u32与四u8，之后两u8、一u8、u8 groupCount；每group再读u8 pairCount与多组u8/u8。其后仍有多类型字段和条件分支。**ClientStatic / Confirmed**说明该消息可变长，不能把普通模式的32B编码样本推广为所有深渊场景固定包长。
-
-坐标/标志的具体深渊含义未在本次沿写入/消费链完整命名，旧上游字段名不能据此升级。绑定b1 SHA256`CA7ECA4E7A3701B7FC8E259115AEB28502778A33DF73EED3D501DDEEAE388D14`；[指令定位](../../../Document/abyss-research-20261007/client.md#地图通知真实前缀)。无新深渊实帧。
+**ClientStatic / Confirmed。** 前缀为 `u32` 与四个 `u8`，之后为坐标、一个 `u8` 和 `u8 groupCount`，每组再读 `u8 pairCount` 与对应的 `u8/u8` 对。其后还有多类型字段与条件分支，普通 32B 样本只覆盖其自身场景。原始定位见 [A21 地图通知前缀](../../../Document/abyss-research-20261007/client.md#地图通知真实前缀)。
 
 <!-- rks:machine:begin -->
 

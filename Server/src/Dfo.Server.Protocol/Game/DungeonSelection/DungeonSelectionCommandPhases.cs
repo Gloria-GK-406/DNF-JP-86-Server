@@ -357,7 +357,10 @@ internal sealed partial class GameDungeonSelectionCommandHandler
                         new DungeonRemainingEntriesMessage(id, tower.FreeEntriesRemaining)));
                 if (await sao.ReadStatusAsync(cancellationToken).ConfigureAwait(false) is { } saoProgress)
                     notifications.Add(new SaoCurrentFloorNotification(saoProgress));
-                notifications.Add(new EnterSelectDungeonNotification(wireUserIds, checked((ushort)(tower?.NextFloor ?? 1))));
+                notifications.Add(new EnterSelectDungeonNotification(
+                    wireUserIds, checked((ushort)(tower?.NextFloor ?? 1)), roster.HellInterest));
+                if (roster.HellInterest != 0)
+                    notifications.Add(new HellPartyInterestNotification(roster.HellInterest));
             }
             deliveries.Add((member.Session, notifications));
         }

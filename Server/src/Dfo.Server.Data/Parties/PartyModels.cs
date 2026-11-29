@@ -178,6 +178,7 @@ public sealed record PartySnapshot(
     long LeadershipVersion = 0)
 {
     public bool IsLeased { get; init; }
+    public uint HellInterest { get; init; }
 
     public PartyMemberSnapshot LeaderMember => Members.Single(member =>
         member.WireUserId == LeaderWireUserId);
