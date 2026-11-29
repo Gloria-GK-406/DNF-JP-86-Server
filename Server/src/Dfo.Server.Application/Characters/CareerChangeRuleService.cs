@@ -24,26 +24,26 @@ internal sealed class CareerChangeRuleService(IPaidCareerChangeContentSource pai
         return stats.SupportedCareers.Contains(career);
     }
 
-    public async ValueTask<(CareerChangeStatus? Refusal, CareerChangeMaterial? Material)> BookAsync(
+    public async ValueTask<CareerChangeStatus?> BookRefusalAsync(
         ItemReference item, CharacterCareer before, int level, DateTimeOffset at, CancellationToken ct)
     {
         // Other variants carry independent event, server-type, and per-target restrictions.
         if (item.ItemId is not (2660702 or 2660779)
             || await actions.GetAsync(item.ItemId, ct).ConfigureAwait(false)
-                is not { Action: "[class change]", IsReadable: true, CareerChangeMaterial: { } material } definition
+                is not { Action: "[class change]", IsReadable: true } definition
             || await uses.RuleForAsync(item.ItemId, ct).ConfigureAwait(false)
                 is not { IsReadable: true, IsConsumedOnUse: true } rule
             || !item.IsPile || item.Snapshot.EquipmentLockId != 0)
-            return (CareerChangeStatus.InvalidBook, null);
-        if (item.Snapshot.Lifetime.IsExpired(at)) return (CareerChangeStatus.Expired, null);
+            return CareerChangeStatus.InvalidBook;
+        if (item.Snapshot.Lifetime.IsExpired(at)) return CareerChangeStatus.Expired;
 
         if (definition.ExpiresAtUnixSeconds > 0 && at.ToUnixTimeSeconds() >= definition.ExpiresAtUnixSeconds)
-            return (CareerChangeStatus.Expired, null);
+            return CareerChangeStatus.Expired;
         if (level < definition.MinimumLevel || level > definition.MaximumLevel)
-            return (CareerChangeStatus.Level, null);
+            return CareerChangeStatus.Level;
         var candidate = new ItemUseCandidate(checked((byte)level), CharacterJobFamilies.Resolve(before.Job), ItemUsePlace.Village, false);
         return uses.Judge(rule, candidate) == ItemUsability.Allowed
-            ? (null, material) : (CareerChangeStatus.InvalidBook, null);
+            ? null : CareerChangeStatus.InvalidBook;
     }
 
     public ValueTask<bool> IsSupportWeaponAsync(CharacterCareer career, ItemReference item, BusinessSlot weaponSlot,

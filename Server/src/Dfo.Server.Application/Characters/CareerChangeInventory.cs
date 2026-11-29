@@ -22,7 +22,7 @@ internal sealed class CareerChangeInventory(IBusinessInventorySlotDomainService 
             || await rules.IsSupportWeaponAsync(career, secondary, SecondaryWeaponSlot, ct).ConfigureAwait(false));
     }
 
-    public async ValueTask<CareerChangeResult> PayBookAsync(SelectedSessionIdentity session, BusinessSlot source,
+    public async ValueTask<CareerChangeResult> ConsumeBookAsync(SelectedSessionIdentity session, BusinessSlot source,
         CharacterCareer before, int level, DateTimeOffset at, CancellationToken ct)
     {
         if (source.Space is not (BusinessInventorySpace.Consumable or BusinessInventorySpace.Material
@@ -31,29 +31,10 @@ internal sealed class CareerChangeInventory(IBusinessInventorySlotDomainService 
         var bound = slots.Find(session.CharacterId, source);
         var book = bound is null ? null : await bound.Container.GetAsync(source.Index, ct).ConfigureAwait(false);
         if (book is null || book.Count <= 0) return new(CareerChangeStatus.SourceMissing);
-        var decision = await rules.BookAsync(book, before, level, at, ct).ConfigureAwait(false);
-        if (decision.Refusal is { } refusal) return new(refusal);
+        if (await rules.BookRefusalAsync(book, before, level, at, ct).ConfigureAwait(false) is { } refusal)
+            return new(refusal);
 
-        var material = decision.Material ?? throw new InvalidOperationException("Career change material is missing.");
-        var bag = containers.FindContainer(session.CharacterId, InventoryContainerType.Main);
-        if (bag is null) return new(CareerChangeStatus.SourceMissing);
-        var costs = new List<MaterialCost> { new(source, book.ItemId, 1) };
-        var remaining = material.Count;
-        foreach (var item in await bag.GetAllAsync(ct).ConfigureAwait(false))
-        {
-            if (item.ItemId != material.ItemId || !item.IsPile || item.Count <= 0
-                || item.Snapshot.EquipmentLockId != 0 || item.Snapshot.Lifetime.IsExpired(at))
-                continue;
-            var materialSlot = slots.FromStorage(new(bag, item.StorageSlotIndex)).Slot;
-            if (materialSlot == source || !materialSlot.Space.IsCarriedItemSpace()) continue;
-            var quantity = Math.Min(remaining, item.Count);
-            costs.Add(new(materialSlot, material.ItemId, quantity));
-            remaining -= quantity;
-            if (remaining == 0) break;
-        }
-        if (remaining > 0) return new(CareerChangeStatus.InsufficientMaterials);
-
-        var payment = await consumption.ConsumeAsync(session, costs, ct).ConfigureAwait(false);
+        var payment = await consumption.ConsumeAsync(session, [new(source, book.ItemId, 1)], ct).ConfigureAwait(false);
         return payment.Success ? new(CareerChangeStatus.Changed, Debits: payment.Debits)
             : new(CareerChangeStatus.InvalidBook);
     }

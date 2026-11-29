@@ -19,7 +19,6 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
         internal static readonly PvfField<IReadOnlyList<PvfToken>> ExpirationDateField = PvfField.Tokens("[expiration date]", optional: true);
         internal static readonly PvfField<int> LevelupRangeField = PvfField.Int32("[levelup range]", optional: true);
         internal static readonly PvfField<IReadOnlyList<string>> ImpossibleContentsField = PvfField.Strings("[impossible contents]", optional: true);
-        internal static readonly PvfField<IReadOnlyList<int>> NeedMaterialField = PvfField.Int32List("[need material]", optional: true);
     }
 
     private readonly Lock gate = new();
@@ -67,12 +66,6 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             Fields.ActionTypeField, out var action, ref unreadable)) return null;
         var actionName = archive.ResolveString(action.Value);
         var document = PvfDocument.Open(archive, path).AtRoot();
-        CareerChangeMaterial? careerMaterial = null;
-        if (actionName == "[class change]" && document.TryRead(Fields.NeedMaterialField, out var material))
-        {
-            if (material is [> 0, > 0]) careerMaterial = new(material[0], material[1]);
-            else unreadable = true;
-        }
         if (actionName == "[add fatigue]")
         {
             var operands = document.Read(Fields.ActionTypeField);
@@ -161,7 +154,6 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             LevelIncrease = increase, BlockedInHardcore = blockedInHardcore,
             EntryDungeonId = entryDungeon, EntryIncrease = entryIncrease, ListedQuestClear = listedQuestClear,
             GuildDungeonExtensionCost = extensionCost,
-            CareerChangeMaterial = careerMaterial,
         };
     }
 

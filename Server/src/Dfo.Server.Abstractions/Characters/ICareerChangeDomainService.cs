@@ -7,7 +7,7 @@ namespace Dfo.Server.Abstractions.Characters;
 public enum CareerChangeStatus
 {
     Changed, InvalidState, WrongPlace, Trading, Unadvanced, SameCareer, Level, UnavailableCareer,
-    AdvancementQuestCarried, SourceMissing, InvalidBook, Expired, InsufficientMaterials,
+    AdvancementQuestCarried, SourceMissing, InvalidBook, Expired,
     InsufficientGold, EquipmentConflict
 }
 

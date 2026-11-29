@@ -28,11 +28,11 @@ ClientStatic 记录 [CMD `0x02E0`](game/client-to-server/0x02E0.md)、[CMD `0x02
 
 [CMD 0x022E](game/client-to-server/0x022E.md) 接入 9 字节确认、同号应答与事务后刷新。装备入账号金库，宠物经邮件交给本账号的另一角色。[NOTI 0x0061](game/server-to-client/NOTI-0x0061.md) 已补齐宠物附件摘要的状态选择字节。测试覆盖原实例身份和详情、拒绝、故障回滚、请求重放和角色切换后读取。带额外材料或缺少装备类型配置的变体暂拒绝。[验收记录](../Document/tasks/a21-issue-413/user-test.md)
 
-## A21 转职变更书与金币改选（#406，待实机）
+## A21 转职变更书与金币改选（#406，部分实机）
 
 ClientStatic 确认 [CMD 0x01F7](game/client-to-server/0x01F7.md) 的主背包槽与目标、[CMD 0x0310](game/client-to-server/0x0310.md) 的目标与回执次数，以及 [NOTI 0x0466](game/server-to-client/NOTI-0x0466.md) 对报价和历史门槛的用途。
-CurrentImplementation 接入开发 PVF 的第 1、2 册和金币入口，共用职业变更事务并刷新本人及同城观察者。
-原生确认／取消、付费后重登报价及职业刷新待用 A21 取证。 [验收步骤](../Document/tasks/a21-issue-406/user-test.md)
+CurrentImplementation 接入开发 PVF 的第 1、2 册和金币入口，共用职业变更事务并刷新本人及同城观察者。用书成功只扣源书一本。
+2026-11-29 用户实机确认第 1 册换职和旁观端特效。修正兑换材料误扣后，零材料复测、取消及付费重登报价待 A21 验收。 [验收步骤](../Document/tasks/a21-issue-406/user-test.md)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 

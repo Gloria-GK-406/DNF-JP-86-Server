@@ -59,7 +59,7 @@ internal sealed class CareerChangeDomainService(
         int? gold = null;
         if (bookSlot is { } source)
         {
-            var payment = await inventory.PayBookAsync(session, source, before, standing.Level, at, ct).ConfigureAwait(false);
+            var payment = await inventory.ConsumeBookAsync(session, source, before, standing.Level, at, ct).ConfigureAwait(false);
             if (payment.Status != CareerChangeStatus.Changed) return Refuse(payment.Status);
             debits = payment.Debits;
         }

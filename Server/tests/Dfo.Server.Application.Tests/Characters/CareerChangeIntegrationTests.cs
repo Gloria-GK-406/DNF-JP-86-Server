@@ -24,23 +24,23 @@ public sealed class CareerChangeIntegrationTests
     private const int Material = 10015553;
 
     [SkippableTheory]
-    [InlineData(30, 1, 2660702, 85)]
+    [InlineData(30, 1, 2660702, 0)]
     [InlineData(50, 0x11, 2660702, 85)]
+    [InlineData(55, 0x11, 2660779, 0)]
     [InlineData(55, 0x11, 2660779, 130)]
-    public async Task Books_charge_the_archive_material_and_preserve_awakening_in_sqlite(int level, int before,
-        int book, int materialCost)
+    public async Task Books_consume_only_the_source_and_preserve_awakening_in_sqlite(int level, int before,
+        int book, int materialCount)
     {
         using var fixture = Fixture(level, before);
         await fixture.Seed(65, book, 2);
-        await fixture.Seed(121, Material, materialCost - 10);
-        await fixture.Seed(122, Material, 20);
+        if (materialCount > 0) await fixture.Seed(121, Material, materialCount);
 
         await SendBook(fixture, 2);
         var result = Assert.Single(fixture.Sender.Messages.OfType<CareerChangeReply>()).Result;
         Assert.Equal(CareerChangeStatus.Changed, result.Status);
         Assert.Equal((before & 0xF0) | 2, Growth(fixture));
         Assert.Equal(1, fixture.Count(book));
-        Assert.Equal(10, fixture.Count(Material));
+        Assert.Equal(materialCount, fixture.Count(Material));
         Assert.Equal(350000, fixture.Gold);
         Assert.Equal(0, Count(fixture));
         var pages = await ReadSkills(fixture);
@@ -54,7 +54,7 @@ public sealed class CareerChangeIntegrationTests
 
         await SendBook(fixture, 2);
         Assert.Equal(1, fixture.Count(book));
-        Assert.Equal(10, fixture.Count(Material));
+        Assert.Equal(materialCount, fixture.Count(Material));
         Assert.Equal(CareerChangeStatus.SameCareer, fixture.Sender.Messages.OfType<CareerChangeReply>().Last().Result.Status);
     }
 
@@ -164,24 +164,25 @@ public sealed class CareerChangeIntegrationTests
     }
 
     [SkippableFact]
-    public async Task Book_refusals_preserve_fees_and_past_level_blocks_only_free_change()
+    public async Task Missing_book_preserves_assets_and_past_level_blocks_only_gold_change()
     {
         using var fixture = Fixture(30, 1);
-        await fixture.Seed(65, 2660702, 2);
         await fixture.Seed(121, Material, 84);
         await SendBook(fixture, 2);
-        Assert.Equal(CareerChangeStatus.InsufficientMaterials, fixture.Sender.Messages.OfType<CareerChangeReply>().Last().Result.Status);
+        Assert.Equal(CareerChangeStatus.SourceMissing, fixture.Sender.Messages.OfType<CareerChangeReply>().Last().Result.Status);
         Assert.Equal(84, fixture.Count(Material));
-        Assert.Equal(2, fixture.Count(2660702));
+        Assert.Equal(0, fixture.Count(2660702));
         Assert.Equal(1, Growth(fixture));
 
         fixture.Sql("UPDATE characters SET highest_level=50 WHERE character_id=1;");
         await SendPaid(fixture, 2);
         Assert.Equal(CareerChangeStatus.Level, fixture.Sender.Messages.OfType<CareerChangeReply>().Last().Result.Status);
         Assert.Equal((1, 0, 350000), (Growth(fixture), Count(fixture), fixture.Gold));
-        await fixture.Seed(122, Material, 1);
+        await fixture.Seed(65, 2660702, 1);
         await SendBook(fixture, 2);
         Assert.Equal(2, Growth(fixture));
+        Assert.Equal(0, fixture.Count(2660702));
+        Assert.Equal(84, fixture.Count(Material));
     }
 
     private static ShopFixture Fixture(int level, int growType)
