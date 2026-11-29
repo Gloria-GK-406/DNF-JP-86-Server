@@ -2067,12 +2067,13 @@ C5／C6／170事务保存接线完成，C0补选角生命周期保护；AD／1C7
 1C7从旧二进制槽表改为当前A21文本。当前为ServerImplemented、ClientStatic，未新增ClientVerified。
 详见[设置族](patterns/game-settings.md)及[静态证据](patterns/data/traces/a21-settings-text-static-20261013.md)。
 
-## 角色心情 #410（待 A21 实机）
+## 角色心情 #410（同屏刷新实机通过）
 
 ClientStatic / ContentStatic / CurrentImplementation。城镇普通心情经双向
 [CMD 0x00FE](game/client-to-server/0x00FE.md) 保存并回执，
 [NOTI 0x0002 subtype 0](game/server-to-client/NOTI-0x0002.md#角色心情) 向当前可见会话投影同一心情。
-拒绝、并发、入场字段和重连重读已有隔离自动验证，功能 WireCaptured 与 ClientVerified 待采集。
+已有普通心情实时刷新 WireCaptured，且「幸福」从设置端到同屏旁观端有 ClientVerified。
+拒绝、并发、入场字段和重连重读有隔离自动验证。后入区、重登展示与聊天表情对照仍待实机。
 [双端验收](../Document/tasks/a21-issue-410/user-test.md)。
 
 ## 2026-11-07 券开光 0x010F（镇魂释魂，待实机）
