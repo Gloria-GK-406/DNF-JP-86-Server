@@ -62,3 +62,9 @@
 - **活动及跨区协议**。保留逐条身份及已找到的触发条件，例如领地战 [#80](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/80) 与马戏团续关 [#166](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/166)。基础开发清单按目前目标范围列项。
 
 [逐号台账与统计](README.md) · [GitHub 校准记录](issue-updates.md)
+
+## 静态复核确认的功能缺口
+
+| 玩家操作 | 协议 | 取证边界 |
+|---|---|---|
+| 公会会长设置指定成员称呼 | [C2S CMD 0x007D](../../../protocol/game/client-to-server/0x007D.md#a21-静态复核c2s-cmd-0x007d) | 客户端已有独立操作与名单刷新。验收需核对会长入口、非会长拒绝及刷新后的称呼字段。 |
