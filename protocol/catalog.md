@@ -2073,7 +2073,8 @@ ClientStatic / ContentStatic / CurrentImplementation。城镇普通心情经双�
 [CMD 0x00FE](game/client-to-server/0x00FE.md) 保存并回执，
 [NOTI 0x0002 subtype 0](game/server-to-client/NOTI-0x0002.md#角色心情) 向当前可见会话投影同一心情。
 已有普通心情实时刷新 WireCaptured，且「幸福」从设置端到同屏旁观端有 ClientVerified。
-拒绝、并发、入场字段和重连重读有隔离自动验证。旧构建已复现旁观端重选角色后进区丢失心情特效。
+拒绝、并发、入场字段和重连重读有隔离自动验证。旧构建已复现旁观端重选角色后进区丢失心情特效，
+并抓到正确心情值在对方位置及区域名册之前发送。
 区域现身现于名册之后补发非普通心情，修订版 A21 进区画面、重登展示与聊天表情对照待实机。
 [双端验收](../Document/tasks/a21-issue-410/user-test.md)。
 
