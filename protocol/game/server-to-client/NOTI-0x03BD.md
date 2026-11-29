@@ -50,8 +50,11 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x03BD）
+
+**ClientStatic / Confirmed**。RVA `0x00D5FE01–0x00D5FE0F` 注册 `0x00D47FF0`。`0x00D47FFC` 读 `u8 result`，恰为 1 才在 `0x00D4800E` 再读 `u32 monsterTemplateId`，分别消费 1 或 5 字节。仅模板 `61733` 经 `0x00A53B80 → 0x00C7EC90` 触发任务 `20703` 的 [CMD 0x0021](../client-to-server/0x0021.md) 普通任务回报，无角色抓动作或背包写入。两份登记镜像指令一致。
+
+**ContentStatic / CurrentImplementation**。两套 PVF 的 `event/chn_event/chn_ghostseria.evt` 配对幽灵赛丽亚 61733、每日任务 20703、罗网 10002130。任务要求捕获三次，罗网对象 12081 无伤害、仅配这一捕获目标。upstream 道具到期 2013-09-03，dev 说明仍写删除日期，索引未见普通静态摆放。已获取主线 `c17afb271` 无本通知，普通狩猎另有规则。ServerS4A21 与第三方同版只见枚举，归档未定位本号实帧。
 
 ## 待实机补全
 
