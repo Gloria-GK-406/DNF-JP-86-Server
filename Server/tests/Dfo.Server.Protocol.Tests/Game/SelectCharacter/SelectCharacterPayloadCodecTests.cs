@@ -327,7 +327,7 @@ public sealed class SelectCharacterPayloadCodecTests
         var relation = new AccountCharacterRelationEntryState(
             source.Character.Identity.CharacterId, 0, supportId, 77, 88,
             new AccountSupportCharacterEntryState(support, supportEntry, supportInventory,
-                supportEntry.Skills.Pages.Single(page => page.PageIndex == 0), []));
+                supportEntry.Skills.Pages.Single(page => page.PageIndex == 0)));
         source = source with
         {
             Account = source.Account with

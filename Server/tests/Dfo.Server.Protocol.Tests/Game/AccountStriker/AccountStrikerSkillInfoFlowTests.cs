@@ -10,6 +10,7 @@ using Dfo.Server.Application.Users;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure;
 using Dfo.Server.Networking;
@@ -116,6 +117,53 @@ public sealed class AccountStrikerSkillInfoFlowTests
     }
 
     [Fact]
+    public async Task Default_avatars_fill_only_empty_slots_in_the_support_projection()
+    {
+        await using var server = new ServerFixture(withSupportEquipment: true);
+        var player = server.Connect("first", account: 1, character: 11);
+        await server.SelectAsync(player.ConnectionId, [1, 0x35, 0x12]);
+        var body = server.Reply(player.ConnectionId, expectedType: 0x019F);
+        Assert.Equal(2, body[114]); // A u8 equipment count follows the 88-byte combat block.
+
+        var projected = Assert.Single(await server.ReadProjectionAsync()).SupportProjection!;
+        var items = Assert.Single(projected.Inventory.Containers).Items;
+        Assert.Collection(items,
+            item =>
+            {
+                Assert.Equal(0, item.SlotIndex);
+                Assert.NotNull(item.Identity);
+                Assert.Equal(4100, item.Core!.ItemId);
+            },
+            item =>
+            {
+                Assert.Equal(1, item.SlotIndex);
+                Assert.Null(item.Identity);
+                Assert.Equal(4201, item.Core!.ItemId);
+                Assert.Equal(new byte[30], item.AvatarDetail!.JewelSocket);
+            });
+    }
+
+    [Fact]
+    public async Task A21_refuses_an_unencodable_page_without_replacing_a_saved_selection()
+    {
+        await using var server = new ServerFixture();
+        var player = server.Connect("first", account: 1, character: 11);
+        await server.SelectAsync(player.ConnectionId, [1, 0x35, 0x12]);
+        Assert.NotEmpty(server.Reply(player.ConnectionId, expectedType: 0x019F));
+        await server.ExecuteSqlAsync("""
+            UPDATE character_skills SET level=1 WHERE character_id=19 AND skill_id=4660;
+            INSERT INTO character_skills(character_id,mode,page_index,slot,skill_id,level)
+            VALUES(19,'pve',1,256,70000,1);
+            """);
+
+        await server.SelectAsync(player.ConnectionId, [1, 0x34, 0x12]);
+        Assert.Equal(new byte[] { 0, 0 }, server.Reply(player.ConnectionId, expectedType: 0x01E8));
+        Assert.Equal(4661, await server.ReadSelectedSkillAsync());
+        var domainProjection = Assert.Single(await server.ReadProjectionAsync()).SupportProjection!;
+        Assert.Contains(domainProjection.SkillPage.Skills, skill => skill.SkillId == 70000);
+    }
+
+    [Fact]
     public async Task Concurrent_replacements_publish_and_persist_the_same_final_selection()
     {
         await using var server = new ServerFixture();
@@ -149,7 +197,7 @@ public sealed class AccountStrikerSkillInfoFlowTests
 
         public RecordedOutbound Output { get; }
 
-        public ServerFixture()
+        public ServerFixture(bool withSupportEquipment = false)
         {
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -164,14 +212,19 @@ public sealed class AccountStrikerSkillInfoFlowTests
             new PersistenceModule().ConfigureServices(registration, configuration);
             new NetworkingModule().ConfigureServices(registration, configuration);
             new ProtocolModule().ConfigureServices(registration, configuration);
-            registration.AddSingleton<IAccountStrikerDefinitionSource, StrikerFixtureContent>();
+            registration.AddSingleton<IAccountStrikerDefinitionSource>(new StrikerFixtureContent(withSupportEquipment));
             var support = SelectCharacter.SelectCharacterPayloadTestData.CreateComplete();
             registration.AddSingleton(TestRequired.Absent<ICharacterEntryStateDomainService>((_, args) =>
                 ValueTask.FromResult(support.CharacterEntry with { CharacterId = (CharacterId)args![1]! })));
+            var equipment = withSupportEquipment
+                ? new InventoryItemState(new ItemIdentity(1), 0, StackableItemCore.Create(8, 4100, 0),
+                    new InventoryAvatarDetailState(0, 0, new byte[30], 0, 0, 0))
+                : null;
             registration.AddSingleton(TestRequired.Absent<ICharacterInventoryEntryDomainService>((_, args) =>
                 ValueTask.FromResult(support.CharacterInventory with
                 {
-                    CharacterId = (CharacterId)args![1]!, Containers = [],
+                    CharacterId = (CharacterId)args![1]!,
+                    Containers = equipment is null ? [] : [new(InventoryContainerType.Equipment, 0, [equipment])],
                 })));
             Output = RecordedOutbound.AddTo(registration);
             services = registration.BuildServiceProvider();
@@ -287,14 +340,17 @@ public sealed class AccountStrikerSkillInfoFlowTests
             return result.Relations.CharacterRelations;
         }
 
-        private sealed class StrikerFixtureContent : IAccountStrikerDefinitionSource
+        private sealed class StrikerFixtureContent(bool withSupportEquipment) : IAccountStrikerDefinitionSource
         {
             public AccountStrikerDefinition Load() => new(1, 1,
                 new Dictionary<(int, int, int), int>
                 {
                     [(3, 2, 4660)] = 1, [(3, 2, 4661)] = 2, [(3, 2, 91)] = 3, [(4, 1, 44)] = 4,
                 },
-                new Dictionary<(int, int), IReadOnlyList<int>>());
+                new Dictionary<(int, int), IReadOnlyList<int>>
+                {
+                    [(3, 2)] = withSupportEquipment ? [4200, 4201] : [],
+                });
         }
 
         private sealed class NoListener : IGameServerReadiness

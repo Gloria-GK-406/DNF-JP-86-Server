@@ -61,8 +61,7 @@ public sealed record AccountSupportCharacterEntryState(
     ActiveCharacterState Character,
     CharacterEntryState Entry,
     CharacterInventoryEntryState Inventory,
-    CharacterSkillPageState SkillPage,
-    IReadOnlyList<int> DefaultAvatars);
+    CharacterSkillPageState SkillPage);
 
 public sealed record AccountRosterReferenceEntryState(
     CharacterId CharacterId,

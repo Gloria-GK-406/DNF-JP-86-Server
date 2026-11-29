@@ -52,17 +52,19 @@ namespace Dfo.Server.Protocol.Tests.Game.DungeonEntry;
 public sealed class SelectDungeonHandlerTests
 {
     [Theory]
-    [InlineData((byte)0)]
-    [InlineData((byte)1)]
-    public async Task Ordinary_entry_projects_the_current_owners_striker_before_map_load(byte practiceMode)
+    [InlineData((byte)0, (short)0, true)]
+    [InlineData((byte)0, (short)256, false)]
+    [InlineData((byte)1, (short)0, false)]
+    public async Task Ordinary_entry_projects_the_current_owners_striker_before_map_load(
+        byte practiceMode, short skillSlot, bool expectsStriker)
     {
         await TestGameplay.RunAsync(async () =>
         {
             var template = SelectCharacterPayloadTestData.CreateComplete();
             var candidate = template.Character.Identity.CharacterId;
-            var page = new CharacterSkillPageState(0, [new CharacterSkillState(0, 73, 1, [])]);
+            var page = new CharacterSkillPageState(0, [new CharacterSkillState(skillSlot, 73, 1, [])]);
             var projection = new AccountSupportCharacterEntryState(
-                template.Character, template.CharacterEntry, template.CharacterInventory, page, []);
+                template.Character, template.CharacterEntry, template.CharacterInventory, page);
             var relation = new AccountCharacterRelationEntryState(Identity.CharacterId, 0, candidate, 73, 63, projection);
             var current = Entry();
             current = current with
@@ -80,7 +82,7 @@ public sealed class SelectDungeonHandlerTests
             var frames = sender.Sent.OfType<IGameServerMessage>().ToList();
             var support = frames.FindIndex(x => x is SupportCharacterStateMessage or SupportTagNotification);
             Assert.InRange(support, 0, frames.FindIndex(x => x.MessageType == ServerMessageType.GameDungeonInfo) - 1);
-            if (practiceMode == 0)
+            if (expectsStriker)
                 Assert.Same(relation, Assert.Single(Assert.IsType<SupportCharacterStateMessage>(frames[support]).Relations));
             else
                 Assert.IsType<SupportTagNotification>(frames[support]);

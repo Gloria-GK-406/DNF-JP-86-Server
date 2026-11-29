@@ -122,7 +122,7 @@ internal static class SelectedCharacterStateMessageFactory
         messages.Add(new ExpertJobStateMessage(result.CharacterEntry.Features.ExpertJob));
         var supports = result.Account.Relations.CharacterRelations
             .Where(relation => relation.OwnerCharacterId == result.Character.Identity.CharacterId
-                && relation.SupportProjection is not null).ToArray();
+                && StateSynchronizationPayloadCodec.CanEncodeSupportSkills(relation)).ToArray();
         if (supports.Length != 0)
             messages.Add(new SupportCharacterStateMessage(supports, result.World.PreparedAt));
         messages.Add(new DailyReviveCoinStateMessage(result.CharacterEntry.Progression.DailyReviveCoinClaimed));

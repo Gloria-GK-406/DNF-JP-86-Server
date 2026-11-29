@@ -84,9 +84,7 @@ internal sealed class AccountStrikerDomainService(
             return null;
 
         var active = await ReadActivePageAsync(candidate.CharacterId, ct).ConfigureAwait(false);
-        if (active is null || !active.Skills.Any(skill => skill.SkillId == skillId && skill.Level > 0)
-            || active.Skills.Count > byte.MaxValue
-            || active.Skills.Any(skill => skill.Slot is < 0 or > byte.MaxValue || skill.SkillId is 0 or > ushort.MaxValue))
+        if (active is null || !active.Skills.Any(skill => skill.SkillId == skillId && skill.Level > 0))
             return null;
 
         var support = await rosters.LoadForSelectionAsync(account, candidate.SlotIndex, ct).ConfigureAwait(false);
@@ -95,8 +93,9 @@ internal sealed class AccountStrikerDomainService(
         inventory = await SupportCreatureMarkerProjection.CompleteAsync(inventory, preparationRules, preparedAt, ct)
             .ConfigureAwait(false);
         entry = CharacterStateProjection.CompleteAppearanceProjection(appearance, support, entry, inventory);
+        var equipmentProjection = rules.ProjectEquipment(inventory, eligible);
         return new(owner, 0, candidate.CharacterId, skillId, eligible.ScriptId,
-            new AccountSupportCharacterEntryState(support, entry, inventory, active, eligible.DefaultAvatars));
+            new AccountSupportCharacterEntryState(support, entry, equipmentProjection, active));
     }
 
     private async ValueTask<CharacterSkillPageState?> ReadActivePageAsync(CharacterId character, CancellationToken ct)

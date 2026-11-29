@@ -261,7 +261,7 @@ public sealed class JewelSocketHasOneWireLengthTests
         var relation = new AccountCharacterRelationEntryState(
             source.Character.Identity.CharacterId, 0, supportId, 77, 88,
             new AccountSupportCharacterEntryState(support, entry, inventory,
-                entry.Skills.Pages.Single(page => page.PageIndex == 0), []));
+                entry.Skills.Pages.Single(page => page.PageIndex == 0)));
 
         return StateSynchronizationPayloadCodec.EncodeSupportCharacter(
             [relation], PreparedAt);

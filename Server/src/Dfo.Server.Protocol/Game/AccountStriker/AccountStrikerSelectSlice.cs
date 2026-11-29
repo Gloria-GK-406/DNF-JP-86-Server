@@ -70,12 +70,18 @@ internal sealed class GameAccountStrikerSelectCommandHandler(
         var preparedAt = clock.GetUtcNow();
         var recipient = new SelectedSessionRecipient(session, connection, request.Metadata);
         var response = await units.WriteAsync<IGameServerMessage>(context, new("account-striker-selection", [recipient]),
-            async (_, token) =>
+            async (unit, token) =>
             {
                 var result = await striker.ChooseAsync(session.AccountId, session.CharacterId, position,
                     request.SkillId, preparedAt, token).ConfigureAwait(false);
                 if (!result.Accepted)
                     return new AccountStrikerSelectRefusal();
+
+                if (result.Relation is { } selected && !StateSynchronizationPayloadCodec.CanEncodeSupportSkills(selected))
+                {
+                    unit.RequireRollback();
+                    return new AccountStrikerSelectRefusal();
+                }
 
                 var notification = new SupportCharacterStateMessage(
                     result.Relation is { } relation ? [relation] : [], preparedAt);

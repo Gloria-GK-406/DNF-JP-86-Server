@@ -41,6 +41,11 @@ internal static partial class StateSynchronizationPayloadCodec
 
     public static byte[] EncodeCreatures(IReadOnlyList<CharacterPetRuntimeState> pets) => GameInstanceDelivery.EncodeCreatures(pets);
 
+    internal static bool CanEncodeSupportSkills(AccountCharacterRelationEntryState relation) =>
+        relation.SupportProjection is { SkillPage.Skills: var skills }
+        && skills.Count is > 0 and <= byte.MaxValue
+        && skills.All(skill => skill.Slot is >= 0 and <= byte.MaxValue && skill.SkillId is > 0 and <= ushort.MaxValue);
+
     public static byte[] EncodeSupportCharacter(
         IReadOnlyList<AccountCharacterRelationEntryState> relations, DateTimeOffset preparedAt)
     {
@@ -65,20 +70,11 @@ internal static partial class StateSynchronizationPayloadCodec
             || projection.Inventory.CharacterId != relation.SupportCharacterId)
             throw new InvalidDataException("Support-character projection does not match the owner relation.");
 
-        var equipment = projection.Inventory.Containers
-            .Where(container => container.ContainerType == InventoryContainerType.Equipment)
-            .SelectMany(container => container.Items).Where(item => item.SlotIndex is >= 0 and <= 28 or 31)
-            .ToDictionary(item => item.SlotIndex);
-        for (var slot = 0; slot < projection.DefaultAvatars.Count; slot++)
-        {
-            var template = projection.DefaultAvatars[slot];
-            if (template > 0 && !equipment.ContainsKey(slot))
-                equipment.Add(slot, new(null, slot, StackableItemCore.Create(8, template, 0),
-                    new InventoryAvatarDetailState(0, 0, new byte[StoredJewelBytes], 0, 0, 0)));
-        }
-        var skills = projection.SkillPage.Skills.OrderBy(skill => skill.Slot).ToArray();
-        if (equipment.Count > byte.MaxValue || skills.Length is 0 or > byte.MaxValue)
+        var equipment = projection.Inventory.Containers.SingleOrDefault(
+            container => container.ContainerType == InventoryContainerType.Equipment)?.Items ?? [];
+        if (equipment.Count > byte.MaxValue || !CanEncodeSupportSkills(relation))
             throw new InvalidDataException("Support-character equipment or active skill page is invalid.");
+        var skills = projection.SkillPage.Skills.OrderBy(skill => skill.Slot).ToArray();
 
         writer.Write(SelectedSessionIdentity.ToWireUserId(relation.OwnerCharacterId));
         WriteDstr(writer, projection.Character.Identity.Name);
@@ -88,7 +84,7 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(checked((ushort)relation.SkillId));
         WriteExtendedCombatStats(writer, projection.Entry.Public.DerivedStats);
         writer.Write(checked((byte)equipment.Count));
-        foreach (var item in equipment.Values.OrderBy(item => item.SlotIndex))
+        foreach (var item in equipment)
             WriteNoti2EquippedItem(writer, item, preparedAt);
         writer.Write(projection.Entry.Public.CloneTitleItemId);
         writer.Write(checked((byte)skills.Length));

@@ -168,7 +168,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 ? orderedAttachments.SelectMany(member =>
                     (refreshed[member.Session.CharacterId].Account?.Relations.CharacterRelations ?? [])
                     .Where(relation => relation.OwnerCharacterId == member.Session.CharacterId
-                        && relation.SupportProjection is not null)).ToArray()
+                        && StateSynchronizationPayloadCodec.CanEncodeSupportSkills(relation))).ToArray()
                 : [];
             foreach (var receiver in orderedAttachments)
             {

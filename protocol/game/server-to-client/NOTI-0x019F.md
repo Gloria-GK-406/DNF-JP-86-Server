@@ -137,7 +137,7 @@ BodyLength = 未知（字段集合已知不完整）
 
 `ClientStatic`。A21 b1 SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。RVA `0x0120E7A3` 读 `u16` 个数，`0x0120E7FF` 读映射键，经 `0x019E2EF0` 取对象。后续存在两条分支 `0x01212A00` 和 `0x012161F0`。前者在 `0x01212A88` 使用本地文案，随后直接读取等级及职业字节，技能循环在 `0x01212ADB–0x01212B6B`。该静态路径与本次带 dstr 的样本头不同。它的触发条件及读取边界待运行时差分。历史 A12 空体读取见上节。
 
-`CurrentImplementation`。选定、重进选角及普通图入场共用正文编码器。城镇只投影当前角色拥有的关系。普通非练习入口按参与者顺序聚合有效关系，其余副本入口保留空形状。取消发空形状。角色资格、当前技能页和装备来自当前服务端状态。 [状态同步编码器](../../../Server/src/Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationPayloadCodec.Entry.cs)
+`CurrentImplementation`。选定、重进选角及普通图入场共用正文编码器。装扮规则按当前穿戴补齐空槽，默认装扮只存在于支援兵投影。协议层检查技能字段宽度，超限时拒绝新选择，已保存关系在本次出站中省略。城镇只投影当前角色拥有的关系。普通非练习入口按参与者顺序聚合有效关系，其余副本入口保留空形状。取消发空形状。 [状态同步编码器](../../../Server/src/Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationPayloadCodec.Entry.cs)
 
 `ClientVerified`。候选分支 `2c5c23fa0` 的原生 A21 实测，玩家重开客户端后进图召唤幻影剑舞并通关，回城换为猛龙断空斩后再次进图召唤并通关。取消后重开客户端，支援兵页保持空白，进普通图无法召唤。 [候选实机记录](../../../Document/tasks/a21-issue-411/verification.md)
 
