@@ -50,5 +50,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x016C）
+
+**ClientStatic / Confirmed**。RVA `0x020EC38D–0x020EC39E` 注册 `0x020EB380`。正文消费为 `u32 conversationId + u8 count + count×DSTR`，在 `0x020EB429/0x020EB437` 读前两值，`0x020EB46C` 逐名读取。名字的 `u32` 长度为 1–127 时读取正文。
+
+**ClientStatic / Confirmed**。RVA `0x020EB6F4–0x020EB717` 查已有会话窗口，缺窗或空表静默结束。`0x020EB738` 调 [NOTI `0x016B`](NOTI-0x016B.md#a21-静态复核s2c-noti-0x016b) 共用的 `0x020F1100`，将名字追加到 `window+0x234`，用 `0xB57B` 显示会话入场行。此路径没有打开新窗或清除成员。成员离开走 `0x016E`。同号 CMD 是独立的赛丽亚特殊委托检查。
+
+**CurrentImplementation / Unknown**。主线 `b18a25f96` 固定双人，已有 `0x016A` 开窗、`0x016E` 离开、`0x016F` 发言。未找到该批量通知的发送或原帧。列入同一多人会话功能，三端需核发送对象和新人开窗先后。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `9377c89c378751dd49d8b34de71281b0885e3bea6b2b00ba7859e30d9c2c0584`。
