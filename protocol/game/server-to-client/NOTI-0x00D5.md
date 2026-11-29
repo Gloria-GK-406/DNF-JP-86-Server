@@ -50,5 +50,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00D5）
+
+**ClientStatic / Confirmed**。A21 登记 RVA 镜像 SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`，基址 `0x00400000`。RVA `0x00D5F988` 登记 `0x00D472E0`。正文固定读取 `u32` 怪物代码和 `u8` 修饰编号。RVA `0x0224400F` 对当前副本 11007 早退，其余路径调用窗口 `0x6F`。初始化 RVA `0x0216E0D0` 查怪物定义，按修饰编号选标题前缀及副标题。此消费链负责界面。
+
+**70Reference / CurrentImplementation**。70 参照在选中狂暴小轮调度时有独立 `0x00D5` 并将修饰同步进该怪物的 `0x00D2` actor。见[70 静态证据](../../../Document/outputs/special-solo-dungeons-20261011/70-static.md#L9)。本服 `86259f8a9` 的[祭坛波次](../../../Server/src/Dfo.Server.Protocol/Game/Altar/AltarProjection.cs#L45)已有 `0x00D2`，使用常规修饰默认值，未见独立提示。待以原版无尽祭坛 11006 的一轮狂暴怪核对 A21 实际发送关系和界面。
