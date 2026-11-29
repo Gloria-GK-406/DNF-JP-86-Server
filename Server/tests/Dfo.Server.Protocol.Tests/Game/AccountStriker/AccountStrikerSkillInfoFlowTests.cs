@@ -46,12 +46,16 @@ public sealed class AccountStrikerSkillInfoFlowTests
         Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(volunteer, 0x02FE, []));
         Assert.Equal(100, await server.ReadNumberAsync("SELECT remaining_rents FROM guild_volunteers"));
         Assert.Equal(new byte[] { 0, 0x22 },
-            await server.GuildCommandAsync(outsider, 0x0302, [31, 0, 0, 0, 28, 0, 0, 0]));
-        var detail = await server.GuildCommandAsync(leader, 0x0302, [11, 0, 0, 0, 28, 0, 0, 0]);
+            await server.GuildCommandAsync(outsider, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]));
+        Assert.Equal(new byte[] { 0, 0x22 },
+            await server.GuildCommandAsync(leader, 0x0302, [11, 0, 0, 0, 28, 0, 0, 0]));
+        var detail = await server.GuildCommandAsync(leader, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
         Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0 }, detail[..7]);
         Assert.Equal(100, detail[^1]);
         Assert.Equal(new byte[] { 0, 0x22 },
             await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 43, 0, 0, 0]));
+        Assert.Equal(new byte[] { 0, 0x22 },
+            await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 46, 0, 0, 0]));
         Assert.Equal(1, (await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 44, 0, 0, 0]))[0]);
         Assert.Equal(1, (await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 44, 0, 0, 0]))[0]);
         Assert.Equal(25_000, await server.ReadNumberAsync("SELECT carried_gold FROM character_stats WHERE character_id=11"));
@@ -83,9 +87,13 @@ public sealed class AccountStrikerSkillInfoFlowTests
 
         Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(next, 0x0301, []));
         Assert.Empty((await server.GuildVolunteersAsync(next)).Leases);
+        var afterCancel = await server.GuildCommandAsync(next, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
+        Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0 }, afterCancel[..7]);
+        Assert.Equal(99, afterCancel[^1]);
         Assert.Equal(99, await server.ReadNumberAsync("SELECT remaining_rents FROM guild_volunteers"));
         Assert.Equal(25_000, await server.ReadNumberAsync("SELECT carried_gold FROM character_stats WHERE character_id=11"));
-        Assert.Equal(1, (await server.GuildCommandAsync(next, 0x0300, [28, 0, 0, 0, 44, 0, 0, 0]))[0]);
+        Assert.Equal(1, (await server.GuildCommandAsync(next, 0x0300, [28, 0, 0, 0, 45, 0, 0, 0]))[0]);
+        Assert.Equal(45, await server.ReadNumberAsync("SELECT skill_id FROM guild_volunteer_rentals"));
         Assert.Equal(new byte[] { 1, 0, 28, 0, 0, 0 }, await server.GuildCommandAsync(volunteer, 0x02FF, [0, 0, 0, 0]));
         view = await server.GuildVolunteersAsync(next);
         Assert.Empty(view.Actors);
@@ -301,6 +309,7 @@ public sealed class AccountStrikerSkillInfoFlowTests
             new NetworkingModule().ConfigureServices(registration, configuration);
             new ProtocolModule().ConfigureServices(registration, configuration);
             registration.AddSingleton<IAccountStrikerDefinitionSource>(new StrikerFixtureContent(withSupportEquipment));
+            registration.AddSingleton<ISkillRuleDefinitionSource, StrikerSkillRules>();
             registration.AddSingleton<IDungeonRunQueryDomainService>(TestRequired.Absent<IDungeonRunQueryDomainService>(
                 (_, args) => args![0] is CharacterId id && CurrentRun?.Participant?.CharacterId == id ? CurrentRun : null));
             registration.AddSingleton<IGuildEconomySource>(TestRequired.Absent<IGuildEconomySource>((_, _) => new GuildContentCatalog(
@@ -497,11 +506,23 @@ public sealed class AccountStrikerSkillInfoFlowTests
                 new Dictionary<(int, int, int), int>
                 {
                     [(3, 2, 4660)] = 1, [(3, 2, 4661)] = 2, [(3, 2, 91)] = 3, [(4, 1, 44)] = 4,
+                    [(4, 1, 45)] = 5, [(4, 1, 46)] = 6,
                 },
                 new Dictionary<(int, int), IReadOnlyList<int>>
                 {
                     [(3, 2)] = withSupportEquipment ? [4200, 4201] : [],
                 });
+        }
+
+        private sealed class StrikerSkillRules : ISkillRuleDefinitionSource
+        {
+            public SkillRuleCatalog Get(byte job)
+            {
+                var levels = new Dictionary<int, int> { [44] = 30, [45] = 40, [46] = 85 };
+                return new(levels.ToDictionary(entry => entry.Key, entry => new SkillRuleDefinition(
+                    entry.Key, "", "", false, [], [], [], [], entry.Value, 1, [], false, 0, 0, 0, true, 0, 0)),
+                    [], [], new HashSet<CharacterCareer>());
+            }
         }
 
         private sealed class NoListener : IGameServerReadiness

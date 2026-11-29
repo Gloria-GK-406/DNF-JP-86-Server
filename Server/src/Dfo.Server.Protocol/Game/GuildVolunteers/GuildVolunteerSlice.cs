@@ -34,7 +34,7 @@ internal sealed class GuildVolunteerDecoder : IGameMessageDecoder
         var argument = type == ClientMessageType.GameGuildVolunteerDetail ? first : second;
         var valid = target <= int.MaxValue
             && (type != ClientMessageType.GameGuildVolunteerRent || target > 0 && argument is > 0 and <= ushort.MaxValue)
-            && (type != ClientMessageType.GameGuildVolunteerDetail || target > 0 && argument is > 0 and <= ushort.MaxValue);
+            && (type != ClientMessageType.GameGuildVolunteerDetail || target > 0 && argument > 0);
         return new GuildVolunteerRequest(metadata, type, valid, valid ? new CharacterId((int)target) : default, argument);
     }
 }

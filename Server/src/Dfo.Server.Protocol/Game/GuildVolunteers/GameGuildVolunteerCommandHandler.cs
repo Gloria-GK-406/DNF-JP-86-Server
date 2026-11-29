@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Guilds;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 
@@ -32,9 +33,10 @@ internal sealed class GameGuildVolunteerCommandHandler(
         var run = runs.Find(actor.CharacterId);
         var result = request.MessageType switch
         {
-            ClientMessageType.GameGuildVolunteerDetail when request.Argument == actor.WireUserId =>
+            ClientMessageType.GameGuildVolunteerDetail =>
                 await units.WriteAsync(execution, operation,
-                    (_, token) => ReadDetailAsync(actor.CharacterId, request.Target, token), ct).ConfigureAwait(false),
+                    (_, token) => ReadDetailAsync(actor.CharacterId, new GuildId(request.Argument), request.Target, token), ct)
+                    .ConfigureAwait(false),
             ClientMessageType.GameGuildVolunteerUse when run is not null =>
                 await units.WriteAsync(execution, operation,
                     (_, token) => volunteers.UseAsync(actor.CharacterId, run, token), ct).ConfigureAwait(false),
@@ -97,10 +99,12 @@ internal sealed class GameGuildVolunteerCommandHandler(
         return reply;
     }
 
-    private async ValueTask<GuildVolunteerResult> ReadDetailAsync(CharacterId viewer, CharacterId target, CancellationToken ct)
+    private async ValueTask<GuildVolunteerResult> ReadDetailAsync(CharacterId viewer, GuildId guild, CharacterId target,
+        CancellationToken ct)
     {
         var panel = await volunteers.ReadAsync(viewer, ct).ConfigureAwait(false);
-        return panel.Actors.FirstOrDefault(candidate => candidate.Member.Membership.Character == target
+        return panel.Actors.FirstOrDefault(candidate => candidate.Member.Membership.Guild == guild
+                && candidate.Member.Membership.Character == target
                 && candidate.AvailableSkills.Count > 0) is { } actor
             ? new(GuildVolunteerStatus.Success, Actor: actor)
             : new(GuildVolunteerStatus.Unavailable);

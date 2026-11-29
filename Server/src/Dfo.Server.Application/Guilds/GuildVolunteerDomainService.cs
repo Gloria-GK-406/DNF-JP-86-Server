@@ -11,6 +11,7 @@ namespace Dfo.Server.Application.Guilds;
 internal sealed class GuildVolunteerDomainService(
     IGuildDomainStore guilds, IGuildBenefitDomainService benefits, IGuildVolunteerStore volunteers,
     IGuildEconomySource economy, IAccountStrikerDefinitionSource definitions, ICharacterRosterDomainService rosters,
+    ISkillRuleDefinitionSource skillRules,
     StrikerCharacterProjection appearances, ICharacterDomainService characters, IDungeonRunQueryDomainService runs,
     TimeProvider clock) : IGuildVolunteerDomainService
 {
@@ -184,9 +185,11 @@ internal sealed class GuildVolunteerDomainService(
         var active = new CharacterSkillPageState(page?.PageIndex ?? 0, page?.Skills
             .Where(skill => skill.Slot is >= 0 and <= byte.MaxValue && skill.SkillId is > 0 and <= ushort.MaxValue)
             .OrderBy(skill => skill.Slot).Take(byte.MaxValue).ToArray() ?? []);
-        var available = active.Skills.Where(skill => skill.Level > 0
-                && definition.SkillScripts.ContainsKey((career.Job, career.GrowType, (int)skill.SkillId)))
-            .Select(skill => (ushort)skill.SkillId).Distinct().ToArray();
+        var rules = skillRules.Get(career.Job).Skills;
+        var available = definition.SkillScripts.Keys
+            .Where(key => key.Job == career.Job && key.GrowType == career.GrowType
+                && rules.TryGetValue(key.Skill, out var rule) && rule.RequiredLevel <= member.Level)
+            .Select(key => checked((ushort)key.Skill)).Order().ToArray();
         return new(career, active, available);
     }
 
