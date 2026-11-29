@@ -239,6 +239,32 @@ public sealed class GroundPickupTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Either_party_member_can_take_a_shared_monster_drop_once(bool leaderFirst)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var (handler, runs, bag, _) = Build();
+            var drop = MonsterItem(1, 30001, TheWeapon());
+            BeginWithItems(runs, [drop],
+                [new(Account, Character, 0, IsLeader: true), new(HelperAccount, Helper, 1, IsLeader: false)]);
+            var leader = new GroundPickupInput(Account, Character, drop.Number);
+            var member = new GroundPickupInput(HelperAccount, Helper, drop.Number);
+
+            var accepted = await handler.PickUpAsync(leaderFirst ? leader : member, default);
+            var repeated = await handler.PickUpAsync(leaderFirst ? member : leader, default);
+
+            Assert.Equal(GroundPickupStatus.PickedUp, accepted.Status);
+            Assert.Equal(GroundPickupStatus.NothingThere, repeated.Status);
+            Assert.Equal(new[] { Character, Helper }, accepted.Change!.Recipients.OrderBy(id => id.Value));
+            Assert.Null(runs.Find(Character)!.CurrentCellState.FindGroundItem(drop.Number));
+            Assert.Null(runs.Find(Helper)!.CurrentCellState.FindGroundItem(drop.Number));
+            Assert.Single(bag.Slots);
+        });
+    }
+
     [Fact]
     public async Task A_failed_persistent_insert_releases_the_floor_reservation_for_one_retry()
     {

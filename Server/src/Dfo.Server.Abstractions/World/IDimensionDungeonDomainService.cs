@@ -13,7 +13,9 @@ public interface IDimensionDungeonRuleService
     int Initialize();
     bool IsDimension(int dungeonId);
     DimensionQuotaSnapshot Snapshot(DateOnly period, int used);
-    IReadOnlyList<RolledDrop> DrawMonster(MonsterDropRequest request, ulong seed);
+    bool HasMonsterReward(MonsterDropRequest request);
+    DimensionChroniclePool MergePartyPools(IEnumerable<(int Job, int GrowType)> careers);
+    IReadOnlyList<RolledDrop> DrawMonster(MonsterDropRequest request, ulong seed, DimensionChroniclePool? partyPool = null);
     ClearRewardCardFace? DrawCard(int dungeonId, ClearRewardCardFace ordinary, ulong seed);
 }
 

@@ -129,36 +129,50 @@ public sealed partial class MonsterDropDomainServiceTests
     private const int MonsterLevel = 86;
 
     [Fact]
-    public async Task Dimension_personal_loot_is_frozen_per_recipient_without_multiplying_by_party_size()
+    public async Task Dimension_ground_rewards_draw_once_from_the_partys_career_union()
     {
+        var characters = new CharacterDomainStub(id => new CurrentCharacterStub
+        {
+            Id = id,
+            Identity = new(id, 0, [65], 0, id.Value % 2 == 1 ? (byte)0x21 : (byte)0x12),
+        });
         var service = new MonsterDropDomainService(new RecordingDropRules(), new NoDropRateAdjustment(), new NoQuestDrops(),
             NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(),
-            new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(),
+            new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), characters,
             new DimensionDungeonRuleService(new DimensionSource()), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+        var equipment = new HashSet<int>();
         for (var seed = 0; seed < 128; seed++)
         {
             var context = Kill(Run(), rank: 3, partyMemberCount: 4) with { DungeonId = 7100, Seed = seed };
-            var equipment = 0;
+            var drops = await service.GenerateGroundAsync(61809, context, default);
+            Assert.InRange(drops.Count(item => item.Kind == DropItemKind.Equipment), 1, 2);
+            Assert.Equal(2, Assert.Single(drops, item => item.ItemId == 3311).Count);
+            Assert.All(drops, item => Assert.Null(item.OwnerCharacterId));
+            equipment.UnionWith(drops.Where(item => item.Kind == DropItemKind.Equipment).Select(item => item.ItemId));
+
+            var twoMembers = context with { Participants = context.Participants[..2] };
+            Assert.Equal(drops, await service.GenerateGroundAsync(61809, twoMembers, default));
+            var reordered = context with { Participants = [.. context.Participants.Reverse()], CharacterId = new(2) };
+            Assert.Equal(drops, await service.GenerateGroundAsync(61809, reordered, default));
             foreach (var participant in context.Participants)
-            {
-                var drops = await service.GeneratePersonalAsync(61809, participant.CharacterId, context, default);
-                Assert.All(drops, item => Assert.Equal(participant.CharacterId, item.OwnerCharacterId));
-                Assert.Equal(drops, await service.GeneratePersonalAsync(61809, participant.CharacterId, context, default));
-                Assert.InRange(drops.Count(item => item.Kind == DropItemKind.Equipment), 1, 2);
-                equipment += drops.Count(item => item.Kind == DropItemKind.Equipment);
-                Assert.Equal(2, Assert.Single(drops, item => item.ItemId == 3311).Count);
-            }
-            Assert.InRange(equipment, 4, 8);
-            Assert.Empty(await service.GeneratePersonalAsync(61809, Character, context with { DungeonId = 144 }, default));
+                Assert.Empty(await service.GeneratePersonalAsync(61809, participant.CharacterId, context, default));
+            Assert.Empty(await service.GenerateGroundAsync(61809, context with { DungeonId = 144 }, default));
         }
+        Assert.True(equipment.SetEquals([100, 200, 300, 400]));
     }
 
     private sealed class DimensionSource : IDimensionDungeonContentSource
     {
         public DimensionDungeonContent Load() => new(new HashSet<int> { 7100 }, 5, 0,
-            new Dictionary<(int, int), DimensionChroniclePool> { [(0, 1)] = new(
-                [new(100, 1, DropRarity.Rare, DropItemKind.Equipment)],
-                [new(200, 1, DropRarity.Rare, DropItemKind.Equipment)]) },
+            new Dictionary<(int, int), DimensionChroniclePool>
+            {
+                [(0, 1)] = new([new(100, 1, DropRarity.Rare, DropItemKind.Equipment)],
+                    [new(200, 1, DropRarity.Rare, DropItemKind.Equipment)]),
+                [(0, 2)] = new([new(300, 1, DropRarity.Rare, DropItemKind.Equipment)],
+                    [new(400, 1, DropRarity.Rare, DropItemKind.Equipment)]),
+                [(1, 1)] = new([new(500, 1, DropRarity.Rare, DropItemKind.Equipment)],
+                    [new(600, 1, DropRarity.Rare, DropItemKind.Equipment)]),
+            },
             new(3311, 1, DropRarity.Common, DropItemKind.Stackable));
     }
 
