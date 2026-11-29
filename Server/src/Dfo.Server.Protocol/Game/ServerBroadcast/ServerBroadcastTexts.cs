@@ -2,13 +2,6 @@ using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Protocol.Game.ServerBroadcast;
 
-/// <summary>The NOTI <c>0x01F7</c> modes this slice uses.</summary>
-internal static class GameServerNoticeModes
-{
-    /// <summary>A chat-box system line (A21 <c>01A62DF0</c>, category 0x1E), the same line 0x0056 subtypes use.</summary>
-    public const byte ChatLine = 2;
-}
-
 /// <summary>
 /// The announcement wording. Each mirrors the A21 client's own Simplified Chinese text for the
 /// matching 0x0056 subtype (dstr.dat table 102, ids in the comments), so a line reads as the client

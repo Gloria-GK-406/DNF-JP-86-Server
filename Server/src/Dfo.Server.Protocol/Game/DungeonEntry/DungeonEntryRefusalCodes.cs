@@ -10,7 +10,7 @@ internal static class DungeonEntryRefusalCodes
     public static byte ForMirror(DungeonEntryFailure failure) => failure switch
     {
         DungeonEntryFailure.AlreadyInDungeon or DungeonEntryFailure.MissingPrerequisite
-            or DungeonEntryFailure.HellQuestNotCleared => 0x13,
+            or DungeonEntryFailure.MissingOrdinaryMapOpening or DungeonEntryFailure.HellQuestNotCleared => 0x13,
         _ => 0x01,
     };
 
@@ -20,7 +20,8 @@ internal static class DungeonEntryRefusalCodes
         DungeonEntryFailure.MissingRequiredItem => SelectDungeonRefusal.MissingRequiredItem,
         DungeonEntryFailure.MissingHellTicket => SelectDungeonRefusal.MissingHellTicket,
         DungeonEntryFailure.LevelTooLow => manualHell ? SelectDungeonRefusal.HellLevelTooLow : SelectDungeonRefusal.LevelTooLow,
-        DungeonEntryFailure.HellQuestNotCleared or DungeonEntryFailure.MissingPrerequisite => SelectDungeonRefusal.MissingPrerequisite,
+        DungeonEntryFailure.HellQuestNotCleared or DungeonEntryFailure.MissingPrerequisite
+            or DungeonEntryFailure.MissingOrdinaryMapOpening => SelectDungeonRefusal.MissingPrerequisite,
         DungeonEntryFailure.InsufficientFatigue => SelectDungeonRefusal.InsufficientFatigue,
         // A21 switch D0B68C / D0B948; the latter differs from the 70 server's F4.
         DungeonEntryFailure.InsufficientGold => 0x0A,

@@ -69,7 +69,11 @@ internal sealed class DungeonVisitDomainService(
     {
         ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(facts);
-        return await admission.ExecuteAsync(new(dungeonId, facts, 0, 0, participants), new(), async (receipt, ct) =>
+        var options = new DungeonAdmissionOptions
+        {
+            EnforceOrdinaryOpening = facts.Intent.Kind is DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.OrdinaryRechallenge,
+        };
+        return await admission.ExecuteAsync(new(dungeonId, facts, 0, 0, participants), options, async (receipt, ct) =>
         {
             DungeonLayout? layout;
             try { layout = await layouts.ResolveAsync(dungeonId, facts, Random.Shared.Next(), ct).ConfigureAwait(false); }

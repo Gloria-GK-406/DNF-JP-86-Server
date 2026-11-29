@@ -447,19 +447,26 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
         Require(clearBlock is null && !inTeamClearBlock, archivePath, ClearConditionStart, "unterminated block");
 
         Close(mazes, draft, archivePath);
-        admission = new(dungeonId, archivePath, minimumLevel, consumesFatigue,
-            designatedDifficulties ?? difficultyLevels ?? (fixedDifficulty is >= 0 ? [(byte)fixedDifficulty.Value] : []),
-            hasStoryMode, requiredItems, eventRequiredItems, prohibitsPractice, partyLimit);
-        return mazes.Count == 0 ? null : new DungeonDefinition(
+        var supportedDifficulties = designatedDifficulties ?? difficultyLevels ?? (fixedDifficulty is >= 0 ? [(byte)fixedDifficulty.Value] : []);
+        if (mazes.Count == 0)
+        {
+            admission = new(dungeonId, archivePath, minimumLevel, consumesFatigue, supportedDifficulties,
+                hasStoryMode, requiredItems, eventRequiredItems, prohibitsPractice, partyLimit);
+            return null;
+        }
+
+        var definition = new DungeonDefinition(
             dungeonId, archivePath, minimumLevel, consumesFatigue, mazes, basisLevel,
             experienceWeight, offersPaidCard, questConnection,
-            designatedDifficulties ?? difficultyLevels ?? (fixedDifficulty is >= 0 ? [(byte)fixedDifficulty.Value] : []), entryMode)
+            supportedDifficulties, entryMode)
         { RecommendedLevels = document.Read(PvfField.Int32List("[recommended level]", optional: true)) ?? [], RequiredItems = requiredItems,
             EventRequiredItems = eventRequiredItems, IsSpiciesDungeon = isSpicies, PartyLimit = partyLimit, ProhibitsPractice = prohibitsPractice,
             HasStoryMode = hasStoryMode, NoGiveupPenalty = noGiveupPenalty, NamedMonsterCodes = namedMonsterCodes.ToImmutable(),
             LinkedDungeon = PvfLinkedDungeonParser.Parse(document.Sections, archivePath), EntryOnlyFatigue = entryOnlyFatigue,
             ChampionRates = championRates, IgnoresDefaultClear = ignoresDefaultClear,
             BossRoomEntrance = bossRoomEntrance };
+        admission = DungeonAdmissionDefinition.From(definition);
+        return definition;
     }
 
     private const string ClearConditionStart = "[clear condition]";

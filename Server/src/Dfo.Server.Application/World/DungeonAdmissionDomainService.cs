@@ -24,7 +24,8 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     {
         if (context.Participants.Count == 0 || context.Participants.Select(x => x.CharacterId).Distinct().Count() != context.Participants.Count
             || context.Participants.Select(x => x.AccountId).Distinct().Count() != context.Participants.Count
-            || context.Participants.Select(x => x.Slot).Distinct().Count() != context.Participants.Count)
+            || context.Participants.Select(x => x.Slot).Distinct().Count() != context.Participants.Count
+            || options.EnforceOrdinaryOpening && context.Participants.Count(member => member.IsLeader) != 1)
             return Refuse(DungeonEntryFailure.MissingPrerequisite);
         if (context.DungeonId == CoupleDungeonRule.DungeonId && (!await couples.EligibleAsync(context, ct).ConfigureAwait(false)))
             return Refuse(DungeonEntryFailure.MissingPrerequisite);
@@ -32,9 +33,12 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
             throw new ArgumentException("Unsupported dungeon entry quota family.", nameof(options));
         if (!Enum.IsDefined(context.Facts.Difficulty)) return Refuse(DungeonEntryFailure.DifficultyNotUnlocked);
         DungeonAdmissionDefinition? definition;
+        IReadOnlySet<int>? openingQuests = null;
         try
         {
             definition = await admissionRules.GetAsync(context.DungeonId, ct).ConfigureAwait(false);
+            if (options.EnforceOrdinaryOpening && definition is { StoryMazeQuestIds.Count: > 0 })
+                openingQuests = await admissionRules.OrdinaryOpeningQuestsAsync(definition, ct).ConfigureAwait(false);
         }
         catch (InvalidDataException error) { return new(null, DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message)); }
         if (options.RequireMinimumLevel && definition is null) return Refuse(DungeonEntryFailure.DungeonNotFound);
@@ -64,12 +68,15 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                     || position.TownId != catalog.EntryTownId || position.AreaId != catalog.EntryAreaId)
                     return Refuse(DungeonEntryFailure.MissingPrerequisite, member.Slot);
             }
-            if ((options.MirrorCatalog is not null || options.RequireMinimumLevel || !options.Mirror && definition is { HasStoryMode: false }))
+            if (options.MirrorCatalog is not null || options.RequireMinimumLevel
+                || !options.Mirror && definition is not null && (options.EnforceOrdinaryOpening || !definition.HasStoryMode))
             {
                 var progress = await characters.Get(member.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
                 if (progress is null || progress.Level < (options.MirrorCatalog?.MinimumLevel ?? definition!.MinimumRequiredLevel))
                     return Refuse(DungeonEntryFailure.LevelTooLow, member.Slot);
             }
+            if (openingQuests is { Count: > 0 } && !await HasOpeningQuestAsync(member, openingQuests, ct).ConfigureAwait(false))
+                return Refuse(DungeonEntryFailure.MissingOrdinaryMapOpening, member.Slot);
             if (options.RequiredQuestIds.Count > 0)
             {
                 var cleared = await quests
@@ -77,14 +84,14 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                 if (options.RequiredQuestIds.Any(id => !cleared.Any(x => x.QuestId == id && (options.MirrorCatalog is null || x.Mark != 0))))
                     return Refuse(options.HellTickets is null ? DungeonEntryFailure.MissingPrerequisite : DungeonEntryFailure.HellQuestNotCleared, member.Slot);
             }
-            if (!options.Mirror && options.EnforceOrdinaryDifficulty)
+            if (!options.Mirror && options.EnforceOrdinaryDifficulty && (!options.EnforceOrdinaryOpening || member.IsLeader))
             {
                 var maximum = await difficulties.GetMaximumAsync(member.CharacterId, context.DungeonId, ct).ConfigureAwait(false);
                 var cycle = context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle;
                 if (cycle && context.Facts.Intent.DirectedDungeonId != context.DungeonId)
                     return Refuse(DungeonEntryFailure.DifficultyNotUnlocked, member.Slot);
                 bool allowed;
-                try { allowed = cycle
+                try { allowed = cycle || options.EnforceOrdinaryOpening
                     ? await difficultyRules.IsUnlockedAsync(context.DungeonId, context.Facts.Difficulty, maximum, ct).ConfigureAwait(false)
                     : await difficultyRules.AllowsAsync(context.DungeonId, context.Facts.Difficulty, maximum, ct).ConfigureAwait(false); }
                 catch (InvalidDataException error) { return new(null, new(null, DungeonEntryFailure.ConfigurationInvalid, member.Slot, error.Message)); }
@@ -256,6 +263,16 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     }
 
     private IUsageQuotaDomainService Quotas => quotas;
+    private async ValueTask<bool> HasOpeningQuestAsync(DungeonRunParticipant member, IReadOnlySet<int> openingQuests, CancellationToken ct)
+    {
+        var log = quests.LogOf(member.AccountId, member.CharacterId);
+        var active = await log.CarriedAsync(ct).ConfigureAwait(false);
+        if (active.Any(quest => openingQuests.Contains(quest.QuestId))) return true;
+
+        var cleared = await log.ClearedAsync(ct).ConfigureAwait(false);
+        return cleared.Any(quest => quest.Mark != 0 && openingQuests.Contains(quest.QuestId));
+    }
+
     private ValueTask<DungeonEntryMaterialPreparation> PrepareMaterialsAsync(DungeonRunParticipant member,
         IReadOnlyList<DungeonRequiredItem> requirements, CancellationToken ct) =>
         materials.PrepareAsync([member], requirements, ct);

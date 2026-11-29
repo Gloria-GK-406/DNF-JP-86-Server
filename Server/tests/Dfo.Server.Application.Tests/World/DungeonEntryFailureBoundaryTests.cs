@@ -404,6 +404,8 @@ internal sealed class OrdinaryEntryStructures(bool refuse = false, bool lateFail
         new Dictionary<MazeCell, DungeonCellDefinition> { [new(0, 0)] = DungeonCellDefinition.Fixed(800) });
     public ValueTask<Dfo.Server.Abstractions.Content.DungeonDefinition?> GetDefinitionAsync(int id, CancellationToken token) => ValueTask.FromResult<Dfo.Server.Abstractions.Content.DungeonDefinition?>(new(150, "test", refuse ? (byte)80 : (byte)1, true, [], 86));
     public async ValueTask<DungeonAdmissionDefinition?> GetAsync(int id, CancellationToken token) => DungeonAdmissionDefinition.From((await GetDefinitionAsync(id, token))!);
+    public ValueTask<IReadOnlySet<int>> OrdinaryOpeningQuestsAsync(DungeonAdmissionDefinition definition, CancellationToken ct) =>
+        throw new NotSupportedException();
     public ValueTask<DungeonLayout?> ResolveAsync(int id, DungeonEntryFacts facts, int seed, CancellationToken token) => lateFailure ? throw new InvalidDataException("TASK43 layout unavailable after admission") : ValueTask.FromResult<DungeonLayout?>(Layout);
     public ValueTask<DungeonLayout> PrepareLayoutAsync(DungeonLayout layout, CancellationToken token) => ValueTask.FromResult(layout);
     public ValueTask<DungeonMapSelection> SelectMapAsync(DungeonLayout layout, MazeCell? from, MazeCell target, CancellationToken token) => ValueTask.FromResult(DungeonMapSelection.Selected(800));

@@ -45,7 +45,7 @@ public sealed class PartySelectDungeonHandlerTests
         await TestGameplay.RunAsync(async () =>
         {
             var sessions = new Sessions(Leader, Member);
-            var runtime = new Runtime(SelectCharacterPayloadTestData.CreateComplete(), [Leader, Member]);
+            var runtime = new PartyRuntime((Leader, EntryFor(Leader, [new(150, 1)])), (Member, EntryFor(Member, [])));
             var sender = new Sender();
             var ruins = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IDarkElfRuinsDomainService>(),
                 (method, args) => method.Name == nameof(IDarkElfRuinsDomainService.SelectionAsync)
@@ -65,6 +65,10 @@ public sealed class PartySelectDungeonHandlerTests
                 Assert.True(cacheAt >= 0);
                 Assert.True(cacheAt < frames.FindIndex(x => x is UserStateNotification), "Selection state consumed the old ruins cache.");
                 Assert.True(cacheAt < frames.FindIndex(x => x is DungeonPermissionStateMessage));
+                var permissions = Assert.Single(frames.OfType<DungeonPermissionStateMessage>());
+                Assert.True(frames.IndexOf(permissions) < frames.FindIndex(x => x is EnterSelectDungeonNotification));
+                Assert.Equal(member == Leader ? new byte[] { 1, 0, 150, 0, 0, 0, 1 } : new byte[] { 0, 0 },
+                    permissions.EncodeBody());
                 var value = Assert.Single(frames.OfType<Dfo.Server.Protocol.Game.DarkElfRuins.RuinsLicenseNotification>()).Selection;
                 Assert.Equal(member == Leader ? 2 : 3, value.License);
             }
@@ -415,6 +419,47 @@ public sealed class PartySelectDungeonHandlerTests
             Assert.Equal(SelectDungeonRefusal.SelectionCohortUnavailable, refusal.ErrorCode);
             Assert.Equal(1, refusal.Context);
             Assert.Equal(0, world.Visits.PartyEntries);
+            Assert.Empty(world.Fatigue.Spent);
+        });
+    }
+
+    [Theory]
+    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 1, false, "未开图队员")]
+    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 1, true, "未开图队员")]
+    [InlineData(DungeonEntryFailure.MissingOrdinaryMapOpening, 0, true, "队长")]
+    [InlineData(DungeonEntryFailure.MissingPrerequisite, 1, true, null)]
+    public async Task A_missing_map_opening_notifies_all_party_members_but_no_bystanders(
+        DungeonEntryFailure failure, byte slot, bool includeThird, string? blockedName)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var party = Snapshot();
+            if (includeThird)
+                party = party with { Members = party.Members.Add(new(Character(Bystander), 2, null, 100)) };
+            var world = World(departureObserver: Bystander, entryRefusal: new(null, failure, slot), roster: party);
+            world.Intents.Record(Leader, DungeonEntryIntent.Interactive);
+
+            var expected = blockedName is null ? null : new GameServerNoticeMessage(
+                $"队员[{blockedName}]尚未解锁该地下城，无法进入。", 2);
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var before = world.Sender.Messages(Leader.ConnectionId).Count;
+                await world.Handler.HandleAsync(Dispatch(Leader), Request(), CancellationToken.None);
+                var frames = world.Sender.Messages(Leader.ConnectionId).Skip(before).ToArray();
+
+                Assert.Equal(expected is null ? 1 : 2, frames.Length);
+                var refusal = Assert.IsType<SelectDungeonRefusal>(frames[0]);
+                Assert.Equal(SelectDungeonRefusal.MissingPrerequisite, refusal.ErrorCode);
+                Assert.Equal(slot, refusal.Context);
+                if (expected is not null)
+                    Assert.Equal(expected, Assert.IsType<GameServerNoticeMessage>(frames[1]));
+            }
+
+            Assert.Equal<IGameServerMessage>(expected is null ? [] : [expected, expected],
+                world.Sender.Messages(Member.ConnectionId));
+            Assert.Equal<IGameServerMessage>(expected is not null && includeThird ? [expected, expected] : [],
+                world.Sender.Messages(Bystander.ConnectionId));
+            Assert.Empty(world.Registry.Find(world.Visits.RunId));
             Assert.Empty(world.Fatigue.Spent);
         });
     }
@@ -835,14 +880,18 @@ public sealed class PartySelectDungeonHandlerTests
         SelectedSessionIdentity? departureObserver = null,
         bool departureFailure = false,
         NetworkConnectionId? failRequiredConnection = null,
-        Dfo.Server.Protocol.Tests.Outbox.XoDelivery? outbound = null)
+        Dfo.Server.Protocol.Tests.Outbox.XoDelivery? outbound = null,
+        DungeonEntryAttempt? entryRefusal = null,
+        PartySnapshot? roster = null)
     {
         var members = departureObserver is null ? new[] { Leader, Member } : [Leader, Member, departureObserver];
         var sessions = new Sessions(members);
         var runtimeMembers = memberRuntimeAvailable ? members : members.Where(member => member != Member).ToArray();
-        var runtime = new PartyRuntime(runtimeMembers.Select(member => (member, EntryFor(member))).ToArray());
+        var runtime = new PartyRuntime(runtimeMembers.Select(member => (member, EntryFor(member,
+            name: entryRefusal is null ? null : member == Leader ? "队长"u8.ToArray() : "未开图队员"u8.ToArray()))).ToArray());
         var runs = new RollbackRuns();
         var visits = new PartyVisits(runs);
+        IDungeonVisitDomainService entryVisits = entryRefusal is null ? visits : new RefusedVisits(entryRefusal);
         var intents = new Intents();
         var registry = new DungeonRunDeliveryRegistry();
         var fatigue = new Fatigue();
@@ -892,11 +941,11 @@ public sealed class PartySelectDungeonHandlerTests
             state,
             sessions,
             new RuntimeCurrentView(runtime),
-            new Parties(Snapshot()),
+            new Parties(roster ?? Snapshot()),
             runs,
             registry,
             intents,
-            visits,
+            entryVisits,
             new RecordingQuestLogs(),
             fatigue,
             game,
@@ -905,7 +954,7 @@ public sealed class PartySelectDungeonHandlerTests
             NullLogger<SelectDungeonHandler>.Instance,
             entryProjection: outbound is null ? null : new EntryProjectionOptions(
                 CurrentCharacterStub.Domain(), state, sessions, new RuntimeCurrentView(runtime), runs, registry,
-                intents, visits, fatigue, game, closing, townProjection,
+                intents, entryVisits, fatigue, game, closing, townProjection,
                 NullLogger<EntryProjectionOptions>.Instance, ordering: outbound.Ordering,
                 onlineUsers: ProtocolAlgorithmFixture.QueryFor(sessions, outbound.Context)));
         return new TestWorld(
@@ -914,17 +963,25 @@ public sealed class PartySelectDungeonHandlerTests
 
     private static SelectCharacterResult Entry() => SelectCharacterPayloadTestData.Create();
 
-    private static SelectCharacterResult EntryFor(SelectedSessionIdentity session)
+    private static SelectCharacterResult EntryFor(SelectedSessionIdentity session,
+        IReadOnlyList<CharacterDungeonProgressState>? dungeons = null, byte[]? name = null)
     {
         var entry = SelectCharacterPayloadTestData.CreateComplete();
         return entry with
         {
+            CharacterEntry = entry.CharacterEntry with
+            {
+                Progression = entry.CharacterEntry.Progression with
+                {
+                    Dungeons = dungeons ?? entry.CharacterEntry.Progression.Dungeons,
+                },
+            },
             Character = entry.Character with
             {
                 Identity = entry.Character.Identity with
                 {
                     CharacterId = session.CharacterId,
-                    Name = [(byte)(session.WireUserId & byte.MaxValue)],
+                    Name = name ?? [(byte)(session.WireUserId & byte.MaxValue)],
                 },
             },
         };
@@ -1166,14 +1223,14 @@ public sealed class PartySelectDungeonHandlerTests
         public double SpiritPotionBonusRateOf(CharacterId characterId) => 0;
     }
 
-    private sealed class RefusedVisits : IDungeonVisitDomainService
+    private sealed class RefusedVisits(DungeonEntryAttempt? refusal = null) : IDungeonVisitDomainService
     {
         public int Attempts { get; private set; }
         public bool DefersSelectionState(byte level, bool tutorialCompleted = false) => false;
         public ValueTask<DungeonEntryAttempt> TryEnterPartyAsync(IReadOnlyList<DungeonRunParticipant> members, int dungeon, DungeonEntryFacts facts, CancellationToken token)
         {
             Attempts++;
-            return ValueTask.FromResult(new DungeonEntryAttempt(null, DungeonEntryFailure.InsufficientFatigue, 0));
+            return ValueTask.FromResult(refusal ?? new DungeonEntryAttempt(null, DungeonEntryFailure.InsufficientFatigue, 0));
         }
         public ValueTask<Dfo.Server.Abstractions.World.DungeonEntry?> EnterAsync(CharacterId id, int dungeon, DungeonDifficulty difficulty, DungeonEntryFacts facts, CancellationToken token) => throw new NotSupportedException();
         public ValueTask<DungeonRoomVisit?> MoveAsync(CharacterId id, DungeonRunState state, MazeCell cell, CancellationToken token) => throw new NotSupportedException();
