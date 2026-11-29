@@ -10,11 +10,11 @@
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
 
-## 2026-11-28 账号内支援兵技能查询（#411，待 A21 实机）
+## 2026-11-29 账号内支援兵（#411，候选服已验证单人主流程）
 
 - [CMD 0x01E5](game/client-to-server/0x01E5.md) 主线查询同账号角色的当前普通技能页。参照服原生 A21 实测命中 `1123` 的幻影剑舞。
-- [CMD 0x01E8](game/client-to-server/0x01E8.md) 主线选择、取消及更换已接入。参照服选定成功紧随一帧非空 `0x019F`。取消及拒绝的原生 UI 待复测。
-- [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧，玩家成功召唤。三个入口均接入本分支。待 A21 实机验收本分支。
+- [CMD 0x01E8](game/client-to-server/0x01E8.md) 候选服 A21 已验证选定与更换技能。取消及拒绝的原生 UI 待补测。
+- [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧。候选服 A21 已验证重连后召唤及更换技能后再次召唤，均完成单人普通副本。 [验收记录](../Document/tasks/a21-issue-411/verification.md)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
