@@ -73,6 +73,7 @@ public sealed record GuildDonationEntry(byte[] DonorName, int Gold, int Points, 
 public enum GuildContentKind : byte
 {
     Experience = 1,
+    Volunteer = 2,
     TemporaryAttributes = 3,
     WarehouseExpansion = 4,
     PermanentAttributes = 5,
@@ -87,7 +88,8 @@ public sealed record GuildPurchasedContent(
     public bool IsActive(long now) => ExpiresAtUnixSeconds == 0 || ExpiresAtUnixSeconds > now;
 }
 public sealed record GuildAttributeBonus(int BuffId, int PhysicalAttack, int PhysicalDefense, int MagicalAttack, int MagicalDefense);
-public sealed record GuildExpiredContent(GuildId Guild, GuildContentKind Kind, int Value);
+public sealed record GuildExpiredContent(GuildId Guild, GuildContentKind Kind, int Value,
+    IReadOnlyList<CharacterId>? Volunteers = null);
 public sealed record GuildGoldRenameOffer(uint ProductId, int GoldCost)
 {
     public const int VoucherItemId = 490001375;
@@ -96,7 +98,14 @@ public sealed record GuildGoldRenameOffer(uint ProductId, int GoldCost)
 public sealed record GuildContentCatalog(
     IReadOnlyDictionary<uint, GuildContentDefinition> Products, GuildAttributeBonus? Attributes,
     GuildAttributeBonus? TemporaryAttributes = null, int? WarehouseCapacityLimit = null,
-    GuildGoldRenameOffer? GoldRename = null);
+    GuildGoldRenameOffer? GoldRename = null,
+    GuildVolunteerRules? Volunteers = null);
+
+public sealed record GuildVolunteerPrice(int BuyerGold, int SellerGold);
+
+public sealed record GuildVolunteerRules(byte RegistrationRents, byte RentalUses,
+    IReadOnlyDictionary<int, GuildVolunteerPrice> Prices, TimeSpan Cooldown,
+    IReadOnlySet<int> ForbiddenDungeons, IReadOnlySet<int> ForbiddenMaps);
 
 public enum GuildMutationStatus
 {

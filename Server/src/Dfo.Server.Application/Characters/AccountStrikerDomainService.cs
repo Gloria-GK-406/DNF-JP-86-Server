@@ -1,7 +1,5 @@
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
-using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 
@@ -9,13 +7,9 @@ namespace Dfo.Server.Application.Characters;
 
 internal sealed class AccountStrikerDomainService(
     ICharacterRosterDomainService rosters,
-    ICharacterSkillStateDomainService skills,
     AccountStrikerRuleService rules,
     ICharacterMercenarySupportTable relations,
-    ICharacterEntryStateDomainService entries,
-    ICharacterInventoryEntryDomainService inventories,
-    ICharacterEntryPreparationRuleService preparationRules,
-    ICharacterAppearanceRuleService appearance)
+    StrikerCharacterProjection projection)
     : IAccountStrikerSkillQueryDomainService, IAccountStrikerSelectionDomainService
 {
     public async ValueTask<AccountStrikerSkillPage?> ReadAsync(
@@ -27,7 +21,7 @@ internal sealed class AccountStrikerDomainService(
             return null;
 
         var candidate = roster.Characters[rosterPosition];
-        var active = await ReadActivePageAsync(candidate.CharacterId, ct).ConfigureAwait(false);
+        var active = await projection.ReadActivePageAsync(candidate.CharacterId, ct).ConfigureAwait(false);
         return active is null ? null : new(CharacterCareer.FromPacked(candidate.Job, candidate.GrowType), active.Skills);
     }
 
@@ -83,28 +77,12 @@ internal sealed class AccountStrikerDomainService(
         if (rules.Resolve(candidate, skillId) is not { } eligible)
             return null;
 
-        var active = await ReadActivePageAsync(candidate.CharacterId, ct).ConfigureAwait(false);
+        var active = await projection.ReadActivePageAsync(candidate.CharacterId, ct).ConfigureAwait(false);
         if (active is null || !active.Skills.Any(skill => skill.SkillId == skillId && skill.Level > 0))
             return null;
 
-        var support = await rosters.LoadForSelectionAsync(account, candidate.SlotIndex, ct).ConfigureAwait(false);
-        var entry = await entries.LoadAsync(account, candidate.CharacterId, ct).ConfigureAwait(false);
-        var inventory = await inventories.ReadCurrentAsync(account, candidate.CharacterId, ct).ConfigureAwait(false);
-        inventory = await SupportCreatureMarkerProjection.CompleteAsync(inventory, preparationRules, preparedAt, ct)
-            .ConfigureAwait(false);
-        entry = CharacterStateProjection.CompleteAppearanceProjection(appearance, support, entry, inventory);
-        var equipmentProjection = rules.ProjectEquipment(inventory, eligible);
         return new(owner, 0, candidate.CharacterId, skillId, eligible.ScriptId,
-            new AccountSupportCharacterEntryState(support, entry, equipmentProjection, active));
-    }
-
-    private async ValueTask<CharacterSkillPageState?> ReadActivePageAsync(CharacterId character, CancellationToken ct)
-    {
-        var facts = await skills.ReadAsync(character, ct).ConfigureAwait(false);
-        if (facts is null)
-            return null;
-
-        var builds = await skills.BuildsAsync(character, ct).ConfigureAwait(false);
-        return facts.Pages.SingleOrDefault(page => page.PageIndex == builds.Active.Value);
+            await projection.BuildAsync(account, candidate, active, eligible.DefaultAvatars, preparedAt, ct)
+                .ConfigureAwait(false));
     }
 }

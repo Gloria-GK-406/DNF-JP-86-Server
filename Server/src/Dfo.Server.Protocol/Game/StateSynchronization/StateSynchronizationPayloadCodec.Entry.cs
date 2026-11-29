@@ -101,7 +101,7 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(0u);
     }
 
-    private static void WriteNoti2EquippedItem(
+    internal static void WriteNoti2EquippedItem(
         BinaryWriter writer,
         InventoryItemState item,
         DateTimeOffset preparedAt)
@@ -1258,10 +1258,10 @@ internal static partial class StateSynchronizationPayloadCodec
     /// The storage validator has always admitted the full -1..1 range, so the two sides disagreed
     /// about the same field.
     /// </remarks>
-    private static byte SkillTreeIndexOnTheWire(int storedIndex) =>
+    internal static byte SkillTreeIndexOnTheWire(int storedIndex) =>
         storedIndex is 0 or 1 ? (byte)storedIndex : (byte)0xFF;
 
-    private static void WriteDstr(BinaryWriter writer, byte[] value) { writer.Write(value.Length); writer.Write(value); }
+    internal static void WriteDstr(BinaryWriter writer, byte[] value) { writer.Write(value.Length); writer.Write(value); }
     public static byte[] EncodeUnsigned32(uint value) { var body = new byte[4]; WriteInt32(body, 0, checked((int)value)); return body; }
     private static void WriteInt32(byte[] target, int offset, int value) => System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(offset, 4), value);
     private static InvalidDataException CountError(string name, string width) => new($"{name} count cannot be represented as {width}.");

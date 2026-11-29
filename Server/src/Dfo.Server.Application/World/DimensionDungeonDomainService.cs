@@ -20,7 +20,8 @@ internal sealed class DimensionDungeonDomainService(IDimensionDungeonRuleService
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
         if (!rules.IsDimension(context.DungeonId))
-            return await visits.TryEnterPartyAsync(context.Participants, context.DungeonId, context.Facts, ct).ConfigureAwait(false);
+            return await visits.TryEnterPartyAsync(context.Participants, context.DungeonId,
+                context.Facts with { IsPractice = context.PracticeMode != 0 }, ct).ConfigureAwait(false);
         if (context.RequestMode != 0 || context.PracticeMode != 0 || context.Participants.Count is < 1 or > 4)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var period = Period();

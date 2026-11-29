@@ -53,6 +53,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.AntonRaid;
 using Dfo.Server.Protocol.Game.GuildAttendance;
+using Dfo.Server.Protocol.Game.GuildVolunteers;
 using Dfo.Server.Protocol.Game.GuildDungeon;
 using Dfo.Server.Protocol.Game.GuildPresence;
 using Dfo.Server.Protocol.Game.Party;
@@ -108,6 +109,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     private readonly GuildAttendanceDelivery guildAttendance;
     private readonly GuildDailyContributionDelivery guildDailyContribution;
     private readonly IGuildDungeonDomainService guildDungeons;
+    private readonly IGuildVolunteerDomainService volunteers;
     private readonly AntonRaidSquadProjection raidSquads;
     private readonly IPvpRecordDomainService pvpRecords;
     private readonly IPvpTotalMatchTeamDomainService pvpTotalMatchTeams;
@@ -136,7 +138,8 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         IPvpColosseumDomainService colosseum,
         IGuildMembershipQueryDomainService guilds, IGuildAttendanceDomainService attendance,
         IGuildMonthlyContributionDomainService monthly, IGuildOverviewDomainService overviews,
-        IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService contributions)
+        IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService contributions,
+        IGuildVolunteerDomainService volunteers)
 
     {
         this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.clock = clock; this.parties = parties;
@@ -161,6 +164,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         this.guildDailyContribution = new(contributions, units, selectedSessions, outbox, clock, logger);
         this.guilds = guilds;
         this.guildDungeons = guildDungeons;
+        this.volunteers = volunteers;
     }
     private bool SendsFramesAfterTheCompletionMarker =>
         delivery.SendsFramesAfterTheCompletionMarker;
@@ -577,6 +581,9 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                     cancellationToken).ConfigureAwait(false);
             await outbox.RegisterNotiAsync(session.ConnectionId, guildDungeon, cancellationToken)
                 .ConfigureAwait(false);
+            if (prepared.CharacterEntry.GuildMember is not null)
+                await GuildVolunteerDelivery.SendAsync(volunteers, units, outbox, execution, session, clock.GetUtcNow(),
+                    includeRoster: true, cancellationToken).ConfigureAwait(false);
         }
     }
 

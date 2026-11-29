@@ -1,3 +1,4 @@
+using System.Net;
 using Dfo.Server.Abstractions;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
@@ -28,6 +29,10 @@ public sealed class NetworkingModule : IServerModule
             .GetChildren()
             .Select(value => int.TryParse(value.Value, out var port) ? port : -1)
             .ToArray();
+        var bind = section[nameof(NetworkingOptions.TcpBindAddress)];
+        if (!IPAddress.TryParse(bind ?? "0.0.0.0", out var bindAddress)
+            || bindAddress.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            throw new InvalidOperationException("Networking:TcpBindAddress must be an IPv4 address.");
         var options = new NetworkingOptions
         {
             Enabled = bool.TryParse(section[nameof(NetworkingOptions.Enabled)], out var enabled) && enabled,
@@ -37,6 +42,7 @@ public sealed class NetworkingModule : IServerModule
             ChannelPort = int.TryParse(section[nameof(NetworkingOptions.ChannelPort)], out var channelPort)
                 ? channelPort
                 : 7001,
+            TcpBindAddress = bindAddress,
             GamePorts = gamePorts.Length == 0 ? new[] { 10011 } : gamePorts
         };
 
@@ -73,12 +79,12 @@ public sealed class NetworkingModule : IServerModule
         // Both services confirm flushes, so a delivered entry has left the send pipe before a later
         // close of its connection runs (RQ-012); the outbound transport refuses a session without it.
         services.AddTcpService<IChannelTcpService, ChannelTcpService>(config => OutboundTransportOptions.ConfigureSendPipe(config
-            .SetListenIPHosts(options.ChannelPort)
+            .SetListenIPHosts(new IPHost(options.TcpBindAddress, options.ChannelPort))
             .SetSingleStreamDataHandlingAdapter(() => new ChannelFrameDataHandlingAdapter())
             .ConfigurePlugins(plugins => plugins.Add<ChannelNetworkPlugin>())));
 
         services.AddTcpService<IGameTcpService, GameTcpService>(config => OutboundTransportOptions.ConfigureSendPipe(config
-            .SetListenIPHosts(options.GamePorts.Select(port => new IPHost(port)).ToArray())
+            .SetListenIPHosts(options.GamePorts.Select(port => new IPHost(options.TcpBindAddress, port)).ToArray())
             .SetSingleStreamDataHandlingAdapter(() => new GameClientFrameDataHandlingAdapter())
             .ConfigurePlugins(plugins => plugins.Add<GameNetworkPlugin>())));
 

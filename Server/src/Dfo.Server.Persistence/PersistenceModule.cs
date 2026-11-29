@@ -77,6 +77,7 @@ public sealed class PersistenceModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Relations.ICharacterRelationDomainStore, Dfo.Server.Persistence.Relations.SqliteCharacterRelationDomainStore>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Guilds.IGuildPointAccount, Dfo.Server.Persistence.Guilds.SqliteGuildPointAccount>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Guilds.IGuildDomainStore, Dfo.Server.Persistence.Guilds.SqliteGuildDomainStore>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Guilds.IGuildVolunteerStore, Dfo.Server.Persistence.Guilds.SqliteGuildVolunteerStore>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Guilds.IGuildAllianceStore, Dfo.Server.Persistence.Guilds.SqliteGuildAllianceStore>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Guilds.IGuildGiftStore, Dfo.Server.Persistence.Guilds.SqliteGuildGiftStore>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Guilds.IGuildRedPacketStore, Dfo.Server.Persistence.Guilds.SqliteGuildRedPacketStore>();

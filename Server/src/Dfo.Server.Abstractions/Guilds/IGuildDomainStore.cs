@@ -43,6 +43,7 @@ public interface IGuildDomainStore
     ValueTask SetRankPermissionsAsync(GuildId guild, byte rank, uint permissions, CancellationToken ct);
     ValueTask SetRecommendedChannelAsync(GuildId guild, int channel, CancellationToken ct);
     ValueTask<IReadOnlyList<GuildPurchasedContent>> ReadContentsAsync(GuildId guild, CancellationToken ct);
+    ValueTask RemoveLapsedVolunteerBenefitAsync(GuildId guild, long now, CancellationToken ct);
     ValueTask<int?> ReadMonsterExperiencePercentAsync(CharacterId character, long now, CancellationToken ct);
     ValueTask<IReadOnlyList<GuildExpiredContent>> RemoveExpiredContentsAsync(long now, int limit, CancellationToken ct);
     ValueTask PutContentAsync(GuildId guild, GuildPurchasedContent content, CancellationToken ct);

@@ -26,6 +26,7 @@ internal static class PvfGuildContentCatalog
             PvfRepeats.AsUndeclared, "etc/(r)guild.etc");
         GuildAttributeBonus? attributes = null;
         GuildAttributeBonus? temporaryAttributes = null;
+        var volunteers = ReadVolunteerRules(archive, sections);
         for (var i = 0; i < values.Count; i += width)
         {
             for (var field = 0; field < width - 1; field++)
@@ -43,6 +44,9 @@ internal static class PvfGuildContentCatalog
             var price = values[i + 7].Value;
             if (id <= 0 || !ids.Add(id))
                 return null;
+            if (kind == (int)GuildContentKind.Volunteer && value == -1 && days > 0 && count == 0 && price > 0
+                && volunteers is not null)
+                products.Add((uint)id, new((uint)id, GuildContentKind.Volunteer, 0, price, days));
             if (value <= 0 || price <= 0)
                 continue;
 
@@ -73,7 +77,46 @@ internal static class PvfGuildContentCatalog
         var goldRename = ReadGoldRename(sections);
         if (goldRename is not null && ids.Contains((int)goldRename.ProductId))
             goldRename = null;
-        return new(products, attributes, temporaryAttributes, warehouseLimit, goldRename);
+        return new(products, attributes, temporaryAttributes, warehouseLimit, goldRename, volunteers);
+    }
+
+    private static GuildVolunteerRules? ReadVolunteerRules(PvfArchive archive, IReadOnlyList<PvfSection> sections)
+    {
+        const string guildPath = "etc/(r)guild.etc";
+        var rents = PvfSections.SingleInt32(archive, sections,
+            PvfField.Int32("[guild striker max rent count]", optional: true, minimum: 1, maximum: byte.MaxValue),
+            PvfRepeats.AsUndeclared, guildPath);
+        var uses = PvfSections.SingleInt32(archive, sections,
+            PvfField.Int32("[guild striker max use count]", optional: true, minimum: 1, maximum: byte.MaxValue),
+            PvfRepeats.AsUndeclared, guildPath);
+        var buyer = ReadPriceTable("[guild striker buyer fee]");
+        var seller = ReadPriceTable("[guild striker seller price]");
+        var striker = PvfDocument.TryOpen(archive, "etc/linksystem/striker.etc", PvfPreamble.Ignore);
+        if (rents is not { } maxRents || uses is not { } maxUses || buyer is null || seller is null
+            || buyer.Count == 0 || !buyer.Keys.ToHashSet().SetEquals(seller.Keys) || striker is null)
+            return null;
+        if (!striker.TryRead(PvfField.Int32("[common cool time]", optional: true, minimum: 1), out var cooldown)
+            || !striker.TryRead(PvfField.Int32List("[striker dungeon impossible]", optional: true), out var dungeons)
+            || !striker.TryRead(PvfField.Int32List("[striker map impossible]", optional: true), out var maps))
+            return null;
+        return new((byte)maxRents, (byte)maxUses,
+            buyer.ToDictionary(row => row.Key, row => new GuildVolunteerPrice(row.Value, seller[row.Key])),
+            TimeSpan.FromMilliseconds(cooldown), dungeons.ToHashSet(), maps.ToHashSet());
+
+        Dictionary<int, int>? ReadPriceTable(string tag)
+        {
+            var field = PvfField.Int32List(tag, optional: true);
+            if (PvfSections.Single(sections, field, PvfRepeats.AsUndeclared, guildPath) is not { } section)
+                return null;
+            var values = field.Decode(archive, section.Values, guildPath);
+            if (values.Count % 2 != 0)
+                return null;
+            var prices = new Dictionary<int, int>();
+            for (var i = 0; i < values.Count; i += 2)
+                if (values[i] <= 0 || values[i + 1] < 0 || !prices.TryAdd(values[i], values[i + 1]))
+                    return null;
+            return prices;
+        }
     }
 
     private static GuildGoldRenameOffer? ReadGoldRename(IReadOnlyList<PvfSection> sections)

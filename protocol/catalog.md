@@ -110,7 +110,7 @@ A21 已捕获[购买公会内容](game/client-to-server/0x02F8.md)，请求行�
 
 公会志愿兵 [#389](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/389) 处于延期准备阶段。已核对 PVF 类别 2 权益，并按 A21 客户端静态证据记录
 [登记](game/client-to-server/0x02FE.md)、[移除](game/client-to-server/0x02FF.md)、[租用](game/client-to-server/0x0300.md)、[取消](game/client-to-server/0x0301.md)、[详情](game/client-to-server/0x0302.md)、[出战](game/client-to-server/0x0303.md)
-及独立的 [租用投影](game/server-to-client/NOTI-0x02C3.md)、[名单](game/server-to-client/NOTI-0x02C4.md)、[可被租用次数投影](game/server-to-client/NOTI-0x02C5.md)。双向线证和 A21 玩法验收待采，[准备契约](../Document/tasks/a21-issue-389/TaskContract.md)记录前置和采样边界。
+及独立的 [租用投影](game/server-to-client/NOTI-0x02C3.md)、[名单](game/server-to-client/NOTI-0x02C4.md)、[可被租用次数投影](game/server-to-client/NOTI-0x02C5.md)。登记、自行移除、租用及三类通知有 v3.3 隔离参照服线证。六条请求与三类投影均接入候选实现，详情、取消、普通图召唤及重登恢复等待候选服 A21 实机验收。[实施契约](../Document/tasks/a21-issue-389/TaskContract.md)
 
 [公会积分内容](game/client-to-server/0x02EA.md) 实机确认发送空请求。修正后沿用原有捐赠明细，按条数返回所属公会最近 50 条。用户确认 A21 列表已显示。
 

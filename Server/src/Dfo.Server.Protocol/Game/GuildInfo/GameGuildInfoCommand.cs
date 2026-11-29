@@ -9,6 +9,7 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.GuildMemberInfo;
+using Dfo.Server.Protocol.Game.GuildVolunteers;
 
 namespace Dfo.Server.Protocol.Game.GuildInfo;
 
@@ -23,7 +24,8 @@ internal sealed class GameGuildInfoCommandHandler(
     IGuildOverviewDomainService overviews, IGuildProfileDomainService profiles,
     IChannelEntryDomainService channels,
     ICommandWorkUnits units,
-    IGameCommandOutbox outbox) : ICommandHandler<GameGuildInfoCommand, bool>
+    IGameCommandOutbox outbox, IGuildVolunteerDomainService volunteers, TimeProvider clock)
+    : ICommandHandler<GameGuildInfoCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameGuildInfoCommand command, CancellationToken ct)
     {
@@ -67,6 +69,9 @@ internal sealed class GameGuildInfoCommandHandler(
             .ConfigureAwait(false);
         await outbox.RegisterNotiAsync(connection.ConnectionId,
             new GuildHallInfoMessage(GuildHallTown.InitialEntranceStage), ct).ConfigureAwait(false);
+        if (panel.Contents.Any(content => content.Kind == GuildContentKind.Volunteer))
+            await GuildVolunteerDelivery.SendAsync(volunteers, units, outbox, context, actor, clock.GetUtcNow(),
+                includeRoster: true, ct).ConfigureAwait(false);
         return true;
     }
 }

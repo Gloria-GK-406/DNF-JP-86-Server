@@ -103,7 +103,7 @@ internal sealed class DungeonVisitDomainService(
         var benefits = await luckyCharacters.CaptureAsync(participants, layout, startedAt, cancellationToken)
             .ConfigureAwait(false);
         participants = benefits.Participants;
-        layout = layout with { LuckyCharactersAtEntry = benefits.Period };
+        layout = layout with { LuckyCharactersAtEntry = benefits.Period, IsPractice = facts.IsPractice };
         var payments = await fatigueCosts.PrepareAsync(participants, layout, isEntry: true, startedAt, cancellationToken)
             .ConfigureAwait(false);
         var burning = BurningMembers(payments);

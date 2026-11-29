@@ -67,7 +67,38 @@ public static class Migrator
             [49] = connection => CharacterDatabaseSchema.DeclareTimedItemEffects(connection),
             [50] = connection => CharacterDatabaseSchema.DeclareNpcFavor(connection),
             [51] = AddCareerChangeState,
+            [52] = AddGuildVolunteers,
         };
+
+    private static void AddGuildVolunteers(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT sql FROM sqlite_schema WHERE name='guild_contents' AND type='table'";
+        var declaration = (string?)command.ExecuteScalar();
+        if (declaration is not null && !declaration.Contains("kind IN (1,2,3,5,7)", StringComparison.Ordinal))
+        {
+            command.CommandText = """
+                DROP INDEX IF EXISTS guild_contents_expiry;
+                ALTER TABLE guild_contents RENAME TO guild_contents_v52;
+                """;
+            command.ExecuteNonQuery();
+            CharacterDatabaseSchema.DeclareGuildContents(connection, transaction);
+            command.CommandText = """
+                INSERT INTO guild_contents(guild_id,kind,product_id,value,remaining_uses,expires_at)
+                SELECT guild_id,kind,product_id,value,remaining_uses,expires_at FROM guild_contents_v52;
+                DROP TABLE guild_contents_v52;
+                """;
+            command.ExecuteNonQuery();
+        }
+        else if (declaration is null)
+        {
+            CharacterDatabaseSchema.DeclareGuildContents(connection, transaction);
+        }
+        CharacterDatabaseSchema.DeclareGuildVolunteers(connection, transaction);
+        transaction.Commit();
+    }
 
     private static void AddCareerChangeState(SqliteConnection connection)
     {

@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Application.Execution;
 using Dfo.Server.Data.Accounts;
@@ -42,6 +43,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.DungeonEntry;
 using Dfo.Server.Protocol.Game.FinishLoading;
+using Dfo.Server.Protocol.Game.GuildVolunteers;
 using Dfo.Server.Protocol.Game.IllusionTowerStage;
 using Dfo.Server.Protocol.Game.BossTowerMap;
 using Dfo.Server.Protocol.Game.IllusionTowerMap;
@@ -74,6 +76,8 @@ internal sealed partial class GameMapLoadingCommandHandler :
     private readonly IGameCommandOutbox mapOutbox;
     private readonly IGuardianAltarDomainService guardian;
     private readonly Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid;
+    private readonly IGuildVolunteerDomainService? volunteers;
+    private readonly TimeProvider clock;
     public GameMapLoadingCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunEntryDomainService runs,
         IDungeonVisitDomainService visits, IDungeonRunProjectionDomainService registry, IPartyService parties,
         ICharacterFatigueDomainService fatigue, IWeaknessDomainService weaknessState,
@@ -81,7 +85,8 @@ internal sealed partial class GameMapLoadingCommandHandler :
         IDungeonParticipationDomainService participation, ICommandProjections projections, IGameCommandOutbox outbox, ICommandWorkUnits units,
         ICommandConnectionClosures closures, IOnlineUserQueryDomainService onlineUsers,
         ILogger<GameMapLoadingCommandHandler> logger, IGuardianAltarDomainService guardian,
-        Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid)
+        Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid,
+        IGuildVolunteerDomainService? volunteers = null, TimeProvider? clock = null)
 
     {
         this.sessions = sessions; this.projections = projections; this.logger = logger; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.outbox = outbox; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties;
@@ -89,6 +94,8 @@ internal sealed partial class GameMapLoadingCommandHandler :
         this.fatigue = fatigue; this.weaknessState = weaknessState; this.closures = closures; this.mapOutbox = outbox;
         this.guardian = guardian;
         this.antonRaid = antonRaid;
+        this.volunteers = volunteers;
+        this.clock = clock ?? TimeProvider.System;
     }
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameFinishLoadingCommand command, CancellationToken token)
     {
@@ -107,6 +114,10 @@ internal sealed partial class GameMapLoadingCommandHandler :
         }
         var completed = await CompleteOrdinaryLoadingAsync(id, token).ConfigureAwait(false);
         var selected = sessions.FindByConnection(id);
+        if (completed && selected is not null && volunteers is not null
+            && runs.Find(selected.CharacterId) is { Layout.Mode.Kind: DungeonRunKind.Ordinary, Layout.IsPractice: false, RoomVersion: 0 })
+            await GuildVolunteerDelivery.SendAsync(volunteers, workUnits, outbox, execution, selected, clock.GetUtcNow(),
+                includeRoster: false, token).ConfigureAwait(false);
         if (completed && selected is not null
             && runs.Find(selected.CharacterId) is { Layout.Mode: DungeonRunMode.AntonRaid, RoomVersion: 0 } raidRun)
         {

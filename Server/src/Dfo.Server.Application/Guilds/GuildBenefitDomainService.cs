@@ -23,8 +23,13 @@ internal sealed class GuildBenefitDomainService(IGuildDomainStore store, GuildPr
         return products.EvaluateGrant(product, existing, clock.GetUtcNow());
     }
 
-    public ValueTask GrantAsync(GuildId guild, GuildPurchasedContent content, CancellationToken ct) =>
-        store.PutContentAsync(guild, content, ct);
+    public async ValueTask GrantAsync(GuildId guild, GuildPurchasedContent content, CancellationToken ct)
+    {
+        if (content.Kind == GuildContentKind.Volunteer)
+            await store.RemoveLapsedVolunteerBenefitAsync(guild, clock.GetUtcNow().ToUnixTimeSeconds(), ct)
+                .ConfigureAwait(false);
+        await store.PutContentAsync(guild, content, ct).ConfigureAwait(false);
+    }
 
     public ValueTask<IReadOnlyList<GuildExpiredContent>> RemoveExpiredAsync(long asOf, int limit, CancellationToken ct) =>
         store.RemoveExpiredContentsAsync(asOf, limit, ct);
