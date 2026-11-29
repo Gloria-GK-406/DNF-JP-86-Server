@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
@@ -25,6 +26,19 @@ public sealed class CargoTransportStoneTests
     private const int PetStone = 10007991;
     private const int Equipment = 101010340;
     private const int Pet = 63023;
+
+    [SkippableFact]
+    public async Task Item_use_recognizes_the_account_cargo_stones_declared_room()
+    {
+        using var host = Create();
+        var itemUse = host.Services.GetRequiredService<ICharacterItemUseDomainService>();
+
+        Assert.Equal(ItemUsability.Allowed,
+            await itemUse.CanUseAsync(host.Session.CharacterId, EquipmentStone, default));
+        MoveToTownArea(host, 1);
+        Assert.Equal(ItemUsability.PlaceNotAllowed,
+            await itemUse.CanUseAsync(host.Session.CharacterId, EquipmentStone, default));
+    }
 
     [SkippableFact]
     public async Task Equipment_reaches_the_account_cargo_with_the_same_uid_and_core_once()

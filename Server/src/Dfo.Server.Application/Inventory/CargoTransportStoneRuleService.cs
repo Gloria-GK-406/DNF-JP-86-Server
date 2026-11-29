@@ -1,16 +1,12 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class CargoTransportStoneRuleService(ICargoTransportStoneDefinitionSource definitions,
-    IEquipmentDefinitionSource equipmentDefinitions, ITownDefinitionSource towns)
+    IEquipmentDefinitionSource equipmentDefinitions)
 {
-    internal async ValueTask<bool> IsSeriaRoomAsync(TownAreaKey area, CancellationToken ct) =>
-        (await towns.GetAsync(area.TownId, ct).ConfigureAwait(false))?.AreaAt(area.AreaId)?.Kind == TownAreaKind.Gate;
-
     internal CargoTransportStoneDefinition GetStone(int itemId, bool isPet)
     {
         if (definitions.Stone(itemId) is not { } stone || stone.Creature != isPet)

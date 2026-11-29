@@ -572,6 +572,8 @@ public sealed class SelectCharacterProductionStateTests
             ValueTask.FromResult(town > 0 && town != 17);
         public ValueTask<bool> DeclaresAreaAsync(int town, int area, CancellationToken ct) =>
             ValueTask.FromResult(true);
+        public ValueTask<bool> IsSeriaRoomAsync(TownAreaKey area, CancellationToken ct) =>
+            ValueTask.FromResult(false);
         public ValueTask<bool> SharesTownPresenceAsync(int town, int area, CancellationToken ct) =>
             ValueTask.FromResult(true);
         public bool IsHouseholdTown(int townId) => Dfo.Server.Application.World.CoupleRoomRules.IsHouseholdTown(townId);

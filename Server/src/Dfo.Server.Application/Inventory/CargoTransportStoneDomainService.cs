@@ -15,7 +15,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainService sessions,
-    ITownAreaDomainService areas, IDungeonParticipationDomainService dungeons,
+    ITownAreaDomainService areas,
     IBusinessInventorySlotDomainService slots, CargoTransportStoneRuleService rules, ICreatureRuleService creatureRules,
     ICharacterRosterDomainService roster, IItemUseRuleService usage, ICharacterItemUseDomainService itemUse,
     ConsumableCooldownDomainService cooldowns, IItemLifecycleDomainService lifecycle,
@@ -33,8 +33,8 @@ internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainSer
             throw Reject(CargoTransportRefusal.InvalidRequest);
 
         var area = areas.Find(session.CharacterId);
-        if (!sessions.IsInWorld(session) || area?.Session != session || dungeons.Find(session.CharacterId) is not null
-            || !await rules.IsSeriaRoomAsync(area.Area, ct).ConfigureAwait(false))
+        if (!sessions.IsInWorld(session) || area?.Session != session
+            || await itemUse.PlaceAsync(session.CharacterId, ct).ConfigureAwait(false) != ItemUsePlace.SeriaRoom)
             throw Reject(CargoTransportRefusal.Unavailable);
 
         var at = clock.GetUtcNow();
@@ -49,7 +49,7 @@ internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainSer
             throw Reject(CargoTransportRefusal.StoneUnavailable);
         var cooldown = usage.CooldownFor(stone.ItemId, use);
         var facts = await itemUse.FactsAsync(session.CharacterId, cooldown, at, ct).ConfigureAwait(false);
-        if (facts is null || usage.Judge(use, facts with { Place = ItemUsePlace.SeriaRoom }) != ItemUsability.Allowed)
+        if (facts is null || usage.Judge(use, facts) != ItemUsability.Allowed)
             throw Reject(CargoTransportRefusal.StoneUnavailable);
 
         var from = FindOwnedSource(session.CharacterId, targetSlot);
