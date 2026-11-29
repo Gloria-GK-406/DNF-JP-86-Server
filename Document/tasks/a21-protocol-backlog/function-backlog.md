@@ -70,3 +70,4 @@
 | 公会会长设置指定成员称呼 | [C2S CMD 0x007D](../../../protocol/game/client-to-server/0x007D.md#a21-静态复核c2s-cmd-0x007d) | 客户端已有独立操作与名单刷新。验收需核对会长入口、非会长拒绝及刷新后的称呼字段。 |
 | 商城赠礼收件人查询与后续赠礼 | [C2S CMD 0x0088](../../../protocol/game/client-to-server/0x0088.md#a21-静态复核c2s-cmd-0x0088) | A21 有赠礼窗口和查询消费。本服普通购买拒绝赠礼变体。先核可赠商品、收件人结果及购买衔接。 |
 | 玩家通过原生界面提交违规举报 | [C2S CMD 0x0089](../../../protocol/game/client-to-server/0x0089.md#a21-静态复核c2s-cmd-0x0089) | 已有举报和结果界面。待核正常提交、重复、限额、无效目标及运营处理边界。 |
+| 组队随机深渊关注度及入场 | [S2C NOTI 0x00CF](../../../protocol/game/server-to-client/NOTI-0x00CF.md#a21-静态复核s2c-noti-0x00cf) | 客户端结算、选图、独立更新共用关注度。随 [#140](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/140) 核对累积、消耗及真实推送。 |
