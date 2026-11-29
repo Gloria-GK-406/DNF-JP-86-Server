@@ -14,7 +14,7 @@ decision: manual_required
 | WireCaptured / ClientVerified | 2026-09-20 的已有单人记录覆盖地图 150 的普通和冒险请求、实际入场和冒险局换房。权限由隔离夹具预置，重登再次显示普通／冒险。[抓包和验收记录](../dungeon-difficulty/manual-verification.md) |
 | CurrentImplementation / Confirmed | `DungeonVisitDomainService` 在交互及普通再次挑战路径启用普通资格。地图主线与等级逐人检查，难度按 PVF 档位与当前队长账号判断。在材料规划、疲劳支出与创建房间之前拒绝。通关进度沿用原持久化事务及投影。 |
 | 参照 | 70 的 `df_game_r`（SHA-256 `CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7`）有 `CheckQuestConnection`、`GetAppropriateMaze`，用于任务迷宫选择对照。ServerS4A21 的 `WorldMap.EvaluateDungeonAdmission` 与源版／v3.3 的 `DungeonDifficultyPermissionService` 用于对照地图准入和账号权限存储。 |
-| Unknown | A21 双人权限不一致时两端地图和难度展示、先拦截的位置、拒绝提示与重选行为。本次服务端规则限定在有证据的 DGN 主线前提，WDM 条目的其它任务条件和原生特殊分支仍待取证。 |
+| Unknown | A21 双人难度权限不同时的难度展示、队长切换、成功入场及其余拒绝场景。WDM 条目的其它任务条件和原生特殊分支仍待取证。 |
 
 ## 自动验证
 
@@ -32,6 +32,12 @@ decision: manual_required
 
 `9effe1421` 的 `Ordinary_interactive_entry_uses_one_cohort_and_one_settlement` 中，`difficulty` 用例只给队长解锁冒险，却预期返回队员槽位。集成时将其改为带队成功，再增加队长未解锁、队员已解锁时的拒绝及队长槽位检查。队员地图、等级、疲劳和会话失败仍各自验收。
 
+## 2026-11-29 双人实机记录
+
+- **Server runtime / Confirmed**：隔离服 CH10，A21Lead（10）邀请 A21Gate（11），服务端接受邀请、入队及换回 A21Lead 当队长。20:12:27 至 20:12:31，队长确认蜘蛛王国 150 后，服务端收到四次 `0x0010`，实际请求均为冒险。四次均判定 `MissingPrerequisite`，拒绝码 `0x13`，阻挡成员为槽位 1 的 A21Gate。随后两人回城，`runsEnded=0`。本机原始日志为 `artifacts/a21-issue-102/live/host.stdout.log`（3008、3026 至 3056 行）。
+- **ClientVerified / 玩家反馈**：队长能点击，两人均未进图，玩家未看到提示。按当前实现，服务端向队长登记正文为 `00 13 01` 的拒绝响应。该次环境未归档 `0x0010` 响应实帧。
+- **测试库对照**：启动快照与实时库均显示 A21Gate 无地图 150 的五个关联主线完成标志，A21Lead 与 A21Peer 均具备。两名在场角色的疲劳 `used` 和 `consumed_today` 前后均为 0。A、B 账号的地图 150 权限分别仍为 1 和 0（无记录视为 0）。
+
 ## 待实机
 
-按 [双人步骤](manual-verification.md) 记录地图前置差异、同队换队长后的难度差异、共同普通通关和同账号换角。区分 A21 本地拦截与服务端收到请求后的拒绝。普通地下城全链路验收由 #104 归集。WDM 剩余规则以 #101 证据为准，组队会话及投递补偿由 #103 处理。
+先让 A21Lead 带 A21Gate 明确选中普通档，核对 `0x0010` 实际难度。随后按 [双人步骤](manual-verification.md) 换 A21Peer，验收同队换队长前后的难度差异、共同普通通关和同账号换角。普通地下城全链路验收由 #104 归集。WDM 剩余规则以 #101 证据为准，组队会话及投递补偿由 #103 处理。
