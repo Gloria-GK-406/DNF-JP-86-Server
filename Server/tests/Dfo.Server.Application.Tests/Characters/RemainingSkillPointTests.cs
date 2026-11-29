@@ -304,6 +304,7 @@ public sealed class RemainingSkillPointTests
         public IReadOnlyList<ICharacterSkillRule> GetAll(byte job) => throw new NotSupportedException();
         public bool IsHotkeySlot(int slot) => throw new NotSupportedException();
         public bool IsSkillSwapSlot(int slot) => throw new NotSupportedException();
+        public bool IsValidCommandSequence(IReadOnlyList<byte> keys) => throw new NotSupportedException();
         public CharacterSkillPointBudget GetTotalPoints(byte job, int level) => throw new NotSupportedException();
         public CharacterSkillPointBudget GetTotalPoints(byte job, int level, CharacterSkillPointBasisState basis) =>
             throw new NotSupportedException();

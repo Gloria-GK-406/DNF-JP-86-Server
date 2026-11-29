@@ -39,6 +39,18 @@ internal sealed class CharacterSkillRuleService(ISkillRuleDefinitionSource sourc
 
     public bool IsSkillSwapSlot(int slot) => slot is >= 0 and < SkillHotkeySlots.SecondRowEnd;
 
+    public bool IsValidCommandSequence(IReadOnlyList<byte> keys)
+    {
+        if (keys.Count == 0)
+            return true;
+
+        // A21 validates the serialized vector before separating modifier codes 9..12.
+        if (keys.Count > 5 || keys.Any(key => key is 7 or > 12))
+            return false;
+
+        return keys[^1] is 4 or 8 || (keys.Count > 1 && keys[^1] is 5 or 6);
+    }
+
     public CharacterSkillPointBudget GetTotalPoints(byte job, int characterLevel)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(characterLevel);

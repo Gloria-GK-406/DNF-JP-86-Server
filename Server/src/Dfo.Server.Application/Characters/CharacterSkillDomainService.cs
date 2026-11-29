@@ -100,7 +100,7 @@ internal sealed class CharacterSkillDomainService(
         foreach (var change in changes)
             if (!learned.Contains(change.SkillId) || !seen.Add(change.SkillId)
                 || rules.Get(facts.Career.Job, change.SkillId) is not { CanCustomizeCommand: true }
-                || !IsValidCommand(change.Keys))
+                || !rules.IsValidCommandSequence(change.Keys))
                 return false;
 
         foreach (var change in changes)
@@ -125,17 +125,6 @@ internal sealed class CharacterSkillDomainService(
     {
         if (transactions.Current is null)
             throw new InvalidOperationException("Skill command changes require a transaction.");
-    }
-
-    private static bool IsValidCommand(IReadOnlyList<byte> keys)
-    {
-        if (keys.Count == 0)
-            return true;
-        // A21 validates the serialized vector before separating modifier codes 9..12.
-        if (keys.Count > 5 || keys.Any(key => key is 7 or > 12))
-            return false;
-
-        return keys[^1] is 4 or 8 || (keys.Count > 1 && keys[^1] is 5 or 6);
     }
 
     public async ValueTask<CharacterSkillLearningResult> LearnAsync(SelectedSessionIdentity session,

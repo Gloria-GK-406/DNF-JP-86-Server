@@ -21,15 +21,15 @@ Client-86 连接候选服，在 CH11 使用解锁了两套技能页的 `Skill407
 
 ## 自动验证
 
-- 服务端解决方案构建为 0 警告、0 错误。Unit 分类及本任务选定回归共 2,327 项通过，0 失败、0 跳过。筛选覆盖技能指令、技能学习与 PVF 技能定义。
+- PR #427 审核后，按键序列校验移入 `ICharacterSkillRuleService`。按下列命令重新验证，Release 构建为 0 警告、0 错误。Unit 分类及本任务选定回归共 2,327 项通过，0 失败、0 跳过。筛选覆盖技能指令、技能学习与 PVF 技能定义。
 - [应用测试](../../../Server/tests/Dfo.Server.Application.Tests/Characters/SkillCommandCustomizationTests.cs)覆盖批量提交、提交后回执、非法及重复技能、错长度和错按键、末条写入失败回滚、排队连续操作与陈旧帧，以及 SQLite 重开后的技能页、其他角色和账号键位隔离。
 - [TCP 测试](../../../Server/tests/Dfo.Server.Networking.Tests/Integration/SkillCommandCustomizationWireTests.cs)使用当前 dev PVF、独立 SQLite 和空闲监听端口。覆盖普通频道、两页独立保存、第 2 页恢复、选角前拒绝、正常退出后重登和 `SKILLINFO` 原始指令字节。
 - 协议全仓对账脚本仍基于旧式常量和编码器表达式，基线已无法识别枚举型注册。按 `NetworkMessages.cs` 和新注册补齐本任务的解析输入后，核实四个 CMD 方向项及其页面链接。
 
 ```powershell
 $env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
-dotnet build Server/86JP.Server.slnx --no-restore --nologo -m:2
-dotnet test Server/86JP.Server.slnx --no-build --nologo -m:2 --filter 'Category=Unit|FullyQualifiedName~SkillCommandCustomization|FullyQualifiedName~SkillLearningIntegrationTests|FullyQualifiedName~CharacterSkillLearningTests|FullyQualifiedName~PvfSkillPointTypedReadingTests'
+dotnet build Server/86JP.Server.slnx -c Release --nologo -m:2
+dotnet test Server/86JP.Server.slnx -c Release --no-build --nologo -m:2 --filter 'Category=Unit|FullyQualifiedName~SkillCommandCustomization|FullyQualifiedName~SkillLearningIntegrationTests|FullyQualifiedName~CharacterSkillLearningTests|FullyQualifiedName~PvfSkillPointTypedReadingTests'
 ```
 
 ## 补测准备
