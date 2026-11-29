@@ -49,8 +49,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x04BE）
+
+**ClientStatic / Confirmed**。RVA `0x00044BE7` 读固定 `u32 pickedCount + u8 flag`，共 5 字节。`0x00044C18–0x00044C24` 保存服务器快照与本地数量，尾字节用途待证。两份登记镜像一致。[NOTI 0x006C](NOTI-0x006C.md) 的活动配置另设指定物品及每日上限。
+
+**ClientStatic / ContentStatic**。[NOTI 0x0027](NOTI-0x0027.md) 正常拾取成功在 `0x00D85D27–0x00D85D5F` 更新同模板本地计数。两套简中 DSTR `19646` 都有每日拾取上限提示，日语和韩语缺项。已查两套排期未定位对应活动。
+
+**CurrentImplementation**。已获取主线 `8cdeef153` 的 [PR #440](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/440) 保留普通异界共享掉落的既有投影，无本号。两个同版参照仅枚举，归档未定位本通知实帧。
 
 ## 待实机补全
 
