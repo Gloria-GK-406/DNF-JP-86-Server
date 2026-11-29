@@ -73,3 +73,4 @@
 | 组队随机深渊关注度及入场 | [S2C NOTI 0x00CF](../../../protocol/game/server-to-client/NOTI-0x00CF.md#a21-静态复核s2c-noti-0x00cf) | 客户端结算、选图、独立更新共用关注度。随 [#140](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/140) 核对累积、消耗及真实推送。 |
 | 组队史诗装备归属选择 | [S2C NOTI 0x011C](../../../protocol/game/server-to-client/NOTI-0x011C.md)、[C2S CMD 0x012C](../../../protocol/game/client-to-server/0x012C.md)、[S2C NOTI 0x011D](../../../protocol/game/server-to-client/NOTI-0x011D.md) | A21 有史诗专窗、选择、超时与结果入口。本服普通拾取和翻牌不包含该流程。掉落的资格、实际发帧和最终归属规则待两端验收。 |
 | 选角拖拽换位 | [C2S CMD 0x0127](../../../protocol/game/client-to-server/0x0127.md)、[#27](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/27) | 普通源槽与目标槽构包已确认，主线缺持久交换。同页、跨页、空槽和另一布局分支逐项实机确认。 |
+| 根特北门 AT-5T 房间初生 | [NOTI 0x001D](../../../protocol/game/server-to-client/NOTI-0x001D.md)、[载具队列静态证据](../../../protocol/game/server-to-client/NOTI-0x0128.md) | DGN88 PVF 和 S4A21 参照都有房间车辆 61235，现行 `0x001D` 支持分组但普通房间缺投影。独立 `0x0128` 的额外用途继续取证。 |
