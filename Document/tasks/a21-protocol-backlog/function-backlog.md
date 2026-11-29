@@ -77,3 +77,4 @@
 | 精制／神圣装备合成器 | [C2S CMD 0x0145](../../../protocol/game/client-to-server/0x0145.md)、[#372](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/372) | 绝望塔向玩家发放 `1252`，A21 有独立双底材确认。`1251` 有保留分支，现行新取得途径待证。单底材 `0x0197` 另有验收。 |
 | 普通小队成员换位 | [C2S CMD 0x014F](../../../protocol/game/client-to-server/0x014F.md)、[#59](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/59) | A21 普通队伍窗口有独立源槽和目标控件。现行队长委任保持成员槽位，换位与双端名册需独立验收。 |
 | 聊天会话邀请与多人扩员 | [S2C NOTI 0x016B](../../../protocol/game/server-to-client/NOTI-0x016B.md)、[C2S CMD 0x01A4](../../../protocol/game/client-to-server/0x01A4.md) | A21 既有聊天窗支持选名邀请和成员加入消息，主线会话固定双人。第三人开窗、名单同步与退出责任待三端验收。 |
+| 聊天表情宏配置 | [S2C NOTI 0x019C](../../../protocol/game/server-to-client/NOTI-0x019C.md)、[C2S CMD 0x01D9](../../../protocol/game/client-to-server/0x01D9.md) | A21 有常驻表情设置、保存、重置和配置下发，主线未接。待核配置归属、登录下发和字节编码。 |
