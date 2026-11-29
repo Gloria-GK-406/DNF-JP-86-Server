@@ -52,8 +52,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02CE）
+
+**ClientStatic / Confirmed**。RVA `0x00D89BD0` 读 `u8 serverGroup + u8 n + n × (u32 entryValue, dstr name)`，正常长度 `2+Σ(8+姓名字节长)`。首个 `entryValue` 在 `0x00D89C24` 只读入临时变量，本回调未消费，业务含义待证。RVA `0x00D89C31 → 0x0234FCB0 → 0x0234FC10` 读名字，非空正常长度为 1–29 字节。零条不改变已有树。首字节供 VA `0x01A3CB99` 查服务器组本地化名称，并存入条目。
+
+**ClientStatic / Confirmed**。RVA `0x016452DC–0x0164531B` 将 `IDC_TREE_MYCHARACTER` 绑定为写信窗 `+0x17C`，与好友树独立。通知消费经 `0x01652F50 → 0x01652A80 → 0x0163CB80` 向该树追加名字。同一树在 `0x01644C11` 注册展开回调，待展开节点没有子项时从 `0x01644811` 发送空体 [CMD `0x0314`](../client-to-server/0x0314.md)。dev 有 `UI/Mail/CreateMailFrame_cn.xui`。同组件支持请求与通知配对，原始一次请求对应哪些组的通知待线证。
+
+**CurrentImplementation**。已获取主线 `38c407fb8` 未接该查询与树投影，现行 [手填收件人 `0x005E`](../client-to-server/0x005E.md) 已有 A21 实机。ServerS4A21 只见枚举。服务器分组显示可以确认，跨世界实际寄件能力仍待独立验证。同号 [CMD `0x02CE`](../client-to-server/0x02CE.md) 为独立活动。
 
 ## 待实机补全
 

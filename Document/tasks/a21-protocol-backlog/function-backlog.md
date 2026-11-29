@@ -87,3 +87,4 @@
 | 特快列车追击战小游戏和成败分流 | [CMD 0x026D](../../../protocol/game/client-to-server/0x026D.md#a21-静态复核c2s-cmd-0x026d) | DGN2006／8002 有原生追车与成败房配置。主线缺结果与转移，需采参与者筛选、非邻接去向、增益生效及离场清除。 |
 | 斗兽场装备专用冶炼 | [CMD 0x02A0](../../../protocol/game/client-to-server/0x02A0.md#a21-静态复核c2s-cmd-0x02a0) | #84 下的独立功能。原生冶炼炉、角色操作和配置产物已确认，装备实际取得、强化加成及库存投影待验。 |
 | 副本中预约退队 | [CMD 0x02B4](../../../protocol/game/client-to-server/0x02B4.md#a21-静态复核c2s-cmd-0x02b4) | #59 的队伍功能。原生菜单、预约标记与撤销已定位，按队长选图时点验权威退队和队友状态。 |
+| 邮件快捷选择本人角色 | [CMD 0x0314](../../../protocol/game/client-to-server/0x0314.md)、[NOTI 0x02CE](../../../protocol/game/server-to-client/NOTI-0x02CE.md#a21-静态复核s2c-noti-0x02ce) | A21 写信树按服务器组取角色名。手输收件人已验，树的服务端投影未接，服务器分组和实际跨世界寄件能力分别验证。 |
