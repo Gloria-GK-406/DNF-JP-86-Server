@@ -43,5 +43,10 @@
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00E8）
+
+**ClientStatic / Confirmed**。RVA `0x00D9AC95–0x00D9ACA3` 注册接收器 `0x00D8A430–0x00D8A45F`。它查询本地字符串 `70352`，通过客户端聊天对象发类型 `0x1A` 的消息后返回。此链未发现包体读取、弹窗或房间状态写入。解码日文资源 `Document/dstr_res_68_plain.bin` 的 `0xCBFC6` 有「セリア部屋から出られない状態なのでその行動をする事ができません。」。该资源 SHA-256 为 `096468298dea19b7bdeaaee15bd428743426e741062ed216b48f8670c51d8e15`。
+
+**CurrentImplementation / Unknown**。普通登录落点由 PVF `[gate]` 提供，通常出门换区由 [CMD `0x0024`](../client-to-server/0x0024.md#L106) 及 NOTI `0x0017`、`0x0018` 完成。在 `d949b066c` 中，频道、婚房、公会基地通行拒绝经原地定位及 `GameServerNoticeMessage`，未找到 `0x00E8` 接线或发出点。日服房间限制的触发、解除、开放范围及线上正文长度仍待证，归档未找到同族原帧。
+
+登记 b1 完整镜像基址 `0x00400000`，SHA-256 `e5a34bbfcf5f7da99a71cbe6c4a7d10dd8ed700c68059f2c7ddafa3f141c0ee8`。
