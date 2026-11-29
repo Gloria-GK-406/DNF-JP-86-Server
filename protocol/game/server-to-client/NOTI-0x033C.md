@@ -50,8 +50,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x033C）
+
+**ClientStatic / Confirmed**。RVA `0x00D9AF41–0x00D9AF4F` 注册 `0x00D8B200`。`0x00D8B21A` 读 `u8 flag`，为零停止，正文 1 字节。非零在 `0x00D8B22E` 再读 `i32 displayMode + i32 itemTemplateId + i32 itemNumber`，正文 13 字节。原生日志确认后两项是道具模板与数量，模板 `-1` 跳过展示。双登记镜像一致。
+
+**ClientStatic / Confirmed**。`0x00739F30` 创建展示对象，模式 3 在 `0x00739FA9–0x00739FF5` 用第三个 dword 渲染 DSTR `0x11646` 的剩余抽奖次数。商城窗 `0xF3` 的队列使用「商城购物有礼活动」等文案。日文资源为残缺中文，回调未见背包写入。
+
+**ContentStatic / CurrentImplementation**。两套 PVF 有 `etc/chn_cerashop_multibonus.etc` 的购物回馈、抽奖与一加一赠品。另有 [魔锤及等量礼盒](../../patterns/data/probes/a21-hammer-bundles-20260909.md)，已获取主线 `c17afb271` 用组合商品和普通库存投影发货。该实现无本活动通知接线。ServerS4A21 与第三方同版只见枚举，归档未定位实帧。
 
 ## 待实机补全
 
