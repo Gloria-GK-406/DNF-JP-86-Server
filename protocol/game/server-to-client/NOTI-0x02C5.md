@@ -50,15 +50,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-**WireCaptured · Confirmed（v3.3 隔离参照服）**。正文为登记者 `u32` 角色 ID 和 `u8` 剩余可租用次数。样本同一角色依次为 100、99、98，分别对应登记和两次成功租用。候选实现在名单后按登记者发送。
+## A21 静态复核（S2C NOTI 0x02C5）
 
-**ClientStatic · Confirmed。** `0x01214333`、`0x0121433E` 依次读 `u32`、`u8`，
-按前值查找客户端条目，并将后值写入该条目（`0x01214362`、`0x01214367`）后返回。
-已定位处理器消费 5 字节。
+**ClientStatic / Confirmed**。RVA `0x012169A1–0x012169B2` 登记 `0x01214320`，`0x01214333/0x0121433E` 读 `u32 characterId + u8 remainingRentals`，正文固定 5 字节。`0x01214362–0x01214367` 按登记者 ID 在 `controller+0x14` 查找或插入并覆盖次数。 [NOTI `0x02C4`](NOTI-0x02C4.md) 列表末字段写同一缓存。名单绘制在 `0x002B2479` 调 `0x012142B0` 查询，本处理器无独立立即刷新调用。
 
-**ClientStatic + Reference · High。** 第三方 S4A21 v3.3 的 `GuildSupportPacketBuilder.RentInfo`
-发送登记者角色 ID 和剩余**可被租用**次数。用两位角色租用前后比对确认这两个字段，
-同时独立观察租客的剩余**可出战**次数。
+**参照服发送日志 / CurrentImplementation**。隔离 v3.3 原生操作期间，登记及两次成功租用后均在 `0x02C4` 后发本号，次数为 100／99／98。候选真实 TCP 验证登记后收到 100，租用后 99 有持久化验证。独立客户端入站样本未定位。已获取主线 `38c407fb8` 的 [PR #430](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/430) 在选角、名单查询及有效变更后按登记者逐条发，空名单无本号。
+
+**ClientVerified**。隔离候选另验出战、技能显示和租客剩余出战次数 25→24，重登仍为 24。该值走出战回执及租约投影，与本号登记者可租次数独立。 [候选验收](https://github.com/Gloria-GK-406/DNF-JP-86-Server/blob/9412ff7c4/Document/tasks/a21-issue-389/verification.md) 未确认本号独立即时显示。同号 [CMD `0x02C5`](../client-to-server/0x02C5.md) 属地产。
 
 ## 待实机补全
 
