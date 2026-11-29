@@ -41,5 +41,10 @@
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x013D）
+
+**ClientStatic / Confirmed**。RVA `0x023409D0–0x02340A0D` 经 `0x01F00D00` 取决斗结果事件对象，`0x016182F0` 取当前阶段。对象存在且阶段非零时调用 `0x021E16D0(1)`。该通用推进函数从下一阶段开始检查 `this+0x1B4` 跳过集合，绕过其中的值后经 `0x021E0240` 写阶段。接收器无正文读取和固定目的阶段，实际线长待原帧。
+
+**ClientStatic / Confirmed**。A21 的结果状态在 RVA `0x02303E7D–0x02303EA5` 读同一结果事件，阶段归零后进 `PREPAREWAIT`。本地计时在 `0x021E1F30/0x021E201D` 也调用同一推进函数。再战窗 `0x134` 由进入阶段 `0x15` 时打开。RVA `0x021DD421/428` 的默认初始化把 `0x15` 无条件放入跳过集合，须另证有模式覆盖其默认，见 [NOTI `0x013A`](NOTI-0x013A.md#a21-静态复核s2c-noti-0x013a)。
+
+**WireCaptured / CurrentImplementation**。[现行 PvP 验收](../../../Document/tasks/pvp-duel/verification/acceptance-review-20261126.md#L10) 的 CH60、CH68、CH81 抓包各有 `10/16/6` 帧 NOTI `0x002F`，均未见 `0x013D`。CH81 结算帧后可见空 CMD `0x0039`。复用覆盖只裁定已验收的普通匹配、自由房及巅峰王者战，未证其他模式的主动推进条件。
