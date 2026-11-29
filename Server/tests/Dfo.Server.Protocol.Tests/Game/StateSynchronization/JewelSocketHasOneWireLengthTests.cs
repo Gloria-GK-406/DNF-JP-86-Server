@@ -260,10 +260,11 @@ public sealed class JewelSocketHasOneWireLengthTests
         };
         var relation = new AccountCharacterRelationEntryState(
             source.Character.Identity.CharacterId, 0, supportId, 77, 88,
-            new AccountSupportCharacterEntryState(support, entry, inventory));
+            new AccountSupportCharacterEntryState(support, entry, inventory,
+                entry.Skills.Pages.Single(page => page.PageIndex == 0), []));
 
         return StateSynchronizationPayloadCodec.EncodeSupportCharacter(
-            source.Character.Identity.CharacterId, [relation], PreparedAt);
+            [relation], PreparedAt);
     }
 
     private static byte[] UserInfoFrame(int expiresAt = 1_700_000_500)

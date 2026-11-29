@@ -1,6 +1,6 @@
 ---
 kind: rks-task-contract
-revision: 1
+revision: 2
 state: ready
 ---
 
@@ -32,11 +32,11 @@ state: ready
 ## 证据与依赖
 
 - `ClientStatic / Confirmed`。A21 原始 exe SHA-256 为 `1F8244D3F7309BBE2FDE4299E1863A894F6B28D5707BF01732980585B20B00DD`。在 `ClientEvidence/binaries/DNF.unpacked-b1-full-e5a34bbf.exe`（SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`）核对了同号消费者及构包点。查询响应的定宽头和技能循环已闭合。选择成功与取消共用 `0x01E8` 构包器，无同号成功正文消费者。
-- `ClientStatic / Confirmed`。非空 `0x019F` 从 `u16` 数量和每条 `u16` 映射键进入上下文相关的两条解析分支。至少一条分支先使用本地字符串，再读等级、职业和转职。现有编码器及上游都在映射键后写 `dstr`，与原生读法存在冲突。
+- `ClientStatic / Confirmed`。非空 `0x019F` 从 `u16` 数量和每条 `u16` 映射键进入上下文相关的两条解析分支。其中一条先使用本地字符串，再读等级、职业和转职。该分支的触发场景待查。本次参照实帧在映射键后携带 `dstr`，客户端能用该形状完成普通图召唤。
 - `Content`。ClientStore 开发 PVF `content:0.3.3-dev.1`（`A97132DD…`）与 upstream-ref PVF（`8FA275A3…`）的支援相关配置均出现 `[link level] 50` 和 `[striker combo] 1`。PVF 包含职业、转职和支援技能配置。
 - `Reference`。ServerS4A21 `1870c85860375f7232a022b6b1b98e78cf840e4f` 与第三方 v3.3 反编译均可作业务线索。70 的 `df_game_r` 可定位查询、选择及投影同族函数，字宽存在版本差异。上游职业筛选、0 级显示策略、映射及投影尾部独立记录为待核对。
-- `WireCaptured`。历史 A12 有空投影读取样本。A21 入场取证有空投影的历史记载，未找到包含选择、取消和进图的完整双向 A21 样本。
-- `Unknown`。城镇选定与取消时 `0x019F` 的实际事件、非空记录两分支的完整字段和值、正常进图和不适用模式的表现及召唤同步。取得同一账号单次选定、取消、重登和普通图召唤的双向帧、读取 RVA 与界面变化。优先取得一份真实能完成该流程的 A21 参照会话。
+- `WireCaptured / ClientVerified`。2026-11-29，隔离参照服的原生 A21 以狂战弑天选择 1123 的幻影剑舞并进普通图成功释放。参照日志中，选定后、重新选角后和普通入图三次发送相同的非空 `0x019F`，样本长 1871 字节。 [验证记录](verification.md)
+- `Unknown`。候选分支的 A21 取消、完全退出后重新连接、其他读取分支、队伍成员间同步与禁用模式反馈。按验收步骤补相应帧与 UI 变化。 [实机验收](user-test.md)
 
 ## 约束
 
@@ -59,4 +59,4 @@ state: ready
 |---|---|---|
 | task | T3 派工转述用户授权「每个功能独立会话和工作树，自行取证，先写任务契约，再完成对应功能并等待用户实机验证」 | 在本工作树开展 #411 取证、实现、自动验证及本地提交 |
 
-现有服务、玩家库和客户端的运行操作等待用户指定测试窗口。协议复核入口为 [0x01E5](../../../protocol/game/client-to-server/0x01E5.md)、[0x01E8](../../../protocol/game/client-to-server/0x01E8.md) 和 [NOTI 0x019F](../../../protocol/game/server-to-client/NOTI-0x019F.md)。
+用户已授权 2026-11-29 的隔离参照取证，客户端验收由用户操作。候选分支另用隔离运行环境复测。 [0x01E5](../../../protocol/game/client-to-server/0x01E5.md) [0x01E8](../../../protocol/game/client-to-server/0x01E8.md) [NOTI 0x019F](../../../protocol/game/server-to-client/NOTI-0x019F.md)

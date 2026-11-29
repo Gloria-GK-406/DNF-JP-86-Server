@@ -37,7 +37,8 @@ internal sealed class CharacterRosterService(
     ICharacterItemTable items,
     IItemPlacementRuleService placementRules, ICharacterFatigueDomainService fatigue,
     IItemGrantDomainService grants, ICharacterAppearanceDomainService appearances,
-    IExpertJobStateStore expertJobState) : ICharacterRepository
+    IExpertJobStateStore expertJobState,
+    ICharacterMercenarySupportTable strikerSelections) : ICharacterRepository
 {
     /// <summary>
     /// A new character enters at full health. Written explicitly because the column's schema
@@ -246,6 +247,7 @@ internal sealed class CharacterRosterService(
     {
         if (!await characters.MarkDeletedAsync(characterId, cancellationToken).ConfigureAwait(false)) return false;
         await expertJobState.DeleteAsync(characterId, cancellationToken).ConfigureAwait(false);
+        await strikerSelections.RemoveReferencesAsync(characterId, cancellationToken).ConfigureAwait(false);
         return true;
     }
 

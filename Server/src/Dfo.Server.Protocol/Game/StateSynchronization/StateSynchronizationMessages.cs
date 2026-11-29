@@ -347,13 +347,11 @@ internal sealed record ExpertJobStateMessage(
 }
 
 internal sealed record SupportCharacterStateMessage(
-    CharacterId OwnerCharacterId,
     IReadOnlyList<AccountCharacterRelationEntryState> Relations,
     DateTimeOffset PreparedAt) : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => 0x019F;
-    internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeSupportCharacter(
-        OwnerCharacterId, Relations, PreparedAt);
+    internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeSupportCharacter(Relations, PreparedAt);
 }
 
 internal sealed record DailyReviveCoinStateMessage(bool Claimed) : GameStateSynchronizationMessage, IGameNotiMessage

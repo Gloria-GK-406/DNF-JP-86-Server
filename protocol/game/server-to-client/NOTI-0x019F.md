@@ -116,17 +116,27 @@ BodyLength = 未知（字段集合已知不完整）
 
 ## A21 非空记录取证
 
-`ClientStatic`。原始 A21 `1F8244D3…`，对应 `ClientEvidence/binaries/DNF.unpacked-b1-full-e5a34bbf.exe` SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。本节优先于机器区里由参照源码附会的非空字段语义。
+**WireCaptured / ClientVerified**。2026-11-29 原生 A21 连接隔离的 ServerS4A21 参照服。玩家用狂战弑天选定同账号角色 1123 的幻影剑舞，并在普通图成功召唤。选定、返回选人后再入场和普通图入场时收到三个逐字节相同的 1871 字节正文。选定通知紧随 CMD `0x01E8`，重选角色时在 `0x00CD` 与 `0x00B1` 之间，进图时在 `0x0067` 之后、地图载入帧之前。 [正文样本](samples/NOTI-0x019F-20261129-01.hex) [测试记录](../../../Document/tasks/a21-issue-411/verification.md)
 
-- `Confirmed`。RVA `0x0120E7A3` 读 `u16` 个数；循环内 `0x0120E7FF` 读 `u16` 映射键，传 `0x019E2EF0`（`0x0120E808`）。找不到映射对象时处理提前结束。对象存在时按上下文走 `0x01212A00` 或 `0x012161F0`。
-- `Confirmed`。第一分支 `0x01212A88` 调 `0x00FE16A0` 使用本地文案（`0x026C14C0` 参数 `0x26F`），`0x01212A94` 调 `0x00FE2930` 直接读一个 `u8`，`0x01212AA0` 调 `0x00FE16F0` 读职业上下文的两个单字节。当前编码器和参照编码器都在映射键后先写 `i32` 名称长度与名称字节，和这一分支冲突。
-- `Confirmed`。第一分支在上述头部后读另一个 `u16`，再调属性、装备读取 helper，并在 `0x01212ADB–0x01212B6B` 依次读 `u8` 数量、`u8` 附带值、技能循环 `u8/u16/u8`。技能循环以接收到的 `u16` 匹配选中技能并取等级。机器区把数量后的字节叫作“支援兵等级”，实际消费者尚需差分确认它的业务含义。
-- `Confirmed`。第二分支 `0x012161F0 → 0x01207C20` 在配置对象、状态及装备路径上有不同条件。两条解析路径完整的可选字段、映射键对应的实体和触发场景仍待实帧／运行时读取跟踪。
+### 该样本的正文
 
-`70Reference`。`Research/1995chen-dnf/build/dnf_data/home/template/init/df_game_r`（SHA-256 `DD0AE672B1DCE3FF9C6C403BEAEC71B3EF666B14DEB567D4CAB0DA99D8711F9E`）中，`CUser::SendTagCharacInfo`（`0x086903F8`）调用 `CUser::MakeTagCharacInfo`（`0x08690776`）。70 的 record 确实先写 `get_unique_id()` 的 `u16`，再写 `i32` 名称长度和名称，随后用 `u8` 写选中技能，技能项也是 `u8/u8/u8`。这部分只作对照，与 A21 的定宽技能字段存在版本差异。
+| 偏移 | 类型 | 字段及样本 |
+|---:|---|---|
+| 0 | `u16` | 记录数 1。历史空形状为 `00 00` |
+| 2 | `u16` | 使用该支援兵的角色映射键 `8` |
+| 4 | `dstr` | `i32` 长度 4 和 4 字节名称 `1123` |
+| 12 | `u8,u8,u8` | 等级 86、职业 0、打包转职 `0x21` |
+| 15 | `u16` | 已选技能 `0x0049` |
+| 17 | `u32` | 战斗属性块长度 88 |
+| 21 | 88 字节 | 战斗属性块，起始 `98 D0 00 00 A0 73 00 00`，末 6 字节 `64 00 00 00 00 00` |
+| 109 | `u8` + 变长记录 | 23 条已穿戴装备／外观记录，采用 NOTI 2 穿戴条目结构 |
+| 1692 | `u32` | 称号外观字段 |
+| 1696 | `u8,u8` | 技能项数 42、技能树标记 `FF` |
+| 1698 | `42 × (u8,u16,u8)` | 技能槽、技能 ID、等级 |
+| 1866 | 5 字节 | 尾部 `6F 00 00 00 00`，各字节业务语义待确认 |
 
-`WireCaptured`。归档 [A21 入场对账](../../patterns/data/traces/a21-world-entry-20260823.log) 的 [L] 参照入场顺序未列本帧；历史本仓一侧的对照记为 2 字节。历史 A12 空体读取记录仍见上节。现有归档无法给出非空选定或进图投影的 A21 样本。
+`ClientStatic`。A21 b1 SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。RVA `0x0120E7A3` 读 `u16` 个数，`0x0120E7FF` 读映射键，经 `0x019E2EF0` 取对象。后续存在两条分支 `0x01212A00` 和 `0x012161F0`。前者在 `0x01212A88` 使用本地文案，随后直接读取等级及职业字节，技能循环在 `0x01212ADB–0x01212B6B`。该静态路径与本次带 dstr 的样本头不同。它的触发条件及读取边界待运行时差分。历史 A12 空体读取见上节。
 
-`CurrentImplementation`。 [地下城入口](../../../Server/src/Dfo.Server.Protocol/Game/DungeonEntry/) 仍有 `count=0` 发送路径。 [状态同步编码器](../../../Server/src/Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationPayloadCodec.Entry.cs) 的非空形状未接入选角出站，当前已知读序冲突使其不能用于 #411。空 `count` 分支本身只证明不进入记录循环，取消后 UI 与角色状态清理时序待取证。
+`CurrentImplementation`。选定、重进选角及普通图入场共用正文编码器。城镇只投影当前角色拥有的关系。普通非练习入口按参与者顺序聚合有效关系，其余副本入口保留空形状。取消发空形状。角色资格、当前技能页和装备来自当前服务端状态。 [状态同步编码器](../../../Server/src/Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationPayloadCodec.Entry.cs)
 
-`Unknown`。城镇选择、取消、更换、重登及普通进图的真实出站位置，非空记录读取终点、召唤的模式限制和反馈。先用可完成该流程的参照服采城镇选择、取消、重登、普通地下城入场及首次召唤，记录双向帧、读取 RVA 和界面状态。 [取证与验收步骤](../../../Document/tasks/a21-issue-411/user-test.md)。
+`Unknown`。真实断线重登、取消与更换、组队双方的实际读取分支、练习与特殊副本行为、召唤次数或冷却均待候选分支 A21 复测。此次实帧和用户结果确认参照服普通图能使用选定技能。 [验收步骤](../../../Document/tasks/a21-issue-411/user-test.md)

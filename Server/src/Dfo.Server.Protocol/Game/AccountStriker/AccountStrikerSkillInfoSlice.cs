@@ -67,6 +67,7 @@ internal static class AccountStrikerRegistration
 {
     internal static void AddAccountStrikerSlice(this IServiceCollection services)
     {
+        services.AddAccountStrikerSelect();
         services.AddGameCmdMessageDecoder<AccountStrikerSkillInfoDecoder>(ClientMessageType.GameAccountStrikerSkillInfo);
         services.AddGameCmdMessageEncoder<AccountStrikerSkillInfoResponse, AccountStrikerSkillInfoEncoder>();
         services.AddProtocolCommandHandler<GameAccountStrikerSkillInfoCommand, bool, GameAccountStrikerSkillInfoCommandHandler>(

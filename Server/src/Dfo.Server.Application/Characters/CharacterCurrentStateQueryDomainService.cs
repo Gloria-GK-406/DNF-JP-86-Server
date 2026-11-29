@@ -36,7 +36,8 @@ internal sealed class CharacterCurrentStateQueryDomainService(
     Dfo.Server.Abstractions.Achievements.IAchievementDomainService achievements, ICollectionBoxDomainService collections,
     ISouthernDaleQuestDomainService southern,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange,
-    IDungeonParticipationDomainService dungeonParticipation) : ICharacterCurrentStateQueryDomainService
+    IDungeonParticipationDomainService dungeonParticipation,
+    IAccountStrikerSelectionDomainService strikerSelections) : ICharacterCurrentStateQueryDomainService
 {
     public async ValueTask<SelectCharacterResult> ReadAsync(
         SelectedSessionIdentity session, CancellationToken cancellationToken)
@@ -67,9 +68,8 @@ internal sealed class CharacterCurrentStateQueryDomainService(
         var readAt = timeProvider.GetUtcNow();
         characterInventory = await SupportCreatureMarkerProjection.CompleteAsync(
             characterInventory, rules, readAt, cancellationToken).ConfigureAwait(false);
-        accountEntry = await CharacterStateProjection.CompleteSupportCharacterProjectionAsync(
-            session.AccountId, character, roster, accountEntry, rosters, inventories.ReadCurrentAsync,
-            entries, rules, appearanceRules, readAt, cancellationToken).ConfigureAwait(false);
+        accountEntry = await strikerSelections.CompleteEntryAsync(
+            roster, session.CharacterId, accountEntry, readAt, cancellationToken).ConfigureAwait(false);
 
         characterEntry = CharacterStateProjection.CompleteAppearanceProjection(appearanceRules, character, characterEntry, characterInventory);
         characterEntry = characterEntry with { Features = characterEntry.Features with

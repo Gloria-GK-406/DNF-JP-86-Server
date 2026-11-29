@@ -348,6 +348,40 @@ internal sealed class SqliteCharacterMercenarySupportTable(SqliteDatabase databa
                 cancellationToken);
     }
 
+    public ValueTask SaveAsync(CharacterMercenarySupportRow selection, CancellationToken ct) =>
+        database.WriteAsync(async (command, token) =>
+        {
+            command.CommandText = """
+                INSERT INTO character_mercenary_support(owner_character_id,slot,support_character_id,skill_id,striker_skill_id)
+                VALUES(@owner,0,@support,@skill,@script)
+                ON CONFLICT(owner_character_id,slot) DO UPDATE SET
+                    support_character_id=excluded.support_character_id,
+                    skill_id=excluded.skill_id,
+                    striker_skill_id=excluded.striker_skill_id,
+                    updated_at=CURRENT_TIMESTAMP
+                """;
+            command.Parameters.AddWithValue("@owner", selection.OwnerCharacterId);
+            command.Parameters.AddWithValue("@support", selection.SupportCharacterId);
+            command.Parameters.AddWithValue("@skill", selection.SkillId);
+            command.Parameters.AddWithValue("@script", selection.StrikerSkillId);
+            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }, ct);
+
+    public ValueTask ClearAsync(CharacterId owner, CancellationToken ct) =>
+        DeleteAsync("DELETE FROM character_mercenary_support WHERE owner_character_id=@cid", owner, ct);
+
+    public ValueTask RemoveReferencesAsync(CharacterId character, CancellationToken ct) =>
+        DeleteAsync("DELETE FROM character_mercenary_support WHERE owner_character_id=@cid OR support_character_id=@cid",
+            character, ct);
+
+    private ValueTask DeleteAsync(string statement, CharacterId character, CancellationToken ct) =>
+        database.WriteAsync(async (command, token) =>
+        {
+            command.CommandText = statement;
+            command.Parameters.AddWithValue("@cid", character.Value);
+            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }, ct);
+
     private static CharacterMercenarySupportRow Row(SqliteDataReader reader)
     {
         var row = new CharacterMercenarySupportRow(

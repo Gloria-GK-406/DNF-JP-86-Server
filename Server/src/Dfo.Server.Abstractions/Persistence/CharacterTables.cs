@@ -181,6 +181,9 @@ public interface ICharacterMercenarySupportTable
 {
     ValueTask<IReadOnlyList<CharacterMercenarySupportRow>> ReadByOwnersAsync(
         IReadOnlyList<int> ownerCharacterIds, CancellationToken cancellationToken);
+    ValueTask SaveAsync(CharacterMercenarySupportRow selection, CancellationToken ct);
+    ValueTask ClearAsync(CharacterId owner, CancellationToken ct);
+    ValueTask RemoveReferencesAsync(CharacterId character, CancellationToken ct);
 }
 
 /// <summary>One skill of a character, with whatever else was stored beside it.</summary>

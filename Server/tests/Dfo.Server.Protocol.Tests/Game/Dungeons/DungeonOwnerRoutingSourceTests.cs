@@ -65,6 +65,12 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
     [
         new(Rule.Stale, "Game/GameRequestFreshness.cs", "IsStale", 1, "the one definition of a stale frame"),
         .. Routes.Select(route => new Site(Rule.Stale, route.Path, route.Member, 1, route.Commands + ": dropped at the route entry", Route: true)),
+        new(Rule.Stale, "Game/AccountStriker/GameAccountStrikerSkillInfoCommand.cs", "HandleAsync", 1,
+            "0x01E5 drops stale requests before resolving the current roster"),
+        new(Rule.Stale, "Game/AccountStriker/AccountStrikerSelectSlice.cs", "HandleAsync", 1,
+            "0x01E8 drops stale requests before they can replace the current selection"),
+        new(Rule.ParticipationLookup, "Game/AccountStriker/AccountStrikerSelectSlice.cs", "HandleAsync", 1,
+            "0x01E8 refuses selection changes while the character occupies a dungeon"),
         new(Rule.Stale, "Game/TowerLoadingCommandPhases.cs", "StartIllusionAsync", 1,
             "0x009F illusion stage start: a single illusion channel with no routing, judged at its entry"),
         new(Rule.Stale, "Game/DungeonEntry/SelectDungeonCommandPhases.cs", "SelectDungeonAsync", 1,

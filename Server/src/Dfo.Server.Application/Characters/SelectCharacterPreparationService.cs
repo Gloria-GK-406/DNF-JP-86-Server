@@ -41,7 +41,8 @@ public sealed class SelectCharacterPreparationService(
     Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService weddingQuests,
     Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService housing, Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService capsules, ICollectionBoxDomainService collections, ISouthernDaleQuestDomainService southern,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange,
-    INpcFavorDomainService npcFavor) : ISelectCharacterPreparationDomainService
+    INpcFavorDomainService npcFavor,
+    IAccountStrikerSelectionDomainService strikerSelections) : ISelectCharacterPreparationDomainService
 {
     public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
         SelectedSessionIdentity session,
@@ -155,11 +156,8 @@ public sealed class SelectCharacterPreparationService(
         var preparedAt = timeProvider.GetUtcNow();
         characterInventory = await SupportCreatureMarkerProjection.CompleteAsync(
             characterInventory, preparationRules, preparedAt, cancellationToken).ConfigureAwait(false);
-        accountEntry = await CharacterStateProjection.CompleteSupportCharacterProjectionAsync(
-            accountId, character, roster, accountEntry,
-            rosters, characterInventoryEntries.LoadAsync, characterEntries,
-            preparationRules, appearanceRules, preparedAt,
-            cancellationToken).ConfigureAwait(false);
+        accountEntry = await strikerSelections.CompleteEntryAsync(
+            roster, character.Identity.CharacterId, accountEntry, preparedAt, cancellationToken).ConfigureAwait(false);
 
         characterEntry = CharacterStateProjection.CompleteAppearanceProjection(appearanceRules, character, characterEntry, characterInventory);
         characterEntry = characterEntry with { Features = characterEntry.Features with

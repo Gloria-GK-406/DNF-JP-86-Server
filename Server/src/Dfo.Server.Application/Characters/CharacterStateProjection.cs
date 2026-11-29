@@ -148,54 +148,6 @@ internal static class CharacterStateProjection
         return entry with { Skills = entry.Skills with { ProtocolMirror = mirror } };
     }
 
-    internal static async ValueTask<AccountEntryState> CompleteSupportCharacterProjectionAsync(
-        AccountId accountId,
-        ActiveCharacterState selected,
-        AccountCharacterRoster roster,
-        AccountEntryState account,
-        ICharacterRosterDomainService characters,
-        Func<AccountId, CharacterId, CancellationToken, ValueTask<CharacterInventoryEntryState>> readInventory,
-        ICharacterEntryStateDomainService entries,
-        ICharacterEntryPreparationRuleService preparationRules,
-        ICharacterAppearanceRuleService appearance,
-        DateTimeOffset preparedAt,
-        CancellationToken cancellationToken)
-    {
-        var ownerRelations = account.Relations.CharacterRelations
-            .Where(value => value.OwnerCharacterId == selected.Identity.CharacterId).ToArray();
-        if (ownerRelations.Length == 0)
-            return account;
-        if (ownerRelations.Length != 1 || ownerRelations[0].Slot != 0)
-            throw new InvalidDataException("Select-character supports exactly one owner relation in slot zero.");
-        var relation = ownerRelations[0];
-        var summary = roster.Characters.SingleOrDefault(
-            value => value.CharacterId == relation.SupportCharacterId)
-            ?? throw new InvalidDataException("Support character is absent from the account roster.");
-        var support = await characters.LoadForSelectionAsync(
-            accountId, summary.SlotIndex, cancellationToken).ConfigureAwait(false);
-        var supportEntry = await entries.LoadAsync(
-            accountId, relation.SupportCharacterId, cancellationToken).ConfigureAwait(false);
-        var supportInventory = await readInventory(accountId, relation.SupportCharacterId, cancellationToken)
-            .ConfigureAwait(false);
-        supportInventory = await SupportCreatureMarkerProjection.CompleteAsync(
-            supportInventory, preparationRules, preparedAt, cancellationToken)
-            .ConfigureAwait(false);
-        supportEntry = CompleteAppearanceProjection(appearance, support, supportEntry, supportInventory);
-        var completed = relation with
-        {
-            SupportProjection = new AccountSupportCharacterEntryState(
-                support, supportEntry, supportInventory),
-        };
-        return account with
-        {
-            Relations = account.Relations with
-            {
-                CharacterRelations = account.Relations.CharacterRelations
-                    .Select(value => value == relation ? completed : value).ToArray(),
-            },
-        };
-    }
-
     internal static WorldContentSubject BuildContentSubject(
         IEquippedCreatureQuery equippedCreature,
         ActiveCharacterState character,

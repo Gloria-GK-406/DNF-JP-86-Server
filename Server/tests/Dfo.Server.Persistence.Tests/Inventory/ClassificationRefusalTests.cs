@@ -117,7 +117,8 @@ public sealed class ClassificationRefusalTests
             Rules(declared), new Dfo.Server.Persistence.Tests.Support.RosterTestFatigue(),
             new ItemGrantDomainService(null!, Rules(declared), Lifecycle(database, declared),
                 new SqliteItemDomainStore(database.Path, TestRequired.NoContentsEvents), database.Scope, null!, null!, new InventoryCapacityDomainService(new SqliteCharacterContainerStateTable(database.Value), new SqliteAccountCargoStateTable(database.Value), new InventoryCapacityRuleService())), appearances: TestRequired.WornAppearances,
-            expertJobState: new SqliteExpertJobStateStore(database.Value, new SqliteCharacterExpertJobTable(database.Value), new SqliteCharacterExpertRecipeTable(database.Value)));
+            expertJobState: new SqliteExpertJobStateStore(database.Value, new SqliteCharacterExpertJobTable(database.Value), new SqliteCharacterExpertRecipeTable(database.Value)),
+            strikerSelections: new SqliteCharacterMercenarySupportTable(database.Value));
 
     private static IItemLifecycleDomainService Lifecycle(TestDatabase database, ItemWorldClass declared) =>
         new ItemLifecycleDomainService(new SqliteItemDomainStore(database.Path, TestRequired.NoContentsEvents), database.Scope, Rules(declared), clock: TimeProvider.System, expiration: null!);
