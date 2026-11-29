@@ -33,7 +33,7 @@ internal static class EntryServices
         ITestInventoryEntryServices inventory,
         ICharacterEntryStateDomainService characterEntries,
         IAccountEntryStateDomainService accountEntries,
-        IWorldContentEntryRuleService? worldContent = null,
+        IWorldContentEntryDomainService? worldContent = null,
         ISkillPointDefinitionSource? skillPoints = null,
         ICharacterSkillGroupInitializer? skillInitializer = null,
         IDungeonPersistentEffectRecoveryRepository? dungeonEffects = null,

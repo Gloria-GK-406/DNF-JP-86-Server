@@ -23,7 +23,7 @@ public sealed class SelectCharacterPreparationService(
     IAccountEntryStateDomainService accountEntries,
     ICharacterAppearanceRuleService appearanceRules,
     IEquippedCreatureQuery equippedCreature,
-    IWorldContentEntryRuleService worldContent,
+    IWorldContentEntryDomainService worldContent,
     ICharacterEntryPreparationRuleService preparationRules,
     IEnumerable<ICharacterSkillGroupInitializer> skillGroupInitializers,
     IDungeonPersistentEffectRecoveryRepository dungeonEffects,

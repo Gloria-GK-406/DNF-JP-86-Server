@@ -10,11 +10,11 @@ namespace Dfo.Server.Application.Quests;
 
 /// <summary>Eligibility belongs to Quest; World consumes the resulting offer projection.</summary>
 internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService quests,
-    ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs,
-    DailyQuestOffers dailyOffers) : IQuestAvailabilityRuleService
+    ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs) : IQuestAvailabilityRuleService
 {
-    public async ValueTask<AvailableQuestEntryState> ReadAvailableAsync(
+    internal async ValueTask<QuestOfferCandidates> EvaluateOffersAsync(
         WorldContentSubject subject,
+        bool useDailyCycle,
         CancellationToken cancellationToken)
     {
         var catalog = await quests.AllAsync(cancellationToken).ConfigureAwait(false);
@@ -37,7 +37,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         {
             if (quest.QuestId is <= 0 or > 29_999 || !seenQuestIds.Add(quest.QuestId))
                 continue;
-            var usesDailyOffers = subject.CharacterId.HasValue && DailyQuestOffers.Manages(quest);
+            var usesDailyOffers = useDailyCycle && IsManagedDaily(quest);
             hasManagedDailies |= usesDailyOffers;
             if (subject.CarriedQuestIds.Contains(quest.QuestId))
             {
@@ -67,17 +67,48 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
             offerable.Add(Offer(quest));
         }
 
-        if (subject.CharacterId is { } character && hasManagedDailies)
-        {
-            var selected = dailyOffers.Select(character, carriedDailies, eligibleDailies);
-            var carriedGroups = carriedDailies.Select(quest => quest.DailyRandomGroupId).OfType<int>().ToHashSet();
-            offerable.AddRange(eligibleDailies
-                .Where(quest => selected.Contains(quest.QuestId)
-                    && (quest.DailyRandomGroupId is not { } group || !carriedGroups.Contains(group)))
-                .Select(Offer));
-        }
+        return new(offerable, eligibleDailies, carriedDailies, hasManagedDailies);
+    }
 
-        return new AvailableQuestEntryState(offerable);
+    // Giant Dragon and other fixed dailies keep their own lifecycle policies.
+    internal static bool IsManagedDaily(QuestDefinition quest) =>
+        quest is { Grade: QuestGrade.Daily, QuestId: 1994 or 4533 }
+            or { Grade: QuestGrade.DailyRandom, DailyRandomGroupId: not null };
+
+    internal static Dictionary<DailyOfferSlot, int> SelectDailyOffers(QuestOfferCandidates candidates, int seed)
+    {
+        var selected = new Dictionary<DailyOfferSlot, int>();
+        foreach (var quest in candidates.CarriedDailies)
+            selected.TryAdd(DailyOfferSlot.For(quest), quest.QuestId);
+        var random = new Random(seed);
+        foreach (var group in candidates.EligibleDailies.GroupBy(DailyOfferSlot.For))
+        {
+            if (selected.ContainsKey(group.Key))
+                continue;
+            var variants = group.ToArray();
+            selected.Add(group.Key, variants[random.Next(variants.Length)].QuestId);
+        }
+        return selected;
+    }
+
+    internal static AvailableQuestEntryState ProjectSelectedOffers(
+        QuestOfferCandidates candidates, IReadOnlySet<int> selected)
+    {
+        var carriedGroups = candidates.CarriedDailies.Select(quest => quest.DailyRandomGroupId).OfType<int>().ToHashSet();
+        return new([.. candidates.Ordinary, .. candidates.EligibleDailies
+            .Where(quest => selected.Contains(quest.QuestId)
+                && (quest.DailyRandomGroupId is not { } group || !carriedGroups.Contains(group)))
+            .Select(Offer)]);
+    }
+
+    internal sealed record QuestOfferCandidates(IReadOnlyList<OfferableQuestState> Ordinary,
+        IReadOnlyList<QuestDefinition> EligibleDailies, IReadOnlyList<QuestDefinition> CarriedDailies,
+        bool HasManagedDailies);
+
+    internal readonly record struct DailyOfferSlot(bool IsGroup, int Id)
+    {
+        public static DailyOfferSlot For(QuestDefinition quest) =>
+            quest.DailyRandomGroupId is { } group ? new(true, group) : new(false, quest.QuestId);
     }
 
     private static OfferableQuestState Offer(QuestDefinition quest) =>

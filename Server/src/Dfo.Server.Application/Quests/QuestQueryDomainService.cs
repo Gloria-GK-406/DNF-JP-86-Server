@@ -9,7 +9,7 @@ namespace Dfo.Server.Application.Quests;
 
 internal sealed class QuestQueryDomainService(
     ICharacterQuestLogDomainService logs, IQuestFactsDomainService facts, IQuestStateRuleService state,
-    IQuestAvailabilityRuleService availability, ICharacterTable owners, IDungeonRunQueryDomainService runs,
+    QuestOfferDomainService offers, ICharacterTable owners, IDungeonRunQueryDomainService runs,
     IMirrorAradQuestDomainStore mirror, IMirrorAradQuestRuleService mirrorRules) : IQuestQueryDomainService
 {
     public bool IsCycleClear(DungeonRunState? run) => CycleQuestSubmission.IsCycleClear(run);
@@ -41,7 +41,7 @@ internal sealed class QuestQueryDomainService(
     }
 
     public async ValueTask<AvailableQuestEntryState> ReadAvailableAsync(AccountId account, CharacterId character, CancellationToken ct) =>
-        await availability.ReadAvailableAsync(await facts.SubjectAsync(account, character, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        await offers.ReadAvailableAsync(await facts.SubjectAsync(account, character, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
 
     private async ValueTask<AcceptedQuestState?> MirrorAcceptedAsync(AccountId account, CharacterId character, CancellationToken ct)
     {

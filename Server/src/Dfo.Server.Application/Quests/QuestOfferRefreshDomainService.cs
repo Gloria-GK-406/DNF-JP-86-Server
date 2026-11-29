@@ -27,7 +27,7 @@ namespace Dfo.Server.Application.Quests;
 /// different halves of it and the log knows all of it.
 /// </remarks>
 internal sealed class QuestOfferRefreshDomainService(
-    IWorldContentEntryRuleService worldContent,
+    IWorldContentEntryDomainService worldContent,
     ICharacterQuestLogDomainService logs, ICharacterDomainService characters, IQuestQueryDomainService query,
     Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService marriage,
     Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService southern,

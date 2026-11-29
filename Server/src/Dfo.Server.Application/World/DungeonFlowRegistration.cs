@@ -48,7 +48,8 @@ internal static class DungeonFlowRegistration
         services.TryAddSingleton<IDungeonVisitDomainService, TransactionalDungeonVisitDomainService>();
         services.TryAddSingleton<IDungeonDifficultyRuleService, DungeonDifficultyRuleService>();
         services.TryAddSingleton<IDungeonCellFactory, DungeonCellFactory>();
-        services.TryAddSingleton<IWorldContentEntryRuleService, WorldContentEntryRuleService>();
+        services.TryAddSingleton<WorldContentEntryRuleService>();
+        services.TryAddSingleton<IWorldContentEntryDomainService, WorldContentEntryDomainService>();
         services.TryAddSingleton<IEntryPlacementRuleService, EntryPlacementRuleService>();
         services.TryAddSingleton<IRoomMechanismMaintenanceDomainService, RoomMechanismMaintenanceDomainService>();
         return services;

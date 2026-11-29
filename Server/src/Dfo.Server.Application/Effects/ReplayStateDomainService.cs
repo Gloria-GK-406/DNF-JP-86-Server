@@ -40,7 +40,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
     IEquippedCreatureQuery equippedCreatures,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService giantDragonCrystals,
     ISouthernDaleQuestDomainService southernDaleQuests,
-    Dfo.Server.Abstractions.Quests.IQuestAvailabilityRuleService questAvailability,
+    Dfo.Server.Application.Quests.QuestOfferDomainService questOffers,
     ICharacterFatigueDomainService fatigueBalances,
     IItemUsageDomainService itemUsages,
     IPremiumServiceDomainService premiumServices,
@@ -147,7 +147,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
                 ExpertJobExperience = checked((uint)entry.Public.ExpertJob.Experience),
                 GiantDragonCrystalExchangeAvailable = await giantDragonCrystals.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false),
                 SouthernDaleQuestAvailable = await southernDaleQuests.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false) };
-            var offers = await questAvailability.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
+            var offers = await questOffers.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
             quests = new(entry.Quests.ActiveQuests.ToImmutableArray(), entry.Quests.VisibilityFlags.ToImmutableArray(), offers.Quests.ToImmutableArray());
         }
         CharacterFatigueBalance? fatigue = null;

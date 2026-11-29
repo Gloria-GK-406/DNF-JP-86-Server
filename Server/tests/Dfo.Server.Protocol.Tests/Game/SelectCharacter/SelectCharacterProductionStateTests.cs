@@ -434,7 +434,7 @@ public sealed class SelectCharacterProductionStateTests
         IReadOnlyList<CharacterRosterAppearanceState>? appearances = null) :
         ICharacterDomainService, ICharacterRosterDomainService, ICharacterInventoryEntryDomainService, IAccountInventoryEntryDomainService,
         ICharacterEntryStateDomainService, IAccountEntryStateDomainService, IEquippedCreatureQuery,
-        IWorldContentEntryRuleService, ISkillPointDefinitionSource, IChannelEntryDomainService,
+        IWorldContentEntryDomainService, ISkillPointDefinitionSource, IChannelEntryDomainService,
         IDungeonPersistentEffectRecoveryRepository,
         IExpertSkillContractDefinitionSource, IExpertSkillContractReconciliationRepository,
         ICreatureEquipmentLifetimeSource, IEntryPlacementRuleService,

@@ -11,7 +11,7 @@ namespace Dfo.Server.Application.Tests.Support;
 /// facts the entry composition passed inward without also asserting content rules.
 /// </remarks>
 internal sealed class StubWorldContentEntryRuleService(WorldContentEntryState? content = null)
-    : IWorldContentEntryRuleService
+    : IWorldContentEntryDomainService
 {
     /// <summary>Content with nothing in it, which is a legitimate answer for a fresh character.</summary>
     public static WorldContentEntryState EmptyContent { get; } = new(
@@ -32,7 +32,7 @@ internal sealed class StubWorldContentEntryRuleService(WorldContentEntryState? c
 }
 
 /// <summary>A content service that fails, for proving entry does not publish on failure.</summary>
-internal sealed class FailingWorldContentEntryRuleService : IWorldContentEntryRuleService
+internal sealed class FailingWorldContentEntryRuleService : IWorldContentEntryDomainService
 {
     public ValueTask<WorldContentEntryState> LoadAsync(
         WorldContentSubject subject,

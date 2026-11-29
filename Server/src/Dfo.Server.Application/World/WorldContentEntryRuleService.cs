@@ -1,7 +1,4 @@
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Quests;
-using Dfo.Server.Application.Characters;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -17,28 +14,21 @@ namespace Dfo.Server.Application.World;
 internal sealed class WorldContentEntryRuleService(
     IDailyActivityDefinitionSource dailyActivities,
     ICollectionBoxDefinitionSource collectionBoxes,
-    ICreatureDefinitionSource creatures, IQuestAvailabilityRuleService questAvailability) : IWorldContentEntryRuleService
+    ICreatureDefinitionSource creatures)
 {
-    private readonly IQuestAvailabilityRuleService availability = questAvailability;
-
     public async ValueTask<WorldContentEntryState> LoadAsync(
         WorldContentSubject subject,
+        AvailableQuestEntryState offers,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(subject);
 
         return new WorldContentEntryState(
-            await ReadOffersAsync(subject, cancellationToken).ConfigureAwait(false),
+            offers,
             await ResolveDailyChallengeAsync(subject, cancellationToken).ConfigureAwait(false),
             await ResolveCollectionBoxesAsync(subject, cancellationToken).ConfigureAwait(false),
             await ResolvePetWelcomeAsync(subject, cancellationToken).ConfigureAwait(false));
     }
-
-    public ValueTask<AvailableQuestEntryState> ReadOffersAsync(WorldContentSubject subject, CancellationToken ct) =>
-        availability.ReadAvailableAsync(subject, ct);
-
-    public ValueTask<bool> MeetsQuestRequirementsAsync(QuestDefinition quest, WorldContentSubject subject, CancellationToken ct) =>
-        availability.MeetsRequirementsAsync(quest, subject, ct);
 
     private async ValueTask<DailyChallengeEntryState> ResolveDailyChallengeAsync(
         WorldContentSubject subject,

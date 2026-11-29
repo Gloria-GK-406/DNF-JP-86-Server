@@ -1217,7 +1217,7 @@ public sealed partial class IllusionTowerDomainServiceTests
         var content = new Support.TestCharacterContent();
         services.AddSingleton<ICharacterStatDefinitionSource>(content);
         services.AddSingleton<ISkillRuleDefinitionSource>(content);
-        services.AddSingleton<IWorldContentEntryRuleService>(new Support.StubWorldContentEntryRuleService());
+        services.AddSingleton<IWorldContentEntryDomainService>(new Support.StubWorldContentEntryRuleService());
         services.AddSingleton<ICollectionBoxDefinitionSource, NoCollectionBoxes>();
         services.AddSingleton<IEntryPlacementRuleService>(new Support.StubEntryPlacementRuleService());
     }

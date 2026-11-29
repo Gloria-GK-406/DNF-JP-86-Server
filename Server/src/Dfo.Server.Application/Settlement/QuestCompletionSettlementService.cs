@@ -17,8 +17,8 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
     IQuestDefinitionDomainService definitions, IApplyEffectsDomainService apply, IEventService events,
     IGiantDragonCrystalExchangeDomainService crystalExchange,
     IMirrorAradQuestDomainService mirror, Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService southern,
-    IExpertJobDomainService expertJobs, IQuestFactsDomainService questFacts, IQuestAvailabilityRuleService availability,
-    DailyQuestOffers dailyOffers) : IQuestCompletionSettlementDomainService
+    IExpertJobDomainService expertJobs, IQuestFactsDomainService questFacts,
+    QuestOfferDomainService questOffers) : IQuestCompletionSettlementDomainService
 {
     public async ValueTask<QuestCompletionReceipt> FinishAsync(AccountId account, CharacterId character, ushort quest,
         ushort selection, ushort count, DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct, SelectedSessionIdentity? session = null)
@@ -48,15 +48,15 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
         if (!ordinary.Prepared) return new(false, quest, null, null, null, ordinary.Projection, null);
         var plan = ordinary.Plan ?? throw new InvalidOperationException("Missing prepared quest plan.");
         footprint.DemandEffects(context.Owner);
-        if (definition is not null && DailyQuestOffers.Manages(definition))
+        if (definition is not null && QuestAvailabilityRuleService.IsManagedDaily(definition))
         {
             // Seed the current cycle while this quest is still carried, even when delivery
             // is the first action after reset.
             var subject = await questFacts.SubjectAsync(account, character, ct).ConfigureAwait(false);
-            _ = await availability.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
+            _ = await questOffers.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
             // Prepared completion already verifies the carried task. Older saves can carry
             // multiple members of one group, and each of them may still be delivered.
-            dailyOffers.RemoveOnCommit(character, definition);
+            questOffers.RemoveOnCommit(character, definition);
         }
         if (quest == Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService.QuestId
             && (!await southern.TryCompleteAsync(character, ct).ConfigureAwait(false)))
