@@ -51,6 +51,23 @@ internal static class ContentArchive
 public sealed class PvfQuestDefinitionSourceTests
 {
     [SkippableFact]
+    public async Task Restored_ancient_random_dailies_carry_their_Pvf_group()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var source = new PvfQuestDefinitionSource(provider);
+        Skip.If(await source.GetAsync(1995, default) is null,
+            "The selected archive does not contain the restored ancient daily quest index.");
+
+        foreach (var questId in Enumerable.Range(1995, 7))
+            Assert.Equal(2, (await source.GetAsync(questId, default))?.DailyRandomGroupId);
+        foreach (var questId in Enumerable.Range(4615, 6).Prepend(4534))
+            Assert.Equal(1, (await source.GetAsync(questId, default))?.DailyRandomGroupId);
+        Assert.Null(Assert.IsType<QuestDefinition>(await source.GetAsync(1994, default)).DailyRandomGroupId);
+        Assert.Null(Assert.IsType<QuestDefinition>(await source.GetAsync(4533, default)).DailyRandomGroupId);
+    }
+
+    [SkippableFact]
     public async Task Story_stage_is_independent_of_the_regions_shared_minimum_level()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);

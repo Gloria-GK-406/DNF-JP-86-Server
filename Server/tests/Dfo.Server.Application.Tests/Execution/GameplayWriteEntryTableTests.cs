@@ -14,6 +14,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Marriage;
 using Dfo.Server.Application.Parties;
+using Dfo.Server.Application.Quests;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Application.World;
@@ -108,6 +109,7 @@ public sealed class GameplayWriteEntryTableTests
         typeof(Dfo.Server.Application.Benefits.GameplayBenefitRegistry),
         // TASK-30: the rest of the in-process gameplay state, found by GameplayStateCensusTests.
         typeof(ClientSettingsDomainService),
+        typeof(DailyQuestOffers),
         typeof(WeaknessDomainService),
         // Private to Application: the handle WeaknessDomainService.For hands out behind IWeakness.
         WeaknessHandle,
@@ -136,6 +138,9 @@ public sealed class GameplayWriteEntryTableTests
 
     internal static readonly IReadOnlyDictionary<string, Entry> Table = new Dictionary<string, Entry>(StringComparer.Ordinal)
     {
+        ["DailyQuestOffers.Manages(QuestDefinition)"] = R,
+        ["DailyQuestOffers.Select(CharacterId, IReadOnlyList<QuestDefinition>, IReadOnlyList<QuestDefinition>)"] = W,
+        ["DailyQuestOffers.RemoveOnCommit(CharacterId, QuestDefinition)"] = W,
         // OnlineStateRegistry
         ["OnlineStateRegistry.Authenticate(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.EnterWorld(SelectedSessionIdentity)"] = W,

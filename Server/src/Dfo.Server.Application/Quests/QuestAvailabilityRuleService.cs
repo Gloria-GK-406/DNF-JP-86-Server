@@ -10,7 +10,8 @@ namespace Dfo.Server.Application.Quests;
 
 /// <summary>Eligibility belongs to Quest; World consumes the resulting offer projection.</summary>
 internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService quests,
-    ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs) : IQuestAvailabilityRuleService
+    ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs,
+    DailyQuestOffers dailyOffers) : IQuestAvailabilityRuleService
 {
     public async ValueTask<AvailableQuestEntryState> ReadAvailableAsync(
         WorldContentSubject subject,
@@ -27,39 +28,60 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
             : null;
         var requirement = CharacterJobFamilies.Resolve(subject.Job);
         var offerable = new List<OfferableQuestState>();
+        var eligibleDailies = new List<QuestDefinition>();
+        var carriedDailies = new List<QuestDefinition>();
+        var hasManagedDailies = false;
         var seenQuestIds = new HashSet<int>();
 
         foreach (var quest in catalog)
         {
             if (quest.QuestId is <= 0 or > 29_999 || !seenQuestIds.Add(quest.QuestId))
                 continue;
+            var usesDailyOffers = subject.CharacterId.HasValue && DailyQuestOffers.Manages(quest);
+            hasManagedDailies |= usesDailyOffers;
+            if (subject.CarriedQuestIds.Contains(quest.QuestId))
+            {
+                // Preserve an existing daily's slot even if the character has since lost its
+                // ordinary offer prerequisites. Carried quests stay off the outbound offer list.
+                if (usesDailyOffers)
+                    carriedDailies.Add(quest);
+                continue;
+            }
             if (!await MeetsRequirementsAsync(quest, subject, requirement, trainingAvailability,
                     equippedCreature, cancellationToken).ConfigureAwait(false))
-                continue;
-            // Being carried is not being offerable. The reference server's own list builder is not
-            // given the carried set at all and so cannot make this distinction; its list names a
-            // quest the character is already holding, the client believes it and raises its accept
-            // prompt again, and the second acceptance is refused. Deviating from its bytes on
-            // purpose -- recorded in Docs/ProtocolScaffoldDissonances.md.
-            if (subject.CarriedQuestIds.Contains(quest.QuestId))
                 continue;
             if (!IsOfferableGrade(quest.Grade)
                 && !(quest.Grade == QuestGrade.Wedding && subject.EligibleWeddingQuestIds.Contains(quest.QuestId)))
                 continue;
+            if (usesDailyOffers)
+            {
+                eligibleDailies.Add(quest);
+                continue;
+            }
             // A repeatable quest is offered again once cleared; that is what repeatable
             // means. Excluding every cleared quest would retire the dailies permanently
             // after their first completion.
             if (!IsRepeatable(quest.Grade) && subject.ClearedQuestFlags.ContainsKey(quest.QuestId))
                 continue;
 
-            offerable.Add(new OfferableQuestState(
-                quest.QuestId,
-                quest.Name,
-                quest.GrowTypeRequirement ?? QuestDefinition.AnyGrowType));
+            offerable.Add(Offer(quest));
+        }
+
+        if (subject.CharacterId is { } character && hasManagedDailies)
+        {
+            var selected = dailyOffers.Select(character, carriedDailies, eligibleDailies);
+            var carriedGroups = carriedDailies.Select(quest => quest.DailyRandomGroupId).OfType<int>().ToHashSet();
+            offerable.AddRange(eligibleDailies
+                .Where(quest => selected.Contains(quest.QuestId)
+                    && (quest.DailyRandomGroupId is not { } group || !carriedGroups.Contains(group)))
+                .Select(Offer));
         }
 
         return new AvailableQuestEntryState(offerable);
     }
+
+    private static OfferableQuestState Offer(QuestDefinition quest) =>
+        new(quest.QuestId, quest.Name, quest.GrowTypeRequirement ?? QuestDefinition.AnyGrowType);
 
     public async ValueTask<bool> MeetsRequirementsAsync(QuestDefinition quest,
         WorldContentSubject subject, CancellationToken cancellationToken)

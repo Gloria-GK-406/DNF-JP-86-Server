@@ -393,7 +393,8 @@ public sealed class WorldContentArchiveTests
             provider.GetRequiredService<ICollectionBoxDefinitionSource>(),
             creatures, questAvailability: new Dfo.Server.Application.Quests.QuestAvailabilityRuleService(quests, creatures,
                 new Dfo.Server.Application.ExpertJobs.ExpertJobRuleService(
-                    provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>())));
+                    provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>()),
+                WorldContentRuleTests.NewDailyOffers()));
     }
 
     private static WorldContentSubject Subject(

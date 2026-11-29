@@ -143,7 +143,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
                 entry.Features.Collections.CollectionBoxes.Select(x => new CollectionBoxProgressSubject(x.BoxIndex,
                     x.Slots.Select(y => y.ItemId).ToImmutableArray())).ToImmutableArray(),
                 equippedCreatures.GetItemId(characterInventory!), entry.Public.DerivedStats.EquippedCreatureLevel)
-            { ExpertJob = (ExpertJobType)entry.Public.ExpertJob.Type,
+            { CharacterId = session.CharacterId, ExpertJob = (ExpertJobType)entry.Public.ExpertJob.Type,
                 ExpertJobExperience = checked((uint)entry.Public.ExpertJob.Experience),
                 GiantDragonCrystalExchangeAvailable = await giantDragonCrystals.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false),
                 SouthernDaleQuestAvailable = await southernDaleQuests.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false) };

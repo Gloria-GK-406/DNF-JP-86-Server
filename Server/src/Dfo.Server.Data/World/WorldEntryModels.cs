@@ -47,6 +47,7 @@ public sealed record WorldContentSubject(
     int EquippedCreatureItemId,
     int EquippedCreatureLevel)
 {
+    public CharacterId? CharacterId { get; init; }
     public ExpertJobType ExpertJob { get; init; }
     public uint ExpertJobExperience { get; init; }
     public IReadOnlyCollection<int> EligibleWeddingQuestIds { get; init; } = [];

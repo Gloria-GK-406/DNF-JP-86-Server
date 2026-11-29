@@ -166,6 +166,7 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
     private static Catalog Build(PvfArchive archive)
     {
         var tags = new QuestTags(archive);
+        var dailyRandomGroups = ReadDailyRandomGroups(archive);
         var rawOrdered = new List<RawQuestDefinition>();
         var knownQuestIds = new HashSet<int>();
         foreach (var (questId, relativePath) in NormalizeListEntries(PvfListFile.Read(archive, ListPath)))
@@ -207,6 +208,8 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
 
             var definition = raw.Definition with
             {
+                DailyRandomGroupId = raw.Definition.Grade == QuestGrade.DailyRandom
+                    && dailyRandomGroups.TryGetValue(raw.Definition.QuestId, out var group) ? group : null,
                 CompletedQuestPrerequisiteGroups = relationships.CompletedQuestGroups,
                 RequiredQuestAnswers = relationships.RequiredAnswers,
                 CollisionQuestIds = relationships.CollisionQuestIds,
@@ -220,6 +223,39 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
             throw new InvalidOperationException($"{ListPath} yielded no valid quest definitions.");
 
         return new Catalog(ordered, byId, ReadTrainingAvailability(archive, tags));
+    }
+
+    private static Dictionary<int, int> ReadDailyRandomGroups(PvfArchive archive)
+    {
+        const string path = "n_quest/dailyrandomquest.lst";
+        var groups = new Dictionary<int, int>();
+        if (PvfDocument.TryOpen(archive, path) is not { } document)
+            return groups;
+
+        var groupIds = new HashSet<int>();
+        var rows = document.Sections;
+        var groupField = PvfField.Int32List("[group]");
+        if (rows.Count % 2 != 0)
+            throw new InvalidDataException($"{path}: unclosed daily quest group.");
+
+        for (var index = 0; index < rows.Count; index += 2)
+        {
+            var row = rows[index];
+            if (!groupField.Matches(row.Name)
+                || rows[index + 1] is not { Name: "[/group]", Values.Count: 0 })
+                throw new InvalidDataException($"{path}: expected a [group] block.");
+
+            var entries = groupField.Decode(archive, row.Values, path);
+            if (entries.Count < 3 || entries[0] <= 0 || entries[1] != 1 || !groupIds.Add(entries[0]))
+                throw new InvalidDataException($"{path}: invalid or unsupported daily quest group.");
+
+            foreach (var questId in entries.Skip(2))
+                if (questId is < MinimumClientQuestId or > MaximumClientQuestId || !groups.TryAdd(questId, entries[0]))
+                    throw new InvalidDataException($"{path}: invalid or duplicate random daily quest {questId}.");
+        }
+
+        // Membership can exist without an active quest.lst row, as in the shipped JP86 PVF.
+        return groups;
     }
 
     internal static IReadOnlyList<(int QuestId, string RelativePath)> NormalizeListEntries(

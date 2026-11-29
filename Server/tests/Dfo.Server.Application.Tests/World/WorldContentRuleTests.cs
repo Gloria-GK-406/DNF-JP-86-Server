@@ -5,6 +5,9 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
+using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Transactions;
+using Dfo.Server.Application.Configuration;
 
 namespace Dfo.Server.Application.Tests.World;
 
@@ -128,6 +131,22 @@ public sealed class WorldContentRuleTests
         var result = await service.LoadAsync(Subject(clearedQuestIds: [1]), CancellationToken.None);
 
         Assert.Empty(result.AvailableQuests.Quests);
+    }
+
+    [Fact]
+    public async Task A_random_daily_group_offers_one_variant()
+    {
+        var service = Service(
+        [
+            Quest(1995, grade: QuestGrade.DailyRandom) with { DailyRandomGroupId = 2 },
+            Quest(1996, grade: QuestGrade.DailyRandom) with { DailyRandomGroupId = 2 },
+        ]);
+
+        await TestGameplay.RunAsync(async () =>
+        {
+            var result = await service.LoadAsync(Subject() with { CharacterId = new(1) }, CancellationToken.None);
+            Assert.Contains(Assert.Single(result.AvailableQuests.Quests).QuestId, new[] { 1995, 1996 });
+        });
     }
 
     [Fact]
@@ -609,7 +628,17 @@ public sealed class WorldContentRuleTests
     private static WorldContentEntryRuleService Compose(QuestContentRuleService quests, StubDailyActivitySource dailyActivities,
         StubCollectionBoxSource collectionBoxes, StubCreatureSource creatures) =>
         new(dailyActivities, collectionBoxes, creatures, new QuestAvailabilityRuleService(quests, creatures,
-            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>()));
+            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>(), NewDailyOffers()));
+
+    internal static DailyQuestOffers NewDailyOffers() => new(
+        new DailyResetRuleService(new DailySettings()), TimeProvider.System,
+        TestRequired.Absent<IDomainTransactionAccessor>());
+
+    private sealed class DailySettings : IServerConfigService
+    {
+        public T GetConfig<T>(string key) => key == "Game:DailyResetTime"
+            ? (T)(object)TimeSpan.FromHours(6) : throw new InvalidOperationException(key);
+    }
 
     /// <summary>
     /// Finishing a quest makes the quest that required it offerable.

@@ -386,7 +386,10 @@ public sealed class MirrorAradQuestTests
         var settlement = new QuestCompletionSettlementService(null!, new DefinitionDomain(), effects,
             fixture.Services.GetRequiredService<IEventService>(),
             fixture.Services.GetRequiredService<IGiantDragonCrystalExchangeDomainService>(), service, southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(),
-            expertJobs: TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDomainService>());
+            expertJobs: TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDomainService>(),
+            questFacts: fixture.Services.GetRequiredService<IQuestFactsDomainService>(),
+            availability: fixture.Services.GetRequiredService<IQuestAvailabilityRuleService>(),
+            dailyOffers: fixture.Services.GetRequiredService<Dfo.Server.Application.Quests.DailyQuestOffers>());
         return (service, store, preview, effects, settlement);
     }
     private static ValueTask<QuestCompletionReceipt> Finish(IQuestCompletionSettlementDomainService service) =>
