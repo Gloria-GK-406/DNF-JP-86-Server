@@ -16,6 +16,7 @@ internal static class GuildRegistration
         services.TryAddSingleton<GuildEconomyRuleService>();
         services.TryAddSingleton<GuildProfileRuleService>();
         services.TryAddSingleton<GuildProductRuleService>();
+        services.TryAddSingleton<GuildVolunteerRuleService>();
         services.TryAddSingleton<GuildMonthlyContributionRuleService>();
         services.TryAddSingleton<IGuildHallAccessDomainService, GuildHallAccessDomainService>();
         services.TryAddSingleton<IGuildMembershipDomainService, GuildMembershipDomainService>();
@@ -36,6 +37,7 @@ internal static class GuildRegistration
         services.TryAddSingleton<IGuildBenefitDomainService>(provider => provider.GetRequiredService<GuildBenefitDomainService>());
         services.TryAddSingleton<IGuildBenefitGrants>(provider => provider.GetRequiredService<GuildBenefitDomainService>());
         services.TryAddSingleton<IGuildContentPurchaseDomainService, GuildContentPurchaseDomainService>();
+        services.TryAddSingleton<IGuildVolunteerDomainService, GuildVolunteerDomainService>();
         services.TryAddSingleton<IGuildGiftDomainService, GuildGiftDomainService>();
         services.TryAddSingleton<IGuildRedPacketDomainService, GuildRedPacketDomainService>();
         services.TryAddSingleton<IGuildRedPacketPurchasePolicy, GuildRedPacketPurchasePolicy>();

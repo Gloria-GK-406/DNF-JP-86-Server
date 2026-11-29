@@ -93,6 +93,7 @@ public sealed record DungeonEntryFacts(
     public int? RequiredMazeIndex { get; init; }
     /// <summary>How many characters enter together; a solo-only quest maze is skipped above one.</summary>
     public int PartyMemberCount { get; init; } = 1;
+    public bool IsPractice { get; init; }
 }
 
 /// <summary>One placed <c>[hunt monster]</c> target: which conditional monster stands in which room.</summary>
@@ -157,6 +158,7 @@ public sealed record DungeonLayout(
         Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed;
     /// <summary>The run's gameplay kind and the plan that kind froze at entry.</summary>
     public DungeonRunMode Mode { get; init; } = DungeonRunMode.Ordinary;
+    public bool IsPractice { get; init; }
     public ushort? EntryOnlyFatigue { get; init; }
     // 70 CParty::giveup_game exempts every nonzero blood-dungeon type from stamina penalties.
     public bool NoGiveupPenalty { get; init; }

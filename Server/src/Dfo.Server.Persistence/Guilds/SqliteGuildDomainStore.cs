@@ -453,16 +453,39 @@ internal sealed class SqliteGuildDomainStore(SqliteDatabase database) : IGuildDo
         await database.WriteAsync(async (command, token) =>
         {
             command.CommandText = """
-                DELETE FROM guild_contents WHERE rowid IN (
-                    SELECT rowid FROM guild_contents WHERE expires_at>0 AND expires_at<=@now
-                    ORDER BY expires_at, guild_id, kind LIMIT @limit)
-                RETURNING guild_id,kind,value
+                SELECT c.guild_id,c.kind,c.value,v.character_id
+                FROM (
+                    SELECT guild_id,kind,value FROM guild_contents WHERE expires_at>0 AND expires_at<=@now
+                    ORDER BY expires_at,guild_id,kind LIMIT @limit
+                ) c LEFT JOIN guild_volunteers v ON c.guild_id=v.guild_id AND c.kind=@volunteer
                 """;
             command.Parameters.AddWithValue("@now", now);
             command.Parameters.AddWithValue("@limit", limit);
-            await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
-            while (await reader.ReadAsync(token).ConfigureAwait(false))
-                expired.Add(new(new(checked((uint)reader.GetInt64(0))), (GuildContentKind)reader.GetInt32(1), reader.GetInt32(2)));
+            command.Parameters.AddWithValue("@volunteer", (int)GuildContentKind.Volunteer);
+            var groups = new Dictionary<(GuildId Guild, GuildContentKind Kind, int Value), List<CharacterId>>();
+            await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(token).ConfigureAwait(false))
+                {
+                    var key = (new GuildId(checked((uint)reader.GetInt64(0))), (GuildContentKind)reader.GetInt32(1), reader.GetInt32(2));
+                    if (!groups.TryGetValue(key, out var members))
+                        groups.Add(key, members = []);
+                    if (!reader.IsDBNull(3))
+                        members.Add(new(reader.GetInt32(3)));
+                }
+            }
+            if (groups.Count == 0)
+                return;
+            command.Parameters.RemoveAt("@volunteer");
+            command.CommandText = """
+                DELETE FROM guild_contents WHERE rowid IN (
+                    SELECT rowid FROM guild_contents WHERE expires_at>0 AND expires_at<=@now
+                    ORDER BY expires_at,guild_id,kind LIMIT @limit
+                )
+                """;
+            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            foreach (var (key, members) in groups)
+                expired.Add(new(key.Guild, key.Kind, key.Value, members.Count == 0 ? null : members));
         }, ct).ConfigureAwait(false);
         return expired;
     }
@@ -485,6 +508,18 @@ internal sealed class SqliteGuildDomainStore(SqliteDatabase database) : IGuildDo
             }, ct).ConfigureAwait(false);
         if (changed != 1)
             throw new InvalidOperationException("Guild content purchase did not persist an entitlement.");
+    }
+
+    public async ValueTask RemoveLapsedVolunteerBenefitAsync(GuildId guild, long now, CancellationToken ct)
+    {
+        await database.ExecuteAsync("""
+            DELETE FROM guild_contents WHERE guild_id=@guild AND kind=@kind AND expires_at<=@now
+            """, p =>
+            {
+                BindGuild(p, guild);
+                p.AddWithValue("@kind", (int)GuildContentKind.Volunteer);
+                p.AddWithValue("@now", now);
+            }, ct).ConfigureAwait(false);
     }
 
     public async ValueTask<bool> TryConsumeTeleportAsync(GuildId guild, CancellationToken ct)

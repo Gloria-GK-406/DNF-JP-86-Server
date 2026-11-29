@@ -2,14 +2,17 @@ using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Hosting;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure;
@@ -27,6 +30,145 @@ namespace Dfo.Server.Protocol.Tests.Game.AccountStriker;
 
 public sealed class AccountStrikerSkillInfoFlowTests
 {
+    [Fact]
+    public async Task Guild_volunteer_rental_debits_once_survives_a_session_and_is_invalidated_on_withdrawal()
+    {
+        await using var server = new ServerFixture();
+        await server.SeedGuildAsync();
+        var leader = server.Connect("leader", account: 1, character: 11);
+        var volunteer = server.Connect("volunteer", account: 2, character: 28);
+        var outsider = server.Connect("outsider", account: 3, character: 31);
+
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(volunteer, 0x02F8, [4, 0, 0, 0]));
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(leader, 0x02F8, [4, 0, 0, 0]));
+        Assert.Equal(9000, await server.ReadNumberAsync("SELECT gm_points FROM guilds WHERE guild_id=1"));
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(volunteer, 0x02FE, []));
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(volunteer, 0x02FE, []));
+        Assert.Equal(100, await server.ReadNumberAsync("SELECT remaining_rents FROM guild_volunteers"));
+        Assert.Equal(new byte[] { 0, 0x22 },
+            await server.GuildCommandAsync(outsider, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]));
+        Assert.Equal(new byte[] { 0, 0x22 },
+            await server.GuildCommandAsync(leader, 0x0302, [11, 0, 0, 0, 28, 0, 0, 0]));
+        await server.ExecuteSqlAsync("""
+            INSERT INTO character_skills(character_id,mode,page_index,slot,skill_id,level)
+            VALUES(28,'pve',0,256,12345,1),(28,'pve',0,4,70000,1);
+            """);
+        var actor = Assert.Single((await server.GuildVolunteersAsync(leader)).Actors);
+        Assert.Equal(new uint[] { 44, 70000, 12345 }, actor.Appearance.SkillPage.Skills.Select(skill => skill.SkillId));
+
+        var detail = await server.GuildCommandAsync(leader, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
+        Assert.Equal(new byte[] { 1, 11, 0, 28, 0, 0, 0 }, detail[..7]);
+        Assert.Equal(15u, BinaryPrimitives.ReadUInt32LittleEndian(detail.AsSpan(7)));
+        Assert.Equal("other-candidate"u8.ToArray(), detail[11..26]);
+        Assert.Equal(new byte[] { 80, 4, 17, 44, 0 }, detail[26..31]);
+        Assert.Equal(140, detail.Length);
+        Assert.Equal(88u, BinaryPrimitives.ReadUInt32LittleEndian(detail.AsSpan(31)));
+        const int equipmentOffset = 31 + sizeof(uint) + 88;
+        Assert.Equal(new byte[5], detail[equipmentOffset..(equipmentOffset + 5)]); // Empty equipment list and title.
+        Assert.Equal(1, detail[equipmentOffset + 5]);
+        Assert.Equal(new byte[] { 3, 44, 0, 5 }, detail[(equipmentOffset + 7)..(equipmentOffset + 11)]);
+        Assert.Equal(100, detail[^1]);
+        Assert.Equal(new byte[] { 0, 0x22 },
+            await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 43, 0, 0, 0]));
+        Assert.Equal(new byte[] { 0, 0x22 },
+            await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 46, 0, 0, 0]));
+        Assert.Equal(1, (await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 44, 0, 0, 0]))[0]);
+        Assert.Equal(1, (await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 44, 0, 0, 0]))[0]);
+        Assert.Equal(25_000, await server.ReadNumberAsync("SELECT carried_gold FROM character_stats WHERE character_id=11"));
+        Assert.Equal(99, await server.ReadNumberAsync("SELECT remaining_rents FROM guild_volunteers"));
+        Assert.Equal(25, await server.ReadNumberAsync("SELECT remaining_uses FROM guild_volunteer_rentals"));
+
+        server.Disconnect(leader);
+        var next = server.Connect("leader-reconnect", account: 1, character: 11);
+        var view = await server.GuildVolunteersAsync(next);
+        Assert.Equal(44, Assert.Single(view.Leases).Skill);
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(next, 0x0303, []));
+        Assert.Equal(25, await server.ReadNumberAsync("SELECT remaining_uses FROM guild_volunteer_rentals"));
+
+        var run = server.PutRun(next.CharacterId, dungeonId: 200, mapId: 800);
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(next, 0x0303, []));
+        server.CurrentRun = run with { Layout = run.Layout with { DungeonId = 150 }, CurrentRoomMapId = 17073 };
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(next, 0x0303, []));
+        run = server.PutRun(next.CharacterId, dungeonId: 150, mapId: 800);
+        server.CurrentRun = run with { Layout = run.Layout with { IsPractice = true } };
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(next, 0x0303, []));
+        server.CurrentRun = run with { ReadyParticipants = new HashSet<CharacterId>() };
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(next, 0x0303, []));
+        server.CurrentRun = run;
+        Assert.Equal(new byte[] { 1, 24 }, await server.GuildCommandAsync(next, 0x0303, []));
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(next, 0x0303, []));
+        Assert.Equal(24, await server.ReadNumberAsync("SELECT remaining_uses FROM guild_volunteer_rentals"));
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(next, 0x0301, []));
+        server.CurrentRun = null;
+
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(next, 0x0301, []));
+        Assert.Empty((await server.GuildVolunteersAsync(next)).Leases);
+        var afterCancel = await server.GuildCommandAsync(next, 0x0302, [1, 0, 0, 0, 28, 0, 0, 0]);
+        Assert.Equal(detail[..^1], afterCancel[..^1]);
+        Assert.Equal(99, afterCancel[^1]);
+        Assert.Equal(99, await server.ReadNumberAsync("SELECT remaining_rents FROM guild_volunteers"));
+        Assert.Equal(25_000, await server.ReadNumberAsync("SELECT carried_gold FROM character_stats WHERE character_id=11"));
+        Assert.Equal(1, (await server.GuildCommandAsync(next, 0x0300, [28, 0, 0, 0, 45, 0, 0, 0]))[0]);
+        Assert.Equal(45, await server.ReadNumberAsync("SELECT skill_id FROM guild_volunteer_rentals"));
+        Assert.Equal(new byte[] { 1, 0, 28, 0, 0, 0 }, await server.GuildCommandAsync(volunteer, 0x02FF, [0, 0, 0, 0]));
+        view = await server.GuildVolunteersAsync(next);
+        Assert.Empty(view.Actors);
+        Assert.Empty(view.Leases);
+        Assert.Equal(0, await server.ReadNumberAsync("SELECT COUNT(*) FROM guild_volunteer_rentals"));
+    }
+
+    [Theory]
+    [InlineData(DungeonParticipationMode.BossTower)]
+    [InlineData(DungeonParticipationMode.IllusionTower)]
+    public async Task Tower_occupancy_blocks_guild_volunteer_mutations(DungeonParticipationMode mode)
+    {
+        await using var server = new ServerFixture();
+        await server.SeedGuildAsync();
+        var leader = server.Connect("leader", account: 1, character: 11);
+        var volunteer = server.Connect("volunteer", account: 2, character: 28);
+        var tower = new DungeonParticipationOwner(mode, Guid.NewGuid());
+        var refused = new byte[] { 0, 0x22 };
+        var rent = new byte[] { 28, 0, 0, 0, 44, 0, 0, 0 };
+
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(leader, 0x02F8, [4, 0, 0, 0]));
+        server.TowerOccupancy.Add(volunteer.CharacterId, tower);
+        Assert.Equal(refused, await server.GuildCommandAsync(volunteer, 0x02FE, []));
+        server.TowerOccupancy.Clear();
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(volunteer, 0x02FE, []));
+
+        server.TowerOccupancy.Add(leader.CharacterId, tower);
+        Assert.Equal(refused, await server.GuildCommandAsync(leader, 0x0300, rent));
+        Assert.Equal(50_000, await server.ReadNumberAsync("SELECT carried_gold FROM character_stats WHERE character_id=11"));
+        server.TowerOccupancy.Clear();
+        Assert.Equal(1, (await server.GuildCommandAsync(leader, 0x0300, rent))[0]);
+
+        server.TowerOccupancy.Add(leader.CharacterId, tower);
+        Assert.Equal(refused, await server.GuildCommandAsync(leader, 0x0301, []));
+        Assert.Equal(refused, await server.GuildCommandAsync(leader, 0x02FF, [28, 0, 0, 0]));
+        Assert.Equal(25, await server.ReadNumberAsync("SELECT remaining_uses FROM guild_volunteer_rentals"));
+    }
+
+    [Fact]
+    public async Task Expired_entitlement_cannot_resurrect_a_lease_after_purchase()
+    {
+        await using var server = new ServerFixture();
+        await server.SeedGuildAsync();
+        var leader = server.Connect("leader", account: 1, character: 11);
+        var volunteer = server.Connect("volunteer", account: 2, character: 28);
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(leader, 0x02F8, [4, 0, 0, 0]));
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(volunteer, 0x02FE, []));
+        Assert.Equal(1, (await server.GuildCommandAsync(leader, 0x0300, [28, 0, 0, 0, 44, 0, 0, 0]))[0]);
+        await server.ExecuteSqlAsync("UPDATE guild_contents SET expires_at=1 WHERE kind=2");
+        server.PutRun(leader.CharacterId, dungeonId: 150, mapId: 800);
+        Assert.Equal(new byte[] { 0, 0x22 }, await server.GuildCommandAsync(leader, 0x0303, []));
+        Assert.Equal(25, await server.ReadNumberAsync("SELECT remaining_uses FROM guild_volunteer_rentals"));
+
+        server.CurrentRun = null;
+        Assert.Equal(new byte[] { 1 }, await server.GuildCommandAsync(leader, 0x02F8, [4, 0, 0, 0]));
+        Assert.Empty((await server.GuildVolunteersAsync(leader)).Actors);
+        Assert.Equal(0, await server.ReadNumberAsync("SELECT COUNT(*) FROM guild_volunteer_rentals"));
+    }
+
     [Fact]
     public async Task Roster_position_selects_the_offline_characters_active_pve_build_after_reconnect()
     {
@@ -196,6 +338,8 @@ public sealed class AccountStrikerSkillInfoFlowTests
         private readonly ServiceProvider services;
 
         public RecordedOutbound Output { get; }
+        public DungeonRunState? CurrentRun { get; set; }
+        public Dictionary<CharacterId, DungeonParticipationOwner> TowerOccupancy { get; } = new();
 
         public ServerFixture(bool withSupportEquipment = false)
         {
@@ -213,6 +357,22 @@ public sealed class AccountStrikerSkillInfoFlowTests
             new NetworkingModule().ConfigureServices(registration, configuration);
             new ProtocolModule().ConfigureServices(registration, configuration);
             registration.AddSingleton<IAccountStrikerDefinitionSource>(new StrikerFixtureContent(withSupportEquipment));
+            registration.AddSingleton<ISkillRuleDefinitionSource, StrikerSkillRules>();
+            registration.AddSingleton<IDungeonRunQueryDomainService>(TestRequired.Absent<IDungeonRunQueryDomainService>(
+                (_, args) => args![0] is CharacterId id && CurrentRun?.Participant?.CharacterId == id ? CurrentRun : null));
+            registration.AddSingleton(TestRequired.Absent<IDungeonParticipationDomainService>((method, args) =>
+            {
+                if (method.Name != nameof(IDungeonParticipationDomainService.Find) || args![0] is not CharacterId id)
+                    return null;
+                return TowerOccupancy.GetValueOrDefault(id)
+                    ?? (CurrentRun is { } run && run.Participant?.CharacterId == id
+                        ? new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, run.RunId.Value) : null);
+            }));
+            registration.AddSingleton<IGuildEconomySource>(TestRequired.Absent<IGuildEconomySource>((_, _) => new GuildContentCatalog(
+                new Dictionary<uint, GuildContentDefinition> { [4] = new(4, GuildContentKind.Volunteer, 0, 1000, 1) },
+                null, null, null, Volunteers: new(100, 25,
+                    new Dictionary<int, GuildVolunteerPrice> { [80] = new(25_000, 0) },
+                    TimeSpan.FromSeconds(20), new HashSet<int> { 200 }, new HashSet<int> { 17073 }))));
             var support = SelectCharacter.SelectCharacterPayloadTestData.CreateComplete();
             registration.AddSingleton(TestRequired.Absent<ICharacterEntryStateDomainService>((_, args) =>
                 ValueTask.FromResult(support.CharacterEntry with { CharacterId = (CharacterId)args![1]! })));
@@ -294,6 +454,62 @@ public sealed class AccountStrikerSkillInfoFlowTests
             await command.ExecuteNonQueryAsync();
         }
 
+        public Task SeedGuildAsync() => ExecuteSqlAsync("""
+            INSERT INTO accounts(account_id,m_id) VALUES(3,'outsider');
+            INSERT INTO characters(character_id,account_id,name,slot_index,level,job,grow_type)
+            VALUES(31,3,'stranger',0,80,4,17);
+            UPDATE characters SET level=80 WHERE character_id IN (11,28);
+            INSERT INTO character_stats(character_id,carried_gold) VALUES(11,50000),(28,100);
+            INSERT INTO guilds(guild_id,name,name_key,promotion,gm_points,created_at)
+            VALUES(1,'fixture','fixture','',10000,0);
+            INSERT INTO guild_members(guild_id,character_id,is_leader,joined_at)
+            VALUES(1,11,1,0),(1,28,0,0);
+            """);
+
+        public async Task<byte[]> GuildCommandAsync(SelectedSessionIdentity session, ushort type, byte[] body)
+        {
+            await DispatchAsync(session.ConnectionId, body, type, fresh: true);
+            var reply = Assert.Single(Output.Entries.Where(entry => entry.Connection.ConnectionId == session.ConnectionId)
+                .SelectMany(entry => Frames(entry.Frames.ToArray())),
+                frame => frame[0] == 1 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == type);
+            Output.Clear();
+            return reply[GameServerFrameEncoder.HeaderLength..];
+        }
+
+        private static IEnumerable<byte[]> Frames(byte[] batch)
+        {
+            for (var offset = 0; offset < batch.Length;)
+            {
+                var length = BinaryPrimitives.ReadInt32LittleEndian(batch.AsSpan(offset + 3));
+                yield return batch[offset..(offset + length)];
+                offset += length;
+            }
+        }
+
+        public ValueTask<GuildVolunteerPanel> GuildVolunteersAsync(SelectedSessionIdentity session) =>
+            services.GetRequiredService<IGuildVolunteerDomainService>().ReadAsync(session.CharacterId, default);
+
+        public DungeonRunState PutRun(CharacterId character, int dungeonId, int mapId)
+        {
+            var cell = new MazeCell(0, 0);
+            var layout = new DungeonLayout(dungeonId, 0, 1, 1, cell, cell, mapId, 42,
+                new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(mapId) });
+            CurrentRun = new(layout, cell, mapId, new HashSet<MazeCell> { cell }, DateTimeOffset.UtcNow,
+                RunId: DungeonRunId.New(), Participant: new(new(1), character, 0, true),
+                ReadyParticipants: new HashSet<CharacterId> { character }, CurrentCellState: DungeonCellSeed.CompleteEmpty(cell, mapId).Snapshot());
+            return CurrentRun;
+        }
+
+        public async Task<long> ReadNumberAsync(string sql)
+        {
+            await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+                { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            return (long)(await command.ExecuteScalarAsync() ?? throw new InvalidOperationException("Expected a numeric row."));
+        }
+
         public async ValueTask DisposeAsync()
         {
             await services.DisposeAsync();
@@ -346,11 +562,23 @@ public sealed class AccountStrikerSkillInfoFlowTests
                 new Dictionary<(int, int, int), int>
                 {
                     [(3, 2, 4660)] = 1, [(3, 2, 4661)] = 2, [(3, 2, 91)] = 3, [(4, 1, 44)] = 4,
+                    [(4, 1, 45)] = 5, [(4, 1, 46)] = 6,
                 },
                 new Dictionary<(int, int), IReadOnlyList<int>>
                 {
                     [(3, 2)] = withSupportEquipment ? [4200, 4201] : [],
                 });
+        }
+
+        private sealed class StrikerSkillRules : ISkillRuleDefinitionSource
+        {
+            public SkillRuleCatalog Get(byte job)
+            {
+                var levels = new Dictionary<int, int> { [44] = 30, [45] = 40, [46] = 85 };
+                return new(levels.ToDictionary(entry => entry.Key, entry => new SkillRuleDefinition(
+                    entry.Key, "", "", false, [], [], [], [], entry.Value, 1, [], false, 0, 0, 0, true, 0, 0)),
+                    [], [], new HashSet<CharacterCareer>());
+            }
         }
 
         private sealed class NoListener : IGameServerReadiness

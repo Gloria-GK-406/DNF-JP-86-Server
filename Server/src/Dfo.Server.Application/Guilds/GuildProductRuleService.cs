@@ -51,6 +51,7 @@ internal sealed class GuildProductRuleService(IGuildEconomySource content)
                     return new(GuildMutationStatus.UnsupportedContent);
                 goto case GuildContentKind.Experience;
             case GuildContentKind.Experience:
+            case GuildContentKind.Volunteer:
                 var start = Math.Max(now.ToUnixTimeSeconds(), existing?.ExpiresAtUnixSeconds ?? 0);
                 var duration = product.DurationDays * 86_400L;
                 // A21 reserves int.MaxValue for permanent benefits.

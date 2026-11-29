@@ -97,6 +97,7 @@ internal static class CharactersRegistration
         services.TryAddSingleton<ICharacterDomainService, CharacterDomainService>();
         services.TryAddSingleton<ICharacterRosterDomainService, CharacterRosterDomainService>();
         services.TryAddSingleton<AccountStrikerRuleService>();
+        services.TryAddSingleton<StrikerCharacterProjection>();
         services.TryAddSingleton<AccountStrikerDomainService>();
         services.TryAddSingleton<IAccountStrikerSkillQueryDomainService>(provider => provider.GetRequiredService<AccountStrikerDomainService>());
         services.TryAddSingleton<IAccountStrikerSelectionDomainService>(provider => provider.GetRequiredService<AccountStrikerDomainService>());

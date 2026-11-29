@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Guilds;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Characters;
@@ -111,7 +112,8 @@ internal sealed class GameGuildDepartureCommandHandler(
     ISelectedSessionDomainService sessions, IGuildMembershipDomainService guilds, IGuildMembershipQueryDomainService query,
     IGuildAllianceDomainService alliances, IGuildBenefitDomainService benefits, IGuildOverviewDomainService overviews,
     ICharacterVisibleSessionDomainService visibility, IChannelEntryDomainService channels,
-    ICommandWorkUnits units, IGameCommandOutbox outbox, ICommandProjections projections)
+    ICommandWorkUnits units, IGameCommandOutbox outbox, ICommandProjections projections,
+    IGuildVolunteerDomainService volunteers)
     : ICommandHandler<GameGuildDepartureCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameGuildDepartureCommand command, CancellationToken ct)
@@ -135,6 +137,19 @@ internal sealed class GameGuildDepartureCommandHandler(
         }
         await projections.ProjectAsync(new NotificationAudience.TheseCharacters(result.Departed),
             new GuildMembershipEnded(result.Reason, result.Bonuses), ct).ConfigureAwait(false);
+        if (result.VolunteerRegistrations is { Count: > 0 } registrations)
+        {
+            await projections.ProjectAsync(new NotificationAudience.TheseCharacters(result.Departed),
+                new GuildVolunteerInvalidation(registrations, true), ct).ConfigureAwait(false);
+            var removed = registrations.Intersect(result.Departed).ToArray();
+            if (removed.Length > 0)
+                await projections.ProjectAsync(new NotificationAudience.TheseCharacters(
+                        result.Remaining.Select(row => row.Membership.Character).ToArray()),
+                    new GuildVolunteerInvalidation(removed, false), ct).ConfigureAwait(false);
+            if (result.InvalidatedRenters is { Count: > 0 } renters)
+                await projections.ProjectAsync(new NotificationAudience.TheseCharacters(renters),
+                    new GuildVolunteerInvalidation([], true), ct).ConfigureAwait(false);
+        }
         foreach (var character in result.Departed)
             if (sessions.TryGetInWorld(character, out var online))
                 await projections.ProjectAsync(new NotificationAudience.TheseSessions(visibility.Resolve(online)),
@@ -164,6 +179,7 @@ internal sealed class GameGuildDepartureCommandHandler(
         if (disband)
         {
             var ally = await alliances.FindAllyAsync(guild.Id, ct).ConfigureAwait(false);
+            var (registrations, _) = await volunteers.ReadDepartureImpactAsync(guild.Id, actor, ct).ConfigureAwait(false);
             var result = await guilds.DisbandAsync(actor, ct).ConfigureAwait(false);
             if (result.Status != GuildMutationStatus.Success)
                 return Departure.Refused with
@@ -180,7 +196,7 @@ internal sealed class GameGuildDepartureCommandHandler(
                 : await GuildInfoPanel.ReadAsync(overviews, ally.Leader, ct).ConfigureAwait(false);
             return new Departure(new GuildCreationReply((ServerMessageType)ClientMessageType.GameGuildDisband),
                 GuildDepartureReason.Disbanded, departed, [.. (result.AffectedCharacters ?? []).Except(departed)],
-                bonuses, GuildInfoPanel.Empty, [], FormerAlly: formerAlly);
+                bonuses, GuildInfoPanel.Empty, [], FormerAlly: formerAlly, VolunteerRegistrations: registrations);
         }
 
         var target = roster.FirstOrDefault(row => targetName is not { Length: > 0 }
@@ -188,6 +204,7 @@ internal sealed class GameGuildDepartureCommandHandler(
         if (target is null)
             return Departure.Refused;
         var dismissed = target.Membership.Character;
+        var (registered, renters) = await volunteers.ReadDepartureImpactAsync(guild.Id, dismissed, ct).ConfigureAwait(false);
         var change = dismissed == actor ? await guilds.LeaveAsync(actor, ct).ConfigureAwait(false)
             : await guilds.RemoveMemberAsync(actor, dismissed, ct).ConfigureAwait(false);
         if (change.Status != GuildMutationStatus.Success)
@@ -198,12 +215,13 @@ internal sealed class GameGuildDepartureCommandHandler(
             : await GuildInfoPanel.ReadAsync(overviews, remaining[0].Membership.Character, ct).ConfigureAwait(false);
         var reason = dismissed == actor ? GuildDepartureReason.Left : GuildDepartureReason.Kicked;
         return new Departure(new GuildSecedeReply(guild.Name, target.Name, reason), reason,
-            [dismissed], [], bonuses, panel, remaining);
+            [dismissed], [], bonuses, panel, remaining, VolunteerRegistrations: registered, InvalidatedRenters: renters);
     }
 
     private sealed record Departure(IGameCmdMessage? Reply, GuildDepartureReason Reason,
         IReadOnlyList<CharacterId> Departed, IReadOnlyList<CharacterId> Applicants, IReadOnlyList<GuildAttributeBonus> Bonuses,
-        GuildInfoPanel Panel, IReadOnlyList<GuildRosterEntry> Remaining, string? FailureNotice = null, GuildInfoPanel? FormerAlly = null)
+        GuildInfoPanel Panel, IReadOnlyList<GuildRosterEntry> Remaining, string? FailureNotice = null, GuildInfoPanel? FormerAlly = null,
+        IReadOnlyList<CharacterId>? VolunteerRegistrations = null, IReadOnlyList<CharacterId>? InvalidatedRenters = null)
     {
         public static Departure Refused { get; } = new(null, default, [], [], [], GuildInfoPanel.Empty, []);
     }

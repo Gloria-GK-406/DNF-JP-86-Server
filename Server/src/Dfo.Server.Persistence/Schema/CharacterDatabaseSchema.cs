@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 52;
+    public const int Version = 53;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -175,6 +175,7 @@ internal static class CharacterDatabaseSchema
         DeclareGuildAttendance(connection, transaction);
         DeclareGuildRankSettings(connection, transaction);
         DeclareGuildContents(connection, transaction);
+        DeclareGuildVolunteers(connection, transaction);
         DeclareGuildWarehouse(connection, transaction);
         DeclareGuildWarehouseItems(connection, transaction);
         DeclareGuildWarehouseHistory(connection, transaction);
@@ -310,17 +311,44 @@ internal static class CharacterDatabaseSchema
             """
             CREATE TABLE IF NOT EXISTS guild_contents (
                 guild_id INTEGER NOT NULL REFERENCES guilds(guild_id) ON DELETE CASCADE,
-                kind INTEGER NOT NULL CHECK(kind IN (1,3,5,7)),
+                kind INTEGER NOT NULL CHECK(kind IN (1,2,3,5,7)),
                 product_id INTEGER NOT NULL CHECK(product_id BETWEEN 1 AND 4294967295),
-                value INTEGER NOT NULL CHECK(value > 0),
+                value INTEGER NOT NULL CHECK((kind=2 AND value=0) OR (kind<>2 AND value>0)),
                 remaining_uses INTEGER NOT NULL CHECK(remaining_uses BETWEEN 0 AND 2147483647),
                 expires_at INTEGER NOT NULL DEFAULT 0 CHECK(expires_at BETWEEN 0 AND 2147483646),
-                CHECK((kind IN (1,3) AND remaining_uses=0 AND expires_at>0)
+                CHECK((kind IN (1,2,3) AND remaining_uses=0 AND expires_at>0)
                     OR (kind=5 AND remaining_uses=0 AND expires_at=0)
                     OR (kind=7 AND remaining_uses>0 AND expires_at=0)),
                 PRIMARY KEY(guild_id,kind))
             """,
             "CREATE INDEX IF NOT EXISTS guild_contents_expiry ON guild_contents(expires_at) WHERE expires_at>0",
+        ]);
+    }
+
+    internal static void DeclareGuildVolunteers(SqliteConnection connection, SqliteTransaction? transaction)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS guild_volunteers (
+                character_id INTEGER PRIMARY KEY REFERENCES characters(character_id),
+                membership_id INTEGER NOT NULL UNIQUE REFERENCES guild_members(membership_id) ON DELETE CASCADE,
+                guild_id INTEGER NOT NULL,
+                kind INTEGER NOT NULL DEFAULT 2 CHECK(kind=2),
+                remaining_rents INTEGER NOT NULL CHECK(remaining_rents BETWEEN 0 AND 255),
+                FOREIGN KEY(guild_id,kind) REFERENCES guild_contents(guild_id,kind) ON DELETE CASCADE)
+            """,
+            "CREATE INDEX IF NOT EXISTS guild_volunteers_by_guild ON guild_volunteers(guild_id,character_id)",
+            """
+            CREATE TABLE IF NOT EXISTS guild_volunteer_rentals (
+                owner_id INTEGER PRIMARY KEY REFERENCES characters(character_id),
+                membership_id INTEGER NOT NULL UNIQUE REFERENCES guild_members(membership_id) ON DELETE CASCADE,
+                volunteer_id INTEGER NOT NULL REFERENCES guild_volunteers(character_id) ON DELETE CASCADE CHECK(volunteer_id<>owner_id),
+                skill_id INTEGER NOT NULL CHECK(skill_id BETWEEN 1 AND 65535),
+                remaining_uses INTEGER NOT NULL CHECK(remaining_uses BETWEEN 0 AND 255),
+                next_use_at INTEGER NOT NULL DEFAULT 0 CHECK(next_use_at>=0))
+            """,
+            "CREATE INDEX IF NOT EXISTS guild_volunteer_rentals_by_volunteer ON guild_volunteer_rentals(volunteer_id)",
         ]);
     }
 

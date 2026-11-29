@@ -6,6 +6,71 @@ namespace DbMigrate.Tests;
 public sealed class GuildMigrationTests
 {
     [Fact]
+    public void Upgrading_v52_retains_existing_guild_benefits_and_enables_volunteer_cascades()
+    {
+        var path = Unversioned.NewPath("guild-volunteers-v52");
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false, ForeignKeys = true }.ToString();
+        try
+        {
+            CharacterDatabaseSchema.Ensure(connectionString);
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            Execute(connection, """
+                DROP TABLE guild_volunteer_rentals;
+                DROP TABLE guild_volunteers;
+                DROP TABLE guild_contents;
+                CREATE TABLE guild_contents (
+                    guild_id INTEGER NOT NULL REFERENCES guilds(guild_id) ON DELETE CASCADE,
+                    kind INTEGER NOT NULL CHECK(kind IN (1,3,5,7)),
+                    product_id INTEGER NOT NULL CHECK(product_id BETWEEN 1 AND 4294967295),
+                    value INTEGER NOT NULL CHECK(value>0),
+                    remaining_uses INTEGER NOT NULL CHECK(remaining_uses BETWEEN 0 AND 2147483647),
+                    expires_at INTEGER NOT NULL DEFAULT 0 CHECK(expires_at BETWEEN 0 AND 2147483646),
+                    CHECK((kind IN (1,3) AND remaining_uses=0 AND expires_at>0)
+                        OR (kind=5 AND remaining_uses=0 AND expires_at=0)
+                        OR (kind=7 AND remaining_uses>0 AND expires_at=0)),
+                    PRIMARY KEY(guild_id,kind));
+                CREATE INDEX guild_contents_expiry ON guild_contents(expires_at) WHERE expires_at>0;
+                INSERT INTO accounts(account_id,m_id) VALUES(1,'leader'),(2,'member');
+                INSERT INTO characters(character_id,account_id,name,level,paid_career_changes,highest_level)
+                    VALUES(11,1,'Leader',80,2,86),(12,2,'Member',70,1,75);
+                INSERT INTO guilds(guild_id,name,name_key,promotion,created_at,gm_points) VALUES(42,'Iris','iris','',1,9000);
+                INSERT INTO guild_members(character_id,guild_id,is_leader,joined_at) VALUES(11,42,1,1),(12,42,0,1);
+                INSERT INTO guild_contents VALUES(42,1,5,10,0,1900000000),(42,7,11,1,3,0);
+                PRAGMA user_version=52;
+                """);
+            Assert.Throws<SqliteException>(() => Execute(connection, "INSERT INTO guild_contents VALUES(42,2,4,0,0,1900000000)"));
+
+            var result = Migrator.Migrate(path, backup: false);
+            Assert.Equal((52L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
+            Assert.Equal(9000L, Execute(connection, "SELECT gm_points FROM guilds WHERE guild_id=42"));
+            Assert.Equal(1L, Execute(connection, "SELECT COUNT(*) FROM characters WHERE character_id=11 AND paid_career_changes=2 AND highest_level=86"));
+            Assert.Equal(2L, Execute(connection, """
+                SELECT COUNT(*) FROM guild_contents WHERE guild_id=42 AND (
+                    (kind=1 AND product_id=5 AND value=10 AND remaining_uses=0 AND expires_at=1900000000)
+                    OR (kind=7 AND product_id=11 AND value=1 AND remaining_uses=3 AND expires_at=0))
+                """));
+            Assert.Equal(0L, Execute(connection, "SELECT COUNT(*) FROM guild_volunteers"));
+            Assert.Equal(0L, Execute(connection, "SELECT COUNT(*) FROM guild_volunteer_rentals"));
+            Execute(connection, """
+                INSERT INTO guild_contents VALUES(42,2,4,0,0,1900000000);
+                INSERT INTO guild_volunteers(character_id,membership_id,guild_id,remaining_rents)
+                    SELECT character_id,membership_id,guild_id,100 FROM guild_members WHERE character_id=12;
+                INSERT INTO guild_volunteer_rentals(owner_id,membership_id,volunteer_id,skill_id,remaining_uses)
+                    SELECT character_id,membership_id,12,73,25 FROM guild_members WHERE character_id=11;
+                DELETE FROM guild_contents WHERE kind=2;
+                """);
+            Assert.Equal(0L, Execute(connection, "SELECT COUNT(*) FROM guild_volunteers"));
+            Assert.Equal(0L, Execute(connection, "SELECT COUNT(*) FROM guild_volunteer_rentals"));
+            Assert.Equal(0L, Execute(connection, "SELECT COUNT(*) FROM pragma_foreign_key_check"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Upgrading_v39_adds_red_packet_ledger_and_preserves_gifts()
     {
         var path = Unversioned.NewPath("guild-red-packets-v39");
@@ -498,6 +563,8 @@ public sealed class GuildMigrationTests
             if (upgrade)
             {
                 Execute(connection, """
+                    DROP TABLE IF EXISTS guild_volunteer_rentals;
+                    DROP TABLE IF EXISTS guild_volunteers;
                     DROP TABLE IF EXISTS guild_gold_donations;
                     DROP TABLE IF EXISTS guild_applications;
                     DROP TABLE IF EXISTS guild_members;

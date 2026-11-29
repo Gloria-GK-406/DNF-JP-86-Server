@@ -10,6 +10,8 @@ using Dfo.Server.Data.Guilds;
 namespace Dfo.Server.Application.Guilds;
 
 public sealed record GuildAttributeBenefitExpired(int BuffId) : INotification<GuildAttributeBenefitExpired>;
+public sealed record GuildVolunteerInvalidation(IReadOnlyList<CharacterId> Removed, bool ClearRental)
+    : INotification<GuildVolunteerInvalidation>;
 
 internal sealed class GuildContentExpirationTask(
     GuildBenefitDomainService benefits, IGuildMembershipQueryDomainService guilds, ICommandWorkUnits units, ICommandProjections projections, TimeProvider clock)
@@ -22,20 +24,25 @@ internal sealed class GuildContentExpirationTask(
         var affected = await units.WriteAsync(execution, new("guild.content.expiration", []), async (_, token) =>
         {
             var entries = await benefits.RemoveExpiredAsync(now, 64, token).ConfigureAwait(false);
-            var recipients = new List<(int BuffId, IReadOnlyList<CharacterId> Members)>();
+            var recipients = new List<(GuildExpiredContent Content, IReadOnlyList<CharacterId> Members)>();
             foreach (var expired in entries)
             {
-                if (expired.Kind != GuildContentKind.TemporaryAttributes)
+                if (expired.Kind != GuildContentKind.TemporaryAttributes && expired.Volunteers is null)
                     continue;
                 var members = await guilds.ReadMemberIdsAsync(expired.Guild, token).ConfigureAwait(false);
-                recipients.Add((expired.Value, members));
+                recipients.Add((expired, members));
             }
             return recipients;
         }, ct).ConfigureAwait(false);
 
-        foreach (var entry in affected)
-            await projections.ProjectAsync(new NotificationAudience.TheseCharacters(entry.Members),
-                new GuildAttributeBenefitExpired(entry.BuffId), ct).ConfigureAwait(false);
+        foreach (var (content, members) in affected)
+        {
+            var audience = new NotificationAudience.TheseCharacters(members);
+            if (content.Volunteers is { } removed)
+                await projections.ProjectAsync(audience, new GuildVolunteerInvalidation(removed, true), ct).ConfigureAwait(false);
+            else
+                await projections.ProjectAsync(audience, new GuildAttributeBenefitExpired(content.Value), ct).ConfigureAwait(false);
+        }
         return ScheduledTaskBusinessResult.Success;
     }
 }
