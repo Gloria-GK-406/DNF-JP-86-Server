@@ -177,3 +177,5 @@ public sealed record ChannelEntryPolicyState(
     EntrySpawnState Spawn,
     bool PersistsPosition,
     SkillGroup SkillGroup);
+
+public sealed record NpcFavorSnapshotEntry(int NpcId, int Points, byte GiftsUsed);

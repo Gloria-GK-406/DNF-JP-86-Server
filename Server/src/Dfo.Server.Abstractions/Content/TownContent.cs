@@ -49,7 +49,10 @@ public readonly record struct TownTransitArea(MapRectangle Bounds, int LinkedTow
     public bool IsLocal => LinkedTownId == Unlinked && LinkedAreaId == Unlinked;
 }
 
-public readonly record struct TownNpcPosition(int X, int Y);
+public readonly record struct TownNpcPosition(int X, int Y)
+{
+    public int NpcId { get; init; }
+}
 
 /// <summary>
 /// The parts of a map's geometry that entry needs: where a character can be moved from,
@@ -147,4 +150,9 @@ public interface ITownDefinitionSource
     /// areas each reference a map and only the one being entered is needed.
     /// </remarks>
     ValueTask<MapGeometry?> GetMapGeometryAsync(string mapPath, CancellationToken cancellationToken);
+
+    /// <summary>NPC IDs declared for this map, present in both variants when its region is unspecified.</summary>
+    async ValueTask<IReadOnlyList<int>> GetNpcIdsAsync(string mapPath, CancellationToken cancellationToken) =>
+        (await GetMapGeometryAsync(mapPath, cancellationToken).ConfigureAwait(false))?.NpcPositions
+            ?.Select(npc => npc.NpcId).Distinct().ToArray() ?? [];
 }

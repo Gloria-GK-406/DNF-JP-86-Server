@@ -48,6 +48,7 @@ public sealed record SelectCharacterResult(
     public CollectionBoxSnapshot? CollectionBoxes { get; init; }
     public Dfo.Server.Data.Marriage.MarriageCapsuleSnapshot? Capsules { get; init; }
     public Dfo.Server.Data.Marriage.HousingSnapshot? Housing { get; init; }
+    public IReadOnlyList<NpcFavorSnapshotEntry> NpcFavor { get; init; } = [];
 }
 
 public sealed record SelectCharacterQuestSynchronization(

@@ -65,6 +65,7 @@ public static class Migrator
             [47] = GuildMembershipUpgrade.Apply,
             [48] = connection => CharacterDatabaseSchema.DeclareConsumableCooldowns(connection),
             [49] = connection => CharacterDatabaseSchema.DeclareTimedItemEffects(connection),
+            [50] = connection => CharacterDatabaseSchema.DeclareNpcFavor(connection),
         };
 
     private static void AddGuildMedalAura(SqliteConnection connection)

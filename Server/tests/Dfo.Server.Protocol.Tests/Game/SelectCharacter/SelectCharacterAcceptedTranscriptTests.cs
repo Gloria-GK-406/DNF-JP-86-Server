@@ -508,6 +508,26 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         typeof(GameStateSynchronizationMessage).IsAssignableFrom(type)
         || typeof(SupplementalSynchronizationMessage).IsAssignableFrom(type);
 
+    [Fact]
+    public void Selection_inserts_the_modern_favor_table_after_town_ready()
+    {
+        var result = SelectCharacterPayloadTestData.CreateComplete() with
+        {
+            NpcFavor = [new(2, 12137, 5), new(78, 300, 0)],
+        };
+        var factory = new SelectedCharacterStateMessageFactoryService();
+        var messages = factory.CreateValidated(result, FriendListRefresh.None);
+        var ready = Assert.Single(messages.OfType<TownReadyStateMessage>());
+        var frames = EncodeThroughRegisteredEncoders(messages);
+        var favor = Assert.Single(frames, frame =>
+            frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x02E7);
+        Assert.Same(favor, frames[Array.IndexOf(messages.ToArray(), ready) + 1]);
+        Assert.Equal(new byte[] { 2, 2, 0, 0, 0, 0x69, 0x2f, 0, 0, 5, 0, 78, 0, 0, 0, 0x2c, 1, 0, 0, 0, 0 }, favor[15..]);
+
+        var empty = factory.CreateValidated(result with { NpcFavor = [] }, FriendListRefresh.None);
+        Assert.DoesNotContain(empty, message => message.MessageType == ServerMessageType.GameNpcFavorPointInfo);
+    }
+
     private static IReadOnlyList<byte[]> CaptureCurrentTranscript(
         Dfo.Server.Data.Game.SelectCharacterResult result) =>
         EncodeThroughRegisteredEncoders(SelectedCharacterStateMessageFactory.Create(result, Dfo.Server.Protocol.Game.FriendListRefresh.None));

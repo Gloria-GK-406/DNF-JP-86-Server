@@ -4,6 +4,7 @@ using Dfo.Server.Protocol.Game.GuildMemberInfo;
 using Dfo.Server.Protocol.Game.CharacterBuffs;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.LuckyCharacter;
+using Dfo.Server.Protocol.Game.NpcFavor;
 
 namespace Dfo.Server.Protocol.Game.SelectCharacter;
 
@@ -27,6 +28,9 @@ internal sealed class SelectedCharacterStateMessageFactoryService
             // The client can apply its private guild rank after the selected actor exists.
             if (message is CurrentUserStateMessage)
                 entry.Add(GuildMemberInfoMessage.From(result.CharacterEntry.GuildMember));
+            // The successful SELECT_CHARACTER response clears the previous character's favor cache.
+            if (message is TownReadyStateMessage && result.NpcFavor.Count > 0)
+                entry.Add(new NpcFavorPointInfo(result.NpcFavor));
         }
         foreach (var attributes in result.CharacterEntry.Public.GuildAttributes)
             entry.Add(new CharacterBuffAdded(attributes.BuffId, State1: 1));

@@ -40,7 +40,8 @@ public sealed class SelectCharacterPreparationService(
     Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService marriage,
     Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService weddingQuests,
     Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService housing, Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService capsules, ICollectionBoxDomainService collections, ISouthernDaleQuestDomainService southern,
-    Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange) : ISelectCharacterPreparationDomainService
+    Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange,
+    INpcFavorDomainService npcFavor) : ISelectCharacterPreparationDomainService
 {
     public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
         SelectedSessionIdentity session,
@@ -235,6 +236,14 @@ public sealed class SelectCharacterPreparationService(
             await epicBook.GetBalancesAsync(accountId, cancellationToken).ConfigureAwait(false),
             await marriage.SnapshotAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false));
 
-        return result with { CollectionBoxes = await collections.ReadAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false), Capsules = await capsules.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false), Housing = await housing.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false) };
+        return result with
+        {
+            CollectionBoxes = await collections.ReadAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
+            Capsules = await capsules.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
+            Housing = await housing.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
+            NpcFavor = channelPolicy.SkillGroup == SkillGroup.Pve
+                ? await npcFavor.GetSnapshotAsync(character.Identity.CharacterId, preparedAt, cancellationToken).ConfigureAwait(false)
+                : [],
+        };
     }
 }
