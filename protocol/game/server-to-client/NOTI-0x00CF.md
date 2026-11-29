@@ -56,3 +56,5 @@ BodyLength = 未知（字段集合已知不完整）
 RVA `0x01F1030C–0x01F103BA` 将同一状态转成提示数值，`0x021FCE5C–0x021FCF4C` 将其用于图像透明度。A21 已有原生提示表明组队通关提高关注度，并提示低于 Lv70 的地下城不会出现深渊派对。这支持关注度语义，客户端显示换算不足以确定入场概率公式。
 
 **CurrentImplementation（`86259f8a9`）**。本服未注册独立推送，[`0x001B` 选图字段](../../../Server/src/Dfo.Server.Protocol/Game/DungeonSelection/DungeonSelectionSlice.cs#L284) 与 [`0x0023` 结算字段](../../../Server/src/Dfo.Server.Protocol/Game/DungeonClear/DungeonClearSlice.cs#L319) 均写零。需核对同一合格队伍通关及回选图时的关注度变化，确认独立 `0x00CF` 的触发。
+
+**CurrentImplementation / Confirmed（`5fdebb56d`）**。[#431](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/431) 已合入 `HellPartyInterestNotification` 编码器，选图与符合条件的通关结算会投影队伍关注度，正式路径有自动验证。该 PR 的实机记录来自隔离原型，观察覆盖选图界面和结算投影。原服的发送时机和收件人、累积行为与随机触发规则仍待实帧。
