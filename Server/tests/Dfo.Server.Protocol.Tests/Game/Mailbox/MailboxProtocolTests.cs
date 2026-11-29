@@ -187,6 +187,7 @@ public sealed class MailboxProtocolTests
     }
 
     [Fact]
+    [Trait("Category", "Unit")]
     public void Hatched_creature_mail_summary_keeps_A21_length_blocks_and_claim_key_aligned()
     {
         const int itemId = 63023;

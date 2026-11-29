@@ -15,9 +15,8 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainService sessions,
-    ITownAreaDomainService areas, ITownDefinitionSource towns, IDungeonParticipationDomainService dungeons,
-    IBusinessInventorySlotDomainService slots, ICargoTransportStoneDefinitionSource definitions,
-    IEquipmentDefinitionSource equipmentDefinitions, ICreatureRuleService creatureRules,
+    ITownAreaDomainService areas, IDungeonParticipationDomainService dungeons,
+    IBusinessInventorySlotDomainService slots, CargoTransportStoneRuleService rules, ICreatureRuleService creatureRules,
     ICharacterRosterDomainService roster, IItemUseRuleService usage, ICharacterItemUseDomainService itemUse,
     ConsumableCooldownDomainService cooldowns, IItemLifecycleDomainService lifecycle,
     IMailboxDomainService mailbox, ICreatureDomainService creatures, TimeProvider clock)
@@ -35,19 +34,16 @@ internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainSer
 
         var area = areas.Find(session.CharacterId);
         if (!sessions.IsInWorld(session) || area?.Session != session || dungeons.Find(session.CharacterId) is not null
-            || (await towns.GetAsync(area.Area.TownId, ct).ConfigureAwait(false))?.AreaAt(area.Area.AreaId)?.Kind
-                != TownAreaKind.Gate)
+            || !await rules.IsSeriaRoomAsync(area.Area, ct).ConfigureAwait(false))
             throw Reject(CargoTransportRefusal.Unavailable);
 
         var at = clock.GetUtcNow();
         var source = FindOwnedSource(session.CharacterId, stoneSlot);
         var stone = source is null ? null : await source.Container.GetAsync(stoneSlot.Index, ct).ConfigureAwait(false);
         if (stone is not { IsPile: true, Count: > 0 and <= ushort.MaxValue }
-            || InvalidInstance(stone.Snapshot, at) || Locked(stone.Snapshot)
-            || definitions.Stone(stone.ItemId) is not { } stoneDefinition || stoneDefinition.Creature != isPet)
+            || InvalidInstance(stone.Snapshot, at) || Locked(stone.Snapshot))
             throw Reject(CargoTransportRefusal.StoneUnavailable);
-        if (stoneDefinition.HasMaterialRequirement)
-            throw Reject(CargoTransportRefusal.UnsupportedMaterials);
+        var stoneDefinition = rules.GetStone(stone.ItemId, isPet);
         var use = await usage.RuleForAsync(stone.ItemId, ct).ConfigureAwait(false);
         if (use is not { IsReadable: true, IsConsumedOnUse: true })
             throw Reject(CargoTransportRefusal.StoneUnavailable);
@@ -62,7 +58,7 @@ internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainSer
             throw Reject(CargoTransportRefusal.TargetMissing);
         if (Locked(target.Snapshot)) throw Reject(CargoTransportRefusal.TargetLocked);
 
-        var count = isPet ? 1 : await EquipmentStoneCountAsync(stoneDefinition, target, ct).ConfigureAwait(false);
+        var count = isPet ? 1 : await rules.EquipmentStoneCountAsync(stoneDefinition, target.Snapshot, ct).ConfigureAwait(false);
         if (count > stone.Count) throw Reject(CargoTransportRefusal.StoneUnavailable);
         var destinationIndex = isPet
             ? await SendPetAsync(session, from!.Container, target, targetRosterPosition, ct).ConfigureAwait(false)
@@ -82,22 +78,6 @@ internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainSer
             destinationIndex, isPet ? null : target.Snapshot, pets, at);
     }
 
-    private async ValueTask<int> EquipmentStoneCountAsync(CargoTransportStoneDefinition stone, ItemReference target,
-        CancellationToken ct)
-    {
-        if (target.Type != ItemTraits.Equipment || target.Snapshot.LegacyKind != 1
-            || definitions.EquipmentRule(stone.Type) is not { } rule
-            || await equipmentDefinitions.GetEquipmentAsync(target.ItemId, ct).ConfigureAwait(false) is not { } equipment
-            || !CanStoreEquipment(stone, rule, equipment, target.Snapshot))
-            throw Reject(CargoTransportRefusal.TargetMissing);
-        var level = Math.Max(1, equipment.MinimumLevel);
-        var levelWeight = rule.LevelWeights.Where(band => level >= band.Key && level - band.Key < 10)
-            .Select(band => band.Value).FirstOrDefault();
-        var rarityWeight = rule.RarityWeights.GetValueOrDefault(equipment.Rarity);
-        if (levelWeight <= 0 || rarityWeight <= 0) throw Reject(CargoTransportRefusal.TargetMissing);
-        return checked(levelWeight * rarityWeight);
-    }
-
     private async ValueTask<int> StoreEquipmentAsync(SelectedSessionIdentity session, IBusinessItemContainer from,
         ItemReference target, CancellationToken ct)
     {
@@ -112,18 +92,6 @@ internal sealed class CargoTransportStoneDomainService(ISelectedSessionDomainSer
         var record = await from.TakeAsync(target, null, ct).ConfigureAwait(false);
         await cargo.PutAsync(index, record, ct).ConfigureAwait(false);
         return index;
-    }
-
-    private static bool CanStoreEquipment(CargoTransportStoneDefinition stone, CargoTransportEquipmentRule rule,
-        EquipmentDefinition equipment, ItemSnapshot item)
-    {
-        return equipment.AttachType is "trade" or "sealing" or "sealing trade"
-            && !equipment.ImpossibleContents.Contains("account cargo")
-            && equipment.Rarity >= 0 && equipment.Rarity < stone.Rarities.Count && stone.Rarities[equipment.Rarity] == 1
-            && rule.EquipmentTypes.Contains(equipment.EquipmentType)
-            && (rule.IncludedItems.Count == 0 || rule.IncludedItems.Contains(item.ItemId))
-            && !rule.ExcludedItems.Contains(item.ItemId)
-            && !(rule.ExcludesGrowthEquipment && equipment.IsGrowthEquipment);
     }
 
     private async ValueTask<int> SendPetAsync(SelectedSessionIdentity session, IBusinessItemContainer from,

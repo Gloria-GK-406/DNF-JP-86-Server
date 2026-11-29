@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Tests.Game.CargoTransport;
 
+[Trait("Category", "Unit")]
 public sealed class CargoTransportProtocolTests
 {
     [Fact]
