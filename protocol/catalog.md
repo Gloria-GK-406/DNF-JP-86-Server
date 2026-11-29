@@ -16,6 +16,10 @@
 - [CMD 0x01E8](game/client-to-server/0x01E8.md) 候选服 A21 已验证选定、更换技能和取消。拒绝的原生 UI 待补测。
 - [NOTI 0x019F](game/server-to-client/NOTI-0x019F.md) 参照服选定、重新选角和普通图入场取得三份相同非空帧。候选服 A21 已验证重连后召唤、更换技能后再次召唤，以及取消后重连进普通图无法召唤。 [验收记录](../Document/tasks/a21-issue-411/verification.md)
 
+## 组队重入协议族（#404 已废弃）
+
+ClientStatic 记录 [CMD `0x02E0`](game/client-to-server/0x02E0.md)、[CMD `0x02E1`](game/client-to-server/0x02E1.md)、[NOTI `0x02A8`](game/server-to-client/NOTI-0x02A8.md)、[NOTI `0x02A9`](game/server-to-client/NOTI-0x02A9.md)、[NOTI `0x02AA`](game/server-to-client/NOTI-0x02AA.md) 和 [NOTI `0x02AB`](game/server-to-client/NOTI-0x02AB.md) 的构包和消费分支。普通组队中是否启用为 Unknown。功能提案与用户对实际游玩的记忆不符，已移出实现范围。 [#404](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/404)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。

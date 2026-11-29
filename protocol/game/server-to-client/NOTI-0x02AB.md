@@ -52,6 +52,8 @@ BodyLength = 未知（字段集合已知不完整）
 本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
 并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
 
-## A21 分类补记
+## A21 允许重入
 
-ClientStatic（High）：接收入口读取 u32 并进入可重入文案和窗口路径。A21 专项将其暂记为角色索引，参照构建器按队伍号发送，字段业务语义仍待通过不同角色和队伍的真实样本分辨。 [A21 读取](https://github.com/Gloria-GK-406/DNF-JP-86-ClientHack/blob/6f40e149ec10452dac9b599803aafc90e2f587f3/Docs/a21-units/unit-004.md#L70)
+ClientStatic（Confirmed）。`0x00733E68` 读一个 `u32`，`0x00733F2B–0x00733F38` 将其交给 `0x019E8670` 查本地队伍表，与 [NOTI 0x02A8](NOTI-0x02A8.md) 首项使用同一查找函数。该字段是队伍号。后续 `0x00733F4E–0x00733F62` 从队伍取领队 UID 并调用 `0x019E7CA0(uid, 12)`。
+
+ClientStatic（Confirmed）。通过原生组队和副本前置校验后，`0x019E807A–0x019E8098` 将入场状态置为 `PARTY_REQUEST`，`0x019E80CF–0x019E8144` 发 [Game CMD 0x000A](../client-to-server/0x000A.md) 子类型 12，写 `u16 leaderUid + u8 12 + u32 peerValue + u16 tail`。后两项的业务含义与该申请之后的入场响应为 Unknown。当前 JP86 未接入子类型 12。 [适用范围与分析镜像](../client-to-server/0x02E0.md#a21-重入确认的静态路径)

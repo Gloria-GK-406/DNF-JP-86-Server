@@ -52,6 +52,6 @@ BodyLength = 未知（字段集合已知不完整）
 本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
 并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
 
-## A21 分类补记
+## A21 重入标记清理
 
-ClientStatic（Confirmed）：取消重入接收入口读取 u16 角色索引。旧分片借用的 u32 队伍号来自参照的可重入通知构建器，移除此字段语义。 [A21 读取](https://github.com/Gloria-GK-406/DNF-JP-86-ClientHack/blob/6f40e149ec10452dac9b599803aafc90e2f587f3/Docs/a21-units/unit-004.md#L69)
+ClientStatic（Confirmed）。`0x00737211` 读取一个 `u16` 角色索引。`0x007372B6–0x007372BD` 与本地角色索引比较。命中自身时关闭窗口 `0x22`，在 `0x007372EC` 重置入场管理器。其他角色分支在 `0x00737334` 移除该角色的预约记录，并查其角色对象。实际发送条件、通知对象和时序为 Unknown。 [适用范围与分析镜像](../client-to-server/0x02E0.md#a21-重入确认的静态路径)
