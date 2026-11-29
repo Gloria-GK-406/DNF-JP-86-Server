@@ -47,4 +47,5 @@ decision: manual_required
 
 - 选角流程回归验证正常城镇的本人连接在 subtype 2 后收到相同角色 ID 与保存的非普通心情。补发前该位置无帧，修订后通过。
 - `SelectCharacterLifecycleTests` 与 `CharacterMoodProtocolCommandFlowTests` 共 46 项通过。Release Host 发布构建通过。
-- 本人入场后是否渲染恢复、原生心情窗口表现以及完整退出再登录的画面仍待复测。
+- 冷启动复测已抓到两个角色都收到名册后的本人心情补发。「2222」加载特效，「111」仍为普通，
+  本人入场恢复尚未稳定通过。原生心情窗口待用户反馈。[双端冷启动对照](user-test.md#1717-本人恢复版冷启动对照)
