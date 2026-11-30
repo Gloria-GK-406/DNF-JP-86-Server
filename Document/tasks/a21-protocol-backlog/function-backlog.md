@@ -92,7 +92,7 @@
 | NPC 好感解锁的外观染色 | [CMD 0x032A](../../../protocol/game/client-to-server/0x032A.md)、[NOTI 0x02E7](../../../protocol/game/server-to-client/NOTI-0x02E7.md#a21-静态复核s2c-noti-0x02e7) | #420 余项。A21 有专用窗口、四部位调色及快照字段，普通好感变色属已交付的称名投影。原生日服入口、染色权限和重登状态待核。 |
 | 远古地下城的古代之门关注与遭遇 | [NOTI 0x02FC](../../../protocol/game/server-to-client/NOTI-0x02FC.md#a21-静态复核s2c-noti-0x02fc) | 普通和魂远古均有地图内容。001B、0023 要同步同一状态。队伍归属、真实出现概率与重置条件待采。 |
 | 达芙妮的装扮重铸 | [CMD 0x0320](../../../protocol/game/client-to-server/0x0320.md#a21-静态复核c2s-cmd-0x0320) | 暗黑城 NPC 的六件和一件转换。独立核两种模式的产出、属性、徽章处理和失败边界。 |
-| 公会代表角色切换与退会交接 | [CMD 0x0329](../../../protocol/game/client-to-server/0x0329.md#a21-静态复核c2s-cmd-0x0329) | 已接入同账号、同公会设置和持久化。原生退会交接先设置代表再发送退会，待 A21 实机验收。 |
+| 公会代表角色切换与退会交接 | [CMD 0x0329](../../../protocol/game/client-to-server/0x0329.md#a21-静态复核c2s-cmd-0x0329) | A21 已验同账号切换、回选读回和退会交接。跨账号及跨公会拒绝已通过自动线路。 |
 | 主菜单按钮显隐偏好的同步与持久化 | [CMD 0x034E](../../../protocol/game/client-to-server/0x034E.md#a21-静态复核c2s-cmd-0x034e) | A21 已有编辑、保存和回读。主线缺对应 164 字节表的同步，保存归属和重登帧序待采。 |
 | 综合匹配准备期逐席名单 | [NOTI 0x0368](../../../protocol/game/server-to-client/NOTI-0x0368.md#a21-静态复核s2c-noti-0x0368)、[NOTI 0x0369](../../../protocol/game/server-to-client/NOTI-0x0369.md) | 随 [#81](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/81) 核独立席位到达、退出、满席倒数。已配对名单和进场已有对应协议。 |
 | 绝望之塔已通过楼层的称号补记 | [NOTI 0x036C](../../../protocol/game/server-to-client/NOTI-0x036C.md#a21-静态复核s2c-noti-0x036c) | 以服务端通关事实核对历史楼层。塔进度与称号簿主流程已有，重登与跨过多个称号层的补记待核。 |
