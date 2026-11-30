@@ -51,5 +51,29 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 候补名单
+
+ClientStatic / Confirmed。客户端证据镜像同 [CMD `0x0283`](../client-to-server/0x0283.md)。
+NOTI handler VA `0x0118B8E0` 用 `0x027C5230` 读 `u8 mode, u8 count`，
+mode 0 先由 `0x00CBDE30` 清容器。mode 0/1 每项调用 `0x00CBE4E0` 直接追加。
+mode 2 按每项 `u16 partyId` 调 `0x00CBDC70` 删除。
+名单窗 `0x14` 取 `RegistWaitingList.xui`，列表路径 `0x00F88CA0 / 0x00F89520`，
+其队伍联表键对应 [NOTI `0x0009`](NOTI-0x0009.md) 里的客户端队伍编号。
+
+mode 0/1 每项如下，整数小端。空选在这里仍走固定的 `u32` 数组格式。
+
+| 相对偏移 | 字段 | 已知关联 |
+|---:|---|---|
+| 0 | `u16 partyId` | 客户端队伍编号 |
+| 2 | `u16 antiMagic` | 对应请求中的抗魔，字段语义 High |
+| 4 | `u8 serverByte` | 语义 Unknown |
+| 5 | `u8 N` | 地下城列表长度 |
+| 6 | `u32 dungeonId[N]` | 与请求的地下城列表对应 |
+| `6+4N` | `u8 difficulty` | 与请求难度对应 |
+| `7+4N` | `u8 sameServerOnly` | 与请求复选值对应 |
+| `8+4N` | `u8 extensionGate` | 非零时客户端还读两个 `u32`，语义 Unknown |
+
+同号 [C2S CMD `0x023C`](../client-to-server/0x023C.md) 属于决斗场人数上报。
+候补列表窗 `0x14` 的已定位入口来自窗口 `0x11`，当前 A21 尚无可确认的玩家打开路径。
+#403 已移出当前实现范围，服务端没有接入该通知。真实通知、候补窗口重绘和原服受众为 Unknown。
+见[实机与裁定](../../../Document/tasks/a21-issue-403/user-test.md)。

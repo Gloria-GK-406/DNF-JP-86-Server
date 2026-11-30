@@ -10,6 +10,12 @@
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
+### 2026-11-30 组队候补（#403，撤出当前范围）
+
+实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
+和 [NOTI `0x023C`](game/server-to-client/NOTI-0x023C.md) 分属候补编辑窗与名单窗，已知入口来自尚未确认玩家可达的窗口 `0x11`。
+候补协议只保留静态证据，正式退役状态仍未知。[实机与裁定](../Document/tasks/a21-issue-403/user-test.md)
+
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
