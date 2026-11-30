@@ -92,6 +92,10 @@
 和 [NOTI `0x023C`](game/server-to-client/NOTI-0x023C.md) 分属候补编辑窗与名单窗，已知入口来自尚未确认玩家可达的窗口 `0x11`。
 候补协议只保留静态证据，正式退役状态仍未知。[实机与裁定](../Document/tasks/a21-issue-403/user-test.md)
 
+### 2026-11-30 公平决斗与数值投影（#82，入口及线序待取证）
+
+**ClientStatic / Confirmed**。A21 保留频道类型 15 `CHANNEL_FAIR_PVP` 与 16 `CHANNEL_FAIR_FREEPVP`。[NOTI `0x0157`](game/server-to-client/NOTI-0x0157.md) 接收后立即返回，[CMD `0x0177`](game/client-to-server/0x0177.md) 用于查询战绩。**Unknown**。现行频道与匹配菜单未找到独立公平入口，公平装备、属性、技能和道具规则仍缺该场景的消费证据。本轮提交取证结果，公平数值投影尚未接入。 [任务契约与复测步骤](../Document/tasks/a21-fair-pvp-82/TaskContract.md)
+
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
