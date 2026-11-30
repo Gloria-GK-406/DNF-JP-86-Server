@@ -685,6 +685,8 @@ CurrentImplementation：[0010](game/client-to-server/0x0010.md#巨龙候选路�
 worldmap98及任务20720–20735为用户授权的本服资源恢复。当前规则与限定验收见
 [功能说明](../Document/tasks/giant-dragon/README.md)、[验证边界](../Document/tasks/giant-dragon/Verification.md)。
 
+**ClientStatic / ContentStatic**。普通巨龙 [通关增益卡 NOTI 0268](game/server-to-client/NOTI-0x0268.md) 已确认六卡配置、结算画面读取的登记前置及适用图。[NOTI 01E8](game/server-to-client/NOTI-0x01E8.md) 的 A21 接收循环每项读取四个 `u32`。巨龙卡分配、每席帧序及下局效果未接入。20735 计时与 3202 第三房演员因果的待证项见 [#167 后续](../Document/tasks/a21-issue-167/TaskContract.md)。
+
 ## 守护者祭坛实现与实机范围
 
 CurrentImplementation / ClientStatic / 70Reference：入口4／10、0392–039A请求与响应、035B/C/D/0360/1/2通知已注册，独立玩法接入执行器、事务、持久化与结果回城。035E没有虚构推送，035F为原生测试路径，不作为常规流程依赖。没有完整WireCaptured；入口／大厅、首关简单／中等出怪与已测召唤已有有限ClientVerified，升级／设置初步正常和复活币显示正常有总体反馈，玩家接受原生死亡倒计时。分支、深层／生存、完整奖励与恢复等未逐项实测条件保留在[验收记录](../Document/tasks/guardian-altar/acceptance.md)。[流程](patterns/flow-guardian-altar.md)、[实现及验证](../Document/tasks/guardian-altar/README.md)。
