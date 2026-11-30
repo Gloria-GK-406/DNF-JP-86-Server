@@ -42,6 +42,8 @@
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
 
+**ClientStatic / ContentStatic**。`0x032A` 操作 `1` 有四部位外观染色的差量请求与成功回执，`NOTI 0x02E7` 另可恢复颜色对。现行资源有窗口、调色表和候选遮罩。`0xB9` 门控、原生消耗、即时及重登线序仍待取证，当前服务端仅接晶体赠礼和无颜色的好感快照。 [染色复核与实机步骤](../Document/tasks/a21-followup-420/verification.md)
+
 ## 2026-11-29 账号内支援兵（#411，候选服已验证单人主流程）
 
 - [CMD 0x01E5](game/client-to-server/0x01E5.md) 主线查询同账号角色的当前普通技能页。参照服原生 A21 实测命中 `1123` 的幻影剑舞。
