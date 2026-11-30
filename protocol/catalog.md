@@ -66,13 +66,13 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 
 [03F0 离婚动作](game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)与 [03F1 协议答复](game/client-to-server/0x03F1.md#421-协议离婚答复clientstatic)已有静态证据，离婚与旁观投影仍待补证。
 
-## 2026-11-28 金币携带与普通拍卖金额升档（#418，待 A21 实机）
+## 2026-11-30 金币携带与普通拍卖金额升档（#418，A21 实机验收通过）
 
 ClientStatic 复核 [CMD 0x03BA](game/client-to-server/0x03BA.md) 的请求目标档及专用应答，
 并确认 [NOTI 0x039B](game/server-to-client/NOTI-0x039B.md) 的实际档位消费。
 CurrentImplementation 按角色原子扣费和升档，普通拍卖的 [上架报价](game/client-to-server/0x00B7.md)
 使用该档。选角以 0x039B 同步持久档，[0x0331](game/server-to-client/NOTI-0x0331.md) 保留零列表。
-已自动验证 SQLite 与 TCP 重登，原生操作与失败提示待采集。[实机验收](../Document/tasks/a21-issue-418/a21-user-test.md)
+ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件入金边界及重登和切角色。原生双向帧正文与原服失败字段仍待独立取证。[实机验收](../Document/tasks/a21-issue-418/a21-user-test.md)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 

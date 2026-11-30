@@ -726,7 +726,7 @@
 | `0x03B5` | `COMPOUND_UNIQUE_ITEM` | 布局部分可得 | `≥ 5` | [0x03B5.md](client-to-server/0x03B5.md) |
 | `0x03B8` | `EMBLEM_COLLECT_ITEM` | 布局已闭合 | `26` | [0x03B8.md](client-to-server/0x03B8.md) |
 | `0x03B9` | `READ_HUNTING_SKILL` | 布局已闭合 | `15` | [0x03B9.md](client-to-server/0x03B9.md) |
-| `0x03BA` | `UPGRADE_CARRY_GOLD` | ClientStatic / CurrentImplementation，待实机 | `15` | [0x03BA.md](client-to-server/0x03BA.md) |
+| `0x03BA` | `UPGRADE_CARRY_GOLD` | ClientStatic / CurrentImplementation / ClientVerified（A21 操作） | `15` | [0x03BA.md](client-to-server/0x03BA.md) |
 | `0x03C1` | `USER_CHOICE_EVENT` | 布局已闭合 | `16` | [0x03C1.md](client-to-server/0x03C1.md) |
 | `0x03C2` | `EVENT_ATTENDANCE_REWARD` | 布局已闭合 | `16` | [0x03C2.md](client-to-server/0x03C2.md) |
 | `0x03C3` | `QQ_PCROOM_BENEFIT_REWARD` | 布局已闭合 | `16` | [0x03C3.md](client-to-server/0x03C3.md) |
@@ -1594,7 +1594,7 @@ NOTI 是单向推送通道，客户端从不发送。其 body 没有 CMD 的两�
 | `0x0393` | `PUZZLE_STATE_INFO` | 布局部分可得 | `≥ 6` | [NOTI-0x0393.md](server-to-client/NOTI-0x0393.md) |
 | `0x0396` | `FIRST_LOGIN_INFO` | 布局部分可得 | `≥ 2` | [NOTI-0x0396.md](server-to-client/NOTI-0x0396.md) |
 | `0x039A` | `USE_GOLD_COUNT_FOR_PVP_SKILL` | 布局已闭合 | `4` | [NOTI-0x039A.md](server-to-client/NOTI-0x039A.md) |
-| `0x039B` | `UPGRADE_CARRY_GOLD` | ClientStatic / CurrentImplementation，待实机 | `1` | [NOTI-0x039B.md](server-to-client/NOTI-0x039B.md) |
+| `0x039B` | `UPGRADE_CARRY_GOLD` | ClientStatic / CurrentImplementation / ClientVerified（A21 操作） | `1` | [NOTI-0x039B.md](server-to-client/NOTI-0x039B.md) |
 | `0x03A2` | `USER_CHOICE_INFO` | 布局部分可得 | `≥ 11` | [NOTI-0x03A2.md](server-to-client/NOTI-0x03A2.md) |
 | `0x03A3` | `EVENT_RETURN_USER_INFO` | 布局部分可得 | `≥ 5` | [NOTI-0x03A3.md](server-to-client/NOTI-0x03A3.md) |
 | `0x03A4` | `EVENT_ATTENDANCE_DATA` | 布局部分可得 | `≥ 6` | [NOTI-0x03A4.md](server-to-client/NOTI-0x03A4.md) |

@@ -1,7 +1,7 @@
 direction	family	type	status	rule
-C2S	CMD	0x03BA	ClientStatic / CurrentImplementation，待实机	`15`
+C2S	CMD	0x03BA	ClientStatic / CurrentImplementation / ClientVerified（A21 操作）	`15`
 S2C	NOTI	0x0331	ClientStatic；零条目 WireCaptured	`1 + n×4`
-S2C	NOTI	0x039B	ClientStatic / CurrentImplementation，待实机	`1`
+S2C	NOTI	0x039B	ClientStatic / CurrentImplementation / ClientVerified（A21 操作）	`1`
 C2S	CMD	0x0002	ClientVerified（A21 双客户端组队路径）	`≥ 15`；当前真实样本 `31`
 C2S	CMD	0x0008	**手写记录；ClientVerified（mode 2/3）**	`3`
 C2S	CMD	0x000A	ClientVerified（A21 type 0）	`7` 或 `9`
