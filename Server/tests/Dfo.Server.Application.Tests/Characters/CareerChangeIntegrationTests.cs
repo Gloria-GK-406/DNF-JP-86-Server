@@ -132,6 +132,32 @@ public sealed class CareerChangeIntegrationTests
         Assert.Equal((1, 1), (Growth(fixture), fixture.Count(2660702)));
     }
 
+    [SkippableTheory]
+    [InlineData(0, true)]
+    [InlineData(4, false)]
+    public async Task Knight_with_a_saved_shield_must_clear_the_slot_before_changing_career(int slot, bool book)
+    {
+        using var fixture = Fixture(30, 1);
+        fixture.Sql("UPDATE characters SET job=12 WHERE character_id=1;");
+        fixture.Sql($"INSERT INTO character_knight_shield_deck(character_id,slot_index,shield_item_id) VALUES(1,{slot},113370008);");
+        if (book) await fixture.Seed(65, 2660702, 1);
+
+        await (book ? SendBook(fixture, 2) : SendPaid(fixture, 2));
+
+        Assert.Equal(CareerChangeStatus.EquipmentConflict,
+            Assert.Single(fixture.Sender.Messages.OfType<CareerChangeReply>()).Result.Status);
+        Assert.Equal((1, 0, 350000), (Growth(fixture), Count(fixture), fixture.Gold));
+        Assert.Equal(book ? 1 : 0, fixture.Count(2660702));
+        Assert.Equal(113370008, fixture.Scalar("SELECT shield_item_id FROM character_knight_shield_deck WHERE character_id=1"));
+
+        fixture.Sql("DELETE FROM character_knight_shield_deck WHERE character_id=1;");
+        await (book ? SendBook(fixture, 2) : SendPaid(fixture, 2));
+
+        Assert.Equal(CareerChangeStatus.Changed, fixture.Sender.Messages.OfType<CareerChangeReply>().Last().Result.Status);
+        Assert.Equal((2, book ? 0 : 1, 350000), (Growth(fixture), Count(fixture), fixture.Gold));
+        Assert.Equal(0, fixture.Count(2660702));
+    }
+
     [SkippableFact]
     public async Task Duplicate_confirmation_is_serialized_and_gold_price_survives_a_fresh_read()
     {

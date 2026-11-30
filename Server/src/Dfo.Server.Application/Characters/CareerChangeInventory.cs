@@ -6,15 +6,15 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Characters;
 
-internal sealed class CareerChangeInventory(IBusinessInventorySlotDomainService slots, ICharacterContainerDomainService containers,
+internal sealed class CareerChangeInventory(IBusinessInventorySlotDomainService slots, IKnightShieldDeckDomainService shieldDecks,
     IMaterialConsumptionDomainService consumption, CareerChangeRuleService rules)
 {
     private static readonly BusinessSlot SecondaryWeaponSlot = new(BusinessInventorySpace.WornEquipment, 12);
 
     public async ValueTask<bool> HasCareerEquipmentAsync(CharacterId character, CharacterCareer career, CancellationToken ct)
     {
-        var hasKnightShield = containers.FindContainer(character, InventoryContainerType.KnightShieldEquipped) is { } shields
-            && (await shields.GetAllAsync(ct).ConfigureAwait(false)).Count > 0;
+        var hasKnightShield = career.Job == KnightShieldDeck.Job
+            && await shieldDecks.HasEquippedShieldAsync(character, ct).ConfigureAwait(false);
         var bound = slots.Find(character, SecondaryWeaponSlot);
         var secondary = bound is null ? null : await bound.Container.GetAsync(bound.Slot.Index, ct).ConfigureAwait(false);
         return await rules.HasEquipmentConflictAsync(career, hasKnightShield, secondary?.ItemId, SecondaryWeaponSlot, ct)

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Characters;
@@ -17,6 +18,8 @@ public abstract record KnightShieldSlotEdit
 
 public interface IKnightShieldDeckDomainService
 {
+    ValueTask<bool> HasEquippedShieldAsync(CharacterId characterId, CancellationToken cancellationToken);
+
     ValueTask<KnightShieldEditResult> SaveAsync(SelectedSessionIdentity actor, ImmutableArray<int> slots,
         CancellationToken cancellationToken);
 

@@ -38,6 +38,9 @@ decision: manual_required
   覆盖全量提交、三种移动、连续提交、重复序号拒绝、非法目标、非法值、重复盾、等级、任务、
   转职、其他职业、清空、重登和换角投影。
 - 同一测试用临时触发器拒绝第二个盾牌槽的插入。确认原槽仍全量保留，客户端未收到成功应答。
+- [改选转职集成测试](../../../Server/tests/Dfo.Server.Application.Tests/Characters/CareerChangeIntegrationTests.cs)
+  覆盖主盾挡住转职变更书、备用盾挡住金币改选，以及清空后改选成功。拒绝时职业、金币、改选次数、
+  书券和盾牌均保持原值。步骤 6 的 A21 实机复测待完成。
 
 ```powershell
 $env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
@@ -59,6 +62,9 @@ dotnet test Server/86JP.Server.slnx --filter 'Category=Unit|FullyQualifiedName~K
    若隔离库已有 `12735` 完成记录，可用 `113370007` 核对任务盾资格。
 4. 返回选人并选另一职业，再回到精灵骑士，检查离开时的空投影及精灵骑士的原配置。
 5. 正常退出客户端后重新登录。核对恢复的槽位与 SQLite 存储一致，保留双向帧、操作标记和必要的窗口截图。
+6. **改选转职的装备限制。** 在城镇使用具备改选条件的精灵骑士，脱下副武器，把一个已解锁的盾放入盾牌栏。
+   确认转职变更书和金币改选入口均拒绝改选，职业、书券、金币和改选次数保持。清空五槽后，
+   重试任一入口，确认在满足其余条件时可以改选。用独立测试角色操作，成功改选会重置技能。
 
 先归档步骤 1–2 的原生入站、应答和通知，再判断是否需要外观投影或其他入口。同步日志须保留
 selector，以区分 CMD 与 NOTI。样本归档要求见 [协议证据规则](../../../protocol/evidence.md)。

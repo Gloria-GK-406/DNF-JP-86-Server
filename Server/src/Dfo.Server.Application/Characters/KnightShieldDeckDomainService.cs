@@ -42,6 +42,9 @@ internal sealed class KnightShieldDeckDomainService(ICharacterTable characters,
     ICharacterShieldDeckTable decks, ICharacterQuestLogDomainService quests, KnightShieldRuleService rules)
     : IKnightShieldDeckDomainService
 {
+    public async ValueTask<bool> HasEquippedShieldAsync(CharacterId characterId, CancellationToken cancellationToken) =>
+        (await decks.ReadAsync(characterId, cancellationToken).ConfigureAwait(false)).Count != 0;
+
     public ValueTask<KnightShieldEditResult> SaveAsync(SelectedSessionIdentity actor,
         ImmutableArray<int> slots, CancellationToken cancellationToken) =>
         ChangeAsync(actor, _ => slots, cancellationToken);
