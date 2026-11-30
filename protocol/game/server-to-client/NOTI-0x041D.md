@@ -49,14 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核
 
-## 待实机补全
+**ClientStatic / Confirmed**。内存镜像 `C85A7AE834F6FC32F5AF69026690908D6A0D15C80F9DEAAEB91AE8D3AA3C9BBB` 的 RVA `0x00D62700–0x00D6274B` 仅在 `0x00D62711` 将 4 字节复制到 `[ebp-4]`。后续路径不使用该槽，`0x00D62728–0x00D62743` 固定取 DSTR `0x1166F` 并提交显示。该 handler 没有列表条目读取、赛季字段写入或评级刷新。
 
-- [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）
-- [ ] 用真实样本校验 `BodyLength` 规则是否闭合
+**ClientStatic / Confirmed**。dev `dstr.dat` 的 `FILE/102` 该条为「已领取奖励」，`FILE/104` 同号保留中文占位乱码，`FILE/106` 为韩文领取完成提示。dev 资源 SHA-256 `DA151F228267746221F13F598A388479266A8ABF21A0AB542E62753EB5DF43D7`。这条文案只支持领奖提示用途。近期触发、4 字节原始值和与 `0x02A4` 的关联仍是 **Unknown**。
 
-## 逆向工作日志
-
-<!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
+**CurrentImplementation**。主线 `d51f0f5b3` 未注册该消息。普查名 `UPDATE_PVP_SEASON2` 来自参照枚举。 [待采步骤](../../../Document/tasks/a21-followup-83/TaskContract.md)

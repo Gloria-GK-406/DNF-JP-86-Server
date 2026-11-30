@@ -125,6 +125,10 @@
 本服实现按角色记录普通副本共同通关、查询近期队友和投影频道状态。用户确认双人通关后名单符合预期，隔离库保存双向历史。原服历史规则与 S2C 帧序待取证。
 [任务契约与验收步骤](../Document/tasks/a21-followup-60/TaskContract.md)
 
+### 决斗赛季奖励和定级完成（#83，待原生线证）
+
+**ClientStatic**。上季资格走 [NOTI `0x0260`](game/server-to-client/NOTI-0x0260.md)，NPC 按钮发 [CMD `0x02A4`](game/client-to-server/0x02A4.md)，同号应答置已领状态或提示失败。[NOTI `0x0261`](game/server-to-client/NOTI-0x0261.md) 打开定级完成或结果奖励窗口。[NOTI `0x041D`](game/server-to-client/NOTI-0x041D.md) 消费定长 4 字节并显示固定领取提示。**CurrentImplementation / ClientVerified（基础转正）**。主线按赛季配置读写 RP/GP，普通第 20 场转正已有实机记录。日服季末 NPC 投放、资格快照和领取范围，以及定级窗口线序和奖励到账仍待取证。 [任务与采样步骤](../Document/tasks/a21-followup-83/TaskContract.md)
+
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
