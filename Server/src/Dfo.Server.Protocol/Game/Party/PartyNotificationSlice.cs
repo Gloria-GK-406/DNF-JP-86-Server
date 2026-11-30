@@ -168,7 +168,7 @@ internal sealed class PartyRealtimeEncoder : GameNotiMessageEncoder<PartyRealtim
             var offset = 1 + (index * 5);
             BinaryPrimitives.WriteUInt16LittleEndian(
                 body.AsSpan(offset), members[index].WireUserId);
-            body[offset + 2] = members[index].HpPercent;
+            body[offset + 2] = members[index].WeaknessPercent;
             body[offset + 3] = 0;
             body[offset + 4] = members[index].Slot;
         }
@@ -219,7 +219,7 @@ internal sealed class PartyEndpointsEncoder : GameNotiMessageEncoder<PartyEndpoi
             body[offset + 16] = endpoint.NatType;
             BinaryPrimitives.WriteUInt32LittleEndian(
                 body.AsSpan(offset + 17), endpoint.Mtu);
-            body[offset + 21] = 0;
+            body[offset + 21] = member.WeaknessPercent;
         }
 
         return body;

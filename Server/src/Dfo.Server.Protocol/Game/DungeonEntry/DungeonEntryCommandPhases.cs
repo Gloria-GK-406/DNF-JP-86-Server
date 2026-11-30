@@ -186,7 +186,12 @@ internal sealed partial class GameSelectDungeonCommandHandler
             }
 
             // Keep the projection in party slot order ahead of the map load.
-            var supportRelations = layout.Mode.Kind is DungeonRunKind.Ordinary && message.PracticeMode == 0
+            var ordinaryNonPractice = layout.Mode.Kind is DungeonRunKind.Ordinary && message.PracticeMode == 0;
+            var entryWeakness = ordinaryNonPractice && orderedAttachments.Length > 1
+                ? orderedAttachments.ToDictionary(
+                    member => member.Session.CharacterId, member => weakness.For(member.Session.CharacterId).Value)
+                : null;
+            var supportRelations = ordinaryNonPractice
                 ? orderedAttachments.SelectMany(member =>
                     (refreshed[member.Session.CharacterId].Account?.Relations.CharacterRelations ?? [])
                     .Where(relation => relation.OwnerCharacterId == member.Session.CharacterId
@@ -210,15 +215,15 @@ internal sealed partial class GameSelectDungeonCommandHandler
                         .SingleOrDefault(value => value.ContainerType ==
                             Dfo.Server.Data.Inventory.InventoryContainerType.Equipment)
                         ?.Items ?? [];
+                    var isPeer = source.Session.CharacterId != receiver.Session.CharacterId;
                     frames.Add(new ExtendedUserStateMessage(
                         sourceState.Character,
                         sourceState.CharacterEntry.Public,
                         sourceState.CharacterEntry.Skills,
                         equipment,
                         sourceState.World.PreparedAt,
-                        source.Session.CharacterId == receiver.Session.CharacterId
-                            ? null
-                            : source.Session.WireUserId));
+                        isPeer ? source.Session.WireUserId : null,
+                        isPeer && entryWeakness is not null ? entryWeakness[source.Session.CharacterId] : (byte)100));
                 }
 
                 frames.AddRange(await HousingCurrentProjection.ReadAsync(housing, receiver.Session, cancellationToken).ConfigureAwait(false));

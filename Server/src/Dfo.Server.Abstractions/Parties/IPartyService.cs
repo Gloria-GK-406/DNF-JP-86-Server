@@ -97,5 +97,5 @@ public interface IPartyMemberStatusDomainService
         PartyCharacterSnapshot character,
         CancellationToken cancellationToken);
 
-    byte CurrentHpPercentOf(CharacterId characterId);
+    byte CurrentWeaknessOf(CharacterId characterId);
 }

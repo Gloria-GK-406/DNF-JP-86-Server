@@ -469,7 +469,7 @@ public sealed class PartySelectDungeonHandlerTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var world = World();
+            var world = World(memberWeaknessPercent: 19);
             world.Intents.Record(Leader, DungeonEntryIntent.Directed(DungeonId));
 
             await world.Handler.HandleAsync(Dispatch(Leader), Request(), CancellationToken.None);
@@ -537,6 +537,12 @@ public sealed class PartySelectDungeonHandlerTests
                     .Select(value => value.RoutingWireUserId));
             var leaderUserInfos = world.Sender.Messages(Leader.ConnectionId)
                 .OfType<ExtendedUserStateMessage>().Select(value => value.EncodeBody()).ToArray();
+            var memberUserInfos = world.Sender.Messages(Member.ConnectionId)
+                .OfType<ExtendedUserStateMessage>().Select(value => value.EncodeBody()).ToArray();
+            Assert.Equal(100u, BinaryPrimitives.ReadUInt32LittleEndian(leaderUserInfos[0].AsSpan(110)));
+            Assert.Equal(19u, BinaryPrimitives.ReadUInt32LittleEndian(leaderUserInfos[1].AsSpan(110)));
+            Assert.Equal(100u, BinaryPrimitives.ReadUInt32LittleEndian(memberUserInfos[0].AsSpan(110)));
+            Assert.Equal(100u, BinaryPrimitives.ReadUInt32LittleEndian(memberUserInfos[1].AsSpan(110)));
             Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(leaderUserInfos[0].AsSpan(3)));
             Assert.Equal(
                 checked((ushort)Leader.CharacterId.Value),
@@ -882,7 +888,8 @@ public sealed class PartySelectDungeonHandlerTests
         NetworkConnectionId? failRequiredConnection = null,
         Dfo.Server.Protocol.Tests.Outbox.XoDelivery? outbound = null,
         DungeonEntryAttempt? entryRefusal = null,
-        PartySnapshot? roster = null)
+        PartySnapshot? roster = null,
+        byte memberWeaknessPercent = 100)
     {
         var members = departureObserver is null ? new[] { Leader, Member } : [Leader, Member, departureObserver];
         var sessions = new Sessions(members);
@@ -936,6 +943,13 @@ public sealed class PartySelectDungeonHandlerTests
                 ConnectionGeneration = Member.ConnectionGeneration + 1,
             });
         });
+        var weakness = TestRequired.Absent<IWeaknessDomainService>((method, args) =>
+        {
+            if (method.Name != nameof(IWeaknessDomainService.For)) return null;
+            var value = Equals(args?[0], Member.CharacterId) ? memberWeaknessPercent : (byte)100;
+            return TestRequired.Absent<IWeakness>((memberMethod, _) =>
+                memberMethod.Name == "get_Value" ? value : null);
+        });
         var handler = SelectDungeonDriver.Create(
             CurrentCharacterStub.Domain(),
             state,
@@ -956,7 +970,8 @@ public sealed class PartySelectDungeonHandlerTests
                 CurrentCharacterStub.Domain(), state, sessions, new RuntimeCurrentView(runtime), runs, registry,
                 intents, entryVisits, fatigue, game, closing, townProjection,
                 NullLogger<EntryProjectionOptions>.Instance, ordering: outbound.Ordering,
-                onlineUsers: ProtocolAlgorithmFixture.QueryFor(sessions, outbound.Context)));
+                onlineUsers: ProtocolAlgorithmFixture.QueryFor(sessions, outbound.Context)),
+            weakness: weakness);
         return new TestWorld(
             handler, visits, intents, registry, runs, fatigue, sender, closer, areas);
     }

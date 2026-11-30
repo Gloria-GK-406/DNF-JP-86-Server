@@ -59,11 +59,12 @@ internal sealed record ExtendedUserStateMessage(
     CharacterSkillsEntryState Skills,
     IReadOnlyList<InventoryItemState> Equipment,
     DateTimeOffset PreparedAt,
-    ushort? RoutingWireUserId = null) : GameStateSynchronizationMessage, IGameNotiMessage
+    ushort? RoutingWireUserId = null,
+    byte InitialWeaknessPercent = 100) : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => 0x0002;
     internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeExtendedUserState(
-        Character, Public, Skills, Equipment, PreparedAt, RoutingWireUserId);
+        Character, Public, Skills, Equipment, PreparedAt, RoutingWireUserId, InitialWeaknessPercent);
 
     internal static ExtendedUserStateMessage FromCurrent(SelectCharacterResult current, DateTimeOffset at) =>
         new(current.Character, current.CharacterEntry.Public, current.CharacterEntry.Skills,

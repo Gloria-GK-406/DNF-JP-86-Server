@@ -62,15 +62,15 @@ public sealed class PartyNotificationTests
     public void Invite_and_acceptance_bodies_match_the_party_shapes()
     {
         Assert.Equal(
-            Hex("01000040000000BC0000000000"),
-            PartyInviteRequestEncoder.EncodeBody(new PartyInviteRequestMessage(1, Profile())));
+            Hex("01000040000000BC0013000000"),
+            PartyInviteRequestEncoder.EncodeBody(new PartyInviteRequestMessage(1, Profile() with { Stamina = 19 })));
         Assert.Equal(
             Hex("02000001000000"),
             PartyInviteAcceptedEncoder.EncodeBody(new PartyInviteAcceptedMessage(2, 1)));
     }
 
     [Fact]
-    public void Realtime_body_preserves_member_order_health_and_slots()
+    public void Realtime_body_preserves_member_order_weakness_and_slots()
     {
         Assert.Equal(
             Hex("02010049000002002D0001"),
@@ -86,8 +86,8 @@ public sealed class PartyNotificationTests
         Assert.Equal(
             Hex(
                 "02"
-                + "0100AC11D001AC11D00179000100000005C005000000"
-                + "02007F0000017F00000127100200000000DC05000000"),
+                + "0100AC11D001AC11D00179000100000005C005000049"
+                + "02007F0000017F00000127100200000000DC0500002D"),
             body);
     }
 
@@ -1279,7 +1279,7 @@ public sealed class PartyNotificationTests
             CancellationToken cancellationToken) =>
             ValueTask.FromResult(Profile());
 
-        public byte CurrentHpPercentOf(CharacterId characterId) => 73;
+        public byte CurrentWeaknessOf(CharacterId characterId) => 73;
     }
 
     private sealed class NoPartyEndpoints : IPartyMemberSessionEndpointSource

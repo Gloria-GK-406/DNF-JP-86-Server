@@ -5,7 +5,7 @@ using Dfo.Server.Data.Parties;
 namespace Dfo.Server.Application.Tests.Support;
 
 internal sealed class StubPartyMemberStatusDomainService(
-    byte hpPercent = 100,
+    byte weaknessPercent = 100,
     PartyInviteDisplayState? invitation = null) : IPartyMemberStatusDomainService
 {
     public ValueTask<PartyInviteDisplayState> InvitationOfAsync(
@@ -13,5 +13,5 @@ internal sealed class StubPartyMemberStatusDomainService(
         CancellationToken cancellationToken) =>
         ValueTask.FromResult(invitation ?? new PartyInviteDisplayState(0, 0, 0, 0));
 
-    public byte CurrentHpPercentOf(CharacterId characterId) => hpPercent;
+    public byte CurrentWeaknessOf(CharacterId characterId) => weaknessPercent;
 }
