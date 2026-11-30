@@ -132,7 +132,7 @@ internal sealed class DungeonStructureRuleService(IDungeonDefinitionSource dunge
             purpose, definition.ConsumesFatigue) { NamedMonsterCodes = definition.NamedMonsterCodes, NoGiveupPenalty = definition.NoGiveupPenalty,
                 EntryOnlyFatigue = definition.EntryOnlyFatigue, ChampionRates = definition.ChampionRates,
                 ClearConditions = maze.ClearConditions, IgnoresDefaultClear = definition.IgnoresDefaultClear,
-                BossRoomEntrance = definition.BossRoomEntrance };
+                BossRoomEntrance = definition.BossRoomEntrance, RandomObjects = maze.InitialObjectSpawns };
     }
 
     public async ValueTask<DungeonLayout> PrepareLayoutAsync(DungeonLayout layout, CancellationToken cancellationToken)

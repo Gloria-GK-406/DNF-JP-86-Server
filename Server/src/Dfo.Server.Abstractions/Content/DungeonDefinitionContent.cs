@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Abstractions.Content;
 
@@ -111,6 +112,8 @@ public sealed record MazeDefinition(
     /// <c>IsClearDungeon</c> @ 0x0822D08C).
     /// </summary>
     public IReadOnlyList<DungeonClearCondition> ClearConditions { get; init; } = [];
+
+    public ImmutableArray<DungeonObjectSpawn> InitialObjectSpawns { get; init; } = [];
 }
 
 [Flags]
