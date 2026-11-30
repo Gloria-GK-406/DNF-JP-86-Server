@@ -16,6 +16,7 @@ public abstract record KnightShieldSlotEdit
     public sealed record Swap(int Source, int Destination) : KnightShieldSlotEdit;
 }
 
+/// <remarks>Edits require the current in-world actor as an exact participant of the caller's write unit.</remarks>
 public interface IKnightShieldDeckDomainService
 {
     ValueTask<bool> HasEquippedShieldAsync(CharacterId characterId, CancellationToken cancellationToken);

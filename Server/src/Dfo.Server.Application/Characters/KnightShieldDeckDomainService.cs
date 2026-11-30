@@ -57,9 +57,8 @@ internal sealed class KnightShieldDeckDomainService(ICharacterTable characters,
         Func<ImmutableArray<int>, ImmutableArray<int>> change, CancellationToken ct)
     {
         GameplayWriteAssertion.Writing(nameof(KnightShieldDeckDomainService));
-        if (await characters.FindOwnerAsync(actor.CharacterId, ct).ConfigureAwait(false) != actor.AccountId
-            || await characters.FindStandingAsync(actor.CharacterId, ct).ConfigureAwait(false)
-                is not { Job: KnightShieldDeck.Job } standing)
+        if (await characters.FindStandingAsync(actor.CharacterId, ct).ConfigureAwait(false)
+            is not { Job: KnightShieldDeck.Job } standing)
             return KnightShieldEditResult.Unavailable;
 
         var current = new int[KnightShieldDeck.SlotCount];
