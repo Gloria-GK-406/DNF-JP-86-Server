@@ -26,13 +26,19 @@ public sealed class AuthenticationConsumptionTests
         Assert.NotNull(await fixture.Consume(login.MId!, login.Ticket!));
     }
 
-    [Fact]
-    public async Task ExpiryIsExclusiveAndUncommittedConsumptionCanBeRetried()
+    [Theory]
+    [InlineData(null, 1800)]
+    [InlineData("75", 75)]
+    public async Task InitialExpiryIsExclusiveAndUsesTheConfiguredLifetime(string? configuredLifetime, int expectedLifetime)
     {
-        using var fixture = new AuthenticationFixture();
+        using var fixture = new AuthenticationFixture(settings: configuredLifetime is null
+            ? null
+            : new() { ["LoginSession:InitialLifetimeSeconds"] = configuredLifetime });
         await fixture.RegisterAsync("player", "test password");
+        var expectedExpiry = fixture.Clock.Now.AddSeconds(expectedLifetime);
         var login = await fixture.LoginAsync("player", "test password");
         Assert.NotNull(login.Ticket);
+        Assert.Equal(expectedExpiry, login.ExpiresAtUtc);
         var service = fixture.Services.GetService(typeof(Dfo.Server.Abstractions.Authentication.IAuthenticationDomainService)) as Dfo.Server.Abstractions.Authentication.IAuthenticationDomainService;
         Assert.NotNull(service);
         await TestGameplay.RunAsync(fixture.Services, async () =>
@@ -40,10 +46,12 @@ public sealed class AuthenticationConsumptionTests
             await using (fixture.Scope.Begin())
                 Assert.NotNull(await service.BindSessionAsync(new Dfo.Server.Data.Networking.NetworkConnectionId("test-binding"), login.MId!, login.Ticket, default));
         });
-        fixture.Clock.Now = login.ExpiresAtUtc!.Value.AddTicks(-1);
+        fixture.Clock.Now = expectedExpiry.AddTicks(-1);
         Assert.NotNull(await fixture.Consume(login.MId!, login.Ticket));
+        var replacementExpiry = fixture.Clock.Now.AddSeconds(expectedLifetime);
         var expiring = await fixture.LoginAsync("player", "test password");
-        fixture.Clock.Now = expiring.ExpiresAtUtc!.Value;
+        Assert.Equal(replacementExpiry, expiring.ExpiresAtUtc);
+        fixture.Clock.Now = replacementExpiry;
         Assert.Null(await fixture.Consume(expiring.MId!, expiring.Ticket!));
         fixture.Clock.Now = fixture.Clock.Now.AddSeconds(1);
         Assert.Null(await fixture.Consume(expiring.MId!, expiring.Ticket!));
