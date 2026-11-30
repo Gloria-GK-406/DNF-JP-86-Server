@@ -62,7 +62,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             throw new InvalidOperationException("Stackable action requires its originally selected actor.");
 
         Branch branch;
-        int? sourceItemId;
+        int? sourceItemId = null;
         try
         {
             var slot = OpeningWireSlots.FromMain(message.SourceSlot);
@@ -82,12 +82,18 @@ public sealed class GameQuestClearCouponCommandHandler(
         }
         catch (Exception failure) when (CanRefuse(failure))
         {
-            logger.LogWarning(failure, "Heras entry coupon refused character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
+            logger.LogWarning(failure, "Could not resolve stackable action character={CharacterId} slot={Slot} item={ItemId} action={Action}",
+                session.CharacterId, message.SourceSlot, sourceItemId, message.Action);
             await RefuseAsync(connection, message, false, ct).ConfigureAwait(false); return false;
         }
         if (branch != Branch.LostLand && (message.Reserved2 != 0 || message.Reserved3 != 0)
             || branch == Branch.Coupon && !message.IsSupported)
-        { await RefuseAsync(connection, message, true, ct).ConfigureAwait(false); return false; }
+        {
+            logger.LogInformation("Unsupported stackable action character={CharacterId} slot={Slot} item={ItemId} action={Action}",
+                session.CharacterId, message.SourceSlot, sourceItemId, message.Action);
+            await RefuseAsync(connection, message, true, ct).ConfigureAwait(false);
+            return false;
+        }
 
         var outcome = await units.WriteResultAsync(context,
             new("QuestClearCoupon." + branch, [selected.Recipient], CommandWorkUnitKind.MainSettlement),
@@ -151,34 +157,12 @@ public sealed class GameQuestClearCouponCommandHandler(
         };
         if (action.Failure is { } actionFailure)
         {
-            if (branch == Branch.LostLand)
-            {
-                if (actionFailure is OpeningRejectedException)
-                    logger.LogInformation("LostLand consumable refused character={CharacterId} slot={Slot} action={Action}: {Reason}",
-                        session.CharacterId, message.SourceSlot, message.Action, actionFailure.Message);
-                else logger.LogError(actionFailure, "LostLand consumable failed character={CharacterId} slot={Slot} action={Action}",
-                    session.CharacterId, message.SourceSlot, message.Action);
-            }
-            else if (branch == Branch.Entry)
-                logger.LogWarning(actionFailure, "Heras entry coupon refused character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
-            else if (branch == Branch.Fatigue)
-            {
-                if (actionFailure is OpeningRejectedException rejected)
-                    logger.LogInformation("Fatigue potion refused character={CharacterId} slot={Slot}: {Reason}", session.CharacterId, message.SourceSlot, rejected.Message);
-                else logger.LogError(actionFailure, "Fatigue potion failed character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
-            }
-            else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension)
-            {
-                if (actionFailure is OpeningRejectedException refusal)
-                    logger.LogInformation("Stackable action refused character={CharacterId} slot={Slot} item={ItemId} action={Action}: {Reason}",
-                        session.CharacterId, message.SourceSlot, sourceItemId, message.Action, refusal.Message);
-                else
-                    logger.LogError(actionFailure, "Stackable action failed character={CharacterId} slot={Slot} item={ItemId} action={Action}",
-                        session.CharacterId, message.SourceSlot, sourceItemId, message.Action);
-            }
-            else if (actionFailure is OpeningRejectedException rejected)
-                logger.LogInformation("Quest clear coupon rejected character={CharacterId} slot={Slot}: {Reason}", session.CharacterId, message.SourceSlot, rejected.Reason);
-            else logger.LogError(actionFailure, "Quest clear coupon failed character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
+            if (actionFailure is OpeningRejectedException refusal)
+                logger.LogInformation("Stackable action refused character={CharacterId} slot={Slot} item={ItemId} action={Action} branch={Branch} reason={Reason}: {Detail}",
+                    session.CharacterId, message.SourceSlot, sourceItemId, message.Action, branch, refusal.Reason, refusal.Message);
+            else
+                logger.LogError(actionFailure, "Stackable action failed character={CharacterId} slot={Slot} item={ItemId} action={Action} branch={Branch}",
+                    session.CharacterId, message.SourceSlot, sourceItemId, message.Action, branch);
             await RefuseAsync(connection, message, branch == Branch.Coupon, ct).ConfigureAwait(false);
             if (branch == Branch.Fatigue && actionFailure is OpeningRejectedException)
                 await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);

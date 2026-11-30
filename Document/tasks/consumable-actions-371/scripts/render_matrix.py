@@ -105,7 +105,7 @@ for index, item in enumerate(scope["Representatives"], 1):
 (TASK/"evidence/action-decisions.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2)+"\n", encoding="utf-8", newline="\n")
 
 lines = ["# #371 逐动作实现判断", "", "范围来自 issue 快照与现行 dev PVF，79 行、819 个模板；每行对应一个验收身份。数量是模板数，不是可直接使用的功能数。", "",
-    "本表是实现建议和预期，不是实机结果。所有行均为**未执行验收**，没有任何一行已被判定为 A21 不支持。", "",
+    "本表保留初查时的 79 项实施门槛。已验收模板、主线归属和新增取证见 [后续复核](follow-up.md)。", "",
     "B1：优先复用现有领域，但仍须补齐本行取证；B2：扩展领域能力；B3：依赖完整玩法基础；R：先纠正协议路径或语义，再决定归属。", "",
     "公共验收：按真实协议操作、检查明确反馈、只发生预期效果、消费型动作成功扣除道具及已确认属于该操作的材料。失败保持资产，只读UI动作不扣物品。详见 [验收计划](acceptance-plan.md)。", ""]
 for group in scope["Groups"]:

@@ -7,6 +7,7 @@ using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Tests.Inventory;
 
@@ -23,6 +24,27 @@ public sealed class StackableActionOpeningTests
     private static readonly byte[] AbyssTicketRequest = Convert.FromHexString("080000000000007E0000000000000000000000");
     private static readonly byte[] SideTicketRequest = Convert.FromHexString("030000000000004D0000000000000000000000");
     private static readonly int[] SideQuestStatRewards = [3043,12683,12689,12690,12694,13502,13504,13507,13510,13513];
+
+    [PvfTheory]
+    [InlineData(10005434, (byte)126)]
+    [InlineData(10158126, byte.MaxValue)]
+    public async Task Refusal_records_the_held_item_and_requested_action_without_spending(int itemId, byte action)
+    {
+        var log = new ActionLog();
+        using var shop = new CeraShopFixture(useArchive: true, questProtocol: true,
+            configure: services => services.AddSingleton<ILogger<GameQuestClearCouponCommandHandler>>(log));
+        await shop.Host.Seed(8, itemId, 2);
+        var body = AbyssTicketRequest.ToArray();
+        body[7] = action;
+
+        await Send(shop.Host, 1, body);
+
+        var refusal = Assert.Single(shop.Host.Sender.Messages.OfType<QuestClearCouponResponse>());
+        Assert.Equal(new byte[] { 0, 2, 8, 0, 0, 0 }, QuestClearCouponPayloadCodec.Encode(refusal));
+        Assert.Equal(2, shop.Host.Count(itemId));
+        Assert.Contains(log.Entries, fields => fields.Any(field => field.Key == "ItemId" && Equals(field.Value, itemId))
+            && fields.Any(field => field.Key == "Action" && Equals(field.Value, (uint)action)));
+    }
 
     [PvfFact]
     public async Task Captured_side_ticket_catches_up_side_quests_and_projects_permanent_attributes()
@@ -252,5 +274,19 @@ public sealed class StackableActionOpeningTests
         Assert.Equal(succeeded, response.Succeeded);
         Assert.Equal(slot, response.SourceSlot);
         Assert.Equal(action, response.Action);
+    }
+
+    private sealed class ActionLog : ILogger<GameQuestClearCouponCommandHandler>
+    {
+        public List<IReadOnlyList<KeyValuePair<string, object?>>> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (state is IReadOnlyList<KeyValuePair<string, object?>> fields) Entries.Add(fields);
+        }
     }
 }
