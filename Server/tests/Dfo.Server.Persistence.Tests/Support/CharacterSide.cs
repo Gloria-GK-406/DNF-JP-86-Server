@@ -274,6 +274,13 @@ internal sealed class CharacterSide
             NewCharacterSpec spec, CancellationToken cancellationToken) =>
             Settled(() => inner.CreateAsync(spec, cancellationToken), cancellationToken);
 
+        public async ValueTask SwapSlotsAsync(AccountId account, ushort source, ushort destination, CancellationToken ct) =>
+            _ = await Settled(async () =>
+            {
+                await inner.SwapSlotsAsync(account, source, destination, ct);
+                return true;
+            }, ct);
+
         public ValueTask<bool> SoftDeleteAsync(
             CharacterId characterId, CancellationToken cancellationToken) =>
             Settled(() => inner.SoftDeleteAsync(characterId, cancellationToken), cancellationToken);

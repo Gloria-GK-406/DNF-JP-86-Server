@@ -30,6 +30,15 @@
 | `0x00` NOTI | `0x0088` | `StreetAssaultTownHealth` | [旁观血条候选](game/server-to-client/NOTI-0x0088.md#旁观血条候选) |
 | `0x00` NOTI | `0x0089` | `StreetAssaultClosed` | [关房](game/server-to-client/NOTI-0x0089.md) |
 
+## 2026-11-30 选角拖拽换位（#27，待 A21 实机）
+
+[CMD 0x0127](game/client-to-server/0x0127.md) 支持普通选角名单内两角色交换持久槽位。按 A21 本地名单位置解析源与目标，提交后回同号 CMD，重登经既有名单重新排序。已明确区分旧 Link、空格落点和替代布局的证据边界。[验证与验收步骤](../Document/tasks/a21-character-slot-27/user-test.md)
+
+| Command | Type | 当前代码入口 | 验证 | 文档 |
+|---:|---:|---|---|---|
+| `0x01` | `0x0127` | `ChangeCharacterSlotDecoder` / `GameChangeCharacterSlotCommandHandler` | 隔离 TCP，待实机 | [0x0127](game/client-to-server/0x0127.md) |
+| `0x01` CMD | `0x0127` | `ChangeCharacterSlotResponse` | 隔离 TCP，待实机 | [0x0127](game/client-to-server/0x0127.md) |
+
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）
 
 **CurrentImplementation / ClientVerified。** [CMD 0x01FE](game/client-to-server/0x01FE.md) 确认后同事务扣普通卡并登记待更名权益。刷新扣费位置后复用服务端 [CMD 0x0007](game/client-to-server/0x0007.md) 回选批次。[NOTI 0x0002](game/server-to-client/NOTI-0x0002.md#2026-11-28-选角更名标志) 为有效权益写 `01 01`。[CMD 0x0087](game/client-to-server/0x0087.md) 同事务写新名并结清权益。A21 用户确认普通卡自动回选、正确文案、改名后少一张卡，也确认[商城卡购买](game/client-to-server/0x0040.md)、改名与再次购卡间隔提示。商城购买后的自动回选和边界场景待实机。[实机记录](../Document/tasks/a21-issue-405/user-test.md)

@@ -76,6 +76,9 @@ public interface ICharacterTable
     ValueTask<IReadOnlyList<CharacterSummaryRow>> ReadSummariesByAccountAsync(
         AccountId accountId, CancellationToken cancellationToken);
 
+    ValueTask SwapSlotsAsync(AccountId accountId, ushort sourceSlot, ushort destinationSlot,
+        CancellationToken cancellationToken);
+
     /// <summary>The character in that slot of that account, or nothing when the slot is free.</summary>
     ValueTask<CharacterSummaryRow?> FindBySlotAsync(
         AccountId accountId, int slotIndex, CancellationToken cancellationToken);

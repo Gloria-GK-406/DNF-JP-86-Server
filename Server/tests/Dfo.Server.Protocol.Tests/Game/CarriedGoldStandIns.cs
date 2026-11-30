@@ -87,6 +87,9 @@ internal class OnePlayingCharacter(ICharacter character) : ICharacterDomainServi
     public ValueTask<ActiveCharacterState> LoadForSelectionAsync(
         AccountId accountId, ushort slotIndex, CancellationToken cancellationToken) => throw Unused();
 
+    public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+        throw new NotSupportedException();
+
     public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(
         AccountId accountId, ushort rosterIndex, CancellationToken cancellationToken) => throw Unused();
 

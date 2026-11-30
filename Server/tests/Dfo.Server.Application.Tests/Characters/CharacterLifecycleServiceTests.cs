@@ -420,6 +420,9 @@ public sealed class CharacterLifecycleServiceTests
             return ValueTask.FromResult(new CharacterId(900));
         }
 
+        public ValueTask SwapSlotsAsync(AccountId account, ushort source, ushort destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<bool> SoftDeleteAsync(
             CharacterId characterId,
             CancellationToken cancellationToken)

@@ -105,6 +105,29 @@ internal sealed class CharacterRosterDomainService(
             : CharacterNameStatus.Available;
     }
 
+    public async ValueTask<bool> SwapRosterPositionsAsync(
+        AccountId accountId,
+        uint sourcePosition,
+        uint destinationPosition,
+        CancellationToken cancellationToken)
+    {
+        var slotLimit = creationRules.AccountSlotLimit;
+        if (sourcePosition == destinationPosition || sourcePosition >= slotLimit || destinationPosition >= slotLimit)
+            return false;
+
+        // A21 appends live entries from the sorted roster to its local vector. Deleted rows can
+        // leave gaps in storage, so the drag positions must be resolved against that same list.
+        var roster = await characterRepository.ListByAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+        if (sourcePosition >= roster.Count || destinationPosition >= roster.Count
+            || roster.Select(character => character.SlotIndex).Distinct().Count() != roster.Count)
+            return false;
+
+        await characterRepository.SwapSlotsAsync(
+            accountId, roster[(int)sourcePosition].SlotIndex, roster[(int)destinationPosition].SlotIndex,
+            cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     public async ValueTask<CharacterCreationResult> CreateCharacterAsync(
         AccountId accountId,
         byte job,

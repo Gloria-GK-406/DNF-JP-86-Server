@@ -487,6 +487,9 @@ public sealed class SelectCharacterProductionStateTests
                     appearances)]));
         public ValueTask<ActiveCharacterState> LoadForSelectionAsync(AccountId id, ushort slot, CancellationToken ct) =>
             ValueTask.FromResult(seed.Character);
+        public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(
             AccountId id, ushort rosterIndex, CancellationToken ct) =>
             ValueTask.FromResult(seed.Character);

@@ -273,6 +273,9 @@ public sealed class IllusionTowerStageFrameIntegrationTests
         public ValueTask<AccountCharacterRoster> GetAccountRosterAsync(AccountId accountId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public ValueTask<AccountCharacterRoster> GetAccountRosterWithAppearanceAsync(AccountId accountId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public ValueTask<ActiveCharacterState> LoadForSelectionAsync(AccountId accountId, ushort slotIndex, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(AccountId accountId, ushort rosterIndex, CancellationToken cancellationToken) => throw new NotSupportedException();
         public ValueTask<CharacterNameStatus> CheckNameAsync(byte[] rawName, CancellationToken cancellationToken) => throw new NotSupportedException();
         public ValueTask<CharacterCreationResult> CreateCharacterAsync(AccountId accountId, byte job, byte[] rawName, CancellationToken cancellationToken) => throw new NotSupportedException();

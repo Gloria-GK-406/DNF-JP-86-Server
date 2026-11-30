@@ -67,6 +67,9 @@ public interface ICharacterRepository
 
     ValueTask<CharacterId> CreateAsync(NewCharacterSpec spec, CancellationToken cancellationToken);
 
+    ValueTask SwapSlotsAsync(AccountId accountId, ushort sourceSlot, ushort destinationSlot,
+        CancellationToken cancellationToken);
+
     /// <summary>Marks the character deleted without removing the row. Returns false if absent.</summary>
     ValueTask<bool> SoftDeleteAsync(CharacterId characterId, CancellationToken cancellationToken);
 }
@@ -125,6 +128,9 @@ public interface ICharacterRosterDomainService
     ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(
         AccountId accountId,
         ushort rosterIndex,
+        CancellationToken cancellationToken);
+
+    ValueTask<bool> SwapRosterPositionsAsync(AccountId accountId, uint sourcePosition, uint destinationPosition,
         CancellationToken cancellationToken);
 
     ValueTask<CharacterNameStatus> CheckNameAsync(

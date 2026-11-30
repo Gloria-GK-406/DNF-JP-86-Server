@@ -161,6 +161,9 @@ public sealed partial class SelectCharacterLifecycleTests
         public ValueTask<AccountCharacterRoster> GetAccountRosterAsync(AccountId id, CancellationToken ct) => throw new NotSupportedException();
         public ICharacter Get(CharacterId id) => throw new NotSupportedException();
         public ValueTask<ActiveCharacterState> LoadForSelectionAsync(AccountId id, ushort slot, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(AccountId id, ushort slot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<CharacterNameStatus> CheckNameAsync(byte[] name, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<CharacterCreationResult> CreateCharacterAsync(AccountId id, byte job, byte[] name, CancellationToken ct) => throw new NotSupportedException();

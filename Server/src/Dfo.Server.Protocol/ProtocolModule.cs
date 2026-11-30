@@ -75,6 +75,7 @@ using Dfo.Server.Protocol.Game.AuctionService;
 using Dfo.Server.Protocol.Game.EquipmentGrowth;
 using Dfo.Server.Protocol.Game.CharacterName;
 using Dfo.Server.Protocol.Game.CharacterRename;
+using Dfo.Server.Protocol.Game.CharacterSlotChange;
 using Dfo.Server.Protocol.Game.InformNotice;
 using Dfo.Server.Protocol.Game.ClientHardwareDetail;
 using Dfo.Server.Protocol.Game.ClientSpecProfile;
@@ -343,6 +344,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddRosterFollowUpSlice();
         services.AddCharacterNameSlice();
         services.AddCharacterRenameSlice();
+        services.AddCharacterSlotChangeSlice();
         services.AddCreateCharacterSlice();
         services.AddDeleteCharacterSlice();
         services.AddMercenaryInfoSlice();
