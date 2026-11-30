@@ -36,6 +36,7 @@ public interface IGuildDomainStore
     ValueTask<IReadOnlyList<GuildRankOverride>> ReadRankSettingsAsync(GuildId guild, CancellationToken ct);
     ValueTask SetPromotionAsync(GuildId guild, string promotion, CancellationToken ct);
     ValueTask<bool> TrySetMemberMemoAsync(CharacterId character, string memo, CancellationToken ct);
+    ValueTask<bool> TrySetRepresentativeAsync(long membershipId, CancellationToken ct);
     ValueTask SetAnnouncementAsync(GuildId guild, string announcement, CancellationToken ct);
     ValueTask SetMarkAsync(GuildId guild, byte mark, CancellationToken ct);
     ValueTask<bool> TrySetMedalAuraAsync(GuildId guild, CharacterId leader, GuildMedalAura aura, CancellationToken ct);

@@ -6,6 +6,37 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_fifty_five_preserves_members_and_starts_without_designated_representatives()
+    {
+        var path = Unversioned.NewPath("guild-representatives-v55");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE guild_representatives;
+                PRAGMA user_version=55;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'member');
+                INSERT INTO guilds(guild_id,name,name_key,promotion,level,created_at) VALUES(5,'Iris','IRIS','',1,0);
+                INSERT INTO guild_members(membership_id,character_id,guild_id,is_leader,joined_at,memo)
+                VALUES(17,71,5,1,23,'existing');
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+            Assert.Equal((55L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM guild_representatives"));
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM guild_members
+                WHERE membership_id=17 AND character_id=71 AND guild_id=5 AND is_leader=1 AND joined_at=23 AND memo='existing'
+                """));
+            Assert.Null(Migrator.Migrate(path).Backup);
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_fifty_four_resumes_only_a_pending_lock_matched_to_its_equipment_instance()
     {
         var path = Unversioned.NewPath("equipment-unlock-v54");
@@ -290,6 +321,7 @@ public sealed class SchemaVersionTests
             _ = Unversioned.Open(path);
             Execute(path, """
                 DROP VIEW guild_contribution_entries;
+                DROP TABLE guild_representatives;
                 DROP TABLE guild_members;
                 CREATE TABLE guild_members (
                     character_id INTEGER PRIMARY KEY REFERENCES characters(character_id),

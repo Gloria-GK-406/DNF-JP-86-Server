@@ -45,7 +45,10 @@ public sealed record GuildMember(GuildId Guild, CharacterId Character, bool IsLe
 public sealed record GuildMembership(Guild Guild, GuildMember Member);
 
 public sealed record GuildRosterEntry(GuildMember Membership, AccountId Account, byte[] Name,
-    int Level, int Job, int GrowType);
+    int Level, int Job, int GrowType)
+{
+    public bool IsDesignatedRepresentative { get; init; }
+}
 
 public sealed record GuildPresenceAudience(CharacterId Character, byte[] Name, IReadOnlyList<CharacterId> OtherMembers)
 {

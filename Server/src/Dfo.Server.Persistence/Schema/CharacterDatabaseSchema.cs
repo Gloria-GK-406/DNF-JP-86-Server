@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 55;
+    public const int Version = 56;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -173,6 +173,7 @@ internal static class CharacterDatabaseSchema
         DeclareCharacterRenames(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
         DeclareGuilds(connection, transaction);
+        DeclareGuildRepresentatives(connection, transaction);
         DeclareGuildDonationHistory(connection, transaction);
         DeclareGuildAttendance(connection, transaction);
         DeclareGuildRankSettings(connection, transaction);
@@ -334,6 +335,18 @@ internal static class CharacterDatabaseSchema
             "CREATE INDEX IF NOT EXISTS guild_applications_by_guild ON guild_applications(guild_id,applied_at,character_id)",
         ]);
     }
+
+    internal static void DeclareGuildRepresentatives(SqliteConnection connection, SqliteTransaction? transaction) =>
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS guild_representatives (
+                guild_id INTEGER NOT NULL REFERENCES guilds(guild_id) ON DELETE CASCADE,
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id),
+                membership_id INTEGER NOT NULL UNIQUE REFERENCES guild_members(membership_id) ON DELETE CASCADE,
+                PRIMARY KEY(guild_id,account_id))
+            """,
+        ]);
 
     internal static void DeclareGuildContents(SqliteConnection connection, SqliteTransaction? transaction)
     {

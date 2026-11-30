@@ -16,7 +16,7 @@ namespace Dfo.Server.Host.Tests;
 /// Runs the packaged Host and owns the only mapping from advertised public tuples to loopback
 /// listeners. Production configuration is deliberately not used as a client-side routing source.
 /// </summary>
-internal sealed class EndToEndHostHarness : IAsyncDisposable
+internal sealed partial class EndToEndHostHarness : IAsyncDisposable
 {
     private const string ChannelHost = "203.0.113.10";
     private const string GameHost = "198.51.100.24";
@@ -367,9 +367,9 @@ internal sealed class EndToEndHostHarness : IAsyncDisposable
         Assert.Equal(2, await seed.ExecuteNonQueryAsync(timeout.Token));
     }
 
-    private async Task<GameFrame> ReadUntilAsync(NetworkStream stream, byte command, ushort type)
+    private async Task<GameFrame> ReadUntilAsync(NetworkStream stream, byte command, ushort type, int maximumFrames = 200)
     {
-        for (var index = 0; index < 200; index++)
+        for (var index = 0; index < maximumFrames; index++)
         {
             GameFrame frame;
             try { frame = await ReadGameFrameAsync(stream, timeout.Token); }

@@ -68,6 +68,27 @@ internal sealed class GuildMembershipDomainService(
         return new(target.Character, rank, changed);
     }
 
+    public async ValueTask<GuildMutationStatus> SetRepresentativeAsync(
+        CharacterId actor, byte[] targetName, CancellationToken ct)
+    {
+        if (await store.FindMembershipAsync(actor, ct).ConfigureAwait(false) is not { } membership ||
+            await characterTable.FindOwnerAsync(actor, ct).ConfigureAwait(false) is not { } account)
+            return GuildMutationStatus.NotMember;
+
+        var target = await store.FindRosterMemberAsync(membership.Guild.Id, targetName, ct).ConfigureAwait(false);
+        if (target is null)
+            return await characterTable.NameIsTakenAsync(targetName, ct).ConfigureAwait(false)
+                ? GuildMutationStatus.NotMember
+                : GuildMutationStatus.CharacterUnavailable;
+
+        if (await characterTable.FindOwnerAsync(target.Character, ct).ConfigureAwait(false) != account)
+            return GuildMutationStatus.NotMember;
+
+        return await store.TrySetRepresentativeAsync(target.MembershipId, ct).ConfigureAwait(false)
+            ? GuildMutationStatus.Success
+            : GuildMutationStatus.NotMember;
+    }
+
     public async ValueTask<GuildLeadershipTransfer?> TransferLeadershipAsync(
         CharacterId actor, byte[] targetName, CancellationToken ct)
     {

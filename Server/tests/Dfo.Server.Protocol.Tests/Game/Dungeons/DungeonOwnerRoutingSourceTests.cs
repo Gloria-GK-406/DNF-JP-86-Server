@@ -167,6 +167,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "An old memo edit cannot replace a newer member memo."),
         new(Rule.Stale, "Game/GuildRedPackets/GameGuildRedPacketCommand.cs", "HandleAsync", 1,
             "A replay cannot issue, purchase or claim another red packet."),
+        new(Rule.Stale, "Game/GuildRepresentative/GuildRepresentativeSlice.cs", "HandleAsync", 1,
+            "An old representative selection must not overwrite the current designation."),
         new(Rule.Stale, "Game/GuildWarehouse/GuildWarehouseMaintenance.cs", "HandleAsync", 1,
             "A replay cannot rearrange the current contents of the guild warehouse."),
         new(Rule.Stale, "Game/GuildContents/GameGuildBuyContentCommand.cs", "HandleAsync", 1,

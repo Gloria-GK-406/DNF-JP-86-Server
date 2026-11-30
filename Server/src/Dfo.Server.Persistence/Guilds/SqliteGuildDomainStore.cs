@@ -105,6 +105,15 @@ internal sealed class SqliteGuildDomainStore(SqliteDatabase database) : IGuildDo
                 p.AddWithValue("@memo", memo);
             }, ct).ConfigureAwait(false) == 1;
 
+    public async ValueTask<bool> TrySetRepresentativeAsync(long membershipId, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            INSERT INTO guild_representatives(guild_id,account_id,membership_id)
+            SELECT m.guild_id,c.account_id,m.membership_id
+            FROM guild_members m JOIN characters c ON c.character_id=m.character_id AND c.delete_flag=0
+            WHERE m.membership_id=@membership
+            ON CONFLICT(guild_id,account_id) DO UPDATE SET membership_id=excluded.membership_id
+            """, p => p.AddWithValue("@membership", membershipId), ct).ConfigureAwait(false) == 1;
+
     public ValueTask<GuildDiscoveryDetails?> FindGuildByNameKeyAsync(string nameKey, CancellationToken ct) =>
         database.ReadFirstAsync("""
             SELECT g.guild_id,g.name,g.promotion,(
@@ -182,13 +191,17 @@ internal sealed class SqliteGuildDomainStore(SqliteDatabase database) : IGuildDo
     public ValueTask<IReadOnlyList<GuildRosterEntry>> ReadRosterEntriesAsync(CharacterId viewer, CancellationToken ct) =>
         database.ReadAllAsync("""
             SELECT m.guild_id,m.character_id,m.is_leader,m.joined_at,m.donation_points,m.member_rank,m.memo,m.membership_id,
-                   c.account_id,COALESCE(c.name_bytes,CAST(c.name AS BLOB)),c.level,c.job,c.grow_type
+                   c.account_id,COALESCE(c.name_bytes,CAST(c.name AS BLOB)),c.level,c.job,c.grow_type,
+                   r.membership_id IS NOT NULL
             FROM guild_members self JOIN guild_members m ON m.guild_id=self.guild_id
             JOIN characters c ON c.character_id=m.character_id AND c.delete_flag=0
+            LEFT JOIN guild_representatives r ON r.guild_id=m.guild_id AND r.account_id=c.account_id
+                AND r.membership_id=m.membership_id
             WHERE self.character_id=@character ORDER BY m.character_id
             """, p => BindCharacter(p, viewer), r => new GuildRosterEntry(
                 ReadMember(r, ReadGuildId(r), 1),
-                new(r.GetInt32(8)), (byte[])r.GetValue(9), r.GetInt32(10), r.GetInt32(11), r.GetInt32(12)), ct);
+                new(r.GetInt32(8)), (byte[])r.GetValue(9), r.GetInt32(10), r.GetInt32(11), r.GetInt32(12))
+                { IsDesignatedRepresentative = r.GetBoolean(13) }, ct);
 
     public ValueTask<IReadOnlyList<GuildDonationEntry>> ReadDonationHistoryAsync(GuildId guild, int limit, CancellationToken ct) =>
         database.ReadAllAsync("""

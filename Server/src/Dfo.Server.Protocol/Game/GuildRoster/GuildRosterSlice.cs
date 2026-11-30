@@ -2,7 +2,6 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
-using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Networking.Framing;
@@ -46,7 +45,10 @@ internal sealed class GuildRosterReplyEncoder : GameCmdMessageEncoder<GuildRoste
         var count = (ushort)roster.Members.Count;
         writer.Write(count);
         writer.Write(count);
-        var representedAccounts = new HashSet<AccountId>();
+        var representatives = roster.Members.GroupBy(row => row.Entry.Account).ToDictionary(
+            account => account.Key,
+            account => (account.FirstOrDefault(row => row.Entry.IsDesignatedRepresentative) ?? account.First())
+                .Entry.Membership.Character);
         foreach (var row in roster.Members)
         {
             var entry = row.Entry;
@@ -63,8 +65,8 @@ internal sealed class GuildRosterReplyEncoder : GameCmdMessageEncoder<GuildRoste
             writer.Write((byte)GuildMemberInfoMessage.RankOf(entry.Membership));
             writer.Write(0u); // No persisted offline duration.
             writer.Write(entry.Account.Value);
-            // A21 uses the first designated role as the header when the entire account is offline.
-            writer.Write(representedAccounts.Add(entry.Account));
+            // A21 uses the designated character as the header when the entire account is offline.
+            writer.Write(representatives[entry.Account] == entry.Membership.Character);
             WriteText(writer, []); // Account alias.
         }
 
