@@ -72,7 +72,7 @@
 其他静态规则：
 
 - 礼金范围 `10,000..400,000,000`，`[money gift charge] 50`；`50` 的计价单位/百分比解释需协议或旧服务端行为佐证。
-- 离婚费 `[alimony] 500000 500000`，双方各 `500,000`。
+- `[alimony]` 为 `500000 500000`。A21 客户端报价 getter 按婚姻阶段选取第一个或第二个值。实际付款方和扣款时点待对账。[A21 离婚入口](../../../../protocol/game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)
 - `[once how many days] 1`、`[days after divorce] 1`；二者字段名存在，但具体锚点和重置时刻需运行时确认。
 - `[love point] 1`、`[max love point] 999`。
 - `[noti end] 60`，其单位和通知语义未由文件自描述。

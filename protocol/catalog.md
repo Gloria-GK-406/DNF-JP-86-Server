@@ -137,12 +137,12 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 | `0x01` | `0x03FB` | 配偶定位预检 | ClientStatic / CurrentImplementation / ClientVerified（用券流程） | [请求](game/client-to-server/0x03FB.md) |
 | `0x01` CMD | `0x03FB` | 配偶位置或不可用 | ClientStatic / CurrentImplementation / ClientVerified（不可用提示） | [回包](game/server-to-client/CMD-0x03FB.md) |
 | `0x01` | `0x03FC` | 确认后传送 | ClientStatic / CurrentImplementation / ClientVerified（传送成功） | [请求](game/client-to-server/0x03FC.md) |
-| `0x00` NOTI | `0x03D2` | 退婚和离婚结果 | ClientStatic | [通知](game/server-to-client/NOTI-0x03D2.md) |
-| `0x00` NOTI | `0x03DD` | 他人夫妻简况 | ClientStatic | [通知](game/server-to-client/NOTI-0x03DD.md) |
+| `0x00` NOTI | `0x03D2` | 退婚和离婚结果，触发本地状态及属性清理 | ClientStatic，主线未接 | [通知](game/server-to-client/NOTI-0x03D2.md) |
+| `0x00` NOTI | `0x03DD` | 刷新已有的他人角色对象及婚姻属性 | ClientStatic，主线未接 | [通知](game/server-to-client/NOTI-0x03DD.md) |
 
 实机反馈支持成功传送与失败提示，具体场景和双向帧样本仍待补证。[双端实机结果](../Document/tasks/a21-issue-421/user-test.md#2026-11-30-实机结果)。
 
-[03F0 离婚动作](game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)与 [03F1 协议答复](game/client-to-server/0x03F1.md#421-协议离婚答复clientstatic)已有静态证据，离婚与旁观投影仍待补证。
+[03F0 离婚动作与报价](game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)和 [03F1 协议答复](game/client-to-server/0x03F1.md#421-协议离婚答复clientstatic)已有静态证据。离婚待验证扣费对象、线上与重登状态、关联资产处置，夫妻简况待验证接收范围和刷新线序。[后续验收契约](../Document/tasks/a21-followup-421/TaskContract.md)
 
 ## 2026-11-30 金币携带与普通拍卖金额升档（#418，A21 实机验收通过）
 
