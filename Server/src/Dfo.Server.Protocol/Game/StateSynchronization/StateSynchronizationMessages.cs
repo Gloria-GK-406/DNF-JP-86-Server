@@ -8,29 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.StateSynchronization;
 
-internal abstract record GameStateSynchronizationMessage : IGameServerMessage
-{
-    public ServerMessageType MessageType => ServerMessageType.GameStateSynchronization;
-    internal abstract ushort Type { get; }
-    internal abstract byte[] EncodeBody();
-}
-
-internal sealed class GameCmdStateSynchronizationEncoder<TMessage>
-    : GameCmdMessageEncoder<TMessage>
-    where TMessage : GameStateSynchronizationMessage, IGameCmdMessage
-{
-    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(TMessage message) =>
-        OnePayload(message.Type, message.EncodeBody());
-}
-
-internal sealed class GameNotiStateSynchronizationEncoder<TMessage>
-    : GameNotiMessageEncoder<TMessage>
-    where TMessage : GameStateSynchronizationMessage, IGameNotiMessage
-{
-    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(TMessage message) =>
-        OnePayload(message.Type, message.EncodeBody());
-}
-
 internal sealed record CharacterEntryAcceptedMessage(
     ActiveCharacterState Character,
     AccountEntryState Account,
@@ -100,18 +77,11 @@ internal sealed record KnightShieldDeckMessage(
     internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeKnightShieldDeck(Deck);
 }
 
-internal sealed record SkillStateMessage(
-    CharacterSkillsEntryState Skills) : GameStateSynchronizationMessage, IGameNotiMessage
-{
-    internal override ushort Type => 0x0013;
-    internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeSkills(Skills);
-}
-
 internal sealed record DarkKnightComboStateMessage(
     IReadOnlyList<DarkKnightComboEntryState> Combos) : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => 0x01C0;
-    internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeDarkKnightCombos(Combos);
+    internal override byte[] EncodeBody() => DarkKnightComboPayloadCodec.EncodeNotification(Combos);
 }
 
 internal sealed record AvailableQuestListMessage(

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using Dfo.Server.Data.Characters;
 
-namespace Dfo.Server.Protocol.Game.DarkKnightCombo;
+namespace Dfo.Server.Protocol.Game;
 
 internal static class DarkKnightComboPayloadCodec
 {

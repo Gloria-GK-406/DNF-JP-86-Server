@@ -12,6 +12,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure.Content;
+using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.CareerChange;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
