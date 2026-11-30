@@ -11,10 +11,11 @@ namespace Dfo.Server.Application.Characters;
 
 internal sealed class KnightShieldRuleService(IKnightShieldDefinitionSource definitions)
 {
-    internal async ValueTask<bool> AllowsAsync(ImmutableArray<int> slots, CharacterStandingRow standing,
-        IQuestLog quests, CancellationToken ct)
+    // Null rejects the proposed deck. An empty result needs no quest facts.
+    internal async ValueTask<ImmutableArray<int>?> RequiredClearedQuestsAsync(
+        ImmutableArray<int> slots, CharacterStandingRow standing, CancellationToken ct)
     {
-        if (slots.Length != KnightShieldDeck.SlotCount) return false;
+        if (slots.Length != KnightShieldDeck.SlotCount) return null;
 
         var used = new HashSet<int>();
         var requiredQuests = new List<int>();
@@ -27,13 +28,14 @@ internal sealed class KnightShieldRuleService(IKnightShieldDefinitionSource defi
             if (!used.Add(item) || !catalog.TryGetValue(item, out var shield)
                 || (shield.GrowType != 0 && shield.GrowType != career.GrowType)
                 || standing.Level < shield.RequiredLevel)
-                return false;
+                return null;
             if (shield.ClearQuestId != 0) requiredQuests.Add(shield.ClearQuestId);
         }
-        if (requiredQuests.Count == 0) return true;
-        var cleared = await quests.ClearedAsync(ct).ConfigureAwait(false);
-        return requiredQuests.All(id => cleared.Any(quest => quest.QuestId == id));
+        return [.. requiredQuests];
     }
+
+    internal static bool Allows(ImmutableArray<int> requiredQuests, ImmutableHashSet<int> clearedQuests) =>
+        requiredQuests.All(clearedQuests.Contains);
 }
 
 internal sealed class KnightShieldDeckDomainService(ICharacterTable characters,
@@ -67,9 +69,17 @@ internal sealed class KnightShieldDeckDomainService(ICharacterTable characters,
 
         var existing = ImmutableArray.CreateRange(current);
         var requested = change(existing);
-        if (!await rules.AllowsAsync(requested, standing, quests.LogOf(actor.AccountId, actor.CharacterId), ct)
-                .ConfigureAwait(false))
+        if (await rules.RequiredClearedQuestsAsync(requested, standing, ct).ConfigureAwait(false)
+            is not { } requiredQuests)
             return new(false, existing);
+
+        if (!requiredQuests.IsEmpty)
+        {
+            var cleared = await quests.LogOf(actor.AccountId, actor.CharacterId).ClearedAsync(ct).ConfigureAwait(false);
+            var clearedQuests = cleared.Select(quest => quest.QuestId).ToImmutableHashSet();
+            if (!KnightShieldRuleService.Allows(requiredQuests, clearedQuests))
+                return new(false, existing);
+        }
 
         if (!requested.AsSpan().SequenceEqual(existing.AsSpan()))
         {
