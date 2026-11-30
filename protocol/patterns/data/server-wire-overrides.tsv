@@ -101,3 +101,5 @@ NOTI	EnchanterStoreOwnerChanged	0x0216	Game/ExpertJobs/EnchanterStoreSlice.cs	me
 NOTI	ExpertStoreOpenedMessage	0x021B	Game/ExpertJobs/ExpertStoreSlice.cs	message identity is GameExpertStoreOpened
 CMD	AvatarTreatmentResponse	0x01CC	Game/AvatarTreatment/AvatarTreatmentSlice.cs	option result selects GameAvatarOptionChange
 CMD	AvatarTreatmentResponse	0x01F3	Game/AvatarTreatment/AvatarTreatmentSlice.cs	dye result selects GameUseDye
+CMD	EmblemOperationReply	0x0100	Game/EmblemOperations/GameEmblemOperationCommand.cs	compound reply uses GameCompoundEmblem
+CMD	EmblemOperationReply	0x03B8	Game/EmblemOperations/GameEmblemOperationCommand.cs	collection reply and window reset use GameCollectEmblem

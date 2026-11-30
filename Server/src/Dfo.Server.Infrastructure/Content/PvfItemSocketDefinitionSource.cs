@@ -6,8 +6,10 @@ using Dfo.Pvf.Tokens;
 using Dfo.Server.Abstractions.Content;
 namespace Dfo.Server.Infrastructure.Content;
 
-internal sealed class PvfItemSocketDefinitionSource(PvfArchiveProvider provider) : IItemSocketDefinitionSource, Dfo.Server.Abstractions.Content.IContentWarmup
+internal sealed class PvfItemSocketDefinitionSource(PvfArchiveProvider provider)
+    : IItemSocketDefinitionSource, IEmblemDefinitionSource, IContentWarmup
 {
+    private const string CompoundPath = "etc/emblemcompound.etc";
     private static readonly PvfField<IReadOnlyList<PvfToken>> EquipmentType = PvfField.Tokens("[equipment type]", optional: true);
     private static readonly PvfField<IReadOnlyList<PvfToken>> StackType = PvfField.Tokens("[stackable type]", optional: true);
     private static readonly PvfField<IReadOnlyList<PvfToken>> Action = PvfField.Tokens("[action type]", optional: true);
@@ -16,12 +18,16 @@ internal sealed class PvfItemSocketDefinitionSource(PvfArchiveProvider provider)
     private static readonly PvfField<int> DefaultCount = PvfField.Int32("[avatar emblem socket num]", optional: true, minimum: 0, maximum: 5);
     private static readonly PvfField<IReadOnlyList<PvfToken>> Expiration = PvfField.Tokens("[expiration date]", optional: true);
     private static readonly PvfField<IReadOnlyList<string>> EmblemTypes = PvfField.Strings("[avatar emblem target type]", optional: true);
+    private static readonly PvfField<int> EmblemGrade = PvfField.Int32("[grade]", optional: true, minimum: 1);
     private readonly Lock gate = new();
     private IReadOnlyDictionary<int, string>? equipmentPaths, stackablePaths;
     private Dictionary<string, ImmutableArray<ushort>>? equipmentTypes;
     private readonly Dictionary<int, ItemSocketDefinition?> targets = [];
     private readonly Dictionary<int, SocketDrillDefinition?> drills = [];
     private readonly Dictionary<int, ushort> emblems = [];
+    private readonly Dictionary<int, int?> emblemGrades = [];
+    private readonly Dictionary<int, int?> collectorGrades = [];
+    private readonly Lazy<Dictionary<(int Grade, int Count), int>> compound = new(() => ReadCompound(provider.Archive));
     public string Name => "item-socket-index";
 
     public ValueTask<int> WarmAsync(CancellationToken cancellationToken)
@@ -140,6 +146,61 @@ internal sealed class PvfItemSocketDefinitionSource(PvfArchiveProvider provider)
             emblems[id] = result;
             return ValueTask.FromResult(result);
         }
+    }
+
+    public int? FindCompoundBooster(int grade, int count) =>
+        compound.Value.TryGetValue((grade, count), out var booster) ? booster : null;
+
+    public ValueTask<int?> FindEmblemGradeAsync(int itemId, CancellationToken ct) =>
+        ReadStackableMetadataAsync(itemId, emblemGrades, static (archive, item) =>
+            FirstText(archive, item, StackType) == "[avatar emblem]" && item.TryRead(EmblemGrade, out var grade)
+                ? grade : null, ct);
+
+    public ValueTask<int?> FindCollectorGradeAsync(int itemId, CancellationToken ct) =>
+        ReadStackableMetadataAsync(itemId, collectorGrades, static (archive, item) =>
+            item.TryRead(Action, out var action)
+            && action is [{ IsString: true } type, { Kind: PvfTokenKind.Int32 } grade]
+            && archive.ResolveString(type.Value) == "[emblem collector]" && grade.Value > 0
+                ? grade.Value : null, ct);
+
+    private ValueTask<int?> ReadStackableMetadataAsync(int id, Dictionary<int, int?> cache,
+        Func<PvfArchive, PvfDocument, int?> read, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            if (!cache.TryGetValue(id, out var result))
+            {
+                var archive = provider.Archive;
+                StackablePathsIndex(archive);
+                result = stackablePaths.TryGetValue(id, out var path)
+                    ? read(archive, PvfDocument.Open(archive, path).AtRoot()) : null;
+                cache.Add(id, result);
+            }
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    private static Dictionary<(int Grade, int Count), int> ReadCompound(PvfArchive archive)
+    {
+        if (PvfDocument.TryOpen(archive, CompoundPath) is not { } document) return [];
+        var values = document.AtRoot().Read(PvfField.Int32List("[emblem compound info]"));
+        var recipes = new Dictionary<(int, int), int>();
+        for (var i = 0; i < values.Count;)
+        {
+            PvfField.Require(i + 1 < values.Count, CompoundPath, "[emblem compound info]", "missing grade or material limit");
+            var grade = values[i++];
+            var maxCount = values[i++];
+            PvfField.Require(grade > 0 && maxCount is >= 2 and <= 5 && maxCount - 1 <= values.Count - i,
+                CompoundPath, "[emblem compound info]", "invalid grade or material limit");
+            for (var count = 2; count <= maxCount; count++)
+            {
+                var id = values[i++];
+                PvfField.Require(id > 0 && recipes.TryAdd((grade, count), id),
+                    CompoundPath, "[emblem compound info]", "invalid or duplicate booster recipe");
+            }
+        }
+        return recipes;
     }
     private static IReadOnlyDictionary<int, string> Paths(PvfArchive archive, string folder) =>
         PvfListFile.Paths(archive, folder + "/" + folder + ".lst", prefix: folder + "/");

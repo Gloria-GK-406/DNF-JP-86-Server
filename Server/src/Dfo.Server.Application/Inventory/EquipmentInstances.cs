@@ -93,6 +93,14 @@ internal sealed class EquipmentInstance(IBusinessItemContainer container, ItemRe
         return ChangeAsync(core => core with { Attribute = (byte)((core.Attribute & 0xE0) | level) }, ct);
     }
 
+    public ValueTask<ItemReference> ClearEmblemsAsync(CancellationToken ct) =>
+        ChangeAsync(core =>
+        {
+            if (core.EmblemSocketCount is < 1 or > 2)
+                throw new InvalidOperationException("Equipment has no supported emblem sockets to empty.");
+            return core with { EmblemId1 = -1, EmblemId2 = core.EmblemSocketCount == 2 ? -1 : 0 };
+        }, ct);
+
     public ValueTask<ItemReference> SetEnchantmentAsync(int cardId, byte? upgradeCount, CancellationToken ct)
     {
         if (cardId < 0) throw new ArgumentOutOfRangeException(nameof(cardId));

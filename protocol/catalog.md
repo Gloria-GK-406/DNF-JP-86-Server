@@ -74,6 +74,22 @@ CurrentImplementation 按角色原子扣费和升档，普通拍卖的 [上架�
 使用该档。选角以 0x039B 同步持久档，[0x0331](game/server-to-client/NOTI-0x0331.md) 保留零列表。
 ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件入金边界及重登和切角色。原生双向帧正文与原服失败字段仍待独立取证。[实机验收](../Document/tasks/a21-issue-418/a21-user-test.md)
 
+## 2026-11-30 普通徽章合成与装备徽章回收（#415，A21 已验本轮路径）
+
+[普通徽章合成](game/client-to-server/0x0100.md)与[装备徽章回收箱](game/client-to-server/0x03B8.md)
+已接入 CurrentImplementation。A21 静态定位合成确认、同档选材和[结果组](game/client-to-server/0x0100.md#a21-reply)，
+以及回收箱的 26 字节请求和[两字段结果](game/client-to-server/0x03B8.md#a21-reply)。
+用户确认同档合成、混档拒绝、华丽箱结果及满包拒绝符合预期。隔离 SQLite 核对两档回收、扣材、产物、保留空孔及金币。
+上述实机路径记为 ClientVerified。用户接受跳过独立实机重登，持久化由隔离测试覆盖。逐字段双向抓包仍待补。
+[任务契约](../Document/tasks/a21-issue-415/TaskContract.md) · [验收记录](../Document/tasks/a21-issue-415/verification.md)
+
+| Command | Type | 当前入口 | 证据 |
+|---:|---:|---|---|
+| `0x01` | `0x0100` | [合成请求](game/client-to-server/0x0100.md) | ClientStatic，CurrentImplementation |
+| `0x01` CMD | `0x0100` | [合成响应](game/client-to-server/0x0100.md#a21-reply) | ClientStatic，CurrentImplementation |
+| `0x01` | `0x03B8` | [回收请求](game/client-to-server/0x03B8.md) | ClientStatic，历史请求转录，CurrentImplementation |
+| `0x01` CMD | `0x03B8` | [回收响应](game/client-to-server/0x03B8.md#a21-reply) | ClientStatic，CurrentImplementation |
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。

@@ -249,6 +249,25 @@ internal sealed class EndToEndHostHarness : IAsyncDisposable
         }
     }
 
+    public async Task VerifyEmblemOperationRefusalsAsync()
+    {
+        using var client = await ConnectThroughAdvertisedRouteAsync(new(GameHost, AdvertisedGamePort));
+        var stream = client.GetStream();
+        _ = await ReadGameFrameAsync(stream, timeout.Token);
+        await stream.WriteAsync(EncodeGameClientFrame(1, 0x0100, [1]), timeout.Token);
+        var compound = await ReadGameFrameAsync(stream, timeout.Token);
+        Assert.Equal(((byte)1, (ushort)0x0100), (compound.Command, compound.Type));
+        Assert.Equal(new byte[] { 0, 0x16 }, compound.Body);
+
+        await stream.WriteAsync(EncodeGameClientFrame(1, 0x03B8, new byte[25]), timeout.Token);
+        var collect = await ReadGameFrameAsync(stream, timeout.Token);
+        var reset = await ReadGameFrameAsync(stream, timeout.Token);
+        Assert.Equal(((byte)1, (ushort)0x03B8), (collect.Command, collect.Type));
+        Assert.Equal(((byte)1, (ushort)0x03B8), (reset.Command, reset.Type));
+        Assert.Equal(new byte[] { 1, 1, 0, 0, 0, 0, 0, 0, 0 }, collect.Body);
+        Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 255 }, reset.Body);
+    }
+
     private async Task AcknowledgeExitAsync(TcpClient client)
     {
         await client.GetStream().WriteAsync(EncodeGameClientFrame(0x01, 0x0003, [0]), timeout.Token);
