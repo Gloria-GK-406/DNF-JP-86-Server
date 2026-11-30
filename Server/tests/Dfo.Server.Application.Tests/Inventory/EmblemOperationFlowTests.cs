@@ -299,6 +299,8 @@ public sealed class EmblemOperationFlowTests
             ValueTask.FromResult(ItemUsability.Allowed);
         public ValueTask<ItemUsability> CanUseAtAsync(CharacterId character, int itemId, DateTimeOffset at, CancellationToken ct) =>
             ValueTask.FromResult(ItemUsability.Allowed);
+        public ValueTask<ItemUsePlace?> PlaceAsync(CharacterId character, CancellationToken ct) =>
+            ValueTask.FromResult<ItemUsePlace?>(ItemUsePlace.Village);
         public ValueTask<ItemUseCandidate?> FactsAsync(CharacterId character, ItemCooldownPolicy? cooldown, DateTimeOffset at,
             CancellationToken ct) => ValueTask.FromResult<ItemUseCandidate?>(null);
     }

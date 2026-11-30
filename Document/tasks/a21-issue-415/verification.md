@@ -33,6 +33,7 @@ SQLite 备份 API 取得的 `seeded-baseline.sqlite` 与 `acceptance-20261130.sq
 - 独立 Host 以临时 SQLite、进程输出及本地空闲端口验证两条 CMD 的真实 TCP 拒绝。成功结算和重选持久化由上面的隔离测试覆盖。
 - 复跑 `dotnet test Server/86JP.Server.slnx --no-restore -m:3 --filter 'FullyQualifiedName~EmblemOperation|FullyQualifiedName~ItemSocket|FullyQualifiedName~EquipmentSocket|FullyQualifiedName~GuildItemCompound|FullyQualifiedName~ArchitectureTests'`，其中 PVF 项使用 `PVF_ARCHIVE_PATH` 指向 dev 通道档案。
 - 上述筛选合计 232 项通过，其中 Application 200、Protocol 9、HTTP API 1、Host 22。独立重跑本次 TCP 用例通过。协议对账器自测通过，常规扫描仍因基线扫描器读不出当前枚举注册而失败。本次按源码枚举直接核对了新增两条请求、两条应答、覆盖条目及链接。
+- PR 前变基到 `2ea80c808`，相关变更为并入主线的协议登记及测试替身接口适配。解决方案构建零警告、零错误。服务端 Unit 分类与徽章、装扮分解、染色、镶嵌及架构回归共通过 2,444 项，含独立 Host TCP 用例。
 
 ## 资源及实机范围
 
