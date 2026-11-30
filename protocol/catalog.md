@@ -16,6 +16,10 @@
 
 **ClientVerified。** DGN88 普通与任务 `2159` 的 [AT-5T 初生投影](game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459) 通过单人实机。[0x013C](game/client-to-server/0x013C.md) 已取得挂载与离车原生正文，销毁、组队同步和重访待补。[0x0265 黄金洞穴](game/client-to-server/0x0265.md)、[0x026B 四塔](game/client-to-server/0x026B.md)、[0x026D 列车](game/client-to-server/0x026D.md)、[0x0315 快捷结案](game/client-to-server/0x0315.md)、[0x02DE 难度引导](game/server-to-client/NOTI-0x02DE.md) 和 [0x036E 冠军结算](game/server-to-client/NOTI-0x036E.md) 的原生线序仍待实机。[取证矩阵与验收](../Document/tasks/a21-dungeon-mechanisms-459/verification.md)
 
+### 2026-11-30 组队史诗装备归属（#458，静态取证）
+
+[NOTI `0x011C`](game/server-to-client/NOTI-0x011C.md) 以装备模板开窗，[CMD `0x012C`](game/client-to-server/0x012C.md) 发送单字节需求或放弃，A21 窗口超时亦发送放弃。[NOTI `0x011D`](game/server-to-client/NOTI-0x011D.md) 的成功尾字段用于胜者本地查询背包容器和物品槽，失败会清客户端地面对象的拾取标记。原生掉落触发、参与资格、线序和边界结算待取证，当前主线尚未接入。 [任务契约与双端采样步骤](../Document/tasks/a21-followup-458/TaskContract.md)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)

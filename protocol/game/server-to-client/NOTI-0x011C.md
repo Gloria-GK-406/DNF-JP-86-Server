@@ -55,6 +55,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ClientStatic / Confirmed**。两控件在 RVA `0x020685E0` 所在路径发送 [CMD `0x012C`](../client-to-server/0x012C.md) 的单字节选择值 `0` 或 `1`。RVA `0x02068700` 所在路径到时也发送 `1`。相邻 [NOTI `0x011D`](NOTI-0x011D.md) 可关闭该窗或进入结果态，具体结果布局和实际按钮行为另证。
 
-**CurrentImplementation / Unknown**。本服 `d949b066c` 的 [组队拾取](../../../Server/src/Dfo.Server.Protocol/Game/GroundPickup/GameGetItemCommandHandler.Pickup.cs#L85) 将物品给请求者并经 NOTI `0x0027` 通知队友，史诗碎片附带图鉴同步，翻牌另用 CMD `0x0046/0x0047`。本通知与对应选择尚未接入，也未查到可归属的历史原帧。游戏内掉落资格、提示阶段、收件范围和实际结算归属须核原生场景。
+**ClientStatic / Confirmed（#458）**。接收器直接请求开窗，开窗方法以模板号创建预览。该段没有读取地面编号、掉落来源、截止时间或资格名单，也没有按品级决定是否打开。普通拾取构包器 RVA `0x012FC920` 在 `0x012FC991/0x012FC9C3` 将 `ItemData+0x158` 写至 [GET_ITEM](../client-to-server/0x002B.md) 正文 `+3`。勇者确认窗 `0x18A` 使用构包器 `0x020681E0`，其 `+3` 固定写 4。判断一次拾取的档位需同时核对构包路径和物品模板。
+
+**ClientStatic / ContentStatic（#458）**。GET_ITEM 失败处理 RVA `0x00D0684A–0x00D068C0` 把 `0xD9`、`0x12`、`0x01` 分别交给 DSTR `0xB47D`（史诗分配期间无法同时分配其他物品）、`0xB47E`（该装备正在分配）、`0xB47F`（当前状态无法参与史诗分配）。dev 和 A21 upstream 的 `dstr.dat` 在简中 FILE/102 和日文 FILE/104 都保留对应文案。该处理器支持拾取与分配重叠时的提示。原生服务是否在第一次 GET_ITEM 后开窗、如何应答、哪些来源与品级触发，仍须取得实际线序。
+
+**CurrentImplementation / Unknown**。主线 `d51f0f5b3` 的 [组队拾取](../../../Server/src/Dfo.Server.Protocol/Game/GroundPickup/GameGetItemCommandHandler.Pickup.cs) 将物品交给请求者，经 NOTI `0x0027` 通知队友。史诗碎片同步图鉴，翻牌使用 CMD `0x0046/0x0047`。本通知与对应选择尚未接入。掉落资格、发帧时点与收件范围见 [#458 取证计划](../../../Document/tasks/a21-followup-458/TaskContract.md)。
 
 登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。
