@@ -565,6 +565,7 @@ public sealed class GuildMigrationTests
                 Execute(connection, """
                     DROP TABLE IF EXISTS guild_volunteer_rentals;
                     DROP TABLE IF EXISTS guild_volunteers;
+                    DROP TABLE IF EXISTS guild_representatives;
                     DROP TABLE IF EXISTS guild_gold_donations;
                     DROP TABLE IF EXISTS guild_applications;
                     DROP TABLE IF EXISTS guild_members;
@@ -583,9 +584,9 @@ public sealed class GuildMigrationTests
                 Assert.Null(Migrator.Migrate(path).Backup);
             }
 
-            Assert.Equal(3L, Execute(connection, """
+            Assert.Equal(4L, Execute(connection, """
                 SELECT COUNT(*) FROM sqlite_master WHERE type='table'
-                AND name IN ('guilds','guild_members','guild_applications');
+                AND name IN ('guilds','guild_members','guild_applications','guild_representatives');
                 """));
             Assert.Equal(0L, Execute(connection, "SELECT COUNT(*) FROM guild_members"));
         }

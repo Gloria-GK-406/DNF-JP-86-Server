@@ -70,6 +70,7 @@ public static class Migrator
             [52] = AddGuildVolunteers,
             [53] = connection => CharacterDatabaseSchema.DeclareCharacterRenames(connection),
             [54] = AddEquipmentUnlockDeadlines,
+            [55] = connection => CharacterDatabaseSchema.DeclareGuildRepresentatives(connection, null),
         };
 
     private static void AddGuildVolunteers(SqliteConnection connection)

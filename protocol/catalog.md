@@ -164,6 +164,8 @@ A21 保留[旧基地升级协议](game/client-to-server/0x00E7.md)。公会改�
 
 「显示未在线用户」空白首行由全离线账号缺少代表角色触发。两种名单都已返回每账号一个默认代表，用户确认修复版界面正常。[实机模型与回包](game/client-to-server/0x0043.md)
 
+[#455](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/455) 的[代表角色设置及退会交接](game/client-to-server/0x0329.md)已按 A21 静态序列接入持久化和名单投影，客户端验收待安排。[会长设置成员称呼](game/client-to-server/0x007D.md)已定位动作、构包及应答，尚缺成功刷新后称呼所在字段的线证。
+
 [公会成员上下线通知](game/server-to-client/NOTI-0x0040.md) 已接入选角入场和会话离场。A21 用户确认提示和名单原地更新符合预期。
 
 [公会今日签到](game/client-to-server/0x02E9.md) 已接入选角自动记录、明细查询及 [公会信息](game/server-to-client/NOTI-0x0046.md) 的进度投影。隔离线路验证 1/2、2/2、下线留名、换频道去重及重启恢复。用户确认原生签到界面符合预期。
