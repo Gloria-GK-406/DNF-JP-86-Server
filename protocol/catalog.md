@@ -96,7 +96,7 @@ ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件�
 
 **CurrentImplementation**　角色装备锁绑定实例，申请与撤销更新持久截止，过期由玩法执行器结算。锁列表按当前槽位生成，交易、出售、分解和邮寄读取原有实例标记。72 小时采用第三方 v3.3 参照的服务端策略。见 [证据及方案](../Document/tasks/a21-issue-412/Evidence.md) 和 [验收记录](../Document/tasks/a21-issue-412/Verification.md)。
 
-**WireCaptured / ClientVerified（部分）**　2026-11-30 确认上锁、申请解锁成功及重进角色的非空 `00FB`。实机复现交易关闭重建背包对象后丢失图标与倒计时。服务端已在这条刷新路径补发 `00FB`，真实 TCP 回归通过，修复版待实机复测。见 [隔离环境实测](../Document/tasks/a21-issue-412/Verification.md#2026-11-30-隔离环境实测)。
+**WireCaptured / ClientVerified（部分）**　2026-11-30 确认上锁、申请解锁成功及重进角色的非空 `00FB`。修复版取消交易后按 `0010 → 000D → 00FB` 恢复锁状态。真实 TCP 回归通过，用户在 A21 确认两个锁图标正常。见 [隔离环境实测](../Document/tasks/a21-issue-412/Verification.md#2026-11-30-隔离环境实测)。
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
