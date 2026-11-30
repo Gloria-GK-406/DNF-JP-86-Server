@@ -1,0 +1,33 @@
+# A21 街决斗（#451）
+
+## 版本与入口
+
+**ClientStatic。** 本轮使用 A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377c89c378751dd49d8b34de71281b0885e3bea6b2b00ba7859e30d9c2c0584`。用 b1 `DNF.unpacked-b1-full-e5a34bbf.exe`（SHA-256 `e5a34bbfcf5f7da99a71cbe6c4a7d10dd8ed700c68059f2c7ddafa3f141c0ee8`，基址 `0x00400000`）比对新增结论所用代码窗口。下列地址均为 RVA。
+
+- **Confirmed。** 角色动作分派 `0x02195469` 经重映射表 `0x02196BAC` 跳转。动作 `0x19` 在 `0x0219627C–0x0219628D` 以目标 UID、角色名、模式参数 0 调 `0x022D14E0`，动作 `0xB4` 的公会分支在 `0x021962AC–0x021962BD` 传 1。入口会处理队员与队长分支（`0x022D1A21–0x022D1B2D`），常规确认窗为 `0xE7`（`0x022D1BA9–0x022D1BB7`）。`0x010F2160` 的确认回调把模式与目标 UID 交给 `0x022D0250`。后者拒绝自身目标，检查双方角色状态，并按模式构包。客户端预检可见，地区、等级、双方资格和服务端门槛仍需对照实际菜单可达性与原生回包。
+- **Confirmed。** `0x022D161D–0x022D163E` 有经本地标志和模式谓词 `0x00FDB490(0xE)` 直接调用发包入口的街决斗分支。另一条 [CMD `0x01BF`](../game/client-to-server/0x01BF.md) 的报价成功回执打开 `0x292`，确认回调 `0x01192FC0` 也走同一发包入口。两条路径的适用场景、报价请求构包及实际扣费时机仍为 Unknown。
+- **官方历史记录。** 2016 年 4 月公告确认日服加入可在城镇发起的街决斗。公告未给出 A21 的启用配置、资格或结算规则。[日服公告](https://arad.nexon.co.jp/campaign/2016april_other.aspx)
+- **ContentStatic / Confirmed。** `PvfProbe tokens etc/popupmenu.etc` 在 `dev`、`release` 与 `upstream-ref` 都读到动作 25（`0x19`）「街头争霸」及动作 180（`0xB4`）「公会擂台战」。参照 PVF SHA-256 为 `8fa275a3fc91b482d66a2dcd744acf3d309ba95eadc23bbbb0c209e9c2dedfd7`。菜单资源与动作分派吻合，仍需实机核对可见性。
+- **ContentStatic。** ClientStore `dev` 与 `release` 挂载的 `Script.pvf`，SHA-256 分别为 `a97132dda0970b3e0ce7c3de8052acf0be2664f52e26c819b1d8cb6d427cfcd2` 和 `e1f3a25c93502708d499283cf7a6b8840edb39c354ceb09ccb9e1133f3c123f2`。两版均有 `map/hendonmyre/hendon_pub_pvp v2.map`、`map/guild_fight/guildfight00.map` 与 `etc/power.etc`。`etc/serverparameter.etc` 保有 `[assault cost]`、`[assault user runaway notice]`、`[assault chaos point weight]` 和空的 `[assault channel]` 段。`etc/linksystem/charactermanage.etc` 下 `[contents revision]` 的 `[assault] 0` 与 `[pvp] 0`、`[fair pvp] 0` 同段。这些资源与数值的存在只证明内容保留，旧势力战参数、地图或冒险团修正字段的 A21 街决斗适用性为 Unknown。
+
+## 生命周期证据
+
+下表按观察阶段排列。现有静态证据证明客户端构包或消费路径，实际同阶段帧序、受众与状态推进仍需取证。
+
+| 阶段 | ClientStatic / Confirmed | 仍需取证 |
+| --- | --- | --- |
+| 邀请与反馈 | [CMD `0x000A`](../game/client-to-server/0x000A.md#街决斗邀请451) type 4 发起，[NOTI `0x01BC`](../game/server-to-client/NOTI-0x01BC.md) 打开受邀窗，[NOTI `0x01BD`](../game/server-to-client/NOTI-0x01BD.md) 打开发起方等待窗，[CMD `0x000B`](../game/client-to-server/0x000B.md#街决斗应答451) type 4 回答。 | 原生发送 `0x01BC`／`0x01BD` 的先后、拒绝反馈、过期与换区的终态，以及是否先报价。 |
+| 入房与旁观 | [NOTI `0x0080`](../game/server-to-client/NOTI-0x0080.md) 建专用房，读两组名单并进入客户端模块 8。字段为 13 时选择公会专图。[NOTI `0x0086`](../game/server-to-client/NOTI-0x0086.md) 按对象键建／删城镇战旗。 | 实际入房地图键、第二名单用途、P2P 和同步线序。战旗的时点、同区受众、后到补发、旗位置与删除时点。 |
+| 加载与开战 | [CMD `0x0091`](../game/client-to-server/0x0091.md) 空体加载完成，[NOTI `0x0081`](../game/server-to-client/NOTI-0x0081.md) 更新对应席加载标志，[NOTI `0x0082`](../game/server-to-client/NOTI-0x0082.md) 推进开战。 | 是否两端都必须完成、加载失败／超时如何收束，以及普通 `0x0025` 是否出现在同次加载。 |
+| 死亡与赛果 | [CMD `0x0093`](../game/client-to-server/0x0093.md) 角色死亡上报，[NOTI `0x0083`](../game/server-to-client/NOTI-0x0083.md) 阵亡，[NOTI `0x0088`](../game/server-to-client/NOTI-0x0088.md) 血条，[NOTI `0x0084`](../game/server-to-client/NOTI-0x0084.md) 结束。街决斗结束分支只消费 `0x0084` 首字节。 | 死亡报告来源、判胜与超时规则、实际线长、结果的双方显示、虚弱、奖励及原生能否复活。`0x0094`／`0x0085` 的消费路径不能独立证明街决斗可复活。 |
+| 取消、断线与回城 | [CMD `0x00A7`](../game/client-to-server/0x00A7.md#a21-静态复核) 跳转收尾的空体上报。[NOTI `0x0087`](../game/server-to-client/NOTI-0x0087.md) 移除房间席位，[NOTI `0x0089`](../game/server-to-client/NOTI-0x0089.md) 关闭房和应用条件性虚弱刻度，[CMD `0x00F4`](../game/client-to-server/0x00F4.md#a21-静态复核) 存在带本地门控的空体加载完成上报。 | 哪些街决斗场景触发 `0x00A7`／`0x00F4`、退出结算和关房相对顺序、断线双方复位、第三方城镇投影及是否等 `0x00F4` 再恢复。 |
+
+**WireCaptured / ClientVerified。** 在服务端 `protocol/patterns/data/traces` 和 `ClientEvidence/traces` 的现有文本归档中未识别到同版街决斗生命周期。2026-08-26 地下城探查所见 `0x0084` 属于地下城回城 CMD 交换。街决斗的服务器 NOTI `0x0084` 是独立身份。[地下城探查](data/traces/a21-dungeon-admission-20260826.md)
+
+## 参照与主线边界
+
+- **70Reference。** 70 `df_game_r`（SHA-256 `cf45f4e8514c3bf560dd322c146f8441249f6c28246ec8566dcf9ebc4e1b2eb7`）的符号显示旧 `CAssaultMgr::OnRequestAssault`（`0x082EDFBA`）、`GetRequestAssaultNeedMoney`（`0x082EDC86`）、`OnRevivalUser`（`0x082EF464`）与 `OnEvadeAssaultPlace`（`0x082EFBF6`）。`OnRequestAssault` 调用 `CPowerWarLog::IncAssaultAttemptCount`（调用点 `0x082EE27E`）。旧 Assault 与势力战、费用及复活有联系，其业务规则不能据此套给 A21 type 4。
+- **Upstream / ThirdParty。** `ServerS4A21@5ea893b` 的 `GameProtocolHandler` 和 `PartyHandler` 有通用组队邀请及普通决斗分流，未见街决斗生命周期挂载。第三方 v3.3 的 `StreetAssaultHandler` 单独模拟双人邀请、房间和回城，`BeginAsync` 设置状态 3 并从城镇摘除双方，`EndAsync` 发 `0x0084` 后直接调用 `RestoreAsync`，该路径没有城镇战旗发布。第三方的同区单人准入、计时、虚弱和及时回城只供对照。
+- **CurrentImplementation。** `d51f0f5b3` 的 [REQUEST_PEER／RESPONSE_PEER](../../Server/src/Dfo.Server.Protocol/Game/Party/PartyProtocolCommands.cs) 将街决斗 type 4 留在未处理分支，未注册专用 Assault 生命周期。普通决斗房继续用 type 2。同号 CMD `0x01BC`／`0x01BD` 属于快速组队，公会战子类型 `0x0D` 沿 [#86](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/86)。
+
+下一轮需先取得匹配 A21 和 PVF 的原生菜单触发及一次接受／拒绝双向采样，再以同区第三端补齐战旗、退出和回城。 [实机取证步骤](../../Document/tasks/a21-issue-451/user-test.md)

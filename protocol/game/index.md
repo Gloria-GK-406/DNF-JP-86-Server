@@ -160,7 +160,7 @@
 | `0x00A4` | `SECURITY_CARD_AUTH_RPY` | 结构未知 | `—` | [0x00A4.md](client-to-server/0x00A4.md) |
 | `0x00A5` | `SECURITY_CARD_CERT_KEY` | 结构未知 | `—` | [0x00A5.md](client-to-server/0x00A5.md) |
 | `0x00A6` | `CALL_PARTY_MEMBER_REALTIME_INFO` | ClientVerified（A21 当前在队查询） | `0` | [0x00A6.md](client-to-server/0x00A6.md) |
-| `0x00A7` | `EVADE_ASSAULT` | 结构未知 | `—` | [0x00A7.md](client-to-server/0x00A7.md) |
+| `0x00A7` | `EVADE_ASSAULT` | ClientStatic（尾跳收尾） | `0` | [0x00A7.md](client-to-server/0x00A7.md) |
 | `0x00AB` | `CLIENT_SPEC_STATISTIC` | **手写记录** | 见文档 | [0x00AB.md](client-to-server/0x00AB.md) **(手写)** |
 | `0x00AC` | `SECURITY_CARD_AUTH_CANCEL` | 结构未知 | `—` | [0x00AC.md](client-to-server/0x00AC.md) |
 | `0x00B0` | `GMDEBUG_COMMAND` | 布局部分可得 | `≥ 176` | [0x00B0.md](client-to-server/0x00B0.md) |
