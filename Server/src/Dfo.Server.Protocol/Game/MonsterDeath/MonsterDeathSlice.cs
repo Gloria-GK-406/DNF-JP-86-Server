@@ -108,7 +108,8 @@ internal sealed record ExperienceNotification(
     CharacterSkillProtocolMirrorState SkillPoints,
     AccountHonorLevel Honor,
     ExperienceBonusLines Lines,
-    bool LabelProbe = false) : IGameNotiMessage
+    bool LabelProbe = false,
+    uint GrowthCapsuleExperience = 0) : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameExperience;
 }
@@ -263,7 +264,8 @@ internal static class MonsterDeathPayloadCodec
         CharacterSkillProtocolMirrorState skillPoints,
         AccountHonorLevel honor,
         ExperienceBonusLines lines,
-        bool labelProbe = false)
+        bool labelProbe = false,
+        uint growthCapsuleExperience = 0)
     {
         ArgumentNullException.ThrowIfNull(lines);
         var body = new byte[ExperienceBodyLength];
@@ -293,7 +295,7 @@ internal static class MonsterDeathPayloadCodec
         writer.Byte(0); // +0x2E itemised entry count
         writer.U32(Slot(7, 0)); // +0x2F drawn but NOT subtracted -- unusable
         writer.U32(Slot(8, 0)); // +0x33 subtracted but NOT drawn -- unusable
-        writer.U32(Slot(9, 0)); // +0x37 neither drawn nor subtracted
+        writer.U32(Slot(9, growthCapsuleExperience)); // +0x37 account growth capsule gauge
         writer.U32(honor.Level); // +0x3B
         writer.U32(honor.Experience); // +0x3F
         writer.U32(Line(10, ExperienceBonusKind.RapidGrowthBuff)); // +0x43 极速成长Buff奖励
@@ -332,7 +334,7 @@ internal sealed class ExperienceEncoder : GameNotiMessageEncoder<ExperienceNotif
         OnePayload(message,
             MonsterDeathPayloadCodec.EncodeExperience(
                 message.Level, message.TotalExperience, message.SkillPoints, message.Honor,
-                message.Lines, message.LabelProbe));
+                message.Lines, message.LabelProbe, message.GrowthCapsuleExperience));
 }
 
 internal sealed class MonsterDeathEncoder : GameNotiMessageEncoder<MonsterDeathNotification>

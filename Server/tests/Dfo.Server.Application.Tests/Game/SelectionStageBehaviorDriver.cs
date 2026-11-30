@@ -155,7 +155,7 @@ internal static class ProductionSelectionStages
             overviews: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildOverviewDomainService>(),
             guildDungeons: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService>(),
             contributions: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildContributionDomainService>(),
-            volunteers: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildVolunteerDomainService>());
+            volunteers: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildVolunteerDomainService>(), growthCapsules: TestRequired.EmptyGrowthCapsule);
     internal static GameReturnToSelectionCommandHandler Return(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,
         ICharacterRosterDomainService characters,ISelectedSessionCleanupDomainService cleanup) =>
         new(users,sessions,characters,TestRequired.InitialHonor,null!,new CleanupAdapter(cleanup),null!,null!,null!,null!,

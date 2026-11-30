@@ -1121,6 +1121,7 @@ CMD002C新增秘药提交后效果；NOTI0042新增成长契约type84购买/续�
 | 协议 | 本轮证据与边界 | 记录 |
 |---|---|---|
 | NOTI `0x0025` EXP | ClientStatic复核83+8n布局、十项基础扣减；九个常用加成行沿用既有ClientVerified探针；变量列表键空间未定名 | [即时通知](game/server-to-client/NOTI-0x0025.md) |
+| CMD `0x025B` 与 NOTI `0x0025` | 现代账号成长胶囊领取和同步。A21 静态确认空请求、公共信封后的业务结果和共享进度字段。服务端领取与库存同事务，实机待验 | [领取](game/client-to-server/0x025B.md) · [同步](game/server-to-client/NOTI-0x0025.md#a21-账号成长胶囊经验) |
 | NOTI `0x0023` CLEAR_DUNGEON_REWARD | 23固定槽的存储/求和与J/K明细标签完成静态对照；新增经验与历史摘要分离；领主+362单例已验收，新增非零加成行尚未实测 | [结算通知](game/server-to-client/NOTI-0x0023.md) |
 
 汇总、保留未知项及下一步接入边界见 [A21经验加成字段映射](../Document/A21经验加成字段映射-20260928.md)。
@@ -1719,6 +1720,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0233` | `LuckyCharacterBurningDecoder` | 仅证明 decoder 已注册 | [0x0233](game/client-to-server/0x0233.md) |
 | `0x01` | `0x0239` | `SetTitleAppearanceDecoder` | 仅证明 decoder 已注册 | [0x0239](game/client-to-server/0x0239.md) |
 | `0x01` | `0x0252` | `SecurityStatusDecoder` | 仅证明 decoder 已注册 | [0x0252](game/client-to-server/0x0252.md) |
+| `0x01` | `0x025B` | `GrowthCapsuleDecoder` | 仅证明 decoder 已注册 | [0x025B](game/client-to-server/0x025B.md) |
 | `0x01` | `0x0286` | `HiddenCharacterInfoMessageDecoder` | 仅证明 decoder 已注册 | [0x0286](game/client-to-server/0x0286.md) |
 | `0x01` | `0x0292` | `ChangeKnightShieldDeckDecoder` | 仅证明 decoder 已注册 | [0x0292](game/client-to-server/0x0292.md) |
 | `0x01` | `0x02A8` | `RosterFollowUpMessageDecoder` | 仅证明 decoder 已注册 | [0x02A8](game/client-to-server/0x02A8.md) |
@@ -1907,6 +1909,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0233` | `LuckyCharacterBurningResponse` | 仅证明 encoder 可产生该 identity | [0x0233](game/client-to-server/0x0233.md) |
 | `0x01` CMD | `0x0239` | `CloneTitleStateMessage`、`SetTitleAppearanceResponse` | 仅证明 encoder 可产生该 identity | [0x0239](game/client-to-server/0x0239.md) |
 | `0x01` CMD | `0x0252` | `SecurityStatusAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x0252](game/client-to-server/0x0252.md) |
+| `0x01` CMD | `0x025B` | `GrowthCapsuleResponse` | 仅证明 encoder 可产生该 identity | [0x025B](game/client-to-server/0x025B.md) |
 | `0x01` CMD | `0x0286` | `HiddenCharacterInfoResponse` | 仅证明 encoder 可产生该 identity | [0x0286](game/client-to-server/0x0286.md) |
 | `0x01` CMD | `0x0292` | `ChangeKnightShieldDeckResponse` | 仅证明 encoder 可产生该 identity | [0x0292](game/client-to-server/0x0292.md) |
 | `0x01` CMD | `0x02A8` | `RosterFollowUpResponse` | 仅证明 encoder 可产生该 identity | [0x02A8](game/client-to-server/0x02A8.md) |

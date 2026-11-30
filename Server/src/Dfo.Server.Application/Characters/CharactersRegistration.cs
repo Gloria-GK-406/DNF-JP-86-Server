@@ -37,6 +37,7 @@ internal static class CharactersRegistration
         services.TryAddSingleton<ICollectionBoxDomainService, CollectionBoxDomainService>();
         services.TryAddSingleton<KnightShieldRuleService>();
         services.TryAddSingleton<IKnightShieldDeckDomainService, KnightShieldDeckDomainService>();
+        services.TryAddSingleton<IGrowthCapsuleClaimDomainService, GrowthCapsuleClaimDomainService>();
         services.TryAddSingleton<IExperienceCapsuleDomainService, ExperienceCapsuleDomainService>();
 
         // The rules a character's entry turns on, kept out of whatever reads or writes the rows

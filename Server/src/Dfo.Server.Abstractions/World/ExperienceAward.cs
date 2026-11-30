@@ -10,6 +10,7 @@ public sealed record ExperienceAward(ExperienceBreakdown Breakdown, byte Level, 
     public uint Overflow { get; init; }
     /// <summary>Account honor as it stood after settlement.</summary>
     public AccountHonorLevel Honor { get; init; } = AccountHonorLevel.Initial;
+    public uint GrowthCapsuleExperience { get; init; }
     public uint Base => Breakdown.Base;
     public uint Gained => Breakdown.Total;
     public static ExperienceAward Nothing(byte level, uint total) => new(new(), level, total, false);

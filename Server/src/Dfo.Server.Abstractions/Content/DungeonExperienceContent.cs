@@ -8,6 +8,9 @@ public sealed record DungeonExperienceProgressionPolicy(
     uint GrowthCapsuleMaximum,
     int GrowthCapsuleRatePercent)
 {
+    public int GrowthCapsuleRewardItemId { get; init; }
+    public int GrowthCapsuleRewardCount { get; init; }
+
     public ulong MaximumHonorExperience => Honor.MaximumExperience;
 }
 

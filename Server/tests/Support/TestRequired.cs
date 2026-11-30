@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Accounts;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Application.Execution.Outbox;
@@ -22,11 +23,19 @@ internal static class TestRequired
         Absent<Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService>();
 
     public static IAccountHonorDomainService InitialHonor { get; } = new FreshAccountHonor();
+    public static IExperienceCapsuleDomainService EmptyGrowthCapsule { get; } = new NoCapsuleExperience();
     public static IDungeonSecretShopContentSource NoSecretShops { get; } = new EmptySecretShops();
 
     private sealed class EmptySecretShops : IDungeonSecretShopContentSource
     {
         public DungeonSecretShopCatalog Read() => DungeonSecretShopCatalog.Empty;
+    }
+
+    private sealed class NoCapsuleExperience : IExperienceCapsuleDomainService
+    {
+        public ValueTask<uint> ReadAsync(AccountId account, byte level, CancellationToken ct) => ValueTask.FromResult(0u);
+        public ValueTask<DungeonHonourOutcome> AddAsync(AccountId account, uint experience, CancellationToken ct) =>
+            throw new NotSupportedException("This fixture has no account experience settlement.");
     }
 
     private sealed class FreshAccountHonor : IAccountHonorDomainService

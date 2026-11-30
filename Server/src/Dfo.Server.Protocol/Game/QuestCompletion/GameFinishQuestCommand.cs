@@ -49,7 +49,7 @@ public sealed class GameFinishQuestCommandHandler(
     ISelectedSessionDomainService selectedSessions,
     ISelectedCharacterCurrentViewDomainService currentViews,
     ICharacterDomainService characters,
-    IAccountHonorDomainService honor,
+    IAccountHonorDomainService honor, IExperienceCapsuleDomainService capsules,
     ICommandWorkUnits units,
     IGameCommandOutbox outbox,
     IQuestOfferRefreshDomainService offers,
@@ -217,12 +217,13 @@ public sealed class GameFinishQuestCommandHandler(
         if (mirror is not null)
         {
             var standing = await honor.ReadAsync(session.AccountId, cancellationToken).ConfigureAwait(false);
+            var gauge = await capsules.ReadAsync(session.AccountId, outcome.NewLevel, cancellationToken).ConfigureAwait(false);
             frames.Add(new ExperienceNotification(
                 outcome.NewLevel, outcome.NotificationExperience, mirror, standing,
                 // A quest pays its own table's figure and nothing on top, so there is no named
                 // line to declare. The client draws the whole gain as the base, which is what it
                 // is.
-                ExperienceBonusLines.None));
+                ExperienceBonusLines.None, GrowthCapsuleExperience: gauge));
         }
         else
         {

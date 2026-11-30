@@ -81,6 +81,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     private readonly IOnlineUserQueryDomainService users;
     private readonly IChannelEntryDomainService channels;
     private readonly ISelectedCharacterStateMessageFactory stateMessages;
+    private readonly IExperienceCapsuleDomainService growthCapsules;
     private readonly ISelectedSessionDomainService selectedSessions;
     private readonly IGameCommandOutbox outbox;
     private readonly ICommandConnectionClosures closures;
@@ -139,7 +140,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         IGuildMembershipQueryDomainService guilds, IGuildAttendanceDomainService attendance,
         IGuildMonthlyContributionDomainService monthly, IGuildOverviewDomainService overviews,
         IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService contributions,
-        IGuildVolunteerDomainService volunteers)
+        IGuildVolunteerDomainService volunteers, IExperienceCapsuleDomainService growthCapsules)
 
     {
         this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.clock = clock; this.parties = parties;
@@ -165,6 +166,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         this.guilds = guilds;
         this.guildDungeons = guildDungeons;
         this.volunteers = volunteers;
+        this.growthCapsules = growthCapsules;
     }
     private bool SendsFramesAfterTheCompletionMarker =>
         delivery.SendsFramesAfterTheCompletionMarker;
@@ -579,6 +581,17 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                     async token => new GuildDungeonInfoMessage(
                         await guildDungeons.ReadAsync(session.CharacterId, token).ConfigureAwait(false)),
                     cancellationToken).ConfigureAwait(false);
+            if (prepared.Character.Progression.Level == CharacterExperienceScale.ServerTopLevel
+                && prepared.CharacterEntry.Skills.ProtocolMirror is { } points)
+            {
+                var gauge = await growthCapsules.ReadAsync(session.AccountId, prepared.Character.Progression.Level,
+                    cancellationToken).ConfigureAwait(false);
+                await outbox.RegisterNotiAsync(session.ConnectionId,
+                    new ExperienceNotification(prepared.Character.Progression.Level, prepared.Character.Progression.Experience,
+                        points, prepared.CharacterEntry.Public.Honor, ExperienceBonusLines.None,
+                        GrowthCapsuleExperience: gauge),
+                    cancellationToken).ConfigureAwait(false);
+            }
             await outbox.RegisterNotiAsync(session.ConnectionId, guildDungeon, cancellationToken)
                 .ConfigureAwait(false);
             if (prepared.CharacterEntry.GuildMember is not null)

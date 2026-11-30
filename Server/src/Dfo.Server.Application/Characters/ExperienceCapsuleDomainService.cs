@@ -9,6 +9,13 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class ExperienceCapsuleDomainService(IAccountTable accounts, IExperienceRuleService experienceRules,
     IDungeonEffectRuleService rules, IDomainTransactionAccessor transactions) : IExperienceCapsuleDomainService
 {
+    public async ValueTask<uint> ReadAsync(AccountId account, byte level, CancellationToken ct)
+    {
+        if (level != CharacterExperienceScale.ServerTopLevel) return 0;
+        var current = await accounts.FindExperienceAsync(account, ct).ConfigureAwait(false);
+        return checked((uint)Math.Min(current?.GrowthCapsuleExperience ?? 0, experienceRules.Progression().GrowthCapsuleMaximum));
+    }
+
     public async ValueTask<DungeonHonourOutcome> AddAsync(AccountId account, uint experience, CancellationToken ct)
     {
         if (transactions.Current is null) throw new InvalidOperationException("Capsule mutations require a domain transaction.");
