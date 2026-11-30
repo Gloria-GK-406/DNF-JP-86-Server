@@ -1,11 +1,11 @@
 ---
 kind: rks-verification
-decision: manual_required
+decision: pass
 ---
 
-# #414 自动验证与待实机项
+# #414 验证记录
 
-使用 `content:0.3.3-dev.1`，普通分解达到服务端自动验证边界。A21 玩家界面及真实客户端发包仍需按 [实机步骤](user-test.md) 验收。
+使用 `content:0.3.3-dev.1`，普通分解已完成服务端自动验证与 A21 实机验收。活动路径仍保留静态证据。
 
 | 契约条目 | 自动验证结果 |
 | --- | --- |
@@ -19,6 +19,10 @@ decision: manual_required
 - 协议全量 2,630 项通过，1 项失败。选角 `AcceptedEntryTranscript_StaticBytesExceptReferenceOnlyTitleExtensionMatchAcceptedBaseline` 第 32 帧哈希在 `86259f8a9` 基线复现，实际哈希前缀均为 `390445D4`。[快照用例](../../../Server/tests/Dfo.Server.Protocol.Tests/Game/SelectCharacter/SelectCharacterAcceptedTranscriptTests.cs#L305)
 - 项目引用检查、协议对账器自测、两页机器区一致性和文档相对链接检查通过。全量旧对账器在基线报 726 项，在本分支报 729 项。新增的 3 项来自其无法解析消息枚举，导致同一入站注册两条诊断及同号出站一条诊断。新增注册已经过生产组合、真实发包和架构测试。
 
-## 待实机
+## 2026-11-30 A21 实机结果
 
-确认达芙妮菜单和资格提示、成功窗口、同模板徽章的显示数量、满包及其他拒绝文案、重登结果。现阶段无本分支的 `WireCaptured` 或 `ClientVerified`。
+用户使用隔离 Host 构建 `a4f82cc75` 和 `Client-414`，按 [实机步骤](user-test.md) 核对三档成功分解、拒绝、满包及重登，回复「全都符合预期，可以走pr流程收尾了」。普通分解记为 `ClientVerified`。
+
+对照验收前后 SQLite 快照，`Badge414` 的四件可分解装扮均已消耗，徽章由 0 枚变为 10 枚，与三档样品及另一件普通装扮的总产出吻合。限时装扮仍为原实例，已镶嵌装扮仍为原实例且保留徽章 `2550046`。`Full414` 保留原装扮和 63 个已满的徽章槽。两角色金币均保持 100,000，无溢出邮件，两库 `PRAGMA quick_check` 均为 `ok`。快照无法还原每次点击或单次堆叠显示。
+
+同模板堆叠第三字段的原生语义、逐项错误文案和 `0x01C2` 活动操作仍待专项取证。本轮客户端未产出可归档的对应帧样本。
