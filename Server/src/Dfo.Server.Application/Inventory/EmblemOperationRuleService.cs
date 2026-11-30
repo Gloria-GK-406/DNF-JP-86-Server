@@ -5,28 +5,29 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class EmblemOperationRuleService(IEmblemDefinitionSource emblems,
-    IPackageOpeningDefinitionSource packages, ILotteryRandomSource random)
+    IPackageOpeningRuleService packages)
 {
     public ValueTask<int?> GradeAsync(int itemId, CancellationToken ct) =>
         emblems.FindEmblemGradeAsync(itemId, ct);
 
     public async ValueTask<OpeningReward?> DrawAsync(int grade, int count, CancellationToken ct)
     {
-        if (emblems.FindCompoundBooster(grade, count) is not { } booster
-            || await packages.GetAsync(booster, ct).ConfigureAwait(false) is not
-                { Kind: OpeningPackageKind.Package, Diagnostics.IsEmpty: true, FixedRewards.IsEmpty: true,
-                  Pools: [{ Draws: 1, Job: null } pool] })
+        if (emblems.FindCompoundBooster(grade, count) is not { } booster)
             return null;
 
-        var total = pool.Choices.Sum(choice => (long)choice.Weight);
-        if (total <= 0) return null;
-        var roll = random.NextInt64(total);
-        foreach (var choice in pool.Choices)
+        try
         {
-            roll -= choice.Weight;
-            if (roll < 0) return choice.Reward;
+            var definition = await packages.DefinitionAsync(booster, OpeningPackageKind.Package, ct).ConfigureAwait(false);
+            if (definition is not { Kind: OpeningPackageKind.Package, FixedRewards.IsEmpty: true,
+                Pools: [{ Draws: 1, Job: null }] })
+                return null;
+            var rewards = packages.Roll(definition, OpeningDraw.Plain, Random.Shared.Next());
+            return rewards is [var reward] ? reward : null;
         }
-        throw new InvalidOperationException("Emblem compound draw is outside its reward pool.");
+        catch (OpeningRejectedException)
+        {
+            return null;
+        }
     }
 
     public async ValueTask<EmblemOperationRejection?> RejectCollectionAsync(int boxId, ItemSnapshot target,

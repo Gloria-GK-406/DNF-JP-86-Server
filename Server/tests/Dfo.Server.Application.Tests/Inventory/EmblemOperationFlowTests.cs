@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Infrastructure.Content;
@@ -120,6 +121,20 @@ public sealed class EmblemOperationFlowTests
         Assert.All(f.Sender.Outbound.Frames, frame => Assert.Equal(new byte[] { 0, 0x16 }, frame[15..]));
     }
 
+    [Theory]
+    [InlineData(10, 1)]
+    [InlineData(0, 0)]
+    public async Task Rejected_booster_definition_or_draw_cannot_spend_materials(int weight, int purchaseSelectionGroups)
+    {
+        using var f = Fixture(weight, purchaseSelectionGroups);
+        await f.Seed(289, First, 2, 9);
+        await SendAsync(f, CompoundType, Materials((First, 289), (First, 289)));
+
+        Assert.Equal(2, f.Count(First));
+        Assert.Equal(0, f.Count(Reward));
+        Assert.Equal(new byte[] { 0, 0x16 }, Assert.Single(f.Sender.Outbound.Frames)[15..]);
+    }
+
     [Fact]
     public async Task Collection_rollback_removes_grant_then_retry_keeps_uid_and_two_empty_sockets()
     {
@@ -173,12 +188,10 @@ public sealed class EmblemOperationFlowTests
     public async Task Current_archive_recipes_and_historical_collection_shape_reach_the_normal_handlers()
     {
         using var f = new ShopFixture(services =>
-        {
-            services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>();
-            services.AddSingleton<ILotteryRandomSource, FirstDraw>();
-        });
+            services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>());
         var emblems = f.Services.GetRequiredService<IEmblemDefinitionSource>();
-        var packages = f.Services.GetRequiredService<IPackageOpeningDefinitionSource>();
+        var packages = f.Services.GetRequiredService<IPackageOpeningRuleService>();
+        var rules = f.Services.GetRequiredService<EmblemOperationRuleService>();
         var placements = f.Services.GetRequiredService<IItemPlacementDefinitionSource>();
         var rewardIds = new HashSet<int>();
         var booster = 10095581;
@@ -186,11 +199,12 @@ public sealed class EmblemOperationFlowTests
             for (var count = 2; count <= (grade == 4 ? 2 : 5); count++)
             {
                 Assert.Equal(booster, emblems.FindCompoundBooster(grade, count));
-                var package = Assert.IsType<OpeningPackageDefinition>(await packages.GetAsync(booster++, default));
-                Assert.Empty(package.Diagnostics);
+                var package = await packages.DefinitionAsync(booster++, OpeningPackageKind.Package, default);
                 var pool = Assert.Single(package.Pools);
                 Assert.Equal(1, pool.Draws);
                 Assert.All(pool.Choices, choice => Assert.Equal(1, choice.Reward.Count));
+                var reward = Assert.IsType<OpeningReward>(await rules.DrawAsync(grade, count, default));
+                Assert.Contains(pool.Choices, choice => choice.Weight > 0 && choice.Reward == reward);
                 rewardIds.UnionWith(pool.Choices.Where(choice => choice.Weight > 0).Select(choice => choice.Reward.ItemId));
             }
         foreach (var rewardId in rewardIds)
@@ -222,13 +236,14 @@ public sealed class EmblemOperationFlowTests
         Assert.Equal(-1, (await EquipmentSocketTests.Read(f, InventoryContainerType.Main, 9)).EmblemId2);
     }
 
-    private static ShopFixture Fixture() => EquipmentSocketTests.Fixture(configure: services =>
-    {
-        services.AddSingleton<IEmblemDefinitionSource, Content>();
-        services.AddSingleton<IPackageOpeningDefinitionSource, Content>();
-        services.AddSingleton<ILotteryRandomSource, FirstDraw>();
-        services.AddSingleton<ICharacterItemUseDomainService, Available>();
-    });
+    private static ShopFixture Fixture(int weight = 10, int purchaseSelectionGroups = 0) =>
+        EquipmentSocketTests.Fixture(configure: services =>
+        {
+            var content = new Content(weight, purchaseSelectionGroups);
+            services.AddSingleton<IEmblemDefinitionSource>(content);
+            services.AddSingleton<IPackageOpeningDefinitionSource>(content);
+            services.AddSingleton<ICharacterItemUseDomainService, Available>();
+        });
 
     private static void Reselect(ShopFixture f)
     {
@@ -275,12 +290,8 @@ public sealed class EmblemOperationFlowTests
         return body;
     }
 
-    private sealed class FirstDraw : ILotteryRandomSource
-    {
-        public long NextInt64(long exclusiveUpperBound) => 0;
-    }
-
-    private sealed class Content : IEmblemDefinitionSource, IPackageOpeningDefinitionSource
+    private sealed class Content(int weight, int purchaseSelectionGroups)
+        : IEmblemDefinitionSource, IPackageOpeningDefinitionSource
     {
         public int? FindCompoundBooster(int grade, int count) => grade == 2 && count == 2 ? 1 : null;
         public ValueTask<int?> FindCollectorGradeAsync(int itemId, CancellationToken ct) => ValueTask.FromResult<int?>(itemId == Box ? 2 : null);
@@ -288,7 +299,10 @@ public sealed class EmblemOperationFlowTests
             ValueTask.FromResult<int?>(itemId switch { First or Second => 2, OtherGrade => 3, _ => null });
         public ValueTask<OpeningPackageDefinition?> GetAsync(int itemId, CancellationToken ct) =>
             ValueTask.FromResult<OpeningPackageDefinition?>(new(itemId, OpeningPackageKind.Package, [],
-                [new(1, [new(new(Reward, 1), 10)])], 0, 0, 0, 1, false, []));
+                [new(1, [new(new(Reward, 1), weight)])], 0, 0, 0, 1, false, [])
+            {
+                PurchaseSelectionGroups = purchaseSelectionGroups,
+            });
         public ValueTask<OpeningRewardItemDefinition?> GetRewardAsync(int itemId, CancellationToken ct) =>
             ValueTask.FromResult<OpeningRewardItemDefinition?>(null);
     }

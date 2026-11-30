@@ -29,11 +29,11 @@ SQLite 备份 API 取得的 `seeded-baseline.sqlite` 与 `acceptance-20261130.sq
 ## 自动验证
 
 - 从生产注册的解码器、消息分发、玩法工作单元及出站编码走通成功和拒绝，使用各测试自己的临时 SQLite。覆盖同堆扣材、产物复用腾空格、满包回滚、混档和错模板拒绝、两条相同操作竞争、同帧重放、回收写入异常后重试，以及释放旧容器后重选角色读取持久化结果。
-- 使用 dev PVF 核对十三个 booster 的读取形状和正权重产物的徽章分区。以历史 26 字节请求转录及真实 PVF 物品验证灿烂箱的成功边界。
+- 使用 dev PVF 逐个验证十三个配方走礼包规则服务后，都只从对应权重池抽出一枚徽章。礼包定义或抽取被拒绝时，合成返回原有失败响应且不扣材。以历史 26 字节请求转录及真实 PVF 物品验证灿烂箱的成功边界。
 - 独立 Host 以临时 SQLite、进程输出及本地空闲端口验证两条 CMD 的真实 TCP 拒绝。成功结算和重选持久化由上面的隔离测试覆盖。
 - 复跑 `dotnet test Server/86JP.Server.slnx --no-restore -m:3 --filter 'FullyQualifiedName~EmblemOperation|FullyQualifiedName~ItemSocket|FullyQualifiedName~EquipmentSocket|FullyQualifiedName~GuildItemCompound|FullyQualifiedName~ArchitectureTests'`，其中 PVF 项使用 `PVF_ARCHIVE_PATH` 指向 dev 通道档案。
 - 上述筛选合计 232 项通过，其中 Application 200、Protocol 9、HTTP API 1、Host 22。独立重跑本次 TCP 用例通过。协议对账器自测通过，常规扫描仍因基线扫描器读不出当前枚举注册而失败。本次按源码枚举直接核对了新增两条请求、两条应答、覆盖条目及链接。
-- PR 前变基到 `2ea80c808`，相关变更为并入主线的协议登记及测试替身接口适配。解决方案构建零警告、零错误。服务端 Unit 分类与徽章、装扮分解、染色、镶嵌及架构回归共通过 2,444 项，含独立 Host TCP 用例。
+- 解决方案的 Unit 分类及徽章、礼包抽取、装扮分解、染色、镶嵌与架构回归共通过 2,534 项，含独立 Host TCP 用例。
 
 ## 资源及实机范围
 
