@@ -49,5 +49,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01A7）
+
+**ClientStatic / Confirmed**。RVA `0x00D88FF7–0x00D89005` 注册处理器 `0x00D61B70`。接收器读 `u8`，大于 100 返回，按当前区域 NPC `0x7F` 及类型查找到对象后，经 `0x001D0EE0` 写 `this+0x4D0`。工厂 `0x01361BF8–0x01361BFC` 构造的类型为 `CNLastMehmetNpc`，与 dev `npc.lst` 的 `the_last_mehmet.npc` 匹配。
+
+**ClientStatic / ContentStatic**。同一 NPC 操作回执 RVA `0x010E6B7E` 用 `32030` 表示沙漏装满，客户端 `0x00D80F72` 的 `32023` 表示该服务器可接受镇魂曲区域开放任务，`0x00D80FB7` 的 `32021` 是投入时之沙的奖励提示。字段可标 0–100 公共沙漏进度 **High**，控件直接读点与显示格式未证。
+
+**CurrentImplementation / Unknown**。主线 `9412ff7c4` 已有时空之门常规跨区和持久落点，完整跨区重登仍待验收。镇魂曲区域的 PVF 存独立任务与等级门槛，本活动无发送实现与已登记原帧，当前启用待证。
+
+登记 A21 b1 镜像基址 `0x00400000`，SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。

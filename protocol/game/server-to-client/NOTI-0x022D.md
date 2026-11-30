@@ -46,5 +46,10 @@ BodyLength = 4
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x022D）
+
+**ClientStatic / Confirmed**。A21 NOTI 注册 RVA `0x00D890F0–0x00D890FC` 指向 `0x00D61D20`，在 `0x00D61D2F` 读一个 4B 值，`0x00C71CD6` 写全局 RVA `0x0362B7E8`。独立 [CMD `0x0274 USE_PVP_DOLL_SKILL`](../client-to-server/0x0274.md) 成功回执 `0x00D0CD40` 读两个 `u32`，第二项在 `0x00D0CD6E` 走同一 setter。
+
+**ClientStatic / ContentStatic**。控偶 HUD 在 `0x00C72BBC` 据该值显示准备态技能持续时间，`0x00C72CE6` 计算条宽。技能入口 `0x00C74865` 检查计量为正，未充能使用 DSTR `0xAD7E`，提示先取得地图 Buff。`0x00C74D12` 清零。dev 有控偶资源，活动门和模式 7 见 [NOTI `0x01DC`](NOTI-0x01DC.md)。
+
+**ServerS4A21 / CurrentImplementation**。dev 有时空裂隙 2007、夺金 2011 的任务入口及配置。参照端将同号用于两图计量，本次 A21 已证的目标为控偶对战，两图仍须独立核对。本地已获取的主线 `2c83ccebc` 未见控偶技能或计量通路。同号[幸运冒险家 CMD](../client-to-server/0x022D.md) 独立。

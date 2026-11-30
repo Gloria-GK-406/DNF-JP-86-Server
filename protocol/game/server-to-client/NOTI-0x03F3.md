@@ -49,5 +49,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x03F3）
+
+**ClientStatic / Confirmed**。RVA `0x00D8934E–0x00D8935C` 注册 `0x00D62540`，`0x00D6254F` 只读一个小端 `u32`。有本地角色时在 `0x0071BCF0` 保存，结合活动状态与计数变化更新 UI 标志。`0x00B0EB68` 在累购奖励窗 `0x2D5` 读取并从下一档查可显示奖励。本回调仅投影展示状态，两份登记镜像一致。
+
+**ContentStatic / CurrentImplementation**。`0x00B0F32C/0x00B0F47B` 分别加载 `chn_BuyCountGift.evt` 和 `chn_BuyCountGiftItem.xui`。dev 活动表配置第 2–11 次累购奖励，含 `10008753`「2016年春节礼包二重礼盒」。upstream 同表两段为空。[NOTI 0x03FE](NOTI-0x03FE.md) 的保护券累购另有缓存和窗口，[NOTI 0x0344](NOTI-0x0344.md) 为主线普通点券商城限购。已获取主线 `c17afb271` 无本活动通知，同号 [CMD](../client-to-server/0x03F3.md) 属婚礼。ServerS4A21 和第三方同版只见枚举，归档未定位实帧。

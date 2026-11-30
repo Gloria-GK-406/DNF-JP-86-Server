@@ -49,5 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x024D）
+
+**ClientStatic / Confirmed**。A21 RVA `0x00D5FE94` 注册 handler `0x00D48180`。`0x00D4819C` 读首个 `u8` 后未使用，`0x00D481AF → 0x0234FCB0 → 0x0234FC10` 读取长度前缀文本，正常非空为 1–255B。`0x00D481E8 → 0x01660850 → 0x016600C0` 按固定类别 10 投递聊天。该链不写团状态或团面板。同号[强化房选装 CMD](../client-to-server/0x024D.md) 独立。
+
+**ContentStatic / CurrentImplementation**。dev 含安图恩两阶段与时限配置及战况 UI。本地已获取的主线 `2c83ccebc` 已接超时收尾，失败用 [NOTI `0x024C`](NOTI-0x024C.md)，未见本号公告。[既有验收记录](../../../Document/tasks/anton-raid/delivery/verification.md) 列原生失守后续为待验。
+
+**Reference / High**。[第三方参照记录](../../../Document/tasks/anton-raid/research/01-upstream-recruitment.md#L447) 给出总时限失败的解散公告，ServerS4A21 未见同号发送。实际日服触发和受众需合法原生样本。

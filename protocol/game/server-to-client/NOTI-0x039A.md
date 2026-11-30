@@ -46,5 +46,8 @@ BodyLength = 4
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x039A）
+
+**ClientStatic / Confirmed**。RVA `0x02B15B60–0x02B15B78` 登记 `0x00873020`，`0x00873028` 仅读 `u32 goldUseCount`，`0x00873039` 保存。`0x008730EA` 用次数加一查金币档，`0x00BB2C1A` 用结果核持有量，`0x00BB1D90–0x00BB1D96` 生成确认文案。两份登记镜像一致。
+
+**ContentStatic / CurrentImplementation**。`SelectPaymentMethodForSkillWindow.xui` 窗 `0x303` 的确认路径经 `0x00BB1CB3 → 0x011E6910` 构 [CMD 0x001D](../client-to-server/0x001D.md)，在决斗环境附选项。dev 和 upstream 的 `Etc/Chn_PVPMode/Chn_PVPMode.etc` 仅金币档 `1 → 0`，当前客户端查表回退也回此档。日文确认文案为残缺中文。已获取主线 `c17afb271` 的普通决斗加点已有实机，无此次数投影，当前没有非零付费档证据。ServerS4A21 与第三方同版只见本号枚举，归档未定位实帧。

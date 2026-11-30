@@ -41,5 +41,10 @@
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x013E）
+
+**ClientStatic / Confirmed**。RVA `0x023449D6` 注册接收器 `0x02340A10`。它取决斗对象并跳虚表 `+0x1CC`。该对象在 `0x0123CA0F` 保存，构造时在 `0x02305DF4` 安装 RVA `0x031E473C`，此槽实际指向 `0x02340AC0`。该方法自动发 [CMD `0x00C4`](../client-to-server/0x00C4.md)，已证请求有一个固定值为 `0` 的正文。所追 NOTI 路径未消费正文，实际通知线长待原帧。
+
+**ClientStatic / High**。CMD `0x00C4` 回执入口 `0x00D19F60` 在错误 `0x0D` 时显示日文 `0x4B76`，提示切换到与决斗等级相符的频道。未找到独立赛事界面或现用综合队列键写入。旧通知与该请求的发布条件仍为 **Unknown**。
+
+**WireCaptured / CurrentImplementation**。CH60、CH68、CH81 的归档分别有 898、1265、260 帧，均未见本 NOTI 或 CMD `0x00C4`。CH60 有 `0x0209` 申请 47 次、`0x020A` 取消 3 次，CH81 有 `0x0209` 申请 8 次，CH68 自由房未见两者。见[PvP 实机验收](../../../Document/tasks/pvp-duel/verification/acceptance-review-20261126.md)。复用覆盖限已验收匹配，原生旧通知及其他触发仍待证。

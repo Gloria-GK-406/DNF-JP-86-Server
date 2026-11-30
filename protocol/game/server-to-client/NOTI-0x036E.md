@@ -43,5 +43,10 @@
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x036E）
+
+**ClientStatic / Confirmed**。RVA `0x008EF578–0x008EF593` 注册 `0x008EF480`，回调读零字节正文，在 `0x008EF4DB` 置本局成功位，经 `0x02443E10` 置小地图计量对象成功位。`0x00DF6878` 依据它切换显示。相关指令在两份登记镜像一致。
+
+**ClientStatic / Confirmed**。[NOTI 0x001C](NOTI-0x001C.md) 在 `0x00D52C93–0x00D52CC5` 按副本取目标数、清状态，再读 `u8`，恰为 1 时开启。本位由 [NOTI 0x0023](NOTI-0x0023.md) 在 `0x00D5DF7A–0x00D5DFA2` 检查以设置结算状态，[CMD 0x0047](../client-to-server/0x0047.md) 的回执在 `0x00D052F6–0x00D05336` 另走特定翻牌显示。
+
+**ContentStatic / CurrentImplementation**。两套 PVF 的 `etc/dungeonetc/championbreaksystem.etc` 相同，首组 78 个副本要求 10 个，含瘟疫之源 71 和昔日悲鸣 75。第二组寂静城 190–194 要求 6 个。均有翻牌参数、奖励索引和计量动画。已获取主线 `c17afb271` 的普通进图尾字段为零，已接的冠军击杀评分与本链分开。[NOTI 0x025B](NOTI-0x025B.md) 原生回调进入顺序副本管理器。ServerS4A21 仅枚举，归档未定位本通知实帧。

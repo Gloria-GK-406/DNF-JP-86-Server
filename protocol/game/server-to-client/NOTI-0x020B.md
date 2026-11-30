@@ -49,5 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x020B）
+
+**ClientStatic / Confirmed**。A21 NOTI 注册 RVA `0x00E32E02–0x00E32E13` 指向 `0x00E32100`。`0x00E3210A` 只读一个 `u16` 观众 UID。本地玩家对象不存在、UID 为本人或当前房查找失败时跳过。`0x00E3212F–46` 使用管理器当前房键 `+0x2C`，`0x00E3214F → 0x017F01E0` 将 UID 追加到房记录 `+4` 向量，未按 UID 去重。
+
+**ClientStatic / Confirmed**。窗口绘制经 `0x00E36BE4 → 0x00E36780` 读取窗口 `+0x2B0` 绑定房间的同一向量，`0x00E368B2–0x00E368B6` 按 UID 查玩家，`0x00E3696B–0x00E36977` 用向量长度格式化人数。重复项的实机显示待证。
+
+**ServerS4A21 / CurrentImplementation**。参照端 `Join` 成功后先给新观众 [CMD `0x0243`](../client-to-server/0x0243.md) 回执，给房主和原有观众本通知，再向新观众发送 [房况 `0x0200`](NOTI-0x0200.md)。本地已获取的主线 `2c83ccebc` 未见直播房接线。日服启用及实际收件范围待证。同号[僵尸匹配退出 CMD](../client-to-server/0x020B.md) 独立。

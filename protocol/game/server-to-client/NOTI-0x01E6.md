@@ -56,5 +56,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01E6）
+
+**ClientStatic / Confirmed**。A21 NOTI 注册 RVA `0x011524CC–0x011524DD` 指向 `0x01150690`，首先重置旧状态。首字节为 0 时只消费 1B，关闭窗口 `0x1FA` 并清旧 HUD。非零再读两个 `u8`，第三字节等于 2 时读额外 `u32`，随后读两组 `u8 count + count × u32`。因此启用布局为 `5 + 4 × (a+b)` 字节加条件字段的 0 或 4B。
+
+**ClientStatic / Confirmed**。RVA `0x01150936–0x01150950` 取并刷新活动窗口，`0x01150985 → 0x00F2FDE0` 更新 HUD `0x468`，`0x00F8DB10` 切换窗口。赛丽亚 NPC 2 的 `0x0135EC07–0x0135EC15` 调 `0x0114F9A0`，谓词检查 active 及虚调用返回至少 5。后者和服务端评档条件待证。
+
+**ContentStatic / CurrentImplementation**。dev 和参照内容保留 `ui/event/chn_event_2016/churnusergrade/churnusergrade.xui`、`etc/churnusergrade.etc` 和赛丽亚、土罐活动对话。dev 配置含 R/Y/G 档和奖励，`490002820` 为「幸运的冒险家礼盒 A」。本地已获取的主线 `5fdebb56d` 未见本号或关联 [CMD `0x022D`](../client-to-server/0x022D.md) 的活动实现，当前日服启用待证。同号[抓娃娃 CMD](../client-to-server/0x01E6.md) 独立。

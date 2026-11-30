@@ -49,8 +49,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02DE）
+
+**ClientStatic / Confirmed**。RVA `0x00D8954F–0x00D8955D` 登记 `0x00D63160`，`0x00D63166–0x00D63171` 读唯一 `u8`。状态非 `3` 时归一为布尔写 `CNSelectScenarioDifficulty+0x0C`；状态 `3` 时忽略这个值，按当前基础职业、转职、地区在 `0x00197251 → 0x025C0E60` 查表并尝试排入窗口流程。状态 `3` 的业务名待证，通知字节本身未作为难度设置。
+
+**ClientStatic / Confirmed**。UI 更新 RVA `0x01F1CB77–0x01F1CB8C → 0x00198820` 推进窗口 `0x12D` 的 NPC 对话。玩家选择 `0/1` 后在 `0x00198993–0x001989C0 → 0x00F7FA90` 写本机配置 `0x2B` 并保存。RVA `0x012691DF–0x012691F6` 加载 `Etc/ScenarioDifficulty.etc`。dev 和 A21 参照两表均有 504 条、9 个地区，文案说明简单／困难及设置可改。地区 `22` 的 DGN `156` 蘑菇庄园有两档剧情和任务 `1814–1816`。
+
+**CurrentImplementation**。已获取主线 `8bc0f5a7b` 未发本通知，ServerS4A21 只有枚举。普通地下城难度许可走 [NOTI `0x0005`](NOTI-0x0005.md)。同号 [CMD `0x02DE`](../client-to-server/0x02DE.md) 为独立伤害统计。现行原生发帧阈值和选择后实际进图结果待核。
 
 ## 待实机补全
 

@@ -69,5 +69,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00E1）
+
+**ClientStatic / Confirmed**。RVA `0x00D88BDD` 注册接收器 `0x00D61130–0x00D612CE`。正文先读 `u8 subtype`、`u8 count`。子类型 `0` 循环读取每行 62 字节，子类型 `1` 每行 4 字节，其他值读头部后返回。两类数据行都只读到栈上。逐行调用的 RVA `0x0246AF20` 对已存在的文件流执行刷新，底层为 `0x02867279 → 0x02867157 → 0x028670EF`。本接收链没有把行写入商品状态、界面列表或 PVF 查询。
+
+**ClientStatic / Confirmed**。子类型 `0` 首次进入时，RVA `0x00D61163–0x00D61196` 查询 `dstr.dat` 字符串 `46028`，发送系统聊天提示并置全局标志。零行也触发此检查。ClientStore 的 dev/release `dstr.dat` SHA-256 均为 `da151f228267746221f13f598a388479266a8abf21a0ab542e62753eb5df43d7`。`FILE` 资源 `0x68` 的日文为「ポイントショップで限定販売イベントが進行中です。」。归档 loader `0x024C146E–0x024C147F` 的可见分支选择 `0x66` 或 `0x6A`，实际提示语言待实机确认。
+
+**CurrentImplementation**。服务端对照 `d949b066c`。点券商城成交接 CMD `0x0040`，当前拒绝限购商品声明。普通 NPC 的 `[daily purchase limit]` 经普通购买错误码 `0x85` 表达。加百利个人货单使用 NOTI `0x0118`、成交使用 CMD `0x0128`，见[实机记录](../../../Document/tasks/gabriel-secret-shop/user-test.md)。如日后恢复此类点券活动，商品供给仍须另查。现无 `0x00E1` 登记抓包。
+
+静态镜像为 `ClientEvidence/binaries/DNF.unpacked-b1-full-e5a34bbf.exe`，SHA-256 `e5a34bbfcf5f7da99a71cbe6c4a7d10dd8ed700c68059f2c7ddafa3f141c0ee8`，基址 `0x00400000`。

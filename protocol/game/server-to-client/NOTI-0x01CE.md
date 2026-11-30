@@ -53,5 +53,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01CE）
+
+**ClientStatic / Confirmed**。A21 handler RVA `0x00C750A0` 在 `0x00C750AB/B6/BF/C8/D1` 依次读取 `u16/u8/u16/u16/u32`，共 11B。首字段经 `0x015E2EF0` 传给 `CNUserManager::getUser`。余项经 `0x015DACA0` 保存于用户对象 `+0x4EC/+0x4F0/+0x4F4/+0x4F8`。`0x00C287D9/0x00C32261` 将 `u8+1` 代入 DSTR `0x57EC`「%d阶段精通」，`0x01389508/0x0138972C` 用两个 `u16` 除以 `MatchingMode.etc` 阶段表值绘制进度条。末项业务含义待证。
+
+**ClientStatic / Confirmed**。本人有旧快照且 `0x0123E260` 状态检查通过时，`0x00C74FB0 → 0x021D5F00 → 0x00C767B0` 将旧、新快照交给升降展示。斗兽场结果窗口也调用刷新函数 `0x00C76750`。[NOTI `0x0260`](NOTI-0x0260.md) 和 [NOTI `0x0262`](NOTI-0x0262.md) 各写独立状态。
+
+**CurrentImplementation / High**。本地已获取的主线 `5fdebb56d` 无本号。当前报名、预加载及完成、战绩和斗兽场结算均未填该精通快照。[已有 A21 决斗实机记录](../../../Document/tasks/pvp-duel/verification/acceptance-review-20261126.md) 覆盖普通和巅峰模式。dev 的 `etc/matchingmode.etc` 将最强者战与最强者擂台设为 `off`，相关结算资源仍被斗兽场复用。启用本通知的现行模式仍待原生样本，重点对照 `0x002F`、`0x0262` 和精通界面变更。

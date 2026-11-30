@@ -55,5 +55,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01DD）
+
+**ClientStatic / Confirmed**。A21 handler RVA `0x00D63CA0` 在模式判断前读 18B，依次为 `u32 id/u32 po_index/u16 mapX/u16 mapY/u16 x/u16 y/u16 z`。`0x00D63E01` 引用的 `GENERATE_ITEMOBJECT` 日志逐项给出字段名，`0x00D63E14` 使用 `NOTIFUNC_ENUM_NOTIPACKET_GENERATE_ITEMBOX`。`po_index` 传入被动对象工厂 `0x017B3B60`，对象连同 `id` 交给 `CNRDObjectManager::addObject`（`0x0151E450`），局部坐标在 `0x00D63DD5` 传给虚表 `+0xAC`。
+
+**ClientStatic / Confirmed**。`0x00D63D01` 调 `0x0166BA40`。控偶门开启且房间模式 7 时，`0x00D63D0A → 0x0123D490 → vtable +0x1E0` 取得与 [NOTI `0x01DC`](NOTI-0x01DC.md) 相同的战斗房对象管理器。否则 `0x00D63D24` 由全局指针 VA `0x03A5C9B0` 取得地下城对象，`0x00D63D4B` 用 `0x013205D0(mapX,mapY)` 确定目标格的对象管理器。[START_MAP](NOTI-0x001D.md) 在 RVA `0x00D58BE1/0x00D58E57/0x00D5930F` 调同一地图格选择器。
+
+**ContentStatic / CurrentImplementation**。dev 保留控偶玩法资源。本地已获取的主线 `5fdebb56d` 未见该 NOTI 发送，ServerS4A21 仅有枚举。普通物品由进图 `0x001D` 或击杀 `0x0026` 投影，拾取走 `CMD 0x002B / NOTI 0x0027`。当前尚未证明哪种控偶或地下城玩家操作会令原服发送本号。

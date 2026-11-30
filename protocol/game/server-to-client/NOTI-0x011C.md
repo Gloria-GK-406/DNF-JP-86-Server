@@ -49,5 +49,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x011C）
+
+**ClientStatic / Confirmed**。接收器 RVA `0x00D616E0` 在 `0x00D616EF` 读取 `u32 itemIndex`。RVA `0x00D61708` 调窗口 `0x18B`，工厂 `0x01FC219E` 进入构造器 `0x0206A1F0`，窗口打开方法 `0x0206A6E0` 在 `0x0206A72C` 将该值交给 `ItemFactory::createItem` 创建预览。工厂自身日志称参数为 `item index`。构造链加载 `UI/EpicRouting/Dot.ani` 和 `interface/newstyle/windows/EpicRuting.img`。静态只消费 4 字节，线上正文长度待原帧。
+
+**ClientStatic / Confirmed**。两控件在 RVA `0x020685E0` 所在路径发送 [CMD `0x012C`](../client-to-server/0x012C.md) 的单字节选择值 `0` 或 `1`。RVA `0x02068700` 所在路径到时也发送 `1`。相邻 [NOTI `0x011D`](NOTI-0x011D.md) 可关闭该窗或进入结果态，具体结果布局和实际按钮行为另证。
+
+**CurrentImplementation / Unknown**。本服 `d949b066c` 的 [组队拾取](../../../Server/src/Dfo.Server.Protocol/Game/GroundPickup/GameGetItemCommandHandler.Pickup.cs#L85) 将物品给请求者并经 NOTI `0x0027` 通知队友，史诗碎片附带图鉴同步，翻牌另用 CMD `0x0046/0x0047`。本通知与对应选择尚未接入，也未查到可归属的历史原帧。游戏内掉落资格、提示阶段、收件范围和实际结算归属须核原生场景。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。

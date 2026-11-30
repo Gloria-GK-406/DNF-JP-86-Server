@@ -43,5 +43,10 @@
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x008B）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。
+
+登记 RVA `0x00D889D0–0x00D889DC` 指向 `0x00D60C30`。VA `0x01160C44–0x01160C52` 以字面量 VA `0x0324696C` 的 `TOWNFIGHT_SIREN` 播放警报。VA `0x01160C5A` 检查加载 `etc/power.etc` 的管理对象标志，置位时在 `0x01160CA0–0x01160CA9` 请求切模块 8。[`NOTI 0x0080`](NOTI-0x0080.md) 建立战区房也使用该标志。可见接收路径未读正文。
+
+**CurrentImplementation（`86259f8a9`）**。本服无此通知。待核原生日服警报触发、受众、实际线长与入场的相对顺序。

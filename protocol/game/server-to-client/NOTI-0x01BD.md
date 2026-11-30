@@ -50,5 +50,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01BD）
+
+**ClientStatic / Confirmed**。RVA `0x022D242E–0x022D2441` 注册 `0x022D1CB0`。`0x022D1D02/0x022D1D12` 读 `u16` 对方会话 UID 和 `u8` 模式，消费 3 字节。RVA `0x022D1D1A` 把 `0x0D` 分到公会决斗，其他走街决斗。关联 [NOTI `0x01BC`](NOTI-0x01BC.md#a21-静态复核s2c-noti-0x01bc) 的受邀者另用 CMD `0x000B` 给接受或拒绝。
+
+**ClientStatic / ContentStatic**。RVA `0x022D1D27` 查角色并缓存 UID 和名字，`0x022D1D6C` 开 `0xE9`。RVA `0x010F43E0–0x010F4487` 使用日文 `0x56D6/0x56D7` 显示等待对方接受。后续本地窗另可走 `0x209` 显示拒绝。接收该通知时读到的尾值用于决斗模式，结果枚举和最终提示的原生条件待证。日文 DSTR 所在上游文件 SHA-256 `60e9857773831b341bae0d490fcaeaf0af184b9776717e2fcf293e1bc7f92f10`。
+
+**CurrentImplementation / Unknown**。主线 `9412ff7c4` 未见本通知，归档无原帧。现行街决斗、公会决斗入口及收件角色范围待证。同号快速组队取消属于 CMD。复核登记 b1 镜像 `e5a34bbf…` 和 `dc322d8f…` 的相关窗口一致。

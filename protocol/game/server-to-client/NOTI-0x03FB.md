@@ -54,8 +54,11 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x03FB）
+
+**ClientStatic / Confirmed**。RVA `0x00D9B109–0x00D9B117` 登记 `0x00D97B10`。正常正文 `u8 groupCount + groupCount × (u8 groupKey,u16 entryCount,entryCount × (u16 entryKey,u8 flag))`，共 `1 + Σ(3+3×entryCount)`。`0x00D97BED–0x00D97C14` 仅将非零标志的双键加入去重集合，两份登记镜像一致。
+
+**ClientStatic / CurrentImplementation**。`0x00D97C50 → 0x0231E250 → 0x023179C0` 全量交换到 `CNSelectDungeonModule +0x60`，零组清集合，无模块则读后释放。`0x0233770C–0x0233774D` 初始化同一成员。尚未定位读表表现，PVF 通用选图资源无法对出该字段。普通 [0x001D](../client-to-server/0x001D.md) 与 [0x03B9](../client-to-server/0x03B9.md) 自有路径。已获取主线 `c17afb271` 未接，ServerS4A21 与第三方同版只见枚举，归档未定位实帧。
 
 ## 待实机补全
 

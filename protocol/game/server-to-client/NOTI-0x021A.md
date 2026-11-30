@@ -52,5 +52,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x021A）
+
+**ClientStatic / Confirmed**。A21 NOTI 注册 RVA `0x00D88FCC` 指向 `0x00D752A0`。`0x00D752DC/E5/EE/FA` 读四个字段，`0x00D754BD–0x00D75580` 使用新旧值之差及新余额投递普通或网吧里程奖励提示。`0x00D75585` 更新与 [NOTI `0x01AC`](NOTI-0x01AC.md) 共用的个人余额，界面 `0x0072AA59–0x0072ABEE` 显示「マイレージ」。公会贡献历史 [CMD `0x02EA`](../client-to-server/0x02EA.md) 及窗口 `0x7B` 独立。
+
+**ContentStatic / CurrentImplementation**。dev `0.3.3-dev.1` 和 release `0.3.2` 均保留里程商品表、活动资源和开关文案。本地已获取的主线 `2c83ccebc` 未见该个人里程通知的生产实现。现行启用及到账触发待证，最后的 `u32` 口径也待原生样本与变化对照。

@@ -50,5 +50,11 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x005D）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。
+
+- 注册 RVA `0x00D5F679–0x00D5F682` 指向 `0x00D4A1A0`。VA `0x0114A1C9/0x0114A1D5` 读 `u16` 地面物对象 ID 和 `u16` 拾取者用户 ID。`0x0114A1F3–0x0114A20B` 在模式 6 对象池查物，`0x0114A22B` 将其标为无效。`0x0114A2CF–0x0114A2DC` 再比较本地用户。非本地分支只读此前 4 字节。
+- 本地拾取时，`0x0114A302–0x0114A31A` 检查模板 ID。模板为 0 时，`0x0114A329` 继续读 `u32`，正值更新背包 slot 0 并播放 `ITEM_PICK`，金币解释为 High。模板非零时，`0x0114A3A5` 读 `u16` 背包槽位，随后将地面物持有的道具移入或合并到目标槽。两分支分别静态消费 8、6 字节。
+
+**CurrentImplementation（`86259f8a9`）**。本服 [普通副本拾取](../../../Server/src/Dfo.Server.Protocol/Game/GroundPickup/GroundPickupRegistration.cs#L21) 有 NOTI `0x0027`，无 WARROOM 专用拾取投影。现行活动入口、实际帧长度、金币字段是余额还是增量和入包时序仍待原生记录。

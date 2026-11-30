@@ -43,5 +43,12 @@
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00E4）
+
+**ClientStatic / Confirmed**。接收器 RVA `0x00D612D0–0x00D612F3` 通过 HUD getter `0x01F00930` 调用 `0x00F70BB0`。后者按 `(kind=3, iconId=0x60)` 从 `HUD+0xE48` 删除图标并复位提示框。专用链未读取正文，线上正文长度仍须原帧确认。原生枚举初始化将 `ENUM_NOTIPACKET_REVIVAL_CHARAC_TIMEOUT` 写入 VA `0x03B522B0`，距 NOTI 名称表零项 `0x03B51F20` 为 `0xE4 × 4`。
+
+**ClientStatic / Confirmed**。设置函数 RVA `0x016858A0` 位于 VA `0x0330137C` 虚表的 `+0x140` 槽。它检查首参为当前本地角色且 HUD 存在，随后在 RVA `0x016858E9–0x01685902` 将对应图标的剩余及总时长都设置为 1,200,000 毫秒。该虚表的具体玩法与日文图标提示仍为 **Unknown**。
+
+**ClientVerified / CurrentImplementation**。普通死亡 UI 自行显示约 10 秒倒计时，全灭后主线定时器投影回城。普通蜘蛛洞穴已验收单人和双人全灭、倒计时内复活取消回城及再次全灭回城。见[死亡与回城](../../../Document/地下城死亡第一阶段.md#L39)及[复活验收](../../../Document/复活币实现与实测-20260921.md#L16)。图标设置及其清除仍需独立取证。
+
+两份登记 b1 镜像的相关接收器一致，基址 `0x00400000`。SHA-256 为 `e5a34bbfcf5f7da99a71cbe6c4a7d10dd8ed700c68059f2c7ddafa3f141c0ee8` 及 `dc322d8fb2a8a33fce31065ceeac5801ed854f34409190fe257aacf2663306e9`。

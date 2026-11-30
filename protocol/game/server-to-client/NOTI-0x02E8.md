@@ -49,8 +49,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02E8）
+
+**ClientStatic / Confirmed**。RVA `0x00D60049` 登记 `0x00D484F0`，`0x00D484FE` 唯一读 `u8`。日志名 `isEnableHellGbriel`。重置交易状态后零值不尝试生成，非零在 `0x000CD2F0` 进入生成。该路径检查地下城及地图对象，去重现有交换角色，在 `0x000CD3FD–0x000CD407` 读配置模板并登记地图实体。RVA `0x001175F0` 加载兑换窗 `0x362`，用户从图鉴选择目标碎片。
+
+**ContentStatic / Confirmed**。dev `Etc/EpicPieceShop.etc` 的 `[npcIndex]` 为 `1130`，对应 `Gabriel_EpicPiece.npc` 的 `[epicpiece Trade]` 及 `[visible on dungeon clear]`。扫描 dev 导出的 14,475 张地图未在其封闭 NPC 段找到固定摆放。出场概率原值 `1`，提供与收取 `5/10`，候选种类 `5`，刷新费用 `100000` 与次数容量 `5`。服务端概率分母、适用地图及深渊条件仍未知。
+
+**CurrentImplementation**。普通加百利金币商店有独立 `0x0117/0x0118`，已验 [CMD `0x0313`](../client-to-server/0x0313.md) 为图鉴制作。交换走 [CMD `0x032E`](../client-to-server/0x032E.md) 等独立链，已获取主线 `8bc0f5a7b` 未接本通知，ServerS4A21 仅有枚举。#36 保留交换，#71 仅作为深渊条件关联。
 
 ## 待实机补全
 

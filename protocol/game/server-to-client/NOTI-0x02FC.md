@@ -49,5 +49,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02FC）
+
+**ClientStatic / Confirmed**。RVA `0x00D8958F–0x00D89596` 注册，`0x00D68E91` 只读一个小端 dword，正文固定 4 字节。五个本地分支均写 `VA 0x03A5CEC8/CC`。`0x01F0FB25–0x01F0FBC9` 用值改变选图狮子图标，`0x01F0FF6D–0x01F100D4` 达引导阈值时显示不超过 100 的百分比。DSTR `31374/31375` 将门写作「古代の扉」，提示队伍通关增加关注、提高下次遇门机会。该显示值与实际概率的关系待证。关联指令已在两份登记 A21 镜像复核。
+
+**ClientStatic / Confirmed**。[NOTI 0x001B](NOTI-0x001B.md) 正文偏移 4 于 `0x00D90358` 写同一值。[NOTI 0x0023](NOTI-0x0023.md) 结算 22 字节尾段第二个 dword 于 `0x00D5DDB9` 读取后也写同一值。两个位置前一个 dword 同步独立的 [深渊状态 0x00CF](NOTI-0x00CF.md)。
+
+**ContentStatic / Confirmed**。dev 和 upstream 的 `etc/ancientgate.etc` 均有上下限 1/100、基础增量 5、引导线 83 和 28 个普通及魂远古地图 ID。dev 的王的遗迹 `5040` 与魂·王的遗迹 `5047` 均在 `(2,0)` 声明门房，分别映射 `55809/55810`，两房均摆放 `140306`，索引指向 `ActionObject/AncientGate/Gate1_front.obj`。
+
+**CurrentImplementation**。已获取主线 `c17afb271` 的选图、结算都在深渊值后固定写零，无本通知接线。此机制与 [远古每日挑战 #144](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/144)、[普通地图和难度 #102](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/102)、[深渊 #79](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/79) 分开。ServerS4A21 仅见本通知枚举，归档未定位本通知实帧。

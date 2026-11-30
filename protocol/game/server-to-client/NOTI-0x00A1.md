@@ -49,5 +49,10 @@ BodyLength = 4
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00A1）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。
+
+注册 RVA `0x00D5F87E` 指向 `0x00D46E70`。RVA `0x00D46E88/0x00D46E93/0x00D46E9E/0x00D46EA9` 依次读取四个 `u8`，RVA `0x00D46EC2` 将它们传入 `0x01E31720`，目标立即返回。保留四字节消费结论。此路径没有保存数据、定时或更新界面。
+
+**CurrentImplementation（`86259f8a9`）**。本服无此通知。历史命名 `POWER_WAR_START_TIME` 来自上游，历史字段含义与实际发帧仍待旧服记录。

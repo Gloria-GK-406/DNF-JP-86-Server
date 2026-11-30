@@ -50,5 +50,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00A5）
+
+**ClientStatic / Confirmed**。A21 登记 RVA 镜像 SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`，基址 `0x00400000`。注册 RVA `0x00D88A15` 指向 `0x00D67670`，客户端原生日志名为 `NOTIFUNC_ENUM_NOTIPACKET_AA_STARTINFO`。
+
+处理器在 RVA `0x00D6769A/0x00D676A8` 读两个 `u8`，并更新实名提示与累计游戏时长相关状态。参照 A21 原始 `dstr.dat` SHA-256 `60E9857773831B341BAE0D490FCAEAF0AF184B9776717E2FCF293E1BC7F92F10` 的中文资源明确指向中国区实名和防沉迷文案。
+
+**CurrentImplementation（`86259f8a9`）**。本服无该初始化通知。现有证据支持跨区用途，正常触发时机与实际线长仍待合规部署留档。

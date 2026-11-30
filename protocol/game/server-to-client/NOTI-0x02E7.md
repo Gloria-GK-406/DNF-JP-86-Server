@@ -83,3 +83,11 @@ BodyLength = 未知（字段集合已知不完整）
 ## 逆向工作日志
 
 <!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
+
+## A21 静态复核（S2C NOTI 0x02E7）
+
+**ClientStatic / Confirmed**。RVA `0x00D64480` 先清角色的好感表和关联显示状态，再读 `u8 n`。每项为 `u32 npcId + u32 points + u8 usedGifts + u8 colorCount + colorCount × (u8 part,u8 palette)`，总长 `1+Σ(10+2×colorCount)`。选角成功另有相同清理，通知是当前角色整表。接收无地区字段，空表有效。
+
+**ClientStatic / ContentStatic**。VA `0x01164567` 将颜色写记录 `+5+part`，`0x00555AE0` 读取四部位，`0x005568AB → 0x00556F60` 渲染遮罩，dev 的 `[npc color map]` 定义 0–47 号色。菜单检查 NPC 能力与角色等级，外观染色再检查好感阶段至少为 2，并开 `0x1F6`。 [CMD `0x032A`](../client-to-server/0x032A.md) 的操作 `1` 更新颜色和窗口，操作 `0` 负责赠礼。 [NOTI `0x00C2`](NOTI-0x00C2.md) 是旧面板独立表。
+
+**CurrentImplementation / ClientVerified**。已获取主线包含 [PR #423](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/423)，PvE 选角 town-ready 向本人发有效 NPC 好感与当日赠礼次数，颜色数固定零。隔离 [验收](https://github.com/Gloria-GK-406/DNF-JP-86-Server/blob/e1afc1860/Document/tasks/a21-issue-420/user-test.md) 确认重登后好感称名颜色、专属台词和赠礼上限提示。NPC 外观染色仍待实现及独立线证，参照 ServerS4A21 的现有送礼仅同号回执和库存更新。

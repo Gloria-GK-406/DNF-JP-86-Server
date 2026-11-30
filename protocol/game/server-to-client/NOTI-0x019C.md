@@ -52,5 +52,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x019C）
+
+**ClientStatic / Confirmed**。RVA `0x00F7E905` 读 `u16 count`，`0x00F7E997/0x00F7E9A3` 读 `u16 slot/u16 emoticonId`，`0x00F7E9B6 → 0x0234FCB0 → 0x0234FC10` 读 `u32` 字节长度及宏文本。原生日志明确 `cnt/slot/emo/macro`，逐项在 `0x00F7E9D7` 应用，末尾 `0x00F7EA46/4D` 更新面板。有效布局为 `2 + Σ(8+byteLen)` 字节。
+
+**ClientStatic / ContentStatic**。RVA `0x00F7EB6B–0x00F7EB94` 为同一对象注册此 NOTI 及 CMD `0x01D9`。保存控件 `0x4E54` 经 `0x00F7DFC1 → 0x00F7DD40` 上传表情 ID 和宏，重置控件 `0x4E52` 恢复默认，日文 `0x5698` 要求点击保存才生效。`0x00F7B7A0` 的成功回执资源 `0x5697` 明写保存聊天宏。两份 PVF 有 38 项表情，含 Lv1 等级解锁及付费、活动、婚姻来源，客户端初始化读 `ChatEmoticon/ChatEmoticon.lst`。
+
+**CurrentImplementation / Unknown**。主线 `9412ff7c4` 已有普通聊天、快捷文本和角色选项，未接此配置下发或 [CMD `0x01D9`](../client-to-server/0x01D9.md) 保存。未找到对应原帧，首次下发时点、账号或角色归属、线上代码页仍待验收。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。

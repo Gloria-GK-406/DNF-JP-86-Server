@@ -50,5 +50,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x012A）
+
+**ClientStatic / Confirmed**。RVA `0x00D5FB2F–0x00D5FB3D` 注册接收器 `0x00D47830–0x00D478A3`。依次读小端 `u32 DungeonId`、`u8` 展示选择，固定消费 5 字节。选图模块存在时，选择值 `0` 经 `0x02318B90` 将 ID 加入隐藏列表，任一非零值经 `0x02317000` 移除该 ID 的隐藏项，其他选图条件仍照常生效。
+
+**ClientStatic / Confirmed**。`CNSelectDungeonModule::addDisplayDungeon` RVA `0x02336B90` 的方法名和源文件字面位于 `0x031E67D8/0x031E6100`。RVA `0x0233738C` 恢复地下城 ID，`0x02337407–0x0233743A` 查同一隐藏表。命中跳到 `0x023375BF`，跳过展示记录追加。接收器未立即重建或发聊天，界面实际刷新时点待证。
+
+**CurrentImplementation / Unknown**。主线 `b18a25f96` 选图发 `0x0005` 地下城进度及权限，部分活动另有入场时段校验，未接本通知。原生触发、收件范围及线上长度仍待原帧。
+
+登记 A21 RVA 镜像基址 `0x00400000`，所核窗口在 SHA-256 `52a9d002eb15ab6301069a954d84b77a122b9b6928f8886a1b0653054428ac72` 与 `aaae24216e0e260afa528445775e767d104f658fd68fdad21ec7bb601b9c8a3d` 两份一致。

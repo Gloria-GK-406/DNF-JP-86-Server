@@ -53,5 +53,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x02F1）
+
+**ClientStatic / Confirmed**。RVA `0x00673066/72/80` 读 `u8 + u16 + u8 n`，`0x006730BF/CB` 读每行 `u8 worldCode + i32 changedAtUnixSeconds`，回边 `0x006732E9`。正文共 `4+5n` 字节，空表 4 字节。前缀两字段在回调内读后即弃。结合 `0x00671C7D–0x00671CC4` 发出的 `0x0331` 模式 1 和 `0x008271D0` 的跨频道目标检索，前缀解释为目标频道和频道内用户 ID 的置信度为 High，实际回填值待采。
+
+**ClientStatic / Confirmed**。RVA `0x00673A69/81` 在同一更名履历窗登记 [NOTI 0x02DD](NOTI-0x02DD.md) 和本通知。`0x00673052` 先清列表，`0x00673236–0x00673275` 按接收序号插入，正文消耗和空表刷新互相独立。行显示本地日期 `YYYY.MM.DD` 与 `DSTR 0x11814+worldCode` 对应的区服，姓名栏为空。`0x01FCCF53–0x01FCCF76` 从资料对象取频道和用户 ID 打开履历。模式 2 同窗入口附近另开称号簿，模式 0/3 另有普通资料和 PvP 资料调用点。同频道走 [CMD 0x0008](../client-to-server/0x0008.md) 模式 5。
+
+**CurrentImplementation**。已获取主线 `c17afb271` 中 [PR #435](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/435) 已交付改名，持久层记录角色 ID、旧名、Unix 秒和保留标记。区服字段、履历列表 API、同频道模式 5 与跨频道模式 1 均无现行接线。ServerS4A21 的跨频道请求和本通知只见枚举，同频道模式 5 仅回空表。归档未定位本通知帧。

@@ -51,5 +51,16 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x011D）
+
+**ClientStatic / Confirmed**。RVA `0x00D5FB04` 注册接收器 `0x00D48DB0`。RVA `0x00D48DC3` 先读分支 `u8`。分支 `0` 从 `0x00D48DE2/EB` 读剩余字段，分支 `1` 从 `0x00D48EEB/EF4/EFF/F08` 读剩余字段。
+
+| 分支 | A21 已确认的正文消费 | 界面动作 |
+| --- | --- | --- |
+| 0 | `u8 branch + u8 code + u32 worldObjectId`，6 字节 | 关闭 `0x18B`，错误 `0` 显示全员放弃，`1` 显示分配失败 |
+| 1 | `u8 branch + u8 memberSlot + u32 worldObjectId + u8 unknown + u16 unknown`，9 字节 | 取已有窗口或打开 `0x18B`，在 `0x020685C0` 切到状态 2 |
+| 其他 | 1 字节 | 直接返回 |
+
+**ClientStatic / ContentStatic**。RVA `0x0206A39B–0x0206A483` 按队伍槽位查找获得者，使用日文资源 `0xB478`、`0xB47C` 显示获得装备。失败资源为 `0xB47A`、`0xB47B`。dev `dstr.dat` SHA-256 `DA151F228267746221F13F598A388479266A8ABF21A0AB542E62753EB5DF43D7`，日文 `FILE/104`。与 [NOTI `0x011C` 专窗](NOTI-0x011C.md#a21-静态复核s2c-noti-0x011c) 和 [CMD `0x012C` 选择](../client-to-server/0x012C.md) 相连，服务端补齐同一项组队史诗装备归属。成功尾两字段、接收范围、真实线长待原帧。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。

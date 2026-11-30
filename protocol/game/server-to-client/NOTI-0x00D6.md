@@ -52,5 +52,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00D6）
+
+**ClientStatic / Confirmed**。A21 登记 RVA 镜像 SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`，基址 `0x00400000`。RVA `0x00D5F98F–0x00D5F99B` 登记 `0x00D47330`，固定读 `u8+u8+u32+u32`。偏移 1 经 RVA `0x022D4340` 写祭坛轮次。RVA `0x022D4670` 未读取调用时传入的四个参数，在满足场景和窗口条件时调用祭坛窗口 `0x70` 的 `0x0216EC30(2,0)`。
+
+**70Reference**。`BloodRoundMaxTimePacket` 在 VA `0x08305DC4` 有同号编码，当前参考样本没有找到直接调用。A21 有消费路径，原生服务器的独立发送仍待证。
+
+**CurrentImplementation（`86259f8a9`）**。本服[祭坛投影](../../../Server/src/Dfo.Server.Protocol/Game/Altar/AltarProjection.cs#L40)发送 `0x00D7` 轮次及间隔、`0x00D2` 波次。A21 的 `0x00D7` 在轮次大于 1 时走同一窗口分支。待核原生首轮和第一次换轮的下行与界面，再裁定是否需要独立投影。

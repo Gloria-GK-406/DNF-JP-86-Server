@@ -50,5 +50,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x03F5）
+
+**ClientStatic / Confirmed**。RVA `0x00D89363–0x00D89374` 注册 `0x00D763C0`。`0x00D76421/2D/46` 读 `u32 buffTierId + u32 weeklyKillOrdinal + dstring slayerName`，正文 `12+N`，正常姓名字节数小于 64，空名本地替代。两份登记镜像相关指令一致。
+
+**ClientStatic / ContentStatic**。`0x0086DF0D–0x0086DF36` 查档并启动本地计时，随后记录次数、姓名，刷新 HUD `3009`。`0x0209B6C6–0x0209B73F` 显示屠龙者的荣耀及人名。外层用 DSTR `72883` 显示纳特拉本周第几次被击杀，文案指向击杀者所在频道，实际发送受众待证。中文两套相同，日文为残缺中文。
+
+**ContentStatic / CurrentImplementation**。两套 `Etc/DungeonEtc/global_DrangonDungeon.etc` 均只列 `3538/3539`，三档物魔攻防各加 50/75/100。已获取主线 `c17afb271` 无本通知，对应恢复图默认关闭，普通巨龙的 [CMD 0x0268](../client-to-server/0x0268.md) 是队伍通关增益卡。ServerS4A21 仅见枚举，归档未定位本号实帧。

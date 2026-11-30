@@ -51,5 +51,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00A2）
+
+**ClientStatic / Confirmed**。A21 2026-08-22 RVA 镜像 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，基址 `0x00400000`。
+
+注册 RVA `0x00D5F891` 指向 `0x00D46ED0`。RVA `0x00D46EE7/0x00D46EF0/0x00D46EF9` 依序读 `u8 + u32 + u32`，共 9 字节。`0x00D46F06` 把两个 `u32` 按原序交给与 [`NOTI 0x009B`](NOTI-0x009B.md) 共用的计分 setter。`0x00D46F10` 将首字节传给直接返回的 `0x01E31720`。此 handler 未直接写倒计时或界面。
+
+**70Reference / Confirmed，A21 总分语义 / High**。70 ELF SHA-256 `CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7` 的 `Inter_NoticePowerWarEndTime::dispatch_sig`（VA `0x084D4D46`）按相同宽度构建并全服广播。双方比分解释见 `0x009B`，首字节历史语义待证。
+
+**CurrentImplementation（`86259f8a9`）**。本服无此通知。需日服记录确认实际下发时点、双方比分与阵营画面的映射。

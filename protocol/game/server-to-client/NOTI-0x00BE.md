@@ -43,8 +43,13 @@
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x00BE）
+
+**ClientStatic / Confirmed**。A21 登记 RVA 镜像 SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`，基址 `0x00400000`。RVA `0x00D9AB9E` 登记处理器 `0x00D8F100`。它显示资源 `0x53F0`，按当前角色公会键找到基地对象，经 RVA `0x015F5170` 释放并清空公会对象 `+0x30`。角色在区域 8 时用手动离开基地的转场函数回原区域。各分支无正文读取。
+
+**ClientStatic / High**。旧 NPC 菜单 66 是「废除公会大厅」，RVA `0x021A5926` 检查 NPC 角色键 `0x1D`、会长及基地状态，菜单经窗口 `0x273 → 0x274` 确认可发 CMD `0x00E5`。旧内容的博肯脚本有已注释的 `[delete guild agit]`，现行 dev 全量 NPC 导出没有该标记。现行创建公会自动获得默认基地，见[公会基地改版与实现](../../../Document/tasks/guild-system/a21-guild-base-upgrade.md)。
+
+**CurrentImplementation（`86259f8a9`）**。本服无独立废除及本通知，解散公会走 `CMD 0x012F` 与 `NOTI 0x003D`。本裁定限现行内容，旧服发送和实际线长仍待历史留档。
 
 ## 待实机补全
 

@@ -49,5 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x020C）
+
+**ClientStatic / Confirmed**。A21 NOTI 注册 RVA `0x00E32E19–0x00E32E2A` 指向 `0x00E30E70`。`0x00E30E78` 只读 `u16` 离场者 UID。`0x00E30E8C → 0x00E330A0` 按管理器 `+0x2C` 查当前房，遍历房记录 `+4` 的观众向量，`0x00E331A2` 删除首个匹配项。该向量亦由 [加入 `0x020B`](NOTI-0x020B.md) 更新。
+
+**ClientStatic / Confirmed**。本地玩家存在且 UID 匹配时，`0x00E30EAF/0x00E30EB8` 清管理器状态位和当前房键。未见本 NOTI 调用窗口或删除房间缓存。主动离场 [CMD `0x0244`](../client-to-server/0x0244.md) 的成功处理 `0x00E30DF0` 另清同两字段并针对窗口 `0x1F` 调用 `0x01F04790`。[CMD `0x0244` 后续复核](../client-to-server/0x0244.md#a21-静态复核c2s-cmd-0x0244) 确认该调用将窗口加入关闭队列。
+
+**ServerS4A21 / CurrentImplementation**。参照端主动退场先回 CMD，再给房主和留房观众发离场 UID，离场者仍为当前会话时也收本人 UID。房主移除时先向观众逐个发其自身 UID，再向同区发送房间销毁 `0x020E`。本地已获取的主线 `2c83ccebc` 未见直播房接线。日服启用和原生退场时序待证。同号[频道迁移 CMD](../client-to-server/0x020C.md) 独立。

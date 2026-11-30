@@ -8,6 +8,8 @@
 
 [逐号分类与 GitHub 功能任务](../Document/tasks/a21-protocol-backlog/README.md) 按方向、族与类型保留本轮初筛的 1,437 个身份。来源包含 ClientStatic、原有线证、同版参照与主线源码对账。本文的注册覆盖与各实际玩家操作的进度分别判读。
 
+初始待取证队列的 392 个身份已逐条完成静态复核。各项复核结论及剩余证据见[待取证条目静态复核](../Document/tasks/a21-protocol-backlog/README.md#待取证条目静态复核)。
+
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
 ### 2026-11-30 组队候补（#403，撤出当前范围）

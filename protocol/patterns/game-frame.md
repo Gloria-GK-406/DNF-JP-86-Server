@@ -40,7 +40,7 @@ m[3] ^ m[15] ^ m[11] ^ m[7]  ^ 0xBF
 | `1` | 2 | Type | little-endian `u16` |
 | `3` | 4 | TotalLength | little-endian `u32`，包含 14 字节 header |
 | `7` | 4 | Checksum | little-endian `u32` |
-| `11` | 1 | 保留 | 观察到的每一帧都是零 |
+| `11` | 1 | 通用头附加值（代码字段 `Reserved`） | `u8`，原 190 帧样本为零。[写信角色查询 0x0314](../game/client-to-server/0x0314.md#a21-静态复核c2s-cmd-0x0314) 的 A21 构包在此写区服组 |
 | `12` | 2 | Sequence | little-endian `u16` |
 
 ```text

@@ -51,5 +51,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x038F）
+
+**ClientStatic / Confirmed**。RVA `0x00C6FB0B–0x00C6FB1E` 注册 `0x00C6F460`，`0x00C6F46A/73/7E` 读 `u32 teamId + u16 teamValue + u8 removeFlag`，正文固定 7 字节。两份登记 A21 镜像相关指令一致。
+
+**ClientStatic / Confirmed**。标志为零经 `0x00C6DC20` 查 [NOTI 0x038E](NOTI-0x038E.md) 的登记树，命中才在 `0x00C6DC7F` 写队伍数值并刷新已开窗 `0x48`。非零经 `0x00C6F250` 删除整队，刷新并弹 DSTR `0x8E44`「3:3 最强者战队伍信息已变更」，此时 `teamValue` 读后未用。[NOTI 0x0223](NOTI-0x0223.md) 单独更新成员频道。
+
+**ContentStatic / CurrentImplementation**。两套 PVF 的登记窗一致，数值只以 `%d` 显示于控件 `100/200/300`，量纲待证。最强者战及接力均关闭。已获取主线 `c17afb271` 无接线，ServerS4A21 与第三方同版只见枚举，归档未定位本号实帧。

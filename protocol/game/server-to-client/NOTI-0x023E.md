@@ -49,5 +49,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x023E）
+
+**ClientStatic / Confirmed**。A21 RVA `0x00D68C1D` 读一个 `u8`，`0x00D68C41–0x00D68C64` 将零/非零归一化并存状态对象 `+0x3C0`。入口 `0x00D2BB5E` 调 `0x015DD0C0`，读同一字段。零值打开 `0x209` 显示 DSTR `0x580D`，非零打开 `0x263` 显示 `0x580E` 确认，回调 `0x015DAF90` 发送 [`CMD 0x0287 REBIRTH_HARDCORE_CHARAC`](../client-to-server/0x0287.md)。
+
+**CurrentImplementation / Unknown**。本地已获取的主线 `2c83ccebc` 未见本号下发及重生接线。普通建角走 [CMD `0x0005`](../client-to-server/0x0005.md)。首次硬核建角是否也消费该状态、现行模式启用和资格来源仍待证。

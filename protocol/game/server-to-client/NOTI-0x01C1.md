@@ -49,5 +49,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01C1）
+
+**ClientStatic / Confirmed**。注册 RVA `0x00D8903E`，处理器 `0x00D61CA0` 读 `u8`，经 `0x01432F90` 零扩展覆盖本角色 `[this+0x5FC4]`，再调 `0x0146B5F0` 刷新属性。[USERINFO subtype 1](NOTI-0x0002.md) 在 RVA `0x00FE65FC` 读同一字节，`0x00FE6612`、`0x00FE6619` 调相同 setter 和刷新函数。以上为 RVA，基址 `0x00400000`。
+
+**ClientStatic + PVF / Confirmed**。刷新仅用于职业 9/10（黑暗武士、缔造者），本地模式 4 跳过。RVA `0x00C83C27/39` 加载 `n_Quest/questParameter.etc`，`0x0275C2E0` 解析 `[piece reward]`，`0x0275BBC8` 筛选不高于当前碎片值的阈值，`0x0275BD3F` 合并同项属性。dev PVF 的 1–15 碎片奖励涵盖物理／魔法攻防与攻击、移动、施放速度，`etc/questpiece.etc` 配有 `[TimeDiskSideCount]` 和任务 ID 映射。
+
+**CurrentImplementation / High**。本地已获取的主线 `9412ff7c4` 在 `StateSynchronizationPayloadCodec.Entry.cs` 的 USERINFO 初始化中固定写 `0x6F`，超过 dev PVF 所有阈值。现行服务端有初始投影，缺少真实角色进度及独立更新。原服何时随任务提交或补发这个通知仍待取证。

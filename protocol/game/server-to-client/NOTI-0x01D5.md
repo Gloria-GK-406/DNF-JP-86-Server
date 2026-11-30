@@ -52,5 +52,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x01D5）
+
+**ClientStatic / Confirmed**。NOTI 注册 RVA `0x00D5FD2B` 绑定 `0x00D5CDC0`。`0x00D5CDF7` 读 `u8 count`，`0x00D5CE67/73` 逐行读 `u32 itemId + u32 itemValue`，该入口共消费 `1 + 8 × count` 字节。`0x00D5CE8C/9F` 构造临时道具，`0x00D5CEC2 → 0x0206D450 → 0x0206CCA0` 写窗口 `0xF3` 展示条目，`0x00D5CED4` 释放临时对象。该链无背包槽更新。对普通堆叠物品，第二值作数量使用（High），其他类型保留 `itemValue`。
+
+**ClientStatic / Confirmed**。同号[圣诞培养 CMD](../client-to-server/0x01D5.md) 回执自行读带槽位的奖励记录，`0x0101D908/941` 更新现有槽位对象，奖励分支 `0x0101D80E/813` 打开同一窗口。[开包 CMD `0x00A0`](../client-to-server/0x00A0.md) 也在 `0x00D3A911` 开该窗口。共享展示的发送关系仍为 **Unknown**。
+
+**CurrentImplementation / High**。本地已获取的主线 `5fdebb56d` 未见本通知。开包由同号应答展示，普通任务入包由现有资产同步覆盖。仍需原服样本限定此独立通知的触发、收件者及是否伴随背包更新。

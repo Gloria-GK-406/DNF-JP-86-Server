@@ -46,5 +46,12 @@ BodyLength = 2
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x010C）
+
+**ClientStatic / Confirmed**。A21 注册 RVA `0x00D5FA99–0x00D5FAA5`。接收器在 `0x00D4776F` 读 `u16`，零扩展后在 `0x00D4777B` 覆写全局 RVA `0x036390E0` 并返回。所查镜像可执行段内此绝对地址仅直接命中写入，间接读者和 UI 绑定待证。上游同名枚举为 `PROPER_DUNGEON_CLEAR_COUNT`。
+
+**70Reference / Confirmed**。台服 70 ELF SHA-256 `CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7`。清图路径 VA `0x085B0EC0` 对合格角色计数加一，`0x085B0F04` 进入活动条件检查，`0x0833566C` 调 `0x08681820 CUser::SendProperDungeonClearCount`。70 的旧编号是 NOTI `0x010B`，写唯一 short。登录加载、疲劳重置也有发送，计数按 `event_dungeon_clear.charac_no` 持久化。达标时还使用独立活动通知。
+
+**ContentStatic / Unknown**。dev PVF 的 `event/conditioneventchkdungeon.evt` 有 `[apply level] 17` 与地图排除表，`event/conditionevent.evt` 有六档条件和奖励，另有同名 `etc` 资源。dev 日文 DSTR ID `21831/21832/21834` 提及适级地下城活动、EVENT 标记和日切，但未闭合到本通知读者。现行公会贡献、周签到和普通任务走各自投影。S4A21 只见枚举，归档未找到 A21 原帧。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。

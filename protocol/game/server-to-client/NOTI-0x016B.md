@@ -52,5 +52,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核（S2C NOTI 0x016B）
+
+**ClientStatic / Confirmed**。RVA `0x020EC3A5–0x020EC3B6` 注册接收器 `0x020EB8B0`。先读 `u8` 结果，`100/102` 时静默结束。其余依次读 `u32 conversationId`、两组分别由 `u8` 数量及对应名字组成的名单。RVA `0x020EBC1C–0x020EBC45` 按 ID 查已有会话，命中后 `0x020EBD14 → 0x020F1100` 将第一组加入成员容器并显示入场系统行。第二组在此路径只读弃，语义待证。未找到接收侧开窗、接受拒绝按钮或回包。日文资源 `0xB57B` 为某人入场。
+
+**ClientStatic / Confirmed**。RVA `0x020EF91D` 读取日文 `0xB581`，说好友及公会成员可被邀请进聊天。原生邀请窗回调 `0x02192AE0 → 0x02192640` 收集选中角色，现有成员和新选名字数超过 50 显示 `0xB57D`，否则 `0x021928B7–0x02192943` 发 [CMD `0x01A4`](../client-to-server/0x01A4.md) 的会话 ID、人数、逐名 DSTR。
+
+**CurrentImplementation / Unknown**。主线 `b18a25f96` 以 CMD `0x01A3` 和 NOTI `0x016A` 建双人会话，`ChatConversation` 固定两个成员，未见多人邀请请求或本通知发送者。当前三端完整原帧、第三人首次开窗和名单范围仍待证。
+
+登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `9377c89c378751dd49d8b34de71281b0885e3bea6b2b00ba7859e30d9c2c0584`。
