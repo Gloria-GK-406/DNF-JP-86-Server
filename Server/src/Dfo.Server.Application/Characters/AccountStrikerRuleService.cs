@@ -11,7 +11,7 @@ internal sealed class AccountStrikerRuleService(IAccountStrikerDefinitionSource 
         var key = (Job: (int)career.Job, Grow: (int)career.GrowType);
         var definition = definitions.Load();
         if (definition.MaximumSelections != 1 || candidate.Level < definition.MinimumLevel
-            || (career.Awakening == 0 && career.Job is not (9 or 10))
+            || (career.GrowType == 0 && career.Job is not (9 or 10))
             || !definition.SkillScripts.TryGetValue((key.Job, key.Grow, skillId), out var scriptId))
             return null;
 
