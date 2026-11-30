@@ -58,6 +58,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 **WireCaptured**　A21 进角色空表 2 字节已有样本。见 [进入世界字节对照](../../patterns/data/traces/a21-entry-batch-diff-20260825.md)。
 
-**CurrentImplementation**　选角、整理和仓库刷新复用锁列表编码。角色部分来自当前物品 UID 的锁标记、在位坐标及绝对截止。仅 state 2 带四字节秒数，包括 0。整个装备解锁的单槽解除结果用 [00FC](NOTI-0x00FC.md)。
+**WireCaptured / ClientVerified**　2026-11-30 隔离实测，重进同一角色时完整库存之后收到 `02 00 00 14 00 02 7F F2 03 00 00 17 00 01`。主背包槽 20 为 state 2、剩余 258687 秒，槽 23 为 state 1。两槽重新显示锁图标，槽 20 恢复倒计时。在此前的会话中，客户端两槽状态都曾清零，服务端实例锁持续有效。
 
-**Unknown**　非空、移槽、重登、倒计时到期实例待本轮 A21 实机。见 [#412 证据](../../../Document/tasks/a21-issue-412/Evidence.md)。
+**CurrentImplementation**　选角、整理和仓库刷新复用锁列表编码。交易关闭重发主背包 `000D` 后，重放对应主背包的锁定与待解锁状态。角色部分来自当前物品 UID 的锁标记、在位坐标及绝对截止。仅 state 2 带四字节秒数，包括 0。整个装备解锁的单槽解除结果用 [00FC](NOTI-0x00FC.md)。
+
+**Unknown**　移槽、倒计时到期及交易投影修复版待再次实机取证。见 [#412 实测](../../../Document/tasks/a21-issue-412/Verification.md#2026-11-30-隔离环境实测)。

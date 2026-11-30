@@ -6,7 +6,8 @@
 
 - **ClientStatic / Confirmed**　菜单动作 0x25、0x26、0x27 分别选择加锁、申请和撤销。三路共用 MakeHeader 和 WriteU8、WriteU16、Finalize。三种 CMD 的成功分支分别写实例状态 1、2、1。完成 NOTI 写状态 0。客户端倒计时 setter 将所收 u32 乘 1000 后加当前计时值。
 - **ClientStatic / Confirmed**　`00FB` 逐项写已定位对象的状态，只有 state 2 读取秒数。零条目不会逐槽清除旧状态。登录、整理和仓库快照所在列表先具备对象，之后才能应用锁列表。已定位的 CMD 成功回执自己更新状态，所以本分支只在完整库存投影时发锁列表，单次动作不重复刷新倒计时。
-- **WireCaptured**　已有 A21 进角色空 `00FB` 字节对照。2026-11-30 从本分支隔离 Host 与 A21 客户端的会话捕获 `010B`、`010C` 的请求和成功响应。装备栏图标有一次异常和一次正常观察。见[验收记录](Verification.md#2026-11-30-隔离环境实测)。
+- **ClientStatic / Confirmed**　完整库存处理 `00D7C670` 在 `00D7CBD8` 进入列表预处理。容器清理 `012F68D0` 在 `012F6AAF` 释放旧物品对象，`012F6AC4` 清槽，随后 `00D7D462/89` 创建并放回列表对象。交易关闭刷新主背包时，必须在新对象就位后重放实例锁。
+- **WireCaptured**　2026-11-30 捕获 `010B`、`010C` 的请求与成功响应，以及重进时非空 `00FB`。取消交易后捕获 `0010 → 000D` 并在客户端采样看到两件装备清零。见[验收记录](Verification.md#2026-11-30-隔离环境实测)。
 - **PVF**　参照客户端 `Script.pvf` SHA-256 `8FA275A3FC91B482D66A2DCD744ACF3D309BA95EADC23BBBB0C209E9C2DEDFD7`；当前 dev 档 SHA-256 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`。按锁动作名检查路径索引，未找到足以确定延迟时长的对应规则。服务端既有内容分类仍负责装备的实例类别和容器准入。
 
 协议细节见 [010B](../../../protocol/game/client-to-server/0x010B.md)、[010C](../../../protocol/game/client-to-server/0x010C.md)、[010D](../../../protocol/game/client-to-server/0x010D.md)、[00FB](../../../protocol/game/server-to-client/NOTI-0x00FB.md) 与 [00FC](../../../protocol/game/server-to-client/NOTI-0x00FC.md)。

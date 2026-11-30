@@ -27,9 +27,16 @@ internal static class TradeProjection
             var inventory = await inventories.ReadCurrentAsync(member.AccountId, member.CharacterId, ct).ConfigureAwait(false);
             var account = await accounts.LoadAsync(member.AccountId, member.CharacterId, ct).ConfigureAwait(false);
             var main = inventory.Containers.Single(container => container.ContainerType == InventoryContainerType.Main);
-            await outbox.RegisterExplicitAsync(member.ConnectionId, new(
-                [TradePackets.Closed(settled), new InventoryFullSnapshotMessage(main, inventory, account, clock.GetUtcNow())],
-                []), ct).ConfigureAwait(false);
+            var messages = new List<IGameServerMessage>
+            {
+                TradePackets.Closed(settled),
+                new InventoryFullSnapshotMessage(main, inventory, account, clock.GetUtcNow()),
+            };
+            // A21 replaces the main inventory item objects when it applies the full snapshot.
+            var mainLocks = inventory.EquipmentLocks.Where(value => value.ContainerType == main.ContainerType).ToArray();
+            if (mainLocks.Length != 0)
+                messages.Add(new InventoryLocksMessage(mainLocks, []));
+            await outbox.RegisterExplicitAsync(member.ConnectionId, new(messages, []), ct).ConfigureAwait(false);
         }
     }
 

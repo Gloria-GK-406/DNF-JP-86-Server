@@ -14,6 +14,53 @@ public sealed class PlayerTradeWireTests
 {
     private const int Material = 3030;
 
+    [PvfFact]
+    public async Task Canceling_an_accepted_trade_restores_locks_after_the_backpack_snapshot()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(null, ct);
+        var (first, second) = await TwoPlayersInTownAsync(server, ct);
+        using var left = first;
+        using var right = second;
+        var grant = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, () =>
+            server.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(
+                new(left.WireUserId), 11201, 1, ct)));
+        var slot = A21InventoryLayout.ToGameSlot(Assert.Single(grant.Items).Slot);
+        Assert.Equal(InventoryContainerType.Main, slot.Space);
+        var coordinate = U16(checked((ushort)slot.Index));
+        byte[] request = [0, .. coordinate];
+        await left.SendAsync(0x010B, request, ct);
+        await FenceAllAsync(ct, left);
+        Assert.Contains(left.Frames, frame => frame.Is(1, 0x010B) && frame.Body[0] == 1);
+        await left.SendAsync(0x010C, request, ct);
+        await FenceAllAsync(ct, left);
+        Assert.Contains(left.Frames, frame => frame.Is(1, 0x010C) && frame.Body[0] == 1);
+
+        await left.SendAsync(0x000A, [.. U16(right.WireUserId), 1, 64, 0, 0, 0], ct);
+        await FenceAllAsync(ct, left, right);
+        await right.SendAsync(0x000B, [.. U16(left.WireUserId), 1, 42, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, right, left);
+        Assert.Contains(left.Frames, frame => frame.Is(0, 0x0008) && frame.Body[2] == 1);
+        var beforeClose = left.Frames.Count();
+
+        await left.SendAsync(0x0018, [0], ct);
+        await FenceAllAsync(ct, left, right);
+        var refresh = left.Frames.Skip(beforeClose)
+            .Where(frame => frame.Is(0, 0x0010) || frame.Is(0, 0x000D) || frame.Is(0, 0x00FB)).ToArray();
+        Assert.Collection(refresh,
+            closed => Assert.True(closed.Is(0, 0x0010)),
+            inventory => Assert.True(inventory.Is(0, 0x000D) && inventory.Body[0] == 0),
+            locks =>
+            {
+                Assert.True(locks.Is(0, 0x00FB));
+                Assert.Equal(10, locks.Body.Length);
+                Assert.Equal<byte>([1, 0, 0, .. coordinate, 2], locks.Body[..6]);
+                Assert.InRange(System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(locks.Body[6..]),
+                    259100, 259200);
+            });
+    }
+
     [PvfTheory]
     [InlineData(false)]
     [InlineData(true)]
