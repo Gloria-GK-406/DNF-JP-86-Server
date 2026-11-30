@@ -112,6 +112,13 @@
 
 日服在 2013 年将旧公正决斗场并入一般决斗场，86 A21 时代的一般决斗沿用决斗补正，装备等级和品级仍影响数值。**ClientStatic / Confirmed**。A21 保留旧频道类型 15、16。[NOTI `0x0157`](game/server-to-client/NOTI-0x0157.md) 接收后立即返回，[CMD `0x0177`](game/client-to-server/0x0177.md) 用于查询战绩。**ClientVerified / 限本次环境**。用户在只公布 CH11、CH50、CH60、CH68 的隔离服未找到独立入口。普通决斗的具体数值与道具消费路径仍待核验。 [官方沿革与实机调查](../Document/tasks/a21-fair-pvp-82/TaskContract.md)
 
+### 2026-11-30 近期同玩队友（#60，历史规则待证）
+
+开发 PVF 登记「伙伴」入口。ClientStatic 确认 [CMD `0x02A3`](game/client-to-server/0x02A3.md)
+的空查询、成功后重建名单与 Unix 秒同玩时间，以及 [NOTI `0x025F`](game/server-to-client/NOTI-0x025F.md)
+按服务器组和角色名更新已有行的频道。主线尚未接入。历史生成与保留、在线状态通知时点和原生帧序待双端取证。
+[任务契约与取证步骤](../Document/tasks/a21-followup-60/TaskContract.md)
+
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
