@@ -90,6 +90,10 @@
 
 [CMD 0x034E](game/client-to-server/0x034E.md#本服候选实现) 已有 164 字节原生保存样本。本服按账号保存，提交后回同号应答，有记录时在 Game 登录批次末尾追加恢复帧。用户确认完全退出后以同账号另一角色重登，主菜单显示符合预期。 [实机结果](../Document/tasks/a21-followup-32/TaskContract.md#实机结果)
 
+### 2026-11-30 古代之门（#73，待遭遇线证）
+
+ClientStatic 已闭合 [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[选图 0x001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [结算 0x0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算古代之门关注度) 的同一关注度标量。现行 PVF 对应 14 个选图入口和 14 个带门变体，普通与魂均有守护者装备池。同期日服公告确认显式单人队伍可参与，守护者装备按角色首遇资格计算。当前缺出现和重置的真实线序、抽选行为及材料壶分配，未接入遭遇。[任务契约](../Document/tasks/a21-issue-73/TaskContract.md) · [内容与采样步骤](../Document/tasks/a21-issue-73/acceptance.md)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
