@@ -48,6 +48,10 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 
 [CMD 0x01FD](game/client-to-server/0x01FD.md) 保存当前页连段变更。[CMD 0x01FF](game/client-to-server/0x01FF.md) 重置当前页扩展栏，移位后先投影技能状态，再回继续应用的成功应答。[NOTI 0x01C0](game/server-to-client/NOTI-0x01C0.md) 包装现有页块用于重登恢复。布局来自 ClientStatic。用户确认后续切页和重登同步正常，首次切页曾出现第一页技能变空，后续未复现。留存的事务记录显示切页与第二页编辑期间第一页连段保持原样。首次异常和双向帧序待补证据。[实机记录](../Document/tasks/a21-issue-408/user-test.md#2026-11-30-实机反馈)
 
+## 2026-11-30 装扮分解（#414，普通分解已通过 A21 实机）
+
+[CMD 0x00CA](game/client-to-server/0x00CA.md) 已接普通分解的 6 字节请求及同号结果。永久无镶嵌的普通、上级、稀有装扮分别产出 2、3、3 枚徽章，使用本服奖池。消费和发放同事务，徽章栏满则回滚。用户已确认普通分解、拒绝和重登，记为 ClientVerified。[CMD 0x01C2](game/client-to-server/0x01C2.md) 有独立请求与结果窗，现行 PVF 仅发现历史活动配置。[实机与资产对账](../Document/tasks/a21-issue-414/verification.md)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1523,6 +1527,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x00C5` | `SaveGameOption1MessageDecoder` | 仅证明 decoder 已注册 | [0x00C5](game/client-to-server/0x00C5.md) |
 | `0x01` | `0x00C6` | `SaveHotkeysDecoder` | 仅证明 decoder 已注册 | [0x00C6](game/client-to-server/0x00C6.md) |
 | `0x01` | `0x00C9` | `ItemSocketDecoder` | 仅证明 decoder 已注册 | [0x00C9](game/client-to-server/0x00C9.md) |
+| `0x01` | `0x00CA` | `AvatarDisjointDecoder` | 仅证明 decoder 已注册 | [0x00CA](game/client-to-server/0x00CA.md) |
 | `0x01` | `0x00CC` | `PurifyItemDecoder` | 仅证明 decoder 已注册 | [0x00CC](game/client-to-server/0x00CC.md) |
 | `0x01` | `0x00CD` | `InvestAmplifyOptionDecoder` | 仅证明 decoder 已注册 | [0x00CD](game/client-to-server/0x00CD.md) |
 | `0x01` | `0x00CE` | `ItemSocketDecoder` | 仅证明 decoder 已注册 | [0x00CE](game/client-to-server/0x00CE.md) |
@@ -1717,6 +1722,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x008F` | `TutorialFlagAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x008F](game/client-to-server/0x008F.md) |
 | `0x01` CMD | `0x00A0` | `OpeningRewardPopup`、`PackageOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x00A0](game/client-to-server/0x00A0.md) |
 | `0x01` CMD | `0x00C9` | `ItemSocketResponse` | 仅证明 encoder 可产生该 identity | [0x00C9](game/client-to-server/0x00C9.md) |
+| `0x01` CMD | `0x00CA` | `AvatarDisjointResponse` | 仅证明 encoder 可产生该 identity | [0x00CA](game/client-to-server/0x00CA.md) |
 | `0x01` CMD | `0x00CC` | `PurifyItemResponse` | 仅证明 encoder 可产生该 identity | [0x00CC](game/client-to-server/0x00CC.md) |
 | `0x01` CMD | `0x00CD` | `InvestAmplifyOptionResponse` | 仅证明 encoder 可产生该 identity | [0x00CD](game/client-to-server/0x00CD.md) |
 | `0x01` CMD | `0x00CE` | `ItemSocketResponse` | 仅证明 encoder 可产生该 identity | [0x00CE](game/client-to-server/0x00CE.md) |
