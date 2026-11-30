@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
@@ -45,7 +46,7 @@ internal sealed class SpouseTravelHandler(ICommandBus commands)
 internal sealed class MarriageTravelCommandHandler(
     ISelectedSessionDomainService sessions, IMarriageTravelDomainService travel, ICommandWorkUnits units,
     IGameCommandOutbox outbox, ITownAreaDomainService areas, ICommandProjections projections,
-    IPartyTownProjectionDelivery partyTown, ISelectedCharacterCurrentViewDomainService views,
+    IPartyService parties, IPartyProjectionStateDomainService partyState, ISelectedCharacterCurrentViewDomainService views,
     IMarriageHousingQueryDomainService housing)
     : ICommandHandler<SpouseLocationCommand, bool>, ICommandHandler<SpouseTravelCommand, bool>
 {
@@ -113,6 +114,7 @@ internal sealed class MarriageTravelCommandHandler(
         if (current?.Session != actor) return true;
         if (receipt.Origin.Area != current.Area)
         {
+            var partyTown = new PartyTownProjectionDelivery(parties, areas, sessions, projections, partyState);
             await TownMovementProjection.TownProjectTransferAsync(sessions, areas, projections, partyTown, views, housing,
                 outbox, connection.ConnectionId, actor, view, receipt.Origin, ct, receipt.Movement.Crossing?.Change?.ClosedExpertStore)
                 .ConfigureAwait(false);

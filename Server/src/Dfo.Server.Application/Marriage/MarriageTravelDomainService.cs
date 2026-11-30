@@ -9,7 +9,6 @@ using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Marriage;
 using Dfo.Server.Data.World;
@@ -21,12 +20,9 @@ internal sealed class MarriageTravelDomainService(
     ISelectedSessionDomainService sessions,
     IOnlineCharacterRuntimeDomainService runtime,
     IChannelEntryDomainService channels,
-    ITownDefinitionSource towns,
-    ITownMovementDomainService movement,
-    IMarriageChurchRuleService church,
+    MarriageTravelRuleService rules,
     ICharacterQuestLogDomainService quests,
     IBusinessInventorySlotDomainService slots,
-    IStackableActionDefinitionSource actions,
     IItemUseRuleService itemRules,
     ICharacterItemUseDomainService itemUse,
     IOpeningInventoryDomainService inventory,
@@ -104,19 +100,11 @@ internal sealed class MarriageTravelDomainService(
             || !sessions.TryGetInWorld(partner.CharacterId, out var live) || live.AccountId != partner.AccountId
             || live.ListenerPort != actor.ListenerPort || runtime.StandingOf(live) is not { SharesTownPresence: true } target
             || origin.Area.ChannelId != target.Area.ChannelId
-            || IsRestricted(origin.Area) || IsRestricted(target.Area)
-            || target.Area.TownId is 0 or 17 || target.Area is { TownId: 2, AreaId: >= 12 and <= 62 }
-            || await church.IsChurchAsync(origin.Area.TownId, origin.Area.AreaId, ct).ConfigureAwait(false)
-            || await church.IsChurchAsync(target.Area.TownId, target.Area.AreaId, ct).ConfigureAwait(false))
+            || !await rules.AllowsAreaPairAsync(origin.Area, target.Area, ct).ConfigureAwait(false))
             return null;
 
         var channel = await channels.ResolveAsync(actor.ListenerPort, ct).ConfigureAwait(false);
-        if (channel.IsTransient || channel.ChannelId != target.Area.ChannelId || channel.ChannelId > short.MaxValue
-            || !await movement.CanEnterTownAsync(channel, target.Area.TownId, ct).ConfigureAwait(false)
-            || !await movement.SharesTownPresenceAsync(target.Area.TownId, target.Area.AreaId, ct).ConfigureAwait(false)
-            || (await towns.GetAsync(target.Area.TownId, ct).ConfigureAwait(false))?.AreaAt(target.Area.AreaId) is not { } destination
-            || (await towns.GetMapGeometryAsync(destination.MapPath, ct).ConfigureAwait(false))
-                ?.IsWalkable(target.Position.X, target.Position.Y) != true)
+        if (await rules.RequirementsForAsync(channel, target, ct).ConfigureAwait(false) is not { } destination)
             return null;
 
         var progress = await itemUse.FactsAsync(actor.CharacterId, null, clock.GetUtcNow(), ct).ConfigureAwait(false);
@@ -130,9 +118,6 @@ internal sealed class MarriageTravelDomainService(
         return (relation.Id, origin, target);
     }
 
-    private static bool IsRestricted(TownAreaKey area) =>
-        area.Instance != 0 || CoupleRoomTown.Is(area.TownId) || GuildHallTown.Is(area.TownId);
-
     private async ValueTask<Ticket?> ReadTicketAsync(SelectedSessionIdentity actor, BusinessSlot source,
         DateTimeOffset now, CancellationToken ct)
     {
@@ -143,10 +128,7 @@ internal sealed class MarriageTravelDomainService(
             || item.Snapshot.EquipmentLockId != 0 || item.Snapshot.Lifetime.IsExpired(now))
             return null;
 
-        if (await actions.GetAsync(item.ItemId, ct).ConfigureAwait(false)
-                is not { IsReadable: true, Action: StackableActionDefinition.PartnerTeleportAction }
-            || await itemRules.RuleForAsync(item.ItemId, ct).ConfigureAwait(false)
-                is not { IsReadable: true, IsConsumedOnUse: true } use)
+        if (await rules.TicketRuleAsync(item.ItemId, ct).ConfigureAwait(false) is not { } use)
             return null;
 
         var cooldown = itemRules.CooldownFor(item.ItemId, use, useSessionCooldown: true);
