@@ -44,9 +44,9 @@ ClientStatic 确认 [CMD 0x019E](game/client-to-server/0x019E.md) 主背包槽�
 CurrentImplementation 接入普通合成器的同稀有度两卡合成，事务处理扣除、结果发放和槽位同步。
 ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资产保留。完整帧顺序和拒绝界面待补证。 [实机记录](../Document/tasks/a21-issue-417/user-test.md)
 
-## 2026-11-28 黑暗武士连段编排与扩展栏重置（#408，待 A21 验收）
+## 2026-11-30 黑暗武士连段编排与扩展栏重置（#408，正常路径实机通过）
 
-[CMD 0x01FD](game/client-to-server/0x01FD.md) 保存当前页连段变更。[CMD 0x01FF](game/client-to-server/0x01FF.md) 重置当前页扩展栏，移位后先投影技能状态，再回继续应用的成功应答。[NOTI 0x01C0](game/server-to-client/NOTI-0x01C0.md) 包装现有页块用于重登恢复。布局来自 ClientStatic。PVE 城镇是当前服务端的权限边界，双向实帧和 UI 行为待[实机验收](../Document/tasks/a21-issue-408/user-test.md)。
+[CMD 0x01FD](game/client-to-server/0x01FD.md) 保存当前页连段变更。[CMD 0x01FF](game/client-to-server/0x01FF.md) 重置当前页扩展栏，移位后先投影技能状态，再回继续应用的成功应答。[NOTI 0x01C0](game/server-to-client/NOTI-0x01C0.md) 包装现有页块用于重登恢复。布局来自 ClientStatic。用户确认后续切页和重登同步正常，首次切页曾出现第一页技能变空，后续未复现。留存的事务记录显示切页与第二页编辑期间第一页连段保持原样。首次异常和双向帧序待补证据。[实机记录](../Document/tasks/a21-issue-408/user-test.md#2026-11-30-实机反馈)
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
