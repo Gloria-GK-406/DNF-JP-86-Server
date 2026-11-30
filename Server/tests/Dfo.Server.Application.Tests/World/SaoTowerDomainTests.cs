@@ -176,6 +176,19 @@ public sealed class SaoTowerDomainTests
             f.Services.GetRequiredService<IExtraDropRuleService>().Initialize();
             f.Services.GetRequiredService<IMonsterDeclaredDropRuleService>().Initialize();
             f.Services.GetRequiredService<IWorldDropRuleService>().Initialize();
+            var sao = f.Services.GetRequiredService<ISaoTowerDomainService>();
+            var context = new DungeonEntryContext(3699, DungeonEntryFacts.None, 0, 0, [new(new(1), new(71), 0, true)]);
+            var experience = f.Services.GetRequiredService<IExperienceRuleService>().CharacterScale();
+            f.Sql($"UPDATE characters SET level=39, exp={experience.ExperienceForLevel(39)} WHERE character_id=71");
+            await using (var tx = f.Scope.Begin())
+            {
+                var refused = await sao.EnterAsync(context, default);
+                Assert.Equal(DungeonEntryFailure.MissingRequiredItem, refused.Failure);
+                Assert.Null(refused.Entry);
+                await tx.CommitAsync(default);
+            }
+            Assert.Null(f.Services.DungeonRuns().Find(new CharacterId(71)));
+
             var store = f.Services.GetRequiredService<ISaoTowerDomainStore>();
             await using (var tx = f.Scope.Begin())
             {
@@ -183,8 +196,19 @@ public sealed class SaoTowerDomainTests
                 Assert.True(await store.TryClearAsync(new("season"), Guid.NewGuid(), 100, default));
                 await tx.CommitAsync(default);
             }
-            var sao = f.Services.GetRequiredService<ISaoTowerDomainService>();
-            var context = new DungeonEntryContext(3699, DungeonEntryFacts.None, 0, 0, [new(new(1), new(71), 0, true)]);
+            f.Sql($"UPDATE characters SET level=38, exp={experience.ExperienceForLevel(38)} WHERE character_id=71");
+            await using (var tx = f.Scope.Begin())
+            {
+                var refused = await sao.EnterAsync(context, default);
+                Assert.Equal(DungeonEntryFailure.LevelTooLow, refused.Failure);
+                Assert.Null(refused.Entry);
+                await tx.CommitAsync(default);
+            }
+            Assert.Null(f.Services.DungeonRuns().Find(new CharacterId(71)));
+            var inventory = containers.GetContainer(new(71), Dfo.Server.Data.Inventory.InventoryContainerType.Main);
+            Assert.Equal(4, (await inventory.GetAllAsync(default)).Where(x => x.ItemId == 10004322).Sum(x => x.Count));
+
+            f.Sql($"UPDATE characters SET level=39, exp={experience.ExperienceForLevel(39)} WHERE character_id=71");
             await using (var tx = f.Scope.Begin())
             {
                 var entered = await sao.EnterAsync(context, default);
@@ -194,7 +218,7 @@ public sealed class SaoTowerDomainTests
                 // Deliberate transaction rollback: no run publication and no ticket charge.
             }
             Assert.Null(f.Services.DungeonRuns().Find(new CharacterId(71)));
-            var held = await containers.GetContainer(new(71), Dfo.Server.Data.Inventory.InventoryContainerType.Main).GetAllAsync(default);
+            var held = await inventory.GetAllAsync(default);
             Assert.Equal(4, held.Where(x => x.ItemId == 10004322).Sum(x => x.Count));
             await using (var tx = f.Scope.Begin())
             {
@@ -202,7 +226,7 @@ public sealed class SaoTowerDomainTests
                 Assert.NotNull(entered.Entry);
                 await tx.CommitAsync(default);
             }
-            held = await containers.GetContainer(new(71), Dfo.Server.Data.Inventory.InventoryContainerType.Main).GetAllAsync(default);
+            held = await inventory.GetAllAsync(default);
             Assert.Equal(3, held.Where(x => x.ItemId == 10004322).Sum(x => x.Count));
             Assert.Equal(0, (await f.Services.GetRequiredService<Dfo.Server.Abstractions.Characters.ICharacterFatigueDomainService>()
                 .BalanceOfAsync(new(71), default)).Used);
@@ -222,7 +246,7 @@ public sealed class SaoTowerDomainTests
                 await sao.CompleteClearAsync(last, [f.Session], default);
                 await tx.CommitAsync(default);
             }
-            held = await containers.GetContainer(new(71), Dfo.Server.Data.Inventory.InventoryContainerType.Main).GetAllAsync(default);
+            held = await inventory.GetAllAsync(default);
             Assert.Equal(1, held.Where(x => x.ItemId == 10004331).Sum(x => x.Count));
             Assert.Equal(1, f.Scalar("SELECT COUNT(*) FROM sao_first_clear_rewards"));
             Assert.Equal(3, (await sao.ReadStatusAsync(default))!.NextFloor);

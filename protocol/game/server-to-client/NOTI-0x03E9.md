@@ -50,27 +50,22 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态读取和状态更新
 
-## 待实机补全
+**ClientStatic / Confirmed。** `ClientEvidence/binaries/DNF.unpacked-b1-debug-ca7eca4e.exe`，
+SHA-256 `CA7ECA4E7A3701B7FC8E259115AEB28502778A33DF73EED3D501DDEEAE388D14`。
+VA `0x01184242/4E` 依次读取两个 `u32`，日志按相同顺序标为 `TryRound`、`TryFloor`。
+当前 DGN 的 SAO 标志通过 `0x01102DC0` 控制通关公告分支。公告把 `TryFloor=1` 显示为 100，
+其余显示 `TryFloor-1`。两条分支均汇入 `0x0118436F`，SAO 状态对象存在时写入 `+0x1D0/+0x1D4`。
+选图对象存在时，第二个数经 `0x011843CC → 0x02714AF0` 刷新三位层数。
+[入口与既有静态证据](../../../Document/SaoTowerEntrance-20261014.md)
 
-- [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）
-- [ ] 用真实样本校验 `BodyLength` 规则是否闭合
+## 当前实现与实机边界
 
-## 逆向工作日志
+**CurrentImplementation。** 选角登录、打开选图与首通事件提交后会产生 8 字节投影。
+第一字段映射本服共享轮次（初值 1），第二字段映射下一挑战层（1–100），第 100 层通关后回 1。
+首通投影只发给获奖队伍。已切到另一局时省略该层数投影，库存变化仍照常同步。
+[一期实现](../../../Document/SaoTowerCore-20261015.md)
 
-<!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
-
-## 2026-10-14 SAO 层数静态补证
-
-**ClientStatic / Confirmed**：绑定 B1 SHA256 `CA7ECA4E7A3701B7FC8E259115AEB28502778A33DF73EED3D501DDEEAE388D14`。
-VA01184242/0118424E 依次读两个 u32；处理函数日志按此顺序命名为 TryRound、TryFloor。
-它们写入 SAO 对象 +1D0/+1D4；后者传给 VA02714AF0 拆出三位数字刷新选图层数。
-TryRound 的单位仍未知；公告对 TryFloor=1 显示100，否则显示 TryFloor-1，故不能直接称为刚通关层。
-尚无实帧，自动区的结构完整性状态不变。
-详见 [入口与协议研究](../../../Document/SaoTowerEntrance-20261014.md)。
-
-## 2026-10-15 当前实现（未实机验收）
-
-共享SAO领域服务一期在登录、打开选图以及首通队伍死亡事务提交后的事件通知路径发送两u32。第一字段暂映射共享业务轮次（初值1），第二字段为下一层（1..100），100通关后回1。编解码与SQLite循环回归不证明TryRound完整语义或所有客户端时机。其他正在挑战的队伍不广播改写其run层数。见 [一期实现](../../../Document/SaoTowerCore-20261015.md)。
+**Unknown。** 原服 `TryRound` 的起点、单位与完整发送时机仍待确认。SAO 原生双向帧及回卷后的实机显示尚缺。
+[取样步骤](../../../Document/tasks/a21-followup-159/evidence.md#待实机)
