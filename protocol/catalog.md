@@ -20,6 +20,10 @@
 
 [NOTI `0x011C`](game/server-to-client/NOTI-0x011C.md) 以装备模板开窗，[CMD `0x012C`](game/client-to-server/0x012C.md) 发送单字节需求或放弃，[NOTI `0x011D`](game/server-to-client/NOTI-0x011D.md) 展示结果。本服在拾取队伍共享史诗装备时使用这套窗口，多人需求按骰点决定，胜者满包则显示分配失败。原生 A21 触发及结算规则仍缺实帧。[本服规则与原生证据](../Document/tasks/a21-followup-458/TaskContract.md)
 
+### 原生玩家举报（#457，静态验证归档）
+
+**ClientStatic** 确认 [CMD 0x0089](game/client-to-server/0x0089.md#a21-静态复核c2s-cmd-0x0089) 的两条构包路径、理由选项和同号回执分支。本服务暂不规划举报系统。[验证记录](../Document/tasks/a21-issue-457/verification.md)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
