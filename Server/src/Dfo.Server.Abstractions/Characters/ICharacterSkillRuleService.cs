@@ -28,6 +28,10 @@ public interface ICharacterSkillRuleService
     bool IsHotkeySlot(int slot);
     bool IsSkillSwapSlot(int slot);
     bool IsValidCommandSequence(IReadOnlyList<byte> keys);
+    bool CanEditDarkKnightCombos(byte job);
+    bool AreDarkKnightComboChangesValid(
+        IReadOnlyList<DarkKnightComboSequence> changes, IReadOnlyList<CharacterSkillState> learned);
+    IReadOnlyDictionary<short, short>? PlanDarkKnightExtensionReset(IReadOnlyList<CharacterSkillState> page);
     CharacterSkillPointBudget GetTotalPoints(byte job, int characterLevel);
     CharacterSkillPointBudget GetTotalPoints(byte job, int characterLevel, CharacterSkillPointBasisState basis);
     CharacterSkillPointLedger GetLedger(CharacterCareer career, int characterLevel,

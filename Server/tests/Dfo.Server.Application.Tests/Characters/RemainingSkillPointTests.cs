@@ -305,6 +305,12 @@ public sealed class RemainingSkillPointTests
         public bool IsHotkeySlot(int slot) => throw new NotSupportedException();
         public bool IsSkillSwapSlot(int slot) => throw new NotSupportedException();
         public bool IsValidCommandSequence(IReadOnlyList<byte> keys) => throw new NotSupportedException();
+        public bool CanEditDarkKnightCombos(byte job) => throw new NotSupportedException();
+        public bool AreDarkKnightComboChangesValid(
+            IReadOnlyList<DarkKnightComboSequence> changes, IReadOnlyList<CharacterSkillState> learned) =>
+            throw new NotSupportedException();
+        public IReadOnlyDictionary<short, short>? PlanDarkKnightExtensionReset(IReadOnlyList<CharacterSkillState> page) =>
+            throw new NotSupportedException();
         public CharacterSkillPointBudget GetTotalPoints(byte job, int level) => throw new NotSupportedException();
         public CharacterSkillPointBudget GetTotalPoints(byte job, int level, CharacterSkillPointBasisState basis) =>
             throw new NotSupportedException();

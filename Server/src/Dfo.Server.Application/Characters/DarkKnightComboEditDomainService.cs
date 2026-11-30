@@ -14,39 +14,22 @@ internal sealed class DarkKnightComboEditDomainService(
     ICharacterSkillRuleService rules,
     IDomainTransactionAccessor transactions) : ICharacterDarkKnightComboEditDomainService
 {
-    private const byte DarkKnightJob = 9;
-    // A21 builds the root ID as 118 + grid index. DSSwordmanSkill.lst names these six roots.
-    private const int FirstComboRoot = 118;
-    private const int ComboRootCount = 6;
-
     public async ValueTask<IReadOnlyList<DarkKnightComboSequence>?> MergeAsync(
         SelectedSessionIdentity session, byte pageIndex, IReadOnlyList<DarkKnightComboSequence> saved,
         IReadOnlyList<DarkKnightComboSequence> changes, CancellationToken ct)
     {
         var skills = await GetEditableSkillsAsync(session, pageIndex, ct).ConfigureAwait(false);
         var page = skills?.Pages.SingleOrDefault(value => value.PageIndex == pageIndex);
-        return page is null ? null : Merge(saved, changes, page.Skills);
+        return page is not null && rules.AreDarkKnightComboChangesValid(changes, page.Skills)
+            ? Merge(saved, changes)
+            : null;
     }
 
-    private static IReadOnlyList<DarkKnightComboSequence>? Merge(
-        IReadOnlyList<DarkKnightComboSequence> saved, IReadOnlyList<DarkKnightComboSequence> changes,
-        IReadOnlyList<CharacterSkillState> learned)
+    private static IReadOnlyList<DarkKnightComboSequence> Merge(
+        IReadOnlyList<DarkKnightComboSequence> saved, IReadOnlyList<DarkKnightComboSequence> changes)
     {
-        var learnedIds = learned.Where(skill => skill.Level > 0).Select(skill => skill.SkillId).ToHashSet();
-        var editedRoots = new HashSet<ushort>();
-        var assignedChildren = new HashSet<ushort>();
-        foreach (var change in changes)
-        {
-            if (!IsComboRoot(change.RootSkillId) || !editedRoots.Add(change.RootSkillId))
-                return null;
-
-            foreach (var child in change.ChildSkillIds)
-            {
-                if (child is 0 or > (ushort)short.MaxValue || IsComboRoot(child)
-                    || !learnedIds.Contains(child) || !assignedChildren.Add(child))
-                    return null;
-            }
-        }
+        var editedRoots = changes.Select(change => change.RootSkillId).ToHashSet();
+        var assignedChildren = changes.SelectMany(change => change.ChildSkillIds).ToHashSet();
 
         // Moving a child to an edited column takes it out of the old column.
         return saved.Where(sequence => !editedRoots.Contains(sequence.RootSkillId))
@@ -59,8 +42,6 @@ internal sealed class DarkKnightComboEditDomainService(
             .ToArray();
     }
 
-    private static bool IsComboRoot(ushort skillId) => skillId is >= FirstComboRoot and < FirstComboRoot + ComboRootCount;
-
     public async ValueTask<DarkKnightComboExtensionReset> ResetExtensionAsync(
         SelectedSessionIdentity session, byte pageIndex, CancellationToken ct)
     {
@@ -69,7 +50,7 @@ internal sealed class DarkKnightComboEditDomainService(
         if (skills is null || page is null)
             return new(false);
 
-        var moves = PlanExtensionMoves(page.Skills, rules);
+        var moves = rules.PlanDarkKnightExtensionReset(page.Skills);
         if (moves is null)
             return new(false);
         if (moves.Count == 0)
@@ -95,26 +76,6 @@ internal sealed class DarkKnightComboEditDomainService(
         });
     }
 
-    private static IReadOnlyDictionary<short, short>? PlanExtensionMoves(
-        IReadOnlyList<CharacterSkillState> page, ICharacterSkillRuleService rules)
-    {
-        var occupied = page.Select(skill => (int)skill.Slot).ToHashSet();
-        // The native skill manager rejects these occupied/unswappable destinations.
-        occupied.UnionWith(Enumerable.Range(138, 12));
-        var moves = new Dictionary<short, short>();
-        foreach (var skill in page.Where(skill => skill.Slot is >= SkillHotkeySlots.SecondRowStart
-                     and < SkillHotkeySlots.SecondRowEnd).OrderBy(skill => skill.Slot))
-        {
-            var destination = rules.Get(DarkKnightJob, checked((int)skill.SkillId))?.FindAvailableSlot(occupied);
-            if (destination is null)
-                return null;
-
-            occupied.Add(destination.Value);
-            moves.Add(skill.Slot, destination.Value);
-        }
-        return moves;
-    }
-
     private async ValueTask<CharacterSkillsEntryState?> GetEditableSkillsAsync(
         SelectedSessionIdentity session, byte pageIndex, CancellationToken ct)
     {
@@ -123,7 +84,8 @@ internal sealed class DarkKnightComboEditDomainService(
 
         if (pageIndex > 1 || onlineCharacters.StandingOf(session) is null
             || await views.TryLoadAsync(session, ct).ConfigureAwait(false) is not { } view
-            || view.Character.Identity.Job != DarkKnightJob || view.World.Channel.SkillGroup != SkillGroup.Pve)
+            || !rules.CanEditDarkKnightCombos(view.Character.Identity.Job)
+            || view.World.Channel.SkillGroup != SkillGroup.Pve)
             return null;
 
         var build = new SkillBuildId(pageIndex);
