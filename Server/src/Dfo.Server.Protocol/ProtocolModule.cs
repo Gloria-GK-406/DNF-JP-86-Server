@@ -86,6 +86,7 @@ using Dfo.Server.Protocol.Game.DungeonEntry;
 using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.FinishLoading;
 using Dfo.Server.Protocol.Game.MoveItemSpace;
+using Dfo.Server.Protocol.Game.ChangeKnightShieldDeck;
 using Dfo.Server.Protocol.Game.BuyItem;
 using Dfo.Server.Protocol.Game.CeraShopPurchase;
 using Dfo.Server.Protocol.Game.MagicBoxBatchOpening;
@@ -350,6 +351,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddTutorialLevelUpSlice();
         services.AddUnansweredReportsSlice();
         services.AddMoveItemSpaceSlice();
+        services.AddChangeKnightShieldDeckSlice();
         services.AddLearnSkillSlice();
         services.AddCustomizeSkillCommandsSlice();
         services.AddResetSkillCommandsSlice();

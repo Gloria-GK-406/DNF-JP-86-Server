@@ -122,6 +122,9 @@ public interface ICharacterShieldDeckTable
 {
     ValueTask<IReadOnlyList<ShieldSlotRow>> ReadAsync(
         CharacterId characterId, CancellationToken cancellationToken);
+
+    ValueTask ReplaceAsync(
+        CharacterId characterId, IReadOnlyList<ShieldSlotRow> slots, CancellationToken cancellationToken);
 }
 
 /// <summary>The <c>character_active_quests</c> table.</summary>

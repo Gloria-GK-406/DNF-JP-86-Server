@@ -46,4 +46,30 @@ public sealed class ExtraEquipmentSlotWireTests
         Assert.Equal(1, body[BlockOffset + BlockLength + 1]);
         Assert.Equal(3, body[BlockOffset + BlockLength + 2]);
     }
+
+    [Theory]
+    [InlineData(12, 113370008, null, null, 113370008)]
+    [InlineData(12, 113370008, 113370029, null, 113370029)]
+    [InlineData(12, 0, null, null, null)]
+    [InlineData(12, 113370008, null, (ushort)7, null)]
+    [InlineData(0, 113370008, null, null, null)]
+    public void Owner_equipment_projects_the_main_shield_into_an_empty_support_slot(
+        byte job, int deckMain, int? physicalItem, ushort? routingId, int? projectedItem)
+    {
+        var source = SelectCharacter.SelectCharacterPayloadTestData.CreateComplete();
+        var character = source.Character with { Identity = source.Character.Identity with { Job = job } };
+        var skills = source.CharacterEntry.Skills with { KnightShieldDeck = [deckMain, 113370004, 0, 0, 0] };
+        InventoryItemState[] equipment = physicalItem is { } item
+            ? [new(new(987), 24, StackableItemCore.Create(1, item, 321))]
+            : [];
+        var body = StateSynchronizationPayloadCodec.EncodeExtendedUserState(character, source.CharacterEntry.Public,
+            skills, equipment, source.World.PreparedAt, routingId);
+
+        const int countOffset = BlockOffset + BlockLength + 1;
+        Assert.Equal(projectedItem.HasValue ? 1 : 0, body[countOffset]);
+        if (projectedItem is null) return;
+        Assert.Equal(24, body[countOffset + 1]);
+        Assert.Equal(projectedItem.Value, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(countOffset + 2)));
+        Assert.Equal(physicalItem.HasValue ? 321 : 0, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(countOffset + 6)));
+    }
 }

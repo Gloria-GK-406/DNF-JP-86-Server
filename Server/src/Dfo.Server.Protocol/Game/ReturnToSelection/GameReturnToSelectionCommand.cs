@@ -146,7 +146,8 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
     {
         var connectionId = connection.ConnectionId;
         if (prepared.ResetKnightDeck)
-            await outbox.RegisterNotiAsync(connectionId, new KnightShieldDeckMessage([0, 0, 0, 0, 0]), ct).ConfigureAwait(false);
+            await outbox.RegisterNotiAsync(connectionId,
+                new KnightShieldDeckMessage(new int[KnightShieldDeck.SlotCount]), ct).ConfigureAwait(false);
         await outbox.RegisterCmdAsync(connectionId, new ReturnToSelectionResponse(), ct).ConfigureAwait(false);
         await LuckyCharacterRosterProjection.RegisterAsync(luckyCharacters, outbox, connection, ct).ConfigureAwait(false);
         await outbox.RegisterNotiAsync(connectionId, new AccountCharacterRosterResponse(prepared.Roster, AnswersRosterQuery: false), ct).ConfigureAwait(false);
@@ -172,7 +173,8 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
             ReturnToSelectionOwnership.Require(users, sessions, accountId, connectionId, generation);
             var session = sessions.Find(accountId);
             var roster = await rosterCharacters.GetAccountRosterWithAppearanceAsync(accountId, token).ConfigureAwait(false);
-            var reset = session is not null && roster.Characters.Any(character => character.CharacterId == session.CharacterId && character.Job == 12);
+            var reset = session is not null && roster.Characters.Any(
+                character => character.CharacterId == session.CharacterId && character.Job == KnightShieldDeck.Job);
             return new PreparedReturnToSelection(accountId, connectionId, generation, session, roster, reset);
     }
     internal async ValueTask<SelectedSessionCleanupNotificationPlan?> CompleteAsync(CommandExecutionContext execution,

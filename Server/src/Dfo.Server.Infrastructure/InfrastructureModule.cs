@@ -124,6 +124,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IAccountStrikerDefinitionSource, PvfAccountStrikerDefinitionSource>();
         services.TryAddSingleton<ICharacterStatDefinitionSource, PvfCharacterStatDefinitionSource>();
         services.TryAddSingleton<ICharacterSupportWeaponDefinitionSource, PvfCharacterSupportWeaponDefinitionSource>();
+        services.TryAddSingleton<IKnightShieldDefinitionSource, PvfKnightShieldDefinitionSource>();
         services.TryAddSingleton<IDailyActivityDefinitionSource, PvfDailyActivityDefinitionSource>();
         services.TryAddSingleton<ICreatureDefinitionSource, PvfCreatureDefinitionSource>();
         services.TryAddSingleton<ICreatureRuleSource, PvfCreatureRuleSource>();

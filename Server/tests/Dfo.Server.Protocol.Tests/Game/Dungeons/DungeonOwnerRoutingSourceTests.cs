@@ -184,6 +184,10 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "An old peer response cannot accept or refuse a current trade invitation."),
         new(Rule.Stale, "Game/MoveItemSpace/GameMoveTradeItem.cs", "MoveTradeAsync", 1,
             "An old item move cannot change the current trade offer."),
+        new(Rule.Stale, "Game/MoveItemSpace/GameMoveKnightShield.cs", "MoveKnightShieldAsync", 1,
+            "A replayed shield move cannot swap a pair of slots a second time."),
+        new(Rule.Stale, "Game/ChangeKnightShieldDeck/ChangeKnightShieldDeckSlice.cs", "HandleAsync", 1,
+            "A replayed full shield deck cannot replace the newer saved slots."),
         new(Rule.Stale, "Game/Trade/GameSetTradeStateCommandHandler.cs", "AdvanceAsync", 1,
             "An old trade command cannot advance or settle the current trade."),
 
