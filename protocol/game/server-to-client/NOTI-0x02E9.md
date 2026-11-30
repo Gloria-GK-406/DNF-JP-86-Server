@@ -1,4 +1,4 @@
-# NOTI `0x02E9` `PERSONAL_INFO`
+# NOTI `0x02E9` `EPIC_PIECE_EXCHANGE_METERIAL_LIST`
 
 <!-- rks:machine:begin -->
 
@@ -56,6 +56,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ClientStatic / Confirmed**。RVA `0x000CD266` 登记，`0x000CCFF3` 读 `u8 n`，`0x000CD01A/0x000CD023` 每行读两个 `u32`，共 `1+8n` 字节，五行为 41 字节。`0x000CD094` 只缓存首个碎片 ID，第二项入临时变量后不再消费。`0x000CD115–0x000CD13E` 重排五格，`0x000CD153–0x000CD16C` 刷新已有兑换窗 `0x362`。窗口从图鉴模型查持有量并以固定 10 展示需求，余额另由 [NOTI `0x0465`](NOTI-0x0465.md) 更新。目标保存在窗口采用的本地状态。
 
-**ContentStatic / Reference**。dev `Etc/EpicPieceShop.etc` 配五种候选，同类三种及普通两种，每种需求 10，目标产出 5。换料收费 `100000`，可换五次。第三方 S4A21 v3.3 在选目标或换料的成功回执后发本通知，以第二字段写所需量，其候选筛选算法属于参照。ServerS4A21 仅见本号枚举。
+**ContentStatic / Confirmed**。[两份实读 PVF](NOTI-0x02E8.md) 的 `Etc/EpicPieceShop.etc` 均配置五种候选，同类三种及普通两种，每种需求 10，目标产出 5。换料收费 `100000`，可换五次。日服 Act17 玩法图显示武器目标的三格武器、两格防具示例，换料确认明示十万金币，成交确认和完成图均显示目标碎片五片。[日服 Act17 玩法图](https://arad.nexon.co.jp/campaign/2016april_other.aspx)
 
-**CurrentImplementation**。已获取主线 `c17afb271` 未发本通知。普通金币商店和图鉴制作各有自己的路径。 [NOTI `0x02E8`](NOTI-0x02E8.md) 已闭合碎片商人生成消费，实际日服出场、列表参数和两种刷新时序仍待 #36 的正常流程记录。
+**Reference / Unknown**。第三方 S4A21 v3.3 的 `EpicPieceShopMaterialPlanner.Generate/Group` 将候选限于同最低等级，分武器、防具、首饰、特殊装备四组，并优先抽取余额足够的碎片。第三方选目标或换料的成功回执后发本通知，第二字段填所需量。日服 2017-05-31 公告记载候选条件曾修改，韩服 2016 年公告将同类三种加随机两种改为五种随机。日服 A21 的精确分组、等级范围及余额优先级仍待取证。[日服后续改版](https://arad.nexon.co.jp/news/update_view.aspx?no=8177) · [韩服不同版本的候选变更](https://df.nexon.com/community/news/update/439596)
+
+**CurrentImplementation**。基线 `d51f0f5b3` 尚未发本通知。配合 [NOTI `0x02E8`](NOTI-0x02E8.md) 取自然出场、首次列表、付费换料和重开时序，并核对第二字段的实帧值。
