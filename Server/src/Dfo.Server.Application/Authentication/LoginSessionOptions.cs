@@ -2,10 +2,14 @@ using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Authentication;
 
-internal sealed record LoginSessionOptions(int InitialLifetimeSeconds = 180, int ReconnectGraceSeconds = 300)
+internal sealed record LoginSessionOptions(
+    int InitialLifetimeSeconds = LoginSessionOptions.DefaultInitialLifetimeSeconds,
+    int ReconnectGraceSeconds = 300)
 {
+    private const int DefaultInitialLifetimeSeconds = 1800;
+
     public static LoginSessionOptions From(IConfiguration configuration) => new(
-        Read(configuration, "LoginSession:InitialLifetimeSeconds", 180),
+        Read(configuration, "LoginSession:InitialLifetimeSeconds", DefaultInitialLifetimeSeconds),
         Read(configuration, "LoginSession:ReconnectGraceSeconds", 300));
 
     private static int Read(IConfiguration configuration, string key, int fallback)
