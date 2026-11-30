@@ -3,6 +3,7 @@ using Dfo.Pvf.Schema;
 using Dfo.Pvf;
 using Dfo.Pvf.Tokens;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Infrastructure.Content;
 
@@ -62,6 +63,10 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
     }
 
     private const string ListPath = "dungeon/dungeon.lst";
+    private const int GentNorthGate = 88;
+    private const int At5tWalker = 61235;
+    private const string RandomizedObjectCreation = "[randomized object creation]";
+    private const string CloseRandomizedObjectCreation = "[/randomized object creation]";
     private const string DungeonDirectory = "dungeon";
     private const string RoomKeyword = "map";
     private const string BossRoomKeyword = "boss";
@@ -166,8 +171,21 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
             var scope = draft?.Seen ?? seen;
             Require(scope.Add(field), archivePath, field, "duplicate field in the same scope");
         }
-        foreach (var section in document.Sections)
+        for (var sectionIndex = 0; sectionIndex < document.Sections.Count; sectionIndex++)
         {
+            var section = document.Sections[sectionIndex];
+            if (dungeonId == GentNorthGate && draft is not null && section.Name == RandomizedObjectCreation)
+            {
+                var block = document.Sections.Skip(sectionIndex + 1)
+                    .TakeWhile(entry => entry.Name != CloseRandomizedObjectCreation && entry.Name != Fields.MazeInfoField.Name)
+                    .ToArray();
+                sectionIndex += block.Length + 1;
+                Require(sectionIndex < document.Sections.Count && document.Sections[sectionIndex].Name == CloseRandomizedObjectCreation,
+                    archivePath, RandomizedObjectCreation, "unterminated maze object group");
+                if (ReadNorthGateWalker(archive, archivePath, block) is { } spawn)
+                    draft.InitialObjectSpawns.Add(spawn);
+                continue;
+            }
             if (section.Name == BossRoomEntranceStart)
             {
                 Require(bossRoomEntrance is null, archivePath, BossRoomEntranceStart, "declared twice");
@@ -476,6 +494,41 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
     private const string IgnoreDefaultClear = "[ignore default dungeon clear]";
     private const string BossRoomEntranceStart = "[boss room entrance condition]";
 
+    private static DungeonObjectSpawn? ReadNorthGateWalker(PvfArchive archive, string path, PvfSection[] block)
+    {
+        var objectStart = Array.FindIndex(block, section => section.Name == "[object]");
+        if (objectStart < 0 || block.Count(section => section.Name == "[object]") != 1)
+            return null;
+        var selection = block.Take(objectStart).SingleOrDefault(section => section.Name == "[select]");
+        if (selection is null || PvfField.Int32("[select]").Decode(archive, selection.Values, path) != 1)
+            return null;
+
+        var objectEnd = Array.FindIndex(block, objectStart + 1, section => section.Name == "[/object]");
+        Require(objectEnd > objectStart, path, RandomizedObjectCreation, "unterminated object");
+        var item = block[(objectStart + 1)..objectEnd];
+        var template = item.SingleOrDefault(section => section.Name == "[index]");
+        if (template is null || PvfField.Int32("[index]").Decode(archive, template.Values, path) != At5tWalker
+            || item.Any(section => section.Name == "[object type]")
+            || !item.Any(section => section.Name == "[neutral]"))
+            return null;
+
+        var map = PvfField.Int32List("[map]");
+        var cell = Pair(map);
+        var position = Pair(PvfField.Int32List("[pos]"));
+        // AT-5T uses the ridable monster template. The [regenerate] value needs a revisit trace.
+        return new(new(CellCoordinate(cell[0], path, map), CellCoordinate(cell[1], path, map)),
+            position[0], position[1], At5tWalker, Team: 200, SpawnMode: 0, Regenerate: false);
+
+        IReadOnlyList<int> Pair(PvfField<IReadOnlyList<int>> field)
+        {
+            var entry = item.SingleOrDefault(section => field.Matches(section.Name));
+            Require(entry is not null, path, field, "missing AT-5T position");
+            var values = field.Decode(archive, entry!.Values, path);
+            Require(values.Count == 2, path, field, "expected one coordinate pair");
+            return values;
+        }
+    }
+
     /// <summary>
     /// One <c>[boss room entrance condition]</c>. Its words are tokens inside the one section, read
     /// in order: <c>[no check enter boss room]</c>, <c>[clear action]</c> followed by its action
@@ -639,10 +692,16 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
         }
         if (cells.Count == 0)
             configurationErrors.Add("maze contains no occupied cells");
+        foreach (var spawn in draft.InitialObjectSpawns)
+        {
+            if (!cells.ContainsKey(spawn.Cell))
+                configurationErrors.Add($"AT-5T declared outside occupied maze cells at ({spawn.Cell.X},{spawn.Cell.Y})");
+        }
         mazes.Add(new MazeDefinition(draft.Index, draft.Width, draft.Height,
             new System.Collections.ObjectModel.ReadOnlyDictionary<MazeCell, DungeonCellDefinition>(cells),
             draft.StartCandidates.AsReadOnly(), draft.BossCandidates.AsReadOnly(), draft.QuestConnection) {
             ClearConditions = draft.ClearConditions.ToArray(),
+            InitialObjectSpawns = draft.InitialObjectSpawns.ToImmutableArray(),
             ConfigurationError = configurationErrors.Count == 0 ? null
                 : $"PVF '{path}', maze '{draft.Index}': {string.Join("; ", configurationErrors)}.",
         });
@@ -680,6 +739,8 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
         public DungeonQuestConnection? QuestConnection { get; set; }
 
         public List<DungeonClearCondition> ClearConditions { get; } = [];
+
+        public List<DungeonObjectSpawn> InitialObjectSpawns { get; } = [];
     }
 
 }

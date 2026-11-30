@@ -12,6 +12,10 @@
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
+### 2026-11-30 地下城专属机制（#459）
+
+**ClientStatic / ContentStatic / CurrentImplementation。** DGN88 按所选迷宫进行 [AT-5T 初生投影](game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459)。[0x013C 控制](game/client-to-server/0x013C.md)、[0x0265 黄金洞穴](game/client-to-server/0x0265.md)、[0x026B 四塔](game/client-to-server/0x026B.md)、[0x026D 列车](game/client-to-server/0x026D.md)、[0x0315 快捷结案](game/client-to-server/0x0315.md)、[0x02DE 难度引导](game/server-to-client/NOTI-0x02DE.md) 和 [0x036E 冠军结算](game/server-to-client/NOTI-0x036E.md) 的原生线序仍待实机。 [取证矩阵与验收](../Document/tasks/a21-dungeon-mechanisms-459/verification.md)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)

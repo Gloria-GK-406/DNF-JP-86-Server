@@ -97,6 +97,14 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
+## 根特北门 AT-5T 初生（#459）
+
+**ClientStatic / Confirmed。** A21 RVA `0x00D58665–0x00D586C2` 在对象生成组内逐项取五个 `u32`，送同一房间队列。记录顺序为 X、Y、模板、阵营、生成模式。模式 `0` 走含载具的怪物工厂。队列与独立 [NOTI 0x0128](NOTI-0x0128.md) 的关系和镜像哈希见该页。
+
+**ContentStatic / S4A21Reference。** dev 与 release PVF 的 DGN88 `dungeon/Act7/gentnorthgate_r.dgn`，普通迷宫 MAP `22435` 位于逻辑格 `(3,1)`，声明 AT-5T `61235`、世界坐标 `(216,240)`、中立阵营。任务 `2159` 的车在 MAP `57350`、逻辑格 `(0,1)`、世界坐标 `(687,324)`。任务 `2160` 的车在 MAP `57358`、逻辑格 `(1,0)`、世界坐标 `(330,287)`。任务 `2161` 的迷宫没有该声明。`61235` 同时存在于怪物和被动对象的编号表。载具模板 `monster/NewMonsters/Riding/at_5t/at_5t.mob` 声明 `[ridable object]`，参照服把它写为阵营 `200`、模式 `0`。
+
+**CurrentImplementation。** [DGN 内容源](../../../Server/src/Dfo.Server.Infrastructure/Content/PvfDungeonDefinitionSource.cs) 只读取 DGN88 内已核实的单对象中立载具组，[迷宫布局](../../../Server/src/Dfo.Server.Application/World/DungeonStructureRuleService.cs) 冻结所选迷宫的对象。现有编码器在该车所在格首次进房发生成组。重访不重发车，PVF 的 `[regenerate] 99` 实际行为待核。候选帧回归见 [NorthGateStartMapTests](../../../Server/tests/Dfo.Server.Protocol.Tests/Game/DungeonEntry/NorthGateStartMapTests.cs)。车辆可见性、重访和多人行为待 A21 实机。
+
 ## 2026-10-09 APC 类型保留
 
 **PVF / CurrentImplementation**：根特南门循环房间 57323 的 `[ai character]` 包含
