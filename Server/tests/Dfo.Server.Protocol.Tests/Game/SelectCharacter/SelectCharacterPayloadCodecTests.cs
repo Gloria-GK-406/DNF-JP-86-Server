@@ -885,6 +885,15 @@ public sealed class SelectCharacterPayloadCodecTests
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
+    [Fact]
+    public void Combo_notification_prefixes_ordered_page_blocks_with_the_native_header()
+    {
+        var page0 = new DarkKnightComboEntryState(0, Convert.FromHexString("00017600022E000800"));
+        var page1 = new DarkKnightComboEntryState(1, Convert.FromHexString("0101770000"));
+        Assert.Equal(Convert.FromHexString("000200017600022E0008000101770000"),
+            new DarkKnightComboStateMessage([page1, page0]).EncodeBody());
+    }
+
     private static byte[] EncodeSelectedStateBody(
         SelectCharacterResult result,
         ushort type,

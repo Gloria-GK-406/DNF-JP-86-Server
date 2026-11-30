@@ -69,10 +69,10 @@ public sealed class PreparedBatchTests
             var skills = invalid == "skills"
                 ? Enumerable.Range(0, 256).Select(i => new CharacterSkillState(checked((short)i), 1, 1, [])).ToArray()
                 : [new CharacterSkillState(0, 1, 1, new byte[256])];
-            message = (IServerNetworkMessage)Activator.CreateInstance(MessageType("SkillStateMessage"),
+            message = (IServerNetworkMessage)Activator.CreateInstance(assembly.GetType("Dfo.Server.Protocol.Game.SkillStateMessage", true)!,
                 [new CharacterSkillsEntryState([new(0, skills), new(1, [])], [], new(0, 0), null, null, new(0, 0, 0, 0))])!;
         }
-        var encoderType = assembly.GetType("Dfo.Server.Protocol.Game.StateSynchronization.GameNotiStateSynchronizationEncoder`1", true)!
+        var encoderType = assembly.GetType("Dfo.Server.Protocol.Game.GameNotiStateSynchronizationEncoder`1", true)!
             .MakeGenericType(message.GetType());
         var services = new ServiceCollection();
         services.AddServerMessageEncoder<Probe, ProbeEncoder>(NetworkEndpointKind.Game);

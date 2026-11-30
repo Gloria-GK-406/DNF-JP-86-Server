@@ -59,7 +59,7 @@ internal sealed class CapsuleRefreshHandler(ISelectedSessionDomainService sessio
         return sessions.IsInWorld(actor) ? [new CapsuleStateMessage(snapshot)] : [];
     }
 }
-internal sealed record CapsuleStateMessage(MarriageCapsuleSnapshot Snapshot) : Dfo.Server.Protocol.Game.StateSynchronization.GameStateSynchronizationMessage, IGameNotiMessage
+internal sealed record CapsuleStateMessage(MarriageCapsuleSnapshot Snapshot) : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => 0x03DF;
     internal override byte[] EncodeBody() => CapsuleStateEncoder.Body(Snapshot);

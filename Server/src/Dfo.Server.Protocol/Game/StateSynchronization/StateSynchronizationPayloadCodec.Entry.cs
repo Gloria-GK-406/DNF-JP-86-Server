@@ -275,27 +275,6 @@ internal static partial class StateSynchronizationPayloadCodec
     /// </remarks>
     private const int Noti2CreatureSlot = 25;
 
-    public static byte[] EncodeSkills(CharacterSkillsEntryState skills)
-    {
-        var mirror = skills.ProtocolMirror ?? throw Missing("Skills.ProtocolMirror");
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
-        for (byte pageIndex = 0; pageIndex < 2; pageIndex++)
-        {
-            var page = skills.Pages.SingleOrDefault(value => value.PageIndex == pageIndex);
-            var entries = page?.Skills.OrderBy(value => value.Slot).ToArray() ?? [];
-            if (entries.Length > byte.MaxValue) throw CountError("skill page", "u8");
-            writer.Write(pageIndex == 0 ? mirror.Page0Sp : mirror.Page1Sp);
-            writer.Write(checked((byte)entries.Length));
-            foreach (var skill in entries)
-            {
-                writer.Write(checked((byte)skill.Slot)); writer.Write(checked((ushort)skill.SkillId)); writer.Write(skill.Level);
-                if (skill.ExtraValues.Count > byte.MaxValue) throw CountError("skill extra", "u8");
-                writer.Write(checked((byte)skill.ExtraValues.Count)); writer.Write(skill.ExtraValues.ToArray());
-            }
-        }
-        writer.Write(mirror.Page0Tp); writer.Write(mirror.Page1Tp); return stream.ToArray();
-    }
-
     public static byte[] EncodeAvailableQuests(
         byte characterLevel,
         AvailableQuestEntryState availableQuests)
@@ -499,12 +478,6 @@ internal static partial class StateSynchronizationPayloadCodec
     {
         if (deck.Count != 5) throw new InvalidDataException("Knight shield deck must contain exactly five slots.");
         using var stream = new MemoryStream(20); using var writer = new BinaryWriter(stream); foreach (var item in deck) writer.Write(item); return stream.ToArray();
-    }
-
-    public static byte[] EncodeDarkKnightCombos(IReadOnlyList<DarkKnightComboEntryState> combos)
-    {
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
-        foreach (var combo in combos.OrderBy(value => value.PageIndex)) writer.Write(combo.EncodedBody); return stream.ToArray();
     }
 
     public static byte[] EncodePetWelcome(CharacterId characterId, PetWelcomeEntryState welcome)

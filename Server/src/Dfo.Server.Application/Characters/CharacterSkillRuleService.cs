@@ -9,6 +9,11 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class CharacterSkillRuleService(ISkillRuleDefinitionSource source)
     : ICharacterSkillRuleService, ISkillPointDefinitionSource
 {
+    internal const byte DarkKnightJob = 9;
+    // A21 builds the root ID as 118 + grid index. DSSwordmanSkill.lst names these six roots.
+    private const int FirstComboRoot = 118;
+    private const int ComboRootCount = 6;
+
     private sealed record Rules(SkillRuleCatalog Content, IReadOnlyDictionary<int, CharacterSkillRule> Skills)
     {
         public IReadOnlyList<ICharacterSkillRule> All { get; } = Array.AsReadOnly(
@@ -52,6 +57,49 @@ internal sealed class CharacterSkillRuleService(ISkillRuleDefinitionSource sourc
             return false;
 
         return keys[^1] is 4 or 8 || (keys.Count > 1 && keys[^1] is 5 or 6);
+    }
+
+    public bool CanEditDarkKnightCombos(byte job) => job == DarkKnightJob;
+
+    public bool AreDarkKnightComboChangesValid(
+        IReadOnlyList<DarkKnightComboSequence> changes, IReadOnlyList<CharacterSkillState> learned)
+    {
+        var learnedIds = learned.Where(skill => skill.Level > 0).Select(skill => skill.SkillId).ToHashSet();
+        var editedRoots = new HashSet<ushort>();
+        var assignedChildren = new HashSet<ushort>();
+        foreach (var change in changes)
+        {
+            if (!IsComboRoot(change.RootSkillId) || !editedRoots.Add(change.RootSkillId))
+                return false;
+
+            foreach (var child in change.ChildSkillIds)
+            {
+                if (child is 0 or > (ushort)short.MaxValue || IsComboRoot(child)
+                    || !learnedIds.Contains(child) || !assignedChildren.Add(child))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool IsComboRoot(ushort skillId) => skillId is >= FirstComboRoot and < FirstComboRoot + ComboRootCount;
+
+    public IReadOnlyDictionary<short, short>? PlanDarkKnightExtensionReset(IReadOnlyList<CharacterSkillState> page)
+    {
+        var occupied = page.Select(skill => (int)skill.Slot).ToHashSet();
+        var moves = new Dictionary<short, short>();
+        foreach (var skill in page.Where(skill => skill.Slot is >= SkillHotkeySlots.SecondRowStart
+                     and < SkillHotkeySlots.SecondRowEnd).OrderBy(skill => skill.Slot))
+        {
+            var rule = For(DarkKnightJob).Skills.GetValueOrDefault(checked((int)skill.SkillId));
+            var destination = rule?.FindDarkKnightExtensionResetSlot(occupied);
+            if (destination is null)
+                return null;
+
+            occupied.Add(destination.Value);
+            moves.Add(skill.Slot, destination.Value);
+        }
+        return moves;
     }
 
     public CharacterSkillPointBudget GetTotalPoints(byte job, int characterLevel)
@@ -173,18 +221,26 @@ internal sealed class CharacterSkillRule : ICharacterSkillRule
         occupied, Job, definition.IsActive, definition.RawGroup, definition.NumberOfGrowTypes,
         duelSeed: false, initialGrant: false);
 
+    internal short? FindDarkKnightExtensionResetSlot(IReadOnlySet<int> occupied) => FindAvailableSlot(
+        occupied, Job, definition.IsActive, definition.RawGroup, definition.NumberOfGrowTypes,
+        duelSeed: false, initialGrant: false, darkKnightExtensionReset: true);
+
     internal static short? FindDuelSeedSlot(IReadOnlySet<int> occupied, byte job, SkillPointCostDefinition? skill,
         bool initialGrant) => FindAvailableSlot(occupied, job, skill?.IsActive == true, skill?.RawGroup ?? 0,
             skill?.NumberOfGrowTypes ?? 0, duelSeed: true, initialGrant: initialGrant);
 
     private static short? FindAvailableSlot(IReadOnlySet<int> occupied, byte job, bool active, int rawGroup,
-        int growTypes, bool duelSeed, bool initialGrant)
+        int growTypes, bool duelSeed, bool initialGrant, bool darkKnightExtensionReset = false)
     {
         // Reference ServerS4A21 SkillSlotAllocator; ordinary slots do not infer a special ID mapping.
         short? Free(int start, int end)
         {
             for (var slot = start; slot < end; slot++)
-                if (!occupied.Contains(slot)) return checked((short)slot);
+            {
+                // The native skill manager rejects these destinations during the extension reset.
+                if ((!darkKnightExtensionReset || slot is < 138 or >= 150) && !occupied.Contains(slot))
+                    return checked((short)slot);
+            }
             return null;
         }
         // Duel pages seed initial grants into their active/passive halves before assigning other grants.
@@ -192,7 +248,7 @@ internal sealed class CharacterSkillRule : ICharacterSkillRule
             return Free(active ? 0 : 102, active ? 102 : SkillHotkeySlots.SecondRowEnd)
                 ?? Free(0, SkillHotkeySlots.SecondRowEnd);
 
-        if (active && job != 9)
+        if (active && job != CharacterSkillRuleService.DarkKnightJob)
         {
             var hotkey = Free(0, SkillHotkeySlots.FirstRowEnd)
                 ?? Free(SkillHotkeySlots.SecondRowStart, SkillHotkeySlots.SecondRowEnd);

@@ -44,6 +44,10 @@ ClientStatic 确认 [CMD 0x019E](game/client-to-server/0x019E.md) 主背包槽�
 CurrentImplementation 接入普通合成器的同稀有度两卡合成，事务处理扣除、结果发放和槽位同步。
 ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资产保留。完整帧顺序和拒绝界面待补证。 [实机记录](../Document/tasks/a21-issue-417/user-test.md)
 
+## 2026-11-30 黑暗武士连段编排与扩展栏重置（#408，正常路径实机通过）
+
+[CMD 0x01FD](game/client-to-server/0x01FD.md) 保存当前页连段变更。[CMD 0x01FF](game/client-to-server/0x01FF.md) 重置当前页扩展栏，移位后先投影技能状态，再回继续应用的成功应答。[NOTI 0x01C0](game/server-to-client/NOTI-0x01C0.md) 包装现有页块用于重登恢复。布局来自 ClientStatic。用户确认后续切页和重登同步正常，首次切页曾出现第一页技能变空，后续未复现。留存的事务记录显示切页与第二页编辑期间第一页连段保持原样。首次异常和双向帧序待补证据。[实机记录](../Document/tasks/a21-issue-408/user-test.md#2026-11-30-实机反馈)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1564,6 +1568,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x01E8` | `AccountStrikerSelectDecoder` | 仅证明 decoder 已注册 | [0x01E8](game/client-to-server/0x01E8.md) |
 | `0x01` | `0x01C0` | `SaveCharacterOptionDecoder` | 仅证明 decoder 已注册 | [0x01C0](game/client-to-server/0x01C0.md) |
 | `0x01` | `0x01FE` | `ActivateCharacterRenameCardDecoder` | 仅证明 decoder 已注册 | [0x01FE](game/client-to-server/0x01FE.md) |
+| `0x01` | `0x01FD` | `SaveDarkKnightComboDecoder` | 仅证明 decoder 已注册 | [0x01FD](game/client-to-server/0x01FD.md) |
+| `0x01` | `0x01FF` | `ResetDarkKnightExtensionDecoder` | 仅证明 decoder 已注册 | [0x01FF](game/client-to-server/0x01FF.md) |
 | `0x01` | `0x01C8` | `ResetRandomOptionDecoder` | 仅证明 decoder 已注册 | [0x01C8](game/client-to-server/0x01C8.md) |
 | `0x01` | `0x01CA` | `TournamentStatusDecoder` | 仅证明 decoder 已注册 | [0x01CA](game/client-to-server/0x01CA.md) |
 | `0x01` | `0x01CB` | `TournamentSelectionDecoder` | 仅证明 decoder 已注册 | [0x01CB](game/client-to-server/0x01CB.md) |
@@ -1721,6 +1727,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x00FB` | `SharedEffectAck` | 仅证明 encoder 可产生该 identity | [0x00FB](game/client-to-server/0x00FB.md) |
 | `0x01` CMD | `0x00FE` | `CharacterMoodResponse` | 仅证明 encoder 可产生该 identity | [0x00FE](game/client-to-server/0x00FE.md) |
 | `0x01` CMD | `0x0104` | `SwitchSkillBuildResponse` | 仅证明 encoder 可产生该 identity | [0x0104](game/client-to-server/0x0104.md) |
+| `0x01` CMD | `0x01FF` | `ResetDarkKnightExtensionResponse` | 仅证明 encoder 可产生该 identity | [0x01FF](game/client-to-server/0x01FF.md) |
 | `0x01` CMD | `0x0110` | `EnchantByBeadResponse` | 仅证明 encoder 可产生该 identity | [0x0110](game/client-to-server/0x0110.md) |
 | `0x01` CMD | `0x0122` | `AddFriendResponse` | 仅证明 encoder 可产生该 identity | [0x0122](game/client-to-server/0x0122.md) |
 | `0x01` CMD | `0x0123` | `DeleteFriendResponse` | 仅证明 encoder 可产生该 identity | [0x0123](game/client-to-server/0x0123.md) |
