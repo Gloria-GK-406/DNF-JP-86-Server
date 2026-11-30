@@ -295,16 +295,32 @@ internal static partial class StateSynchronizationPayloadCodec
 
     public static byte[] EncodeDailyChallenge(CharacterProgressionEntryState state)
     {
-        if (state.DailyChallengeClaimFlags.Length != 6) throw new InvalidDataException("Daily challenge claim flags must contain exactly 6 bytes.");
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
-        writer.Write(Math.Max(1u, state.DailyChallengeCharacterLevel)); writer.Write(checked((uint)state.DailyChallenges.Count));
-        foreach (var group in state.DailyChallenges.OrderBy(value => value.GroupIndex))
+        // A21's updater at RVA 0x00484FB0 accepts five group positions. The stored
+        // sixth flag and tail IDs belong to the legacy projection.
+        const int groupCount = 5;
+        if (state.DailyChallengeClaimFlags.Length < groupCount)
+            throw new InvalidDataException("Daily challenge state must include all five A21 claim flags.");
+
+        var groups = state.DailyChallenges.Where(group => group.GroupIndex < groupCount)
+            .OrderBy(group => group.GroupIndex).ToArray();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(Math.Max(1u, state.DailyChallengeCharacterLevel));
+        writer.Write((uint)groups.Length);
+        foreach (var group in groups)
         {
-            writer.Write(group.GroupId); writer.Write(checked((uint)group.Entries.Count));
-            foreach (var entry in group.Entries) { writer.Write(entry.TrackId); writer.Write(entry.ValueA); writer.Write(entry.ValueB); }
+            writer.Write((uint)group.GroupIndex);
+            writer.Write((uint)group.Entries.Count);
+            foreach (var entry in group.Entries)
+            {
+                writer.Write(entry.TrackId);
+                writer.Write(entry.ValueB); // Remaining
+                writer.Write(entry.ValueA); // Target
+            }
         }
-        writer.Write(6u); writer.Write(state.DailyChallengeClaimFlags); writer.Write(checked((uint)state.DailyChallengeTailIds.Count));
-        foreach (var id in state.DailyChallengeTailIds) writer.Write(id); return stream.ToArray();
+        writer.Write((uint)groupCount);
+        writer.Write(state.DailyChallengeClaimFlags.AsSpan(0, groupCount));
+        return stream.ToArray();
     }
 
     public static byte[] EncodeGameOptions(AccountSettingsEntryState settings)

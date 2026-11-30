@@ -59,4 +59,37 @@ public sealed class SelectCharacterSuccessCharacterizationTests
         Assert.Equal(ReviewedEntryIdentities, batch);
         await CharacterizationTranscript.AssertMatchesAsync("a-select-character", player, timeout.Token);
     }
+
+    [PvfFact]
+    public async Task Daily_challenge_snapshot_reloads_for_its_character_and_does_not_follow_the_account()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(null, ct);
+        var expected = Convert.FromHexString(
+            "01000000010000000300000001000000B93900000000000001000000050000000000000100");
+
+        using (var player = await server.EnterWorldAsync("challenge", "challenge", "Challenge", ct,
+            () => server.ExecuteSqlAsync("""
+                INSERT INTO character_daily_challenges(character_id,group_index,group_id,claimed_at)
+                    VALUES(1,3,4,'2026-08-13 02:00:00');
+                INSERT INTO character_daily_challenge_entries VALUES(1,3,0,14777,1,0);
+                """, ct)))
+        {
+            Assert.Equal(expected, Assert.Single(player.Frames, frame => frame.Is(0, 0x0286)).Body.ToArray());
+        }
+
+        var (mId, ticket) = await server.IssueTicketAsync("challenge", ct);
+        using var reconnect = await server.ConnectAsync("challenge-reconnect", ct);
+        await reconnect.LoginAsync(mId, ticket, ct);
+        await reconnect.CreateCharacterAsync("ChallengeAlt", ct);
+        await reconnect.SelectCharacterAsync(ct);
+        Assert.Equal(expected, Assert.Single(reconnect.Frames, frame => frame.Is(0, 0x0286)).Body.ToArray());
+
+        await reconnect.SendAsync(0x0007, [], ct);
+        await reconnect.FenceAsync(ct);
+        await reconnect.SelectCharacterAsync(ct, rosterIndex: 1);
+        Assert.Equal(Convert.FromHexString("0100000000000000050000000000000000"),
+            reconnect.Frames.Last(frame => frame.Is(0, 0x0286)).Body.ToArray());
+    }
 }

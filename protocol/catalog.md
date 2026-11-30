@@ -2372,7 +2372,11 @@ CurrentImplementation + 自动测试，待实机。
 
 ## 远古每日任务与每日挑战状态（#144，实机准备）
 
-现行 dev 和 release PVF 未登记艾丽丝常驻远古每日任务 ID。独立的远古每日挑战保有内容定义，[NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-选角状态投影) 有选角状态投影。挑战通关及领奖协议尚未接入，选角显示仍待 A21 采样。见 [#144 任务清单与实机步骤](../Document/tasks/a21-issue-144/acceptance.md)。
+现行 dev 和 release PVF 未登记艾丽丝旧常驻远古每日任务 ID。普通远古循环保有自己的 [#144 任务清单与实机步骤](../Document/tasks/a21-issue-144/acceptance.md)。
+
+## 每日挑战快照与组领奖（#90）
+
+[NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-快照布局) 的 A21 选角快照采用五个领取标记。现行 PVF 含远古和真远古挑战定义。通关增量 [NOTI 0x0287](game/server-to-client/NOTI-0x0287.md#a21-接收行为) 与逐组领奖 [CMD 0x02BC](game/client-to-server/0x02BC.md#a21-组领奖) 有客户端静态证据，业务接线和实机验收仍开放。见 [#90 内容与验收](../Document/tasks/a21-issue-90/acceptance.md)。
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 

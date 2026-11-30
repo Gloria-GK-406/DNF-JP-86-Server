@@ -1,10 +1,10 @@
 family	type	offset	meaning	confidence	source
-CMD	0x02BC	0	日常挑战奖励领取的组索引 groupIndex（服务端约束 0 <= groupIndex < 6，与 6 个奖励组的领取标记一一对应）	Confirmed	上游 QuestManager.cs:253-261 要求 body.Length == 4 后按 BitConverter.ToInt32(body, 0) 读出 groupIndex；DailyChallengeService.cs:101-102 校验 0 <= groupIndex < 6 并作为领取组下标
+CMD	0x02BC	0	日常挑战奖励领取的零基组索引（0–4）	Confirmed	A21 构包点 RVA 0x00483BA7–0x00483BB1 写组记录首个 u32。响应组状态设置 0x004830D6 限制索引上界为 4
 CMD	0x038A	1	道具 ID itemId（要从收集箱取出的道具 ID；箱号不由请求给出，服务端从取出结果反查 BoxIndex）	Confirmed	上游 CollectionBoxHandler.cs:85 BitConverter.ToUInt32(body, 1) 作 itemId，:89-92 传入 CollectBoxRuntimeService.TryTakeItem，:108 用返回的 result.BoxIndex 回推箱号
 CMD	0x03B6	0	整块 17 字节请求中上游只解析 body[13]：该字节为 0 时开启华丽挑战（HellPartyGorgeousChallengeEnabled = true），非 0 时关闭	High	上游 DungeonEntryHandler.cs:942-948 ParseGorgeousChallengeEnabled 要求 body.Length > 13 并返回 body[13] == 0；:900-901 写入 session.Player.HellPartyGorgeousChallengeEnabled
 NOTI	0x0286	0	角色等级 characterLevel（写入时取 max(1, level)）	Confirmed	上游 DailyChallengeBodyBuilder.cs:43 在 offset 0 写 4 字节 Math.Max(1u, characterLevel)；SelfTests/DailyChallengeSelfTest.cs:295 在 offset 0 断言角色等级 86
 NOTI	0x0286	4	日常挑战组数量 groupCount（其后紧跟 groupCount 个 8 字节组头 + 各组条目）	Confirmed	上游 DailyChallengeBodyBuilder.cs:33-45 在 offset 4 写 4 字节 (uint)groupCount；SelfTests/DailyChallengeSelfTest.cs:296 在 offset 4 断言组数 1
-NOTI	0x0286	8	首个组的 GroupId（组头固定起始于 offset 8）	Confirmed	上游 DailyChallengeBodyBuilder.cs:48-51 组循环首轮在 offset 8 写 group.GroupId；SelfTests/DailyChallengeSelfTest.cs:297 在 offset 8 断言 GroupId = 5
+NOTI	0x0286	8	首个组的零基组索引	Confirmed	A21 RVA 0x00D7107E 读组索引。0x00485171–0x0048517F 用它索引角色挑战的五组数组
 NOTI	0x0286	12	首个组的条目数 Entries.Count（其后紧跟该数量个 12 字节条目）	Confirmed	上游 DailyChallengeBodyBuilder.cs:53 在组头 +4 处写 (uint)group.Entries.Count；SelfTests/DailyChallengeSelfTest.cs:298 在 offset 12 断言条目数 1
 NOTI	0x0286	16	首个组首个条目的 TrackLikeId，即该日常挑战条目对应的任务 ID	Confirmed	上游 DailyChallengeBodyBuilder.cs:58 在条目 +0 写 entry.TrackLikeId；DailyChallengeRepository.cs:194 以 track_like_id = @questId 定位条目；SelfTests/DailyChallengeSelfTest.cs:299 在 offset 16 断言等于挑战任务 ID
 NOTI	0x0286	20	首个条目的 RemainingValue（= ValueB，剩余进度计数）	Confirmed	上游 DailyChallengeBodyBuilder.cs:59 在条目 +4 写 entry.RemainingValue；RacingDungeonSnapshot.cs:15 RemainingValue => ValueB；SelfTests/DailyChallengeSelfTest.cs:300 在 offset 20 断言 remaining
