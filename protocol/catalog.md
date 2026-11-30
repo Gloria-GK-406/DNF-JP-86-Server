@@ -1078,7 +1078,7 @@ P01–P10由用户确认通过；实例重构及常规事务回归已交付。�
 
 ## 2026-09-30 武器锻造候选实现
 
-[请求 `0x01B7`](game/client-to-server/0x01B7.md) 的 A21 静态构包包含目标列表/槽/模板、材料槽、动态名与尾标志；本服只接 70/上游共同支持且 PVF 可结算的普通 variant0，卷券 variant1/2 隔离。真实 `etc/upgrade_separate.etc` 定义独立 `GenuineUpgrade` 上限、各级概率与材料；服务端在同事务扣料并保留装备 UID/普通强化字段，[锻造结果](game/server-to-client/CMD-0x01B7.md)按 A21 静态接收顺序编码且刷新两槽。证据状态是 `70Reference + UpstreamReference + ClientStatic + ContentStatic + CurrentImplementation`；动态名字语义、原服实帧与 GUI/重登仍待[人工验收](../Document/tasks/equipment-development/attempts/spec-005-forging/Human-Test-List.md)，不标 `ClientVerified`。
+[请求 `0x01B7`](game/client-to-server/0x01B7.md) 的 A21 构包包含目标列表/槽/模板、材料槽、动态名与尾标志。本服以 `etc/upgrade_separate.etc` 结算普通尾标志 0，同事务扣料并保留装备 UID 和普通强化字段。普通武器锻造及重登已有用户确认，动态名称语义与原服实帧仍待取证。[A21 静态差分](game/client-to-server/0x01B7.md#幸运锻造与尾标志差分373)定位尾标志 1 的道具槽路径和参数 2 的幸运锻造路径。当前两者均在写入前拒绝，固定／随机券与便携炉的模板对应及结果待验。
 
 ## 2026-09-30 异界气息与异次元属性候选实现
 
@@ -1098,9 +1098,11 @@ P01–P10由用户确认通过；实例重构及常规事务回归已交付。�
 
 ## 2026-09-29 CMD0050 普通强化候选实现
 
-2026-10-13 `CurrentImplementation` 补充：CMD0050 `method=0` 支持 PVF `[enchant random]` 祝福强化券，按声明权重覆盖等级、扣一张券、零金币，沿用原装备实例与 ACK／槽刷新。普通与固定券规则保持；附带额外材料的活动变体暂拒绝。来源与待验收范围见[祝福随机强化券](game/client-to-server/0x0050.md#祝福随机强化券2026-10-13currentimplementation)，不新增 WireCaptured／ClientVerified 声明。
+CMD0050 `method=0` 支持 PVF `[enchant random]` 祝福强化券，按声明权重覆盖等级、扣一张券、零金币，沿用原装备实例与 ACK／槽刷新。`[need material]` 由商店读取，独立动作或目标清单的活动券需要各自规则。来源与待验收范围见[祝福随机强化券](game/client-to-server/0x0050.md#祝福随机强化券2026-10-13currentimplementation)。
 
 [请求](game/client-to-server/0x0050.md)与[结果](game/server-to-client/CMD-0x0050.md)已按 A21 静态读取路径、真实 PVF 和参考端规则接入普通强化；金币/材料/装备/破坏产物共命令事务，支持同连接同序列重放防二次消费。普通强化已有用户 GUI、保护券和重登反馈。2026-10-01 `method=1` 增幅事务已接入独立 `etc/amplifyupgrade.etc`，成功率、费用、失败处罚、保护券与返奖按增幅规则；高级 `method=2` 保持拒绝。增幅当前为 `ContentStatic + UpstreamReference + ClientStatic + CurrentImplementation`，实机确认待[验收清单](../Document/equipment-amplification-and-crystal-notifications.md)，不提前标记 ClientVerified。
+
+#373 [幸运券入口](game/client-to-server/0x0050.md#幸运券原生入口与现行内容373) 静态确认动作 117 的窗口可发 `method=5`，辅助槽固定 `FFFF`。现行 PVF 有独立权重表，结果列义和原服回执尚待确认，本服当前拒绝此模式。[固定券回执偏移 10](game/server-to-client/CMD-0x0050.md#固定券回执校验373)参与客户端结果校验，特定条件下的等级跨度校验与 #347 实机故障的关系待抓包。
 
 ## 2026-09-29 自动整理接入
 
