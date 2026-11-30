@@ -80,7 +80,7 @@ ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件�
 已接入 CurrentImplementation。A21 静态定位合成确认、同档选材和[结果组](game/client-to-server/0x0100.md#a21-reply)，
 以及回收箱的 26 字节请求和[两字段结果](game/client-to-server/0x03B8.md#a21-reply)。
 用户确认同档合成、混档拒绝、华丽箱结果及满包拒绝符合预期。隔离 SQLite 核对两档回收、扣材、产物、保留空孔及金币。
-上述实机路径记为 ClientVerified。逐字段双向抓包及真实重登仍待补。
+上述实机路径记为 ClientVerified。用户接受跳过独立实机重登，持久化由隔离测试覆盖。逐字段双向抓包仍待补。
 [任务契约](../Document/tasks/a21-issue-415/TaskContract.md) · [验收记录](../Document/tasks/a21-issue-415/verification.md)
 
 | Command | Type | 当前入口 | 证据 |

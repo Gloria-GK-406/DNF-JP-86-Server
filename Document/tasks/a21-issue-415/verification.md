@@ -1,6 +1,6 @@
 ---
 kind: rks-verification
-decision: manual_required
+decision: pass
 ---
 
 # #415 验证与 A21 人测
@@ -23,7 +23,8 @@ decision: manual_required
 
 SQLite 备份 API 取得的 `seeded-baseline.sqlite` 与 `acceptance-20261130.sqlite` 均通过 `PRAGMA quick_check`。
 本轮未取得 `0100`、`03B8` 的原始双向帧。验收范围为上述已操作路径。
-费用窗口具体文案、满包提示原文、真实退出后重登界面和 `00D9` 后续交互未单独确认。
+用户确认本轮验收范围为前 3 组操作，明确跳过第 4 组独立退出重登，授权进入 PR 收尾。
+持久化仍有隔离 SQLite 与自动重选角色覆盖。费用窗口具体文案、满包提示原文和 `00D9` 后续交互未单独确认。
 
 ## 自动验证
 
