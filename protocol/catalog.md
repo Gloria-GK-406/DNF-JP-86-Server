@@ -1,5 +1,9 @@
 # 协议清单
 
+## 2026-11-30 商城赠礼与活动单件购买（#456，原生入口待采样）
+
+**ClientStatic** 已复核 [CMD 0x0088 查询和回执](game/client-to-server/0x0088.md#同号-cmd-应答与确认条件)、[CMD 0x0040 赠礼构包](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 和 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)。赠礼窗口默认月收上限为 20，交易与收件端原生闭环待取证。普通限购 `0x0040` 已有购买与失败回执。本轮新增赠礼拒绝回归，覆盖重复发送无资产变化及随后普通购买。[任务契约和实机取证步骤](../Document/tasks/a21-issue-456/TaskContract.md)
+
 ## #374 消耗品普通使用与城镇 NPC 变装
 
 **CurrentImplementation / ClientVerified（7434 初版、7457 与 490003400 通用版、6001 投掷、2600047 召唤）**。`CMD 0x002C` 拒绝没有可执行效果的普通消耗品，保留已审客户端效果及专用服务端结算。通用城镇 COS 从 PVF 取 NPC、怪物或宠物模型及持续时间，客户端处理冷却和触发解除。`NOTI 0x0002` subtype 0 同步公开外观，`CMD 0x00D4` 清理服务端状态。通用版经用户验收，记录了哥布林和多尼尔各扣一件及双端同步，原生解除上行待采集。[使用](game/client-to-server/0x002C.md#374-普通使用与城镇风振变装) · [公开外观](game/server-to-client/NOTI-0x0002.md#a21-城镇-npc-变装) · [解除](game/client-to-server/0x00D4.md#a21-城镇变装解除) · [实机记录](../Document/tasks/consumable-use-374/user-test.md)

@@ -606,10 +606,13 @@ internal static class CeraPurchaseWire
 {
     private sealed class State { internal ushort Sequence; internal readonly GameInboundFrameCounter Counter = new(); }
     private static readonly ConditionalWeakTable<ShopFixture, State> states = new();
+    internal static ValueTask<CeraShopPurchaseRequest> SendAsync(ShopFixture host,
+        CeraShopPurchaseInput input, ushort? sequence = null, CancellationToken ct = default) =>
+        SendAsync(host, Body(input), sequence, ct);
+
     internal static async ValueTask<CeraShopPurchaseRequest> SendAsync(ShopFixture host,
-        CeraShopPurchaseInput input, ushort? sequence = null, CancellationToken ct = default)
+        byte[] body, ushort? sequence = null, CancellationToken ct = default)
     {
-        var body = Body(input);
         var state = states.GetOrCreateValue(host);
         var seq = sequence ?? ++state.Sequence;
         var (ordinal, fresh) = state.Counter.Observe(seq);
