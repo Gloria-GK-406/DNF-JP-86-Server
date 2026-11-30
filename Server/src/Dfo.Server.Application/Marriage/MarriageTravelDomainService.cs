@@ -26,18 +26,16 @@ internal sealed class MarriageTravelDomainService(
     IMarriageChurchRuleService church,
     ICharacterQuestLogDomainService quests,
     IBusinessInventorySlotDomainService slots,
-    ICharacterBusinessInventoryDomainService bags,
     IStackableActionDefinitionSource actions,
     IItemUseRuleService itemRules,
     ICharacterItemUseDomainService itemUse,
-    IOpeningEffectPlanRuleService costs,
     IOpeningInventoryDomainService inventory,
     TimeProvider clock) : IMarriageTravelDomainService
 {
     private sealed record Offer(Guid Relation, TownAreaKey Origin, TownAreaMember Partner, BusinessSlot Slot,
         int ItemId, DateTimeOffset ExpiresAt);
 
-    private sealed record Ticket(int ItemId, ItemCooldownPolicy? Cooldown, RecipeEffectCosts Materials);
+    private sealed record Ticket(int ItemId, ItemCooldownPolicy? Cooldown);
 
     // One outstanding confirmation per exact selection, released with that selection.
     private readonly ConditionalWeakTable<SelectedSessionIdentity, Offer> offers = new();
@@ -80,10 +78,12 @@ internal sealed class MarriageTravelDomainService(
             || !sessions.IsInWorld(found.Partner.Session))
             return new();
 
-        var effects = new List<DomainEffect> { new ConsumeFromContainerEffect(offer.Slot, usable.ItemId, 1) };
-        effects.AddRange(usable.Materials.Items.Select(item => new ConsumeFromContainerEffect(item.Slot, item.ItemId, item.Count)));
-        effects.Add(new MoveToTownEffect(found.Origin.Position, found.Partner.Position, true,
-            found.Origin.Area, found.Partner.Area.ChannelId) { SharesDestinationPresence = true });
+        var effects = new List<DomainEffect>
+        {
+            new ConsumeFromContainerEffect(offer.Slot, usable.ItemId, 1),
+            new MoveToTownEffect(found.Origin.Position, found.Partner.Position, true,
+                found.Origin.Area, found.Partner.Area.ChannelId) { SharesDestinationPresence = true },
+        };
         if (usable.Cooldown is { } cooldown)
             effects.Add(new StartItemCooldownEffect(usable.ItemId, cooldown));
 
@@ -144,8 +144,7 @@ internal sealed class MarriageTravelDomainService(
             return null;
 
         if (await actions.GetAsync(item.ItemId, ct).ConfigureAwait(false)
-                is not { IsReadable: true, Action: StackableActionDefinition.PartnerTeleportAction, PartnerTeleportMaterial: { } material }
-            || material.ItemId == item.ItemId
+                is not { IsReadable: true, Action: StackableActionDefinition.PartnerTeleportAction }
             || await itemRules.RuleForAsync(item.ItemId, ct).ConfigureAwait(false)
                 is not { IsReadable: true, IsConsumedOnUse: true } use)
             return null;
@@ -155,11 +154,6 @@ internal sealed class MarriageTravelDomainService(
             || itemRules.Judge(use, facts) != ItemUsability.Allowed)
             return null;
 
-        var held = await bags.FindCarriedItemsAsync(actor.CharacterId, material.ItemId, ct).ConfigureAwait(false) ?? [];
-        var candidates = held.Where(entry => entry.BusinessSlot is { } slot && slot.Space.IsCarriedItemSpace()
-                && BusinessInventoryOwnership.StoreOf(slot.Space) == BusinessInventoryStoreKind.Item)
-            .Select(entry => new OpeningHeldItem(entry.BusinessSlot!.Value, entry)).ToArray();
-        try { return new(item.ItemId, cooldown, costs.MaterialCosts([material], 1, candidates, now)); }
-        catch (OpeningRejectedException error) when (error.Reason == OpeningRejection.MissingMaterial) { return null; }
+        return new(item.ItemId, cooldown);
     }
 }

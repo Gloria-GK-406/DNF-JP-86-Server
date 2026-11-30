@@ -90,7 +90,7 @@ map/town/underfoot/(r)gate_underfoot.map
 | 入口 | 内容 | 置信度 |
 |---|---|---|
 | `etc/popupmenu.etc` | 无"进入婚房"菜单；婚房相关菜单只有 `1020 婚房装饰 npc 15`、`1021 种植 npc 17`、`1022 浇水 npc 18`、`1023 收割 npc 20`、`1024 清理花圃 npc 21`、`1025 植物状态 npc 19`、`1026 新婚祝词 npc 23`、`1027 领取夫妻赠礼 npc 24`（另有旧条目 `57 浇水 npc 15`） | Confirmed（[popupmenu-wedding-excerpt.txt](evidence/popupmenu-wedding-excerpt.txt)） |
-| 物品 | 没有"传送到婚房"物品；`10002915 爱相随守护券` `[teleport to partner] 1`：传送到另一半身边（仅同频道且双方在城镇，赛丽亚房间/地下城等受限区不可用），`[need material] 10002861 5` | Confirmed |
+| 物品 | 没有"传送到婚房"物品；`10002915 爱相随守护券` `[teleport to partner] 1`：传送到另一半身边（仅同频道且双方在城镇，配偶在赛丽亚房间/地下城等受限区时不可用）。`[need material] 10002861 5` 为商店兑换材料价，见 [#371 字段复核](../../../tasks/consumable-actions-371/investigation.md#使用路径修正) | Confirmed |
 | NPC 菜单与 role 的对应 | 云清 role → 1020/1026/1027；花圃 role → 1021..1025。该映射由客户端代码决定，PVF 只给菜单文本与功能码 | High |
 
 ---

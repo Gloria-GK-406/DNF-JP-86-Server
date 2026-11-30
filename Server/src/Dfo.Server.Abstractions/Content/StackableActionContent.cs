@@ -15,7 +15,6 @@ public sealed record StackableActionDefinition(
     public int LevelIncrease { get; init; } = 1;
     public bool BlockedInHardcore { get; init; }
     public IReadOnlyList<int>? ListedQuestClear { get; init; }
-    public Dfo.Server.Abstractions.Inventory.RecipeAmount? PartnerTeleportMaterial { get; init; }
 }
 
 public readonly record struct FatigueRecoveryTier(int Amount, int Weight);

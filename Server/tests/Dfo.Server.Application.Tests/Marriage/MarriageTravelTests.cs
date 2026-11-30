@@ -33,18 +33,20 @@ public sealed class MarriageTravelTests
     private static readonly CharacterPositionState Origin = new(2, 1, 100, 200, 0);
     private static readonly CharacterPositionState Destination = new(2, 2, 345, 210, 0);
 
-    [Fact]
-    public async Task Native_confirmation_commits_both_debits_and_public_position_once()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    public async Task Native_confirmation_spends_only_the_ticket_and_commits_public_position_once(int keys)
     {
-        await using var world = await MarriedAsync();
+        await using var world = await MarriedAsync(keys);
         var f = world.F;
         var confirm = await LocateAsync(world);
-        AssertAssets(world, 2, 7, Origin);
+        AssertAssets(world, 2, keys, Origin);
 
         // A step by the same spouse in the same area preserves the confirmation.
         Move(world, world.Peer, Destination with { X = 350 });
         await Task.WhenAll(Wire(world, 0x03FC, confirm, 8).AsTask(), Wire(world, 0x03FC, confirm, 9).AsTask());
-        AssertAssets(world, 1, 2, Destination with { X = 350 });
+        AssertAssets(world, 1, keys, Destination with { X = 350 });
         Assert.Equal(2, f.Scalar("SELECT area_id FROM characters WHERE character_id=71"));
         Assert.Equal(350, f.Scalar("SELECT pos_x FROM characters WHERE character_id=71"));
         var member = f.Services.GetRequiredService<ITownAreaDomainService>().Find(f.Session.CharacterId);
@@ -52,7 +54,7 @@ public sealed class MarriageTravelTests
         Assert.Contains(f.Services.GetRequiredService<RecordedOutbound>().Frames, frame => Type(frame) == 0x0017);
 
         await Wire(world, 0x03FC, confirm, 8, ordinal: 10);
-        AssertAssets(world, 1, 2, Destination with { X = 350 });
+        AssertAssets(world, 1, keys, Destination with { X = 350 });
         await using var reopened = new LearningFixture(existing: f.Path);
         Assert.Equal(350, reopened.Scalar("SELECT pos_x FROM characters WHERE character_id=71"));
     }
@@ -66,7 +68,7 @@ public sealed class MarriageTravelTests
 
         await LocateReplyAsync(world, 72);
         await Wire(world, 0x03FC, ConfirmFor(nearby, TicketSlot(world)), 8);
-        AssertAssets(world, 1, 2, nearby);
+        AssertAssets(world, 1, 7, nearby);
         var forced = world.F.Services.GetRequiredService<RecordedOutbound>().Entries
             .Where(entry => !entry.IsClose && Type(entry.Frames.Span) == 0x008A).ToArray();
         Assert.Contains(forced, entry => entry.Connection.ConnectionId == world.F.Session.ConnectionId);
@@ -78,10 +80,9 @@ public sealed class MarriageTravelTests
     [InlineData("offline")]
     [InlineData("other channel")]
     [InlineData("private room")]
-    [InlineData("missing material")]
-    public async Task Unavailable_spouse_or_material_sends_native_unavailable_without_a_debit(string reason)
+    public async Task Unavailable_spouse_sends_native_unavailable_without_a_debit(string reason)
     {
-        await using var world = await MarriedAsync(keys: reason == "missing material" ? 4 : 7);
+        await using var world = await MarriedAsync();
         var id = reason == "wrong partner" ? 73u : 72u;
         switch (reason)
         {
@@ -94,7 +95,7 @@ public sealed class MarriageTravelTests
         var unavailable = new byte[23];
         unavailable[0] = 1;
         Assert.Equal(unavailable, response);
-        AssertAssets(world, 2, reason == "missing material" ? 4 : 7, Origin);
+        AssertAssets(world, 2, 7, Origin);
     }
 
     [Theory]
@@ -126,7 +127,7 @@ public sealed class MarriageTravelTests
     }
 
     [Fact]
-    public async Task Failed_position_write_rolls_back_both_debits()
+    public async Task Failed_position_write_rolls_back_ticket_consumption()
     {
         await using var world = await MarriedAsync();
         var confirm = await LocateAsync(world);
@@ -171,7 +172,8 @@ public sealed class MarriageTravelTests
                         f.Services.GetRequiredService<IItemSlotRuleService>()));
             });
             await InTx(f, () => f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(f.Session.AccountId,
-                f.Session.CharacterId, [new(TicketId, 2), new(KeyId, keys)], "spouse-travel-test", default, ItemDeliveryMode.InventoryOnly));
+                f.Session.CharacterId, keys == 0 ? [new(TicketId, 2)] : [new(TicketId, 2), new(KeyId, keys)],
+                "spouse-travel-test", default, ItemDeliveryMode.InventoryOnly));
             f.Services.GetRequiredService<RecordedOutbound>().Clear();
             AssertAssets(world, 2, keys, Origin);
             return world;
@@ -280,7 +282,7 @@ public sealed class MarriageTravelTests
             ValueTask.FromResult<ItemUseRule?>(new(true, 1000, 0, 1, ItemJobRestriction.Any, ItemPlaceRestriction.Anywhere));
         ValueTask<StackableActionDefinition?> IStackableActionDefinitionSource.GetAsync(int item, CancellationToken ct) =>
             ValueTask.FromResult<StackableActionDefinition?>(item == TicketId
-                ? new("[teleport to partner]", 1, int.MaxValue, 0, true) { PartnerTeleportMaterial = new(KeyId, 5) } : null);
+                ? new(StackableActionDefinition.PartnerTeleportAction, 1, int.MaxValue, 0, true) : null);
         ValueTask<ItemPlacement?> IItemPlacementDefinitionSource.GetAsync(int item, CancellationToken ct) =>
             ValueTask.FromResult<ItemPlacement?>(item == KeyId
                 ? new(2, 1000, new(BusinessInventorySpace.Quest, 0, 55))
