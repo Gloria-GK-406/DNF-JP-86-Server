@@ -124,6 +124,7 @@ public sealed class GameplayWriteEntryTableTests
         typeof(Dfo.Server.Application.World.RoomMechanismMaintenanceDomainService),
         typeof(SelectedSessionSafety),
         typeof(EffectOperationLedger),
+        typeof(MarriageTravelDomainService),
         typeof(DungeonRunDeliveryRegistry),
         typeof(PartyProjectionStreamRegistry),
         // Internal to Protocol: the stream handle PartyProjectionStreamRegistry.GetOrAdd hands out.
@@ -655,6 +656,8 @@ public sealed class GameplayWriteEntryTableTests
         // EffectOperationLedger
         ["EffectOperationLedger.Admit(NetworkConnectionContext, IEffectSettlementRequest)"] = W,
         ["EffectOperationLedger.FinalizePending(EffectOperationEntry)"] = W,
+        ["MarriageTravelDomainService.LocateAsync(SelectedSessionIdentity, UInt32, BusinessSlot?, CancellationToken)"] = W,
+        ["MarriageTravelDomainService.TravelAsync(SelectedSessionIdentity, BusinessSlot?, Int32, Int32, Int32, Int32, IEffectFootprintRecorder, CancellationToken)"] = W,
 
         // DungeonRunDeliveryRegistry
         ["DungeonRunDeliveryRegistry.Find(DungeonRunId)"] = R,

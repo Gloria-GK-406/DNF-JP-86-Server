@@ -15,6 +15,7 @@ public sealed class MarriageConsumableProtectionTests
     [Theory]
     [InlineData(7001, "[love point coupon]")]
     [InlineData(7002, "[upgrade wedding ring]")]
+    [InlineData(10002915, StackableActionDefinition.PartnerTeleportAction)]
     public async Task Unsupported_marriage_actions_are_refused_without_effects(int itemId, string action)
     {
         using var services = Provider(itemId, action);

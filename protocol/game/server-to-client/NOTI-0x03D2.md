@@ -1,5 +1,12 @@
 # NOTI `0x03D2` `WEDDING_DIVORCE`
 
+## #421 原生离婚通知（ClientStatic）
+
+RVA `00895A50..00895B04` 的直接读取为单个 `u8`，值 5、6、7 分别选择 dstr `0x11C4A` 退婚批准、`0x11C4B` 离婚批准、`0x11CDD` 协议离婚达成。随后关闭窗口 `0x1C5`，用该值和初始化的空快照字段调用婚姻 manager 更新函数 `00895290`。该函数在原状态为 1..4 且新状态为 5..7 时调用清理函数 `00894790`。直接读取及文字映射 Confirmed。线上总长、双方在线／离线投影顺序待实帧。
+
+CurrentImplementation：基线无此 NOTI 生产注册，本轮保持未开放。第三方 S4A21 参照发送单字节后另投影关系、任务和婚房离场。婚房资产、再婚门槛及 A21 客户端刷新仍待确认。
+[定向反汇编](../../../Document/outputs/marriage-housing-20261018/a21/handlers-disassembly.txt) · [客户端文本](../../../Document/outputs/marriage-housing-20261018/a21/dstr-housing.txt)。
+
 <!-- rks:machine:begin -->
 
 > **本区由静态分析自动生成，重新运行会整体覆盖；请勿手工编辑。**

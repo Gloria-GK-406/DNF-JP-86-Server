@@ -8,6 +8,10 @@ A21 名称 `COUPLE_SIMPLE_INFO`（本页标题为旧版本名）。handler `0089
 
 证据与反汇编：[A21 婚房静态调查](../../../Document/outputs/marriage-housing-20261018/a21/a21.md)（`builders-disassembly.txt`、`handlers-disassembly.txt`、`switches-housing.txt`、`dstr-housing.txt`）。客户端 SHA-256 `CA7ECA4E…388D14`，镜像 `6BD2746D…953507`；构包点与机器区所绑 `1F8244D3…` 客户端一致。尚无实帧。
 
+## #421 投影边界
+
+CurrentImplementation：本服仍未发送该通知。ClientStatic 说明目标客户端仅向已存在的他人角色对象应用这组字段，并可能触发 [03F3](../client-to-server/0x03F3.md)。这一路径尚缺旁观接收范围、目标身份域、两个单字节的解释、关系解除后的清除方式和首发时点的实帧证据。已婚双方的个人关系列表仍由 [03D0](NOTI-0x03D0.md) 投影。
+
 <!-- rks:machine:begin -->
 
 > **本区由静态分析自动生成，重新运行会整体覆盖；请勿手工编辑。**

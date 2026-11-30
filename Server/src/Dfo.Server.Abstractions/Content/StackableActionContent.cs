@@ -4,6 +4,8 @@ namespace Dfo.Server.Abstractions.Content;
 public sealed record StackableActionDefinition(
     string Action, int MinimumLevel, int MaximumLevel, long ExpiresAtUnixSeconds, bool IsReadable)
 {
+    public const string PartnerTeleportAction = "[teleport to partner]";
+
     public int FatigueRecovery { get; init; }
     public int RandomFatigueDefaultRecovery { get; init; }
     public IReadOnlyList<FatigueRecoveryTier> RandomFatigueRecovery { get; init; } = [];

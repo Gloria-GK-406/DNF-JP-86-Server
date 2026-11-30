@@ -24,7 +24,10 @@ public interface ITeleportConsumableRuleService
         byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, DateTimeOffset at, CancellationToken ct);
 }
 public sealed record MoveToTownEffect(CharacterPositionState Expected, CharacterPositionState Destination,
-    bool PersistsPosition, TownAreaKey SourceArea, int ChannelId) : DomainEffect;
+    bool PersistsPosition, TownAreaKey SourceArea, int ChannelId) : DomainEffect
+{
+    public bool SharesDestinationPresence { get; init; }
+}
 
 /// <summary>The town membership and store changes published by this transaction on commit.</summary>
 public interface ITownCrossingResult

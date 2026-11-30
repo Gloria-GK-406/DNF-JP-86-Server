@@ -103,6 +103,12 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
                 extensionCost = operands[1].Value;
         }
         var blockedInHardcore = false;
+        if (actionName == StackableActionDefinition.PartnerTeleportAction)
+        {
+            var operands = document.Read(Fields.ActionTypeField);
+            if (operands is not [_, { Kind: PvfTokenKind.Int32, Value: 1 }])
+                unreadable = true;
+        }
         IReadOnlyList<int>? listedQuestClear = null;
         if (actionName == "[any quest clear]")
         {
