@@ -19,6 +19,10 @@ decision: pass
 - 协议全量 2,630 项通过，1 项失败。选角 `AcceptedEntryTranscript_StaticBytesExceptReferenceOnlyTitleExtensionMatchAcceptedBaseline` 第 32 帧哈希在 `86259f8a9` 基线复现，实际哈希前缀均为 `390445D4`。[快照用例](../../../Server/tests/Dfo.Server.Protocol.Tests/Game/SelectCharacter/SelectCharacterAcceptedTranscriptTests.cs#L305)
 - 项目引用检查、协议对账器自测、两页机器区一致性和文档相对链接检查通过。全量旧对账器在基线报 726 项，在本分支报 729 项。新增的 3 项来自其无法解析消息枚举，导致同一入站注册两条诊断及同号出站一条诊断。新增注册已经过生产组合、真实发包和架构测试。
 
+## 2026-11-30 变基后复验
+
+以 `28dc3d50f` 为主干基线，重新构建 Release 并运行分解、装扮合成及架构相关筛选。Application 108 项、Infrastructure 14 项、Host 6 项和 Protocol 4 项通过。额外带跑的选角快照用例在分支和无 #414 提交的主干检出均失败于第 18 帧，实际哈希前缀均为 `16091145`。
+
 ## 2026-11-30 A21 实机结果
 
 用户使用隔离 Host 构建 `a4f82cc75` 和 `Client-414`，按 [实机步骤](user-test.md) 核对三档成功分解、拒绝、满包及重登，回复「全都符合预期，可以走pr流程收尾了」。普通分解记为 `ClientVerified`。
