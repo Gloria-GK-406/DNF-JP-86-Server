@@ -104,6 +104,8 @@ ClientStatic 确认 [CMD 0x0292](game/client-to-server/0x0292.md) 的 20 字节�
 以及 [NOTI 0x0245](game/server-to-client/NOTI-0x0245.md) 的五槽读取。CurrentImplementation 接入
 全量保存及 [CMD 0x0013](game/client-to-server/0x0013.md#a21-盾牌栏移动409) 的盾牌栏移位，
 用当前职业和已解锁的 PVF 盾牌目录核对目标。选角从相同 SQLite 表读回，返回选角时发空投影。
+换角后主盾图标通过本人的 [USERINFO 子类型 1](game/server-to-client/NOTI-0x0002.md#精灵骑士主盾图标409)
+投影到空闲装备槽 24。原生图标待复测。
 [自动验证和实机步骤](../Document/tasks/a21-issue-409/user-test.md)。
 
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）

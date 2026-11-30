@@ -1096,6 +1096,15 @@ internal static partial class StateSynchronizationPayloadCodec
         // A21 VA 013E6370 reads the 88-byte block (013E1CB0), then this u8 on its own (013E6532,
         // stored at +0x19C), then the equipment (01182850). Inside the block it would be ignored.
         writer.Write(checked((byte)extras.ExtraEquipmentSlotState));
+        const int supportWeaponSlot = 24;
+        // The owner's equipment reader reconstructs the icon from slot 24. The deck
+        // notification restores the shield window separately. A physical item wins the slot.
+        if (routingWireUserId is null && character.Identity.Job == KnightShieldDeck.Job
+            && skills.KnightShieldDeck is [> 0 and var mainShield, ..]
+            && !equipment.Any(item => item.SlotIndex == supportWeaponSlot))
+        {
+            equipment = [.. equipment, new(null, supportWeaponSlot, StackableItemCore.Create(1, mainShield, 0))];
+        }
         WriteNoti2Equipment(writer, equipment, publicState.CloneTitleItemId, preparedAt);
         writer.Write(checked((uint)extras.NameTagItemId)); writer.Write(checked((uint)extras.NameTagExpireTime)); writer.Write(SkillTreeIndexOnTheWire(extras.SkillTreeIndex));
         var page0 = LearnedForSubtypeOne(skills, 0);

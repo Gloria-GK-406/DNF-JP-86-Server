@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
@@ -108,6 +109,7 @@ public sealed class KnightShieldDeckWireTests
         await relogged.SelectCharacterAsync(ct);
         Assert.Equal(knight, relogged.WireUserId);
         Assert.Equal(final, relogged.Frames.Single(frame => frame.Is(0, Deck)).Body.ToArray());
+        AssertShieldInEquipment(relogged, Level25Shield);
 
         var empty = new byte[20];
         await relogged.SendAsync(ChangeDeck, empty, ct);
@@ -166,6 +168,17 @@ public sealed class KnightShieldDeckWireTests
         Assert.Equal(1, ack.Body[0]);
         var notice = await player.ReadUntilAsync(frame => frame.Is(0, Deck), ct);
         Assert.Equal(expected, notice.Body.ToArray());
+    }
+
+    private static void AssertShieldInEquipment(WireClient player, int itemId)
+    {
+        var frame = Assert.Single(player.Frames, frame => frame.Is(0, 0x0002) && frame.Body[0] == 1);
+        const int countOffset = 117;
+        const int plainEquipmentSize = 60;
+        // This fixture has only plain starting gear, and the support slot is the last equipped slot.
+        var lastEntry = frame.Body.Slice(countOffset + 1 + (frame.Body[countOffset] - 1) * plainEquipmentSize);
+        Assert.Equal(24, lastEntry[0]);
+        Assert.Equal(itemId, BinaryPrimitives.ReadInt32LittleEndian(lastEntry[1..]));
     }
 
     private static async Task<int[]> ReadStoredDeckAsync(CharacterizationHost server, ushort characterId, CancellationToken ct)
