@@ -42,6 +42,10 @@
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
+### 2026-11-30 双底材装备合成器（#372，静态取证）
+
+[CMD `0x0145`](game/client-to-server/0x0145.md) 已定位本地开窗、7 字节确认、拒绝分支，以及成功后的三条消费记录和成品读序。绝望塔固定发放 1252。成功应答的两个虚拟化附加块、库存通知时序、A21 费用与 1252 产物等级规则待证，主线尚未接入结算。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md)
+
 ### 2026-11-30 地下城专属机制（#459）
 
 **ClientVerified。** DGN88 普通与任务 `2159` 的 [AT-5T 初生投影](game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459) 通过单人实机。[0x013C](game/client-to-server/0x013C.md) 已取得挂载与离车原生正文，销毁、组队同步和重访待补。[0x0265 黄金洞穴](game/client-to-server/0x0265.md)、[0x026B 四塔](game/client-to-server/0x026B.md)、[0x026D 列车](game/client-to-server/0x026D.md)、[0x0315 快捷结案](game/client-to-server/0x0315.md)、[0x02DE 难度引导](game/server-to-client/NOTI-0x02DE.md) 和 [0x036E 冠军结算](game/server-to-client/NOTI-0x036E.md) 的原生线序仍待实机。[取证矩阵与验收](../Document/tasks/a21-dungeon-mechanisms-459/verification.md)
@@ -289,7 +293,7 @@ A21 在环境 24 发出第 0 页的 [加点 CMD001D](game/client-to-server/0x001
 | --- | --- | --- | --- | --- |
 | `0x01` | `0x00EB` | `DisjointMachineDecoder` | CurrentImplementation，待 A21 实机 | [0x00EB](game/client-to-server/0x00EB.md) |
 | `0x01` | `0x00EC` | `DisjointMachineDecoder` | CurrentImplementation，待 A21 实机 | [0x00EC](game/client-to-server/0x00EC.md) |
-| `0x01` | `0x00EE` | `ExpertJobProductionDecoder` | CurrentImplementation，待 A21 实机 | [0x00EE](game/client-to-server/0x00EE.md) |
+| `0x01` | `0x00EE` | `ExpertJobProductionDecoder` | CurrentImplementation，炼金与控偶制作 ClientVerified | [0x00EE](game/client-to-server/0x00EE.md) |
 | `0x01` | `0x00EF` | `ExpertJobGiveUpDecoder` | CurrentImplementation，待 A21 实机 | [0x00EF](game/client-to-server/0x00EF.md) |
 | `0x01` | `0x00F0` | `DisjointMachineDecoder` | CurrentImplementation，待 A21 实机 | [0x00F0](game/client-to-server/0x00F0.md) |
 | `0x01` | `0x01A0` | `ExpertJobProductionDecoder` | CurrentImplementation，待 A21 实机 | [0x01A0](game/client-to-server/0x01A0.md) |
@@ -300,7 +304,7 @@ A21 在环境 24 发出第 0 页的 [加点 CMD001D](game/client-to-server/0x001
 | `0x01` | `0x0264` | `EnchanterStoreDecoder` | CurrentImplementation，待 A21 实机 | [0x0264](game/client-to-server/0x0264.md) |
 | `0x01` CMD | `0x00EB` | `DisjointMachineReply` | CurrentImplementation，待 A21 实机 | [0x00EB](game/client-to-server/0x00EB.md) |
 | `0x01` CMD | `0x00EC` | `DisjointMachineReply` | CurrentImplementation，待 A21 实机 | [0x00EC](game/client-to-server/0x00EC.md) |
-| `0x01` CMD | `0x00EE` | `ExpertJobProductionReply` | CurrentImplementation，待 A21 实机 | [0x00EE](game/client-to-server/0x00EE.md) |
+| `0x01` CMD | `0x00EE` | `ExpertJobProductionReply` | CurrentImplementation，炼金与控偶产物 ClientVerified，原帧待补 | [0x00EE](game/client-to-server/0x00EE.md) |
 | `0x01` CMD | `0x00EF` | `ExpertJobGiveUpAcknowledgement` | CurrentImplementation，待 A21 实机 | [0x00EF](game/client-to-server/0x00EF.md) |
 | `0x01` CMD | `0x00F0` | `DisjointMachineReply` | CurrentImplementation，待 A21 实机 | [0x00F0](game/client-to-server/0x00F0.md) |
 | `0x01` CMD | `0x01A0` | `ExpertJobProductionReply` | CurrentImplementation，ClientStatic 未净化装备用错误码 | [0x01A0](game/client-to-server/0x01A0.md) |
