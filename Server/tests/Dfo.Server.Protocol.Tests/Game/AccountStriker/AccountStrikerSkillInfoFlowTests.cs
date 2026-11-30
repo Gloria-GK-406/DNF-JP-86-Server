@@ -224,10 +224,13 @@ public sealed class AccountStrikerSkillInfoFlowTests
         Assert.Equal(new byte[] { 0, 0 }, server.Reply(unselected));
     }
 
-    [Fact]
-    public async Task Selection_projects_a_named_striker_persists_for_reentry_and_clears_explicitly()
+    [Theory]
+    [InlineData(0x12)]
+    [InlineData(0x02)]
+    public async Task Selection_projects_a_named_striker_persists_for_reentry_and_clears_explicitly(byte packedGrowType)
     {
-        await using var server = new ServerFixture();
+        await using var server = new ServerFixture(minimumSupportLevel: 50);
+        await server.ExecuteSqlAsync($"UPDATE characters SET level=70, grow_type={packedGrowType} WHERE character_id=19");
         var first = server.Connect("first", account: 1, character: 11);
         await server.SelectAsync(first.ConnectionId, [1, 0x35, 0x12]);
         var tag = server.Reply(first.ConnectionId, expectedType: 0x019F);
@@ -239,6 +242,21 @@ public sealed class AccountStrikerSkillInfoFlowTests
 
         await server.SelectAsync(first.ConnectionId, [1, 0x34, 0x12]);
         Assert.Equal(new byte[] { 0, 0 }, server.Reply(first.ConnectionId, expectedType: 0x01E8));
+
+        await server.SelectAsync(first.ConnectionId, [0, 0x35, 0x12]);
+        Assert.Equal(new byte[] { 0, 0 }, server.Reply(first.ConnectionId, expectedType: 0x01E8));
+
+        await server.ExecuteSqlAsync("""
+            INSERT INTO character_skills(character_id,mode,page_index,slot,skill_id,level)
+            VALUES(19,'pve',1,6,99,1);
+            """);
+        await server.SelectAsync(first.ConnectionId, [1, 99, 0]);
+        Assert.Equal(new byte[] { 0, 0 }, server.Reply(first.ConnectionId, expectedType: 0x01E8));
+
+        await server.ExecuteSqlAsync("UPDATE characters SET level=49 WHERE character_id=19");
+        await server.SelectAsync(first.ConnectionId, [1, 0x35, 0x12]);
+        Assert.Equal(new byte[] { 0, 0 }, server.Reply(first.ConnectionId, expectedType: 0x01E8));
+        await server.ExecuteSqlAsync("UPDATE characters SET level=70 WHERE character_id=19");
         Assert.Equal(0x1235, await server.ReadSelectedSkillAsync());
 
         server.Disconnect(first);
@@ -341,7 +359,7 @@ public sealed class AccountStrikerSkillInfoFlowTests
         public DungeonRunState? CurrentRun { get; set; }
         public Dictionary<CharacterId, DungeonParticipationOwner> TowerOccupancy { get; } = new();
 
-        public ServerFixture(bool withSupportEquipment = false)
+        public ServerFixture(bool withSupportEquipment = false, int minimumSupportLevel = 1)
         {
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -356,7 +374,7 @@ public sealed class AccountStrikerSkillInfoFlowTests
             new PersistenceModule().ConfigureServices(registration, configuration);
             new NetworkingModule().ConfigureServices(registration, configuration);
             new ProtocolModule().ConfigureServices(registration, configuration);
-            registration.AddSingleton<IAccountStrikerDefinitionSource>(new StrikerFixtureContent(withSupportEquipment));
+            registration.AddSingleton<IAccountStrikerDefinitionSource>(new StrikerFixtureContent(withSupportEquipment, minimumSupportLevel));
             registration.AddSingleton<ISkillRuleDefinitionSource, StrikerSkillRules>();
             registration.AddSingleton<IDungeonRunQueryDomainService>(TestRequired.Absent<IDungeonRunQueryDomainService>(
                 (_, args) => args![0] is CharacterId id && CurrentRun?.Participant?.CharacterId == id ? CurrentRun : null));
@@ -556,9 +574,9 @@ public sealed class AccountStrikerSkillInfoFlowTests
             return result.Relations.CharacterRelations;
         }
 
-        private sealed class StrikerFixtureContent(bool withSupportEquipment) : IAccountStrikerDefinitionSource
+        private sealed class StrikerFixtureContent(bool withSupportEquipment, int minimumSupportLevel) : IAccountStrikerDefinitionSource
         {
-            public AccountStrikerDefinition Load() => new(1, 1,
+            public AccountStrikerDefinition Load() => new(minimumSupportLevel, 1,
                 new Dictionary<(int, int, int), int>
                 {
                     [(3, 2, 4660)] = 1, [(3, 2, 4661)] = 2, [(3, 2, 91)] = 3, [(4, 1, 44)] = 4,
