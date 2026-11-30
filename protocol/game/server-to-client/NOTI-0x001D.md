@@ -103,7 +103,9 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ContentStatic / S4A21Reference。** dev 与 release PVF 的 DGN88 `dungeon/Act7/gentnorthgate_r.dgn`，普通迷宫 MAP `22435` 位于逻辑格 `(3,1)`，声明 AT-5T `61235`、世界坐标 `(216,240)`、中立阵营。任务 `2159` 的车在 MAP `57350`、逻辑格 `(0,1)`、世界坐标 `(687,324)`。任务 `2160` 的车在 MAP `57358`、逻辑格 `(1,0)`、世界坐标 `(330,287)`。任务 `2161` 的迷宫没有该声明。`61235` 同时存在于怪物和被动对象的编号表。载具模板 `monster/NewMonsters/Riding/at_5t/at_5t.mob` 声明 `[ridable object]`，参照服把它写为阵营 `200`、模式 `0`。
 
-**CurrentImplementation。** [DGN 内容源](../../../Server/src/Dfo.Server.Infrastructure/Content/PvfDungeonDefinitionSource.cs) 只读取 DGN88 内已核实的单对象中立载具组，[迷宫布局](../../../Server/src/Dfo.Server.Application/World/DungeonStructureRuleService.cs) 冻结所选迷宫的对象。现有编码器在该车所在格首次进房发生成组。重访不重发车，PVF 的 `[regenerate] 99` 实际行为待核。候选帧回归见 [NorthGateStartMapTests](../../../Server/tests/Dfo.Server.Protocol.Tests/Game/DungeonEntry/NorthGateStartMapTests.cs)。车辆可见性、重访和多人行为待 A21 实机。
+**CurrentImplementation。** [DGN 内容源](../../../Server/src/Dfo.Server.Infrastructure/Content/PvfDungeonDefinitionSource.cs) 只读取 DGN88 内已核实的单对象中立载具组，[迷宫布局](../../../Server/src/Dfo.Server.Application/World/DungeonStructureRuleService.cs) 冻结所选迷宫的对象。现有编码器在该车所在格首次进房发生成组。重访不重发车，PVF 的 `[regenerate] 99` 实际行为待核。候选帧回归见 [NorthGateStartMapTests](../../../Server/tests/Dfo.Server.Protocol.Tests/Game/DungeonEntry/NorthGateStartMapTests.cs)。
+
+**ClientVerified。** 2026-11-30，A21 单人普通 DGN88 可见车辆且可驾驶。任务 `2159` 的剧情路线从 `57350` 挂载后完成通关。两条路线均有原生 [0x013C 上报](../client-to-server/0x013C.md#2026-11-30-单人实机上报)，初生对象组正文以自动验证为证。重访和多人可见性待补。[实机记录](../../../Document/tasks/a21-dungeon-mechanisms-459/verification.md#2026-11-30-实机结果)
 
 ## 2026-10-09 APC 类型保留
 

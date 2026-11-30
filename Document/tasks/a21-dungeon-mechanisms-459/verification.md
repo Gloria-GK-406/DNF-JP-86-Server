@@ -7,7 +7,7 @@
 - `ClientStatic` 使用登记的 [A21 镜像](../../../protocol/evidence.md)，基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。取房间对象组、响应读序、任务窗口和结算分支的有界指令。
 - `ContentStatic` 直接读取 ClientStore dev `a97132dda0970b3e0ce7c3de8052acf0be2664f52e26c819b1d8cb6d427cfcd2`。release `e1f3a25c93502708d499283cf7a6b8840edb39c354ceb09ccb9e1133f3c123f2` 与 upstream-ref `8fa275a3fc91b482d66a2dcd744acff3d309ba95eadc23bbbb0c209e9c2defdfd7` 也分别包含 DGN88 载具和 DGN153 炼金炉规则。以 dev 的分房和任务配置为本分支对照。
 - `S4A21Reference` 现场参照 checkout 为 `5ea893b6056426d3e0167963d229a2a7efb7376c`。载具用 `DungeonRandomizedObjectSelectionService`、`DungeonNotificationBuilder.BuildStartMap`、`A21TutorialProtocolSelfTest` 对读。四塔和列车用 `SpecialDungeonNotifier`、`SpecialDungeonNotificationSender`。快捷结案用 `QuestScenarioModeClearApplicationService`。台服 70 资料用于对照通用选迷宫和猎杀条件，未找到足以裁定本批日服线序的同机制样本。
-- 在协议库与 ClientEvidence 的可解析登记帧中，未定位这七个机制的匹配线证。静态读序、PVF 配置、参照实现和自动测试分别支撑下列结论。实机尚待安排。
+- 本轮新增 DGN88 单人候选服实机和服务端接收的 `0x013C` 正文。其余机制维持现有静态证据与待实机边界。
 - dev PVF 另保留 `Event/BlueMarble/3033.dgn` 的同名活动图，声明 `[bluemarble]` 和多条 `61235`。本轮的载具计划只读取 DGN88。NOTI 族的 [0x026B 转职体验](../../../protocol/game/server-to-client/NOTI-0x026B.md)、[0x026D 活动结束](../../../protocol/game/server-to-client/NOTI-0x026D.md) 和 [0x0315 冒险家养成](../../../protocol/game/server-to-client/NOTI-0x0315.md) 各有独立身份，适用活动及地区另行取证。
 
 ## 地图与未闭合事项
@@ -24,6 +24,21 @@
 
 ## 候选服实机顺序
 
+### 2026-11-30 实机结果
+
+用户在候选服 `91f3e13ac` 验收，客户端为 A21 `1F8244D3F7309BBE2FDE4299E1863A894F6B28D5707BF01732980585B20B00DD`，两端使用同一 dev PVF。
+
+| 路线 | ClientVerified 与服务端对账 |
+|---|---|
+| 普通 DGN88 | 用户确认车辆可见且能正常操作。运行日志确认普通迷宫 0 从 `22428` 开始，`(3,1)` 收到挂载上报，最后完成通关结算。 |
+| 任务 `2159` | 用户确认剧情流程符合预期并通关。运行日志确认 Directed 选图进入剧情迷宫 1，首房 `57350` 收到挂载上报，Boss 房 `57356` 完成通关结算。 |
+
+测试角色初始化时，剧情角色任务 `2159` 的剩余目标设为零，客户端显示可交。测试前已在隔离库恢复为剩余一次，进图日志确认为该任务的剧情迷宫。
+
+两条路线中的 `0x013C` 由候选服接收并记录为未注册消息。单人实测说明局内驾驶可进行，多人同步、载具销毁和再生成仍需单独取证。[上报样本](../../../protocol/game/client-to-server/0x013C.md#2026-11-30-单人实机上报)
+
+### 补测步骤
+
 1. 依用户安排使用隔离 A21 环境。普通角色进 DGN88 记录 `22428` 到 `22435` 的换房帧。检查车首次出现、其他房间无车、车辆未被算作清房怪物。
 2. 用有任务 `2159` 的角色进 `57350`，记录车的位置及队友能否看见。上车后进 `57351` 清障，分别记录正常离车和车辆被毁。两端记录 `0x013C` 的动作、模板、逻辑格，以及发生同伴状态变化时的其他帧。
 3. 记录原房间重访、退出后新一局、任务 `2161` 的无车对照。若参照可达，额外采集独立 `0x0128` 或小地图变化。候选首次进房字节由自动测试固定，跨房驾驶、销毁再生成的原生结果由实机补证。
@@ -39,5 +54,6 @@
 | release PVF，Protocol 的 NorthGateStartMap | 4 通过 |
 | dev PVF，Application 的 DungeonStructure、HellDungeonEntry、MirrorDungeonEntry、DarkElfRuinsRule | 128 通过 |
 | dev PVF，Infrastructure 的 PvfDungeonDefinitionSource 与 PvfDarkElfRuinsContentSource | 26 通过，1 失败。暗精灵遗迹入场测试期望 `3033 × 10`，PVF 读到 `490002384 × 1`。在隔离目录从基线 `d51f0f5b3` 导出源码，用同一 PVF 单独运行该测试，复现相同断言失败。 |
+| 变基到 `8044e9dd3` 后复跑上述 dev PVF 协议和应用筛选 | 协议 81 项、应用 128 项通过，均无失败和跳过。 |
 
-添加实现前，DGN88 普通目标房和任务 `2159` 两个初生断言均因对象组为空失败。验证使用工作树内临时目录，日志保存在 `out/459`。计量与奖励、可见性和原生帧序留待实机。
+添加实现前，DGN88 普通目标房和任务 `2159` 两个初生断言均因对象组为空失败。验证使用工作树内临时目录，日志保存在 `out/459`。

@@ -14,7 +14,7 @@
 
 ### 2026-11-30 地下城专属机制（#459）
 
-**ClientStatic / ContentStatic / CurrentImplementation。** DGN88 按所选迷宫进行 [AT-5T 初生投影](game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459)。[0x013C 控制](game/client-to-server/0x013C.md)、[0x0265 黄金洞穴](game/client-to-server/0x0265.md)、[0x026B 四塔](game/client-to-server/0x026B.md)、[0x026D 列车](game/client-to-server/0x026D.md)、[0x0315 快捷结案](game/client-to-server/0x0315.md)、[0x02DE 难度引导](game/server-to-client/NOTI-0x02DE.md) 和 [0x036E 冠军结算](game/server-to-client/NOTI-0x036E.md) 的原生线序仍待实机。 [取证矩阵与验收](../Document/tasks/a21-dungeon-mechanisms-459/verification.md)
+**ClientVerified。** DGN88 普通与任务 `2159` 的 [AT-5T 初生投影](game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459) 通过单人实机。[0x013C](game/client-to-server/0x013C.md) 已取得挂载与离车原生正文，销毁、组队同步和重访待补。[0x0265 黄金洞穴](game/client-to-server/0x0265.md)、[0x026B 四塔](game/client-to-server/0x026B.md)、[0x026D 列车](game/client-to-server/0x026D.md)、[0x0315 快捷结案](game/client-to-server/0x0315.md)、[0x02DE 难度引导](game/server-to-client/NOTI-0x02DE.md) 和 [0x036E 冠军结算](game/server-to-client/NOTI-0x036E.md) 的原生线序仍待实机。[取证矩阵与验收](../Document/tasks/a21-dungeon-mechanisms-459/verification.md)
 
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
