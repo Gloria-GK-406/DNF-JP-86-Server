@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Auction;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Commands;
@@ -16,7 +17,8 @@ internal static class AuctionRegistration
     {
         services.TryAddSingleton<IAuctionRuleService>(sp => new AuctionRuleService(
             sp.GetRequiredService<IAuctionItemDefinitionSource>(),
-            sp.GetRequiredService<Dfo.Server.Abstractions.Inventory.IMailItemRuleService>(), configuration));
+            sp.GetRequiredService<Dfo.Server.Abstractions.Inventory.IMailItemRuleService>(),
+            sp.GetRequiredService<IGoldLimitRuleService>(), configuration));
         services.TryAddSingleton<IAuctionLotHandling, AuctionLotHandling>();
         services.TryAddSingleton<IAuctionPurse, AuctionPurse>();
         // One owner behind two faces, as with relations: readers take the query face only.

@@ -11,7 +11,12 @@ public interface IGoldLimitRuleService
 {
     /// <summary>The upgrade level the two limits amount to.</summary>
     int UpgradeLevel(int carryLimit, int auctionLimit);
+
+    GoldLimitUpgradeOffer? OfferFor(int characterLevel, int carryLimit, int auctionLimit, byte targetTier);
+    int AuctionListingLimitFor(int carryLimit, int auctionLimit);
 }
+
+public readonly record struct GoldLimitUpgradeOffer(int GoldCost, int Limit);
 
 /// <summary>How much gold a character may carry, and what happens when it fills up.</summary>
 /// <remarks>
@@ -29,11 +34,6 @@ public interface ICarriedGoldRuleService
     /// The archive declares a floor per level; the character row declares an upgrade bought on top
     /// of it. The answer is whichever is higher, so a character never carries less than its level
     /// entitles it to and never loses an upgrade it paid for.
-    /// <para>
-    /// <b>The stored column reads zero for every character today</b> -- nothing in this server has
-    /// ever written it -- so in practice the archive's floor is the whole of the answer. Taking the
-    /// column alone would clamp every player's gold to nothing.
-    /// </para>
     /// <para>
     /// <b>What happens at the cap is decided here rather than at each place gold arrives.</b> An
     /// arrival that would carry a character past the cap fills to it and no further; the remainder

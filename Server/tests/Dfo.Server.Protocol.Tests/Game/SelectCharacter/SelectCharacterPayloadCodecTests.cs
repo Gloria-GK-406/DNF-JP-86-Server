@@ -474,7 +474,7 @@ public sealed class SelectCharacterPayloadCodecTests
             // 0x0344, 0x036A and 0x03C1 are the A21 numbers for what A12 numbered 0x02DA, 0x0300
             // and 0x0357. The other four in this list keep their numbers: A21's own server sends
             // those bodies at 0x02D5, 0x0331, 0x0381 and 0x03D8, whatever it calls them.
-            (0x02D5, 2), (0x0344, 0), (0x036A, 0), (0x0331, 0),
+            (0x02D5, 2), (0x0344, 0), (0x036A, 0), (0x0331, 0), (0x039B, 0),
             (0x03C1, 0), (0x0381, 0), (0x0381, 1), (0x03D8, 0),
             (0x007C, 0), (0x0111, 0), (0x01C0, 0), (0x0077, 0),
             // The sixth ITEM_LIST: A21's guild-medal container, which the older client did not have.
@@ -1092,7 +1092,7 @@ internal static class SelectCharacterPayloadTestData
                 new CharacterSkillProtocolMirrorState(200, 201, 202, 203)),
             source.CharacterEntry.Quests,
             new CharacterProgressionEntryState(
-                [1, 2], 3, 4, 5, 6, 7, 8, 9, 10, true, 60,
+                [1, 2], 3, 4, 5, 6, 7, 3, 9, 10, true, 60,
                 [new CharacterDailyChallengeGroupState(0, 11,
                     [new CharacterDailyChallengeItemState(12, 13, 14)], true)],
                 [1, 0, 0, 0, 0, 0], [15],

@@ -180,6 +180,21 @@ internal sealed class SqliteCharacterGoldLimitTable(SqliteDatabase database)
             parameters => parameters.AddWithValue("@characterId", characterId.Value),
             reader => new GoldLimitRow(reader.GetInt32(0), reader.GetInt32(1)),
             cancellationToken);
+
+    public async ValueTask<bool> TryRaiseAsync(CharacterId characterId, int limit, CancellationToken cancellationToken) =>
+        await database.ExecuteAsync(
+            """
+            UPDATE character_stats
+            SET gold_carry_limit = MAX(gold_carry_limit, @limit),
+                auction_gold_limit = MAX(auction_gold_limit, @limit)
+            WHERE character_id = @characterId;
+            """,
+            parameters =>
+            {
+                parameters.AddWithValue("@characterId", characterId.Value);
+                parameters.AddWithValue("@limit", limit);
+            },
+            cancellationToken).ConfigureAwait(false) == 1;
 }
 
 /// <summary>The <c>character_item_effects</c> table.</summary>

@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Auction;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Inventory;
 using Microsoft.Extensions.Configuration;
@@ -34,14 +35,17 @@ internal sealed class AuctionRuleService : IAuctionRuleService
 
     private readonly IAuctionItemDefinitionSource definitions;
     private readonly IMailItemRuleService transfers;
+    private readonly IGoldLimitRuleService goldLimits;
     private readonly AuctionMarketRule items;
     private readonly AuctionMarketRule gold;
     private readonly TimeSpan day;
 
-    public AuctionRuleService(IAuctionItemDefinitionSource definitions, IMailItemRuleService transfers, IConfiguration configuration)
+    public AuctionRuleService(IAuctionItemDefinitionSource definitions, IMailItemRuleService transfers,
+        IGoldLimitRuleService goldLimits, IConfiguration configuration)
     {
         this.definitions = definitions;
         this.transfers = transfers;
+        this.goldLimits = goldLimits;
         // A listing day is 24 hours; the minutes setting exists to test expiry and scales every duration.
         day = TimeSpan.FromMinutes(Math.Max(1, configuration.GetValue("Auction:ListingMinutes", 24 * 60)));
         items = new(AuctionMarket.Items, configuration.GetValue("Auction:Items:Enabled", true), day, Deposit: 10_000);
@@ -130,11 +134,17 @@ internal sealed class AuctionRuleService : IAuctionRuleService
         return AuctionRefusal.None;
     }
 
-    public AuctionRefusal CheckPricing(AuctionMarket market, AuctionPricing pricing, int quantity, bool pile)
+    public AuctionRefusal CheckPricing(AuctionMarket market, AuctionPricing pricing, int quantity, bool pile,
+        InventoryGoldLimitState? limits = null)
     {
         if (quantity <= 0 || !pile && quantity != 1) return AuctionRefusal.ExceedsHolding;
         if (pricing.StartPrice is null && pricing.BuyoutPrice is null) return AuctionRefusal.InvalidPrice;
         if (!Valid(pricing.StartPrice) || !Valid(pricing.BuyoutPrice) || !Valid(pricing.UnitPrice)) return AuctionRefusal.InvalidPrice;
+        if (market == AuctionMarket.Items)
+        {
+            var maximum = goldLimits.AuctionListingLimitFor(limits?.CarryLimit ?? 0, limits?.AuctionLimit ?? 0);
+            if (pricing.StartPrice > maximum || pricing.BuyoutPrice > maximum) return AuctionRefusal.InvalidPrice;
+        }
         if (pricing.StartPrice is { } start && pricing.BuyoutPrice is { } buyout && start >= buyout) return AuctionRefusal.InvalidPrice;
         if (market == AuctionMarket.GoldConsignment && (pricing.StartPrice is not null || pricing.BuyoutPrice is null))
             return AuctionRefusal.InvalidPrice;

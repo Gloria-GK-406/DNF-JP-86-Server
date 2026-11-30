@@ -258,7 +258,8 @@ public interface IAuctionRuleService
     ValueTask<AuctionRefusal> CheckEligibilityAsync(ItemSnapshot item, AuctionEntitlement entitlement, CancellationToken cancellationToken);
 
     /// <summary>Normalizes and checks the asked prices for a lot of <paramref name="quantity"/>.</summary>
-    AuctionRefusal CheckPricing(AuctionMarket market, AuctionPricing pricing, int quantity, bool pile);
+    AuctionRefusal CheckPricing(AuctionMarket market, AuctionPricing pricing, int quantity, bool pile,
+        InventoryGoldLimitState? goldLimits = null);
 
     /// <summary>The lowest acceptable next bid over <paramref name="current"/>, capped by the buyout.</summary>
     long MinimumNextBid(long current, long? buyout);

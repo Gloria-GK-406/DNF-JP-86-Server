@@ -101,7 +101,9 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         "E83581CFD6FFBD92ED142F205AC353C80ABDF3328B00D84640E543A071D2C535",
         "50CCCF47E618F7AF022466E6D85ECE08E5D2BDBFF20BFF74C7FF8C7D899168AC",
         "B1ABCB72E7FD6D171C4B1330D59E8A731F9E1D122F9D378F2EA126BB76560561",
-        "7F2629F5B68855367A92CACB33A8479E7E87B2C443CF665D17A3C40782AEBFE1",
+        // 0x0331 is the empty IPGNO list. The fixture's tier 3 is sent in 0x039B.
+        "E1DA81C7E7D763057CE9FBE266DC68E360D2D15B0E9A17F1B6D0E9E2748A3D69",
+        "9088DA43EF2328697E6C884006325B2F2189EE763CB9D283456E5F26138284B8",
         "8603826808E971B3602A1EDD1F5E07D29B7BB174746B5BDC220BEAD9A0B509D7",
         // Mailbox fixture #47 is nonempty (message 90, sender S, body T\nB).
         // 2026-09-24: A21 ClientStatic requires two unconditional length blocks
@@ -145,6 +147,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
     // Then one more: CMD 0x0078, the blacklist, right after 0x0111. The 0x0111 there is now the
     // character's real friend list, which clears the client's blacklist; the reference sends an
     // empty list and had nothing to restore (friend-relations-first-batch, RQ-036 / RQ-038). 63.
+    // 0x039B then adds the persistent gold upgrade tier to login. 64.
     private static readonly (byte Selector, ushort Type)[] AcceptedStaticIdentities =
     [
         (1, 0x0004), (0, 0x0002), (0, 0x0166), (0, 0x0166),
@@ -158,7 +161,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         (0, 0x00AC), (0, 0x00AE), (0, 0x017B), (0, 0x0381),
         (0, 0x0381), (0, 0x021F), (0, 0x03C1), (0, 0x00FB),
         (0, 0x00CD), (0, 0x00B1), (0, 0x036A), (0, 0x03D8),
-        (0, 0x025B), (0, 0x0331), (0, 0x01EB), (0, 0x0061),
+        (0, 0x025B), (0, 0x0331), (0, 0x039B), (0, 0x01EB), (0, 0x0061),
         (0, 0x0158), (0, 0x02D5), (0, 0x02D5), (0, 0x02D5),
         (0, 0x01A8), (0, 0x0009), (0, 0x0344), (0, 0x007C),
         (0, 0x0002), (1, 0x01BA), (0, 0x0035), (0, 0x0111),
@@ -179,7 +182,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
 
         var identities = Identities(CaptureCurrentTranscript(allRowsApplicable));
 
-        Assert.Equal(63, identities.Length);
+        Assert.Equal(64, identities.Length);
         Assert.Equal(((byte)1, (ushort)0x0004), identities[0]);
         Assert.Equal(AcceptedStaticIdentities, identities);
     }
@@ -398,7 +401,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
             },
         };
         var expected = AcceptedStaticIdentities
-            .Where((_, index) => index + 1 is not (11 or 63))
+            .Where((identity, index) => index + 1 != 11 && identity.Type != 0x0077)
             .ToArray();
 
         Assert.Equal(expected, Identities(CaptureCurrentTranscript(nullWelcome)));

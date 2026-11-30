@@ -7,7 +7,7 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class SelectCharacterSuccessCharacterizationTests
 {
     /// <summary>
-    /// SelectCharacterAcceptedTranscriptTests.AcceptedStaticIdentities (63 frames) without its two
+    /// SelectCharacterAcceptedTranscriptTests.AcceptedStaticIdentities (64 frames) without its two
     /// conditional rows a new job-0 character does not produce: 0x0245 (job 12 only) and 0x0077
     /// (pet welcome, absent without a pet).
     /// </summary>
@@ -24,7 +24,7 @@ public sealed class SelectCharacterSuccessCharacterizationTests
         (0, 0x00AC), (0, 0x00AE), (0, 0x017B), (0, 0x0381),
         (0, 0x0381), (0, 0x021F), (0, 0x03C1), (0, 0x00FB),
         (0, 0x00CD), (0, 0x00B1), (0, 0x036A), (0, 0x03D8),
-        (0, 0x025B), (0, 0x0331), (0, 0x01EB), (0, 0x0061),
+        (0, 0x025B), (0, 0x0331), (0, 0x039B), (0, 0x01EB), (0, 0x0061),
         (0, 0x0158), (0, 0x02D5), (0, 0x02D5), (0, 0x02D5),
         (0, 0x01A8), (0, 0x0009), (0, 0x0344), (0, 0x007C),
         (0, 0x0002), (1, 0x01BA), (0, 0x0035), (0, 0x0111),

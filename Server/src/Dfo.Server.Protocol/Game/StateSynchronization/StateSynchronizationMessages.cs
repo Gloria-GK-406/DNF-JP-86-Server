@@ -370,12 +370,11 @@ internal sealed record ChampionBreakStateMessage(
     internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeChampionBreak(Progression);
 }
 
-internal sealed record GoldLimitStateMessage(byte UpgradeLevel) : GameStateSynchronizationMessage, IGameNotiMessage
+internal sealed record IpGnoLimitStateMessage : GameStateSynchronizationMessage, IGameNotiMessage
 {
-    // A21 calls 0x0331 LIMIT_IPGNO; the A12 table calls it UPGRADE_CARRY_GOLD. A working A21 session sends this
-    // single byte here, so 0x0331 stays.
+    // A21 reads a count and then one u32 IPGNO per entry.
     internal override ushort Type => 0x0331;
-    internal override byte[] EncodeBody() => [UpgradeLevel];
+    internal override byte[] EncodeBody() => [0];
 }
 
 internal sealed record FatigueAccelerationStateMessage(
@@ -602,7 +601,7 @@ internal static class StateSynchronizationEncoderRegistration
         AddNoti<LotteryCounterStateMessage>(services);
         AddNoti<LuckyStarStateMessage>(services);
         AddNoti<ChampionBreakStateMessage>(services);
-        AddNoti<GoldLimitStateMessage>(services);
+        AddNoti<IpGnoLimitStateMessage>(services);
         AddNoti<FatigueAccelerationStateMessage>(services);
         AddNoti<MailboxStateMessage>(services);
         AddNoti<PvpMissionStateMessage>(services);

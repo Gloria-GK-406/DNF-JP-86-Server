@@ -25,6 +25,7 @@ internal sealed class AuctionHouseDomainService(
     IAuctionPurse purse,
     ICharacterDomainService characters,
     ICharacterTable owners,
+    ICharacterGoldLimitTable goldLimits,
     Dfo.Server.Abstractions.Accounts.IPremiumServiceDomainService premiums,
     IDomainTransactionAccessor transactions,
     TimeProvider clock) : IAuctionHouseDomainService, IAuctionQueryDomainService
@@ -50,7 +51,11 @@ internal sealed class AuctionHouseDomainService(
             throw Refuse(AuctionRefusal.ListingLimit);
 
         var lot = await lots.InspectAsync(seller, request.Market, request.Lot, entitlement, ct).ConfigureAwait(false);
-        Check(rules.CheckPricing(request.Market, request.Pricing, lot.Quantity, lot.Pile));
+        var storedLimits = request.Market == AuctionMarket.Items
+            ? await goldLimits.FindAsync(seller, ct).ConfigureAwait(false)
+            : null;
+        var limits = storedLimits is null ? null : new InventoryGoldLimitState(storedLimits.CarryLimit, storedLimits.AuctionLimit);
+        Check(rules.CheckPricing(request.Market, request.Pricing, lot.Quantity, lot.Pile, limits));
         var feeRate = entitlement.ItemFeeRateBasisPoints;
         if (request.Market == AuctionMarket.GoldConsignment)
         {

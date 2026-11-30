@@ -66,6 +66,14 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 
 [03F0 离婚动作](game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)与 [03F1 协议答复](game/client-to-server/0x03F1.md#421-协议离婚答复clientstatic)已有静态证据，离婚与旁观投影仍待补证。
 
+## 2026-11-30 金币携带与普通拍卖金额升档（#418，A21 实机验收通过）
+
+ClientStatic 复核 [CMD 0x03BA](game/client-to-server/0x03BA.md) 的请求目标档及专用应答，
+并确认 [NOTI 0x039B](game/server-to-client/NOTI-0x039B.md) 的实际档位消费。
+CurrentImplementation 按角色原子扣费和升档，普通拍卖的 [上架报价](game/client-to-server/0x00B7.md)
+使用该档。选角以 0x039B 同步持久档，[0x0331](game/server-to-client/NOTI-0x0331.md) 保留零列表。
+ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件入金边界及重登和切角色。原生双向帧正文与原服失败字段仍待独立取证。[实机验收](../Document/tasks/a21-issue-418/a21-user-test.md)
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1638,6 +1646,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x039A` | `GuardianAltarResetDecoder` | 仅证明 decoder 已注册 | [0x039A](game/client-to-server/0x039A.md) |
 | `0x01` | `0x039D` | `RequestIgaVersionDecoder` | 仅证明 decoder 已注册 | [0x039D](game/client-to-server/0x039D.md) |
 | `0x01` | `0x03CF` | `RentEquipmentDecoder` | 仅证明 decoder 已注册 | [0x03CF](game/client-to-server/0x03CF.md) |
+| `0x01` | `0x03BA` | `GoldLimitUpgradeDecoder` | 特定角色目标档升档 | [0x03BA](game/client-to-server/0x03BA.md) |
 | `0x01` | `0x03D0` | `ChargeRentPointDecoder` | 仅证明 decoder 已注册 | [0x03D0](game/client-to-server/0x03D0.md) |
 | `0x01` | `0x03E5` | `CollectionBoxSelectDecoder` | 仅证明 decoder 已注册 | [0x03E5](game/client-to-server/0x03E5.md) |
 | `0x01` | `0x03E6` | `CollectionBoxPutDecoder` | 仅证明 decoder 已注册 | [0x03E6](game/client-to-server/0x03E6.md) |
@@ -1812,6 +1821,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0399` | `GuardianAltarActionResponse` | 仅证明 encoder 可产生该 identity | [0x0399](game/client-to-server/0x0399.md) |
 | `0x01` CMD | `0x039A` | `GuardianAltarActionResponse` | 仅证明 encoder 可产生该 identity | [0x039A](game/client-to-server/0x039A.md) |
 | `0x01` CMD | `0x03CF` | `RentEquipmentResponse` | 仅证明 encoder 可产生该 identity | [0x03CF](game/client-to-server/0x03CF.md) |
+| `0x01` CMD | `0x03BA` | `GoldLimitUpgradeReply` | 升档成功或拒绝 | [0x03BA](game/client-to-server/0x03BA.md) |
 | `0x01` CMD | `0x03D0` | `ChargeRentPointResponse` | 仅证明 encoder 可产生该 identity | [0x03D0](game/client-to-server/0x03D0.md) |
 | `0x01` CMD | `0x03E5` | `CollectionBoxAck` | 仅证明 encoder 可产生该 identity | [0x03E5](game/client-to-server/0x03E5.md) |
 | `0x01` CMD | `0x03E6` | `CollectionBoxAck` | 仅证明 encoder 可产生该 identity | [0x03E6](game/client-to-server/0x03E6.md) |
@@ -1969,7 +1979,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x02FA` | `RuinsByteNotification` | 仅证明 encoder 可产生该 identity | [0x02FA](game/server-to-client/NOTI-0x02FA.md) |
 | `0x00` NOTI | `0x02FB` | `RuinsByteNotification` | 仅证明 encoder 可产生该 identity | [0x02FB](game/server-to-client/NOTI-0x02FB.md) |
 | `0x00` NOTI | `0x0326` | `DimensionDungeonQuotaMessage` | 仅证明 encoder 可产生该 identity | [0x0326](game/server-to-client/NOTI-0x0326.md) |
-| `0x00` NOTI | `0x0331` | `GoldLimitStateMessage` | 仅证明 encoder 可产生该 identity | [0x0331](game/server-to-client/NOTI-0x0331.md) |
+| `0x00` NOTI | `0x0331` | `IpGnoLimitStateMessage` | 入场零计数 IPGNO 列表 | [0x0331](game/server-to-client/NOTI-0x0331.md) |
 | `0x00` NOTI | `0x0333` | `BossTowerInfoNotification` | 仅证明 encoder 可产生该 identity | [0x0333](game/server-to-client/NOTI-0x0333.md) |
 | `0x00` NOTI | `0x0334` | `BossTowerMapNotification` | 仅证明 encoder 可产生该 identity | [0x0334](game/server-to-client/NOTI-0x0334.md) |
 | `0x00` NOTI | `0x0335` | `BossTowerRewardNotification` | 仅证明 encoder 可产生该 identity | [0x0335](game/server-to-client/NOTI-0x0335.md) |
@@ -1985,6 +1995,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0362` | `GuardianAltarProfileMessage` | 仅证明 encoder 可产生该 identity | [0x0362](game/server-to-client/NOTI-0x0362.md) |
 | `0x00` NOTI | `0x036A` | `CubeProgressionStateMessage` | 仅证明 encoder 可产生该 identity | [0x036A](game/server-to-client/NOTI-0x036A.md) |
 | `0x00` NOTI | `0x0381` | `CollectionBoxCompatibilityMessage` | 仅证明 encoder 可产生该 identity | [0x0381](game/server-to-client/NOTI-0x0381.md) |
+| `0x00` NOTI | `0x039B` | `GoldLimitStateMessage` | 升档成功和选角中的共用档位 | [0x039B](game/server-to-client/NOTI-0x039B.md) |
 | `0x00` NOTI | `0x03C1` | `RentalStateMessage` | 仅证明 encoder 可产生该 identity | [0x03C1](game/server-to-client/NOTI-0x03C1.md) |
 | `0x00` NOTI | `0x03CD` | `WeddingProposalNotification` | 仅证明 encoder 可产生该 identity | [0x03CD](game/server-to-client/NOTI-0x03CD.md) |
 | `0x00` NOTI | `0x03CE` | `WeddingResponseNotification` | 仅证明 encoder 可产生该 identity | [0x03CE](game/server-to-client/NOTI-0x03CE.md) |

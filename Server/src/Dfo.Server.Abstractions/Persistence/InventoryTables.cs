@@ -77,12 +77,9 @@ public sealed record ContainerStateRow(int CharacterId, int ListType, int Value)
 public sealed record AccountCargoStateRow(
     int AccountId, int SelectionKey, int Value32);
 
-/// <summary>A character's two gold caps, which live with its other derived numbers.</summary>
-/// <param name="CarryLimit">
-/// The most gold this character may carry. It caps the gold on the player's bag, which this
-/// server does not keep yet, so nothing is currently held to it.
-/// </param>
-/// <param name="AuctionLimit">The most this character may bid. There is no auction house here.</param>
+/// <summary>The two stored limits used to derive a character's gold upgrade tier.</summary>
+/// <param name="CarryLimit">The stored carry upgrade, above the level-dependent PVF allowance.</param>
+/// <param name="AuctionLimit">The stored item auction listing limit upgrade.</param>
 public sealed record GoldLimitRow(int CarryLimit, int AuctionLimit);
 
 /// <summary>One row of <c>character_item_cooldowns</c> or <c>character_item_effects</c>.</summary>
@@ -234,11 +231,13 @@ public interface ICharacterCarriedGoldTable
         CharacterId characterId, int amount, CancellationToken cancellationToken);
 }
 
-/// <summary>How much gold a character may hold and bid.</summary>
+/// <summary>The persistent carry and auction listing limit upgrades.</summary>
 public interface ICharacterGoldLimitTable
 {
     ValueTask<GoldLimitRow?> FindAsync(
         CharacterId characterId, CancellationToken cancellationToken);
+
+    ValueTask<bool> TryRaiseAsync(CharacterId characterId, int limit, CancellationToken cancellationToken);
 }
 
 /// <summary>How strong each of the effects a character's items are giving is.</summary>

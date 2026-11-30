@@ -2,6 +2,7 @@ using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Protocol.Game.GuildMemberInfo;
 using Dfo.Server.Protocol.Game.CharacterBuffs;
+using Dfo.Server.Protocol.Game.GoldLimitUpgrade;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.LuckyCharacter;
 using Dfo.Server.Protocol.Game.NpcFavor;
@@ -151,6 +152,7 @@ internal static class SelectedCharacterStateMessageFactory
         if (result.CollectionBoxes is { } collections) messages.AddRange(Dfo.Server.Protocol.Game.CollectionBox.CollectionBoxContentsMessage.Full(collections));
         if (result.Capsules is { } capsules) messages.Add(new Dfo.Server.Protocol.Game.MarriageHousing.CapsuleStateMessage(capsules));
         messages.Add(new ChampionBreakStateMessage(result.CharacterEntry.Progression));
+        messages.Add(new IpGnoLimitStateMessage());
         messages.Add(new GoldLimitStateMessage(result.CharacterEntry.Progression.GoldLimitUpgradeLevel));
         messages.Add(result.Events?.LuckyFatigueBurningEnabled is { } burning
             ? FatigueAccelerationStateMessage.FromBurning(burning)
