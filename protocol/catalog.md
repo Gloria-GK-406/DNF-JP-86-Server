@@ -96,6 +96,8 @@ ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件�
 
 **CurrentImplementation**　角色装备锁绑定实例，申请与撤销更新持久截止，过期由玩法执行器结算。锁列表按当前槽位生成，交易、出售、分解和邮寄读取原有实例标记。72 小时采用第三方 v3.3 参照的服务端策略。见 [证据及方案](../Document/tasks/a21-issue-412/Evidence.md) 和 [验收记录](../Document/tasks/a21-issue-412/Verification.md)。
 
+**WireCaptured**　2026-11-30 A21 本地实测确认 `010B` 与 `010C` 的请求和成功响应。关开装备栏图标首次报告消失，后续同版本重试正常，原因待确认。见 [隔离环境实测](../Document/tasks/a21-issue-412/Verification.md#2026-11-30-隔离环境实测)。
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
