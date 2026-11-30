@@ -144,6 +144,13 @@ public sealed class UnknownInboundFrameIntegrationTests
             await stream.WriteAsync(EncodeClientFrame(1, 0x7FFF, [], 3), timeout.Token);
             await stream.WriteAsync(EncodeClientFrame(1, 3, body, 4), timeout.Token); _ = await ReadResponseAsync(stream, timeout.Token);
             var records = host.Services.GetRequiredService<RawMetadataDispatcher>().Records;
+            Assert.All(records, record =>
+            {
+                Assert.Equal(1, record.Selector);
+                Assert.Equal(3, record.Type);
+                Assert.Equal(0xC0FFEE12u, record.Checksum);
+                Assert.Equal(0x5A, record.Reserved);
+            });
             Assert.Equal(new long?[] { 2, 3, 5 }, records.Select(x => x.InboundOrdinal));
             Assert.Equal(new ushort[] { 2, 2, 4 }, records.Select(x => x.Sequence));
             Assert.Equal(new[] { true, false, true }, records.Select(x => x.SequenceIsFresh));
@@ -173,8 +180,8 @@ public sealed class UnknownInboundFrameIntegrationTests
         frame[0] = command;
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(1), type);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(3), (uint)frame.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(7), 0);
-        frame[11] = 0x5A; // reserved A21 byte is distinct from the sequence.
+        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(7), 0xC0FFEE12u);
+        frame[11] = 0x5A; // The extra A21 header byte is distinct from the sequence.
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(12), sequence);
         body.CopyTo(frame.AsSpan(GameClientFrameRequestInfo.HeaderLength));
         return frame;

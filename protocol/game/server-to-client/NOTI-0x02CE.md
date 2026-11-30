@@ -58,12 +58,16 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ClientStatic / Confirmed**。RVA `0x016452DC–0x0164531B` 将 `IDC_TREE_MYCHARACTER` 绑定为写信窗 `+0x17C`，与好友树独立。通知消费经 `0x01652F50 → 0x01652A80 → 0x0163CB80` 向该树追加名字。同一树在 `0x01644C11` 注册展开回调，待展开节点没有子项时从 `0x01644811` 发送 [CMD `0x0314`](../client-to-server/0x0314.md#a21-静态复核c2s-cmd-0x0314)，正文为空，帧头偏移 11 带节点区服组。dev 有 `UI/Mail/CreateMailFrame_cn.xui`。同组件支持请求与通知配对，回包与请求组号的实测对应待采。
 
-**CurrentImplementation**。已获取主线 `38c407fb8` 未接该查询与树投影，现行 [手填收件人 `0x005E`](../client-to-server/0x005E.md) 已有 A21 实机。ServerS4A21 只见枚举。服务器分组显示可以确认，跨世界实际寄件能力仍待独立验证。同号 [CMD `0x02CE`](../client-to-server/0x02CE.md) 为独立活动。
+## 服务端实现与验证
+
+**CurrentImplementation**。`MailRecipientRosterNoticeEncoder` 写请求组号、名单计数和角色名原始字节。A21 本回调把 `entryValue` 读入局部变量，树回调实际入参只有组号与姓名，本实现将该 `u32` 填零。姓名编码为小端 `u32` 字节长度加原始字节，过滤空、内嵌 NUL 或超过 29 字节的姓名，计数上限 255。普通账号的角色槽上限为 32。
+
+ServerS4A21 只见枚举。跨世界实际寄件能力待独立取证。同号 [CMD `0x02CE`](../client-to-server/0x02CE.md) 属于另一活动。
 
 ## 待实机补全
 
-- [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）
-- [ ] 用真实样本校验 `BodyLength` 规则是否闭合
+- [ ] 用原生往返样本核对组号、`entryValue`、姓名字节与正文总长。
+- [ ] [A21 客户端验收](../../../Document/tasks/a21-issue-44-mail-recipient-roster/user-test.md) 覆盖展开、选择、重开和本服显示。
 
 ## 逆向工作日志
 

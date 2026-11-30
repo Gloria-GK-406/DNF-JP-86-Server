@@ -49,6 +49,7 @@ using Dfo.Server.Protocol.Game.InventorySort;
 using Dfo.Server.Protocol.Game.EquipmentLocks;
 using Dfo.Server.Protocol.Game.CrystalContract;
 using Dfo.Server.Protocol.Game.Mailbox;
+using Dfo.Server.Protocol.Game.MailRecipientRoster;
 using Dfo.Server.Protocol.Game.IncreaseStatus;
 using Dfo.Server.Protocol.Game.RecoverStamina;
 using Dfo.Server.Protocol.Game.Weakness;
@@ -209,6 +210,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddJoustSlice();
         services.AddWeeklyAttendanceSlice();
         services.AddMailboxSlice();
+        services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();
         services.AddPartySlice(bool.TryParse(configuration[Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService.ProbeSetting],
             out var streetAssaultProbe) && streetAssaultProbe);
