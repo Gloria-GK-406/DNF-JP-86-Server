@@ -557,7 +557,7 @@ public sealed partial class PartyService(
                 member.Character with { DirectoryScope = DirectoryScopeOf(member.Character.CharacterId) },
                 member.Slot,
                 sessionEndpoints.FindThroughCurrentSession(member.Character.CharacterId),
-                memberStatus.CurrentHpPercentOf(member.Character.CharacterId)));
+                memberStatus.CurrentWeaknessOf(member.Character.CharacterId)));
         }
         return new PartySnapshot(
             0, party.Generation, party.Revision, party.LeaderWireUserId,

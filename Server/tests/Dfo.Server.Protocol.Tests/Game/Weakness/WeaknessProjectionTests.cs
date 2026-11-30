@@ -35,7 +35,7 @@ public sealed class WeaknessProjectionTests
             var sessions = new Sessions(session);
             var state = new State { Value = 10 };
             var sender = new Sender();
-            var handler = ProtocolAlgorithmFixture.Create<RecoverWeaknessTickCommandHandler>(state, sessions, sender);
+            var handler = ProtocolAlgorithmFixture.Create<RecoverWeaknessTickCommandHandler>(state, sessions, sender, TestParties.Create());
             async ValueTask Tick()
             {
                 var request = new CommandRequestContext.TrustedInternal(new(Dfo.Server.Abstractions.Execution.GameplayCallSource.Timer,

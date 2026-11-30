@@ -1073,7 +1073,8 @@ internal static partial class StateSynchronizationPayloadCodec
         CharacterSkillsEntryState skills,
         IReadOnlyList<InventoryItemState> equipment,
         DateTimeOffset preparedAt,
-        ushort? routingWireUserId = null)
+        ushort? routingWireUserId = null,
+        byte initialWeaknessPercent = 100)
     {
         var stats = publicState.DerivedStats; var extras = publicState.Extras;
         using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
@@ -1092,7 +1093,7 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(publicState.Honor.Experience);
         writer.Write(extras.AuraSkinSlotOpen ? (byte)1 : (byte)0);
         writer.Write(checked((ushort)character.Identity.CharacterId.Value)); writer.Write(checked((uint)extras.CharacterExperience));
-        WriteExtendedCombatStats(writer, stats);
+        WriteExtendedCombatStats(writer, stats, initialWeaknessPercent);
         // A21 VA 013E6370 reads the 88-byte block (013E1CB0), then this u8 on its own (013E6532,
         // stored at +0x19C), then the equipment (01182850). Inside the block it would be ignored.
         writer.Write(checked((byte)extras.ExtraEquipmentSlotState));
@@ -1142,7 +1143,8 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(cloneTitleItemId);
     }
 
-    internal static void WriteExtendedCombatStats(BinaryWriter writer, CharacterDerivedStatsStorageRecord stats)
+    internal static void WriteExtendedCombatStats(
+        BinaryWriter writer, CharacterDerivedStatsStorageRecord stats, byte initialWeaknessPercent = 100)
     {
         writer.Write(DerivedStatBlockLength);
         writer.Write(checked((uint)stats.HpMaximum));
@@ -1166,7 +1168,8 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(checked((ushort)stats.HitRecovery));
         writer.Write(checked((ushort)stats.JumpPower));
         writer.Write(checked((uint)stats.Weight));
-        writer.Write(FullHpMpPercentOnTheWire);
+        // A21 consumes the low byte as the scene actor's weakness at combat-block offset 82.
+        writer.Write((uint)initialWeaknessPercent);
         writer.Write((byte)0);
         writer.Write((byte)0);
     }

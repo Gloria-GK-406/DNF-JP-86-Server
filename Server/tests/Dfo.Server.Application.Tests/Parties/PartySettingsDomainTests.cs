@@ -145,8 +145,8 @@ public sealed class PartySettingsDomainTests
             Assert.Equal(first.Generation, second.Generation);
             Assert.Equal(first.Revision + 1, second.Revision);
             Assert.Equal(
-                first.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.HpPercent)),
-                second.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.HpPercent)));
+                first.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.WeaknessPercent)),
+                second.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.WeaknessPercent)));
             Assert.Equal(updateSettings, second.Settings);
             Assert.Equal(new PartyTitle([0x62, 0x63]), second.Title);
             AssertSnapshotEqual(second, fixture.Parties.FindParty(leader));
@@ -355,8 +355,8 @@ public sealed class PartySettingsDomainTests
         Assert.Equal(expected.Settings, actual.Settings);
         Assert.Equal(expected.Title, actual.Title);
         Assert.Equal(
-            expected.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.HpPercent)),
-            actual.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.HpPercent)));
+            expected.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.WeaknessPercent)),
+            actual.Members.Select(value => (value.Character, value.Slot, value.Endpoint, value.WeaknessPercent)));
     }
 
     private static byte[] SettingsBytes(byte capacity, PartyCategory category, ushort target)

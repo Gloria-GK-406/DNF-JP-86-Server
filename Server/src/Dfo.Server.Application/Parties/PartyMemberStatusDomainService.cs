@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
-using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Parties;
 
@@ -12,13 +11,12 @@ namespace Dfo.Server.Application.Parties;
 /// </summary>
 /// <remarks>
 /// Revive coins are a character inventory virtual resource and fatigue belongs to its dedicated
-/// service. HP is the current selected-session projection already sent through USERINFO. Stamina
-/// and anti-magic deliberately remain zero until their gameplay models have authoritative writers.
+/// service. Invitations, endpoints and realtime summaries use the character's current weakness.
 /// </remarks>
 internal sealed class PartyMemberStatusDomainService(
     ICharacterInventoryEntryDomainService inventories,
     ICharacterFatigueDomainService fatigue,
-    IOnlineCharacterRuntimeDomainService onlineCharacters) : IPartyMemberStatusDomainService
+    IWeaknessDomainService weakness) : IPartyMemberStatusDomainService
 {
     private const int ReviveCoinSlot = 1;
     private const int ReviveCoinItemId = 1;
@@ -44,9 +42,9 @@ internal sealed class PartyMemberStatusDomainService(
         return new PartyInviteDisplayState(
             reviveCoins?.Value ?? 0,
             balance.Remaining,
-            Stamina: 0,
+            Stamina: CurrentWeaknessOf(character.CharacterId),
             AntiMagic: 0);
     }
 
-    public byte CurrentHpPercentOf(CharacterId characterId) => onlineCharacters.HpPercentOf(characterId);
+    public byte CurrentWeaknessOf(CharacterId characterId) => weakness.For(characterId).Value;
 }

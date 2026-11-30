@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.OnlineUsers;
+using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
@@ -92,7 +93,7 @@ public sealed class GameRecoverStaminaCommandHandler(
     IDungeonParticipationDomainService participation, IWeaknessDomainService weakness, ICharacterDomainService characters,
     IPremiumServiceDomainService premiums, IPremiumServiceUsageDomainService premiumUsage,
     ICommandWorkUnits units, ICommandProjections notifications, IGameCommandOutbox outbox,
-    TimeProvider clock, ILogger<GameRecoverStaminaCommandHandler> logger)
+    IPartyService parties, TimeProvider clock, ILogger<GameRecoverStaminaCommandHandler> logger)
     : ICommandHandler<GameRecoverStaminaCommand, RecoverStaminaResult>
 {
     public async ValueTask<RecoverStaminaResult> HandleAsync(CommandExecutionContext context,
@@ -128,8 +129,11 @@ public sealed class GameRecoverStaminaCommandHandler(
         if (result.ErrorCode != 0)
             await outbox.RegisterCmdAsync(connection, new RecoverStaminaResponse(result.ErrorCode), ct).ConfigureAwait(false);
         else
+        {
             await notifications.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]),
                 new StaminaRecovered(session, result.Gold, clock.GetUtcNow(), result.Entitlements, result.Usage), ct).ConfigureAwait(false);
+            await PartyWeaknessProjection.RefreshAsync([session], parties, sessions, notifications, ct).ConfigureAwait(false);
+        }
         return result;
     }
 

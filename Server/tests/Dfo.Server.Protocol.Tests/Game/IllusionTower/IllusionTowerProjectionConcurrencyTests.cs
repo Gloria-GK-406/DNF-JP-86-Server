@@ -1043,7 +1043,7 @@ public sealed class IllusionTowerProjectionConcurrencyTests
             PartyCharacterSnapshot character, CancellationToken cancellationToken) =>
             ValueTask.FromResult(new PartyInviteDisplayState(0, 0, 0, 0));
 
-        public byte CurrentHpPercentOf(CharacterId characterId) => 100;
+        public byte CurrentWeaknessOf(CharacterId characterId) => 100;
     }
 
     private sealed class NoPartyEndpoints : IPartyMemberSessionEndpointSource

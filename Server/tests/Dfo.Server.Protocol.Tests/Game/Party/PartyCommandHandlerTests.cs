@@ -1144,6 +1144,6 @@ public sealed partial class PartyCommandHandlerTests
             CancellationToken cancellationToken) =>
             ValueTask.FromResult(new PartyInviteDisplayState(64, 188, 0, 0));
 
-        public byte CurrentHpPercentOf(CharacterId characterId) => 73;
+        public byte CurrentWeaknessOf(CharacterId characterId) => 73;
     }
 }

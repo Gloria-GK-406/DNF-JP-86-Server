@@ -110,7 +110,7 @@ public sealed record PartyMemberSnapshot(
     PartyCharacterSnapshot Character,
     byte Slot,
     SessionEndpoint? Endpoint,
-    byte HpPercent)
+    byte WeaknessPercent)
 {
     public CharacterId CharacterId => Character.CharacterId;
     public ushort WireUserId => Character.WireUserId;
