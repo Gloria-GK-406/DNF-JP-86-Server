@@ -69,6 +69,7 @@ public static class Migrator
             [51] = AddCareerChangeState,
             [52] = AddGuildVolunteers,
             [53] = connection => CharacterDatabaseSchema.DeclareCharacterRenames(connection),
+            [54] = AddEquipmentUnlockDeadlines,
         };
 
     private static void AddGuildVolunteers(SqliteConnection connection)
@@ -240,6 +241,38 @@ public static class Migrator
             command.CommandText = "ALTER TABLE guild_members ADD COLUMN memo TEXT NOT NULL DEFAULT ''";
             command.ExecuteNonQuery();
         }
+        transaction.Commit();
+    }
+
+    private static void AddEquipmentUnlockDeadlines(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        if (!Shape.HasColumn(connection, transaction, "items", "equipment_unlock_at_utc_ticks"))
+        {
+            command.CommandText = "ALTER TABLE items ADD COLUMN equipment_unlock_at_utc_ticks INTEGER CHECK (equipment_unlock_at_utc_ticks > 0)";
+            command.ExecuteNonQuery();
+        }
+
+        // Relative legacy timers have no start date. Resume only a positively identified instance.
+        command.CommandText = """
+            UPDATE items
+            SET equipment_unlock_at_utc_ticks = @at + legacy.remaining_seconds * 10000000
+            FROM item_slots s
+            JOIN character_item_locks legacy ON legacy.character_id = s.owner_id
+                 AND legacy.inventory_list_type = s.list_type AND legacy.slot = s.slot_index
+            WHERE items.item_uid = s.core_uid AND s.owner_scope = 'character' AND s.kind = 'world'
+              AND s.list_type IN (0, 1, 2, 3, 7, 38)
+              AND hex(substr(items.item_core, 1, 1)) IN ('01', '05', '06', '08', '0C')
+              AND items.is_mirror = 0 AND items.equipment_unlock_at_utc_ticks IS NULL
+              AND legacy.state = 2 AND legacy.remaining_seconds BETWEEN 1 AND 2147483647
+              AND legacy.equipment_lock_id BETWEEN 1 AND 255
+              AND hex(substr(items.item_core, 82, 1)) = printf('%02X', legacy.equipment_lock_id);
+            """;
+        command.Parameters.AddWithValue("@at", DateTimeOffset.UtcNow.UtcTicks);
+        command.ExecuteNonQuery();
+        CharacterDatabaseSchema.DeclareEquipmentUnlockDeadlineIndex(connection, transaction);
         transaction.Commit();
     }
 

@@ -52,6 +52,7 @@ public sealed record ItemSnapshot
     public byte RemainUseCount { get; init; }
     public byte SortLockFlag { get; init; }
     public byte EquipmentLockId { get; init; }
+    public DateTimeOffset? EquipmentUnlockAt { get; init; }
     public GuardianGemSockets GuardianGems { get; init; }
     public InventoryAvatarDetailState? AvatarDetail { get; init; }
     public InventoryCreatureDetailState? CreatureDetail { get; init; }

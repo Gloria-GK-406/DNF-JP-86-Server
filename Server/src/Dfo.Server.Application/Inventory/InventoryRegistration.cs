@@ -147,6 +147,8 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IEquipmentEmancipateDomainService, EquipmentEmancipateDomainService>();
         services.TryAddSingleton<MailItemRuleService>();
         services.TryAddSingleton<IMailItemRuleService>(provider => provider.GetRequiredService<MailItemRuleService>());
+        services.TryAddSingleton<EquipmentLockRuleService>();
+        services.TryAddSingleton<IEquipmentLockDomainService, EquipmentLockDomainService>();
         services.TryAddSingleton<IPlayerTradeItemRuleService>(provider => provider.GetRequiredService<MailItemRuleService>());
         services.TryAddSingleton<EquipmentDisjointRuleService>();
         services.TryAddSingleton<IEquipmentDisjointRuleService>(provider => provider.GetRequiredService<EquipmentDisjointRuleService>());

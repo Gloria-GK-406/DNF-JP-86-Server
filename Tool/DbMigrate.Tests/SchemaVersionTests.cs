@@ -6,6 +6,45 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_fifty_four_resumes_only_a_pending_lock_matched_to_its_equipment_instance()
+    {
+        var path = Unversioned.NewPath("equipment-unlock-v54");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP INDEX idx_items_equipment_unlock_at;
+                ALTER TABLE items DROP COLUMN equipment_unlock_at_utc_ticks;
+                PRAGMA user_version=54;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'member');
+                INSERT INTO items(item_uid,item_core)
+                VALUES(101,CAST(X'01'||zeroblob(80)||X'09' AS BLOB)), (102,CAST(X'01'||zeroblob(80)||X'05' AS BLOB)),
+                      (103,CAST(X'01'||zeroblob(80)||X'07' AS BLOB));
+                INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
+                VALUES('character',71,0,9,'world',101,101,1), ('character',71,0,10,'world',102,102,1),
+                      ('character',71,0,11,'world',103,103,1);
+                INSERT INTO character_item_locks
+                VALUES(71,9,0,9,2,3600), (71,6,0,10,2,3600), (71,7,0,11,1,3600);
+                """);
+            var earliest = DateTimeOffset.UtcNow.AddHours(1).UtcTicks;
+            var migrated = Migrator.Migrate(path, backup: false);
+            var latest = DateTimeOffset.UtcNow.AddHours(1).UtcTicks;
+
+            Assert.Equal((54L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            var deadline = Scalar(path, "SELECT equipment_unlock_at_utc_ticks FROM items WHERE item_uid=101");
+            Assert.InRange(deadline, earliest, latest);
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM items WHERE item_uid IN (102,103) AND equipment_unlock_at_utc_ticks IS NOT NULL"));
+            Assert.Equal(3, Scalar(path, "SELECT COUNT(*) FROM character_item_locks"));
+            Assert.Null(Migrator.Migrate(path).Backup);
+            Assert.Equal(deadline, Scalar(path, "SELECT equipment_unlock_at_utc_ticks FROM items WHERE item_uid=101"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_fifty_adds_empty_npc_favor_storage_and_keeps_characters()
     {
         var path = Unversioned.NewPath("npc-favor-v50");

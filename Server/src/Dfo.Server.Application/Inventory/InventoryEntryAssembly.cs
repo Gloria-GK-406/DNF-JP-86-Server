@@ -14,8 +14,8 @@ namespace Dfo.Server.Application.Inventory;
 /// <remarks>
 /// Nine tables between the two loads, and what makes them one inventory is not in any of them:
 /// which containers may appear where, that an avatar item without its facts is not an avatar while
-/// one in the account cargo never had any, that the locks table is read whole by both loads and then
-/// divided between them, and that effects arrive in their stored order.
+/// one in the account cargo never had any, that character equipment locks follow the instance,
+/// and that effects arrive in their stored order.
 /// Every one of those is a decision about inventories, so all of them are here; each table only
 /// knows how to read its own rows.
 ///
@@ -63,7 +63,16 @@ internal sealed class InventoryEntryAssembly(
             .CharacterVirtualResourcesAsync(characterId, items, cancellationToken)
             .ConfigureAwait(false);
         var values = await ReadItemValuesAsync(characterId, cancellationToken).ConfigureAwait(false);
-        var locks = await ReadLocksAsync(characterId, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        var locks = items.Where(EquipmentLockDomainService.IsProjectedLock)
+            .Select(item =>
+            {
+                item.ContainerId.TryGetCharacterOwner(out _, out var list);
+                return new InventoryEquipmentLockStorageRecord(characterId, item.Snapshot.EquipmentLockId,
+                    list, item.SlotIndex, item.Snapshot.EquipmentUnlockAt is null ? 1 : 2,
+                    item.Snapshot.EquipmentUnlockAt is { } deadline
+                        ? EquipmentLockDomainService.RemainingSeconds(deadline, now) : 0);
+            }).ToArray();
         var rented = await ReadRentalsAsync(characterId, cancellationToken).ConfigureAwait(false);
         var limits = await ReadGoldLimitsAsync(characterId, cancellationToken).ConfigureAwait(false);
 
@@ -75,7 +84,7 @@ internal sealed class InventoryEntryAssembly(
             containerParameters,
             virtualResources,
             values,
-            [.. locks.Where(item => item.ContainerType != InventoryContainerType.AccountCargo)],
+            locks,
             rented,
             limits);
     }
@@ -93,7 +102,7 @@ internal sealed class InventoryEntryAssembly(
             .ConfigureAwait(false);
         var virtualResources = await AccountVirtualResourcesAsync(accountId, cancellationToken)
             .ConfigureAwait(false);
-        var locks = await ReadLocksAsync(characterId, cancellationToken).ConfigureAwait(false);
+        var locks = await ReadLegacyCargoLocksAsync(characterId, cancellationToken).ConfigureAwait(false);
 
         RequireUniqueSlots(items, "account cargo");
         return new AccountInventoryEntryStorageRecord(
@@ -102,7 +111,7 @@ internal sealed class InventoryEntryAssembly(
             items,
             cargoState,
             virtualResources,
-            [.. locks.Where(item => item.ContainerType == InventoryContainerType.AccountCargo)]);
+            locks);
     }
 
     private async ValueTask RequireOwnershipAsync(
@@ -320,7 +329,7 @@ internal sealed class InventoryEntryAssembly(
         return values;
     }
 
-    private async ValueTask<IReadOnlyList<InventoryEquipmentLockStorageRecord>> ReadLocksAsync(
+    private async ValueTask<IReadOnlyList<InventoryEquipmentLockStorageRecord>> ReadLegacyCargoLocksAsync(
         CharacterId characterId, CancellationToken cancellationToken)
     {
         var locks = new List<InventoryEquipmentLockStorageRecord>();
@@ -330,7 +339,8 @@ internal sealed class InventoryEntryAssembly(
                      .ConfigureAwait(false))
         {
             var storedCharacterId = new CharacterId(row.CharacterId);
-            var containerType = ParseLockContainerType(row.InventoryListType);
+            const InventoryContainerType containerType = InventoryContainerType.AccountCargo;
+            if (row.InventoryListType != (int)containerType) continue;
             if (storedCharacterId != characterId
                 || row.EquipmentLockId is < 1 or > byte.MaxValue
                 || row.SlotIndex < 0
@@ -424,26 +434,6 @@ internal sealed class InventoryEntryAssembly(
             _ => throw new InvalidDataException(
                 $"Inventory container type {value} is not an entry container."),
         };
-
-    private static InventoryContainerType ParseLockContainerType(int value) => value switch
-    {
-        0 => InventoryContainerType.Main,
-        1 => InventoryContainerType.Avatar,
-        2 => InventoryContainerType.PersonalCargo,
-        3 => InventoryContainerType.Equipment,
-        7 => InventoryContainerType.Pet,
-        38 => InventoryContainerType.GuildMedal,
-        12 => InventoryContainerType.AccountCargo,
-        19 => InventoryContainerType.TitleBookGeneral,
-        20 => InventoryContainerType.TitleBookSpecific,
-        21 => InventoryContainerType.TitleBookPvp,
-        22 => InventoryContainerType.TitleBookDespair,
-        23 => InventoryContainerType.TitleBookEvent,
-        29 => InventoryContainerType.QuickSlot,
-        33 => InventoryContainerType.KnightShieldEquipped,
-        34 => InventoryContainerType.KnightShieldCatalog,
-        _ => throw new InvalidDataException($"Equipment lock container type {value} is invalid."),
-    };
 
     private static ushort RequireUInt16(int value, string name) =>
         value is < ushort.MinValue or > ushort.MaxValue

@@ -103,3 +103,6 @@ CMD	AvatarTreatmentResponse	0x01CC	Game/AvatarTreatment/AvatarTreatmentSlice.cs	
 CMD	AvatarTreatmentResponse	0x01F3	Game/AvatarTreatment/AvatarTreatmentSlice.cs	dye result selects GameUseDye
 CMD	EmblemOperationReply	0x0100	Game/EmblemOperations/GameEmblemOperationCommand.cs	compound reply uses GameCompoundEmblem
 CMD	EmblemOperationReply	0x03B8	Game/EmblemOperations/GameEmblemOperationCommand.cs	collection reply and window reset use GameCollectEmblem
+CMD	EquipmentLockReply	0x010B	Game/EquipmentLocks/EquipmentLockSlice.cs	shared encoder selects type from the equipment lock action
+CMD	EquipmentLockReply	0x010C	Game/EquipmentLocks/EquipmentLockSlice.cs	shared encoder selects type from the equipment lock action
+CMD	EquipmentLockReply	0x010D	Game/EquipmentLocks/EquipmentLockSlice.cs	shared encoder selects type from the equipment lock action

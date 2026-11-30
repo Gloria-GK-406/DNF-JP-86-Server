@@ -35,6 +35,11 @@ internal static class GameProtocol
     /// </remarks>
     public const int SecretShopNpcId = 1000;
 
+    public const ushort EquipmentLockType = 0x010B;
+    public const ushort EquipmentUnlockType = 0x010C;
+    public const ushort EquipmentUnlockCancelType = 0x010D;
+    public const ushort EquipmentUnlockedType = 0x00FC;
+
     public const ushort SortLockType = 0x02CA;
     public const ushort SortUnlockType = 0x02CB;
 

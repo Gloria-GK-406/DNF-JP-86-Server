@@ -90,6 +90,14 @@ ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件�
 | `0x01` | `0x03B8` | [回收请求](game/client-to-server/0x03B8.md) | ClientStatic，历史请求转录，CurrentImplementation |
 | `0x01` CMD | `0x03B8` | [回收响应](game/client-to-server/0x03B8.md#a21-reply) | ClientStatic，CurrentImplementation |
 
+## 2026-11-28 装备锁与延迟解锁（#412，待 A21 实机验证）
+
+**ClientStatic** 补全 [010B](game/client-to-server/0x010B.md)、[010C](game/client-to-server/0x010C.md)、[010D](game/client-to-server/0x010D.md) 的共享三字节构包路径和同号 CMD 消费者，核实 [00FB](game/server-to-client/NOTI-0x00FB.md) 状态条件与 [00FC](game/server-to-client/NOTI-0x00FC.md) 单槽完成通知。
+
+**CurrentImplementation**　角色装备锁绑定实例，申请与撤销更新持久截止，过期由玩法执行器结算。锁列表按当前槽位生成，交易、出售、分解和邮寄读取原有实例标记。72 小时采用第三方 v3.3 参照的服务端策略。见 [证据及方案](../Document/tasks/a21-issue-412/Evidence.md) 和 [验收记录](../Document/tasks/a21-issue-412/Verification.md)。
+
+**WireCaptured / ClientVerified（部分）**　2026-11-30 确认上锁、申请解锁成功及重进角色的非空 `00FB`。修复版取消交易后按 `0010 → 000D → 00FB` 恢复锁状态。真实 TCP 回归通过，用户在 A21 确认两个锁图标正常。见 [隔离环境实测](../Document/tasks/a21-issue-412/Verification.md#2026-11-30-隔离环境实测)。
+
 ## 2026-11-28 选角每日副本提示（普通角色，本轮A21验收通过）
 
 ClientStatic：完成 [CMD02C1](game/client-to-server/0x02C1.md) 的27字节成功响应、角色列表索引、四类提示的显示条件及PVF边界。
@@ -1580,6 +1588,9 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x00FF` | `AltarDeathBatchDecoder` | 仅证明 decoder 已注册 | [0x00FF](game/client-to-server/0x00FF.md) |
 | `0x01` | `0x0102` | `AltarPrepareDecoder` | 仅证明 decoder 已注册 | [0x0102](game/client-to-server/0x0102.md) |
 | `0x01` | `0x0104` | `SwitchSkillBuildDecoder` | 仅证明 decoder 已注册 | [0x0104](game/client-to-server/0x0104.md) |
+| `0x01` | `0x010B` | `LockEquipmentDecoder` | 仅证明 decoder 已注册 | [0x010B](game/client-to-server/0x010B.md) |
+| `0x01` | `0x010C` | `RequestEquipmentUnlockDecoder` | 仅证明 decoder 已注册 | [0x010C](game/client-to-server/0x010C.md) |
+| `0x01` | `0x010D` | `CancelEquipmentUnlockDecoder` | 仅证明 decoder 已注册 | [0x010D](game/client-to-server/0x010D.md) |
 | `0x01` | `0x0110` | `EnchantByBeadDecoder` | 仅证明 decoder 已注册 | [0x0110](game/client-to-server/0x0110.md) |
 | `0x01` | `0x0117` | `LagStatisticsDecoder` | 仅证明 decoder 已注册 | [0x0117](game/client-to-server/0x0117.md) |
 | `0x01` | `0x011B` | `PiDecoder` | 仅证明 decoder 已注册 | [0x011B](game/client-to-server/0x011B.md) |
@@ -1773,6 +1784,9 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x00FE` | `CharacterMoodResponse` | 仅证明 encoder 可产生该 identity | [0x00FE](game/client-to-server/0x00FE.md) |
 | `0x01` CMD | `0x0104` | `SwitchSkillBuildResponse` | 仅证明 encoder 可产生该 identity | [0x0104](game/client-to-server/0x0104.md) |
 | `0x01` CMD | `0x01FF` | `ResetDarkKnightExtensionResponse` | 仅证明 encoder 可产生该 identity | [0x01FF](game/client-to-server/0x01FF.md) |
+| `0x01` CMD | `0x010B` | `EquipmentLockReply` | 仅证明 encoder 可产生该 identity | [0x010B](game/client-to-server/0x010B.md) |
+| `0x01` CMD | `0x010C` | `EquipmentLockReply` | 仅证明 encoder 可产生该 identity | [0x010C](game/client-to-server/0x010C.md) |
+| `0x01` CMD | `0x010D` | `EquipmentLockReply` | 仅证明 encoder 可产生该 identity | [0x010D](game/client-to-server/0x010D.md) |
 | `0x01` CMD | `0x0110` | `EnchantByBeadResponse` | 仅证明 encoder 可产生该 identity | [0x0110](game/client-to-server/0x0110.md) |
 | `0x01` CMD | `0x0122` | `AddFriendResponse` | 仅证明 encoder 可产生该 identity | [0x0122](game/client-to-server/0x0122.md) |
 | `0x01` CMD | `0x0123` | `DeleteFriendResponse` | 仅证明 encoder 可产生该 identity | [0x0123](game/client-to-server/0x0123.md) |
@@ -1942,6 +1956,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x00D7` | `AltarIntervalMessage` | 仅证明 encoder 可产生该 identity | [0x00D7](game/server-to-client/NOTI-0x00D7.md) |
 | `0x00` NOTI | `0x00DB` | `SharedEffectNotification` | 仅证明 encoder 可产生该 identity | [0x00DB](game/server-to-client/NOTI-0x00DB.md) |
 | `0x00` NOTI | `0x00FB` | `EquipmentLockStateMessage`、`InventoryLocksMessage`、`TrailingEquipmentLockSnapshotMessage` | 仅证明 encoder 可产生该 identity | [0x00FB](game/server-to-client/NOTI-0x00FB.md) |
+| `0x00` NOTI | `0x00FC` | `EquipmentUnlockedNotice` | 仅证明 encoder 可产生该 identity | [0x00FC](game/server-to-client/NOTI-0x00FC.md) |
 | `0x00` NOTI | `0x00FE` | `ElevatorStateMessage` | 仅证明 encoder 可产生该 identity | [0x00FE](game/server-to-client/NOTI-0x00FE.md) |
 | `0x00` NOTI | `0x0105` | `EplpRechallengeNotification` | 仅证明 encoder 可产生该 identity | [0x0105](game/server-to-client/NOTI-0x0105.md) |
 | `0x00` NOTI | `0x0111` | `FriendListMessage`、`FriendRemovedMessage`、`FriendListStateMessage` | 仅证明 encoder 可产生该 identity | [0x0111](game/server-to-client/NOTI-0x0111.md) |

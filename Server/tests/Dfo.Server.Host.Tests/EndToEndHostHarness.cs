@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Dfo.Server.Testing;
+using Microsoft.Data.Sqlite;
 
 namespace Dfo.Server.Host.Tests;
 
@@ -49,10 +50,12 @@ internal sealed class EndToEndHostHarness : IAsyncDisposable
         this.timeout = timeout;
     }
 
-    public static async Task<EndToEndHostHarness> StartAsync()
+    public static async Task<EndToEndHostHarness> StartAsync(string? databaseSnapshot = null)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"dfo-auth-e2e-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
+        if (databaseSnapshot is not null)
+            File.Copy(databaseSnapshot, Path.Combine(directory, "whole-route.db"));
         var ports = GetAvailablePorts(5);
         var httpPort = ports[0];
         var channelListenerPort = ports[1];
@@ -268,6 +271,119 @@ internal sealed class EndToEndHostHarness : IAsyncDisposable
         Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 255, 255, 255, 255 }, reset.Body);
     }
 
+    public async Task PrepareEquipmentLockSnapshotAsync(string snapshotPath)
+    {
+        const string loginId = "equipment-lock-player";
+        const string password = "equipment lock fixture password";
+        using var registration = await http.PostAsJsonAsync(GateProbe.Register, new { loginId, password }, timeout.Token);
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var (mId, ticket) = await LoginEquipmentLockPlayerAsync();
+        var endpoint = new AdvertisedEndpoint(GameHost, AdvertisedGamePort);
+        using (var game = await LoginGameAsync(endpoint, mId, ticket))
+        {
+            var stream = game.GetStream();
+            await stream.WriteAsync(EncodeGameClientFrame(1, 5, [0, .. EncodeDStrings("LockTester"), 0], sequence: 1), timeout.Token);
+            Assert.Equal(new byte[] { 1 }, (await ReadUntilAsync(stream, 1, 5)).Body);
+            await SeedLockEquipmentAsync();
+            await stream.WriteAsync(EncodeGameClientFrame(1, 4, [0, 0], sequence: 2), timeout.Token);
+            Assert.Equal(new byte[] { 0, 0 }, (await ReadUntilAsync(stream, 0, 0x00FB)).Body);
+            await stream.WriteAsync(EncodeGameClientFrame(1, 0x010B, [0, 20, 0], sequence: 3), timeout.Token);
+            Assert.Equal(new byte[] { 1, 0, 20, 0 }, (await ReadUntilAsync(stream, 1, 0x010B)).Body);
+            await stream.WriteAsync(EncodeGameClientFrame(1, 0x010C, [0, 20, 0], sequence: 4), timeout.Token);
+            Assert.Equal(Convert.FromHexString("0100140080F40300"), (await ReadUntilAsync(stream, 1, 0x010C)).Body);
+            await AcknowledgeExitAsync(game);
+        }
+
+        await using var source = await OpenFixtureDatabaseAsync();
+        await using var snapshot = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = snapshotPath,
+            Pooling = false,
+        }.ToString());
+        await snapshot.OpenAsync(timeout.Token);
+        source.BackupDatabase(snapshot);
+    }
+
+    public async Task VerifyEquipmentLockAfterRestartAsync()
+    {
+        var (mId, ticket) = await LoginEquipmentLockPlayerAsync();
+        var endpoint = new AdvertisedEndpoint(GameHost, AdvertisedGamePort);
+        using var reconnected = await LoginGameAsync(endpoint, mId, ticket);
+        var next = reconnected.GetStream();
+        await next.WriteAsync(EncodeGameClientFrame(1, 4, [0, 0], sequence: 1), timeout.Token);
+        var snapshot = (await ReadUntilAsync(next, 0, 0x00FB)).Body;
+        Assert.Equal(Convert.FromHexString("010000140002"), snapshot[..6]);
+        Assert.InRange(BinaryPrimitives.ReadInt32LittleEndian(snapshot.AsSpan(6)), 259100, 259200);
+        await next.WriteAsync(EncodeGameClientFrame(1, 0x010D, [0, 20, 0], sequence: 2), timeout.Token);
+        Assert.Equal(new byte[] { 1, 0, 20, 0 }, (await ReadUntilAsync(next, 1, 0x010D)).Body);
+
+        await next.WriteAsync(EncodeGameClientFrame(1, 0x010C, [0, 20, 0], sequence: 3), timeout.Token);
+        Assert.Equal((byte)1, (await ReadUntilAsync(next, 1, 0x010C)).Body[0]);
+        await using var database = await OpenFixtureDatabaseAsync();
+        await using var advanceDeadline = database.CreateCommand();
+        advanceDeadline.CommandText = "UPDATE items SET equipment_unlock_at_utc_ticks=1 WHERE item_uid=9001";
+        Assert.Equal(1, await advanceDeadline.ExecuteNonQueryAsync(timeout.Token));
+        Assert.Equal(new byte[] { 0, 20, 0 }, (await ReadUntilAsync(next, 0, 0x00FC)).Body);
+        await next.WriteAsync(EncodeGameClientFrame(1, 0x010C, [0, 20, 0], sequence: 4), timeout.Token);
+        Assert.Equal(new byte[] { 0, 0x13, 0, 0, 0, 0 }, (await ReadUntilAsync(next, 1, 0x010C)).Body);
+    }
+
+    private async Task<(string MId, string Ticket)> LoginEquipmentLockPlayerAsync()
+    {
+        const string loginId = "equipment-lock-player";
+        const string password = "equipment lock fixture password";
+        using var login = await http.PostAsJsonAsync(GateProbe.Login, new { loginId, password }, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        using var document = JsonDocument.Parse(await login.Content.ReadAsStreamAsync(timeout.Token));
+        return (document.RootElement.GetProperty("mId").GetString()!,
+            document.RootElement.GetProperty("ticket").GetString()!);
+    }
+
+    private async Task<SqliteConnection> OpenFixtureDatabaseAsync()
+    {
+        var database = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(directory, "whole-route.db"),
+            Pooling = false,
+        }.ToString());
+        await database.OpenAsync(timeout.Token);
+        return database;
+    }
+
+    private async Task SeedLockEquipmentAsync()
+    {
+        await using var database = await OpenFixtureDatabaseAsync();
+        await using var seed = database.CreateCommand();
+        seed.CommandText = """
+            INSERT INTO items(item_uid,item_core) VALUES(9001,@core);
+            INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
+            SELECT 'character',character_id,0,20,'world',9001,9001,1 FROM characters WHERE name='LockTester';
+            """;
+        var core = new byte[82];
+        core[0] = 1; // Equipment kind, followed by the template and attribute seed.
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(1), 26596);
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), 1234);
+        seed.Parameters.AddWithValue("@core", core);
+        Assert.Equal(2, await seed.ExecuteNonQueryAsync(timeout.Token));
+    }
+
+    private async Task<GameFrame> ReadUntilAsync(NetworkStream stream, byte command, ushort type)
+    {
+        for (var index = 0; index < 200; index++)
+        {
+            GameFrame frame;
+            try { frame = await ReadGameFrameAsync(stream, timeout.Token); }
+            catch (EndOfStreamException failure)
+            {
+                throw new InvalidDataException($"Host disconnected waiting for {command:X2}/{type:X4}.\n" + Snapshot(output), failure);
+            }
+            if (frame.Command == command && frame.Type == type) return frame;
+            if (frame.Command == 1 && frame.Type == 4)
+                Assert.Equal((byte)1, frame.Body[0]);
+        }
+        throw new InvalidDataException($"The fixture did not receive the expected frame {command:X2}/{type:X4}.");
+    }
+
     private async Task AcknowledgeExitAsync(TcpClient client)
     {
         await client.GetStream().WriteAsync(EncodeGameClientFrame(0x01, 0x0003, [0]), timeout.Token);
@@ -472,13 +588,14 @@ internal sealed class EndToEndHostHarness : IAsyncDisposable
     private static byte[] EncodeGameClientFrame(
         byte command,
         ushort type,
-        ReadOnlySpan<byte> body)
+        ReadOnlySpan<byte> body, ushort sequence = 0)
     {
         const int headerLength = 14;
         var frame = new byte[headerLength + body.Length];
         frame[0] = command;
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(1, 2), type);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(3, 4), (uint)frame.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(12, 2), sequence);
         body.CopyTo(frame.AsSpan(headerLength));
         return frame;
     }

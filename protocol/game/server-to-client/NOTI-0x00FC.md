@@ -48,7 +48,10 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- rks:machine:end -->
 
-<!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
+## A21 取证与当前实现
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+**ClientStatic / Confirmed**　`00D61500–00D61547` 只读 `list:u8 slot:u16`（`00D61517/20`），调 `01248BA0` 查物品，命中后 `00D6153F` 调 `00AE9160(0)` 清锁。完整 body 3 字节。记录以所用 A21 镜像为准，早期消费者表的不同地址和读宽度不适用。
+
+**CurrentImplementation**　`EquipmentUnlockedNotice` 只在已提交的到期操作后发给当前且目标槽可见的会话。离线结算和选角恢复通过 [00FB](NOTI-0x00FB.md) 呈现当前状态。已撤销的旧截止和换件后的陈旧槽不会产生本通知。
+
+**Unknown**　到期实帧和倒计时结束后的界面状态待 A21 验收。见 [#412 证据](../../../Document/tasks/a21-issue-412/Evidence.md)。

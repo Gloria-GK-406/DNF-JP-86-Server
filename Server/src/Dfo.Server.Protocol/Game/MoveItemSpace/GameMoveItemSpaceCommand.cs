@@ -139,7 +139,8 @@ public sealed partial class GameMoveItemSpaceCommandHandler(
         var preparedAt = time.GetUtcNow();
         // A full container snapshot also removes phantom entries after a refused stale move.
         // The CMD must arrive first: it applies the client's local movement before reconciliation.
-        foreach (var type in new[] { response.SourceSlot.Space, response.DestinationSlot.Space }.Distinct())
+        var lists = new[] { response.SourceSlot.Space, response.DestinationSlot.Space };
+        foreach (var type in lists.Distinct())
         {
             var container = type == InventoryContainerType.AccountCargo
                 ? account.Cargo.Container
@@ -147,6 +148,10 @@ public sealed partial class GameMoveItemSpaceCommandHandler(
             if (container is not null)
                 frames.Add(new InventoryFullSnapshotMessage(container, character, account, preparedAt));
         }
+        var characterLocks = character.EquipmentLocks.Where(value => lists.Contains(value.ContainerType)).ToArray();
+        var cargoLocks = lists.Contains(InventoryContainerType.AccountCargo) ? account.Cargo.EquipmentLocks : [];
+        if (characterLocks.Length != 0 || cargoLocks.Count != 0)
+            frames.Add(new InventoryLocksMessage(characterLocks, cargoLocks));
     }
 
     /// <summary>

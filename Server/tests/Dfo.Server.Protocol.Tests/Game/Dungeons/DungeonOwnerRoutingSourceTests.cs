@@ -131,6 +131,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
         new(Rule.Stale, "Game/PvpDailyMission/PvpDailyHealthReport.cs",
             "HandleAsync(CommandExecutionContext, GamePvpDailySkillCommand, CancellationToken)", 1,
             "A replayed skill report cannot increment the PvP mission counter"),
+        new(Rule.Stale, "Game/EquipmentLocks/EquipmentLockSlice.cs", "HandleAsync", 1,
+            "An old slot request cannot change a newer instance or cancel a newer unlock."),
         new(Rule.Stale, "Game/GuardianGem/GuardianGemSlice.cs", "HandleAsync", 1,
             "A repeated socket request must not consume another gem."),
         new(Rule.Stale, "Game/GuildVolunteers/GameGuildVolunteerCommandHandler.cs", "HandleAsync", 1,
