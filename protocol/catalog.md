@@ -74,12 +74,13 @@ CurrentImplementation 按角色原子扣费和升档，普通拍卖的 [上架�
 使用该档。选角以 0x039B 同步持久档，[0x0331](game/server-to-client/NOTI-0x0331.md) 保留零列表。
 ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件入金边界及重登和切角色。原生双向帧正文与原服失败字段仍待独立取证。[实机验收](../Document/tasks/a21-issue-418/a21-user-test.md)
 
-## 2026-11-28 普通徽章合成与装备徽章回收（#415，待 A21 实机）
+## 2026-11-30 普通徽章合成与装备徽章回收（#415，A21 已验本轮路径）
 
 [普通徽章合成](game/client-to-server/0x0100.md)与[装备徽章回收箱](game/client-to-server/0x03B8.md)
 已接入 CurrentImplementation。A21 静态定位合成确认、同档选材和[结果组](game/client-to-server/0x0100.md#a21-reply)，
 以及回收箱的 26 字节请求和[两字段结果](game/client-to-server/0x03B8.md#a21-reply)。
-隔离 SQLite 核对扣材、发放、装备孔位、满包、重放和重选角色。回收箱原始双向线证与实机验收仍待补。
+用户确认同档合成、混档拒绝、华丽箱结果及满包拒绝符合预期。隔离 SQLite 核对两档回收、扣材、产物、保留空孔及金币。
+上述实机路径记为 ClientVerified。逐字段双向抓包及真实重登仍待补。
 [任务契约](../Document/tasks/a21-issue-415/TaskContract.md) · [验收记录](../Document/tasks/a21-issue-415/verification.md)
 
 | Command | Type | 当前入口 | 证据 |
