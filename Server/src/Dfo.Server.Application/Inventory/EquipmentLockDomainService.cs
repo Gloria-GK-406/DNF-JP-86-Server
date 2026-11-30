@@ -13,9 +13,9 @@ internal sealed class EquipmentLockDomainService(
     IEquipmentUnlockDeadlineTable deadlines,
     IItemDomainStore itemStore,
     IDomainTransactionAccessor transactions,
+    EquipmentLockRuleService rules,
     TimeProvider clock) : IEquipmentLockDomainService
 {
-    private static readonly TimeSpan Delay = TimeSpan.FromDays(3);
     private static readonly EquipmentLockResult Invalid = new(EquipmentLockRefusal.InvalidState);
 
     public async ValueTask<EquipmentLockResult> ChangeAsync(CharacterId character, BusinessSlot slot,
@@ -48,10 +48,11 @@ internal sealed class EquipmentLockDomainService(
             case EquipmentLockAction.RequestUnlock when snapshot.EquipmentLockId != 0:
                 if (snapshot.EquipmentUnlockAt is { } existing)
                     return new(EquipmentLockRefusal.None, RemainingSeconds(existing, now));
-                var unlockAt = now + Delay;
+                var delay = rules.UnlockDelay;
+                var unlockAt = now + delay;
                 await container.UpdateAsync(item, value => value with { EquipmentUnlockAt = unlockAt }, ct)
                     .ConfigureAwait(false);
-                return new(EquipmentLockRefusal.None, (int)Delay.TotalSeconds);
+                return new(EquipmentLockRefusal.None, (int)delay.TotalSeconds);
 
             case EquipmentLockAction.CancelUnlock when snapshot.EquipmentUnlockAt > now:
                 await container.UpdateAsync(item, value => value with { EquipmentUnlockAt = null }, ct)
