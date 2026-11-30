@@ -60,6 +60,7 @@ public enum ClientMessageType
     GamePremiumServiceUsageReport = 0x0001_036F,
     GameMagicBoxBatchOpening = 0x0001_0450,
     GameMagicBoxSingleOpening = 0x0001_00D0,
+    GameCancelTownDisguise = 0x0001_00D4,
     GameVendingMachine = 0x0001_00D7,
     GameLotteryOpening = 0x0001_001B,
     GameCompoundItem = 0x0001_0019,

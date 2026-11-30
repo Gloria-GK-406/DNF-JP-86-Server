@@ -103,3 +103,40 @@ internal sealed class AddPetStomachEffectHandler(ICreatureInstanceDomainService 
         return new PetStomachChange(await pet.AddStomachAsync(effect.Amount, ct).ConfigureAwait(false));
     }
 }
+
+internal sealed class StartTownDisguiseEffectHandler(ITownDisguiseDomainService disguises,
+    IDomainTransactionAccessor transactions) : EffectHandler<StartTownDisguiseEffect>
+{
+    public override ValueTask ValidateAsync(EffectExecutionContext context, StartTownDisguiseEffect effect, CancellationToken ct)
+    {
+        if (context.Session is null || !disguises.CanStart(context.Session) || effect.NpcId < 0 || effect.Duration <= TimeSpan.Zero)
+            throw new InvalidOperationException("Town disguise requires a current town session, NPC and duration.");
+        _ = context.At.Add(effect.Duration);
+        return ValueTask.CompletedTask;
+    }
+
+    public override ValueTask<EffectChange> ApplyAsync(EffectExecutionContext context, StartTownDisguiseEffect effect, CancellationToken ct)
+    {
+        context.Footprint.DemandEffects(context.Owner);
+        transactions.Current!.Enlist(new object(), () => new Commit(disguises, context.Session!, effect.NpcId, context.At.Add(effect.Duration)));
+        return ValueTask.FromResult<EffectChange>(new TownDisguiseChange());
+    }
+
+    private sealed class Commit(ITownDisguiseDomainService disguises, Dfo.Server.Data.World.SelectedSessionIdentity session,
+        int npcId, DateTimeOffset expiresAt) : ITransactionParticipant
+    {
+        public bool CommitCanFail => false;
+        public ValueTask PrepareAsync(CancellationToken ct)
+        {
+            if (!disguises.CanStart(session))
+                throw new InvalidOperationException("The town session changed before disguise settlement.");
+            return ValueTask.CompletedTask;
+        }
+        public ValueTask RollbackAsync(CancellationToken ct) => ValueTask.CompletedTask;
+        public ValueTask CommitAsync(CancellationToken ct)
+        {
+            disguises.StartTownDisguise(session, npcId, expiresAt);
+            return ValueTask.CompletedTask;
+        }
+    }
+}

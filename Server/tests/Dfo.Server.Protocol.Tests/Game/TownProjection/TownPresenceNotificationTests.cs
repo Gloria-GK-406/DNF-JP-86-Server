@@ -77,6 +77,28 @@ public sealed class TownPresenceNotificationTests
         AssertMoodAfterRoster(TownPresenceMessages.ForExistingCharacter(state, new CharacterId(61)), 60, 4);
     }
 
+    [Fact]
+    public void A_late_observer_gets_the_current_disguise_after_the_area_roster()
+    {
+        var source = SelectCharacterPayloadTestData.CreateComplete();
+        var newcomer = Participant(source, new CharacterId(60), x: 100);
+        var normal = Participant(source, new CharacterId(61), x: 300);
+        var disguised = normal with { Public = normal.Public with { TownDisguiseNpcId = 6 } };
+        var messages = TownPresenceMessages.ForNewcomer(new(1, 0, newcomer, [disguised]));
+
+        var refresh = Assert.IsType<CurrentUserStateMessage>(Assert.Single(messages.SkipWhile(x => x is not AreaUsersNotification).Skip(1)));
+        var activeBody = refresh.EncodeBody();
+        Assert.Equal((byte)0, activeBody[0]);
+        Assert.Equal((ushort)61, BinaryPrimitives.ReadUInt16LittleEndian(activeBody.AsSpan(41)));
+        Assert.Equal((byte)1, activeBody[^36]);
+        Assert.Equal(6, BinaryPrimitives.ReadInt32LittleEndian(activeBody.AsSpan(activeBody.Length - 35, 4)));
+
+        var clearBody = (refresh with { Public = normal.Public }).EncodeBody();
+        Assert.Equal(new byte[5], clearBody.AsSpan(clearBody.Length - 36, 5).ToArray());
+        Assert.Equal(activeBody.AsSpan(0, activeBody.Length - 36).ToArray(), clearBody.AsSpan(0, clearBody.Length - 36).ToArray());
+        Assert.Equal(activeBody.AsSpan(activeBody.Length - 31).ToArray(), clearBody.AsSpan(clearBody.Length - 31).ToArray());
+    }
+
     private static void AssertMoodAfterRoster(
         IEnumerable<IServerNetworkMessage> messages,
         ushort expectedWireUserId,

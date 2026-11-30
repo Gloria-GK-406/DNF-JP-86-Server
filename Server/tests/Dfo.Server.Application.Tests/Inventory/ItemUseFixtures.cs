@@ -47,7 +47,8 @@ internal static class ItemUseRules
             CooltimeGroup: cooltimeGroup,
             MinimumLevel: 1,
             Jobs: ItemJobRestriction.Any,
-            Places: ItemPlaceRestriction.Anywhere);
+            Places: ItemPlaceRestriction.Anywhere)
+        { StackableType = "[waste]", RootTags = ["[hp recovery]"] };
 
     public static ItemUseRule PersistentPotion(int cooldownMilliseconds = 10_000, int cooltimeGroup = 0) =>
         Potion(cooldownMilliseconds, cooltimeGroup) with { CooldownMaintenance = new(true, true, true) };
@@ -57,7 +58,7 @@ internal static class ItemUseRules
 
     /// <summary>One of the eighty-four whose <c>[stackable type]</c> begins with unlimited.</summary>
     public static ItemUseRule Unlimited(int cooldownMilliseconds = 0, int cooltimeGroup = 0) =>
-        Potion(cooldownMilliseconds, cooltimeGroup) with { IsConsumedOnUse = false };
+        Potion(cooldownMilliseconds, cooltimeGroup) with { IsConsumedOnUse = false, StackableType = "[unlimited waste]" };
 
     public static ItemUseRule RequiringLevel(int minimumLevel) =>
         Potion(cooldownMilliseconds: 0) with { MinimumLevel = minimumLevel };

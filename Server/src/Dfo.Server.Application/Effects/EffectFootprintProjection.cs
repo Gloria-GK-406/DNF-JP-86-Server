@@ -71,6 +71,7 @@ internal class EffectFootprintProjection(ReplayProjectionNeeds minimum)
                 case (OpenExtraEquipmentSlotEffect, ExtraEquipmentSlotChange): Needs |= ReplayProjectionNeeds.CharacterAppearance; break;
                 // So does the aura skin slot flag, in the subtype 1 prefix.
                 case (OpenAuraSkinSlotEffect, AuraSkinSlotChange): Needs |= ReplayProjectionNeeds.CharacterAppearance; break;
+                case (StartTownDisguiseEffect, TownDisguiseChange): Needs |= ReplayProjectionNeeds.CharacterAppearance; break;
                 case (SetOpeningPremiumEffect, OpeningPremiumChange):
                 case (SetDoublePotUsageEffect, DoublePotUsageChange): Needs |= ReplayProjectionNeeds.Premium; break;
                 case (StartItemCooldownEffect { Policy.Scope: ItemCooldownScope.Persistent }, ItemCooldownChange):

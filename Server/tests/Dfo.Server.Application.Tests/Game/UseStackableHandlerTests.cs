@@ -5,6 +5,8 @@ using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Application.Tests.Inventory;
@@ -16,6 +18,8 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.UseStackable;
+using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.TownDisguise;
 using Microsoft.Extensions.Logging.Abstractions;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Sessions;
@@ -494,14 +498,164 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_unrelated_riding_template_keeps_the_ordinary_path()
+    public async Task An_unhandled_riding_action_is_refused_without_consumption()
     {
         var inventory = new FakeInventory(slot: 3, itemId: 8474, count: 5, itemKind: 2);
         var (handler, _) = Build(inventory, (8474, ItemUseRules.Potion() with { Action = "[riding]" }));
 
         await handler.HandleAsync(Context, Request(3, 8474), CancellationToken.None);
 
-        Assert.Equal(4, inventory.Count);
+        Assert.Equal(5, inventory.Count);
+    }
+
+    [Theory]
+    [InlineData(10004699, "[roulette buff]", "[int data]")]
+    [InlineData(7451, "[global effect]", "[int data]")]
+    [InlineData(2682369, "[equipment effect]", "[int data]")]
+    [InlineData(10002159, "[waste]", "[buff additional value]")]
+    [InlineData(8124, "[waste]", "[pc exp bonus rate]")]
+    [InlineData(10015552, "[waste]", "[auto rooting]")]
+    [InlineData(10099301, "[waste]", "[guild member point]")]
+    [InlineData(2600463, "[waste]", "[alchemist extraction]")]
+    [InlineData(7432, "[disguise]", "[int data]")]
+    public async Task Unhandled_effects_keep_items_and_do_not_start_cooldown(int id, string type, string extraTag)
+    {
+        var inventory = new FakeInventory(3, id, 2, 2);
+        var setup = BuildDetailed(inventory, (id, ItemUseRules.Potion() with
+        {
+            StackableType = type,
+            RootTags = ["[hp recovery]", extraTag],
+        }));
+
+        await setup.Handler.HandleAsync(Context, Request(3, id), default);
+
+        Assert.Equal(2, inventory.Count);
+        Assert.False(setup.Potion.IsCoolingDown(OneSession.Session.CharacterId, ItemCooldownKey.ForItem(id)));
+        Assert.NotNull(Assert.Single(setup.Sender.Sent.OfType<UseStackableResponse>()).ErrorCode);
+        Assert.Empty(setup.Appearance.Notifications);
+    }
+
+    [Theory]
+    [InlineData(6001, "[throw]", "[int data]")]
+    [InlineData(2600047, "[waste]", "[summon apc]")]
+    [InlineData(6521, "[waste instant item]", "[hp recovery]")]
+    public async Task Reviewed_client_effects_still_consume(int id, string type, string effectTag)
+    {
+        var inventory = new FakeInventory(3, id, 2, 2);
+        var setup = BuildDetailed(inventory, (id, ItemUseRules.Potion() with
+        {
+            StackableType = type,
+            RootTags = [effectTag],
+            SummonsApc = effectTag == "[summon apc]",
+        }));
+
+        await setup.Handler.HandleAsync(Context, Request(3, id), default);
+
+        Assert.Equal(1, inventory.Count);
+        Assert.Null(Assert.Single(setup.Sender.Sent.OfType<UseStackableResponse>()).ErrorCode);
+    }
+
+    private static ItemUseRule WindDojoDisguise() => ItemUseRules.Potion() with
+    {
+        StackableType = "[disguise]",
+        Disguise = new("npc", 6, 300),
+        RootTags = ["[stackable type]", "[int data]", "[string data]"],
+    };
+
+    [Fact]
+    public async Task Town_disguise_settlement_publishes_and_empty_cancel_restores_same_audience()
+    {
+        var inventory = new FakeInventory(3, 7434, 2, 2);
+        var setup = BuildDetailed(inventory, (7434, WindDojoDisguise()));
+        var session = OneSession.Session;
+        var peer = session with { CharacterId = new(61), ConnectionGeneration = 2 };
+        setup.Appearance.Observers = [session, peer];
+
+        await setup.Handler.HandleAsync(Context, Request(3, 7434), default);
+        Assert.Equal(1, inventory.Count);
+        Assert.Collection(setup.Sender.Sent, msg => Assert.Null(Assert.IsType<UseStackableResponse>(msg).ErrorCode),
+            msg => Assert.IsAssignableFrom<IGameNotiMessage>(msg));
+        Assert.Equal(6, setup.Potion.ActiveNpcOf(session, setup.Clock.GetUtcNow()));
+        Assert.Equal((6, setup.Appearance.Observers), Assert.Single(setup.Appearance.Notifications));
+        Assert.True(setup.Potion.IsCoolingDown(session.CharacterId, ItemCooldownKey.ForItem(7434)));
+
+        var request = Assert.IsType<TownDisguiseCancelRequest>(new TownDisguiseCancelDecoder().Decode(GameMessageMetadata.Empty, []));
+        Assert.Throws<InvalidDataException>(() => new TownDisguiseCancelDecoder().Decode(GameMessageMetadata.Empty, [0]));
+        await setup.Cancel.HandleAsync(Context, request with { Metadata = request.Metadata with { InboundOrdinal = 2 } }, default);
+        Assert.Equal(6, setup.Potion.ActiveNpcOf(session, setup.Clock.GetUtcNow()));
+        await setup.Cancel.HandleAsync(Context, request, default);
+        await setup.Cancel.HandleAsync(Context, request, default);
+        Assert.Equal(1, inventory.Count);
+        Assert.Equal(2, setup.Sender.Sent.Count);
+        Assert.Null(setup.Potion.ActiveNpcOf(session, setup.Clock.GetUtcNow()));
+        Assert.Equal((null, setup.Appearance.Observers), setup.Appearance.Notifications.Last());
+        Assert.Equal(2, setup.Appearance.Notifications.Count);
+    }
+
+    [Theory]
+    [InlineData("move")]
+    [InlineData("cross")]
+    [InlineData("depart")]
+    [InlineData("expire")]
+    [InlineData("relog")]
+    public async Task Town_disguise_tracks_the_active_town_session_and_deadline(string end)
+    {
+        await TestGameplay.RunAsync(() =>
+        {
+            var inventory = new FakeInventory(3, 7434, 2, 2);
+            var setup = BuildDetailed(inventory, (7434, WindDojoDisguise()));
+            var session = OneSession.Session;
+            var runtime = setup.Potion;
+            var start = setup.Clock.GetUtcNow();
+            runtime.StartTownDisguise(session, 6, start.AddSeconds(300));
+            Assert.Equal(6, runtime.ActiveNpcOf(session, start.AddSeconds(299)));
+            Assert.NotNull(runtime.StepTo(session, 0, 0, 1));
+            Assert.Equal(6, runtime.ActiveNpcOf(session, start));
+
+            switch (end)
+            {
+                case "move":
+                    Assert.True(runtime.StepTo(session, 3, 0, 1)!.DisguiseCleared);
+                    break;
+                case "cross":
+                    Assert.NotNull(runtime.CrossInto(session, new(1, 1, 2), 3, 0, true));
+                    break;
+                case "depart":
+                    Assert.NotNull(runtime.LeaveTown(session, TownAreaDepartureReason.DungeonSelection));
+                    Assert.False(runtime.CanStart(session));
+                    Assert.NotNull(runtime.ReturnToTown(session, new(1, 1, 1), new(1, 1, 0, 0, 0), true));
+                    break;
+                case "expire":
+                    Assert.Empty(runtime.ExpireTownDisguises(start.AddSeconds(299)));
+                    Assert.Equal(session, Assert.Single(runtime.ExpireTownDisguises(start.AddSeconds(300))));
+                    Assert.Empty(runtime.ExpireTownDisguises(start.AddSeconds(300)));
+                    break;
+                case "relog":
+                    var replacement = session with { ConnectionGeneration = session.ConnectionGeneration + 1 };
+                    runtime.Begin(replacement, new(1, 1, 1), new(1, 1, 0, 0, 0), true, 100);
+                    Assert.Null(runtime.ActiveNpcOf(replacement, start));
+                    Assert.False(runtime.ClearTownDisguise(session));
+                    break;
+            }
+            Assert.Null(runtime.ActiveNpcOf(session, start));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task Town_disguise_is_refused_after_departure_without_consuming_the_item()
+    {
+        var inventory = new FakeInventory(3, 7434, 2, 2);
+        var setup = BuildDetailed(inventory, (7434, WindDojoDisguise()));
+        var session = OneSession.Session;
+        TestGameplay.Run(() => setup.Potion.LeaveTown(session, TownAreaDepartureReason.DungeonSelection));
+
+        await setup.Handler.HandleAsync(Context, Request(3, 7434), default);
+
+        Assert.Equal(2, inventory.Count);
+        Assert.NotNull(Assert.Single(setup.Sender.Sent.OfType<UseStackableResponse>()).ErrorCode);
+        Assert.False(setup.Potion.IsCoolingDown(session.CharacterId, ItemCooldownKey.ForItem(7434)));
+        Assert.Empty(setup.Appearance.Notifications);
     }
 
     [Fact]
@@ -657,7 +811,8 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
 
     private (UseStackableHandler Handler, RecordingSender Sender,
         IItemUseEffectDomainService Effects, IBusinessInventorySlotDomainService Slots, OnlineCharacterRuntimeDomainService Potion,
-        OneSession Sessions, ISharedEffectDomainService Shared) BuildDetailed(
+        OneSession Sessions, ISharedEffectDomainService Shared, TownDisguiseCancelHandler Cancel,
+        RecordingAppearanceProjections Appearance, AdvanceableTimeProvider Clock) BuildDetailed(
         FakeInventory inventory, params (int ItemId, ItemUseRule Rule)[] rules)
     {
         var declared = rules.Length == 0
@@ -686,16 +841,17 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         var apply = new Dfo.Server.Application.Effects.ApplyEffectsDomainService([
             new Dfo.Server.Application.Effects.ConsumeFromContainerEffectHandler(slots, inventory.Lifecycle),
             new Dfo.Server.Application.Effects.StartItemCooldownEffectHandler(itemCooldowns),
-            new Dfo.Server.Application.Effects.StartSpiritPotionEffectHandler(potion, inventory.Scope)], inventory.Scope,
+            new Dfo.Server.Application.Effects.StartSpiritPotionEffectHandler(potion, inventory.Scope),
+            new Dfo.Server.Application.Effects.StartTownDisguiseEffectHandler(potion, inventory.Scope)], inventory.Scope,
                 new EffectCharacterStore(new(OneSession.Session.AccountId, OneSession.Session.CharacterId)), sessions, ConsumptionEffectPreflight.For(slots));
         var ruleService = new ItemUseEffectRuleService(judgement, Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Content.IStackableActionDefinitionSource>());
         var useEffects = new ItemUseEffectDomainService(characters, ruleService, apply, null!, clock, events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), experienceItems: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IExperienceItemDomainService>(), entryItems: TestRequired.Absent<Dfo.Server.Abstractions.World.IEntryAllowanceItemDomainService>(), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), reviveCoins: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IReviveCoinDomainService>(), luckyStars: TestRequired.Absent<Dfo.Server.Abstractions.Rental.IAccountLuckyStarDomainService>(), openingInventory: TestRequired.Absent<IOpeningInventoryDomainService>(),
             guildDungeons: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService>(),
-            itemEffects: TestRequired.Absent<Dfo.Server.Abstractions.Persistence.ITimedItemEffectTable>());
+            itemEffects: TestRequired.Absent<Dfo.Server.Abstractions.Persistence.ITimedItemEffectTable>(), disguises: potion);
 
         var areas = new Dfo.Server.Application.World.OnlineCharacterLocationDomainService();
         TestGameplay.Run(() => areas.Enter(new(OneSession.Session, new(1, 1, 1), new(1, 1, 0, 0, 0), true)));
-        var shared = new SharedEffectDomainService(sessions, new OnlineCharacterRuntimeDomainService(clock, areas, TestRequired.NoPlayerTrades), slots, ruleService, useEffects, clock);
+        var shared = new SharedEffectDomainService(sessions, new OnlineCharacterRuntimeDomainService(clock, areas, TestRequired.NoPlayerTrades), slots, useEffects, clock);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddNetworkMessageDispatching();
@@ -706,6 +862,11 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IBusinessInventorySlotDomainService>(slots);
         services.AddSingleton<IItemUseEffectDomainService>(useEffects);
+        services.AddSingleton<ITownDisguiseDomainService>(potion);
+        var appearance = new RecordingAppearanceProjections(potion, clock);
+        services.AddSingleton<ICommandProjections>(appearance);
+        services.AddSingleton<ICharacterVisibleSessionDomainService>(appearance);
+        services.AddTownDisguiseSlice();
         services.AddSingleton(TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpRoomQueryDomainService>((_, _) => null));
         var noExpertJob = TestRequired.Absent<ICharacterExpertJob>();
         services.AddSingleton(TestRequired.Absent<IExpertJobDomainService>((method, _) =>
@@ -727,7 +888,28 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         var provider = services.AddSessionSafetyStandIns().BuildServiceProvider();
         providers.Add(provider);
         sender.Use(outbound);
-        return (new UseStackableHandler(provider.GetRequiredService<ICommandBus>()), sender, useEffects, slots, potion, sessions, shared);
+        var bus = provider.GetRequiredService<ICommandBus>();
+        return (new UseStackableHandler(bus), sender, useEffects, slots, potion, sessions, shared,
+            new TownDisguiseCancelHandler(bus), appearance, clock);
+    }
+
+    private sealed class RecordingAppearanceProjections(ITownDisguiseDomainService disguises, TimeProvider clock)
+        : ICommandProjections, ICharacterVisibleSessionDomainService
+    {
+        public IReadOnlyList<SelectedSessionIdentity> Observers { get; set; } = [OneSession.Session];
+        public List<(int? Npc, IReadOnlyList<SelectedSessionIdentity> Audience)> Notifications { get; } = [];
+
+        public IReadOnlyList<SelectedSessionIdentity> Resolve(SelectedSessionIdentity owner) => Observers;
+
+        public ValueTask<NotificationDelivery> ProjectAsync<TNotification>(NotificationAudience audience, TNotification notification,
+            CancellationToken ct = default) where TNotification : class, INotification<TNotification>
+        {
+            var change = Assert.IsType<CharacterUserStateRefresh>(notification);
+            Assert.True(change.PublicOnly);
+            var recipients = Assert.IsType<NotificationAudience.TheseSessions>(audience);
+            Notifications.Add((disguises.ActiveNpcOf(change.Owner, clock.GetUtcNow()), recipients.Sessions));
+            return ValueTask.FromResult(new NotificationDelivery([]));
+        }
     }
 
 

@@ -736,7 +736,7 @@ internal static partial class StateSynchronizationPayloadCodec
         writer.Write(entry.HasPrivateStorePermission ? (byte)1 : (byte)0);
         WriteCreatureTriple(writer, creature, pet);
         var tail = BuildSubtypeZeroTail(job, entry.HasBlackDiamond, visibility, extras.SkillTreeIndex, entry.Honor,
-            checked((ushort)c.MoodValue));
+            checked((ushort)c.MoodValue), entry.TownDisguiseNpcId);
         if (entry.GuildIdentity is { } guild)
         {
             // ServerS4A21's same-client builder replaces the empty union at +6..+15
@@ -852,6 +852,8 @@ internal static partial class StateSynchronizationPayloadCodec
 
     private const int SubtypeZeroTailExpertJobTypeOffset = 23;
     private const int SubtypeZeroTailExpertJobExperienceOffset = 24;
+    private const int SubtypeZeroTailDisguiseTypeOffset = 28;
+    private const int SubtypeZeroTailDisguiseModelOffset = 29;
     private const int SubtypeZeroTailHonorLevelOffset = 39;
     private const int SubtypeZeroTailHonorExperienceOffset = 43;
     private const int SubtypeZeroTailVisibilityOffset = 47;
@@ -859,12 +861,18 @@ internal static partial class StateSynchronizationPayloadCodec
     private const int SubtypeZeroTailSkillTreeIndexOffset = 61;
 
     private static byte[] BuildSubtypeZeroTail(CharacterExpertJobStorageRecord job, bool hasBlackDiamond,
-        byte visibilityBits, int skillTreeIndex, AccountHonorLevel honor, ushort mood)
+        byte visibilityBits, int skillTreeIndex, AccountHonorLevel honor, ushort mood, int? townDisguiseNpcId)
     {
         var tail = SubtypeZeroFixedTail.ToArray();
         // A21 read at VA013E2DB0 -> user info +0x2E8; name renderer selects diamond frame 3.
         // Byte 0 is the separate premium PC-room flag and must not be changed here.
         tail[1] = hasBlackDiamond ? (byte)1 : (byte)0;
+        // A21 VA 013E76A8/013E76B4 read the kind/model pair. The town actor loads an NPC for kind 1.
+        if (townDisguiseNpcId is { } npcId)
+        {
+            tail[SubtypeZeroTailDisguiseTypeOffset] = 1;
+            BinaryPrimitives.WriteInt32LittleEndian(tail.AsSpan(SubtypeZeroTailDisguiseModelOffset), npcId);
+        }
         // A21 VA013E1A30 applies bit1 to growth effects, and bits3/4 to avatar visibility.
         // Keep this full appearance refresh consistent with NOTI0165, including after awakening.
         tail[SubtypeZeroTailVisibilityOffset] = visibilityBits;

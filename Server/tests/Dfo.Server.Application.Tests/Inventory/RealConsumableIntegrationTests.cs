@@ -25,6 +25,57 @@ public sealed class RealConsumableIntegrationTests
     private static readonly BusinessSlot PetSource = new(BusinessInventorySpace.CreatureConsumable, 0);
     private static readonly BusinessSlot MainSource = new(BusinessInventorySpace.Consumable, 4);
 
+    [PvfFact]
+    public async Task Town_disguise_and_cooldown_are_published_only_after_the_SQL_commit()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            using var archive = new Dfo.Server.Infrastructure.Content.PvfArchiveProvider(new());
+            await using var f = Fixture(new Dfo.Server.Infrastructure.Content.PvfItemUseRuleDefinitionSource(archive));
+            await f.SeedAsync();
+            await SeedSource(f, 7434, InventoryContainerType.Main, 69);
+            var runtime = f.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
+            runtime.Begin(f.Session, new(1, 1, 1), new(1, 1, 0, 0, 0), true, 100);
+            var disguises = f.Services.GetRequiredService<ITownDisguiseDomainService>();
+            var now = f.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+            var cooldown = ItemCooldownKey.ForItem(7434);
+
+            async Task Use(bool fail)
+            {
+                await using var tx = f.Scope.Begin();
+                var item = (await f.Services.GetRequiredService<IBusinessInventorySlotDomainService>()
+                    .Get(f.Session.CharacterId, MainSource).Container.GetAsync(MainSource.Index, default))!;
+                var applied = await TestEffectFootprints.Run(f.Session, footprint => f.Services
+                    .GetRequiredService<IItemUseEffectDomainService>().UseAsync(f.Session, MainSource, item, footprint, default));
+                Assert.Equal(ItemUsability.Allowed, applied.Status);
+                Assert.Single(applied.Applied!.Changes<TownDisguiseChange>());
+                Assert.Null(disguises.ActiveNpcOf(f.Session, now));
+                Assert.False(runtime.IsCoolingDown(f.Session.CharacterId, cooldown));
+                var database = f.Services.GetRequiredService<SqliteDatabase>();
+                var participant = f.Scope.Current!.Enlist<SqliteDatabaseParticipant>(database.ConnectionString,
+                    () => throw new InvalidOperationException("Expected existing SQL participant."));
+                if (fail)
+                    f.Scope.Current!.Enlist(new object(), () => new AfterFlush(async () =>
+                    {
+                        Assert.Equal(1, await PreparedScalar(participant, "SELECT count FROM item_slots WHERE owner_id=71 AND list_type=0 AND slot_index=69"));
+                        Assert.Null(disguises.ActiveNpcOf(f.Session, now));
+                        throw new IOException("after disguise item flush");
+                    }));
+                await tx.CommitAsync(default);
+            }
+
+            await Assert.ThrowsAsync<IOException>(() => Use(fail: true));
+            Assert.Equal(2, SourceCount(f, InventoryContainerType.Main, 69));
+            Assert.Null(disguises.ActiveNpcOf(f.Session, now));
+            Assert.False(runtime.IsCoolingDown(f.Session.CharacterId, cooldown));
+
+            await Use(fail: false);
+            Assert.Equal(1, SourceCount(f, InventoryContainerType.Main, 69));
+            Assert.Equal(6, disguises.ActiveNpcOf(f.Session, now));
+            Assert.True(runtime.IsCoolingDown(f.Session.CharacterId, cooldown));
+        });
+    }
+
     [Theory]
     [InlineData(false)] [InlineData(true)]
     public async Task Food_and_pet_stomach_share_SQL_commit_late_prepare_rollback_and_retry(bool fail)
@@ -191,9 +242,9 @@ public sealed class RealConsumableIntegrationTests
         Assert.NotNull(f.Services.GetRequiredService<IApplyEffectsDomainService>());
     }
 
-    private static LearningFixture Fixture() => new(configure: services => {
+    private static LearningFixture Fixture(IItemUseRuleDefinitionSource? useRules = null) => new(configure: services => {
         services.AddSingleton<IItemPlacementDefinitionSource>(new ConsumablePlacements());
-        services.AddSingleton<IItemUseRuleDefinitionSource>(new FakeItemUseRules((24, ItemUseRules.Potion(0)),
+        services.AddSingleton<IItemUseRuleDefinitionSource>(useRules ?? new FakeItemUseRules((24, ItemUseRules.Potion(0)),
             (25, ItemUseRules.Potion(0)), (3, ItemUseRules.Potion(0)), (10_006_007, ItemUseRules.Potion(0))));
         services.AddSingleton<TimeProvider>(new AdvanceableTimeProvider(new(2026, 10, 1, 0, 0, 0, TimeSpan.Zero)));
         services.AddSingleton<ICreatureRuleService>(new PetRules());
@@ -206,7 +257,7 @@ public sealed class RealConsumableIntegrationTests
             ValueTask.FromResult<ItemPlacement?>(itemId switch
             {
                 24 or 25 => new(7, 1000, new(BusinessInventorySpace.CreatureConsumable, 0, 50)),
-                3 or 10_006_007 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 55)),
+                3 or 7434 or 10_006_007 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 55)),
                 63001 => new(5, 1, new(BusinessInventorySpace.CreatureInventory, 0, 139))
                     { WorldClass = ItemWorldClass.Creature },
                 _ => throw new InvalidOperationException($"Undeclared fixture item {itemId}."),

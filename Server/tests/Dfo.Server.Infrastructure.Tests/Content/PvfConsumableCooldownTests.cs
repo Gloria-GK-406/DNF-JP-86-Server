@@ -4,6 +4,20 @@ namespace Dfo.Server.Infrastructure.Tests.Content;
 
 public sealed class PvfConsumableCooldownTests
 {
+    [SkippableFact]
+    public async Task Actual_Wind_Dojo_disguise_has_a_single_NPC_and_duration()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var rule = Assert.IsType<Dfo.Server.Abstractions.Content.ItemUseRule>(
+            await new PvfItemUseRuleDefinitionSource(provider).GetAsync(7434, default));
+        Assert.Equal("[disguise]", rule.StackableType);
+        Assert.Equal(new Dfo.Server.Abstractions.Content.ItemDisguiseDefinition("npc", 6, 300), rule.Disguise);
+        Assert.Equal(10000, rule.CooldownMilliseconds);
+        Assert.Contains("[string data]", rule.RootTags);
+        Assert.Contains("[int data]", rule.RootTags);
+    }
+
     [SkippableTheory]
     [InlineData(2600047, 900000, false)]
     [InlineData(2600053, 900000, false)]

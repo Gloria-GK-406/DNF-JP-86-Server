@@ -54,7 +54,8 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
     IEpicBookDomainService epicBooks,
     Dfo.Server.Abstractions.Events.IJoustProjectionDomainService jousts,
     IIllusionTowerDomainService towers,
-    IDungeonParticipationDomainService dungeonParticipation) : IReplayStateDomainService
+    IDungeonParticipationDomainService dungeonParticipation,
+    ITownDisguiseDomainService disguises) : IReplayStateDomainService
 {
     public async ValueTask<ReplayStateSnapshot> ReadAsync(SelectedSessionIdentity session,
         ReplayProjectionRequest request, GameMessageMetadata? metadata, CancellationToken ct)
@@ -175,7 +176,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
             appearance = new(character with { Identity = identity, Progression = progress!,
                 Fatigue = new(fatigue!.Value.Total, fatigue.Value.Used) { ConsumedToday = fatigue.Value.ConsumedToday } },
                 entry!.Public with { Extras = entry.Public.Extras with { CharacterExperience = progress!.Experience,
-                    SkillTreeIndex = builds!.SkillTreeIndex } });
+                    SkillTreeIndex = builds!.SkillTreeIndex }, TownDisguiseNpcId = disguises.ActiveNpcOf(session, at) });
         }
         safety.DemandCurrent(recipient);
         return new(session, request, at, inventory, pets, skills, quests, progress, points, fatigue,

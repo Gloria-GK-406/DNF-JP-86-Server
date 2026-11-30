@@ -194,7 +194,7 @@ public enum ItemUseStatus
     /// <summary>The slot is empty, or holds something other than what the client named.</summary>
     SlotDisagrees,
 
-    /// <summary>The archive declares nothing usable under that identifier.</summary>
+    /// <summary>The item has no supported use at this entry point.</summary>
     NotAUsableItem,
 
     LevelTooLow,
@@ -221,6 +221,7 @@ public sealed record ItemUseResult(ItemUseStatus Status, int ItemId, int Remaini
     public ExperienceAward? ExperienceAward { get; init; }
     public CharacterSkillProtocolMirrorState? SkillPoints { get; init; }
     public bool LearnedExpertJobRecipe { get; init; }
+    public bool TownDisguiseChanged { get; init; }
     public byte? ExpertJobRecipeError { get; init; }
 
     public static ItemUseResult Refused(ItemUseStatus status, int itemId = 0) =>

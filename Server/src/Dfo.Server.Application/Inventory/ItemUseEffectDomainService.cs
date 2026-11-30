@@ -19,9 +19,10 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
     IDungeonParticipationDomainService participation, IReviveCoinDomainService reviveCoins,
     Dfo.Server.Abstractions.Rental.IAccountLuckyStarDomainService luckyStars,
     IOpeningInventoryDomainService openingInventory,
-    IGuildDungeonDomainService guildDungeons, ITimedItemEffectTable itemEffects) : IItemUseEffectDomainService
+    IGuildDungeonDomainService guildDungeons, ITimedItemEffectTable itemEffects,
+    ITownDisguiseDomainService disguises) : IItemUseEffectDomainService
 {
-    private enum UsePath { Ordinary, LuckyStarAction, GuildExtensionAction }
+    private enum UsePath { Ordinary, SharedEffect, LuckyStarAction, GuildExtensionAction }
 
     public async ValueTask<ItemUseApplication> UseAsync(SelectedSessionIdentity session, BusinessSlot source,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
@@ -48,6 +49,18 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
             return new(ItemUsability.NotAUsableItem, item.ItemId, item.Count);
         return await UseWithRuleAsync(session, source, item, rule, clock.GetUtcNow(), footprint,
             UsePath.Ordinary, ct).ConfigureAwait(false);
+    }
+
+    public async ValueTask<(ItemUseApplication Use, byte Selector)?> UseSharedEffectAsync(SelectedSessionIdentity session,
+        BusinessSlot source, ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        footprint.DemandActive(session);
+        if (await rules.RuleForAsync(item.ItemId, ct).ConfigureAwait(false) is not
+            { IsReadable: true, IsConsumedOnUse: true, SharedEffectSelector: { } selector } rule)
+            return null;
+        var use = await UseWithRuleAsync(session, source, item, rule, clock.GetUtcNow(), footprint,
+            UsePath.SharedEffect, ct).ConfigureAwait(false);
+        return (use, selector);
     }
 
     public async ValueTask<OpeningInventoryReceipt> UseLuckyStarActionAsync(SelectedSessionIdentity session, BusinessSlot source,
@@ -87,6 +100,8 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
         var pet = item.ItemId == 24 ? await creatures.Of(session.CharacterId).CurrentPetAsync(ct).ConfigureAwait(false) : null;
         var plan = rules.Build(rule, source, item, facts, pet?.ItemUid, at);
         if (plan.Status != ItemUsability.Allowed) return new(plan.Status, item.ItemId, item.Count);
+        if (plan.Effects.Any(effect => effect is StartTownDisguiseEffect) && !disguises.CanStart(session))
+            return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
         if (rule.ReinforcementPotion is not null &&
             (await itemEffects.ReadActiveAsync(session.CharacterId, at, ct).ConfigureAwait(false))
                 .Any(row => row.ItemId == item.ItemId))
@@ -110,7 +125,7 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
             footprint.RecordRentalState(session);
         }
         footprint.DemandActive(session);
-        var opening = path != UsePath.Ordinary
+        var opening = path is UsePath.LuckyStarAction or UsePath.GuildExtensionAction
             ? await openingInventory.ApplyAsync(session, plan.Effects, at, footprint, ct).ConfigureAwait(false)
             : null;
         var applied = opening?.Applied ?? await effects.ApplyAsync(new(session.AccountId, session.CharacterId, at, footprint, session),

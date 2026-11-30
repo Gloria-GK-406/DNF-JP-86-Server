@@ -32,6 +32,8 @@ internal sealed class PvfItemUseRuleDefinitionSource(PvfArchiveProvider provider
             }, optional: true);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> ActionTypeField =
             PvfField.Tokens("[action type]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<string>> StringDataField = PvfField.Strings("[string data]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<int>> IntDataField = PvfField.Int32List("[int data]", optional: true);
         internal static readonly PvfField<int> SharedEffectField = PvfField.Int32("[shared effect]", optional: true);
         internal static readonly PvfField<int> CoolTimeField = PvfField.Int32("[cool time]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> CooltimeMaintenanceField =
@@ -194,6 +196,8 @@ internal sealed class PvfItemUseRuleDefinitionSource(PvfArchiveProvider provider
             AllowedDungeonIds = allowedDungeons,
             SummonsApc = summonsApc,
             StackableType = stackableType,
+            RootTags = root.Sections.Select(section => section.Name).Distinct().ToArray(),
+            Disguise = stackableType == "[disguise]" ? ReadDisguise(archive, ref reader) : null,
             ReinforcementPotion = reinforcementPotion,
             CooldownMaintenance = maintenance,
             SharedEffectSelector = shared == 1 && stackableType is "[only effect]" or "[random reward item]" ? (byte)0 : null,
@@ -205,6 +209,16 @@ internal sealed class PvfItemUseRuleDefinitionSource(PvfArchiveProvider provider
             var match = System.Text.RegularExpressions.Regex.Match(explain, @"强化成功率增加\s*(\d{1,3})\s*%");
             return match.Success && int.TryParse(match.Groups[1].Value, out var percent) ? percent * 1000 : 0;
         }
+    }
+
+    private static ItemDisguiseDefinition? ReadDisguise(PvfArchive archive, ref PvfTokenReader reader)
+    {
+        var unreadable = false;
+        var strings = AllStrings(archive, ref reader, Fields.StringDataField, ref unreadable);
+        var numbers = RootSectionValues(archive, ref reader, Fields.IntDataField, out var duplicate, out _);
+        return !unreadable && !duplicate && strings is [var kind]
+            && numbers is [{ Kind: PvfTokenKind.Int32, Value: var model }, { Kind: PvfTokenKind.Int32, Value: var seconds }]
+            ? new(kind, model, seconds) : null;
     }
 
     /// <summary>

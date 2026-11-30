@@ -37,7 +37,8 @@ internal sealed class CharacterCurrentStateQueryDomainService(
     ISouthernDaleQuestDomainService southern,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange,
     IDungeonParticipationDomainService dungeonParticipation,
-    IAccountStrikerSelectionDomainService strikerSelections) : ICharacterCurrentStateQueryDomainService
+    IAccountStrikerSelectionDomainService strikerSelections,
+    ITownDisguiseDomainService disguises) : ICharacterCurrentStateQueryDomainService
 {
     public async ValueTask<SelectCharacterResult> ReadAsync(
         SelectedSessionIdentity session, CancellationToken cancellationToken)
@@ -72,6 +73,7 @@ internal sealed class CharacterCurrentStateQueryDomainService(
             roster, session.CharacterId, accountEntry, readAt, cancellationToken).ConfigureAwait(false);
 
         characterEntry = CharacterStateProjection.CompleteAppearanceProjection(appearanceRules, character, characterEntry, characterInventory);
+        characterEntry = characterEntry with { Public = characterEntry.Public with { TownDisguiseNpcId = disguises.ActiveNpcOf(session, readAt) } };
         characterEntry = characterEntry with { Features = characterEntry.Features with
             { Collections = characterEntry.Features.Collections with
             { Achievements = await achievements.GetAsync(session.CharacterId, cancellationToken).ConfigureAwait(false) } } };

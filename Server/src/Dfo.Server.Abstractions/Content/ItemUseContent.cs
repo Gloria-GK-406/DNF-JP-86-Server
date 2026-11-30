@@ -98,6 +98,8 @@ public sealed record ItemUseRule(
     /// </remarks>
     public bool SummonsApc { get; init; }
     public string? StackableType { get; init; }
+    public IReadOnlyList<string> RootTags { get; init; } = [];
+    public ItemDisguiseDefinition? Disguise { get; init; }
     public ReinforcementPotionDefinition? ReinforcementPotion { get; init; }
     public ItemCooldownMaintenance CooldownMaintenance { get; init; }
     public IReadOnlyList<int> AllowedDungeonIds { get; init; } = [];
@@ -106,6 +108,7 @@ public sealed record ItemUseRule(
 }
 
 public sealed record ReinforcementPotionDefinition(string Name, int SuccessUnits, bool IsCrystal);
+public sealed record ItemDisguiseDefinition(string ModelKind, int ModelId, int DurationSeconds);
 
 /// <summary>Answers what the archive declares about using an item.</summary>
 public interface IItemUseRuleDefinitionSource

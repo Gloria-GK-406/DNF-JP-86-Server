@@ -3,6 +3,8 @@ using Dfo.Server.Abstractions.Creatures;
 using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Protocol.Game.Creatures;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Notifications;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
@@ -29,7 +31,8 @@ public sealed record GameUseStackableCommand(NetworkDispatchContext Dispatch, Us
 public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService sessions, IBusinessInventorySlotDomainService inventory,
     IItemUseEffectDomainService effects, IPvpRoomQueryDomainService rooms, ICommandWorkUnits units, IGameCommandOutbox outbox,
     ILogger<GameUseStackableCommandHandler> logger, TimeProvider timeProvider,
-    IExpertJobDomainService expertJobs, ISelectedCharacterCurrentViewDomainService views)
+    IExpertJobDomainService expertJobs, ISelectedCharacterCurrentViewDomainService views,
+    ICharacterVisibleSessionDomainService visibility, ICommandProjections projections)
     : ICommandHandler<GameUseStackableCommand, ItemUseResult>
 {
     public async ValueTask<ItemUseResult> HandleAsync(CommandExecutionContext context, GameUseStackableCommand command, CancellationToken cancellationToken)
@@ -44,7 +47,8 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
         UseStackableResponse response;
         if (request is CommandRequestContext.ProtocolEffectRejected)
         {
-            logger.LogWarning("Use stackable {ConnectionId}: no published session", command.Dispatch.Connection.ConnectionId);
+            logger.LogWarning("Use stackable {ConnectionId}: requested item {RequestedItemId} from slot {Slot}, no published session",
+                command.Dispatch.Connection.ConnectionId, message.ItemCode, responseSlot.Index);
             result = ItemUseResult.Refused(ItemUseStatus.NoSession);
             response = UseStackableResponse.Failure(responseSlot, message.InstanceValue, message.ItemCode, UseStackableResponse.Silent);
         }
@@ -64,8 +68,9 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             }
             else
             {
-                logger.LogInformation("Use stackable {ConnectionId} character={CharacterId}: slot {Slot} refused as {Status}",
-                    command.Dispatch.Connection.ConnectionId, session.CharacterId.Value, responseSlot.Index, result.Status);
+                logger.LogInformation("Use stackable {ConnectionId} character={CharacterId}: slot {Slot}, requested item {RequestedItemId}, actual item {ActualItemId}, refused as {Status}",
+                    command.Dispatch.Connection.ConnectionId, session.CharacterId.Value, responseSlot.Index,
+                    message.ItemCode, result.ItemId > 0 ? result.ItemId : (int?)null, result.Status);
                 var error = result.ExpertJobRecipeError ?? UseStackableHandler.ErrorCodeFor(result.Status);
                 var item = result.ExpertJobRecipeError.HasValue ? result.ItemId : message.ItemCode;
                 response = UseStackableResponse.Failure(responseSlot, message.InstanceValue, item, error)
@@ -106,6 +111,9 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             var attempt = request.BeginRegistrationAttempt(CommandRegistrationExit.SettledRequiredExplicit, command.Dispatch.Connection);
             await outbox.RegisterExplicitAsync(command.Dispatch.Connection.ConnectionId, new(messages, []), attempt, cancellationToken).ConfigureAwait(false);
         }
+        if (result.TownDisguiseChanged && session is not null)
+            await projections.ProjectAsync(new NotificationAudience.TheseSessions(visibility.Resolve(session)),
+                new CharacterUserStateRefresh(session, PublicOnly: true), cancellationToken).ConfigureAwait(false);
         return result;
 
     }
@@ -135,7 +143,7 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
         // two disagree about the inventory, and deleting from it anyway would resolve that
         // disagreement in favour of whichever one is wrong.
         if (item is null || itemCode > 0 && item.ItemId != itemCode)
-            return ItemUseResult.Refused(ItemUseStatus.SlotDisagrees) with
+            return ItemUseResult.Refused(ItemUseStatus.SlotDisagrees, item?.ItemId ?? 0) with
             {
                 InventoryState = new(item?.Snapshot, (timeProvider ?? TimeProvider.System).GetUtcNow()),
             };
@@ -172,6 +180,7 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             ExperienceAward = applied.ExperienceAward,
             SkillPoints = applied.SkillPoints,
             OpeningReceipt = applied.OpeningReceipt,
+            TownDisguiseChanged = applied.Applied?.Changes<TownDisguiseChange>().Any() == true,
         };
     }
     /// <summary>

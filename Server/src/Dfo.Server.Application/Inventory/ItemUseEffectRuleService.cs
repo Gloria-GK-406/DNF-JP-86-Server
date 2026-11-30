@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
@@ -12,6 +13,23 @@ namespace Dfo.Server.Application.Inventory;
 internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IStackableActionDefinitionSource stackableActions) : IItemUseEffectRuleService
 {
     internal const string RentPointAction = "[rent point]";
+
+    private static readonly FrozenSet<string> OrdinaryItemTags = new[]
+    {
+        "[name]", "[name2]", "[explain]", "[flavor text]", "[grade]", "[attach type]", "[rarity]",
+        "[weight]", "[usable job]", "[minimum level]", "[stack limit]", "[icon]", "[field image]", "[icon mark]",
+        "[stackable type]", "[item group name]", "[item category]", "[price]", "[value]", "[creation rate]",
+        "[move wav]", "[use wav]", "[cool time]", "[cooltime group]", "[cooltime maintenance]",
+        "[effect maintenance]", "[stat change duration]", "[action usable place]", "[action usable dungeon]",
+        "[impossible contents]", "[sub type]", "[expert type]", "[need material]", "[usable period]",
+        "[daily purchase limit]", "[npc gift disallowance]", "[finish point price]",
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    private static readonly FrozenSet<string> ClientPotionEffectTags = new[]
+    {
+        "[hp recovery]", "[mp recovery]", "[active status recovery]", "[except status recovery]",
+        "[stat change]", "[my status]", "[buff]", "[appendage group]", "[element attack posion]", "[summon apc]",
+    }.ToFrozenSet(StringComparer.Ordinal);
 
     public async ValueTask<ItemUseRule?> RuleForAsync(int itemId, CancellationToken ct)
     {
@@ -34,13 +52,35 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
     {
         if (itemId is GuildDungeonExtensionTicket.ItemId or CharacterRenameRuleService.MallCard)
             return null;
-        var rule = await RuleForAsync(itemId, ct).ConfigureAwait(false);
-        var isLostLandAction = rule is { AllowedDungeonIds: [4000], Action: "[move map]" or "[riding]" };
-        return isLostLandAction || rule?.StackableType == "[teleport potion]"
-            || rule?.Action is GuildDungeonExtensionTicket.Action or "[add fatigue]" or "[random recovery fatigue]"
-                or CharacterRenameRuleService.CardAction
-            ? null : rule;
+        if (await RuleForAsync(itemId, ct).ConfigureAwait(false) is not { IsReadable: true } rule)
+            return null;
+        if (itemId == 24 || rule.Action == RentPointAction)
+            return rule;
+        if (rule.Action is not null || rule.SharedEffectSelector is not null)
+            return null;
+        if (rule.StackableType == "[disguise]")
+            return TownDisguiseFor(itemId, rule) is not null ? rule : null;
+        if (rule.ReinforcementPotion is not null)
+            return rule;
+        if (rule.StackableType == "[throw]")
+            return rule.RootTags.Contains("[int data]") && rule.RootTags.All(tag =>
+                OrdinaryItemTags.Contains(tag) || tag is "[int data]" or "[string data]") ? rule : null;
+        if (rule.StackableType is not ("[waste]" or "[unlimited waste]" or "[waste instant item]"
+            or "[town and dungeon]" or "[unlimited town and dungeon]" or "[expert town potion]"))
+            return null;
+        // Additional declarations can change which server settlement is needed, even on a potion.
+        var hasExperienceEffect = rule.ExpBonusRate > 0 && rule.EffectDurationMilliseconds > 0;
+        if (!hasExperienceEffect && !rule.RootTags.Any(ClientPotionEffectTags.Contains))
+            return null;
+        return rule.RootTags.All(tag => OrdinaryItemTags.Contains(tag) || ClientPotionEffectTags.Contains(tag)
+            || hasExperienceEffect && tag is "[exp bonus rate]" or "[usable expired item]") ? rule : null;
     }
+
+    private static ItemDisguiseDefinition? TownDisguiseFor(int itemId, ItemUseRule rule) =>
+        itemId == 7434 && rule is { IsConsumedOnUse: true, StackableType: "[disguise]",
+            Disguise: { ModelKind: "npc", ModelId: 6, DurationSeconds: 300 } disguise }
+        && rule.RootTags.All(tag => OrdinaryItemTags.Contains(tag) || tag is "[int data]" or "[string data]")
+            ? disguise : null;
 
     public async ValueTask<ItemUseRule?> GuildExtensionActionRuleAsync(int itemId, CancellationToken ct) =>
         itemId == GuildDungeonExtensionTicket.ItemId
@@ -57,7 +97,7 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
     }
 
     public ItemCooldownPolicy? CooldownFor(int itemId, ItemUseRule rule, bool useSessionCooldown = false) =>
-        judgement.CooldownFor(itemId, rule, useSessionCooldown);
+        judgement.CooldownFor(itemId, rule, useSessionCooldown || TownDisguiseFor(itemId, rule) is not null);
     public ItemUsePlan Build(ItemUseRule? rule, BusinessSlot source, ItemReference item,
         ItemUseCandidate? character, int? currentPetUid, DateTimeOffset at, bool useSessionCooldown = false)
     {
@@ -66,6 +106,9 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
             || source.Space == BusinessInventorySpace.CreatureConsumable && item.ItemId != 24)
             return new(ItemUsability.NotAUsableItem, []);
         if (character is null) return new(ItemUsability.CharacterStateUnavailable, []);
+        var disguise = TownDisguiseFor(item.ItemId, rule);
+        if (disguise is not null && character.Place != ItemUsePlace.Village)
+            return new(ItemUsability.PlaceNotAllowed, []);
         var verdict = judgement.Judge(rule, character);
         if (verdict != ItemUsability.Allowed) return new(verdict, []);
         if (item.ItemId == 24 && currentPetUid is null) return new(ItemUsability.PlaceNotAllowed, []);
@@ -77,6 +120,8 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
             effects.Add(new StartSpiritPotionEffect(rule.ExpBonusRate, TimeSpan.FromMilliseconds(rule.EffectDurationMilliseconds)));
         if (rule.ReinforcementPotion is not null)
             effects.Add(new StartReinforcementPotionEffect(item.ItemId, TimeSpan.FromMilliseconds(rule.EffectDurationMilliseconds)));
+        if (disguise is not null)
+            effects.Add(new StartTownDisguiseEffect(disguise.ModelId, TimeSpan.FromSeconds(disguise.DurationSeconds)));
         if (item.ItemId == 24) effects.Add(new AddPetStomachEffect(currentPetUid!.Value, 30));
         return new(ItemUsability.Allowed, effects.AsReadOnly());
     }

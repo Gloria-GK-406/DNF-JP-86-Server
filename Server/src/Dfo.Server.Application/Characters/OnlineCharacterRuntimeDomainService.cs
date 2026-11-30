@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.Characters;
 
 /// <summary>One immutable record per character being played, replaced whole on every change.</summary>
 /// <remarks>
-/// Vitals, cooldowns and the spirit potion are compare-and-swap on the record, so two commands of
+/// Vitals, cooldowns and temporary effects are compare-and-swap on the record, so two commands of
 /// one account running side by side cannot lose each other's change, and none takes a
 /// mutual-exclusion primitive. Only <see cref="Begin"/> inserts; every other write replaces a record
 /// its session still owns, so a write that arrives after <see cref="EndExact"/> finds nothing to
@@ -26,7 +26,7 @@ namespace Dfo.Server.Application.Characters;
 /// </remarks>
 internal sealed class OnlineCharacterRuntimeDomainService(
     TimeProvider clock, OnlineCharacterLocationDomainService locations, IPlayerTradeDomainService trades)
-    : IOnlineCharacterRuntimeDomainService, Dfo.Server.Abstractions.Events.ILuckyCharacterBurning
+    : IOnlineCharacterRuntimeDomainService, ITownDisguiseDomainService, Dfo.Server.Abstractions.Events.ILuckyCharacterBurning
 {
     private readonly ConcurrentDictionary<CharacterId, Entry> entries = new();
 
@@ -86,6 +86,8 @@ internal sealed class OnlineCharacterRuntimeDomainService(
             Direction = direction ?? standing.Position.Direction,
         };
         var change = locations.Transfer(session, destination, position, sharesTownPresence);
+        if (change is not null && (destination != standing.Area || x != standing.Position.X || y != standing.Position.Y))
+            ClearTownDisguise(session);
         if (change is { Kind: TownAreaMembershipChangeKind.Transferred }) trades.Invalidate(session);
         return change;
     }
@@ -93,16 +95,22 @@ internal sealed class OnlineCharacterRuntimeDomainService(
     public TownAreaMovement? StepTo(SelectedSessionIdentity session, short x, short y, byte direction)
     {
         GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(StepTo));
-        return locations.StandingOf(session) is { } standing
-            ? locations.Step(session, standing.Position with { X = x, Y = y, Direction = direction })
-            : null;
+        if (locations.StandingOf(session) is not { } standing
+            || locations.Step(session, standing.Position with { X = x, Y = y, Direction = direction }) is not { } movement)
+            return null;
+        return (x != standing.Position.X || y != standing.Position.Y) && ClearTownDisguise(session)
+            ? movement with { DisguiseCleared = true } : movement;
     }
 
     public TownAreaMembershipChange? LeaveTown(SelectedSessionIdentity session, TownAreaDepartureReason reason)
     {
         GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(LeaveTown));
         var change = locations.Depart(session, reason);
-        if (change is not null) trades.Invalidate(session);
+        if (change is not null)
+        {
+            ClearTownDisguise(session);
+            trades.Invalidate(session);
+        }
         return change;
     }
 
@@ -157,6 +165,39 @@ internal sealed class OnlineCharacterRuntimeDomainService(
     public SpiritPotionStatus? SpiritPotionOf(CharacterId characterId) =>
         entries.TryGetValue(characterId, out var entry) ? entry.Potion : null;
 
+    public bool CanStart(SelectedSessionIdentity session) =>
+        entries.TryGetValue(session.CharacterId, out var entry) && entry.Session == session
+        && locations.StandingOf(session) is not null;
+
+    public void StartTownDisguise(SelectedSessionIdentity session, int npcId, DateTimeOffset expiresAt)
+    {
+        GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(StartTownDisguise));
+        _ = TryChange(session, entry => entry with { Disguise = new(npcId, expiresAt) });
+    }
+
+    public int? ActiveNpcOf(SelectedSessionIdentity session, DateTimeOffset at) =>
+        entries.TryGetValue(session.CharacterId, out var entry) && entry.Session == session
+        && entry.Disguise is { } disguise && disguise.ExpiresAt > at ? disguise.NpcId : null;
+
+    public bool ClearTownDisguise(SelectedSessionIdentity session)
+    {
+        GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(ClearTownDisguise));
+        return ClearDisguise(session, DateTimeOffset.MaxValue);
+    }
+
+    public IReadOnlyList<SelectedSessionIdentity> ExpireTownDisguises(DateTimeOffset at)
+    {
+        GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(ExpireTownDisguises));
+        var expired = new List<SelectedSessionIdentity>();
+        foreach (var entry in entries)
+            if (entry.Value.Disguise?.ExpiresAt <= at && ClearDisguise(entry.Value.Session, at))
+                expired.Add(entry.Value.Session);
+        return expired;
+    }
+
+    private bool ClearDisguise(SelectedSessionIdentity session, DateTimeOffset at) =>
+        TryChange(session, entry => entry.Disguise?.ExpiresAt <= at ? entry with { Disguise = null } : null) is not null;
+
     public bool IsEnabled(CharacterId character, long revision) =>
         entries.TryGetValue(character, out var entry) && entry.BurningRevision == revision;
 
@@ -167,11 +208,12 @@ internal sealed class OnlineCharacterRuntimeDomainService(
     }
 
     /// <summary>Replaces the record this session owns, or answers null when it owns none.</summary>
-    private Entry? TryChange(SelectedSessionIdentity session, Func<Entry, Entry> change)
+    private Entry? TryChange(SelectedSessionIdentity session, Func<Entry, Entry?> change)
     {
         while (entries.TryGetValue(session.CharacterId, out var current) && current.Session == session)
         {
-            var next = change(current);
+            if (change(current) is not { } next)
+                return null;
             if (entries.TryUpdate(session.CharacterId, next, current))
                 return next;
         }
@@ -187,8 +229,11 @@ internal sealed class OnlineCharacterRuntimeDomainService(
         SpiritPotionStatus? Potion)
     {
         public long? BurningRevision { get; init; }
+        public TownDisguise? Disguise { get; init; }
         public bool Equals(Entry? other) => ReferenceEquals(this, other);
 
         public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
     }
+
+    private sealed record TownDisguise(int NpcId, DateTimeOffset ExpiresAt);
 }
