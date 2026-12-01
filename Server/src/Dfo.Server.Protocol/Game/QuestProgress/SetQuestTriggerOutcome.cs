@@ -50,4 +50,7 @@ internal sealed record QuestTriggerInput(
     CharacterId CharacterId,
     ushort QuestId,
     byte Selector,
-    bool Increment) ;
+    bool Increment)
+{
+    public bool IsFresh { get; init; }
+}

@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
@@ -12,6 +13,8 @@ public interface IDailyChallengeDomainService
     ValueTask<bool> PrepareAsync(CharacterId character, byte level, DateTimeOffset at, CancellationToken ct);
     ValueTask<bool> IsCurrentAsync(CharacterId character, long period, CancellationToken ct);
     ValueTask<int?> RemainingAsync(CharacterId character, int quest, CancellationToken ct);
+    ValueTask<bool> AdvanceReportedClearAsync(AccountId account, CharacterId character, int quest, DungeonRunState run,
+        CancellationToken ct);
     ValueTask<bool> CanClaimEntryAsync(CharacterId character, int quest, bool checksHoldings, DateTimeOffset at, CancellationToken ct);
     ValueTask<ItemDeliveryReceipt?> ClaimGroupAsync(AccountId account, CharacterId character, uint index, DateTimeOffset at, CancellationToken ct);
 }

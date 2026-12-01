@@ -11,7 +11,10 @@ public abstract record QuestProgressFact;
 
 /// <summary>An untrusted client request. Only client-counted objectives may change from it.</summary>
 public sealed record ClientQuestTriggerReport(int QuestId, byte Selector, bool Increment)
-    : QuestProgressFact;
+    : QuestProgressFact
+{
+    public bool IsFresh { get; init; }
+}
 
 /// <summary>An actor death already claimed and verified by the dungeon run.</summary>
 public sealed record QuestEnemyDefeated(

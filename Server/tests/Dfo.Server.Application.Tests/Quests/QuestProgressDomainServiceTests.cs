@@ -309,7 +309,7 @@ public sealed class QuestProgressDomainServiceTests
     {
         public ValueTask<QuestAdvance> ApplyClientReportAsync(
             AccountId accountId, CharacterId characterId, QuestDefinition definition,
-            byte selector, bool increment, CancellationToken cancellationToken) =>
+            byte selector, bool increment, bool isFresh, CancellationToken cancellationToken) =>
             ValueTask.FromResult(response);
     }
 

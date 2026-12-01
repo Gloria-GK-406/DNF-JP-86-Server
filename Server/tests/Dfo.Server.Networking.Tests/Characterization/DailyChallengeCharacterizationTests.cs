@@ -19,6 +19,72 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class DailyChallengeCharacterizationTests
 {
     [PvfFact]
+    public async Task Combat_challenge_reports_count_once_per_current_day_settlement()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var clock = new ChallengeClock();
+        await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock }, ct);
+        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
+        using var player = await server.EnterWorldAsync("combat-challenge", "combat", "Challenge", ct,
+            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={experience} WHERE character_id=1;", ct));
+        Task AssignChallengesAsync() => server.ExecuteSqlAsync("""
+            DELETE FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id IN (14697,14709);
+            INSERT INTO character_daily_challenge_entries(character_id,group_index,entry_index,track_like_id,value_a,value_b)
+            VALUES(1,0,98,14697,2,2),(1,0,99,14709,2,2);
+            """, ct);
+        await AssignChallengesAsync();
+        var hits = Convert.FromHexString("210069390000");
+        var combo = Convert.FromHexString("210075390000");
+        async Task<uint> ReportAsync(byte[] request, ushort? replay = null)
+        {
+            await player.SendAsync(0x0021, request, ct, replaySequence: replay);
+            var answer = await player.ReadUntilAsync(frame => frame.Is(1, 0x0021), ct);
+            Assert.Equal(1, answer.Body[0]);
+            return BinaryPrimitives.ReadUInt32LittleEndian(answer.Body[3..]);
+        }
+
+        Assert.Equal(2u, await ReportAsync(hits));
+        var preClearSequence = player.LastOutboundSequence;
+        var runs = server.Services.GetRequiredService<IDungeonRunEntryDomainService>();
+        var settlements = server.Services.GetRequiredService<IDungeonRunSettlementDomainService>();
+        var cell = new MazeCell(0, 0);
+        var layout = new DungeonLayout(33, 0, 1, 1, cell, cell, 4801, 9,
+            new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(4801) });
+        var seed = new DungeonCellSeed(cell, 4801, 1, [], []);
+        var runId = DungeonRunId.New();
+        await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, () =>
+            ValueTask.FromResult(runs.PreparePartyEntry([new(new(1), new(1), 0, true)], layout, 0, seed, runId, clock.GetUtcNow()))));
+        await TestGameplay.RunAsync(server.Services, () =>
+        {
+            Assert.NotNull(settlements.TryOpenClear(new(1), runId, 0));
+            return Task.CompletedTask;
+        });
+        Assert.Equal(2u, await ReportAsync(hits));
+        await TestGameplay.RunAsync(server.Services, () =>
+        {
+            var claim = settlements.TryClaimSettlement(new(1));
+            Assert.NotNull(claim);
+            Assert.NotNull(settlements.CommitSettlement(claim));
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal(2u, await ReportAsync(hits, preClearSequence));
+        Assert.Equal(2u, await ReportAsync([.. hits[..5], 1]));
+        Assert.Equal(2u, await ReportAsync([.. hits[..4], 1, 0]));
+        Assert.Equal(1u, await ReportAsync(hits));
+        Assert.Equal(1u, await ReportAsync(combo));
+        Assert.Equal(1u, await ReportAsync(hits));
+        Assert.Equal(1u, await ReportAsync(combo));
+
+        clock.Now = new DateTimeOffset(2026, 8, 13, 22, 0, 0, TimeSpan.Zero);
+        await server.Services.GetRequiredService<SelectedSessionRefreshService>().RefreshAsync(ct);
+        await AssignChallengesAsync();
+        Assert.Equal(2u, await ReportAsync(hits));
+        Assert.Equal(2u, await ReportAsync(combo));
+    }
+
+    [PvfFact]
     public async Task First_awakening_requires_a_committed_cost_in_the_current_run_and_counts_once()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);

@@ -58,7 +58,8 @@ public sealed class GameSetQuestTriggerCommandHandler(
 
         var outcome = await units.WriteAsync(execution, new("SetQuestTrigger", [new(session, context.Connection, message.Metadata)]),
             (_, token) => ReportAsync(new(session.AccountId, session.CharacterId, message.QuestId,
-                message.Selector, message.Increment), token), cancellationToken).ConfigureAwait(false);
+                message.Selector, message.Increment) { IsFresh = message.Metadata.SequenceIsFresh }, token),
+            cancellationToken).ConfigureAwait(false);
 
         // At warning, because this one is a gap rather than a decision. The quest is an
         // item-seeking one, whose progress is a count of what is in the bag, and this server does
@@ -115,7 +116,7 @@ public sealed class GameSetQuestTriggerCommandHandler(
             command.AccountId,
             command.CharacterId,
             [new ClientQuestTriggerReport(
-                command.QuestId, command.Selector, command.Increment)],
+                command.QuestId, command.Selector, command.Increment) { IsFresh = command.IsFresh }],
             cancellationToken).ConfigureAwait(false);
         var advance = reported.ClientResponse
             ?? throw new InvalidDataException("A client quest report produced no CMD response.");

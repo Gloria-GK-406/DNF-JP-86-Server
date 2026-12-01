@@ -1,9 +1,11 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Quests;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 
@@ -13,7 +15,7 @@ internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
     DailyChallengeRuleService rules, IDailyResetRuleService days, TimeProvider clock,
     ICharacterDailyChallengeTable groups, ICharacterDailyChallengeEntryTable entries, ICharacterQuestLogDomainService quests,
     ICharacterDomainService characters, IDailyActivityDefinitionSource definitions, IItemDeliveryDomainService delivery,
-    ICharacterTable owners, IQuestContentRuleService content, IQuestFactsDomainService questFacts)
+    ICharacterTable owners, IQuestContentRuleService content, IQuestFactsDomainService questFacts, IEventService events)
     : IDailyChallengeDomainService
 {
     public async ValueTask<bool> IsCurrentAsync(CharacterId character, long period, CancellationToken ct) =>
@@ -62,6 +64,23 @@ internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
 
     public async ValueTask<int?> RemainingAsync(CharacterId character, int quest, CancellationToken ct)
         => (await FindEntryAsync(character, quest, clock.GetUtcNow(), ct).ConfigureAwait(false))?.ValueB;
+
+    public async ValueTask<bool> AdvanceReportedClearAsync(AccountId account, CharacterId character, int quest,
+        DungeonRunState run, CancellationToken ct)
+    {
+        if (run is not { IsSettled: true, ClearOpen: true, Layout.IsPractice: false, ClearedAt: { } clearedAt }
+            || run.RunId.Value == Guid.Empty
+            || !run.ClearParticipants.Any(member => member.AccountId == account && member.CharacterId == character))
+            return false;
+
+        var period = days.PeriodStart(clearedAt).UtcTicks;
+        if (period != days.PeriodStart(clock.GetUtcNow()).UtcTicks
+            || !await store.AdvanceAsync(character, period, run.RunId.Value, quest, ct).ConfigureAwait(false))
+            return false;
+
+        await events.EnqueueAsync(new DailyChallengeChanged(character, period, run.RunId.Value), ct).ConfigureAwait(false);
+        return true;
+    }
 
     private async ValueTask<DailyChallengeEntryRow?> FindEntryAsync(CharacterId character, int quest,
         DateTimeOffset at, CancellationToken ct)

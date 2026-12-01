@@ -54,7 +54,7 @@ public sealed class QuestTriggerDomainServiceTests
                 .GetRequiredService<IDomainTransactionAccessor>()).Begin())
             {
                 result = await service.ApplyClientReportAsync(fixture.Session.AccountId,
-                    fixture.Session.CharacterId, quest, selector, increment: false, CancellationToken.None);
+                    fixture.Session.CharacterId, quest, selector, increment: false, isFresh: true, CancellationToken.None);
                 await transaction.CommitAsync(CancellationToken.None);
             }
 
@@ -77,7 +77,7 @@ public sealed class QuestTriggerDomainServiceTests
             var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>());
 
             var result = await service.ApplyClientReportAsync(
-                Account, Character, Quest1776(), 0x10, increment: false, CancellationToken.None);
+                Account, Character, Quest1776(), 0x10, increment: false, isFresh: true, CancellationToken.None);
 
             Assert.Equal(QuestAdvanceVerdict.Advanced, result.Verdict);
             Assert.Equal(1, logs.AdvanceCalls);
@@ -95,7 +95,7 @@ public sealed class QuestTriggerDomainServiceTests
             var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>());
 
             var result = await service.ApplyClientReportAsync(
-                Account, Character, Quest1776(), 0x10, increment: false, CancellationToken.None);
+                Account, Character, Quest1776(), 0x10, increment: false, isFresh: true, CancellationToken.None);
 
             Assert.Equal(QuestAdvanceVerdict.Refused, result.Verdict);
             Assert.Equal(0, logs.AdvanceCalls);
@@ -121,13 +121,13 @@ public sealed class QuestTriggerDomainServiceTests
             };
 
             Assert.Equal(QuestAdvanceVerdict.Advanced,
-                (await service.ApplyClientReportAsync(Account, Character, rescue, 0x20, increment: false, CancellationToken.None)).Verdict);
+                (await service.ApplyClientReportAsync(Account, Character, rescue, 0x20, increment: false, isFresh: true, CancellationToken.None)).Verdict);
             var elsewhere = rescue with
             {
                 KillObjectives = QuestKillObjectiveParser.Parse("hunt enemy", [-1, -1, 19034, HuntEnemyTargetTypes.PassiveObject, 2]),
             };
             Assert.Equal(QuestAdvanceVerdict.Refused,
-                (await service.ApplyClientReportAsync(Account, Character, elsewhere, 0x10, increment: false, CancellationToken.None)).Verdict);
+                (await service.ApplyClientReportAsync(Account, Character, elsewhere, 0x10, increment: false, isFresh: true, CancellationToken.None)).Verdict);
             Assert.Equal(1, logs.AdvanceCalls);
         });
     }

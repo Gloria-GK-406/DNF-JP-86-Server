@@ -56,6 +56,7 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
     {
         "clear a dungeon" when quest.ObjectiveSubType == 6 => quest.DungeonClearSubArguments.FirstOrDefault(1),
         "clear a dungeon" when quest.ObjectiveSubType is 5 or 7 => 1,
+        "condition under clear" when IsClientReportedClear(quest) => 1,
         "condition under clear" when quest.ObjectiveSubType == 6 && quest.ObjectiveArguments.Count >= 2 =>
             quest.ObjectiveArguments.Count == 2 ? 1 : quest.ObjectiveArguments[^1],
         "condition under clear" when quest.ObjectiveSubType is 0 or 4 or 5 or 7 or 11 or 23 && quest.ObjectiveArguments.Count >= 3 =>
@@ -131,6 +132,10 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
 
     internal static bool MatchesFirstAwakening(QuestDefinition quest) =>
         quest.ObjectiveTypeCode == "use skill" && quest.ObjectiveArguments is [1, > 0];
+
+    internal static bool IsClientReportedClear(QuestDefinition quest) =>
+        quest.ObjectiveTypeCode == "condition under clear" && quest.ObjectiveSubType is 1 or 10
+        && quest.ObjectiveArguments.Count == 3;
 
     private static bool IsOtherverseHunt(QuestDefinition quest) =>
         quest.QuestId == 14743 && quest.ObjectiveArguments is [-2, 13, -1, -11, 15];

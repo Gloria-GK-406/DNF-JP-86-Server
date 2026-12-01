@@ -155,6 +155,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "A replayed skill report cannot increment a PvP mission or PvE awakening challenge"),
         new(Rule.Stale, "Game/DeleteItem/GameDeleteItemCommand.cs", "ConsumeMaterialsAsync", 1,
             "Only a fresh, committed skill material debit can support the next awakening report"),
+        new(Rule.Stale, "Game/QuestProgress/GameSetQuestTriggerCommand.cs", "HandleAsync", 1,
+            "Only fresh decrement reports may advance the hit and combo challenges for the current settlement"),
         new(Rule.Stale, "Game/EquipmentLocks/EquipmentLockSlice.cs", "HandleAsync", 1,
             "An old slot request cannot change a newer instance or cancel a newer unlock."),
         new(Rule.Stale, "Game/GuardianGem/GuardianGemSlice.cs", "HandleAsync", 1,
