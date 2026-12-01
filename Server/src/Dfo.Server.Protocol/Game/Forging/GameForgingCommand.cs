@@ -35,8 +35,7 @@ public sealed class GameForgingCommandHandler(
             await Reject(command.Dispatch, ct, 0x04).ConfigureAwait(false);
             return new(EquipmentForgingRejection.NoSession);
         }
-        // Variant 1/2 requires a separate ticket rule; never assume the ordinary PVF material path.
-        if (request.Variant != 0)
+        if (request.Variant is not (0 or 1 or 2))
         {
             await Reject(command.Dispatch, ct, 0x0D).ConfigureAwait(false);
             return new(EquipmentForgingRejection.InvalidRequest);
@@ -69,7 +68,8 @@ public sealed class GameForgingCommandHandler(
             throw new InvalidOperationException("Forging requires its originally selected actor.");
         var result = await units.WriteAsync(context,
             new("forging", [selected.Recipient], CommandWorkUnitKind.MainSettlement),
-            (unit, token) => forging.ForgeAsync(session, target, request.TargetItemId, material, unit.Footprint, token), ct).ConfigureAwait(false);
+            (unit, token) => forging.ForgeAsync(session, target, request.TargetItemId, material, unit.Footprint,
+                token, (EquipmentForgingMode)request.Variant), ct).ConfigureAwait(false);
         if (result.Receipt is not { } receipt)
         {
             var errorCode = ErrorCode(result.Rejection);

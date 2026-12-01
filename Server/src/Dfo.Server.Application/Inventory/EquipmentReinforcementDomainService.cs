@@ -60,9 +60,10 @@ internal sealed class EquipmentReinforcementDomainService(
             source is { IsPile: true } ? source.ItemId : null, protectionSlot.HasValue).ConfigureAwait(false);
         if (quote.Rejection != EquipmentReinforcementRejection.None) return new(quote.Rejection);
         var rule = quote.Rule ?? throw new InvalidOperationException("Reinforcement quote lacks its rule.");
+        var resolvedKind = quote.ResolvedKind ?? kind;
         var oldLevel = target.Snapshot.ReinforcementLevel;
         var goldCost = rule.GoldCost;
-        if (quote.IsTicket && (source is null || source.Count < 1 || source.Snapshot.SortLockFlag != 0
+        if ((quote.IsTicket || quote.IsPortable) && (source is null || source.Count < 1 || source.Snapshot.SortLockFlag != 0
             || source.Snapshot.EquipmentLockId != 0
             || source.Snapshot.Lifetime.IsExpired(timeProvider.GetUtcNow())
             || await itemUse.CanUseAsync(session.CharacterId, source.ItemId, ct).ConfigureAwait(false) != ItemUsability.Allowed))
@@ -127,7 +128,7 @@ internal sealed class EquipmentReinforcementDomainService(
         var plan = await plans.ReinforcementAsync(target, rule,
             new(materialLocation, rule.MaterialItemId, rule.MaterialCount),
             protectionSlot is { } ticket ? new(ticket, protectionItem!.ItemId, 1) : null,
-            new(protectionDefinition, succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), kind), succeeded, ct).ConfigureAwait(false);
+            new(protectionDefinition, succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), resolvedKind), succeeded, ct).ConfigureAwait(false);
         var decision = plan.Decision;
         if (decision.Rejection != EquipmentReinforcementRejection.None) return new(decision.Rejection);
         var context = new EffectExecutionContext(session.AccountId, session.CharacterId, timeProvider.GetUtcNow(), footprint, session);
@@ -157,8 +158,8 @@ internal sealed class EquipmentReinforcementDomainService(
             decision.Outcome, materialRemaining, applied.Changes<GoldEffectChange>().LastOrDefault()?.Remaining
                 ?? await character.GoldAsync(ct).ConfigureAwait(false),
             changes, Array.AsReadOnly(rewards), context.At);
-        if (await AnnouncedLevelAsync(kind, quote.IsTicket, oldLevel, decision, ct).ConfigureAwait(false) is { } announced)
-            await events.EnqueueAsync(new EquipmentUpgradeAnnounced(session.CharacterId, target.Snapshot.ItemId, kind,
+        if (await AnnouncedLevelAsync(resolvedKind, quote.IsTicket, oldLevel, decision, ct).ConfigureAwait(false) is { } announced)
+            await events.EnqueueAsync(new EquipmentUpgradeAnnounced(session.CharacterId, target.Snapshot.ItemId, resolvedKind,
                 announced, decision.Outcome == EquipmentReinforcementOutcome.Succeeded), ct).ConfigureAwait(false);
         return new(EquipmentReinforcementRejection.None, receipt);
     }

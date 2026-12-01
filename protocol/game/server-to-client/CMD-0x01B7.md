@@ -12,3 +12,9 @@
 ## 2026-10-01 0.2.0验收边界
 
 普通武器锻造／重登由用户确认通过；客户端过滤非武器不作为服务端非法包实机证据。仅当前variant0。 统一结果与遗留Issue见[版本收口](../../../Document/releases/0.2.0.md)；跨消息编排见[effect流程](../../patterns/flow-item-effects.md)。
+
+## 2026-12-01 固定券、祝福券和便携炉
+
+**WireCaptured + ClientVerified。** 隔离 Host 的 13B ACK 得到真实 A21 界面确认。固定券 `10008378` 使穿戴武器 0→7，祝福券 `2683049` 两次各抽到 3 阶（0→3、6→3），三次的 `outcome` 均为 0。便携炉 `10003912` 从 3 冲 4 时回 `old=3,outcome=1,new=3`，界面保留 3 阶。从 0 冲 1 时回 `old=0,outcome=0,new=1`，用户回选角后再进角色，仍显示锻造 1 阶。每次消耗一件对应道具，金币和强烈的气息余额保持。样本来自[隔离服会话](../../patterns/data/traces/a21-upgrade-consumables-373-20261201.log)，原服响应及幸运锻造结算待证。
+
+**CurrentImplementation + WireCaptured + ClientVerified。** 幸运锻造复用 13B ACK，抽中升一级时 `outcome=0`，概率失败保级时 `outcome=1`。材料槽回显幸运券及剩余量。A21 隔离服 `fdbb213db` 实测 3→3、3→4，每次消耗一张。[实机复测](../../../Document/tasks/a21-upgrade-consumable-373/TaskContract.md#a21-候选结算复测)

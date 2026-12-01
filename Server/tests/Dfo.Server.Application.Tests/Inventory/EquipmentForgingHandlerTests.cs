@@ -59,23 +59,18 @@ public sealed class EquipmentForgingHandlerTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task Ticket_variants_reject_without_debit_and_replay_same_error(byte variant)
+    public async Task Ordinary_material_rejects_ticket_variants_without_debit(byte variant)
     {
         using var shop = Fixture(0);
         await shop.SeedCore(9, Piece());
         await shop.Seed(121, 3326, 50);
 
         await Send(shop, 7, variant);
-        await Assert.ThrowsAsync<InvalidDataException>(() => Send(shop, 7, variant).AsTask());
 
         Assert.Equal(50, shop.Count(3326));
-        Assert.Single(shop.Sender.Messages);
-        Assert.All(shop.Sender.Messages, message =>
-        {
-            var response = Assert.IsType<ForgingResponse>(message);
-            Assert.False(response.Success);
-            Assert.Equal((byte)0x0D, response.ErrorCode);
-        });
+        var response = Assert.IsType<ForgingResponse>(Assert.Single(shop.Sender.Messages));
+        Assert.False(response.Success);
+        Assert.Equal((byte)0x0D, response.ErrorCode);
     }
 
     [Fact]
@@ -147,6 +142,6 @@ public sealed class EquipmentForgingHandlerTests
 
     private sealed class Roll(int value) : IEquipmentForgingRollSource
     {
-        public int Next() => value;
+        public int Next(int exclusiveUpperBound) => value;
     }
 }

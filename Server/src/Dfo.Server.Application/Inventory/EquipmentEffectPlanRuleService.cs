@@ -16,7 +16,7 @@ internal sealed class EquipmentEffectPlanRuleService(IEquipmentReinforcementFail
     {
         var decision = rule.FixedTargetLevel is { } fixedLevel
             ? new EquipmentReinforcementFailureResult(EquipmentReinforcementRejection.None,
-                succeeded ? EquipmentReinforcementOutcome.Succeeded : EquipmentReinforcementOutcome.Retained,
+                succeeded ? rule.AppliedTicketOutcome : EquipmentReinforcementOutcome.Retained,
                 succeeded ? fixedLevel : target.Snapshot.ReinforcementLevel, false, [])
             : succeeded
             ? new EquipmentReinforcementFailureResult(EquipmentReinforcementRejection.None, EquipmentReinforcementOutcome.Succeeded,
@@ -24,10 +24,10 @@ internal sealed class EquipmentEffectPlanRuleService(IEquipmentReinforcementFail
             : await failures.GetResultAsync(target, failure, ct).ConfigureAwait(false);
         if (decision.Rejection != EquipmentReinforcementRejection.None) return new(decision, []);
         var effects = new List<DomainEffect> { Consume(material) };
-        if (rule.FixedTargetLevel is null) effects.Add(new SpendGoldEffect(rule.GoldCost));
+        if (rule.GoldCost > 0) effects.Add(new SpendGoldEffect(rule.GoldCost));
         if (decision.ConsumeProtection) effects.Add(Consume(protection
             ?? throw new InvalidOperationException("Protected failure lacks its protection target.")));
-        if (rule.FixedTargetLevel is null || succeeded)
+        if (rule.FixedTargetLevel is null || succeeded && decision.Outcome != EquipmentReinforcementOutcome.Retained)
             effects.Add(decision.Outcome == EquipmentReinforcementOutcome.Destroyed
                 ? new DestroyEquipmentEffect(Target(target)) : new SetEquipmentUpgradeEffect(Target(target), decision.NewLevel));
         foreach (var reward in decision.Rewards) effects.Add(Grant(reward.ItemId, reward.Count));
@@ -65,10 +65,10 @@ internal sealed class EquipmentEffectPlanRuleService(IEquipmentReinforcementFail
     }
 
     public async ValueTask<EquipmentEffectPlan<EquipmentForgingDecision>> ForgingAsync(ItemReference target,
-        BusinessSlot source, int materialId, int draw, CancellationToken ct)
+        BusinessSlot source, int materialId, Func<int, int> draw, CancellationToken ct, EquipmentForgingMode mode)
     {
         var decision = await upgrades.DecideForgingAsync(target.Snapshot.ItemId, target.Snapshot.Durability,
-            target.Snapshot.GenuineUpgrade, materialId, draw, ct).ConfigureAwait(false);
+            target.Snapshot.GenuineUpgrade, materialId, draw, ct, mode, target.Snapshot.SealFlag).ConfigureAwait(false);
         if (decision.Rejection != EquipmentForgingRejection.None) return new(decision, []);
         var effects = new List<DomainEffect> { new ConsumeFromContainerEffect(source, materialId, decision.MaterialCount) };
         if (decision.Succeeded) effects.Add(new SetEquipmentForgingEffect(Target(target), decision.NewLevel));

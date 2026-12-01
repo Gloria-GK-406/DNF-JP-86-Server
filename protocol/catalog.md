@@ -1078,7 +1078,7 @@ P01–P10由用户确认通过；实例重构及常规事务回归已交付。�
 
 ## 2026-09-30 武器锻造候选实现
 
-[请求 `0x01B7`](game/client-to-server/0x01B7.md) 的 A21 静态构包包含目标列表/槽/模板、材料槽、动态名与尾标志；本服只接 70/上游共同支持且 PVF 可结算的普通 variant0，卷券 variant1/2 隔离。真实 `etc/upgrade_separate.etc` 定义独立 `GenuineUpgrade` 上限、各级概率与材料；服务端在同事务扣料并保留装备 UID/普通强化字段，[锻造结果](game/server-to-client/CMD-0x01B7.md)按 A21 静态接收顺序编码且刷新两槽。证据状态是 `70Reference + UpstreamReference + ClientStatic + ContentStatic + CurrentImplementation`；动态名字语义、原服实帧与 GUI/重登仍待[人工验收](../Document/tasks/equipment-development/attempts/spec-005-forging/Human-Test-List.md)，不标 `ClientVerified`。
+[请求 `0x01B7`](game/client-to-server/0x01B7.md) 的 A21 构包包含目标列表/槽/模板、材料槽、动态名与尾标志。普通锻造使用尾标志 0，同事务扣料并保留装备 UID 和强化等级。#373 实帧确认固定锻造券、便携炉用 0，祝福随机券用 1，幸运券用 2。隔离服固定 0→7、祝福 0→3／6→3、便携 3→3／0→1、幸运 3→3／3→4 均有 A21 界面确认，便携与幸运都有重登记录。幸运锻造使用现行 PVF 的 0–6 阶行，+7 按缺行拒绝已有自动验证。[响应与验收](game/server-to-client/CMD-0x01B7.md#2026-12-01-固定券祝福券和便携炉)
 
 ## 2026-09-30 异界气息与异次元属性候选实现
 
@@ -1098,9 +1098,11 @@ P01–P10由用户确认通过；实例重构及常规事务回归已交付。�
 
 ## 2026-09-29 CMD0050 普通强化候选实现
 
-2026-10-13 `CurrentImplementation` 补充：CMD0050 `method=0` 支持 PVF `[enchant random]` 祝福强化券，按声明权重覆盖等级、扣一张券、零金币，沿用原装备实例与 ACK／槽刷新。普通与固定券规则保持；附带额外材料的活动变体暂拒绝。来源与待验收范围见[祝福随机强化券](game/client-to-server/0x0050.md#祝福随机强化券2026-10-13currentimplementation)，不新增 WireCaptured／ClientVerified 声明。
+CMD0050 `method=0` 支持 PVF `[enchant random]` 祝福强化券，按声明权重覆盖等级、扣一张券、零金币，沿用原装备实例与 ACK／槽刷新。`[need material]` 由商店读取，独立动作或目标清单的活动券需要各自规则。来源与待验收范围见[祝福随机强化券](game/client-to-server/0x0050.md#祝福随机强化券2026-10-13currentimplementation)。
 
 [请求](game/client-to-server/0x0050.md)与[结果](game/server-to-client/CMD-0x0050.md)已按 A21 静态读取路径、真实 PVF 和参考端规则接入普通强化；金币/材料/装备/破坏产物共命令事务，支持同连接同序列重放防二次消费。普通强化已有用户 GUI、保护券和重登反馈。2026-10-01 `method=1` 增幅事务已接入独立 `etc/amplifyupgrade.etc`，成功率、费用、失败处罚、保护券与返奖按增幅规则；高级 `method=2` 保持拒绝。增幅当前为 `ContentStatic + UpstreamReference + ClientStatic + CurrentImplementation`，实机确认待[验收清单](../Document/equipment-amplification-and-crystal-notifications.md)，不提前标记 ClientVerified。
+
+#373 [实机复测](../Document/tasks/a21-upgrade-consumable-373/TaskContract.md#a21-候选结算复测) 确认幸运强化／增幅使用 `method=5` 且能结算升降级，+15 的强化目标拒绝。成功之兆使用 `method=0/1` 和实际器具槽，A21 确认强化 +14→+15 保留保护券，增幅 +14→+7 扣一张增幅超级券，普通券余额保持。[固定券](game/server-to-client/CMD-0x0050.md#固定券回执校验373) 实机验证偏移 10 为 0 时，`7275` 背包与穿戴都可 +3→+12，`10008100` 可 +3→+11。偏移 10 的完整校验条件及其与 #347 的关系仍待复现。
 
 ## 2026-09-29 自动整理接入
 

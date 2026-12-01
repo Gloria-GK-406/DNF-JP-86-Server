@@ -6,6 +6,7 @@ public enum EquipmentUpgradeKind : byte
 {
     Reinforcement = 0,
     Amplification = 1,
+    LuckyDeed = 5,
 }
 
 /// <summary>Reinforcement and amplification share settlement, with separate archive rules.</summary>

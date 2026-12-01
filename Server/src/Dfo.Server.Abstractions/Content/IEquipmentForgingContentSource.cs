@@ -11,7 +11,18 @@ public sealed record EquipmentForgingTable(
     IReadOnlyDictionary<int, EquipmentForgingMaterial> MaterialsByGrade,
     IReadOnlyList<double> ItemWeightsByRarity);
 
+public abstract record EquipmentForgingConsumable
+{
+    public sealed record FixedTicket(int TargetLevel, int SuccessPercent) : EquipmentForgingConsumable;
+    public sealed record PortableFurnace(int MinimumLevel, int MaximumLevel) : EquipmentForgingConsumable;
+    public sealed record RandomTicket(IReadOnlyList<EquipmentUpgradeTicketLevel> Levels,
+        IReadOnlyList<int> Rarities, int SealRestriction) : EquipmentForgingConsumable;
+}
+
 public interface IEquipmentForgingContentSource
 {
     ValueTask<EquipmentForgingTable?> GetAsync(CancellationToken cancellationToken);
+
+    ValueTask<EquipmentForgingConsumable?> GetConsumableAsync(int itemId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<EquipmentForgingConsumable?>(null);
 }

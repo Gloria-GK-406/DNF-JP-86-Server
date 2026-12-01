@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
@@ -16,6 +17,7 @@ internal sealed class EquipmentForgingDomainService(
     IBusinessInventorySlotDomainService slots,
     IEquipmentDomainService equipments,
     IEquipmentEffectPlanRuleService rules,
+    ICharacterItemUseDomainService itemUse,
     IEquipmentForgingRollSource rolls,
     IApplyEffectsDomainService effects,
     IInventoryEffectPreflightDomainService preflight,
@@ -25,7 +27,7 @@ internal sealed class EquipmentForgingDomainService(
 {
     public async ValueTask<EquipmentForgingResult> ForgeAsync(SelectedSessionIdentity session,
         BusinessSlot targetSlot, int expectedTargetItemId, BusinessSlot materialSlot,
-        IEffectFootprintRecorder footprint, CancellationToken ct)
+        IEffectFootprintRecorder footprint, CancellationToken ct, EquipmentForgingMode mode = EquipmentForgingMode.Ordinary)
     {
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
         if (!sessions.IsInWorld(session))
@@ -67,10 +69,13 @@ internal sealed class EquipmentForgingDomainService(
             || material.Snapshot.EquipmentLockId != 0 || material.Snapshot.SortLockFlag != 0
             || material.Snapshot.Lifetime.IsExpired(clock.GetUtcNow()))
             return new(EquipmentForgingRejection.MaterialUnavailable);
-        var plan = await rules.ForgingAsync(target, materialSlot, material.ItemId, rolls.Next(), ct).ConfigureAwait(false);
+        var plan = await rules.ForgingAsync(target, materialSlot, material.ItemId, rolls.Next, ct, mode).ConfigureAwait(false);
         var decision = plan.Decision;
         if (decision.Rejection != EquipmentForgingRejection.None)
             return new(decision.Rejection);
+        if (decision.CostKind != EquipmentForgingCostKind.Material
+            && await itemUse.CanUseAsync(session.CharacterId, material.ItemId, ct).ConfigureAwait(false) != ItemUsability.Allowed)
+            return new(EquipmentForgingRejection.InvalidRequest);
         if (decision.MaterialCount <= 0 || material.Count < decision.MaterialCount)
             return new(EquipmentForgingRejection.MaterialUnavailable);
         var context = new EffectExecutionContext(session.AccountId, session.CharacterId, clock.GetUtcNow(), footprint, session);
@@ -82,8 +87,10 @@ internal sealed class EquipmentForgingDomainService(
             : target.Snapshot;
         var remaining = await materialBound.Container.GetAsync(materialSlot.Index, ct).ConfigureAwait(false);
         // The stage attempted, announced whether it held or not (the client has wording for both).
-        var stage = checked((byte)(target.Snapshot.GenuineUpgrade + 1));
-        if (stage >= broadcasts.ForgingMinimumStage)
+        var stage = decision.CostKind == EquipmentForgingCostKind.Ticket
+            ? decision.NewLevel : checked((byte)(target.Snapshot.GenuineUpgrade + 1));
+        if (stage >= broadcasts.ForgingMinimumStage
+            && (decision.CostKind != EquipmentForgingCostKind.Ticket || decision.Succeeded))
             await events.EnqueueAsync(new EquipmentForgingAnnounced(session.CharacterId, target.Snapshot.ItemId,
                 changed.ReinforcementLevel, stage, decision.Succeeded), ct).ConfigureAwait(false);
         return new(EquipmentForgingRejection.None, new(session, targetSlot, target.Snapshot.ItemId,

@@ -38,7 +38,7 @@ public sealed class GameReinforceItemCommandHandler(
         var result = new EquipmentReinforcementResult(EquipmentReinforcementRejection.InvalidRequest);
         ReinforceItemResponse response;
         EquipmentReinforcementReceipt? receipt = null;
-        if (message.Method is not (0 or 1))
+        if (message.Method is not (0 or 1 or 5))
             response = new(false, 0x17);
         else if (!TrySlots(message, out var target, out var material, out var ticket))
             response = new(false, 0x04);
@@ -90,6 +90,7 @@ public sealed class GameReinforceItemCommandHandler(
         if (message.TargetList is not (InventoryContainerType.Main or InventoryContainerType.Equipment or InventoryContainerType.GuildMedal)
             || message.TargetList == InventoryContainerType.GuildMedal
                 && (message.Method != 0 || message.TargetSlot > 48 || message.OptionalTicketSlot != -1)
+            || message.Method == 5 && (message.MaterialSlot < 0 || message.OptionalTicketSlot != -1)
             || message.TargetSlot < 0 || message.MaterialSlot < -1
             || message.OptionalTicketSlot < -1)
             return false;

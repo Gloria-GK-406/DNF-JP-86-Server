@@ -47,12 +47,14 @@ internal sealed partial class EquipmentUpgradeRuleService
             random ? new RandomTicketRule(materialItemId, ticket) : new TicketRule(materialItemId, ticket), true);
     }
 
-    private class TicketRule(int itemId, EquipmentUpgradeTicketDefinition ticket, int rollUpperBound = 100_000) : IEquipmentReinforcementRule
+    private class TicketRule(int itemId, EquipmentUpgradeTicketDefinition ticket, int rollUpperBound = 100_000,
+        EquipmentReinforcementOutcome appliedOutcome = EquipmentReinforcementOutcome.Succeeded) : IEquipmentReinforcementRule
     {
         protected EquipmentUpgradeTicketDefinition Definition => ticket;
         public virtual byte? FixedTargetLevel => ticket.TargetLevel;
         public virtual int RollUpperBound => rollUpperBound;
         public virtual IEquipmentReinforcementRule ResolveRoll(int draw) => this;
+        public EquipmentReinforcementOutcome AppliedTicketOutcome => appliedOutcome;
         public int GoldCost => 0;
         public int MaterialItemId => itemId;
         public int MaterialCount => 1;

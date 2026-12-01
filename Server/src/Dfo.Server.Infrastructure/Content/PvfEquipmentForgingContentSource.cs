@@ -15,11 +15,16 @@ internal sealed class PvfEquipmentForgingContentSource(PvfArchiveProvider provid
         internal static readonly PvfField<IReadOnlyList<double>> TableField = PvfField.Numbers("[table]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> ItemWeightsByGradeField = PvfField.Int32List("[item weights by grade]", optional: true);
         internal static readonly PvfField<IReadOnlyList<double>> ItemWeightsByRarityField = PvfField.Numbers("[item weights by rarity]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<PvfToken>> ForgingTicket = PvfField.Tokens("[equipment separate reinforcement ticket]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<PvfToken>> ActionType = PvfField.Tokens("[action type]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<PvfToken>> TargetLevels = PvfField.Tokens("[check usable itemlevel]", optional: true);
     }
 
     private readonly Lock gate = new();
     private bool loaded;
     private EquipmentForgingTable? table;
+    private IReadOnlyDictionary<int, string>? stackablePaths;
+    private readonly Dictionary<int, EquipmentForgingConsumable?> consumables = [];
 
     public string Name => "equipment-forging";
 
@@ -40,6 +45,55 @@ internal sealed class PvfEquipmentForgingContentSource(PvfArchiveProvider provid
             }
             return ValueTask.FromResult(table);
         }
+    }
+
+    public ValueTask<EquipmentForgingConsumable?> GetConsumableAsync(int itemId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            if (!consumables.TryGetValue(itemId, out var definition))
+                consumables[itemId] = definition = ReadConsumable(provider.Archive, itemId);
+            return ValueTask.FromResult(definition);
+        }
+    }
+
+    private EquipmentForgingConsumable? ReadConsumable(PvfArchive archive, int itemId)
+    {
+        const string stackableIndex = "stackable/stackable.lst";
+        if (archive.FindFile(stackableIndex) < 0) return null;
+        stackablePaths ??= PvfListFile.Paths(archive, stackableIndex, prefix: "stackable/");
+        if (!stackablePaths.TryGetValue(itemId, out var path)
+            || PvfDocument.TryOpen(archive, path, PvfPreamble.Ignore) is not { } document)
+            return null;
+
+        var sections = document.Sections;
+        var ticket = PvfSections.Single(sections, Fields.ForgingTicket, PvfRepeats.AsUndeclared, path);
+        var action = PvfSections.Single(sections, Fields.ActionType, PvfRepeats.AsUndeclared, path);
+        if (ticket?.Values is { Count: 4 } ticketValues
+            && !sections.Any(section => section.Name is "[action type]" or "[enchant random]" or "[reinforcement usable item list]")
+            && Int(ticketValues[0]) is >= 1 and <= byte.MaxValue
+            && Int(ticketValues[1]) is >= 0 and <= 100
+            && ticketValues[2].IsString && archive.ResolveString(ticketValues[2].Value) == "fixed"
+            && Int(ticketValues[3]) == -1)
+            return new EquipmentForgingConsumable.FixedTicket(ticketValues[0].Value, ticketValues[1].Value);
+
+        if (action?.Values is not { Count: 1 } actionValues || !actionValues[0].IsString
+            || sections.Any(section => section.Name is "[equipment separate reinforcement ticket]" or "[reinforcement usable item list]"))
+            return null;
+        var at = sections.ToList().IndexOf(action);
+        if (at + 1 >= sections.Count || sections[at + 1] is not { Name: "[/action type]", Values.Count: 0 })
+            return null;
+
+        var actionName = archive.ResolveString(actionValues[0].Value);
+        if (actionName == "[random upgrade separate]"
+            && PvfWeightedEquipmentUpgrade.Read(archive, sections, path) is { SlotRestriction: 1 } weighted)
+            return new EquipmentForgingConsumable.RandomTicket(weighted.Levels, weighted.Rarities, weighted.SealRestriction);
+        if (actionName == "[portable genuine damage upgrade upgrede]"
+            && PvfSections.Single(sections, Fields.TargetLevels, PvfRepeats.AsUndeclared, path)?.Values is { Count: 2 } values
+            && Int(values[0]) is > 0 and var minimum && Int(values[1]) is int maximum && maximum >= minimum)
+            return new EquipmentForgingConsumable.PortableFurnace(minimum, maximum);
+        return null;
     }
 
     private static EquipmentForgingTable? Read(PvfArchive archive)
