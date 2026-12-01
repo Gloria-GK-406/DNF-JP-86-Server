@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.Quests;
 internal sealed class QuestTriggerDomainService(
     ICharacterQuestLogDomainService logs,
     IDungeonRunQueryDomainService runs,
-    IDungeonStructureRuleService structures) : IQuestTriggerDomainService
+    IDungeonStructureRuleService structures, IDailyChallengeDomainService dailyChallenges) : IQuestTriggerDomainService
 {
     public async ValueTask<QuestAdvance> ApplyClientReportAsync(
         AccountId accountId,
@@ -26,6 +26,13 @@ internal sealed class QuestTriggerDomainService(
         ArgumentNullException.ThrowIfNull(definition);
         if (definition.IsStoryBookChapter && definition.ObjectiveTypeCode == "play only" && increment)
             return QuestAdvance.Refused;
+        if (definition.Grade == QuestGrade.Challenge)
+        {
+            var remaining = await dailyChallenges.RemainingAsync(characterId, definition.QuestId, cancellationToken).ConfigureAwait(false);
+            return remaining is { } value
+                ? new QuestAdvance(QuestAdvanceVerdict.Unchanged, new QuestTrigger(checked((uint)value)))
+                : QuestAdvance.NotCarried;
+        }
         var authority = QuestObjectives.AuthorityOver(definition, selector);
         if (authority == QuestObjectiveAuthority.Client
             && IsHuntEnemy(definition)

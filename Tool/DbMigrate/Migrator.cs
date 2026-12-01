@@ -75,6 +75,7 @@ public static class Migrator
             [57] = AddMarriageDivorce,
             [58] = connection => CharacterDatabaseSchema.DeclareMercenaryExpeditions(connection),
             [59] = connection => CharacterDatabaseSchema.DeclareMainHudSettings(connection),
+            [60] = connection => CharacterDatabaseSchema.DeclareDailyChallengePeriods(connection),
         };
 
     private static void AddMarriageDivorce(SqliteConnection connection)

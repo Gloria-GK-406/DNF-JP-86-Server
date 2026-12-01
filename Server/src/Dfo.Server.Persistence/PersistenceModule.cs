@@ -169,6 +169,8 @@ public sealed class PersistenceModule : IServerModule
             provider => new SqliteCharacterExpertJobTable(provider.GetRequiredService<SqliteDatabase>()));
         services.TryAddSingleton<ICharacterDailyChallengeTable>(
             provider => new SqliteCharacterDailyChallengeTable(provider.GetRequiredService<SqliteDatabase>()));
+        services.TryAddSingleton<IDailyChallengeStore>(
+            provider => new SqliteDailyChallengeStore(provider.GetRequiredService<SqliteDatabase>()));
         services.TryAddSingleton<ICharacterCarriedGoldTable>(
             provider => new SqliteCharacterCarriedGoldTable(
                 provider.GetRequiredService<SqliteDatabase>()));

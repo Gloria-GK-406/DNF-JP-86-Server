@@ -25,7 +25,8 @@ internal sealed class QuestCompletionDomainService(ICharacterDomainService chara
     IMirrorAradQuestDomainService mirror,
     Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService marriage,
     IQuestFactsDomainService questFacts, IQuestAvailabilityRuleService availability,
-    IExpertJobQueryDomainService expertJobs, GameplayBenefitsQuery<QuestExperienceBenefitContext> experienceBenefits)
+    IExpertJobQueryDomainService expertJobs, GameplayBenefitsQuery<QuestExperienceBenefitContext> experienceBenefits,
+    IDailyChallengeDomainService dailyChallenges)
     : IQuestCompletionDomainService
 {
     public async ValueTask<QuestCompletionPreparation> PrepareAsync(AccountId account, CharacterId id, ushort quest,
@@ -49,17 +50,25 @@ internal sealed class QuestCompletionDomainService(ICharacterDomainService chara
         var heldGold = await gold.FindAsync(id, ct).ConfigureAwait(false);
         if (identity is null || progress is null || bag is null || heldGold is null) return Refuse();
         var quests = await state.QuestsAsync(account, id, ct).ConfigureAwait(false);
+        var dailyChallenge = definition.Grade == QuestGrade.Challenge;
+        if (dailyChallenge && (session is null || quests.Cleared.Any(x => x.QuestId == quest && x.Mark != 0)
+            || !await dailyChallenges.CanClaimEntryAsync(id, quest, definition.ObjectiveTypeCode == "seeking", at, ct).ConfigureAwait(false)))
+            return Refuse();
         var main = await bag.GetAllAsync(ct).ConfigureAwait(false);
         var shared = containers.FindContainer(id, InventoryContainerType.SharedMaterial) is { } sharedContainer
             ? await sharedContainer.GetAllAsync(ct).ConfigureAwait(false) : [];
-        var facts = new QuestCompletionFacts(identity, progress, quests, main, heldGold, null, null) { SharedMaterials = shared };
+        var facts = new QuestCompletionFacts(identity, progress, quests, main, heldGold, null, null)
+        {
+            SharedMaterials = shared,
+            DailyChallenge = dailyChallenge,
+        };
         var effective = await rules.EffectiveAsync(quests, main.Select(item => item.Snapshot), heldGold.Carried, ct,
             shared.Select(item => item.Snapshot)).ConfigureAwait(false);
         var projected = effective.Any(x => quests.Carried.Single(y => y.Slot == x.Slot).TriggerValue != x.TriggerValue)
             ? new QuestProgressSnapshot(effective) : null;
         if (projected is not null)
             projected = await mirror.MergeAsync(id, projected, ct).ConfigureAwait(false);
-        if (effective.FirstOrDefault(x => x.QuestId == quest) is not { TriggerValue: 0 }) return Refuse(projected);
+        if (!dailyChallenge && effective.FirstOrDefault(x => x.QuestId == quest) is not { TriggerValue: 0 }) return Refuse(projected);
         var reward = rules.Rewards(definition, facts, selection, count);
         if (!reward.IsValid) return Refuse(projected);
         if (reward.Plan!.GrowType is not null || reward.Plan.Awakening is not null)

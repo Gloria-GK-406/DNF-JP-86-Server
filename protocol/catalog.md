@@ -2376,7 +2376,7 @@ CurrentImplementation + 自动测试，待实机。
 
 ## 每日挑战快照与组领奖（#90）
 
-[NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-快照布局) 的 A21 五标记快照已有非空条目显示及同账号角色隔离实机结果。通关增量 [NOTI 0x0287](game/server-to-client/NOTI-0x0287.md#a21-接收行为) 与逐组领奖 [CMD 0x02BC](game/client-to-server/0x02BC.md#a21-组领奖) 有客户端静态证据，业务接线和实机验收仍开放。见 [#90 实机观察](../Document/tasks/a21-issue-90/acceptance.md#实机观察)。
+[NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-快照布局) 的 A21 五标记快照已有非空条目显示及同账号角色隔离实机结果。通关增量 [NOTI 0x0287](game/server-to-client/NOTI-0x0287.md#a21-接收行为) 与逐组领奖 [CMD 0x02BC](game/client-to-server/0x02BC.md#a21-组领奖) 已接入当日角色账本并经过隔离 TCP 验证。新候选的实机通关、领奖和日切待测。见 [#90 验收记录](../Document/tasks/a21-issue-90/acceptance.md)。
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 

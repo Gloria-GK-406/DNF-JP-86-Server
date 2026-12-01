@@ -46,7 +46,8 @@ public sealed class SelectCharacterPreparationService(
     INpcFavorDomainService npcFavor,
     IAccountStrikerSelectionDomainService strikerSelections,
     IMercenaryExpeditionDomainService mercenaries,
-    IStoryBookDomainService storyBooks) : ISelectCharacterPreparationDomainService
+    IStoryBookDomainService storyBooks,
+    IDailyChallengeDomainService dailyChallenges) : ISelectCharacterPreparationDomainService
 {
     public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
         SelectedSessionIdentity session,
@@ -138,6 +139,8 @@ public sealed class SelectCharacterPreparationService(
         await achievements.PrepareAsync(character.Identity.CharacterId, character.Progression.Level, cancellationToken).ConfigureAwait(false);
         await achievements.UnlockSatisfiedAchievementsAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
         await titles.PrepareAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
+        await dailyChallenges.PrepareAsync(character.Identity.CharacterId, character.Progression.Level,
+            timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         var characterEntry = await characterEntries.LoadAsync(
             accountId,
             character.Identity.CharacterId,

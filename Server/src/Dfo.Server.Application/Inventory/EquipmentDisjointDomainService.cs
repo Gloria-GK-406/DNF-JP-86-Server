@@ -1,7 +1,9 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.OnlineUsers;
+using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
@@ -18,7 +20,7 @@ internal sealed class EquipmentDisjointDomainService(
     IInventoryEffectPreflightDomainService preflight,
     IItemPlacementRuleService placements,
     IItemSlotRuleService slotRules,
-    TimeProvider timeProvider) : IEquipmentDisjointDomainService
+    TimeProvider timeProvider, IEventService events) : IEquipmentDisjointDomainService
 {
 
     public ValueTask<EquipmentDisjointResult> DisjointAtNpcAsync(
@@ -109,6 +111,8 @@ internal sealed class EquipmentDisjointDomainService(
             .ConfigureAwait(false);
         var physical = EquipmentEffectReceiptProjection.Rewards(applied)
             .Select(reward => new EquipmentDisjointMaterialReceipt(reward.Slot, reward.ItemId, reward.Count)).ToArray();
+        if (portableMachine is null)
+            await events.EnqueueAsync(new EquipmentDisjointedAtMachine(session.CharacterId), cancellationToken).ConfigureAwait(false);
         return new(EquipmentDisjointRejection.None, new(session, targetSlot, physical,
             final.Select(change => new EquipmentDisjointSlotChange(change.Slot, change.Core)).ToArray(),
             context.At, portableMachine?.Slot));

@@ -21,6 +21,8 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
         internal static readonly PvfField<string> TypeField = PvfField.String("[type]", optional: true);
         internal static readonly PvfField<int> SubTypeField = PvfField.Int32("[sub type]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> IntDataField = PvfField.Int32List("[int data]", optional: true);
+        internal static readonly PvfField<int> CheckCountField = PvfField.Int32("[check count]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<int>> DungeonClearSubDataField = PvfField.Int32List("[clear a dungeon sub int data]", optional: true);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> MonsterRewardItemField = PvfField.Tokens("[monster reward item]", optional: true);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> EnemyRewardItemField = PvfField.Tokens("[enemy reward item]", optional: true);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> DependGiveItemField = PvfField.Tokens("[depend give item]", optional: true);
@@ -312,6 +314,8 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
         var objectiveType = string.Empty;
         var objectiveSubType = new List<int>();
         var objectiveIntData = new List<int>();
+        var objectiveCheckCount = new List<int>();
+        var dungeonClearSubArguments = new List<int>();
         var enemyRewardValues = new List<int>();
         IReadOnlyList<QuestEnemyRewardItem> enemyRewards = [];
         var eventItemValues = new List<int>();
@@ -413,6 +417,10 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
                 AddInteger(objectiveSubType, token, questId, "sub type");
             else if (section == tags.IntData)
                 AddInteger(objectiveIntData, token, questId, "int data");
+            else if (section == tags.CheckCount)
+                AddInteger(objectiveCheckCount, token, questId, "check count");
+            else if (section == tags.DungeonClearSubData)
+                AddInteger(dungeonClearSubArguments, token, questId, "clear a dungeon sub int data");
             else if (section == tags.MonsterRewardItem || section == tags.EnemyRewardItem)
                 AddInteger(enemyRewardValues, token, questId, "enemy reward item");
             else if (section == tags.DependGiveItem)
@@ -544,6 +552,8 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
             ProjectClearedQuestRequirements(objectiveType, objectiveIntData),
             ProjectDungeonClearRequirement(objectiveType, objectiveSubType, objectiveIntData))
         { ObjectiveSubType = objectiveSubType.Count == 1 ? objectiveSubType[0] : null, ObjectiveArguments = objectiveIntData.ToArray(),
+            ObjectiveCheckCount = objectiveCheckCount.Count == 1 ? objectiveCheckCount[0] : null,
+            DungeonClearSubArguments = dungeonClearSubArguments.ToArray(),
             GiveUpRestriction = OptionalSingle(cantGiveUpValues, questId, "cant giveup") };
 
         return new RawQuestDefinition(
@@ -1148,6 +1158,8 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
             Type = Offset(archive, Fields.TypeField);
             SubType = Offset(archive, Fields.SubTypeField);
             IntData = Offset(archive, Fields.IntDataField);
+            CheckCount = Offset(archive, Fields.CheckCountField);
+            DungeonClearSubData = Offset(archive, Fields.DungeonClearSubDataField);
             MonsterRewardItem = Offset(archive, Fields.MonsterRewardItemField);
             EnemyRewardItem = Offset(archive, Fields.EnemyRewardItemField);
             DependGiveItem = Offset(archive, Fields.DependGiveItemField);
@@ -1183,6 +1195,8 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
         public int Type { get; }
         public int SubType { get; }
         public int IntData { get; }
+        public int CheckCount { get; }
+        public int DungeonClearSubData { get; }
         public int MonsterRewardItem { get; }
         public int EnemyRewardItem { get; }
 

@@ -41,6 +41,7 @@ public sealed class SelectedSessionRefreshService(SelectedSessionRefreshTopics t
         SelectedSessionRefreshTopic.Premium => "premium",
         SelectedSessionRefreshTopic.Fatigue => "fatigue",
         SelectedSessionRefreshTopic.LostLand => "lost-land",
+        SelectedSessionRefreshTopic.DailyChallenge => "daily-challenge",
     };
 
     protected override async Task RunRoundAsync(GameplayCallChain root, CancellationToken token)
@@ -58,6 +59,7 @@ public sealed class SelectedSessionRefreshService(SelectedSessionRefreshTopics t
                         SelectedSessionRefreshTopic.Premium => new RefreshPremiumSessionCommand(scan.Period, session),
                         SelectedSessionRefreshTopic.ItemUsage => new RefreshItemUsageSessionCommand(scan.Period, session),
                         SelectedSessionRefreshTopic.Fatigue => new RefreshFatigueSessionCommand(scan.Period, session),
+                        SelectedSessionRefreshTopic.DailyChallenge => new RefreshDailyChallengeSessionCommand(scan.Period, session),
                         _ => new RefreshQuotaSessionCommand(topic, scan.Period, session),
                     };
                     await ItemAsync(command, root, label + "/session", token).ConfigureAwait(false);

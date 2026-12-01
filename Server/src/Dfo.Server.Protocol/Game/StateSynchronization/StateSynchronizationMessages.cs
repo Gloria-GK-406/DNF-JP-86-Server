@@ -107,6 +107,18 @@ internal sealed record DailyChallengeStateMessage(
     internal override byte[] EncodeBody() => StateSynchronizationPayloadCodec.EncodeDailyChallenge(Progression);
 }
 
+internal sealed record DailyChallengeClearMessage(uint CompletionToken) : GameStateSynchronizationMessage, IGameNotiMessage
+{
+    internal override ushort Type => 0x0287;
+
+    internal override byte[] EncodeBody()
+    {
+        var body = new byte[sizeof(uint)];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(body, CompletionToken);
+        return body;
+    }
+}
+
 internal sealed record AccountGameOptionsMessage(
     AccountSettingsEntryState Settings) : GameStateSynchronizationMessage, IGameNotiMessage
 {
@@ -562,6 +574,7 @@ internal static class StateSynchronizationEncoderRegistration
         AddNoti<AvailableQuestListMessage>(services);
         AddNoti<QuestVisibilityMessage>(services);
         AddNoti<DailyChallengeStateMessage>(services);
+        AddNoti<DailyChallengeClearMessage>(services);
         AddNoti<AccountGameOptionsMessage>(services);
         AddNoti<HotkeyStateMessage>(services);
         AddNoti<LoginHotkeyStateMessage>(services);

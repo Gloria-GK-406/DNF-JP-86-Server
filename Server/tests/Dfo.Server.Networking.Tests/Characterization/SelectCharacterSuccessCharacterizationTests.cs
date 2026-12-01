@@ -70,7 +70,8 @@ public sealed class SelectCharacterSuccessCharacterizationTests
             "01000000010000000300000001000000B93900000000000001000000050000000000000100");
 
         using (var player = await server.EnterWorldAsync("challenge", "challenge", "Challenge", ct,
-            () => server.ExecuteSqlAsync("""
+            () => server.ExecuteSqlAsync($"""
+                INSERT INTO character_daily_challenge_periods VALUES(1,{new DateTimeOffset(2026, 8, 12, 22, 0, 0, TimeSpan.Zero).UtcTicks});
                 INSERT INTO character_daily_challenges(character_id,group_index,group_id,claimed_at)
                     VALUES(1,3,4,'2026-08-13 02:00:00');
                 INSERT INTO character_daily_challenge_entries VALUES(1,3,0,14777,1,0);
@@ -89,7 +90,8 @@ public sealed class SelectCharacterSuccessCharacterizationTests
         await reconnect.SendAsync(0x0007, [], ct);
         await reconnect.FenceAsync(ct);
         await reconnect.SelectCharacterAsync(ct, rosterIndex: 1);
-        Assert.Equal(Convert.FromHexString("0100000000000000050000000000000000"),
-            reconnect.Frames.Last(frame => frame.Is(0, 0x0286)).Body.ToArray());
+        var alternate = reconnect.Frames.Last(frame => frame.Is(0, 0x0286)).Body.ToArray();
+        Assert.NotEqual(expected, alternate);
+        Assert.Equal(new byte[5], alternate[^5..]);
     }
 }

@@ -43,6 +43,7 @@ public sealed record QuestFinishOutcome(
     byte? GrowType = null)
 {
     public bool MirrorCompletion { get; init; }
+    public bool DailyChallenge { get; init; }
     public byte? Awakening { get; init; }
     public ExpertJobType? ExpertJob { get; init; }
     public IReadOnlyList<FinishedQuestConsumption> ExpertJobConsumptions { get; init; } = [];

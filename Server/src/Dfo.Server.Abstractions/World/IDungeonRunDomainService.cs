@@ -44,6 +44,7 @@ public sealed record DungeonRunState(
     public DungeonSecretShopOffer? SecretShop { get; init; }
     public ImmutableArray<DungeonClearParticipant> ClearParticipants { get; init; } = [];
     public ImmutableHashSet<MazeCell> ClearedCells { get; init; } = [];
+    public bool HellPartyDefeated { get; init; }
     /// <summary>Codes of every room object this run has destroyed, once per destruction.</summary>
     public ImmutableArray<int> DestroyedObjectCodes { get; init; } = [];
     /// <summary>Map ids of the rooms this run has cleared.</summary>

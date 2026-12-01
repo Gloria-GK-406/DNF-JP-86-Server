@@ -223,6 +223,7 @@ internal sealed partial class DungeonRunStore
                     ? new(shopNpc, progress.SecretShopItems) : null,
                 ClearParticipants = this.ClearParticipants,
                 ClearedCells = this.Cells.Where(x => x.Value.IsCleared).Select(x => x.Key).ToImmutableHashSet(),
+                HellPartyDefeated = this.Cells.Values.Any(cell => cell.HellPartyDefeated),
                 DestroyedObjectCodes = this.Cells.Values.SelectMany(cell => cell.DestroyedObjectCodes).ToImmutableArray(),
                 ClearedRoomMapIds = this.Cells.Values.Where(cell => cell.IsCleared).Select(cell => cell.MapId).ToImmutableHashSet(),
                 KillExperience = this.KillExperiences.GetValueOrDefault(characterId) ?? new(),
@@ -317,6 +318,7 @@ internal sealed partial class DungeonRunStore
 
         public MazeCell Cell { get; }
         public int MapId { get; }
+        public bool HellPartyDefeated => this.hellGroups.Count > 0 && this.hellGroups.Values.All(group => group.IsSettled);
         public ushort FirstActorSequence { get; }
         public long Revision { get; set; }
         public bool ClearOpen { get; set; }

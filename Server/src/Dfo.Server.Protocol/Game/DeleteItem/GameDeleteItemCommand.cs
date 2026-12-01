@@ -115,7 +115,8 @@ public sealed class GameDeleteItemCommandHandler(
                 result = await units.WriteAsync(context,
                     new(message.OperationType == 2 ? "ConsumeSkillMaterials" : "ConsumeEffectMaterials", []),
                     (_, token) => materials.ConsumeAsync(session,
-                        [new(location.Value, message.ItemId, message.DeleteCount)], token), ct);
+                        [new(location.Value, message.ItemId, message.DeleteCount)], token,
+                        message.OperationType == 2 ? MaterialConsumptionPurpose.Skill : MaterialConsumptionPurpose.General), ct);
         }
         logger.LogInformation("Material consumption operation={Operation} character={CharacterId} slot={Slot} item={Item} count={Count} success={Success} reason={Reason}",
             message.OperationType, session?.CharacterId, message.Slot, message.ItemId, message.DeleteCount, result.Success, result.Rejection);
