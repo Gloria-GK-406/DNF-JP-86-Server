@@ -12,13 +12,12 @@ using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Pvp;
 
-internal sealed class StreetAssaultInvitationDomainService(IConfiguration configuration, TimeProvider clock,
+internal sealed class StreetAssaultInvitationDomainService(IConfiguration configuration, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, IPartyService parties,
     IPvpRoomQueryDomainService rooms, IPlayerTradeDomainService trades,
     ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions)
     : IStreetAssaultInvitationDomainService
 {
-    private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
     private readonly Dictionary<SelectedSessionIdentity, PendingInvitation> active = [];
 
     public bool Enabled { get; } = bool.TryParse(configuration[IStreetAssaultInvitationDomainService.ProbeSetting],
@@ -38,7 +37,7 @@ internal sealed class StreetAssaultInvitationDomainService(IConfiguration config
         if (from is null || to is null || from.Area != to.Area) return false;
 
         var invitation = new StreetAssaultInvitation(inviter, invitee);
-        var pending = new PendingInvitation(invitation, from.VisitId, to.VisitId, clock.GetUtcNow() + Lifetime);
+        var pending = new PendingInvitation(invitation, from.VisitId, to.VisitId, clock.GetUtcNow() + rules.InvitationLifetime);
         Stage(() =>
         {
             active.Add(inviter, pending);

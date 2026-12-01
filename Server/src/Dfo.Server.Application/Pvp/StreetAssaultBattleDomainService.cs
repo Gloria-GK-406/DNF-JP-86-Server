@@ -9,13 +9,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Pvp;
 
-internal sealed class StreetAssaultBattleDomainService(IConfiguration configuration, TimeProvider clock,
+internal sealed class StreetAssaultBattleDomainService(IConfiguration configuration, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, ITownTransitDomainService transit,
     IDomainTransactionAccessor transactions, ILogger<StreetAssaultBattleDomainService> logger)
     : IStreetAssaultBattleDomainService
 {
-    private static readonly TimeSpan LoadLimit = TimeSpan.FromSeconds(45);
-    private static readonly TimeSpan BattleLimit = TimeSpan.FromMinutes(3);
     private readonly Dictionary<SelectedSessionIdentity, State> active = [];
     private uint nextId;
 
@@ -48,7 +46,7 @@ internal sealed class StreetAssaultBattleDomainService(IConfiguration configurat
                 logger.LogWarning(error, "Street assault {Battle} could not move both fighters", battle.Id);
             }
 
-            Set(new(battle, entry.Departures.Count == 2 ? now + LoadLimit : now));
+            Set(new(battle, entry.Departures.Count == 2 ? now + rules.LoadLimit : now));
             return ValueTask.CompletedTask;
         });
         return entry;
@@ -60,7 +58,7 @@ internal sealed class StreetAssaultBattleDomainService(IConfiguration configurat
         var inviter = state.Battle.Inviter.Session == session;
         if (inviter ? state.InviterLoaded : state.InviteeLoaded) return null;
         var updated = inviter ? state with { InviterLoaded = true } : state with { InviteeLoaded = true };
-        if (updated.Fighting) updated = updated with { Deadline = clock.GetUtcNow() + BattleLimit };
+        if (updated.Fighting) updated = updated with { Deadline = clock.GetUtcNow() + rules.BattleLimit };
         Stage(() =>
         {
             Set(updated);
