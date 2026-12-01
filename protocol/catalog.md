@@ -2,7 +2,7 @@
 
 ## #374 消耗品普通使用与城镇 NPC 变装
 
-**CurrentImplementation / ClientVerified（7434 同区变装及移动恢复）**。`CMD 0x002C` 拒绝没有可执行效果的普通消耗品，保留已审客户端效果及专用服务端结算。7434 在城镇使用、本人及同区观察者外观同步、移动恢复已双端确认两轮。`NOTI 0x0002` subtype 0 负责公开外观，`CMD 0x00D4` 空正文解除待取原生实帧。[使用](game/client-to-server/0x002C.md#374-普通使用与城镇风振变装) · [公开外观](game/server-to-client/NOTI-0x0002.md#a21-城镇-npc-变装) · [解除](game/client-to-server/0x00D4.md#a21-城镇变装解除) · [实机记录](../Document/tasks/consumable-use-374/user-test.md)
+**CurrentImplementation / ClientVerified（7434 同区变装及移动恢复、6001 投掷、2600047 召唤）**。`CMD 0x002C` 拒绝没有可执行效果的普通消耗品，保留已审客户端效果及专用服务端结算。7434 在城镇使用、本人及同区观察者外观同步、移动恢复已双端确认。飞盘与死亡之纳特亚已在普通地下城回归，逐次扣减与库存一致。`NOTI 0x0002` subtype 0 负责公开外观，`CMD 0x00D4` 空正文解除待取原生实帧。[使用](game/client-to-server/0x002C.md#374-普通使用与城镇风振变装) · [公开外观](game/server-to-client/NOTI-0x0002.md#a21-城镇-npc-变装) · [解除](game/client-to-server/0x00D4.md#a21-城镇变装解除) · [实机记录](../Document/tasks/consumable-use-374/user-test.md)
 
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）
 
