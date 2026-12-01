@@ -96,6 +96,10 @@ ClientStatic 已闭合 [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[�
 
 2026-12-01 用户在隔离服通关普通王的遗迹，A21 [结算样本](game/server-to-client/samples/NOTI-0x0023-20261201-01.hex) 的古代关注度为 0。[对照范围与后续采样](../Document/tasks/a21-issue-73/acceptance.md#普通王的遗迹零关注度对照)
 
+同日用户通过原生「镇魂曲模式」按钮切入魂·王的遗迹 `200` 并通关，[魂图结算样本](game/server-to-client/samples/NOTI-0x0023-20261201-02.hex) 同样写 0。验收覆盖该按钮和该图正常结算。[镇魂模式记录](../Document/tasks/a21-issue-73/acceptance.md#镇魂曲模式入场与通关)
+
+隔离探针经 A21 实机确认，远古选图的狮子图标受建队状态影响，显式单人队伍收到非零关注度后可看到档位，重新选图收到 0 后恢复「无」。[关注度对照结果](../Document/tasks/a21-issue-73/acceptance.md#古代之门注视度隔离探针)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
