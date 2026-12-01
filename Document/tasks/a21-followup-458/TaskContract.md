@@ -29,6 +29,7 @@
 
 - `CParty::get_item` 的 `0x085A56C9–0x085A572E` 在拾取时检查稀有度 4 或 `IsRoutingItem`（模板字节 `+0xBD`）并进入 `StartRouting`。该函数校验发起者状态和队伍，拒绝重复开窗，保存物品和场景编号后向队伍发 NOTI `0x0119`，正文为模板号。此入口使「原生史诗落地后执行普通拾取」成为优先采样点。
 - `0x0860AB2E` 接受未选择队员的 0/1，已选择时拒绝重复提交。`0x085BA1C0` 用 `_checkValidUser` 筛队伍槽再检查是否完成，`0x0860ABDE` 有独立服务端到时路径。`0x085BA294` 为不同模板属性准备候选列表，包含有效队员、选择状态及一条职业条件分支。70 的选择回执是 CMD `0x012D`，`0x082256BA` 可先同步进入结算，再在 `0x08225744` 向选择者发回执。
+- `processRouting` 在 `0x0860AD7B–0x0860ADB7` 直接选唯一候选人。多候选时 `0x0860ADF7` 调 `get_rand_int(100)`，`0x0860AE02–0x0860AE25` 比较当前最高值并记胜者队伍槽。这个支路确实比较点数，之后的史诗结果正文写成功标记、胜者槽、地面对象号、容器和入包槽。普通共享掷点的 70 版 `NOTI 0x0027` 则写四个点数，见 `CParty::get_item` VA `0x085A6246–0x085A632D`。A21 史诗多需求的算法及是否另报点数待取证。
 - `0x0860B069` 对选定角色尝试入包，返回 -1 则构造失败码 1。成功写物品容器与槽位，在 `0x0860B23A` 向胜者调用 `SendUpdateItem`，之后 `0x0860B25F` 向队伍发 NOTI `0x011A`。A21 有相符的成功字段消费，A21 触发条件、资格、服务端时限和线序仍待原生证据。
 
 **CurrentImplementation。** [深渊组奖励](../../../Server/src/Dfo.Server.Application/World/HellRewardRuleService.cs) 独立抽取装备和碎片，再由 [副本状态](../../../Server/src/Dfo.Server.Application/World/DungeonRunStore.Model.cs) 在符合条件的组内死亡结算释放地面物。它提供深渊候选来源。现有 [地面拾取](../../../Server/src/Dfo.Server.Application/World/GroundPickupDomainService.cs) 经副本实例及房间版本认领，提交后 [按拾取者入包投影](../../../Server/src/Dfo.Server.Protocol/Game/GroundPickup/GameGetItemCommandHandler.Pickup.cs)。[翻牌](../../../Server/src/Dfo.Server.Application/World/CardFlipDomainService.cs) 有自己的结算。主线未注册本族。
