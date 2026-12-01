@@ -14,7 +14,7 @@ namespace Dfo.Server.Application.World;
 
 public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transactions,
     ISelectedSessionDomainService sessions,
-    IAccountHonorDomainService honor,
+    IAccountHonorDomainService honor, IExperienceCapsuleDomainService capsules,
     ICharacterDomainService characters, IDungeonRunCombatDomainService runs, IMonsterKillDomainService kills,
     IMonsterKillRewardsDomainService rewards, IQuestOfferRefreshDomainService offers,
     IQuestItemDropDomainService questItems, IQuestProgressDomainService progress,
@@ -128,7 +128,9 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
             }
             var standing = applied.Award?.Honor
                 ?? await honor.ReadAsync(session.AccountId, ct).ConfigureAwait(false);
-            result.Add(new(session, progress, points, applied, available) { Honor = standing });
+            var gauge = applied.Award?.GrowthCapsuleExperience
+                ?? await capsules.ReadAsync(session.AccountId, progress.Level, ct).ConfigureAwait(false) ?? 0;
+            result.Add(new(session, progress, points, applied, available) { Honor = standing, GrowthCapsuleExperience = gauge });
         }
         footprint.DemandEffects(new(request.Reporter.AccountId, request.Reporter.CharacterId, request.Reporter));
         var tournament = isTournament

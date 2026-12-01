@@ -1,5 +1,6 @@
 family	symbol	type	source	reason
 CMD	EquipmentSynthesizerResponse	0x0145	Game/EquipmentSynthesizer/EquipmentSynthesizerSlice.cs	wire type uses ServerMessageType.GameEquipmentSynthesizer
+CMD	GrowthCapsuleResponse	0x025B	Game/GrowthCapsule/GrowthCapsuleSlice.cs	wire type uses ServerMessageType.GameGrowthCapsuleClaim
 CMD	SpouseLocationReply	0x03FB	Game/MarriageTravel/MarriageTravelSlice.cs	wire type uses ServerMessageType.GameCheckMoveToPartner
 NOTI	AccountCharacterRosterResponse	0x0002	Game/AccountRoster/AccountCharacterRosterResponseEncoder.cs	encoder constructs payloads directly
 NOTI	OtherCharacterDetailResponse	0x0002	Game/AccountRoster/OtherCharacterDetailSlice.cs	encoder constructs payloads directly

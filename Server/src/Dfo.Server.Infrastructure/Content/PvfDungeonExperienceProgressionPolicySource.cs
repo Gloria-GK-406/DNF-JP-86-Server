@@ -11,6 +11,8 @@ internal sealed class PvfDungeonExperienceProgressionPolicySource(PvfArchiveProv
     private static class Fields
     {
         internal static readonly PvfField<int> MaxGageExpField = PvfField.Int32("[max gage exp]", optional: true);
+        internal static readonly PvfField<int> RewardItemField = PvfField.Int32("[reward item index]", optional: true);
+        internal static readonly PvfField<int> RewardCountField = PvfField.Int32("[reward item count]", optional: true);
         internal static readonly PvfField<int> ExpGainRateField = PvfField.Int32("[exp gain rate]", optional: true);
         internal static readonly PvfField<IReadOnlyList<HonorLevelThreshold>> GradeField =
             PvfField.Custom<IReadOnlyList<HonorLevelThreshold>>("[grade]",
@@ -40,7 +42,11 @@ internal sealed class PvfDungeonExperienceProgressionPolicySource(PvfArchiveProv
         var capsule = PvfDocument.Open(provider.Archive, "etc/expandexpgage.etc");
         var maximum = checked((uint)Math.Max(1, First(capsule, Fields.MaxGageExpField, 11691495)));
         var rate = Math.Max(0, First(capsule, Fields.ExpGainRateField, 100));
-        return new DungeonExperienceProgressionPolicy(thresholds, honor, maximum, rate);
+        return new DungeonExperienceProgressionPolicy(thresholds, honor, maximum, rate)
+        {
+            GrowthCapsuleRewardItemId = First(capsule, Fields.RewardItemField, 0),
+            GrowthCapsuleRewardCount = First(capsule, Fields.RewardCountField, 0),
+        };
     }
 
     private IReadOnlyList<int> ReadAllInts(string path)

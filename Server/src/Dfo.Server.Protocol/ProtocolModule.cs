@@ -155,6 +155,7 @@ using Dfo.Server.Protocol.Game.Exit;
 using Dfo.Server.Protocol.Game.ReturnToSelection;
 using Dfo.Server.Protocol.Game.HiddenCharacterInfo;
 using Dfo.Server.Protocol.Game.HonorLevel;
+using Dfo.Server.Protocol.Game.GrowthCapsule;
 using Dfo.Server.Protocol.Game.InitialConnection;
 using Dfo.Server.Protocol.Game.Login;
 using Dfo.Server.Protocol.Game.MapEntryReports;
@@ -388,6 +389,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddInfoSlice();
         services.AddInitialConnectionSlice();
         services.AddHonorLevelSlice();
+        services.AddGrowthCapsuleSlice();
         services.AddAuctionServiceSlice();
         services.AddEquipmentGrowthSlice();
         services.AddGameCmdMessageEncoder<OpeningRewardPopup, OpeningRewardPopupEncoder>();

@@ -19,17 +19,22 @@ internal sealed partial class PlayingCharacter
         var owner = await characters.FindOwnerAsync(Id, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Character owner is unavailable.");
         AccountHonorLevel standing;
+        uint growth;
         if (award.Overflow > 0)
         {
             var progress = await capsules.AddAsync(owner, award.Overflow, ct).ConfigureAwait(false);
             standing = experienceRules.Progression().Honor.ProgressFor(progress.TotalHonor);
+            growth = progress.TotalCapsule;
         }
         else
+        {
             standing = await honor.ReadAsync(owner, ct).ConfigureAwait(false);
+            growth = await capsules.ReadAsync(owner, award.Level, ct).ConfigureAwait(false) ?? 0;
+        }
 
         if (!await TrySetExpAsync(before, award.Total, ct).ConfigureAwait(false))
             throw new InvalidOperationException("Character progression changed during settlement.");
-        return award with { Honor = standing };
+        return award with { Honor = standing, GrowthCapsuleExperience = growth };
     }
 
     public ValueTask<CharacterProgressionState> SetLevelAsync(byte level, CancellationToken ct) =>

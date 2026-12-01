@@ -23,6 +23,7 @@ public sealed record MonsterDeathParticipantResult(SelectedSessionIdentity Sessi
     MonsterKillEffects Effects, AvailableQuestEntryState? AvailableQuests)
 {
     public AccountHonorLevel Honor { get; init; } = AccountHonorLevel.Initial;
+    public uint GrowthCapsuleExperience { get; init; }
 }
 
 /// <summary>The runtime change becomes available only after the surrounding transaction commits.</summary>

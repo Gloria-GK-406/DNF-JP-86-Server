@@ -27,6 +27,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
     ISelectedSessionDomainService selectedSessions,
     ISelectedCharacterCurrentViewDomainService currentViews,
     ICharacterDomainService characters,
+    IExperienceCapsuleDomainService capsules,
     IDungeonRunQueryDomainService runs,
     IDungeonClearSettlementDomainService settlements,
     ICommandWorkUnits units,
@@ -199,6 +200,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                     new Dfo.Server.Abstractions.Events.EventsChanged(),cancellationToken);
             var level = currentProgress.Level;
             var total = currentProgress.Experience;
+            var gauge = award?.GrowthCapsuleExperience
+                ?? await capsules.ReadAsync(session.AccountId, level, cancellationToken).ConfigureAwait(false) ?? 0;
             if (award is not null)
             {
                 // A level decides which quests are offered, and a clear is as capable of crossing one
@@ -235,7 +238,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                     award?.NotificationTotal ?? total,
                     mirror,
                     award?.Honor ?? result.CharacterEntry.Public.Honor,
-                    ExperienceBonusLines.Of(award)),
+                    ExperienceBonusLines.Of(award), GrowthCapsuleExperience: gauge),
             ];
 
             if (paid.DifficultyUnlocked is { } unlocked)

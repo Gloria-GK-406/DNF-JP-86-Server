@@ -180,6 +180,7 @@ internal static class ProtocolAlgorithmFixture
     internal static object Default(Type type)
     {
         if (type == typeof(Dfo.Server.Abstractions.Accounts.IAccountHonorDomainService)) return TestRequired.InitialHonor;
+        if (type == typeof(Dfo.Server.Abstractions.Characters.IExperienceCapsuleDomainService)) return TestRequired.EmptyGrowthCapsule;
         if (type == typeof(Dfo.Server.Abstractions.Raids.IAntonRaidDomainService))
             return TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>();
         if (type == typeof(Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService))

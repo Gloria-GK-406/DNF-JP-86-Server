@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Testing;
@@ -70,16 +71,24 @@ public sealed class HonorProgressionTests
         var ct = timeout.Token;
         await using var server = await CharacterizationHost.StartAsync(null, ct);
         const uint maxCharacterExperience = 1_046_561_640;
+        const uint fullCapsule = 11_691_495;
+        const int dungeonId = 144;
+        var admission = server.Services.GetRequiredService<IDungeonAdmissionRuleService>();
+        var definition = await admission.GetAsync(dungeonId, ct);
+        Assert.NotNull(definition);
+        var openingQuests = await admission.OrdinaryOpeningQuestsAsync(definition, ct);
+        var openingSql = openingQuests.Count == 0 ? "" :
+            $"INSERT OR IGNORE INTO character_active_quests(character_id,slot,quest_id) SELECT character_id,20,{openingQuests.Min()} FROM characters; ";
         // Set up an existing account at the last point of grade 1. The kill itself is through TCP.
         var (leader, member) = await TwoPlayersInTownAsync(server, ct, () => server.ExecuteSqlAsync(
             $"UPDATE characters SET exp = {maxCharacterExperience} WHERE character_id = 1; "
-            + "UPDATE accounts SET honor_exp = 449999999 WHERE account_id = 1; "
-            + "UPDATE accounts SET honor_exp = 10000007 WHERE account_id = 2", ct));
+            + $"UPDATE accounts SET honor_exp = 449999999, growth_capsule_exp = {fullCapsule - 1} WHERE account_id = 1; "
+            + "UPDATE accounts SET honor_exp = 10000007 WHERE account_id = 2; " + openingSql, ct));
         using var owner = leader;
         using var peer = member;
         await FormPartyAsync(leader, member, ct);
         await OpenDungeonListAsync(leader, member, ct);
-        await EnterDungeonAsync(leader, member, 144, frame => frame.Is(0, 0x001D), ct);
+        await EnterDungeonAsync(leader, member, dungeonId, frame => frame.Is(0, 0x001D), ct);
         foreach (var client in new[] { leader, member })
         {
             await client.SendAsync(0x0025, new byte[8], ct);
@@ -105,14 +114,22 @@ public sealed class HonorProgressionTests
         var earned = checked(BinaryPrimitives.ReadUInt32LittleEndian(reward.Body[1..]) - maxCharacterExperience);
         Assert.True(earned > 0);
         AssertExperienceHonor(reward, 10, earned - 1);
+        Assert.Equal(fullCapsule, BinaryPrimitives.ReadUInt32LittleEndian(reward.Body[0x37..]));
         Assert.Equal(449_999_999L + earned, await ReadAccumulatedHonorAsync(server, 1, ct));
         var peerReward = Assert.Single(member.Frames.Skip(peerBefore), frame => frame.Is(0, 0x0025));
         AssertExperienceHonor(peerReward, 2, 7);
+        Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(peerReward.Body[0x37..]));
         Assert.Equal(10_000_007L, await ReadAccumulatedHonorAsync(server, 2, ct));
 
         await leader.SendAsync(0x0027, death, ct);
         await FenceAllAsync(ct, leader, member);
         Assert.Equal(449_999_999L + earned, await ReadAccumulatedHonorAsync(server, 1, ct));
+
+        var beforeClaim = leader.Frames.Count();
+        await leader.SendAsync(0x025B, [], ct);
+        await leader.FenceAsync(ct);
+        Assert.Equal(new byte[] { 0, 0x13 }, leader.Frames.Last(frame => frame.Is(1, 0x025B)).Body.ToArray());
+        Assert.DoesNotContain(leader.Frames.Skip(beforeClaim), frame => frame.Is(0, 0x0025) || frame.Is(0, 0x000E));
 
         leader.Dispose();
         var (mId, ticket) = await server.IssueTicketAsync("leader-player", ct);

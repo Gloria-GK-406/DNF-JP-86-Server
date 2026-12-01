@@ -144,7 +144,8 @@ internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety
         {
             var progress = state.Progress ?? throw Missing("Progress");
             messages.Add(new ExperienceNotification(progress.Level, progress.Experience,
-                state.Points ?? throw Missing("Points"), state.Honor, ExperienceBonusLines.None));
+                state.Points ?? throw Missing("Points"), state.Honor, ExperienceBonusLines.None,
+                GrowthCapsuleExperience: state.GrowthCapsuleExperience));
         }
         if (needs.HasFlag(ReplayProjectionNeeds.HerasQuota))
         {
