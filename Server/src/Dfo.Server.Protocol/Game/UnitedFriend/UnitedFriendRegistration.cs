@@ -27,12 +27,10 @@ internal static class UnitedFriendRegistration
         services.AddGameNotiMessageEncoder<FriendListMessage, FriendListEncoder>();
         services.AddGameNotiMessageEncoder<FriendRemovedMessage, FriendRemovedEncoder>();
         services.AddGameNotiMessageEncoder<FriendPresenceMessage, FriendPresenceEncoder>();
-        services.AddGameNotiMessageEncoder<RecentPartnerPresenceMessage, RecentPartnerPresenceEncoder>();
         // The pushes to a character's observers (Spec RQ-050 – RQ-053); they are raised from character
         // selection, the three cleanup deliveries, character deletion and the subscriptions below.
         services.AddNotificationHandler<FriendCameOnline, FriendCameOnlineHandler>();
         services.AddNotificationHandler<FriendWentOffline, FriendWentOfflineHandler>();
-        services.AddNotificationHandler<RecentPartnerPresenceChanged, RecentPartnerPresenceHandler>();
         services.AddNotificationHandler<FriendListChanged, FriendListChangedHandler>();
         services.AddNotificationHandler<FriendRemoved, FriendRemovedHandler>();
         services.AddDomainSubscriber<CharacterLevelChanged, FriendObserverRefreshSubscriber>("friend.level-refresh",

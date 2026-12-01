@@ -7,7 +7,6 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.AntonRaid;
 using Dfo.Server.Protocol.Game.GuildPresence;
 using Dfo.Server.Protocol.Game.Party;
-using Dfo.Server.Protocol.Game.UnitedFriend;
 
 namespace Dfo.Server.Protocol.Game.StateSynchronization;
 

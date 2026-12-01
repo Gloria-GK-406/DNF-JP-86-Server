@@ -948,7 +948,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                 .ConfigureAwait(false), session.CharacterId, selectedSessions), ct).ConfigureAwait(false);
         if (recent.Count > 0 && selectedSessions.IsInWorld(session))
             _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters(recent),
-                new UnitedFriend.RecentPartnerPresenceChanged(session.CharacterId), ct).ConfigureAwait(false);
+                new RecentPartnerPresenceChanged(session.CharacterId), ct).ConfigureAwait(false);
     }
     private ValueTask<NotificationDelivery> ProjectQuotaAsync(SelectedSessionIdentity session, UsageQuotaFamily family, CancellationToken ct) =>
         projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new UsageQuotaViewChanged(session.CharacterId, family), ct);

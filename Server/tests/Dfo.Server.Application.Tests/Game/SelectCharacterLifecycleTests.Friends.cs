@@ -8,7 +8,6 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Protocol.Game;
-using Dfo.Server.Protocol.Game.UnitedFriend;
 using Dfo.Server.Testing;
 
 namespace Dfo.Server.Application.Tests.Game;

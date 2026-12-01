@@ -419,6 +419,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddOneToOneChatSlice();
         services.AddBlacklistSlice();
         services.AddUnitedFriendSlice();
+        services.AddGameNotiMessageEncoder<RecentPartnerPresenceMessage, RecentPartnerPresenceEncoder>();
+        services.AddNotificationHandler<RecentPartnerPresenceChanged, RecentPartnerPresenceHandler>();
         Dfo.Server.Protocol.Game.Auction.AuctionRegistration.AddAuctionSlice(services);
         Dfo.Server.Protocol.Game.PrivateStore.PrivateStoreRegistration.AddPrivateStoreSlice(services);
         Dfo.Server.Protocol.Game.Trade.TradeRegistration.AddPlayerTradeSlice(services);

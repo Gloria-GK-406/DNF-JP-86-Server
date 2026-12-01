@@ -1,4 +1,5 @@
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.UnitedFriend;
 
 namespace Dfo.Server.Protocol.Tests.Game.UnitedFriend;

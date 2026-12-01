@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Networking;
-using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
@@ -69,39 +68,5 @@ internal sealed class GameRecentPartnerListCommandHandler(
                 (uint)row.DungeonId.Value, (uint)row.Since.ToUnixTimeSeconds()));
         }
         return entries;
-    }
-}
-
-internal static class RecentPartnerChannel
-{
-    public static async ValueTask<ushort> ResolveAsync(IChannelEntryDomainService channels, int port, CancellationToken ct)
-    {
-        var channel = await channels.ResolveAsync(port, ct).ConfigureAwait(false);
-        return channel.ChannelId is >= 1 and <= ushort.MaxValue ? (ushort)channel.ChannelId : (ushort)0;
-    }
-}
-
-internal sealed record RecentPartnerPresenceChanged(CharacterId Character, byte[]? DepartedName = null)
-    : INotification<RecentPartnerPresenceChanged>;
-
-internal sealed class RecentPartnerPresenceHandler(
-    ICharacterIdentityQueryDomainService identities,
-    ISelectedSessionDomainService sessions,
-    IChannelEntryDomainService channels) : INotificationHandler<RecentPartnerPresenceChanged>
-{
-    public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient,
-        RecentPartnerPresenceChanged notification, CancellationToken ct)
-    {
-        if (recipient.CharacterId == notification.Character) return [];
-        if (notification.DepartedName is { } departed)
-            return departed.Length is >= 1 and <= FriendListMessage.NameLimit ? [new RecentPartnerPresenceMessage(departed, 0)] : [];
-
-        if (!sessions.TryGetInWorld(notification.Character, out var online)
-            || !(await identities.ReadAsync([notification.Character], ct).ConfigureAwait(false)).TryGetValue(notification.Character, out var identity)
-            || identity.Name.Length is < 1 or > FriendListMessage.NameLimit)
-            return [];
-
-        var channel = await RecentPartnerChannel.ResolveAsync(channels, online.ListenerPort, ct).ConfigureAwait(false);
-        return [new RecentPartnerPresenceMessage(identity.Name, channel)];
     }
 }
