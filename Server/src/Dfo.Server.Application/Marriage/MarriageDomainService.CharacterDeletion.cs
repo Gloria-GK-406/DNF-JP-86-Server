@@ -32,6 +32,8 @@ internal sealed partial class MarriageDomainService
             await ledger.MustCommitAsync(relation, MarriageTrigger.ParticipantDeleted, null, null, ct).ConfigureAwait(false);
         }
 
+        if (relation.Stage == MarriageStage.Married)
+            await divorce.ClearInvitationAsync(relation.Id, ct).ConfigureAwait(false);
         var partner = PartnerOf(relation, character);
         await quests.RetireAsync(relation.Id, partner, ct).ConfigureAwait(false);
         return partner.CharacterId;

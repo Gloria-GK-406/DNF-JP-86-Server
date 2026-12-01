@@ -36,6 +36,7 @@ public sealed class MarriageRelationLedgerTests
         [(MarriageStage.Requested, MarriageTrigger.ParticipantDeleted)] = MarriageStage.Closed,
         [(MarriageStage.Preparing, MarriageTrigger.ParticipantDeleted)] = MarriageStage.Closed,
         [(MarriageStage.Married, MarriageTrigger.ParticipantDeleted)] = MarriageStage.Closed,
+        [(MarriageStage.Married, MarriageTrigger.Divorce)] = MarriageStage.Closed,
     };
 
     private static CoupleLedger Ledger(LearningFixture f) => f.Services.GetRequiredService<CoupleLedger>();
@@ -48,7 +49,7 @@ public sealed class MarriageRelationLedgerTests
     {
         var stages = new MarriageStage?[] { null }.Concat(Enum.GetValues<MarriageStage>().Select(x => (MarriageStage?)x)).ToArray();
         var triggers = Enum.GetValues<MarriageTrigger>();
-        Assert.Equal(7, stages.Length); Assert.Equal(10, triggers.Length);
+        Assert.Equal(7, stages.Length); Assert.Equal(11, triggers.Length);
         foreach (var from in stages)
             foreach (var trigger in triggers)
                 Assert.Equal(Table.TryGetValue((from, trigger), out var to) ? to : null, MarriageStageRules.Next(from, trigger));

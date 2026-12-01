@@ -16,7 +16,7 @@ internal sealed partial class MarriageDomainService
         if (proposer.AccountId == recipient.AccountId || proposer.CharacterId == recipient.CharacterId)
             return new(MarriageProposalFailure.Invalid);
         if (!eligibility.SameTown(proposer, recipient)) return new(MarriageProposalFailure.Unavailable);
-        if (!await eligibility.CanPairAsync(proposer, recipient, ct).ConfigureAwait(false)) return new(MarriageProposalFailure.Ineligible);
+        if (!await CanProposeAsync(proposer, recipient, ct).ConfigureAwait(false)) return new(MarriageProposalFailure.Ineligible);
         var existing = await ActiveProposalAsync(proposer.CharacterId, ct).ConfigureAwait(false);
         var other = await ActiveProposalAsync(recipient.CharacterId, ct).ConfigureAwait(false);
         if (existing is { State: MarriageProposalState.Pending } && existing.Proposer == proposer
@@ -47,7 +47,7 @@ internal sealed partial class MarriageDomainService
                 : new(MarriageProposalFailure.Stale);
         }
         if (response == 0 && !eligibility.SameTown(proposer, recipient)) return new(MarriageProposalFailure.Unavailable);
-        if (response == 0 && !await eligibility.CanPairAsync(proposer, recipient, ct).ConfigureAwait(false)) return new(MarriageProposalFailure.Ineligible);
+        if (response == 0 && !await CanProposeAsync(proposer, recipient, ct).ConfigureAwait(false)) return new(MarriageProposalFailure.Ineligible);
         var state = response switch { 0 => MarriageProposalState.Engaged, 1 => MarriageProposalState.Rejected, _ => MarriageProposalState.Expired };
         if (!await ledger.TransitionProposalAsync(proposal, state, response, ct).ConfigureAwait(false))
             return new(MarriageProposalFailure.Stale);
@@ -55,6 +55,10 @@ internal sealed partial class MarriageDomainService
         await ledger.MustCommitAsync(relation, trigger, null, null, ct).ConfigureAwait(false);
         return new(MarriageProposalFailure.None, proposal with { State = state, Revision = proposal.Revision + 1, Response = response }, true);
     }
+
+    private async ValueTask<bool> CanProposeAsync(SelectedSessionIdentity proposer, SelectedSessionIdentity recipient, CancellationToken ct) =>
+        await divorce.PermitsPairAsync(proposer.CharacterId, recipient.CharacterId, ct).ConfigureAwait(false)
+        && await eligibility.CanPairAsync(proposer, recipient, ct).ConfigureAwait(false);
 
     public async ValueTask<MarriageCeremonyResult> RequestReservationAsync(SelectedSessionIdentity applicant,
         SelectedSessionIdentity partner, int tier, int waitIndex, CancellationToken ct)

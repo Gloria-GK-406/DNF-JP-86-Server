@@ -110,7 +110,7 @@ public sealed class MarriageCeremonyHandlerTests
     /// real protocol sender over a real registration adapter (TASK-25). A CMD or NOTI sent outside an explicit
     /// delivery fails where it is registered, as the old double refused one.
     /// </summary>
-    private sealed class RecordingSender : IGameMessageSender
+    internal sealed class RecordingSender : IGameMessageSender
     {
         private readonly RecordedOutbound outbound = new();
 

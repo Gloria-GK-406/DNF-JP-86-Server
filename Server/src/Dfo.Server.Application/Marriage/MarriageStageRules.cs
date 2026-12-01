@@ -14,6 +14,7 @@ internal enum MarriageTrigger
     WeddingCompleted,
     WeddingCancelled,
     ParticipantDeleted,
+    Divorce,
 }
 
 internal static class MarriageStageRules
@@ -30,6 +31,7 @@ internal static class MarriageStageRules
         (MarriageStage.Requested, MarriageTrigger.CeremonyWithdrawn) => MarriageStage.Engaged,
         (MarriageStage.Preparing, MarriageTrigger.WeddingCompleted) => MarriageStage.Married,
         (MarriageStage.Preparing, MarriageTrigger.WeddingCancelled) => MarriageStage.Engaged,
+        (MarriageStage.Married, MarriageTrigger.Divorce) => MarriageStage.Closed,
         (MarriageStage.Proposed or MarriageStage.Engaged or MarriageStage.Requested or MarriageStage.Preparing or MarriageStage.Married,
             MarriageTrigger.ParticipantDeleted) => MarriageStage.Closed,
         _ => null,

@@ -14,9 +14,10 @@ namespace Dfo.Server.Application.Marriage;
 /// </remarks>
 internal sealed partial class MarriageDomainService(IMarriageRelationWriter ledger, MarriageEligibility eligibility,
     ReservationDesk reservations, ChurchRooms church, WeddingSettlement settlement, GuestList guests, Guestbook guestbook,
-    MarriageQuestDomainService quests, LovePoints love, TimeProvider clock, HousingState housingState, HousingOperations housing, GrowthCapsules capsules)
+    MarriageQuestDomainService quests, LovePoints love, TimeProvider clock, HousingState housingState, HousingOperations housing, GrowthCapsules capsules,
+    DivorceDesk divorce)
     : IMarriageQueryDomainService, IMarriageCoupleDomainService, IMarriageVenueDomainService, IMarriageHousingDomainService,
-        IMarriageCapsuleDomainService, IMarriageCharacterDeletionDomainService
+        IMarriageCapsuleDomainService, IMarriageCharacterDeletionDomainService, IMarriageDivorceDomainService
 {
     /// <summary>The actor's preparing relation and its reservation.</summary>
     private async ValueTask<(MarriageRelation Relation, MarriageCeremony Ceremony)?> ReservedAsync(SelectedSessionIdentity actor, CancellationToken ct) =>

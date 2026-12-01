@@ -195,6 +195,8 @@ internal static class ProtocolAlgorithmFixture
                     ? ValueTask.FromResult<IReadOnlyList<Dfo.Server.Abstractions.Pvp.PvpDailyMission>>([]) : null);
         if (type == typeof(ICommandProjections)) return new ArrivalOnlyProjections();
         if (type == typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions)) return new Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions(false, 0, 0);
+        if (type == typeof(Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection))
+            return new Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection(null!, null!, null!, null!, null!, null!, null!, null!);
         if (type == typeof(Dfo.Server.Abstractions.Parties.IPartyService)) return new Dfo.Server.Application.Parties.PartyService(
             (Dfo.Server.Abstractions.Parties.IPartyMemberStatusDomainService)Default(typeof(Dfo.Server.Abstractions.Parties.IPartyMemberStatusDomainService)),
             new Dfo.Server.Application.Parties.PartyModeRuleService(), TimeProvider.System,

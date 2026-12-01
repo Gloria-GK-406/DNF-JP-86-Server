@@ -6,6 +6,34 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_fifty_seven_adds_empty_divorce_storage_without_changing_existing_characters()
+    {
+        var path = Unversioned.NewPath("marriage-divorce-v57");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE marriage_divorce_invitations;
+                DROP TABLE marriage_divorce_cooldowns;
+                PRAGMA user_version=57;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',85);
+                INSERT INTO character_stats(character_id,carried_gold) VALUES(71,2000000);
+                """);
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((57L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM marriage_divorce_invitations"));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM marriage_divorce_cooldowns"));
+            Assert.Equal(2_000_000, Scalar(path, "SELECT carried_gold FROM character_stats WHERE character_id=71"));
+            Assert.Null(Migrator.Migrate(path).Backup);
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_fifty_six_preserves_favor_and_starts_with_no_dye()
     {
         var path = Unversioned.NewPath("npc-dye-v56");

@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 57;
+    public const int Version = 58;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -172,6 +172,7 @@ internal static class CharacterDatabaseSchema
         DeclareNpcFavor(connection, transaction);
         DeclareNpcDye(connection, transaction);
         DeclareCharacterRenames(connection, transaction);
+        DeclareMarriageDivorce(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
         DeclareGuilds(connection, transaction);
         DeclareGuildRepresentatives(connection, transaction);
@@ -196,6 +197,28 @@ internal static class CharacterDatabaseSchema
         DeclareGuildContributionEntries(connection, transaction);
         Apply(connection, transaction,
             ["CREATE TRIGGER IF NOT EXISTS equipment_rental_item_deleted AFTER DELETE ON items BEGIN DELETE FROM equipment_rental_instances WHERE item_uid=OLD.item_uid; END"]);
+    }
+
+    internal static void DeclareMarriageDivorce(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS marriage_divorce_invitations(
+                relation_id TEXT PRIMARY KEY REFERENCES marriage_relations(id),
+                invitation_id TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                payload_json TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS ix_marriage_divorce_expiry ON marriage_divorce_invitations(expires_at)",
+            """
+            CREATE TABLE IF NOT EXISTS marriage_divorce_cooldowns(
+                character_id INTEGER PRIMARY KEY REFERENCES characters(character_id),
+                eligible_at INTEGER NOT NULL
+            )
+            """,
+        ]);
     }
 
     internal static void DeclareConsumableCooldowns(SqliteConnection connection, SqliteTransaction? transaction = null)

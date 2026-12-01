@@ -6,13 +6,12 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Marriage;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
-using Dfo.Server.Protocol.Game.MarriageProposal;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.TownProjection;
 
-namespace Dfo.Server.Protocol.Game.DeleteCharacter;
+namespace Dfo.Server.Protocol.Game.MarriageProposal;
 
-public sealed class MarriageDeletionProjection(
+public sealed class MarriageEndProjection(
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService onlineCharacters,
     IMarriageHousingSessionDomainService housingSessions, ITownTransitDomainService transit,
     ITownMovementDomainService towns, ISelectedCharacterCurrentViewDomainService views,
@@ -21,7 +20,26 @@ public sealed class MarriageDeletionProjection(
     public async ValueTask RefreshAsync(NetworkConnectionId deletionConnection, CharacterId character, CancellationToken ct)
     {
         if (!sessions.TryGetInWorld(character, out var actor)) return;
+        await LeaveHousingAsync(actor, ct).ConfigureAwait(false);
+        if (sessions.IsInWorld(actor))
+            await RegisterAsync(deletionConnection, actor, EmptyState(), ct).ConfigureAwait(false);
+    }
 
+    internal async ValueTask DivorceAsync(NetworkConnectionId origin, CharacterId character, byte action,
+        IGameServerMessage? gold, CancellationToken ct)
+    {
+        if (!sessions.TryGetInWorld(character, out var actor)) return;
+        IReadOnlyList<IGameServerMessage> notices = gold is null
+            ? [new WeddingDivorceNotification(action)]
+            : [gold, new WeddingDivorceNotification(action)];
+        await RegisterAsync(origin, actor, notices, ct).ConfigureAwait(false);
+        await LeaveHousingAsync(actor, ct).ConfigureAwait(false);
+        if (sessions.IsInWorld(actor))
+            await RegisterAsync(origin, actor, EmptyState(), ct).ConfigureAwait(false);
+    }
+
+    private async ValueTask LeaveHousingAsync(SelectedSessionIdentity actor, CancellationToken ct)
+    {
         if (onlineCharacters.StandingOf(actor) is { Area.TownId: CoupleRoomTown.Id } previous
             && await views.TryLoadAsync(actor, ct).ConfigureAwait(false) is { } view)
         {
@@ -33,11 +51,14 @@ public sealed class MarriageDeletionProjection(
                     .ConfigureAwait(false) is not null)
                 await townProjection.ProjectTransferAsync(actor.ConnectionId, actor, view, previous, ct).ConfigureAwait(false);
         }
-
-        if (sessions.IsInWorld(actor))
-            await outbox.RegisterExplicitAsync(deletionConnection,
-                new([], [new(actor.ConnectionId,
-                    [new CoupleRoomEmptyCompatibilityMessage(), new WeddingInfoMessage((MarriageInfoSnapshot?)null)])]),
-                ct).ConfigureAwait(false);
     }
+
+    private static IReadOnlyList<IGameServerMessage> EmptyState() =>
+        [new CoupleRoomEmptyCompatibilityMessage(), new WeddingInfoMessage((MarriageInfoSnapshot?)null)];
+
+    private ValueTask RegisterAsync(NetworkConnectionId origin, SelectedSessionIdentity actor,
+        IReadOnlyList<IGameServerMessage> messages, CancellationToken ct) =>
+        outbox.RegisterExplicitAsync(origin, actor.ConnectionId == origin
+            ? new(messages, [])
+            : new([], [new(actor.ConnectionId, messages)]), ct);
 }

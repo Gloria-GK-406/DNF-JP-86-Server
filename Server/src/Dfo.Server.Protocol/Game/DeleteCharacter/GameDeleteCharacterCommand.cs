@@ -11,6 +11,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.MarriageProposal;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.DeleteCharacter;
@@ -32,7 +33,7 @@ public sealed class GameDeleteCharacterCommandHandler(
     Dfo.Server.Abstractions.Auction.IAuctionQueryDomainService auctions,
     IGuildMembershipDomainService guilds,
     IMarriageCharacterDeletionDomainService marriage,
-    MarriageDeletionProjection marriageProjection,
+    MarriageEndProjection marriageProjection,
     ICommandProjections projections,
     TimeProvider clock,
     ILogger<GameDeleteCharacterCommandHandler> logger) : ICommandHandler<GameDeleteCharacterCommand, CharacterDeletionResult>
