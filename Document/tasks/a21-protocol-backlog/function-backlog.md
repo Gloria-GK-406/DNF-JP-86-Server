@@ -90,7 +90,7 @@
 | 剧情地下城难度选择引导 | [NOTI 0x02DE](../../../protocol/game/server-to-client/NOTI-0x02DE.md#a21-静态复核s2c-noti-0x02de) | A21 有简单／困难的原生引导、配置及本机设置保存，主线普通难度许可另走既有投影。服务器触发和实际入图使用待验。 |
 | NPC 好感解锁的外观染色 | [CMD 0x032A](../../../protocol/game/client-to-server/0x032A.md)、[NOTI 0x02E7](../../../protocol/game/server-to-client/NOTI-0x02E7.md#a21-静态复核s2c-noti-0x02e7) | #420 余项。A21 有专用窗口、四部位调色及快照字段，普通好感变色属已交付的称名投影。原生日服入口、染色权限和重登状态待核。 |
 | 远古地下城的古代之门关注与遭遇 | [NOTI 0x02FC](../../../protocol/game/server-to-client/NOTI-0x02FC.md#a21-静态复核s2c-noti-0x02fc) | 普通和魂远古均有地图内容。001B、0023 要同步同一状态。队伍归属、真实出现概率与重置条件待采。 |
-| 达芙妮的装扮重铸 | [CMD 0x0320](../../../protocol/game/client-to-server/0x0320.md#a21-静态复核c2s-cmd-0x0320) | 暗黑城 NPC 的六件和一件转换。独立核两种模式的产出、属性、徽章处理和失败边界。 |
+| 装扮重铸 | [CMD 0x0320](../../../protocol/game/client-to-server/0x0320.md#npc-菜单可达性) | A21 保留六件和一件转换，现行暗黑城达芙妮实机无此菜单。待定位启用该服务的同版内容与结算环境。 |
 | 公会代表角色切换与退会交接 | [CMD 0x0329](../../../protocol/game/client-to-server/0x0329.md#a21-静态复核c2s-cmd-0x0329) | A21 已验同账号切换、回选读回和退会交接。跨账号及跨公会拒绝已通过自动线路。 |
 | 主菜单按钮显隐偏好的同步与持久化 | [CMD 0x034E](../../../protocol/game/client-to-server/0x034E.md#本服候选实现) | 原生保存请求已采，同账号另一角色重登恢复已实机验证。跨账号隔离由 TCP 用例覆盖。 |
 | 综合匹配准备期逐席名单 | [NOTI 0x0368](../../../protocol/game/server-to-client/NOTI-0x0368.md#a21-静态复核s2c-noti-0x0368)、[NOTI 0x0369](../../../protocol/game/server-to-client/NOTI-0x0369.md) | 随 [#81](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/81) 核独立席位到达、退出、满席倒数。已配对名单和进场已有对应协议。 |
