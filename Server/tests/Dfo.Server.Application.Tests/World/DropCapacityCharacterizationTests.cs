@@ -111,7 +111,7 @@ public sealed partial class DungeonCellFactoryTests
             new MonsterBoundary(), new RecordingQuestLoot(), new NoQuestBonus(), new NoHellRewards(),
             new NoLostLandDrops(), new FixedDrawMultipliers(), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), logger,
             TestGameplayBenefits.Query<DungeonCellCreationContext>(new LuckySharedDropBenefits(TestGameplayBenefits.LuckyRules)),
-            TestRequired.Absent<IGiantDragonRuleService>());
+            TestRequired.Absent<IGiantDragonRuleService>(), new Dfo.Server.Application.World.AncientGateRuleService());
         var cell = new MazeCell(0, 0);
         var layout = new DungeonLayout(77, 0, 1, 1, cell, cell, 123, 456,
             new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(123) });
@@ -139,6 +139,8 @@ public sealed partial class DungeonCellFactoryTests
                 2000 + i, 1, DropRarity.Common, DropItemKind.Stackable)).ToArray());
         public ValueTask<IReadOnlyList<RolledDrop>> GeneratePersonalAsync(int id, CharacterId character, MonsterDropContext context, CancellationToken ct) =>
             ValueTask.FromResult<IReadOnlyList<RolledDrop>>([]);
+        public IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int id, MonsterDropContext context,
+            byte playerLevel, byte recipientSlot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(int id, MonsterDropContext context, CancellationToken ct) => throw new NotSupportedException();
     }
 }

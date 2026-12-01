@@ -26,7 +26,7 @@ internal sealed class DungeonVisitDomainService(
     IDungeonCellFactory cells,
     ICharacterFatigueDomainService fatigue, IDungeonAdmissionDomainService admission,
     IIllusionTowerDomainService tower, ILuckyDungeonEntryBenefits luckyCharacters, DungeonFatigueCosts fatigueCosts, TimeProvider clock,
-    ILogger<DungeonVisitDomainService> logger) : IDungeonVisitDomainService
+    ILogger<DungeonVisitDomainService> logger, AncientGateEntryDomainService ancientGate) : IDungeonVisitDomainService
 {
     private readonly ILogger<DungeonVisitDomainService> logger = logger;
     public bool DefersSelectionState(byte characterLevel, bool tutorialCompleted = false) =>
@@ -69,6 +69,8 @@ internal sealed class DungeonVisitDomainService(
     {
         ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(facts);
+        if (ancientGate.IsVariant(dungeonId))
+            return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
         var options = new DungeonAdmissionOptions
         {
             EnforceOrdinaryOpening = facts.Intent.Kind is DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.OrdinaryRechallenge,
@@ -78,8 +80,17 @@ internal sealed class DungeonVisitDomainService(
             DungeonLayout? layout;
             try { layout = await layouts.ResolveAsync(dungeonId, facts, Random.Shared.Next(), ct).ConfigureAwait(false); }
             catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message); }
-            return layout is null ? DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound)
-                : await EnterGrantedPartyAsync(participants, layout, facts, receipt, ct).ConfigureAwait(false);
+            if (layout is null)
+                return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
+            (layout, var encounterParty) = await ancientGate.TrySelectVariantAsync(layout, facts, participants, Random.Shared.Next(), ct).ConfigureAwait(false);
+            var attempt = await EnterGrantedPartyAsync(participants, layout, facts, receipt, ct).ConfigureAwait(false);
+            if (encounterParty is { } expectedParty && attempt.Entry?.Change is { } change)
+            {
+                if (change.Run.PartyKey != expectedParty)
+                    return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
+                ancientGate.CommitEncounter(change.Run);
+            }
+            return attempt;
         }, cancellationToken).ConfigureAwait(false);
     }
 

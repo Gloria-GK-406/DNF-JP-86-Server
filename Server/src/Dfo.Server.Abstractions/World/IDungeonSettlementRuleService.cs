@@ -1,5 +1,6 @@
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.World;
@@ -44,6 +45,8 @@ public interface IDungeonSettlementRuleService
     /// </summary>
     bool AreClearConditionsMet(IReadOnlyList<Dfo.Server.Abstractions.Content.DungeonClearCondition> conditions,
         DungeonClearConditionFacts facts);
+
+    decimal? AncientGateInterestGain(DungeonLayout layout, PartyKeyKind partyKind, int participantCount);
 
     bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount);
 

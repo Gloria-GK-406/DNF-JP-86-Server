@@ -76,6 +76,10 @@ public interface IPartyModeRuleService
 
     decimal AccumulateHellInterest(decimal current, decimal gain);
 
+    decimal InitialAncientGateInterest { get; }
+
+    decimal AccumulateAncientGateInterest(decimal current, decimal gain);
+
     PartySettings Normalize(PartySettings settings);
 
     PartyModeRuleFailure Validate(PartySettings settings, int memberCount);

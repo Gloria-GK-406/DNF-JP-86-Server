@@ -24,6 +24,7 @@ internal sealed class DungeonEntryIntentDomainService(ISaoTowerRuleService sao) 
         if (Find(session) is not { } intent) return null;
         if (intent.Kind == DungeonEntryIntentKind.AntonRaid)
             return !mirror && (intent.DirectedDungeonId is null || intent.DirectedDungeonId == dungeonId) ? intent : null;
+        if (intent.MatchesRechallengeDungeon(dungeonId)) return intent;
         var bound = intent.Kind is DungeonEntryIntentKind.Directed or DungeonEntryIntentKind.Cycle or DungeonEntryIntentKind.OrdinaryRechallenge;
         return bound && intent.DirectedDungeonId != dungeonId && !mirror
             && !(intent.Kind == DungeonEntryIntentKind.Directed

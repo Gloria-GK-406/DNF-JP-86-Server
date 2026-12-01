@@ -21,7 +21,7 @@ public sealed partial class PartyService(
     IPartyModeRuleService modeRules,
     TimeProvider clock,
     IPartyMemberSessionEndpointSource sessionEndpoints,
-    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService
+    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService, IPartyAncientGateInterestDomainService
 {
     internal static readonly TimeSpan InvitationLifetime = TimeSpan.FromSeconds(30);
 
@@ -105,7 +105,7 @@ public sealed partial class PartyService(
 
             var created = new PartyInstance(
                 checked(++nextGeneration), character, settings, title,
-                modeRules.MaximumCapacity, modeRules.InitialHellInterest);
+                modeRules.MaximumCapacity, modeRules.InitialHellInterest, modeRules.InitialAncientGateInterest);
             parties.Add(created.Key, created);
             membership.Add(character.CharacterId, created);
             var createdSnapshot = Snapshot(created);
@@ -241,7 +241,7 @@ public sealed partial class PartyService(
                     return PartyOperationResult.Reject(MapAdmission(admission));
                 party = new PartyInstance(
                     checked(nextGeneration + 1), inviter, defaults,
-                    PartyTitle.Empty, modeRules.MaximumCapacity, modeRules.InitialHellInterest);
+                    PartyTitle.Empty, modeRules.MaximumCapacity, modeRules.InitialHellInterest, modeRules.InitialAncientGateInterest);
                 createsParty = true;
                 previousDirectoryScope = null;
             }
@@ -566,6 +566,7 @@ public sealed partial class PartyService(
         {
             IsLeased = party.Lease is not null,
             HellInterest = party.Lease is null ? (uint)party.HellInterest : 0,
+            AncientGateInterest = party.Lease is null ? (uint)party.AncientGateInterest : 0,
         };
     }
 
@@ -602,11 +603,13 @@ public sealed partial class PartyService(
             PartySettings settings,
             PartyTitle title,
             byte maximumCapacity,
-            decimal initialHellInterest) : this(generation, settings, title, maximumCapacity)
+            decimal initialHellInterest,
+            decimal initialAncientGateInterest) : this(generation, settings, title, maximumCapacity)
         {
             Members[0] = new PartyMemberState(leader, 0);
             LeaderCharacterId = leader.CharacterId;
             HellInterest = initialHellInterest;
+            AncientGateInterest = initialAncientGateInterest;
         }
 
         internal PartyInstance(
@@ -628,6 +631,7 @@ public sealed partial class PartyService(
 
         internal PartyLease? Lease { get; }
         internal decimal HellInterest { get; set; }
+        internal decimal AncientGateInterest { get; set; }
         internal CharacterId LeaderCharacterId { get; private set; }
         internal long LeadershipVersion { get; set; } = 1;
         internal PartyKey Key { get; }

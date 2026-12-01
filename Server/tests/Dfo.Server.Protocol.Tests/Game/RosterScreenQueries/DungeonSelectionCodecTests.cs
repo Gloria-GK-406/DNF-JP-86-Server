@@ -37,6 +37,23 @@ public sealed class DungeonSelectionCodecTests
     }
 
     [Fact]
+    public void Ancient_gate_interest_is_a_separate_field_and_notification()
+    {
+        ushort[] users = [0x0102];
+        var selecting = DungeonSelectionPayloadCodec.EncodeEnterSelectDungeon(users,
+            hellInterest: 63, ancientGateInterest: 85);
+        Assert.Equal(63u, BinaryPrimitives.ReadUInt32LittleEndian(selecting));
+        Assert.Equal(85u, BinaryPrimitives.ReadUInt32LittleEndian(selecting.AsSpan(4)));
+        selecting.AsSpan(4, 4).Clear();
+        Assert.Equal(DungeonSelectionPayloadCodec.EncodeEnterSelectDungeon(users, hellInterest: 63), selecting);
+
+        var notification = Assert.Single(new AncientGateInterestEncoder().Encode(new AncientGateInterestNotification(85)));
+        Assert.Equal(0, notification[0]);
+        Assert.Equal(0x02FC, BinaryPrimitives.ReadUInt16LittleEndian(notification.AsSpan(1)));
+        Assert.Equal("55000000", Convert.ToHexString(notification.AsSpan(GameServerFrameEncoder.HeaderLength)));
+    }
+
+    [Fact]
     public void EnterSelectDungeon_ReadsItsSelectionWord()
     {
         var request = (EnterSelectDungeonRequest)new EnterSelectDungeonDecoder()

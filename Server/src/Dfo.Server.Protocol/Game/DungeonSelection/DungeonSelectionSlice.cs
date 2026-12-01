@@ -124,7 +124,7 @@ internal sealed record UdpHostNotification(byte HostSlot = 0) : IGameNotiMessage
 /// </para>
 /// </remarks>
 internal sealed record EnterSelectDungeonNotification(
-    ImmutableArray<ushort> WireUserIds, ushort DespairFloor = 1, uint HellInterest = 0) : IGameNotiMessage
+    ImmutableArray<ushort> WireUserIds, ushort DespairFloor = 1, uint HellInterest = 0, uint AncientGateInterest = 0) : IGameNotiMessage
 {
     public EnterSelectDungeonNotification(ushort wireUserId)
         : this(ImmutableArray.Create(wireUserId))
@@ -273,7 +273,7 @@ internal static class DungeonSelectionPayloadCodec
         EncodeEnterSelectDungeon([wireUserId]);
 
     public static byte[] EncodeEnterSelectDungeon(IReadOnlyList<ushort> wireUserIds, ushort despairFloor = 1,
-        uint hellInterest = 0)
+        uint hellInterest = 0, uint ancientGateInterest = 0)
     {
         ArgumentNullException.ThrowIfNull(wireUserIds);
         if (wireUserIds.Count is 0 or > byte.MaxValue)
@@ -285,7 +285,7 @@ internal static class DungeonSelectionPayloadCodec
         using var stream = new MemoryStream(34 + (wireUserIds.Count * 3));
         using var writer = new BinaryWriter(stream);
         writer.Write(hellInterest);
-        writer.Write(0);
+        writer.Write(ancientGateInterest);
         writer.Write((byte)0);   // hell-quest blocked slot count
         writer.Write((byte)0);
         writer.Write(checked((byte)wireUserIds.Count));
@@ -338,7 +338,8 @@ internal sealed class EnterSelectDungeonEncoder
         EnterSelectDungeonNotification message) =>
         OnePayload(
             GameProtocol.EnterSelectDungeonNotificationType,
-            DungeonSelectionPayloadCodec.EncodeEnterSelectDungeon(message.WireUserIds, message.DespairFloor, message.HellInterest));
+            DungeonSelectionPayloadCodec.EncodeEnterSelectDungeon(message.WireUserIds, message.DespairFloor,
+                message.HellInterest, message.AncientGateInterest));
 }
 
 /// <summary>

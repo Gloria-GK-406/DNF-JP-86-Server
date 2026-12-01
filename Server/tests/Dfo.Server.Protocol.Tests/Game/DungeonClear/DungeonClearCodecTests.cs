@@ -38,6 +38,16 @@ public sealed class DungeonClearCodecTests
     }
 
     [Fact]
+    public void Ancient_gate_interest_is_the_second_word_in_the_rewards_trailer()
+    {
+        var baseline = DungeonClearPayloadCodec.EncodeClearDungeonReward(1000, 0, hellInterest: 70);
+        var body = DungeonClearPayloadCodec.EncodeClearDungeonReward(1000, 0, hellInterest: 70, ancientGateInterest: 85);
+        Assert.Equal(85u, BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(body.Length - 18)));
+        body.AsSpan(body.Length - 18, 4).Clear();
+        Assert.Equal(baseline, body);
+    }
+
+    [Fact]
     public void Lucky_clear_and_fatigue_burning_use_separate_slots()
     {
         var baseline = DungeonClearPayloadCodec.EncodeClearDungeonReward(1000, 0);

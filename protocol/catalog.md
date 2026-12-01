@@ -90,6 +90,18 @@
 
 [CMD 0x034E](game/client-to-server/0x034E.md#本服候选实现) 已有 164 字节原生保存样本。本服按账号保存，提交后回同号应答，有记录时在 Game 登录批次末尾追加恢复帧。用户确认完全退出后以同账号另一角色重登，主菜单显示符合预期。 [实机结果](../Document/tasks/a21-followup-32/TaskContract.md#实机结果)
 
+### 2026-12-01 古代之门（#73）
+
+**ClientStatic / CurrentImplementation。** [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[选图 0x001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [结算 0x0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算古代之门关注度) 同步队伍关注度。本服按队伍累积、抽选并清零，支持普通与魂的 14 个带门变体。普通首杀拾取、镇魂复杀及同角色当日装备资格已核对，材料壶暂缓。[任务契约](../Document/tasks/a21-issue-73/TaskContract.md) · [正式接入与验证](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证) · [装备实机验收](../Document/tasks/a21-issue-73/acceptance.md#守护者专属装备资格)
+
+2026-12-01 用户在隔离服通关普通王的遗迹，A21 [结算样本](game/server-to-client/samples/NOTI-0x0023-20261201-01.hex) 的古代关注度为 0。[对照范围与后续采样](../Document/tasks/a21-issue-73/acceptance.md#普通王的遗迹零关注度对照)
+
+同日用户通过原生「镇魂曲模式」按钮切入魂·王的遗迹 `200` 并通关，[魂图结算样本](game/server-to-client/samples/NOTI-0x0023-20261201-02.hex) 同样写 0。验收覆盖该按钮和该图正常结算。[镇魂模式记录](../Document/tasks/a21-issue-73/acceptance.md#镇魂曲模式入场与通关)
+
+隔离探针经 A21 实机确认，远古选图的狮子图标受建队状态影响，显式单人队伍收到非零关注度后可看到档位，重新选图收到 0 后恢复「无」。[关注度对照结果](../Document/tasks/a21-issue-73/acceptance.md#古代之门注视度隔离探针)
+
+**ClientVerified / WireCaptured。** 普通与魂·王的遗迹的带门局均已实测，通关时 `0023` 关注度为 0，再次挑战回到无门版。魂巴斯顿的 PVF 独立装备掉落和拾取已经确认。[带门局与装备拾取](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)

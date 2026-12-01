@@ -2,6 +2,8 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Application.Parties;
+using Dfo.Server.Data.Parties;
 using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.Guilds;
 using Dfo.Server.Data.Guilds;
@@ -47,7 +49,7 @@ public sealed class DungeonClearDomainServiceTests
             var interest = Assert.IsAssignableFrom<IPartyHellInterestDomainService>(TestParties.Of(runs));
             var service = new DungeonClearDomainService(runs, new MutableRoomCleared { Cleared = true },
                 new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(),
-                f.Services.GetRequiredService<ICharacterDomainService>(), interest);
+                f.Services.GetRequiredService<ICharacterDomainService>(), interest, TestRequired.NoAncientGateInterest);
 
             var first = await service.TryOpenClearAsync(roster[0].AccountId, roster[0].CharacterId, run.RunId, run.RoomVersion, default);
             Assert.NotNull(first);
@@ -59,6 +61,67 @@ public sealed class DungeonClearDomainServiceTests
         });
     }
 
+    [Theory]
+    [InlineData(1, 33, false, false, 5.0)]
+    [InlineData(2, 200, false, false, 5.9)]
+    [InlineData(3, 33, false, false, 7.0)]
+    [InlineData(4, 200, false, false, 9.0)]
+    [InlineData(1, 33, true, false, 0.0)]
+    [InlineData(2, 200, false, true, 0.0)]
+    public async Task Ancient_gate_clear_updates_real_party_once(int count, int dungeonId,
+        bool practice, bool encounteredGate, double expectedGain)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var parties = TestParties.Create();
+            var interest = (IPartyAncientGateInterestDomainService)parties;
+            var roster = Enumerable.Range(0, count).Select(index => new DungeonRunParticipant(
+                new(index + 1), new(index + 1), (byte)index, index == 0)).ToArray();
+            if (count == 1)
+            {
+                var leader = roster[0];
+                Assert.Null(interest.Read(parties.KeyOf(leader.CharacterId)));
+                Assert.True(parties.CreateOrUpdateSettings(new(leader.AccountId, leader.CharacterId, 1, null),
+                    new PartyModeRuleService().DefaultSettings, PartyTitle.Empty).Succeeded);
+            }
+            else
+                TestParties.Form(parties, roster);
+
+            var runs = TestParties.Runs(parties: parties);
+            var run = runs.BeginParty(roster, BossLayout() with
+            {
+                DungeonId = dungeonId,
+                IsPractice = practice,
+                Mode = encounteredGate ? new DungeonRunMode.AncientGate(new(5047, 55810, 59275)) : DungeonRunMode.Ordinary,
+            }, 0);
+            var clear = new DungeonClearDomainService(runs, new MutableRoomCleared { Cleared = true },
+                new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(),
+                TestRequired.Absent<ICharacterDomainService>(), parties, interest);
+            var result = await clear.TryOpenClearAsync(roster[0].AccountId, roster[0].CharacterId,
+                run.RunId, run.RoomVersion, default);
+
+            Assert.NotNull(result);
+            Assert.Equal(expectedGain > 0 ? (uint)expectedGain : (uint?)null, result.AncientGateInterest);
+            Assert.Null(await clear.TryOpenClearAsync(roster[0].AccountId, roster[0].CharacterId,
+                run.RunId, run.RoomVersion, default));
+            Assert.Equal((decimal)expectedGain, interest.Read(run.PartyKey));
+        });
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(82.99, 0)]
+    [InlineData(83, 83)]
+    [InlineData(99.9, 99)]
+    [InlineData(100, 100)]
+    public void Ancient_gate_chance_uses_the_integer_score_at_and_above_the_threshold(double interest, int chance)
+    {
+        var rules = new AncientGateRuleService();
+        Assert.Equal(chance, AncientGateRuleService.ChancePercent((decimal)interest));
+        const int seed = 73;
+        Assert.Equal(new Random(seed).Next(1, 101) <= chance, rules.ShouldEncounter((decimal)interest, seed));
+    }
+
     [Fact]
     public async Task Tournament_room_clear_never_opens_the_ordinary_result_screen()
     {
@@ -68,7 +131,7 @@ public sealed class DungeonClearDomainServiceTests
             var layout = BossLayout() with { Mode = new DungeonRunMode.Tournament(new(definition, [], [], 1)) };
             var runs = TestParties.Runs();
             var run = runs.Begin(Leader, layout, difficulty: 0);
-            var service = new DungeonClearDomainService(runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+            var service = new DungeonClearDomainService(runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
             Assert.Null(await service.TryOpenClearAsync(LeaderAccount, Leader, run.RunId, run.RoomVersion, default));
             Assert.False(runs.Find(Leader)!.ClearOpen);
         });
@@ -91,7 +154,7 @@ public sealed class DungeonClearDomainServiceTests
             ], []) { HellGroups = [new(1, [104], [])] };
             var run = runs.PreparePartyEntry([new(LeaderAccount, Leader, 0, true)], layout, 0,
                 seed, DungeonRunId.New(), DateTimeOffset.UnixEpoch).Run;
-            var service = new DungeonClearDomainService(runs, new MonsterKillDomainService(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+            var service = new DungeonClearDomainService(runs, new MonsterKillDomainService(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
             Assert.False(run.IsCleared);
             var first = runs.CommitActorDeathChange(runs.TryClaimActorDeath(Leader, 101)!);
             Assert.NotNull(first);
@@ -121,7 +184,7 @@ public sealed class DungeonClearDomainServiceTests
                 new DungeonCellSeed(layout.StartCell, layout.StartRoomMapId, 100,
                 [Apc(100, 14003, 8, true), Apc(101, 14003, 8, true), Apc(102, 10610, 5, true)], []),
                 DungeonRunId.New(), DateTimeOffset.UnixEpoch).Run;
-            var service = new DungeonClearDomainService(runs, new MonsterKillDomainService(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+            var service = new DungeonClearDomainService(runs, new MonsterKillDomainService(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
             var first = runs.CommitActorDeathChange(runs.TryClaimActorDeath(Leader, 100)!);
             Assert.NotNull(first);
             Assert.Empty(first.AutoKilledActorSequences);
@@ -166,7 +229,7 @@ public sealed class DungeonClearDomainServiceTests
                 },
                 difficulty: 0);
             var service = new DungeonClearDomainService(
-                runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+                runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
 
             var opened = await service.TryOpenClearAsync(
                 LeaderAccount, Leader, run.RunId, run.RoomVersion, default);
@@ -184,7 +247,7 @@ public sealed class DungeonClearDomainServiceTests
             var runs = TestParties.Runs();
             var run = runs.Begin(Leader, BossLayout(), difficulty: 0);
             var room = new MutableRoomCleared();
-            var service = new DungeonClearDomainService(runs, room, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+            var service = new DungeonClearDomainService(runs, room, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
 
             Assert.Null(await service.TryOpenClearAsync(
                 LeaderAccount, Leader, run.RunId, run.RoomVersion, default));
@@ -214,7 +277,7 @@ public sealed class DungeonClearDomainServiceTests
                 BossLayout(),
                 difficulty: 0);
             var service = new DungeonClearDomainService(
-                runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+                runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
 
             var opened = await service.TryOpenClearAsync(
                 HelperAccount, Helper, run.RunId, run.RoomVersion, default);
@@ -232,7 +295,7 @@ public sealed class DungeonClearDomainServiceTests
             var runs = TestParties.Runs();
             var ordinary = runs.Begin(Leader, OrdinaryLayout(), difficulty: 0);
             var service = new DungeonClearDomainService(
-                runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+                runs, new MutableRoomCleared { Cleared = true }, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
 
             Assert.Null(await service.TryOpenClearAsync(
                 LeaderAccount, Leader, ordinary.RunId, ordinary.RoomVersion, default));
@@ -268,7 +331,7 @@ public sealed class DungeonClearDomainServiceTests
                 method.Name == nameof(IGuildMembershipQueryDomainService.FindMembershipAsync)
                     ? ValueTask.FromResult<GuildMembership?>(members[(CharacterId)args![0]!]) : null;
             var clear = new DungeonClearDomainService(runs, new MutableRoomCleared { Cleared = true },
-                new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(Lookup), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+                new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(Lookup), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
             Assert.NotNull(await clear.TryOpenClearAsync(LeaderAccount, Leader, run.RunId, run.RoomVersion, default));
             var completed = runs.Find(Leader)!;
             Assert.Equal([31L, 32L], completed.ClearParticipants.Select(p => p.MembershipId!.Value));

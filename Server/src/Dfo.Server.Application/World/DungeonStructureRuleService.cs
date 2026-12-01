@@ -65,7 +65,7 @@ internal sealed class DungeonStructureRuleService(IDungeonDefinitionSource dunge
         }
         else
         {
-            var pool = await maps.ListForDungeonAsync(layout.DungeonId, cancellationToken).ConfigureAwait(false);
+            var pool = await maps.ListForDungeonAsync(layout.ContentDungeonId, cancellationToken).ConfigureAwait(false);
             var kind = boss ? DungeonMapKind.Boss : DungeonMapKind.Normal;
             foreach (var map in pool)
             {

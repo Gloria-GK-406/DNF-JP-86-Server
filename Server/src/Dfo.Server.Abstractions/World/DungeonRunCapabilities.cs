@@ -64,7 +64,7 @@ public sealed record DungeonRunCapabilities(
 
     public static DungeonRunCapabilities Of(DungeonRunKind kind) => kind switch
     {
-        DungeonRunKind.Ordinary or DungeonRunKind.Dimension or DungeonRunKind.GiantDragon
+        DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.Dimension or DungeonRunKind.GiantDragon
             or DungeonRunKind.SouthernDale or DungeonRunKind.TauKingdom or DungeonRunKind.SealedTreasure
             or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple => OrdinaryRun,
         DungeonRunKind.LostLand => OrdinaryRun with

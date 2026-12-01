@@ -11,7 +11,7 @@ namespace Dfo.Server.Application.UsageQuotas;
 internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTransactionAccessor transactions,
     IEventService events) : IUsageQuotaDomainService,
     IDomainEventSubscriber<ReviveCoinClaimRecorded>, IDomainEventSubscriber<GiantDragonCrystalExchangeRecorded>, IDomainEventSubscriber<LostLandEntryRecorded>,
-    IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
+    IDomainEventSubscriber<AncientGateEquipmentAttemptRecorded>, IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
     IDomainEventSubscriber<MirrorEntryRecorded>, IDomainEventSubscriber<MirrorRewardRecorded>,
     IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DimensionBonusRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>
 {
@@ -27,6 +27,10 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         var p = message.Payload;
         return ApplyAsync([new(p.CharacterId, UsageQuotaKey.LostLand(p.Period), p.Expected, new(p.Used, null))], ct);
     }
+    public ValueTask HandleAsync(DomainEventEnvelope<AncientGateEquipmentAttemptRecorded> message, CancellationToken ct) =>
+        ApplyAsync(message.Payload.Characters.Select(character => new UsageQuotaWrite(
+            character, UsageQuotaKey.AncientGate(message.Payload.Day), null, new(1, null))).ToArray(), ct);
+
     public ValueTask HandleAsync(DomainEventEnvelope<ReviveCoinClaimRecorded> message, CancellationToken ct)
     {
         var p = message.Payload;
@@ -114,6 +118,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.Premium => key.Day is null && value.LastUsedAt is not null && value.UsedCount <= byte.MaxValue,
         UsageQuotaFamily.GiantDragonCrystalExchange => key.Day is null && value.UsedCount == 1 && value.LastUsedAt is null
             && long.TryParse(key.Name, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _),
+        UsageQuotaFamily.AncientGate => Daily(key, value) && key.Name == "equipment-attempt" && value.UsedCount == 1,
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>
             Daily(key, value) && key.Name == "entries",
@@ -146,7 +151,8 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         foreach (var write in writes)
             if (!await store.CompareExchangeAsync(write, ct).ConfigureAwait(false))
                 throw new InvalidOperationException("Quota changed during settlement.");
-        foreach (var identity in writes.Select(x => (x.CharacterId, x.Key.Family)).Distinct())
+        foreach (var identity in writes.Where(x => x.Key.Family != UsageQuotaFamily.AncientGate)
+            .Select(x => (x.CharacterId, x.Key.Family)).Distinct())
             _ = await events.EnqueueAsync(new UsageQuotaChanged(identity.CharacterId, identity.Family), ct).ConfigureAwait(false);
     }
 }

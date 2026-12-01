@@ -23,7 +23,7 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
         return family switch
         {
             // Quest list/completion projections already publish this claim's visible effects.
-            UsageQuotaFamily.GiantDragonCrystalExchange => new(at, [], null, [], null),
+            UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => new(at, [], null, [], null),
             UsageQuotaFamily.LostLand => new(at, [], null, [], null, LostLand:
                 await lostLand.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.ReviveCoin => new(at, [], null, [], null, ReviveCoinClaimed:

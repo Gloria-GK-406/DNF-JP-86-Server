@@ -16,7 +16,8 @@ public sealed class DungeonClearDomainService(
     IDungeonSettlementRuleService settlementRules,
     IGuildMembershipQueryDomainService guilds,
     ICharacterDomainService characters,
-    IPartyHellInterestDomainService interest) : IDungeonClearDomainService
+    IPartyHellInterestDomainService interest,
+    IPartyAncientGateInterestDomainService ancientGateInterest) : IDungeonClearDomainService
 {
     public async ValueTask<DungeonClearChange?> TryOpenClearAsync(
         AccountId accountId,
@@ -59,7 +60,7 @@ public sealed class DungeonClearDomainService(
         var activeParticipant = run.Participant
             ?? throw new InvalidOperationException("An active run view requires one participant.");
         Dictionary<CharacterId, long>? memberships = null;
-        if (run.Layout.Mode.Kind == DungeonRunKind.Ordinary && run.Layout.ConsumesFatigue)
+        if (run.Layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && run.Layout.ConsumesFatigue)
         {
             memberships = new(run.Participants.Count);
             foreach (var participant in run.Participants)
@@ -71,8 +72,13 @@ public sealed class DungeonClearDomainService(
         }
         var gain = await ReadHellInterestGainAsync(run, cancellationToken).ConfigureAwait(false);
         var clear = runs.TryOpenClear(activeParticipant.CharacterId, expectedRunId, expectedRoomVersion, memberships);
-        if (clear is not null && gain is { } amount && interest.Add(run.PartyKey, amount) is { } value)
-            return clear with { HellInterest = (uint)value };
+        if (clear is null)
+            return null;
+        if (gain is { } amount && interest.Add(run.PartyKey, amount) is { } value)
+            clear = clear with { HellInterest = (uint)value };
+        if (run.ClearedAt is null && settlementRules.AncientGateInterestGain(run.Layout, run.PartyKey.Kind, run.Participants.Count) is { } gateGain
+            && ancientGateInterest.Add(run.PartyKey, gateGain) is { } gateInterest)
+            clear = clear with { AncientGateInterest = (uint)gateInterest };
         return clear;
     }
 

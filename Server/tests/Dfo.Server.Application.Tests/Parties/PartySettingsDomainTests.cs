@@ -442,6 +442,10 @@ public sealed class PartySettingsDomainTests
 
         public decimal AccumulateHellInterest(decimal current, decimal gain) => inner.AccumulateHellInterest(current, gain);
 
+        public decimal InitialAncientGateInterest => inner.InitialAncientGateInterest;
+
+        public decimal AccumulateAncientGateInterest(decimal current, decimal gain) => inner.AccumulateAncientGateInterest(current, gain);
+
         public PartySettings Normalize(PartySettings settings) => inner.Normalize(settings);
 
         public PartyModeRuleFailure Validate(PartySettings settings, int memberCount) =>

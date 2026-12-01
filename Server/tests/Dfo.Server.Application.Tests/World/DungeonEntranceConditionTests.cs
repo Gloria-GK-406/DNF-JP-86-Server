@@ -159,6 +159,8 @@ public sealed class DungeonEntranceConditionTests
 
     private sealed class NoLoot : IMonsterDropDomainService
     {
+        public IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int id, MonsterDropContext context,
+            byte playerLevel, byte recipientSlot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(int monsterId, MonsterDropContext context, CancellationToken ct) => ValueTask.FromResult<IReadOnlyList<RolledDrop>>([]);
         public ValueTask<IReadOnlyList<RolledDrop>> GeneratePersonalAsync(int monsterId, CharacterId characterId,
             MonsterDropContext context, CancellationToken ct) => ValueTask.FromResult<IReadOnlyList<RolledDrop>>([]);

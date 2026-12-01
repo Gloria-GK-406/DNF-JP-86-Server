@@ -28,7 +28,7 @@ internal sealed class GuildVolunteerRuleService(IGuildEconomySource economy, IAc
 
     public static bool AllowsUse(DungeonRunState current, DungeonRunState expected, CharacterId buyer, GuildVolunteerRules rules) =>
         current.RunId == expected.RunId && current.RoomVersion == expected.RoomVersion
-        && current.Layout.Mode.Kind == DungeonRunKind.Ordinary && !current.Layout.IsPractice
+        && current.Layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && !current.Layout.IsPractice
         && !current.IsSettled && !current.DeadParticipants.Contains(buyer)
         && current.ReadyParticipants.Contains(buyer)
         && !rules.ForbiddenDungeons.Contains(current.Layout.DungeonId)

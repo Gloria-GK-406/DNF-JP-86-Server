@@ -26,7 +26,7 @@ public sealed partial class DungeonCellFactoryTests
             new NoLostLandDrops(), query, new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits),
             NullLogger<DungeonCellFactory>.Instance,
             TestGameplayBenefits.Query<DungeonCellCreationContext>(new LuckySharedDropBenefits(TestGameplayBenefits.LuckyRules)),
-            TestRequired.Absent<IGiantDragonRuleService>());
+            TestRequired.Absent<IGiantDragonRuleService>(), new AncientGateRuleService());
         var seed = await factory.CreateAsync(new(DungeonRunId.New(), layout, cell, 123, 0,
             DateTimeOffset.UnixEpoch, [new(new(1), new(10), 0, true), new(new(2), new(20), 1, false)]), default);
         Assert.Equal(3, Assert.Single(seed.GroundItems).Count);
@@ -37,6 +37,7 @@ public sealed partial class DungeonCellFactoryTests
             Assert.All(actor.PendingLoot, drop => Assert.Equal(3, drop.Count));
         });
         Assert.Equal(1, (await query.CurrentAsync(default)).For(DropDrawEntry.World));
+        Assert.Equal(3, seed.Snapshot().DrawMultipliers.For(DropDrawEntry.World));
         Assert.All(seed.Actors, actor => Assert.All(actor.PendingLoot, drop => Assert.Equal(3, drop.Count)));
     }
 
@@ -66,6 +67,8 @@ public sealed partial class DungeonCellFactoryTests
             ValueTask.FromResult<IReadOnlyList<RolledDrop>>([new(2000, context.DrawMultipliers.For(DropDrawEntry.World), DropRarity.Common, DropItemKind.Stackable)]);
         public ValueTask<IReadOnlyList<RolledDrop>> GeneratePersonalAsync(int id, CharacterId character, MonsterDropContext context, CancellationToken ct) =>
             ValueTask.FromResult<IReadOnlyList<RolledDrop>>([new(2001, context.DrawMultipliers.For(DropDrawEntry.World), DropRarity.Common, DropItemKind.Stackable, OwnerCharacterId: character)]);
+        public IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int id, MonsterDropContext context,
+            byte playerLevel, byte recipientSlot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(int id, MonsterDropContext context, CancellationToken ct) => throw new NotSupportedException();
     }
 }

@@ -84,6 +84,7 @@ public sealed record MonsterDropContext(
     /// <summary>Map monster's seventh integer; zero disables both random channels.</summary>
     public int RandomDropCount { get; init; } = 1;
     public int GiantDragonOrbBonusPercent { get; init; }
+    public bool DeferIndependentDropsToDeath { get; init; }
     public ImmutableArray<SharedEquipmentDropBenefit> SharedEquipmentBonuses { get; init; } = [];
     public IndependentDropSourceType SourceType { get; init; } = IndependentDropSourceType.Monster;
     public ImmutableHashSet<CharacterId>? DimensionOrdinaryEntrants { get; init; }
@@ -119,4 +120,8 @@ public interface IMonsterDropDomainService
     /// <summary>Only the independent table's ground outcomes, priced at the generating character's current level.</summary>
     ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(
         int monsterId, MonsterDropContext context, CancellationToken cancellationToken);
+
+    /// <summary>One recipient's independent-table draw batch. The room applies the combined floor capacity.</summary>
+    IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int monsterId, MonsterDropContext context,
+        byte playerLevel, byte recipientSlot, CancellationToken cancellationToken);
 }

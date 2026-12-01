@@ -20,7 +20,8 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
     IQuestItemDropDomainService questItems, IQuestProgressDomainService progress,
     ILogger<MonsterDeathDomainService> logger, ITournamentDungeonDomainService tournaments,
     IEventService events, IEnumerable<IDungeonBossClearHook> clearHooks,
-    IDungeonSettlementRuleService settlementRules) : IMonsterDeathDomainService
+    IDungeonSettlementRuleService settlementRules, IAncientGateGuardianRewardDomainService ancientGateRewards,
+    IAncientGateRuleService ancientGateRules) : IMonsterDeathDomainService
 {
     private readonly IReadOnlyDictionary<DungeonRunKind, IDungeonBossClearHook> clearHooksByKind =
         clearHooks.ToDictionary(hook => hook.Kind);
@@ -138,6 +139,11 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
                 ?? throw new InvalidOperationException("The accepted tournament death could not advance its round.")
             : null;
         footprint.DemandEffects(new(request.Reporter.AccountId, request.Reporter.CharacterId, request.Reporter));
+        if (kill.IsMonster && ancientGateRules.IsGuardian(run.Layout, run.CurrentRoomMapId, kill.Code))
+        {
+            var levels = result.ToDictionary(member => member.Session.CharacterId, member => member.Progress.Level);
+            pending.DeathTimeLoot = await ancientGateRewards.PrepareAsync(death, levels, ct).ConfigureAwait(false);
+        }
         if (clearsMap && run.IsBossRoom && clearHooksByKind.TryGetValue(run.Layout.Mode.Kind, out var clearHook))
             await clearHook.CompleteClearAsync(death, request.Participants, ct).ConfigureAwait(false);
         footprint.DemandEffects(new(request.Reporter.AccountId, request.Reporter.CharacterId, request.Reporter));
@@ -162,6 +168,7 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
     {
         private readonly List<DungeonParticipantKillEffectClaim> effects = [];
         public Dictionary<CharacterId, ExperienceAward?> Awards { get; } = [];
+        public IReadOnlyList<RolledDrop> DeathTimeLoot { get; set; } = [];
         public DungeonActorDeathChange? Change { get; private set; }
         public bool CommitCanFail => false;
         public void Add(DungeonParticipantKillEffectClaim effect) => effects.Add(effect);
@@ -180,7 +187,7 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
             foreach (var effect in effects)
                 if (!runs.CommitParticipantKillEffect(effect, Awards.GetValueOrDefault(effect.CharacterId)))
                     throw new InvalidOperationException("Prepared participant kill effect could not be published.");
-            Change = runs.CommitActorDeathChange(death)
+            Change = runs.CommitActorDeathChange(death with { DeathTimeLoot = DeathTimeLoot })
                 ?? throw new InvalidOperationException("Prepared monster death could not be published.");
             return ValueTask.CompletedTask;
         }

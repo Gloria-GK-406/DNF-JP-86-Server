@@ -18,7 +18,8 @@ internal sealed class DungeonCellFactory(
     IQuestHelperGroundBonusDomainService questBonus,
     IHellRewardDomainService hellRewards, ILostLandDropRuleService lostLandDrops,
     IDropDrawMultiplierDomainService drawMultipliers, IDropMaterializationRuleService materialization, ILogger<DungeonCellFactory> logger,
-    GameplayBenefitsQuery<DungeonCellCreationContext> dropBenefits, IGiantDragonRuleService giantDragons) : IDungeonCellFactory
+    GameplayBenefitsQuery<DungeonCellCreationContext> dropBenefits, IGiantDragonRuleService giantDragons,
+    IAncientGateRuleService ancientGateRules) : IDungeonCellFactory
 {
     public async ValueTask<DungeonCellSeed> CreateAsync(
         DungeonCellCreationContext context,
@@ -99,6 +100,7 @@ internal sealed class DungeonCellFactory(
                         && described.Actor.IsBoss && context.Layout.KindOf(context.Cell) == DungeonRoomKind.Boss
                             ? giantDragons.ResolveOrbDropBonus(context.Layout.DungeonId, described.Actor.Code,
                                 context.Layout.GiantDragonCardsAtEntry.Values) : 0,
+                    DeferIndependentDropsToDeath = ancientGateRules.IsGuardian(context.Layout, context.MapId, described.Actor.Code),
                     SharedEquipmentBonuses = sharedEquipmentBonuses,
                     DimensionOrdinaryEntrants = (context.Layout.Mode as DungeonRunMode.Dimension)?.OrdinaryEntrants,
                     SourceType = described.IsAiCharacter
@@ -175,7 +177,11 @@ internal sealed class DungeonCellFactory(
             context.MapId,
             contents.FirstActorSequence,
             actors,
-            groundItems) { Objects = objects.ToArray(), HellGroups = hellGroups.ToArray(), Mechanisms = contents.Mechanisms };
+            groundItems)
+        {
+            Objects = objects.ToArray(), HellGroups = hellGroups.ToArray(), Mechanisms = contents.Mechanisms,
+            DrawMultipliers = context.DrawMultipliers,
+        };
         return await questBonus.ApplyAsync(context, seed, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -320,6 +320,8 @@ public sealed record DungeonActorDeathClaim(
     DungeonCellActorState? ActorState = null)
 {
     public DateTimeOffset? OccurredAt { get; init; }
+    /// <summary>Additional drops that can only be settled in the death transaction.</summary>
+    public IReadOnlyList<RolledDrop> DeathTimeLoot { get; init; } = [];
 }
 
 /// <summary>The ordered Cell change produced by one committed actor death.</summary>
@@ -387,6 +389,7 @@ public sealed record DungeonClearChange(
     IReadOnlyList<CharacterId> Recipients)
 {
     public uint? HellInterest { get; init; }
+    public uint? AncientGateInterest { get; init; }
 }
 
 /// <summary>One displayed card column owned by one current dungeon participant.</summary>

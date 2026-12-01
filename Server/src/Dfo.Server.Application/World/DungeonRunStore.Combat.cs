@@ -123,7 +123,7 @@ internal sealed partial class DungeonRunStore
                 // select the shared boss bonus here so pre-created alternative rooms cannot both pay.
                 var bonus = aggregate.Layout.Mode is DungeonRunMode.LostLand && killedActor?.LostLandBonus is { } frozen
                     && !aggregate.KilledMonsterCodes.Any(frozen.SharedBossCodes.Contains)
-                        ? frozen.Items : [];
+                        ? frozen.Items : claim.DeathTimeLoot;
                 var added = cell.CommitActorDeath(
                     claim.Actor.Sequence,
                     rolled => (rolled.OwnerCharacterId is not { } owner || aggregate.IsMember(owner))

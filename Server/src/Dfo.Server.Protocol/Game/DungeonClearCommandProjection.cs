@@ -44,6 +44,8 @@ internal static class DungeonClearCommandProjection
             }
             if (change.HellInterest is { } interest)
                 frames.Add(new HellPartyInterestNotification(interest));
+            if (change.AncientGateInterest is { } gateInterest)
+                frames.Add(new AncientGateInterestNotification(gateInterest));
             if (quests.IsCycleClear(run))
             {
                 // The map-clear subscriber is asynchronous. Resynchronize an already-ready

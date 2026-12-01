@@ -95,6 +95,10 @@ internal sealed partial class GameSelectDungeonCommandHandler
             carriedIds.UnionWith((await questLog.CarriedAsync(cancellationToken).ConfigureAwait(false)).Select(quest => quest.QuestId));
             clearedIds.UnionWith((await questLog.ClearedAsync(cancellationToken).ConfigureAwait(false)).Select(quest => quest.QuestId));
         }
+        if (intent.Value.MatchesRechallengeDungeon(message.DungeonId)
+            && intent.Value.DirectedDungeonId is { } baseDungeonId)
+            message = message with { DungeonId = baseDungeonId };
+
         var facts = new DungeonEntryFacts(
             message.Difficulty,
             carriedIds.Order().ToArray(),

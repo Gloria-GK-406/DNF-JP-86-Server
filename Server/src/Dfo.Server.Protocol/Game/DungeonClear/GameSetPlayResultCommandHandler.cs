@@ -37,7 +37,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
     IDungeonCardPresentationControl cardPresentation,
     Dfo.Server.Abstractions.DomainEvents.ICommandProjections eventNotices,
     IDarkElfRuinsDomainService ruins,
-    IPartyHellInterestDomainService partyInterest)
+    IPartyHellInterestDomainService partyInterest,
+    IPartyAncientGateInterestDomainService gateInterest)
     : ICommandHandler<GameSetPlayResultCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetPlayResultCommand command, CancellationToken cancellationToken)
@@ -112,6 +113,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
         {
             var hellInterest = run.PartyKey.Kind == PartyKeyKind.Real
                 ? (uint)(partyInterest.Read(run.PartyKey) ?? 0m) : 0u;
+            var ancientGateInterest = run.PartyKey.Kind == PartyKeyKind.Real
+                ? (uint)(gateInterest.Read(run.PartyKey) ?? 0m) : 0u;
             var settled = attempt.Cards;
             var isSao = run.Layout.Mode is DungeonRunMode.Sao;
             var partyCards = isSao ? null : attempt.MemberCards?.Select(member => new PartyCardReward(member.Seat, member.Cards.Cards.Free.Slots,
@@ -150,7 +153,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                                 settlement.QuestMaze),
                             new ClearDungeonRewardNotification(
                                 0, 0, freeCards, cardGold, paidFlipCost, partyCards,
-                                BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest),
+                                BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest,
+                                AncientGateInterest: ancientGateInterest),
                         ],
                         []),
                     cancellationToken).ConfigureAwait(false);
@@ -255,10 +259,12 @@ internal sealed partial class GameSetPlayResultCommandHandler(
             // Render the earned reward, independent of any progression ceiling.
             frames.Add(award is null
                 ? new ClearDungeonRewardNotification(0, 0, freeCards, cardGold, paidFlipCost, partyCards,
-                    BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest, DedicatedCardPanel: isSao)
+                    BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest, DedicatedCardPanel: isSao,
+                    AncientGateInterest: ancientGateInterest)
                 : new ClearDungeonRewardNotification(
                     award.Breakdown.Base, award.Breakdown.ClearRank, freeCards, cardGold, paidFlipCost, partyCards,
-                    run.KillExperience, award.Breakdown, settled.Cards.BlackDiamond, hellInterest, DedicatedCardPanel: isSao));
+                    run.KillExperience, award.Breakdown, settled.Cards.BlackDiamond, hellInterest, DedicatedCardPanel: isSao,
+                    AncientGateInterest: ancientGateInterest));
 
             if (isSao)
             {

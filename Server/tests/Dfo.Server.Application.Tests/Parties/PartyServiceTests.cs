@@ -29,27 +29,37 @@ public sealed class PartyServiceTests
             new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
 
     [Fact]
-    public void Hell_interest_is_capped_and_lives_as_long_as_the_party_instance()
+    public void Hell_and_ancient_gate_interest_are_separate_and_live_as_long_as_the_party_instance()
     {
         TestGameplay.Run(() =>
         {
             var parties = NewService();
             IPartyHellInterestDomainService interest = parties;
+            IPartyAncientGateInterestDomainService ancientGate = parties;
             DungeonRunParticipant[] roster = [new(new(1), new(1), 0, true), new(new(2), new(2), 1, false)];
             Assert.Null(interest.Read(PartyKey.Virtual(roster[0].CharacterId)));
+            Assert.Null(ancientGate.Read(PartyKey.Virtual(roster[0].CharacterId)));
 
             var key = TestParties.Form(parties, roster);
             Assert.Equal(100m, interest.Add(key, 120m));
+            Assert.Equal(0m, ancientGate.Read(key));
+            Assert.Equal(5.9m, ancientGate.Add(key, 5.9m));
+            Assert.Equal(100m, ancientGate.Add(key, 100m));
             Assert.True(parties.TransferLeadership(roster[0].CharacterId, roster[1].CharacterId).Succeeded);
             Assert.Equal(key, parties.KeyOf(roster[1].CharacterId));
+            Assert.Equal(100m, ancientGate.Read(key));
+            ancientGate.Reset(key);
+            Assert.Equal(0m, ancientGate.Read(key));
             Assert.Equal(100m, interest.Read(key));
 
             Assert.True(parties.LeaveParty(roster[0].CharacterId).Succeeded);
             Assert.True(parties.LeaveParty(roster[1].CharacterId).Succeeded);
             Assert.Null(interest.Read(key));
+            Assert.Null(ancientGate.Read(key));
             var next = TestParties.Form(parties, roster);
             Assert.NotEqual(key, next);
             Assert.Equal(1m, interest.Read(next));
+            Assert.Equal(0m, ancientGate.Read(next));
         });
     }
 

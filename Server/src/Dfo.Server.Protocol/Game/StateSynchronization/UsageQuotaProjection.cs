@@ -54,7 +54,7 @@ internal sealed class UsageQuotaViewChangedHandler(IUsageQuotaSnapshotDomainServ
         if (!sessions.IsInWorld(session)) return [];
         return notification.Family switch
         {
-            UsageQuotaFamily.GiantDragonCrystalExchange => [],
+            UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => [],
             UsageQuotaFamily.LostLand => [new DungeonRemainingEntriesMessage(4000, checked((byte)Math.Min(byte.MaxValue,
                 (snapshot.LostLand ?? throw new InvalidDataException("Missing LostLand quota snapshot.")).Remaining)))],
             UsageQuotaFamily.ReviveCoin => [new DailyReviveCoinStateMessage(snapshot.ReviveCoinClaimed

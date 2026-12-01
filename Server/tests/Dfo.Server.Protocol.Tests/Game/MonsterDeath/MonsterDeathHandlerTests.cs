@@ -97,7 +97,8 @@ public sealed class MonsterDeathHandlerTests
             Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Quests.IQuestProgressDomainService>(),
             NullLogger<MonsterDeathDomainService>.Instance,
             Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.World.ITournamentDungeonDomainService>(),
-            new DeathEvents(scope), [], new Dfo.Server.Application.World.DungeonSettlementRuleService());
+            new DeathEvents(scope), [], new Dfo.Server.Application.World.DungeonSettlementRuleService(),
+            Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<IAncientGateGuardianRewardDomainService>(), new AncientGateRuleService());
         return new DeathAlgorithmDriver(sessions, runs, clear, clearProjection, scope, service, rewards,
             registry, sender, diagnostics, partyRecipients, creatures, safety);
     }
@@ -524,7 +525,7 @@ public sealed class MonsterDeathHandlerTests
                 new PartyCharacters([leader.CharacterId, member.CharacterId]),
                 run,
                 killRules,
-                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
                 global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, sender),
                 bus,
                 new QuestOfferRefreshDomainService(
@@ -589,7 +590,7 @@ public sealed class MonsterDeathHandlerTests
             });
             var handler = CreateHandler(sessions, new PartyRuntimeSessions([leader, member]),
                 new PartyCharacters([leader.CharacterId, member.CharacterId]), run, kills,
-                new DungeonClearDomainService(run, kills, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+                new DungeonClearDomainService(run, kills, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
                 global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, sender), bus,
                 new QuestOfferRefreshDomainService(new StubWorldContentEntryRuleService(),
                     new RecordingQuestLogs(), CurrentCharacterStub.Domain(), query: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IQuestQueryDomainService>(), marriage: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>()), registry, sender,
@@ -668,7 +669,7 @@ public sealed class MonsterDeathHandlerTests
                 new PartyCharacters([leader.CharacterId, frozenMember.CharacterId]),
                 run,
                 killRules,
-                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
                 global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, sender),
                 bus,
                 new QuestOfferRefreshDomainService(
@@ -722,7 +723,7 @@ public sealed class MonsterDeathHandlerTests
                 new PartyCharacters([member.CharacterId]),
                 run,
                 killRules,
-                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
                 global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, sender),
                 bus,
                 new QuestOfferRefreshDomainService(
@@ -834,7 +835,7 @@ public sealed class MonsterDeathHandlerTests
                 new PartyCharacters([leader.CharacterId, member.CharacterId]),
                 run,
                 killRules,
-                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+                new DungeonClearDomainService(run, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
                 global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, sender),
                 bus,
                 new QuestOfferRefreshDomainService(
@@ -995,7 +996,7 @@ public sealed class MonsterDeathHandlerTests
                 new PartyRuntimeSessions([leader, member]),
                 new PartyCharacters([leader.CharacterId, member.CharacterId]),
                 runs, killRules,
-                new DungeonClearDomainService(runs, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+                new DungeonClearDomainService(runs, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
                 global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, runs, registry, sender),
                 bus,
                 new QuestOfferRefreshDomainService(
@@ -1068,7 +1069,7 @@ public sealed class MonsterDeathHandlerTests
                 new OnePlayingCharacter(new SkillPointLedger()),
                 runs,
                 killRules,
-                new DungeonClearDomainService(runs, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+                new DungeonClearDomainService(runs, killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
                 global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, runs, registry, sender),
                 new FixedKillAward(leveledUp: false),
                 new QuestOfferRefreshDomainService(
@@ -1131,7 +1132,7 @@ public sealed class MonsterDeathHandlerTests
         await TestGameplay.RunAsync(provider, async () =>
         {
             var handler = CreateHandler(sessions,new PartyRuntimeSessions([leader,member]),new PartyCharacters([leader.CharacterId,member.CharacterId]),
-                run,killRules,new DungeonClearDomainService(run,killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, sender),bus,
+                run,killRules,new DungeonClearDomainService(run,killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, sender),bus,
                 new QuestOfferRefreshDomainService(new StubWorldContentEntryRuleService(),new RecordingQuestLogs(),CurrentCharacterStub.Domain(), query: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IQuestQueryDomainService>(), marriage: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>()),
                 registry,sender,ExperienceDiagnostics.None,NullLogger<MonsterDeathHandler>.Instance,safety:safety);
             await Assert.ThrowsAsync<Dfo.Server.Abstractions.Transactions.TransactionOutcomeUncertainException>(async () =>
@@ -1172,7 +1173,7 @@ public sealed class MonsterDeathHandlerTests
         await outbound.RunFromAsync(leader.ConnectionId, async () =>
         {
             var handler = CreateHandler(sessions,new PartyRuntimeSessions([leader,member]),new PartyCharacters([leader.CharacterId,member.CharacterId]),
-                run,killRules,new DungeonClearDomainService(run,killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, outbound.Game),bus,
+                run,killRules,new DungeonClearDomainService(run,killRules, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, run, registry, outbound.Game),bus,
                 new QuestOfferRefreshDomainService(new StubWorldContentEntryRuleService(),new RecordingQuestLogs(),CurrentCharacterStub.Domain(), query: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IQuestQueryDomainService>(), marriage: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>()),
                 registry,outbound.Game,ExperienceDiagnostics.None,NullLogger<MonsterDeathHandler>.Instance,safety:safety);
             await handler.HandleAsync(new(users.Connections[leader.ConnectionId]),new MonsterDeathRequest(GameMessageMetadata.Empty,DeadActor,leader.WireUserId),default);
@@ -1249,7 +1250,7 @@ public sealed class MonsterDeathHandlerTests
             new OnePlayingCharacter(ledger ?? new SkillPointLedger(withLedger)),
             effectiveRun,
             effectiveKills,
-            new DungeonClearDomainService(effectiveRun, effectiveKills, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>()),
+            new DungeonClearDomainService(effectiveRun, effectiveKills, new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest),
             global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.DungeonClear.DungeonClearProjectionDriver>(sessions, effectiveRun, registry, sender),
             bus ?? new FixedKillAward(leveledUp),
             new QuestOfferRefreshDomainService(
@@ -1320,6 +1321,9 @@ public sealed class MonsterDeathHandlerTests
 
     private sealed class AlwaysCompleteSettlementRules : IDungeonSettlementRuleService
     {
+        public decimal? AncientGateInterestGain(DungeonLayout layout, Dfo.Server.Data.Parties.PartyKeyKind partyKind, int participantCount) =>
+            throw new NotSupportedException();
+
         public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
             throw new NotSupportedException();
 
@@ -1834,6 +1838,9 @@ public sealed class MonsterDeathHandlerTests
 
     private sealed class RecordingSettlementRules : IDungeonSettlementRuleService
     {
+        public decimal? AncientGateInterestGain(DungeonLayout layout, Dfo.Server.Data.Parties.PartyKeyKind partyKind, int participantCount) =>
+            throw new NotSupportedException();
+
         public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
             throw new NotSupportedException();
 

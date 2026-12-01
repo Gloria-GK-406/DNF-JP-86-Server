@@ -24,6 +24,11 @@ public readonly record struct DungeonEntryIntent(
     public GuildDungeonSelection? GuildSelection { get; init; }
     public AntonRaidEntryIdentity? Raid { get; init; }
     public DungeonRunId? RaidTransferFrom { get; init; }
+    public int? RechallengeVariantId { get; init; }
+
+    public bool MatchesRechallengeDungeon(int dungeonId) =>
+        Kind == DungeonEntryIntentKind.OrdinaryRechallenge
+        && (DirectedDungeonId == dungeonId || RechallengeVariantId == dungeonId);
 
     public static DungeonEntryIntent Interactive { get; } =
         new(DungeonEntryIntentKind.Interactive, null);
@@ -161,6 +166,8 @@ public sealed record DungeonLayout(
     public ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard> GiantDragonCardsAtEntry { get; init; } =
         ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard>.Empty;
     public bool IsPractice { get; init; }
+    public int ContentDungeonId => Mode is DungeonRunMode.AncientGate gate
+        ? gate.Plan.VariantDungeonId : DungeonId;
     public ushort? EntryOnlyFatigue { get; init; }
     // 70 CParty::giveup_game exempts every nonzero blood-dungeon type from stamina penalties.
     public bool NoGiveupPenalty { get; init; }

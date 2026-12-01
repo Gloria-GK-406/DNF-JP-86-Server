@@ -15,7 +15,8 @@ internal sealed class DungeonExitDomainService(IPartyService parties, IDungeonRu
     // maze partition rather than treating that nonzero target as a story request.
     public DungeonEntryIntent? RechallengeIntent(DungeonRunState run, bool retryChosen) =>
         retryChosen && run.Layout is { Purpose.Kind: DungeonRunPurposeKind.Ordinary, Mode.Capabilities.AllowsOrdinaryRechallenge: true }
-            ? DungeonEntryIntent.OrdinaryRechallenge(run.Layout.DungeonId)
+            ? DungeonEntryIntent.OrdinaryRechallenge(run.Layout.DungeonId) with
+                { RechallengeVariantId = (run.Layout.Mode as DungeonRunMode.AncientGate)?.Plan.VariantDungeonId }
             : null;
 
     public async ValueTask<IReadOnlyList<CharacterId>> EndWholeRunAsync(DungeonRunId runId, CancellationToken cancellationToken)

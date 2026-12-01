@@ -114,6 +114,7 @@ public sealed record DungeonCellState(
     public IReadOnlyList<DungeonCellHellGroupState> HellGroups { get; init; } = [];
     public IReadOnlyList<DungeonRoomMechanismState> Mechanisms { get; init; } = [];
     public bool MechanismBlocksClear { get; init; }
+    public DropDrawMultipliers DrawMultipliers { get; init; } = DropDrawMultipliers.Default;
 
     public bool IsCleared => !this.MechanismBlocksClear && this.Actors
         .Where(actor => actor.BlocksClear)
@@ -143,6 +144,7 @@ public sealed record DungeonCellSeed(
     public IReadOnlyList<DungeonCellHellGroupState> HellGroups { get; init; } = [];
     public IReadOnlyList<DungeonRoomMechanismDefinition> Mechanisms { get; init; } = [];
     public bool MechanismBlocksClear { get; init; }
+    public DropDrawMultipliers DrawMultipliers { get; init; } = DropDrawMultipliers.Default;
 
     public DungeonCellState Snapshot() => new(
         this.Cell,
@@ -151,7 +153,7 @@ public sealed record DungeonCellSeed(
         this.FirstActorSequence,
         this.Actors,
         this.GroundItems) { Objects = this.Objects, HellGroups = this.HellGroups, MechanismBlocksClear = this.MechanismBlocksClear,
-            FatigueBurnedBy = FatigueBurnedBy,
+            FatigueBurnedBy = FatigueBurnedBy, DrawMultipliers = this.DrawMultipliers,
             Mechanisms = this.Mechanisms.Select(definition => new DungeonRoomMechanismState(definition)).ToArray() };
 
     public static DungeonCellSeed CompleteEmpty(MazeCell cell, int mapId) =>

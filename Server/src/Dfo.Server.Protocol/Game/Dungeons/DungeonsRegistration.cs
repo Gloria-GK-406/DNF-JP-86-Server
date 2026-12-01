@@ -21,6 +21,7 @@ internal static class DungeonsRegistration
             provider.GetRequiredService<DungeonRunDeliveryRegistry>());
         services.AddGameNotiMessageEncoder<HellPartyMonsterInfoNotification, HellPartyMonsterInfoEncoder>();
         services.AddGameNotiMessageEncoder<HellPartyInterestNotification, HellPartyInterestEncoder>();
+        services.AddGameNotiMessageEncoder<AncientGateInterestNotification, AncientGateInterestEncoder>();
         services.AddGameNotiMessageEncoder<DungeonEntranceTargetIconsNotification, DungeonEntranceTargetIconsEncoder>();
         services.AddGameNotiMessageEncoder<DungeonEntranceConditionPassedNotification, DungeonEntranceConditionPassedEncoder>();
         return services;
