@@ -75,6 +75,10 @@ internal sealed partial class DungeonRunStore
 
         public DungeonRunId RunId { get; }
         public PartyKey PartyKey { get; }
+        public bool? EpicPieceShopSpawned { get; set; }
+
+        public bool HasEpicPieceShop => EpicPieceShopSpawned == true
+            && Layout.Mode is DungeonRunMode.Hell hell && hell.Plan.Cell == CurrentCell;
         /// <summary>The run's members: its party's current members who entered it, with the party's slots and leader.</summary>
         public ImmutableArray<DungeonRunParticipant> Participants
         {
@@ -224,6 +228,7 @@ internal sealed partial class DungeonRunStore
                 ClearParticipants = this.ClearParticipants,
                 ClearedCells = this.Cells.Where(x => x.Value.IsCleared).Select(x => x.Key).ToImmutableHashSet(),
                 HellPartyDefeated = this.Cells.Values.Any(cell => cell.HellPartyDefeated),
+                EpicPieceShopAvailable = this.HasEpicPieceShop && progress.EpicPieceOffer is not { Completed: true },
                 DestroyedObjectCodes = this.Cells.Values.SelectMany(cell => cell.DestroyedObjectCodes).ToImmutableArray(),
                 ClearedRoomMapIds = this.Cells.Values.Where(cell => cell.IsCleared).Select(cell => cell.MapId).ToImmutableHashSet(),
                 KillExperience = this.KillExperiences.GetValueOrDefault(characterId) ?? new(),
@@ -472,6 +477,7 @@ internal sealed partial class DungeonRunStore
 
     private sealed class ParticipantProgress
     {
+        public EpicPieceShopOffer? EpicPieceOffer { get; set; }
         public SkillPayment? PendingSkillPayment { get; set; }
         public ImmutableArray<DungeonSecretShopItem> SecretShopItems { get; set; } = [];
         public bool IsSettled { get; set; }

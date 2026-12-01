@@ -19,7 +19,7 @@ internal sealed class ShopFixtureContent : IGoldCarryLimitSource, IPremiumServic
     ITownDefinitionSource, IDespairTowerContentSource, IEpicBookDefinitionSource,
     ICollectionBoxDefinitionSource, IDungeonDefinitionSource, IAltarDungeonContentSource,
     ITournamentDungeonContentSource, IGoldSilverHornContentSource, IDimensionDungeonContentSource, ILuckyStarRentalContentSource,
-    IExtraDropContentSource, IAntonRaidContentSource, IGuildRedPacketRuleSource
+    IExtraDropContentSource, IAntonRaidContentSource, IGuildRedPacketRuleSource, IEpicPieceShopContentSource
 {
     internal static void Register(IServiceCollection services)
     {
@@ -39,6 +39,7 @@ internal sealed class ShopFixtureContent : IGoldCarryLimitSource, IPremiumServic
         services.AddSingleton<IDimensionDungeonContentSource>(content);
         services.AddSingleton<ILuckyStarRentalContentSource>(content);
         services.AddSingleton<IEpicBookDefinitionSource>(content);
+        services.AddSingleton<IEpicPieceShopContentSource>(content);
         services.AddSingleton<ICollectionBoxDefinitionSource>(content);
         services.AddSingleton<IDungeonDefinitionSource>(content);
         services.AddSingleton<IAltarDungeonContentSource>(content);
@@ -65,6 +66,7 @@ internal sealed class ShopFixtureContent : IGoldCarryLimitSource, IPremiumServic
         services.AddSingleton<IDimensionDungeonContentSource, PvfDimensionDungeonContentSource>();
         services.AddSingleton<ILuckyStarRentalContentSource, PvfLuckyStarRentalContentSource>();
         services.AddSingleton<IEpicBookDefinitionSource, PvfEpicBookDefinitionSource>();
+        services.AddSingleton<IEpicPieceShopContentSource, PvfEpicPieceShopContentSource>();
         services.AddSingleton<ICollectionBoxDefinitionSource, PvfCollectionBoxDefinitionSource>();
         services.AddSingleton<IDungeonDefinitionSource, PvfDungeonDefinitionSource>();
         services.AddSingleton<IAltarDungeonContentSource, PvfAltarDungeonContentSource>();
@@ -106,6 +108,7 @@ internal sealed class ShopFixtureContent : IGoldCarryLimitSource, IPremiumServic
     public ValueTask<MapGeometry?> GetMapGeometryAsync(string path, CancellationToken ct) => ValueTask.FromResult<MapGeometry?>(null);
     DespairTowerCatalog IDespairTowerContentSource.Load() => new(1, 1, []);
     IReadOnlyList<EpicPieceDefinition> IEpicBookDefinitionSource.Load() => [];
+    EpicPieceShopTerms? IEpicPieceShopContentSource.Read() => null;
     ValueTask<IReadOnlyList<CollectionBoxDefinition>> ICollectionBoxDefinitionSource.GetAllAsync(CancellationToken ct) =>
         ValueTask.FromResult<IReadOnlyList<CollectionBoxDefinition>>([]);
     ValueTask<CollectionBoxDefinition?> ICollectionBoxDefinitionSource.GetAsync(int id, CancellationToken ct) =>

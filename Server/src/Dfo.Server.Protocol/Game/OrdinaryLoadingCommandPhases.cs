@@ -21,6 +21,7 @@ using Dfo.Server.Protocol.Game.IllusionTowerStage;
 using Dfo.Server.Protocol.Game.BossTowerMap;
 using Dfo.Server.Protocol.Game.IllusionTowerMap;
 using Dfo.Server.Protocol.Game.Dungeons;
+using Dfo.Server.Protocol.Game.EpicPieceShop;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 internal sealed partial class GameMapLoadingCommandHandler
@@ -54,8 +55,8 @@ internal sealed partial class GameMapLoadingCommandHandler
         // Entry USERINFO refreshes the client's combat attributes. Restore the retained
         // weakness after the first map loads, once per participant. Room changes and duplicate
         // loading reports must not reapply a notification that can also reset current HP/MP.
-        var firstLoad = expected.RoomVersion == 0
-            && !expected.ReadyParticipants.Contains(session.CharacterId);
+        var firstReadyInRoom = !expected.ReadyParticipants.Contains(session.CharacterId);
+        var firstLoad = expected.RoomVersion == 0 && firstReadyInRoom;
 
         await LoadingReadyAsync(session, expected, cancellationToken).ConfigureAwait(false);
 
@@ -72,6 +73,8 @@ internal sealed partial class GameMapLoadingCommandHandler
 
         // The direct response belongs to this frozen generation too; it follows the validation above.
         await outbox.RegisterExplicitAsync(connectionId, new([new LoadingCompleteNotification()], []), cancellationToken).ConfigureAwait(false);
+        if (firstReadyInRoom && current!.EpicPieceShopAvailable)
+            await outbox.RegisterNotiAsync(connectionId, new EpicPieceShopAppearance(), cancellationToken).ConfigureAwait(false);
         // A repeated FINISH_LOADING or a later room must not restart the exploration clock.
         if (firstLoad && current!.Layout.Mode is DungeonRunMode.LostLand { Plan: var exploration })
             await outbox.RegisterNotiAsync(connectionId,

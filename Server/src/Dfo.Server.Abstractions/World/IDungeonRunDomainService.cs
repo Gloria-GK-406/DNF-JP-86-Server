@@ -45,6 +45,7 @@ public sealed record DungeonRunState(
     public ImmutableArray<DungeonClearParticipant> ClearParticipants { get; init; } = [];
     public ImmutableHashSet<MazeCell> ClearedCells { get; init; } = [];
     public bool HellPartyDefeated { get; init; }
+    public bool EpicPieceShopAvailable { get; init; }
     /// <summary>Codes of every room object this run has destroyed, once per destruction.</summary>
     public ImmutableArray<int> DestroyedObjectCodes { get; init; } = [];
     /// <summary>Map ids of the rooms this run has cleared.</summary>
@@ -337,6 +338,7 @@ public sealed record DungeonActorDeathChange(
 {
     /// <summary>Other monsters removed with a boss death, without kill rewards or drops.</summary>
     public IReadOnlyList<ushort> AutoKilledActorSequences { get; init; } = [];
+    public bool EpicPieceShopAppeared { get; init; }
     public byte? LostLandFeverPercent { get; init; }
 }
 

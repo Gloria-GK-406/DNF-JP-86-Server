@@ -125,6 +125,10 @@ public sealed class ApplicationModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService, DailyResetRuleService>();
         services.AddRental();
         services.AddDungeonRuns();
+        services.TryAddSingleton(new EpicPieceShopOptions(configuration.GetValue<decimal?>("EpicPieceShop:AppearanceChancePercent")
+            ?? EpicPieceShopOptions.DefaultAppearanceChancePercent));
+        services.TryAddSingleton<EpicPieceShopRuleService>();
+        services.TryAddSingleton<IEpicPieceShopDomainService, EpicPieceShopDomainService>();
         services.AddDomainEvent<ItemMirrorRemoved>("inventory.mirror-removed", 1);
         services.AddEffects();
         services.AddExpertJobs();
@@ -169,6 +173,7 @@ public sealed class ApplicationModule : IServerModule
             .AddContentWarmup<Dfo.Server.Abstractions.Events.IJoustRuleService>()
             .AddContentWarmup<ITournamentDungeonRuleService>()
             .AddContentWarmup<IEpicBookRuleService>()
+            .AddContentWarmup<EpicPieceShopRuleService>()
             .AddContentWarmup<IDropRuleService>()
             .AddContentWarmup<ILostLandDropRuleService>();
         services.AddSingleton<Dfo.Server.Abstractions.Content.IContentWarmup, CharacterSkillRuleWarmup>();

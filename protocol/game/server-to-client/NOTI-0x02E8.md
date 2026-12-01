@@ -61,6 +61,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 **CurrentImplementation**。普通加百利金币商店走 `0x0117/0x0118`，已验 [CMD `0x0313`](../client-to-server/0x0313.md) 为图鉴制作。碎片商人的 [CMD `0x032E`](../client-to-server/0x032E.md) 等消息及本通知截至基线 `d51f0f5b3` 尚未接入。ServerS4A21（`5ea893b60`）仅见对应枚举。取证边界及验收顺序见 [#36 任务契约](../../../Document/tasks/epic-piece-exchange-36/TaskContract.md)。
 
+**CurrentImplementation**。正式实现由深渊房清场的提交结果投影出现，队员进入已出现的房间时可以收到重投影。采样服的 `01` 已在 A21 主动深渊显示可交互商人。待验证回房投影、组队和随机深渊。 [隔离实机记录](../../../Document/tasks/epic-piece-exchange-36/Playtest.md) [JP86 服务端配置与验收](../../../Document/tasks/epic-piece-exchange-36/TaskContract.md)
+
 ## 待实机补全
 
 - [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）

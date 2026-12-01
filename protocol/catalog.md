@@ -103,7 +103,7 @@
 **ClientVerified / WireCaptured。** 普通与魂·王的遗迹的带门局均已实测，通关时 `0023` 关注度为 0，再次挑战回到无门版。魂巴斯顿的 PVF 独立装备掉落和拾取已经确认。[带门局与装备拾取](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证)
 ### 2026-11-30 史诗碎片加百利（#36，待实帧与规则取证）
 
-日服 Act17 公告确认深渊队伍通关后概率出现、确认目标后本次地下城锁定、每次遇见只成交一次。ClientStatic 确认 [NOTI 0x02E8](game/server-to-client/NOTI-0x02E8.md) 重置交易状态并控制生成，[NOTI 0x02E9](game/server-to-client/NOTI-0x02E9.md) 投影候选，[CMD 0x032E](game/client-to-server/0x032E.md)、[0x032F](game/client-to-server/0x032F.md)、[0x0330](game/client-to-server/0x0330.md) 分别选目标、付费换料与成交。基线 `d51f0f5b3` 尚无完整兑换处理。概率量纲、模式范围、候选池和回房及成交帧序待证。 [任务契约与实机步骤](../Document/tasks/epic-piece-exchange-36/TaskContract.md)
+日服 Act17 公告确认深渊队伍通关后概率出现、确认目标后本次地下城锁定、每次遇见只成交一次。ClientStatic 确认 [NOTI 0x02E8](game/server-to-client/NOTI-0x02E8.md) 重置交易状态并控制生成，[NOTI 0x02E9](game/server-to-client/NOTI-0x02E9.md) 投影候选，[CMD 0x032E](game/client-to-server/0x032E.md)、[0x032F](game/client-to-server/0x032F.md)、[0x0330](game/client-to-server/0x0330.md) 分别选目标、付费换料与成交。JP86 已接入触发、报价、换料和成交。默认出场率 3% 可配置。A21 隔离采样已验证黄金石流程，正式版本仍待实机复测。原版概率、候选和组队锁门仍待取证。 [任务契约与实机步骤](../Document/tasks/epic-piece-exchange-36/TaskContract.md)
 
 2026-12-02 隔离采样服用固定出场、目标及候选，A21 实机确认单人商人交互、碎片成交和付费换料。原服规则仍待取证。 [请求、回包与扣账记录](../Document/tasks/epic-piece-exchange-36/Playtest.md)
 

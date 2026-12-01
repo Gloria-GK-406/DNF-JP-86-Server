@@ -168,6 +168,11 @@ internal static class TestRequired
         new(new Dfo.Server.Application.Inventory.CharacterBusinessInventoryDomainService(
             containers, null!, null!, null!, null!, null!, null!, null!, null!));
 
+    public static Dfo.Server.Application.World.EpicPieceShopRuleService DisabledEpicPieceShop { get; } =
+        new(Absent<IEpicPieceShopContentSource>(), Absent<IEpicBookRuleService>(), Absent<IEquipmentDefinitionSource>(),
+            new Dfo.Server.Application.World.EpicPieceShopOptions(0),
+            NullLogger<Dfo.Server.Application.World.EpicPieceShopRuleService>.Instance);
+
     /// <summary>
     /// For a fixture that composes a dungeon run by type: what the run reaches beyond the services the fixture
     /// registers stands absent, and the run's own rules are the real ones. Registered only where nothing else is.
@@ -186,6 +191,7 @@ internal static class TestRequired
             new Dfo.Server.Application.World.SealedTreasureRuleService(Absent<IDungeonDefinitionSource>()));
         services.TryAddSingleton<Dfo.Server.Abstractions.World.IDungeonSettlementRuleService>(new Dfo.Server.Application.World.DungeonSettlementRuleService());
         services.TryAddSingleton(NoSecretShops);
+        services.TryAddSingleton(DisabledEpicPieceShop);
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ILostLandFeverRuleService>(new Dfo.Server.Application.World.LostLandFeverRuleService());
         services.TryAddSingleton(TimeProvider.System);
         // The fixture's party service tells the run its moves when it is the real one; a stand-in moves nobody.

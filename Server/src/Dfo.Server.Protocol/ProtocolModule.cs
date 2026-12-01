@@ -120,6 +120,7 @@ using Dfo.Server.Protocol.Game.EquipmentSynthesizer;
 using Dfo.Server.Protocol.Game.CargoTransport;
 using Dfo.Server.Protocol.Game.UpgradeChronicle;
 using Dfo.Server.Protocol.Game.EpicCraft;
+using Dfo.Server.Protocol.Game.EpicPieceShop;
 using Dfo.Server.Protocol.Game.ResetItemQuality;
 using Dfo.Server.Protocol.Game.ResetRandomOption;
 using Dfo.Server.Protocol.Game.AvatarCompound;
@@ -274,6 +275,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddNotificationHandler<Dfo.Server.Abstractions.Accounts.AccountWalletChanged, AccountWalletChangedHandler>();
         services.AddNotificationHandler<OpeningCompleted, OpeningCompletedHandler>();
         services.AddEpicCraftSlice();
+        services.AddEpicPieceShopSlice();
         services.AddItemSocketsSlice();
         services.AddAvatarTreatmentSlice();
         services.AddEmblemOperationSlice();

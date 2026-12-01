@@ -61,3 +61,5 @@ BodyLength = 未知（字段集合已知不完整）
 **Reference / Unknown**。第三方 S4A21 v3.3 的 `EpicPieceShopMaterialPlanner.Generate/Group` 将候选限于同最低等级，分武器、防具、首饰、特殊装备四组，并优先抽取余额足够的碎片。第三方选目标或换料的成功回执后发本通知，第二字段填所需量。日服 2017-05-31 公告记载候选条件曾修改，韩服 2016 年公告将同类三种加随机两种改为五种随机。日服 A21 的精确分组、等级范围及余额优先级仍待取证。[日服后续改版](https://arad.nexon.co.jp/news/update_view.aspx?no=8177) · [韩服不同版本的候选变更](https://df.nexon.com/community/news/update/439596)
 
 **CurrentImplementation**。基线 `d51f0f5b3` 尚未发本通知。配合 [NOTI `0x02E8`](NOTI-0x02E8.md) 取自然出场、首次列表、付费换料和重开时序，并核对第二字段的实帧值。
+
+**CurrentImplementation**。正式实现首次选定目标与成功付费换料后发五行材料列表。采样服五行列表在 A21 显示并可用于成交。候选池由 JP86 配置规则决定，原服算法待取证。 [隔离实机记录](../../../Document/tasks/epic-piece-exchange-36/Playtest.md) [JP86 服务端配置与验收](../../../Document/tasks/epic-piece-exchange-36/TaskContract.md)
