@@ -165,7 +165,8 @@ internal sealed partial class GameRequestPeerCommandHandler(ISelectedSessionDoma
     ICommandProjections projections, IPartyProjectionStateDomainService projectionState, IOutboundOrdering ordering,
     IDungeonRunQueryDomainService runs, IAntonRaidDomainService raids, IGameCommandOutbox outbox,
     IPvpRoomDomainService rooms, ISelectedCharacterCurrentViewDomainService currentViews, ICommandWorkUnits units,
-    ILogger<GameRequestPeerCommandHandler> logger, AntonRaidSquadProjection raidSquads, IPlayerTradeDomainService trades)
+    ILogger<GameRequestPeerCommandHandler> logger, AntonRaidSquadProjection raidSquads, IPlayerTradeDomainService trades,
+    IStreetAssaultInvitationDomainService streetAssault)
     : ICommandHandler<GameRequestPeerCommand, bool>
 {
 
@@ -181,6 +182,8 @@ internal sealed partial class GameRequestPeerCommandHandler(ISelectedSessionDoma
                 message.TargetWireUserId, message.PeerValue, message.Tail, cancellationToken).ConfigureAwait(false);
         if (message.RequestType == PvpRoomInviteRequestMessage.RequestType)
             return await InviteToRoomAsync(commandContext, command, cancellationToken).ConfigureAwait(false);
+        if (message.RequestType == StreetAssaultWire.PeerType)
+            return await InviteToStreetAssaultAsync(commandContext, command, cancellationToken).ConfigureAwait(false);
         if (message.RequestType != 0)
         {
             logger.LogInformation(
@@ -337,7 +340,8 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
     IGameSessionEndpointDomainService endpoints, IWeaknessDomainService weakness, ICommandWorkUnits units,
     ILogger<GameResponsePeerCommandHandler> logger, AntonRaidSquadProjection raidSquads,
     IPvpTotalMatchCandidateQueryDomainService totalMatchCandidates,
-    TimeProvider clock, IPlayerTradeDomainService trades)
+    TimeProvider clock, IPlayerTradeDomainService trades, IStreetAssaultInvitationDomainService streetAssault,
+    IStreetAssaultBattleDomainService streetBattles, Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection streetBattleProjection)
     :
       ICommandHandler<GameResponsePeerCommand, bool>
 {
@@ -354,6 +358,8 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
                 message.InviterWireUserId, message.PeerValue, message.Tail, cancellationToken).ConfigureAwait(false);
         if (message.RequestType == PvpRoomInviteRequestMessage.RequestType)
             return await AcceptRoomInviteAsync(commandContext, command, cancellationToken).ConfigureAwait(false);
+        if (message.RequestType == StreetAssaultWire.PeerType)
+            return await RespondToStreetAssaultAsync(commandContext, command, cancellationToken).ConfigureAwait(false);
         if (message.RequestType != 0)
         {
             logger.LogInformation(

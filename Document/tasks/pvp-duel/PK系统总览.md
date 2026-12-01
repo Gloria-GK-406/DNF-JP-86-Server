@@ -55,7 +55,7 @@
 | 公平决斗 | 只有战绩查询 `0x0177` | 无入口 | High：未开放（`fairpvpstat.etc`、`fairpvpequipment.etc` 在，但频道与 matchingmode 均无） | 有 | — | 无 |
 | 最强者战 | — | — | 否（`[pvp event] the strongest off`） | — | — | — |
 | 锦标赛预选（preTournament 1v1） | C `0x0227`/`0x0228`；TOURNAMENT_JOIN 系列客户端无 | 选模式界面"1:1 预选" | 存疑（锦标赛参数日期为 2016） | — | — | 无 |
-| 城镇 PK（Assault） | 两端齐全：REQUEST_PEER type 4、S `0x01BC`、`0x0080`–`0x0089`、C `0x0091`/`0x0093`/`0x00A7`/`0x00F4` | 右键菜单（未查） | 待实机 | 无 | 第三方有 | 无 |
+| 城镇 PK（Assault） | [#451 协议与证据](../../../protocol/patterns/street-assault.md) | 角色菜单分支已静态定位 | 待实机 | 有旧势力战 Assault | 第三方有模拟 | 无 |
 | 观战（座位 3 / 4） | 房间座位模型支持 | 房间 | 是 | 有 | 上游有 | 无 |
 | 录像观战 | 客户端无协议（只有本地录制，环境 8 / 13） | — | 否 | — | — | — |
 | WARROOM | 刷怪区域型，建房开局协议客户端无 | — | 不归 PK（副本型阵营战） | — | — | — |

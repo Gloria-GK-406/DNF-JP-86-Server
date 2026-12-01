@@ -1,18 +1,30 @@
 using System.Buffers.Binary;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonSelection;
 using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.StreetAssault;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Tests.Game.SelectCharacter;
+using Dfo.Server.Testing;
+using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Protocol.Tests.Game.TownProjection;
 
 public sealed class TownPresenceNotificationTests
 {
+    internal static StreetAssaultTownFlags NoStreetAssaultFlags() => new(new ConfigurationBuilder().Build(),
+        TestRequired.Absent<ITownAreaDomainService>(), TestRequired.Absent<ISelectedSessionDomainService>(),
+        TestRequired.Absent<ISelectedCharacterCurrentViewDomainService>(), TestRequired.Absent<ICommandProjections>());
+
     [Fact]
     public void Newcomer_receives_existing_identity_visibility_position_then_full_roster()
     {
@@ -45,7 +57,7 @@ public sealed class TownPresenceNotificationTests
         var existing = Participant(source, new CharacterId(61), x: 300);
         var state = new TownPresenceSynchronizationState(1, 0, newcomer, [existing]);
 
-        var messages = await new TownParticipantPublishedHandler().ComposeAsync(
+        var messages = await new TownParticipantPublishedHandler(NoStreetAssaultFlags()).ComposeAsync(
             new NotificationRecipient(new CharacterId(61), new NetworkConnectionId("Game:61")),
             new TownParticipantPublished(state),
             CancellationToken.None);
@@ -140,7 +152,7 @@ public sealed class TownPresenceNotificationTests
     [Fact]
     public async Task Area_roster_reconciliation_composes_the_scoped_authoritative_roster()
     {
-        var messages = await new TownAreaRosterReconciledHandler().ComposeAsync(
+        var messages = await new TownAreaRosterReconciledHandler(NoStreetAssaultFlags()).ComposeAsync(
             new NotificationRecipient(new CharacterId(61), new NetworkConnectionId("Game:61")),
             new TownAreaRosterReconciled(
                 1,

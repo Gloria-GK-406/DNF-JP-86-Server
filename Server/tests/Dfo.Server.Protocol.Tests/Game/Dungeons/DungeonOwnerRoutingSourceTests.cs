@@ -64,6 +64,12 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
     private static readonly IReadOnlyList<Site> Allowed =
     [
         new(Rule.Stale, "Game/GameRequestFreshness.cs", "IsStale", 1, "the one definition of a stale frame"),
+        new(Rule.Stale, "Game/Party/PeerStreetAssaultCommands.cs", "InviteToStreetAssaultAsync", 1,
+            "0x000A type 4 cannot reopen a street assault invitation from a stale frame"),
+        new(Rule.Stale, "Game/Party/PeerStreetAssaultCommands.cs", "RespondToStreetAssaultAsync", 1,
+            "0x000B type 4 cannot close a newer invitation with a stale frame"),
+        new(Rule.Stale, "Game/StreetAssault/StreetAssaultBattleCommands.cs", "HandleAsync", 1,
+            "street assault reports cannot advance a battle from a stale frame"),
         .. Routes.Select(route => new Site(Rule.Stale, route.Path, route.Member, 1, route.Commands + ": dropped at the route entry", Route: true)),
         new(Rule.Stale, "Game/AccountStriker/GameAccountStrikerSkillInfoCommand.cs", "HandleAsync", 1,
             "0x01E5 drops stale requests before resolving the current roster"),

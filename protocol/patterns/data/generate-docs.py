@@ -525,7 +525,9 @@ idx += ["", "### 静态普查不可见、但 A21 实帧已确认的 C→S CMD", 
         "| `0x0075` | `BOSS_DIE_CHECK` | "
         "[0x0075.md](client-to-server/0x0075.md) **(手写)** |",
         "| `0x0084` | `BACK_2_VILLAGE` | "
-        "[0x0084.md](client-to-server/0x0084.md) **(手写)** |"]
+        "[0x0084.md](client-to-server/0x0084.md) **(手写)** |",
+        "| `0x0095` | `CHANGE_HP` | "
+        "[0x0095.md](client-to-server/0x0095.md) **(手写)** |"]
 idx += ["", "### 客户端不接收、但服务端会发的 NOTI", "",
         "本索引的表来自**接收注册表普查**，所以只覆盖客户端注册了 handler 的 type。"
         "下面这条没有 handler——客户端收到就丢——但 A21 参照服务器在入场批次里发它，"

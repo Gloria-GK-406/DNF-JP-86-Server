@@ -1,9 +1,11 @@
 using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.DungeonSelection;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.StreetAssault;
 
 namespace Dfo.Server.Protocol.Game.TownProjection;
 
@@ -32,7 +34,7 @@ public sealed record TownAreaRosterReconciled(
     IReadOnlyList<AreaUserPresence> RemainingUsers)
     : INotification<TownAreaRosterReconciled>;
 
-public sealed class TownParticipantPublishedHandler
+internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservationQueryDomainService observation)
     : INotificationHandler<TownParticipantPublished>
 {
     public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
@@ -41,10 +43,8 @@ public sealed class TownParticipantPublishedHandler
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        return ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>(
-            TownPresenceMessages.ForExistingCharacter(
-                notification.State,
-                recipient.CharacterId));
+        var messages = TownPresenceMessages.ForExistingCharacter(notification.State, recipient.CharacterId);
+        return ValueTask.FromResult(TownPresenceMessages.PreserveObservedFighters(observation, recipient, messages));
     }
 }
 
@@ -66,7 +66,7 @@ public sealed class TownPositionChangedHandler : INotificationHandler<TownPositi
     }
 }
 
-public sealed class TownAreaRosterReconciledHandler
+internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservationQueryDomainService observation)
     : INotificationHandler<TownAreaRosterReconciled>
 {
     public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
@@ -75,16 +75,38 @@ public sealed class TownAreaRosterReconciledHandler
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        return ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>(
-            [new AreaUsersNotification(
-                notification.TownId,
-                notification.AreaId,
-                notification.RemainingUsers)]);
+        IReadOnlyList<IServerNetworkMessage> messages =
+            [new AreaUsersNotification(notification.TownId, notification.AreaId, notification.RemainingUsers)];
+        return ValueTask.FromResult(TownPresenceMessages.PreserveObservedFighters(observation, recipient, messages));
     }
 }
 
 internal static class TownPresenceMessages
 {
+    internal static IReadOnlyList<IServerNetworkMessage> PreserveObservedFighters(
+        IStreetAssaultTownObservationQueryDomainService observation, NotificationRecipient recipient,
+        IReadOnlyList<IServerNetworkMessage> messages)
+    {
+        if (recipient.ExpectedSession is not { } session) return messages;
+        var composed = new List<IServerNetworkMessage>(messages.Count);
+        foreach (var message in messages)
+        {
+            if (message is not AreaUsersNotification roster
+                || observation.ReadFor(session, roster.TownId, roster.AreaId) is not { Count: > 0 } fighters)
+            {
+                composed.Add(message);
+                continue;
+            }
+
+            composed.Add(roster with { Users = [.. roster.Users, .. fighters.Select(fighter =>
+                new AreaUserPresence(SelectedSessionIdentity.ToWireUserId(fighter.CharacterId),
+                    fighter.Position.X, fighter.Position.Y, fighter.Position.Direction, fighter.Position.AreaState))] });
+            composed.AddRange(fighters.Select(fighter =>
+                new StreetAssaultTownHealth(SelectedSessionIdentity.ToWireUserId(fighter.CharacterId), fighter.HealthPercent)));
+        }
+        return composed;
+    }
+
     public static IReadOnlyList<IGameServerMessage> ForNewcomer(
         TownPresenceSynchronizationState state)
     {
@@ -108,7 +130,7 @@ internal static class TownPresenceMessages
         return messages;
     }
 
-    private static void AddCharacter(
+    internal static void AddCharacter(
         ICollection<IGameServerMessage> messages,
         TownParticipantEntryState participant)
     {
@@ -165,7 +187,7 @@ internal static class TownPresenceMessages
         return new AreaUsersNotification(state.TownId, state.AreaId, roster);
     }
 
-    private static AreaUserPresence Presence(TownParticipantEntryState participant) =>
+    internal static AreaUserPresence Presence(TownParticipantEntryState participant) =>
         new(
             SelectedSessionIdentity.ToWireUserId(participant.Character.Identity.CharacterId),
             participant.Spawn.X,

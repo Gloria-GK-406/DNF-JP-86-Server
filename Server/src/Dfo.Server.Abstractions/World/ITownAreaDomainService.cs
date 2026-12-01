@@ -56,6 +56,8 @@ public sealed record TownAreaMember
     public TownAreaKey Area { get; }
     public CharacterPositionState Position { get; }
     public bool SharesTownPresence { get; }
+    /// <summary>Changes when the session takes up a new town position, even when it returns to the same area.</summary>
+    public long VisitId { get; init; }
 }
 
 /// <summary>An immutable, deterministic view of one area after a committed change.</summary>
@@ -93,6 +95,7 @@ public enum TownAreaDepartureReason
     SessionEnded,
     /// <summary>Entered a duel room, which is not a town area; the place left is kept for the way back.</summary>
     PvpRoom,
+    StreetAssault,
 }
 
 /// <summary>The immutable result emitted by one committed membership mutation.</summary>

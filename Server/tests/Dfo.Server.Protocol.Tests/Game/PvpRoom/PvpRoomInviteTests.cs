@@ -169,7 +169,7 @@ public sealed class PvpRoomInviteTests
                     ProtocolAlgorithmFixture.Default<IPartyProjectionStateDomainService>(),
                     ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ProtocolAlgorithmFixture.Default<IDungeonRunQueryDomainService>(),
                     DefaultAnswers.Create<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(), Outbox, Rooms, rooms.Views, ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
-                    NullLogger<GameRequestPeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), DefaultAnswers.Create<IPlayerTradeDomainService>()),
+                    NullLogger<GameRequestPeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), DefaultAnswers.Create<IPlayerTradeDomainService>(), DefaultAnswers.Create<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()),
                 new GameRequestPeerCommand(PvpRoomCommandTests.Dispatch(from),
                     new RequestPeerRequest(GameMessageMetadata.Empty, to.WireUserId, type, peer, tail ?? [])));
 
@@ -181,7 +181,9 @@ public sealed class PvpRoomInviteTests
                     ProtocolAlgorithmFixture.NoOnline(), DefaultAnswers.Create<IGameSessionEndpointDomainService>(),
                     ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
                     NullLogger<GameResponsePeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(),
-                    ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchCandidateQueryDomainService>(), TimeProvider.System, DefaultAnswers.Create<IPlayerTradeDomainService>()),
+                    ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchCandidateQueryDomainService>(), TimeProvider.System, DefaultAnswers.Create<IPlayerTradeDomainService>(), DefaultAnswers.Create<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>(),
+                    DefaultAnswers.Create<Dfo.Server.Abstractions.Pvp.IStreetAssaultBattleDomainService>(),
+                    ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection>()),
                 new GameResponsePeerCommand(PvpRoomCommandTests.Dispatch(from),
                     new ResponsePeerRequest(GameMessageMetadata.Empty, inviter.WireUserId, type, peer, tail ?? [])));
 

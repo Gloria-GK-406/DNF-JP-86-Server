@@ -276,6 +276,11 @@ public enum ClientMessageType
     // Native town-party lifecycle commands. REQUEST/RESPONSE type zero is the party branch;
     // other peer-request types remain deliberately outside this implementation.
     GameRequestPeer = 0x0001_000A,
+    GameStreetAssaultLoad = 0x0001_0091,
+    GameStreetAssaultDeath = 0x0001_0093,
+    GameStreetAssaultHealth = 0x0001_0095,
+    GameStreetAssaultLeave = 0x0001_00A7,
+    GameStreetAssaultReturned = 0x0001_00F4,
     GameRequestAntonRaidPeer = 0x010A_000A,
     GameRespondAntonRaidPeer = 0x010A_000B,
     GameFinishAntonRaidMovie = 0x0001_0294,
@@ -788,6 +793,16 @@ public enum ServerMessageType
     GameAntonRaidResult = 0x0000_025A,
     GameAntonRaidTownLoaded = 0x0000_04BD,
     GamePartyInviteAccepted = 0x0000_0008,
+    GameStreetAssaultInvitation = 0x0000_01BC,
+    GameStreetAssaultWaiting = 0x0000_01BD,
+    GameStreetAssaultOpened = 0x0000_0080,
+    GameStreetAssaultLoaded = 0x0000_0081,
+    GameStreetAssaultStarted = 0x0000_0082,
+    GameStreetAssaultFallen = 0x0000_0083,
+    GameStreetAssaultEnded = 0x0000_0084,
+    GameStreetAssaultTownFlag = 0x0000_0086,
+    GameStreetAssaultTownHealth = 0x0000_0088,
+    GameStreetAssaultClosed = 0x0000_0089,
     GamePartyRoster = 0x0000_0009,
     // Synthetic catalogue identity: the encoder emits NOTI 0x0009 type 1, while a distinct key
     // keeps settings-only projection separate from the type-zero/type-three roster variants.

@@ -31,8 +31,8 @@
 | `0x0007` | `RETURN_SELECT_CHARACTER` | 布局已闭合 | `0` | [0x0007.md](client-to-server/0x0007.md) |
 | `0x0008` | `GET_USERINFO` | **手写记录；ClientVerified（mode 2/3）** | `3` | [0x0008.md](client-to-server/0x0008.md) **(手写)** |
 | `0x0009` | `RECOVER_STAMINA` | 布局已闭合 | `2` | [0x0009.md](client-to-server/0x0009.md) |
-| `0x000A` | `REQUEST_PEER` | ClientVerified（A21 type 0） | `7` 或 `9` | [0x000A.md](client-to-server/0x000A.md) |
-| `0x000B` | `RESPONSE_PEER` | ClientVerified（A21 type 0；真实 body 待归档） | `7` 或 `16` | [0x000B.md](client-to-server/0x000B.md) |
+| `0x000A` | `REQUEST_PEER` | ClientVerified（A21 type 0 与 type 4 发起） | `7` 或 `9` | [0x000A.md](client-to-server/0x000A.md) |
+| `0x000B` | `RESPONSE_PEER` | ClientVerified（A21 type 0 与 type 4 应答；真实 body 待归档） | `7` 或 `16` | [0x000B.md](client-to-server/0x000B.md) |
 | `0x000C` | `SET_PARTY_INFO` | ClientVerified（A21 12B direct 创建/更新；`16+n` inline-title 创建，更新仍待实帧） | `12` 或 `16+n` | [0x000C.md](client-to-server/0x000C.md) |
 | `0x000D` | `LEAVE_PARTY` | ClientVerified（A21 普通成员、多人队长与单人队主动离队） | `0` | [0x000D.md](client-to-server/0x000D.md) |
 | `0x000E` | `WALKOUT_PARTY_MEMBER` | ClientVerified（A21 城镇两人队：新队长踢出 slot 0 原队长；拒绝分支待验证） | `1` | [0x000E.md](client-to-server/0x000E.md) |
@@ -160,7 +160,7 @@
 | `0x00A4` | `SECURITY_CARD_AUTH_RPY` | 结构未知 | `—` | [0x00A4.md](client-to-server/0x00A4.md) |
 | `0x00A5` | `SECURITY_CARD_CERT_KEY` | 结构未知 | `—` | [0x00A5.md](client-to-server/0x00A5.md) |
 | `0x00A6` | `CALL_PARTY_MEMBER_REALTIME_INFO` | ClientVerified（A21 当前在队查询） | `0` | [0x00A6.md](client-to-server/0x00A6.md) |
-| `0x00A7` | `EVADE_ASSAULT` | 结构未知 | `—` | [0x00A7.md](client-to-server/0x00A7.md) |
+| `0x00A7` | `EVADE_ASSAULT` | ClientStatic（尾跳收尾） | `0` | [0x00A7.md](client-to-server/0x00A7.md) |
 | `0x00AB` | `CLIENT_SPEC_STATISTIC` | **手写记录** | 见文档 | [0x00AB.md](client-to-server/0x00AB.md) **(手写)** |
 | `0x00AC` | `SECURITY_CARD_AUTH_CANCEL` | 结构未知 | `—` | [0x00AC.md](client-to-server/0x00AC.md) |
 | `0x00B0` | `GMDEBUG_COMMAND` | 布局部分可得 | `≥ 176` | [0x00B0.md](client-to-server/0x00B0.md) |
@@ -1257,8 +1257,8 @@ NOTI 是单向推送通道，客户端从不发送。其 body 没有 CMD 的两�
 | `0x01B5` | `BLUE_MARBLE_ENTER_COUNT_INFO` | 布局部分可得 | `≥ 2` | [NOTI-0x01B5.md](server-to-client/NOTI-0x01B5.md) |
 | `0x01B7` | `MAX_EQUIP_LEVEL` | 布局部分可得 | `≥ 2` | [NOTI-0x01B7.md](server-to-client/NOTI-0x01B7.md) |
 | `0x01B9` | `INFORM_NOTICE_2ND` | 布局部分可得 | `≥ 1 + n×1` | [NOTI-0x01B9.md](server-to-client/NOTI-0x01B9.md) |
-| `0x01BC` | `REQUEST_ASSAULT` | 布局部分可得 | `≥ 3` | [NOTI-0x01BC.md](server-to-client/NOTI-0x01BC.md) |
-| `0x01BD` | `ANSWER_REQUEST_ASSAULTERS` | 布局部分可得 | `≥ 3` | [NOTI-0x01BD.md](server-to-client/NOTI-0x01BD.md) |
+| `0x01BC` | `REQUEST_ASSAULT` | ClientVerified（A21 type 4 受邀窗） | `3` | [NOTI-0x01BC.md](server-to-client/NOTI-0x01BC.md) |
+| `0x01BD` | `ANSWER_REQUEST_ASSAULTERS` | ClientStatic / CurrentImplementation（A21 type 4 等待通知） | 消费 `3` | [NOTI-0x01BD.md](server-to-client/NOTI-0x01BD.md) |
 | `0x01BF` | `RETURN_USER_LOGIN` | 结构未知 | `—` | [NOTI-0x01BF.md](server-to-client/NOTI-0x01BF.md) |
 | `0x01C0` | `COMBO_SKILL_INFO` | 布局部分可得 | `≥ 9` | [NOTI-0x01C0.md](server-to-client/NOTI-0x01C0.md) |
 | `0x01C1` | `CHARAC_QUEST_PIECE` | 布局部分可得 | `≥ 1` | [NOTI-0x01C1.md](server-to-client/NOTI-0x01C1.md) |
@@ -1731,6 +1731,7 @@ CMD 的响应与其请求同 type、同属一次交换，因此记在该 type �
 |---|---|---|
 | `0x0075` | `BOSS_DIE_CHECK` | [0x0075.md](client-to-server/0x0075.md) **(手写)** |
 | `0x0084` | `BACK_2_VILLAGE` | [0x0084.md](client-to-server/0x0084.md) **(手写)** |
+| `0x0095` | `CHANGE_HP` | [0x0095.md](client-to-server/0x0095.md) **(手写)** |
 
 ### 客户端不接收、但服务端会发的 NOTI
 

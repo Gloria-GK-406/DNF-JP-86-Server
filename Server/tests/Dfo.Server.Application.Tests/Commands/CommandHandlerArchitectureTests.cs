@@ -62,6 +62,8 @@ public sealed class CommandHandlerArchitectureTests
                 "仅读取当前收件人并登记攻坚结算和奖励资产帧，不发放奖励或开启事务。",
             [typeof(Dfo.Server.Protocol.Game.DungeonTownReturnProjection)] =
                 "仅对指定会话执行已批准的返回城镇及其固定帧序，不选择副本或开启工作单元。",
+            [typeof(Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection)] =
+                "登记已提交的街决斗入场、开战与回城投影，事务由命令持有。",
             [typeof(IPartyService)] =
                 "队伍聚合的权威边界按领域语言明确命名为 PartyService；用户要求该名称不追加 Domain 后缀。",
         };

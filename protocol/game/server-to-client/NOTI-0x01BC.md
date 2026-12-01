@@ -57,3 +57,5 @@ BodyLength = 未知（字段集合已知不完整）
 **ClientStatic / Confirmed**。`0x022D041B–0x022D045D` 发起用 CMD `0x000A`，写目标 UID、子类型和零。接收者在 `0x010F2FE0/0x010F3080` 以 CMD `0x000B` 带邀请 UID、子类型及 `1/0` 回答，`0x022D1FD7` 还有忙碌场景自动拒绝。日文资源 `FILE/104/1042` 所在 DSTR SHA-256 `da151f228267746221f13f598a388479266a8abf21a0ab542e62753eb5df43d7`。
 
 **CurrentImplementation / Unknown**。主线 `9412ff7c4` 未找到该生产者，归档无原帧。两种日服开放入口、合法触发与实际帧序未知，同号普通 CMD 独立。登记两份 b1 镜像基址 `0x00400000`，相关窗口一致，SHA-256 `e5a34bbfcf5f7da99a71cbe6c4a7d10dd8ed700c68059f2c7ddafa3f141c0ee8`、`dc322d8fb2a8a33fce31065ceeac5801ed854f34409190fe257aacf2663306e9`。
+
+**CurrentImplementation（隔离候选）/ ClientVerified（B 弹窗）。** 在 `StreetAssault:InvitationProbeEnabled` 启用时，服务端向精确选角会话 B 发送 `u16 邀请者 UID + u8 4`。2026-12-01 用户确认 B 出现该邀请窗，拒绝和接受均触发回调。原生服务端帧序待采。[#451 流程](../../patterns/street-assault.md)
