@@ -1569,7 +1569,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0028` | `CharacterDeathDecoder` | 仅证明 decoder 已注册 | [0x0028](game/client-to-server/0x0028.md) |
 | `0x01` | `0x0029` | `UseRevivalCoinDecoder` | 仅证明 decoder 已注册 | [0x0029](game/client-to-server/0x0029.md) |
 | `0x01` | `0x002A` | `GiveUpGameDecoder` | 仅证明 decoder 已注册 | [0x002A](game/client-to-server/0x002A.md) |
-| `0x01` | `0x002B` | `GetItemDecoder` | A21 勇者确认与掷点的构包路径已定位，掷点按钮已有实帧。本服两种选择均办理普通拾取，A21 掷点资格与结果待证 | [0x002B](game/client-to-server/0x002B.md) |
+| `0x01` | `0x002B` | `GetItemDecoder` | A21 勇者确认与掷点已有同款双端对照实帧。本服两种选择均办理普通拾取，A21 掷点资格与结果待证 | [0x002B](game/client-to-server/0x002B.md) |
 | `0x01` | `0x002C` | `UseStackableDecoder` | 仅证明 decoder 已注册 | [0x002C](game/client-to-server/0x002C.md) |
 | `0x01` | `0x002D` | `MoveMapDecoder` | 仅证明 decoder 已注册 | [0x002D](game/client-to-server/0x002D.md) |
 | `0x01` | `0x002E` | `SetPlayResultDecoder` | 仅证明 decoder 已注册 | [0x002E](game/client-to-server/0x002E.md) |
