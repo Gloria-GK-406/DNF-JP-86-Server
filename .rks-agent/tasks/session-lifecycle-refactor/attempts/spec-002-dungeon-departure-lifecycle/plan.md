@@ -44,7 +44,7 @@ state: ready
   - `DungeonDepartureCoordinator : IDungeonDepartureTrigger`，以单例登记。按槽位顺序执行每个参与者；某参与者成功后，才把它交出的帧按交出顺序经 `IGameCommandOutbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []))` 登记，这与 `ClearAsync` 现行的登记方式一致。参与者失败时，丢弃其帧、记 Warning 日志并继续。全部执行完后，单个失败原样抛出，多个失败合并为 `AggregateException` 抛出。编排方不持可变状态，构造依赖只有参与者集合、发件箱与日志。
   - 登记扩展方法 `AddDungeonDepartureParticipant<T>()`，供各切片在自己的注册处调用。
 - **三个参与者**：
-  - Buff：放在 `Game/CharacterBuffs`，槽位 `Presentation`。原因限于 `PartyReturn`、`GiveUp`、`PartyLeave`、`ReturnTimer`、`NewRun`、`ReturnToSelection`。快照非空时，对满足「已结束、有会话、会话在 `registry.Find(run)` 中、会话在世」的成员交出清除帧。
+  - Buff：放在 `Game/CharacterBuffs`，槽位 `Presentation`。原因限于 `PartyReturn`、`GiveUp`、`PartyLeave`、`ReturnTimer`、`NewRun`、`ReturnToSelection`。快照非空时，对满足「已结束、有会话、会话在世」的成员交出清除帧；其中 `ReturnTimer`、`NewRun`、`ReturnToSelection` 三个原因的现状对象取自冻结受众，所以另要求会话在 `registry.Find(run)` 中；`PartyReturn`、`GiveUp`、`PartyLeave` 的现状对象是路径给出的当前会话，不做此检查。
     - 帧由 `DungeonBuffProjection.ClearFrames(run, character)` 这个纯函数给出。迁移期间 `ClearAsync` 改为在它之上实现，T-006 删除。
   - 卡牌：放在 `Game/CardReward`，槽位 `General`。原因限于 `PartyReturn`、`GiveUp`、`ReturnTimer`。对全部成员调用 `IDungeonCardPresentationControl.Cancel`，不论是否已结束。
   - 登记表：放在 `Game/Dungeons`，槽位 `DeliveryAudience`，对全部原因执行。成员筛选：原因为 `ReturnTimer` 或 `AntonRaidMember` 时取全部成员，其余原因只取已结束成员。对筛出的成员调用 `RemoveParticipant`。
