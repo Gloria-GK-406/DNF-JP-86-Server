@@ -2,11 +2,13 @@ using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -25,6 +27,13 @@ internal static class TestRequired
     public static IAccountHonorDomainService InitialHonor { get; } = new FreshAccountHonor();
     public static IExperienceCapsuleDomainService EmptyGrowthCapsule { get; } = new NoCapsuleExperience();
     public static IDungeonSecretShopContentSource NoSecretShops { get; } = new EmptySecretShops();
+    public static IStoryBookDomainService NoStoryBooks { get; } = Absent<IStoryBookDomainService>((method, _) =>
+        method.Name switch
+        {
+            nameof(IStoryBookDomainService.ReadAsync) => ValueTask.FromResult<IReadOnlyList<StoryBookChapter>>([]),
+            nameof(IStoryBookDomainService.IsChapterAsync) => ValueTask.FromResult(false),
+            _ => null,
+        });
 
     private sealed class EmptySecretShops : IDungeonSecretShopContentSource
     {

@@ -25,6 +25,7 @@ namespace Dfo.Server.Protocol.Game.QuestClearCoupon;
 public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short SourceSlot, byte Container,
     uint Reserved1, uint Action, uint Reserved2, uint Reserved3, bool Complete) : IEffectSettlementRequest
 {
+    internal const uint StoryBookAction = 0x87;
     internal const uint LuckyStarAction = 105;
     internal const uint RandomFatiguePotionAction = 107;
     internal const uint AuraSkinSlotAction = 123;
@@ -38,6 +39,7 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
         LuckyStarAction => ReplayProjectionNeeds.Rental,
         AuraSkinSlotAction => ReplayProjectionNeeds.CharacterAppearance,
         ListedQuestClearAction => ReplayProjectionNeeds.Quests,
+        StoryBookAction => ReplayProjectionNeeds.Quests | ReplayProjectionNeeds.StoryBook,
         DimensionEntryAction => ReplayProjectionNeeds.DimensionQuota,
         _ => ReplayProjectionNeeds.None,
     });

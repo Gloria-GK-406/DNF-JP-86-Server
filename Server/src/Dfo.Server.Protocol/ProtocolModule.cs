@@ -315,6 +315,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddClientSpecProfileSlice();
         services.AddSessionMetricsSlice();
         services.AddQuestAcceptanceSlice();
+        services.AddGameNotiMessageEncoder<Game.StoryBook.StoryBookInfoMessage,
+            GameNotiStateSynchronizationEncoder<Game.StoryBook.StoryBookInfoMessage>>();
         services.AddQuestGiveUpSlice();
         services.AddQuestCompletionSlice();
         Dfo.Server.Protocol.Game.CareerChange.CareerChangeRegistration.AddCareerChangeSlice(services);

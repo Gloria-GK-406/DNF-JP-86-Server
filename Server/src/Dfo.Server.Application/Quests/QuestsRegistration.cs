@@ -45,6 +45,8 @@ internal static class QuestsRegistration
         services.TryAddSingleton<
             IQuestOfferRefreshDomainService, QuestOfferRefreshDomainService>();
         services.TryAddSingleton<IQuestAcceptanceDomainService, QuestAcceptanceDomainService>();
+        services.TryAddSingleton<IStoryBookDomainService, StoryBookDomainService>();
+        services.TryAddSingleton<StoryBookRuleService>();
         services.TryAddSingleton<IQuestDefinitionDomainService, QuestDefinitionDomainService>();
         services.TryAddSingleton<IQuestClearCouponRuleService, QuestClearCouponRuleService>();
         services.TryAddSingleton<ListedQuestClearTicketRuleService>();

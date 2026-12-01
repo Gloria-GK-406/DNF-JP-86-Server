@@ -27,7 +27,7 @@ internal sealed class QuestAcceptanceDomainService(
     {
         var definition = await quests.FindAsync(questId, cancellationToken)
             .ConfigureAwait(false);
-        if (definition is null)
+        if (definition is null || definition.IsStoryBookChapter)
             return QuestAcceptanceResult.Refuse(questId, QuestAcceptanceRefusal.NotAcceptable);
 
         if (QuestAvailabilityRuleService.MayBeExpertJobQuest(definition)

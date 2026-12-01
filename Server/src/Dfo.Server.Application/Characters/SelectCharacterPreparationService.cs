@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Content;
@@ -44,7 +45,8 @@ public sealed class SelectCharacterPreparationService(
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange,
     INpcFavorDomainService npcFavor,
     IAccountStrikerSelectionDomainService strikerSelections,
-    IMercenaryExpeditionDomainService mercenaries) : ISelectCharacterPreparationDomainService
+    IMercenaryExpeditionDomainService mercenaries,
+    IStoryBookDomainService storyBooks) : ISelectCharacterPreparationDomainService
 {
     public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
         SelectedSessionIdentity session,
@@ -239,6 +241,8 @@ public sealed class SelectCharacterPreparationService(
 
         return result with
         {
+            StoryBook = channelPolicy.SkillGroup == SkillGroup.Pve
+                ? await storyBooks.ReadAsync(accountId, cancellationToken).ConfigureAwait(false) : null,
             CollectionBoxes = await collections.ReadAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
             Capsules = await capsules.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
             Housing = await housing.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),

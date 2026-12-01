@@ -35,7 +35,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
 
         foreach (var quest in catalog)
         {
-            if (quest.QuestId is <= 0 or > 29_999 || !seenQuestIds.Add(quest.QuestId))
+            if (quest.IsStoryBookChapter || quest.QuestId is <= 0 or > 29_999 || !seenQuestIds.Add(quest.QuestId))
                 continue;
             var usesDailyOffers = useDailyCycle && IsManagedDaily(quest);
             hasManagedDailies |= usesDailyOffers;

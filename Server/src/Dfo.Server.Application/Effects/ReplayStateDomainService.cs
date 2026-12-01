@@ -56,7 +56,8 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
     Dfo.Server.Abstractions.Events.IJoustProjectionDomainService jousts,
     IIllusionTowerDomainService towers,
     IDungeonParticipationDomainService dungeonParticipation,
-    ITownDisguiseDomainService disguises) : IReplayStateDomainService
+    ITownDisguiseDomainService disguises,
+    Dfo.Server.Abstractions.Quests.IStoryBookDomainService storyBooks) : IReplayStateDomainService
 {
     public async ValueTask<ReplayStateSnapshot> ReadAsync(SelectedSessionIdentity session,
         ReplayProjectionRequest request, GameMessageMetadata? metadata, CancellationToken ct)
@@ -202,6 +203,8 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
             ? await dimensionQuotas.ReadQuotaAtAsync(session.CharacterId, at, ct).ConfigureAwait(false) : null,
           EpicPieces = needs.HasFlag(ReplayProjectionNeeds.EpicBook)
             ? (await epicBooks.GetBalancesAsync(session.AccountId, ct).ConfigureAwait(false)).ToImmutableArray() : default,
+          StoryBook = needs.HasFlag(ReplayProjectionNeeds.StoryBook)
+            ? await storyBooks.ReadAsync(session.AccountId, ct).ConfigureAwait(false) : null,
           Joust = needs.HasFlag(ReplayProjectionNeeds.Joust)
             ? await jousts.ReadAsync(session.CharacterId,at,ct).ConfigureAwait(false) : null };
     }

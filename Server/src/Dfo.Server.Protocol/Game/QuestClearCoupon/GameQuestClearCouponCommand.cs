@@ -40,7 +40,7 @@ public sealed class GameQuestClearCouponCommandHandler(
     ICommandWorkUnits units, ICommandProjections projections, IGameCommandOutbox outbox,
     ILogger<GameQuestClearCouponCommandHandler> logger, IMirrorAradQuestDomainService mirror,
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
-    IAuraSkinSlotDomainService auraSlots)
+    IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -50,8 +50,13 @@ public sealed class GameQuestClearCouponCommandHandler(
         var connection = command.Dispatch.Connection.ConnectionId;
         // A21 action 101 uses the legacy Reserved2/3 fields for its current maze-cell X/Y.
         var complete = message.Complete && message.SourceSlot >= 0 && message.Container == 0 && message.Reserved1 == 0
-            && (message.Action == 101 ? message.Reserved2 <= 9 && message.Reserved3 <= 9
-                : message.Reserved2 == 0 && message.Reserved3 == 0) && message.Action <= byte.MaxValue;
+            && message.Action <= byte.MaxValue
+            && (message.Action switch
+            {
+                101 => message.Reserved2 <= 9 && message.Reserved3 <= 9,
+                QuestClearCouponRequest.StoryBookAction => message.Reserved2 is > 0 and < 30_000 && message.Reserved3 == 0,
+                _ => message.Reserved2 == 0 && message.Reserved3 == 0,
+            });
         if (!complete) { await RefuseAsync(connection, message, true, ct).ConfigureAwait(false); return false; }
         var session = sessions.FindByConnection(connection);
         if (session is null || request is CommandRequestContext.ProtocolEffectRejected
@@ -70,6 +75,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             sourceItemId = source?.ItemId;
             branch = message.Action switch
             {
+                QuestClearCouponRequest.StoryBookAction => Branch.StoryBook,
                 QuestClearCouponRequest.LuckyStarAction => Branch.LuckyStar,
                 QuestClearCouponRequest.RandomFatiguePotionAction => Branch.Fatigue,
                 QuestClearCouponRequest.AuraSkinSlotAction => Branch.AuraSkinSlot,
@@ -87,7 +93,7 @@ public sealed class GameQuestClearCouponCommandHandler(
                 session.CharacterId, message.SourceSlot, sourceItemId, message.Action);
             await RefuseAsync(connection, message, false, ct).ConfigureAwait(false); return false;
         }
-        if (branch != Branch.LostLand && (message.Reserved2 != 0 || message.Reserved3 != 0)
+        if (branch is not (Branch.LostLand or Branch.StoryBook) && (message.Reserved2 != 0 || message.Reserved3 != 0)
             || branch == Branch.Coupon && !message.IsSupported)
         {
             logger.LogInformation("Unsupported stackable action character={CharacterId} slot={Slot} item={ItemId} action={Action}",
@@ -104,6 +110,9 @@ public sealed class GameQuestClearCouponCommandHandler(
                 try
                 {
                     var slot = OpeningWireSlots.FromMain(message.SourceSlot);
+                    if (branch == Branch.StoryBook)
+                        return new ActionOutcome(null, null, null, StoryBook: await storyBooks.PrepareAsync(
+                            session, slot, (int)message.Reserved2, clock.GetUtcNow(), token).ConfigureAwait(false));
                     if (branch == Branch.LostLand)
                     {
                         var used = await lostLandItems.UseAsync(session, slot,
@@ -171,6 +180,14 @@ public sealed class GameQuestClearCouponCommandHandler(
             if (branch is Branch.Fatigue or Branch.DimensionEntry && actionFailure is OpeningRejectedException)
                 await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
             return false;
+        }
+        if (action.StoryBook is { } opening)
+        {
+            storyBooks.Arm(session, opening);
+            await outbox.RegisterCmdAsync(connection,
+                new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }, ct)
+                .ConfigureAwait(false);
+            return true;
         }
         var receipt = action.Inventory ?? throw new InvalidOperationException("Stackable action returned no inventory receipt.");
         if (branch == Branch.LostLand)
@@ -295,6 +312,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry }
-    private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure, DungeonRoomVisit? Movement = null);
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook }
+    private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
+        DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null);
 }

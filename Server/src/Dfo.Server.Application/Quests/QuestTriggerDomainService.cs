@@ -24,6 +24,8 @@ internal sealed class QuestTriggerDomainService(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(definition);
+        if (definition.IsStoryBookChapter && definition.ObjectiveTypeCode == "play only" && increment)
+            return QuestAdvance.Refused;
         var authority = QuestObjectives.AuthorityOver(definition, selector);
         if (authority == QuestObjectiveAuthority.Client
             && IsHuntEnemy(definition)

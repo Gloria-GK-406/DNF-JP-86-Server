@@ -64,7 +64,7 @@ public sealed class GameFinishQuestCommandHandler(
     IIllusionTowerDomainService towers,
     Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService housing,
     IDungeonParticipationDomainService participation,
-    Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService bossTowers)
+    Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService bossTowers, IStoryBookDomainService storyBooks)
     : ICommandHandler<GameFinishQuestCommand, QuestFinishOutcome>
 {
     public async ValueTask<QuestFinishOutcome> HandleAsync(CommandExecutionContext execution, GameFinishQuestCommand command, CancellationToken cancellationToken)
@@ -313,6 +313,9 @@ public sealed class GameFinishQuestCommandHandler(
         }
 
         if (outcome.GrowType is not null) frames.AddRange(await HousingCurrentProjection.ReadAsync(housing, session, cancellationToken).ConfigureAwait(false));
+        if (await storyBooks.IsChapterAsync(message.QuestId, cancellationToken).ConfigureAwait(false))
+            frames.Add(new StoryBook.StoryBookInfoMessage(await storyBooks.ReadAsync(session.AccountId, cancellationToken).ConfigureAwait(false)));
+
         await outbox.RegisterExplicitAsync(
             context.Connection.ConnectionId,
             new GameExplicitMessageDelivery(frames, targets),
