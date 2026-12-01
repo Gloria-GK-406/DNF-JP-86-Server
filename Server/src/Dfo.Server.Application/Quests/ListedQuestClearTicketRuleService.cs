@@ -27,7 +27,7 @@ internal sealed class ListedQuestClearTicketRuleService(IStackableActionDefiniti
         foreach (var id in questIds)
         {
             var quest = await quests.FindAsync(id, ct).ConfigureAwait(false);
-            if (quest is null || itemId == KronosTicket && quest.HasSpecialRewardStatus
+            if (quest is null || quest.IsStoryBookChapter || itemId == KronosTicket && quest.HasSpecialRewardStatus
                 || (itemId == AbyssTicket && (quest.Grade != QuestGrade.Achievement
                 || !quest.Rewards.Any(reward => reward.Kind == QuestRewardKind.HellChallenge))))
                 throw new OpeningRejectedException(OpeningRejection.UnsupportedContent, $"Invalid quest-clear target {id}.");

@@ -125,6 +125,8 @@ internal static class QuestObjectives
             return QuestTrigger.IsReportable(selector)
                 ? QuestObjectiveAuthority.Server
                 : QuestObjectiveAuthority.None;
+        if (definition.IsStoryBookChapter && definition.ObjectiveTypeCode == "play only")
+            return selector == 0 ? QuestObjectiveAuthority.Client : QuestObjectiveAuthority.None;
         if (definition.KillObjectives.Status == QuestKillParseStatus.NotApplicable)
             return AuthorityOver(definition.ObjectiveTypeCode, selector);
         var selectedTargets = QuestKillObjectiveRules.Select(definition.KillObjectives, selector);

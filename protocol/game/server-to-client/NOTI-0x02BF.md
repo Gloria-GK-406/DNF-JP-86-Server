@@ -80,4 +80,4 @@ BodyLength = 未知（字段集合已知不完整）
 - **ThirdPartyReference / Hypothesis**。S4A21 v3.3 反编译的同名 builder 使用状态 `0/1` 并将 UTF-8 角色名置于偏移 16，偏移 12 固定为零。
   该实现和上游回放在字符串起点上有差异。A21 静态证明偏移 16 是 C 字符串，偏移 12 独立复制。全开回放无法裁定真实角色名编码和偏移 12 的值。
 - **Unknown**。现有 A21 留档未取得空故事簿、进行中、完成或同账号切角色的原始差分。`20260826` 参照服备份的 `packet_log.txt` 中可见 `0x0167`，未发现 `0x02BF`。选角插入点目前来自上游发送代码。用书成功应答、任务快照、章节快照的相对顺序待采样。
-- **CurrentImplementation**。`main` 的 `SelectedCharacterStateMessageFactory` 在称号簿后投影成就，故事簿通知尚未注册。原生用书入口见 [CMD 0x0204](../client-to-server/0x0204.md#a21-故事簿用书动作-0x87)。[内容、归属和取证步骤](../../../Document/tasks/a21-issue-35/TaskContract.md)
+- **CurrentImplementation（#35 候选）**。普通频道选角在称号簿后发整表，章节用书、完成、放弃和用书同帧重放刷新。条目来源是同账号角色任务日志，状态 0 为进行中、1 为完成，空表用四字节零。候选使用偏移 8 的基础职业、偏移 12 的零值和偏移 16 的 UTF-8 角色名。偏移 8、12 和角色名的实际显示语义以及收发顺序待原生确认。[用书入站样本](../client-to-server/0x0204.md#a21-故事簿用书动作-0x87) · [测试步骤](../../../Document/tasks/a21-issue-35/TaskContract.md)

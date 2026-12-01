@@ -167,6 +167,12 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
     {
         var tags = new QuestTags(archive);
         var dailyRandomGroups = ReadDailyRandomGroups(archive);
+        const string storyBookPath = "n_quest/storybookquest.lst";
+        var sequence = PvfField.Int32List("[sequence]");
+        var chapterIds = PvfDocument.TryOpen(archive, storyBookPath)?.Sections
+            .Where(section => section.Name == sequence.Name)
+            .SelectMany(section => sequence.Decode(archive, section.Values, storyBookPath)).ToHashSet() ?? [];
+        var accountQuest = PvfField.Int32("[account quest]", optional: true);
         var rawOrdered = new List<RawQuestDefinition>();
         var knownQuestIds = new HashSet<int>();
         foreach (var (questId, relativePath) in NormalizeListEntries(PvfListFile.Read(archive, ListPath)))
@@ -182,7 +188,11 @@ internal sealed class PvfQuestDefinitionSource : IQuestDefinitionSource, Dfo.Ser
                 var parts = Path.GetFileNameWithoutExtension(relativePath).Split('_', 3);
                 var stage = parts.Length == 3 && parts[0].Equals("epic", StringComparison.OrdinalIgnoreCase)
                     && int.TryParse(parts[1], out var value) && value >= 0 ? (int?)value : null;
-                rawOrdered.Add(raw with { Definition = raw.Definition with { StoryStageLevel = stage } });
+                var storyChapter = chapterIds.Contains(questId)
+                    && PvfDocument.Open(archive, $"{QuestDirectory}/{relativePath}").AtRoot()
+                        .TryRead(accountQuest, out var shared) && shared == 1;
+                rawOrdered.Add(raw with { Definition = raw.Definition with
+                    { StoryStageLevel = stage, IsStoryBookChapter = storyChapter } });
             }
             catch (InvalidDataException)
             {

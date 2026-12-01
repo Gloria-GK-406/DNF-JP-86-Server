@@ -28,7 +28,7 @@ public sealed class GameGiveUpQuestCommandHandler(
     ILogger<GameGiveUpQuestCommandHandler> logger,
     ICharacterQuestLogDomainService logs,
     IQuestDefinitionDomainService definitions,
-    IMirrorAradQuestDomainService mirror)
+    IMirrorAradQuestDomainService mirror, IStoryBookDomainService storyBooks)
     : ICommandHandler<GameGiveUpQuestCommand, GiveUpQuestOutcome>
 {
     public async ValueTask<GiveUpQuestOutcome> HandleAsync(CommandExecutionContext execution, GameGiveUpQuestCommand command, CancellationToken cancellationToken)
@@ -70,6 +70,9 @@ public sealed class GameGiveUpQuestCommandHandler(
                 current.Level, cancellationToken).ConfigureAwait(false);
             messages.Add(new AvailableQuestListMessage(current.Level, refreshed.World.Content.AvailableQuests));
         }
+
+        if (await storyBooks.IsChapterAsync(message.QuestId, cancellationToken).ConfigureAwait(false))
+            messages.Add(new StoryBook.StoryBookInfoMessage(await storyBooks.ReadAsync(session.AccountId, cancellationToken).ConfigureAwait(false)));
 
         await outbox.RegisterExplicitAsync(context.Connection.ConnectionId,
             new GameExplicitMessageDelivery(messages, []), cancellationToken).ConfigureAwait(false);

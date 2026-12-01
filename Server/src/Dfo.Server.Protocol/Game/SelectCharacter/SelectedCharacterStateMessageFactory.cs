@@ -71,6 +71,8 @@ internal static class SelectedCharacterStateMessageFactory
             .OrderBy(value => value.Category).ToArray();
         RequireAtLeast(titleBooks, 5, "title-book categories");
         messages.AddRange(titleBooks.Take(5).Select(value => new TitleBookStateMessage(value)));
+        if (result.StoryBook is { } chapters)
+            messages.Add(new StoryBook.StoryBookInfoMessage(chapters));
         messages.Add(new AchievementStateMessage(result.CharacterEntry.Features.Collections.Achievements));
         messages.Add(new AvailableQuestListMessage(
             result.Character.Progression.Level, result.World.Content.AvailableQuests));

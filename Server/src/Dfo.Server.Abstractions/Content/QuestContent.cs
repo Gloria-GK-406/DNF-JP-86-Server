@@ -251,6 +251,7 @@ public sealed record QuestDefinition(
 
     /// <summary>Individual story stage from epic_N_*.qst; the region's shared minimum level is not the stage.</summary>
     public int? StoryStageLevel { get; init; }
+    public bool IsStoryBookChapter { get; init; }
 
     /// <summary>The group declared by the PVF for a random daily quest.</summary>
     public int? DailyRandomGroupId { get; init; }

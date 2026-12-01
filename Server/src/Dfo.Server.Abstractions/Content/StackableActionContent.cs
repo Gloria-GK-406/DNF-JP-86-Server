@@ -6,6 +6,9 @@ public sealed record StackableActionDefinition(
 {
     public const string DimensionEntryAction = "[add dimension dungeon enter count]";
     public const string PartnerTeleportAction = "[teleport to partner]";
+    public const string StoryBookAction = "[story book]";
+
+    public int? StoryBookChapter { get; init; }
 
     public int FatigueRecovery { get; init; }
     public int RandomFatigueDefaultRecovery { get; init; }

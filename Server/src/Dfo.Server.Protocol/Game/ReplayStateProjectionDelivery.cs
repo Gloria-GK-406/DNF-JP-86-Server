@@ -169,6 +169,8 @@ internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety
             messages.AddRange(Dfo.Server.Protocol.Game.Joust.JoustPayloadCodec.Snapshot(state.Joust ?? throw Missing("Joust")));
         if (needs.HasFlag(ReplayProjectionNeeds.EpicBook))
             messages.Add(new EpicBookStateMessage(0, state.EpicPieces.IsDefault ? throw Missing("Epic book") : state.EpicPieces));
+        if (needs.HasFlag(ReplayProjectionNeeds.StoryBook))
+            messages.Add(new StoryBook.StoryBookInfoMessage(state.StoryBook ?? throw Missing("Story book")));
         if (needs.HasFlag(ReplayProjectionNeeds.CoupleCapsules)) messages.Add(new Dfo.Server.Protocol.Game.MarriageHousing.CapsuleStateMessage(state.Capsules ?? throw Missing("Couple capsules")));
         if (needs.HasFlag(ReplayProjectionNeeds.MarriageLovePoints))
             messages.Add(new WeddingLovePointNotification(state.Session.CharacterId.Value, state.LovePoints ?? throw Missing("Love points")));

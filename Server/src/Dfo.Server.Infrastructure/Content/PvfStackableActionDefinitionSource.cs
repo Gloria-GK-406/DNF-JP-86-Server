@@ -99,6 +99,15 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             else
                 unreadable = true;
         }
+        int? storyBookChapter = null;
+        if (actionName == StackableActionDefinition.StoryBookAction)
+        {
+            var operands = document.Read(Fields.ActionTypeField);
+            if (operands is [_, { Kind: PvfTokenKind.Int32, Value: > 0 and < 30_000 } chapter])
+                storyBookChapter = chapter.Value;
+            else
+                unreadable = true;
+        }
         var increase = 1;
         var extensionCost = 0;
         if (actionName == GuildDungeonExtensionTicket.Action)
@@ -168,6 +177,7 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             LevelIncrease = increase, BlockedInHardcore = blockedInHardcore,
             EntryDungeonId = entryDungeon, EntryIncrease = entryIncrease, ListedQuestClear = listedQuestClear,
             GuildDungeonExtensionCost = extensionCost,
+            StoryBookChapter = storyBookChapter,
         };
     }
 
