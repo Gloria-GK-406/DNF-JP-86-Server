@@ -208,7 +208,11 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         CeraShopQuote quote, AccountCeraBalances wallet, IReadOnlyList<DomainEffect> restrictionEffects, DateTimeOffset now,
         IEffectFootprintRecorder footprint, CancellationToken ct)
     {
-        var gold = await characters.Get(session.CharacterId).GoldAsync(ct).ConfigureAwait(false);
+        var sender = characters.Get(session.CharacterId);
+        var identity = await sender.IdentityAsync(ct).ConfigureAwait(false);
+        if (identity is null) return CeraShopPurchaseResult.Refused(CeraShopRejection.NoSession);
+        var policy = rules.GiftMailPolicy(identity.Name);
+        var gold = await sender.GoldAsync(ct).ConfigureAwait(false);
         // The seller's price rules apply, but the purchased items go straight to mail custody.
         var payment = rules.Plan(quote with { Grants = [] }, ImmutableDictionary<BusinessInventorySpace, IReadOnlyList<ItemReference>>.Empty,
             gold, wallet, identitySeed: 0);
@@ -231,7 +235,7 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
                 records.Add(await lifecycle.CreateAsync(item, ct).ConfigureAwait(false));
             }
         }
-        await mailbox.SendCeraShopGiftAsync(session.CharacterId, recipient, records, ct).ConfigureAwait(false);
+        await mailbox.SendCeraShopGiftAsync(session.CharacterId, recipient, records, policy, ct).ConfigureAwait(false);
         return new(CeraShopRejection.None, new(session, quote.ProductIds, plan.Balances, gold, plan.GoldCost > 0,
             [], [], false, now)
         {

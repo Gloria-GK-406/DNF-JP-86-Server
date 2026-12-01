@@ -43,6 +43,7 @@ public sealed class CeraShopPurchaseTests
         Assert.Equal(1, mail.SenderCharacterId);
         Assert.Equal("shop1", mail.SenderName);
         Assert.Equal("是[shop1]送来的礼物", mail.Body);
+        Assert.Equal(mail.CreatedAt.AddDays(30), mail.ExpiresAt);
         var attachment = Assert.Single(mail.Attachments);
         Assert.IsType<MailAsset.Equipment>(attachment.Asset);
 
@@ -71,7 +72,8 @@ public sealed class CeraShopPurchaseTests
         await CeraPurchaseWire.SendAsync(shop.Host, GiftCart("gift3", entry), 9);
         Assert.Equal(99560, shop.Cera);
         var mailbox = TestUseCase.Mailbox(shop.Host.Services);
-        Assert.Equal(22, (await mailbox.InboxAsync(new(3))).Sum(mail => mail.Attachments.Length));
+        var mails = await mailbox.InboxAsync(new(3));
+        Assert.Equal(new[] { 1, 1, 10, 10 }, mails.Select(mail => mail.Attachments.Length).Order());
 
         var services = shop.Host.Services;
         var registration = services.GetServices<GameMessageDecoderRegistration>().Single(decoder => decoder.Type == 0x0088);

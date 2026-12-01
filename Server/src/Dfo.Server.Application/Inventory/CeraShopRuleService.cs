@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using System.Text;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Content;
@@ -15,6 +17,9 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
     IInventoryExpansionDefinitionSource expansionContent,
     IItemExpirationRuleService expirationRules, IServiceItemRewardRuleService services) : ICeraShopRuleService
 {
+    public CeraShopGiftMailPolicy GiftMailPolicy(ReadOnlySpan<byte> senderName) =>
+        new($"是[{Encoding.UTF8.GetString(senderName)}]送来的礼物", TimeSpan.FromDays(30), 10);
+
     public async ValueTask<CeraShopQuoteResult> QuoteAsync(CeraShopPurchaseInput input, int characterLevel,
         DateTimeOffset now, CancellationToken cancellationToken)
     {

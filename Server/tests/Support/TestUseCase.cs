@@ -70,8 +70,8 @@ internal static class TestUseCase
             new(RunAsync(services, () => inner.SendPreparedAsync(mail, attachments, cancellationToken)));
 
         public ValueTask SendCeraShopGiftAsync(CharacterId sender, CharacterId recipient,
-            IReadOnlyList<ItemRecord> records, CancellationToken ct) =>
-            new(RunAsync(services, () => inner.SendCeraShopGiftAsync(sender, recipient, records, ct)));
+            IReadOnlyList<ItemRecord> records, CeraShopGiftMailPolicy policy, CancellationToken ct) =>
+            new(RunAsync(services, () => inner.SendCeraShopGiftAsync(sender, recipient, records, policy, ct)));
 
         public ValueTask<IReadOnlyList<MailView>> InboxAsync(CharacterId recipient, CancellationToken cancellationToken = default) =>
             new(TestUseCase.ReadAsync(services, () => inner.InboxAsync(recipient, cancellationToken)));

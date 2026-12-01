@@ -25,17 +25,18 @@ internal sealed class MailboxDomainService(IMailboxRepository repository, IChara
         return SendCoreAsync(mail, attachments, cancellationToken);
     }
 
-    public async ValueTask SendCeraShopGiftAsync(CharacterId sender, CharacterId recipient, IReadOnlyList<ItemRecord> records, CancellationToken ct) =>
+    public async ValueTask SendCeraShopGiftAsync(CharacterId sender, CharacterId recipient, IReadOnlyList<ItemRecord> records,
+        CeraShopGiftMailPolicy policy, CancellationToken ct) =>
         _ = await RunAsync(true, async () =>
         {
             if (sender == recipient || records.Count == 0) throw Error(MailFailure.InvalidMail);
             var name = Encoding.UTF8.GetString((await CharacterAsync(sender, ct).ConfigureAwait(false)).Name);
             _ = await CharacterAsync(recipient, ct).ConfigureAwait(false);
             var now = time.GetUtcNow();
-            foreach (var batch in records.Chunk(10))
+            foreach (var batch in records.Chunk(policy.AttachmentsPerMail))
             {
                 var builder = MailBuilder.FromCharacter(sender, recipient)
-                    .WithText(string.Empty, $"是[{name}]送来的礼物").ExpiresAt(now.AddDays(30));
+                    .WithText(string.Empty, policy.Body).ExpiresAt(now + policy.Retention);
                 foreach (var item in batch)
                 {
                     if (item.IsPile) builder.AddStackable(item.ItemId, item.Count);
