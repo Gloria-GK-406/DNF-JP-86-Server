@@ -12,6 +12,8 @@
 | [client-static.json](client-static.json) | 当前b1身份、VA窗口、原始指令字节、反汇编和字符串搜索结果；不是全动作映射表 |
 | [source-manifest.json](source-manifest.json) | 本仓/上游基线、客户端/PVF身份、原未入库盘点文件身份和证据产物SHA |
 | [a21-action-path-20261118.md](a21-action-path-20261118.md) | A21 物品动作字段来源、首批隔离角色的使用观察与前后资产、待补的帧和装备前置 |
+| [a21-action-path-20261201.md](a21-action-path-20261201.md) | 两张券的原生请求及旧构建拒绝对账 |
+| [a21-ticket-acceptance-20261201.md](a21-ticket-acceptance-20261201.md) | 克罗诺斯岛任务链和异界追加次数显示的实机对账 |
 
 ## 可重复的只读采集
 
