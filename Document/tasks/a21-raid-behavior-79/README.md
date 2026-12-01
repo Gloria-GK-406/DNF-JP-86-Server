@@ -6,7 +6,7 @@
 
 [#386](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/386) 已合入同频道攻坚招募、编组、两阶段推进、重入和结算。A21 已实测 CH200、招募编组、开团、首轮黑雾清图和一次复活。[集中验收记录](../anton-raid/delivery/acceptance.md)
 
-本轮结果为取证。现行 PVF 脚本标记与客户端解析键拼写不符，且没有定位到合法装载源对象的路径或自然触发的成对抓包。四个既有 CMD 回执均已登记于主线编码路径，本轮补齐目录索引。跨频道候补名单、申请审批和迁移继续各按其原生入口取证。[既有回执和团本目录](../../../protocol/catalog.md#2026-11-19-安图恩攻坚a21-招募主流程已实测)
+**裁定为现行内容未启用，仅保留探索记录**。四个既有 CMD 回执均已登记于主线编码路径，本轮补齐目录索引。[记录 #485](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/485) · [既有回执和团本目录](../../../protocol/catalog.md#2026-11-19-安图恩攻坚a21-招募主流程已实测)
 
 ## 资源与现行入口
 
@@ -29,6 +29,8 @@
 
 `etc/raid/anton.etc.symbol` 三份均无符号 `30`。在 `passiveobject/`、`monster/`、`map/`、`dungeon/`、`etc/raid/` 的 token 脚本及档案 UTF-16 文本中，对 `raid_1.obj` 字面引用的检索没有命中。上述 token 脚本中与 `30` 相邻的 `[RAID SET SYMBOL]`／`[CHECK RAID SYMBOL]` 只出现在该四份脚本。此范围覆盖直接声明，运行时拼接路径或临时生成仍需另证。现有火山屏障记录对应符号 `110`，见[火山屏障回验边界](../anton-raid/delivery/acceptance.md#两份参照实现复核)。
 
+**用途判断 / High**。源对象复用天空之城的 `Map/BreakableObject/SkyCastle/Spiner.img`，并声明召唤怪物 `[INDEX] 1`、`[LEVEL] 1`，其中 `monster/monster.lst` 的 `1` 是 `Goblin/Goblin.mob`。加上源对象缺少模板登记、脚本键错拼及 Raid 符号缺席，符合留存的对象同步测试脚本。错拼的原始意图未知。正常攻击有各自的生成路径，例如 `monster/newmonsters/anton/phase2/blackvolcano/five/action/attack_5.act` 用 `[CREATE PASSIVEOBJECT] [INDEX] 15400` 直接创建目标模板。该 `.mob` 的 PVF 名称为「魔刹石伊弗」。
+
 复核时可先用 `Tool/PvfProbe` 的 `files '/strongleg/raid_1'`、`dump` 和 `lst passiveobject/passiveobject.lst 15400` 检查单点，再用 `Dfo.Pvf.PvfArchive.OpenScript` 对 `.act` 的 Identifier token 按 `[raid do ` 前缀做大小写无关匹配，以 `passiveobject.lst` 的全部行反查源路径。地图扫描从 `anton.etc` 的 `[DUNGEON INFO]` 取编号，从 `dungeon.lst` 取 DGN，解析每段 `map`／`boss` 后跳过两个坐标，再经 `map.lst` 取地图脚本。
 
 ## 证据边界
@@ -38,11 +40,9 @@
 - **WireCaptured / Unknown**。现有 `ClientEvidence/traces`、协议样本目录及 #386 招募、交付留存日志未找到可以归属于现行资源自然触发的帧对。#386 的实际验收场景也没有覆盖这个动作。[集中验收记录](../anton-raid/delivery/acceptance.md#合并验收边界)
 - **UpstreamReference / Hypothesis**。本地 ServerS4A21 `5ea893b60` 的 `RaidHandler.HandleRaidDoBehavior` 要求 8 字节，校验在团且攻坚中，发送 CMD ACK 后按全团转发。它没有提供 A21 六字节体、合法源对象和运行实例对照。台服 70 期资料 `Script.20130704.pvf`（`7D136C6A…`）没有 `etc/raid/` 路径，该历史档案无对应入口可供对照。普通与觉醒安徒恩由 #78 跟踪，旧双人 Raid 和 CHN 活动资源按其各自玩法边界保留。[参照流程](../anton-raid/research/02-upstream-progression.md) · [A21 资源边界](../anton-raid/research/04-jp86-protocol-client-pvf.md)
 
-## 待实机顺序
+## 验收边界
 
-1. 使用同一份现行 PVF，由两组经 CH200 的正常路线开团。先覆盖阻截的擎天之柱与灭杀的黑色火山。记录各客户端的团、Run、房间及对象模板和控制者。观察是否实际装载 `raid_1.obj`、解析 Raid 动作或出现符号 `30`。自然入口未出现时记录地图与条件，继续原有攻坚回验。
-2. 有自然触发样本时，记录发起控制者的 `CMD 0x0296`、原始六字节体、同房队员的 `NOTI 0x0247` 或其他动作同步和各窗口效果。对照发送者、同团不同 Run、另团和离场后会话，确认原生受众。先确定源对象与目标模板的关系，再验证换房、重入或控制权移交后旧场景的请求是否仍有效。
-3. 同次开团继续完成 #386 已排定的复活黑雾、孵化及火山屏障、重入表现和两阶段翻牌。跨频道等待增量 `0x02EA`、申请审批和迁移失败 `0x02F6` 需要各自的双频道自然样本。[集中验收步骤](../anton-raid/delivery/acceptance.md)
+本对协议无需专项实机。将来若取得合法装载与自然触发的原生样本，可从源对象控制权、当前 Run、房间及收件范围重新判断。#386 的复活黑雾、孵化及火山屏障、重入表现和两阶段翻牌仍以既有集中验收记录为准。跨频道等待增量 `0x02EA`、申请审批和迁移失败 `0x02F6` 属独立范围。[集中验收记录](../anton-raid/delivery/acceptance.md)
 
 ## 自动验证
 

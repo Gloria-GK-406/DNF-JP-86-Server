@@ -366,7 +366,7 @@ A21 实机完成了进频道、建团、申请、批准和编入第 6 队，其�
 
 [活动列表 `0x006C`](game/server-to-client/NOTI-0x006C.md) 的无详情身份 `181` 启用 A21 的团队频道入口。
 
-[攻坚对象动作](../Document/tasks/a21-raid-behavior-79/README.md)已核对 A21 六字节请求及场景内接收。现行资源的脚本键与原生注册键拼写不同，合法源对象装载和受众仍待取证，`0x0296`／`0x0247` 暂未接入。
+[攻坚对象动作](../Document/tasks/a21-raid-behavior-79/README.md)已核对 A21 六字节请求及场景内接收。现行 PVF 留有未启用的测试脚本，`0x0296`／`0x0247` 仅作协议记录。[记录 #485](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/485)
 
 | 范围 | CMD 交换页 | NOTI |
 | --- | --- | --- |
