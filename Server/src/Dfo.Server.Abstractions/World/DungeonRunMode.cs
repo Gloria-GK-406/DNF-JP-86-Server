@@ -167,4 +167,6 @@ public abstract record DungeonRunModeState
 
     /// <summary>The fever gauge, and the exploration limit once every participant has loaded.</summary>
     public sealed record LostLand(LostLandFeverState Fever, LostLandExplorationState? Exploration = null) : DungeonRunModeState;
+
+    public sealed record GiantDragon(int ClearCardId) : DungeonRunModeState;
 }

@@ -160,10 +160,6 @@ public sealed record DungeonLayout(
     public DungeonRunMode Mode { get; init; } = DungeonRunMode.Ordinary;
     public ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, int> GiantDragonCardsAtEntry { get; init; } =
         ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, int>.Empty;
-    public int GiantDragonDropBonus => Mode is DungeonRunMode.GiantDragon
-        ? GiantDragonCardsAtEntry.Values.Where(id => GiantDragonCard.TargetOf(id) == DungeonId)
-            .Select(GiantDragonCard.BonusPercent).DefaultIfEmpty().Max()
-        : 0;
     public bool IsPractice { get; init; }
     public ushort? EntryOnlyFatigue { get; init; }
     // 70 CParty::giveup_game exempts every nonzero blood-dungeon type from stamina penalties.

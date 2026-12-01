@@ -124,7 +124,7 @@ namespace Dfo.Server.Testing
             IGiantDragonRuleService giantDragons, IDungeonSecretShopContentSource? secretShops)
         {
             var store = new DungeonRunStore(parties, deadlines, participation, weakness, creatures,
-                new DungeonSecretShopRuleService(secretShops ?? TestRequired.NoSecretShops));
+                new DungeonSecretShopRuleService(secretShops ?? TestRequired.NoSecretShops), giantDragons);
             var services = new Dictionary<Type, object>
             {
                 [typeof(IDungeonRunQueryDomainService)] = store,

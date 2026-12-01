@@ -41,8 +41,8 @@ public sealed partial class GiantDragonDungeonTests
             Assert.NotNull(runs.CommitActorDeathChange(runs.TryClaimActorDeath(new(1), 1)!));
             Assert.NotNull(runs.TryOpenClear(new(1), first.RunId, first.RoomVersion));
             Assert.Null(runs.TryOpenClear(new(2), first.RunId, first.RoomVersion));
-            Assert.Equal(card, runs.Find(new CharacterId(1))!.GiantDragonClearCardId);
-            Assert.Equal(card, runs.Find(new CharacterId(2))!.GiantDragonClearCardId);
+            Assert.Equal(card, Assert.IsType<DungeonRunModeState.GiantDragon>(runs.Find(new CharacterId(1))!.ModeState).ClearCardId);
+            Assert.Equal(card, Assert.IsType<DungeonRunModeState.GiantDragon>(runs.Find(new CharacterId(2))!.ModeState).ClearCardId);
 
             var nextLayout = layout with { DungeonId = target };
             var preview = runs.WithGiantDragonCards(members, nextLayout);

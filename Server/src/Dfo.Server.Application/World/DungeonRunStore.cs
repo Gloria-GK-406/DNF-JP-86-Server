@@ -19,7 +19,7 @@ namespace Dfo.Server.Application.World;
 /// </remarks>
 internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDeadlineWake deadlines,
     IDungeonParticipationDomainService participation, IWeaknessDomainService weakness, ICreatureRuntimeDomainService creatures,
-    DungeonSecretShopRuleService secretShopRules)
+    DungeonSecretShopRuleService secretShopRules, IGiantDragonRuleService giantDragons)
     : IDungeonRunQueryDomainService
 {
     private readonly object gate = new();
@@ -151,19 +151,12 @@ internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDea
             cell.ClearOpen = true;
             aggregate.ClearedAt = at;
             if (aggregate.Layout.Mode is DungeonRunMode.GiantDragon { ClearCards.Count: > 0 } dragon
-                && aggregate.Layout.DungeonId is >= 3200 and <= 3202
-                && aggregate.GiantDragonClearCardId is null && !aggregate.Layout.IsPractice)
+                && aggregate.ModeState is null && !aggregate.Layout.IsPractice
+                && giantDragons.DrawClearCard(aggregate.Layout.DungeonId, dragon.ClearCards, Random.Shared.Next) is { } card)
             {
-                int roll = Random.Shared.Next(dragon.ClearCards.Sum(card => card.Weight));
-                foreach (var card in dragon.ClearCards)
-                {
-                    roll -= card.Weight;
-                    if (roll >= 0) continue;
-                    aggregate.GiantDragonClearCardId = card.Id;
-                    foreach (var member in members)
-                        pendingGiantDragonCards[member.CharacterId] = card.Id;
-                    break;
-                }
+                aggregate.ModeState = new DungeonRunModeState.GiantDragon(card);
+                foreach (var member in members)
+                    pendingGiantDragonCards[member.CharacterId] = card;
             }
             aggregate.ClearParticipants = [.. members.Select(member =>
                 new DungeonClearParticipant(member.AccountId, member.CharacterId,

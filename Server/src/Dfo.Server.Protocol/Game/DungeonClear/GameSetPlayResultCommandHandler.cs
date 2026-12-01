@@ -267,7 +267,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                 frames.Add(new SaoClearRewardNotification(checked((ushort)paidFlipCost), members));
             }
 
-            if (run.GiantDragonClearCardId is { } dragonCard)
+            if (run.ModeState is DungeonRunModeState.GiantDragon { ClearCardId: var dragonCard })
                 frames.AddRange(CharacterBuffs.DungeonBuffProjection.GiantDragonClear(run, session.CharacterId, dragonCard));
 
             if (paid.Despair is { } tower)

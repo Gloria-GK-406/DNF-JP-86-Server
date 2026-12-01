@@ -41,7 +41,6 @@ public sealed record DungeonRunState(
     DungeonCellState? CurrentCellState = null)
 {
     public DateTimeOffset? ClearedAt { get; init; }
-    public int? GiantDragonClearCardId { get; init; }
     public DungeonSecretShopOffer? SecretShop { get; init; }
     public ImmutableArray<DungeonClearParticipant> ClearParticipants { get; init; } = [];
     public ImmutableHashSet<MazeCell> ClearedCells { get; init; } = [];

@@ -112,19 +112,8 @@ internal sealed partial class DungeonRunStore
                     && !cell.HasLivingBossExcept(claim.Actor.Sequence))
                 {
                     var elapsed = (claim.OccurredAt ?? this.clock.GetUtcNow()) - aggregate.StartedAt;
-                    resolvedLoot = this.giantDragons
-                        .ResolveTimeReward(timeReward, elapsed, killedActor.PendingLoot);
-                    if (aggregate.Layout.DungeonId == 3200 && aggregate.Layout.GiantDragonDropBonus is > 0 and var crystalBonus)
-                    {
-                        var crystal = timeReward.Material;
-                        var count = resolvedLoot.Where(drop => drop.ItemId == crystal.ItemId
-                            && drop.OwnerCharacterId is null && drop.Delivery == RolledDropDelivery.Ground).Sum(drop => drop.Count);
-                        resolvedLoot = [.. resolvedLoot, .. Enumerable.Repeat(crystal, count * crystalBonus / 100)];
-                    }
-                    if (aggregate.Layout.DungeonId == 3201 && aggregate.Layout.GiantDragonDropBonus is > 0 and var breathBonus)
-                        resolvedLoot = resolvedLoot.Select(drop => drop.ItemId == 3326 && drop.OwnerCharacterId is null
-                            && drop.Delivery == RolledDropDelivery.Ground
-                                ? drop with { Count = checked(drop.Count * (100 + breathBonus) / 100) } : drop).ToArray();
+                    resolvedLoot = this.giantDragons.ResolveBossReward(timeReward, aggregate.Layout.DungeonId,
+                        aggregate.Layout.GiantDragonCardsAtEntry.Values, elapsed, killedActor.PendingLoot);
                     this.logger.LogInformation("Giant dragon time reward run={RunId} dungeon={DungeonId} actor={Actor} elapsedMs={ElapsedMs} item={ItemId} sharedCount={Count}",
                         aggregate.RunId, aggregate.Layout.DungeonId, claim.Actor.Sequence, elapsed.TotalMilliseconds,
                         timeReward.Material.ItemId, resolvedLoot.Where(x => x.ItemId == timeReward.Material.ItemId

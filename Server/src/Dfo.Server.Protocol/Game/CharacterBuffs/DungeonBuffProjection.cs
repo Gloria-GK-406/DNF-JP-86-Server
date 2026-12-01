@@ -23,7 +23,8 @@ internal static class DungeonBuffProjection
         if (ActiveGiantDragonCard(run, session.CharacterId) is { } card)
         {
             List<IGameServerMessage> frames = [new CharacterBuffRemoved(card)];
-            if (run.GiantDragonClearCardId == card) frames.Add(new CharacterBuffAdded(card, State1: 0));
+            if (run.ModeState is DungeonRunModeState.GiantDragon drawn && drawn.ClearCardId == card)
+                frames.Add(new CharacterBuffAdded(card, State1: 0));
             return outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), token);
         }
         return ValueTask.CompletedTask;
