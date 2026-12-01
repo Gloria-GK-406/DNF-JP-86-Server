@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
@@ -22,7 +23,7 @@ public sealed class TownPresenceNotificationTests
 {
     internal static StreetAssaultTownFlags NoStreetAssaultFlags() => new(new ConfigurationBuilder().Build(),
         TestRequired.Absent<ITownAreaDomainService>(), TestRequired.Absent<ISelectedSessionDomainService>(),
-        TestRequired.Absent<ISelectedCharacterCurrentViewDomainService>(), TestRequired.Absent<IGameCommandOutbox>());
+        TestRequired.Absent<ISelectedCharacterCurrentViewDomainService>(), TestRequired.Absent<ICommandProjections>());
 
     [Fact]
     public void Newcomer_receives_existing_identity_visibility_position_then_full_roster()

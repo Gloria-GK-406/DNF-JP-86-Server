@@ -1,5 +1,9 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using Dfo.Server.Abstractions.OnlineUsers;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Data.Game;
+using Dfo.Server.Data.World;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
@@ -16,6 +20,81 @@ namespace Dfo.Server.Networking.Tests.Integration;
 [Collection(CharacterizationCollection.Name)]
 public sealed class PartyEstablishmentWireTests
 {
+    [PvfFact]
+    public async Task Street_flag_continues_to_the_next_observer_when_one_roster_read_fails()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var reads = new ObserverViewReads();
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?>
+            {
+                ["StreetAssault:InvitationProbeEnabled"] = "true",
+                ["StreetAssault:BattleProbeEnabled"] = "true",
+                ["StreetAssault:TownFlagProbeEnabled"] = "true",
+                ["StreetAssault:TownObserverHealthProbeEnabled"] = "true",
+            },
+            Decorate = services => services.Decorate<ISelectedCharacterCurrentViewDomainService>(
+                (_, inner) => new FailFirstObserverView(inner, reads)),
+        }, ct);
+        var (a, b) = await TwoPlayersInTownAsync(server, ct);
+        using var first = a;
+        using var second = b;
+        using var c = await server.EnterWorldAsync("street-failed-watch", "streetfailedwatch", "StreetFail", ct);
+        using var d = await server.EnterWorldAsync("street-next-watch", "streetnextwatch", "StreetNext", ct);
+        await c.MoveToSharedAreaAsync(ct);
+        await d.MoveToSharedAreaAsync(ct);
+        await FenceAllAsync(ct, a, b, c, d);
+        await a.SendAsync(0x000A, [.. U16(b.WireUserId), 4, 0, 0, 0, 0], ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        await b.SendAsync(0x000B, [.. U16(a.WireUserId), 4, 1, 0, 0, 0], ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        var earlier = Math.Min(c.WireUserId, d.WireUserId);
+        var later = Math.Max(c.WireUserId, d.WireUserId);
+        reads.Arm(earlier, later);
+        await a.SendAsync(0x0091, [], ct);
+        await b.SendAsync(0x0091, [], ct);
+
+        var cFlag = await c.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        var dFlag = await d.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        Assert.Equal<byte>(cFlag.Body, dFlag.Body);
+        // The second observer is composed immediately. The first only succeeds on the next refresh.
+        Assert.Equal<ushort>([earlier, later], reads.Sessions.Take(2));
+        await FenceAllAsync(ct, c, d);
+        Assert.Single(c.Frames, f => f.Is(0, 0x0086));
+        Assert.Single(d.Frames, f => f.Is(0, 0x0086));
+    }
+
+    private sealed class ObserverViewReads
+    {
+        private ushort[]? observers;
+        private int failed;
+        public ConcurrentQueue<ushort> Sessions { get; } = new();
+
+        public void Arm(ushort first, ushort second) => Volatile.Write(ref observers, [first, second]);
+
+        public void Record(ushort userId)
+        {
+            if (Volatile.Read(ref observers) is not { } ids || !ids.Contains(userId)) return;
+            Sessions.Enqueue(userId);
+            if (userId == ids[0] && Interlocked.Exchange(ref failed, 1) == 0)
+                throw new InvalidOperationException("Injected failure loading the first spectator's roster.");
+        }
+    }
+
+    private sealed class FailFirstObserverView(ISelectedCharacterCurrentViewDomainService inner, ObserverViewReads reads)
+        : ISelectedCharacterCurrentViewDomainService
+    {
+        public ValueTask<SelectCharacterResult?> TryLoadAsync(SelectedSessionIdentity session, CancellationToken ct)
+        {
+            reads.Record(session.WireUserId);
+            return inner.TryLoadAsync(session, ct);
+        }
+    }
+
     [PvfFact]
     public async Task Street_town_observer_sees_fighters_and_the_latest_valid_health()
     {

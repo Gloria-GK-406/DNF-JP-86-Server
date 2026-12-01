@@ -1,5 +1,6 @@
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
+using Dfo.Server.Application.Notifications;
 using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,8 @@ internal static class StreetAssaultBattleRegistration
         services.AddScoped<StreetAssaultBattleProjection>();
         services.AddSingleton<StreetAssaultResultNotices>();
         services.AddSingleton<StreetAssaultTownFlags>();
+        services.AddNotificationHandler<StreetAssaultFlagChanged, StreetAssaultFlagChangedHandler>();
+        services.AddNotificationHandler<StreetAssaultObserverHealthChanged, StreetAssaultObserverHealthChangedHandler>();
         services.AddGameNotiMessageEncoder<StreetAssaultOpened, StreetAssaultOpenedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultLoaded, StreetAssaultLoadedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultStarted, StreetAssaultStartedEncoder>();

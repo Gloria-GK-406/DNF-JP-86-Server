@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Sessions;
@@ -8,8 +8,6 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
-using Dfo.Server.Protocol.Game.DungeonSelection;
-using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Microsoft.Extensions.Configuration;
 
@@ -64,9 +62,8 @@ internal sealed class StreetAssaultTownHealthEncoder : GameNotiMessageEncoder<St
 
 // This is client delivery state on the gameplay executor. It never grants town or battle membership.
 internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITownAreaDomainService towns,
-    ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService views, IGameCommandOutbox outbox)
+    ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService views, ICommandProjections projections)
 {
-    private const byte FightingUserState = 5;
     private const int FlagSideDistance = 130;
     private const int FlagSideDepth = 10;
     private readonly bool enabled = bool.TryParse(configuration["StreetAssault:TownFlagProbeEnabled"], out var value) && value;
@@ -96,15 +93,9 @@ internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITown
     {
         if (!active.Remove(battleId, out var flag)) return;
         var remove = new StreetAssaultTownFlag(battleId, null, []);
-        foreach (var observer in Observers(flag.Battle))
-        {
-            if (!flag.HasObserved(observer)) continue;
-            var roster = flag.Fighters.Length == 0 ? null : await ReadRosterAsync(observer, ct).ConfigureAwait(false);
-            IGameServerMessage[] messages = roster is null ? [remove] :
-                [new UserStateNotification([.. flag.Fighters.Select(fighter => fighter.Session.WireUserId)],
-                    TownReturnProjection.StandingInTown), roster, remove];
-            await StreetAssaultWire.SendAsync(sessions, outbox, observer.Session, ct, messages).ConfigureAwait(false);
-        }
+        var observers = Observers(flag.Battle).Where(flag.HasObserved).ToArray();
+        if (observers.Length > 0)
+            _ = await ProjectFlagAsync(flag, remove, observers, ct).ConfigureAwait(false);
     }
 
     internal async ValueTask<bool> ReportHealthAsync(uint battleId, SelectedSessionIdentity sender, byte percent,
@@ -115,8 +106,10 @@ internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITown
             || owner.Percent == percent) return false;
 
         owner.Percent = percent;
-        foreach (var observer in Observers(flag.Battle).Where(flag.HasObserved))
-            await StreetAssaultWire.SendAsync(sessions, outbox, observer.Session, ct, owner.Health).ConfigureAwait(false);
+        var audience = Observers(flag.Battle).Where(flag.HasObserved).Select(observer => observer.Session).ToArray();
+        if (audience.Length > 0)
+            _ = await projections.ProjectAsync(new NotificationAudience.TheseSessions(audience),
+                new StreetAssaultObserverHealthChanged(owner.Health), ct).ConfigureAwait(false);
         return true;
     }
 
@@ -151,42 +144,24 @@ internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITown
         foreach (var session in flag.Visits.Keys.Where(session => !present.Contains(session)).ToArray())
             flag.Visits.Remove(session);
 
-        foreach (var observer in observers)
-        {
-            if (flag.HasObserved(observer)) continue;
-            var messages = await BuildNewObserverFramesAsync(flag, observer, ct).ConfigureAwait(false);
-            if (messages.Length == 0) continue;
-            await StreetAssaultWire.SendAsync(sessions, outbox, observer.Session, ct, messages).ConfigureAwait(false);
+        var newcomers = observers.Where(observer => !flag.HasObserved(observer)).ToArray();
+        if (newcomers.Length == 0) return;
+        var delivery = await ProjectFlagAsync(flag, flag.Create, newcomers, ct).ConfigureAwait(false);
+        var accepted = delivery.Attempts.Where(attempt => attempt.RegistrationAccepted)
+            .Select(attempt => attempt.CharacterId).ToHashSet();
+        foreach (var observer in newcomers.Where(observer => accepted.Contains(observer.CharacterId)))
             flag.Visits[observer.Session] = observer.VisitId;
-        }
     }
 
-    private async ValueTask<IGameServerMessage[]> BuildNewObserverFramesAsync(Flag flag, TownAreaMember observer,
-        CancellationToken ct)
+    private ValueTask<NotificationDelivery> ProjectFlagAsync(Flag flag, StreetAssaultTownFlag message,
+        IReadOnlyList<TownAreaMember> observers, CancellationToken ct)
     {
-        if (flag.Fighters.Length == 0) return [flag.Create];
-        if (await ReadRosterAsync(observer, ct).ConfigureAwait(false) is not { } roster) return [];
-
-        var frames = new List<IGameServerMessage>();
-        foreach (var fighter in flag.Fighters)
-            TownPresenceMessages.AddCharacter(frames, fighter.Participant);
-        frames.Add(WithFighters(roster, flag.Fighters));
-        frames.Add(new UserStateNotification([.. flag.Fighters.Select(fighter => fighter.Session.WireUserId)], FightingUserState));
-        frames.AddRange(flag.Fighters.Select(fighter => fighter.Health));
-        frames.Add(flag.Create);
-        return [.. frames];
-    }
-
-    private async ValueTask<AreaUsersNotification?> ReadRosterAsync(TownAreaMember observer, CancellationToken ct)
-    {
-        if (towns.Find(observer.Area) is not { } area
-            || await views.TryLoadAsync(observer.Session, ct).ConfigureAwait(false) is not { } own) return null;
-        var peers = await TownArrivalProjection.TownVisibleParticipantsAsync(sessions, views, area, observer.Session, ct)
-            .ConfigureAwait(false);
-        return new AreaUsersNotification(area.Key.TownId, area.Key.AreaId,
-            [TownPresenceMessages.Presence(TownReturnProjection.Participant(own, observer.Position)),
-                .. peers.Select(peer => TownPresenceMessages.Presence(peer.Participant)),
-                .. ObservedFighters(observer).Select(fighter => fighter.Presence)]);
+        var scenes = observers.ToDictionary(observer => observer.Session, observer =>
+            new StreetAssaultObserverScene(observer.VisitId,
+                flag.Fighters.Length == 0 ? [] : [.. ObservedFighters(observer).Select(fighter => fighter.Presence)]));
+        return projections.ProjectAsync(new NotificationAudience.TheseSessions([.. observers.Select(observer => observer.Session)]),
+            new StreetAssaultFlagChanged(flag.Battle.Area, message, scenes,
+                [.. flag.Fighters.Select(fighter => new StreetAssaultObserverFighter(fighter.Participant, fighter.Health))]), ct);
     }
 
     private async ValueTask<Fighter[]> LoadFightersAsync(StreetAssaultBattle battle, (ushort X, ushort Y) center,
