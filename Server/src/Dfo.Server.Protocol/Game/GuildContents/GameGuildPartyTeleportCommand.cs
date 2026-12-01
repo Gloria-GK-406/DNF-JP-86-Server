@@ -13,6 +13,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.GuildInfo;
 using Dfo.Server.Protocol.Game.Party;
@@ -116,7 +117,7 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
 
         if (isAura)
         {
-            if (await aura.OpenAsync(actor, target, plan, ct).ConfigureAwait(false) is not { } invite)
+            if (await aura.OpenAsync(PartyCharacterOf(actor), target, plan, ct).ConfigureAwait(false) is not { } invite)
                 return await RefuseAsync("请确认已穿戴可组队传送的光环，且当前没有冷却或待确认请求。").ConfigureAwait(false);
             await outbox.RegisterCmdAsync(connection.ConnectionId, new GuildPartyTeleportReply(true, target.TownId), ct)
                 .ConfigureAwait(false);
@@ -145,7 +146,7 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
             return false;
         var connection = command.Dispatch.Connection;
         if (request.Accepted is not { } accepted || !sessions.TryGetInWorld(connection.ConnectionId, out var actor)
-            || aura.Respond(actor, accepted) is not { } decision)
+            || aura.Respond(PartyCharacterOf(actor), accepted) is not { } decision)
             return false;
 
         var invite = decision.Invitation;
@@ -162,9 +163,11 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
                 return false;
         }
 
-        var prepared = await planner.PrepareAsync(invite.Leader, invite.Target, ct).ConfigureAwait(false);
-        if (prepared.Plan is { } plan
-            && await TravelAsync(context, plan, invite.Leader, actor, connection, request.Metadata, invite, ct)
+        // A ready invitation was just validated against each member's town visit, so the leader's
+        // current session is the very one that opened it.
+        if (sessions.TryGetInWorld(invite.Leader.CharacterId, out var leader)
+            && (await planner.PrepareAsync(leader, invite.Target, ct).ConfigureAwait(false)).Plan is { } plan
+            && await TravelAsync(context, plan, leader, actor, connection, request.Metadata, invite, ct)
                 .ConfigureAwait(false) is null)
             return true;
 
@@ -244,6 +247,9 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
                 settlement.Panel.Members.Select(member => member.Character).ToArray()), settlement.Panel, ct).ConfigureAwait(false);
         return null;
     }
+
+    private static PartyCharacterSnapshot PartyCharacterOf(SelectedSessionIdentity session) =>
+        new(session.AccountId, session.CharacterId, session.WireUserId, null);
 
     private sealed record Settlement(GuildMutationStatus Status, GuildInfoPanel Panel);
 }

@@ -101,7 +101,7 @@ public sealed class EquipmentLockFlowTests
         fixture.Clock.Advance(TimeSpan.FromDays(3));
         var captured = Assert.Single(await FindDue(fixture));
         await fixture.SeedCore(9, StackableItemCore.Create(1, 3000, 1235));
-        Assert.NotEqual(captured.Item.Value, ReadUid(fixture, 9));
+        Assert.NotEqual(captured.Item?.Value, ReadUid(fixture, 9));
         Assert.False(await Complete(fixture, captured));
         Assert.Empty(await FindDue(fixture));
         Assert.Empty(await Snapshot(fixture));
