@@ -268,6 +268,6 @@ public sealed class EquipmentForgingDomainTests
 
     private sealed class Roll(int value) : IEquipmentForgingRollSource
     {
-        public int Next() => value;
+        public int Next(int exclusiveUpperBound) => value;
     }
 }

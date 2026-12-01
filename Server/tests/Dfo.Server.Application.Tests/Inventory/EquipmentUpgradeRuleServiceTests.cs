@@ -83,7 +83,7 @@ public sealed class EquipmentUpgradeRuleServiceTests
         Assert.Equal(EquipmentAmplificationRejection.None,
             (await rules.CheckAmplificationAsync(core with { AmplifyType = 3 }, default)).Rejection);
         Assert.Equal(EquipmentForgingRejection.NotWeapon,
-            (await rules.DecideForgingAsync(3000, 123, 0, 3326, 0, default)).Rejection);
+            (await rules.DecideForgingAsync(3000, 123, 0, 3326, _ => 0, default)).Rejection);
     }
 
     [Theory]
@@ -98,7 +98,7 @@ public sealed class EquipmentUpgradeRuleServiceTests
         Assert.Equal(allowed ? EquipmentReinforcementRejection.None : EquipmentReinforcementRejection.Durability,
             (await rules.QuoteReinforcementAsync(core, default)).Rejection);
         Assert.Equal(allowed ? EquipmentForgingRejection.None : EquipmentForgingRejection.Durability,
-            (await rules.DecideForgingAsync(3000, current, 0, 3326, 0, default)).Rejection);
+            (await rules.DecideForgingAsync(3000, current, 0, 3326, _ => 0, default)).Rejection);
         Assert.Equal(allowed ? EquipmentAmplificationRejection.None : EquipmentAmplificationRejection.Durability,
             (await rules.CheckAmplificationAsync(core with { AmplifyType = 3 }, default)).Rejection);
     }

@@ -16,7 +16,7 @@ public interface IEquipmentEffectPlanRuleService
     ValueTask<EquipmentEffectPlan<EquipmentMagicSealRuleDecision>> MagicSealAsync(ItemReference target,
         byte? changedIndex, int seed, CancellationToken ct);
     ValueTask<EquipmentEffectPlan<EquipmentForgingDecision>> ForgingAsync(ItemReference target,
-        BusinessSlot source, int materialId, int draw, CancellationToken ct);
+        BusinessSlot source, int materialId, Func<int, int> draw, CancellationToken ct, bool randomTicket);
     ValueTask<EquipmentEffectPlan<EquipmentDisjointRuleResult>> DisjointAsync(ItemReference target,
         MaterialCost? machine, int seed, CancellationToken ct);
 }

@@ -18,6 +18,13 @@ public enum EquipmentForgingRejection
     UnsupportedContent,
 }
 
+public enum EquipmentForgingCostKind
+{
+    Material,
+    Ticket,
+    PortableFurnace,
+}
+
 public sealed record EquipmentForgingDecision(
     EquipmentForgingRejection Rejection,
     int MaterialItemId = 0,
@@ -25,7 +32,8 @@ public sealed record EquipmentForgingDecision(
     bool Succeeded = false,
     byte NewLevel = 0,
     int SuccessWeight = 0,
-    int Roll = 0);
+    int Roll = 0,
+    EquipmentForgingCostKind CostKind = EquipmentForgingCostKind.Material);
 
 public sealed record EquipmentForgingReceipt(
     SelectedSessionIdentity Session,

@@ -41,13 +41,6 @@ internal sealed class PvfEquipmentReinforcementDefinitionSource(PvfArchiveProvid
         internal static readonly PvfField<bool> CloseTableField = PvfField.Marker("[/table]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> DisjointField = PvfField.Int32List("[disjoint]", optional: true);
         internal static readonly PvfField<bool> CloseDisjointField = PvfField.Marker("[/disjoint]", optional: true);
-        internal static readonly PvfField<bool> RandomTicket = PvfField.Marker("[enchant random]", optional: true);
-        internal static readonly PvfField<bool> CloseRandomTicket = PvfField.Marker("[/enchant random]", optional: true);
-        internal static readonly PvfField<IReadOnlyList<int>> RandomRarities = PvfField.Int32List("[er_grade]");
-        internal static readonly PvfField<int> RandomSlot = PvfField.Int32("[er_slot]", minimum: 0, maximum: 3);
-        internal static readonly PvfField<int> RandomSeal = PvfField.Int32("[er_seal]", minimum: 0, maximum: 2);
-        internal static readonly PvfField<IReadOnlyList<int>> RandomLevels = PvfField.Int32List("[er_enchant]");
-        internal static readonly PvfField<bool> CloseRandomLevels = PvfField.Marker("[/er_enchant]");
     }
 
     private static readonly IReadOnlyDictionary<string, int> Rarities = new Dictionary<string, int>(
@@ -114,40 +107,15 @@ internal sealed class PvfEquipmentReinforcementDefinitionSource(PvfArchiveProvid
     private static EquipmentUpgradeTicketDefinition? ReadRandomTicket(PvfArchive archive, string path)
     {
         var sections = (PvfDocument.TryOpen(archive, path, PvfPreamble.Ignore)?.Sections ?? []);
-        var open = sections.Select((section, index) => (section, index))
-            .Where(value => value.section.Name == Fields.RandomTicket.Name).ToArray();
-        if (open.Length == 0) return null;
+        if (!sections.Any(section => section.Name == "[enchant random]")) return null;
         // Forging and lucky tickets also use [enchant random], but have their own action and target rules.
         if (sections.Any(section => section.Name is "[action type]" or "[reinforcement usable item list]"))
             return new(EquipmentUpgradeKind.Reinforcement, 0, 100, "unsupported", -1);
-        InvalidDataException Invalid() => new($"PVF '{path}': malformed [enchant random] restrictions or weighted levels.");
-        var close = sections.Select((section, index) => (section, index))
-            .Where(value => value.section.Name == Fields.CloseRandomTicket.Name).ToArray();
-        if (open.Length != 1 || close.Length != 1 || close[0].index <= open[0].index
-            || open[0].section.Values.Count != 0 || close[0].section.Values.Count != 0) throw Invalid();
-        var children = sections.Skip(open[0].index + 1).Take(close[0].index - open[0].index - 1).ToArray();
-        var rarities = IntList(PvfSections.Single(children, Fields.RandomRarities, PvfRepeats.AsUndeclared, "equipment reinforcement"), 1, true);
-        var slot = OneInt(archive, children, Fields.RandomSlot);
-        var seal = OneInt(archive, children, Fields.RandomSeal);
-        var levels = IntList(PvfSections.Single(children, Fields.RandomLevels, PvfRepeats.AsUndeclared, "equipment reinforcement"), 3, true);
-        var levelIndex = Array.FindIndex(children, value => value.Name == Fields.RandomLevels.Name);
-        var levelEndIndex = Array.FindIndex(children, value => value.Name == Fields.CloseRandomLevels.Name);
-        if (rarities is null || rarities.Any(value => value > 6) || rarities.Distinct().Count() != rarities.Length
-            || slot is null || seal is null || levels is null || levels[0] is < 1 or > 32
-            || levels.Length != 1 + levels[0] * 2 || levelEndIndex != levelIndex + 1
-            || PvfSections.Single(children, Fields.CloseRandomLevels, PvfRepeats.AsUndeclared, "equipment reinforcement") is not { Values.Count: 0 }) throw Invalid();
-        var rows = new List<EquipmentUpgradeTicketLevel>();
-        for (var at = 1; at < levels.Length; at += 2)
-        {
-            if (levels[at] > 31) throw Invalid();
-            rows.Add(new((byte)levels[at], levels[at + 1]));
-        }
-        if (rows.Select(value => value.Level).Distinct().Count() != rows.Count
-            || rows.Sum(value => (long)value.Weight) is <= 0 or > int.MaxValue) throw Invalid();
+        var weighted = PvfWeightedEquipmentUpgrade.Read(archive, sections, path)!;
         return new(EquipmentUpgradeKind.Reinforcement, 0, 100, "random", -1)
         {
-            RandomLevels = rows.ToArray(), AllowedRarities = rarities,
-            SlotRestriction = slot.Value, SealRestriction = seal.Value,
+            RandomLevels = weighted.Levels, AllowedRarities = weighted.Rarities,
+            SlotRestriction = weighted.SlotRestriction, SealRestriction = weighted.SealRestriction,
         };
     }
 

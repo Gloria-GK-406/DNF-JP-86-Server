@@ -65,10 +65,10 @@ internal sealed class EquipmentEffectPlanRuleService(IEquipmentReinforcementFail
     }
 
     public async ValueTask<EquipmentEffectPlan<EquipmentForgingDecision>> ForgingAsync(ItemReference target,
-        BusinessSlot source, int materialId, int draw, CancellationToken ct)
+        BusinessSlot source, int materialId, Func<int, int> draw, CancellationToken ct, bool randomTicket)
     {
         var decision = await upgrades.DecideForgingAsync(target.Snapshot.ItemId, target.Snapshot.Durability,
-            target.Snapshot.GenuineUpgrade, materialId, draw, ct).ConfigureAwait(false);
+            target.Snapshot.GenuineUpgrade, materialId, draw, ct, randomTicket, target.Snapshot.SealFlag).ConfigureAwait(false);
         if (decision.Rejection != EquipmentForgingRejection.None) return new(decision, []);
         var effects = new List<DomainEffect> { new ConsumeFromContainerEffect(source, materialId, decision.MaterialCount) };
         if (decision.Succeeded) effects.Add(new SetEquipmentForgingEffect(Target(target), decision.NewLevel));

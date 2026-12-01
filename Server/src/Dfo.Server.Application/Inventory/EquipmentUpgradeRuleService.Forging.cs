@@ -7,8 +7,8 @@ namespace Dfo.Server.Application.Inventory;
 internal sealed partial class EquipmentUpgradeRuleService
 {
     public async ValueTask<EquipmentForgingDecision> DecideForgingAsync(int equipmentItemId,
-        ushort durability, byte oldLevel, int materialItemId, int roll,
-        CancellationToken ct)
+        ushort durability, byte oldLevel, int materialItemId, Func<int, int> draw,
+        CancellationToken ct, bool randomTicket = false, byte sealFlag = 0)
     {
         var definition = await equipmentDefinitions.GetEquipmentAsync(equipmentItemId, ct)
             .ConfigureAwait(false);
@@ -19,8 +19,15 @@ internal sealed partial class EquipmentUpgradeRuleService
         if (definition.MaxDurability is { } maximum && durability != maximum)
             return new(EquipmentForgingRejection.Durability);
         var table = await forgingContent.GetAsync(ct).ConfigureAwait(false);
-        return table is null
-            ? new(EquipmentForgingRejection.UnsupportedContent)
-            : EquipmentForgingRules.Decide(table, definition, oldLevel, materialItemId, roll);
+        if (table is null)
+            return new(EquipmentForgingRejection.UnsupportedContent);
+        var consumable = await forgingContent.GetConsumableAsync(materialItemId, ct).ConfigureAwait(false);
+        if (randomTicket)
+            return consumable is EquipmentForgingConsumable.RandomTicket weighted
+                ? EquipmentForgingRules.DecideRandomTicket(table, definition, sealFlag, materialItemId, weighted, draw)
+                : new(EquipmentForgingRejection.UnsupportedContent);
+        if (consumable is EquipmentForgingConsumable.RandomTicket)
+            return new(EquipmentForgingRejection.MaterialUnavailable);
+        return EquipmentForgingRules.Decide(table, definition, oldLevel, materialItemId, draw(10_000), consumable);
     }
 }

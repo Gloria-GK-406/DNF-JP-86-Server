@@ -9,10 +9,13 @@ public sealed class EquipmentUpgradeWireTests
 {
     private const int Weapon = 101010339;
     private const short WeaponSlot = 60;
+    private const short PortableWeaponSlot = 59;
     private const short FixedTicketSlot = 110;
     private const short LuckyTicketSlot = 111;
     private const short FixedForgeTicketSlot = 112;
     private const short LuckyForgeTicketSlot = 113;
+    private const short PortableForgeSlot = 114;
+    private const short RandomForgeSlot = 115;
     private const short ForgeMaterialSlot = 170;
     private const int Gold = 100_000;
 
@@ -23,6 +26,7 @@ public sealed class EquipmentUpgradeWireTests
         var ct = timeout.Token;
         await using var server = await CharacterizationHost.StartAsync(null, ct);
         long originalUid;
+        byte randomLevel;
         using (var client = await server.EnterWorldAsync("upgrades", "upgrade-wire", "Cupon", ct,
             () => SeedAsync(server, ct)))
         {
@@ -46,6 +50,24 @@ public sealed class EquipmentUpgradeWireTests
                 Assert.Single(response, frame => frame.Is(1, 0x01B7)).Body.ToArray());
             Assert.Contains(response, frame => frame.Is(0, 0x000E));
             await RequestAsync(client, 0x01B7, forging, ct, forgingSequence);
+
+            var fixedForge = ForgingRequest(0, FixedForgeTicketSlot);
+            var fixedForgeSequence = checked((ushort)(client.LastOutboundSequence + 1));
+            response = await RequestAsync(client, 0x01B7, fixedForge, ct);
+            Assert.Equal(new byte[] { 1, 112, 0, 1, 0, 0, 0, 1, 0, 7, 0, 60, 0 },
+                Assert.Single(response, frame => frame.Is(1, 0x01B7)).Body.ToArray());
+            await RequestAsync(client, 0x01B7, fixedForge, ct, fixedForgeSequence);
+
+            response = await RequestAsync(client, 0x01B7, ForgingRequest(0, PortableForgeSlot, PortableWeaponSlot), ct);
+            Assert.Equal(new byte[] { 1, 114, 0, 1, 0, 0, 0, 0, 0, 1, 0, 59, 0 },
+                Assert.Single(response, frame => frame.Is(1, 0x01B7)).Body.ToArray());
+            await AssertRefusedAsync(client, 0x01B7, ForgingRequest(0, RandomForgeSlot), 0x16, ct);
+            response = await RequestAsync(client, 0x01B7, ForgingRequest(1, RandomForgeSlot), ct);
+            var randomAck = Assert.Single(response, frame => frame.Is(1, 0x01B7)).Body.ToArray();
+            Assert.Equal(13, randomAck.Length);
+            randomLevel = randomAck[9];
+            Assert.InRange(randomLevel, (byte)3, (byte)6);
+            Assert.Equal(new byte[] { 1, 115, 0, 1, 0, 0, 0, 7, 0, randomLevel, 0, 60, 0 }, randomAck);
             await client.SendAsync(0x0007, [], ct);
             await client.FenceAsync(ct);
         }
@@ -58,13 +80,16 @@ public sealed class EquipmentUpgradeWireTests
         var weapon = MainEntry(main, WeaponSlot);
         Assert.Equal(Weapon, BinaryPrimitives.ReadInt32LittleEndian(weapon.AsSpan(2)));
         Assert.Equal(12, weapon[0x0A] & 0x1F);
-        Assert.Equal(1, weapon[0x4A]);
+        Assert.Equal(randomLevel, weapon[0x4A]);
+        Assert.Equal(1, MainEntry(main, PortableWeaponSlot)[0x4A]);
         Assert.Equal(originalUid, await WeaponUidAsync(server, ct));
         Assert.Equal(Gold, EntryCount(main, 0));
         Assert.Equal(1, EntryCount(main, FixedTicketSlot));
         Assert.Equal(2, EntryCount(main, LuckyTicketSlot));
-        Assert.Equal(2, EntryCount(main, FixedForgeTicketSlot));
+        Assert.Equal(1, EntryCount(main, FixedForgeTicketSlot));
         Assert.Equal(2, EntryCount(main, LuckyForgeTicketSlot));
+        Assert.Equal(1, EntryCount(main, PortableForgeSlot));
+        Assert.Equal(1, EntryCount(main, RandomForgeSlot));
         Assert.Equal(11, EntryCount(main, ForgeMaterialSlot));
     }
 
@@ -81,10 +106,10 @@ public sealed class EquipmentUpgradeWireTests
         return body;
     }
 
-    private static byte[] ForgingRequest(byte variant, short materialSlot)
+    private static byte[] ForgingRequest(byte variant, short materialSlot, short targetSlot = WeaponSlot)
     {
         var body = new byte[15];
-        BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(1), WeaponSlot);
+        BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(1), targetSlot);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(3), Weapon);
         BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(7), materialSlot);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(9), 1);
@@ -114,10 +139,13 @@ public sealed class EquipmentUpgradeWireTests
         $"""
         UPDATE character_stats SET carried_gold={Gold} WHERE character_id=1;
         {SeedSlot(WeaponSlot, Weapon, 1, equipment: true)}
+        {SeedSlot(PortableWeaponSlot, Weapon, 1, equipment: true)}
         {SeedSlot(FixedTicketSlot, 7275, 2)}
         {SeedSlot(LuckyTicketSlot, 10007406, 2)}
         {SeedSlot(FixedForgeTicketSlot, 10008378, 2)}
         {SeedSlot(LuckyForgeTicketSlot, 10007408, 2)}
+        {SeedSlot(PortableForgeSlot, 10003912, 2)}
+        {SeedSlot(RandomForgeSlot, 2683049, 2)}
         {SeedSlot(ForgeMaterialSlot, 3326, 50)}
         """, ct);
 
