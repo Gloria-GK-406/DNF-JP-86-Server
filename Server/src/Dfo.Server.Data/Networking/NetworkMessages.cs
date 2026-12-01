@@ -133,6 +133,7 @@ public enum ClientMessageType
     GameFinishQuest = 0x0001_0022,
 
     GameTaggedIdReport = 0x0001_008F,
+    GameRecentPartnerList = 0x0001_02A3,
     GameRosterFollowUp = 0x0001_02A8,
     GameCheckCharacterName = 0x0001_02B5,
     GameCreateCharacter = 0x0001_0005,
@@ -775,6 +776,7 @@ public enum ServerMessageType
     GameGrowthItemChangeData = 0x0000_01E2,
     GameInformNotice = 0x0000_01A1,
     GameAdventureGroupLevelUp = 0x0000_01A0,
+    GameRecentPartnerList = 0x0001_02A3,
     GameRosterFollowUp = 0x0001_02A8,
     GameContentsPlayInfo = 0x0001_02C1,
     GameConnectionCheck = 0x0001_04DD,
@@ -809,6 +811,7 @@ public enum ServerMessageType
     GameAntonRaidMoviePrompt = 0x0000_0258,
     GameAntonRaidRewardList = 0x0000_0259,
     GameAntonRaidResult = 0x0000_025A,
+    GameRecentPartnerPresence = 0x0000_025F,
     GameAntonRaidTownLoaded = 0x0000_04BD,
     GamePartyInviteAccepted = 0x0000_0008,
     GameStreetAssaultInvitation = 0x0000_01BC,

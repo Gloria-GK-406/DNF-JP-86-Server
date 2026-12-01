@@ -152,7 +152,10 @@ public sealed record PartyNotificationRecipientPlan(
 public sealed record SelectedSessionFriendDeparture(
     Dfo.Server.Data.Characters.CharacterId Character,
     byte[] Name,
-    IReadOnlyList<Dfo.Server.Data.Characters.CharacterId> Observers);
+    IReadOnlyList<Dfo.Server.Data.Characters.CharacterId> Observers)
+{
+    public IReadOnlyList<Dfo.Server.Data.Characters.CharacterId> RecentPartnerObservers { get; init; } = [];
+}
 
 /// <remarks>
 /// Three projections that are not the same kind of thing. The owner's notices must reach one

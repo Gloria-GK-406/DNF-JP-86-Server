@@ -13,6 +13,7 @@ using Dfo.Server.Application.Tests.Quests;
 using Dfo.Server.Data.World;
 using Dfo.Server.Networking.Framing;
 using Dfo.Server.Protocol.Game.CardReward;
+using Dfo.Server.Protocol.Game.UnitedFriend;
 using Dfo.Server.Protocol.Tests.Game;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,7 @@ public sealed partial class CardSettlementLifecycleTests
         f.Sql("UPDATE character_stats SET carried_gold=100 WHERE character_id IN (1,3)");
         Assert.True(f.Services.GetRequiredService<IGoldCarryLimitSource>().BaseLimitFor(1) >= 111);
         var runId = CharacterDeathProtocolLifecycleTests.Enter(f, peer);
+        Assert.Equal(0, f.Scalar("SELECT count(*) FROM character_relations WHERE kind=3"));
         TestGameplay.Run(f.Services, () =>
         {
             var runs = f.Services.DungeonRuns();
@@ -56,6 +58,17 @@ public sealed partial class CardSettlementLifecycleTests
         Assert.Equal(2, calculation.Calls.Count); Assert.All(calculation.Calls, call => Assert.True(call.InTransaction));
         await WireOn(f, f.Connection, 0x2E, new byte[53]);
         Assert.Equal(2, calculation.Calls.Count);
+        Assert.Equal(2, f.Scalar("SELECT count(*) FROM character_relations WHERE kind=3"));
+        await WireOn(f, f.Connection, 0x02A3, []);
+        await WireOn(f, peerConnection, 0x02A3, []);
+        foreach (var connection in new[] { f.Connection, peerConnection })
+        {
+            var reply = Assert.Single(f.Sender.Outbound.MessagesFor(connection.ConnectionId).OfType<RecentPartnerListResponse>());
+            var other = Assert.Single(reply.Entries!);
+            Assert.True(other.Channel > 0);
+            Assert.True(other.Dungeon > 0);
+            Assert.True(other.PlayedAt > 0);
+        }
         foreach (var connection in new[] { f.Connection, peerConnection })
         {
             var frame = Assert.Single(f.Sender.Outbound.Entries

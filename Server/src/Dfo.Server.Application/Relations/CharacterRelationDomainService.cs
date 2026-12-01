@@ -38,6 +38,8 @@ internal sealed class CharacterRelationDomainService(ICharacterRelationDomainSto
         CharacterId owner, CharacterId target, CharacterRelationKind kind, CancellationToken cancellationToken)
     {
         RequireWritable();
+        if (kind == CharacterRelationKind.RecentPartner)
+            throw new ArgumentException("Recent partners are recorded from dungeon clears.", nameof(kind));
         var capacity = rules.Capacity(kind);
         if (owner == target) return CharacterRelationAddOutcome.Self;
         var live = await identities.ReadAsync([owner, target], cancellationToken).ConfigureAwait(false);
@@ -51,6 +53,26 @@ internal sealed class CharacterRelationDomainService(ICharacterRelationDomainSto
         return await store.InsertAsync(owner, target, kind, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
             ? CharacterRelationAddOutcome.Added
             : CharacterRelationAddOutcome.AlreadyPresent;
+    }
+
+    public async ValueTask RecordRecentPartnersAsync(IReadOnlyList<CharacterId> participants, int dungeonId, DateTimeOffset playedAt,
+        CancellationToken cancellationToken)
+    {
+        RequireWritable();
+        if (participants.Count < 2) return;
+        ArgumentOutOfRangeException.ThrowIfLessThan(dungeonId, 1);
+        var live = await identities.ReadAsync(participants, cancellationToken).ConfigureAwait(false);
+        var members = participants.Where(live.ContainsKey).Distinct().ToArray();
+        foreach (var owner in members)
+        {
+            foreach (var target in members)
+            {
+                if (owner == target) continue;
+                await store.UpsertRecentPartnerAsync(owner, target, dungeonId, playedAt, cancellationToken).ConfigureAwait(false);
+            }
+            await store.TrimRecentPartnersAsync(owner, rules.Capacity(CharacterRelationKind.RecentPartner), cancellationToken)
+                .ConfigureAwait(false);
+        }
     }
 
     public async ValueTask<CharacterRelationRemoveOutcome> RemoveAsync(

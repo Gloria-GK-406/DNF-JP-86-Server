@@ -4,14 +4,13 @@ namespace Dfo.Server.Abstractions.Relations;
 
 /// <summary>What one character keeps another as.</summary>
 /// <remarks>
-/// The numeric value is the stored <c>kind</c>, so a value is never renumbered. Recent contacts and
-/// mentorship, when they come, are further values of this enum kept by the same owner and the same
-/// table rather than owners of their own.
+/// The numeric value is the stored <c>kind</c>, so a value is never renumbered.
 /// </remarks>
 public enum CharacterRelationKind : byte
 {
     Friend = 1,
     Blacklist = 2,
+    RecentPartner = 3,
 }
 
 /// <summary>One relation as its owner sees it: who, and since when.</summary>
@@ -19,7 +18,7 @@ public enum CharacterRelationKind : byte
 /// Deliberately no name, level or job. Those are the target's current facts and are read by
 /// identifier when shown; a copy kept here would go stale on the target's next rename or level.
 /// </remarks>
-public sealed record CharacterRelation(CharacterId Target, DateTimeOffset Since);
+public sealed record CharacterRelation(CharacterId Target, DateTimeOffset Since, int? DungeonId = null);
 
 /// <summary>What adding a relation did.</summary>
 /// <remarks>
@@ -79,6 +78,10 @@ public interface ICharacterRelationQueryDomainService
 /// </remarks>
 public interface ICharacterRelationDomainService
 {
+    /// <summary>Records the participants of one verified clear as recent partners of each other.</summary>
+    ValueTask RecordRecentPartnersAsync(IReadOnlyList<CharacterId> participants, int dungeonId, DateTimeOffset playedAt,
+        CancellationToken cancellationToken);
+
     ValueTask<CharacterRelationAddOutcome> AddAsync(
         CharacterId owner, CharacterId target, CharacterRelationKind kind, CancellationToken cancellationToken);
 
@@ -92,6 +95,11 @@ public interface ICharacterRelationDomainService
 /// <summary>Where relations are kept. Data operations only; every rule is the domain service's.</summary>
 public interface ICharacterRelationDomainStore
 {
+    ValueTask UpsertRecentPartnerAsync(CharacterId owner, CharacterId target, int dungeonId, DateTimeOffset playedAt,
+        CancellationToken cancellationToken);
+
+    ValueTask TrimRecentPartnersAsync(CharacterId owner, int capacity, CancellationToken cancellationToken);
+
     /// <summary>The owner's rows of that kind whose target is not deleted, ordered by creation time then target.</summary>
     ValueTask<IReadOnlyList<CharacterRelation>> ListAsync(
         CharacterId owner, CharacterRelationKind kind, CancellationToken cancellationToken);

@@ -17,6 +17,49 @@ namespace Dfo.Server.Application.Tests.Relations;
 public sealed class CharacterRelationDomainServiceTests
 {
     [Fact]
+    public async Task A_shared_clear_records_both_directions_and_a_newer_clear_replaces_time_and_dungeon()
+    {
+        await using var f = new RelationFixture();
+        var first = f.Clock.Now;
+        var latest = first.AddMinutes(2);
+
+        await RecordAsync(f, [A, B, Deleted], 144, first);
+        await RecordAsync(f, [A, B], 145, latest);
+        await RecordAsync(f, [A, B], 144, first);
+
+        Assert.Equal(new CharacterRelation(B, latest, 145), Assert.Single(await f.Query.ListAsync(A, RecentPartner, default)));
+        Assert.Equal(new CharacterRelation(A, latest, 145), Assert.Single(await f.Query.ListAsync(B, RecentPartner, default)));
+        Assert.Equal([A], await f.Query.ObserversOfAsync(B, RecentPartner, default));
+        Assert.Empty(await f.Query.ListAsync(E, RecentPartner, default)); // same account as B
+        Assert.Empty(await f.Query.ListAsync(C, RecentPartner, default));
+        Assert.Empty(await f.Query.ListAsync(A, Friend, default));
+        Assert.Equal(2, f.Rows());
+    }
+
+    [Fact]
+    public async Task A_solo_clear_creates_no_relation_and_each_owner_keeps_its_newest_fifteen()
+    {
+        await using var f = new RelationFixture();
+        var partners = f.AddLiveCharacters(16);
+        var first = f.Clock.Now;
+
+        await RecordAsync(f, [A], 144, first);
+        Assert.Equal(0, f.Rows());
+        for (var index = 0; index < partners.Count; index++)
+            await RecordAsync(f, [A, partners[index]], 144, first.AddMinutes(index));
+
+        Assert.Equal(partners.Skip(1), await f.TargetsAsync(A, RecentPartner));
+        Assert.Equal([A], await f.TargetsAsync(partners[0], RecentPartner));
+    }
+
+    private static Task RecordAsync(RelationFixture f, IReadOnlyList<CharacterId> participants, int dungeon, DateTimeOffset at) =>
+        f.WriteAsync(async relations =>
+        {
+            await relations.RecordRecentPartnersAsync(participants, dungeon, at, default);
+            return true;
+        });
+
+    [Fact]
     public async Task Adding_an_offline_friend_lists_it_for_the_owner_only_and_a_repeat_keeps_one_row()
     {
         await using var f = new RelationFixture();

@@ -60,7 +60,7 @@ public sealed class SchemaOwnershipTests
         Assert.Contains("lucky_star_clear_rewards(character_id:INTEGER,run_id:TEXT)", shape, StringComparison.Ordinal);
         Assert.Contains("southern_dale_clear_rewards(character_id:INTEGER,run_id:TEXT)", shape, StringComparison.Ordinal);
         Assert.Contains("southern_dale_daily_quest(character_id:INTEGER,period:TEXT)", shape, StringComparison.Ordinal);
-        Assert.Contains("character_relations(created_at:INTEGER,kind:INTEGER,owner_id:INTEGER,target_id:INTEGER)", shape, StringComparison.Ordinal);
+        Assert.Contains("character_relations(created_at:INTEGER,dungeon_id:INTEGER,kind:INTEGER,owner_id:INTEGER,target_id:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("auction_trades(", shape, StringComparison.Ordinal);
         foreach (var pvpTable in new[] { "character_pvp_record", "character_pvp_skill_state", "character_pvp_legacy", "pvp_matches", "pvp_match_results" })
             Assert.Contains(pvpTable + "(", shape, StringComparison.Ordinal);
