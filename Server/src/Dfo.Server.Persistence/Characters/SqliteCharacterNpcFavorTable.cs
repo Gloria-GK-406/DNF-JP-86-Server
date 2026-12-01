@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 using Dfo.Server.Persistence.Database;
 using Microsoft.Data.Sqlite;
 
@@ -25,14 +26,28 @@ internal sealed class SqliteCharacterNpcFavorTable(SqliteDatabase database) : IC
         database.ReadAsync<IReadOnlyList<CharacterNpcFavorRecord>>(async (command, token) =>
         {
             command.CommandText = """
-                SELECT npc_id, points, gifts_used, period_start_utc_ticks FROM character_npc_favor
-                WHERE character_id = @character ORDER BY npc_id;
+                SELECT favor.npc_id, favor.points, favor.gifts_used, favor.period_start_utc_ticks, dye.part, dye.palette
+                FROM character_npc_favor AS favor
+                LEFT JOIN character_npc_dye AS dye
+                    ON dye.character_id = favor.character_id AND dye.npc_id = favor.npc_id
+                WHERE favor.character_id = @character ORDER BY favor.npc_id, dye.part;
                 """;
             command.Parameters.AddWithValue("@character", character.Value);
             var records = new List<CharacterNpcFavorRecord>();
             await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+            var currentNpc = 0;
+            List<NpcDyeColor>? colors = null;
             while (await reader.ReadAsync(token).ConfigureAwait(false))
-                records.Add(new(reader.GetInt32(0), ReadState(reader, 1)));
+            {
+                var npcId = reader.GetInt32(0);
+                if (npcId != currentNpc)
+                {
+                    currentNpc = npcId;
+                    colors = reader.IsDBNull(4) ? null : new(NpcDyeColor.PartCount);
+                    records.Add(new(npcId, ReadState(reader, 1), colors is null ? Array.Empty<NpcDyeColor>() : colors));
+                }
+                colors?.Add(new(reader.GetByte(4), reader.GetByte(5)));
+            }
             return records;
         }, ct);
 
@@ -50,6 +65,25 @@ internal sealed class SqliteCharacterNpcFavorTable(SqliteDatabase database) : IC
             command.Parameters.AddWithValue("@used", (int)state.GiftsUsed);
             command.Parameters.AddWithValue("@period", state.PeriodStartUtcTicks);
             await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }, ct);
+
+    public ValueTask SaveDyeAsync(CharacterId character, int npcId, IReadOnlyList<NpcDyeColor> colors, CancellationToken ct) =>
+        database.WriteAsync(async (command, token) =>
+        {
+            command.CommandText = """
+                INSERT INTO character_npc_dye(character_id, npc_id, part, palette)
+                VALUES (@character, @npc, @part, @palette)
+                ON CONFLICT(character_id, npc_id, part) DO UPDATE SET palette = excluded.palette;
+                """;
+            Bind(command, character, npcId);
+            var part = command.Parameters.Add("@part", SqliteType.Integer);
+            var palette = command.Parameters.Add("@palette", SqliteType.Integer);
+            foreach (var color in colors)
+            {
+                part.Value = (int)color.Part;
+                palette.Value = (int)color.Palette;
+                await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            }
         }, ct);
 
     private static CharacterNpcFavorState ReadState(SqliteDataReader reader, int offset) =>

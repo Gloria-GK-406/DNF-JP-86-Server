@@ -539,6 +539,14 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         Assert.Same(favor, frames[Array.IndexOf(messages.ToArray(), ready) + 1]);
         Assert.Equal(new byte[] { 2, 2, 0, 0, 0, 0x69, 0x2f, 0, 0, 5, 0, 78, 0, 0, 0, 0x2c, 1, 0, 0, 0, 0 }, favor[15..]);
 
+        var dyed = factory.CreateValidated(result with
+        {
+            NpcFavor = [result.NpcFavor[0] with { Colors = [new(0, 5), new(3, 3)] }, result.NpcFavor[1]],
+        }, FriendListRefresh.None);
+        var dyedFavor = Assert.Single(EncodeThroughRegisteredEncoders(dyed), frame =>
+            frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x02E7);
+        Assert.Equal(Convert.FromHexString("0202000000692F00000502000503034E0000002C0100000000"), dyedFavor[15..]);
+
         var empty = factory.CreateValidated(result with { NpcFavor = [] }, FriendListRefresh.None);
         Assert.DoesNotContain(empty, message => message.MessageType == ServerMessageType.GameNpcFavorPointInfo);
     }

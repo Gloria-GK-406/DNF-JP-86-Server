@@ -19,5 +19,6 @@ public sealed record NpcGiftResult(NpcGiftRefusal Refusal, int Points = 0, ushor
 public interface INpcFavorDomainService
 {
     ValueTask<NpcGiftResult> GiveAsync(SelectedSessionIdentity session, int npcId, BusinessSlot source, CancellationToken ct);
+    ValueTask<bool> DyeAsync(SelectedSessionIdentity session, int npcId, IReadOnlyList<NpcDyeColor> colors, CancellationToken ct);
     ValueTask<IReadOnlyList<NpcFavorSnapshotEntry>> GetSnapshotAsync(CharacterId character, DateTimeOffset at, CancellationToken ct);
 }

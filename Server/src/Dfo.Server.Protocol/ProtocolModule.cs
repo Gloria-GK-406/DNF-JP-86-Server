@@ -272,7 +272,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddShopPurchaseCountSlice();
         services.AddSellItemSlice();
         services.AddRepairItemSlice();
-        services.AddNpcFavorGiftSlice();
+        services.AddNpcFavorOperationSlice();
         services.AddNpcFavorPointInfoSlice();
         services.AddDisjointItemSlice();
         services.AddExpertJobGiveUpSlice();
