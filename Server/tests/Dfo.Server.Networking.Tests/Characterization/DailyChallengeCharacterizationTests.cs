@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Quests;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -31,7 +32,7 @@ public sealed class DailyChallengeCharacterizationTests
         Task AssignChallengesAsync() => server.ExecuteSqlAsync("""
             DELETE FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id IN (14697,14709);
             INSERT INTO character_daily_challenge_entries(character_id,group_index,entry_index,track_like_id,value_a,value_b)
-            VALUES(1,0,98,14697,2,2),(1,0,99,14709,2,2);
+            VALUES(1,0,98,14697,2,2),(1,0,99,14709,1,1);
             """, ct);
         await AssignChallengesAsync();
         var hits = Convert.FromHexString("210069390000");
@@ -43,8 +44,14 @@ public sealed class DailyChallengeCharacterizationTests
             Assert.Equal(1, answer.Body[0]);
             return BinaryPrimitives.ReadUInt32LittleEndian(answer.Body[3..]);
         }
+        async Task<byte> ClaimComboAsync()
+        {
+            await player.SendAsync(0x0022, Convert.FromHexString("22007539FFFF0100FFFF"), ct);
+            return (await player.ReadUntilAsync(frame => frame.Is(1, 0x0022), ct)).Body[0];
+        }
 
         Assert.Equal(2u, await ReportAsync(hits));
+        Assert.Equal(0, await ClaimComboAsync());
         var preClearSequence = player.LastOutboundSequence;
         var runs = server.Services.GetRequiredService<IDungeonRunEntryDomainService>();
         var settlements = server.Services.GetRequiredService<IDungeonRunSettlementDomainService>();
@@ -61,27 +68,31 @@ public sealed class DailyChallengeCharacterizationTests
             return Task.CompletedTask;
         });
         Assert.Equal(2u, await ReportAsync(hits));
-        await TestGameplay.RunAsync(server.Services, () =>
-        {
-            var claim = settlements.TryClaimSettlement(new(1));
-            Assert.NotNull(claim);
-            Assert.NotNull(settlements.CommitSettlement(claim));
-            return Task.CompletedTask;
-        });
+        var kingRelicResult = Convert.FromHexString("0000000101000000000032320200000001000000000000002E6E0000302000002E6E0000483D0000090000000000000000EA8508F3");
+        await player.SendAsync(0x002E, kingRelicResult, ct);
+        await player.ReadUntilAsync(frame => frame.Is(0, 0x0023), ct);
+        var run = server.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(new CharacterId(1));
+        Assert.True(run?.IsSettled);
 
         Assert.Equal(2u, await ReportAsync(hits, preClearSequence));
         Assert.Equal(2u, await ReportAsync([.. hits[..5], 1]));
         Assert.Equal(2u, await ReportAsync([.. hits[..4], 1, 0]));
         Assert.Equal(1u, await ReportAsync(hits));
-        Assert.Equal(1u, await ReportAsync(combo));
+        Assert.Equal(0u, await ReportAsync(combo));
         Assert.Equal(1u, await ReportAsync(hits));
-        Assert.Equal(1u, await ReportAsync(combo));
+        Assert.Equal(0u, await ReportAsync(combo));
+        Assert.Equal(1, await ClaimComboAsync());
+        Assert.Equal(0, await ClaimComboAsync());
+        Assert.Equal(1, await ReadAsync(server, """
+            SELECT COALESCE(SUM(count),0) FROM item_slots
+            WHERE owner_scope='character' AND owner_id=1 AND kind='template' AND id=10099414;
+            """, ct));
 
         clock.Now = new DateTimeOffset(2026, 8, 13, 22, 0, 0, TimeSpan.Zero);
         await server.Services.GetRequiredService<SelectedSessionRefreshService>().RefreshAsync(ct);
         await AssignChallengesAsync();
         Assert.Equal(2u, await ReportAsync(hits));
-        Assert.Equal(2u, await ReportAsync(combo));
+        Assert.Equal(1u, await ReportAsync(combo));
     }
 
     [PvfFact]
@@ -94,9 +105,9 @@ public sealed class DailyChallengeCharacterizationTests
         using var player = await server.EnterWorldAsync("awakening-challenge", "awakening", "Challenge", ct,
             () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={experience}, grow_type=33 WHERE character_id=1;", ct));
         await server.ExecuteSqlAsync("""
-            DELETE FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id=14683;
+            DELETE FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id IN (14676,14683);
             INSERT INTO character_daily_challenge_entries(character_id,group_index,entry_index,track_like_id,value_a,value_b)
-            VALUES(1,0,99,14683,6,6);
+            VALUES(1,0,98,14676,20,20),(1,0,99,14683,6,6);
             """, ct);
         var runs = server.Services.GetRequiredService<IDungeonRunEntryDomainService>();
         var cell = new MazeCell(0, 0);
@@ -109,7 +120,12 @@ public sealed class DailyChallengeCharacterizationTests
             var cubes = await TestUseCase.RunAsync(server.Services, async () =>
             {
                 runs.PreparePartyEntry([new(new(1), new(1), 0, true)], layout, 0, seed, runId, CharacterizationHost.Now);
-                return await server.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(new(1), 3037, 30, ct);
+                var items = server.Services.GetRequiredService<IItemGrantDomainService>();
+                var cube = await server.Services.GetRequiredService<IItemPlacementRuleService>().PlacementForAsync(3037, ct);
+                Assert.NotNull(cube);
+                await items.PutNewAsync(ContainerId.ForCharacter(new(1), InventoryContainerType.Main), 122,
+                    new ItemSnapshot { ItemId = 3037, LegacyKind = cube.ItemKind, Type = cube.Traits, Count = 6, IsPile = true }, ct);
+                return await items.GrantAllPersistentAsync(new(1), 3037, 30, ct);
             });
             Assert.NotNull(runs.TryMarkParticipantReady(new(1), runId, 0));
             return cubes;
@@ -143,6 +159,14 @@ public sealed class DailyChallengeCharacterizationTests
         var ordinary = Convert.FromHexString("0049008D715B340000D1036FDC");
         var trigger = Convert.FromHexString("21005B390000");
         const string remaining = "SELECT value_b FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id=14683;";
+        const string cubeChallenge = "SELECT value_b FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id=14676;";
+        var materialSlotCost = Convert.FromHexString("000102007A00DD0B0000020000000000000001");
+        await player.SendAsync(0x0012, materialSlotCost, ct);
+        await player.SendAsync(0x0026, ordinary, ct);
+        Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0012), ct)).Body[0]);
+        for (var attempt = 0; attempt < 20 && await ReadAsync(server, cubeChallenge, ct) == 20; attempt++)
+            await Task.Delay(50, ct);
+        Assert.Equal(19, await ReadAsync(server, cubeChallenge, ct));
         await player.SendAsync(0x0021, trigger, ct);
         await player.SendAsync(0x0026, awakening, ct);
         await player.SendAsync(0x0012, ordinaryCost, ct);
@@ -202,6 +226,15 @@ public sealed class DailyChallengeCharacterizationTests
         Assert.Equal(QuestGrade.Challenge, definition.Grade);
         Assert.True(definition.RequiredLevel?.Includes(85));
         var groups = await server.Services.GetRequiredService<IDailyActivityDefinitionSource>().GetAllAsync(ct);
+        var candidateIds = groups.SelectMany(group => group.Slots).SelectMany(slot => slot.QuestIds).Distinct().ToArray();
+        Assert.Equal(201, candidateIds.Length);
+        var questContent = server.Services.GetRequiredService<IQuestContentRuleService>();
+        foreach (var questId in candidateIds)
+        {
+            var candidate = await questContent.FindAsync(questId, ct);
+            Assert.True(candidate is { Grade: QuestGrade.Challenge, RequiredLevel: not null }, $"Candidate {questId} needs its challenge definition and level band.");
+            Assert.True(DailyChallengeRuleService.TargetFor(candidate) > 0, $"Candidate {questId} needs a progress target.");
+        }
         Assert.Equal(7, groups[2].Slots.Count);
         Assert.Equal(14755, Assert.Single(groups[2].Slots[0].QuestIds));
         Assert.Equal(4, await ReadAsync(server, "SELECT COUNT(*) FROM character_daily_challenge_entries WHERE character_id=1 AND group_index=1;", ct));
