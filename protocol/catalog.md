@@ -30,14 +30,14 @@
 | `0x00` NOTI | `0x0088` | `StreetAssaultTownHealth` | [旁观血条候选](game/server-to-client/NOTI-0x0088.md#旁观血条候选) |
 | `0x00` NOTI | `0x0089` | `StreetAssaultClosed` | [关房](game/server-to-client/NOTI-0x0089.md) |
 
-## 2026-11-30 选角拖拽换位（#27，待 A21 实机）
+## 2026-12-01 选角拖拽换位（#27，普通路径 A21 实机通过）
 
-[CMD 0x0127](game/client-to-server/0x0127.md) 支持普通选角名单内两角色交换持久槽位。按 A21 本地名单位置解析源与目标，提交后回同号 CMD，重登经既有名单重新排序。已明确区分旧 Link、空格落点和替代布局的证据边界。[验证与验收步骤](../Document/tasks/a21-character-slot-27/user-test.md)
+[CMD 0x0127](game/client-to-server/0x0127.md) 按 A21 名单位置交换两个角色的持久槽位。用户确认同页、跨页、换位后选角及重登顺序，拖到空位无可见反应。空位操作的原始帧和替代布局仍待取证。[验收记录](../Document/tasks/a21-character-slot-27/user-test.md)
 
 | Command | Type | 当前代码入口 | 验证 | 文档 |
 |---:|---:|---|---|---|
-| `0x01` | `0x0127` | `ChangeCharacterSlotDecoder` / `GameChangeCharacterSlotCommandHandler` | 隔离 TCP，待实机 | [0x0127](game/client-to-server/0x0127.md) |
-| `0x01` CMD | `0x0127` | `ChangeCharacterSlotResponse` | 隔离 TCP，待实机 | [0x0127](game/client-to-server/0x0127.md) |
+| `0x01` | `0x0127` | `ChangeCharacterSlotDecoder` / `GameChangeCharacterSlotCommandHandler` | 隔离 TCP，普通路径实机通过 | [0x0127](game/client-to-server/0x0127.md) |
+| `0x01` CMD | `0x0127` | `ChangeCharacterSlotResponse` | 隔离 TCP 已核对回执 | [0x0127](game/client-to-server/0x0127.md) |
 
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）
 
