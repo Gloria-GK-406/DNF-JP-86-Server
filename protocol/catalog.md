@@ -80,6 +80,12 @@
 专属牌面发送顺序、付费确认和奖池抽取规则仍待补证。
 [任务证据与待验收项](../Document/tasks/a21-followup-159/evidence.md)
 
+### 公会擂台战（#86，探索归档）
+
+**ClientStatic / ContentStatic。** 双档案的角色菜单 `180` 接到 [CMD `0x000A` 子型 `13`](game/client-to-server/0x000A.md#86-公会擂台战菜单)。[NOTI `0x0080`](game/server-to-client/NOTI-0x0080.md) 同模式加载擂台八席房，[CMD `0x0307`](game/client-to-server/0x0307.md) 分红蓝目标报击破，[NOTI `0x0084`](game/server-to-client/NOTI-0x0084.md) 消费单局结果及展示量。[CMD `0x02EA`](game/client-to-server/0x02EA.md#86-公会决斗历史行) 支持公会决斗 GM 历史行。[CMD `0x006D`](game/client-to-server/0x006D.md#86-旧榜单与公会擂台战) 对应另一个由活动 `33` 控制的旧榜单。
+
+**本服务暂不实现。** 现行普通城镇的菜单显示、编组与双方收发顺序、胜负展示值和里程落账未取得同版实帧。 [探索记录](../Document/tasks/a21-issue-86/evidence.md)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
