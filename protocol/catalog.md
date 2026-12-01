@@ -2,7 +2,7 @@
 
 ## 2026-12-01 商城赠礼与活动单件购买（#456，已采集收件人查询）
 
-**WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)，普通 `0x0040` 两笔付款和账号限购落库已对账。**CurrentImplementation** 已接入 [0x0088 名称检查](game/client-to-server/0x0088.md#当前实现和验收)，客户端显示待复测。**ClientStatic** 已复核 [CMD 0x0040 赠礼构包](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 和 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)。赠礼交付及活动货单待证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
+**WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)，普通 `0x0040` 两笔付款和账号限购落库已对账。**CurrentImplementation** 已接入 [0x0088 名称检查](game/client-to-server/0x0088.md#当前实现和验收)及 [0x0040 赠礼请求解包](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic)，赠礼结算仍拒绝。**ClientStatic** 已复核 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)。赠礼成功实帧及活动货单待证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
 
 ## #374 消耗品普通使用与城镇 NPC 变装
 

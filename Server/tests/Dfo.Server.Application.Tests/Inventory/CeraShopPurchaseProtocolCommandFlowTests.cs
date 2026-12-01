@@ -82,8 +82,9 @@ public sealed class CeraShopPurchaseProtocolCommandFlowTests(ITestOutputHelper o
         {
             var request = await CeraPurchaseWire.SendAsync(fixture.Host, giftCart, sequence);
             Assert.Equal(1, request.Input.Header1);
-            Assert.NotNull(request.Input.InvalidReason);
-            Assert.Empty(request.Input.Entries);
+            Assert.Null(request.Input.InvalidReason);
+            Assert.Equal("Test"u8.ToArray(), request.Input.GiftRecipientName);
+            Assert.Equal(110000, Assert.Single(request.Input.Entries).ProductId);
             var response = Assert.IsType<CeraShopPurchaseResponse>(Assert.Single(fixture.Host.Sender.Messages));
             Assert.Null(response.ProductId);
             Assert.Equal(1, response.ErrorCode);

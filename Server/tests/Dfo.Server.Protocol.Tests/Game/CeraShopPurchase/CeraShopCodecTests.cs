@@ -15,6 +15,7 @@ public sealed class CeraShopCodecTests
         var body = TwoProductBody();
         var request = Assert.IsType<CeraShopPurchaseRequest>(new CeraShopPurchaseMessageDecoder().Decode(GameMessageMetadata.Empty, body));
         Assert.Null(request.Input.InvalidReason);
+        Assert.Null(request.Input.GiftRecipientName);
         Assert.Equal(2, request.Input.Entries.Length);
         var first = request.Input.Entries[0];
         Assert.Equal(102805, first.ProductId);
@@ -26,20 +27,45 @@ public sealed class CeraShopCodecTests
     }
 
     [Fact]
+    public void Gift_recipient_dstring_precedes_the_same_variable_cart_layout()
+    {
+        var ordinary = TwoProductBody();
+        byte[] gift = [0, 1, 8, 0, 0, 0, .. "Shop456B"u8, .. ordinary[2..]];
+        var decoder = new CeraShopPurchaseMessageDecoder();
+        var request = Assert.IsType<CeraShopPurchaseRequest>(decoder.Decode(GameMessageMetadata.Empty, gift));
+        Assert.Null(request.Input.InvalidReason);
+        Assert.Equal(1, request.Input.Header1);
+        Assert.Equal("Shop456B"u8.ToArray(), request.Input.GiftRecipientName);
+        Assert.Equal(2, request.Input.Entries.Length);
+        Assert.Equal((102805, 110000), (request.Input.Entries[0].ProductId, request.Input.Entries[1].ProductId));
+    }
+
+    [Fact]
     public void Every_truncation_and_trailing_bytes_reject_the_entire_cart_without_a_valid_prefix()
     {
-        var body = TwoProductBody();
+        var ordinary = TwoProductBody();
+        byte[] gift = [0, 1, 8, 0, 0, 0, .. "Shop456B"u8, .. ordinary[2..]];
         var decoder = new CeraShopPurchaseMessageDecoder();
-        for (var length = 0; length < body.Length; length++)
+        foreach (var body in new[] { ordinary, gift })
         {
-            var bad = Assert.IsType<CeraShopPurchaseRequest>(decoder.Decode(GameMessageMetadata.Empty, body.AsSpan(0, length)));
-            Assert.NotNull(bad.Input.InvalidReason);
-            Assert.Empty(bad.Input.Entries);
+            for (var length = 0; length < body.Length; length++)
+            {
+                var bad = Assert.IsType<CeraShopPurchaseRequest>(decoder.Decode(GameMessageMetadata.Empty, body.AsSpan(0, length)));
+                Assert.NotNull(bad.Input.InvalidReason);
+                Assert.Null(bad.Input.GiftRecipientName);
+                Assert.Empty(bad.Input.Entries);
+            }
         }
-        foreach (var invalid in new byte[][] { [0, 0, 0, 0], [0, 1], [.. body, 0], [.. body, .. new byte[16]] })
+        foreach (var invalid in new byte[][]
+        {
+            [0, 0, 0, 0], [0, 2, .. ordinary[2..]], [.. ordinary, 0], [.. ordinary, .. new byte[16]],
+            [0, 1, 0, 0, 0, 0, .. ordinary[2..]], [0, 1, 1, 0, 0, 0, 0, .. ordinary[2..]],
+            [0, 1, 255, 255, 255, 127, .. ordinary[2..]], [.. gift, 0]
+        })
         {
             var bad = Assert.IsType<CeraShopPurchaseRequest>(decoder.Decode(GameMessageMetadata.Empty, invalid));
             Assert.NotNull(bad.Input.InvalidReason);
+            Assert.Null(bad.Input.GiftRecipientName);
             Assert.Empty(bad.Input.Entries);
         }
     }

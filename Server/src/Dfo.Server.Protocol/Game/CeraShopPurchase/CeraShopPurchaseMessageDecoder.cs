@@ -15,7 +15,8 @@ internal sealed class CeraShopPurchaseMessageDecoder : IGameMessageDecoder
         {
             var cursor = new Cursor(body);
             first = cursor.Byte(); second = cursor.Byte();
-            if (second != 0) throw new InvalidDataException("Gift or unknown purchase header is unsupported.");
+            if (second > 1) throw new InvalidDataException("Unknown purchase header.");
+            var giftRecipientName = second == 1 ? cursor.ReadRecipientName() : null;
             var count = cursor.Byte(); coupon = cursor.Byte();
             if (count == 0) throw new InvalidDataException("An empty shopping cart cannot be purchased.");
             var entries = ImmutableArray.CreateBuilder<CeraShopPurchaseEntry>(count);
@@ -32,7 +33,10 @@ internal sealed class CeraShopPurchaseMessageDecoder : IGameMessageDecoder
                 entries.Add(new(mode, attribute, variant, product, avatars.ToImmutable(), selections.ToImmutable(), cursor.Int32(), cursor.UInt16()));
             }
             if (!cursor.AtEnd) throw new InvalidDataException("Trailing purchase bytes.");
-            return new CeraShopPurchaseRequest(metadata, new(first, second, coupon, entries.ToImmutable()));
+            return new CeraShopPurchaseRequest(metadata, new(first, second, coupon, entries.ToImmutable())
+            {
+                GiftRecipientName = giftRecipientName,
+            });
         }
         catch (InvalidDataException failure)
         {
@@ -53,5 +57,13 @@ internal sealed class CeraShopPurchaseMessageDecoder : IGameMessageDecoder
         public byte Byte() => Take(1)[0];
         public ushort UInt16() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
         public int Int32() => BinaryPrimitives.ReadInt32LittleEndian(Take(4));
+
+        public byte[] ReadRecipientName()
+        {
+            if (!CharacterNameField.TryRead(remaining, 0, out var name) || name.AsSpan().Contains((byte)0))
+                throw new InvalidDataException("Invalid gift recipient name.");
+            remaining = remaining[(CharacterNameField.LengthPrefixSize + name.Length)..];
+            return name;
+        }
     }
 }
