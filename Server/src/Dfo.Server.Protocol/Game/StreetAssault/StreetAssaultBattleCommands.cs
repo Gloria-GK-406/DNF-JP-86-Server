@@ -76,7 +76,7 @@ internal sealed class GameStreetAssaultCommandHandler(ISelectedSessionDomainServ
 }
 
 internal sealed class StreetAssaultBattleExpiryTask(IStreetAssaultBattleDomainService battles,
-    ICommandWorkUnits units, StreetAssaultBattleProjection projection) : IScheduledGameplayTask
+    ICommandWorkUnits units, StreetAssaultBattleProjection projection, StreetAssaultTownFlags flags) : IScheduledGameplayTask
 {
     public async ValueTask<ScheduledTaskBusinessResult> RunAsync(CommandExecutionContext execution,
         ScheduledTaskContext scheduled, CancellationToken ct)
@@ -87,6 +87,7 @@ internal sealed class StreetAssaultBattleExpiryTask(IStreetAssaultBattleDomainSe
                 (_, _) => ValueTask.FromResult((battle.Id, battles.Expire(battle))), ct).ConfigureAwait(false);
             if (finish is not null) await projection.FinishedAsync(finish, ct).ConfigureAwait(false);
         }
+        await flags.RefreshAsync(ct).ConfigureAwait(false);
         await projection.ShowDueResultsAsync(ct).ConfigureAwait(false);
         return ScheduledTaskBusinessResult.Success;
     }

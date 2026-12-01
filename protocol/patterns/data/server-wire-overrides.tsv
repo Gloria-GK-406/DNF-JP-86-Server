@@ -113,6 +113,7 @@ NOTI	StreetAssaultLoaded	0x0081	Game/StreetAssault/StreetAssaultBattleMessages.c
 NOTI	StreetAssaultStarted	0x0082	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultStarted
 NOTI	StreetAssaultFallen	0x0083	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultFallen
 NOTI	StreetAssaultEnded	0x0084	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultEnded
+NOTI	StreetAssaultTownFlag	0x0086	Game/StreetAssault/StreetAssaultTownFlags.cs	message identity is GameStreetAssaultTownFlag
 NOTI	StreetAssaultClosed	0x0089	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultClosed
 NOTI	StreetAssaultInvitationMessage	0x01BC	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultInvitation
 NOTI	StreetAssaultWaitingMessage	0x01BD	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultWaiting

@@ -12,11 +12,13 @@ internal static class StreetAssaultBattleRegistration
     {
         services.AddScoped<StreetAssaultBattleProjection>();
         services.AddSingleton<StreetAssaultResultNotices>();
+        services.AddSingleton<StreetAssaultTownFlags>();
         services.AddGameNotiMessageEncoder<StreetAssaultOpened, StreetAssaultOpenedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultLoaded, StreetAssaultLoadedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultStarted, StreetAssaultStartedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultFallen, StreetAssaultFallenEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultEnded, StreetAssaultEndedEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultTownFlag, StreetAssaultTownFlagEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultClosed, StreetAssaultClosedEncoder>();
 
         services.AddGameCmdMessageDecoder<StreetAssaultLoadDecoder>(ClientMessageType.GameStreetAssaultLoad);

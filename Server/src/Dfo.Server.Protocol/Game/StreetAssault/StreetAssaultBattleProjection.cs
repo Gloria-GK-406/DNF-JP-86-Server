@@ -20,6 +20,7 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
     IGameSessionEndpointDomainService endpoints, ITownAreaDomainService towns, IPartyService parties,
     IPartyProjectionStateDomainService partyState, IWeaknessDomainService weakness,
     ICommandProjections projections, IGameCommandOutbox outbox, StreetAssaultResultNotices results,
+    StreetAssaultTownFlags flags,
     ILogger<StreetAssaultBattleProjection> logger)
 {
     internal async ValueTask EnteredAsync(StreetAssaultBattleEntry entry, CancellationToken ct)
@@ -52,12 +53,14 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
         IGameServerMessage[] frames = load.Start ? [loaded, new StreetAssaultStarted()] : [loaded];
         foreach (var session in load.Battle.Sessions)
             await StreetAssaultWire.SendAsync(sessions, outbox, session, ct, frames).ConfigureAwait(false);
+        if (load.Start) await flags.ShowAsync(load.Battle, ct).ConfigureAwait(false);
         logger.LogInformation("Street assault {Battle} loaded={Actor} start={Started}", load.Battle.Id, actor.WireUserId, load.Start);
     }
 
     internal async ValueTask FinishedAsync(StreetAssaultBattleFinish finish, CancellationToken ct)
     {
         if (!finish.Restored) return;
+        await flags.RemoveAsync(finish.Battle.Id, ct).ConfigureAwait(false);
         var admissions = new List<TownAreaAdmission>();
         foreach (var admitted in finish.Returns)
         {

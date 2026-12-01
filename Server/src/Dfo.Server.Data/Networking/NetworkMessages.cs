@@ -799,6 +799,7 @@ public enum ServerMessageType
     GameStreetAssaultStarted = 0x0000_0082,
     GameStreetAssaultFallen = 0x0000_0083,
     GameStreetAssaultEnded = 0x0000_0084,
+    GameStreetAssaultTownFlag = 0x0000_0086,
     GameStreetAssaultClosed = 0x0000_0089,
     GamePartyRoster = 0x0000_0009,
     // Synthetic catalogue identity: the encoder emits NOTI 0x0009 type 1, while a distinct key

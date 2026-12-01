@@ -8,9 +8,9 @@
 
 **CurrentImplementation / ClientVerified（7434 初版、7457 与 490003400 通用版、6001 投掷、2600047 召唤）**。`CMD 0x002C` 拒绝没有可执行效果的普通消耗品，保留已审客户端效果及专用服务端结算。通用城镇 COS 从 PVF 取 NPC、怪物或宠物模型及持续时间，客户端处理冷却和触发解除。`NOTI 0x0002` subtype 0 同步公开外观，`CMD 0x00D4` 清理服务端状态。通用版经用户验收，记录了哥布林和多尼尔各扣一件及双端同步，原生解除上行待采集。[使用](game/client-to-server/0x002C.md#374-普通使用与城镇风振变装) · [公开外观](game/server-to-client/NOTI-0x0002.md#a21-城镇-npc-变装) · [解除](game/client-to-server/0x00D4.md#a21-城镇变装解除) · [实机记录](../Document/tasks/consumable-use-374/user-test.md)
 
-## 2026-12-01 街决斗（#451，邀请候选）
+## 2026-12-01 街决斗（#451，双端对局已实测）
 
-**ClientStatic / ClientVerified（邀请、应答与 B 换区取消） / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)。自动取消分别向在线 A、B 投递 CMD `0x000A` 和 `0x000B` 关闭回执。用户确认 B 可见并能应答，换区后关窗且回同区后可以重邀。接受后的独立房、第三方战旗、胜负及回城待取证。[证据和实机步骤](patterns/street-assault.md)
+**ClientStatic / ClientVerified / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)。用户确认 B 能应答，换区后关窗且回同区后可以重邀。双端独立房已实测开战、阵亡、回城及双方胜负提示。第三方战旗和血条仍需三端取证。[证据和实机步骤](patterns/street-assault.md)
 
 双端对局候选由独立开关启用，覆盖加载、开战、阵亡和回城。下表为服务端注册，实机状态见[双端对局候选](patterns/street-assault.md#双端对局候选)。
 
@@ -25,6 +25,7 @@
 | `0x00` NOTI | `0x0082` | `StreetAssaultStarted` | [开战](game/server-to-client/NOTI-0x0082.md) |
 | `0x00` NOTI | `0x0083` | `StreetAssaultFallen` | [阵亡](game/server-to-client/NOTI-0x0083.md) |
 | `0x00` NOTI | `0x0084` | `StreetAssaultEnded` | [结束](game/server-to-client/NOTI-0x0084.md) |
+| `0x00` NOTI | `0x0086` | `StreetAssaultTownFlag` | [城镇战旗候选](game/server-to-client/NOTI-0x0086.md#城镇战旗候选) |
 | `0x00` NOTI | `0x0089` | `StreetAssaultClosed` | [关房](game/server-to-client/NOTI-0x0089.md) |
 
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）

@@ -16,6 +16,74 @@ namespace Dfo.Server.Networking.Tests.Integration;
 public sealed class PartyEstablishmentWireTests
 {
     [PvfFact]
+    public async Task Street_battle_flag_is_visible_only_to_town_observers_until_the_battle_ends()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?>
+            {
+                ["StreetAssault:InvitationProbeEnabled"] = "true",
+                ["StreetAssault:BattleProbeEnabled"] = "true",
+                ["StreetAssault:TownFlagProbeEnabled"] = "true",
+            },
+        }, ct);
+        var (a, b) = await TwoPlayersInTownAsync(server, ct);
+        using var first = a;
+        using var second = b;
+        using var c = await server.EnterWorldAsync("street-flag-watch", "streetflagwatch", "StreetWatch", ct);
+        using var d = await server.EnterWorldAsync("street-flag-late", "streetflaglate", "StreetLate", ct);
+        await c.MoveToSharedAreaAsync(ct);
+
+        await a.SendAsync(0x000A, [.. U16(b.WireUserId), 4, 0, 0, 0, 0], ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        await b.SendAsync(0x000B, [.. U16(a.WireUserId), 4, 1, 0, 0, 0], ct);
+        var room = await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await a.SendAsync(0x0091, [], ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0081), ct);
+        await c.FenceAsync(ct);
+        Assert.DoesNotContain(c.Frames, f => f.Is(0, 0x0086));
+
+        await b.SendAsync(0x0091, [], ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0082), ct);
+        using var flagTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        flagTimeout.CancelAfter(TimeSpan.FromSeconds(4));
+        var created = await c.ReadUntilAsync(f => f.Is(0, 0x0086), flagTimeout.Token);
+        byte[] flag = [1, 0, .. room.Body[..4], 1, .. U16(1854), .. U16(255), 0, 0];
+        Assert.Equal<byte>(flag, created.Body);
+        await d.FenceAsync(ct);
+        Assert.DoesNotContain(d.Frames, f => f.Is(0, 0x0086));
+
+        await d.MoveToSharedAreaAsync(ct);
+        var late = d.Frames.SingleOrDefault(f => f.Is(0, 0x0086))
+            ?? await d.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        Assert.Equal<byte>(flag, late.Body);
+
+        await c.SendAsync(0x0024, Convert.FromHexString("01020B0086010501000000000000"), ct);
+        await c.FenceAsync(ct);
+        var previousVisit = c.Frames.Count();
+        await c.MoveToSharedAreaAsync(ct);
+        var revisited = c.Frames.Skip(previousVisit).SingleOrDefault(f => f.Is(0, 0x0086))
+            ?? await c.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        Assert.Equal<byte>(flag, revisited.Body);
+
+        await b.SendAsync(0x0093, new byte[17], ct);
+        byte[] removed = [1, 0, .. room.Body[..4], 0];
+        var existingRemoval = await c.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        var lateRemoval = await d.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        Assert.Equal<byte>(removed, existingRemoval.Body);
+        Assert.Equal<byte>(removed, lateRemoval.Body);
+        await FenceAllAsync(ct, a, b, c, d);
+        Assert.DoesNotContain(a.Frames.Concat(b.Frames), f => f.Is(0, 0x0086));
+        Assert.DoesNotContain(c.Frames.Concat(d.Frames), f => f.Is(0, 0x0080));
+        Assert.Equal(3, c.Frames.Count(f => f.Is(0, 0x0086)));
+        Assert.Equal(2, d.Frames.Count(f => f.Is(0, 0x0086)));
+    }
+
+    [PvfFact]
     public async Task Street_battle_waits_for_both_players_and_returns_them_to_town_after_one_defeat()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
