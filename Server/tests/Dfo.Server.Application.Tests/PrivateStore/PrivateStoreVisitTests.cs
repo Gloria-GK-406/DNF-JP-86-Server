@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.PrivateStore;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
@@ -10,6 +11,7 @@ using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.World;
 using Dfo.Server.Testing;
 using Xunit;
@@ -33,6 +35,12 @@ public sealed class PrivateStoreVisitTests
         public DomainTransaction Transaction { get; set; } = new();
         public PrivateStoreDomainService Stores { get; }
 
+        /// <summary>The goods laid out in custody; empty unless a test puts some there.</summary>
+        public Custody Goods { get; } = new();
+
+        /// <summary>The prepared mails the return task sent.</summary>
+        public List<(CharacterId Recipient, IReadOnlyList<ItemRecord> Items)> Mailed { get; } = [];
+
         public World()
         {
             var sessions = TestRequired.Absent<ISelectedSessionDomainService>((method, args) =>
@@ -48,12 +56,22 @@ public sealed class PrivateStoreVisitTests
                 method.Name == nameof(IAccountPremiumServices.ReadAsync) ? ValueTask.FromResult(licence) : null);
             var premiums = TestRequired.Absent<IPremiumServiceDomainService>((method, _) =>
                 method.Name == nameof(IPremiumServiceDomainService.For) ? premium : null);
-            var custody = new EmptyCustody();
             var items = TestRequired.Absent<IItemDomainStore>((method, _) =>
-                method.Name == nameof(IItemDomainStore.SessionIn) ? custody : null);
+                method.Name == nameof(IItemDomainStore.SessionIn) ? Goods : null);
+            var owners = TestRequired.Absent<IPrivateStoreDomainStore>((method, _) =>
+                method.Name == nameof(IPrivateStoreDomainStore.OwnersWithCustodyAsync)
+                    ? ValueTask.FromResult<IReadOnlyList<CharacterId>>([.. Goods.Lines.Keys.Select(key => key.Owner).Distinct()])
+                    : null);
+            var mailbox = TestRequired.Absent<IMailboxDomainService>((method, args) =>
+            {
+                if (method.Name != nameof(IMailboxDomainService.SendPreparedAsync)) return null;
+                var mail = (Dfo.Server.Data.Mail.Mail)args![0]!;
+                Mailed.Add((mail.Recipient, [.. ((IReadOnlyList<PreparedMailAttachment>)args[1]!).SelectMany(attachment => attachment.Items)]));
+                return ValueTask.FromResult(new MailSendReceipt(Mailed.Count, []));
+            });
             var transactions = new Accessor(this);
             Stores = new PrivateStoreDomainService(new PrivateStoreRuleService(), null!, premiums, sessions, towns,
-                null!, null!, null!, items, null!, null!, null!, transactions, TimeProvider.System, new ExpertStoreDomainService(transactions));
+                null!, null!, null!, items, owners, mailbox, null!, transactions, TimeProvider.System, new ExpertStoreDomainService(transactions));
         }
 
         public SelectedSessionIdentity Join(SelectedSessionIdentity session)
@@ -68,15 +86,22 @@ public sealed class PrivateStoreVisitTests
         public IDomainTransaction? Current => world.Transaction;
     }
 
-    /// <summary>A seller with nothing left in custody.</summary>
-    private sealed class EmptyCustody : IItemDomainStoreSession, IPrivateStoreItemCustodySession
+    /// <summary>The goods sellers have in custody, by seller and display slot; none unless a test lays some out.</summary>
+    private sealed class Custody : IItemDomainStoreSession, IPrivateStoreItemCustodySession
     {
+        public Dictionary<(CharacterId Owner, byte Slot), PrivateStoreLine> Lines { get; } = [];
+
         public ValueTask<IReadOnlyList<PrivateStoreLine>> ReadPrivateStoreLinesAsync(CharacterId owner, CancellationToken ct) =>
-            ValueTask.FromResult<IReadOnlyList<PrivateStoreLine>>([]);
+            ValueTask.FromResult<IReadOnlyList<PrivateStoreLine>>(
+                [.. Lines.Where(line => line.Key.Owner == owner).OrderBy(line => line.Key.Slot).Select(line => line.Value)]);
         public ValueTask AcceptPrivateStoreLineAsync(CharacterId owner, byte displaySlot, long unitPrice, ItemRecord record, CancellationToken ct) =>
             throw new NotSupportedException();
-        public ValueTask<ItemRecord> TakePrivateStoreLineAsync(CharacterId owner, byte displaySlot, int? count, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public ValueTask<ItemRecord> TakePrivateStoreLineAsync(CharacterId owner, byte displaySlot, int? count, CancellationToken ct)
+        {
+            Assert.Null(count);
+            Assert.True(Lines.Remove((owner, displaySlot), out var line));
+            return ValueTask.FromResult(new ItemRecord(line.Snapshot));
+        }
         public ValueTask<ItemReference?> GetAsync(ContainerId container, int slot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<ItemReference>> GetAllAsync(ContainerId container, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<ItemRecord> TakeAsync(ItemReference reference, int? count, CancellationToken ct) => throw new NotSupportedException();
@@ -167,6 +192,47 @@ public sealed class PrivateStoreVisitTests
 
         Assert.Null(world.Stores.Visiting(visitor));
         Assert.Empty(world.Stores.VisitorsOf(ownerAgain));
+    }
+
+    /// <summary>
+    /// A seller's session leaving takes the stall down in memory only: the goods stay in custody, outside any
+    /// transaction, and the return task mails them back once the seller is gone, as for a stall lost to a restart.
+    /// </summary>
+    [Fact]
+    public async Task A_stall_withdrawn_for_a_leaving_seller_keeps_its_goods_for_the_return_task()
+    {
+        var world = new World();
+        var owner = world.Join(Session(1));
+        var visitor = world.Join(Session(2));
+        var goods = new ItemSnapshot { ItemId = 3037, Count = 5, IsPile = true };
+        world.Goods.Lines[(owner.CharacterId, 0)] = new PrivateStoreLine(0, 100, goods);
+        await TestGameplay.RunAsync(async () =>
+        {
+            await world.Stores.OpenAsync(owner, new(0, 2, 2, 100, 200), null, default);
+            world.Stores.Enter(visitor, owner);
+        });
+
+        TestGameplay.Run(() =>
+        {
+            Assert.Null(world.Stores.Withdraw(Session(1, generation: 2)));
+            Assert.Equal(owner, world.Stores.Withdraw(owner)?.Owner);
+            Assert.Null(world.Stores.Withdraw(owner));
+        });
+
+        Assert.Null(world.Stores.Find(owner.CharacterId));
+        Assert.Null(world.Stores.Visiting(visitor));
+        Assert.Empty(world.Stores.VisitorsOf(owner));
+        Assert.Single(world.Goods.Lines);
+        Assert.Empty(world.Mailed);
+
+        world.InWorld.Remove(owner);
+        Assert.Equal(1, await TestGameplay.RunAsync(() => world.Stores.ReturnAbandonedAsync(32, default).AsTask()));
+
+        Assert.Empty(world.Goods.Lines);
+        var (recipient, items) = Assert.Single(world.Mailed);
+        Assert.Equal(owner.CharacterId, recipient);
+        var returned = Assert.Single(items);
+        Assert.Equal((goods.ItemId, goods.Count), (returned.ItemId, returned.Count));
     }
 
     [Theory]

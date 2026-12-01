@@ -8,6 +8,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 
 namespace Dfo.Server.Protocol.Game.GuildContents;
 
@@ -87,6 +88,8 @@ internal static class AuraPartyTeleportDelivery
     }
 }
 
+/// <summary>Cancels the invitations that stopped being usable: their ten seconds ran out, the party changed or a member moved.</summary>
+/// <remarks>An invitation waiting on a member whose session left was cancelled in the departure.</remarks>
 internal sealed class AuraPartyTeleportExpiryTask(IAuraPartyTeleportDomainService aura,
     ICommandProjections projections) : IScheduledGameplayTask
 {
@@ -97,5 +100,20 @@ internal sealed class AuraPartyTeleportExpiryTask(IAuraPartyTeleportDomainServic
             await AuraPartyTeleportDelivery.PublishAsync(projections,
                 new(invitation, AuraPartyTeleportStage.Cancelled), ct).ConfigureAwait(false);
         return ScheduledTaskBusinessResult.Success;
+    }
+}
+
+/// <summary>An invitation a member's departure cancelled is announced to the party as one the expiry task cancelled.</summary>
+internal sealed class AuraPartyTeleportDepartureNoticeProjection(ICommandProjections projections)
+    : SessionDepartureNoticeProjection<AuraPartyTeleportDepartureNotice>
+{
+    public override SessionDepartureNoticeSegment Segment => SessionDepartureNoticeSegments.General;
+
+    protected override async ValueTask ProjectAsync(IReadOnlyList<AuraPartyTeleportDepartureNotice> notices,
+        CancellationToken cancellationToken)
+    {
+        foreach (var notice in notices)
+            await AuraPartyTeleportDelivery.PublishAsync(projections,
+                new(notice.Invitation, AuraPartyTeleportStage.Cancelled), cancellationToken).ConfigureAwait(false);
     }
 }

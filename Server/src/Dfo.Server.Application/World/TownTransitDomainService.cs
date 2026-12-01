@@ -11,6 +11,10 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 /// <summary>Moves characters being played between town areas, out of town and back into it.</summary>
+/// <remarks>
+/// The one place a session crosses into another area or leaves town, so it is where the
+/// <see cref="ITownAreaChangeObserver"/>s hear of it, in the call that moved the session.
+/// </remarks>
 internal sealed class TownTransitDomainService(
     ISelectedSessionDomainService sessions,
     ITownAreaDomainService townAreas,
@@ -23,8 +27,11 @@ internal sealed class TownTransitDomainService(
     GuildTravelRuleService travelRules,
     ICharacterLocationDomainService positions,
     IExpertStoreDomainService expertStores,
-    IChannelEntryDomainService channels) : ITownTransitDomainService
+    IChannelEntryDomainService channels,
+    IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
+    private readonly ITownAreaChangeObserver[] areaObservers = [.. areaObservers];
+
     public async ValueTask<TownCrossingRefusal?> RefuseCrossingAsync(
         SelectedSessionIdentity session,
         CharacterPositionState standing,
@@ -104,6 +111,7 @@ internal sealed class TownTransitDomainService(
         if (housingChange == TownHousingChange.Enters)
             housingSessions.RememberReturn(session, previous!.Position);
         var change = onlineCharacters.CrossInto(session, destination, x, y, sharesTownPresence, direction);
+        if (change is { Kind: TownAreaMembershipChangeKind.Transferred }) AreaChanged(session);
         if (change is not null && housingChange == TownHousingChange.Leaves
             && change.CurrentArea?.Key != previous!.Area)
             housingSessions.CloseExact(session);
@@ -189,9 +197,17 @@ internal sealed class TownTransitDomainService(
                 continue;
             var change = onlineCharacters.LeaveTown(session, reason);
             if (change is not null)
+            {
+                AreaChanged(session);
                 departures.Add(new TownDepartureResult(session, CloseDepartedStore(session, change)!, current.Area, current.SharesTownPresence));
+            }
         }
         return departures;
+    }
+
+    private void AreaChanged(SelectedSessionIdentity session)
+    {
+        foreach (var observer in areaObservers) observer.Changed(session);
     }
 
     private TownAreaMembershipChange? CloseDepartedStore(SelectedSessionIdentity session, TownAreaMembershipChange? change)

@@ -95,8 +95,7 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.Guilds.GuildRegistration.AddGuilds(services);
         Dfo.Server.Application.Auction.AuctionRegistration.AddAuction(services, configuration);
         Dfo.Server.Application.PrivateStore.PrivateStoreRegistration.AddPrivateStore(services);
-        services.TryAddSingleton<Dfo.Server.Application.Trade.PlayerTradeAssets>();
-        services.TryAddSingleton<Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService, Dfo.Server.Application.Trade.PlayerTradeDomainService>();
+        Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
         services.AddEvents(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
@@ -136,7 +135,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddInitialization();
         services.AddSingleton<IItemCatalogSelectionRuleService>(p => p.GetRequiredService<IDailyRefillConfigurationRuleService>());
         services.AddSessions();
-        services.AddPvp();
+        services.AddPvp(configuration);
         services.AddAuthentication(configuration);
         services.AddParties();
         services.TryAddSingleton<AntonRaidRuleService>();

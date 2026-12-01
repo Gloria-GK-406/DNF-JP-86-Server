@@ -162,11 +162,7 @@ public sealed class GamePrivateStoreCommandHandler(
             await outbox.RegisterCmdAsync(session.ConnectionId, reply, ct).ConfigureAwait(false);
         if (closure is null) return;
         logger.LogInformation("Private store closed character={Character} mailed={Mailed}", session.CharacterId.Value, closure.Mailed);
-        if (visitorsBefore.Count > 0)
-            _ = await projections.ProjectAsync(new NotificationAudience.TheseSessions(visitorsBefore),
-                new PrivateStoreBroadcast(new PrivateStoreNotice(ServerMessageType.GamePrivateStoreForceClosed, [])), ct).ConfigureAwait(false);
-        await ToAreaAsync(closure.Store, new PrivateStoreNotice(ServerMessageType.GamePrivateStoreClosed,
-            PrivateStorePayloadCodec.Closed(session.WireUserId)), ct).ConfigureAwait(false);
+        await PrivateStoreClosureNotices.PublishAsync(projections, townAreas, closure.Store, visitorsBefore, ct).ConfigureAwait(false);
     }
 
     private async ValueTask EnterAsync(CommandExecutionContext context, SelectedSessionRecipient recipient, ushort ownerWireId,
@@ -254,15 +250,8 @@ public sealed class GamePrivateStoreCommandHandler(
         }
     }
 
-    /// <summary>Tells everyone else standing in the stall's town area.</summary>
-    private async ValueTask ToAreaAsync(PrivateStoreView store, IGameServerMessage notice, CancellationToken ct)
-    {
-        var area = townAreas.Find(new TownAreaKey(store.Spot.ChannelId, store.Spot.TownId, store.Spot.AreaId));
-        var others = area?.Members.Select(member => member.CharacterId).Where(id => id != store.Owner.CharacterId).ToArray() ?? [];
-        if (others.Length > 0)
-            _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters(others), new PrivateStoreBroadcast(notice), ct)
-                .ConfigureAwait(false);
-    }
+    private ValueTask ToAreaAsync(PrivateStoreView store, IGameServerMessage notice, CancellationToken ct) =>
+        PrivateStoreClosureNotices.ToAreaAsync(projections, townAreas, store, notice, ct);
 
     private static byte CodeOf(PrivateStoreRefusal refusal) => refusal switch
     {

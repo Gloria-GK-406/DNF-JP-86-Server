@@ -2,6 +2,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.PrivateStore;
@@ -36,6 +37,8 @@ internal static class PrivateStoreRegistration
         services.AddNotificationHandler<PrivateStoreCompleted, PrivateStoreCompletedHandler>();
         services.AddNotificationHandler<PrivateStoreBroadcast, PrivateStoreBroadcastHandler>();
         services.AddNotificationHandler<PrivateStoreArrival, PrivateStoreArrivalHandler>();
+        services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.PrivateStore.PrivateStoreDepartureNotice,
+            PrivateStoreDepartureNoticeProjection>();
         services.AddProtocolCommandHandler<GamePrivateStoreCommand, bool, GamePrivateStoreCommandHandler>(
             [.. Requests.Select(request => new ProtocolCommandMessageBinding(request.Type, request.Message))]);
         foreach (var (type, message) in Requests)

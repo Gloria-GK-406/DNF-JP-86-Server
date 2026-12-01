@@ -176,7 +176,7 @@ public sealed class SessionGenerationOwnershipTests
             var session = Session("position", 9);
             var result = await CharacterEntryInventoryTests.CreateLifecycleResultAsync(
                 session.AccountId, session.CharacterId.Value, 1);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, result.Character.Position, 100);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
@@ -199,7 +199,7 @@ public sealed class SessionGenerationOwnershipTests
         {
             // A departure never joins a unit: the coordinator opens one transaction per durable step.
             var session = Session("own-steps", 9);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, new CharacterPositionState(1, 0, 0, 0, 0), 100);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
@@ -246,7 +246,7 @@ public sealed class SessionGenerationOwnershipTests
         await TestGameplay.RunAsync(async () =>
         {
             var session = Session("channel-fails", 9);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, new CharacterPositionState(1, 0, 10, 10, 0), 100);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
@@ -313,7 +313,7 @@ public sealed class SessionGenerationOwnershipTests
             var session = Session("cleanup-cooldown", 11);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, new CharacterPositionState(1, 0, 0, 0, 0), 100);
             runtime.StartCooldown(session, ItemCooldownKey.ForGroup(70), TimeSpan.FromMinutes(30));
             runtime.ApplySpiritPotion(session, 1, TimeSpan.FromHours(2));
@@ -340,7 +340,7 @@ public sealed class SessionGenerationOwnershipTests
             var returned = Session("cooldown-returned", 13);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(returned);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(returned, new CharacterPositionState(1, 0, 0, 0, 0), 100);
             runtime.StartCooldown(returned, ItemCooldownKey.ForGroup(70), TimeSpan.FromMinutes(30));
             runtime.ApplySpiritPotion(returned, 1, TimeSpan.FromHours(2));
@@ -381,7 +381,7 @@ public sealed class SessionGenerationOwnershipTests
         {
             Scope = scope ?? TestRequired.TransactionScope(),
             Sessions = directory,
-            Runtime = runtime ?? new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations, TestRequired.NoPlayerTrades),
+            Runtime = runtime ?? new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations),
             Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
             TownAreas = areas,
             Parties = new PassiveParties(),
@@ -400,7 +400,7 @@ public sealed class SessionGenerationOwnershipTests
     private sealed class ThrowingRuntime(OnlineCharacterLocationDomainService? locations = null) : IOnlineCharacterRuntimeDomainService
     {
         private readonly OnlineCharacterRuntimeDomainService inner =
-            new(TimeProvider.System, locations ?? new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            new(TimeProvider.System, locations ?? new OnlineCharacterLocationDomainService());
 
         public TownAreaMembershipChange Begin(SelectedSessionIdentity session, TownAreaKey area, CharacterPositionState position, bool sharesTownPresence, byte hpPercent) => inner.Begin(session, area, position, sharesTownPresence, hpPercent);
         public bool EndExact(SelectedSessionIdentity session) => throw new InvalidOperationException("fault");

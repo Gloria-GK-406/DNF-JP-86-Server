@@ -80,6 +80,13 @@ internal sealed class AuraPartyTeleportDomainService(
         return invalid;
     }
 
+    public AuraPartyTeleportInvitation? Find(CharacterId character, long townVisit) =>
+        pending.Values.FirstOrDefault(invitation => invitation.Members.Any(member =>
+            member.Character.CharacterId == character && member.TownVisit == townVisit));
+
+    public bool Cancel(AuraPartyTeleportInvitation invitation) =>
+        pending.TryGetValue(invitation.Party, out var current) && ReferenceEquals(current, invitation) && pending.Remove(invitation.Party);
+
     private bool IsInvalid(AuraPartyTeleportInvitation invitation)
     {
         if (clock.GetUtcNow() >= invitation.Deadline)

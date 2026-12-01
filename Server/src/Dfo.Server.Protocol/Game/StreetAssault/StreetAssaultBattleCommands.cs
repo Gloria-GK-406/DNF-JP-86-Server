@@ -8,6 +8,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.StreetAssault;
@@ -86,6 +87,11 @@ internal sealed class GameStreetAssaultCommandHandler(ISelectedSessionDomainServ
     };
 }
 
+/// <summary>Ends the battles whose loading or fighting time ran out and retries the town returns that failed.</summary>
+/// <remarks>
+/// A battle whose fighter's session left was ended in the departure; one still found here with a fighter out of the
+/// world is one whose departure step failed or whose town return is being retried.
+/// </remarks>
 internal sealed class StreetAssaultBattleExpiryTask(IStreetAssaultBattleDomainService battles,
     ICommandWorkUnits units, StreetAssaultBattleProjection projection, StreetAssaultTownFlags flags) : IScheduledGameplayTask
 {
@@ -101,5 +107,19 @@ internal sealed class StreetAssaultBattleExpiryTask(IStreetAssaultBattleDomainSe
         await flags.RefreshAsync(ct).ConfigureAwait(false);
         await projection.ShowDueResultsAsync(ct).ConfigureAwait(false);
         return ScheduledTaskBusinessResult.Success;
+    }
+}
+
+/// <summary>A battle a fighter's departure ended is projected as every other end: the fighter left behind is shown back in town.</summary>
+internal sealed class StreetAssaultBattleDepartureNoticeProjection(StreetAssaultBattleProjection projection)
+    : SessionDepartureNoticeProjection<StreetAssaultBattleDepartureNotice>
+{
+    public override SessionDepartureNoticeSegment Segment => SessionDepartureNoticeSegments.General;
+
+    protected override async ValueTask ProjectAsync(IReadOnlyList<StreetAssaultBattleDepartureNotice> notices,
+        CancellationToken cancellationToken)
+    {
+        foreach (var notice in notices)
+            await projection.FinishedAsync(notice.Finish, cancellationToken).ConfigureAwait(false);
     }
 }

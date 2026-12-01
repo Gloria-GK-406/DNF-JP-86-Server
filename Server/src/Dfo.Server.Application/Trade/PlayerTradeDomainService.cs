@@ -53,9 +53,16 @@ internal sealed class TradeSide
 }
 
 /// <summary>Owns the transient negotiation. All mutations run on the gameplay executor.</summary>
+/// <remarks>
+/// A trade is bound to the town visit both sides met on: a side that crosses into another area or leaves town ends it
+/// there and then (<see cref="ITownAreaChangeObserver"/>), so coming back to the same area later does not revive it,
+/// and a side whose session leaves closes it in the departure (<see cref="PlayerTradeDepartureParticipant"/>). What is
+/// left for the expiry task is the unanswered invitation's minute and closing what those ended.
+/// </remarks>
 public sealed class PlayerTradeDomainService(
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns,
-    ICharacterRelationQueryDomainService relations, PlayerTradeAssets assets, TimeProvider clock) : IPlayerTradeDomainService
+    ICharacterRelationQueryDomainService relations, PlayerTradeAssets assets, TimeProvider clock)
+    : IPlayerTradeDomainService, ITownAreaChangeObserver
 {
     private readonly Dictionary<SelectedSessionIdentity, PlayerTradeSession> active = [];
 
@@ -164,6 +171,8 @@ public sealed class PlayerTradeDomainService(
         GameplayWriteAssertion.Writing(nameof(Invalidate));
         if (active.TryGetValue(actor, out var trade)) trade.Invalidated = true;
     }
+
+    void ITownAreaChangeObserver.Changed(SelectedSessionIdentity session) => Invalidate(session);
 
     public IReadOnlyList<IPlayerTradeSession> InvalidTrades() =>
         [.. active.Values.Distinct().Where(trade => !IsUsable(trade))];

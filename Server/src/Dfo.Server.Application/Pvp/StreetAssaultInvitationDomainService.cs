@@ -8,11 +8,10 @@ using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
-using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Pvp;
 
-internal sealed class StreetAssaultInvitationDomainService(IConfiguration configuration, TimeProvider clock, StreetAssaultRuleService rules,
+internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes probes, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, IPartyService parties,
     IPvpRoomQueryDomainService rooms, IPlayerTradeDomainService trades,
     ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions)
@@ -20,8 +19,7 @@ internal sealed class StreetAssaultInvitationDomainService(IConfiguration config
 {
     private readonly Dictionary<SelectedSessionIdentity, PendingInvitation> active = [];
 
-    public bool Enabled { get; } = bool.TryParse(configuration[IStreetAssaultInvitationDomainService.ProbeSetting],
-        out var enabled) && enabled;
+    public bool Enabled => probes.Invitations;
 
     public async ValueTask<bool> InviteAsync(SelectedSessionIdentity inviter, SelectedSessionIdentity invitee,
         CancellationToken ct)
@@ -49,6 +47,8 @@ internal sealed class StreetAssaultInvitationDomainService(IConfiguration config
     public StreetAssaultInvitation? FindResponse(SelectedSessionIdentity invitee, ushort inviterWireUserId) =>
         active.TryGetValue(invitee, out var pending) && pending.Invitation.Invitee == invitee
             && pending.Invitation.Inviter.WireUserId == inviterWireUserId ? pending.Invitation : null;
+
+    public StreetAssaultInvitation? Find(SelectedSessionIdentity session) => active.GetValueOrDefault(session)?.Invitation;
 
     public async ValueTask<bool> CanAcceptAsync(StreetAssaultInvitation invitation, CancellationToken ct) =>
         active.TryGetValue(invitation.Inviter, out var pending) && ReferenceEquals(pending.Invitation, invitation)

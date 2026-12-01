@@ -84,7 +84,7 @@ public sealed class UserServiceTests
             service.Publish(session);
             return session;
         });
-        var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+        var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
         TestGameplay.Run(() =>
         {
             runtime.Begin(session, new CharacterPositionState(1, 0, 10, 20, 0), 100);
@@ -658,7 +658,7 @@ public sealed class UserServiceTests
     {
         var scope = TestRequired.TransactionScope();
         return new CommandSessionDeparture(new SessionDepartureCoordinator(participants, scope, sessions,
-            new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades),
+            new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService()),
             new Dfo.Server.Application.Inventory.CharacterContainerDomainService(scope),
             delivery ?? SessionDepartureComposition.Recording(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDepartureCoordinator>.Instance));

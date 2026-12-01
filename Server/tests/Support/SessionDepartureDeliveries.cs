@@ -1,10 +1,14 @@
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Protocol.Game.AntonRaid;
+using Dfo.Server.Protocol.Game.GuildContents;
 using Dfo.Server.Protocol.Game.GuildPresence;
 using Dfo.Server.Protocol.Game.OneToOneChat;
 using Dfo.Server.Protocol.Game.Party;
+using Dfo.Server.Protocol.Game.PrivateStore;
 using Dfo.Server.Protocol.Game.SessionDeparture;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.StreetAssault;
+using Dfo.Server.Protocol.Game.Trade;
 using Dfo.Server.Protocol.Game.UnitedFriend;
 
 namespace Dfo.Server.Testing;
@@ -21,6 +25,9 @@ internal static class SessionDepartureDeliveries
     public static IReadOnlyList<ISessionDepartureNoticeProjection> Projections(params object?[] supplied)
     {
         object?[] withSquads = [.. supplied, ProtocolAlgorithmFixture.Create<AntonRaidSquadProjection>(supplied)];
+        // The battle projection keeps the result notices and town flags it is registered beside; the flags' probes stay off.
+        object?[] withBattle = [.. supplied, new StreetAssaultResultNotices(TimeProvider.System), new StreetAssaultTownFlagProbes(false, false)];
+        withBattle = [.. withBattle, ProtocolAlgorithmFixture.Create<StreetAssaultTownFlags>(withBattle)];
         return
         [
             ProtocolAlgorithmFixture.Create<SessionDepartureOwnerNoticeProjection>(supplied),
@@ -32,6 +39,11 @@ internal static class SessionDepartureDeliveries
             ProtocolAlgorithmFixture.Create<FriendDepartureNoticeProjection>(supplied),
             ProtocolAlgorithmFixture.Create<RecentPartnerDepartureNoticeProjection>(supplied),
             ProtocolAlgorithmFixture.Create<GuildDepartureNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<PlayerTradeDepartureNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<StreetAssaultInvitationDepartureNoticeProjection>(supplied),
+            new StreetAssaultBattleDepartureNoticeProjection(ProtocolAlgorithmFixture.Create<StreetAssaultBattleProjection>(withBattle)),
+            ProtocolAlgorithmFixture.Create<AuraPartyTeleportDepartureNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<PrivateStoreDepartureNoticeProjection>(supplied),
         ];
     }
 

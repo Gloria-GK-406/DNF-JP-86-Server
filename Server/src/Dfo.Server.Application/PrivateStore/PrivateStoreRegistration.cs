@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Scheduling;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -46,6 +47,7 @@ internal static class PrivateStoreRegistration
         services.TryAddSingleton<PrivateStoreDomainService>();
         services.TryAddSingleton<IPrivateStoreDomainService>(sp => sp.GetRequiredService<PrivateStoreDomainService>());
         services.TryAddSingleton<IPrivateStoreQueryDomainService>(sp => sp.GetRequiredService<PrivateStoreDomainService>());
+        services.AddSessionDepartureParticipant<PrivateStoreDepartureParticipant>();
         services.AddScoped<PrivateStoreReturnTask>();
         services.AddScheduledTask(new("private-store.return", new IntervalTaskSchedule(TimeSpan.FromMinutes(1)), typeof(PrivateStoreReturnTask))
         { MissedRun = ScheduledTaskMissedRunPolicy.RunOnce });

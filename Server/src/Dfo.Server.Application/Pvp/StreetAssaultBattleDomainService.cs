@@ -4,12 +4,11 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Pvp;
 
-internal sealed class StreetAssaultBattleDomainService(IConfiguration configuration, TimeProvider clock, StreetAssaultRuleService rules,
+internal sealed class StreetAssaultBattleDomainService(StreetAssaultProbes probes, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, ITownTransitDomainService transit,
     IDomainTransactionAccessor transactions, ILogger<StreetAssaultBattleDomainService> logger)
     : IStreetAssaultBattleDomainService
@@ -17,8 +16,7 @@ internal sealed class StreetAssaultBattleDomainService(IConfiguration configurat
     private readonly Dictionary<SelectedSessionIdentity, State> active = [];
     private uint nextId;
 
-    public bool Enabled { get; } = bool.TryParse(configuration[IStreetAssaultBattleDomainService.ProbeSetting],
-        out var enabled) && enabled;
+    public bool Enabled => probes.Battles;
 
     public StreetAssaultBattle? Find(SelectedSessionIdentity session) => active.GetValueOrDefault(session)?.Battle;
 
@@ -79,6 +77,10 @@ internal sealed class StreetAssaultBattleDomainService(IConfiguration configurat
     public StreetAssaultBattleFinish? Leave(SelectedSessionIdentity session) =>
         active.TryGetValue(session, out var state) && state.Finish is null ? Finish(state, StreetAssaultFinishReason.Left) : null;
 
+    // A battle already finished but still waiting for its town return finishes as it was; only who goes back changes.
+    public StreetAssaultBattleFinish? Depart(SelectedSessionIdentity session) =>
+        active.TryGetValue(session, out var state) ? Finish(state, StreetAssaultFinishReason.Disconnected, leaving: session) : null;
+
     public IReadOnlyList<StreetAssaultBattle> Due() => active.Values.Distinct().Where(state => !Playable(state))
         .Select(state => state.Battle).ToArray();
 
@@ -93,16 +95,18 @@ internal sealed class StreetAssaultBattleDomainService(IConfiguration configurat
 
     private bool Playable(State state) => state.Deadline > clock.GetUtcNow() && state.Battle.Sessions.All(sessions.IsInWorld);
 
-    private StreetAssaultBattleFinish Finish(State state, StreetAssaultFinishReason reason, SelectedSessionIdentity? defeated = null)
+    /// <param name="leaving">A fighter whose session is leaving: it is not sent back to town.</param>
+    private StreetAssaultBattleFinish Finish(State state, StreetAssaultFinishReason reason, SelectedSessionIdentity? defeated = null,
+        SelectedSessionIdentity? leaving = null)
     {
         var battle = state.Battle;
         var finish = state.Finish ?? new StreetAssaultBattleFinish(battle, reason, defeated);
+        TownReturnRequest[] returning = [.. new[] { battle.Inviter, battle.Invitee }.Where(fighter => fighter.Session != leaving)];
         Stage(async () =>
         {
             try
             {
-                finish.Restore(await transit.ReturnToTownAsync([battle.Inviter, battle.Invitee], CancellationToken.None)
-                    .ConfigureAwait(false));
+                finish.Restore(await transit.ReturnToTownAsync(returning, CancellationToken.None).ConfigureAwait(false));
                 foreach (var session in battle.Sessions) active.Remove(session);
             }
             catch (Exception error)

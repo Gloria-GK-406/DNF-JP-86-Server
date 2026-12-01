@@ -311,6 +311,7 @@ public sealed class GameplayWriteEntryTableTests
         ["PrivateStoreDomainService.ReturnAbandonedAsync(Int32, CancellationToken)"] = W,
         ["PrivateStoreDomainService.Visiting(SelectedSessionIdentity)"] = R,
         ["PrivateStoreDomainService.VisitorsOf(SelectedSessionIdentity)"] = R,
+        ["PrivateStoreDomainService.Withdraw(SelectedSessionIdentity)"] = W,
 
         // ChatConversationDomainService
         ["ChatConversationDomainService.EndAllOf(SelectedSessionIdentity)"] = W,

@@ -235,6 +235,18 @@ internal sealed class PrivateStoreDomainService(
         return returned;
     }
 
+    public PrivateStoreView? Withdraw(SelectedSessionIdentity owner)
+    {
+        GameplayWriteAssertion.Writing(nameof(PrivateStoreDomainService) + "." + nameof(Withdraw));
+        lock (gate)
+        {
+            if (!stalls.TryGetValue(owner.CharacterId, out var stall) || stall.Owner != owner) return null;
+            stalls.Remove(owner.CharacterId);
+            ForgetVisitsTo(owner.CharacterId);
+            return stall.View();
+        }
+    }
+
     // ---- Read face -----------------------------------------------------------------------------
 
     /// <remarks>Reads which premium services are active; the rule service says whether they permit a stall.</remarks>

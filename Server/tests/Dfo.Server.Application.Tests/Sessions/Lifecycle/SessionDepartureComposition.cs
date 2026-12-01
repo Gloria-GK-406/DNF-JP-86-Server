@@ -10,11 +10,13 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Abstractions.PrivateStore;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Raids;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Sessions.Lifecycle;
+using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
@@ -26,12 +28,14 @@ using Dfo.Server.Application.Creatures;
 using Dfo.Server.Application.Guilds;
 using Dfo.Server.Application.Marriage;
 using Dfo.Server.Application.Parties;
+using Dfo.Server.Application.PrivateStore;
 using Dfo.Server.Application.Pvp;
 using Dfo.Server.Application.Raids;
 using Dfo.Server.Application.Relations;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Application.Tests.Support;
+using Dfo.Server.Application.Trade;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Application.World;
 using Dfo.Server.Application.World.BossTower;
@@ -83,6 +87,13 @@ internal sealed class SessionDepartureDomain
     public IReadOnlyList<IPvpRoomDepartureSink> PvpSinks { get; init; } = [];
     public IAntonRaidDomainService Raids { get; init; } = TestRequired.Absent<IAntonRaidDomainService>();
     public IGuildMembershipQueryDomainService Guilds { get; init; } = TestRequired.Absent<IGuildMembershipQueryDomainService>();
+    public IPlayerTradeDomainService Trades { get; init; } = TestRequired.Absent<IPlayerTradeDomainService>();
+    public IStreetAssaultInvitationDomainService StreetAssaultInvitations { get; init; } =
+        TestRequired.Absent<IStreetAssaultInvitationDomainService>();
+    public IStreetAssaultBattleDomainService StreetAssaultBattles { get; init; } = TestRequired.Absent<IStreetAssaultBattleDomainService>();
+    public IAuraPartyTeleportDomainService AuraTeleports { get; init; } = TestRequired.Absent<IAuraPartyTeleportDomainService>();
+    public IPrivateStoreDomainService PrivateStores { get; init; } = TestRequired.Absent<IPrivateStoreDomainService>();
+    public IPrivateStoreQueryDomainService PrivateStoreQuery { get; init; } = TestRequired.Absent<IPrivateStoreQueryDomainService>();
 }
 
 /// <summary>Where the production participant set is assembled for tests; also the departure's projections.</summary>
@@ -111,6 +122,11 @@ internal static class SessionDepartureComposition
         new FriendDepartureParticipant(domain.Sessions, domain.Relations, domain.Identities,
             NullLogger<FriendDepartureParticipant>.Instance),
         new GuildDepartureParticipant(domain.Sessions, domain.Guilds, NullLogger<GuildDepartureParticipant>.Instance),
+        new PlayerTradeDepartureParticipant(domain.Trades),
+        new StreetAssaultInvitationDepartureParticipant(domain.StreetAssaultInvitations),
+        new StreetAssaultBattleDepartureParticipant(domain.StreetAssaultBattles),
+        new AuraPartyTeleportDepartureParticipant(domain.AuraTeleports, domain.TownAreas),
+        new PrivateStoreDepartureParticipant(domain.PrivateStores, domain.PrivateStoreQuery),
     ];
 
     /// <summary>Every production projection, over what <paramref name="supplied"/> holds.</summary>
@@ -151,7 +167,8 @@ internal static class SessionDepartureComposition
 
     /// <summary>The delivery over the outbox, projections and party projection state of a <see cref="SessionDepartureHarness"/> world.</summary>
     public static SessionDepartureNoticeDelivery ComposeDelivery(this SessionDepartureHarness world) =>
-        Delivery(world.Xo.Ordering, world.Xo.Game, world.Projections, world.ProjectionState, world.Parties);
+        Delivery(world.Xo.Ordering, world.Xo.Game, world.Projections, world.ProjectionState, world.Parties, world.Sessions,
+            world.Locations);
 
     /// <summary>The services of a <see cref="SessionDepartureHarness"/> world that its departure reaches.</summary>
     public static SessionDepartureDomain Domain(this SessionDepartureHarness world) => new()
@@ -179,6 +196,12 @@ internal static class SessionDepartureComposition
         PvpSinks = [world.Sinks],
         Raids = world.Raids,
         Guilds = world.Guilds,
+        Trades = world.Occupancies.Trades,
+        StreetAssaultInvitations = world.Occupancies.StreetAssaultInvitations,
+        StreetAssaultBattles = world.Occupancies.StreetAssaultBattles,
+        AuraTeleports = world.Occupancies.AuraTeleports,
+        PrivateStores = world.Occupancies.PrivateStores,
+        PrivateStoreQuery = world.Occupancies.PrivateStoreQuery,
     };
 }
 

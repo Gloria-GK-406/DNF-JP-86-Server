@@ -60,15 +60,24 @@ internal sealed class StreetAssaultTownHealthEncoder : GameNotiMessageEncoder<St
     }
 }
 
+/// <summary>Which town flag probes run, read once from configuration when the slice is registered.</summary>
+/// <remarks>A value rather than the configuration itself: a departure's delivery reaches these flags through the battle's end.</remarks>
+internal sealed record StreetAssaultTownFlagProbes(bool Flags, bool ObserverHealth)
+{
+    public static StreetAssaultTownFlagProbes From(IConfiguration configuration) => new(
+        bool.TryParse(configuration["StreetAssault:TownFlagProbeEnabled"], out var flags) && flags,
+        bool.TryParse(configuration["StreetAssault:TownObserverHealthProbeEnabled"], out var health) && health);
+}
+
 // This is client delivery state on the gameplay executor. It never grants town or battle membership.
-internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITownAreaDomainService towns,
+internal sealed class StreetAssaultTownFlags(StreetAssaultTownFlagProbes probes, ITownAreaDomainService towns,
     ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService views, ICommandProjections projections)
     : IStreetAssaultTownObservationQueryDomainService
 {
     private const int FlagSideDistance = 130;
     private const int FlagSideDepth = 10;
-    private readonly bool enabled = bool.TryParse(configuration["StreetAssault:TownFlagProbeEnabled"], out var value) && value;
-    private readonly bool healthEnabled = bool.TryParse(configuration["StreetAssault:TownObserverHealthProbeEnabled"], out var health) && health;
+    private readonly bool enabled = probes.Flags;
+    private readonly bool healthEnabled = probes.ObserverHealth;
     private readonly Dictionary<uint, Flag> active = [];
 
     internal async ValueTask ShowAsync(StreetAssaultBattle battle, CancellationToken ct)

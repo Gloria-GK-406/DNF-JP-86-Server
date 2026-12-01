@@ -95,7 +95,7 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
         State = new OnlineStateRegistry(Scope);
         Sessions = new SelectedSessionDomainService(State);
         Users = new OnlineUserDomainService(State);
-        Runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, Locations, TestRequired.NoPlayerTrades);
+        Runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, Locations);
         Stores = new ExpertStoreDomainService(Scope);
         Containers = new CharacterContainerDomainService(Scope);
         // The protocol's projection over the party service, as the host registers it: it gives a cleared party
@@ -149,6 +149,9 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
     public ICreatureRuntimeDomainService Creatures { get; } = TestRequired.Absent<ICreatureRuntimeDomainService>();
     public StubChannelEntryPolicy Channels { get; } = new();
     public ICommandWorkUnits Units { get; }
+
+    /// <summary>The occupancies a departure ends besides the fixed steps; absent unless a test supplies one.</summary>
+    public SessionDepartureOccupancies Occupancies { get; } = new();
 
     /// <summary>What the selection entry prepares: the selected character, on the general channel.</summary>
     public SelectCharacterResult Result { get; private set; } = null!;
@@ -736,3 +739,18 @@ internal sealed record Surroundings(
     SelectedSessionIdentity Friend,
     SelectedSessionIdentity RecentPartner,
     SelectedSessionIdentity GuildMate);
+
+/// <summary>Trade, street assault, aura teleport and stall services a departure test world holds; absent by default.</summary>
+internal sealed class SessionDepartureOccupancies
+{
+    public Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService Trades { get; set; } =
+        TestRequired.Absent<Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService>();
+    public IStreetAssaultInvitationDomainService StreetAssaultInvitations { get; set; } =
+        TestRequired.Absent<IStreetAssaultInvitationDomainService>();
+    public IStreetAssaultBattleDomainService StreetAssaultBattles { get; set; } = TestRequired.Absent<IStreetAssaultBattleDomainService>();
+    public IAuraPartyTeleportDomainService AuraTeleports { get; set; } = TestRequired.Absent<IAuraPartyTeleportDomainService>();
+    public Dfo.Server.Abstractions.PrivateStore.IPrivateStoreDomainService PrivateStores { get; set; } =
+        TestRequired.Absent<Dfo.Server.Abstractions.PrivateStore.IPrivateStoreDomainService>();
+    public Dfo.Server.Abstractions.PrivateStore.IPrivateStoreQueryDomainService PrivateStoreQuery { get; set; } =
+        TestRequired.Absent<Dfo.Server.Abstractions.PrivateStore.IPrivateStoreQueryDomainService>();
+}

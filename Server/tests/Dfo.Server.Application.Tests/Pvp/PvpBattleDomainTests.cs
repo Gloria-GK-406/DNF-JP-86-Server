@@ -917,7 +917,7 @@ public sealed class PvpBattleDomainTests
         {
             Scope = scope,
             Sessions = f.Sessions,
-            Runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations, TestRequired.NoPlayerTrades),
+            Runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations),
             Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
             TownAreas = presence,
             Parties = parties,

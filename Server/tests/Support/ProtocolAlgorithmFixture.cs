@@ -86,7 +86,8 @@ internal static class ProtocolAlgorithmFixture
             values.OfType<IEntryPlacementRuleService>().LastOrDefault() ?? Placement(values)),
         values.OfType<ICharacterLocationDomainService>().LastOrDefault() ?? Default<ICharacterLocationDomainService>(),
         Stores(values),
-        values.OfType<IChannelEntryDomainService>().LastOrDefault() ?? Default<IChannelEntryDomainService>());
+        values.OfType<IChannelEntryDomainService>().LastOrDefault() ?? Default<IChannelEntryDomainService>(),
+        values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 
     private static IExpertStoreDomainService Stores(List<object> values) =>
         values.OfType<IExpertStoreDomainService>().LastOrDefault()
@@ -133,7 +134,7 @@ internal static class ProtocolAlgorithmFixture
                 values.Add(locations);
             }
             if (locations is not null)
-                values.Add(new Dfo.Server.Application.Characters.OnlineCharacterRuntimeDomainService(TimeProvider.System, locations, TestRequired.NoPlayerTrades));
+                values.Add(new Dfo.Server.Application.Characters.OnlineCharacterRuntimeDomainService(TimeProvider.System, locations));
         }
         // The party reads where its members stand from the same town areas.
         if (!values.Any(value => value is Dfo.Server.Abstractions.Parties.IPartyService)

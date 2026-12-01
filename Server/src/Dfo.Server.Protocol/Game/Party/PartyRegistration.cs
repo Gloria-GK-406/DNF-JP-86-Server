@@ -65,6 +65,9 @@ internal static class PartyRegistration
         services.AddGameNotiMessageEncoder<StreetAssaultInvitationMessage, StreetAssaultInvitationEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultWaitingMessage, StreetAssaultWaitingEncoder>();
         services.AddGameCmdMessageEncoder<StreetAssaultInvitationClosedMessage, StreetAssaultInvitationClosedEncoder>();
+        // Registered whatever the probe: with it off no invitation is pending, so none is ever withdrawn.
+        services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Pvp.StreetAssaultInvitationDepartureNotice,
+            StreetAssaultInvitationDepartureNoticeProjection>();
         if (enableStreetAssaultProbe)
         {
             services.AddScoped<StreetAssaultInvitationExpiryTask>();

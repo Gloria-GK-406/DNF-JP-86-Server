@@ -8,6 +8,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.CharacterBuffs;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.GuildContents;
@@ -86,6 +87,8 @@ internal static class GuildContentsRegistration
         services.AddProtocolCommandHandler<GamePartyTeleportConfirmCommand, bool, GameGuildPartyTeleportCommandHandler>(
             new ProtocolCommandMessageBinding(confirm, typeof(PartyTeleportConfirmRequest)));
         services.RegisterProtocolMessageHandler<PartyTeleportConfirmHandler, PartyTeleportConfirmRequest, GamePartyTeleportConfirmCommand>(confirm);
+        services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Parties.AuraPartyTeleportDepartureNotice,
+            AuraPartyTeleportDepartureNoticeProjection>();
         services.AddScoped<AuraPartyTeleportExpiryTask>();
         services.AddScheduledTask(new("aura-party-teleport.expiry", new IntervalTaskSchedule(TimeSpan.FromSeconds(1)),
             typeof(AuraPartyTeleportExpiryTask)));
