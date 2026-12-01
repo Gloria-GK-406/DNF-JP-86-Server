@@ -25,7 +25,7 @@
 
 ## 实现
 
-**CurrentImplementation。** 18 字节 CMD `0x002B` 正文仅在 `+2 = 1`、`+3 = 4` 时请求掷点。[地面拾取领域服务](../../../Server/src/Dfo.Server.Application/World/GroundPickupDomainService.cs) 从实际副本、当前房间和队伍会话中选参掷者。队伍外、未加载、死亡及已离场角色不参掷；发起者必须合格。原有拾取窗口选择 0 沿普通路径。
+**CurrentImplementation。** 18 字节 CMD `0x002B` 正文仅在 `+2 = 1`、`+3 = 4` 时请求掷点。[地面拾取领域服务](../../../Server/src/Dfo.Server.Application/World/GroundPickupDomainService.cs) 取得当前房间的地面物和在场队员事实，由 [掷点规则服务](../../../Server/src/Dfo.Server.Application/World/GroundPickupDiceRuleService.cs) 判定资格，并使用显式种子结算。队伍外、未加载、死亡及已离场角色不参掷；发起者必须合格。原有拾取窗口选择 0 沿普通路径。
 
 [地面领取存储](../../../Server/src/Dfo.Server.Application/World/DungeonRunStore.GroundDrop.cs) 依副本、房间版本和地面编号排他领取，成功提交后消耗装备。发起者收到 `01`，在场双端收到 [NOTI `0x0027`](../../../protocol/game/server-to-client/NOTI-0x0027.md) 和 [NOTI `0x01F7` mode 2](../../../protocol/game/server-to-client/NOTI-0x01F7.md)。`0x0027` 的 `+2` 为发起者，`+13` 与 `+15` 为实际胜者和其背包槽，中间八字节保持零。满包时向发起者回 `00 04`，双方收到点数及留地提示，地面编号可再次拾取。
 
@@ -48,3 +48,5 @@ Release 回归通过 2333 项，0 失败、0 跳过。范围包括 Unit、Ground
 按用户验收后的文案要求，勇者装备与史诗共用 `[Roll] [装备名] 角色:点数点 …` 点数行格式。每轮各发一条，胜者或满包留地另发系统行。发起者获胜、并发重发、离场、满包及房间重访以隔离自动验证覆盖。原生资格、专用结果窗及原生结果消息仍待取证。
 
 格式调整后，Release 回归再次通过 2333 项，双连接分别验证了成功与满包时每轮点数行与独立结果行的顺序、正文和受众。
+
+审核后的规则服务拆分通过 Release 回归 2334 项。测试用固定种子验证 1、100 和最高点并列重掷，双连接再次验证普通确认、掷点发放、重复请求及满包留地。

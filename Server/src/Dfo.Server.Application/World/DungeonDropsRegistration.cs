@@ -65,6 +65,7 @@ internal static class DungeonDropsRegistration
         services.TryAddSingleton<IQuestItemDropDomainService, QuestItemDropDomainService>();
         // The seams the command handlers reach the rules through, so that none of them holds a
         // rule service of its own.
+        services.TryAddSingleton<GroundPickupDiceRuleService>();
         services.TryAddSingleton<IGroundPickupDomainService, GroundPickupDomainService>();
         services.TryAddSingleton<EpicLootRuleService>();
         services.TryAddSingleton<IEpicLootDomainService, EpicLootDomainService>();

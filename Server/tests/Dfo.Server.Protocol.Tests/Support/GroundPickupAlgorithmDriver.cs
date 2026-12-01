@@ -5,6 +5,8 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.World;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Testing;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Inventory;
@@ -14,16 +16,24 @@ using Dfo.Server.Protocol.Game.GroundPickup;
 using Microsoft.Extensions.Logging.Abstractions;
 namespace Dfo.Server.Protocol.Tests.Support;
 // Domain fixture only: the exact private whole pickup algorithm, without production request lifecycle.
-internal sealed class GroundPickupAlgorithmDriver(IDungeonRunDomainService runs,
-    ICharacterContainerDomainService containers,ICharacterDomainService characters,IQuestProgressDomainService progress,
-    IItemGrantDomainService grants,IEpicBookDomainService? epicBook=null)
+internal sealed class GroundPickupAlgorithmDriver
 {
-    private readonly GameGetItemCommandHandler command = ProtocolAlgorithmFixture.Create<GameGetItemCommandHandler>(
-        runs, new Dfo.Server.Application.World.GroundPickupDomainService(runs, characters,
-            epicBook ?? ProtocolAlgorithmFixture.Default<IEpicBookDomainService>(), containers, grants, progress,
-            new NothingNotable(),
-            ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.DomainEvents.IEventService>()),
-        new NoProjectionOutbox());
+    private readonly GroundPickupDomainService floor;
+    private readonly GameGetItemCommandHandler command;
+
+    public GroundPickupAlgorithmDriver(IDungeonRunDomainService runs, ICharacterContainerDomainService containers,
+        ICharacterDomainService characters, IQuestProgressDomainService progress, IItemGrantDomainService grants,
+        IEpicBookDomainService? epicBook = null)
+    {
+        floor = new(runs, characters, epicBook ?? ProtocolAlgorithmFixture.Default<IEpicBookDomainService>(),
+            containers, grants, progress, new NothingNotable(),
+            ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.DomainEvents.IEventService>(), new());
+        command = ProtocolAlgorithmFixture.Create<GameGetItemCommandHandler>(runs, floor, new NoProjectionOutbox());
+    }
+
+    internal GroundPickupDice? DrawSharedEquipment(DungeonRunState run, ushort number,
+        CharacterId picker, IReadOnlySet<CharacterId> currentMembers) =>
+        floor.DrawSharedEquipment(run, number, picker, currentMembers);
 
     internal ValueTask<GroundPickupResult> PickUpAsync(
         GroundPickupInput input, CancellationToken ct) => command.PickUpAsync(input, ct);
