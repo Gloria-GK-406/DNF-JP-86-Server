@@ -50,7 +50,7 @@ internal sealed class CardFlipDomainService(IDungeonRunCardDomainService runs, I
 
         try
         {
-            var charge = await this.ChargeAsync(accountId, characterId, kind, run.RunId, cancellationToken)
+            var charge = await this.ChargeAsync(accountId, characterId, kind, run, fixedCards, cancellationToken)
                 .ConfigureAwait(false);
             if (charge.Refusal is { } refused)
             {
@@ -110,19 +110,25 @@ internal sealed class CardFlipDomainService(IDungeonRunCardDomainService runs, I
 
     /// <summary>Uses the clear's fixed base price and settles the actor's discount in the award transaction.</summary>
     private async ValueTask<(SelectCardStatus? Refusal, int Price, int Carried, CardFlipCostSettlement? Settlement)> ChargeAsync(
-        AccountId accountId, CharacterId characterId, ClearRewardCardKind kind, DungeonRunId runId, CancellationToken cancellationToken)
+        AccountId accountId, CharacterId characterId, ClearRewardCardKind kind, DungeonRunState run,
+        ClearRewardCardSet fixedCards, CancellationToken cancellationToken)
     {
+        var isSao = run.Layout.Mode is DungeonRunMode.Sao;
         int? basePrice = 0;
-        if (kind == ClearRewardCardKind.Paid)
+        if (isSao && kind == ClearRewardCardKind.Paid)
+        {
+            basePrice = fixedCards.PaidFlipCost;
+        }
+        else if (kind == ClearRewardCardKind.Paid)
         {
             var current = await characters.Get(characterId).ProgressAsync(cancellationToken).ConfigureAwait(false);
             if (current is null) return (SelectCardStatus.NotPriced, 0, 0, null);
             var settled = await cards.SettleAsync(
-                new ClearRewardSettlement(characterId, current.Level, RunId: runId), cancellationToken).ConfigureAwait(false);
+                new ClearRewardSettlement(characterId, current.Level, RunId: run.RunId), cancellationToken).ConfigureAwait(false);
             basePrice = settled?.PaidFlipCost;
         }
         var cost = await flipCosts.SettleAsync(accountId, characterId, kind,
-            basePrice, cancellationToken).ConfigureAwait(false);
+            basePrice, cancellationToken, allowFreeGoldCard: !isSao).ConfigureAwait(false);
         if (cost is null) return (SelectCardStatus.NotPriced, 0, 0, null);
         int? left = cost.Gold == 0
             ? await characters.Get(characterId).GoldAsync(cancellationToken).ConfigureAwait(false)

@@ -104,7 +104,8 @@ internal sealed record ClearDungeonRewardNotification(
     DungeonKillExperienceSummary? KillExperience = null,
     ExperienceBreakdown? Experience = null,
     ClearRewardCardFace? BlackDiamond = null,
-    uint HellInterest = 0)
+    uint HellInterest = 0,
+    bool DedicatedCardPanel = false)
     : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameClearDungeonReward;
@@ -254,7 +255,8 @@ internal static class DungeonClearPayloadCodec
         DungeonKillExperienceSummary? killExperience = null,
         ExperienceBreakdown? experience = null,
         ClearRewardCardFace? blackDiamond = null,
-        uint hellInterest = 0)
+        uint hellInterest = 0,
+        bool dedicatedCardPanel = false)
     {
         using var stream = new MemoryStream(ClearRewardBodyLength);
         using var writer = new BinaryWriter(stream);
@@ -313,7 +315,10 @@ internal static class DungeonClearPayloadCodec
         // clear's reward goes on the free row and the other two rows are declared empty.
         var cards = freeCards ?? [];
         writer.Write((byte)0); // no item-acquisition records
-        WriteFreeRow(writer, cards, cardGold, partyCards);
+        if (dedicatedCardPanel)
+            WriteUnturnedRow(writer);
+        else
+            WriteFreeRow(writer, cards, cardGold, partyCards);
         writer.Write(paidFlipCost); // paid-card cost
         WriteUnturnedRow(writer); // the gold row
         var bonusEntries = WriteBlackDiamondRow(writer, blackDiamond, partyCards);
@@ -329,8 +334,10 @@ internal static class DungeonClearPayloadCodec
         writer.Write(0);
 
         var body = stream.ToArray();
-        var expected = partyCards is null ? ClearRewardBodyLengthFor(freeCards)
-            : ClearRewardBodyLength + partyCards.Count(card => RewardOf(card.Cards) is not null) * CardEntryLength;
+        var expected = dedicatedCardPanel
+            ? ClearRewardBodyLength - WireCardColumnCount * CardEntryLength
+            : (partyCards is null ? ClearRewardBodyLengthFor(freeCards)
+                : ClearRewardBodyLength + partyCards.Count(card => RewardOf(card.Cards) is not null) * CardEntryLength);
         expected += bonusEntries * CardEntryLength;
         expected += kills.Actors.Length * 8;
         if (body.Length != expected)
@@ -611,7 +618,8 @@ internal sealed class ClearDungeonRewardEncoder
                 message.FreeCards,
                 message.CardGold,
                 message.PaidFlipCost,
-                message.PartyCards, message.KillExperience, message.Experience, message.BlackDiamond, message.HellInterest));
+                message.PartyCards, message.KillExperience, message.Experience, message.BlackDiamond, message.HellInterest,
+                message.DedicatedCardPanel));
 }
 
 /// <summary>

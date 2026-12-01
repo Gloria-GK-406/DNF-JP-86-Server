@@ -32,6 +32,7 @@ public sealed record SelectCardRequest(
     GameMessageMetadata Metadata, ClearRewardCardKind Kind, int Index) : IClientNetworkMessage
 {
     public ClientMessageType MessageType => ClientMessageType.GameSelectCard;
+    public bool SaoLower { get; init; }
 }
 
 /// <summary>
@@ -62,4 +63,5 @@ public sealed record SelectCardResponse(IReadOnlyList<DungeonCardSelection> Sele
     public int TurnedColumn => this.Selections.Count == 0 ? -1 : this.Selections[^1].Index;
 
     public ServerMessageType MessageType => ServerMessageType.GameSelectCard;
+    internal bool FacesAlreadyProjected { get; init; }
 }

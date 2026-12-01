@@ -35,12 +35,8 @@ public readonly record struct ClearRewardChance(int Rate, int Basis)
 /// Which card's fallback table is being asked about.
 /// </summary>
 /// <remarks>
-/// <b>Three cards, and deliberately not <see cref="ClearRewardCardKind"/>.</b> That enum is what a
-/// flip carries, and the flip protocol carries two values: <c>CardRewardPayloadCodec</c>'s
-/// <c>ReadSelectCardRequest</c> reads a face byte of zero or one and drops the frame for anything
-/// else. The archive's fallbacks are keyed on something wider than that -- it declares one for the
-/// paid card, one for the PC-room card, and none at all for the free card -- so the two are
-/// separate enums rather than one stretched over both.
+/// <see cref="ClearRewardCardKind"/> identifies the free and paid flips. The archive declares
+/// separate fallback tables for the paid card and the PC-room card.
 /// </remarks>
 public enum ClearRewardBlankCard
 {
@@ -69,8 +65,8 @@ public enum ClearRewardBlankCard
     /// </summary>
     /// <remarks>
     /// <b>No flip on this server can name it.</b> There is no PC-room card in
-    /// <see cref="ClearRewardCardKind"/> and the flip protocol has no third face byte to carry
-    /// one, so the table is read and the switch is here while the path that would use them is not
+    /// <see cref="ClearRewardCardKind"/>. A21 uses face byte 2 for the SAO lower card, so
+    /// the PC-room table is read and the switch is here while the path that would use them is not
     /// built. That is this phase's boundary rather than an oversight: what the row holds is item
     /// 7454, which is unusable here for the reason on
     /// <c>ClearRewardBlankItemSwitches.PcRoomCard</c>.

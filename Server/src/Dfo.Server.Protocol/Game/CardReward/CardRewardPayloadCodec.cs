@@ -50,6 +50,7 @@ internal static class CardRewardPayloadCodec
 
     /// <summary>The face byte's paid value.</summary>
     public const byte PaidFaceByte = 0x01;
+    private const byte SaoLowerFaceByte = 0x02;
 
     /// <summary>
     /// The highest position number a request may name.
@@ -108,14 +109,8 @@ internal static class CardRewardPayloadCodec
     /// <remarks>
     /// Declining rather than throwing, for the reason the boss confirmation declines: a frame that
     /// arrives at settlement must not be able to take the connection down with it, and the player
-    /// who would lose it has just cleared a dungeon. A face byte outside the two this type has, and
-    /// a position above <see cref="HighestRequestablePosition"/>, are both dropped here -- which is
-    /// what "the request is discarded" means on this seam.
-    /// <para>
-    /// <b>The two faces are read apart on purpose.</b> The free reading has a capture behind it and
-    /// the paid one does not; keeping them in separate functions is what makes overturning the paid
-    /// shape a change to <see cref="ReadPaidRequest"/> alone.
-    /// </para>
+    /// who would lose it has just cleared a dungeon. The decoder accepts the free and ordinary
+    /// paid forms with a valid position, and the captured two-byte SAO lower-card form.
     /// </remarks>
     public static SelectCardRequest? ReadSelectCardRequest(
         GameMessageMetadata metadata, ReadOnlySpan<byte> body)
@@ -127,6 +122,8 @@ internal static class CardRewardPayloadCodec
         {
             FreeFaceByte => ReadFreeRequest(metadata, body),
             PaidFaceByte => ReadPaidRequest(metadata, body),
+            SaoLowerFaceByte when body.Length == SelectCardRequestLength && body[1] == 0 =>
+                new SelectCardRequest(metadata, ClearRewardCardKind.Paid, 0) { SaoLower = true },
             _ => null,
         };
     }
@@ -184,16 +181,17 @@ internal static class CardRewardPayloadCodec
                 selection.Kind is ClearRewardCardKind.Paid && selection.Index == column);
             writer.Write(free?.Seat ?? NoSeat);
             writer.Write(paid?.Seat ?? NoSeat);
-            writer.Write((byte)(paid is null ? 0 : 1 + (paid.Item is not null ? 1 : 0)));
-            if (paid is not null)
+            var showContents = paid is not null && !message.FacesAlreadyProjected;
+            writer.Write((byte)(showContents ? 1 + (paid!.Item is not null ? 1 : 0) : 0));
+            if (showContents)
             {
                 writer.Write(0); // Positional gold placeholder; item rendering starts at entry 1.
-                writer.Write(paid.Gold);
-            }
-            if (paid?.Item is { } item)
-            {
-                writer.Write(item.ItemId);
-                writer.Write(item.Quantity);
+                writer.Write(paid!.Gold);
+                if (paid.Item is { } item)
+                {
+                    writer.Write(item.ItemId);
+                    writer.Write(item.Quantity);
+                }
             }
             writer.Write((byte)0);
         }

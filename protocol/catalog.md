@@ -72,6 +72,14 @@
 
 **ClientStatic** 确认 [CMD 0x0089](game/client-to-server/0x0089.md#a21-静态复核c2s-cmd-0x0089) 的两条构包路径、理由选项和同号回执分支。本服务暂不规划举报系统。[验证记录](../Document/tasks/a21-issue-457/verification.md)
 
+### 艾恩葛朗特共享层数与专属翻牌（#159）
+
+[NOTI 0x03E9](game/server-to-client/NOTI-0x03E9.md) 已由共享塔投影生成，A21 原服轮次语义待取证。
+[NOTI 0x03EA](game/server-to-client/NOTI-0x03EA.md) 已静态确认两组奖励及付费字段。本服已接入专属牌面、楼层金币报价与一次性扣费发奖。A21 单人第 2 层实测上排 1 个数据、下排 3 个数据并扣 12,000 金币，返回选图推进到第 3 层。
+单人实机确认首层推进到第 2 层并发放袖珍罐。普通结算基线下排点击发 [CMD 0x0047 `02 00`](game/client-to-server/0x0047.md#艾恩葛朗特下排点击)。
+专属牌面发送顺序、付费确认和奖池抽取规则仍待补证。
+[任务证据与待验收项](../Document/tasks/a21-followup-159/evidence.md)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
@@ -2149,6 +2157,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x03DF` | `CapsuleStateMessage` | 仅证明 encoder 可产生该 identity | [0x03DF](game/server-to-client/NOTI-0x03DF.md) |
 | `0x00` NOTI | `0x03E0` | `CapsuleEnergyMessage` | 仅证明 encoder 可产生该 identity | [0x03E0](game/server-to-client/NOTI-0x03E0.md) |
 | `0x00` NOTI | `0x03E9` | `SaoCurrentFloorNotification` | 仅证明 encoder 可产生该 identity | [0x03E9](game/server-to-client/NOTI-0x03E9.md) |
+| `0x00` NOTI | `0x03EA` | `SaoClearRewardNotification` | 仅证明 encoder 可产生该 identity | [0x03EA](game/server-to-client/NOTI-0x03EA.md) |
 | `0x00` NOTI | `0x03EB` | `CollectionBoxContentsMessage` | 仅证明 encoder 可产生该 identity | [0x03EB](game/server-to-client/NOTI-0x03EB.md) |
 | `0x00` NOTI | `0x0406` | `LuckyCharacterListMessage` | 仅证明 encoder 可产生该 identity | [0x0406](game/server-to-client/NOTI-0x0406.md) |
 | `0x00` NOTI | `0x042B` | `GoldSilverHornQuotaMessage` | 仅证明 encoder 可产生该 identity | [0x042B](game/server-to-client/NOTI-0x042B.md) |
