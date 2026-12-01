@@ -559,7 +559,7 @@ CH81 入场页战斗力（ClientStatic / CurrentImplementation / ClientVerified�
 
 [0x01BA](game/client-to-server/0x01BA.md) 已核 A21 非空名单读取及客户端到期状态转换，已有抓包覆盖空名单。
 [0x01BB](game/client-to-server/0x01BB.md) 已核派遣构包、成功应答读取及随机地区索引解析。A21 实机可打开佣兵页，
-向参照服派遣当前使用角色时已取得请求与拒绝应答。
+已捕获单行与全体出战提交当前角色、参照服返回拒绝的线序。用户确认本人应可出战，参照服拒绝作为实现差异记录。
 [0x01B9](game/client-to-server/0x01B9.md) 已核提前召回和到期领取的请求用途及成功应答读取。
 主线仍只投影冒险团数值和空名单。派遣成功、角色占用和发奖规则待实机核实。
 见 [#89 实机记录](../Document/tasks/a21-issue-89/user-test.md)。
