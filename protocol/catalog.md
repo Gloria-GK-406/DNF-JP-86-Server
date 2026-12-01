@@ -92,9 +92,9 @@
 和 [NOTI `0x023C`](game/server-to-client/NOTI-0x023C.md) 分属候补编辑窗与名单窗，已知入口来自尚未确认玩家可达的窗口 `0x11`。
 候补协议只保留静态证据，正式退役状态仍未知。[实机与裁定](../Document/tasks/a21-issue-403/user-test.md)
 
-### 2026-11-30 公平决斗与数值投影（#82，入口及线序待取证）
+### A21 公平决斗与数值投影（#82，调查结论）
 
-**ClientStatic / Confirmed**。A21 保留频道类型 15 `CHANNEL_FAIR_PVP` 与 16 `CHANNEL_FAIR_FREEPVP`。[NOTI `0x0157`](game/server-to-client/NOTI-0x0157.md) 接收后立即返回，[CMD `0x0177`](game/client-to-server/0x0177.md) 用于查询战绩。**ClientVerified / 限本次环境**。2026-12-01 用户在只公布 CH11、CH50、CH60、CH68 的隔离服未找到独立公平入口。**Unknown**。独立入口的启用条件，以及公平装备、属性、技能和道具规则的消费路径仍待取证。 [实机入口复核](../Document/tasks/a21-fair-pvp-82/TaskContract.md#a21-实机入口复核2026-12-01)
+日服在 2013 年将旧公正决斗场并入一般决斗场，86 A21 时代的一般决斗沿用决斗补正，装备等级和品级仍影响数值。**ClientStatic / Confirmed**。A21 保留旧频道类型 15、16。[NOTI `0x0157`](game/server-to-client/NOTI-0x0157.md) 接收后立即返回，[CMD `0x0177`](game/client-to-server/0x0177.md) 用于查询战绩。**ClientVerified / 限本次环境**。用户在只公布 CH11、CH50、CH60、CH68 的隔离服未找到独立入口。普通决斗的具体数值与道具消费路径仍待核验。 [官方沿革与实机调查](../Document/tasks/a21-fair-pvp-82/TaskContract.md)
 
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
 

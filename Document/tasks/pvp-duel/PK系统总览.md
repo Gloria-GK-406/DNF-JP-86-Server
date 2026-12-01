@@ -52,7 +52,7 @@
 | 个人乱斗（individual，3–4 人）、团队 2v2 | matchingmode 有定义 | 选模式界面无 | Hypothesis：无入口 | — | — | — |
 | 僵尸（zombie，3v3，绑频道） | `ui/pvp02/ingame/zombie` | 绑频道 | 存疑 | — | — | — |
 | 斗兽场 | C `0x020F` 买票、`0x0210`、`0x02A0` 分解；S `0x0262`/`0x0263` | 匹配界面模块 | Hypothesis：依附 1v1 综合匹配（`pvpcolosseum.etc` 有入场 RP 800、10 胜 3 负、奖励表） | 无 | 第三方有 | 无 |
-| 公平决斗 | 保留频道类型 15、16；`0x0177` 由普通 HUD 发起战绩查询 | 现行配置未发现独立入口 | 待确认活动或地区入口条件。见 [#82 取证](../a21-fair-pvp-82/TaskContract.md#证据与裁定) | 有 | 仅查战绩 | 无 |
+| 旧公正决斗场 | 保留频道类型 15、16；`0x0177` 由普通 HUD 发起战绩查询 | 2013 年并入一般决斗场 | A21 日服公开主线为带补正的一般决斗。见 [#82 官方沿革](../a21-fair-pvp-82/TaskContract.md#日服官方沿革) | 有 | 仅查战绩 | 无独立入口 |
 | 最强者战 | — | — | 否（`[pvp event] the strongest off`） | — | — | — |
 | 锦标赛预选（preTournament 1v1） | C `0x0227`/`0x0228`；TOURNAMENT_JOIN 系列客户端无 | 选模式界面"1:1 预选" | 存疑（锦标赛参数日期为 2016） | — | — | 无 |
 | 城镇 PK（Assault） | [#451 协议与证据](../../../protocol/patterns/street-assault.md) | 角色菜单分支已静态定位 | 待实机 | 有旧势力战 Assault | 第三方有模拟 | 无 |
