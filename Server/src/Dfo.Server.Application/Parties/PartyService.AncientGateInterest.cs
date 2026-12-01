@@ -20,7 +20,7 @@ public sealed partial class PartyService
         {
             if (FindOrdinaryParty(key) is not { } party)
                 return null;
-            party.AncientGateInterest = Math.Min(100m, party.AncientGateInterest + amount);
+            party.AncientGateInterest = modeRules.AccumulateAncientGateInterest(party.AncientGateInterest, amount);
             return party.AncientGateInterest;
         }
     }
@@ -31,7 +31,7 @@ public sealed partial class PartyService
         lock (sync)
         {
             if (FindOrdinaryParty(key) is { } party)
-                party.AncientGateInterest = 0m;
+                party.AncientGateInterest = modeRules.InitialAncientGateInterest;
         }
     }
 }

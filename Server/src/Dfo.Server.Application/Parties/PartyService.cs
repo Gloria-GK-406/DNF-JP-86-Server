@@ -105,7 +105,7 @@ public sealed partial class PartyService(
 
             var created = new PartyInstance(
                 checked(++nextGeneration), character, settings, title,
-                modeRules.MaximumCapacity, modeRules.InitialHellInterest);
+                modeRules.MaximumCapacity, modeRules.InitialHellInterest, modeRules.InitialAncientGateInterest);
             parties.Add(created.Key, created);
             membership.Add(character.CharacterId, created);
             var createdSnapshot = Snapshot(created);
@@ -241,7 +241,7 @@ public sealed partial class PartyService(
                     return PartyOperationResult.Reject(MapAdmission(admission));
                 party = new PartyInstance(
                     checked(nextGeneration + 1), inviter, defaults,
-                    PartyTitle.Empty, modeRules.MaximumCapacity, modeRules.InitialHellInterest);
+                    PartyTitle.Empty, modeRules.MaximumCapacity, modeRules.InitialHellInterest, modeRules.InitialAncientGateInterest);
                 createsParty = true;
                 previousDirectoryScope = null;
             }
@@ -603,11 +603,13 @@ public sealed partial class PartyService(
             PartySettings settings,
             PartyTitle title,
             byte maximumCapacity,
-            decimal initialHellInterest) : this(generation, settings, title, maximumCapacity)
+            decimal initialHellInterest,
+            decimal initialAncientGateInterest) : this(generation, settings, title, maximumCapacity)
         {
             Members[0] = new PartyMemberState(leader, 0);
             LeaderCharacterId = leader.CharacterId;
             HellInterest = initialHellInterest;
+            AncientGateInterest = initialAncientGateInterest;
         }
 
         internal PartyInstance(
