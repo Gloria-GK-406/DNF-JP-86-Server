@@ -122,6 +122,7 @@ using Dfo.Server.Protocol.Game.EpicCraft;
 using Dfo.Server.Protocol.Game.ResetItemQuality;
 using Dfo.Server.Protocol.Game.ResetRandomOption;
 using Dfo.Server.Protocol.Game.AvatarCompound;
+using Dfo.Server.Protocol.Game.AvatarConversion;
 using Dfo.Server.Protocol.Game.AvatarDisjoint;
 using Dfo.Server.Protocol.Game.Forging;
 using Dfo.Server.Protocol.Game.EquipmentDurability;
@@ -276,6 +277,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddResetItemQualitySlice();
         services.AddResetRandomOptionSlice();
         services.AddAvatarCompoundSlice();
+        services.AddAvatarConversionSlice(bool.TryParse(configuration[AvatarConversionRegistration.EnabledSetting],
+            out var avatarConversion) && avatarConversion);
         services.AddAvatarDisjointSlice();
         services.AddShopPurchaseCountSlice();
         services.AddSellItemSlice();

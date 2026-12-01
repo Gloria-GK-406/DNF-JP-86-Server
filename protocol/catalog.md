@@ -144,6 +144,10 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 
 [CMD 0x00CA](game/client-to-server/0x00CA.md) 已接普通分解的 6 字节请求及同号结果。永久无镶嵌的普通、上级、稀有装扮分别产出 2、3、3 枚徽章，使用本服奖池。消费和发放同事务，徽章栏满则回滚。用户已确认普通分解、拒绝和重登，记为 ClientVerified。[CMD 0x01C2](game/client-to-server/0x01C2.md) 有独立请求与结果窗，现行 PVF 仅发现历史活动配置。[实机与资产对账](../Document/tasks/a21-issue-414/verification.md)
 
+## 达芙妮装扮转换（#56，未接入）
+
+[CMD 0x0320](game/client-to-server/0x0320.md) 的两种请求均有 A21 实机帧。隔离 PVF 补上 `[avatar conversion] 33` 后可打开两页，兼容补丁允许 `[trade]` 材料。按用户确认的 JP86 规则，隔离服已完成两页扣料与发放。客户端显示 PVF 内的 `name_*` 占位名，产物本地化和重登展示仍待验收。衣柜保留日文文案和参照枚举，当前可达入口单独取证。[任务与实机步骤](../Document/tasks/a21-issue-56/TaskContract.md)
+
 ## 2026-11-30 A21 配偶定位与传送（#421，成功与不可用提示已实机观察）
 
 | cmd | type | 功能 | 证据 | 记录 |
