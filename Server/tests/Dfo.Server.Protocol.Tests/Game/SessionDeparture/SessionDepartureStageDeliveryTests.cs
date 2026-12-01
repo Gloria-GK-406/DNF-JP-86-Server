@@ -2,7 +2,12 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Abstractions.Chat;
+using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
@@ -10,20 +15,23 @@ using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.Party;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Tests.Outbox;
 using Dfo.Server.Testing;
 
-namespace Dfo.Server.Protocol.Tests.Game;
+namespace Dfo.Server.Protocol.Tests.Game.SessionDeparture;
 
 /// <summary>
-/// Cleanup stages preserve their registration and delivery order in the real outbox.
+/// A departure's notices, through the one delivery and every production projection, keep the cleanup stages'
+/// registration and delivery order in the real outbox.
 /// </summary>
 /// <remarks>
 /// The delivery runs as a job against the real outbox (T-006): the cases read the entries it registered,
 /// in one ordered group (XO-5), the owner's first and Required (DR-10).
 /// </remarks>
-public sealed class CleanupNotificationDeliveryTests
+[Trait("Category", "Unit")]
+public sealed class SessionDepartureStageDeliveryTests
 {
     private static readonly NetworkConnectionId Owner = new("Game:owner");
 
@@ -33,14 +41,15 @@ public sealed class CleanupNotificationDeliveryTests
     private static readonly SelectedSessionCleanupNotice Departed =
         new(SelectedSessionCleanupNoticeKind.TownDeparture, 42);
 
+    private static readonly SessionDepartureOwnerNotice OwnerStoreClosed = new(Owner, StoreClosed);
+
     [Fact]
     public async Task The_owner_is_told_before_the_people_around_them()
     {
         await using var outbound = Outbound(Peer(9));
 
         await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(
-                Owner, [StoreClosed], [Peer(9)], [Departed]),
+            [OwnerStoreClosed, new TownPeerDepartureNotice([Peer(9)], Departed)],
             CancellationToken.None));
 
         Assert.Equal(["owner", "peers"], Order(outbound));
@@ -70,16 +79,14 @@ public sealed class CleanupNotificationDeliveryTests
         var owner = SelectedSessionIdentity.Create(new AccountId(42), new CharacterId(42), Owner, 1, 10011);
         var conversation = new Dfo.Server.Data.Chat.ChatConversationDeparture(new(5),
             new(owner, "a"u8.ToArray()), new(townObserver, "b"u8.ToArray()));
-        var friendDeparture = new SelectedSessionFriendDeparture(owner.CharacterId, "a"u8.ToArray(), [townObserver.CharacterId]);
+        var friendDeparture = new FriendDepartureNotice(owner.CharacterId, "a"u8.ToArray(), [townObserver.CharacterId]);
 
         await outbound.RunAsync(async () =>
-        await ProtocolAlgorithmFixture.Create<CleanupNotificationDelivery>(outbound.Game, notifications,
-            new PartyProjectionStreamRegistry(), new FixedPresence(partyMember, townObserver), outbound.Ordering).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(
-                Owner,
-                [StoreClosed],
-                [Peer(9)],
-                [Departed],
+        await Delivery(outbound, new FixedPresence(partyMember, townObserver)).DeliverAsync(
+            [
+                OwnerStoreClosed,
+                new TownPeerDepartureNotice([Peer(9)], Departed),
+                new PartyDepartureNotice(
                 new PartyNotificationPlan(
                     [partyMember.CharacterId],
                     ClearPartyId: 7,
@@ -92,11 +99,10 @@ public sealed class CleanupNotificationDeliveryTests
                     [partyMember],
                     [new PartyDirectoryRecipientGroup(
                         new PartyDirectoryScope(11, 1, 1),
-                        [partyMember, townObserver])]))
-            {
-                ConversationDepartures = [conversation],
-                FriendDeparture = friendDeparture,
-            },
+                        [partyMember, townObserver])])),
+                new ConversationDepartureNotice([conversation]),
+                friendDeparture,
+            ],
             CancellationToken.None));
 
         Assert.Equal(["owner", "peers", "party", "party", "peers"], Order(outbound));
@@ -119,8 +125,7 @@ public sealed class CleanupNotificationDeliveryTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(Owner, [], [], []), cancellation.Token));
+        await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync([], cancellation.Token));
 
         Assert.Empty(outbound.Recorder.Entries);
         Assert.Empty(outbound.Projections.Published);
@@ -137,7 +142,7 @@ public sealed class CleanupNotificationDeliveryTests
         {
             var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
                 await Delivery(outbound).DeliverAsync(
-                    new SelectedSessionCleanupNotificationPlan(Owner, [StoreClosed], [Peer(9)], [Departed]), cancellation.Token));
+                    [OwnerStoreClosed, new TownPeerDepartureNotice([Peer(9)], Departed)], cancellation.Token));
             Assert.Equal(cancellation.Token, error.CancellationToken);
         });
 
@@ -151,8 +156,10 @@ public sealed class CleanupNotificationDeliveryTests
         await using var outbound = Outbound(Peer(9));
         await outbound.RunAsync(async () =>
             await Assert.ThrowsAsync<InvalidDataException>(async () => await Delivery(outbound).DeliverAsync(
-                new SelectedSessionCleanupNotificationPlan(Owner,
-                    [new SelectedSessionCleanupNotice((SelectedSessionCleanupNoticeKind)99, 42)], [Peer(9)], [Departed]),
+                [
+                    new SessionDepartureOwnerNotice(Owner, new SelectedSessionCleanupNotice((SelectedSessionCleanupNoticeKind)99, 42)),
+                    new TownPeerDepartureNotice([Peer(9)], Departed),
+                ],
                 CancellationToken.None)));
 
         Assert.Empty(outbound.Recorder.Entries);
@@ -169,9 +176,12 @@ public sealed class CleanupNotificationDeliveryTests
         var notifications = outbound.Projections;
 
         await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(
-                Owner, [StoreClosed], [peer], [StoreClosed, Departed])
-            { ExpertStoreDeparture = new(StoreClosed, [outsideVisitor]) },
+            [
+                OwnerStoreClosed,
+                new TownPeerDepartureNotice([peer], StoreClosed),
+                new ExpertStoreVisitorDepartureNotice(StoreClosed, [outsideVisitor]),
+                new TownPeerDepartureNotice([peer], Departed),
+            ],
             CancellationToken.None));
 
         var direct = outbound.Recorder.Entries.Single(entry => entry.Connection.ConnectionId == Owner);
@@ -251,10 +261,7 @@ public sealed class CleanupNotificationDeliveryTests
             new(owner, "a"u8.ToArray()), new(remaining, "b"u8.ToArray()));
 
         await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(Owner, [StoreClosed], [peer], [Departed])
-            {
-                ConversationDepartures = [departure],
-            },
+            [new ConversationDepartureNotice([departure]), OwnerStoreClosed, new TownPeerDepartureNotice([peer], Departed)],
             CancellationToken.None));
 
         var published = notifications.Published.ToArray();
@@ -271,13 +278,10 @@ public sealed class CleanupNotificationDeliveryTests
         var peer = Peer(9);
         await using var outbound = Outbound(peer);
         var notifications = outbound.Projections;
-        var departure = new SelectedSessionFriendDeparture(new CharacterId(42), "a"u8.ToArray(), [new CharacterId(11), new CharacterId(12)]);
+        var departure = new FriendDepartureNotice(new CharacterId(42), "a"u8.ToArray(), [new CharacterId(11), new CharacterId(12)]);
 
         await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(Owner, [StoreClosed], [peer], [Departed])
-            {
-                FriendDeparture = departure,
-            },
+            [departure, OwnerStoreClosed, new TownPeerDepartureNotice([peer], Departed)],
             CancellationToken.None));
 
         var published = notifications.Published.ToArray();
@@ -292,10 +296,9 @@ public sealed class CleanupNotificationDeliveryTests
 
     /// <summary>A half with nothing in it is not delivered at all.</summary>
     /// <remarks>
-    /// Most cleanups have nothing to announce -- a stale session that lost its registration, an
-    /// area with nobody else in it. Sending an empty batch used to be harmless because the
-    /// transport dropped it; publishing an empty audience would still resolve and log one, so the
-    /// emptiness is checked here instead of downstream.
+    /// Most departures have nothing to announce -- a stale session that lost its registration, an
+    /// area with nobody else in it. A half with nothing in it is no notice at all, so nothing is
+    /// registered or published for it.
     /// </remarks>
     [Theory]
     [InlineData(false, false)]
@@ -307,11 +310,10 @@ public sealed class CleanupNotificationDeliveryTests
         var notifications = outbound.Projections;
 
         await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(
-                Owner,
-                owner ? [StoreClosed] : [],
-                peers ? [Peer(9)] : [],
-                peers ? [Departed] : []),
+            [
+                .. owner ? [OwnerStoreClosed] : Array.Empty<ISessionDepartureNotice>(),
+                .. peers ? [new TownPeerDepartureNotice([Peer(9)], Departed)] : Array.Empty<ISessionDepartureNotice>(),
+            ],
             CancellationToken.None));
 
         Assert.Equal(owner ? 1 : 0, outbound.Recorder.Entries.Count(entry => entry.Connection.ConnectionId == Owner));
@@ -327,7 +329,7 @@ public sealed class CleanupNotificationDeliveryTests
         outbound.Transport.Slow(Owner, TimeSpan.FromMilliseconds(300));
 
         await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(Owner, [StoreClosed], [peer], [Departed]),
+            [OwnerStoreClosed, new TownPeerDepartureNotice([peer], Departed)],
             CancellationToken.None));
         await outbound.SettledAsync();
 
@@ -345,7 +347,7 @@ public sealed class CleanupNotificationDeliveryTests
         outbound.Transport.Fail(Owner);
 
         await outbound.RunAsync(async () => await Delivery(outbound).DeliverAsync(
-            new SelectedSessionCleanupNotificationPlan(Owner, [StoreClosed], [peer], [Departed]),
+            [OwnerStoreClosed, new TownPeerDepartureNotice([peer], Departed)],
             CancellationToken.None));
         await outbound.SettledAsync();
 
@@ -362,9 +364,10 @@ public sealed class CleanupNotificationDeliveryTests
         return outbound;
     }
 
-    private static CleanupNotificationDelivery Delivery(XoDelivery outbound) =>
-        ProtocolAlgorithmFixture.Create<CleanupNotificationDelivery>(
-            outbound.Game, outbound.Projections, new PartyProjectionStreamRegistry(), outbound.Ordering);
+    /// <summary>The one departure delivery over every production projection, as the slices register them.</summary>
+    private static SessionDepartureNoticeDelivery Delivery(XoDelivery outbound, params object[] extra) =>
+        SessionDepartureDeliveries.Delivery(outbound.Ordering,
+            [outbound.Game, outbound.Projections, new PartyProjectionStreamRegistry(), .. extra]);
 
     /// <summary>What was registered, in registration order, as owner / peers / party.</summary>
     private static IReadOnlyList<string> Order(XoDelivery outbound) =>

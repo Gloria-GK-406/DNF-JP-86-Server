@@ -1,7 +1,11 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.Execution;
+using Dfo.Server.Abstractions.Relations;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
@@ -49,9 +53,9 @@ public sealed class ReturnToSelectionTests
         var characters = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<ICharacterRosterDomainService>(),
             (method, _) => method.Name == nameof(ICharacterRosterDomainService.GetAccountRosterWithAppearanceAsync)
                 ? (true, (object)ValueTask.FromResult(roster)) : (false, null));
-        var cleanup = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<ICommandSelectedSessionCleanup>(),
-            (method, _) => method.Name == nameof(ICommandSelectedSessionCleanup.CleanupAsync)
-                ? (true, (object)ValueTask.FromResult(SelectedSessionCleanupNotificationPlan.Empty(session))) : (false, null));
+        var cleanup = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<ICommandSessionDeparture>(),
+            (method, _) => method.Name == nameof(ICommandSessionDeparture.DepartAsync)
+                ? (true, (object)ValueTask.FromResult(new SessionDepartureResult([]))) : (false, null));
         var handler = ProtocolAlgorithmFixture.Create<GameReturnToSelectionCommandHandler>(sessions, characters, cleanup, sender);
         var input = new ReturnToSelectionRequest(GameMessageMetadata.Empty);
         var dispatch = new NetworkDispatchContext(new(session.ConnectionId, NetworkEndpointKind.Game, 10011));
@@ -96,12 +100,10 @@ public sealed class ReturnToSelectionTests
         var characters = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<ICharacterRosterDomainService>(),
             (method, _) => method.Name == nameof(ICharacterRosterDomainService.GetAccountRosterWithAppearanceAsync)
                 ? (true, (object)ValueTask.FromResult(roster)) : (false, null));
-        var departure = new SelectedSessionFriendDeparture(session.CharacterId, "me"u8.ToArray(), [new CharacterId(7)]);
-        var cleanup = ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<ICommandSelectedSessionCleanup>(),
-            (method, _) => method.Name == nameof(ICommandSelectedSessionCleanup.CleanupAsync)
-                ? (true, (object)ValueTask.FromResult(SelectedSessionCleanupNotificationPlan.Empty(session) with { FriendDeparture = departure }))
-                : (false, null));
+        var departure = new FriendDepartureNotice(session.CharacterId, "me"u8.ToArray(), [new CharacterId(7)]);
         var projections = new RecordingProjections();
+        var cleanup = new AnnouncingDeparture(
+            SessionDepartureDeliveries.Delivery(ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), sender, projections), departure);
         var handler = ProtocolAlgorithmFixture.Create<GameReturnToSelectionCommandHandler>(sessions, characters, cleanup, sender, projections);
         var input = new ReturnToSelectionRequest(GameMessageMetadata.Empty);
         var dispatch = new NetworkDispatchContext(new(session.ConnectionId, NetworkEndpointKind.Game, 10011));
@@ -121,6 +123,20 @@ public sealed class ReturnToSelectionTests
         var offline = Assert.IsType<FriendWentOffline>(notification);
         Assert.Equal(session.CharacterId, offline.Character);
         Assert.Equal("me"u8.ToArray(), offline.Name);
+    }
+
+    /// <summary>The departure the command calls, announcing what a case gives it through the real notice delivery.</summary>
+    private sealed class AnnouncingDeparture(ISessionDepartureNoticeDelivery delivery, params ISessionDepartureNotice[] notices)
+        : ICommandSessionDeparture
+    {
+        public void RecordDisconnectedDeliveryFailure(CommandExecutionContext context, Exception cause) => throw new NotSupportedException();
+
+        public async ValueTask<SessionDepartureResult> DepartAsync(CommandExecutionContext context, SelectedSessionIdentity session,
+            bool notifyOwner, CancellationToken cancellationToken)
+        {
+            await delivery.DeliverAsync(notices, cancellationToken);
+            return new SessionDepartureResult(notices);
+        }
     }
 
     private sealed class RecordingProjections : ICommandProjections

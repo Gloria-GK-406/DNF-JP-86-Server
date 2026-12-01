@@ -20,10 +20,12 @@ using Dfo.Server.Data.Channel;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.OnlineUsers;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Protocol.Game.InitialConnection;
 using Dfo.Server.Protocol.Game;
-using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
 
 namespace Dfo.Server.Application.Tests.OnlineUsers;
@@ -88,14 +90,20 @@ public sealed class UserServiceTests
             runtime.Begin(session, new CharacterPositionState(1, 0, 10, 20, 0), 100);
         });
         var parties = TestParties.Create();
-        var cleanup = new SelectedSessionCleanupService(
-            service.Sessions, new Dfo.Server.Application.Inventory.CharacterContainerDomainService(transactions: TestRequired.TransactionScope()),
-            new SessionPresenceDomainService(), new ExpertStoreDomainService(TestRequired.TransactionScope()), new PvpLobbyDomainService(),
-            [new KeptPositions()], runtime, new StubChannelEntryPolicy(),
-            parties,
-            TestParties.Runs(parties: parties), [], TestRequired.TransactionScope(), creatures: TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(), illusionTower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), illusionTowerDepartures: [], housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingSessionDomainService>(), bossTower: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>(), bossTowerDepartures: [], conversations: new Dfo.Server.Application.Chat.ChatConversationDomainService(), relations: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), identities: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), pvpRooms: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpRoomDomainService>(), pvpSettlement: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpSettlementDomainService>(), pvpDepartures: [], logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<SelectedSessionCleanupService>.Instance,
-                raids: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(),
-                guilds: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>());
+        var cleanup = SessionDepartureComposition.Command(new SessionDepartureDomain
+        {
+            Scope = TestRequired.TransactionScope(),
+            Sessions = service.Sessions,
+            Runtime = runtime,
+            Containers = new Dfo.Server.Application.Inventory.CharacterContainerDomainService(transactions: TestRequired.TransactionScope()),
+            TownAreas = new SessionPresenceDomainService(),
+            Parties = parties,
+            Stores = new ExpertStoreDomainService(TestRequired.TransactionScope()),
+            Positions = [new KeptPositions()],
+            Runs = TestParties.Runs(parties: parties),
+            Relations = new TestCharacterRelations(),
+            Identities = new TestCharacterRelations(),
+        }, SessionDepartureComposition.Recording());
 
         TestGameplay.Run(() =>
         {
@@ -159,7 +167,7 @@ public sealed class UserServiceTests
         var sender = new RecordingInitialSender(() =>
             Assert.True(service.TryGetByConnection(connection.ConnectionId, out _)));
         var observer = CreateObserver(
-            service, new EmptySelectedSessions(), new NoopCleanup(), sender,
+            service, new EmptySelectedSessions(), NoDeparture(), sender,
             new FixedTimeProvider(preparedAt));
 
         await TestGameplay.RunAsync(async () =>
@@ -181,7 +189,7 @@ public sealed class UserServiceTests
             new NetworkConnectionId("Channel:initial"), NetworkEndpointKind.Channel, 7001);
         var sender = new RecordingInitialSender();
         var observer = CreateObserver(
-            service, new EmptySelectedSessions(), new NoopCleanup(), sender,
+            service, new EmptySelectedSessions(), NoDeparture(), sender,
             TimeProvider.System);
 
         await TestGameplay.RunAsync(async () =>
@@ -203,7 +211,7 @@ public sealed class UserServiceTests
         var connection = new NetworkConnectionContext(
             new NetworkConnectionId("Game:failed-initial"), NetworkEndpointKind.Game, 10011);
         var observer = CreateObserver(
-            service, new EmptySelectedSessions(), new NoopCleanup(),
+            service, new EmptySelectedSessions(), NoDeparture(),
             new RecordingInitialSender(fail: true), TimeProvider.System);
 
         await Assert.ThrowsAsync<IOException>(async () =>
@@ -224,7 +232,7 @@ public sealed class UserServiceTests
             new NetworkConnectionId("Game:restricted-initial"), NetworkEndpointKind.Game, 10161);
         var sender = new RecordingInitialSender();
         var observer = CreateObserver(
-            service, new EmptySelectedSessions(), new NoopCleanup(), sender,
+            service, new EmptySelectedSessions(), NoDeparture(), sender,
             TimeProvider.System,
             new FixedChannelEntryPolicy(StubChannelEntryPolicy.RestrictedChannel));
 
@@ -245,7 +253,7 @@ public sealed class UserServiceTests
             new NetworkConnectionId("Game:unresolved-initial"), NetworkEndpointKind.Game, 19999);
         var sender = new RecordingInitialSender();
         var observer = CreateObserver(
-            service, new EmptySelectedSessions(), new NoopCleanup(), sender,
+            service, new EmptySelectedSessions(), NoDeparture(), sender,
             TimeProvider.System,
             new FixedChannelEntryPolicy(
                 new ChannelEntryIdentity(0, connection.ListenerPort, ChannelEntryKind.General)));
@@ -493,7 +501,7 @@ public sealed class UserServiceTests
         var sessions = Dfo.Server.Testing.TestSessions.Directory();
         var cleanup = new ClearingCleanup(service);
         var observer = new OnlineUserConnectionObserver(
-            service,sessions,new Dfo.Server.Application.Commands.CommandSelectedSessionCleanup(cleanup),            new StubChannelEntryPolicy(),new StubServerConfigService(),            new LifecycleTestOutbox(new RecordingInitialSender()),new RecordingCleanupDelivery(),TimeProvider.System,clientSettings: EmptyConnectionProfiles());
+            service,sessions,Departure(sessions, null, cleanup),            new StubChannelEntryPolicy(),new StubServerConfigService(),            new LifecycleTestOutbox(new RecordingInitialSender()),TimeProvider.System,clientSettings: EmptyConnectionProfiles());
         var connection = new NetworkConnectionContext(
             new NetworkConnectionId("Game:24"), NetworkEndpointKind.Game, 10011);
         var selected = await TestGameplay.RunAsync(async () =>
@@ -545,36 +553,33 @@ public sealed class UserServiceTests
             new NetworkConnectionId("Game:peer"),
             1,
             10011);
-        var plan = new SelectedSessionCleanupNotificationPlan(
-            connection.ConnectionId,
-            [new SelectedSessionCleanupNotice(
-                SelectedSessionCleanupNoticeKind.ExpertStoreClosed, selected.WireUserId)],
-            [peer],
-            [new SelectedSessionCleanupNotice(
-                SelectedSessionCleanupNoticeKind.TownDeparture, selected.WireUserId)]);
         var sender = new RecordingExplicitSender();
-        var cleanupDelivery = new RecordingCleanupDelivery();
+        var cleanupDelivery = SessionDepartureComposition.Recording();
         var observer = CreateObserver(
-            service, sessions, new FailingCleanup(plan), sender, TimeProvider.System,
-            cleanupDelivery: cleanupDelivery);
+            service, sessions, Departure(sessions, cleanupDelivery,
+                new Announcing(
+                    new SessionDepartureOwnerNotice(connection.ConnectionId, new SelectedSessionCleanupNotice(
+                        SelectedSessionCleanupNoticeKind.ExpertStoreClosed, selected.WireUserId)),
+                    new TownPeerDepartureNotice([peer], new SelectedSessionCleanupNotice(
+                        SelectedSessionCleanupNoticeKind.TownDeparture, selected.WireUserId))),
+                new FailingCleanup()),
+            sender, TimeProvider.System);
 
         await TestGameplay.RunAsync(async () =>
         {
         await observer.DisconnectedAsync(connection, CancellationToken.None);
         });
 
-        // Both halves are still handed over after a failed cleanup, which is what this case has
-        // always been about. The peer half keeps the exact session sampled by cleanup so a later
-        // replacement cannot receive stale town state.
+        // Both halves are still handed over after a failed departure, which is what this case has
+        // always been about: the failed participant costs only its own notices. The peer half keeps
+        // the exact session sampled by the departure so a later replacement cannot receive stale town state.
         var delivered = Assert.Single(cleanupDelivery.Delivered);
-        Assert.Equal(connection.ConnectionId, delivered.OwnerConnectionId);
-        Assert.Equal(
-            SelectedSessionCleanupNoticeKind.ExpertStoreClosed,
-            Assert.Single(delivered.RequiredOwnerNotices).Kind);
-        Assert.Equal([peer], delivered.PeerAudience);
-        Assert.Equal(
-            SelectedSessionCleanupNoticeKind.TownDeparture,
-            Assert.Single(delivered.PeerNotices).Kind);
+        var owner = Assert.Single(delivered.OfType<SessionDepartureOwnerNotice>());
+        Assert.Equal(connection.ConnectionId, owner.Connection);
+        Assert.Equal(SelectedSessionCleanupNoticeKind.ExpertStoreClosed, owner.Notice.Kind);
+        var peers = Assert.Single(delivered.OfType<TownPeerDepartureNotice>());
+        Assert.Equal([peer], peers.Audience);
+        Assert.Equal(SelectedSessionCleanupNoticeKind.TownDeparture, peers.Notice.Kind);
         TestGameplay.Run(() =>
         {
             Assert.False(service.TryGetByConnection(connection.ConnectionId, out _));
@@ -586,7 +591,7 @@ public sealed class UserServiceTests
     {
         var service = CreateService(new AccountId(105));
         var observer = new OnlineUserConnectionObserver(
-            service,            new EmptySelectedSessions(),new Dfo.Server.Application.Commands.CommandSelectedSessionCleanup(new NoopCleanup()),new StubChannelEntryPolicy(),            new StubServerConfigService(),new LifecycleTestOutbox(new RecordingInitialSender()),new RecordingCleanupDelivery(),TimeProvider.System,clientSettings: EmptyConnectionProfiles());
+            service,            new EmptySelectedSessions(),NoDeparture(),new StubChannelEntryPolicy(),            new StubServerConfigService(),new LifecycleTestOutbox(new RecordingInitialSender()),TimeProvider.System,clientSettings: EmptyConnectionProfiles());
         var connection = new NetworkConnectionContext(
             new NetworkConnectionId("Game:25"), NetworkEndpointKind.Game, 10011);
         await TestGameplay.RunAsync(async () =>
@@ -631,38 +636,36 @@ public sealed class UserServiceTests
     private static OnlineUserConnectionObserver CreateObserver(
         IOnlineUserDomainService service,
         ISelectedSessionDomainService sessions,
-        ISelectedSessionCleanupDomainService cleanup,
+        ICommandSessionDeparture departure,
         IGameMessageSender sender,
         TimeProvider timeProvider,
-        IChannelEntryDomainService? channelPolicy = null,
-        RecordingCleanupDelivery? cleanupDelivery = null) =>
+        IChannelEntryDomainService? channelPolicy = null) =>
         new(
             service,
             sessions,
-            new Dfo.Server.Application.Commands.CommandSelectedSessionCleanup(cleanup),
+            departure,
             channelPolicy ?? new StubChannelEntryPolicy(),
             new StubServerConfigService(),
             new LifecycleTestOutbox(sender),
-            cleanupDelivery ?? new RecordingCleanupDelivery(),
             timeProvider, clientSettings: EmptyConnectionProfiles());
 
-    /// <summary>Records the cleanup plan instead of turning it into frames.</summary>
-    /// <remarks>
-    /// The plan used to become one delivery here; its two halves now leave by two routes, and
-    /// which frames each half becomes is the delivery service's own subject. What these cases are
-    /// about is whether the plan was handed over at all, and with what in it.
-    /// </remarks>
-    private sealed class RecordingCleanupDelivery : ICleanupNotificationDelivery
+    /// <summary>
+    /// The production departure over <paramref name="sessions"/> and the given participants only; its notices are
+    /// recorded rather than turned into frames, which is the delivery's own subject.
+    /// </summary>
+    private static ICommandSessionDeparture Departure(ISelectedSessionDomainService sessions,
+        RecordingNoticeDelivery? delivery, params ISessionDepartureParticipant[] participants)
     {
-        public List<SelectedSessionCleanupNotificationPlan> Delivered { get; } = [];
-
-        public ValueTask DeliverAsync(
-            SelectedSessionCleanupNotificationPlan plan, CancellationToken cancellationToken)
-        {
-            Delivered.Add(plan);
-            return ValueTask.CompletedTask;
-        }
+        var scope = TestRequired.TransactionScope();
+        return new CommandSessionDeparture(new SessionDepartureCoordinator(participants, scope, sessions,
+            new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades),
+            new Dfo.Server.Application.Inventory.CharacterContainerDomainService(scope),
+            delivery ?? SessionDepartureComposition.Recording(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDepartureCoordinator>.Instance));
     }
+
+    /// <summary>A departure with nothing to do, for observers whose cases never reach one.</summary>
+    private static ICommandSessionDeparture NoDeparture() => Departure(new EmptySelectedSessions(), null);
 
     private sealed class FixedChannelEntryPolicy(ChannelEntryIdentity channel) : IChannelEntryDomainService
     {
@@ -792,24 +795,31 @@ public sealed class UserServiceTests
         public SelectedSessionIdentity? FindByConnection(NetworkConnectionId connectionId) => null;
     }
 
-    private sealed class NoopCleanup : ISelectedSessionCleanupDomainService
+    /// <summary>A participant that only hands over the notices it was given.</summary>
+    private sealed class Announcing(params ISessionDepartureNotice[] notices) : ISessionDepartureParticipant, ISessionDepartureAction
     {
-        public IReadOnlySet<SelectedSessionIdentity> AffectedSessions(SelectedSessionIdentity session) => new HashSet<SelectedSessionIdentity> { session };
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(
-            SelectedSessionIdentity session, bool includeOwner,
-            Dfo.Server.Abstractions.Effects.IEffectFootprintRecorder footprint, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(SelectedSessionCleanupNotificationPlan.Empty(session));
+        public SessionDepartureSlot Slot => SessionDepartureSlots.GeneralRuntime;
+
+        public ValueTask<ISessionDepartureAction?> CaptureAsync(SessionDepartureCapture capture, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<ISessionDepartureAction?>(this);
+
+        public ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
+        {
+            foreach (var notice in notices) context.Notify(notice);
+            return ValueTask.CompletedTask;
+        }
     }
 
-    private sealed class FailingCleanup(SelectedSessionCleanupNotificationPlan plan)
-        : ISelectedSessionCleanupDomainService
+    /// <summary>A participant whose step fails, after the others have resolved what they announce.</summary>
+    private sealed class FailingCleanup : ISessionDepartureParticipant, ISessionDepartureAction
     {
-        public IReadOnlySet<SelectedSessionIdentity> AffectedSessions(SelectedSessionIdentity session) => new HashSet<SelectedSessionIdentity> { session };
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(
-            SelectedSessionIdentity session, bool includeOwner,
-            Dfo.Server.Abstractions.Effects.IEffectFootprintRecorder footprint, CancellationToken cancellationToken) =>
-            ValueTask.FromException<SelectedSessionCleanupNotificationPlan>(
-                new SelectedSessionCleanupFailure(plan, [new IOException("cleanup failed")]));
+        public SessionDepartureSlot Slot => SessionDepartureSlots.GeneralRuntime;
+
+        public ValueTask<ISessionDepartureAction?> CaptureAsync(SessionDepartureCapture capture, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<ISessionDepartureAction?>(this);
+
+        public ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken) =>
+            ValueTask.FromException(new IOException("cleanup failed"));
     }
 
     /// <summary>
@@ -840,18 +850,20 @@ public sealed class UserServiceTests
             outbound.Game.SendExplicitAsync(requiredDirectConnectionId, delivery, cancellationToken);
     }
 
-    private sealed class ClearingCleanup(UserDomainServices active) : ISelectedSessionCleanupDomainService
+    private sealed class ClearingCleanup(UserDomainServices active) : ISessionDepartureParticipant, ISessionDepartureAction
     {
-        public IReadOnlySet<SelectedSessionIdentity> AffectedSessions(SelectedSessionIdentity session) => new HashSet<SelectedSessionIdentity> { session };
         public SelectedSessionIdentity? Cleaned { get; private set; }
 
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(
-            SelectedSessionIdentity session, bool includeOwner,
-            Dfo.Server.Abstractions.Effects.IEffectFootprintRecorder footprint, CancellationToken cancellationToken)
+        public SessionDepartureSlot Slot => SessionDepartureSlots.GeneralRuntime;
+
+        public ValueTask<ISessionDepartureAction?> CaptureAsync(SessionDepartureCapture capture, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<ISessionDepartureAction?>(this);
+
+        public ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
         {
-            Cleaned = session;
-            Assert.True(active.ClearExact(session));
-            return ValueTask.FromResult(SelectedSessionCleanupNotificationPlan.Empty(session));
+            Cleaned = context.Session;
+            Assert.True(active.ClearExact(context.Session));
+            return ValueTask.CompletedTask;
         }
     }
 

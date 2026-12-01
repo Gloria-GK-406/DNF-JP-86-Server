@@ -61,13 +61,10 @@ public sealed record GameReturnToSelectionCommand(NetworkDispatchContext Dispatc
 internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomainService users,
     ISelectedSessionDomainService sessions, ICharacterRosterDomainService rosterCharacters,
     IAccountHonorDomainService honor,
-    ICommandWorkUnits units, ICommandSelectedSessionCleanup cleanup, IGameCommandOutbox outbox,
-    ICommandProjections projections, ICommandConnectionClosures closures, IPartyService parties,
-    IPartyProjectionStateDomainService projectionState,
-    IOutboundOrdering ordering,
+    ICommandWorkUnits units, ICommandSessionDeparture departure, IGameCommandOutbox outbox,
+    ICommandConnectionClosures closures,
     IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch,
     Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService luckyCharacters,
-    Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection raidSquads,
     ICharacterRenameDomainService rename, TimeProvider clock)
     : ICommandHandler<GameReturnToSelectionCommand, bool>,
       ICommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus>
@@ -82,14 +79,13 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
         {
             var prepared = await units.WriteAsync(execution, new("PrepareReturnToSelection", []),
                 (_, token) => PrepareCoreAsync(accountId, connectionId, online.Generation, token), ct).ConfigureAwait(false);
-            var completed = await CompleteAsync(execution, prepared, ct).ConfigureAwait(false);
-            if (completed is { } plan) await DeliverCleanupAsync(plan, ct).ConfigureAwait(false);
+            await CompleteAsync(execution, prepared, ct).ConfigureAwait(false);
             await RegisterSelectionProjectionAsync(connection, prepared, ct).ConfigureAwait(false);
             return true;
         }
-        catch (Exception error)
+        catch
         {
-            await CloseFailedReturnAsync(connection, error).ConfigureAwait(false);
+            await CloseFailedReturnAsync(connection).ConfigureAwait(false);
             throw;
         }
     }
@@ -129,14 +125,13 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
                 (_, token) => PrepareCoreAsync(session.AccountId, connectionId, online.Generation, token), ct).ConfigureAwait(false);
             if (prepared.Session != session)
                 throw new InvalidOperationException("The character that activated the rename card is no longer selected.");
-            var completed = await CompleteAsync(execution, prepared, ct).ConfigureAwait(false);
-            if (completed is { } plan) await DeliverCleanupAsync(plan, ct).ConfigureAwait(false);
+            await CompleteAsync(execution, prepared, ct).ConfigureAwait(false);
             await RegisterSelectionProjectionAsync(connection, prepared, ct).ConfigureAwait(false);
             return activation.Status;
         }
-        catch (Exception error)
+        catch
         {
-            await CloseFailedReturnAsync(connection, error).ConfigureAwait(false);
+            await CloseFailedReturnAsync(connection).ConfigureAwait(false);
             throw;
         }
     }
@@ -157,15 +152,9 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
         await outbox.RegisterNotiAsync(connectionId, new HonorLevelInfoNotice(standing), ct).ConfigureAwait(false);
     }
 
-    private async ValueTask CloseFailedReturnAsync(NetworkConnectionContext connection, Exception error)
-    {
-        if (error is SelectedSessionCleanupFailure cleanupFailure)
-        {
-            try { await DeliverCleanupAsync(cleanupFailure.NotificationPlan, CancellationToken.None).ConfigureAwait(false); }
-            catch { /* Keep the teardown failure primary. */ }
-        }
-        await closures.RequestCloseAsync(connection, CancellationToken.None).ConfigureAwait(false);
-    }
+    // A failed departure has already delivered what did settle; the connection closes whatever failed.
+    private ValueTask CloseFailedReturnAsync(NetworkConnectionContext connection) =>
+        closures.RequestCloseAsync(connection, CancellationToken.None);
 
     internal async ValueTask<PreparedReturnToSelection> PrepareCoreAsync(Dfo.Server.Data.Accounts.AccountId accountId,
         NetworkConnectionId connectionId, long generation, CancellationToken token)
@@ -177,15 +166,13 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
                 character => character.CharacterId == session.CharacterId && character.Job == KnightShieldDeck.Job);
             return new PreparedReturnToSelection(accountId, connectionId, generation, session, roster, reset);
     }
-    internal async ValueTask<SelectedSessionCleanupNotificationPlan?> CompleteAsync(CommandExecutionContext execution,
+    internal async ValueTask CompleteAsync(CommandExecutionContext execution,
         PreparedReturnToSelection prepared, CancellationToken ct)
     {
         ReturnToSelectionOwnership.Require(users, sessions, prepared.AccountId, prepared.ConnectionId, prepared.Generation);
         if (prepared.Session is { } held ? sessions.StandingOf(held) is null : sessions.Find(prepared.AccountId) is not null)
             throw new InvalidOperationException("Return-to-selection session changed after preparation.");
-        if (prepared.Session is not { } session) return null;
-        return await cleanup.CleanupAsync(execution, session, includeOwner: false, cancellationToken: ct).ConfigureAwait(false);
+        if (prepared.Session is not { } session) return;
+        await departure.DepartAsync(execution, session, notifyOwner: false, ct).ConfigureAwait(false);
     }
-    private ValueTask DeliverCleanupAsync(SelectedSessionCleanupNotificationPlan plan, CancellationToken ct) =>
-        CleanupNotificationStages.DeliverAsync(plan, outbox, projections, projectionState, parties, ordering, raidSquads, ct);
 }

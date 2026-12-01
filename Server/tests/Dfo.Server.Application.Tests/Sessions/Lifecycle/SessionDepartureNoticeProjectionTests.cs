@@ -19,7 +19,7 @@ public sealed class SessionDepartureNoticeProjectionTests
     [Fact]
     public async Task Town_peer_notices_for_one_audience_are_one_announcement_with_the_store_first()
     {
-        var (world, around) = await SessionDepartureDifferentialTests.WorldAsync();
+        var (world, around) = await SessionDepartureWorlds.WorldAsync();
         await using var _ = world;
         var leaver = around.Leaver.WireUserId;
         var departed = new SelectedSessionCleanupNotice(SelectedSessionCleanupNoticeKind.TownDeparture, leaver);
@@ -40,7 +40,7 @@ public sealed class SessionDepartureNoticeProjectionTests
     [Fact]
     public async Task The_owners_notices_are_one_required_batch_on_its_connection_ahead_of_everything_else()
     {
-        var (world, around) = await SessionDepartureDifferentialTests.WorldAsync();
+        var (world, around) = await SessionDepartureWorlds.WorldAsync();
         await using var _ = world;
         var leaver = around.Leaver;
         var closed = new SelectedSessionCleanupNotice(SelectedSessionCleanupNoticeKind.ExpertStoreClosed, leaver.WireUserId);

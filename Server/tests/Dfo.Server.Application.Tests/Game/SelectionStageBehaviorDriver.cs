@@ -63,23 +63,22 @@ internal sealed record CompensateSelectedCharacterSessionStage(
     SelectedSessionIdentity Session)
     : ISelectionStage<CompensatedSelectedCharacterSession>;
 internal sealed record CompensatedSelectedCharacterSession(
-    NetworkConnectionId ConnectionId,
-    SelectedSessionCleanupNotificationPlan Notifications);
+    NetworkConnectionId ConnectionId);
 internal sealed record PrepareReturnToSelectionStage(
     AccountId AccountId, NetworkConnectionId ConnectionId, long Generation)
     : ISelectionStage<PreparedReturnToSelection>;
 internal sealed record CompleteReturnToSelectionStage(PreparedReturnToSelection Prepared)
     : ISelectionStage<CompletedReturnToSelection>;
-internal sealed record CompletedReturnToSelection(SelectedSessionCleanupNotificationPlan? Notifications);
+internal sealed record CompletedReturnToSelection;
 internal sealed record EnsureDailyContractPuppetsStage(SelectedSessionIdentity Session) : ISelectionStage<bool>;
 internal sealed record InitializeHousingStage(SelectedSessionIdentity Session) : ISelectionStage<bool>;
 internal sealed record RefillTauStage(SelectedSessionIdentity Session) : ISelectionStage<bool>;
 
-internal sealed class PrepareSelectedCharacterSessionStageHandler(IOnlineUserQueryDomainService users,ISelectCharacterPreparationDomainService preparation,ISelectedSessionDomainService sessions,ISelectedSessionCleanupDomainService cleanup)
+internal sealed class PrepareSelectedCharacterSessionStageHandler(IOnlineUserQueryDomainService users,ISelectCharacterPreparationDomainService preparation,ISelectedSessionDomainService sessions,ICommandSessionDeparture departure)
     : ISelectionStageHandler<PrepareSelectedCharacterSessionStage,PreparedSelectedCharacterSession>
 {
     public ValueTask<PreparedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,PrepareSelectedCharacterSessionStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(users:users,preparation:preparation,sessions:sessions,cleanup:cleanup).PrepareSessionAsync(context,stage.AccountId,stage.RosterIndex,stage.Channel,stage.ConnectionId,stage.ExpectedConnectionGeneration,ct);
+        ProductionSelectionStages.Select(users:users,preparation:preparation,sessions:sessions,departure:departure).PrepareSessionAsync(context,stage.AccountId,stage.RosterIndex,stage.Channel,stage.ConnectionId,stage.ExpectedConnectionGeneration,ct);
 }
 internal sealed class CleanupExpiredCharacterItemsStageHandler(IExpiredCharacterItemCleanupDomainService expiredItems) : ISelectionStageHandler<CleanupExpiredCharacterItemsStage,bool>
 {
@@ -117,32 +116,38 @@ internal sealed class ReviveSelectedCharacterPetStageHandler(ISelectCharacterPet
     public ValueTask<RevivedSelectedCharacterPet> HandleAsync(CommandExecutionContext context,ReviveSelectedCharacterPetStage stage,CancellationToken ct) =>
         ProductionSelectionStages.Select(pets:pets).RevivePetAsync(context,stage.Session,stage.State,ct);
 }
-internal sealed class CompensateSelectedCharacterSessionStageHandler(ISelectedSessionCleanupDomainService cleanup,ISelectedSessionDomainService sessions) : ISelectionStageHandler<CompensateSelectedCharacterSessionStage,CompensatedSelectedCharacterSession>
+internal sealed class CompensateSelectedCharacterSessionStageHandler(ICommandSessionDeparture departure,ISelectedSessionDomainService sessions) : ISelectionStageHandler<CompensateSelectedCharacterSessionStage,CompensatedSelectedCharacterSession>
 {
-    public async ValueTask<CompensatedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,CompensateSelectedCharacterSessionStage stage,CancellationToken ct) =>
-        new(stage.Session.ConnectionId,await ProductionSelectionStages.Select(sessions:sessions,cleanup:cleanup).CompensateAsync(context,stage.Session,ct));
+    public async ValueTask<CompensatedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,CompensateSelectedCharacterSessionStage stage,CancellationToken ct)
+    {
+        await ProductionSelectionStages.Select(sessions:sessions,departure:departure).CompensateAsync(context,stage.Session,ct);
+        return new(stage.Session.ConnectionId);
+    }
 }
 internal sealed class PrepareReturnToSelectionStageHandler(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,ICharacterRosterDomainService characters) : ISelectionStageHandler<PrepareReturnToSelectionStage,PreparedReturnToSelection>
 {
     public ValueTask<PreparedReturnToSelection> HandleAsync(CommandExecutionContext context,PrepareReturnToSelectionStage stage,CancellationToken ct) =>
         ProductionSelectionStages.Return(users,sessions,characters,null!).PrepareCoreAsync(stage.AccountId,stage.ConnectionId,stage.Generation,ct);
 }
-internal sealed class CompleteReturnToSelectionStageHandler(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,ISelectedSessionCleanupDomainService cleanup) : ISelectionStageHandler<CompleteReturnToSelectionStage,CompletedReturnToSelection>
+internal sealed class CompleteReturnToSelectionStageHandler(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,ICommandSessionDeparture departure) : ISelectionStageHandler<CompleteReturnToSelectionStage,CompletedReturnToSelection>
 {
-    public async ValueTask<CompletedReturnToSelection> HandleAsync(CommandExecutionContext context,CompleteReturnToSelectionStage stage,CancellationToken ct) =>
-        new(await ProductionSelectionStages.Return(users,sessions,null!,cleanup).CompleteAsync(context,stage.Prepared,ct));
+    public async ValueTask<CompletedReturnToSelection> HandleAsync(CommandExecutionContext context,CompleteReturnToSelectionStage stage,CancellationToken ct)
+    {
+        await ProductionSelectionStages.Return(users,sessions,null!,departure).CompleteAsync(context,stage.Prepared,ct);
+        return new();
+    }
 }
 // The isolation fixtures execute the production ownership and compensation algorithms. Only the
-// transaction/footprint adapter is test owned; real runner and wire tests exercise production admission.
+// footprint adapter over the departure is test owned; real runner and wire tests exercise production admission.
 internal static class ProductionSelectionStages
 {
     internal static GameSelectCharacterCommandHandler Select(IOnlineUserQueryDomainService? users=null,
-        ISelectCharacterPreparationDomainService? preparation=null,ISelectedSessionDomainService? sessions=null,ISelectedSessionCleanupDomainService? cleanup=null,
+        ISelectCharacterPreparationDomainService? preparation=null,ISelectedSessionDomainService? sessions=null,ICommandSessionDeparture? departure=null,
         ISelectCharacterEntryInventoryDomainService? inventory=null,ISelectCharacterSessionEntryDomainService? entry=null,
         IExpiredCharacterItemCleanupDomainService? expiredItems=null,ISelectCharacterQuestEntryDomainService? quests=null,ISelectCharacterPetEntryDomainService? pets=null) =>
-        new(users!,null!,null!,sessions!,new UnusedOutbox(),null!,null!,new CleanupAdapter(cleanup!),new InlineUnits(),preparation!,
+        new(users!,null!,null!,sessions!,new UnusedOutbox(),null!,null!,departure!,new InlineUnits(),preparation!,
             inventory!,entry!,quests!,pets!,expiredItems!,null!,null!,null!,new Dfo.Server.Protocol.Game.Party.PartyProjectionStreamRegistry(),null!,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler>.Instance,SelectCharacterDeliveryOptions.Everything,TimeProvider.System, lotteryCounterExperiment: ProtocolAlgorithmFixture.Default<LotteryCounterExperimentOptions>(), weaknessState: ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), itemUsage: ProtocolAlgorithmFixture.Default<IItemUsageDomainService>(), clientSettings: ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(), sao: ProtocolAlgorithmFixture.Default<ISaoTowerDomainService>(), ticketRefills: [], ordering: ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ruins: ProtocolAlgorithmFixture.Default<IDarkElfRuinsDomainService>(), relations: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(), identities: ProtocolAlgorithmFixture.Default<ICharacterIdentityQueryDomainService>(), raidSquads: null!, pvpRecords: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler>.Instance,SelectCharacterDeliveryOptions.Everything,TimeProvider.System, lotteryCounterExperiment: ProtocolAlgorithmFixture.Default<LotteryCounterExperimentOptions>(), weaknessState: ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), itemUsage: ProtocolAlgorithmFixture.Default<IItemUsageDomainService>(), clientSettings: ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(), sao: ProtocolAlgorithmFixture.Default<ISaoTowerDomainService>(), ticketRefills: [], ruins: ProtocolAlgorithmFixture.Default<IDarkElfRuinsDomainService>(), relations: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(), identities: ProtocolAlgorithmFixture.Default<ICharacterIdentityQueryDomainService>(), pvpRecords: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService>(),
             pvpTotalMatchTeams: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchTeamDomainService>(),
             representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
             pvpRooms: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpRoomQueryDomainService>(),
@@ -157,11 +162,10 @@ internal static class ProductionSelectionStages
             contributions: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildContributionDomainService>(),
             volunteers: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildVolunteerDomainService>(), growthCapsules: TestRequired.EmptyGrowthCapsule);
     internal static GameReturnToSelectionCommandHandler Return(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,
-        ICharacterRosterDomainService characters,ISelectedSessionCleanupDomainService cleanup) =>
-        new(users,sessions,characters,TestRequired.InitialHonor,null!,new CleanupAdapter(cleanup),null!,null!,null!,null!,
-            new Dfo.Server.Protocol.Game.Party.PartyProjectionStreamRegistry(),(Dfo.Server.Abstractions.Execution.IOutboundOrdering)ProtocolAlgorithmFixture.Default(typeof(Dfo.Server.Abstractions.Execution.IOutboundOrdering)),
+        ICharacterRosterDomainService characters,ICommandSessionDeparture departure) =>
+        new(users,sessions,characters,TestRequired.InitialHonor,null!,departure,null!,null!,
             representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
-            luckyCharacters: null!, raidSquads: null!,
+            luckyCharacters: null!,
             rename: TestRequired.Absent<ICharacterRenameDomainService>(), clock: TimeProvider.System);
     private sealed class InlineUnits : ICommandWorkUnits
     {
@@ -169,14 +173,13 @@ internal static class ProductionSelectionStages
         public ValueTask<T> ReadOnlyAsync<T>(CommandExecutionContext context,CommandWorkUnitDeclaration declaration,Func<CancellationToken,ValueTask<T>> action,CancellationToken ct=default) where T:notnull => action(ct);
         public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context,CommandWorkUnitDeclaration declaration,Func<CommandWorkUnit,CancellationToken,ValueTask<T>> action,CancellationToken ct=default) where T:notnull => throw new NotSupportedException();
     }
-    internal sealed class CleanupAdapter(ISelectedSessionCleanupDomainService cleanup) : ICommandSelectedSessionCleanup
+    /// <summary>The real departure without its command gate: the stages run on contexts that carry no request.</summary>
+    internal sealed class DepartureAdapter(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator coordinator) : ICommandSessionDeparture
     {
         public void RecordDisconnectedDeliveryFailure(CommandExecutionContext context, Exception cause) => throw new NotSupportedException("This fixture only drives selection stages.");
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(CommandExecutionContext context,SelectedSessionIdentity session,
-            bool includeOwner,CommandWorkUnit? action=null,CancellationToken cancellationToken=default) =>
-            Run(session,includeOwner,cancellationToken);
-        private async ValueTask<SelectedSessionCleanupNotificationPlan> Run(SelectedSessionIdentity session,bool includeOwner,CancellationToken ct)
-        {using var footprint=new Dfo.Server.Application.Tests.Support.TestEffectFootprints.Lease(session);return await cleanup.CleanupAsync(session,includeOwner,footprint,ct);}
+        public ValueTask<Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureResult> DepartAsync(CommandExecutionContext context,
+            SelectedSessionIdentity session,bool notifyOwner,CancellationToken cancellationToken) =>
+            Dfo.Server.Application.Tests.Sessions.Lifecycle.SessionDepartureComposition.DepartUngatedAsync(coordinator,session,notifyOwner);
     }
     private sealed class UnusedOutbox : Dfo.Server.Protocol.Game.IGameCommandOutbox
     {

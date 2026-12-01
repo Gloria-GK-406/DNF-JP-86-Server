@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -134,24 +135,21 @@ public sealed class SerialDisconnectTests : IDisposable
         new ApplicationModule().ConfigureServices(services, configuration);
         new Dfo.Server.Networking.NetworkingModule().ConfigureServices(services, configuration);
         new ProtocolModule().ConfigureServices(services, configuration);
-        var original = services.Last(x => x.ServiceType == typeof(ISelectedSessionCleanupDomainService));
-        services.Remove(original);
-        services.AddSingleton<ISelectedSessionCleanupDomainService>(sp => new RecordingCleanup(
-            (ISelectedSessionCleanupDomainService)ActivatorUtilities.CreateInstance(sp, original.ImplementationType!), cleaned));
+        // Every departure samples every participant first, so one that only records is told of each departure.
+        services.AddSingleton<ISessionDepartureParticipant>(new RecordingCleanup(cleaned));
         return services.BuildServiceProvider();
     }
 
     private static NetworkConnectionContext Connection(string id) => new(new(id), NetworkEndpointKind.Game, 10011);
 
-    private sealed class RecordingCleanup(ISelectedSessionCleanupDomainService inner, ConcurrentQueue<SelectedSessionIdentity> cleaned)
-        : ISelectedSessionCleanupDomainService
+    private sealed class RecordingCleanup(ConcurrentQueue<SelectedSessionIdentity> cleaned) : ISessionDepartureParticipant
     {
-        public IReadOnlySet<SelectedSessionIdentity> AffectedSessions(SelectedSessionIdentity session) => inner.AffectedSessions(session);
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(
-            SelectedSessionIdentity session, bool includeOwner, Dfo.Server.Abstractions.Effects.IEffectFootprintRecorder footprint, CancellationToken cancellationToken)
+        public SessionDepartureSlot Slot => SessionDepartureSlots.GeneralRuntime;
+
+        public ValueTask<ISessionDepartureAction?> CaptureAsync(SessionDepartureCapture capture, CancellationToken cancellationToken)
         {
-            cleaned.Enqueue(session);
-            return inner.CleanupAsync(session, includeOwner, footprint, cancellationToken);
+            cleaned.Enqueue(capture.Session);
+            return ValueTask.FromResult<ISessionDepartureAction?>(null);
         }
     }
 }

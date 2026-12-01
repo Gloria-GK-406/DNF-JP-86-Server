@@ -45,7 +45,7 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Application.DomainEvents.ICommandDomainEventConsumption)] = "仅事件注册分发及原可靠消费/重试阶段，不向CMD暴露持久化或动态解析。",
             [typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch)] = "仅已注册typed计划任务的固定分发，不传业务委托或world输入。",
             [typeof(ICommandConnectionLifecycle)] = "仅连接生命周期typed注册分发与原深度降级，不接受任意业务委托。",
-            [typeof(ICommandSelectedSessionCleanup)] = "只执行已批准选角与回选的固定精确会话清理，不授正常工作或通用恢复。",
+            [typeof(ICommandSessionDeparture)] = "只执行已批准入口的固定精确会话离开，不授正常工作、通用恢复或事务。",
             [typeof(Dfo.Server.Protocol.Game.SelectCharacter.ISelectedCharacterStateMessageFactory)] = "既有纯协议帧工厂及完整预校验，不读写世界。",
             [typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions)] = "既有协议尾帧发送配置。",
             [typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions)] = "既有彩票实验协议开关，默认关闭。",
@@ -166,6 +166,8 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Persistence.ICharacterTable>))]
     [InlineData(typeof(IEnumerable<IPretendScheduledDispatch>))]
     [InlineData(typeof(string))]
+    [InlineData(typeof(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator))]
+    [InlineData(typeof(Dfo.Server.Abstractions.Sessions.Lifecycle.ISessionDepartureNoticeDelivery))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
@@ -180,7 +182,7 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(ICommandConnectionLifecycle))]
     [InlineData(typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch))]
     [InlineData(typeof(Dfo.Server.Application.DomainEvents.ICommandDomainEventConsumption))]
-    [InlineData(typeof(ICommandSelectedSessionCleanup))]
+    [InlineData(typeof(ICommandSessionDeparture))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.ISelectedCharacterStateMessageFactory))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]

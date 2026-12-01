@@ -124,11 +124,6 @@ public sealed record SelectedSessionCleanupNotice(
     SelectedSessionCleanupNoticeKind Kind,
     ushort UserId);
 
-/// <summary>A closed store's recipients outside the batch already carrying its town departure.</summary>
-public sealed record SelectedSessionExpertStoreDeparture(
-    SelectedSessionCleanupNotice Notice,
-    IReadOnlyList<SelectedSessionIdentity> Audience);
-
 public sealed record PartyDirectoryRecipientGroup(
     PartyDirectoryScope Scope,
     IReadOnlyList<SelectedSessionIdentity> Sessions);
@@ -141,96 +136,4 @@ public sealed record PartyNotificationRecipientPlan(
     IReadOnlyList<PartyDirectoryRecipientGroup> DirectoryRecipients)
 {
     public static PartyNotificationRecipientPlan Empty { get; } = new([], []);
-}
-
-/// <summary>A character leaving the world, and who keeps it as a friend.</summary>
-/// <param name="Name">
-/// Taken while the session was still held: by the time the plan is delivered the session is gone,
-/// and the handler that composes the notice reads nothing it could take the name from.
-/// </param>
-/// <param name="Observers">The characters keeping it as a friend that were in the world when the cleanup ran; never the character itself.</param>
-public sealed record SelectedSessionFriendDeparture(
-    Dfo.Server.Data.Characters.CharacterId Character,
-    byte[] Name,
-    IReadOnlyList<Dfo.Server.Data.Characters.CharacterId> Observers)
-{
-    public IReadOnlyList<Dfo.Server.Data.Characters.CharacterId> RecentPartnerObservers { get; init; } = [];
-}
-
-/// <remarks>
-/// Three projections that are not the same kind of thing. The owner's notices must reach one
-/// connection this code already has in hand -- it is the connection the departure is happening on.
-/// Town peers are one exact-session fan-out tied to the presence snapshot, and the independent
-/// party plan names its own clear/refresh audiences. Keeping the selected-session identity prevents
-/// an old town event from following the same character onto a replacement connection or channel.
-/// <para>
-/// One list of town notices for all town peers rather than one per peer, because they never differ.
-/// </para>
-/// </remarks>
-public sealed record SelectedSessionCleanupNotificationPlan(
-    NetworkConnectionId OwnerConnectionId,
-    IReadOnlyList<SelectedSessionCleanupNotice> RequiredOwnerNotices,
-    IReadOnlyList<SelectedSessionIdentity> PeerAudience,
-    IReadOnlyList<SelectedSessionCleanupNotice> PeerNotices,
-    PartyNotificationPlan PartyNotifications,
-    PartyNotificationRecipientPlan PartyRecipients)
-{
-    /// <summary>
-    /// The 1:1 conversations the departure ended, each to be announced to the member left behind --
-    /// only those whose remaining member was still in the world, on the session its window is on,
-    /// when the cleanup ran.
-    /// </summary>
-    public IReadOnlyList<Dfo.Server.Data.Chat.ChatConversationDeparture> ConversationDepartures { get; init; } = [];
-
-    /// <summary>
-    /// The departing character's friends to tell that it went offline (NOTI 0x0112, channel 0), or
-    /// nothing when the session never entered the world, nobody who keeps it as a friend is in the
-    /// world, or reading them failed.
-    /// </summary>
-    public SelectedSessionFriendDeparture? FriendDeparture { get; init; }
-    public Dfo.Server.Data.Guilds.GuildPresenceAudience? GuildDeparture { get; init; }
-
-    public Dfo.Server.Data.Raids.AntonRaidRecruitmentChange? RaidDeparture { get; init; }
-
-    public SelectedSessionExpertStoreDeparture? ExpertStoreDeparture { get; init; }
-
-    public SelectedSessionCleanupNotificationPlan(
-        NetworkConnectionId ownerConnectionId,
-        IReadOnlyList<SelectedSessionCleanupNotice> requiredOwnerNotices,
-        IReadOnlyList<SelectedSessionIdentity> peerAudience,
-        IReadOnlyList<SelectedSessionCleanupNotice> peerNotices,
-        PartyNotificationPlan partyNotifications)
-        : this(
-            ownerConnectionId,
-            requiredOwnerNotices,
-            peerAudience,
-            peerNotices,
-            partyNotifications,
-            PartyNotificationRecipientPlan.Empty)
-    {
-    }
-
-    public SelectedSessionCleanupNotificationPlan(
-        NetworkConnectionId ownerConnectionId,
-        IReadOnlyList<SelectedSessionCleanupNotice> requiredOwnerNotices,
-        IReadOnlyList<SelectedSessionIdentity> peerAudience,
-        IReadOnlyList<SelectedSessionCleanupNotice> peerNotices)
-        : this(
-            ownerConnectionId,
-            requiredOwnerNotices,
-            peerAudience,
-            peerNotices,
-            PartyNotificationPlan.Empty,
-            PartyNotificationRecipientPlan.Empty)
-    {
-    }
-
-    public static SelectedSessionCleanupNotificationPlan Empty(SelectedSessionIdentity session) =>
-        new(
-            session.ConnectionId,
-            [],
-            [],
-            [],
-            PartyNotificationPlan.Empty,
-            PartyNotificationRecipientPlan.Empty);
 }

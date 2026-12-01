@@ -13,7 +13,7 @@ namespace Dfo.Server.Protocol.Tests.Game.SessionDeparture;
 /// </summary>
 /// <remarks>
 /// Runs as a job against the real outbox and sender (<see cref="XoDelivery"/>), the way
-/// <c>CleanupNotificationDeliveryTests</c> observes the delivery it replaces.
+/// <see cref="SessionDepartureStageDeliveryTests"/> observes the production projections behind it.
 /// </remarks>
 [Trait("Category", "Unit")]
 public sealed class SessionDepartureNoticeDeliveryTests

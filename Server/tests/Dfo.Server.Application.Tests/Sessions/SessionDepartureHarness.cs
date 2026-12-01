@@ -27,6 +27,7 @@ using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Parties;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Tests.Characters;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Application.Users;
@@ -174,18 +175,11 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
 
     /// <summary>The departure mechanism every entry is built over; the only place it is assembled.</summary>
     /// <remarks>
-    /// Today the mechanism is the exact cleanup behind its command capability, plus the notification delivery the
-    /// disconnect observer is handed. Return to selection and selection deliver the same plan through the shared
-    /// stages with their own outbox, ordering and projections, which are this harness's.
+    /// The session departure behind its command capability: every production participant over this world's services,
+    /// and the one notice delivery over its outbox, ordering, projections and party projection state
+    /// (<see cref="SessionDepartureComposition"/>).
     /// </remarks>
-    public SessionDeparture ComposeDeparture() => new(
-        new CommandSelectedSessionCleanup(new SelectedSessionCleanupService(
-            Sessions, Containers, Locations, Stores, Lobby, [Positions], Runtime, Channels, Parties, Runs, [], Scope,
-            Creatures, IllusionTower, [Sinks], TestRequired.Absent<IMarriageHousingSessionDomainService>(), BossTower, [Sinks],
-            Conversations, Relations, Relations, PvpRooms, TestRequired.Absent<IPvpSettlementDomainService>(), [Sinks],
-            NullLogger<SelectedSessionCleanupService>.Instance, Raids, Guilds)),
-        ProtocolAlgorithmFixture.Create<CleanupNotificationDelivery>(Xo.Game, Projections, ProjectionState, Parties,
-            Xo.Ordering));
+    public ICommandSessionDeparture ComposeDeparture() => this.ComposeSessionDeparture();
 
     /// <summary>The body as one job on the executor that hands its outbox to the recorded sender.</summary>
     public Task RunAsync(Func<Task> body) => TestGameplay.RunAsync(Xo.Services, body);
@@ -294,7 +288,7 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
         {
             var departure = ComposeDeparture();
             var observer = ProtocolAlgorithmFixture.Create<OnlineUserConnectionObserver>(Users, Sessions,
-                departure.Cleanup, departure.Delivery, Channels, new StubServerConfigService(), Xo.Game,
+                departure, Channels, new StubServerConfigService(), Xo.Game,
                 ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(),
                     (method, _) => method.Name == nameof(IClientSettingsDomainService.ForgetConnection) ? (true, null) : (false, null)));
             await observer.DisconnectedAsync(connection, CancellationToken.None);
@@ -312,7 +306,7 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
                 (method, _) => method.Name == nameof(ICharacterRosterDomainService.GetAccountRosterWithAppearanceAsync)
                     ? (true, ValueTask.FromResult(new AccountCharacterRoster(session.AccountId, 24, []))) : (false, null));
             var handler = ProtocolAlgorithmFixture.Create<GameReturnToSelectionCommandHandler>(Users, Sessions, roster,
-                departure.Cleanup, Units, Xo.Game, Projections, Xo.Closer, Parties, ProjectionState, Xo.Ordering);
+                departure, Units, Xo.Game, Xo.Closer);
             var input = new ReturnToSelectionRequest(GameMessageMetadata.Empty);
             var dispatch = new NetworkDispatchContext(connection);
             await HandleAsync(dispatch, input, typeof(GameReturnToSelectionCommand), handler.GetType(), async context =>
@@ -340,7 +334,7 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
                     : (false, null))
             : Sessions;
         var handler = ProtocolAlgorithmFixture.Create<GameSelectCharacterCommandHandler>(
-            Users, Sessions, Channels, Xo.Game, Projections, Xo.Closer, departure.Cleanup, Units,
+            Users, Sessions, Channels, Xo.Game, Projections, Xo.Closer, departure, Units,
             new FixedPreparation(Result), new FixedEntryInventory(), new FixedEntryMessages(),
             new SelectCharacterSessionEntryService(Sessions, new FixedCurrentViews(Result), Locations, Lobby, PvpRooms,
                 Runtime, Creatures),
@@ -350,7 +344,7 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
             Answering<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync),
                 ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
             Answering<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
-            Parties, ProjectionState, Locations, Runtime, Relations, PvpRooms, Guilds, Xo.Ordering,
+            Parties, ProjectionState, Locations, Runtime, Relations, PvpRooms, Guilds,
             SelectCharacterDeliveryOptions.Everything, sessions);
         var input = new SelectCharacterRequest(GameMessageMetadata.Empty, RosterIndex);
         var dispatch = new NetworkDispatchContext(connection);
@@ -720,9 +714,6 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
             CancellationToken cancellationToken) => ValueTask.FromResult(new ExpiredItemCleanupResult(true, []));
     }
 }
-
-/// <summary>The departure mechanism the entries are built over.</summary>
-internal sealed record SessionDeparture(ICommandSelectedSessionCleanup Cleanup, ICleanupNotificationDelivery Delivery);
 
 /// <summary>A leaver and everything around it that its departure releases or announces to.</summary>
 /// <param name="Peer">Stands in the leaver's town area, which is also where its store is.</param>

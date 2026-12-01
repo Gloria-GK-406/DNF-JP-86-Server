@@ -6,7 +6,14 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Parties;
+using Dfo.Server.Abstractions.Chat;
+using Dfo.Server.Abstractions.Guilds;
+using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Abstractions.Relations;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Testing;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.World;
@@ -20,6 +27,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Tests.Sessions;
 
+[Trait("Category", "Unit")]
 public sealed class SelectedSessionPartyCleanupTests
 {
     [Fact]
@@ -33,8 +41,7 @@ public sealed class SelectedSessionPartyCleanupTests
             var observer = fixture.Admit(3);
             fixture.Form(leader, member);
 
-            var plan = await TestEffectFootprints.Run(member, cap => fixture.Cleanup.CleanupAsync(
-                member, includeOwner: false, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(member, notifyOwner: false);
 
             Assert.Equal(
                 [member.CharacterId],
@@ -64,8 +71,7 @@ public sealed class SelectedSessionPartyCleanupTests
             fixture.Form(leader, member);
             var oldParty = fixture.Parties.FindParty(leader);
 
-            var plan = await TestEffectFootprints.Run(leader, cap => fixture.Cleanup.CleanupAsync(
-                leader, includeOwner: false, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(leader, notifyOwner: false);
 
             var survivors = Assert.IsType<Dfo.Server.Data.Parties.PartySnapshot>(
                 plan.PartyNotifications.Snapshot);
@@ -97,15 +103,13 @@ public sealed class SelectedSessionPartyCleanupTests
             var oldLeader = fixture.Admit(1);
             var oldMember = fixture.Admit(2);
             fixture.Form(oldLeader, oldMember);
-            await TestEffectFootprints.Run(oldLeader, cap => fixture.Cleanup.CleanupAsync(
-                oldLeader, includeOwner: false, cap, CancellationToken.None));
+            await fixture.DepartAsync(oldLeader, notifyOwner: false);
 
             var replacement = fixture.Admit(1, connection: "replacement");
             var replacementMember = fixture.Admit(3);
             fixture.Form(replacement, replacementMember);
 
-            var stalePlan = await TestEffectFootprints.Run(oldLeader, cap => fixture.Cleanup.CleanupAsync(
-                oldLeader, includeOwner: false, cap, CancellationToken.None));
+            var stalePlan = await fixture.DepartAsync(oldLeader, notifyOwner: false);
 
             Assert.Empty(stalePlan.PartyNotifications.ClearAudience);
             Assert.Null(stalePlan.PartyNotifications.Snapshot);
@@ -124,14 +128,13 @@ public sealed class SelectedSessionPartyCleanupTests
             var member = fixture.Admit(2);
             fixture.Form(leader, member);
 
-            var failure = await Assert.ThrowsAsync<SelectedSessionCleanupFailure>(async () =>
-                await TestEffectFootprints.Run(member, cap => fixture.Cleanup.CleanupAsync(
-                    member, includeOwner: false, cap, CancellationToken.None)));
+            var failure = await Assert.ThrowsAsync<SessionDepartureFailure>(async () =>
+                await fixture.DepartAsync(member, notifyOwner: false));
 
             Assert.Equal(
                 [member.CharacterId],
-                failure.NotificationPlan.PartyNotifications.ClearAudience.ToArray());
-            Assert.NotNull(failure.NotificationPlan.PartyNotifications.Snapshot);
+                Departure.Of(failure.Notices).PartyNotifications.ClearAudience.ToArray());
+            Assert.NotNull(Departure.Of(failure.Notices).PartyNotifications.Snapshot);
         });
     }
 
@@ -145,12 +148,14 @@ public sealed class SelectedSessionPartyCleanupTests
             var sameListener = fixture.Admit(2);
             _ = fixture.Admit(3, listenerPort: 10012);
 
-            var plan = await TestEffectFootprints.Run(owner, cap => fixture.Cleanup.CleanupAsync(
-                owner, includeOwner: false, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(owner, notifyOwner: false);
 
             Assert.Equal(
                 [sameListener.CharacterId],
                 plan.PeerAudience.Select(value => value.CharacterId));
+            Assert.Equal(
+                [SelectedSessionCleanupNoticeKind.TownDeparture],
+                plan.PeerNotices.Select(value => value.Kind));
         });
     }
 
@@ -169,8 +174,7 @@ public sealed class SelectedSessionPartyCleanupTests
             var unrelated = fixture.Conversations.Open(new(stays, [0x62]), new(bystander, [0x64]))!;
             fixture.Release(gone);
 
-            var plan = await TestEffectFootprints.Run(leaver, cap => fixture.Cleanup.CleanupAsync(
-                leaver, includeOwner: false, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(leaver, notifyOwner: false);
 
             var departure = Assert.Single(plan.ConversationDepartures);
             Assert.Equal(withStays.Id, departure.Conversation);
@@ -197,10 +201,9 @@ public sealed class SelectedSessionPartyCleanupTests
                 .Friend(owner: 1, target: 4);
             fixture.Release(released);
 
-            var plan = await TestEffectFootprints.Run(leaver, cap => fixture.Cleanup.CleanupAsync(
-                leaver, includeOwner: false, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(leaver, notifyOwner: false);
 
-            var departure = Assert.IsType<SelectedSessionFriendDeparture>(plan.FriendDeparture);
+            var departure = Assert.IsType<FriendDepartureNotice>(plan.FriendDeparture);
             Assert.Equal(new CharacterId(1), departure.Character);
             Assert.Equal("leaver"u8.ToArray(), departure.Name);
             Assert.Equal([new CharacterId(2)], departure.Observers);
@@ -216,8 +219,7 @@ public sealed class SelectedSessionPartyCleanupTests
             var leaver = fixture.Admit(1);
             fixture.Friends.Named(1, "leaver").Friend(owner: 5, target: 1);
 
-            var plan = await TestEffectFootprints.Run(leaver, cap => fixture.Cleanup.CleanupAsync(
-                leaver, includeOwner: false, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(leaver, notifyOwner: false);
 
             Assert.Null(plan.FriendDeparture);
         });
@@ -238,8 +240,7 @@ public sealed class SelectedSessionPartyCleanupTests
             var conversation = fixture.Conversations.Open(new(leaver, [0x61]), new(stays, [0x62]))!;
             fixture.Friends.Failure = new IOException("relation read failed");
 
-            var plan = await TestEffectFootprints.Run(leaver, cap =>
-                fixture.Cleanup.CleanupAsync(leaver, includeOwner: false, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(leaver, notifyOwner: false);
 
             Assert.Null(plan.FriendDeparture);
             Assert.Equal(conversation.Id, Assert.Single(plan.ConversationDepartures).Conversation);
@@ -258,8 +259,7 @@ public sealed class SelectedSessionPartyCleanupTests
             var selected = fixture.SelectOnly(1);
             fixture.Friends.Named(1, "leaver").Friend(owner: 2, target: 1);
 
-            var plan = await TestEffectFootprints.Run(selected, cap => fixture.Cleanup.CleanupAsync(
-                selected, includeOwner: true, cap, CancellationToken.None));
+            var plan = await fixture.DepartAsync(selected, notifyOwner: true);
 
             Assert.Null(plan.FriendDeparture);
         });
@@ -279,20 +279,17 @@ public sealed class SelectedSessionPartyCleanupTests
                 new(new(new(5), peer.CharacterId, false, DateTimeOffset.UnixEpoch), peer.AccountId, [0x62], 30, 0, 0),
             ];
 
-            var unentered = await TestEffectFootprints.Run(member, cap =>
-                fixture.Cleanup.CleanupAsync(member, includeOwner: false, cap, CancellationToken.None));
+            var unentered = await fixture.DepartAsync(member, notifyOwner: false);
             Assert.Null(unentered.GuildDeparture);
 
             var active = fixture.Admit(1, "guild-active");
-            var cleanup = await TestEffectFootprints.Run(active, cap =>
-                fixture.Cleanup.CleanupAsync(active, includeOwner: false, cap, CancellationToken.None));
-            var departure = Assert.IsType<Dfo.Server.Data.Guilds.GuildPresenceAudience>(cleanup.GuildDeparture);
+            var cleanup = await fixture.DepartAsync(active, notifyOwner: false);
+            var departure = Assert.IsType<Dfo.Server.Data.Guilds.GuildPresenceAudience>(cleanup.GuildDeparture?.Audience);
             Assert.Equal(active.CharacterId, departure.Character);
             Assert.Equal(new byte[] { 0x61 }, departure.Name);
             Assert.Equal(peer.CharacterId, Assert.Single(departure.OtherMembers));
 
-            var repeated = await TestEffectFootprints.Run(active, cap =>
-                fixture.Cleanup.CleanupAsync(active, includeOwner: false, cap, CancellationToken.None));
+            var repeated = await fixture.DepartAsync(active, notifyOwner: false);
             Assert.Null(repeated.GuildDeparture);
         });
     }
@@ -312,23 +309,25 @@ public sealed class SelectedSessionPartyCleanupTests
                 new StubPartyMemberStatusDomainService(),
                 new PartyModeRuleService(),
                 TimeProvider.System);
-            Cleanup = new SelectedSessionCleanupService(
-                sessions,
-                new CharacterContainerDomainService(TestRequired.TransactionScope()),
-                presence,
-                new ExpertStoreDomainService(TestRequired.TransactionScope()),
-                new PvpLobbyDomainService(),
-                [new KeptPositions()],
-                failAfterPartyCleanup
+            Cleanup = SessionDepartureComposition.Coordinator(new SessionDepartureDomain
+            {
+                Scope = TestRequired.TransactionScope(),
+                Sessions = sessions,
+                Runtime = failAfterPartyCleanup
                     ? new ThrowingRuntime(presence.Locations)
                     : new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations, TestRequired.NoPlayerTrades),
-                new StubChannelEntryPolicy(),
-                Parties.Service,
-                TestParties.Runs(),
-                [], TestRequired.TransactionScope(), creatures: TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(), illusionTower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), illusionTowerDepartures: [], housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingSessionDomainService>(), bossTower: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>(), bossTowerDepartures: [], conversations: Conversations, relations: Friends, identities: Friends, pvpRooms: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpRoomDomainService>(), pvpSettlement: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpSettlementDomainService>(), pvpDepartures: [], logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<SelectedSessionCleanupService>.Instance,
-                raids: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(),
-                guilds: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>((_, _) =>
-                    ValueTask.FromResult(GuildRoster)));
+                Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
+                TownAreas = presence,
+                Parties = Parties.Service,
+                Stores = new ExpertStoreDomainService(TestRequired.TransactionScope()),
+                Positions = [new KeptPositions()],
+                Runs = TestParties.Runs(),
+                Conversations = Conversations,
+                Relations = Friends,
+                Identities = Friends,
+                Guilds = TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>((_, _) =>
+                    ValueTask.FromResult(GuildRoster)),
+            }, SessionDepartureComposition.Recording());
         }
 
         public PartyServiceTestAdapter Parties { get; }
@@ -354,7 +353,11 @@ public sealed class SelectedSessionPartyCleanupTests
 
         public void Release(SelectedSessionIdentity session) => Assert.True(sessions.ReleaseExact(session));
 
-        public SelectedSessionCleanupService Cleanup { get; }
+        public SessionDepartureCoordinator Cleanup { get; }
+
+        /// <summary>The departure of <paramref name="session"/>, read back as what it announced.</summary>
+        public async Task<Departure> DepartAsync(SelectedSessionIdentity session, bool notifyOwner) =>
+            Departure.Of((await Cleanup.DepartUngatedAsync(session, notifyOwner)).Notices);
 
         public SelectedSessionIdentity Admit(
             int value,
@@ -380,6 +383,28 @@ public sealed class SelectedSessionPartyCleanupTests
                 member.WireUserId,
                 new Dfo.Server.Data.Parties.PartyInviteDisplayState(64, 188, 0, 0)).Succeeded);
             Assert.True(Parties.AcceptInvite(member, leader.WireUserId).Succeeded);
+        }
+    }
+
+    /// <summary>What a departure announced, read by the kind of notice each participant hands over.</summary>
+    private sealed record Departure(
+        PartyNotificationPlan PartyNotifications,
+        IReadOnlyList<SelectedSessionIdentity> PeerAudience,
+        IReadOnlyList<SelectedSessionCleanupNotice> PeerNotices,
+        IReadOnlyList<Dfo.Server.Data.Chat.ChatConversationDeparture> ConversationDepartures,
+        FriendDepartureNotice? FriendDeparture,
+        GuildDepartureNotice? GuildDeparture)
+    {
+        public static Departure Of(IReadOnlyList<ISessionDepartureNotice> notices)
+        {
+            var peers = notices.OfType<TownPeerDepartureNotice>().ToArray();
+            return new(
+                notices.OfType<PartyDepartureNotice>().SingleOrDefault()?.Notifications ?? PartyNotificationPlan.Empty,
+                [.. peers.SelectMany(notice => notice.Audience).Distinct()],
+                [.. peers.Select(notice => notice.Notice)],
+                [.. notices.OfType<ConversationDepartureNotice>().SelectMany(notice => notice.Departures)],
+                notices.OfType<FriendDepartureNotice>().SingleOrDefault(),
+                notices.OfType<GuildDepartureNotice>().SingleOrDefault());
         }
     }
 

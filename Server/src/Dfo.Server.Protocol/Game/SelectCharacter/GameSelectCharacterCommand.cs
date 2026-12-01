@@ -85,7 +85,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     private readonly ISelectedSessionDomainService selectedSessions;
     private readonly IGameCommandOutbox outbox;
     private readonly ICommandConnectionClosures closures;
-    private readonly ICommandSelectedSessionCleanup cleanup;
+    private readonly ICommandSessionDeparture departure;
     private readonly ICommandWorkUnits units;
     private readonly ISelectCharacterPreparationDomainService preparation;
     private readonly ISelectCharacterEntryInventoryDomainService inventoryEntry;
@@ -102,7 +102,6 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     private readonly IClientSettingsDomainService clientSettings;
     private readonly ISaoTowerDomainService sao;
     private readonly OnlineTicketRefillRegistration[] ticketRefills;
-    private readonly IOutboundOrdering ordering;
     private readonly IDarkElfRuinsDomainService ruins;
     private readonly ICharacterRelationQueryDomainService relations;
     private readonly ICharacterIdentityQueryDomainService identities;
@@ -111,7 +110,6 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     private readonly GuildDailyContributionDelivery guildDailyContribution;
     private readonly IGuildDungeonDomainService guildDungeons;
     private readonly IGuildVolunteerDomainService volunteers;
-    private readonly AntonRaidSquadProjection raidSquads;
     private readonly IPvpRecordDomainService pvpRecords;
     private readonly IPvpTotalMatchTeamDomainService pvpTotalMatchTeams;
     private readonly IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch;
@@ -120,7 +118,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     public GameSelectCharacterCommandHandler(IOnlineUserQueryDomainService users, IChannelEntryDomainService channels,
         ISelectedCharacterStateMessageFactory stateMessages, ISelectedSessionDomainService selectedSessions,
         IGameCommandOutbox outbox, ICommandProjections projections, ICommandConnectionClosures closures,
-        ICommandSelectedSessionCleanup cleanup, ICommandWorkUnits units, ISelectCharacterPreparationDomainService preparation,
+        ICommandSessionDeparture departure, ICommandWorkUnits units, ISelectCharacterPreparationDomainService preparation,
         ISelectCharacterEntryInventoryDomainService inventoryEntry, ISelectCharacterSessionEntryDomainService sessionEntry,
         ISelectCharacterQuestEntryDomainService questEntry, ISelectCharacterPetEntryDomainService petEntry,
         IExpiredCharacterItemCleanupDomainService expiredItems, IQuestHelperPuppetDomainService puppets,
@@ -130,9 +128,8 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         IWeaknessDomainService weaknessState, IItemUsageDomainService itemUsage,
         IClientSettingsDomainService clientSettings,
         ISaoTowerDomainService sao, IEnumerable<OnlineTicketRefillRegistration> ticketRefills,
-        IOutboundOrdering ordering, IDarkElfRuinsDomainService ruins,
+        IDarkElfRuinsDomainService ruins,
         ICharacterRelationQueryDomainService relations, ICharacterIdentityQueryDomainService identities,
-        AntonRaidSquadProjection raidSquads,
         IPvpRecordDomainService pvpRecords, IPvpTotalMatchTeamDomainService pvpTotalMatchTeams,
         IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch, IPvpRoomQueryDomainService pvpRooms,
         IPvpTotalMatchCandidateQueryDomainService totalMatchCandidates, IPvpDailyMissionQueryDomainService dailyMissions,
@@ -145,17 +142,16 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     {
         this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.clock = clock; this.parties = parties;
         this.users=users; this.channels=channels; this.stateMessages=stateMessages; this.selectedSessions=selectedSessions;
-        this.outbox=outbox; this.closures=closures; this.cleanup=cleanup; this.units=units; this.preparation=preparation;
+        this.outbox=outbox; this.closures=closures; this.departure=departure; this.units=units; this.preparation=preparation;
         this.inventoryEntry=inventoryEntry; this.sessionEntry=sessionEntry; this.questEntry=questEntry; this.petEntry=petEntry;
         this.expiredItems=expiredItems; this.puppets=puppets; this.housingEntry=housingEntry; this.delivery=delivery;
         this.lotteryCounterExperiment=lotteryCounterExperiment; this.weaknessState=weaknessState; this.itemUsage=itemUsage;
-        this.clientSettings=clientSettings; this.sao=sao; this.ordering=ordering;
+        this.clientSettings=clientSettings; this.sao=sao;
         this.ticketRefills = ticketRefills.OrderBy(refill => refill.SelectionOrder).ToArray();
         if (this.ticketRefills.Select(refill => refill.SelectionOrder).Distinct().Count() != this.ticketRefills.Length)
             throw new InvalidOperationException("Selected-character ticket refill orders must be unique.");
         this.ruins = ruins;
         this.relations = relations; this.identities = identities;
-        this.raidSquads = raidSquads;
         this.pvpRecords = pvpRecords;
         this.pvpTotalMatchTeams = pvpTotalMatchTeams;
         this.representativeSwitch = representativeSwitch;
@@ -282,24 +278,12 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                 pendingCloses.Add(session.ConnectionId);
                 try
                 {
-                    var compensated = await CompensateAsync(execution, session, CancellationToken.None).ConfigureAwait(false);
-                    await DeliverCleanupAsync(compensated, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (SelectedSessionCleanupFailure cleanupFailure)
-                {
-                    try
-                    {
-                        await DeliverCleanupAsync(cleanupFailure.NotificationPlan, CancellationToken.None).ConfigureAwait(false);
-                    }
-                    catch
-                    {
-                        // The original workflow failure remains primary.
-                    }
+                    await CompensateAsync(execution, session, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch
                 {
-                    // The workflow failure remains primary. The compensation handler guarantees
-                    // exact directory removal in its finally block.
+                    // The workflow failure remains primary. A failed departure has delivered what did settle, and
+                    // the compensation guarantees exact directory removal in its finally block.
                 }
             }
         }
@@ -697,13 +681,13 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     {
         var sameConnection = previous.ConnectionId == connectionId;
         NetworkConnectionId[] closedOnFailure = sameConnection ? [connectionId] : [previous.ConnectionId, connectionId];
-        SelectedSessionCleanupNotificationPlan departed;
         try
         {
             try
             {
-                departed = await cleanup.CleanupAsync(execution, previous, includeOwner: sameConnection,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                // A failed departure has still delivered what did settle; a failed delivery fails it the same way.
+                await departure.DepartAsync(execution, previous, notifyOwner: sameConnection, cancellationToken)
+                    .ConfigureAwait(false);
             }
             finally
             {
@@ -714,18 +698,6 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         catch (Exception error)
         {
             if (sameConnection) _ = selectedSessions.ReleaseExact(previous);
-            // A failed departure still announces what it had already resolved.
-            if (error is SelectedSessionCleanupFailure cleanupFailure)
-                await TryDeliverCleanupAsync(cleanupFailure.NotificationPlan).ConfigureAwait(false);
-            throw SelectCharacterPhaseFailure.Create(error, closedOnFailure);
-        }
-
-        try
-        {
-            await DeliverCleanupAsync(departed, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception error)
-        {
             throw SelectCharacterPhaseFailure.Create(error, closedOnFailure);
         }
     }
@@ -774,42 +746,22 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                 throw SelectCharacterPhaseFailure.Create(error, displaced);
             }
 
-            SelectedSessionCleanupNotificationPlan? cleaned = null;
             try
             {
-                cleaned = await cleanup.CleanupAsync(execution, session, includeOwner: true,
-                    cancellationToken: CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (SelectedSessionCleanupFailure cleanupFailure)
-            {
-                // Preparation failure remains primary; the failed cleanup still announces what it had resolved.
-                cleaned = cleanupFailure.NotificationPlan;
+                await departure.DepartAsync(execution, session, notifyOwner: true, CancellationToken.None)
+                    .ConfigureAwait(false);
             }
             catch
             {
-                // Preparation failure remains the primary failure. Exact removal below is the
-                // minimum compensation even when richer cleanup reports its own failure.
+                // Preparation failure remains primary; a failed departure has still delivered what did settle.
+                // Exact removal below is the minimum compensation whatever the departure reported.
             }
             finally
             {
                 _ = selectedSessions.ReleaseExact(session);
             }
 
-            if (cleaned is not null)
-                await TryDeliverCleanupAsync(cleaned).ConfigureAwait(false);
             throw SelectCharacterPhaseFailure.Create(error, [.. displaced, session.ConnectionId]);
-        }
-    }
-
-    private async ValueTask TryDeliverCleanupAsync(SelectedSessionCleanupNotificationPlan plan)
-    {
-        try
-        {
-            await DeliverCleanupAsync(plan, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch
-        {
-            // The failure that ended the selection remains primary.
         }
     }
     internal ValueTask<bool> CleanupExpiredAsync(CommandExecutionContext execution, SelectedSessionIdentity session,
@@ -890,14 +842,12 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         SelectedSessionIdentity session, SelectCharacterResult prepared, CancellationToken ct) =>
         units.WriteAsync(execution, new("ReviveSelectedCharacterPet", []), async (_, token) =>
             new RevivedSelectedCharacterPet(await petEntry.ReviveAsync(session, prepared, token).ConfigureAwait(false)), ct);
-    internal async ValueTask<SelectedSessionCleanupNotificationPlan> CompensateAsync(CommandExecutionContext execution,
+    internal async ValueTask CompensateAsync(CommandExecutionContext execution,
         SelectedSessionIdentity session, CancellationToken ct)
     {
-        try { return await cleanup.CleanupAsync(execution, session, includeOwner: true, cancellationToken: ct).ConfigureAwait(false); }
+        try { await departure.DepartAsync(execution, session, notifyOwner: true, ct).ConfigureAwait(false); }
         finally { selectedSessions.ReleaseExact(session); }
     }
-    private ValueTask DeliverCleanupAsync(SelectedSessionCleanupNotificationPlan plan, CancellationToken ct) =>
-        CleanupNotificationStages.DeliverAsync(plan, outbox, projections, projectionState, parties, ordering, raidSquads, ct);
     private async ValueTask PublishCommittedEntryAsync(SelectedSessionIdentity session, TownParticipantPublicationPlan publication, CancellationToken ct)
     {
         if (!selectedSessions.IsInWorld(session)) return;

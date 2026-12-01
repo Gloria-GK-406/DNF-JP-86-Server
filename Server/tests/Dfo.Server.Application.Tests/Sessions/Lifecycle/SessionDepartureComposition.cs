@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Chat;
 using Dfo.Server.Abstractions.Creatures;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
@@ -17,6 +18,7 @@ using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Data.World;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Chat;
 using Dfo.Server.Application.Commands;
@@ -112,30 +114,12 @@ internal static class SessionDepartureComposition
     ];
 
     /// <summary>Every production projection, over what <paramref name="supplied"/> holds.</summary>
-    /// <remarks>
-    /// Built the way the protocol fixtures build handlers: a message sender stands for the command outbox and an event
-    /// service for the command projections, so the frames land in the running job.
-    /// </remarks>
-    public static IReadOnlyList<ISessionDepartureNoticeProjection> Projections(params object?[] supplied)
-    {
-        object?[] withSquads = [.. supplied, ProtocolAlgorithmFixture.Create<AntonRaidSquadProjection>(supplied)];
-        return
-        [
-            ProtocolAlgorithmFixture.Create<SessionDepartureOwnerNoticeProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<ExpertStoreVisitorDepartureProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<TownPeerDepartureProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<PartyDepartureNoticeProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<AntonRaidDepartureNoticeProjection>(withSquads),
-            ProtocolAlgorithmFixture.Create<ConversationDepartureNoticeProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<FriendDepartureNoticeProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<RecentPartnerDepartureNoticeProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<GuildDepartureNoticeProjection>(supplied),
-        ];
-    }
+    public static IReadOnlyList<ISessionDepartureNoticeProjection> Projections(params object?[] supplied) =>
+        SessionDepartureDeliveries.Projections(supplied);
 
     /// <summary>The one delivery over every production projection, in <paramref name="ordering"/>.</summary>
     public static SessionDepartureNoticeDelivery Delivery(IOutboundOrdering ordering, params object?[] supplied) =>
-        new(Projections([.. supplied, ordering]), ordering);
+        SessionDepartureDeliveries.Delivery(ordering, supplied);
 
     public static SessionDepartureCoordinator Coordinator(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
         new(Participants(domain), domain.Scope, domain.Sessions, domain.Runtime, domain.Containers, delivery,
@@ -143,6 +127,23 @@ internal static class SessionDepartureComposition
 
     public static ICommandSessionDeparture Command(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
         new CommandSessionDeparture(Coordinator(domain, delivery));
+
+    /// <summary>Samples and departs <paramref name="session"/> on the running job, without the command gate.</summary>
+    /// <remarks>
+    /// For cases that read a departure's effects rather than its request: the footprint is an explicit test lease
+    /// over exactly the owners sampling named, which is what the command gate would have held it to.
+    /// </remarks>
+    public static async ValueTask<SessionDepartureResult> DepartUngatedAsync(this SessionDepartureCoordinator coordinator,
+        SelectedSessionIdentity session, bool notifyOwner)
+    {
+        var plan = await coordinator.CaptureAsync(session, notifyOwner);
+        using var footprint = new TestEffectFootprints.Lease(
+            [.. plan.Owners.Select(owner => new EffectFootprintOwner(owner.AccountId, owner.CharacterId, owner))]);
+        return await coordinator.DepartAsync(plan, footprint, CancellationToken.None);
+    }
+
+    /// <summary>A delivery that only keeps what it was handed, for cases that read notices rather than frames.</summary>
+    public static RecordingNoticeDelivery Recording() => new();
 
     /// <summary>The departure over a <see cref="SessionDepartureHarness"/> world, with its outbox and projections.</summary>
     public static ICommandSessionDeparture ComposeSessionDeparture(this SessionDepartureHarness world) =>
@@ -179,4 +180,16 @@ internal static class SessionDepartureComposition
         Raids = world.Raids,
         Guilds = world.Guilds,
     };
+}
+
+/// <summary>Keeps every batch of notices it is handed, in order, and sends nothing.</summary>
+internal sealed class RecordingNoticeDelivery : ISessionDepartureNoticeDelivery
+{
+    public List<IReadOnlyList<ISessionDepartureNotice>> Delivered { get; } = [];
+
+    public ValueTask DeliverAsync(IReadOnlyList<ISessionDepartureNotice> notices, CancellationToken cancellationToken)
+    {
+        Delivered.Add(notices);
+        return ValueTask.CompletedTask;
+    }
 }

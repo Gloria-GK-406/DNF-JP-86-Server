@@ -71,7 +71,7 @@ public sealed class InitialConnectionDeliveryFailureTests
             Outbound = new XoDelivery();
             Outbound.Connect(Connection);
             Context = Outbound.Context(Connection);
-            Observer = new OnlineUserConnectionObserver(Online,new SelectedSessionDomainService(state),new Dfo.Server.Application.Commands.CommandSelectedSessionCleanup(new NoCleanup()),                new GeneralChannel(),new Config(),new LifecycleTestOutbox(Outbound.Game),new NoCleanupDelivery(),TimeProvider.System,clientSettings: ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(),
+            Observer = new OnlineUserConnectionObserver(Online,new SelectedSessionDomainService(state),new NoDeparture(),                new GeneralChannel(),new Config(),new LifecycleTestOutbox(Outbound.Game),TimeProvider.System,clientSettings: ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(),
                 (method, args) =>
                 {
                     if (method.Name != nameof(IClientSettingsDomainService.ForgetConnection)) return (false, null);
@@ -113,17 +113,14 @@ public sealed class InitialConnectionDeliveryFailureTests
         public T GetConfig<T>(string key) => (T)(object)"192.0.2.20";
     }
 
-    private sealed class NoCleanup : ISelectedSessionCleanupDomainService
+    /// <summary>No selected session exists in these cases, so no departure is ever reached.</summary>
+    private sealed class NoDeparture : Dfo.Server.Application.Commands.ICommandSessionDeparture
     {
-        public IReadOnlySet<SelectedSessionIdentity> AffectedSessions(SelectedSessionIdentity session) => new HashSet<SelectedSessionIdentity> { session };
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(
-            SelectedSessionIdentity session, bool includeOwner, Dfo.Server.Abstractions.Effects.IEffectFootprintRecorder footprint, CancellationToken cancellationToken) =>
+        public void RecordDisconnectedDeliveryFailure(Dfo.Server.Application.Commands.CommandExecutionContext context, Exception cause) =>
             throw new NotSupportedException();
-    }
 
-    private sealed class NoCleanupDelivery : ICleanupNotificationDelivery
-    {
-        public ValueTask DeliverAsync(SelectedSessionCleanupNotificationPlan plan, CancellationToken cancellationToken) =>
-            ValueTask.CompletedTask;
+        public ValueTask<Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureResult> DepartAsync(
+            Dfo.Server.Application.Commands.CommandExecutionContext context, SelectedSessionIdentity session, bool notifyOwner,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

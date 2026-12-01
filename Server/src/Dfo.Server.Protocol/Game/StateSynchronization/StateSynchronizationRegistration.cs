@@ -52,7 +52,6 @@ internal static class StateSynchronizationRegistration
         if (lotteryCounterExperiment.Current > 127 || lotteryCounterExperiment.Threshold > 127)
             throw new InvalidOperationException("LotteryCounterExperiment values must be in 0..127.");
         services.TryAddSingleton(lotteryCounterExperiment);
-        services.TryAddSingleton<ICleanupNotificationDelivery, CleanupNotificationDelivery>();
         services.AddNotificationHandler<SessionCleanupAnnounced, SessionCleanupAnnouncedHandler>();
         services.AddSessionDepartureNoticeProjection<SessionDepartureOwnerNotice, SessionDepartureOwnerNoticeProjection>();
         services.AddSessionDepartureNoticeProjection<ExpertStoreVisitorDepartureNotice, ExpertStoreVisitorDepartureProjection>();

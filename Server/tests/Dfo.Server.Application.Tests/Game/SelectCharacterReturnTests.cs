@@ -7,7 +7,9 @@ using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Parties;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Application.World;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Data.Accounts;
@@ -59,18 +61,23 @@ public sealed partial class SelectCharacterLifecycleTests
                 ],
                 new(10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                     61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new(0, 0)] = DungeonCellDefinition.Fixed(61000)}), 0);
-            var cleanup = new SelectedSessionCleanupService(f.Directory,
-                new CharacterContainerDomainService(TestRequired.TransactionScope()),
-                presence, stores, new PvpLobbyDomainService(), [f.Mutations], positions,
-                new StubChannelEntryPolicy(),
-                TestParties.Of(runs),
-                runs,
-                [departure], TestRequired.TransactionScope(), creatures: TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(), illusionTower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), illusionTowerDepartures: [], housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingSessionDomainService>(), bossTower: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>(), bossTowerDepartures: [], conversations: new Dfo.Server.Application.Chat.ChatConversationDomainService(), relations: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), identities: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), pvpRooms: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpRoomDomainService>(), pvpSettlement: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpSettlementDomainService>(), pvpDepartures: [], logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<SelectedSessionCleanupService>.Instance,
-                raids: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(),
-                guilds: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>());
-            var complete = new CompleteReturnToSelectionStageHandler(f.Users, f.Directory, cleanup);
+            var departures = new ProductionSelectionStages.DepartureAdapter(SessionDepartureComposition.Coordinator(new()
+            {
+                Scope = TestRequired.TransactionScope(),
+                Sessions = f.Directory,
+                Runtime = positions,
+                Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
+                TownAreas = presence,
+                Parties = TestParties.Of(runs),
+                Stores = stores,
+                Positions = [f.Mutations],
+                Runs = runs,
+                RunSinks = [departure],
+                Relations = new TestCharacterRelations(),
+                Identities = new TestCharacterRelations(),
+            }, new NoDelivery()));
+            var complete = new CompleteReturnToSelectionStageHandler(f.Users, f.Directory, departures);
 
-            using var footprint = new TestEffectFootprints.Lease(selected);
             var returnContext = ReturnContext();
 
             await complete.HandleAsync(returnContext, new(prepared), CancellationToken.None);
@@ -93,7 +100,7 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.Equal(selected.CharacterId, f.Users.GetRequired(f.OnlineUserId).CurrentCharacterId);
             Assert.NotEqual(selected, f.Directory.Find(f.AccountId));
 
-            await TestEffectFootprints.Run(memberSession, cap => cleanup.CleanupAsync(memberSession, includeOwner: false, cap, CancellationToken.None));
+            await departures.DepartAsync(ReturnContext(), memberSession, notifyOwner: false, CancellationToken.None);
             Assert.Null(runs.Find(memberSession.CharacterId));
             Assert.Equal(
                 [(started.RunId, selected.CharacterId), (started.RunId, memberSession.CharacterId)],
@@ -168,6 +175,13 @@ public sealed partial class SelectCharacterLifecycleTests
         public ValueTask<CharacterNameStatus> CheckNameAsync(byte[] name, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<CharacterCreationResult> CreateCharacterAsync(AccountId id, byte job, byte[] name, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<CharacterDeletionResult> DeleteCharacterAsync(AccountId id, ushort slot, byte[] name, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>Nobody around these sessions is told anything; only the departure's own effects are read.</summary>
+    private sealed class NoDelivery : ISessionDepartureNoticeDelivery
+    {
+        public ValueTask DeliverAsync(IReadOnlyList<ISessionDepartureNotice> notices, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
     }
 
     private sealed class RecordingDungeonDeparture : IDungeonRunParticipantDepartureSink

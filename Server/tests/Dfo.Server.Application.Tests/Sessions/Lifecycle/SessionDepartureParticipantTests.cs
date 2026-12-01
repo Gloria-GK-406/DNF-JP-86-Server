@@ -46,18 +46,18 @@ public sealed class SessionDepartureParticipantTests
     [Fact]
     public async Task A_second_departure_of_the_same_session_changes_and_announces_nothing()
     {
-        var (world, around) = await SessionDepartureDifferentialTests.WorldAsync();
+        var (world, around) = await SessionDepartureWorlds.WorldAsync();
         await using var _ = world;
 
         var first = await DepartAsync(world, around.Leaver);
-        var frames = SessionDepartureDifferentialTests.Frames(world);
-        var announced = SessionDepartureDifferentialTests.Announced(world);
+        var frames = SessionDepartureWorlds.Frames(world);
+        var announced = SessionDepartureWorlds.Announced(world);
         var second = await DepartAsync(world, around.Leaver);
 
         Assert.NotEmpty(first);
         Assert.Empty(second);
-        Assert.Equal(frames, SessionDepartureDifferentialTests.Frames(world));
-        Assert.Equal(announced, SessionDepartureDifferentialTests.Announced(world));
+        Assert.Equal(frames, SessionDepartureWorlds.Frames(world));
+        Assert.Equal(announced, SessionDepartureWorlds.Announced(world));
         Assert.Single(world.Positions.Committed);
         Assert.Single(TowerStandIn.LeavesOf(world.IllusionTower));
         Assert.Single(TowerStandIn.LeavesOf(world.BossTower));
@@ -75,7 +75,7 @@ public sealed class SessionDepartureParticipantTests
     [Fact]
     public async Task A_departure_of_a_replaced_session_leaves_the_successor_alone()
     {
-        var (world, around) = await SessionDepartureDifferentialTests.WorldAsync();
+        var (world, around) = await SessionDepartureWorlds.WorldAsync();
         await using var _ = world;
         var leaver = around.Leaver;
         SelectedSessionIdentity successor = null!;
@@ -118,7 +118,7 @@ public sealed class SessionDepartureParticipantTests
         await world.RunAsync(async () =>
         {
             var departure = world.ComposeSessionDeparture();
-            await SessionDepartureDifferentialTests.RequestAsync(world, leaver, async context =>
+            await SessionDepartureWorlds.RequestAsync(world, leaver, async context =>
                 notices = (await departure.DepartAsync(context, leaver, notifyOwner, CancellationToken.None)).Notices);
         });
         await world.Xo.SettledAsync();

@@ -19,7 +19,6 @@ public static class CommandDispatchingExtensions
         services.TryAddSingleton<CommandJobEntry>();
         services.TryAddSingleton<ICommandWorkUnits, CommandWorkUnits>();
         services.TryAddSingleton<ICommandFailureAudit, CommandFailureAudit>();
-        services.TryAddSingleton<ICommandSelectedSessionCleanup, CommandSelectedSessionCleanup>();
         services.TryAddSingleton<ICommandSessionDeparture, CommandSessionDeparture>();
         services.TryAddSingleton<SelectedSessionSafety>();
         services.TryAddSingleton<EffectOperationLedger>();

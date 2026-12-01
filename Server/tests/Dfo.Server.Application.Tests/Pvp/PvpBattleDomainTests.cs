@@ -4,6 +4,8 @@ using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Pvp;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
@@ -647,10 +649,12 @@ public sealed class PvpBattleDomainTests
 
     // ---- AC-041 (domain part): cleanup
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_cleanup_departure_reaches_its_sinks_only_when_the_transaction_commits(bool commits)
+    /// <remarks>
+    /// The fighters of the room are the departure's footprint. A departure settles its own steps, so it never joins a
+    /// caller's transaction: there it is refused, and neither the room nor any sink hears of it.
+    /// </remarks>
+    [Fact]
+    public async Task A_cleanup_departure_reaches_every_fighter_and_is_refused_inside_a_callers_transaction()
     {
         var scope = TestRequired.TransactionScope();
         var f = new PvpRoomFixture(scope) { DuelChannel = Ranked };
@@ -658,30 +662,18 @@ public sealed class PvpBattleDomainTests
         var sink = new RecordingSink();
         var cleanup = Cleanup(f, scope, sink);
 
-        Assert.Equal(new HashSet<SelectedSessionIdentity>(fighters), cleanup.AffectedSessions(fighters[1]));
         await TestGameplay.RunAsync(async () =>
         {
+            Assert.Equal(new HashSet<SelectedSessionIdentity>(fighters), (await cleanup.CaptureAsync(fighters[1], notifyOwner: false)).Owners);
             await using var lease = scope.Begin();
-            await TestEffectFootprints.Run(fighters[1], async footprint =>
-                await cleanup.CleanupAsync(fighters[1], includeOwner: false, footprint, CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await cleanup.DepartUngatedAsync(fighters[1], notifyOwner: false));
             Assert.Empty(sink.Received);
-            if (commits) await lease.CommitAsync(default);
             return true;
         });
 
-        if (commits)
-        {
-            var (departure, settled) = Assert.Single(sink.Received);
-            Assert.Equal(PvpRoomChangeKind.Departed, departure.Kind);
-            // Inside a caller's transaction only the departure is made; settlement is the scheduler's.
-            Assert.Null(settled);
-            Assert.Equal(PvpRoomPhase.AwaitRank, f.Committed(room).Phase);
-        }
-        else
-        {
-            Assert.Empty(sink.Received);
-            Assert.Equal(PvpRoomPhase.Fighting, f.Committed(room).Phase);
-        }
+        Assert.Empty(sink.Received);
+        Assert.Equal(PvpRoomPhase.Fighting, f.Committed(room).Phase);
     }
 
     [Fact]
@@ -695,10 +687,9 @@ public sealed class PvpBattleDomainTests
         var sink = new RecordingSink();
         var cleanup = Cleanup(f, scope, sink);
 
-        // A disconnect opens no transaction of its own: the cleanup leaves, then settles, each step alone.
+        // A departure joins no caller's transaction: it leaves, then settles, each step alone.
         await TestGameplay.RunAsync(async () =>
-            await TestEffectFootprints.Run(fighters[0], async footprint =>
-                await cleanup.CleanupAsync(fighters[0], includeOwner: false, footprint, CancellationToken.None)));
+            await cleanup.DepartUngatedAsync(fighters[0], notifyOwner: false));
 
         Assert.Empty(f.Rooms.PendingConclusions());
         Assert.Equal(1, f.Records.Of(fighters[0]).Wins);
@@ -725,8 +716,7 @@ public sealed class PvpBattleDomainTests
         f.Records.Fails = true;
 
         await TestGameplay.RunAsync(async () =>
-            await TestEffectFootprints.Run(fighters[0], async footprint =>
-                await cleanup.CleanupAsync(fighters[0], includeOwner: false, footprint, CancellationToken.None)));
+            await cleanup.DepartUngatedAsync(fighters[0], notifyOwner: false));
 
         // The seat is gone with the session; the battle still waits, due at once.
         var after = f.Committed(room);
@@ -790,9 +780,8 @@ public sealed class PvpBattleDomainTests
         var sink = new RecordingSink();
         var cleanup = Cleanup(f, scope, [failing, sink], new UncertainSettlement(f.Settlement));
 
-        var failure = await Assert.ThrowsAsync<SelectedSessionCleanupFailure>(() => TestGameplay.RunAsync(async () =>
-            await TestEffectFootprints.Run(fighters[0], async footprint =>
-                await cleanup.CleanupAsync(fighters[0], includeOwner: false, footprint, CancellationToken.None))));
+        var failure = await Assert.ThrowsAsync<SessionDepartureFailure>(() => TestGameplay.RunAsync(async () =>
+            await cleanup.DepartUngatedAsync(fighters[0], notifyOwner: false)));
 
         // The departure committed: it reaches the sink after the failing one, as unsettled.
         var (departure, settled) = Assert.Single(sink.Received);
@@ -812,18 +801,16 @@ public sealed class PvpBattleDomainTests
         var sink = new RecordingSink();
         var cleanup = Cleanup(f, scope, [failing, sink]);
 
-        var failure = await Assert.ThrowsAsync<SelectedSessionCleanupFailure>(() => TestGameplay.RunAsync(async () =>
-            await TestEffectFootprints.Run(fighters[1], async footprint =>
-                await cleanup.CleanupAsync(fighters[1], includeOwner: false, footprint, CancellationToken.None))));
+        var failure = await Assert.ThrowsAsync<SessionDepartureFailure>(() => TestGameplay.RunAsync(async () =>
+            await cleanup.DepartUngatedAsync(fighters[1], notifyOwner: false)));
 
         Assert.Single(sink.Received);
         Assert.Contains(failure.InnerExceptions, error => error is InvalidOperationException { Message: FailingSink.Failure });
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_departure_queue_holds_a_cleanup_departure_only_once_its_transaction_commits(bool commits)
+    /// <remarks>The departure step commits on its own before its sinks run, so the queue holds what was committed.</remarks>
+    [Fact]
+    public async Task The_departure_queue_holds_a_cleanup_departure_once_its_step_commits()
     {
         var scope = TestRequired.TransactionScope();
         var f = new PvpRoomFixture(scope) { DuelChannel = Ranked };
@@ -834,18 +821,12 @@ public sealed class PvpBattleDomainTests
 
         var pending = await TestGameplay.RunAsync(async () =>
         {
-            await using (var lease = scope.Begin())
-            {
-                await TestEffectFootprints.Run(fighters[1], async footprint =>
-                    await cleanup.CleanupAsync(fighters[1], includeOwner: false, footprint, CancellationToken.None));
-                Assert.Empty(queue.SnapshotPending());
-                if (commits) await lease.CommitAsync(default);
-            }
+            await cleanup.DepartUngatedAsync(fighters[1], notifyOwner: false);
             return queue.SnapshotPending();
         });
 
-        Assert.Equal(commits ? 1 : 0, pending.Length);
-        Assert.Equal(commits ? 1 : 0, wake.Count);
+        Assert.Single(pending);
+        Assert.Equal(1, wake.Count);
     }
 
     [Fact]
@@ -921,32 +902,34 @@ public sealed class PvpBattleDomainTests
         Assert.Equal(((byte)2, (long?)580), (f.Records.Of(fighters[1]).Grade, f.Records.Of(fighters[1]).Experience));
     }
 
-    private static SelectedSessionCleanupService Cleanup(
+    private static SessionDepartureCoordinator Cleanup(
         PvpRoomFixture f, Dfo.Server.Application.Transactions.DomainTransactionScope scope, IPvpRoomDepartureSink sink) =>
         Cleanup(f, scope, [sink]);
 
-    private static SelectedSessionCleanupService Cleanup(
+    /// <summary>The production departure over the room fixture's sessions, lobby and rooms.</summary>
+    private static SessionDepartureCoordinator Cleanup(
         PvpRoomFixture f, Dfo.Server.Application.Transactions.DomainTransactionScope scope, IPvpRoomDepartureSink[] sinks,
         IPvpSettlementDomainService? settlement = null)
     {
         var presence = new SessionPresenceDomainService();
         var parties = TestParties.Create(presence);
-        return new SelectedSessionCleanupService(f.Sessions, new CharacterContainerDomainService(TestRequired.TransactionScope()),
-            presence, new ExpertStoreDomainService(scope), f.Lobby, [],
-            new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations, TestRequired.NoPlayerTrades), new StubChannelEntryPolicy(),
-            parties, TestParties.Runs(parties: parties), [], scope,
-            creatures: TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(),
-            illusionTower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(),
-            illusionTowerDepartures: [],
-            housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingSessionDomainService>(),
-            bossTower: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>(),
-            bossTowerDepartures: [],
-            conversations: new Dfo.Server.Application.Chat.ChatConversationDomainService(),
-            relations: new TestCharacterRelations(), identities: new TestCharacterRelations(),
-            pvpRooms: f.Rooms, pvpSettlement: settlement ?? f.Settlement, pvpDepartures: sinks,
-            logger: NullLogger<SelectedSessionCleanupService>.Instance,
-            raids: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(),
-            guilds: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>());
+        return SessionDepartureComposition.Coordinator(new SessionDepartureDomain
+        {
+            Scope = scope,
+            Sessions = f.Sessions,
+            Runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations, TestRequired.NoPlayerTrades),
+            Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
+            TownAreas = presence,
+            Parties = parties,
+            Stores = new ExpertStoreDomainService(scope),
+            Lobby = f.Lobby,
+            Runs = TestParties.Runs(parties: parties),
+            Relations = new TestCharacterRelations(),
+            Identities = new TestCharacterRelations(),
+            PvpRooms = f.Rooms,
+            PvpSettlement = settlement ?? f.Settlement,
+            PvpSinks = sinks,
+        }, SessionDepartureComposition.Recording());
     }
 
     private sealed class FailingSink : IPvpRoomDepartureSink

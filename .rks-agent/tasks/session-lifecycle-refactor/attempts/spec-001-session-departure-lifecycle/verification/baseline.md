@@ -19,3 +19,4 @@ macOS，.NET SDK 10，`PVF_ARCHIVE_PATH=~/Downloads/Script.pvf`，2026-12-02。
 ## 补记：非 Unit 的既有失败
 
 - `SelectCharacterAcceptedTranscriptTests.AcceptedEntryTranscript_StaticBytesExceptReferenceOnlyTitleExtensionMatchAcceptedBaseline`（Frame 13 哈希不符）：TASK-03 执行时在 3858b51dc 的 `git archive` 副本上复现同样失败；该测试只经状态消息工厂与编码器，不经选角命令，不带 `Category=Unit`。完成验证时以同一身份对照。
+- `CommandRegistrationTests` 2 例（生产服务图缺 `IConfiguration`）：TASK-05 执行时在 b06469430 副本上复现同样失败，不带 `Category=Unit`。完成验证时以同一身份对照。
