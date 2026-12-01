@@ -2376,7 +2376,7 @@ CurrentImplementation + 自动测试，待实机。
 
 ## 每日挑战快照与组领奖（#90）
 
-[NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-快照布局) 的 A21 五标记快照已有非空条目显示及同账号角色隔离实机结果。通关增量 [NOTI 0x0287](game/server-to-client/NOTI-0x0287.md#a21-接收行为) 与逐组领奖 [CMD 0x02BC](game/client-to-server/0x02BC.md#a21-组领奖) 已接入当日角色账本并经过隔离 TCP 验证。镇魂曲四条单领及组奖 ×15 已通过 A21 实机，远古三条单领同时确认。自然通关、日切和组奖拒绝待实机。见 [#90 实机领奖](../Document/tasks/a21-issue-90/acceptance.md#实机领奖)。
+[NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-快照布局) 的 A21 五标记快照已有非空条目显示及同账号角色隔离实机结果。普通远古诺伊佩拉自然通关已实机确认推进挑战，对应出站顺序 `0x0286 → 0x0287`。[CMD 0x02BC](game/client-to-server/0x02BC.md#a21-组领奖) 已实机确认远古组奖 ×5、镇魂曲组奖 ×15。日切和组奖拒绝待实机。见 [#90 实机领奖](../Document/tasks/a21-issue-90/acceptance.md#实机领奖)。
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 
