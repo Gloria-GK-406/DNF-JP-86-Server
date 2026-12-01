@@ -206,6 +206,12 @@ CurrentImplementation 接入 [邀约](game/client-to-server/0x000A.md) 和 [应�
 [CMD `0x0128`](game/client-to-server/0x0128.md) 按 8 字节布局处理金币和道具购买。
 ClientVerified（有限范围）：用户确认赫顿玛尔旧街区单人结算后的金币商店路径符合预期。双人、道具支付和逐字段报文证据未在本轮确认。见 [实机记录](../Document/tasks/gabriel-secret-shop/user-test.md#本轮实机结果)。
 
+## 2026-11-30 A21 NPC 商店回购与任选材料（#39，探索记录）
+
+ClientStatic：补证 [NOTI `0x0124`](game/server-to-client/NOTI-0x0124.md) 的物品记录复制和窗口创建清理，以及 [CMD `0x0136`](game/client-to-server/0x0136.md) 回执对选中行、背包槽和本地余额的依赖。缺现行回购入口、原生帧序和价格／保留规则，暂无服务端接线或实机验收。70 的列表请求和回执格式与 A21 有差异。
+
+ContentStatic：另核 [CMD `0x02ED`](game/client-to-server/0x02ED.md) 的活动商店 `139/140`。dev 和 release 均有货单，未证 NPC `374/3069` 可达。两项验收入口及待采样步骤见 [#39 任务契约](../Document/tasks/npc-shop-buyback-39/TaskContract.md)。
+
 ## 2026-11-28 A21 幸运角色（手动燃烧与选角标记已实机复测）
 
 GM 活动按有效期和职业名单驱动 [NOTI `0x0406`](game/server-to-client/NOTI-0x0406.md)。随后用 `0x0013` 触发原生技能重算，再用 [NOTI `0x01EB`](game/server-to-client/NOTI-0x01EB.md) 同步疲劳状态。[CMD `0x0233`](game/client-to-server/0x0233.md) 接受城镇和选图界面的显式开关。[NOTI `0x0023`](game/server-to-client/NOTI-0x0023.md#a21-幸运角色本次通关加成) 使用本人和组队两笔通关经验槽。[NOTI `0x0025`](game/server-to-client/NOTI-0x0025.md#幸运角色与频道奖励明细2026-11-28) 的即时频道奖励没有幸运角色预设栏。ClientVerified（有限范围）：用户确认手动燃烧行为及 ClientHack 选角绿标。见 [本轮实机结果](../Document/tasks/lucky-character-event/user-test.md#本轮实机结果)。
