@@ -41,6 +41,24 @@ public sealed class GroundPickupCodecTests
             new GetItemDecoder().Decode(GameMessageMetadata.Empty, new byte[1]));
     }
 
+    [Theory]
+    [InlineData(18, 1, 4, true)]
+    [InlineData(18, 0, 4, false)]
+    [InlineData(18, 1, 5, false)]
+    [InlineData(4, 1, 4, false)]
+    public void Only_the_A21_roll_form_requests_a_dice_settlement(int length, byte choice, byte form, bool expected)
+    {
+        var body = new byte[length];
+        body[0] = 10;
+        body[2] = choice;
+        body[3] = form;
+
+        var request = Assert.IsType<GetItemRequest>(new GetItemDecoder().Decode(GameMessageMetadata.Empty, body));
+
+        Assert.Equal(10, request.GroundDropNumber);
+        Assert.Equal(expected, request.RollRequested);
+    }
+
     /// <remarks>
     /// One byte for yes and two for a full bag, which are the only two answers the reference
     /// server sends under this type. Everything else it leaves unanswered.
@@ -75,6 +93,14 @@ public sealed class GroundPickupCodecTests
         Assert.Equal(0x1234, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(13)));
         Assert.Equal(9, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(15)));
         Assert.Equal(0, body[17]);
+    }
+
+    [Fact]
+    public void The_item_notification_names_the_initiator_and_winner_independently()
+    {
+        var body = GroundPickupPayloadCodec.EncodeNotification(new(7, 0x1234, 9, 0x5678));
+
+        Assert.Equal(Bytes("07 00 34 12 01 00 00 00 00 00 00 00 00 78 56 09 00 00"), body);
     }
 
     /// <summary>

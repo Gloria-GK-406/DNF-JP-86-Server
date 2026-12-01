@@ -43,66 +43,53 @@ internal sealed partial class GameGetItemCommandHandler
     internal async ValueTask<bool> DeliverPickupAsync(
         SelectedSessionIdentity requester,
         GroundPickupResult result,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SelectedSessionIdentity? awardee = null,
+        GameServerNoticeMessage? diceNotice = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(result);
         var change = result.CommittedChange;
-        if (change is null || change.Picker != requester.CharacterId)
+        var receiver = awardee ?? requester;
+        if (change is null || change.Picker != receiver.CharacterId)
             return false;
 
         var recipients = change.Recipients.ToHashSet();
         var partyMembers = FindRecipients(requester, change.RunId);
-        var frozenPicker = partyMembers
-            .SingleOrDefault(frozen => frozen.CharacterId == change.Picker);
-        if (!recipients.Contains(change.Picker)
-            || frozenPicker is null
-            || frozenPicker != requester
-            || !sessions.IsInWorld(frozenPicker))
+        if (!recipients.Contains(requester.CharacterId) || !recipients.Contains(receiver.CharacterId)
+            || !partyMembers.Contains(requester) || !partyMembers.Contains(receiver)
+            || !sessions.IsInWorld(requester) || !sessions.IsInWorld(receiver))
         {
             return false;
         }
 
         IGameServerMessage notification;
-        IReadOnlyList<IGameServerMessage> required;
+        var receiverMessages = new List<IGameServerMessage>();
         switch (result.Status)
         {
             case GroundPickupStatus.Banked when change.Kind is DungeonPickupKind.Gold:
                 notification = new GroundGoldPickupNotification(
                     change.Drop.Number, requester.WireUserId, result.Amount);
-                var goldMessages = new List<IGameServerMessage>
-                {
-                    new GetItemResponse(Accepted: true),
-                    notification,
-                    GameInventoryDelivery.CarriedGoldNotification(
-                        result.Total, clock.GetUtcNow()),
-                };
+                receiverMessages.Add(GameInventoryDelivery.CarriedGoldNotification(result.Total, clock.GetUtcNow()));
                 if (result.QuestProgress is { } goldProgress)
-                    goldMessages.Add(QuestProgressMessage(goldProgress));
-                required = goldMessages;
+                    receiverMessages.Add(QuestProgressMessage(goldProgress));
                 break;
 
             case GroundPickupStatus.EpicPieceCollected when change.Kind is DungeonPickupKind.EpicPiece:
                 notification = new GroundPickupNotification(change.Drop.Number, requester.WireUserId, 0);
-                var epicMessages = new List<IGameServerMessage> { new GetItemResponse(Accepted: true), notification };
                 if (result.EpicPiece is { Added: > 0 } added)
-                    epicMessages.Add(new EpicBookStateMessage(1, [new(added.PieceId, added.Total)]));
-                required = epicMessages;
+                    receiverMessages.Add(new EpicBookStateMessage(1, [new(added.PieceId, added.Total)]));
                 break;
 
             case GroundPickupStatus.PickedUp when change.Kind is DungeonPickupKind.Item:
                 notification = new GroundPickupNotification(
                     change.Drop.Number,
                     requester.WireUserId,
-                    checked((ushort)result.SlotIndex));
-                var itemMessages = new List<IGameServerMessage>
-                {
-                    new GetItemResponse(Accepted: true),
-                    notification,
-                };
+                    checked((ushort)result.SlotIndex),
+                    receiver == requester ? null : receiver.WireUserId);
                 if (result.AccountMaterial is { } accountMaterial)
                 {
-                    itemMessages.Add(GameInventoryDelivery.VirtualResourceNotification(
+                    receiverMessages.Add(GameInventoryDelivery.VirtualResourceNotification(
                         [new InventoryRuntimeValueState(
                             accountMaterial.SlotIndex,
                             accountMaterial.ItemId,
@@ -110,8 +97,7 @@ internal sealed partial class GameGetItemCommandHandler
                         clock.GetUtcNow()));
                 }
                 if (result.QuestProgress is { } questProgress)
-                    itemMessages.Add(QuestProgressMessage(questProgress));
-                required = itemMessages;
+                    receiverMessages.Add(QuestProgressMessage(questProgress));
                 break;
 
             default:
@@ -127,20 +113,30 @@ internal sealed partial class GameGetItemCommandHandler
                     unchecked((uint)quest.TriggerValue)))]);
 
         var secondary = partyMembers
-            .Where(frozen => frozen.CharacterId != change.Picker)
+            .Where(frozen => frozen != requester)
             .Where(frozen => recipients.Contains(frozen.CharacterId))
             .Where(frozen => sessions.IsInWorld(frozen))
             .Select(frozen => new GameExplicitMessageTarget(
                 frozen.ConnectionId,
-                [notification]))
+                ForMember(frozen)))
             .ToArray();
 
         await outbox.RegisterExplicitAsync(
             requester.ConnectionId,
-            new GameExplicitMessageDelivery(required, secondary),
+            new GameExplicitMessageDelivery([new GetItemResponse(Accepted: true), .. ForMember(requester)], secondary),
             cancellationToken).ConfigureAwait(false);
 
         return true;
+
+        List<IGameServerMessage> ForMember(SelectedSessionIdentity member)
+        {
+            var messages = new List<IGameServerMessage> { notification };
+            if (member == receiver)
+                messages.AddRange(receiverMessages);
+            if (diceNotice is not null)
+                messages.Add(diceNotice);
+            return messages;
+        }
     }
 
     internal ValueTask RefuseInventoryFullAsync(

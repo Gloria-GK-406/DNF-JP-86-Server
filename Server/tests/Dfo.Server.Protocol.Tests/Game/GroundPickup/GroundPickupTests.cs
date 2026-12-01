@@ -266,6 +266,107 @@ public sealed class GroundPickupTests
     }
 
     [Fact]
+    public void Only_highest_tied_members_roll_again_and_a_lower_initial_roll_cannot_win()
+    {
+        TestGameplay.Run(() =>
+        {
+            CharacterId third = new(3);
+            var (_, runs, _, _) = Build();
+            var drop = MonsterItem(1, 30001, new(170200, 1, DropRarity.Chronicle, DropItemKind.Equipment, 27));
+            var run = BeginWithItems(runs, [drop],
+                [new(Account, Character, 0, true), new(HelperAccount, Helper, 1, false), new(new(3), third, 2, false)]);
+            var members = new HashSet<CharacterId> { Character, Helper, third };
+            run = run with { ReadyParticipants = members };
+            var numbers = new Queue<int>([100, 100, 80, 1, 11]);
+
+            var dice = Assert.IsType<GroundPickupDice>(GroundPickupDomainService.DrawSharedEquipment(
+                run, drop.Number, Character, members, numbers.Dequeue));
+
+            Assert.Equal(Helper, dice.Winner);
+            Assert.Equal([new GroundPickupRoll(Character, 100), new(Helper, 100), new(third, 80)], dice.Rounds[0]);
+            Assert.Equal([new GroundPickupRoll(Character, 1), new(Helper, 11)], dice.Rounds[1]);
+            Assert.Equal(2, dice.Rounds.Count);
+            Assert.Empty(numbers);
+        });
+    }
+
+    [Fact]
+    public void Dice_only_includes_current_loaded_living_members_and_requires_an_eligible_initiator()
+    {
+        TestGameplay.Run(() =>
+        {
+            CharacterId offline = new(3);
+            CharacterId dead = new(4);
+            var (_, runs, _, _) = Build();
+            var drop = MonsterItem(1, 30001, new(170200, 1, DropRarity.Chronicle, DropItemKind.Equipment, 27));
+            var run = BeginWithItems(runs, [drop],
+                [new(Account, Character, 0, true), new(HelperAccount, Helper, 1, false),
+                 new(new(3), offline, 2, false), new(new(4), dead, 3, false)]);
+            run = run with
+            {
+                ReadyParticipants = new HashSet<CharacterId> { Character, offline, dead },
+                DeadParticipants = [dead],
+            };
+            var members = new HashSet<CharacterId> { Character, Helper, dead };
+
+            var dice = Assert.IsType<GroundPickupDice>(GroundPickupDomainService.DrawSharedEquipment(
+                run, drop.Number, Character, members, () => 42));
+            var rejected = Assert.IsType<GroundPickupDice>(GroundPickupDomainService.DrawSharedEquipment(
+                run, drop.Number, Helper, members, () => throw new InvalidOperationException()));
+
+            Assert.Equal(Character, dice.Winner);
+            Assert.Equal(new GroundPickupRoll(Character, 42), Assert.Single(Assert.Single(dice.Rounds)));
+            Assert.Null(rejected.Winner);
+            Assert.Empty(rejected.Rounds);
+            Assert.Null(GroundPickupDomainService.DrawSharedEquipment(run, 8, Character, members, () => 42));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Revisiting_the_room_preserves_the_dice_drop_only_when_no_award_committed(bool full)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var (handler, runs, bag, _) = Build();
+            var drop = MonsterItem(1, 30001, new(170200, 1, DropRarity.Chronicle, DropItemKind.Equipment, 27));
+            var run = BeginWithItems(runs, [drop],
+                [new(Account, Character, 0, true), new(HelperAccount, Helper, 1, false)]);
+            var members = new HashSet<CharacterId> { Character, Helper };
+
+            GroundPickupDice? Draw(DungeonRunState state) => GroundPickupDomainService.DrawSharedEquipment(
+                state with { ReadyParticipants = members }, drop.Number, Character, members,
+                new Queue<int>([100, 1]).Dequeue);
+
+            var first = Assert.IsType<GroundPickupDice>(Draw(run));
+            Assert.Equal(Character, first.Winner);
+            bag.IsFull = full;
+            var result = await PickUp(handler, drop.Number);
+            Assert.Equal(full ? GroundPickupStatus.InventoryFull : GroundPickupStatus.PickedUp, result.Status);
+
+            var nextCell = new MazeCell(1, 0);
+            var next = Assert.IsType<DungeonRunState>(runs.TryMove(
+                Character, run.RunId, run.RoomVersion, nextCell, new(nextCell, 8154, 1, [], [])));
+            Assert.Null(Draw(next));
+            var revisited = Assert.IsType<DungeonRunState>(runs.TryMove(
+                Character, run.RunId, next.RoomVersion, Layout.StartCell));
+
+            if (full)
+            {
+                Assert.Equal(Character, Assert.IsType<GroundPickupDice>(Draw(revisited)).Winner);
+                bag.IsFull = false;
+                Assert.Equal(GroundPickupStatus.PickedUp, (await PickUp(handler, drop.Number)).Status);
+            }
+            else
+            {
+                Assert.Null(Draw(revisited));
+            }
+            Assert.Empty(runs.Find(Character)!.CurrentCellState.GroundItems);
+        });
+    }
+
+    [Fact]
     public async Task A_failed_persistent_insert_releases_the_floor_reservation_for_one_retry()
     {
         await TestGameplay.RunAsync(async () =>

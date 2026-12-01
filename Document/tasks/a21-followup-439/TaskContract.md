@@ -4,21 +4,16 @@
 
 [Issue #439](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/439) 开放，核对时无追加评论。任务基线为 `d51f0f5b367f137ff3db275be73098bd74918fa8`，包含 #145/#438 合并提交 `8cdeef1538af4216fb9e79b5d58c0956e5e22706`。
 
-- 核对共享地面装备的选择、资格、点数、胜者和通知。规则与线序确证后，同一地面编号只结算和发装备一次，提交后向仍在场的队员投影结果。
+- 核对共享地面装备的选择、资格、点数、胜者和通知。同一地面物最多成功结算和发放一次，提交后向仍在场的队员投影结果。
 - 保持单人、普通确认、任务物品直发和金币路径。史诗竞标另见 [#458](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/458)。
 - 自动验证覆盖发起者与队友分别获胜、并发与重复请求、离队、满包、提交失败回滚及房间重访。双 A21 实机还须核对两端的点数、胜者、地面移除和背包持久化。
 - 本轮在已分配的独立服务端工作树内取证、做自动验证并本地提交。工作区外的客户端、文件和运行环境仅读。实机窗口由用户安排。
 
-## 实现判定
+## 本服规则
 
-**本轮交付为证据与阻塞记录。** A21 按钮、现行服双端线证和通知的装备接收者字段已闭合。取得原生结果帧或受控差分之前，真实参与资格和点数显示仍缺证。按 [CMD `0x002B`](../../../protocol/game/client-to-server/0x002B.md#2026-11-29-拾取确认与掷点选择) 与 [NOTI `0x0027`](../../../protocol/game/server-to-client/NOTI-0x0027.md#2026-12-01-同款勇者装备对照) 的证据边界，现行代码仍办理普通拾取。2026-12-01 双端同模板对照取得勇者确认与掷点的实帧，分别落入选择 0、1，均直接发给请求者。
+2026-12-01 用户确认直接实现。真实队伍中，拾取怪物掉落的共享勇者装备，按「掷点」即结算。发起者和当前房间已加载、存活且在线的队员各掷 1–100。最高点并列时，仅并列者重掷，直到唯一胜者。双方系统栏显示每轮点数和结果。胜者满包时装备留在地面，新的掷点请求重新结算。
 
-| 决定实现的事实 | 当前证据与所缺样本 |
-| --- | --- |
-| 参掷资格 | `ClientStatic` 只证实客户端发起条件。需核在场、死亡、职业限制、拾取保护和满包是否改变候选集，及其他队员是否需要提交请求。 |
-| 点数与平局 | `70Reference` 有上限和规则线索。A21 的取值范围、加权、同点和等待时间仍为 `Unknown`。少量实帧可确认传值与显示，范围端点和同点还需更多观测、原生实现或裁定。 |
-| 获得者与出站顺序 | `ClientStatic` 已证 `NOTI 0x0027` 的 `+13` 决定入包客户端、`+15` 决定槽位。需采一份发起者落选的原生双端成功序列，确认非零结果、通知身份、槽位映射与 ACK 顺序。 |
-| 离队、超时与满包 | `Unknown`。需区分领取前排除、发起后离场、无合格者、有合格者但入包失败，及地面装备能否再次发起。 |
+本服规则采用已证的 A21 请求和背包接收字段。原生资格、点数算法、专用结果窗及对应消息仍为 Unknown。实施前的 A21 双端同模板样本中，选择 0、1 都直接发给请求者。
 
 ## 参照服与内容
 
@@ -28,22 +23,35 @@
 
 **ContentStatic。** dev `Script.pvf` SHA-256 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`。`PvfProbe lst equipment/equipment.lst` 核对 170200 为 `pant_lt_2choro201.equ`、`[rarity] 5`，17699 为 `belt_17699.equ`、`[rarity] 0`。测试端及 A21 upstream 的 `dstr.dat` 均有中、日、英的 `0x539D` 掷点按钮及 `0x028D` 结果标题。标题资源的存在尚未证明本副本的显示链。dev PVF 也含 `ui/bluemarble/` 及 `ui/event/chn_marble_dice_2014/` 旧活动骰子资源，相关事件协议如 `NOTI 0x01B0` 和 `CMD 0x0277` 单独解释。
 
-## 已有实现与后续接入边界
+## 实现
 
-**CurrentImplementation。** [地面拾取领域服务](../../../Server/src/Dfo.Server.Application/World/GroundPickupDomainService.cs) 经现有容器接口授予物品。[地面领取存储](../../../Server/src/Dfo.Server.Application/World/DungeonRunStore.GroundDrop.cs) 按副本、房间版本和地面编号排他领取，并在写事务落定后消耗地面物。[拾取协议投影](../../../Server/src/Dfo.Server.Protocol/Game/GroundPickup/GameGetItemCommandHandler.Pickup.cs) 使用 `DungeonPickupChange.Picker` 同时表达命令发起者和入包角色，结合 `DungeonPartyRecipients` 复核当前受众。
+**CurrentImplementation。** 18 字节 CMD `0x002B` 正文仅在 `+2 = 1`、`+3 = 4` 时请求掷点。[地面拾取领域服务](../../../Server/src/Dfo.Server.Application/World/GroundPickupDomainService.cs) 从实际副本、当前房间和队伍会话中选参掷者。队伍外、未加载、死亡及已离场角色不参掷；发起者必须合格。原有拾取窗口选择 0 沿普通路径。
 
-后续接入时，副本继续拥有地面领取状态，领域事务分别记录发起人、入包角色和获奖结果。用同一领取与入包事务持久化装备，复用既有槽位、耐久和实例值映射。协议层按实际入包者投影，两端发帧次序及附带刷新由取证确定。涉及随机重试或失败时须根据裁定确定是否保留原结算，避免因并发请求、离队或写失败而重复发奖。
+[地面领取存储](../../../Server/src/Dfo.Server.Application/World/DungeonRunStore.GroundDrop.cs) 依副本、房间版本和地面编号排他领取，成功提交后消耗装备。发起者收到 `01`，在场双端收到 [NOTI `0x0027`](../../../protocol/game/server-to-client/NOTI-0x0027.md) 和 [NOTI `0x01F7` mode 2](../../../protocol/game/server-to-client/NOTI-0x01F7.md)。`0x0027` 的 `+2` 为发起者，`+13` 与 `+15` 为实际胜者和其背包槽，中间八字节保持零。满包时向发起者回 `00 04`，双方收到点数及留地提示，地面编号可再次拾取。
 
-**#458 对照。** `46115b949` 的史诗归属路径先给胜者发送库存更新，随后用 [NOTI `0x011D`](../../../protocol/game/server-to-client/NOTI-0x011D.md#458-地面对象和胜者背包查询) 投影史诗结果窗。其多人点数播报使用通用公告 [NOTI `0x01F7` mode 2](../../../protocol/game/server-to-client/NOTI-0x01F7.md)，由服务端组好文字，发给本次参与者。`bd92d7a74` 把史诗裁决移到领域层并保留这条播报。通用系统行可用于隔离差分，原生 #439 点数消息仍待取证。
+**#458 对照。** `46115b949` 的史诗归属路径先给胜者发送库存更新，随后用 [NOTI `0x011D`](../../../protocol/game/server-to-client/NOTI-0x011D.md#458-地面对象和胜者背包查询) 投影史诗结果窗。其多人点数播报使用通用公告 [NOTI `0x01F7` mode 2](../../../protocol/game/server-to-client/NOTI-0x01F7.md)，由服务端组好文字，发给本次参与者。`bd92d7a74` 把史诗裁决移到领域层并保留这条播报。本服 #439 复用通用系统行。原生专用点数消息仍待取证。
 
 ## 已执行的隔离验证
 
-Release 定向测试共 48 通过，0 失败、0 跳过。Protocol 的 `FullyQualifiedName~.GroundPickup.` 46 项，覆盖当前单人、双人共享地面、重复领取、回滚重试、受众代次、任务物品和金币投影。Application 的 `FullyQualifiedName~DungeonPickupTransactionTests|FullyQualifiedName~Death_materializes_shared_loot` 2 项，覆盖领取提交回滚及离队后地面掉落边界。测试临时目录、日志和 TRX 位于本工作树 `artifacts/a21-439/`，无需服务监听。测试结果适用于现行拾取基线。
+Release 回归通过 2333 项，0 失败、0 跳过。范围包括 Unit、GroundPickup 和 DungeonPickupTransactionTests。新增用例验证通知的发起者与接收者字段、18 字节入口识别、最高点平局重掷、范围端点及未加载、离场、死亡排除及重访时满包保留、发放成功后不再出现。既有用例覆盖普通及重复领取、事务回滚、任务物品和金币。
+
+隔离 Host 使用当前 dev PVF、临时 SQLite 和端口 54430–54434。DGN144 的测试专用掉落钩子让每只怪固定掉共享勇者装备 170200。双连接先确认选择 0，随后竞争和重发同编号请求，观察到发起者获胜和队友获胜。两端各收到同一拾取通知及点数行，逐件核对 SQLite 背包增量。另用双方满包的临时库两次请求同一编号，两次均回 `00 04` 与留地提示，背包持久化计数不变。固定掉落钩子仅用于隔离测试。
 
 五份归档正文与双端原始记录逐字节比对通过，并核对了选择字节、地面编号、角色字段和目标槽。两份协议页的机器生成区逐字相同，本轮新增本地链接均可解析。全仓 `check-server-documentation-sync.py` 返回 786 条问题，包含注册映射无法解析等基线项。以主线原始 catalog 复跑的输出与本轮完全相同。
 
+自动验证使用 `dotnet test Server/86JP.Server.slnx -c Release -m:4 --filter 'Category=Unit|FullyQualifiedName~.GroundPickup.|FullyQualifiedName~DungeonPickupTransactionTests'`。独立打线日志位于本地 `artifacts/a21-439/live/wire-fixture/`。
+
 ## 待实机验证
 
-1. 沿用已取得的同款「确认」和「掷点」对照。优先取得能观察原生结算的样本。若采用隔离测试服做差分，先单独核 `NOTI 0x0027` 接收者和对应背包槽，再用独立样本改变中间字节观察两端显示。
-2. 采集发起者胜和队友胜两例。记录地面编号、队伍槽、双方角色字段、点数、胜者入包槽、ACK 与通知顺序。测试后检查双方背包和回房可见性。
-3. 加采一端满包、双方满包、队员离场及已知最高点相同的情况。记录是否有二次输入、失败 ACK 或结果、地面物能否再申请。原生规则无从取得时，将具体未决规则交给用户裁定，再开始依赖它的实现。
+```yaml
+kind: rks-verification
+decision: manual_required
+```
+
+服务端回归和双连接验证通过。A21 两端的系统栏、入包显示和重登持久化待验。
+
+实机沿用测试账号和固定掉落候选。候选启动脚本位于本地 `artifacts/a21-439/live/Start-Dice-Lab.ps1`，使用 #439 专用测试库和原测试端口。待实机窗口切换测试 Host 后执行以下步骤。
+
+1. 双 A21 进入固定掉落测试服，击杀任意怪拾取 170200。按「掷点」直到分别观察到发起者胜和队友胜，核对两端系统栏、地面移除、胜者背包槽及重登后的装备。
+2. 按「确认」对照普通领取。让一端离队或未完成加载，确认该端没有参掷。把可能获胜角色的装备槽填满，核对满包提示、留地及再次拾取。
+3. 原生规则与专用结果窗单列待取证。

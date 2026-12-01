@@ -45,6 +45,10 @@ public interface IGroundPickupDomainService
     ValueTask<GroundPiece?> FindOnFloorAsync(
         DungeonRunState run, ushort groundDropNumber, CancellationToken cancellationToken);
 
+    /// <summary>Returns null for an ordinary pickup and no winner for an ineligible initiator.</summary>
+    GroundPickupDice? DrawSharedEquipment(DungeonRunState run, ushort groundDropNumber,
+        CharacterId picker, IReadOnlySet<CharacterId> currentMembers);
+
     /// <summary>
     /// Claims the piece from the current Cell, banks it -- gold onto the character, an epic piece
     /// into the book, anything else into the bag -- reports the holdings change, and stages the
@@ -52,6 +56,11 @@ public interface IGroundPickupDomainService
     /// </summary>
     ValueTask<GroundPickupOutcome> PickUpAsync(GroundPickupRequest request, CancellationToken cancellationToken);
 }
+
+public sealed record GroundPickupRoll(CharacterId CharacterId, int Points);
+
+public sealed record GroundPickupDice(int ItemId, CharacterId? Winner,
+    IReadOnlyList<IReadOnlyList<GroundPickupRoll>> Rounds);
 
 /// <summary>One character taking one piece off the floor of the room they are standing in.</summary>
 public sealed record GroundPickupRequest(

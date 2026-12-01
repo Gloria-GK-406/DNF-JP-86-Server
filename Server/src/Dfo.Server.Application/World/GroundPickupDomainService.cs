@@ -5,6 +5,8 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.ServerBroadcast;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -34,6 +36,40 @@ internal sealed class GroundPickupDomainService(
         cancellationToken.ThrowIfCancellationRequested();
         return ValueTask.FromResult(
             run.CurrentCellState.FindGroundItem(groundDropNumber)?.ToGroundPiece());
+    }
+
+    public GroundPickupDice? DrawSharedEquipment(DungeonRunState run, ushort groundDropNumber,
+        CharacterId picker, IReadOnlySet<CharacterId> currentMembers) =>
+        DrawSharedEquipment(run, groundDropNumber, picker, currentMembers, static () => Random.Shared.Next(1, 101));
+
+    internal static GroundPickupDice? DrawSharedEquipment(DungeonRunState run, ushort groundDropNumber,
+        CharacterId picker, IReadOnlySet<CharacterId> currentMembers, Func<int> roll)
+    {
+        if (run.PartyKey.Kind != PartyKeyKind.Real ||
+            run.CurrentCellState.FindGroundItem(groundDropNumber) is not
+            {
+                OwnerCharacterId: null, IsEquipment: true, Rarity: DropRarity.Chronicle,
+                Source.Kind: DungeonGroundItemSourceKind.ActorDeath,
+            } item)
+            return null;
+
+        var candidates = run.Participants.Select(member => member.CharacterId)
+            .Where(id => currentMembers.Contains(id) && run.ReadyParticipants.Contains(id)
+                && !run.DeadParticipants.Contains(id)).ToArray();
+        if (!candidates.Contains(picker))
+            return new(item.ItemId, null, []);
+
+        var rounds = new List<IReadOnlyList<GroundPickupRoll>>();
+        do
+        {
+            var round = candidates.Select(member => new GroundPickupRoll(member, roll())).ToArray();
+            rounds.Add(round);
+            var highest = round.Max(score => score.Points);
+            candidates = round.Where(score => score.Points == highest).Select(score => score.CharacterId).ToArray();
+        }
+        while (candidates.Length > 1);
+
+        return new(item.ItemId, candidates[0], rounds);
     }
 
     public async ValueTask<GroundPickupOutcome> PickUpAsync(

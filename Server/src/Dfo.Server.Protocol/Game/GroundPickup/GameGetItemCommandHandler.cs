@@ -107,40 +107,66 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
             case DungeonPlace.InIllusionTower illusion:
                 await PickupIllusionAsync(execution,connectionId,illusion,message.GroundDropNumber,token).ConfigureAwait(false);return true;
             default:
-                await PickupOrdinaryAsync(execution,connectionId,session,message.GroundDropNumber,token).ConfigureAwait(false);return true;
+                await PickupOrdinaryAsync(execution,command.Dispatch.Connection,session,message,token).ConfigureAwait(false);return true;
         }
     }
-    private async ValueTask PickupOrdinaryAsync(CommandExecutionContext execution,NetworkConnectionId connectionId,
-        SelectedSessionIdentity session,ushort groundDropNumber,CancellationToken token)
+    private async ValueTask PickupOrdinaryAsync(CommandExecutionContext execution, NetworkConnectionContext connection,
+        SelectedSessionIdentity session, GetItemRequest request, CancellationToken token)
     {
-        var run=runs.Find(session.CharacterId);
-        if(!sessions.IsInWorld(session))return;
+        var run = runs.Find(session.CharacterId);
+        if (!sessions.IsInWorld(session)) return;
+        var groundDropNumber = request.GroundDropNumber;
+        var awardee = session;
+        string? rollText = null;
+        IReadOnlyList<SelectedSessionRecipient> writeParticipants = [];
         if (run is not null)
         {
             var recipients = FindRecipients(session, run.RunId);
             if (!recipients.Contains(session)
                 || await TryOpenEpicLootAsync(run, session, groundDropNumber, recipients, token).ConfigureAwait(false))
                 return;
+
+            if (request.RollRequested && floor.DrawSharedEquipment(run, groundDropNumber, session.CharacterId,
+                    recipients.Select(member => member.CharacterId).ToHashSet()) is { } dice)
+            {
+                if (dice.Winner is not { } winner)
+                {
+                    await outbox.RegisterCmdAsync(session.ConnectionId, new GetItemResponse(false, 0x01), token)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                awardee = recipients.Single(member => member.CharacterId == winner);
+                var requester = new SelectedSessionRecipient(session, connection, request.Metadata);
+                writeParticipants = awardee == session ? [requester] : [requester, CaptureParticipant(awardee)];
+                rollText = await PreparePickupRollAsync(dice, winner, token).ConfigureAwait(false);
+            }
         }
-        var result=await SettleAsync(execution,new(session.AccountId,session.CharacterId,groundDropNumber,
-            run?.RunId??default,run?.RoomVersion),token).ConfigureAwait(false);
+        var input = new GroundPickupInput(awardee.AccountId, awardee.CharacterId, groundDropNumber,
+            run?.RunId ?? default, run?.RoomVersion);
+        var result = await workUnits.WriteAsync(execution, new("pick-up-ground-drop", writeParticipants),
+            (_, ct) => PickUpAsync(input, ct), token).ConfigureAwait(false);
         // The committed quest pickup changes authoritative clear state before any currentness-dependent projection.
-        var clear=await EvaluateClearAsync(clearEvaluator,session,result).ConfigureAwait(false);
-        if(result.Status is GroundPickupStatus.Banked or GroundPickupStatus.PickedUp or GroundPickupStatus.EpicPieceCollected)
+        var clear = await EvaluateClearAsync(clearEvaluator, awardee, result).ConfigureAwait(false);
+        if (result.Status is GroundPickupStatus.Banked or GroundPickupStatus.PickedUp or GroundPickupStatus.EpicPieceCollected)
         {
-            logger.LogInformation("Get item {ConnectionId} user={WireUserId}: drop {Number} status={Status} item={ItemId} slot={Slot} amount={Amount} total={Total}",
-                connectionId,session.WireUserId,groundDropNumber,result.Status,result.ItemId,result.SlotIndex,result.Amount,result.Total);
-            _=await DeliverPickupAsync(session,result,token).ConfigureAwait(false);
+            logger.LogInformation("Get item {ConnectionId} user={WireUserId}: drop {Number} status={Status} item={ItemId} recipient={Recipient} slot={Slot} amount={Amount} total={Total}",
+                connection.ConnectionId, session.WireUserId, groundDropNumber, result.Status, result.ItemId,
+                awardee.WireUserId, result.SlotIndex, result.Amount, result.Total);
+            _ = await DeliverPickupAsync(session, result, token, awardee,
+                rollText is null ? null : DiceNotice(rollText, "获得装备")).ConfigureAwait(false);
             if(clear is not null)
-                _ = await DungeonClearCommandProjection.DeliverAsync(sessions, runs, FindRecipients(session, clear.RunId),
-                    quests, outbox, session, clear, token, raidSettling: raids.SettlementOf(session) is not null).ConfigureAwait(false);
+                _ = await DungeonClearCommandProjection.DeliverAsync(sessions, runs, FindRecipients(awardee, clear.RunId),
+                    quests, outbox, awardee, clear, token, raidSettling: raids.SettlementOf(awardee) is not null).ConfigureAwait(false);
             return;
         }
-        logger.LogInformation("Get item {ConnectionId} user={WireUserId}: drop {Number} refused as {Status}",connectionId,session.WireUserId,groundDropNumber,result.Status);
-        if(result.Status is GroundPickupStatus.InventoryFull)await RefuseInventoryFullAsync(session,token).ConfigureAwait(false);
+        logger.LogInformation("Get item {ConnectionId} user={WireUserId}: drop {Number} refused as {Status}",
+            connection.ConnectionId, session.WireUserId, groundDropNumber, result.Status);
+        if (rollText is not null)
+            await RefuseDicePickupAsync(session, run!.RunId, rollText, result.Status, token).ConfigureAwait(false);
+        else if (result.Status is GroundPickupStatus.InventoryFull)
+            await RefuseInventoryFullAsync(session, token).ConfigureAwait(false);
     }
     private IReadOnlyList<SelectedSessionIdentity> FindRecipients(SelectedSessionIdentity requester,DungeonRunId runId) =>
         DungeonPartyRecipients.FindCurrent(parties,sessions,runs,registry,requester,runId);
-    private ValueTask<GroundPickupResult> SettleAsync(CommandExecutionContext execution,GroundPickupInput input,CancellationToken token) =>
-        workUnits.WriteAsync(execution,new("pick-up-ground-drop",[]),(unit,ct)=>PickUpAsync(input,ct),token);
 }

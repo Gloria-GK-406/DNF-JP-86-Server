@@ -30,13 +30,11 @@ namespace Dfo.Server.Protocol.Game.GroundPickup;
 /// lying on the ground, the player standing on it pressing the pick-up key. The client sent this
 /// eighteen-byte frame, nothing answered it, and the item stayed where it was.
 /// <para>
-/// Only the first two bytes are read, which is what the reference server reads. They name the piece
-/// by the number the room's own <c>START_MAP</c> gave it -- not by what it is, and not by where it
-/// is lying. The rest of the body is the player's position and the item's, which nothing here acts
-/// on: the server already knows where the piece is, having been the one to put it there.
+/// The first two bytes name the run's ground piece. The captured A21 confirmation form has
+/// choice 1 and byte 4 immediately after the number when the player clicks Roll.
 /// </para>
 /// </remarks>
-public sealed record GetItemRequest(GameMessageMetadata Metadata, ushort GroundDropNumber)
+public sealed record GetItemRequest(GameMessageMetadata Metadata, ushort GroundDropNumber, bool RollRequested = false)
     : IClientNetworkMessage
 {
     public ClientMessageType MessageType => ClientMessageType.GameGetItem;
@@ -63,7 +61,8 @@ public sealed record GetItemResponse(bool Accepted, byte RefusalReason = GetItem
 public sealed record GroundPickupNotification(
     ushort GroundDropNumber,
     ushort PickerActorId,
-    ushort DestinationSlot) : IGameNotiMessage
+    ushort DestinationSlot,
+    ushort? RecipientActorId = null) : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameGroundPickup;
 }
@@ -146,10 +145,8 @@ internal static class GroundPickupPayloadCodec
         message.Accepted ? [0x01] : [0x00, message.RefusalReason];
 
     /// <remarks>
-    /// Eighteen bytes, and the picker is named twice. The first pair says who took it and the
-    /// second pair says who now holds it, which are the same actor for a pick-up and stop being
-    /// the same the moment a party member is handed something. The two dwords between them are
-    /// written as zero by the reference builder on every path this server has.
+    /// A21 compares the second actor ID with the local actor before inserting the item at the
+    /// specified slot. The eight intervening bytes remain zero.
     /// </remarks>
     public static byte[] EncodeNotification(GroundPickupNotification message)
     {
@@ -159,7 +156,7 @@ internal static class GroundPickupPayloadCodec
         body[4] = 0x01;
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(5), 0);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(9), 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(13), message.PickerActorId);
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(13), message.RecipientActorId ?? message.PickerActorId);
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(15), message.DestinationSlot);
         body[17] = 0x00;
         return body;
@@ -176,7 +173,8 @@ internal sealed class GetItemDecoder : IGameMessageDecoder
                 $"GET_ITEM requires at least two body bytes; received '{body.Length}'.");
         }
 
-        return new GetItemRequest(metadata, BinaryPrimitives.ReadUInt16LittleEndian(body));
+        var rollRequested = body.Length == 18 && body[2] == 1 && body[3] == 4;
+        return new GetItemRequest(metadata, BinaryPrimitives.ReadUInt16LittleEndian(body), rollRequested);
     }
 }
 
