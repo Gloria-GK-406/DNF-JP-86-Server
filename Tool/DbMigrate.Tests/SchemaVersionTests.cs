@@ -6,6 +6,37 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_sixty_adds_daily_challenge_ledgers_and_preserves_existing_entries()
+    {
+        var path = Unversioned.NewPath("daily-challenges-v60");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE character_daily_challenge_progress_events;
+                DROP TABLE character_daily_challenge_periods;
+                PRAGMA user_version=60;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
+                INSERT INTO character_daily_challenges(character_id,group_index,group_id,claimed_at) VALUES(71,2,3,'1234');
+                INSERT INTO character_daily_challenge_entries(character_id,group_index,entry_index,track_like_id,value_a,value_b)
+                VALUES(71,2,0,14755,1,0);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((60L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM character_daily_challenge_periods"));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM character_daily_challenge_progress_events"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM character_daily_challenges WHERE character_id=71 AND group_index=2 AND claimed_at='1234'"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM character_daily_challenge_entries WHERE character_id=71 AND track_like_id=14755 AND value_b=0"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_fifty_nine_adds_empty_account_hud_settings_and_preserves_existing_settings()
     {
         var path = Unversioned.NewPath("main-hud-v59");
