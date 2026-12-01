@@ -737,6 +737,9 @@ public sealed class CharacterEntryInventoryTests
             ushort slotIndex,
             CancellationToken cancellationToken) => ValueTask.FromResult(state);
 
+        public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(
             AccountId accountId,
             ushort rosterIndex,

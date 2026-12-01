@@ -89,6 +89,22 @@ internal sealed class SqliteCharacterTable(SqliteDatabase database)
                 reader.GetInt32(7)),
             cancellationToken);
 
+    public ValueTask SwapSlotsAsync(AccountId accountId, ushort sourceSlot, ushort destinationSlot,
+        CancellationToken cancellationToken) =>
+        database.WriteAsync(async (command, ct) =>
+        {
+            command.CommandText = """
+                UPDATE characters
+                SET slot_index = CASE slot_index WHEN @source THEN @destination ELSE @source END
+                WHERE account_id = @account AND delete_flag = 0 AND slot_index IN (@source, @destination);
+                """;
+            command.Parameters.AddWithValue("@account", accountId.Value);
+            command.Parameters.AddWithValue("@source", sourceSlot);
+            command.Parameters.AddWithValue("@destination", destinationSlot);
+            if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 2)
+                throw new InvalidDataException("The live roster slots changed during their exchange.");
+        }, cancellationToken);
+
     public ValueTask<CharacterSummaryRow?> FindBySlotAsync(
         AccountId accountId, int slotIndex, CancellationToken cancellationToken) =>
         database.ReadFirstAsync(

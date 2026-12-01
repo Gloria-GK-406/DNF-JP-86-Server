@@ -244,6 +244,10 @@ internal sealed class CharacterRosterService(
         return characterId;
     }
 
+    public ValueTask SwapSlotsAsync(AccountId accountId, ushort sourceSlot, ushort destinationSlot,
+        CancellationToken cancellationToken) =>
+        characters.SwapSlotsAsync(accountId, sourceSlot, destinationSlot, cancellationToken);
+
     public async ValueTask<bool> SoftDeleteAsync(CharacterId characterId, CancellationToken cancellationToken)
     {
         if (!await characters.MarkDeletedAsync(characterId, cancellationToken).ConfigureAwait(false)) return false;

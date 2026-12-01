@@ -150,6 +150,9 @@ public sealed class CharacterRepositoryProductsTests
         public ValueTask<IReadOnlyList<CharacterRosterRow>> ReadByAccountAsync(
             AccountId accountId, CancellationToken cancellationToken) => throw Unneeded();
 
+        public ValueTask SwapSlotsAsync(AccountId account, ushort source, ushort destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<IReadOnlyList<CharacterSummaryRow>> ReadSummariesByAccountAsync(
             AccountId accountId, CancellationToken cancellationToken) => throw Unneeded();
 

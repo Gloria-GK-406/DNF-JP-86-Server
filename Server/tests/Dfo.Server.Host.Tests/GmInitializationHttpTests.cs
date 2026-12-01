@@ -232,6 +232,9 @@ public sealed class GmInitializationHttpTests
         { CreationCalls++; CreationHadTransaction = transactions.Current is not null; return inner.CreateCharacterAsync(account, job, name, ct); }
         public ValueTask<AccountCharacterRoster> GetAccountRosterAsync(AccountId account, CancellationToken ct) => inner.GetAccountRosterAsync(account, ct);
         public ValueTask<ActiveCharacterState> LoadForSelectionAsync(AccountId account, ushort slot, CancellationToken ct) => inner.LoadForSelectionAsync(account, slot, ct);
+        public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+            inner.SwapRosterPositionsAsync(account, source, destination, ct);
+
         public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(AccountId account, ushort index, CancellationToken ct) => inner.LoadByRosterPositionAsync(account, index, ct);
         public ValueTask<CharacterNameStatus> CheckNameAsync(byte[] name, CancellationToken ct) => inner.CheckNameAsync(name, ct);
         public ValueTask<CharacterDeletionResult> DeleteCharacterAsync(AccountId account, ushort index, byte[] name, CancellationToken ct) => inner.DeleteCharacterAsync(account, index, name, ct);

@@ -105,6 +105,9 @@ public sealed class ReturnToSelectionDeliveryFailureTests
             ValueTask.FromResult(new AccountCharacterRoster(account, 8, []));
         public ValueTask<AccountCharacterRoster> GetAccountRosterAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<ActiveCharacterState> LoadForSelectionAsync(AccountId account, ushort slot, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(AccountId account, ushort index, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<CharacterNameStatus> CheckNameAsync(byte[] name, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<CharacterCreationResult> CreateCharacterAsync(AccountId account, byte job, byte[] name, CancellationToken ct) => throw new NotSupportedException();

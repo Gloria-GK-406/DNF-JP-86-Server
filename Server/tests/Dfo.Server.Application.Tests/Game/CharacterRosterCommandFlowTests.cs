@@ -347,6 +347,9 @@ public sealed class CharacterRosterCommandFlowTests
         { Write("delete"); LastName = name; LastIndex = index; return ValueTask.FromResult(new CharacterDeletionResult(CharacterDeletionStatus.Deleted, new(71), 2)); }
         public ValueTask<AccountCharacterRoster> GetAccountRosterAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<ActiveCharacterState> LoadForSelectionAsync(AccountId account, ushort slot, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<bool> SwapRosterPositionsAsync(AccountId account, uint source, uint destination, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public ValueTask<ActiveCharacterState> LoadByRosterPositionAsync(AccountId account, ushort index, CancellationToken ct) => throw new NotSupportedException();
         public ICharacter Get(CharacterId id) => throw new NotSupportedException();
         private sealed class Participant(Characters owner, List<string> trace) : ITransactionParticipant
