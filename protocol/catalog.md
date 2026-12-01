@@ -76,7 +76,8 @@
 
 [NOTI 0x03E9](game/server-to-client/NOTI-0x03E9.md) 已由共享塔投影生成，A21 原服轮次语义待取证。
 [NOTI 0x03EA](game/server-to-client/NOTI-0x03EA.md) 已静态确认两组奖励及付费字段。
-专属牌面发送顺序、付费请求和奖池抽取规则仍待补证，当前服务端沿用普通结算。
+单人实机确认首层推进到第 2 层并发放袖珍罐，普通结算下排点击发 [CMD 0x0047 `02 00`](game/client-to-server/0x0047.md#艾恩葛朗特下排点击)，当前解码器拒绝。
+专属牌面发送顺序、付费确认和奖池抽取规则仍待补证。
 [任务证据与待验收项](../Document/tasks/a21-followup-159/evidence.md)
 
 ### 2026-11-30 组队候补（#403，撤出当前范围）

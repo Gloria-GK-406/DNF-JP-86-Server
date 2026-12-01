@@ -67,5 +67,8 @@ VA `0x01184242/4E` 依次读取两个 `u32`，日志按相同顺序标为 `TryRo
 首通投影只发给获奖队伍。已切到另一局时省略该层数投影，库存变化仍照常同步。
 [一期实现](../../../Document/SaoTowerCore-20261015.md)
 
+**ClientVerified（本服单人首层）**。2026-12-01 玩家确认第 1 层通关后选图显示第 2 层，隔离库的下一挑战层为 2。
+[实机和资产对账](../../../Document/tasks/a21-followup-159/evidence.md#2026-12-01-单人首层基线实机)
+
 **Unknown。** 原服 `TryRound` 的起点、单位与完整发送时机仍待确认。SAO 原生双向帧及回卷后的实机显示尚缺。
 [取样步骤](../../../Document/tasks/a21-followup-159/evidence.md#待实机)
