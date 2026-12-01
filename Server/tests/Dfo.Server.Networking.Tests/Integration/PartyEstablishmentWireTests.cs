@@ -20,9 +20,10 @@ public sealed class PartyEstablishmentWireTests
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
+        var clock = new StreetBattleClock();
         await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
         {
-            Clock = TimeProvider.System,
+            Clock = clock,
             Settings = new Dictionary<string, string?>
             {
                 ["StreetAssault:InvitationProbeEnabled"] = "true",
@@ -68,8 +69,36 @@ public sealed class PartyEstablishmentWireTests
             Assert.Equal<byte>(U16(b.WireUserId), Assert.Single(client.Frames, f => f.Is(0, 0x0083)).Body);
             Assert.Equal<byte>([0], Assert.Single(client.Frames, f => f.Is(0, 0x0084)).Body);
             Assert.Single(client.Frames, f => f.Is(0, 0x0089));
+            Assert.DoesNotContain(client.Frames, f => f.Is(0, 0x01F7));
         }
         Assert.DoesNotContain(c.Frames.Skip(observerStart), f => f.IsNoti && f.Type is >= 0x0080 and <= 0x0089);
+        await a.SendAsync(0x00F4, [], ct);
+        await b.SendAsync(0x00F4, [], ct);
+        var winningNotice = await a.ReadUntilAsync(f => f.Is(0, 0x01F7), ct);
+        var losingNotice = await b.ReadUntilAsync(f => f.Is(0, 0x01F7), ct);
+        Assert.Equal(0, winningNotice.Body[0]);
+        Assert.Equal(0, losingNotice.Body[0]);
+        Assert.Contains("获胜", System.Text.Encoding.UTF8.GetString(winningNotice.Body[5..]));
+        Assert.Contains("战败", System.Text.Encoding.UTF8.GetString(losingNotice.Body[5..]));
+        await a.SendAsync(0x00F4, [], ct);
+        await a.FenceAsync(ct);
+        Assert.Single(a.Frames, f => f.Is(0, 0x01F7));
+
+        await a.SendAsync(0x000A, invite, ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        await b.SendAsync(0x000B, accept, ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await a.SendAsync(0x0091, [], ct);
+        await b.SendAsync(0x0091, [], ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0082), ct);
+        clock.Advance(TimeSpan.FromMinutes(3));
+        await a.ReadUntilAsync(f => f.Is(0, 0x0089), ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0089), ct);
+        await a.SendAsync(0x00F4, [], ct);
+        var timeoutNotice = await a.ReadUntilAsync(f => f.Is(0, 0x01F7), ct);
+        Assert.Contains("未分胜负", System.Text.Encoding.UTF8.GetString(timeoutNotice.Body[5..]));
+        Assert.Single(a.Frames, f => f.Is(0, 0x0083));
 
         await a.SendAsync(0x000A, invite, ct);
         await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
@@ -86,7 +115,16 @@ public sealed class PartyEstablishmentWireTests
         await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
         b.Dispose();
         await a.ReadUntilAsync(f => f.Is(0, 0x0089), ct);
-        Assert.Equal(3, a.Frames.Count(f => f.Is(0, 0x0084)));
+        var fallback = await a.ReadUntilAsync(f => f.Is(0, 0x01F7), ct);
+        Assert.Contains("对手断线", System.Text.Encoding.UTF8.GetString(fallback.Body[5..]));
+        Assert.Equal(4, a.Frames.Count(f => f.Is(0, 0x0084)));
+    }
+
+    private sealed class StreetBattleClock : TimeProvider
+    {
+        private long offset;
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow.AddTicks(Interlocked.Read(ref offset));
+        public void Advance(TimeSpan span) => Interlocked.Add(ref offset, span.Ticks);
     }
 
     [PvfFact]

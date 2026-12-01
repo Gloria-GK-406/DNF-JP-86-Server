@@ -19,7 +19,8 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
     ISelectedCharacterCurrentViewDomainService views, IOnlineUserQueryDomainService onlineUsers,
     IGameSessionEndpointDomainService endpoints, ITownAreaDomainService towns, IPartyService parties,
     IPartyProjectionStateDomainService partyState, IWeaknessDomainService weakness,
-    ICommandProjections projections, IGameCommandOutbox outbox, ILogger<StreetAssaultBattleProjection> logger)
+    ICommandProjections projections, IGameCommandOutbox outbox, StreetAssaultResultNotices results,
+    ILogger<StreetAssaultBattleProjection> logger)
 {
     internal async ValueTask EnteredAsync(StreetAssaultBattleEntry entry, CancellationToken ct)
     {
@@ -30,6 +31,8 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
 
         var a = battle.Inviter.Session;
         var b = battle.Invitee.Session;
+        _ = results.Take(a);
+        _ = results.Take(b);
         var inviter = await views.TryLoadAsync(a, ct).ConfigureAwait(false);
         var invitee = await views.TryLoadAsync(b, ct).ConfigureAwait(false);
         if (inviter is null || invitee is null || !sessions.IsInWorld(a) || !sessions.IsInWorld(b)) return;
@@ -76,12 +79,42 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
         foreach (var admitted in finish.Returns)
         {
             var session = admitted.Request.Session;
-            var text = finish.Defeated is null ? "街头争霸已结束。"
-                : finish.Defeated == session ? "街头争霸结束，你战败了。" : "街头争霸结束，你获胜了。";
-            await StreetAssaultWire.SendAsync(sessions, outbox, session, ct,
-                new GameServerNoticeMessage(text, GameServerNoticeModes.ChatLine)).ConfigureAwait(false);
+            var text = finish.Reason switch
+            {
+                StreetAssaultFinishReason.Defeat when finish.Defeated == session => "街头争霸结束，你战败了。",
+                StreetAssaultFinishReason.Defeat => "街头争霸结束，你获胜了。",
+                StreetAssaultFinishReason.BattleExpired => "街头争霸时间到，本局未分胜负。",
+                StreetAssaultFinishReason.LoadExpired => "街头争霸因加载超时而取消。",
+                StreetAssaultFinishReason.Disconnected => "街头争霸因对手断线而结束。",
+                _ => "街头争霸因有人离场而结束。",
+            };
+            results.Put(session, text);
         }
-        logger.LogInformation("Street assault {Battle} ended defeated={Defeated} returned={Returned}",
-            finish.Battle.Id, finish.Defeated?.WireUserId, finish.Returns.Count);
+        logger.LogInformation("Street assault {Battle} ended reason={Reason} defeated={Defeated} returned={Returned}",
+            finish.Battle.Id, finish.Reason, finish.Defeated?.WireUserId, finish.Returns.Count);
     }
+
+    internal async ValueTask<bool> ShowResultAsync(SelectedSessionIdentity session, CancellationToken ct)
+    {
+        if (results.Take(session) is not { } text || !sessions.IsInWorld(session)) return false;
+        await StreetAssaultWire.SendAsync(sessions, outbox, session, ct, new GameServerNoticeMessage(text)).ConfigureAwait(false);
+        return true;
+    }
+
+    internal async ValueTask ShowDueResultsAsync(CancellationToken ct)
+    {
+        foreach (var session in results.Due()) await ShowResultAsync(session, ct).ConfigureAwait(false);
+    }
+}
+
+// Exact-session delivery state, used only on the gameplay executor. The fallback also clears notices
+// for clients that disconnect or never send the native town-load acknowledgement.
+internal sealed class StreetAssaultResultNotices(TimeProvider clock)
+{
+    private readonly Dictionary<SelectedSessionIdentity, (string Text, DateTimeOffset Deadline)> pending = [];
+
+    internal void Put(SelectedSessionIdentity session, string text) => pending[session] = (text, clock.GetUtcNow().AddSeconds(5));
+    internal string? Take(SelectedSessionIdentity session) => pending.Remove(session, out var notice) ? notice.Text : null;
+    internal SelectedSessionIdentity[] Due() => pending.Where(entry => entry.Value.Deadline <= clock.GetUtcNow())
+        .Select(entry => entry.Key).ToArray();
 }

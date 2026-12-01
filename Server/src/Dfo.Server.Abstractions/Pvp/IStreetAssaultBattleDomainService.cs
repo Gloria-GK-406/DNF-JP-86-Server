@@ -17,9 +17,13 @@ public sealed class StreetAssaultBattleEntry(StreetAssaultBattle battle)
 
 public sealed record StreetAssaultBattleLoad(StreetAssaultBattle Battle, bool Start);
 
-public sealed class StreetAssaultBattleFinish(StreetAssaultBattle battle, SelectedSessionIdentity? defeated)
+public enum StreetAssaultFinishReason { Defeat, Left, Disconnected, LoadExpired, BattleExpired }
+
+public sealed class StreetAssaultBattleFinish(StreetAssaultBattle battle, StreetAssaultFinishReason reason,
+    SelectedSessionIdentity? defeated)
 {
     public StreetAssaultBattle Battle { get; } = battle;
+    public StreetAssaultFinishReason Reason { get; } = reason;
     public SelectedSessionIdentity? Defeated { get; } = defeated;
     public IReadOnlyList<TownReturnAdmission> Returns { get; private set; } = [];
     public bool Restored { get; private set; }

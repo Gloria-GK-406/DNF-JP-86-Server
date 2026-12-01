@@ -11,6 +11,7 @@ internal static class StreetAssaultBattleRegistration
     internal static void AddStreetAssaultBattleSlice(this IServiceCollection services, bool enabled)
     {
         services.AddScoped<StreetAssaultBattleProjection>();
+        services.AddSingleton<StreetAssaultResultNotices>();
         services.AddGameNotiMessageEncoder<StreetAssaultOpened, StreetAssaultOpenedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultLoaded, StreetAssaultLoadedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultStarted, StreetAssaultStartedEncoder>();

@@ -74,25 +74,31 @@ internal sealed class StreetAssaultBattleDomainService(IConfiguration configurat
         if (!active.TryGetValue(session, out var state) || !state.Fighting || state.Finish is not null || !Playable(state))
             return null;
         var opponentSeat = session == state.Battle.Inviter.Session ? 1 : 0;
-        return attackerSeat == byte.MaxValue || attackerSeat == opponentSeat ? Finish(state, session) : null;
+        return attackerSeat == byte.MaxValue || attackerSeat == opponentSeat
+            ? Finish(state, StreetAssaultFinishReason.Defeat, session) : null;
     }
 
     public StreetAssaultBattleFinish? Leave(SelectedSessionIdentity session) =>
-        active.TryGetValue(session, out var state) && state.Finish is null ? Finish(state, null) : null;
+        active.TryGetValue(session, out var state) && state.Finish is null ? Finish(state, StreetAssaultFinishReason.Left) : null;
 
     public IReadOnlyList<StreetAssaultBattle> Due() => active.Values.Distinct().Where(state => !Playable(state))
         .Select(state => state.Battle).ToArray();
 
-    public StreetAssaultBattleFinish? Expire(StreetAssaultBattle battle) =>
-        active.TryGetValue(battle.Inviter.Session, out var state) && state.Battle == battle && !Playable(state)
-            ? Finish(state, null) : null;
+    public StreetAssaultBattleFinish? Expire(StreetAssaultBattle battle)
+    {
+        if (!active.TryGetValue(battle.Inviter.Session, out var state) || state.Battle != battle || Playable(state))
+            return null;
+        var reason = !battle.Sessions.All(sessions.IsInWorld) ? StreetAssaultFinishReason.Disconnected
+            : state.Fighting ? StreetAssaultFinishReason.BattleExpired : StreetAssaultFinishReason.LoadExpired;
+        return Finish(state, reason);
+    }
 
     private bool Playable(State state) => state.Deadline > clock.GetUtcNow() && state.Battle.Sessions.All(sessions.IsInWorld);
 
-    private StreetAssaultBattleFinish Finish(State state, SelectedSessionIdentity? defeated)
+    private StreetAssaultBattleFinish Finish(State state, StreetAssaultFinishReason reason, SelectedSessionIdentity? defeated = null)
     {
         var battle = state.Battle;
-        var finish = state.Finish ?? new StreetAssaultBattleFinish(battle, defeated);
+        var finish = state.Finish ?? new StreetAssaultBattleFinish(battle, reason, defeated);
         Stage(async () =>
         {
             try

@@ -52,7 +52,7 @@ internal sealed class GameStreetAssaultCommandHandler(ISelectedSessionDomainServ
         if (report.MessageType == ClientMessageType.GameStreetAssaultReturned)
         {
             logger.LogInformation("Street assault return loading report for uid={Actor}", actor.WireUserId);
-            return false;
+            return await projection.ShowResultAsync(actor, ct).ConfigureAwait(false);
         }
         if (battles.Find(actor) is null) return false;
 
@@ -87,6 +87,7 @@ internal sealed class StreetAssaultBattleExpiryTask(IStreetAssaultBattleDomainSe
                 (_, _) => ValueTask.FromResult((battle.Id, battles.Expire(battle))), ct).ConfigureAwait(false);
             if (finish is not null) await projection.FinishedAsync(finish, ct).ConfigureAwait(false);
         }
+        await projection.ShowDueResultsAsync(ct).ConfigureAwait(false);
         return ScheduledTaskBusinessResult.Success;
     }
 }
