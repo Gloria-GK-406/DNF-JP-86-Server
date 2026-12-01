@@ -33,6 +33,10 @@ public interface IExperienceRuleService
     /// <summary>The level thresholds of <see cref="Progression"/>, as a character's experience scale.</summary>
     CharacterExperienceScale CharacterScale();
 
+    /// <summary>The native A21 capsule entry requires level 86 and a curve that reaches it.</summary>
+    bool CanUseGrowthCapsule(byte level) =>
+        level == CharacterExperienceScale.ServerTopLevel && level == CharacterScale().TopLevel;
+
     /// <summary>What this breakdown does to a character at <paramref name="before"/> on this scale.</summary>
     Dfo.Server.Abstractions.Effects.ExperienceAwardDecision DecideAward(
         Dfo.Server.Data.Characters.CharacterProgressionState before, ExperienceBreakdown breakdown);

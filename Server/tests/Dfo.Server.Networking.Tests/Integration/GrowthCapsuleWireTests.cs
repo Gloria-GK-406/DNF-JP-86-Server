@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Networking.Tests.Characterization;
@@ -31,6 +32,9 @@ public sealed class GrowthCapsuleWireTests
         await first.LoginAsync(member, ticket, ct);
         await first.CreateCharacterAsync("CapsuleOne", ct);
         await first.CreateCharacterAsync("CapsuleTwo", ct);
+        await first.CreateCharacterAsync("CapsuleBelow", ct);
+        var scale = host.Services.GetRequiredService<IExperienceRuleService>().CharacterScale();
+        await host.ExecuteSqlAsync($"UPDATE characters SET level=85, exp={scale.ExperienceForLevel(85)} WHERE name='CapsuleBelow';", ct);
 
         await host.ExecuteSqlAsync($"UPDATE accounts SET growth_capsule_exp={Threshold - 1}, honor_exp=12345;", ct);
         await first.SelectCharacterAsync(ct);
@@ -90,6 +94,19 @@ public sealed class GrowthCapsuleWireTests
         Assert.Equal(2, CapsuleCount(host, "CapsuleOne"));
         Assert.Equal(packedCount, CapsuleCount(host, "CapsuleTwo"));
         Assert.Equal(0, Scalar(host, "SELECT growth_capsule_exp FROM accounts;"));
+
+        await second.SendAsync(0x0007, [], ct);
+        await second.FenceAsync(ct);
+        await host.ExecuteSqlAsync($"UPDATE accounts SET growth_capsule_exp={Threshold};", ct);
+        var beforeSelect = second.Frames.Count();
+        await second.SelectCharacterAsync(ct, rosterIndex: 2);
+        Assert.Equal(Scalar(host, "SELECT character_id FROM characters WHERE name='CapsuleBelow';"), second.WireUserId);
+        Assert.DoesNotContain(second.Frames.Skip(beforeSelect), frame => frame.Is(0, 0x0025));
+        Assert.Equal(new ushort[] { Claim, 0x0025 }, await ClaimAsync(second, ct));
+        Assert.Equal(new byte[] { 0, 0 }, second.Frames.Last(frame => frame.Is(1, Claim)).Body.ToArray());
+        Assert.Equal(0u, Gauge(second.Frames.Last(frame => frame.Is(0, 0x0025))));
+        Assert.Equal(0, CapsuleCount(host, "CapsuleBelow"));
+        Assert.Equal(Threshold, Scalar(host, "SELECT growth_capsule_exp FROM accounts;"));
     }
 
     private static async Task FillRewardSlotsAsync(CharacterizationHost host, CancellationToken ct)

@@ -217,7 +217,7 @@ public sealed class GameFinishQuestCommandHandler(
         if (mirror is not null)
         {
             var standing = await honor.ReadAsync(session.AccountId, cancellationToken).ConfigureAwait(false);
-            var gauge = await capsules.ReadAsync(session.AccountId, outcome.NewLevel, cancellationToken).ConfigureAwait(false);
+            var gauge = await capsules.ReadAsync(session.AccountId, outcome.NewLevel, cancellationToken).ConfigureAwait(false) ?? 0;
             frames.Add(new ExperienceNotification(
                 outcome.NewLevel, outcome.NotificationExperience, mirror, standing,
                 // A quest pays its own table's figure and nothing on top, so there is no named

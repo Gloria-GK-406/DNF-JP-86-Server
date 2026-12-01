@@ -29,7 +29,7 @@ internal sealed partial class PlayingCharacter
         else
         {
             standing = await honor.ReadAsync(owner, ct).ConfigureAwait(false);
-            growth = await capsules.ReadAsync(owner, award.Level, ct).ConfigureAwait(false);
+            growth = await capsules.ReadAsync(owner, award.Level, ct).ConfigureAwait(false) ?? 0;
         }
 
         if (!await TrySetExpAsync(before, award.Total, ct).ConfigureAwait(false))

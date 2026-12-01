@@ -186,7 +186,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
             ? entry?.Public.Honor ?? await honor.ReadAsync(session.AccountId, ct).ConfigureAwait(false)
             : AccountHonorLevel.Initial,
           GrowthCapsuleExperience = needs.HasFlag(ReplayProjectionNeeds.Experience) && progress is not null
-            ? await accountCapsules.ReadAsync(session.AccountId, progress.Level, ct).ConfigureAwait(false) : 0,
+            ? await accountCapsules.ReadAsync(session.AccountId, progress.Level, ct).ConfigureAwait(false) ?? 0 : 0,
           Rental = needs.HasFlag(ReplayProjectionNeeds.Rental) ? await rentals.PanelAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false) : null,
           CollectionBoxes = needs.HasFlag(ReplayProjectionNeeds.CollectionBox) ? await collectionBoxes.ReadAsync(session.CharacterId, ct).ConfigureAwait(false) : null,
           Capsules = needs.HasFlag(ReplayProjectionNeeds.CoupleCapsules) ? await coupleCapsules.ReadAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false) : null,

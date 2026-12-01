@@ -7,7 +7,8 @@ namespace Dfo.Server.Abstractions.Characters;
 /// <summary>Account-owned honour and growth capsule settlement in the caller's transaction.</summary>
 public interface IExperienceCapsuleDomainService
 {
-    ValueTask<uint> ReadAsync(AccountId account, byte level, CancellationToken ct);
+    /// <summary>The account gauge, or null when the character cannot use the capsule.</summary>
+    ValueTask<uint?> ReadAsync(AccountId account, byte level, CancellationToken ct);
     ValueTask<DungeonHonourOutcome> AddAsync(AccountId account, uint experience, CancellationToken ct);
 }
 

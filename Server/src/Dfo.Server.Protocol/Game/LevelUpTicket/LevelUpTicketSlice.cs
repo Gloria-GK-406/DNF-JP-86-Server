@@ -123,7 +123,7 @@ public sealed class GameLevelUpTicketCommandHandler(ISelectedSessionDomainServic
         result=outcome is CommandWriteResult<ActionOutcome>.Returned {Value:{Result:{} value}} ? value
             : throw new InvalidOperationException("Level ticket returned no action outcome.");
         var standing = await honor.ReadAsync(session.AccountId, ct).ConfigureAwait(false);
-        var gauge = await capsules.ReadAsync(session.AccountId, result.Progress.Level, ct).ConfigureAwait(false);
+        var gauge = await capsules.ReadAsync(session.AccountId, result.Progress.Level, ct).ConfigureAwait(false) ?? 0;
         var following = new List<IServerNetworkMessage>
         {
             new ExperienceNotification(result.Progress.Level, result.Progress.Experience, result.Points,

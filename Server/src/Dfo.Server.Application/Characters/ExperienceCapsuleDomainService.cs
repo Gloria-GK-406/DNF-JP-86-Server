@@ -9,9 +9,9 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class ExperienceCapsuleDomainService(IAccountTable accounts, IExperienceRuleService experienceRules,
     IDungeonEffectRuleService rules, IDomainTransactionAccessor transactions) : IExperienceCapsuleDomainService
 {
-    public async ValueTask<uint> ReadAsync(AccountId account, byte level, CancellationToken ct)
+    public async ValueTask<uint?> ReadAsync(AccountId account, byte level, CancellationToken ct)
     {
-        if (level != CharacterExperienceScale.ServerTopLevel) return 0;
+        if (!experienceRules.CanUseGrowthCapsule(level)) return null;
         var current = await accounts.FindExperienceAsync(account, ct).ConfigureAwait(false);
         return checked((uint)Math.Min(current?.GrowthCapsuleExperience ?? 0, experienceRules.Progression().GrowthCapsuleMaximum));
     }

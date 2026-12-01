@@ -33,7 +33,7 @@ internal static class TestRequired
 
     private sealed class NoCapsuleExperience : IExperienceCapsuleDomainService
     {
-        public ValueTask<uint> ReadAsync(AccountId account, byte level, CancellationToken ct) => ValueTask.FromResult(0u);
+        public ValueTask<uint?> ReadAsync(AccountId account, byte level, CancellationToken ct) => ValueTask.FromResult<uint?>(null);
         public ValueTask<DungeonHonourOutcome> AddAsync(AccountId account, uint experience, CancellationToken ct) =>
             throw new NotSupportedException("This fixture has no account experience settlement.");
     }

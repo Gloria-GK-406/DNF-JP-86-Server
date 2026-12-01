@@ -7,7 +7,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Characters;
 
-internal sealed class GrowthCapsuleClaimDomainService(IAccountTable accounts, ICharacterTable characters,
+internal sealed class GrowthCapsuleClaimDomainService(IAccountTable accounts, ICharacterDomainService characters,
     IExperienceRuleService experienceRules, IItemDeliveryDomainService delivery, IDomainTransactionAccessor transactions,
     ITownAreaDomainService towns)
     : IGrowthCapsuleClaimDomainService
@@ -17,9 +17,8 @@ internal sealed class GrowthCapsuleClaimDomainService(IAccountTable accounts, IC
         if (transactions.Current is null) throw new InvalidOperationException("Capsule mutations require a domain transaction.");
         if (towns.Find(session.CharacterId) is null)
             return new(null, GrowthCapsuleClaimFailure.NotInTown);
-        if (await characters.FindOwnerAsync(session.CharacterId, ct).ConfigureAwait(false) != session.AccountId
-            || await characters.FindProgressAsync(session.CharacterId, ct).ConfigureAwait(false) is not { } progress
-            || experienceRules.CharacterScale().ProgressFor(progress.Experience).Level != CharacterExperienceScale.ServerTopLevel)
+        if (await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { } progress
+            || !experienceRules.CanUseGrowthCapsule(progress.Level))
             return new(null, GrowthCapsuleClaimFailure.Unavailable);
 
         var policy = experienceRules.Progression();

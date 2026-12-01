@@ -201,7 +201,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
             var level = currentProgress.Level;
             var total = currentProgress.Experience;
             var gauge = award?.GrowthCapsuleExperience
-                ?? await capsules.ReadAsync(session.AccountId, level, cancellationToken).ConfigureAwait(false);
+                ?? await capsules.ReadAsync(session.AccountId, level, cancellationToken).ConfigureAwait(false) ?? 0;
             if (award is not null)
             {
                 // A level decides which quests are offered, and a clear is as capable of crossing one

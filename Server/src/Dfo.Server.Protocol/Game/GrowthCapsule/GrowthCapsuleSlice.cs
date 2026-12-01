@@ -112,7 +112,7 @@ public sealed class GameGrowthCapsuleCommandHandler(ISelectedSessionDomainServic
         if (progress is not null && points is not null)
         {
             var standing = await honor.ReadAsync(session.AccountId, ct).ConfigureAwait(false);
-            var gauge = await capsules.ReadAsync(session.AccountId, progress.Level, ct).ConfigureAwait(false);
+            var gauge = await capsules.ReadAsync(session.AccountId, progress.Level, ct).ConfigureAwait(false) ?? 0;
             frames.Add(new ExperienceNotification(progress.Level, progress.Experience, points, standing,
                 ExperienceBonusLines.None, GrowthCapsuleExperience: gauge));
         }

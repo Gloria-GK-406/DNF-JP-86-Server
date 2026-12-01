@@ -581,11 +581,10 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                     async token => new GuildDungeonInfoMessage(
                         await guildDungeons.ReadAsync(session.CharacterId, token).ConfigureAwait(false)),
                     cancellationToken).ConfigureAwait(false);
-            if (prepared.Character.Progression.Level == CharacterExperienceScale.ServerTopLevel
-                && prepared.CharacterEntry.Skills.ProtocolMirror is { } points)
+            if (prepared.CharacterEntry.Skills.ProtocolMirror is { } points
+                && await growthCapsules.ReadAsync(session.AccountId, prepared.Character.Progression.Level,
+                    cancellationToken).ConfigureAwait(false) is { } gauge)
             {
-                var gauge = await growthCapsules.ReadAsync(session.AccountId, prepared.Character.Progression.Level,
-                    cancellationToken).ConfigureAwait(false);
                 await outbox.RegisterNotiAsync(session.ConnectionId,
                     new ExperienceNotification(prepared.Character.Progression.Level, prepared.Character.Progression.Experience,
                         points, prepared.CharacterEntry.Public.Honor, ExperienceBonusLines.None,
