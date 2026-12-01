@@ -541,8 +541,10 @@ public sealed class GameplayWriteEntryTableTests
         ["ClientSettingsDomainService.ForgetConnection(NetworkConnectionId)"] = W,
         ["ClientSettingsDomainService.ReadAppearanceAsync(AccountId, Byte, CancellationToken)"] = R,
         ["ClientSettingsDomainService.ReadHotkeysAsync(AccountId, CancellationToken)"] = R,
+        ["ClientSettingsDomainService.ReadMainHudAsync(AccountId, CancellationToken)"] = R,
         ["ClientSettingsDomainService.SaveHotkeysAsync(ClientHotkeyUploadContext, Byte[], CancellationToken)"] = W,
         ["ClientSettingsDomainService.SaveMainAsync(ClientSettingsOrigin, Byte[], CancellationToken)"] = W,
+        ["ClientSettingsDomainService.SaveMainHudAsync(ClientSettingsOrigin, Byte[], CancellationToken)"] = W,
         ["ClientSettingsDomainService.SaveQuickChatAsync(ClientSettingsOrigin, Byte, Byte[], CancellationToken)"] = W,
 
         // WeaknessDomainService (its handle's writes, on the private Weakness class, assert as Weakness.*)

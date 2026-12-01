@@ -6,6 +6,33 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_fifty_nine_adds_empty_account_hud_settings_and_preserves_existing_settings()
+    {
+        var path = Unversioned.NewPath("main-hud-v59");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE account_main_hud_settings;
+                PRAGMA user_version=59;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO account_settings(account_id,main_game_option) VALUES(7,X'0102');
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((59L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM account_main_hud_settings"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM account_settings WHERE account_id=7 AND main_game_option=X'0102'"));
+            Assert.Throws<SqliteException>(() => Execute(path, "INSERT INTO account_main_hud_settings VALUES(7, X'01')"));
+            Execute(path, "INSERT INTO account_main_hud_settings VALUES(7, zeroblob(164))");
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_fifty_eight_adds_empty_mercenary_expeditions_and_preserves_characters()
     {
         var path = Unversioned.NewPath("mercenary-expeditions-v58");

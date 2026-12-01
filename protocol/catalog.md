@@ -86,9 +86,9 @@
 
 **本服务暂不实现。** 现行普通城镇的菜单显示、编组与双方收发顺序、胜负展示值和里程落账未取得同版实帧。 [探索记录](../Document/tasks/a21-issue-86/evidence.md)
 
-### A21 HUD 主菜单显隐（#32，重登恢复待取证）
+### A21 HUD 主菜单显隐（#32，账号同步候选待实机）
 
-[CMD 0x034E](game/client-to-server/0x034E.md#2026-12-01-a21-保存请求样本) 已从 A21 实机采到 164 字节保存请求。同号成功应答的读取布局由客户端静态确认。主线缺同步与持久化。账号或角色归属、实际应答和重登恢复帧序待补证。 [任务契约与实机步骤](../Document/tasks/a21-followup-32/TaskContract.md)
+[CMD 0x034E](game/client-to-server/0x034E.md#本服候选实现) 已有 164 字节原生保存样本。候选按账号保存，提交后回同号应答，有记录时在 Game 登录批次末尾追加恢复帧。A21 客户端的重登显示待验。 [任务契约与实机步骤](../Document/tasks/a21-followup-32/TaskContract.md)
 
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
@@ -1803,6 +1803,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0323` | `UserChannelDecoder` | 仅证明 decoder 已注册 | [0x0323](game/client-to-server/0x0323.md) |
 | `0x01` | `0x032C` | `RuinsPlayResultDecoder` | 仅证明 decoder 已注册 | [0x032C](game/client-to-server/0x032C.md) |
 | `0x01` | `0x032D` | `RuinsRewardDecoder` | 仅证明 decoder 已注册 | [0x032D](game/client-to-server/0x032D.md) |
+| `0x01` | `0x034E` | `MainHudInfoDecoder` | 164 字节原生请求 | [0x034E](game/client-to-server/0x034E.md) |
 | `0x01` | `0x0357` | `AuraSkinSlotDecoder` | 仅证明 decoder 已注册 | [0x0357](game/client-to-server/0x0357.md) |
 | `0x01` | `0x035C` | `SyncItemSpaceDecoder` | 仅证明 decoder 已注册 | [0x035C](game/client-to-server/0x035C.md) |
 | `0x01` | `0x036F` | `PremiumServiceUsageReportDecoder` | 仅证明 decoder 已注册 | [0x036F](game/client-to-server/0x036F.md) |
@@ -1988,6 +1989,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0313` | `EpicCraftResponse` | 仅证明 encoder 可产生该 identity | [0x0313](game/client-to-server/0x0313.md) |
 | `0x01` CMD | `0x032C` | `RuinsAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x032C](game/client-to-server/0x032C.md) |
 | `0x01` CMD | `0x032D` | `RuinsAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x032D](game/client-to-server/0x032D.md) |
+| `0x01` CMD | `0x034E` | `MainHudInfoResponse` | 保存应答与登录回放 | [0x034E](game/client-to-server/0x034E.md) |
 | `0x01` CMD | `0x0357` | `AuraSkinSlotResponse` | 仅证明 encoder 可产生该 identity | [0x0357](game/client-to-server/0x0357.md) |
 | `0x01` CMD | `0x036F` | `PremiumServiceStateMessage` | 仅证明 encoder 可产生该 identity | [0x036F](game/client-to-server/0x036F.md) |
 | `0x01` CMD | `0x0379` | `ItemSocketResponse` | 仅证明 encoder 可产生该 identity | [0x0379](game/client-to-server/0x0379.md) |

@@ -17,6 +17,16 @@ internal sealed class SqliteClientSettingsTable(SqliteDatabase database) : IClie
             "ON CONFLICT(account_id) DO UPDATE SET main_game_option=excluded.main_game_option;",
             p => { p.AddWithValue("@id", account.Value); p.AddWithValue("@blob", payload); }, ct);
 
+    public async ValueTask<byte[]?> ReadMainHudAsync(AccountId account, CancellationToken ct) =>
+        (await database.ReadAllAsync("SELECT payload FROM account_main_hud_settings WHERE account_id=@id;",
+            p => p.AddWithValue("@id", account.Value), r => (byte[])r.GetValue(0), ct).ConfigureAwait(false)).SingleOrDefault();
+
+    public async ValueTask SaveMainHudAsync(AccountId account, byte[] payload, CancellationToken ct) =>
+        _ = await database.ExecuteAsync(
+            "INSERT INTO account_main_hud_settings(account_id,payload) VALUES(@id,@blob) " +
+            "ON CONFLICT(account_id) DO UPDATE SET payload=excluded.payload;",
+            p => { p.AddWithValue("@id", account.Value); p.AddWithValue("@blob", payload); }, ct).ConfigureAwait(false);
+
     public async ValueTask SaveQuickChatAsync(AccountId account, byte bank, byte[] payload, CancellationToken ct)
     {
         var column = bank switch { 0 => "quickchat_bank0", 1 => "quickchat_bank1", _ => throw new ArgumentOutOfRangeException(nameof(bank)) };

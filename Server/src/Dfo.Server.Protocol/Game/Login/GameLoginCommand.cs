@@ -9,6 +9,7 @@ using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Protocol.Game.AuctionService;
 using Dfo.Server.Protocol.Game.HonorLevel;
 using Dfo.Server.Protocol.Game.InformNotice;
+using Dfo.Server.Protocol.Game.MainHudInfo;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Logging;
 
@@ -75,6 +76,7 @@ public sealed class GameLoginCommandHandler(
             var notifications = await BuildAccountSettingsAsync(
                 accountId,
                 cancellationToken).ConfigureAwait(false);
+            var mainHud = await clientSettings.ReadMainHudAsync(accountId, cancellationToken).ConfigureAwait(false);
             var entry = await channels.ResolveLoginAsync(
                 command.Dispatch.Connection.ListenerPort, cancellationToken).ConfigureAwait(false);
             var response = new GameLoginResponse(true, entry.Environment, entry.Endpoints.ConnectionPort,
@@ -91,6 +93,8 @@ public sealed class GameLoginCommandHandler(
                         throw new InvalidOperationException("Login hotkey profile identity changed during delivery.");
                 }
             }
+            if (mainHud is not null)
+                await outbox.RegisterCmdAsync(connectionId, new MainHudInfoResponse(mainHud), cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
