@@ -72,7 +72,15 @@ public static class Migrator
             [54] = AddEquipmentUnlockDeadlines,
             [55] = connection => CharacterDatabaseSchema.DeclareGuildRepresentatives(connection, null),
             [56] = connection => CharacterDatabaseSchema.DeclareNpcDye(connection),
+            [57] = AddMarriageDivorce,
         };
+
+    private static void AddMarriageDivorce(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        CharacterDatabaseSchema.DeclareMarriageDivorce(connection, transaction);
+        transaction.Commit();
+    }
 
     private static void AddGuildVolunteers(SqliteConnection connection)
     {

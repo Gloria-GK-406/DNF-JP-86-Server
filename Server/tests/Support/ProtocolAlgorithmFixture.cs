@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.World;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
@@ -84,7 +85,8 @@ internal static class ProtocolAlgorithmFixture
         new(values.OfType<Dfo.Server.Abstractions.Content.ITownDefinitionSource>().LastOrDefault() ?? Default<Dfo.Server.Abstractions.Content.ITownDefinitionSource>(),
             values.OfType<IEntryPlacementRuleService>().LastOrDefault() ?? Placement(values)),
         values.OfType<ICharacterLocationDomainService>().LastOrDefault() ?? Default<ICharacterLocationDomainService>(),
-        Stores(values));
+        Stores(values),
+        values.OfType<IChannelEntryDomainService>().LastOrDefault() ?? Default<IChannelEntryDomainService>());
 
     private static IExpertStoreDomainService Stores(List<object> values) =>
         values.OfType<IExpertStoreDomainService>().LastOrDefault()
@@ -195,6 +197,8 @@ internal static class ProtocolAlgorithmFixture
                     ? ValueTask.FromResult<IReadOnlyList<Dfo.Server.Abstractions.Pvp.PvpDailyMission>>([]) : null);
         if (type == typeof(ICommandProjections)) return new ArrivalOnlyProjections();
         if (type == typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions)) return new Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions(false, 0, 0);
+        if (type == typeof(Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection))
+            return new Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection(null!, null!, null!, null!);
         if (type == typeof(Dfo.Server.Abstractions.Parties.IPartyService)) return new Dfo.Server.Application.Parties.PartyService(
             (Dfo.Server.Abstractions.Parties.IPartyMemberStatusDomainService)Default(typeof(Dfo.Server.Abstractions.Parties.IPartyMemberStatusDomainService)),
             new Dfo.Server.Application.Parties.PartyModeRuleService(), TimeProvider.System,

@@ -1,15 +1,18 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Guilds;
+using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.MarriageProposal;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.DeleteCharacter;
@@ -30,6 +33,9 @@ public sealed class GameDeleteCharacterCommandHandler(
     ICharacterRelationDomainService relations,
     Dfo.Server.Abstractions.Auction.IAuctionQueryDomainService auctions,
     IGuildMembershipDomainService guilds,
+    IMarriageCharacterDeletionDomainService marriage,
+    ITownTransitDomainService transit,
+    MarriageEndProjection marriageProjection,
     ICommandProjections projections,
     TimeProvider clock,
     ILogger<GameDeleteCharacterCommandHandler> logger) : ICommandHandler<GameDeleteCharacterCommand, CharacterDeletionResult>
@@ -96,6 +102,12 @@ public sealed class GameDeleteCharacterCommandHandler(
                 _ = await projections.ProjectAsync(audience, new FriendListChanged(clock.LocalTimeZone), cancellationToken).ConfigureAwait(false);
             }
         }
+        if (deletion.FormerPartner is { } partner && sessions.TryGetInWorld(partner, out var survivor))
+        {
+            var departure = await transit.LeaveCoupleRoomAsync(survivor, cancellationToken).ConfigureAwait(false);
+            await marriageProjection.RefreshAsync(command.Dispatch.Connection.ConnectionId, survivor, departure, cancellationToken)
+                .ConfigureAwait(false);
+        }
         return result;
     }
 
@@ -119,9 +131,10 @@ public sealed class GameDeleteCharacterCommandHandler(
             unit.RequireRollback();
             return new(new CharacterDeletionResult(CharacterDeletionStatus.GuildMembership, null), null);
         }
-        return new(result, await relations.PurgeAsync(deleted, ct).ConfigureAwait(false));
+        var formerPartner = await marriage.CloseForCharacterDeletionAsync(accountId, deleted, ct).ConfigureAwait(false);
+        return new(result, await relations.PurgeAsync(deleted, ct).ConfigureAwait(false), formerPartner);
     }
 
     /// <param name="Purge">The relations cleared with a deleted character, or nothing when none was deleted.</param>
-    private sealed record Deletion(CharacterDeletionResult Result, CharacterRelationPurge? Purge);
+    private sealed record Deletion(CharacterDeletionResult Result, CharacterRelationPurge? Purge, CharacterId? FormerPartner = null);
 }

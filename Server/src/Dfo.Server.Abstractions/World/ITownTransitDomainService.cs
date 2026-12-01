@@ -77,6 +77,9 @@ public interface ITownTransitDomainService
     ValueTask<IReadOnlyList<TownReturnAdmission>> ReturnToTownAsync(
         IReadOnlyList<TownReturnRequest> requests, CancellationToken cancellationToken);
 
+    /// <summary>Returns a still-selected occupant from a closed couple room to ordinary town.</summary>
+    ValueTask<TownReturnAdmission?> LeaveCoupleRoomAsync(SelectedSessionIdentity session, CancellationToken cancellationToken);
+
     /// <summary>Takes each character standing in town out of it, keeping where it stood.</summary>
     IReadOnlyList<TownDepartureResult> LeaveTown(
         IReadOnlyList<SelectedSessionIdentity> sessions, TownAreaDepartureReason reason);

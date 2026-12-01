@@ -57,6 +57,15 @@ internal sealed class MarriageQuestDomainService(IMarriageRelations relations, I
             >= (await content.FindAsync(quest, ct).ConfigureAwait(false))!.WeddingTrialCount!.Value;
     }
 
+    internal async ValueTask RetireAsync(Guid relation, SelectedSessionIdentity partner, CancellationToken ct)
+    {
+        var boundQuests = await bindings.BoundQuestsAsync(partner.CharacterId, relation, ct).ConfigureAwait(false);
+        if (boundQuests.Count == 0) return;
+
+        await logs.LogOf(partner.AccountId, partner.CharacterId).ForgetAsync(boundQuests, ct).ConfigureAwait(false);
+        await events.EnqueueAsync(new QuestProgressChanged(partner.CharacterId), ct).ConfigureAwait(false);
+    }
+
     /// <summary>Both have cleared the trial and material quests, and every one of those acceptances is bound to this relation.</summary>
     public async ValueTask<bool> ReadyForCeremonyAsync(Guid relation, SelectedSessionIdentity first, SelectedSessionIdentity second,
         CancellationToken ct)

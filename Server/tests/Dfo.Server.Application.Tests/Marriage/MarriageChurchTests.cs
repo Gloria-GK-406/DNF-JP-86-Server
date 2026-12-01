@@ -35,7 +35,8 @@ internal sealed class ChurchTestTowns : ITownDefinitionSource
     public ValueTask<IReadOnlyList<TownDefinition>> GetAllAsync(CancellationToken ct) => ValueTask.FromResult<IReadOnlyList<TownDefinition>>([Town]);
     public ValueTask<TownDefinition?> GetAsync(int id, CancellationToken ct) => ValueTask.FromResult(id == 2 ? Town : null);
     public ValueTask<MapGeometry?> GetMapGeometryAsync(string path, CancellationToken ct) =>
-        ValueTask.FromResult<MapGeometry?>(new([], [new(100, 200, 500, 300)]));
+        ValueTask.FromResult<MapGeometry?>(new([], [new(100, 200, 500, 300)])
+        { NpcPositions = path == "square.map" ? [new(100, 200) { NpcId = 20013 }] : [] });
 }
 
 public sealed class MarriageChurchTests

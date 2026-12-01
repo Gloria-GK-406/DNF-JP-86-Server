@@ -12,7 +12,8 @@ namespace Dfo.Server.Application.Marriage;
 
 /// <summary>Read-only facts about the people in a marriage: sessions, town, level, pairing and gold.</summary>
 internal sealed class MarriageEligibility(ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService onlineCharacters,
-    ICharacterDomainService characters, IMarriageProposalRuleService proposalRules, ICharacterInventoryEntryDomainService inventory)
+    ICharacterDomainService characters, IMarriageProposalRuleService proposalRules, ICharacterInventoryEntryDomainService inventory,
+    IMarriageChurchRuleService churchRules)
 {
     /// <remarks>The use cases reach the session only through here (<c>MarriageArchitectureTests</c>).</remarks>
     public bool IsCurrent(SelectedSessionIdentity session) => sessions.IsInWorld(session);
@@ -23,6 +24,10 @@ internal sealed class MarriageEligibility(ISelectedSessionDomainService sessions
     public bool SameTown(SelectedSessionIdentity first, SelectedSessionIdentity second) =>
         first.ListenerPort == second.ListenerPort && onlineCharacters.StandingOf(first) is { SharesTownPresence: true } a
         && onlineCharacters.StandingOf(second) is { SharesTownPresence: true } b && a.Area == b.Area;
+
+    public async ValueTask<bool> AtWeddingPriestAsync(SelectedSessionIdentity actor, CancellationToken ct) =>
+        onlineCharacters.StandingOf(actor) is { SharesTownPresence: true } standing
+        && await churchRules.IsWeddingPriestAreaAsync(standing.Area.TownId, standing.Area.AreaId, ct).ConfigureAwait(false);
 
     /// <summary>Both meet the minimum level and their jobs form an opposite-sex pair.</summary>
     public async ValueTask<bool> CanPairAsync(SelectedSessionIdentity firstSession, SelectedSessionIdentity secondSession, CancellationToken ct)

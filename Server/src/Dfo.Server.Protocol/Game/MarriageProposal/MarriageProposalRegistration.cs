@@ -61,6 +61,8 @@ internal static class MarriageProposalRegistration
         services.AddGameCmdMessageDecoder<Dfo.Server.Protocol.Game.MarriageProposal.WeddingPartnerDecoder>(ClientMessageType.GameWeddingPartnerQuery);
         services.RegisterProtocolMessageHandler<Dfo.Server.Protocol.Game.MarriageProposal.WeddingPartnerHandler, Dfo.Server.Protocol.Game.MarriageProposal.WeddingPartnerQuery, Dfo.Server.Protocol.Game.MarriageProposal.GameWeddingPartnerCommand>(ClientMessageType.GameWeddingPartnerQuery);
         services.AddGameCmdMessageEncoder<Dfo.Server.Protocol.Game.MarriageProposal.WeddingPartnerAck, Dfo.Server.Protocol.Game.MarriageProposal.WeddingPartnerEncoder>();
+        services.AddSingleton<MarriageEndProjection>();
+        services.AddGameNotiMessageEncoder<WeddingDivorceNotification, WeddingDivorceEncoder>();
         services.AddGameNotiMessageEncoder<Dfo.Server.Protocol.Game.MarriageProposal.WeddingInfoMessage, Dfo.Server.Protocol.Game.MarriageProposal.WeddingInfoEncoder>();
         services.AddGameCmdMessageDecoder<Dfo.Server.Protocol.Game.MarriageProposal.WeddingResponseDecoder>(ClientMessageType.GameWeddingResponse);
         services.RegisterProtocolMessageHandler<Dfo.Server.Protocol.Game.MarriageProposal.WeddingProposalHandler, Dfo.Server.Protocol.Game.MarriageProposal.WeddingProposalRequest, Dfo.Server.Protocol.Game.MarriageProposal.GameWeddingProposalCommand>(ClientMessageType.GameWeddingProposal);

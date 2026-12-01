@@ -17,6 +17,7 @@ public interface IMarriageChurchDomainStore
 public interface IMarriageChurchRuleService
 {
     ValueTask<bool> IsChurchAsync(byte townId, byte areaId, CancellationToken ct);
+    ValueTask<bool> IsWeddingPriestAreaAsync(byte townId, byte areaId, CancellationToken ct);
     ValueTask<IReadOnlyList<MarriageChurchLocation>> LocationsAsync(byte townId, CancellationToken ct);
     TimeSpan PreparationTime(int waitIndex);
     MarriageWeddingRules WeddingRules(int tier);

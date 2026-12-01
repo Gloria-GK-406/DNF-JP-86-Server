@@ -17,6 +17,7 @@ internal sealed partial class GameMarriageCommandHandler
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, AdvanceWeddingTickCommand command, CancellationToken token)
     {
+        await ExpireDivorceInvitationsAsync(context, token).ConfigureAwait(false);
         foreach (var ceremony in await marriage.ActiveWeddingsAsync(token).ConfigureAwait(false))
         {
             Exception? rejected = null;

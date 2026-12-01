@@ -12,6 +12,7 @@ public interface IMarriageProposalDomainStore
     ValueTask<MarriageProposal?> FindLatestReceivedAsync(CharacterId character, CancellationToken ct);
     ValueTask CreateAsync(MarriageProposal proposal, CancellationToken ct);
     ValueTask<bool> TransitionAsync(MarriageProposal expected, MarriageProposalState state, byte? response, CancellationToken ct);
+    ValueTask ReleaseParticipantsAsync(Guid relation, CancellationToken ct);
 }
 
 public interface IMarriageProposalContentSource { MarriageProposalContent Load(); }
@@ -21,6 +22,8 @@ public interface IMarriageProposalRuleService
     TimeSpan Lifetime { get; }
     int TrialQuestId { get; }
     int MaterialQuestId { get; }
+    int MarriedDivorceGold { get; }
+    int DivorceCooldownDays { get; }
     bool CanPair(byte firstJob, byte secondJob);
     bool IsFemale(byte job);
 }
@@ -46,6 +49,7 @@ public interface IMarriageCeremonyRuleService
 
 public interface IMarriageQuestDomainStore
 {
+    ValueTask<IReadOnlySet<int>> BoundQuestsAsync(CharacterId character, Guid relation, CancellationToken ct);
     ValueTask<MarriageQuestBinding?> ReadAsync(CharacterId character, int quest, CancellationToken ct);
     ValueTask BindAsync(CharacterId character, int quest, Guid relation, DateTimeOffset at, CancellationToken ct);
     ValueTask<bool> RecordClearAsync(CharacterId character, int quest, Guid relation, DungeonRunId run, CancellationToken ct);

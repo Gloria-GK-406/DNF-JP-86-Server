@@ -8,11 +8,11 @@ ClientStatic / Confirmed：handler RVA00891140消费 **11B**，没有CMD结果�
 |---:|---:|---|---|
 | 0 | 4 | i32 LE | status；当前实现写0 |
 | 4 | 4 | u32 LE | proposer/applicant WireUserId |
-| 8 | 1 | u8 | action；1求婚，2婚礼预约 |
+| 8 | 1 | u8 | action；1求婚，2婚礼预约，7协议离婚 |
 | 9 | 1 | u8 | action1写0；action2为tier，不能写waitIndex |
 | 10 | 1 | u8 | 当前实现写0 |
 
-证据：[求婚接收与窗口](../../../Document/outputs/marriage-proposal-20261016/client-evidence.txt)、[婚礼字段裁定](../../../Document/MarriageReservation-20261016.md#证据与限制)。CurrentImplementation仅发送普通档tier0婚礼邀请。
+证据：[求婚接收与窗口](../../../Document/outputs/marriage-proposal-20261016/client-evidence.txt)、[婚礼字段裁定](../../../Document/MarriageReservation-20261016.md#证据与限制)。普通档婚礼邀请使用tier0。协议离婚候选使用 action 7，末两字节为零，客户端邀请窗待实机。
 
 与[C2S03F0](../client-to-server/0x03F0.md)及[CMD03F0](CMD-0x03F0.md)配合；窗口触发、发送顺序及验证边界统一见[流程](../../patterns/flow-marriage-proposal.md)。
 

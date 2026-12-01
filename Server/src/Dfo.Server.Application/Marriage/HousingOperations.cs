@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
+using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Marriage;
@@ -16,6 +17,7 @@ internal sealed partial class HousingOperations(HousingState state, IMarriageHou
     IBusinessInventorySlotDomainService inventory,
     IItemDeliveryRuleService templates, IItemLifecycleDomainService lifecycle, IMailboxDomainService mail, IDailyResetRuleService days, TimeProvider clock,
     Dfo.Server.Abstractions.Characters.ICharacterDomainService characters,
+    ICharacterTable characterTable,
     Dfo.Server.Abstractions.Accounts.IAccountWalletDomainService wallets,
     IItemDeliveryDomainService delivery)
 {
@@ -76,7 +78,13 @@ internal sealed partial class HousingOperations(HousingState state, IMarriageHou
                 if (room.Tree is not { } mature) return new(-6);
                 if (mature.ExpiresAt <= now) return new(-7);
                 if (mature.Growth < 30) return new(-6);
-                var rewards = new[] { relation.Proposer.CharacterId, relation.Recipient.CharacterId }.Select(character =>
+                var recipients = new[] { relation.Proposer.CharacterId, relation.Recipient.CharacterId };
+                foreach (var recipient in recipients)
+                {
+                    // Mail failure settles the ambient transaction. Check both recipients before recording the harvest.
+                    if (await characterTable.FindOwnerAsync(recipient, ct).ConfigureAwait(false) is null) return new(-5);
+                }
+                var rewards = recipients.Select(character =>
                 {
                     var reward = housingRules.TreeRewardAt(RandomNumberGenerator.GetInt32(housingRules.TreeRewardWeight()));
                     return new HousingReward(character, reward.ItemId, reward.Count);

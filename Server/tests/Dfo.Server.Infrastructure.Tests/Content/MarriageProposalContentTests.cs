@@ -52,6 +52,18 @@ public sealed class MarriageProposalContentTests
         Assert.Equal(30, content.MinimumLevel);
         Assert.Equal(20737, content.TrialQuestId);
         Assert.Equal(20738, content.MaterialQuestId);
+        Assert.Equal(500000, content.MarriedDivorceGold);
+        Assert.Equal(1, content.DivorceCooldownDays);
+    }
+
+    [SkippableFact]
+    public async Task The_current_underfoot_square_hosts_the_wedding_priest()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var towns = new PvfTownDefinitionSource(provider);
+        var square = (await towns.GetAsync(2, default))!.AreaAt(2)!;
+        Assert.Contains(20013, await towns.GetNpcIdsAsync(square.MapPath, default));
     }
 
     [SkippableFact]

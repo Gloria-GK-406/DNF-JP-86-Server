@@ -18,7 +18,11 @@ public sealed record MarriageProposalResult(
     public bool Succeeded => Failure == MarriageProposalFailure.None;
 }
 
-public sealed record MarriageProposalContent(int MinimumLevel, int TrialQuestId = 20737, int MaterialQuestId = 20738);
+public sealed record MarriageProposalContent(int MinimumLevel, int TrialQuestId = 20737, int MaterialQuestId = 20738)
+{
+    public int MarriedDivorceGold { get; init; } = 500_000;
+    public int DivorceCooldownDays { get; init; } = 1;
+}
 
 public sealed record MarriageCeremonyTier(int Tier, int Gold, int GiftTier, int OpaqueValue)
 {

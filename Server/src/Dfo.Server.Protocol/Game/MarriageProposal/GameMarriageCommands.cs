@@ -105,6 +105,8 @@ internal sealed partial class GameMarriageCommandHandler :
     private readonly IMarriageQueryDomainService marriage;
     private readonly IMarriageCoupleDomainService couple;
     private readonly IMarriageVenueDomainService venue;
+    private readonly IMarriageDivorceDomainService divorce;
+    private readonly MarriageEndProjection marriageEnd;
     private readonly IQuestOfferRefreshDomainService offers;
     private readonly IOnlineUserQueryDomainService users;
     private readonly ICommandWorkUnits units;
@@ -116,11 +118,12 @@ internal sealed partial class GameMarriageCommandHandler :
         ICommandWorkUnits units, ICommandProjections projections, IGameCommandOutbox outbox,
         TimeProvider clock, ILogger<GameMarriageCommandHandler> logger,
         IMarriageHousingQueryDomainService housing, ITownTransitDomainService transit,
-        IOutboundOrdering ordering)
+        IOutboundOrdering ordering, IMarriageDivorceDomainService divorce, MarriageEndProjection marriageEnd)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.characters = characters; this.onlineCharacters = onlineCharacters; this.housing = housing; this.clock = clock; this.parties = parties; this.ordering = ordering; this.marriage = marriage; this.couple = couple; this.venue = venue; this.offers = offers;
-      this.users = users; this.units = units; this.outbox = outbox; this.transit = transit; this.timerOrdering = ordering; }
+      this.users = users; this.units = units; this.outbox = outbox; this.transit = transit; this.timerOrdering = ordering;
+      this.divorce = divorce; this.marriageEnd = marriageEnd; }
     private readonly IOutboundOrdering timerOrdering;
     private readonly ITownTransitDomainService transit;
     private SelectedSessionRecipient Recipient(NetworkDispatchContext dispatch, GameMessageMetadata metadata, SelectedSessionIdentity actor)
@@ -179,6 +182,11 @@ internal sealed partial class GameMarriageCommandHandler :
     {
         var actor = sessions.FindByConnection(context.Connection.ConnectionId);
         var peer = message.Target is > 0 and <= ushort.MaxValue && sessions.TryGetInWorld((ushort)message.Target, out var inWorld) ? inWorld : null;
+        if (message.Action is ForceDivorceAction or AgreementDivorceAction)
+        {
+            await RequestDivorceAsync(execution, context, message, actor, peer, ct).ConfigureAwait(false);
+            return;
+        }
         if (message.Action == 2)
         {
             var ceremony = actor is null || peer is null
@@ -213,6 +221,11 @@ internal sealed partial class GameMarriageCommandHandler :
     private async ValueTask WeddingResponseAsync(CommandExecutionContext execution, NetworkDispatchContext context, WeddingResponseRequest message, CancellationToken ct)
     {
         var actor = sessions.FindByConnection(context.Connection.ConnectionId);
+        if (message.Action == AgreementDivorceAction)
+        {
+            await RespondToDivorceAsync(execution, context, message, actor, ct).ConfigureAwait(false);
+            return;
+        }
         if (message.Action == 2)
         {
             await RespondToCeremonyAsync(execution, context, message, actor, ct).ConfigureAwait(false);

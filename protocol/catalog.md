@@ -143,12 +143,16 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 | `0x01` | `0x03FB` | 配偶定位预检 | ClientStatic / CurrentImplementation / ClientVerified（用券流程） | [请求](game/client-to-server/0x03FB.md) |
 | `0x01` CMD | `0x03FB` | 配偶位置或不可用 | ClientStatic / CurrentImplementation / ClientVerified（不可用提示） | [回包](game/server-to-client/CMD-0x03FB.md) |
 | `0x01` | `0x03FC` | 确认后传送 | ClientStatic / CurrentImplementation / ClientVerified（传送成功） | [请求](game/client-to-server/0x03FC.md) |
-| `0x00` NOTI | `0x03D2` | 退婚和离婚结果 | ClientStatic | [通知](game/server-to-client/NOTI-0x03D2.md) |
-| `0x00` NOTI | `0x03DD` | 他人夫妻简况 | ClientStatic | [通知](game/server-to-client/NOTI-0x03DD.md) |
+| `0x00` NOTI | `0x03D2` | 退婚和离婚结果，触发本地状态及属性清理 | 强制及协议离婚结算实机通过，在线强制申请者弹窗暂留 | [通知](game/server-to-client/NOTI-0x03D2.md) |
+| `0x00` NOTI | `0x03DD` | 刷新已有的他人角色对象及婚姻属性 | ClientStatic，主线未接 | [通知](game/server-to-client/NOTI-0x03DD.md) |
 
 实机反馈支持成功传送与失败提示，具体场景和双向帧样本仍待补证。[双端实机结果](../Document/tasks/a21-issue-421/user-test.md#2026-11-30-实机结果)。
 
-[03F0 离婚动作](game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)与 [03F1 协议答复](game/client-to-server/0x03F1.md#421-协议离婚答复clientstatic)已有静态证据，离婚与旁观投影仍待补证。
+[03F0 离婚动作与报价](game/client-to-server/0x03F0.md#421-已婚解除的原生请求clientstatic)和 [03F1 协议答复](game/client-to-server/0x03F1.md#421-协议离婚答复clientstatic)已有静态证据。离婚待验证扣费对象、线上与重登状态、关联资产处置，夫妻简况待验证接收范围和刷新线序。[后续验收契约](../Document/tasks/a21-followup-421/TaskContract.md)
+
+2026-12-01 隔离主线观察到 A21 强制离婚报价 50 万及两种离婚请求。主线均返回拒绝。两种婚姻状态可删角，删角后 [0402 收割](game/client-to-server/0x0402.md) 因配偶投递失败而断线。候选把该失败投影为原生拒绝，配偶删角规则仍由 [#234](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/234) 跟踪。[实机记录](../Document/tasks/a21-followup-421/TaskContract.md#2026-12-01-a21-隔离服观察)
+
+[#234 删角联动](../Document/tasks/a21-followup-421/TaskContract.md#2026-12-01-删角联动实机结果) 在 [0006 删角](game/client-to-server/0x0006.md) 同事务关闭关系。A21 实机确认，仍在婚房的配偶被送回进入婚房前的赛利亚房间，婚房入口门和婚姻信息消失。离线的订婚对象进角后，界面已无心形图标。线上即时刷新及进角均捕获到 [03D0 无配偶快照](game/server-to-client/NOTI-0x03D0.md#234-配偶删角后的状态投影)。
 
 ## 2026-11-30 金币携带与普通拍卖金额升档（#418，A21 实机验收通过）
 

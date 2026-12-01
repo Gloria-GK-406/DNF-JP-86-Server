@@ -509,6 +509,7 @@ public enum ServerMessageType
     GameWeddingPartnerQuery = 0x0001_03F3,
     GameWeddingLovePoint = 0x0001_03F5,
     GameWeddingLovePointNotification = 0x0000_03D3,
+    GameWeddingDivorceNotification = 0x0000_03D2,
     GameWeddingProposal = 0x0001_03F0,
     GameWeddingResponse = 0x0001_03F1,
     GameWeddingProposalNotification = 0x0000_03CD,

@@ -9,6 +9,7 @@ using Dfo.Server.Protocol;
 using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dfo.Server.Application.Tests.Marriage;
 
@@ -49,7 +50,9 @@ internal static class MarriageTestCommands
 {
     internal static void Configure(IServiceCollection services)
     {
-        new ProtocolModule().ConfigureServices(services, new ConfigurationBuilder().Build());
+        var protocolConfiguration = new ConfigurationBuilder().Build();
+        services.TryAddSingleton<IConfiguration>(protocolConfiguration);
+        new ProtocolModule().ConfigureServices(services, protocolConfiguration);
         Dfo.Server.Testing.RecordedOutbound.AddTo(services);
         services.AddSingleton<IGameCommandOutbox, Outbox>();
         services.AddFixtureCommand<ProposalTestCommand, MarriageProposalResult, ProposalTestHandler>(FixtureUnitKind.Transactional);

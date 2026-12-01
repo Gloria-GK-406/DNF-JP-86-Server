@@ -2,10 +2,11 @@
 
 ## #421 原生离婚通知（ClientStatic）
 
-RVA `00895A50..00895B04` 的直接读取为单个 `u8`，值 5、6、7 分别选择 dstr `0x11C4A` 退婚批准、`0x11C4B` 离婚批准、`0x11CDD` 协议离婚达成。随后关闭窗口 `0x1C5`，用该值和初始化的空快照字段调用婚姻 manager 更新函数 `00895290`。该函数在原状态为 1..4 且新状态为 5..7 时调用清理函数 `00894790`。直接读取及文字映射 Confirmed。线上总长、双方在线／离线投影顺序待实帧。
+RVA `00895A50..00895B04` 的直接读取为单个 `u8`，值 5、6、7 分别选择 dstr `0x11C4A` 退婚批准、`0x11C4B` 离婚批准、`0x11CDD` 协议离婚达成。随后关闭窗口 `0x1C5`，用该值和初始化的空快照字段调用婚姻 manager 更新函数 `00895290`。原状态为 1..4 且新状态为 5..7 时进入 `00894790`。清理分支会将已找到的配偶对象的阶段和戒指缓存清零（`008947E7..00894816`），将本地角色的婚房装饰缓存清零，并重跑属性刷新（`00894925..00894951`）。这些是客户端本地效果，直接读取和分支为 Confirmed。
 
-CurrentImplementation：基线无此 NOTI 生产注册，本轮保持未开放。第三方 S4A21 参照发送单字节后另投影关系、任务和婚房离场。婚房资产、再婚门槛及 A21 客户端刷新仍待确认。
-[定向反汇编](../../../Document/outputs/marriage-housing-20261018/a21/handlers-disassembly.txt) · [客户端文本](../../../Document/outputs/marriage-housing-20261018/a21/dstr-housing.txt)。
+**CurrentImplementation / ClientVerified / WireCaptured。** action 6/7 结算提交后向在线双方各发一字节的解除结果，刷新空关系和婚房。强制离婚发起方同步金币。仍在婚房的一方返回入房前位置，离线方进角读取空关系。在线强制离婚实测中，服务端为发起方编码了成功回包和通知，客户端未出现弹窗，配偶看到弹窗。此现象作为已知问题暂留。[实机记录](../../../Document/tasks/a21-followup-421/TaskContract.md#2026-12-01-离婚实机验收与已知问题)
+
+绑定镜像 SHA-256 `6BD2746DA3858E6F29B3E2D386AF4938056269BAD6C9FFF9455E133E7D953507`。[定向反汇编](../../../Document/outputs/marriage-housing-20261018/a21/handlers-disassembly.txt) · [客户端文本](../../../Document/outputs/marriage-housing-20261018/a21/dstr-housing.txt)。
 
 <!-- rks:machine:begin -->
 

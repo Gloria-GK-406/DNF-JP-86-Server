@@ -391,6 +391,9 @@ internal sealed class PvpRoomFixture
         public List<TownReturnRequest> ReturnRequests { get; } = [];
         public int Moves => DepartureReasons.Count + ReturnRequests.Count;
 
+        public ValueTask<TownReturnAdmission?> LeaveCoupleRoomAsync(SelectedSessionIdentity session, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public IReadOnlyList<TownDepartureResult> LeaveTown(IReadOnlyList<SelectedSessionIdentity> sessions, TownAreaDepartureReason reason)
         {
             var results = new List<TownDepartureResult>();

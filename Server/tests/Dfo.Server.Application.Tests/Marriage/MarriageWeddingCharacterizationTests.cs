@@ -1,5 +1,7 @@
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -159,6 +161,35 @@ public sealed class MarriageWeddingCharacterizationTests
         Assert.Empty(result.Departures);
         Assert.Equal(6, f.Scalar("SELECT COUNT(*) FROM marriage_wedding_cleanup"));
         Assert.Equal(2, f.Scalar("SELECT COUNT(*) FROM marriage_wedding_cleanup WHERE character_id IN (71,72)"));
+    }
+
+    [Fact]
+    public async Task Deletion_before_wedding_opens_cancels_and_refunds_without_leaving_a_cleanup_for_the_deleted_character()
+    {
+        await using var w = await ChurchTownAsync();
+        var f = w.F;
+        var (ceremony, room) = await PreparedAsync(w);
+        Assert.True(w.Clock.Now < room.ReadyUntil);
+        GoOffline(f, w.Peer);
+
+        var formerPartner = await InTx(f, async () =>
+        {
+            var roster = f.Services.GetRequiredService<ICharacterRosterDomainService>();
+            Assert.Equal(CharacterDeletionStatus.Deleted,
+                (await roster.DeleteCharacterAsync(w.Peer.AccountId, 0, "other"u8.ToArray(), default)).Status);
+            var marriage = f.Services.GetRequiredService<IMarriageCharacterDeletionDomainService>();
+            return await marriage.CloseForCharacterDeletionAsync(w.Peer.AccountId, w.Peer.CharacterId, default);
+        });
+
+        Assert.Equal(f.Session.CharacterId, formerPartner);
+        Assert.Equal((int)MarriageStage.Closed, f.Scalar("SELECT stage FROM marriage_relations"));
+        Assert.Equal((int)MarriageWeddingPhase.Cancelled, f.Scalar("SELECT phase FROM marriage_weddings"));
+        Assert.Equal((int)MarriageCeremonyState.Expired, f.Scalar("SELECT state FROM marriage_ceremonies"));
+        Assert.Equal(500_000, f.Scalar("SELECT gold_amount FROM mailbox_attachments"));
+        Assert.Equal(0, f.Scalar("SELECT COUNT(*) FROM marriage_wedding_cleanup WHERE character_id=72"));
+        Assert.Equal(0, f.Scalar("SELECT COUNT(*) FROM marriage_proposal_participants WHERE active=1"));
+        Assert.NotNull(await InTx(f, () => Venue(f).AdvanceAsync(ceremony.Id, default)));
+        Assert.Equal(1, f.Scalar("SELECT COUNT(*) FROM mailbox_attachments"));
     }
 
     [Fact]

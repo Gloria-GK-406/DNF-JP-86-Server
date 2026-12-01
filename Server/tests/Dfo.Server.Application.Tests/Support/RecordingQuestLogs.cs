@@ -125,7 +125,13 @@ internal sealed class RecordingQuestLogs : ICharacterQuestLogDomainService
             IReadOnlyCollection<int> questIds, CancellationToken cancellationToken) =>
             throw new NotSupportedException("Rewardless batch completion requires the real log.");
 
-        public ValueTask ForgetAsync(IReadOnlySet<int> questIds, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask ForgetAsync(IReadOnlySet<int> questIds, CancellationToken ct)
+        {
+            logs.Held(characterId).RemoveAll(quest => questIds.Contains(quest.QuestId));
+            logs.Finished(characterId).RemoveAll(quest => questIds.Contains(quest.QuestId));
+            return ValueTask.CompletedTask;
+        }
+
         public ValueTask<bool> GiveUpAsync(int questId, CancellationToken cancellationToken) =>
             throw new NotSupportedException(
                 "No test has needed a quest given up in memory; the real log proves that path.");

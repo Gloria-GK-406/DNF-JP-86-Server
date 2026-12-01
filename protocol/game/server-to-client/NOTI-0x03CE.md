@@ -8,7 +8,7 @@ ClientStatic / Confirmed：handler RVA00891960消费 **12B**，没有CMD结果�
 |---:|---:|---|---|
 | 0 | 4 | i32 LE | status；0成功，当前有效邀请答复失败为-3 |
 | 4 | 4 | u32 LE | responder WireUserId |
-| 8 | 1 | u8 | action；1求婚，2婚礼预约 |
+| 8 | 1 | u8 | action；1求婚，2婚礼预约，7协议离婚 |
 | 9 | 1 | u8 | 当前实现写0 |
 | 10 | 1 | u8 | 当前实现写0 |
 | 11 | 1 | u8 | outcome；0接受、1拒绝、2超时取消 |
@@ -18,6 +18,8 @@ ClientStatic / Confirmed：handler在判断status前先关闭申请者等待窗�
 证据：[原接收补证](../../../Document/outputs/marriage-proposal-20261016/client-evidence.txt)、[关闭窗口与action1/2文本分支的定向补证](../../../Document/MarriageTimeoutProtocolEvidence-20261016.md)。CurrentImplementation发送status0的真实答复，已匹配有效邀请的重校验失败才发送status=-3收尾通知。
 
 与[C2S03F1](../client-to-server/0x03F1.md)及[CMD03F1](CMD-0x03F1.md)配合；发送顺序及自动超时的待验收范围见[流程](../../patterns/flow-marriage-proposal.md)。
+
+协议离婚候选以 action 7 向发起方结束等待，成功解除另发 [03D2](NOTI-0x03D2.md) 给双方在线会话。拒绝或超时保留原关系。action 7 窗口提示待实机。
 
 <!-- rks:machine:begin -->
 
