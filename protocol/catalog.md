@@ -146,7 +146,7 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 
 ## 达芙妮装扮转换（#56，未接入）
 
-[CMD 0x0320](game/client-to-server/0x0320.md) 的两种请求均有 A21 实机帧。原 dev PVF 缺少达芙妮转换入口，隔离 PVF 补上 `[avatar conversion] 33` 后可打开两页。兼容补丁允许 `[trade]` 材料后，实机已提交六件高级装扮与一件普通稀有装扮。用户确认的 JP86 规则已接入隔离结算候选，客户端回执与结算展示待实机验证。衣柜保留日文文案和参照枚举，当前可达入口单独取证。[任务与实机步骤](../Document/tasks/a21-issue-56/TaskContract.md)
+[CMD 0x0320](game/client-to-server/0x0320.md) 的两种请求均有 A21 实机帧。隔离 PVF 补上 `[avatar conversion] 33` 后可打开两页，兼容补丁允许 `[trade]` 材料。按用户确认的 JP86 规则，隔离服已完成两页扣料与发放。客户端显示 PVF 内的 `name_*` 占位名，产物本地化和重登展示仍待验收。衣柜保留日文文案和参照枚举，当前可达入口单独取证。[任务与实机步骤](../Document/tasks/a21-issue-56/TaskContract.md)
 
 ## 2026-11-30 A21 配偶定位与传送（#421，成功与不可用提示已实机观察）
 
