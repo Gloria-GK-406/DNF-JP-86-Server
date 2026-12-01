@@ -100,7 +100,7 @@
 
 2016-07 日服公告称，击杀守护者可获得装备购买材料壶，当日首遇击杀才有几率获得装备，魂古代还可首遇抽取魔法石。首遇按角色记录，06:00 重置。公告未给出壶的物品 ID、内容数量或队伍分配方式。 [日服当期公告](https://arad.nexon.co.jp/news/update_view.aspx?no=7398)
 
-**CurrentImplementation。** 只在带门变体 `5040–5053` 的对应门房中替换守护者的通用独立装备抽取。保留同一 PVF 池和难度列，按仍有资格的在场角色各试一次，分别写入落地归属。抽取资格和成功击杀用同一事务提交，抽取未命中也计次。普通与魂共用 `character_daily_counters` 的 `ancient-gate.equipment-attempt:yyyy-MM-dd` 计数，按游戏日取键，默认 UTC+8 06:00 进入下一日。普通怪物、守护者的其他掉落通道及任务物品沿用原流程。
+**CurrentImplementation。** 只在带门变体 `5040–5053` 的对应门房中替换守护者的通用独立装备抽取。保留同一 PVF 池和难度列，仍有资格的在场角色各获一轮基础抽取，再应用门房冻结的 `independent.monster` 倍率，分别写入落地归属。每日资格和成功击杀用同一事务提交，多轮或未命中也只计一次。普通与魂共用 `character_daily_counters` 的 `ancient-gate.equipment-attempt:yyyy-MM-dd` 计数，按游戏日取键，默认 UTC+8 06:00 进入下一日。普通怪物、守护者的其他掉落通道及任务物品沿用原流程。
 
 **材料壶待取证。** 用当前 PVF 的 `stackable/stackable.lst` 查找当期日语名称及常见简繁名称，并比对字符串池与文件路径。未找到可以指向守护者及对应地图的物品定义。含 `gateancient` 和 `gatelegendary` 的两个壶在 `stackable/cash/`，内容属于点券奖池。远古与镇魂每日任务的既有材料也没有指向守护者。下一步需要有效的 A21 掉落样本，或给出壶 ID、内容和数量的同版资料。
 

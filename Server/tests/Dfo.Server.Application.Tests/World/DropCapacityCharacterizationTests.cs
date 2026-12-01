@@ -139,6 +139,8 @@ public sealed partial class DungeonCellFactoryTests
                 2000 + i, 1, DropRarity.Common, DropItemKind.Stackable)).ToArray());
         public ValueTask<IReadOnlyList<RolledDrop>> GeneratePersonalAsync(int id, CharacterId character, MonsterDropContext context, CancellationToken ct) =>
             ValueTask.FromResult<IReadOnlyList<RolledDrop>>([]);
+        public IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int id, MonsterDropContext context,
+            byte playerLevel, byte recipientSlot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(int id, MonsterDropContext context, CancellationToken ct) => throw new NotSupportedException();
     }
 }

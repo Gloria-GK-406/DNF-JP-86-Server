@@ -343,6 +343,8 @@ public sealed partial class DungeonCellFactoryTests
 
     private sealed class RecordingLoot : IMonsterDropDomainService
     {
+        public IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int id, MonsterDropContext context,
+            byte playerLevel, byte recipientSlot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(
             int monsterId, MonsterDropContext context, CancellationToken ct) => throw new NotSupportedException();
         public int CallCount { get; private set; }

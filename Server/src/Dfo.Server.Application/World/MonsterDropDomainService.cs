@@ -38,7 +38,7 @@ internal sealed partial class MonsterDropDomainService(
         var multipliers = context.DrawMultipliers;
         if (context.SourceType == IndependentDropSourceType.APC)
             return context.DeferIndependentDropsToDeath ? [] : ApplyDimensionEquipmentEligibility(context,
-                await IndependentAsync(request, 0, multipliers, cancellationToken).ConfigureAwait(false));
+                await IndependentAsync(request, 0, cancellationToken).ConfigureAwait(false));
         result.AddRange(this.GenerateRandomDrops(request, multipliers, out var includeOrdinaryItems));
         result.AddRange(GenerateMonsterDeclared(request, multipliers));
         if (!context.DeferIndependentDropsToDeath)
@@ -51,7 +51,7 @@ internal sealed partial class MonsterDropDomainService(
                 bossEquipmentBonus = IndependentDropRuleService.BossEquipmentBonusPercent(
                     declared.Effects<BossEquipmentDropBenefit>().ToImmutableArray());
             }
-            result.AddRange(await IndependentAsync(request, bossEquipmentBonus, multipliers, cancellationToken).ConfigureAwait(false));
+            result.AddRange(await IndependentAsync(request, bossEquipmentBonus, cancellationToken).ConfigureAwait(false));
         }
         result.AddRange(Rounds(request, DropDrawEntry.World, multipliers, worldDrops.Draw));
         result.AddRange(GenerateSpecialMode(request));
@@ -94,8 +94,7 @@ internal sealed partial class MonsterDropDomainService(
         int monsterId, MonsterDropContext context, CancellationToken cancellationToken)
     {
         Validate(context, cancellationToken);
-        var multipliers = context.DrawMultipliers;
-        var drops = await IndependentAsync(new(monsterId, context), 0, multipliers, cancellationToken)
+        var drops = await IndependentAsync(new(monsterId, context), 0, cancellationToken)
             .ConfigureAwait(false);
         var selected = materialization.Rule.SelectIndependent(drops);
         if (selected.Count.Discarded > 0)
@@ -104,21 +103,40 @@ internal sealed partial class MonsterDropDomainService(
         return selected.Items;
     }
 
+    public IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int monsterId, MonsterDropContext context,
+        byte playerLevel, byte recipientSlot, CancellationToken cancellationToken)
+    {
+        Validate(context, cancellationToken);
+        if (context.Participants.Length != 1)
+            throw new ArgumentException("Personal independent drops require exactly one recipient.", nameof(context));
+        var request = new MonsterDropRequest(monsterId, context);
+        return independentDrops.Covers(request) ? DrawIndependent(request, playerLevel, 0, recipientSlot) : [];
+    }
+
     /// <remarks>
     /// The level is that of the generating character (the run leader for shared ground loot), not the
     /// monster's, and it is read only when the table declares a row for this source.
     /// </remarks>
     private async ValueTask<IReadOnlyList<RolledDrop>> IndependentAsync(
-        MonsterDropRequest request, int growthBonusPercent, DropDrawMultipliers multipliers, CancellationToken cancellationToken)
+        MonsterDropRequest request, int growthBonusPercent, CancellationToken cancellationToken)
     {
         if (!independentDrops.Covers(request)) return [];
         var progress = await characters.Get(request.CharacterId).ProgressAsync(cancellationToken)
             .ConfigureAwait(false) ?? throw new InvalidOperationException(
                 $"Independent drops: missing character {request.CharacterId}.");
+        return DrawIndependent(request, progress.Level, growthBonusPercent);
+    }
+
+    private IReadOnlyList<RolledDrop> DrawIndependent(MonsterDropRequest request, byte level,
+        int growthBonusPercent, byte? recipientSlot = null)
+    {
         var entry = request.Context.SourceType == IndependentDropSourceType.APC
             ? DropDrawEntry.IndependentApc : DropDrawEntry.IndependentMonster;
-        return Rounds(request, entry, multipliers,
-            round => independentDrops.Draw(round, progress.Level, growthBonusPercent)).ToArray();
+        // At 1x each recipient keeps its original slot-derived stream. Additional rounds
+        // start beyond the slot range, so one recipient cannot reuse another's stream.
+        return Rounds(request, entry, request.Context.DrawMultipliers,
+            round => independentDrops.Draw(round, level, growthBonusPercent),
+            roundOffset: recipientSlot.GetValueOrDefault(), roundStride: recipientSlot.HasValue ? byte.MaxValue + 1 : 1).ToArray();
     }
 
     private static void Validate(MonsterDropContext context, CancellationToken cancellationToken)

@@ -133,10 +133,11 @@ internal sealed partial class MonsterDropDomainService
 
     /// <summary>Repeats one draw unit for each round of its entry, from <paramref name="first"/> on.</summary>
     private static IEnumerable<RolledDrop> Rounds(MonsterDropRequest request, DropDrawEntry entry,
-        DropDrawMultipliers multipliers, Func<MonsterDropRequest, IReadOnlyList<RolledDrop>> draw, int first = 0)
+        DropDrawMultipliers multipliers, Func<MonsterDropRequest, IReadOnlyList<RolledDrop>> draw,
+        int first = 0, int roundOffset = 0, int roundStride = 1)
     {
         for (var round = first; round < multipliers.For(entry); round++)
-            foreach (var drop in draw(request with { Draw = new(entry, round) }))
+            foreach (var drop in draw(request with { Draw = new(entry, roundOffset + round * roundStride) }))
                 yield return drop;
     }
 

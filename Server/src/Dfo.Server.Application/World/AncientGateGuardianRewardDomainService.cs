@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Configuration;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
@@ -9,7 +8,7 @@ using Dfo.Server.Data.Characters;
 namespace Dfo.Server.Application.World;
 
 internal sealed class AncientGateGuardianRewardDomainService(IDailyResetRuleService days,
-    IUsageQuotaDomainService quotas, IEventService events, IIndependentDropRuleService independentDrops) : IAncientGateGuardianRewardDomainService
+    IUsageQuotaDomainService quotas, IEventService events, IMonsterDropDomainService drops) : IAncientGateGuardianRewardDomainService
 {
     public async ValueTask<IReadOnlyList<RolledDrop>> PrepareAsync(DungeonActorDeathClaim death,
         IReadOnlyDictionary<CharacterId, byte> levels, CancellationToken ct)
@@ -30,12 +29,8 @@ internal sealed class AncientGateGuardianRewardDomainService(IDailyResetRuleServ
             // rolls while preserving the same distribution from the single-player PVF row.
             var context = new MonsterDropContext(run.RunId, run.Layout.DungeonId, run.Layout.Seed, death.Actor.Cell,
                 run.CurrentRoomMapId, run.Difficulty, death.Actor.Sequence, run.Layout.LevelOf(guardian.Level),
-                guardian.ActorType, member.CharacterId, [new(member.AccountId, member.CharacterId)], DropDrawMultipliers.Default);
-            var request = new MonsterDropRequest(guardian.Code, context)
-            {
-                Draw = new(DropDrawEntry.IndependentMonster, member.Slot),
-            };
-            foreach (var drop in independentDrops.Draw(request, level, growthBonusPercent: 0))
+                guardian.ActorType, member.CharacterId, [new(member.AccountId, member.CharacterId)], run.CurrentCellState.DrawMultipliers);
+            foreach (var drop in drops.GeneratePersonalIndependent(guardian.Code, context, level, member.Slot, ct))
                 result.Add(drop with { OwnerCharacterId = member.CharacterId });
         }
         if (attempted.Count > 0)

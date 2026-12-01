@@ -37,6 +37,7 @@ public sealed partial class DungeonCellFactoryTests
             Assert.All(actor.PendingLoot, drop => Assert.Equal(3, drop.Count));
         });
         Assert.Equal(1, (await query.CurrentAsync(default)).For(DropDrawEntry.World));
+        Assert.Equal(3, seed.Snapshot().DrawMultipliers.For(DropDrawEntry.World));
         Assert.All(seed.Actors, actor => Assert.All(actor.PendingLoot, drop => Assert.Equal(3, drop.Count)));
     }
 
@@ -66,6 +67,8 @@ public sealed partial class DungeonCellFactoryTests
             ValueTask.FromResult<IReadOnlyList<RolledDrop>>([new(2000, context.DrawMultipliers.For(DropDrawEntry.World), DropRarity.Common, DropItemKind.Stackable)]);
         public ValueTask<IReadOnlyList<RolledDrop>> GeneratePersonalAsync(int id, CharacterId character, MonsterDropContext context, CancellationToken ct) =>
             ValueTask.FromResult<IReadOnlyList<RolledDrop>>([new(2001, context.DrawMultipliers.For(DropDrawEntry.World), DropRarity.Common, DropItemKind.Stackable, OwnerCharacterId: character)]);
+        public IReadOnlyList<RolledDrop> GeneratePersonalIndependent(int id, MonsterDropContext context,
+            byte playerLevel, byte recipientSlot, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<IReadOnlyList<RolledDrop>> GenerateIndependentAsync(int id, MonsterDropContext context, CancellationToken ct) => throw new NotSupportedException();
     }
 }

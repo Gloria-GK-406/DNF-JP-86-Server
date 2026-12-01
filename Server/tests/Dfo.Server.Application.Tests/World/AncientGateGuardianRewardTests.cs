@@ -49,26 +49,33 @@ public sealed class AncientGateGuardianRewardTests
         Assert.DoesNotContain(committed.Death!.Change!.AddedGroundItems, item => item.ItemId == Equipment);
         Assert.Equal(1, (await quotas.ReadAsync(leader.CharacterId, previousDay, default))?.UsedCount);
         Assert.Null((await Settle(first)).Death);
-        Assert.Equal(new[] { leader.CharacterId, leader.CharacterId }, draws.Characters);
+        Assert.Equal(new[] { (leader.CharacterId, 0), (leader.CharacterId, 0) }, draws.Rounds);
         await End(firstRun);
 
         // A soul encounter on the same game day draws only for the teammate who has not met the guardian.
-        var mixedRun = await Enter(200, [leader, peer]);
+        var mixedRun = await Enter(200, [leader, peer], independentMultiplier: 3);
         var mixed = (await Settle(Request(mixedRun, [leader, peer]))).Death!.Change!;
-        Assert.Equal(peer.CharacterId, Assert.Single(mixed.AddedGroundItems, item => item.ItemId == Equipment).OwnerCharacterId);
+        var mixedDrops = mixed.AddedGroundItems.Where(item => item.ItemId == Equipment).ToArray();
+        Assert.Equal(3, mixedDrops.Length);
+        Assert.All(mixedDrops, item => Assert.Equal(peer.CharacterId, item.OwnerCharacterId));
         Assert.Equal(1, (await quotas.ReadAsync(peer.CharacterId, previousDay, default))?.UsedCount);
         await End(mixedRun);
 
         clock.Now = clock.Now.AddMinutes(1);
-        var resetRun = await Enter(200, [leader, peer]);
+        var resetRun = await Enter(200, [leader, peer], independentMultiplier: 2);
         var reset = (await Settle(Request(resetRun, [leader, peer]))).Death!.Change!;
-        Assert.Equal(new[] { leader.CharacterId, peer.CharacterId }, reset.AddedGroundItems
+        Assert.Equal(new[] { leader.CharacterId, leader.CharacterId, peer.CharacterId, peer.CharacterId }, reset.AddedGroundItems
             .Where(item => item.ItemId == Equipment).Select(item => item.OwnerCharacterId!.Value));
         Assert.Equal(1, (await quotas.ReadAsync(leader.CharacterId, newDay, default))?.UsedCount);
         Assert.Equal(1, (await quotas.ReadAsync(peer.CharacterId, newDay, default))?.UsedCount);
-        Assert.Equal(new[] { leader.CharacterId, leader.CharacterId, peer.CharacterId, leader.CharacterId, peer.CharacterId }, draws.Characters);
+        Assert.Equal(new[]
+        {
+            (leader.CharacterId, 0), (leader.CharacterId, 0),
+            (peer.CharacterId, 1), (peer.CharacterId, 257), (peer.CharacterId, 513),
+            (leader.CharacterId, 0), (leader.CharacterId, 256), (peer.CharacterId, 1), (peer.CharacterId, 257),
+        }, draws.Rounds);
 
-        Task<DungeonRunState> Enter(int dungeonId, SelectedSessionIdentity[] participants) => TestGameplay.RunAsync(fixture.Services, async () =>
+        Task<DungeonRunState> Enter(int dungeonId, SelectedSessionIdentity[] participants, int independentMultiplier = 1) => TestGameplay.RunAsync(fixture.Services, async () =>
         {
             var soul = dungeonId == 200;
             var map = soul ? 55810 : 55809;
@@ -84,7 +91,14 @@ public sealed class AncientGateGuardianRewardTests
                 TestParties.Form(party, members);
             await using var tx = fixture.Scope.Begin();
             var run = runs.PreparePartyEntry(members, layout, DungeonDifficulty.Tier2,
-                new(room, map, 1, [new(1, new(code, 85, 3), false, false, [])], []),
+                new(room, map, 1, [new(1, new(code, 85, 3), false, false, [])], [])
+                {
+                    DrawMultipliers = new(new Dictionary<DropDrawEntry, int>
+                    {
+                        [DropDrawEntry.IndependentMonster] = independentMultiplier,
+                        [DropDrawEntry.World] = 7,
+                    }),
+                },
                 DungeonRunId.New(), clock.Now).Run;
             await tx.CommitAsync(default);
             return run;
@@ -113,7 +127,7 @@ public sealed class AncientGateGuardianRewardTests
 
     private sealed class RecordingDraws : IIndependentDropRuleService
     {
-        public List<CharacterId> Characters { get; } = [];
+        public List<(CharacterId Character, int Round)> Rounds { get; } = [];
         public int Initialize() => 2;
         public bool Covers(MonsterDropRequest request) => request.MonsterCode is 59272 or 59275;
 
@@ -121,7 +135,8 @@ public sealed class AncientGateGuardianRewardTests
         {
             Assert.True(Covers(request));
             Assert.Single(request.Context.Participants);
-            Characters.Add(request.CharacterId);
+            Assert.Equal(DropDrawEntry.IndependentMonster, request.Draw.Entry);
+            Rounds.Add((request.CharacterId, request.Draw.Round));
             return request.MonsterCode == 59272 ? [] : [new(Equipment, 1, DropRarity.Unique, DropItemKind.Equipment)];
         }
     }
