@@ -42,9 +42,14 @@
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
-### 2026-11-30 双底材装备合成器（#372，静态取证）
+### 双底材装备合成器（#372，已采 1252 确认请求）
 
-[CMD `0x0145`](game/client-to-server/0x0145.md) 已定位本地开窗、7 字节确认、拒绝分支，以及成功后的三条消费记录和成品读序。绝望塔固定发放 1252。成功应答的两个虚拟化附加块、库存通知时序、A21 费用与 1252 产物等级规则待证，主线尚未接入结算。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md)
+[CMD `0x0145`](game/client-to-server/0x0145.md) 已在 A21 实机收到 1252、两件封装传承装备与默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支接入了独立事务结算与 83 字节成功应答候选，成功窗、原始回应、费用与等级概率仍待实机或同版证据。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md)
+
+| 帧族 | 协议号 | 任务分支注册 | 协议页 |
+|---|---|---|---|
+| `0x01` | `0x0145` | `EquipmentSynthesizerDecoder` | [请求](game/client-to-server/0x0145.md) |
+| `0x01` CMD | `0x0145` | `EquipmentSynthesizerResponse` | [应答](game/client-to-server/0x0145.md#a21-同号应答) |
 
 ### 2026-11-30 地下城专属机制（#459）
 

@@ -68,6 +68,8 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IEpicCraftDomainService, EpicCraftDomainService>();
         services.TryAddSingleton<EquipmentCompoundRuleService>();
         services.TryAddSingleton<IEquipmentCompoundDomainService, EquipmentCompoundDomainService>();
+        services.TryAddSingleton<EquipmentSynthesizerRuleService>();
+        services.TryAddSingleton<IEquipmentSynthesizerDomainService, EquipmentSynthesizerDomainService>();
         services.TryAddSingleton<IEquipmentQualitySeedSource, EquipmentQualitySeedSource>();
         services.TryAddSingleton<IEquipmentQualityRuleService, EquipmentQualityRuleService>();
         services.TryAddSingleton<IEquipmentMagicSealGradeRuleService, EquipmentMagicSealGradeRuleService>();
