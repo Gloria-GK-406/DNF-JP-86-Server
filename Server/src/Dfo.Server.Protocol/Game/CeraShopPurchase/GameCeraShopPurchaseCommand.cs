@@ -32,6 +32,10 @@ public sealed class GameCeraShopPurchaseCommandHandler(IOnlineUserQueryDomainSer
     {
         var dispatch = command.Dispatch;
         var message = command.Input;
+        // A fresh sequence can carry another intentional purchase with an identical cart.
+        if (message.Input.Header1 == 1 && GameRequestFreshness.IsStale(message.Metadata))
+            return CeraShopPurchaseResult.Refused(CeraShopRejection.InvalidRequest);
+
         logger.LogInformation("CERA cart {ConnectionId} payload={Cart}", dispatch.Connection.ConnectionId,
             System.Text.Json.JsonSerializer.Serialize(message.Input));
         var session = sessions.FindByConnection(dispatch.Connection.ConnectionId);

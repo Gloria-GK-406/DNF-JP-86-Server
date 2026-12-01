@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Transactions;
@@ -67,6 +68,10 @@ internal static class TestUseCase
         public ValueTask<MailSendReceipt> SendPreparedAsync(Dfo.Server.Data.Mail.Mail mail,
             IReadOnlyList<PreparedMailAttachment> attachments, CancellationToken cancellationToken = default) =>
             new(RunAsync(services, () => inner.SendPreparedAsync(mail, attachments, cancellationToken)));
+
+        public ValueTask SendCeraShopGiftAsync(CharacterId sender, CharacterId recipient,
+            IReadOnlyList<ItemRecord> records, CancellationToken ct) =>
+            new(RunAsync(services, () => inner.SendCeraShopGiftAsync(sender, recipient, records, ct)));
 
         public ValueTask<IReadOnlyList<MailView>> InboxAsync(CharacterId recipient, CancellationToken cancellationToken = default) =>
             new(TestUseCase.ReadAsync(services, () => inner.InboxAsync(recipient, cancellationToken)));

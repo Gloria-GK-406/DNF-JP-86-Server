@@ -17,6 +17,7 @@ public sealed record CeraShopProductDefinition(int ProductId, int ItemId, int Co
     public CeraShopPremiumDeclaration? Premium { get; init; }
     public ImmutableArray<int> ServiceSlots { get; init; } = [];
     public CeraShopPurchaseRestrictionDeclaration? PurchaseRestriction { get; init; }
+    public bool GiftDisallowed { get; init; }
 }
 
 public sealed record CeraShopPurchaseRestrictionDeclaration(int RestrictionId, int CooldownDays, int InitialFlag);

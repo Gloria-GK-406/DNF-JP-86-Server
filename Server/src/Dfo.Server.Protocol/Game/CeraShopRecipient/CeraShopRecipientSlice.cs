@@ -56,7 +56,7 @@ internal sealed class CeraShopRecipientEncoder : GameCmdMessageEncoder<CeraShopR
         details[2] = checked((byte)target.Job);
         details[3] = checked((byte)target.GrowType);
         details[4] = 1; // The client initializes this flag to true and uses it when formatting the career name.
-        details[5] = 0; // Received gifts on this server, where gift settlement is unavailable.
+        details[5] = 0; // The local server does not track or enforce a monthly gift count.
         details[6] = 0; // Local lookup has no regional server label to project.
         details[7] = 0; // Use the client's ordinary recipient display route.
         return OnePayload(message, GameCmdEnvelope.Accept(payload));

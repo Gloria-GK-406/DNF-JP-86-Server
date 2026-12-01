@@ -12,6 +12,7 @@ using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Networking.Runtime;
 using System.Runtime.CompilerServices;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Networking.Framing;
@@ -26,6 +27,144 @@ namespace Dfo.Server.Application.Tests.Inventory;
 
 public sealed class CeraShopPurchaseTests
 {
+    [Fact]
+    public async Task Gift_purchase_charges_sender_once_and_mails_the_avatar_to_another_account()
+    {
+        using var shop = new CeraShopFixture();
+        SeedGiftRecipient(shop);
+        var cart = GiftCart("gift3", CeraShopTestContent.Entry(120002, 2));
+
+        await CeraPurchaseWire.SendAsync(shop.Host, cart, 7);
+        Assert.Equal(98020, shop.Cera);
+        Assert.Equal(120002, Assert.Single(shop.Host.Sender.Messages.OfType<CeraShopPurchaseResponse>()).ProductId);
+        Assert.Equal(0, shop.Host.Count(39032));
+        var mailbox = TestUseCase.Mailbox(shop.Host.Services);
+        var mail = Assert.Single(await mailbox.InboxAsync(new(3)));
+        Assert.Equal(1, mail.SenderCharacterId);
+        Assert.Equal("shop1", mail.SenderName);
+        Assert.Equal("是[shop1]送来的礼物", mail.Body);
+        var attachment = Assert.Single(mail.Attachments);
+        Assert.IsType<MailAsset.Equipment>(attachment.Asset);
+
+        await CeraPurchaseWire.SendAsync(shop.Host, cart, 7);
+        Assert.Equal(98020, shop.Cera);
+        Assert.Equal(mail.Id, Assert.Single(await mailbox.InboxAsync(new(3))).Id);
+        Assert.Single(shop.Host.Sender.Messages.OfType<CeraShopPurchaseResponse>());
+
+        await TestGameplay.RunAsync(shop.Host.Services, async () => await mailbox.ClaimAsync(new(3), attachment.Id));
+        var inventory = await shop.Host.Services.GetRequiredService<ICharacterInventoryEntryDomainService>()
+            .LoadAsync(new(2), new(3), default);
+        var claimed = Assert.Single(inventory.Containers.Single(container => container.ContainerType == InventoryContainerType.Avatar).Items);
+        Assert.Equal(39032, claimed.Core.ItemId);
+        Assert.Equal(2, claimed.Core.Attribute);
+        Assert.Equal(0, claimed.AvatarDetail!.ExpireDate);
+    }
+
+    [Fact]
+    public async Task Gift_purchase_has_no_monthly_count_and_recipient_query_still_reports_zero()
+    {
+        using var shop = new CeraShopFixture();
+        SeedGiftRecipient(shop);
+        var entry = CeraShopTestContent.Entry(110001);
+        await CeraPurchaseWire.SendAsync(shop.Host, GiftCart("gift3", Enumerable.Repeat(entry, 20).ToArray()), 7);
+        await CeraPurchaseWire.SendAsync(shop.Host, GiftCart("gift3", entry), 8);
+        await CeraPurchaseWire.SendAsync(shop.Host, GiftCart("gift3", entry), 9);
+        Assert.Equal(99560, shop.Cera);
+        var mailbox = TestUseCase.Mailbox(shop.Host.Services);
+        Assert.Equal(22, (await mailbox.InboxAsync(new(3))).Sum(mail => mail.Attachments.Length));
+
+        var services = shop.Host.Services;
+        var registration = services.GetServices<GameMessageDecoderRegistration>().Single(decoder => decoder.Type == 0x0088);
+        var decoder = (IGameMessageDecoder)services.GetRequiredService(registration.DecoderType);
+        var request = decoder.Decode(new GameMessageMetadata(1, 0x0088, 0, 10), [5, 0, 0, 0, .. "gift3"u8]);
+        Assert.NotNull(request);
+        await services.GetRequiredService<INetworkMessageDispatcher>().DispatchAsync(new(shop.Host.Connection), request, default);
+        var reply = Assert.Single(shop.Host.Sender.Messages, message => message.MessageType == ServerMessageType.GameCeraShopRecipient);
+        Assert.Equal(0, shop.Encode(reply)[^3]);
+    }
+
+    [Theory]
+    [InlineData("missing", 120002, 100000, 1)]
+    [InlineData("shop1", 120002, 100000, 1)]
+    [InlineData("shop2", 120002, 100000, 1)]
+    [InlineData("gift3", 105016, 100000, 1)]
+    [InlineData("gift3", 120000, 100000, 1)]
+    [InlineData("gift3", 120002, 1979, 11)]
+    public async Task Gift_purchase_rejections_leave_no_charge_or_mail(string recipient, int product, int balance, byte error)
+    {
+        using var shop = new CeraShopFixture();
+        SeedGiftRecipient(shop);
+        shop.Content.Products[105016] = shop.Content.Products[105016] with { GiftDisallowed = true };
+        shop.Host.Sql($"UPDATE accounts SET cera={balance} WHERE account_id=1");
+        var choice = product == 105016 ? (byte)255 : (byte)2;
+        await CeraPurchaseWire.SendAsync(shop.Host, GiftCart(recipient, CeraShopTestContent.Entry(product, choice)));
+        var response = Assert.Single(shop.Host.Sender.Messages.OfType<CeraShopPurchaseResponse>());
+        Assert.Null(response.ProductId);
+        Assert.Equal(error, response.ErrorCode);
+        Assert.Equal(balance, shop.Cera);
+        Assert.Equal(0, shop.Host.Scalar("SELECT COUNT(*) FROM mailbox_recipients"));
+        Assert.Equal(0, shop.Host.Scalar("SELECT COUNT(*) FROM items"));
+    }
+
+    [Fact]
+    public async Task Gift_purchase_rolls_back_wallet_mail_and_items_when_a_later_attachment_fails()
+    {
+        using var shop = new CeraShopFixture();
+        SeedGiftRecipient(shop);
+        shop.Host.Sql("CREATE TRIGGER fail_gift BEFORE INSERT ON mailbox_attachments WHEN NEW.ordinal=1 BEGIN SELECT RAISE(ABORT,'forced'); END;");
+        var cart = GiftCart("gift3", CeraShopTestContent.Entry(120002, 2), CeraShopTestContent.Entry());
+        await CeraPurchaseWire.SendAsync(shop.Host, cart);
+        Assert.Null(Assert.Single(shop.Host.Sender.Messages.OfType<CeraShopPurchaseResponse>()).ProductId);
+        Assert.Equal(100000, shop.Cera);
+        Assert.Equal(0, shop.Host.Scalar("SELECT COUNT(*) FROM mailbox_recipients"));
+        Assert.Equal(0, shop.Host.Scalar("SELECT COUNT(*) FROM mailbox_attachments"));
+        Assert.Equal(0, shop.Host.Scalar("SELECT COUNT(*) FROM items"));
+
+        shop.Host.Sql("DROP TRIGGER fail_gift");
+        await CeraPurchaseWire.SendAsync(shop.Host, cart);
+        Assert.Equal(94420, shop.Cera);
+        Assert.Equal(1, shop.Host.Scalar("SELECT COUNT(*) FROM mailbox_recipients"));
+        Assert.Equal(2, shop.Host.Scalar("SELECT COUNT(*) FROM mailbox_attachments"));
+    }
+
+    [SkippableFact]
+    public async Task Current_pvf_gifts_permanent_knight_avatar_and_refuses_listed_products()
+    {
+        Skip.If(new PvfContentOptions().ResolveArchivePath() is null, "PVF_ARCHIVE_PATH is not available.");
+        using var shop = new CeraShopFixture(useArchive: true);
+        SeedGiftRecipient(shop);
+        await CeraPurchaseWire.SendAsync(shop.Host, GiftCart("gift3", CeraShopTestContent.Entry(630020, 2)), 7);
+        Assert.Equal(630020, Assert.Single(shop.Host.Sender.Messages.OfType<CeraShopPurchaseResponse>()).ProductId);
+        Assert.Equal(98020, shop.Cera);
+        shop.Host.Sender.Messages.Clear();
+
+        var catalog = shop.Host.Services.GetRequiredService<ICeraShopDefinitionSource>();
+        foreach (var product in new[] { 105016, 100902 })
+            Assert.True((await catalog.GetProductAsync(product, default))!.GiftDisallowed);
+        await CeraPurchaseWire.SendAsync(shop.Host, GiftCart("gift3", CeraShopTestContent.Entry(105016)), 8);
+        Assert.Null(Assert.Single(shop.Host.Sender.Messages.OfType<CeraShopPurchaseResponse>()).ProductId);
+        Assert.Equal(98020, shop.Cera);
+        var mailbox = TestUseCase.Mailbox(shop.Host.Services);
+        var mail = Assert.Single(await mailbox.InboxAsync(new(3)));
+        Assert.IsType<MailAsset.Equipment>(Assert.Single(mail.Attachments).Asset);
+    }
+
+    private static byte[] GiftCart(string recipient, params CeraShopPurchaseEntry[] products)
+    {
+        var name = System.Text.Encoding.UTF8.GetBytes(recipient);
+        var ordinary = CeraPurchaseWire.Body(CeraShopTestContent.Input(products));
+        var prefix = new byte[6];
+        prefix[1] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(prefix.AsSpan(2), name.Length);
+        return [.. prefix, .. name, .. ordinary[2..]];
+    }
+
+    private static void SeedGiftRecipient(CeraShopFixture shop) => shop.Host.Sql("""
+        INSERT INTO accounts(account_id,m_id,cera) VALUES(2,'gift-recipient',0);
+        INSERT INTO characters(character_id,account_id,name,job,level,slot_index) VALUES(3,2,'gift3',12,85,0);
+        INSERT INTO character_stats(character_id,carried_gold) VALUES(3,0);
+        """);
+
     [SkippableTheory]
     [InlineData(100039,22,3,780)]
     [InlineData(100041,22,7,1180)]

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Mail;
 
@@ -9,6 +10,8 @@ public interface IMailboxDomainService
     /// <summary>System delivery of records created in the caller's active transaction.</summary>
     ValueTask<MailSendReceipt> SendPreparedAsync(Dfo.Server.Data.Mail.Mail mail,
         IReadOnlyList<PreparedMailAttachment> attachments, CancellationToken cancellationToken = default);
+    /// <summary>Delivers newly purchased, detached items under the buyer's character name in the purchase transaction.</summary>
+    ValueTask SendCeraShopGiftAsync(CharacterId sender, CharacterId recipient, IReadOnlyList<ItemRecord> records, CancellationToken ct);
     ValueTask<IReadOnlyList<MailView>> InboxAsync(CharacterId recipient, CancellationToken cancellationToken = default);
     ValueTask<MailView> ReadAsync(CharacterId recipient, long mailId, CancellationToken cancellationToken = default);
     ValueTask<MailClaimReceipt> ClaimAsync(CharacterId recipient, long attachmentId, CancellationToken cancellationToken = default);

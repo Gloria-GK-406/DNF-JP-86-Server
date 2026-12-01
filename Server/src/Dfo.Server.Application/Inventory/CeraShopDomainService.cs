@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Creatures;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.OnlineUsers;
@@ -9,6 +10,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Guilds;
+using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
@@ -29,7 +31,8 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
     ICreatureDomainService creatureDomains, IInventoryExpansionDomainService expansion,
     IInventoryCapacityRuleService capacityRules, ICharacterNameTagDomainService nameTags,
     IGuildRedPacketPurchasePolicy redPackets, ICharacterRenameDomainService renames,
-    CharacterRenameRuleService renameRules) : ICeraShopDomainService
+    CharacterRenameRuleService renameRules, ICharacterIdentityQueryDomainService identities, ICharacterTable owners,
+    IItemLifecycleDomainService lifecycle, IMailboxDomainService mailbox) : ICeraShopDomainService
 {
     public async ValueTask<CeraShopPurchaseResult> PurchaseAsync(SelectedSessionIdentity session, CeraShopPurchaseInput input,
         DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken cancellationToken)
@@ -48,6 +51,16 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         var quoted = await rules.QuoteAsync(input, progress.Level, now, cancellationToken).ConfigureAwait(false);
         if (quoted.Quote is not { } quote)
             return CeraShopPurchaseResult.Refused(quoted.Rejection, quoted.Detail);
+        CharacterId? recipient = null;
+        if (input.Header1 == 1)
+        {
+            if (input.GiftRecipientName is not { } name
+                || await identities.FindByNameAsync(name, cancellationToken).ConfigureAwait(false) is not { } target
+                || await owners.FindOwnerAsync(target.Character, cancellationToken).ConfigureAwait(false) is not { } recipientAccount
+                || recipientAccount == session.AccountId)
+                return CeraShopPurchaseResult.Refused(CeraShopRejection.InvalidRequest, "Gift recipient must be a live character on another account.");
+            recipient = target.Character;
+        }
         var renameCards = quote.Grants.Where(grant => renameRules.IsMallCard(grant.Item.ItemId))
             .Select(grant => grant.Count).ToArray();
         if (renameCards.Length > 0 && (renameCards is not [1]
@@ -63,6 +76,9 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
                 return CeraShopPurchaseResult.Refused(restrictionPlan.Rejection, restrictionPlan.Detail);
             restrictionEffects = restrictionPlan.Effects;
         }
+        if (recipient is { } targetCharacter)
+            return await PurchaseGiftAsync(session, targetCharacter, quote, wallet, restrictionEffects, now, footprint, cancellationToken)
+                .ConfigureAwait(false);
 
         IReadOnlyList<InventoryExpansionChange> capacityChanges = [];
         if (!quote.Expansions.IsEmpty)
@@ -110,22 +126,8 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
         if (await redPackets.RecordPurchaseAsync(session.CharacterId, quote, now, cancellationToken).ConfigureAwait(false) is { } refusal)
             return CeraShopPurchaseResult.Refused(CeraShopRejection.PurchaseRestricted, refusal);
-        // From the first write onwards, every refusal must unwind the shared transaction.
-        if (before != plan.Balances && !await wallets.TryApplyAsync(session.AccountId, before, plan.Balances,
-                cancellationToken).ConfigureAwait(false))
-            throw new CeraShopPurchaseRejectedException(CeraShopRejection.StateChanged, "Account balances changed before settlement.");
-        if (plan.GoldCost > 0)
-        {
-            footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
-            gold = await character.TrySpendGoldAsync(plan.GoldCost, cancellationToken).ConfigureAwait(false)
-                ?? throw new CeraShopPurchaseRejectedException(CeraShopRejection.InsufficientFunds, "Gold changed before settlement.");
-        }
-        if (restrictionEffects.Count > 0)
-        {
-            footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
-            await effects.ApplyAsync(new(session.AccountId, session.CharacterId, now, footprint, session), restrictionEffects,
-                cancellationToken).ConfigureAwait(false);
-        }
+        gold = await ApplyChargesAsync(session, before, plan, gold, restrictionEffects, now, footprint, cancellationToken)
+            .ConfigureAwait(false);
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
         if (capacityChanges.Count > 0)
             await expansion.ApplyPurchaseAsync(session, capacityChanges, cancellationToken).ConfigureAwait(false);
@@ -200,5 +202,63 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
                     : (await restrictions.ReadAsync(session.AccountId, now, cancellationToken).ConfigureAwait(false)).Entries,
                 GrantedPremiums = entitlements?.Premiums.Where(p => rules.SellsPremium(p.PremiumType)
                     && quote.Subscriptions.Any(s => (int)s.Service == p.PremiumType)).ToArray() ?? [] }, null);
+    }
+
+    private async ValueTask<CeraShopPurchaseResult> PurchaseGiftAsync(SelectedSessionIdentity session, CharacterId recipient,
+        CeraShopQuote quote, AccountCeraBalances wallet, IReadOnlyList<DomainEffect> restrictionEffects, DateTimeOffset now,
+        IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        var gold = await characters.Get(session.CharacterId).GoldAsync(ct).ConfigureAwait(false);
+        // The seller's price rules apply, but the purchased items go straight to mail custody.
+        var payment = rules.Plan(quote with { Grants = [] }, ImmutableDictionary<BusinessInventorySpace, IReadOnlyList<ItemReference>>.Empty,
+            gold, wallet, identitySeed: 0);
+        if (payment.Plan is not { } plan)
+            return CeraShopPurchaseResult.Refused(payment.Rejection, payment.Detail);
+
+        footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+        if (await redPackets.RecordPurchaseAsync(session.CharacterId, quote, now, ct).ConfigureAwait(false) is { } refusal)
+            return CeraShopPurchaseResult.Refused(CeraShopRejection.PurchaseRestricted, refusal);
+        gold = await ApplyChargesAsync(session, wallet, plan, gold, restrictionEffects, now, footprint, ct).ConfigureAwait(false);
+        var records = new List<ItemRecord>();
+        foreach (var grant in quote.Grants)
+        {
+            var isPile = grant.Placement.WorldClass == ItemWorldClass.Interchangeable;
+            var instances = isPile ? 1 : grant.Count;
+            for (var index = 0; index < instances; index++)
+            {
+                var item = CeraShopRuleService.CreateGrantSnapshot(grant, isPile ? grant.Count : 1,
+                    isPile ? 0 : EquipmentQualitySeeds.NewRandom());
+                records.Add(await lifecycle.CreateAsync(item, ct).ConfigureAwait(false));
+            }
+        }
+        await mailbox.SendCeraShopGiftAsync(session.CharacterId, recipient, records, ct).ConfigureAwait(false);
+        return new(CeraShopRejection.None, new(session, quote.ProductIds, plan.Balances, gold, plan.GoldCost > 0,
+            [], [], false, now)
+        {
+            PurchaseRestrictions = quote.Restrictions.IsEmpty ? null
+                : (await restrictions.ReadAsync(session.AccountId, now, ct).ConfigureAwait(false)).Entries,
+        }, null);
+    }
+
+    private async ValueTask<int> ApplyChargesAsync(SelectedSessionIdentity session, AccountCeraBalances before,
+        CeraShopPurchasePlan plan, int gold, IReadOnlyList<DomainEffect> restrictionEffects, DateTimeOffset now,
+        IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        // From the first write onwards, every refusal must unwind the shared transaction.
+        if (before != plan.Balances && !await wallets.TryApplyAsync(session.AccountId, before, plan.Balances, ct).ConfigureAwait(false))
+            throw new CeraShopPurchaseRejectedException(CeraShopRejection.StateChanged, "Account balances changed before settlement.");
+        if (plan.GoldCost > 0)
+        {
+            footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+            gold = await characters.Get(session.CharacterId).TrySpendGoldAsync(plan.GoldCost, ct).ConfigureAwait(false)
+                ?? throw new CeraShopPurchaseRejectedException(CeraShopRejection.InsufficientFunds, "Gold changed before settlement.");
+        }
+        if (restrictionEffects.Count > 0)
+        {
+            footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+            await effects.ApplyAsync(new(session.AccountId, session.CharacterId, now, footprint, session), restrictionEffects, ct)
+                .ConfigureAwait(false);
+        }
+        return gold;
     }
 }
