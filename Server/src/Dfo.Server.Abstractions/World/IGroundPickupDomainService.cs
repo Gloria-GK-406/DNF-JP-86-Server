@@ -33,7 +33,10 @@ public sealed record GroundPiece(
     bool IsEquipment,
     byte? ObjectIndex,
     ushort? FromKillActorSequence,
-    CharacterId? OwnerCharacterId = null);
+    CharacterId? OwnerCharacterId = null)
+{
+    public bool RequiresOrdinaryDimensionEntry { get; init; }
+}
 
 /// <summary>What a character can take off the floor of the room they are standing in.</summary>
 public interface IGroundPickupDomainService

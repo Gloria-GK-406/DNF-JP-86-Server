@@ -41,6 +41,8 @@ public readonly record struct RolledDrop(
     int QuestId = 0,
     int GrantLimit = 0)
 {
+    public bool RequiresOrdinaryDimensionEntry { get; init; }
+
     /// <summary>What the wire calls gold.</summary>
     public const int GoldItemId = 0;
 
@@ -83,6 +85,7 @@ public sealed record MonsterDropContext(
     public int RandomDropCount { get; init; } = 1;
     public ImmutableArray<SharedEquipmentDropBenefit> SharedEquipmentBonuses { get; init; } = [];
     public IndependentDropSourceType SourceType { get; init; } = IndependentDropSourceType.Monster;
+    public ImmutableHashSet<CharacterId>? DimensionOrdinaryEntrants { get; init; }
     public int PartyMemberCount => this.Participants.Length;
 }
 

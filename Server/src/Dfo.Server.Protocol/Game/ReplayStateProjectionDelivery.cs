@@ -151,6 +151,8 @@ internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety
             var heras = state.HerasQuota ?? throw Missing("Heras quota");
             messages.Add(new DungeonRemainingEntriesMessage(heras.DungeonId, checked((byte)heras.Remaining)));
         }
+        if (needs.HasFlag(ReplayProjectionNeeds.DimensionQuota))
+            messages.Add(new DimensionDungeonQuotaMessage(state.DimensionQuota ?? throw Missing("Dimension quota")));
         if (needs.HasFlag(ReplayProjectionNeeds.Fatigue))
             messages.Add(new FatigueNotification(state.Fatigue ?? throw Missing("Fatigue")));
         if (needs.HasFlag(ReplayProjectionNeeds.Premium))

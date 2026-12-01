@@ -154,11 +154,50 @@ public sealed partial class MonsterDropDomainServiceTests
             Assert.Equal(drops, await service.GenerateGroundAsync(61809, twoMembers, default));
             var reordered = context with { Participants = [.. context.Participants.Reverse()], CharacterId = new(2) };
             Assert.Equal(drops, await service.GenerateGroundAsync(61809, reordered, default));
+            var mixed = context with { DimensionOrdinaryEntrants = ImmutableHashSet.Create(new CharacterId(2)) };
+            var mixedDrops = await service.GenerateGroundAsync(61809, mixed, default);
+            var mixedEquipment = mixedDrops.Where(item => item.Kind == DropItemKind.Equipment).ToArray();
+            Assert.NotEmpty(mixedEquipment);
+            Assert.All(mixedEquipment, item =>
+            {
+                Assert.Contains(item.ItemId, new[] { 300, 400 });
+                Assert.True(item.RequiresOrdinaryDimensionEntry);
+                Assert.Null(item.OwnerCharacterId);
+            });
+            var extra = mixed with { DimensionOrdinaryEntrants = ImmutableHashSet<CharacterId>.Empty };
+            var fragments = Assert.Single(await service.GenerateGroundAsync(61809, extra, default));
+            Assert.Equal(3311, fragments.ItemId);
+            Assert.Equal(2, fragments.Count);
+            Assert.False(fragments.RequiresOrdinaryDimensionEntry);
             foreach (var participant in context.Participants)
                 Assert.Empty(await service.GeneratePersonalAsync(61809, participant.CharacterId, context, default));
             Assert.Empty(await service.GenerateGroundAsync(61809, context with { DungeonId = 144 }, default));
         }
         Assert.True(equipment.SetEquals([100, 200, 300, 400]));
+    }
+
+    [Fact]
+    public async Task Extra_dimension_entries_filter_monster_declared_chronicles_but_keep_other_equipment()
+    {
+        var service = new MonsterDropDomainService(new RecordingDropRules(), new NoDropRateAdjustment(), new NoQuestDrops(),
+            NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new DeclaredChronicleAndRare(),
+            new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(),
+            new DimensionDungeonRuleService(new DimensionSource()), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+        var extra = Kill(Run()) with { DungeonId = 7100, DimensionOrdinaryEntrants = ImmutableHashSet<CharacterId>.Empty };
+        var regular = extra with { DimensionOrdinaryEntrants = ImmutableHashSet.Create(extra.CharacterId) };
+
+        Assert.Equal(12347, Assert.Single(await service.GenerateGroundAsync(17, extra, default)).ItemId);
+        var normalDrops = await service.GenerateGroundAsync(17, regular, default);
+        Assert.True(Assert.Single(normalDrops, drop => drop.ItemId == 12346).RequiresOrdinaryDimensionEntry);
+        Assert.False(Assert.Single(normalDrops, drop => drop.ItemId == 12347).RequiresOrdinaryDimensionEntry);
+    }
+
+    private sealed class DeclaredChronicleAndRare : IMonsterDeclaredDropRuleService
+    {
+        public int Initialize() => 1;
+        public IReadOnlyList<RolledDrop> Draw(MonsterDropRequest request) =>
+            [new(12346, 1, DropRarity.Chronicle, DropItemKind.Equipment),
+             new(12347, 1, DropRarity.Rare, DropItemKind.Equipment)];
     }
 
     private sealed class DimensionSource : IDimensionDungeonContentSource

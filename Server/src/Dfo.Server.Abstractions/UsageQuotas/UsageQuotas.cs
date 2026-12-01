@@ -23,6 +23,7 @@ public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnl
     public static UsageQuotaKey Altar(int dungeonId, DateOnly period) => new(UsageQuotaFamily.AltarDungeon, dungeonId.ToString(System.Globalization.CultureInfo.InvariantCulture), period);
     public static UsageQuotaKey Despair(string counter, DateOnly period) => new(UsageQuotaFamily.DespairTower, counter, period);
     public static UsageQuotaKey Dimension(DateOnly period) => new(UsageQuotaFamily.DimensionDungeon, "entries", period);
+    public static UsageQuotaKey DimensionBonus(DateOnly period) => new(UsageQuotaFamily.DimensionDungeon, "bonus", period);
     public static UsageQuotaKey Consumable(int itemId) => new(UsageQuotaFamily.Consumable,
         itemId.ToString(System.Globalization.CultureInfo.InvariantCulture));
     public static UsageQuotaKey Premium(string name) => new(UsageQuotaFamily.Premium, name);
@@ -66,6 +67,7 @@ public sealed record DespairQuotaRecorded(CharacterId CharacterId, DateOnly Peri
 
 public sealed record DimensionQuotaSnapshot(DateOnly Period, int Used, int Remaining, int ExtraRemaining);
 public sealed record DimensionEntryQuotaUpdate(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used);
+public sealed record DimensionBonusRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Bonus) : IDomainEvent;
 public sealed record DimensionEntryRecorded(ImmutableArray<DimensionEntryQuotaUpdate> Participants) : IDomainEvent;
 
 /// <summary>Committed-counter refresh signal. Consumers read authoritative state rather than replaying a delta.</summary>

@@ -75,6 +75,7 @@ public interface IDungeonAdmissionBatch
 }
 public interface IDungeonAdmissionReceipt
 {
+    ImmutableArray<IDungeonAdmissionPermit> Permits { get; }
     IReadOnlyList<DungeonEntryInventoryChange> InventoryChanges { get; }
 }
 public sealed record DungeonAdmissionDecision(IDungeonAdmissionBatch? Batch, DungeonEntryAttempt? Refusal = null);

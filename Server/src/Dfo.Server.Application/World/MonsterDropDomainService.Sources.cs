@@ -96,16 +96,23 @@ internal sealed partial class MonsterDropDomainService
         var context = request.Context;
         var seed = DropRandom.SeedFor(context.Seed, context.MapId, context.Cell.X, context.Cell.Y, context.ActorSequence)
             ^ 0x44494D454E53494FUL;
+        var ordinary = context.DimensionOrdinaryEntrants;
+        var eligible = ordinary is null ? context.Participants : context.Participants
+            .Where(participant => ordinary.Contains(participant.CharacterId)).ToImmutableArray();
         DimensionChroniclePool? partyPool = null;
         if (context.PartyMemberCount == 1)
         {
             // Preserve the solo draw and keep the multiplayer seed independent of the leader.
             seed ^= unchecked((ulong)context.CharacterId.Value * 0x9E3779B97F4A7C15UL);
         }
-        else
+        if (eligible.IsEmpty)
         {
-            var careers = new List<(int Job, int GrowType)>(context.PartyMemberCount);
-            foreach (var participant in context.Participants)
+            partyPool = new([], []);
+        }
+        else if (context.PartyMemberCount > 1)
+        {
+            var careers = new List<(int Job, int GrowType)>(eligible.Length);
+            foreach (var participant in eligible)
             {
                 var identity = await characters.Get(participant.CharacterId).IdentityAsync(cancellationToken)
                     .ConfigureAwait(false) ?? throw new InvalidOperationException(
@@ -119,6 +126,8 @@ internal sealed partial class MonsterDropDomainService
         // The first round supplies both base rewards. Additional rounds are independent per entry.
         return Rounds(request, DropDrawEntry.DimensionEquipment, context.DrawMultipliers, Draw)
             .Concat(Rounds(request, DropDrawEntry.DimensionMaterial, context.DrawMultipliers, Draw, first: 1))
+            .Select(drop => drop.Kind == DropItemKind.Equipment && ordinary is not null
+                ? drop with { RequiresOrdinaryDimensionEntry = true } : drop)
             .ToArray();
     }
 

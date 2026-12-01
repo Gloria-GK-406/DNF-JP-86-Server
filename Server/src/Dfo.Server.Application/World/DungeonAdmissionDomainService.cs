@@ -145,6 +145,12 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                 }
                 else expected = await Quotas.ReadAsync(member.CharacterId, key, ct).ConfigureAwait(false);
                 var used = expected?.UsedCount ?? 0;
+                if (limit.Family == UsageQuotaFamily.DimensionDungeon)
+                {
+                    var bonus = await Quotas.ReadAsync(member.CharacterId, UsageQuotaKey.DimensionBonus(limit.Period), ct)
+                        .ConfigureAwait(false);
+                    limit = limit with { Maximum = checked(limit.Maximum + (bonus?.UsedCount ?? 0)) };
+                }
                 if (limit.IsExhaustedBy(used))
                     return Refuse(limit.Family == UsageQuotaFamily.DimensionDungeon && context.Participants.Count > 1
                         ? DungeonEntryFailure.MemberEntryLimitReached : DungeonEntryFailure.DailyEntryLimitReached, member.Slot);
@@ -292,6 +298,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     private sealed class Receipt(Batch batch, IReadOnlyList<DungeonEntryInventoryChange> inventoryChanges) : IDungeonAdmissionReceipt
     {
         public Batch Batch { get; } = batch;
+        public ImmutableArray<IDungeonAdmissionPermit> Permits => Batch.Permits;
         public IReadOnlyList<DungeonEntryInventoryChange> InventoryChanges { get; } = inventoryChanges;
         public bool Started { get; set; }
     }

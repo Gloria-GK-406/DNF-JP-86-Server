@@ -17,12 +17,13 @@ internal sealed class DimensionDungeonRuleService(IDimensionDungeonContentSource
         107000107, 56506, 61353, 56140, 56715, 56146, 59009, 56721, 56448, 61238, 56151, 56453, 59388, 61391];
     public int Initialize() => cache.Value.Content.DungeonIds.Count;
     public bool IsDimension(int dungeonId) => cache.Value.Content.DungeonIds.Contains(dungeonId);
-    public DimensionQuotaSnapshot Snapshot(DateOnly period, int used)
+    public DimensionQuotaSnapshot Snapshot(DateOnly period, int used, int bonus = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(used);
+        ArgumentOutOfRangeException.ThrowIfNegative(bonus);
         var config = cache.Value.Content;
         return new(period, used, Math.Max(0, config.DailyEntries - used),
-            Math.Max(0, config.ExtraEntries - Math.Max(0, used - config.DailyEntries)));
+            Math.Max(0, checked(config.ExtraEntries + bonus) - Math.Max(0, used - config.DailyEntries)));
     }
     public bool HasMonsterReward(MonsterDropRequest request) =>
         request.Context.SourceType == IndependentDropSourceType.Monster

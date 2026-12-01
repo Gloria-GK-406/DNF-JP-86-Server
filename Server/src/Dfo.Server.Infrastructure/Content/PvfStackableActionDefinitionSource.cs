@@ -91,6 +91,14 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
                 || operands[2].Kind != PvfTokenKind.Int32 || operands[1].Value <= 0 || operands[2].Value <= 0) unreadable = true;
             else { entryIncrease = operands[1].Value; entryDungeon = operands[2].Value; }
         }
+        if (actionName == StackableActionDefinition.DimensionEntryAction)
+        {
+            var operands = document.Read(Fields.ActionTypeField);
+            if (operands is [_, { Kind: PvfTokenKind.Int32, Value: > 0 } count])
+                entryIncrease = count.Value;
+            else
+                unreadable = true;
+        }
         var increase = 1;
         var extensionCost = 0;
         if (actionName == GuildDungeonExtensionTicket.Action)

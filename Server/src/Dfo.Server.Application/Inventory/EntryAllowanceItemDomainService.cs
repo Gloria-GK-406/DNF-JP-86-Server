@@ -13,12 +13,41 @@ internal sealed class EntryAllowanceItemRuleService(IStackableActionDefinitionSo
     public bool Supports(int itemId) => itemId == 490002847;
     public ValueTask<StackableActionDefinition?> DefinitionAsync(int itemId, CancellationToken ct) =>
         Supports(itemId) ? actions.GetAsync(itemId, ct) : ValueTask.FromResult<StackableActionDefinition?>(null);
+
+    public async ValueTask<StackableActionDefinition?> DimensionDefinitionAsync(int itemId, CancellationToken ct) =>
+        itemId == 10158126 && await actions.GetAsync(itemId, ct).ConfigureAwait(false)
+            is { Action: StackableActionDefinition.DimensionEntryAction, IsReadable: true, EntryIncrease: 1 } definition
+            ? definition : null;
 }
 internal sealed class EntryAllowanceItemDomainService(IEntryAllowanceItemRuleService definitions,
     IItemUseEffectRuleService uses, ICharacterDomainService characters, ICharacterItemUseDomainService itemUse, IHerasDungeonDomainService heras, IHerasQuotaDomainService herasQuotas,
-    IOpeningInventoryDomainService inventory, TimeProvider clock) : IEntryAllowanceItemDomainService
+    IOpeningInventoryDomainService inventory, TimeProvider clock,
+    IDimensionDungeonDomainService dimension) : IEntryAllowanceItemDomainService
 {
     public bool Supports(int itemId) => definitions.Supports(itemId);
+
+    public async ValueTask<OpeningInventoryReceipt> UseDimensionTicketAsync(SelectedSessionIdentity session, BusinessSlot source,
+        DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+        var item = await inventory.SourceAsync(session, source, at, ct).ConfigureAwait(false);
+        if (await definitions.DimensionDefinitionAsync(item.ItemId, ct).ConfigureAwait(false) is not { } definition
+            || await uses.RuleForAsync(item.ItemId, ct).ConfigureAwait(false)
+                is not { Action: StackableActionDefinition.DimensionEntryAction, IsReadable: true, IsConsumedOnUse: true } rule)
+            throw new OpeningRejectedException(OpeningRejection.WrongItem, "Not a supported dimension entry ticket.");
+
+        var facts = await itemUse.FactsAsync(session.CharacterId, uses.CooldownFor(item.ItemId, rule), at, ct).ConfigureAwait(false);
+        var plan = uses.Build(rule, source, item, facts, null, at);
+        if (plan.Status != ItemUsability.Allowed)
+            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, $"Dimension entry ticket refused: {plan.Status}.");
+        if (facts!.Level < definition.MinimumLevel || facts.Level > definition.MaximumLevel ||
+            definition.ExpiresAtUnixSeconds > 0 && definition.ExpiresAtUnixSeconds <= at.ToUnixTimeSeconds())
+            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Dimension entry ticket level or expiration limit.");
+
+        if (!await dimension.TryAddEntriesAsync(session.CharacterId, definition.EntryIncrease, at, ct).ConfigureAwait(false))
+            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Dimension entry allowance cannot increase.");
+        return (await inventory.ApplyAsync(session, plan.Effects, at, footprint, ct).ConfigureAwait(false)).Inventory;
+    }
 
     public async ValueTask<ItemUseApplication?> TryUseAsync(SelectedSessionIdentity session, BusinessSlot source, ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
     {

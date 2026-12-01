@@ -47,7 +47,8 @@ internal sealed class GroundPickupDomainService(
 
         var candidates = run.Participants.Select(member => member.CharacterId)
             .Where(id => diceRules.CanParticipate(currentMembers.Contains(id),
-                run.ReadyParticipants.Contains(id), run.DeadParticipants.Contains(id)))
+                run.ReadyParticipants.Contains(id), run.DeadParticipants.Contains(id))
+                && (!item.RequiresOrdinaryDimensionEntry || run.Layout.Mode.UsedOrdinaryDimensionEntry(id)))
             .ToArray();
         return diceRules.Draw(item.ItemId, picker, candidates, Random.Shared.Next());
     }
@@ -68,7 +69,8 @@ internal sealed class GroundPickupDomainService(
             .ConfigureAwait(false);
         if (piece is null)
             return GroundPickupOutcome.Refused(GroundPickupStatus.NothingThere);
-        if (piece.OwnerCharacterId is { } owner && owner != request.CharacterId)
+        if ((piece.OwnerCharacterId is { } owner && owner != request.CharacterId)
+            || (piece.RequiresOrdinaryDimensionEntry && !run.Layout.Mode.UsedOrdinaryDimensionEntry(request.CharacterId)))
             return GroundPickupOutcome.Refused(GroundPickupStatus.NotOwner, piece.ItemId);
 
         // Gold goes onto the character and never touches a bag, so it is claimed and credited

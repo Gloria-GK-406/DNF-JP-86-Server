@@ -126,8 +126,9 @@ internal sealed partial class DungeonRunStore
                         ? frozen.Items : [];
                 var added = cell.CommitActorDeath(
                     claim.Actor.Sequence,
-                    rolled => rolled.OwnerCharacterId is not { } owner
-                        || aggregate.IsMember(owner), resolvedLoot, bonus, out var capacity);
+                    rolled => (rolled.OwnerCharacterId is not { } owner || aggregate.IsMember(owner))
+                        && (!rolled.RequiresOrdinaryDimensionEntry || aggregate.Layout.Mode is DungeonRunMode.Dimension dimension
+                            && dimension.OrdinaryEntrants.Any(aggregate.IsMember)), resolvedLoot, bonus, out var capacity);
                 if (added is null)
                     return null;
                 if (capacity.Discarded > 0)

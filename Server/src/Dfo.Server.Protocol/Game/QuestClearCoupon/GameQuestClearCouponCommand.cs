@@ -73,8 +73,9 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.LuckyStarAction => Branch.LuckyStar,
                 QuestClearCouponRequest.RandomFatiguePotionAction => Branch.Fatigue,
                 QuestClearCouponRequest.AuraSkinSlotAction => Branch.AuraSkinSlot,
-                QuestClearCouponRequest.AbyssQuestClearAction => Branch.AbyssTicket,
+                QuestClearCouponRequest.ListedQuestClearAction => Branch.ListedTicket,
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
+                QuestClearCouponRequest.DimensionEntryAction => Branch.DimensionEntry,
                 _ => source is not null && message.Action is 99 or 101 && await lostLandItems.SupportsAsync(source.ItemId, ct).ConfigureAwait(false) ? Branch.LostLand
                     : source is not null && entryAllowances.Supports(source.ItemId) ? Branch.Entry
                     : message.IsFatiguePotion ? Branch.Fatigue : Branch.Coupon,
@@ -111,6 +112,9 @@ public sealed class GameQuestClearCouponCommandHandler(
                             footprint, token).ConfigureAwait(false);
                         return new ActionOutcome(used.Inventory, null, null, used.Movement);
                     }
+                    if (branch == Branch.DimensionEntry)
+                        return new ActionOutcome(await entryAllowances.UseDimensionTicketAsync(session, slot,
+                            clock.GetUtcNow(), footprint, token).ConfigureAwait(false), null, null);
                     if (branch == Branch.Entry)
                     {
                         var source = await inventory.SourceAsync(session, slot, clock.GetUtcNow(), token).ConfigureAwait(false);
@@ -138,8 +142,8 @@ public sealed class GameQuestClearCouponCommandHandler(
                             ?? throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Aura skin slot is already open."), null, null);
                     }
                     var at = clock.GetUtcNow();
-                    var result = branch == Branch.AbyssTicket
-                        ? await coupons.UseAbyssTicketAsync(session, slot, at, footprint, token).ConfigureAwait(false)
+                    var result = branch == Branch.ListedTicket
+                        ? await coupons.UseListedTicketAsync(session, slot, at, footprint, token).ConfigureAwait(false)
                         : await coupons.UseAsync(session, slot, at, footprint, token).ConfigureAwait(false);
                     return new ActionOutcome(result.Inventory, result, null);
                 }
@@ -164,7 +168,7 @@ public sealed class GameQuestClearCouponCommandHandler(
                 logger.LogError(actionFailure, "Stackable action failed character={CharacterId} slot={Slot} item={ItemId} action={Action} branch={Branch}",
                     session.CharacterId, message.SourceSlot, sourceItemId, message.Action, branch);
             await RefuseAsync(connection, message, branch == Branch.Coupon, ct).ConfigureAwait(false);
-            if (branch == Branch.Fatigue && actionFailure is OpeningRejectedException)
+            if (branch is Branch.Fatigue or Branch.DimensionEntry && actionFailure is OpeningRejectedException)
                 await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
             return false;
         }
@@ -177,12 +181,15 @@ public sealed class GameQuestClearCouponCommandHandler(
             logger.LogInformation("LostLand consumable accepted character={CharacterId} slot={Slot} action={Action}",
                 session.CharacterId, message.SourceSlot, message.Action);
         }
-        else if (branch == Branch.Entry)
+        else if (branch is Branch.Entry or Branch.DimensionEntry)
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }]), ct).ConfigureAwait(false);
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
-                new UsageQuotaViewChanged(session.CharacterId, UsageQuotaFamily.HerasDungeon), ct).ConfigureAwait(false);
+                new UsageQuotaViewChanged(session.CharacterId, branch == Branch.DimensionEntry
+                    ? UsageQuotaFamily.DimensionDungeon : UsageQuotaFamily.HerasDungeon), ct).ConfigureAwait(false);
+            if (branch == Branch.DimensionEntry)
+                await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
         }
         else if (branch == Branch.Fatigue)
         {
@@ -288,6 +295,6 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, AbyssTicket, GuildDungeonExtension }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure, DungeonRoomVisit? Movement = null);
 }

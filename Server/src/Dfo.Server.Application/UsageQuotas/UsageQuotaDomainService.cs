@@ -13,7 +13,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
     IDomainEventSubscriber<ReviveCoinClaimRecorded>, IDomainEventSubscriber<GiantDragonCrystalExchangeRecorded>, IDomainEventSubscriber<LostLandEntryRecorded>,
     IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
     IDomainEventSubscriber<MirrorEntryRecorded>, IDomainEventSubscriber<MirrorRewardRecorded>,
-    IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>
+    IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DimensionBonusRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>
 {
     public ValueTask<UsageQuotaValue?> ReadAsync(CharacterId character, UsageQuotaKey key, CancellationToken ct) =>
         store.ReadAsync(character, key, ct);
@@ -70,6 +70,12 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         ApplyAsync(message.Payload.Participants.Select(x => new UsageQuotaWrite(x.CharacterId, UsageQuotaKey.Dimension(x.Period),
             x.Expected, new(x.Used, null))).ToArray(), ct);
 
+    public ValueTask HandleAsync(DomainEventEnvelope<DimensionBonusRecorded> message, CancellationToken ct)
+    {
+        var p = message.Payload;
+        return ApplyAsync([new(p.CharacterId, UsageQuotaKey.DimensionBonus(p.Period), p.Expected, new(p.Bonus, null))], ct);
+    }
+
     public ValueTask HandleAsync(DomainEventEnvelope<DespairQuotaRecorded> message, CancellationToken ct)
     {
         var p = message.Payload;
@@ -109,9 +115,9 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.GiantDragonCrystalExchange => key.Day is null && value.UsedCount == 1 && value.LastUsedAt is null
             && long.TryParse(key.Name, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _),
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
-        UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.DimensionDungeon =>
+        UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>
             Daily(key, value) && key.Name == "entries",
-        UsageQuotaFamily.HerasDungeon => Daily(key, value) && key.Name is "entries" or "bonus",
+        UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.HerasDungeon => Daily(key, value) && key.Name is "entries" or "bonus",
         UsageQuotaFamily.DespairTower => Daily(key, value) && key.Name is "entries" or "clears",
         UsageQuotaFamily.TournamentDungeon => Daily(key, value) && key.Name is "120" or "121" or "122",
         UsageQuotaFamily.AltarDungeon => Daily(key, value) && key.Name is "11006" or "11007",

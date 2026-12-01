@@ -51,6 +51,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
     Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService housing,
     Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService marriages,
     IHerasQuotaDomainService herasQuotas,
+    IDimensionDungeonDomainService dimensionQuotas,
     IEpicBookDomainService epicBooks,
     Dfo.Server.Abstractions.Events.IJoustProjectionDomainService jousts,
     IIllusionTowerDomainService towers,
@@ -195,6 +196,8 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
             ? (await marriages.SnapshotAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false)).LovePoints : null,
           HerasQuota = needs.HasFlag(ReplayProjectionNeeds.HerasQuota)
             ? await herasQuotas.ReadQuotaAtAsync(session.CharacterId, at, ct).ConfigureAwait(false) : null,
+          DimensionQuota = needs.HasFlag(ReplayProjectionNeeds.DimensionQuota)
+            ? await dimensionQuotas.ReadQuotaAtAsync(session.CharacterId, at, ct).ConfigureAwait(false) : null,
           EpicPieces = needs.HasFlag(ReplayProjectionNeeds.EpicBook)
             ? (await epicBooks.GetBalancesAsync(session.AccountId, ct).ConfigureAwait(false)).ToImmutableArray() : default,
           Joust = needs.HasFlag(ReplayProjectionNeeds.Joust)

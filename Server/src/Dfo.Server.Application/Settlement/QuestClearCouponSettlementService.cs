@@ -13,32 +13,32 @@ namespace Dfo.Server.Application.Settlement;
 internal sealed class QuestClearCouponSettlementService(IOpeningInventoryDomainService inventory,
     ICharacterDomainService characters, IConsumableStateDomainService states,
     IQuestClearCouponRuleService rules, ISpecialConsumableEffectPlanRuleService plans,
-    AbyssQuestClearTicketRuleService abyssTickets, IQuestFactsDomainService questFacts,
+    ListedQuestClearTicketRuleService listedTickets, IQuestFactsDomainService questFacts,
     ICharacterConditionTable conditions) : IQuestClearCouponSettlementDomainService
 {
     public ValueTask<QuestClearCouponResult> UseAsync(SelectedSessionIdentity session,
         BusinessSlot sourceSlot, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct) =>
-        UseAsync(session, sourceSlot, now, footprint, abyssTicket: false, ct);
+        UseAsync(session, sourceSlot, now, footprint, listedTicket: false, ct);
 
-    public ValueTask<QuestClearCouponResult> UseAbyssTicketAsync(SelectedSessionIdentity session,
+    public ValueTask<QuestClearCouponResult> UseListedTicketAsync(SelectedSessionIdentity session,
         BusinessSlot sourceSlot, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct) =>
-        UseAsync(session, sourceSlot, now, footprint, abyssTicket: true, ct);
+        UseAsync(session, sourceSlot, now, footprint, listedTicket: true, ct);
 
     private async ValueTask<QuestClearCouponResult> UseAsync(SelectedSessionIdentity session,
-        BusinessSlot sourceSlot, DateTimeOffset now, IEffectFootprintRecorder footprint, bool abyssTicket, CancellationToken ct)
+        BusinessSlot sourceSlot, DateTimeOffset now, IEffectFootprintRecorder footprint, bool listedTicket, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(session);
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
         var source = await inventory.SourceAsync(session, sourceSlot, now, ct).ConfigureAwait(false);
-        if (!(abyssTicket ? AbyssQuestClearTicketRuleService.IsTicket(source.ItemId) : rules.IsCoupon(source.ItemId)))
+        if (!(listedTicket ? ListedQuestClearTicketRuleService.IsTicket(source.ItemId) : rules.IsCoupon(source.ItemId)))
             throw new OpeningRejectedException(OpeningRejection.UnsupportedContent, "Not a quest-clear coupon.");
 
         var state = await states.QuestsAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
         IReadOnlyList<int> selected;
-        if (abyssTicket)
+        if (listedTicket)
         {
             var subject = await questFacts.SubjectAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
-            selected = await abyssTickets.SelectAsync(source.ItemId, subject, now, ct).ConfigureAwait(false);
+            selected = await listedTickets.SelectAsync(source.ItemId, subject, now, ct).ConfigureAwait(false);
         }
         else
         {

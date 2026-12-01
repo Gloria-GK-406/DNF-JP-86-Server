@@ -392,7 +392,8 @@ internal sealed partial class DungeonRunStore
                         DungeonGroundItemSource.FromActor(sequence),
                         rolled.Rarity,
                         rolled.Kind,
-                        rolled.OwnerCharacterId)).ToArray());
+                        rolled.OwnerCharacterId)
+                        { RequiresOrdinaryDimensionEntry = rolled.RequiresOrdinaryDimensionEntry }).ToArray());
 
             this.actors[sequence] = actor with { IsDead = true, PendingLoot = [], LostLandBonus = null };
             if (completedGroup is not null)
@@ -436,7 +437,8 @@ internal sealed partial class DungeonRunStore
                     draft.Source,
                     draft.Rarity,
                     draft.Kind,
-                    draft.OwnerCharacterId));
+                    draft.OwnerCharacterId)
+                    { RequiresOrdinaryDimensionEntry = draft.RequiresOrdinaryDimensionEntry });
             }
 
             foreach (var item in added)

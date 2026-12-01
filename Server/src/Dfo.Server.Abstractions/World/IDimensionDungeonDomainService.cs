@@ -12,7 +12,7 @@ public interface IDimensionDungeonRuleService
 {
     int Initialize();
     bool IsDimension(int dungeonId);
-    DimensionQuotaSnapshot Snapshot(DateOnly period, int used);
+    DimensionQuotaSnapshot Snapshot(DateOnly period, int used, int bonus = 0);
     bool HasMonsterReward(MonsterDropRequest request);
     DimensionChroniclePool MergePartyPools(IEnumerable<(int Job, int GrowType)> careers);
     IReadOnlyList<RolledDrop> DrawMonster(MonsterDropRequest request, ulong seed, DimensionChroniclePool? partyPool = null);
@@ -22,5 +22,7 @@ public interface IDimensionDungeonRuleService
 public interface IDimensionDungeonDomainService
 {
     ValueTask<DimensionQuotaSnapshot> ReadQuotaAsync(CharacterId character, CancellationToken ct);
+    ValueTask<DimensionQuotaSnapshot> ReadQuotaAtAsync(CharacterId character, DateTimeOffset at, CancellationToken ct);
+    ValueTask<bool> TryAddEntriesAsync(CharacterId character, int count, DateTimeOffset at, CancellationToken ct);
     ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct);
 }

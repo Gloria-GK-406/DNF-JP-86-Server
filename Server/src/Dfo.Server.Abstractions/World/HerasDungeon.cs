@@ -45,6 +45,8 @@ public interface IHerasQuotaDomainService
 }
 public interface IEntryAllowanceItemDomainService
 {
+    ValueTask<OpeningInventoryReceipt> UseDimensionTicketAsync(SelectedSessionIdentity session, BusinessSlot source,
+        DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct);
     bool Supports(int itemId);
     ValueTask<ItemUseApplication?> TryUseAsync(SelectedSessionIdentity session, BusinessSlot source, ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct);
 }
@@ -52,4 +54,5 @@ public interface IEntryAllowanceItemRuleService
 {
     bool Supports(int itemId);
     ValueTask<StackableActionDefinition?> DefinitionAsync(int itemId, CancellationToken ct);
+    ValueTask<StackableActionDefinition?> DimensionDefinitionAsync(int itemId, CancellationToken ct);
 }
