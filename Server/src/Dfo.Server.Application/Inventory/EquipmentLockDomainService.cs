@@ -80,7 +80,8 @@ internal sealed class EquipmentLockDomainService(
             ?? throw new InvalidOperationException("Equipment unlock completion requires a transaction.");
         var session = itemStore.SessionIn(transaction);
         var item = await session.GetAsync(due.Container, due.Slot, ct).ConfigureAwait(false);
-        if (item?.ItemUid != due.Item || item.Snapshot.EquipmentUnlockAt != due.UnlockAt
+        if (due.Item is null || item is null || item.ItemUid != due.Item
+            || item.Snapshot.EquipmentUnlockAt != due.UnlockAt
             || due.UnlockAt > clock.GetUtcNow())
             return default;
 

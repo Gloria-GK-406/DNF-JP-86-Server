@@ -17,6 +17,7 @@ namespace Dfo.Server.Host.Tests;
 /// printing stays unseen whatever this says. This file spells the same tokens in its counter-examples, so it is left
 /// out of the scan by its path.
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class HostOutputWiringSourceTests
 {
     private static readonly Regex StartsAProcess =

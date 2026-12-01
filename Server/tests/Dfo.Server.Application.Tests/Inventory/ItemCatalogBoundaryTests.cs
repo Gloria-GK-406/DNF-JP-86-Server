@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Inventory;
 
 namespace Dfo.Server.Application.Tests.Inventory;
 
+[Trait("Category", "Unit")]
 public sealed class ItemCatalogBoundaryTests
 {
     [Theory]

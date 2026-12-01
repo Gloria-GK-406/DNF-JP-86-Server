@@ -26,6 +26,7 @@ namespace Dfo.Server.Application.Tests.Inventory;
 /// both refusals by the type, and this is what says the types still refuse.
 /// </para>
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class ItemIdentityArchitectureTests
 {
     /// <summary>

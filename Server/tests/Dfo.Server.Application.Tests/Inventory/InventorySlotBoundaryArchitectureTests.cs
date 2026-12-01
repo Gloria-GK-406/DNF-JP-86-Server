@@ -11,6 +11,7 @@ using Dfo.Server.Protocol.Game.UseStackable;
 
 namespace Dfo.Server.Application.Tests.Inventory;
 
+[Trait("Category", "Unit")]
 public sealed class InventorySlotBoundaryArchitectureTests
 {
     [Fact]

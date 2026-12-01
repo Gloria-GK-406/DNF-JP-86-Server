@@ -20,6 +20,7 @@ namespace Dfo.Server.Application.Tests.Execution;
 /// net outside every closure: <c>Dfo.Server.Utilities</c> has no source file today, and a new project is not
 /// referenced by the host until someone wires it.
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class GameplayJobHostStructureTests(ITestOutputHelper output)
 {
     private const string OwnershipRefusal = "job token of another executor";

@@ -9,6 +9,7 @@ namespace Dfo.Server.Application.Tests.Execution;
 /// <c>verification/entry-reconciliation.md</c> together. This only fixes where detachment happens;
 /// that no job awaits a detached task is shown by reading the sites (TASK-16 section 3.2).
 /// </summary>
+[Trait("Category", "Unit")]
 public sealed class DetachmentSiteTests
 {
     private static readonly IReadOnlyDictionary<string, string> RunDetachedSites = new Dictionary<string, string>

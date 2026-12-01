@@ -7,6 +7,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Tests.Parties;
 
+[Trait("Category", "Unit")]
 public sealed class PartyBoundaryArchitectureTests
 {
     private static readonly Type[] ForbiddenTypes =

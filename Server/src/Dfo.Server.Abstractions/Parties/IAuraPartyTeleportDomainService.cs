@@ -2,15 +2,19 @@ using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Parties;
-using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Parties;
 
-public sealed record AuraPartyTeleportMember(SelectedSessionIdentity Session, byte Slot, bool Accepted);
+/// <param name="TownVisit">
+/// The town visit the member stood in when invited. A later session of the same character, or a
+/// return to the area after leaving it, is a different visit and voids the invitation.
+/// </param>
+public sealed record AuraPartyTeleportMember(PartyCharacterSnapshot Character, byte Slot, long TownVisit, bool Accepted);
 
+/// <param name="Aura">The worn aura that opened the invitation; completion requires that same aura.</param>
 public sealed record AuraPartyTeleportInvitation(
-    PartyKey Party, long Revision, SelectedSessionIdentity Leader, byte LeaderSlot,
-    TownAreaKey Origin, GuildPartyTeleportTarget Target, ItemIdentity Aura, TimeSpan Cooldown,
+    PartyKey Party, long Revision, PartyCharacterSnapshot Leader, byte LeaderSlot,
+    TownAreaKey Origin, GuildPartyTeleportTarget Target, ItemIdentity? Aura, TimeSpan Cooldown,
     DateTimeOffset Deadline, IReadOnlyList<AuraPartyTeleportMember> Members);
 
 public enum AuraPartyTeleportOutcome { Waiting, Ready, Declined, Cancelled }
@@ -19,9 +23,9 @@ public sealed record AuraPartyTeleportDecision(AuraPartyTeleportInvitation Invit
 
 public interface IAuraPartyTeleportDomainService
 {
-    ValueTask<AuraPartyTeleportInvitation?> OpenAsync(SelectedSessionIdentity leader,
+    ValueTask<AuraPartyTeleportInvitation?> OpenAsync(PartyCharacterSnapshot leader,
         GuildPartyTeleportTarget target, GuildPartyTeleportPlan plan, CancellationToken ct);
-    AuraPartyTeleportDecision? Respond(SelectedSessionIdentity actor, bool accept);
+    AuraPartyTeleportDecision? Respond(PartyCharacterSnapshot actor, bool accept);
     ValueTask<bool> CanCompleteAsync(AuraPartyTeleportInvitation invitation, CancellationToken ct);
     void StartCooldown(AuraPartyTeleportInvitation invitation);
     IReadOnlyList<AuraPartyTeleportInvitation> RemoveInvalid();

@@ -67,9 +67,9 @@ internal sealed class AuraPartyTeleportStatusEncoder : GameNotiMessageEncoder<Au
         foreach (var member in invitation.Members)
         {
             var offset = 5 + member.Slot * 3;
-            BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(offset), member.Session.WireUserId);
+            BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(offset), member.Character.WireUserId);
             // A21 indexes these by slot; the candidate uses the reference member states 0/1/2.
-            body[offset + 2] = member.Session.WireUserId == message.RefusingWireUserId ? (byte)0
+            body[offset + 2] = member.Character.WireUserId == message.RefusingWireUserId ? (byte)0
                 : member.Accepted ? (byte)1 : (byte)2;
         }
         return OnePayload(message, body);
@@ -81,7 +81,8 @@ internal static class AuraPartyTeleportDelivery
     public static async ValueTask PublishAsync(ICommandProjections projections,
         AuraPartyTeleportStatus status, CancellationToken ct)
     {
-        var audience = new NotificationAudience.TheseSessions(status.Invitation.Members.Select(member => member.Session).ToArray());
+        var audience = new NotificationAudience.TheseCharacters(
+            status.Invitation.Members.Select(member => member.Character.CharacterId).ToArray());
         _ = await projections.ProjectAsync(audience, status, ct).ConfigureAwait(false);
     }
 }

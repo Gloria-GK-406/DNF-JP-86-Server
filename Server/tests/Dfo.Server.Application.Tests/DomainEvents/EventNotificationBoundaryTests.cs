@@ -5,6 +5,7 @@ using Dfo.Server.Protocol;
 
 namespace Dfo.Server.Application.Tests.DomainEvents;
 
+[Trait("Category", "Unit")]
 public sealed class EventNotificationBoundaryTests
 {
     [Fact]

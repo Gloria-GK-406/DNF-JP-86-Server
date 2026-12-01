@@ -9,8 +9,9 @@ public enum EquipmentLockRefusal { None, InvalidState, EmptySlot, NoLockId }
 
 public sealed record EquipmentLockResult(EquipmentLockRefusal Refusal, int RemainingSeconds = 0);
 
+/// <param name="Item">The equipment the deadline was read for; completion requires that same item in the slot.</param>
 public sealed record DueEquipmentUnlock(CharacterId Character, ContainerId Container, int Slot,
-    ItemIdentity Item, DateTimeOffset UnlockAt);
+    ItemIdentity? Item, DateTimeOffset UnlockAt);
 
 public readonly record struct EquipmentUnlockResult(bool Completed, BusinessSlot? VisibleSlot);
 
