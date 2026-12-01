@@ -112,11 +112,12 @@
 
 日服在 2013 年将旧公正决斗场并入一般决斗场，86 A21 时代的一般决斗沿用决斗补正，装备等级和品级仍影响数值。**ClientStatic / Confirmed**。A21 保留旧频道类型 15、16。[NOTI `0x0157`](game/server-to-client/NOTI-0x0157.md) 接收后立即返回，[CMD `0x0177`](game/client-to-server/0x0177.md) 用于查询战绩。**ClientVerified / 限本次环境**。用户在只公布 CH11、CH50、CH60、CH68 的隔离服未找到独立入口。普通决斗的具体数值与道具消费路径仍待核验。 [官方沿革与实机调查](../Document/tasks/a21-fair-pvp-82/TaskContract.md)
 
-### 2026-11-30 近期同玩队友（#60，历史规则待证）
+### 2026-12-01 近期同玩队友（#60，入口与请求已实测）
 
-开发 PVF 登记「伙伴」入口。ClientStatic 确认 [CMD `0x02A3`](game/client-to-server/0x02A3.md)
-的空查询、成功后重建名单与 Unix 秒同玩时间，以及 [NOTI `0x025F`](game/server-to-client/NOTI-0x025F.md)
-按服务器组和角色名更新已有行的频道。主线尚未接入。历史生成与保留、在线状态通知时点和原生帧序待双端取证。
+用户实机确认「伙伴 → 最新添加的好友」可见，隔离服记录了四条
+[CMD `0x02A3`](game/client-to-server/0x02A3.md) 空查询。A21 静态确认成功后重建名单、以 Unix 秒读取同玩时间，
+以及 [NOTI `0x025F`](game/server-to-client/NOTI-0x025F.md) 按组和角色名更新已有行的频道。
+主线尚未接入。历史生成与保留、线上状态通知和原生 S2C 帧序待双端取证。
 [任务契约与取证步骤](../Document/tasks/a21-followup-60/TaskContract.md)
 
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
