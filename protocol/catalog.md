@@ -1,8 +1,8 @@
 # 协议清单
 
-## 2026-12-01 商城赠礼与活动单件购买（#456，已采集收件人查询）
+## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 
-**WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)，普通 `0x0040` 两笔付款和账号限购落库已对账。**CurrentImplementation** 已接入 [0x0088 名称检查](game/client-to-server/0x0088.md#当前实现和验收)及 [0x0040 赠礼扣款和邮件交付](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic)，已收数固定回 `0`。**ClientStatic** 已复核 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)。赠礼成功回执与活动货单待 A21 实机取证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
+**WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)。普通 `0x0040` 两笔付款和账号限购已对账。用户确认 [0x0040 赠礼](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 成功，`635020` 扣款 2,640 点券，收件人从邮箱领取永久装扮。**CurrentImplementation** 固定回已收数 `0`，服务端不实施月度额度。**ClientStatic** 已复核 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)，现行活动货单和赠礼双向原始帧待取证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
 
 ## #374 消耗品普通使用与城镇 NPC 变装
 

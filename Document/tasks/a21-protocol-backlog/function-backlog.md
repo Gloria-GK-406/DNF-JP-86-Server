@@ -68,7 +68,7 @@
 | 玩家操作 | 协议 | 取证边界 |
 |---|---|---|
 | 公会会长设置指定成员称呼 | [C2S CMD 0x007D](../../../protocol/game/client-to-server/0x007D.md#a21-静态复核c2s-cmd-0x007d) | 已定位操作分派与名单刷新。待确认会长菜单实际可见性，并用成功样本定位称呼字段。 |
-| 商城赠礼与限量活动商品 | [#456 取证和回归](../a21-issue-456/TaskContract.md) | `0x0088` 查询、`0x0040` 赠礼变体和 `0x00FC` 活动分流已作静态复核。待核可赠商品、付费与交付的原生闭环，以及 `0x00FC` 的现行货单来源。 |
+| 商城赠礼与限量活动商品 | [#456 取证和回归](../a21-issue-456/TaskContract.md) | A21 已实测 `0x0088` 查询、`0x0040` 赠礼扣款与邮件领取。`0x00FC` 活动单件分流已作静态复核，现行货单来源和交易仍待取证。 |
 | 组队史诗装备归属选择 | [S2C NOTI 0x011C](../../../protocol/game/server-to-client/NOTI-0x011C.md)、[C2S CMD 0x012C](../../../protocol/game/client-to-server/0x012C.md)、[S2C NOTI 0x011D](../../../protocol/game/server-to-client/NOTI-0x011D.md) | A21 有史诗专窗、选择、超时与结果入口。本服普通拾取和翻牌不包含该流程。掉落的资格、实际发帧和最终归属规则待两端验收。 |
 | 选角拖拽换位 | [C2S CMD 0x0127](../../../protocol/game/client-to-server/0x0127.md)、[#27](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/27) | 普通源槽与目标槽构包已确认，主线缺持久交换。同页、跨页、空槽和另一布局分支逐项实机确认。 |
 | 根特北门 AT-5T 载具 | [NOTI 0x001D](../../../protocol/game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459)、[C2S CMD 0x013C](../../../protocol/game/client-to-server/0x013C.md)、[载具队列静态证据](../../../protocol/game/server-to-client/NOTI-0x0128.md) | DGN88 普通及任务 `2159` 的初生、单人驾驶与通关已通过实机。已取得挂载与离车上报，组队同步、销毁与独立 `0x0128` 仍待取证。 |
