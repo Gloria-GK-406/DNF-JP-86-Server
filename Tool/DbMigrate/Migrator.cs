@@ -73,6 +73,7 @@ public static class Migrator
             [55] = connection => CharacterDatabaseSchema.DeclareGuildRepresentatives(connection, null),
             [56] = connection => CharacterDatabaseSchema.DeclareNpcDye(connection),
             [57] = AddMarriageDivorce,
+            [58] = connection => CharacterDatabaseSchema.DeclareMercenaryExpeditions(connection),
         };
 
     private static void AddMarriageDivorce(SqliteConnection connection)

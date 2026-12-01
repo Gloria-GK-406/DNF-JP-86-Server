@@ -65,6 +65,20 @@ public sealed class AdventureGroupWireTests
         Assert.Equal(expected, new MercenarySupportStateMessage(Standing).EncodeBody());
     }
 
+    [Fact]
+    public void Mercenary_roster_encodes_expired_and_idle_characters_in_the_entry_layout()
+    {
+        MercenaryRosterEntry[] entries =
+        [
+            new(0x1234, "A"u8.ToArray(), 2, 0, 1, 0),
+            new(0x1235, "BC"u8.ToArray(), 0, 0, 0, byte.MaxValue),
+        ];
+        var expected = Convert.FromHexString(
+            "01034254000002" + "3412000001000000410200000000010000" + "35120000020000004243000000000000FF00");
+        Assert.Equal(expected, GameCmdEnvelope.Accept(MercenaryInfoResponseEncoder.Roster(Standing, entries)));
+        Assert.Equal(expected, new MercenarySupportStateMessage(Standing, entries).EncodeBody());
+    }
+
     /// <summary>The roster header the entry batch sends keeps +5 and +6 at zero.</summary>
     [Fact]
     public async Task Entry_roster_header_leaves_the_adventure_group_out()

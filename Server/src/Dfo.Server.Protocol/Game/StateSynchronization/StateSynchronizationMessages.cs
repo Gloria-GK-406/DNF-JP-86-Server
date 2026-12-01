@@ -486,10 +486,10 @@ internal sealed record TownReadyStateMessage(CharacterId CharacterId, Dfo.Server
 /// second time, inside the entry batch, between the town-ready frame and CERA -- before the client
 /// has asked for anything. Answering only the request leaves that slot empty.
 ///
-/// The body is the family envelope's acceptance byte followed by manageLevel, managePoint and a
-/// zero record count, which is byte for byte what the handler's reply carries.
+/// The entry batch and the direct reply carry the same account roster layout.
 /// </remarks>
-internal sealed record MercenarySupportStateMessage(Dfo.Server.Data.Characters.AdventureGroupStanding AdventureGroup)
+internal sealed record MercenarySupportStateMessage(Dfo.Server.Data.Characters.AdventureGroupStanding AdventureGroup,
+    IReadOnlyList<Dfo.Server.Data.Characters.MercenaryRosterEntry>? Entries = null)
     : GameStateSynchronizationMessage, IGameCmdMessage
 {
     internal override ushort Type => 0x01BA;
@@ -497,7 +497,7 @@ internal sealed record MercenarySupportStateMessage(Dfo.Server.Data.Characters.A
     // Not a second copy of the handler's six bytes: the handler's own roster is the source, so the
     // two cannot drift apart into a batch frame and a reply that disagree.
     internal override byte[] EncodeBody() =>
-        GameCmdEnvelope.Accept(MercenaryInfo.MercenaryInfoResponseEncoder.Roster(AdventureGroup));
+        GameCmdEnvelope.Accept(MercenaryInfo.MercenaryInfoResponseEncoder.Roster(AdventureGroup, Entries));
 }
 
 internal sealed record CeraBalanceStateMessage(

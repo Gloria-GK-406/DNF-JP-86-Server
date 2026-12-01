@@ -13,8 +13,8 @@ public sealed record MercenaryInfoRequest(
     public ClientMessageType MessageType => ClientMessageType.GameMercenaryInfo;
 }
 
-/// <summary>CMD 0x01BA reply: the account's adventure group and an empty mercenary roster.</summary>
-public sealed record MercenaryInfoResponse(AdventureGroupStanding AdventureGroup) : IGameCmdMessage
+public sealed record MercenaryInfoResponse(AdventureGroupStanding AdventureGroup,
+    IReadOnlyList<MercenaryRosterEntry>? Entries = null) : IGameCmdMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameMercenaryInfo;
 }

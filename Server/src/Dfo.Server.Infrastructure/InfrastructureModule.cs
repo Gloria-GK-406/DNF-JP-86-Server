@@ -119,6 +119,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IDungeonSecretShopContentSource, PvfDungeonSecretShopContentSource>();
         services.TryAddSingleton<IGoldCarryLimitSource, PvfGoldCarryLimitSource>();
         services.TryAddSingleton<ICharacterManageContentSource, PvfCharacterManageContentSource>();
+        services.TryAddSingleton<IMercenaryExpeditionContentSource, PvfMercenaryExpeditionContentSource>();
         services.TryAddSingleton<ICollectionBoxDefinitionSource, PvfCollectionBoxDefinitionSource>();
         services.TryAddSingleton<ISkillRuleDefinitionSource, PvfSkillPointDefinitionSource>();
         services.TryAddSingleton<IAccountStrikerDefinitionSource, PvfAccountStrikerDefinitionSource>();

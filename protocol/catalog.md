@@ -558,6 +558,17 @@ CH81 入场页战斗力（ClientStatic / CurrentImplementation / ClientVerified�
 - **升级推送**：角色等级变化使冒险团升级、且账号在世界中时，推送 b−a 帧空 body 的 [NOTI01A0](game/server-to-client/NOTI-0x01A0.md)，每次等级变化最多推一次。
 - **数据库**：schema v6 删除 `characters.manage_level`（合并时排在好友关系表 v5 之后）。
 - **实机待验**：空 body。升级券、完成任务两条路径不会多加一级：静态分析表明子类型 1 不写客户端冒险团管理器（High）。选人界面会询问 0x01BA，应答按已登录账号取值（用户实测）。登录时的升级动画是客户端行为，详见 NOTI01A0 页。实机结果见 `Document/tasks/adventure-group/`。
+
+## 2026-12-01 佣兵远征（#89，隔离候选本人派遣及提前召回已实机取证）
+
+[0x01BA](game/client-to-server/0x01BA.md) 已核 A21 非空名单读取及客户端到期状态转换，已有抓包覆盖空名单。
+[0x01BB](game/client-to-server/0x01BB.md) 已核派遣构包、成功应答读取及随机地区索引解析。A21 实机可打开佣兵页，
+已捕获单行与全体出战提交当前角色、参照服返回拒绝的线序。用户确认本人应可出战，参照服拒绝作为实现差异记录。
+[0x01B9](game/client-to-server/0x01B9.md) 已核提前召回和到期领取的请求用途及成功应答读取。
+隔离参照服已取得本人派遣、重进、召回、到期领取和在线邮件提醒的实帧。
+#89 的 JP86 候选接入持久派遣及系统邮件。自动 TCP 与 A21 实机均已验证，涵盖全体出战、重登计时、领取提示及在线邮件。
+见 [#89 实机记录](../Document/tasks/a21-issue-89/user-test.md)。
+
 ## 2026-11-12 好友（#60，CurrentImplementation，待实机）
 
 CurrentImplementation：`Game/UnitedFriend/` 切片。CMD 0x0122 按名加好友（uid 不读），成功回 `[1]`（含已是好友，不产生第二条），

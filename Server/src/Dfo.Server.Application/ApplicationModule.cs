@@ -71,6 +71,9 @@ public sealed class ApplicationModule : IServerModule
         services.AddTaskScheduling();
         services.AddOnlineExpiredItemCleanup();
         services.AddCharacterNameTags();
+        services.AddSingleton<Dfo.Server.Application.Characters.MercenaryExpeditionRuleService>();
+        services.AddSingleton<Dfo.Server.Abstractions.Characters.IMercenaryExpeditionDomainService,
+            Dfo.Server.Application.Characters.MercenaryExpeditionDomainService>();
         services.AddCharacters(configuration);
         services.AddEventDispatching();
         services.AddUsageQuotas();
