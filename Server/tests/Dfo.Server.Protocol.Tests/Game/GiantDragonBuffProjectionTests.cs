@@ -23,7 +23,7 @@ public sealed class GiantDragonBuffProjectionTests
             new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(38119) })
         {
             Mode = new DungeonRunMode.GiantDragon(null),
-            GiantDragonCardsAtEntry = ImmutableDictionary<CharacterId, int>.Empty.Add(owner, 110),
+            GiantDragonCardsAtEntry = ImmutableDictionary<CharacterId, GiantDragonEntryCard>.Empty.Add(owner, new(110, true)),
         };
         var run = new DungeonRunState(layout, cell, 38119, new HashSet<MazeCell> { cell }, DateTimeOffset.UnixEpoch,
             CurrentCellState: new(cell, 38119, 0, 1, [], []));
@@ -33,9 +33,12 @@ public sealed class GiantDragonBuffProjectionTests
             message => Assert.Equal(new CharacterBuffRemoved(110), message),
             message => Assert.Equal(new CharacterBuffAdded(110, State1: 0), message),
             message => Assert.Equal(new GiantDragonClearCard(110), message));
-        var other = run with { Layout = layout with { DungeonId = 3201 } };
-        Assert.Null(DungeonBuffProjection.ActiveGiantDragonCard(other, owner));
-        Assert.Equal(new CharacterBuffRemoved(110), DungeonBuffProjection.GiantDragonEntry(other, owner));
+        var inactive = run with
+        {
+            Layout = layout with { GiantDragonCardsAtEntry = layout.GiantDragonCardsAtEntry.SetItem(owner, new(110, false)) },
+        };
+        Assert.Null(DungeonBuffProjection.ActiveGiantDragonCard(inactive, owner));
+        Assert.Equal(new CharacterBuffRemoved(110), DungeonBuffProjection.GiantDragonEntry(inactive, owner));
     }
 
     [Fact]

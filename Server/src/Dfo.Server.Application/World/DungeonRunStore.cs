@@ -19,7 +19,7 @@ namespace Dfo.Server.Application.World;
 /// </remarks>
 internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDeadlineWake deadlines,
     IDungeonParticipationDomainService participation, IWeaknessDomainService weakness, ICreatureRuntimeDomainService creatures,
-    DungeonSecretShopRuleService secretShopRules, IGiantDragonRuleService giantDragons)
+    DungeonSecretShopRuleService secretShopRules, IGiantDragonRuleService giantDragonRules)
     : IDungeonRunQueryDomainService
 {
     private readonly object gate = new();
@@ -29,6 +29,7 @@ internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDea
     private readonly Dictionary<DungeonRunId, DungeonRunAggregate> runsById = new();
     private long nextClaim;
     private readonly Dictionary<CharacterId, int> pendingGiantDragonCards = [];
+    private readonly IGiantDragonRuleService giantDragons = giantDragonRules;
 
     public DungeonRunState? Find(CharacterId characterId)
     {

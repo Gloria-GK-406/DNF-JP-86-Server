@@ -32,7 +32,7 @@ internal static class DungeonBuffProjection
 
     internal static IGameServerMessage? GiantDragonEntry(DungeonRunState run, CharacterId characterId) =>
         run.Layout.GiantDragonCardsAtEntry.TryGetValue(characterId, out var consumed)
-            ? new CharacterBuffRemoved(consumed) : null;
+            ? new CharacterBuffRemoved(consumed.Id) : null;
 
     internal static IReadOnlyList<IGameServerMessage> GiantDragonClear(DungeonRunState run, CharacterId characterId, int card)
     {
@@ -44,7 +44,5 @@ internal static class DungeonBuffProjection
     }
 
     internal static int? ActiveGiantDragonCard(DungeonRunState run, CharacterId characterId) =>
-        run.Layout.Mode is DungeonRunMode.GiantDragon
-        && run.Layout.GiantDragonCardsAtEntry.TryGetValue(characterId, out var id)
-        && GiantDragonCard.TargetOf(id) == run.Layout.DungeonId ? id : null;
+        run.Layout.GiantDragonCardsAtEntry.GetValueOrDefault(characterId).ActiveId;
 }

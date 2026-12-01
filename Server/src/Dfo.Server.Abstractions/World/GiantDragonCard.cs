@@ -1,12 +1,9 @@
 namespace Dfo.Server.Abstractions.World;
 
-public sealed record GiantDragonCard(int Id, int Weight)
+public sealed record GiantDragonCard(int Id, int Weight);
+
+/// <summary>A consumed card and the rule decision frozen when the character entered.</summary>
+public readonly record struct GiantDragonEntryCard(int Id, bool IsActive)
 {
-    public static int TargetOf(int id) => id switch
-    {
-        110 or 111 => 3200,
-        112 or 113 => 3201,
-        114 or 115 => 3202,
-        _ => 0,
-    };
+    public int? ActiveId => IsActive ? Id : null;
 }

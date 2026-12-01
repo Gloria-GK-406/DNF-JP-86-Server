@@ -10,14 +10,16 @@ namespace Dfo.Server.Application.Tests.World;
 public sealed partial class GiantDragonDungeonTests
 {
     [Theory]
-    [InlineData(3200, 110, 13, 4)]
-    [InlineData(3200, 111, 18, 4)]
-    [InlineData(3201, 112, 9, 8)]
-    [InlineData(3201, 113, 9, 12)]
-    [InlineData(3202, 110, 9, 4)]
+    [InlineData(3200, 110, true, 13, 4)]
+    [InlineData(3200, 111, true, 18, 4)]
+    [InlineData(3201, 112, true, 9, 8)]
+    [InlineData(3201, 113, true, 9, 12)]
+    [InlineData(3202, 114, true, 9, 4)]
+    [InlineData(3202, 115, true, 9, 4)]
+    [InlineData(3202, 110, false, 9, 4)]
     [Trait("Category", "Unit")]
     public void Giant_dragon_buff_is_shared_only_with_remaining_members_and_consumed_once(
-        int target, int card, int crystals, int breath)
+        int target, int card, bool active, int crystals, int breath)
     {
         TestGameplay.Run(() =>
         {
@@ -47,8 +49,8 @@ public sealed partial class GiantDragonDungeonTests
             var nextLayout = layout with { DungeonId = target };
             var preview = runs.WithGiantDragonCards(members, nextLayout);
             Assert.Equal(2, preview.GiantDragonCardsAtEntry.Count);
-            Assert.Equal(card, preview.GiantDragonCardsAtEntry[new(1)]);
-            Assert.Equal(card, preview.GiantDragonCardsAtEntry[new(2)]);
+            Assert.Equal(new GiantDragonEntryCard(card, active), preview.GiantDragonCardsAtEntry[new(1)]);
+            Assert.Equal(new GiantDragonEntryCard(card, active), preview.GiantDragonCardsAtEntry[new(2)]);
             Assert.False(preview.GiantDragonCardsAtEntry.ContainsKey(new(3)));
             // Building a layout does not consume. The abandoned prepared entry also restores the card.
             DungeonRunParticipant[] remaining = members[..2];
@@ -94,7 +96,8 @@ public sealed partial class GiantDragonDungeonTests
 
             await using (scope.Begin())
                 Assert.Equal(110, runs.StageGiantDragonCardExpiry([character])[character]);
-            Assert.Equal(110, runs.WithGiantDragonCards(members, layout).GiantDragonCardsAtEntry[character]);
+            Assert.Equal(new GiantDragonEntryCard(110, true),
+                runs.WithGiantDragonCards(members, layout).GiantDragonCardsAtEntry[character]);
 
             await using (var transaction = scope.Begin())
             {

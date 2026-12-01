@@ -158,8 +158,8 @@ public sealed record DungeonLayout(
         Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed;
     /// <summary>The run's gameplay kind and the plan that kind froze at entry.</summary>
     public DungeonRunMode Mode { get; init; } = DungeonRunMode.Ordinary;
-    public ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, int> GiantDragonCardsAtEntry { get; init; } =
-        ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, int>.Empty;
+    public ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard> GiantDragonCardsAtEntry { get; init; } =
+        ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard>.Empty;
     public bool IsPractice { get; init; }
     public ushort? EntryOnlyFatigue { get; init; }
     // 70 CParty::giveup_game exempts every nonzero blood-dungeon type from stamina penalties.
