@@ -179,4 +179,12 @@ public sealed record ChannelEntryPolicyState(
     bool PersistsPosition,
     SkillGroup SkillGroup);
 
-public sealed record NpcFavorSnapshotEntry(int NpcId, int Points, byte GiftsUsed);
+public readonly record struct NpcDyeColor(byte Part, byte Palette)
+{
+    public const int PartCount = 4;
+}
+
+public sealed record NpcFavorSnapshotEntry(int NpcId, int Points, byte GiftsUsed)
+{
+    public IReadOnlyList<NpcDyeColor> Colors { get; init; } = [];
+}

@@ -49,6 +49,22 @@ internal sealed class NpcFavorDomainService(ISelectedSessionDomainService sessio
         return new(NpcGiftRefusal.None, next.Points, increase, next.GiftsUsed, debit.Debits.Single().Remaining);
     }
 
+    public async ValueTask<bool> DyeAsync(SelectedSessionIdentity session, int npcId, IReadOnlyList<NpcDyeColor> colors,
+        CancellationToken ct)
+    {
+        if (!sessions.IsInWorld(session) || town.Find(session.CharacterId) is not { } member || member.Session != session)
+            return false;
+
+        var character = await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
+        var state = await states.ReadAsync(session.CharacterId, npcId, ct).ConfigureAwait(false);
+        if (character is null || state is null
+            || !await rules.CanDyeAsync(member.Area, npcId, character.Level, state.Points, colors, ct).ConfigureAwait(false))
+            return false;
+
+        await states.SaveDyeAsync(session.CharacterId, npcId, colors, ct).ConfigureAwait(false);
+        return true;
+    }
+
     public async ValueTask<IReadOnlyList<NpcFavorSnapshotEntry>> GetSnapshotAsync(
         CharacterId character, DateTimeOffset at, CancellationToken ct)
     {
@@ -59,7 +75,10 @@ internal sealed class NpcFavorDomainService(ISelectedSessionDomainService sessio
         {
             var cap = rules.PointCap(record.NpcId);
             if (cap > 0)
-                snapshot.Add(new(record.NpcId, Math.Min(record.State.Points, cap), GiftsUsedInPeriod(record.State, period)));
+                snapshot.Add(new(record.NpcId, Math.Min(record.State.Points, cap), GiftsUsedInPeriod(record.State, period))
+                {
+                    Colors = record.Colors,
+                });
         }
         return snapshot;
     }

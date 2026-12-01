@@ -19,6 +19,10 @@ public sealed class PvfNpcFavorDefinitionSourceTests
         Assert.Equal(40_000, gifts.PointCaps[1]);
         Assert.Equal(110_000, gifts.PointCaps[78]);
         Assert.Equal(11, gifts.SharedNpcIds[312]);
+        Assert.Equal(30_000, Assert.Single(gifts.DyeUnlockPoints).Value);
+        Assert.Equal(48, gifts.DyePaletteIds.Count);
+        Assert.Contains((byte)0, gifts.DyePaletteIds);
+        Assert.Contains((byte)47, gifts.DyePaletteIds);
 
         var towns = new PvfTownDefinitionSource(provider);
         var locations = new List<(int Town, int Area)>();

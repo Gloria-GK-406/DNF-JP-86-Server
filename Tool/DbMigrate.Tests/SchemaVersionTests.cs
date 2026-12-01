@@ -6,6 +6,35 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_fifty_six_preserves_favor_and_starts_with_no_dye()
+    {
+        var path = Unversioned.NewPath("npc-dye-v56");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE character_npc_dye;
+                PRAGMA user_version=56;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'member');
+                INSERT INTO character_npc_favor(character_id,npc_id,points,gifts_used,period_start_utc_ticks)
+                VALUES(71,2,40000,3,23);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+            Assert.Equal((56L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM character_npc_dye"));
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM character_npc_favor
+                WHERE character_id=71 AND npc_id=2 AND points=40000 AND gifts_used=3 AND period_start_utc_ticks=23;
+                """));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_fifty_five_preserves_members_and_starts_without_designated_representatives()
     {
         var path = Unversioned.NewPath("guild-representatives-v55");
