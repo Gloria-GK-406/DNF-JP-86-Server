@@ -94,7 +94,7 @@
 
 ### 2026-11-30 公平决斗与数值投影（#82，入口及线序待取证）
 
-**ClientStatic / Confirmed**。A21 保留频道类型 15 `CHANNEL_FAIR_PVP` 与 16 `CHANNEL_FAIR_FREEPVP`。[NOTI `0x0157`](game/server-to-client/NOTI-0x0157.md) 接收后立即返回，[CMD `0x0177`](game/client-to-server/0x0177.md) 用于查询战绩。**Unknown**。现行频道与匹配菜单未找到独立公平入口，公平装备、属性、技能和道具规则仍缺该场景的消费证据。本轮提交取证结果，公平数值投影尚未接入。 [任务契约与复测步骤](../Document/tasks/a21-fair-pvp-82/TaskContract.md)
+**ClientStatic / Confirmed**。A21 保留频道类型 15 `CHANNEL_FAIR_PVP` 与 16 `CHANNEL_FAIR_FREEPVP`。[NOTI `0x0157`](game/server-to-client/NOTI-0x0157.md) 接收后立即返回，[CMD `0x0177`](game/client-to-server/0x0177.md) 用于查询战绩。**ClientVerified / 限本次环境**。2026-12-01 用户在只公布 CH11、CH50、CH60、CH68 的隔离服未找到独立公平入口。**Unknown**。独立入口的启用条件，以及公平装备、属性、技能和道具规则的消费路径仍待取证。 [实机入口复核](../Document/tasks/a21-fair-pvp-82/TaskContract.md#a21-实机入口复核2026-12-01)
 
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
 
