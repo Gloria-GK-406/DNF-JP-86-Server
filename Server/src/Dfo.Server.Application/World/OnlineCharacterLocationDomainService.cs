@@ -26,6 +26,7 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
     private readonly object sync = new();
     private readonly Dictionary<TownAreaKey, TownArea> areas = [];
     private readonly Dictionary<CharacterId, Location> byCharacter = [];
+    private long nextVisitId;
 
     /// <summary>
     /// Starts the record of a session entering the world, standing in its first area. Any earlier
@@ -130,7 +131,8 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
         var member = new TownAreaMember(session, destination, position, sharesTownPresence);
         lock (sync)
         {
-            if (Owned(session) is not { Standing: { } before } current || before == member)
+            if (Owned(session) is not { Standing: { } before } current
+                || before == (member with { VisitId = before.VisitId }))
                 return null;
             return StandAs(current, member, TownAreaMembershipChangeKind.Transferred, crossingOnly: false);
         }
@@ -231,13 +233,16 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
         Location? previous, TownAreaMember member, TownAreaMembershipChangeKind kind, bool crossingOnly)
     {
         var before = previous?.Standing;
-        var next = new Location(member.Session, member.Position, member.Area, member.SharesTownPresence);
         TownAreaMembershipChange change;
-        if (before == member)
+        if (before == (member with { VisitId = before?.VisitId ?? 0 }))
         {
             var unchanged = Snapshot(AreaRequired(member.Area));
             return new(TownAreaMembershipChangeKind.Unchanged, member.CharacterId, unchanged, unchanged);
         }
+
+        var visitId = before is not null && before.Session == member.Session && before.Area == member.Area
+            && before.SharesTownPresence == member.SharesTownPresence ? before.VisitId : ++nextVisitId;
+        var next = new Location(member.Session, member.Position, member.Area, member.SharesTownPresence, visitId);
 
         if (before is not null && before.Area == member.Area)
         {
@@ -297,10 +302,11 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
         SelectedSessionIdentity Session,
         CharacterPositionState Position,
         TownAreaKey? Area,
-        bool SharesTownPresence)
+        bool SharesTownPresence,
+        long VisitId)
     {
         public TownAreaMember? Standing =>
-            Area is { } area ? new TownAreaMember(Session, area, Position, SharesTownPresence) : null;
+            Area is { } area ? new TownAreaMember(Session, area, Position, SharesTownPresence) { VisitId = VisitId } : null;
     }
 
     /// <summary>Which characters stand in one area; their positions stay on their records.</summary>

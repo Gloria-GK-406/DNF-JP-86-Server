@@ -4,8 +4,10 @@ S2C	NOTI	0x0331	ClientStatic；零条目 WireCaptured	`1 + n×4`
 S2C	NOTI	0x039B	ClientStatic / CurrentImplementation / ClientVerified（A21 操作）	`1`
 C2S	CMD	0x0002	ClientVerified（A21 双客户端组队路径）	`≥ 15`；当前真实样本 `31`
 C2S	CMD	0x0008	**手写记录；ClientVerified（mode 2/3）**	`3`
-C2S	CMD	0x000A	ClientVerified（A21 type 0）	`7` 或 `9`
-C2S	CMD	0x000B	ClientVerified（A21 type 0；真实 body 待归档）	`7` 或 `16`
+C2S	CMD	0x000A	ClientVerified（A21 type 0 与 type 4 发起）	`7` 或 `9`
+C2S	CMD	0x000B	ClientVerified（A21 type 0 与 type 4 应答；真实 body 待归档）	`7` 或 `16`
+S2C	NOTI	0x01BC	ClientVerified（A21 type 4 受邀窗）	`3`
+S2C	NOTI	0x01BD	ClientStatic / CurrentImplementation（A21 type 4 等待通知）	消费 `3`
 C2S	CMD	0x000C	ClientVerified（A21 12B direct 创建/更新；`16+n` inline-title 创建，更新仍待实帧）	`12` 或 `16+n`
 C2S	CMD	0x000D	ClientVerified（A21 普通成员、多人队长与单人队主动离队）	`0`
 C2S	CMD	0x000E	ClientVerified（A21 城镇两人队：新队长踢出 slot 0 原队长；拒绝分支待验证）	`1`

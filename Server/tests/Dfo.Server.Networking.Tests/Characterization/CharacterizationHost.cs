@@ -101,7 +101,8 @@ internal sealed class CharacterizationHost : IAsyncDisposable
             ["LauncherAuth:GateToken"] = gateToken,
             ["GmWeb:Enabled"] = "false",
         };
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings)
+            .AddInMemoryCollection(options.Settings).Build();
         IHost? built = null;
         CharacterizationHost? started = null;
         var startupLogs = new TestTcpStartupLog();
@@ -119,7 +120,7 @@ internal sealed class CharacterizationHost : IAsyncDisposable
                         ? LogLevel.Debug : LogLevel.Warning))
                 .ConfigureServices((context, services) =>
                 {
-                    services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+                    services.AddSingleton(options.Clock ?? new FixedTimeProvider(Now));
                     new InfrastructureModule().ConfigureServices(services, context.Configuration);
                     new PersistenceModule().ConfigureServices(services, context.Configuration);
                     new ApplicationModule().ConfigureServices(services, context.Configuration);
@@ -275,6 +276,9 @@ internal sealed class CharacterizationHost : IAsyncDisposable
 
 internal sealed class CharacterizationOptions
 {
+    public TimeProvider? Clock { get; init; }
+    public IReadOnlyDictionary<string, string?>? Settings { get; init; }
+
     /// <summary>
     /// Runs after every module has registered. Only decorators of Abstractions
     /// <c>*DomainService</c> interfaces belong here.

@@ -16,6 +16,69 @@ namespace Dfo.Server.Networking.Tests.Integration;
 public sealed class PartyEstablishmentWireTests
 {
     [PvfFact]
+    public async Task Street_invitation_can_be_declined_accepted_and_cleared_on_disconnect()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?> { ["StreetAssault:InvitationProbeEnabled"] = "true" },
+        }, ct);
+        var (inviter, invitee) = await TwoPlayersInTownAsync(server, ct);
+        using var first = inviter;
+        using var second = invitee;
+        using var observer = await server.EnterWorldAsync("street-c", "streetc", "StreetC", ct);
+        await observer.MoveToSharedAreaAsync(ct);
+        await FenceAllAsync(ct, observer, inviter, invitee);
+        var a = inviter.Frames.Count();
+        var b = invitee.Frames.Count();
+        var c = observer.Frames.Count();
+
+        await inviter.SendAsync(0x000A, [.. U16(invitee.WireUserId), 4, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, inviter, invitee, observer);
+        Assert.Equal<byte>([.. U16(invitee.WireUserId), 4],
+            Assert.Single(inviter.Frames.Skip(a), f => f.Is(0, 0x01BD)).Body);
+        Assert.Equal<byte>([.. U16(inviter.WireUserId), 4],
+            Assert.Single(invitee.Frames.Skip(b), f => f.Is(0, 0x01BC)).Body);
+        Assert.DoesNotContain(observer.Frames.Skip(c), f => f.Is(0, 0x01BC) || f.Is(0, 0x01BD));
+
+        await observer.SendAsync(0x000B, [.. U16(inviter.WireUserId), 4, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, observer, inviter);
+        Assert.DoesNotContain(inviter.Frames.Skip(a), f => f.Is(1, 0x000A));
+
+        await invitee.SendAsync(0x000B, [.. U16(inviter.WireUserId), 4, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, invitee, inviter);
+        Assert.Equal(new byte[] { 0, 0x85, 4, 0, 0, 0, 0 },
+            Assert.Single(inviter.Frames.Skip(a), f => f.Is(1, 0x000A)).Body);
+
+        await inviter.SendAsync(0x000A, [.. U16(invitee.WireUserId), 4, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, inviter, invitee);
+        Assert.Equal(2, invitee.Frames.Skip(b).Count(f => f.Is(0, 0x01BC)));
+
+        a = inviter.Frames.Count();
+        b = invitee.Frames.Count();
+        await invitee.SendAsync(0x000B, [.. U16(inviter.WireUserId), 4, 1, 0, 0, 0], ct);
+        await FenceAllAsync(ct, invitee, inviter, observer);
+        Assert.Contains(invitee.Frames.Skip(b), f => f.Is(0, 0x01F7));
+        Assert.Contains(inviter.Frames.Skip(a), f => f.Is(1, 0x000A));
+        Assert.DoesNotContain(inviter.Frames.Skip(a).Concat(invitee.Frames.Skip(b)).Concat(observer.Frames.Skip(c)),
+            f => f.Is(0, 0x0080) || f.Is(0, 0x0086));
+
+        await inviter.SendAsync(0x000A, [.. U16(invitee.WireUserId), 4, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, inviter, invitee);
+        Assert.Contains(invitee.Frames.Skip(b), f => f.Is(0, 0x01BC));
+        invitee.Dispose();
+        var closed = await inviter.ReadUntilAsync(f => f.Is(1, 0x000A), ct);
+        Assert.Equal<byte>([0, 0x85, 4, 0, 0, 0, 0], closed.Body);
+
+        await inviter.SendAsync(0x000A, [.. U16(observer.WireUserId), 4, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, inviter, observer);
+        Assert.Equal<byte>([.. U16(inviter.WireUserId), 4],
+            Assert.Single(observer.Frames.Skip(c), f => f.Is(0, 0x01BC)).Body);
+    }
+
+    [PvfFact]
     public async Task Peer_types_outside_party_do_not_create_an_invitation_and_realtime_is_requester_only()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
@@ -27,10 +90,13 @@ public sealed class PartyEstablishmentWireTests
         var leaderStart = leader.Frames.Count();
         var memberStart = member.Frames.Count();
         await leader.SendAsync(0x000A, [.. U16(member.WireUserId), 3, 64, 0, 0, 0], ct);
+        await leader.SendAsync(0x000A, [.. U16(member.WireUserId), 4, 0, 0, 0, 0], ct);
         await member.SendAsync(0x000B, [.. U16(leader.WireUserId), 2, 0, 0, 0, 0], ct);
         await FenceAllAsync(ct, leader, member);
         Assert.DoesNotContain(leader.Frames.Skip(leaderStart), IsParty);
         Assert.DoesNotContain(member.Frames.Skip(memberStart), IsParty);
+        Assert.DoesNotContain(leader.Frames.Skip(leaderStart), f => f.Is(0, 0x01BD));
+        Assert.DoesNotContain(member.Frames.Skip(memberStart), f => f.Is(0, 0x01BC));
 
         await FormPartyAsync(leader, member, ct);
         leaderStart = leader.Frames.Count();

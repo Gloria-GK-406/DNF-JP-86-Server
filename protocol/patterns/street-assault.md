@@ -22,12 +22,14 @@
 | 死亡与赛果 | [CMD `0x0093`](../game/client-to-server/0x0093.md) 角色死亡上报，[NOTI `0x0083`](../game/server-to-client/NOTI-0x0083.md) 阵亡，[NOTI `0x0088`](../game/server-to-client/NOTI-0x0088.md) 血条，[NOTI `0x0084`](../game/server-to-client/NOTI-0x0084.md) 结束。街决斗结束分支只消费 `0x0084` 首字节。 | 死亡报告来源、判胜与超时规则、实际线长、结果的双方显示、虚弱、奖励及原生能否复活。`0x0094`／`0x0085` 的消费路径不能独立证明街决斗可复活。 |
 | 取消、断线与回城 | [CMD `0x00A7`](../game/client-to-server/0x00A7.md#a21-静态复核) 跳转收尾的空体上报。[NOTI `0x0087`](../game/server-to-client/NOTI-0x0087.md) 移除房间席位，[NOTI `0x0089`](../game/server-to-client/NOTI-0x0089.md) 关闭房和应用条件性虚弱刻度，[CMD `0x00F4`](../game/client-to-server/0x00F4.md#a21-静态复核) 存在带本地门控的空体加载完成上报。 | 哪些街决斗场景触发 `0x00A7`／`0x00F4`、退出结算和关房相对顺序、断线双方复位、第三方城镇投影及是否等 `0x00F4` 再恢复。 |
 
-**WireCaptured / ClientVerified。** 在服务端 `protocol/patterns/data/traces` 和 `ClientEvidence/traces` 的现有文本归档中未识别到同版街决斗生命周期。2026-08-26 地下城探查所见 `0x0084` 属于地下城回城 CMD 交换。街决斗的服务器 NOTI `0x0084` 是独立身份。[地下城探查](data/traces/a21-dungeon-admission-20260826.md)
+**ClientVerified（发起）/ CurrentImplementation（基线）。** 2026-12-01 13:59:07，CH11 隔离服记录实机发送 `REQUEST_PEER type=4`，紧随 `is outside party scope; state unchanged`，用户确认 B 无弹窗。使用当前 A21 与 dev PVF。此记录来自服务端分发日志，未保留原帧。现有文本抓包归档尚缺同版街决斗双向生命周期。2026-08-26 地下城探查所见 `0x0084` 是地下城回城 CMD。[地下城探查](data/traces/a21-dungeon-admission-20260826.md)
+
+**ClientVerified（邀请与应答）。** 同日隔离候选在 14:07 收到实机的拒绝 `decision=0` 与再次邀请后的接受 `decision=1`。用户确认 B 出现邀请窗、能拒绝、同意后出现候选提示。证据为用户界面观察与服务端日志。[实机记录](../../Document/tasks/a21-issue-451/user-test.md#2026-12-01-ch11-实测)
 
 ## 参照与主线边界
 
 - **70Reference。** 70 `df_game_r`（SHA-256 `cf45f4e8514c3bf560dd322c146f8441249f6c28246ec8566dcf9ebc4e1b2eb7`）的符号显示旧 `CAssaultMgr::OnRequestAssault`（`0x082EDFBA`）、`GetRequestAssaultNeedMoney`（`0x082EDC86`）、`OnRevivalUser`（`0x082EF464`）与 `OnEvadeAssaultPlace`（`0x082EFBF6`）。`OnRequestAssault` 调用 `CPowerWarLog::IncAssaultAttemptCount`（调用点 `0x082EE27E`）。旧 Assault 与势力战、费用及复活有联系，其业务规则不能据此套给 A21 type 4。
 - **Upstream / ThirdParty。** `ServerS4A21@5ea893b` 的 `GameProtocolHandler` 和 `PartyHandler` 有通用组队邀请及普通决斗分流，未见街决斗生命周期挂载。第三方 v3.3 的 `StreetAssaultHandler` 单独模拟双人邀请、房间和回城，`BeginAsync` 设置状态 3 并从城镇摘除双方，`EndAsync` 发 `0x0084` 后直接调用 `RestoreAsync`，该路径没有城镇战旗发布。第三方的同区单人准入、计时、虚弱和及时回城只供对照。
-- **CurrentImplementation。** `d51f0f5b3` 的 [REQUEST_PEER／RESPONSE_PEER](../../Server/src/Dfo.Server.Protocol/Game/Party/PartyProtocolCommands.cs) 将街决斗 type 4 留在未处理分支，未注册专用 Assault 生命周期。普通决斗房继续用 type 2。同号 CMD `0x01BC`／`0x01BD` 属于快速组队，公会战子类型 `0x0D` 沿 [#86](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/86)。
+- **CurrentImplementation（隔离候选）。** `StreetAssault:InvitationProbeEnabled` 默认关闭，开启后由 [REQUEST_PEER／RESPONSE_PEER type 4](../../Server/src/Dfo.Server.Protocol/Game/Party/PeerStreetAssaultCommands.cs) 消费。待处理邀请绑定双方的精确选角会话与城镇停留，要求同一公共区域，复用组队、决斗、交易与双向黑名单检查。每人限一个待处理邀请，30 秒到期，每秒检查离区、断线和占用。邀请先发 A 等待，后发 B 弹窗。`0x85` 的街决斗等待窗关闭来自 A21 静态验证；零尾值、资格护栏、限时及取消共用该提示是候选规则。有效接受只记录并清理邀请，双方仍在城镇。普通决斗房使用 type 2，公会战使用 `0x0D`。[#86](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/86)
 
-下一轮需先取得匹配 A21 和 PVF 的原生菜单触发及一次接受／拒绝双向采样，再以同区第三端补齐战旗、退出和回城。 [实机取证步骤](../../Document/tasks/a21-issue-451/user-test.md)
+在支持完整玩法的同版环境或同版归档核准接受后的 `0x0080` 房间数据、A/B/C 三端收件与入场顺序，再以同区第三端补齐 `0x0086` 的战旗创建和清理、退出和回城。[实机取证步骤](../../Document/tasks/a21-issue-451/user-test.md)

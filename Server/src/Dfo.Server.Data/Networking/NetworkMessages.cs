@@ -788,6 +788,8 @@ public enum ServerMessageType
     GameAntonRaidResult = 0x0000_025A,
     GameAntonRaidTownLoaded = 0x0000_04BD,
     GamePartyInviteAccepted = 0x0000_0008,
+    GameStreetAssaultInvitation = 0x0000_01BC,
+    GameStreetAssaultWaiting = 0x0000_01BD,
     GamePartyRoster = 0x0000_0009,
     // Synthetic catalogue identity: the encoder emits NOTI 0x0009 type 1, while a distinct key
     // keeps settings-only projection separate from the type-zero/type-three roster variants.

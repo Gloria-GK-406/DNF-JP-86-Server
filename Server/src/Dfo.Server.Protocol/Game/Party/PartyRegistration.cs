@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
@@ -23,7 +24,7 @@ namespace Dfo.Server.Protocol.Game.Party;
 /// <summary>What the Party slice registers; called once from <see cref="Dfo.Server.Protocol.ProtocolModule"/>.</summary>
 internal static class PartyRegistration
 {
-    internal static IServiceCollection AddPartySlice(this IServiceCollection services)
+    internal static IServiceCollection AddPartySlice(this IServiceCollection services, bool enableStreetAssaultProbe)
     {
         services.TryAddSingleton<PartyClientIdRegistry>();
         // The client-facing party service wraps the Application one, which it takes by its concrete type. Replace
@@ -59,6 +60,15 @@ internal static class PartyRegistration
             RemovePartyMemberRefusal,
             RemovePartyMemberRefusalEncoder>();
         services.AddGameCmdMessageEncoder<RequestPeerRefusal, RequestPeerRefusalEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultInvitationMessage, StreetAssaultInvitationEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultWaitingMessage, StreetAssaultWaitingEncoder>();
+        services.AddGameCmdMessageEncoder<StreetAssaultInvitationClosedMessage, StreetAssaultInvitationClosedEncoder>();
+        if (enableStreetAssaultProbe)
+        {
+            services.AddScoped<StreetAssaultInvitationExpiryTask>();
+            services.AddScheduledTask(new("street-assault.invitation-expiry",
+                new IntervalTaskSchedule(TimeSpan.FromSeconds(1)), typeof(StreetAssaultInvitationExpiryTask)));
+        }
         services.AddGameCmdMessageEncoder<ResponsePeerRefusal, ResponsePeerRefusalEncoder>();
         services.AddGameCmdMessageEncoder<SetPartyInfoRefusal, SetPartyInfoRefusalEncoder>();
         services.AddGameCmdMessageEncoder<LeavePartyRefusal, LeavePartyRefusalEncoder>();

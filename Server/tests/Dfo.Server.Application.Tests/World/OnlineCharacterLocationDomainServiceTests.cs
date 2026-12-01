@@ -84,6 +84,11 @@ public sealed class OnlineCharacterLocationDomainServiceTests
             Assert.Equal(before.MembershipRevision, movement.Area.MembershipRevision);
             Assert.Equal(2, movement.Area.Members.Count);
             Assert.Equal<short>(150, service.Find(new CharacterId(10))!.Position.X);
+
+            var initialVisit = before.Members.Single(member => member.CharacterId.Value == 10).VisitId;
+            Assert.Equal(initialVisit, service.StandingOf(Session(10, 1))!.VisitId);
+            Assert.NotNull(service.Transfer(Session(10, 1), key, Position(key, 160), sharesTownPresence: true));
+            Assert.Equal(initialVisit, service.StandingOf(Session(10, 1))!.VisitId);
         });
     }
 
@@ -97,6 +102,7 @@ public sealed class OnlineCharacterLocationDomainServiceTests
             var newKey = new TownAreaKey(7, 3, 5);
             Begin(service, Member(10, 1, oldKey, x: 100));
             Begin(service, Member(20, 1, oldKey, x: 200));
+            var initialVisit = service.StandingOf(Session(10, 1))!.VisitId;
 
             var changed = Assert.IsType<TownAreaMembershipChange>(service.Transfer(
                 Session(10, 1),
@@ -108,6 +114,8 @@ public sealed class OnlineCharacterLocationDomainServiceTests
             Assert.Equal([20], changed.PreviousArea!.Members.Select(value => value.CharacterId.Value));
             Assert.Equal([10], changed.CurrentArea!.Members.Select(value => value.CharacterId.Value));
             Assert.Equal(newKey, service.Find(new CharacterId(10))!.Area);
+            Assert.NotNull(service.Transfer(Session(10, 1), oldKey, Position(oldKey, 100), sharesTownPresence: true));
+            Assert.NotEqual(initialVisit, service.StandingOf(Session(10, 1))!.VisitId);
         });
     }
 

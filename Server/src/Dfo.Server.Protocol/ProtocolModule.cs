@@ -203,7 +203,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddWeeklyAttendanceSlice();
         services.AddMailboxSlice();
         services.AddQuestProgressSlice();
-        services.AddPartySlice();
+        services.AddPartySlice(bool.TryParse(configuration[Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService.ProbeSetting],
+            out var streetAssaultProbe) && streetAssaultProbe);
         services.AddAntonRaidSlice();
         services.AddPvpChannelInfoSlice();
         services.AddPvpRoomSlice();

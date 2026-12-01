@@ -106,3 +106,6 @@ CMD	EmblemOperationReply	0x03B8	Game/EmblemOperations/GameEmblemOperationCommand
 CMD	EquipmentLockReply	0x010B	Game/EquipmentLocks/EquipmentLockSlice.cs	shared encoder selects type from the equipment lock action
 CMD	EquipmentLockReply	0x010C	Game/EquipmentLocks/EquipmentLockSlice.cs	shared encoder selects type from the equipment lock action
 CMD	EquipmentLockReply	0x010D	Game/EquipmentLocks/EquipmentLockSlice.cs	shared encoder selects type from the equipment lock action
+CMD	StreetAssaultInvitationClosedMessage	0x000A	Game/Party/StreetAssaultInvitationSlice.cs	street assault closure uses GameRequestPeerRefusal
+NOTI	StreetAssaultInvitationMessage	0x01BC	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultInvitation
+NOTI	StreetAssaultWaitingMessage	0x01BD	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultWaiting

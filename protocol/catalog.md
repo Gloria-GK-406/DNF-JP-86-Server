@@ -8,9 +8,9 @@
 
 **CurrentImplementation / ClientVerified（7434 初版、7457 与 490003400 通用版、6001 投掷、2600047 召唤）**。`CMD 0x002C` 拒绝没有可执行效果的普通消耗品，保留已审客户端效果及专用服务端结算。通用城镇 COS 从 PVF 取 NPC、怪物或宠物模型及持续时间，客户端处理冷却和触发解除。`NOTI 0x0002` subtype 0 同步公开外观，`CMD 0x00D4` 清理服务端状态。通用版经用户验收，记录了哥布林和多尼尔各扣一件及双端同步，原生解除上行待采集。[使用](game/client-to-server/0x002C.md#374-普通使用与城镇风振变装) · [公开外观](game/server-to-client/NOTI-0x0002.md#a21-城镇-npc-变装) · [解除](game/client-to-server/0x00D4.md#a21-城镇变装解除) · [实机记录](../Document/tasks/consumable-use-374/user-test.md)
 
-## 2026-11-30 街决斗（#451，静态取证）
+## 2026-12-01 街决斗（#451，邀请候选）
 
-**ClientStatic。** 已定位城镇角色动作与报价确认两条发起路径，确认 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451) 的请求和接受／拒绝体。[CMD `0x00A7`](game/client-to-server/0x00A7.md#a21-静态复核) 确认为空体。主线尚未接入。当前 PVF 下的原生启用资格、接受到开战、第三方战旗、胜负及关房恢复的实际帧序待取证。[证据和实机步骤](patterns/street-assault.md)
+**ClientStatic / ClientVerified（发起、B 弹窗与应答） / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)，清理回 CMD `0x000A`。用户确认 B 可见并能应答，隔离服记录拒绝与接受。接受后的独立房、第三方战旗、胜负及回城待取证。[证据和实机步骤](patterns/street-assault.md)
 
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）
 
@@ -1776,6 +1776,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x000E` | `RemovePartyMemberRefusal` | 仅证明 encoder 可产生该 identity | [0x000E](game/client-to-server/0x000E.md) |
 | `0x01` CMD | `0x000F` | `EnterSelectDungeonAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x000F](game/client-to-server/0x000F.md) |
 | `0x01` CMD | `0x0010` | `SelectDungeonRefusal` | 仅证明 encoder 可产生该 identity | [0x0010](game/client-to-server/0x0010.md) |
+| `0x01` CMD | `0x000A` | `StreetAssaultInvitationClosedMessage` | 隔离候选，type 4 关闭等待窗 | [0x000A](game/client-to-server/0x000A.md#街决斗邀请451) |
 | `0x01` CMD | `0x0012` | `DeleteItemResponse` | 仅证明 encoder 可产生该 identity | [0x0012](game/client-to-server/0x0012.md) |
 | `0x01` CMD | `0x0013` | `MoveItemSpaceResponse` | 仅证明 encoder 可产生该 identity | [0x0013](game/client-to-server/0x0013.md) |
 | `0x01` CMD | `0x0014` | `SortItemResponse` | 仅证明 encoder 可产生该 identity | [0x0014](game/client-to-server/0x0014.md) |
@@ -2037,6 +2038,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x01A1` | `InformNoticeNotice` | 仅证明 encoder 可产生该 identity | [0x01A1](game/server-to-client/NOTI-0x01A1.md) |
 | `0x00` NOTI | `0x01A8` | `PcRoomPlayTimeStateMessage` | 仅证明 encoder 可产生该 identity | [0x01A8](game/server-to-client/NOTI-0x01A8.md) |
 | `0x00` NOTI | `0x01B9` | `SecondaryNoticeStateMessage` | 仅证明 encoder 可产生该 identity | [0x01B9](game/server-to-client/NOTI-0x01B9.md) |
+| `0x00` NOTI | `0x01BC` | `StreetAssaultInvitationMessage` | 隔离候选，B 邀请窗 | [0x01BC](game/server-to-client/NOTI-0x01BC.md) |
+| `0x00` NOTI | `0x01BD` | `StreetAssaultWaitingMessage` | 隔离候选，A 等待窗 | [0x01BD](game/server-to-client/NOTI-0x01BD.md) |
 | `0x00` NOTI | `0x01C0` | `DarkKnightComboStateMessage` | 仅证明 encoder 可产生该 identity | [0x01C0](game/server-to-client/NOTI-0x01C0.md) |
 | `0x00` NOTI | `0x01C7` | `HotkeyStateMessage`、`LoginHotkeyStateMessage` | 仅证明 encoder 可产生该 identity | [0x01C7](game/server-to-client/NOTI-0x01C7.md) |
 | `0x00` NOTI | `0x01EB` | `FatigueAccelerationStateMessage` | 仅证明 encoder 可产生该 identity | [0x01EB](game/server-to-client/NOTI-0x01EB.md) |
