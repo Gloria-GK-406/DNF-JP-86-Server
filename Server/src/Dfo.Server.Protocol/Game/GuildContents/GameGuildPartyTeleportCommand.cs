@@ -120,7 +120,7 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
                 return await RefuseAsync("请确认已穿戴可组队传送的光环，且当前没有冷却或待确认请求。").ConfigureAwait(false);
             await outbox.RegisterCmdAsync(connection.ConnectionId, new GuildPartyTeleportReply(true, target.TownId), ct)
                 .ConfigureAwait(false);
-            await AuraPartyTeleportDelivery.PublishAsync(sessions, outbox, new(invite, AuraPartyTeleportStage.Waiting), ct)
+            await AuraPartyTeleportDelivery.PublishAsync(projections, new(invite, AuraPartyTeleportStage.Waiting), ct)
                 .ConfigureAwait(false);
             return true;
         }
@@ -172,7 +172,7 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
         return false;
 
         ValueTask PublishAsync(AuraPartyTeleportStage stage, ushort refusing = ushort.MaxValue) =>
-            AuraPartyTeleportDelivery.PublishAsync(sessions, outbox, new(invite, stage, refusing), ct);
+            AuraPartyTeleportDelivery.PublishAsync(projections, new(invite, stage, refusing), ct);
     }
 
     private async ValueTask<string?> TravelAsync(CommandExecutionContext context, GuildPartyTeleportPlan plan,
@@ -232,7 +232,7 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
             await outbox.RegisterCmdAsync(connection.ConnectionId, new GuildPartyTeleportReply(true, plan.Position.TownId), ct)
                 .ConfigureAwait(false);
         else
-            await AuraPartyTeleportDelivery.PublishAsync(sessions, outbox, new(invite, AuraPartyTeleportStage.Completed), ct)
+            await AuraPartyTeleportDelivery.PublishAsync(projections, new(invite, AuraPartyTeleportStage.Completed), ct)
                 .ConfigureAwait(false);
         var partyTown = new PartyTownProjectionDelivery(parties, areas, sessions, projections, partyState);
         foreach (var (member, view, crossing) in moved)

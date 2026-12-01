@@ -4,7 +4,6 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 
@@ -15,7 +14,6 @@ internal sealed class AuraPartyTeleportDomainService(
     ICharacterBusinessInventoryDomainService inventories, AuraPartyTeleportRuleService rules,
     TimeProvider clock) : IAuraPartyTeleportDomainService
 {
-    private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(10);
     private readonly Dictionary<PartyKey, AuraPartyTeleportInvitation> pending = [];
     private readonly Dictionary<CharacterId, DateTimeOffset> cooldowns = [];
 
@@ -33,7 +31,8 @@ internal sealed class AuraPartyTeleportDomainService(
             new AuraPartyTeleportMember(byCharacter[member.CharacterId].Session, member.Slot,
                 member.WireUserId == leader.WireUserId)).ToArray();
         var invitation = new AuraPartyTeleportInvitation(party.Key, party.Revision, leader, party.LeaderMember.Slot,
-            byCharacter[leader.CharacterId].Area, target, aura.Uid, aura.Cooldown, clock.GetUtcNow() + ConfirmationWindow, members);
+            byCharacter[leader.CharacterId].Area, target, aura.Uid, aura.Cooldown,
+            rules.ConfirmationDeadline(clock.GetUtcNow()), members);
         pending.Add(party.Key, invitation);
         return invitation;
     }
@@ -103,8 +102,9 @@ internal sealed class AuraPartyTeleportDomainService(
 
     private async ValueTask<ItemReference?> ReadWornAuraAsync(SelectedSessionIdentity leader, CancellationToken ct)
     {
-        var worn = inventories.GetStore(leader.CharacterId, BusinessInventoryStoreKind.Avatar)
-            .FindContainer(BusinessInventorySpace.WornAvatar);
-        return worn is null ? null : await worn.GetAsync(9, ct).ConfigureAwait(false);
+        var slot = rules.WornAuraSlot;
+        var worn = inventories.GetStore(leader.CharacterId, BusinessInventoryOwnership.StoreOf(slot.Space))
+            .FindContainer(slot.Space);
+        return worn is null ? null : await worn.GetAsync(slot.Index, ct).ConfigureAwait(false);
     }
 }

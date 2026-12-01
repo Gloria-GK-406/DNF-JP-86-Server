@@ -1,8 +1,9 @@
 using System.Buffers.Binary;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Scheduling;
-using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Scheduling;
@@ -39,9 +40,16 @@ public sealed class PartyTeleportConfirmHandler(ICommandBus commands)
 internal enum AuraPartyTeleportStage : byte { Waiting, Completed, Declined, Cancelled }
 
 internal sealed record AuraPartyTeleportStatus(AuraPartyTeleportInvitation Invitation, AuraPartyTeleportStage Stage,
-    ushort RefusingWireUserId = ushort.MaxValue) : IGameNotiMessage
+    ushort RefusingWireUserId = ushort.MaxValue) : IGameNotiMessage, INotification<AuraPartyTeleportStatus>
 {
     public ServerMessageType MessageType => ServerMessageType.GamePartyTeleportStatus;
+}
+
+internal sealed class AuraPartyTeleportStatusHandler : INotificationHandler<AuraPartyTeleportStatus>
+{
+    public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient,
+        AuraPartyTeleportStatus status, CancellationToken ct) =>
+        ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>([status]);
 }
 
 internal sealed class AuraPartyTeleportStatusEncoder : GameNotiMessageEncoder<AuraPartyTeleportStatus>
@@ -70,23 +78,22 @@ internal sealed class AuraPartyTeleportStatusEncoder : GameNotiMessageEncoder<Au
 
 internal static class AuraPartyTeleportDelivery
 {
-    public static async ValueTask PublishAsync(ISelectedSessionDomainService sessions, IGameCommandOutbox outbox,
+    public static async ValueTask PublishAsync(ICommandProjections projections,
         AuraPartyTeleportStatus status, CancellationToken ct)
     {
-        foreach (var member in status.Invitation.Members)
-            if (sessions.IsInWorld(member.Session))
-                await outbox.RegisterNotiAsync(member.Session.ConnectionId, status, ct).ConfigureAwait(false);
+        var audience = new NotificationAudience.TheseSessions(status.Invitation.Members.Select(member => member.Session).ToArray());
+        _ = await projections.ProjectAsync(audience, status, ct).ConfigureAwait(false);
     }
 }
 
 internal sealed class AuraPartyTeleportExpiryTask(IAuraPartyTeleportDomainService aura,
-    ISelectedSessionDomainService sessions, IGameCommandOutbox outbox) : IScheduledGameplayTask
+    ICommandProjections projections) : IScheduledGameplayTask
 {
     public async ValueTask<ScheduledTaskBusinessResult> RunAsync(CommandExecutionContext execution,
         ScheduledTaskContext scheduled, CancellationToken ct)
     {
         foreach (var invitation in aura.RemoveInvalid())
-            await AuraPartyTeleportDelivery.PublishAsync(sessions, outbox,
+            await AuraPartyTeleportDelivery.PublishAsync(projections,
                 new(invitation, AuraPartyTeleportStage.Cancelled), ct).ConfigureAwait(false);
         return ScheduledTaskBusinessResult.Success;
     }

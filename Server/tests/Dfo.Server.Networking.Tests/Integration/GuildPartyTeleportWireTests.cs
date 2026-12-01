@@ -40,20 +40,24 @@ public sealed class GuildPartyTeleportWireTests
 
         var auraBody = Convert.FromHexString("010288030F010501");
         var attemptStart = leader.Frames.Count();
+        var memberAttemptStart = member.Frames.Count();
         await leader.SendAsync(0x01B3, auraBody, ct);
         await FenceAllAsync(ct, leader, member);
         await member.SendAsync(0x01B4, [0], ct);
         await FenceAllAsync(ct, member, leader);
         Assert.Contains(leader.Frames.Skip(attemptStart), frame => frame.Is(0, 0x017A) && frame.Body[1] == 2);
+        Assert.Contains(member.Frames.Skip(memberAttemptStart), frame => frame.Is(0, 0x017A) && frame.Body[1] == 2);
         Assert.DoesNotContain(leader.Frames.Skip(attemptStart), frame => frame.Is(0, 0x0017));
 
         attemptStart = leader.Frames.Count();
+        memberAttemptStart = member.Frames.Count();
         await leader.SendAsync(0x01B3, auraBody, ct);
         await FenceAllAsync(ct, leader, member);
         clock.Advance(TimeSpan.FromSeconds(11));
         await member.SendAsync(0x01B4, [1], ct);
         await FenceAllAsync(ct, member, leader);
         Assert.Contains(leader.Frames.Skip(attemptStart), frame => frame.Is(0, 0x017A) && frame.Body[1] == 3);
+        Assert.Contains(member.Frames.Skip(memberAttemptStart), frame => frame.Is(0, 0x017A) && frame.Body[1] == 3);
         Assert.DoesNotContain(leader.Frames.Skip(attemptStart), frame => frame.Is(0, 0x0017));
 
         var leaderStart = leader.Frames.Count();
@@ -61,7 +65,13 @@ public sealed class GuildPartyTeleportWireTests
         var outsiderStart = outsider.Frames.Count();
         await leader.SendAsync(0x01B3, auraBody, ct);
         await FenceAllAsync(ct, leader, member, outsider);
-        Assert.Equal(1, Assert.Single(leader.Frames.Skip(leaderStart), frame => frame.Is(1, 0x01B3)).Body[0]);
+        Assert.Collection(leader.Frames.Skip(leaderStart).Where(frame => frame.Is(1, 0x01B3) || frame.Is(0, 0x017A)),
+            ack =>
+            {
+                Assert.True(ack.Is(1, 0x01B3));
+                Assert.Equal(1, ack.Body[0]);
+            },
+            status => Assert.True(status.Is(0, 0x017A)));
         AssertPending(leader, leaderStart);
         AssertPending(member, memberStart);
         Assert.DoesNotContain(outsider.Frames.Skip(outsiderStart), frame => frame.Is(0, 0x017A));
@@ -74,9 +84,9 @@ public sealed class GuildPartyTeleportWireTests
         await member.SendAsync(0x01B4, [1], ct);
         var confirmation = member.LastOutboundSequence;
         await FenceAllAsync(ct, member, leader);
-        Assert.Contains(leader.Frames.Skip(leaderStart), frame => frame.Is(0, 0x017A) && frame.Body[1] == 1);
-        Assert.Contains(leader.Frames.Skip(leaderStart), frame => OwnArrival(frame, leader));
-        Assert.Contains(member.Frames.Skip(memberStart), frame => OwnArrival(frame, member));
+        AssertCompletion(leader, leaderStart);
+        AssertCompletion(member, memberStart);
+        Assert.DoesNotContain(outsider.Frames.Skip(outsiderStart), frame => frame.Is(0, 0x017A));
         memberStart = member.Frames.Count();
         await member.SendAsync(0x01B4, [1], ct, replaySequence: confirmation);
         await FenceAllAsync(ct, member, leader);
@@ -100,6 +110,14 @@ public sealed class GuildPartyTeleportWireTests
             Assert.Equal(30, status.Body.Length);
             Assert.Equal(new byte[] { 1, 0, 1 }, status.Body[..3].ToArray());
             Assert.DoesNotContain(client.Frames.Skip(start), frame => frame.Is(0, 0x0017));
+        }
+
+        static void AssertCompletion(WireClient client, int start)
+        {
+            static bool IsCompleted(WireFrame frame) => frame.Is(0, 0x017A) && frame.Body[1] == 1;
+            Assert.Collection(client.Frames.Skip(start).Where(frame => IsCompleted(frame) || OwnArrival(frame, client)),
+                status => Assert.True(IsCompleted(status)),
+                arrival => Assert.True(OwnArrival(arrival, client)));
         }
     }
 

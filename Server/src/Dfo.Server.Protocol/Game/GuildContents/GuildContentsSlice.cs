@@ -82,6 +82,7 @@ internal static class GuildContentsRegistration
         const ClientMessageType confirm = ClientMessageType.GamePartyTeleportConfirm;
         services.AddGameCmdMessageDecoder<PartyTeleportConfirmDecoder>(confirm);
         services.AddGameNotiMessageEncoder<AuraPartyTeleportStatus, AuraPartyTeleportStatusEncoder>();
+        services.AddNotificationHandler<AuraPartyTeleportStatus, AuraPartyTeleportStatusHandler>();
         services.AddProtocolCommandHandler<GamePartyTeleportConfirmCommand, bool, GameGuildPartyTeleportCommandHandler>(
             new ProtocolCommandMessageBinding(confirm, typeof(PartyTeleportConfirmRequest)));
         services.RegisterProtocolMessageHandler<PartyTeleportConfirmHandler, PartyTeleportConfirmRequest, GamePartyTeleportConfirmCommand>(confirm);
