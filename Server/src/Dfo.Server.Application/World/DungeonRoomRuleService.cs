@@ -66,7 +66,7 @@ internal sealed class DungeonRoomRuleService(
         return new DungeonRoomContents(
             described,
             [.. objectDrops.Draw(await roomDrops.GetAsync(
-                    context.Layout.DungeonId, context.MapId, cancellationToken)
+                    context.Layout.ContentDungeonId, context.MapId, cancellationToken)
                 .ConfigureAwait(false), context)
                 .Select((drop, index) => new GroundDrop(checked((ushort)(index + 1)), drop))],
             this.FirstActorSequenceFor(context))

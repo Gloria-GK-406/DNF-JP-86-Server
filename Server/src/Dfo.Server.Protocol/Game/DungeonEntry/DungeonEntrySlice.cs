@@ -166,7 +166,7 @@ internal static class DungeonEntryPayloadCodec
     {
         using var stream = new MemoryStream(32);
         using var writer = new BinaryWriter(stream);
-        writer.Write(layout.DungeonId);
+        writer.Write(layout.ContentDungeonId);
         writer.Write((byte)difficulty);
         writer.Write(checked((byte)layout.MazeIndex));
         writer.Write(layout.BossCell.X);

@@ -2,6 +2,8 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Application.Parties;
+using Dfo.Server.Data.Parties;
 using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.Guilds;
 using Dfo.Server.Data.Guilds;
@@ -58,6 +60,62 @@ public sealed class DungeonClearDomainServiceTests
             Assert.Equal((decimal)expected, interest.Read(run.PartyKey));
         });
     }
+
+    [Theory]
+    [InlineData(1, 33, false, false, 5.0)]
+    [InlineData(2, 200, false, false, 5.9)]
+    [InlineData(3, 33, false, false, 7.0)]
+    [InlineData(4, 200, false, false, 9.0)]
+    [InlineData(1, 33, true, false, 0.0)]
+    [InlineData(2, 200, false, true, 0.0)]
+    public async Task Ancient_gate_clear_updates_real_party_once(int count, int dungeonId,
+        bool practice, bool encounteredGate, double expectedGain)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var parties = TestParties.Create();
+            var interest = (IPartyAncientGateInterestDomainService)parties;
+            var roster = Enumerable.Range(0, count).Select(index => new DungeonRunParticipant(
+                new(index + 1), new(index + 1), (byte)index, index == 0)).ToArray();
+            if (count == 1)
+            {
+                var leader = roster[0];
+                Assert.Null(interest.Read(parties.KeyOf(leader.CharacterId)));
+                Assert.True(parties.CreateOrUpdateSettings(new(leader.AccountId, leader.CharacterId, 1, null),
+                    new PartyModeRuleService().DefaultSettings, PartyTitle.Empty).Succeeded);
+            }
+            else
+                TestParties.Form(parties, roster);
+
+            var runs = TestParties.Runs(parties: parties);
+            var run = runs.BeginParty(roster, BossLayout() with
+            {
+                DungeonId = dungeonId,
+                IsPractice = practice,
+                AncientGateVariantDungeonId = encounteredGate ? 5047 : null,
+            }, 0);
+            var clear = new DungeonClearDomainService(runs, new MutableRoomCleared { Cleared = true },
+                new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(),
+                TestRequired.Absent<ICharacterDomainService>(), parties, interest);
+            var result = await clear.TryOpenClearAsync(roster[0].AccountId, roster[0].CharacterId,
+                run.RunId, run.RoomVersion, default);
+
+            Assert.NotNull(result);
+            Assert.Equal(expectedGain > 0 ? (uint)expectedGain : (uint?)null, result.AncientGateInterest);
+            Assert.Null(await clear.TryOpenClearAsync(roster[0].AccountId, roster[0].CharacterId,
+                run.RunId, run.RoomVersion, default));
+            Assert.Equal((decimal)expectedGain, interest.Read(run.PartyKey));
+        });
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(82.99, 0)]
+    [InlineData(83, 83)]
+    [InlineData(99.9, 99)]
+    [InlineData(100, 100)]
+    public void Ancient_gate_chance_uses_the_integer_score_at_and_above_the_threshold(double interest, int chance) =>
+        Assert.Equal(chance, AncientGateRules.ChancePercent((decimal)interest));
 
     [Fact]
     public async Task Tournament_room_clear_never_opens_the_ordinary_result_screen()

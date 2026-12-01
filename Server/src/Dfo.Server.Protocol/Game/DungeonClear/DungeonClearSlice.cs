@@ -105,7 +105,8 @@ internal sealed record ClearDungeonRewardNotification(
     ExperienceBreakdown? Experience = null,
     ClearRewardCardFace? BlackDiamond = null,
     uint HellInterest = 0,
-    bool DedicatedCardPanel = false)
+    bool DedicatedCardPanel = false,
+    uint AncientGateInterest = 0)
     : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameClearDungeonReward;
@@ -256,7 +257,8 @@ internal static class DungeonClearPayloadCodec
         ExperienceBreakdown? experience = null,
         ClearRewardCardFace? blackDiamond = null,
         uint hellInterest = 0,
-        bool dedicatedCardPanel = false)
+        bool dedicatedCardPanel = false,
+        uint ancientGateInterest = 0)
     {
         using var stream = new MemoryStream(ClearRewardBodyLength);
         using var writer = new BinaryWriter(stream);
@@ -326,7 +328,7 @@ internal static class DungeonClearPayloadCodec
         // The twenty-two byte trailer, field for field as the client reads it: two figures into
         // protected globals, a UI branch switch, a flag, and three more figures.
         writer.Write(hellInterest);
-        writer.Write(0);
+        writer.Write(ancientGateInterest);
         writer.Write((byte)0);
         writer.Write((byte)0);
         writer.Write(0);
@@ -619,7 +621,7 @@ internal sealed class ClearDungeonRewardEncoder
                 message.CardGold,
                 message.PaidFlipCost,
                 message.PartyCards, message.KillExperience, message.Experience, message.BlackDiamond, message.HellInterest,
-                message.DedicatedCardPanel));
+                message.DedicatedCardPanel, message.AncientGateInterest));
 }
 
 /// <summary>

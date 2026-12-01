@@ -61,7 +61,7 @@ BodyLength = 未知（字段集合已知不完整）
 
 **Upstream / 70Reference。** ServerS4A21 `5ea893b6056426d3e0167963d229a2a7efb7376c` 只查到 `PacketTypes.cs`、`PacketTypesA21.cs` 的通知枚举。台服 70 的早期 PVF 和本地 70 服务端可参考普通古代收费，早于该日服玩法。韩服同期开发者说明支持一人队伍和独立奖励，地区参考不裁定日服 A21 的参与者分配和抽选公式。[韩服开发者说明](https://df.nexon.com/community/news/devnote/232288)
 
-**CurrentImplementation。** 主线 `d51f0f5b3` 的选图、结算都在深渊值后固定写零，无本通知接线。此机制与 [远古每日任务 #144](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/144)、[普通地图和难度 #102](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/102)、[深渊 #79](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/79) 分开。反向同号 [CMD 0x02FC](../client-to-server/0x02FC.md) 是公会同盟赠礼历史请求。
+**CurrentImplementation。** #73 分支以小端 `u32` 发送队伍当前点数的整数部分。成功入场带门变体时在 `001C` 前发 0，未遇门且正常通关时在结算流程推送累积后的值，`001B` 与 `0023` 同步当前值。远古之门与深渊使用独立计分。反向同号 [CMD 0x02FC](../client-to-server/0x02FC.md) 是公会同盟赠礼历史请求。[规则与验证](../../../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证)
 
 **Unknown / 待线证。** 扫描 `protocol/patterns/data/traces` 与 `ClientEvidence/traces` 下 46 个 `.jsonl`／`.log` 文件的方向可识别 JSON 帧，分别核对 199 和 7,837 条 S→C 记录，未发现 `NOTI 0x02FC`。已有普通入场 `001B` 和普通双人结算 `0023` 的对应古代字段为零，尚无古代门场景的写入证据。需要同一队的非零关注度序列、实际出现与未出现的会话、守护者与奖励线证。要确认队伍成员变更与关注度生命周期、两模式累计关系、抽选与重置时点、带门 DGN/坐标如何进入 `001C`/`001D` 线序、材料壶来源和首遇资格在掉落流程的应用点。[普通入场样本 #139](../../patterns/data/traces/a21-reference-entry-bytes-20260825.md) · [普通结算样本](NOTI-0x0023.md#a21-通关结算深渊关注度) · [采样步骤](../../../Document/tasks/a21-issue-73/acceptance.md#待安排的-a21-采样)
 

@@ -21,7 +21,7 @@ public sealed partial class PartyService(
     IPartyModeRuleService modeRules,
     TimeProvider clock,
     IPartyMemberSessionEndpointSource sessionEndpoints,
-    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService
+    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService, IPartyAncientGateInterestDomainService
 {
     internal static readonly TimeSpan InvitationLifetime = TimeSpan.FromSeconds(30);
 
@@ -566,6 +566,7 @@ public sealed partial class PartyService(
         {
             IsLeased = party.Lease is not null,
             HellInterest = party.Lease is null ? (uint)party.HellInterest : 0,
+            AncientGateInterest = party.Lease is null ? (uint)party.AncientGateInterest : 0,
         };
     }
 
@@ -628,6 +629,7 @@ public sealed partial class PartyService(
 
         internal PartyLease? Lease { get; }
         internal decimal HellInterest { get; set; }
+        internal decimal AncientGateInterest { get; set; }
         internal CharacterId LeaderCharacterId { get; private set; }
         internal long LeadershipVersion { get; set; } = 1;
         internal PartyKey Key { get; }

@@ -178,11 +178,15 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 if (entryIntents.Consume(member.Session) is null && member.Session != requester)
                     lackedSelectionPreludes.Add(member.Session);
             var selectionHellInterest = 0u;
-            if (roster.HellInterest != 0)
+            var selectionAncientGateInterest = 0u;
+            if (roster.HellInterest != 0 || roster.AncientGateInterest != 0)
             {
                 var currentRoster = parties.FindParty(roster.LeaderMember.Character);
                 if (currentRoster.Key == roster.Key)
+                {
                     selectionHellInterest = currentRoster.HellInterest;
+                    selectionAncientGateInterest = currentRoster.AncientGateInterest;
+                }
             }
 
             // Keep the projection in party slot order ahead of the map load.
@@ -247,9 +251,12 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 }
                 if (lackedSelectionPrelude || visits.DefersSelectionState(currentProgress.Level, refreshed[receiver.Session.CharacterId].Character.TutorialCompleted))
                 {
-                    frames.Add(new EnterSelectDungeonNotification(allWireUserIds, HellInterest: selectionHellInterest));
+                    frames.Add(new EnterSelectDungeonNotification(allWireUserIds, HellInterest: selectionHellInterest,
+                        AncientGateInterest: selectionAncientGateInterest));
                 }
 
+                if (layout.AncientGateVariantDungeonId is not null)
+                    frames.Add(new AncientGateInterestNotification(0));
                 if (layout.Mode is DungeonRunMode.Mirror { Plan: var mission })
                     frames.Add(new Dfo.Server.Protocol.Game.MirrorDungeonEntry.MirrorDungeonMissionNotification(mission.QuestId));
                 frames.Add(supportRelations.Length == 0

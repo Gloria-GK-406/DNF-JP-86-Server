@@ -252,7 +252,7 @@ internal sealed partial class GameDungeonSelectionCommandHandler
         var intent = raidIntent ?? (message.Selection == 0
             ? DungeonEntryIntent.Interactive
             : entryIntents!.Find(session) is { Kind: DungeonEntryIntentKind.OrdinaryRechallenge } retry
-                && retry.DirectedDungeonId == message.Selection
+                && retry.MatchesRechallengeDungeon(message.Selection)
                 ? retry
                 : DungeonEntryIntent.Directed(message.Selection));
         var selecting = attached.Select(member => member.Session).ToArray();
@@ -360,7 +360,7 @@ internal sealed partial class GameDungeonSelectionCommandHandler
                 if (await sao.ReadStatusAsync(cancellationToken).ConfigureAwait(false) is { } saoProgress)
                     notifications.Add(new SaoCurrentFloorNotification(saoProgress));
                 notifications.Add(new EnterSelectDungeonNotification(
-                    wireUserIds, checked((ushort)(tower?.NextFloor ?? 1)), roster.HellInterest));
+                    wireUserIds, checked((ushort)(tower?.NextFloor ?? 1)), roster.HellInterest, roster.AncientGateInterest));
                 if (roster.HellInterest != 0)
                     notifications.Add(new HellPartyInterestNotification(roster.HellInterest));
             }

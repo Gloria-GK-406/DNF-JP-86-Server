@@ -844,6 +844,7 @@ public enum ServerMessageType
     GameDungeonInfo = 0x0000_001C,
     GameHellPartyMonsterInfo = 0x0000_02A7,
     GameHellPartyInterest = 0x0000_00CF,
+    GameAncientGateInterest = 0x0000_02FC,
     GameStartMap = 0x0000_001D,
     GameSupportTag = 0x0000_019F,
 

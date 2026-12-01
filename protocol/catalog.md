@@ -90,9 +90,9 @@
 
 [CMD 0x034E](game/client-to-server/0x034E.md#本服候选实现) 已有 164 字节原生保存样本。本服按账号保存，提交后回同号应答，有记录时在 Game 登录批次末尾追加恢复帧。用户确认完全退出后以同账号另一角色重登，主菜单显示符合预期。 [实机结果](../Document/tasks/a21-followup-32/TaskContract.md#实机结果)
 
-### 2026-11-30 古代之门（#73，待遭遇线证）
+### 2026-12-01 古代之门（#73）
 
-ClientStatic 已闭合 [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[选图 0x001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [结算 0x0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算古代之门关注度) 的同一关注度标量。现行 PVF 对应 14 个选图入口和 14 个带门变体，普通与魂均有守护者装备池。同期日服公告确认显式单人队伍可参与，守护者装备按角色首遇资格计算。当前缺出现和重置的真实线序、抽选行为及材料壶分配，未接入遭遇。[任务契约](../Document/tasks/a21-issue-73/TaskContract.md) · [内容与采样步骤](../Document/tasks/a21-issue-73/acceptance.md)
+**ClientStatic / CurrentImplementation。** [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[选图 0x001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [结算 0x0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算古代之门关注度) 同步队伍关注度。#73 分支按本服规则累积、抽选并清零，支持普通与魂的 14 个带门变体。材料壶与按角色首遇结算留待单独验收。[任务契约](../Document/tasks/a21-issue-73/TaskContract.md) · [正式接入与验证](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证)
 
 2026-12-01 用户在隔离服通关普通王的遗迹，A21 [结算样本](game/server-to-client/samples/NOTI-0x0023-20261201-01.hex) 的古代关注度为 0。[对照范围与后续采样](../Document/tasks/a21-issue-73/acceptance.md#普通王的遗迹零关注度对照)
 

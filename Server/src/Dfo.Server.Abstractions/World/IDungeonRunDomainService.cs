@@ -387,6 +387,7 @@ public sealed record DungeonClearChange(
     IReadOnlyList<CharacterId> Recipients)
 {
     public uint? HellInterest { get; init; }
+    public uint? AncientGateInterest { get; init; }
 }
 
 /// <summary>One displayed card column owned by one current dungeon participant.</summary>
