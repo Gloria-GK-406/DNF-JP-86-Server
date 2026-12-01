@@ -306,6 +306,11 @@ public sealed class GameFinishQuestCommandHandler(
 
         frames.Add(new AvailableQuestListMessage(
             outcome.NewLevel, result.World.Content.AvailableQuests));
+        if (outcome.DailyChallenge)
+        {
+            frames.Add(new QuestVisibilityMessage(result.CharacterEntry.Quests.VisibilityFlags));
+            frames.Add(new DailyChallengeStateMessage(result.CharacterEntry.Progression));
+        }
 
         if (outcome.QuestProgress is { } progress)
         {
@@ -406,7 +411,7 @@ public sealed class GameFinishQuestCommandHandler(
             }
             return new(true, command.QuestId, ObjectiveKindOf(result.Objective), result.Award!.Gained, items,
                 result.Award.Level, result.Award.Total, QuestProgress: result.Projection, AccountMaterials: account, GrowType: result.GrowType)
-            { MirrorCompletion = isMirror, Awakening = result.Awakening, ExpertJob = result.ExpertJob,
+            { MirrorCompletion = isMirror, DailyChallenge = result.DailyChallenge, Awakening = result.Awakening, ExpertJob = result.ExpertJob,
               ExpertJobConsumptions = expertJobConsumptions, NotificationExperience = result.Award.NotificationTotal, ConsumedItemUpdates = updates,
               ExtraEquipmentSlotOpened = result.Applied.Applied.Any(x => x.Change is Dfo.Server.Abstractions.Effects.ExtraEquipmentSlotChange) };
         }

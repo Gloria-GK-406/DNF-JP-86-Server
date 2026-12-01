@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Authentication;
 using Dfo.Server.Data.Authentication;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
@@ -48,6 +49,30 @@ internal static class QuestsRegistration
         services.TryAddSingleton<IStoryBookDomainService, StoryBookDomainService>();
         services.TryAddSingleton<StoryBookRuleService>();
         services.TryAddSingleton<IQuestDefinitionDomainService, QuestDefinitionDomainService>();
+        services.TryAddSingleton<DailyChallengeRuleService>();
+        services.TryAddSingleton<DailyChallengeDomainService>();
+        services.TryAddSingleton<IDailyChallengeDomainService>(sp => sp.GetRequiredService<DailyChallengeDomainService>());
+        services.TryAddSingleton<IAwakeningChallengeDomainService, AwakeningChallengeDomainService>();
+        services.AddDomainEvent<DailyChallengeChanged>("quest.daily-challenge-changed", 1);
+        services.AddDomainEvent<DailyChallengeDungeonSettled>("quest.daily-challenge-dungeon-settled", 1);
+        services.AddDomainEvent<EquipmentDisjointedAtMachine>("inventory.equipment-disjointed-at-machine", 1);
+        services.AddDomainEvent<ColorlessSkillCostPaid>("inventory.colorless-skill-cost-paid", 1);
+        services.AddDomainEvent<FirstAwakeningUsed>("quest.first-awakening-used", 1);
+        services.AddDomainSubscriber<DailyChallengeDungeonSettled, DailyChallengeProgressSubscriber>("quest.daily-challenge-clear", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<Dfo.Server.Abstractions.Achievements.MonsterDefeated, DailyChallengeProgressSubscriber>(
+            "quest.daily-challenge-kill", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<EquipmentDisjointedAtMachine, DailyChallengeProgressSubscriber>(
+            "quest.daily-challenge-disjoint", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<ColorlessSkillCostPaid, DailyChallengeProgressSubscriber>(
+            "quest.daily-challenge-colorless-skill", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<FirstAwakeningUsed, DailyChallengeProgressSubscriber>(
+            "quest.daily-challenge-first-awakening", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<Dfo.Server.Abstractions.Inventory.InventoryContentsChanged, DailyChallengeProgressSubscriber>(
+            "quest.daily-challenge-collection", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<Dfo.Server.Abstractions.Achievements.QuestCompleted, DailyChallengeProgressSubscriber>(
+            "quest.daily-challenge-quest", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<DailyChallengeChanged, DailyChallengeNotificationSubscriber>(
+            "quest.daily-challenge-notification", DomainEventDeliveryPolicy.LiveOnly);
         services.TryAddSingleton<IQuestClearCouponRuleService, QuestClearCouponRuleService>();
         services.TryAddSingleton<ListedQuestClearTicketRuleService>();
         services.TryAddSingleton<IQuestClearancePlanRuleService, QuestClearancePlanRuleService>();

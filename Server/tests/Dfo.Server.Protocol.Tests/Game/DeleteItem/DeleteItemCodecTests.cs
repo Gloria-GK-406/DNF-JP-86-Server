@@ -29,7 +29,7 @@ public sealed class DeleteItemCodecTests
         {
             var sender = new CmdSender();
             // Actual whole executes the mapper before any query/domain/unit. Null dependencies fail if touched.
-            var handler = new GameDeleteItemCommandHandler(null!, null!, null!, null!, null!, null!, null!, null!, new RejectionOutbox(sender),
+            var handler = new GameDeleteItemCommandHandler(null!, null!, null!, null!, null!, null!, null!, null!, null!, new RejectionOutbox(sender),
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<GameDeleteItemCommandHandler>.Instance);
             var dispatch = new NetworkDispatchContext(new NetworkConnectionContext(new("invalid-slot"),NetworkEndpointKind.Game,10011));
             var request = new DeleteItemRequest(GameMessageMetadata.Empty,new(InventoryContainerType.Main,slot),1,1,3037,1,0,1);

@@ -23,6 +23,7 @@ internal sealed class PvfDailyActivityDefinitionSource : IDailyActivityDefinitio
         internal static readonly PvfField<IReadOnlyList<int>> SlotNumTableField = PvfField.Int32List("[slot num table]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> SlotField = PvfField.Int32List("[slot]", optional: true);
         internal static readonly PvfField<bool> CloseSlotField = PvfField.Marker("[/slot]", optional: true);
+        internal static readonly PvfField<int> RewardChallengeCountField = PvfField.Int32("[reward challenge num]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> RewardTableField = PvfField.Int32List("[reward table]", optional: true);
     }
 
@@ -108,6 +109,11 @@ internal sealed class PvfDailyActivityDefinitionSource : IDailyActivityDefinitio
                 if (!slotOpen) throw new InvalidDataException($"{TablePath}: slot close without opening.");
                 slotOpen = false;
             }
+            else if (Fields.RewardChallengeCountField.Matches(section.Name))
+            {
+                RequireDraft(draft).RequiredCompletionCount =
+                    Fields.RewardChallengeCountField.Decode(archive, section.Values, TablePath);
+            }
             else if (Fields.RewardTableField.Matches(section.Name))
             {
                 var values = Fields.RewardTableField.Decode(archive, section.Values, TablePath);
@@ -129,6 +135,8 @@ internal sealed class PvfDailyActivityDefinitionSource : IDailyActivityDefinitio
     private sealed class Draft
     {
         public int GroupId { get; set; } = -1;
+
+        public int? RequiredCompletionCount { get; set; }
 
         public List<int> LevelOperands { get; } = [];
 
@@ -170,7 +178,10 @@ internal sealed class PvfDailyActivityDefinitionSource : IDailyActivityDefinitio
                     RewardOperands[i + 3]));
             }
 
-            return new DailyActivityGroupDefinition(GroupId, level, allowances, slots, rewards);
+            return new DailyActivityGroupDefinition(GroupId, level, allowances, slots, rewards)
+            {
+                RequiredCompletionCount = RequiredCompletionCount,
+            };
         }
     }
 

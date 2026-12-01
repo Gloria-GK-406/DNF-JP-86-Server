@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
@@ -26,7 +27,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
-    IGuildMonthlyContributionDomainService monthlyContributions) : IDungeonClearSettlementDomainService
+    IGuildMonthlyContributionDomainService monthlyContributions, IEventService events) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -177,6 +178,17 @@ internal sealed class DungeonClearSettlementDomainService(
         var unlocked = runs.Find(characterId)?.Layout.Mode.Capabilities.UnlocksDifficulty is false ? null
             : await difficulties.UnlockAfterClearAsync(characterId, dungeonId,
             (DungeonDifficulty)clear.Difficulty, cancellationToken).ConfigureAwait(false);
+        if (runId != Guid.Empty && runs.Find(characterId) is { Layout.IsPractice: false, ClearedAt: { } clearedAt } run
+            && run.RunId.Value == runId && run.ClearOpen && run.Layout.DungeonId == dungeonId)
+        {
+            var allRoomsCleared = run.Layout.Cells.Where(x => x.Value.MapCandidates.Count > 0)
+                .All(x => run.ClearedCells.Contains(x.Key));
+            var elapsed = (int)Math.Clamp(Math.Ceiling((clearedAt - run.StartedAt).TotalSeconds), 0, int.MaxValue);
+            await events.EnqueueAsync(new DailyChallengeDungeonSettled(characterId, runId, dungeonId, (int)run.Difficulty,
+                clearedAt, elapsed, Math.Max(1, run.ClearParticipants.Length), clear.ClientRankPoint,
+                run.RevivalCoinPayments.ContainsKey(characterId), allRoomsCleared)
+                { HellPartyDefeated = run.HellPartyDefeated }, cancellationToken).ConfigureAwait(false);
+        }
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed,unlocked)
         { Despair = tower, GuildContribution = contribution };
     }

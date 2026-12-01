@@ -1,6 +1,8 @@
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.OnlineUsers;
+using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
@@ -10,10 +12,10 @@ namespace Dfo.Server.Application.Inventory;
 internal sealed class MaterialConsumptionDomainService(
     ISelectedSessionDomainService sessions,
     IBusinessInventorySlotDomainService slots, IMaterialConsumptionRuleService rules, IItemLifecycleDomainService lifecycle,
-    Dfo.Server.Abstractions.DomainEvents.IEventService events) : IMaterialConsumptionDomainService
+    Dfo.Server.Abstractions.DomainEvents.IEventService events, IDungeonRunQueryDomainService runs) : IMaterialConsumptionDomainService
 {
     public async ValueTask<MaterialConsumptionResult> ConsumeAsync(SelectedSessionIdentity session,
-        IReadOnlyList<MaterialCost> costs, CancellationToken ct)
+        IReadOnlyList<MaterialCost> costs, CancellationToken ct, MaterialConsumptionPurpose purpose = MaterialConsumptionPurpose.General)
     {
         if (!sessions.IsInWorld(session))
             return new("NoSession", []);
@@ -38,6 +40,10 @@ internal sealed class MaterialConsumptionDomainService(
             debits.Add(new(cost, remaining == 0 ? null : (item.Snapshot with { Count = remaining }).ToCore()));
             await events.EnqueueAsync(new Dfo.Server.Abstractions.Achievements.MaterialConsumed(session.CharacterId, cost.ItemId, cost.Count), ct);
         }
+        if (purpose == MaterialConsumptionPurpose.Skill
+            && debits.Any(x => rules.IsColorlessSkillCost(x.Cost))
+            && runs.Find(session.CharacterId) is { Layout.IsPractice: false, ClearOpen: false, IsSettled: false })
+            await events.EnqueueAsync(new ColorlessSkillCostPaid(session.CharacterId), ct).ConfigureAwait(false);
         return new(null, debits);
     }
 }

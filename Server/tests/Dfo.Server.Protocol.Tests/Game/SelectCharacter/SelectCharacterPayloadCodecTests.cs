@@ -24,6 +24,30 @@ namespace Dfo.Server.Protocol.Tests.Game.SelectCharacter;
 public sealed class SelectCharacterPayloadCodecTests
 {
     [Fact]
+    public void Daily_challenge_snapshot_uses_a21_group_slots_and_five_claim_flags()
+    {
+        var progression = SelectCharacterPayloadTestData.CreateComplete().CharacterEntry.Progression with
+        {
+            DailyChallenges =
+            [
+                new(5, 5, [new(15555, 1, 0)], true),
+                new(3, 4, [new(14777, 1, 0), new(14778, 3, 2)], true),
+                new(0, 1, [new(14525, 1, 1)], false),
+            ],
+            DailyChallengeClaimFlags = [0, 0, 0, 1, 0, 1],
+            DailyChallengeTailIds = [15555],
+        };
+
+        var body = StateSynchronizationPayloadCodec.EncodeDailyChallenge(progression);
+
+        Assert.Equal(Convert.FromHexString(
+            "3C00000002000000" +
+            "0000000001000000BD3800000100000001000000" +
+            "0300000002000000B93900000000000001000000BA3900000200000003000000" +
+            "050000000000000100"), body);
+    }
+
+    [Fact]
     [Trait("Category", "Unit")]
     public void Item_effect_encoding_reserves_space_for_existing_effects()
     {

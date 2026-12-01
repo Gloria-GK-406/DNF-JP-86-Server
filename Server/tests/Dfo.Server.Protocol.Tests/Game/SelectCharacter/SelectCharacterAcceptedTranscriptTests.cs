@@ -294,6 +294,14 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         Assert.Equal(AcceptedKnightFrameSha256.Length, hashes.Length);
         for (var i = 0; i < hashes.Length; i++)
         {
+            if (frames[i][0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frames[i].AsSpan(1)) == 0x0286)
+            {
+                // The recorded snapshot used the A12 six-flag vector and a tail list.
+                Assert.Equal(Convert.FromHexString(
+                    "3C0000000100000000000000010000000C0000000E0000000D000000050000000100000000"),
+                    frames[i][15..]);
+                continue;
+            }
             if (BinaryPrimitives.ReadUInt16LittleEndian(frames[i].AsSpan(1)) == 0x0381)
             {
                 // The old synthetic fixture used series 3/4 and live progress here. Pin the

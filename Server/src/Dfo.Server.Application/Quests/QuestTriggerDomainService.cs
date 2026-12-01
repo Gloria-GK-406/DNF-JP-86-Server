@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.Quests;
 internal sealed class QuestTriggerDomainService(
     ICharacterQuestLogDomainService logs,
     IDungeonRunQueryDomainService runs,
-    IDungeonStructureRuleService structures) : IQuestTriggerDomainService
+    IDungeonStructureRuleService structures, IDailyChallengeDomainService dailyChallenges) : IQuestTriggerDomainService
 {
     public async ValueTask<QuestAdvance> ApplyClientReportAsync(
         AccountId accountId,
@@ -21,11 +21,22 @@ internal sealed class QuestTriggerDomainService(
         QuestDefinition definition,
         byte selector,
         bool increment,
+        bool isFresh,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(definition);
         if (definition.IsStoryBookChapter && definition.ObjectiveTypeCode == "play only" && increment)
             return QuestAdvance.Refused;
+        if (definition.Grade == QuestGrade.Challenge)
+        {
+            var remaining = await dailyChallenges.RemainingAsync(characterId, definition.QuestId, cancellationToken).ConfigureAwait(false);
+            if (remaining is not { } value) return QuestAdvance.NotCarried;
+            if (value > 0 && isFresh && selector == 0 && !increment && DailyChallengeRuleService.IsClientReportedClear(definition)
+                && runs.Find(characterId) is { } run
+                && await dailyChallenges.AdvanceReportedClearAsync(accountId, characterId, definition.QuestId, run, cancellationToken).ConfigureAwait(false))
+                return new QuestAdvance(QuestAdvanceVerdict.Advanced, new QuestTrigger(checked((uint)(value - 1))));
+            return new QuestAdvance(QuestAdvanceVerdict.Unchanged, new QuestTrigger(checked((uint)value)));
+        }
         var authority = QuestObjectives.AuthorityOver(definition, selector);
         if (authority == QuestObjectiveAuthority.Client
             && IsHuntEnemy(definition)

@@ -111,9 +111,9 @@ internal sealed class QuestCompletionEffectRuleService(IQuestContentRuleService 
     public async ValueTask<QuestCompletionPlan> CompleteAsync(ushort questId, QuestCompletionRewardPlan reward,
         QuestCompletionFacts facts, ImmutableArray<DomainEffect> rewardEffects, InventoryEffectHoldingsSnapshot after, CancellationToken ct)
     {
-        var target = facts.Quests.Carried.First(x => x.QuestId == questId);
+        var target = facts.DailyChallenge ? null : facts.Quests.Carried.First(x => x.QuestId == questId);
         var effects = ImmutableArray.CreateBuilder<DomainEffect>();
-        effects.Add(new SetCarriedQuestEffect(target, null));
+        if (target is not null) effects.Add(new SetCarriedQuestEffect(target, null));
         effects.Add(new SetClearedQuestEffect(questId, facts.Quests.Cleared.FirstOrDefault(x => x.QuestId == questId)?.Mark, IQuestLog.ClearedMark));
         effects.AddRange(rewardEffects);
         var experienceBreakdown = ExperienceRuleService.ApplyBonuses(
@@ -190,7 +190,7 @@ internal sealed class QuestCompletionEffectRuleService(IQuestContentRuleService 
             effects.Add(new OpenExtraEquipmentSlotEffect(reward.ExtraEquipmentSlot));
         var remaining = facts.Quests with
         {
-            Carried = [.. facts.Quests.Carried.Where(x => x.Slot != target.Slot)],
+            Carried = target is null ? facts.Quests.Carried : [.. facts.Quests.Carried.Where(x => x.Slot != target.Slot)],
             Cleared = [.. facts.Quests.Cleared.Where(x => x.QuestId != questId), new(questId, IQuestLog.ClearedMark)],
         };
         var projected = await EffectiveAsync(remaining, after.Main.Values, after.Gold, ct, after.SharedMaterials.Values).ConfigureAwait(false);

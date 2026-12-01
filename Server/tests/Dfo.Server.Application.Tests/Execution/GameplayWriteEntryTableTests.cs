@@ -83,6 +83,7 @@ public sealed class GameplayWriteEntryTableTests
         typeof(DungeonRunStore.CardService),
         typeof(DungeonRunStore.TimerService),
         typeof(DungeonRunStore.DepartureService),
+        typeof(DungeonRunStore.SkillPaymentService),
         typeof(DungeonRunStore),
         typeof(CreatureRuntimeDomainService),
         typeof(PartyService),
@@ -260,6 +261,9 @@ public sealed class GameplayWriteEntryTableTests
         ["SettlementService.TrySettle(CharacterId)"] = W,
         ["SettlementService.TryStageSecretShopPurchase(CharacterId, DungeonRunId, Int32, Int32)"] = W,
         ["CombatService.WillClearMap(DungeonActorDeathClaim)"] = R,
+        ["SkillPaymentService.HasPayment(SelectedSessionIdentity, Int64)"] = R,
+        ["SkillPaymentService.Record(SelectedSessionIdentity, Int64, Int32)"] = W,
+        ["SkillPaymentService.Take(SelectedSessionIdentity, Int64)"] = W,
 
         // CreatureRuntimeDomainService
         ["CreatureRuntimeDomainService.AdvanceAsync(SelectedSessionIdentity, CancellationToken, Boolean?)"] = W,

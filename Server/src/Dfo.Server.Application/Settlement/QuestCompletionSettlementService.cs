@@ -72,6 +72,11 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
             throw new InvalidOperationException("The expert-job quest could not grant its reward.");
         await events.EnqueueAsync(new QuestCompleted(character, quest), ct).ConfigureAwait(false);
         var projection = plan.Projection is null ? null : await mirror.MergeAsync(character, plan.Projection, ct).ConfigureAwait(false);
-        return new(true, quest, ordinary.Objective, plan.Award, result, projection, plan.GrowType) { Awakening = plan.Awakening, ExpertJob = profession?.Type };
+        return new(true, quest, ordinary.Objective, plan.Award, result, projection, plan.GrowType)
+        {
+            Awakening = plan.Awakening,
+            ExpertJob = profession?.Type,
+            DailyChallenge = definition?.Grade == QuestGrade.Challenge,
+        };
     }
 }

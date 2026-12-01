@@ -13,5 +13,6 @@ public interface IQuestTriggerDomainService
         QuestDefinition definition,
         byte selector,
         bool increment,
+        bool isFresh,
         CancellationToken cancellationToken);
 }

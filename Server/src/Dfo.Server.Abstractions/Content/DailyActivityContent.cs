@@ -24,6 +24,9 @@ public sealed record DailyActivityGroupDefinition(
     IReadOnlyList<DailyActivitySlot> Slots,
     IReadOnlyList<DailyActivityReward> Rewards)
 {
+    /// <summary>The declared reward threshold, or null when the archive omits it.</summary>
+    public int? RequiredCompletionCount { get; init; }
+
     /// <summary>
     /// Slots opened at a level, taken from the allowance table. Falls back to every
     /// declared slot when the group states no allowances.

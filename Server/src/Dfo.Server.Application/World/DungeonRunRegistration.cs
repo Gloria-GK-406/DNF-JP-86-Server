@@ -25,6 +25,7 @@ internal static class DungeonRunRegistration
         services.TryAddSingleton<IDungeonRunCardDomainService, DungeonRunStore.CardService>();
         services.TryAddSingleton<IDungeonRunTimerDomainService, DungeonRunStore.TimerService>();
         services.TryAddSingleton<IDungeonRunDepartureDomainService, DungeonRunStore.DepartureService>();
+        services.TryAddSingleton<DungeonRunStore.SkillPaymentService>();
         return services;
     }
 }

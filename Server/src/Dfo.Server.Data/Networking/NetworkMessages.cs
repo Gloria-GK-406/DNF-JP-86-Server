@@ -15,6 +15,7 @@ public enum ClientMessageType
 
     GameRuinsPlayResult = 0x0001_032C,
     GameRuinsReward = 0x0001_032D,
+    GameDailyChallengeReward = 0x0001_02BC,
     GameRentEquipment = 0x0001_03CF,
     GameChargeRentPoint = 0x0001_03D0,
     GameCollectionBox = 0x0001_03E5,

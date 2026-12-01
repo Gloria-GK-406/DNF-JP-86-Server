@@ -242,6 +242,8 @@ public sealed record QuestDefinition(
     /// <summary>Whether this quest's dungeon maze is entered only alone.</summary>
     public bool RestrictsQuestMazeToSolo => this.GiveUpRestriction == 1;
     public IReadOnlyList<int> ObjectiveArguments { get; init; } = [];
+    public IReadOnlyList<int> DungeonClearSubArguments { get; init; } = [];
+    public int? ObjectiveCheckCount { get; init; }
     public int? WeddingTrialCount => Grade == QuestGrade.Wedding && ObjectiveTypeCode == "condition under clear"
         && ObjectiveSubType == 22 && ObjectiveArguments.Count == 3
         && ObjectiveArguments[0] == -1 && ObjectiveArguments[1] == -1 && ObjectiveArguments[2] is > 0 and <= 511

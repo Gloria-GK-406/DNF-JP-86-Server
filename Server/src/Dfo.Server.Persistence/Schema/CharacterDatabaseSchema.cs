@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 60;
+    public const int Version = 61;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -173,6 +173,7 @@ internal static class CharacterDatabaseSchema
         DeclareNpcFavor(connection, transaction);
         DeclareNpcDye(connection, transaction);
         DeclareMercenaryExpeditions(connection, transaction);
+        DeclareDailyChallengePeriods(connection, transaction);
         DeclareCharacterRenames(connection, transaction);
         DeclareMarriageDivorce(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
@@ -331,6 +332,27 @@ internal static class CharacterDatabaseSchema
                 multiplier REAL NOT NULL CHECK (multiplier > 0)
             );
             CREATE INDEX IF NOT EXISTS idx_mercenary_expeditions_account ON character_mercenary_expeditions(account_id);
+            """,
+        ]);
+    }
+
+    internal static void DeclareDailyChallengePeriods(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS character_daily_challenge_periods (
+                character_id INTEGER PRIMARY KEY REFERENCES characters(character_id) ON DELETE CASCADE,
+                period_start_utc_ticks INTEGER NOT NULL CHECK (period_start_utc_ticks > 0)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS character_daily_challenge_progress_events (
+                character_id INTEGER NOT NULL REFERENCES character_daily_challenge_periods(character_id) ON DELETE CASCADE,
+                source_id TEXT NOT NULL,
+                quest_id INTEGER NOT NULL,
+                PRIMARY KEY (character_id, source_id, quest_id)
+            );
             """,
         ]);
     }

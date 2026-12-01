@@ -71,6 +71,20 @@ public sealed class PvfDailyActivityDefinitionSourceTests
     }
 
     [SkippableFact]
+    public async Task Projects_explicit_reward_thresholds_without_inventing_a_default()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var source = new PvfDailyActivityDefinitionSource(provider);
+
+        var groups = await source.GetAllAsync(CancellationToken.None);
+
+        Assert.Equal(
+            new (int, int?)[] { (1, null), (2, 4), (3, 4), (4, 4), (5, 2) },
+            groups.Select(group => (group.GroupId, group.RequiredCompletionCount)));
+    }
+
+    [SkippableFact]
     public async Task A_group_without_an_allowance_table_opens_every_slot()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);

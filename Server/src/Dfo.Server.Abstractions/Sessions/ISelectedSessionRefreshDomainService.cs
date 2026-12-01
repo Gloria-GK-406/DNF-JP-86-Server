@@ -4,7 +4,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Sessions;
 
-public enum SelectedSessionRefreshTopic { Altar, Dimension, GoldSilverHorn, ReviveCoin, Mirror, Heras, Tournament, ItemUsage, Premium, Fatigue, LostLand }
+public enum SelectedSessionRefreshTopic { Altar, Dimension, GoldSilverHorn, ReviveCoin, Mirror, Heras, Tournament, ItemUsage, Premium, Fatigue, LostLand, DailyChallenge }
 public sealed record SelectedSessionRefreshScan(DateTimeOffset Period, ImmutableArray<SelectedSessionIdentity> Sessions);
 public abstract record SelectedSessionRefreshState;
 public sealed record PeriodRefreshState(DateTimeOffset Period) : SelectedSessionRefreshState;

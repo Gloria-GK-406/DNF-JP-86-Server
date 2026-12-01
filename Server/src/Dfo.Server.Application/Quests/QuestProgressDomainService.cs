@@ -56,7 +56,7 @@ public sealed class QuestProgressDomainService(
                         : definition is null ? QuestAdvance.Refused
                         : await clientReports.ApplyClientReportAsync(
                             accountId, characterId, definition, report.Selector,
-                            report.Increment, cancellationToken).ConfigureAwait(false);
+                            report.Increment, report.IsFresh, cancellationToken).ConfigureAwait(false);
                     break;
 
                 case QuestEnemyDefeated death:

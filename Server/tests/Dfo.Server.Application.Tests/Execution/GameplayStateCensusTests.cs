@@ -168,6 +168,8 @@ public sealed class GameplayStateCensusTests(ITestOutputHelper output)
             "a dungeon run service: it writes the runs the DungeonRunStore owns, under the store's lock, and keeps only its dependencies",
         [typeof(DungeonRunStore.DepartureService)] =
             "a dungeon run service: it writes the runs the DungeonRunStore owns, under the store's lock, and keeps only its dependencies",
+        [typeof(DungeonRunStore.SkillPaymentService)] =
+            "records and consumes a payment on the participant's dungeon run, under the store's lock",
         [typeof(AltarDungeonEngine)] = "named by appendix F; works on the AltarStateStore each caller passes in, which is a write entry of its own",
         [GameplayWriteEntryTableTests.WeaknessHandle] =
             "the handle WeaknessDomainService.For hands out; it writes its owner's entries and pending penalties, the owner being a write entry",

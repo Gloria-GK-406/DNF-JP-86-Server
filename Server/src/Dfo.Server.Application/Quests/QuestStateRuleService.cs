@@ -22,6 +22,14 @@ internal sealed class QuestStateRuleService(IQuestContentRuleService content) : 
             : unchecked((int)new QuestTrigger(unchecked((uint)trigger)).ReplaceChannel(0,
                 definition.ClearedQuestRequirements.Count(id => !cleared.Contains(id))).PackedValue);
 
+    public (IReadOnlyList<QuestItemRequirementState> Items, long MissingCount) EvaluateItemRequirements(
+        IReadOnlyList<SeekingItemRequirement> requirements, QuestHoldingsFacts holdings)
+    {
+        var items = requirements.Select(x => new QuestItemRequirementState(
+            x.ItemId, x.RequiredCount, holdings.Quantities.GetValueOrDefault(x.ItemId))).ToArray();
+        return (items, items.Sum(x => x.Missing));
+    }
+
     public async ValueTask<IReadOnlyList<AcceptedQuestState>> EvaluateAsync(IReadOnlyList<CarriedQuest> carried,
         IReadOnlyList<ClearedQuest> cleared, QuestHoldingsFacts holdings, CancellationToken ct)
     {
@@ -31,10 +39,9 @@ internal sealed class QuestStateRuleService(IQuestContentRuleService content) : 
         {
             var definition = await content.FindAsync(row.QuestId, ct).ConfigureAwait(false);
             var trigger = definition is null ? row.TriggerValue : QuestKillObjectiveRules.RepairRegionalResidual(definition.KillObjectives, row.TriggerValue);
-            var items = (definition?.SeekingItems ?? []).Select(x => new QuestItemRequirementState(
-                x.ItemId, x.RequiredCount, holdings.Quantities.GetValueOrDefault(x.ItemId))).ToArray();
-            if (items.Length > 0)
-                trigger = unchecked((int)new QuestTrigger(unchecked((uint)trigger)).ReplaceChannel(0, items.Sum(x => x.Missing)).PackedValue);
+            var (items, missingCount) = EvaluateItemRequirements(definition?.SeekingItems ?? [], holdings);
+            if (items.Count > 0)
+                trigger = unchecked((int)new QuestTrigger(unchecked((uint)trigger)).ReplaceChannel(0, missingCount).PackedValue);
             if (definition is not null) trigger = ApplyClearedRequirements(definition, trigger, clearedIds);
             result.Add(new(row with { TriggerValue = trigger }, items));
         }

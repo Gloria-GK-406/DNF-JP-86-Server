@@ -36,6 +36,7 @@ public sealed record QuestCompletionFacts(CharacterIdentityState Identity, Chara
     CharacterSkillFacts? Skills, CharacterSkillBuilds? Builds)
 {
     public IReadOnlyList<ItemReference> SharedMaterials { get; init; } = [];
+    public bool DailyChallenge { get; init; }
     public IReadOnlyDictionary<int, byte> ExpertSkillGrants { get; init; } = ImmutableDictionary<int, byte>.Empty;
     public ImmutableArray<ExperienceModifier> ExperienceModifiers { get; init; } = [];
 }
@@ -54,6 +55,7 @@ public sealed record QuestCompletionReceipt(bool Finished, ushort QuestId, strin
     ExperienceAward? Award, ApplyEffectsResult? Applied, QuestProgressSnapshot? Projection, byte? GrowType)
 {
     public bool MirrorCompletion { get; init; }
+    public bool DailyChallenge { get; init; }
     public ExpertJobType? ExpertJob { get; init; }
     public byte? Awakening { get; init; }
 }
