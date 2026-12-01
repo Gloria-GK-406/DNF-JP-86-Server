@@ -18,7 +18,7 @@ internal sealed class CardRewardDomainService(
     IClearRewardRuleService cardRules,
     IDungeonRunCardDomainService runs,
     IPremiumServiceDomainService premiums, IDimensionDungeonRuleService dimensions,
-    ISaoTowerRuleService? sao = null) : ICardRewardDomainService
+    ISaoTowerRuleService sao) : ICardRewardDomainService
 {
     public async ValueTask<ClearRewardSettlementResult?> SettleAsync(
         ClearRewardSettlement settlement, CancellationToken cancellationToken)
@@ -47,12 +47,11 @@ internal sealed class CardRewardDomainService(
 
         if (run.Layout.Mode is DungeonRunMode.Sao { Plan: var plan })
         {
-            var rules = sao ?? throw new InvalidOperationException("SAO card rules are unavailable.");
             // The shared next floor may already have advanced by the time the clear settles.
-            var price = rules.CardPrice(plan.Progress.NextFloor);
+            var price = sao.CardPrice(plan.Progress.NextFloor);
             var seed = unchecked((ulong)settlement.CharacterId.Value * 0x9E3779B97F4A7C15UL);
-            var upper = rules.DrawCard(ClearRewardCardKind.Free, SeedFor(run, ClearRewardCardKind.Free) ^ seed);
-            var lower = rules.DrawCard(ClearRewardCardKind.Paid, SeedFor(run, ClearRewardCardKind.Paid) ^ seed);
+            var upper = sao.DrawCard(ClearRewardCardKind.Free, SeedFor(run, ClearRewardCardKind.Free) ^ seed);
+            var lower = sao.DrawCard(ClearRewardCardKind.Paid, SeedFor(run, ClearRewardCardKind.Paid) ^ seed);
             return Fix(settlement.CharacterId, run.RunId, upper, lower, price, null);
         }
 

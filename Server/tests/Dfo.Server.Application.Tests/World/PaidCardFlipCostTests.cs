@@ -465,7 +465,9 @@ public sealed class PaidCardFlipCostTests
             var run = runs.Begin(Character, layout, difficulty: (DungeonDifficulty)1);
             this._cards = new CardRewardDomainService(Rules(provider), runs, new Dfo.Server.Application.Tests.Support.CardPremiums(),
                 dimensions: TestRequired.Absent<IDimensionDungeonRuleService>(),
-                sao: saoFloor.HasValue ? new SaoTowerRuleService(provider.GetRequiredService<ISaoTowerContentSource>()) : null);
+                sao: saoFloor.HasValue
+                    ? new SaoTowerRuleService(provider.GetRequiredService<ISaoTowerContentSource>())
+                    : TestRequired.Absent<ISaoTowerRuleService>());
 
             if (settleAtLevel is { } settledAt)
             {

@@ -1338,7 +1338,9 @@ public sealed class CardRewardTests
             this.Bag = new Bag(bagAnswer);
             this.Gold = new CarriedGold(startingGold);
 
-            ICardRewardDomainService cards = new CardRewardDomainService(this._rules, this._runs, new Dfo.Server.Protocol.Tests.Support.CardPremiums(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>());
+            ICardRewardDomainService cards = new CardRewardDomainService(this._rules, this._runs, new Dfo.Server.Protocol.Tests.Support.CardPremiums(),
+                dimensions: TestRequired.Absent<IDimensionDungeonRuleService>(),
+                sao: TestRequired.Absent<ISaoTowerRuleService>());
             this._handler = new CardAwardAlgorithmDriver(
                 cards,
                 this._runs,

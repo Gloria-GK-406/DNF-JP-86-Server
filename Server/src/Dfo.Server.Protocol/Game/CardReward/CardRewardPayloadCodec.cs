@@ -109,14 +109,8 @@ internal static class CardRewardPayloadCodec
     /// <remarks>
     /// Declining rather than throwing, for the reason the boss confirmation declines: a frame that
     /// arrives at settlement must not be able to take the connection down with it, and the player
-    /// who would lose it has just cleared a dungeon. A face byte outside the two this type has, and
-    /// a position above <see cref="HighestRequestablePosition"/>, are both dropped here -- which is
-    /// what "the request is discarded" means on this seam.
-    /// <para>
-    /// <b>The two faces are read apart on purpose.</b> The free reading has a capture behind it and
-    /// the paid one does not; keeping them in separate functions is what makes overturning the paid
-    /// shape a change to <see cref="ReadPaidRequest"/> alone.
-    /// </para>
+    /// who would lose it has just cleared a dungeon. The decoder accepts the free and ordinary
+    /// paid forms with a valid position, and the captured two-byte SAO lower-card form.
     /// </remarks>
     public static SelectCardRequest? ReadSelectCardRequest(
         GameMessageMetadata metadata, ReadOnlySpan<byte> body)
