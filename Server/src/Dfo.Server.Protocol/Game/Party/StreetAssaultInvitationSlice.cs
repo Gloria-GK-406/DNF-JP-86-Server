@@ -13,6 +13,7 @@ namespace Dfo.Server.Protocol.Game.Party;
 internal static class StreetAssaultWire
 {
     internal const byte PeerType = 4;
+    internal const byte ClosedReason = 0x85;
 
     internal static byte[] Peer(ushort peer)
     {
@@ -60,7 +61,7 @@ internal sealed class StreetAssaultInvitationClosedEncoder : GameCmdMessageEncod
 {
     // A21 REQUEST_PEER failure dispatches type 4 to the Assault reader, which consumes the u32 tail.
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(StreetAssaultInvitationClosedMessage message) =>
-        OnePayload(message, new byte[] { 0, 0x85, StreetAssaultWire.PeerType, 0, 0, 0, 0 });
+        OnePayload(message, new byte[] { 0, StreetAssaultWire.ClosedReason, StreetAssaultWire.PeerType, 0, 0, 0, 0 });
 }
 
 internal sealed class StreetAssaultInvitationExpiryTask(IStreetAssaultInvitationDomainService streetAssault,
@@ -70,8 +71,13 @@ internal sealed class StreetAssaultInvitationExpiryTask(IStreetAssaultInvitation
         ScheduledTaskContext scheduled, CancellationToken ct)
     {
         foreach (var invitation in streetAssault.RemoveInvalid())
+        {
             await StreetAssaultWire.SendAsync(sessions, outbox, invitation.Inviter, ct,
                 new StreetAssaultInvitationClosedMessage()).ConfigureAwait(false);
+            // The invitee owns window 0xE8, which the type 4 RESPONSE_PEER failure closes in town.
+            await StreetAssaultWire.SendAsync(sessions, outbox, invitation.Invitee, ct,
+                new ResponsePeerRefusal(StreetAssaultWire.ClosedReason, StreetAssaultWire.PeerType)).ConfigureAwait(false);
+        }
         return ScheduledTaskBusinessResult.Success;
     }
 }

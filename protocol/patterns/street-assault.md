@@ -26,6 +26,8 @@
 
 **ClientVerified（邀请与应答）。** 同日隔离候选在 14:07 收到实机的拒绝 `decision=0` 与再次邀请后的接受 `decision=1`。用户确认 B 出现邀请窗、能拒绝、同意后出现候选提示。证据为用户界面观察与服务端日志。[实机记录](../../Document/tasks/a21-issue-451/user-test.md#2026-12-01-ch11-实测)
 
+**ClientVerified（旧候选的自动取消缺口）。** 14:15，B 换区且未作答，服务端清理邀请后只向 A 编码 CMD `0x000A`。用户看到 A 的拒绝文案与 B 残留的邀请窗。现候选另向仍在线的 B 发送 CMD `0x000B` 的 `00 85 04`，其 A21 城镇关闭入口已静态确认。实际关窗待复测。[实机记录](../../Document/tasks/a21-issue-451/user-test.md#2026-12-01-ch11-实测)
+
 ## 参照与主线边界
 
 - **70Reference。** 70 `df_game_r`（SHA-256 `cf45f4e8514c3bf560dd322c146f8441249f6c28246ec8566dcf9ebc4e1b2eb7`）的符号显示旧 `CAssaultMgr::OnRequestAssault`（`0x082EDFBA`）、`GetRequestAssaultNeedMoney`（`0x082EDC86`）、`OnRevivalUser`（`0x082EF464`）与 `OnEvadeAssaultPlace`（`0x082EFBF6`）。`OnRequestAssault` 调用 `CPowerWarLog::IncAssaultAttemptCount`（调用点 `0x082EE27E`）。旧 Assault 与势力战、费用及复活有联系，其业务规则不能据此套给 A21 type 4。

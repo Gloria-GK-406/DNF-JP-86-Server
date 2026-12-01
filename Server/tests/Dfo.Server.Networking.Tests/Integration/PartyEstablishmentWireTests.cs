@@ -16,6 +16,38 @@ namespace Dfo.Server.Networking.Tests.Integration;
 public sealed class PartyEstablishmentWireTests
 {
     [PvfFact]
+    public async Task Street_invitation_closes_both_windows_when_the_invitee_changes_area()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?> { ["StreetAssault:InvitationProbeEnabled"] = "true" },
+        }, ct);
+        var (inviter, invitee) = await TwoPlayersInTownAsync(server, ct);
+        using var first = inviter;
+        using var second = invitee;
+        byte[] invite = [.. U16(invitee.WireUserId), 4, 0, 0, 0, 0];
+
+        await inviter.SendAsync(0x000A, invite, ct);
+        await inviter.ReadUntilAsync(f => f.Is(0, 0x01BD), ct);
+        await invitee.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+
+        await invitee.SendAsync(0x0024, Convert.FromHexString("01020B0086010501000000000000"), ct);
+        var inviterClosed = await inviter.ReadUntilAsync(f => f.Is(1, 0x000A), ct);
+        Assert.Equal<byte>([0, 0x85, 4, 0, 0, 0, 0], inviterClosed.Body);
+        var inviteeClosed = await invitee.ReadUntilAsync(f => f.Is(1, 0x000B), ct);
+        Assert.Equal<byte>([0, 0x85, 4], inviteeClosed.Body);
+
+        await invitee.MoveToSharedAreaAsync(ct);
+        await inviter.SendAsync(0x000A, invite, ct);
+        await inviter.ReadUntilAsync(f => f.Is(0, 0x01BD), ct);
+        var reopened = await invitee.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        Assert.Equal<byte>([.. U16(inviter.WireUserId), 4], reopened.Body);
+    }
+
+    [PvfFact]
     public async Task Street_invitation_can_be_declined_accepted_and_cleared_on_disconnect()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
