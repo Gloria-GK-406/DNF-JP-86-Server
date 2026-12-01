@@ -15,7 +15,8 @@ internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
     DailyChallengeRuleService rules, IDailyResetRuleService days, TimeProvider clock,
     ICharacterDailyChallengeTable groups, ICharacterDailyChallengeEntryTable entries, ICharacterQuestLogDomainService quests,
     ICharacterDomainService characters, IItemDeliveryDomainService delivery,
-    ICharacterTable owners, IQuestContentRuleService content, IQuestFactsDomainService questFacts, IEventService events)
+    ICharacterTable owners, IQuestContentRuleService content, IQuestFactsDomainService questFacts,
+    IQuestStateRuleService questState, IEventService events)
     : IDailyChallengeDomainService
 {
     public async ValueTask<bool> IsCurrentAsync(CharacterId character, long period, CancellationToken ct) =>
@@ -53,8 +54,8 @@ internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
             if (quest is not { ObjectiveTypeCode: "seeking", SeekingItems: { Count: > 0 } requirements }
                 || changedItems is not null && !requirements.Any(x => changedItems.Contains(x.ItemId))) continue;
             holdings ??= await questFacts.PersistentHoldingsAsync(account, character, ct).ConfigureAwait(false);
-            var remaining = cleared.Contains(quest.QuestId) ? 0 : checked((int)requirements
-                .Sum(x => new QuestItemRequirementState(x.ItemId, x.RequiredCount, holdings.Quantities.GetValueOrDefault(x.ItemId)).Missing));
+            var remaining = cleared.Contains(quest.QuestId) ? 0
+                : checked((int)questState.EvaluateItemRequirements(requirements, holdings).MissingCount);
             changed |= await store.SetRemainingAsync(character, period, quest.QuestId, remaining, ct).ConfigureAwait(false);
         }
         return changed;

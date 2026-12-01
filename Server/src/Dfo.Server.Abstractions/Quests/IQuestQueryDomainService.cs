@@ -22,6 +22,8 @@ public sealed record QuestHoldingsFacts(IReadOnlyDictionary<int, long> Quantitie
 public interface IQuestStateRuleService
 {
     QuestHoldingsFacts Holdings(IEnumerable<ItemSnapshot> main, IEnumerable<ItemSnapshot> shared, int gold);
+    (IReadOnlyList<QuestItemRequirementState> Items, long MissingCount) EvaluateItemRequirements(
+        IReadOnlyList<SeekingItemRequirement> requirements, QuestHoldingsFacts holdings);
     ValueTask<IReadOnlyList<AcceptedQuestState>> EvaluateAsync(IReadOnlyList<CarriedQuest> carried,
         IReadOnlyList<ClearedQuest> cleared, QuestHoldingsFacts holdings, CancellationToken ct);
 }

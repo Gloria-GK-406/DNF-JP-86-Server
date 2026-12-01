@@ -41,8 +41,7 @@ internal sealed class MaterialConsumptionDomainService(
             await events.EnqueueAsync(new Dfo.Server.Abstractions.Achievements.MaterialConsumed(session.CharacterId, cost.ItemId, cost.Count), ct);
         }
         if (purpose == MaterialConsumptionPurpose.Skill
-            && debits.Any(x => x.Cost is
-                { ItemId: 3037, Slot.Space: BusinessInventorySpace.Material or BusinessInventorySpace.SharedMaterial })
+            && debits.Any(x => rules.IsColorlessSkillCost(x.Cost))
             && runs.Find(session.CharacterId) is { Layout.IsPractice: false, ClearOpen: false, IsSettled: false })
             await events.EnqueueAsync(new ColorlessSkillCostPaid(session.CharacterId), ct).ConfigureAwait(false);
         return new(null, debits);

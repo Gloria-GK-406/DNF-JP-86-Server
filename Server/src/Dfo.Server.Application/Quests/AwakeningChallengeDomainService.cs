@@ -9,12 +9,12 @@ namespace Dfo.Server.Application.Quests;
 
 internal sealed class AwakeningChallengeDomainService(
     DungeonRunStore.SkillPaymentService payments, ICharacterSkillStateDomainService skills,
-    DailyChallengeRuleService rules, IEventService events) : IAwakeningChallengeDomainService
+    DailyChallengeRuleService rules, IMaterialConsumptionRuleService materialRules, IEventService events) : IAwakeningChallengeDomainService
 {
     public void RecordPaidCubes(SelectedSessionIdentity session, long ordinal, MaterialDebit debit)
     {
-        if (debit.Cost is { ItemId: 3037, Count: > 0 } cost)
-            payments.Record(session, ordinal, cost.Count);
+        if (materialRules.IsColorlessSkillCost(debit.Cost))
+            payments.Record(session, ordinal, debit.Cost.Count);
     }
 
     public bool HasPayment(SelectedSessionIdentity session, long castOrdinal) => payments.HasPayment(session, castOrdinal);

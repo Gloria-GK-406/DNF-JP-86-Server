@@ -6,4 +6,5 @@ public interface IMaterialConsumptionRuleService
 {
     bool IsValidRequest(IReadOnlyList<MaterialCost> costs);
     bool IsConsumable(ItemReference item, int expectedItemId);
+    bool IsColorlessSkillCost(MaterialCost cost);
 }
