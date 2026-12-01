@@ -16,6 +16,7 @@ using Dfo.Server.Protocol.Game.UnansweredReports;
 using Dfo.Server.Protocol.Game.HiddenCharacterInfo;
 using Dfo.Server.Protocol.Game.MapEntryReports;
 using Dfo.Server.Protocol.Game.SelectCharacter;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -41,6 +42,7 @@ internal static class PartyRegistration
         services.AddNotificationHandler<PartyRosterChanged, PartyRosterChangedHandler>();
         services.AddNotificationHandler<PartySettingsChanged, PartySettingsChangedHandler>();
         services.AddNotificationHandler<PartyLeadershipChanged, PartyLeadershipChangedHandler>();
+        services.AddSessionDepartureNoticeProjection<PartyDepartureNotice, PartyDepartureNoticeProjection>();
         services.AddGameCmdMessageDecoder<SetUdpIpPortDecoder>(ClientMessageType.GameSetUdpIpPort);
         services.AddGameCmdMessageDecoder<RequestPeerDecoder>(ClientMessageType.GameRequestPeer, ClientMessageType.GameRequestAntonRaidPeer);
         services.AddGameCmdMessageDecoder<ResponsePeerDecoder>(ClientMessageType.GameResponsePeer, ClientMessageType.GameRespondAntonRaidPeer);

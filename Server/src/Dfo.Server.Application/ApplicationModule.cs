@@ -46,6 +46,7 @@ using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Channel;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
@@ -144,6 +145,7 @@ public sealed class ApplicationModule : IServerModule
         services.TryAddSingleton<AntonRaidRewardRuleService>();
         services.TryAddSingleton<AntonRaidDomainService>();
         services.TryAddSingleton<IAntonRaidDomainService>(provider => provider.GetRequiredService<AntonRaidDomainService>());
+        services.AddSessionDepartureParticipant<Dfo.Server.Application.Raids.AntonRaidLeaseDepartureParticipant>();
         services.AddSingleton<IDungeonBossClearHook>(provider => provider.GetRequiredService<AntonRaidDomainService>());
         services.AddDomainEvent<AntonRaidCombatChanged>("raid.anton-combat", 1);
         services.AddDomainEvent<AntonRaidPhaseConcluded>("raid.anton-phase-concluded", 1);

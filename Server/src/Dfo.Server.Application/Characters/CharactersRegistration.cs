@@ -20,6 +20,7 @@ using Dfo.Server.Application.World;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.Characters;
 
@@ -45,6 +46,7 @@ internal static class CharactersRegistration
         services.TryAddSingleton<AmbientStoreAccess>();
         services.TryAddSingleton<SelectedSessionPositionPersistence>();
         services.TryAddSingleton<ISelectedSessionPositionPersistence>(p => p.GetRequiredService<SelectedSessionPositionPersistence>());
+        services.AddSessionDepartureParticipant<SelectedSessionPositionDepartureParticipant>();
         services.TryAddSingleton<ICharacterLocationDomainService>(p => p.GetRequiredService<SelectedSessionPositionPersistence>());
         // What a job starts with and what a creation request may ask for; and what entry
         // reconciles a character against on the way in.

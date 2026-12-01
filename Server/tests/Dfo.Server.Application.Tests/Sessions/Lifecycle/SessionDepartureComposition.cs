@@ -1,0 +1,182 @@
+using Dfo.Server.Abstractions.Channel;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Chat;
+using Dfo.Server.Abstractions.Creatures;
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Execution;
+using Dfo.Server.Abstractions.Guilds;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Marriage;
+using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Abstractions.Pvp;
+using Dfo.Server.Abstractions.Raids;
+using Dfo.Server.Abstractions.Relations;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Abstractions.World.BossTower;
+using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Application.Characters;
+using Dfo.Server.Application.Chat;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Creatures;
+using Dfo.Server.Application.Guilds;
+using Dfo.Server.Application.Marriage;
+using Dfo.Server.Application.Parties;
+using Dfo.Server.Application.Pvp;
+using Dfo.Server.Application.Raids;
+using Dfo.Server.Application.Relations;
+using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Application.Tests.Support;
+using Dfo.Server.Application.Transactions;
+using Dfo.Server.Application.World;
+using Dfo.Server.Application.World.BossTower;
+using Dfo.Server.Application.World.IllusionTower;
+using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.AntonRaid;
+using Dfo.Server.Protocol.Game.GuildPresence;
+using Dfo.Server.Protocol.Game.OneToOneChat;
+using Dfo.Server.Protocol.Game.Party;
+using Dfo.Server.Protocol.Game.SessionDeparture;
+using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.UnitedFriend;
+using Dfo.Server.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Dfo.Server.Application.Tests.Sessions.Lifecycle;
+
+/// <summary>The domain services a selected session's departure reaches, as a test world holds them.</summary>
+/// <remarks>
+/// What a world does not hold stands absent: an absent service answers every lookup with nothing, so its participant
+/// samples nothing to do. The five required services are the ones the coordinator and the participants that always run
+/// cannot do without.
+/// </remarks>
+internal sealed class SessionDepartureDomain
+{
+    public required DomainTransactionScope Scope { get; init; }
+    public required ISelectedSessionDomainService Sessions { get; init; }
+    public required IOnlineCharacterRuntimeDomainService Runtime { get; init; }
+    public required ICharacterContainerDomainService Containers { get; init; }
+    public required ITownAreaDomainService TownAreas { get; init; }
+    public required IPartyService Parties { get; init; }
+    public IExpertStoreDomainService Stores { get; init; } = TestRequired.Absent<IExpertStoreDomainService>();
+    public IPvpLobbyDomainService Lobby { get; init; } = new PvpLobbyDomainService();
+    public IReadOnlyList<ISelectedSessionPositionPersistence> Positions { get; init; } = [];
+    public IChannelEntryDomainService Channels { get; init; } = new StubChannelEntryPolicy();
+    public IDungeonRunDepartureDomainService Runs { get; init; } = TestRequired.Absent<IDungeonRunDepartureDomainService>();
+    public IReadOnlyList<IDungeonRunParticipantDepartureSink> RunSinks { get; init; } = [];
+    public ICreatureRuntimeDomainService Creatures { get; init; } = TestRequired.Absent<ICreatureRuntimeDomainService>();
+    public IIllusionTowerDomainService IllusionTower { get; init; } = TestRequired.Absent<IIllusionTowerDomainService>();
+    public IReadOnlyList<IIllusionTowerDepartureSink> IllusionTowerSinks { get; init; } = [];
+    public IBossTowerDomainService BossTower { get; init; } = TestRequired.Absent<IBossTowerDomainService>();
+    public IReadOnlyList<IBossTowerDepartureSink> BossTowerSinks { get; init; } = [];
+    public IMarriageHousingSessionDomainService Housing { get; init; } = TestRequired.Absent<IMarriageHousingSessionDomainService>();
+    public IChatConversationDomainService Conversations { get; init; } = new ChatConversationDomainService();
+    public ICharacterRelationQueryDomainService Relations { get; init; } = TestRequired.Absent<ICharacterRelationQueryDomainService>();
+    public ICharacterIdentityQueryDomainService Identities { get; init; } = TestRequired.Absent<ICharacterIdentityQueryDomainService>();
+    public IPvpRoomDomainService PvpRooms { get; init; } = TestRequired.Absent<IPvpRoomDomainService>();
+    public IPvpSettlementDomainService PvpSettlement { get; init; } = TestRequired.Absent<IPvpSettlementDomainService>();
+    public IReadOnlyList<IPvpRoomDepartureSink> PvpSinks { get; init; } = [];
+    public IAntonRaidDomainService Raids { get; init; } = TestRequired.Absent<IAntonRaidDomainService>();
+    public IGuildMembershipQueryDomainService Guilds { get; init; } = TestRequired.Absent<IGuildMembershipQueryDomainService>();
+}
+
+/// <summary>Where the production participant set is assembled for tests; also the departure's projections.</summary>
+/// <remarks>
+/// Every production participant and projection is built here, the way their domains register them;
+/// <see cref="SessionDepartureCompositionTests"/> holds both lists to the registrations, so a new one cannot be missed.
+/// </remarks>
+internal static class SessionDepartureComposition
+{
+    public static IReadOnlyList<ISessionDepartureParticipant> Participants(SessionDepartureDomain domain) =>
+    [
+        new SelectedSessionPositionDepartureParticipant(domain.Runtime, domain.Channels, domain.Positions),
+        new CreatureDepartureParticipant(domain.Sessions, domain.Creatures),
+        new AntonRaidLeaseDepartureParticipant(domain.Raids),
+        new IllusionTowerDepartureParticipant(domain.IllusionTower, domain.IllusionTowerSinks),
+        new BossTowerDepartureParticipant(domain.BossTower, domain.BossTowerSinks),
+        new PartyDepartureParticipant(domain.Parties, domain.Sessions, domain.TownAreas),
+        new DungeonRunDepartureParticipant(domain.Sessions, domain.Runs, domain.RunSinks, domain.Raids),
+        new ExpertStoreDepartureParticipant(domain.Stores, domain.TownAreas, domain.Sessions),
+        new MarriageHousingDepartureParticipant(domain.Housing),
+        new PvpLobbyDepartureParticipant(domain.Lobby),
+        new PvpRoomDepartureParticipant(domain.PvpRooms, domain.PvpSettlement, domain.PvpSinks,
+            NullLogger<PvpRoomDepartureParticipant>.Instance),
+        new ConversationDepartureParticipant(domain.Conversations, domain.Sessions),
+        new TownPeerDepartureParticipant(domain.TownAreas, domain.Sessions),
+        new FriendDepartureParticipant(domain.Sessions, domain.Relations, domain.Identities,
+            NullLogger<FriendDepartureParticipant>.Instance),
+        new GuildDepartureParticipant(domain.Sessions, domain.Guilds, NullLogger<GuildDepartureParticipant>.Instance),
+    ];
+
+    /// <summary>Every production projection, over what <paramref name="supplied"/> holds.</summary>
+    /// <remarks>
+    /// Built the way the protocol fixtures build handlers: a message sender stands for the command outbox and an event
+    /// service for the command projections, so the frames land in the running job.
+    /// </remarks>
+    public static IReadOnlyList<ISessionDepartureNoticeProjection> Projections(params object?[] supplied)
+    {
+        object?[] withSquads = [.. supplied, ProtocolAlgorithmFixture.Create<AntonRaidSquadProjection>(supplied)];
+        return
+        [
+            ProtocolAlgorithmFixture.Create<SessionDepartureOwnerNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<ExpertStoreVisitorDepartureProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<TownPeerDepartureProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<PartyDepartureNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<AntonRaidDepartureNoticeProjection>(withSquads),
+            ProtocolAlgorithmFixture.Create<ConversationDepartureNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<FriendDepartureNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<RecentPartnerDepartureNoticeProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<GuildDepartureNoticeProjection>(supplied),
+        ];
+    }
+
+    /// <summary>The one delivery over every production projection, in <paramref name="ordering"/>.</summary>
+    public static SessionDepartureNoticeDelivery Delivery(IOutboundOrdering ordering, params object?[] supplied) =>
+        new(Projections([.. supplied, ordering]), ordering);
+
+    public static SessionDepartureCoordinator Coordinator(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
+        new(Participants(domain), domain.Scope, domain.Sessions, domain.Runtime, domain.Containers, delivery,
+            NullLogger<SessionDepartureCoordinator>.Instance);
+
+    public static ICommandSessionDeparture Command(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
+        new CommandSessionDeparture(Coordinator(domain, delivery));
+
+    /// <summary>The departure over a <see cref="SessionDepartureHarness"/> world, with its outbox and projections.</summary>
+    public static ICommandSessionDeparture ComposeSessionDeparture(this SessionDepartureHarness world) =>
+        Command(world.Domain(), world.ComposeDelivery());
+
+    /// <summary>The delivery over the outbox, projections and party projection state of a <see cref="SessionDepartureHarness"/> world.</summary>
+    public static SessionDepartureNoticeDelivery ComposeDelivery(this SessionDepartureHarness world) =>
+        Delivery(world.Xo.Ordering, world.Xo.Game, world.Projections, world.ProjectionState, world.Parties);
+
+    /// <summary>The services of a <see cref="SessionDepartureHarness"/> world that its departure reaches.</summary>
+    public static SessionDepartureDomain Domain(this SessionDepartureHarness world) => new()
+    {
+        Scope = world.Scope,
+        Sessions = world.Sessions,
+        Runtime = world.Runtime,
+        Containers = world.Containers,
+        TownAreas = world.Locations,
+        Parties = world.Parties,
+        Stores = world.Stores,
+        Lobby = world.Lobby,
+        Positions = [world.Positions],
+        Channels = world.Channels,
+        Runs = world.Runs,
+        Creatures = world.Creatures,
+        IllusionTower = world.IllusionTower,
+        IllusionTowerSinks = [world.Sinks],
+        BossTower = world.BossTower,
+        BossTowerSinks = [world.Sinks],
+        Conversations = world.Conversations,
+        Relations = world.Relations,
+        Identities = world.Relations,
+        PvpRooms = world.PvpRooms,
+        PvpSinks = [world.Sinks],
+        Raids = world.Raids,
+        Guilds = world.Guilds,
+    };
+}

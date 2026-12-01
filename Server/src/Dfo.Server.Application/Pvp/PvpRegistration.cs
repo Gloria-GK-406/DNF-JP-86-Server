@@ -4,6 +4,7 @@ using Dfo.Server.Application.DomainEvents;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.Pvp;
 
@@ -43,6 +44,7 @@ internal static class PvpRegistration
         });
         services.TryAddSingleton<IPvpStartupVerification, PvpStartupVerification>();
         services.TryAddSingleton<IPvpSettlementDomainService, PvpSettlementDomainService>();
+        services.AddSessionDepartureParticipant<PvpRoomDepartureParticipant>();
         services.TryAddSingleton<IPvpRecordDomainService, PvpRecordDomainService>();
         services.TryAddSingleton<IPvpTotalMatchRepresentativeSwitchDomainService, PvpTotalMatchRepresentativeSwitchDomainService>();
         services.TryAddSingleton<IPvpTotalMatchTeamDomainService, PvpTotalMatchTeamDomainService>();

@@ -425,13 +425,16 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
         public List<(CharacterId Character, CharacterPositionState Position)> Committed { get; } = [];
         public List<CharacterId> RolledBack { get; } = [];
 
+        /// <summary>When set, a store is written and then refused with this, so its transaction rolls back.</summary>
+        public Exception? Refusal { get; set; }
+
         public ValueTask PersistAsync(AccountId accountId, CharacterId characterId, CharacterPositionState position,
             CancellationToken cancellationToken)
         {
             var transaction = transactions.Current
                 ?? throw new InvalidOperationException("A position is stored inside a domain transaction.");
             _ = transaction.Enlist(new object(), () => new Write(this, characterId, position));
-            return ValueTask.CompletedTask;
+            return Refusal is { } refusal ? ValueTask.FromException(refusal) : ValueTask.CompletedTask;
         }
 
         private sealed class Write(RecordingPositions owner, CharacterId character, CharacterPositionState position)

@@ -7,6 +7,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Sessions;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.Creatures;
 
@@ -21,6 +22,7 @@ internal static class CreaturesRegistration
         services.TryAddSingleton<CreatureRuntimeDomainService>();
         services.TryAddSingleton<ICreatureRuntimeDomainService>(provider => provider.GetRequiredService<CreatureRuntimeDomainService>());
         services.TryAddSingleton<ICreatureInstanceDomainService>(provider => provider.GetRequiredService<CreatureRuntimeDomainService>());
+        services.AddSessionDepartureParticipant<CreatureDepartureParticipant>();
         return services;
     }
 }

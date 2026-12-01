@@ -14,6 +14,7 @@ using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 
 namespace Dfo.Server.Protocol.Game.StateSynchronization;
 
@@ -53,6 +54,9 @@ internal static class StateSynchronizationRegistration
         services.TryAddSingleton(lotteryCounterExperiment);
         services.TryAddSingleton<ICleanupNotificationDelivery, CleanupNotificationDelivery>();
         services.AddNotificationHandler<SessionCleanupAnnounced, SessionCleanupAnnouncedHandler>();
+        services.AddSessionDepartureNoticeProjection<SessionDepartureOwnerNotice, SessionDepartureOwnerNoticeProjection>();
+        services.AddSessionDepartureNoticeProjection<ExpertStoreVisitorDepartureNotice, ExpertStoreVisitorDepartureProjection>();
+        services.AddSessionDepartureNoticeProjection<TownPeerDepartureNotice, TownPeerDepartureProjection>();
         services.AddGameCmdMessageDecoder<PremiumServiceUsageReportDecoder>(ClientMessageType.GamePremiumServiceUsageReport);
 
         StateSynchronizationEncoderRegistration.AddStateSynchronizationEncoders(services);

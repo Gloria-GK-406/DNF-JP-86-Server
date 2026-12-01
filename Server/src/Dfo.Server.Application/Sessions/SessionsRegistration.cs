@@ -24,6 +24,8 @@ internal static class SessionsRegistration
         services.TryAddSingleton<ExpertStorePlacementRuleService>();
         services.TryAddSingleton<IExpertStoreGameplayDomainService, ExpertStoreGameplayDomainService>();
         services.TryAddSingleton<IPvpLobbyDomainService, PvpLobbyDomainService>();
+        services.AddSessionDepartureParticipant<ExpertStoreDepartureParticipant>();
+        services.AddSessionDepartureParticipant<PvpLobbyDepartureParticipant>();
         services.TryAddSingleton<ISessionAdjacentEntryDomainService, SessionAdjacentEntryDomainService>();
         services.TryAddSingleton<ISelectedSessionCleanupDomainService, SelectedSessionCleanupService>();
         // Participants register themselves with their domain; the delivery is the protocol's.

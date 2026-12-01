@@ -10,6 +10,7 @@ using Dfo.Server.Application.Sessions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.Marriage;
 
@@ -49,6 +50,7 @@ internal static class MarriageRegistration
         services.AddDomainSubscriber<DungeonMapCleared, Dfo.Server.Application.Marriage.CapsuleClearSubscriber>("marriage.capsule-clear", Dfo.Server.Abstractions.DomainEvents.DomainEventDeliveryPolicy.Reliable);
         services.TryAddSingleton<Dfo.Server.Application.Marriage.HousingState>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Marriage.IMarriageHousingSessionDomainService>(sp => sp.GetRequiredService<Dfo.Server.Application.Marriage.HousingState>());
+        services.AddSessionDepartureParticipant<MarriageHousingDepartureParticipant>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Content.IMarriageHousingRuleService, Dfo.Server.Application.Marriage.MarriageHousingRuleService>();
         services.TryAddSingleton<Dfo.Server.Application.Marriage.HousingReadView>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(sp => sp.GetRequiredService<Dfo.Server.Application.Marriage.HousingReadView>());

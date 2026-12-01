@@ -46,8 +46,8 @@ public sealed class SessionDepartureStructureTests
     ];
 
     /// <remarks>
-    /// No production participant exists before the departure steps move over (T-004), so the production sweep is
-    /// empty for now; <see cref="The_sweep_finds_participants_and_actions"/> keeps its query honest meanwhile.
+    /// <see cref="The_sweep_finds_participants_and_actions"/> keeps the query honest: it must find the test's own
+    /// participants and actions, so an empty production sweep cannot pass for a clean one.
     /// </remarks>
     [Fact]
     public void Participants_and_their_actions_hold_no_transaction_work_unit_or_outbox()

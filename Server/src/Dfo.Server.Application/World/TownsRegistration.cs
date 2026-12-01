@@ -9,6 +9,7 @@ using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.World;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.World;
 
@@ -28,6 +29,7 @@ internal static class TownsRegistration
         services.TryAddSingleton<OnlineCharacterLocationDomainService>();
         services.TryAddSingleton<ITownAreaDomainService>(provider =>
             provider.GetRequiredService<OnlineCharacterLocationDomainService>());
+        services.AddSessionDepartureParticipant<TownPeerDepartureParticipant>();
         return services;
     }
 }

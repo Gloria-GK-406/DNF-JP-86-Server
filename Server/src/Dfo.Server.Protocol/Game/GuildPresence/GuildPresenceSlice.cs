@@ -1,3 +1,5 @@
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
@@ -5,6 +7,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.GuildPresence;
@@ -49,11 +52,27 @@ internal sealed class GuildMemberPresenceEncoder : GameNotiMessageEncoder<GuildM
     }
 }
 
+/// <summary>The leaver's guild mates see it go offline (channel 0), unless it is in the world again by then.</summary>
+internal sealed class GuildDepartureNoticeProjection(ICommandProjections projections)
+    : SessionDepartureNoticeProjection<GuildDepartureNotice>
+{
+    public override SessionDepartureNoticeSegment Segment => SessionDepartureNoticeSegments.Guild;
+
+    protected override async ValueTask ProjectAsync(IReadOnlyList<GuildDepartureNotice> notices, CancellationToken cancellationToken)
+    {
+        foreach (var notice in notices)
+            await projections.ProjectAsync(new NotificationAudience.TheseCharacters(notice.Audience.OtherMembers),
+                new GuildMemberPresenceChanged(notice.Audience.Character, notice.Audience.Name, Channel: 0), cancellationToken)
+                .ConfigureAwait(false);
+    }
+}
+
 internal static class GuildPresenceRegistration
 {
     internal static void AddGuildPresenceSlice(this IServiceCollection services)
     {
         services.AddGameNotiMessageEncoder<GuildMemberPresenceMessage, GuildMemberPresenceEncoder>();
         services.AddNotificationHandler<GuildMemberPresenceChanged, GuildMemberPresenceHandler>();
+        services.AddSessionDepartureNoticeProjection<GuildDepartureNotice, GuildDepartureNoticeProjection>();
     }
 }
