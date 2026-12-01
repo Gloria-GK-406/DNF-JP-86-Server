@@ -10,6 +10,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
@@ -493,6 +494,7 @@ public sealed class ExplicitEffectExecutionTests
     }
     private sealed class QuoteGate(ICeraShopRuleService inner, Pause gate) : ICeraShopRuleService
     {
+        public CeraShopGiftMailPolicy GiftMailPolicy(ReadOnlySpan<byte> senderName) => inner.GiftMailPolicy(senderName);
         public CeraShopRestrictionPlanningResult PlanRestrictions(CeraShopQuote quote, CeraShopRestrictionSnapshot state, DateTimeOffset now) => inner.PlanRestrictions(quote, state, now);
         public async ValueTask<CeraShopQuoteResult> QuoteAsync(CeraShopPurchaseInput input, int level, DateTimeOffset now, CancellationToken ct)
         { var result = await inner.QuoteAsync(input, level, now, ct); await gate.WaitAsync(); return result; }

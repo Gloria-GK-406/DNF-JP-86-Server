@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using System.Text;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Content;
@@ -15,10 +17,15 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
     IInventoryExpansionDefinitionSource expansionContent,
     IItemExpirationRuleService expirationRules, IServiceItemRewardRuleService services) : ICeraShopRuleService
 {
+    public CeraShopGiftMailPolicy GiftMailPolicy(ReadOnlySpan<byte> senderName) =>
+        new($"是[{Encoding.UTF8.GetString(senderName)}]送来的礼物", TimeSpan.FromDays(30), 10);
+
     public async ValueTask<CeraShopQuoteResult> QuoteAsync(CeraShopPurchaseInput input, int characterLevel,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (input.InvalidReason is not null || input.Header0 != 0 || input.Header1 != 0 || input.CouponIndicator != 0
+        var gift = input.Header1 == 1;
+        if (input.InvalidReason is not null || input.Header0 != 0 || input.Header1 > 1 || input.CouponIndicator != 0
+            || gift && input.GiftRecipientName is not { Length: > 0 }
             || input.Entries.IsDefaultOrEmpty || input.Entries.Length > byte.MaxValue)
             return new(CeraShopRejection.InvalidRequest, null, input.InvalidReason ?? "Unsupported purchase header or cart size.");
         var products = ImmutableArray.CreateBuilder<int>();
@@ -41,6 +48,8 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                     throw Refuse(CeraShopRejection.UnsupportedProduct, $"Product {entry.ProductId}: service or {Diagnostics(product.Diagnostics)}.");
                 if (product.ItemId <= 0 || product.Count <= 0 || price.Cera < 0 || price.Gold < 0 || price.OtherPayment != 0)
                     throw Refuse(CeraShopRejection.UnsupportedProduct, $"Product {entry.ProductId}: invalid quantity or price.");
+                if (gift && (product.GiftDisallowed || product.IsService))
+                    throw Refuse(CeraShopRejection.UnsupportedProduct, $"Product {entry.ProductId} cannot be sent as a gift.");
                 if (product.PurchaseRestriction is { } restriction)
                 {
                     if (restriction.RestrictionId <= 0 || restriction.CooldownDays < 0 || restriction.InitialFlag != 1)
@@ -111,6 +120,9 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                     product.BuyOnlyCera ? CeraShopPaymentMode.CeraOnly : product.BuyOnlyCeraPoint
                         ? CeraShopPaymentMode.PointsOnly : CeraShopPaymentMode.Ordinary));
             }
+            if (gift && grants.Any(grant => grant.Item.Kind == CeraShopItemKind.Avatar && grant.ExpireDate > 0
+                || grant.Placement.Destination.Space is BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot))
+                throw Refuse(CeraShopRejection.UnsupportedProduct, "Cart contains items that cannot be delivered as gifts.");
             return new(CeraShopRejection.None, new(products.ToImmutable(), charges.ToImmutable(), grants.ToImmutable())
                 { Expansions = expansions.ToImmutable(), Subscriptions = subscriptions.ToImmutable(), NameTags = nameTags.ToImmutable(), Restrictions = restrictions.ToImmutable() }, null);
         }
@@ -172,14 +184,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
             if (!standing.TryGetValue(placement.Destination.Space, out _))
                 return new(CeraShopRejection.NoSession, null,
                     $"Container {placement.Destination.Space} is not bound.");
-            var baseline = new ItemSnapshot
-            {
-                ItemId = grant.Item.ItemId, Count = 0, Type = placement.Traits, LegacyKind = placement.ItemKind,
-                IsPile = placement.WorldClass == ItemWorldClass.Interchangeable, Attribute = grant.Ability,
-                Durability = grant.Item.Durability,
-                SealFlag = grant.Item.Kind == CeraShopItemKind.Creature ? (byte)0 : grant.Item.Sealed ? (byte)1 : (byte)0,
-                ExpireTime = grant.Item.Kind == CeraShopItemKind.Avatar ? 0 : grant.ExpireDate,
-            };
+            var baseline = GrantBaseline(grant);
             var outstanding = grant.Count;
             while (outstanding > 0)
             {
@@ -210,16 +215,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                     added = empty.Count;
                     var value = placement.WorldClass == ItemWorldClass.Interchangeable ? added
                         : (int)(((long)(uint)identitySeed + serial++) % (int.MaxValue - 1)) + 1;
-                    core = baseline with { Count = baseline.IsPile ? added : 1, InstanceValue = baseline.IsPile ? 0 : value };
-                    core = grant.Item.Kind switch
-                    {
-                        CeraShopItemKind.Avatar => core with { AvatarDetail = new(grant.ExpireDate,
-                            0, new byte[30], 0, 0, 0) },
-                        // Initial satiety and flags follow the reference creation policy; level is PVF data.
-                        CeraShopItemKind.Creature => core with { CreatureDetail = new(100, 0, 0, 0, 0,
-                            grant.Item.Creature!.StartLevel, [], 0) },
-                        _ => core,
-                    };
+                    core = CreateGrantSnapshot(grant, added, value);
                 }
                 else return new(CeraShopRejection.NoRoom, null,
                     $"No room in {placement.Destination.Space} for item {grant.Item.ItemId}.");
@@ -303,6 +299,28 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
         }
         ancestors.Remove(item.ItemId);
     }
+
+    internal static ItemSnapshot CreateGrantSnapshot(CeraShopGrant grant, int count, int identitySeed)
+    {
+        var baseline = GrantBaseline(grant);
+        var item = baseline with { Count = baseline.IsPile ? count : 1, InstanceValue = baseline.IsPile ? 0 : identitySeed };
+        return grant.Item.Kind switch
+        {
+            CeraShopItemKind.Avatar => item with { AvatarDetail = new(grant.ExpireDate, 0, new byte[30], 0, 0, 0) },
+            // Initial satiety and flags follow the reference creation policy; level is PVF data.
+            CeraShopItemKind.Creature => item with { CreatureDetail = new(100, 0, 0, 0, 0, grant.Item.Creature!.StartLevel, [], 0) },
+            _ => item,
+        };
+    }
+
+    private static ItemSnapshot GrantBaseline(CeraShopGrant grant) => new()
+    {
+        ItemId = grant.Item.ItemId, Count = 0, Type = grant.Placement.Traits, LegacyKind = grant.Placement.ItemKind,
+        IsPile = grant.Placement.WorldClass == ItemWorldClass.Interchangeable, Attribute = grant.Ability,
+        Durability = grant.Item.Durability,
+        SealFlag = grant.Item.Kind != CeraShopItemKind.Creature && grant.Item.Sealed ? (byte)1 : (byte)0,
+        ExpireTime = grant.Item.Kind == CeraShopItemKind.Avatar ? 0 : grant.ExpireDate,
+    };
 
     private static IEnumerable<BusinessSlot> CandidateSlots(ItemPlacement placement)
     {

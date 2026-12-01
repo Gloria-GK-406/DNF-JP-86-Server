@@ -25,6 +25,30 @@ internal sealed class MailboxDomainService(IMailboxRepository repository, IChara
         return SendCoreAsync(mail, attachments, cancellationToken);
     }
 
+    public async ValueTask SendCeraShopGiftAsync(CharacterId sender, CharacterId recipient, IReadOnlyList<ItemRecord> records,
+        CeraShopGiftMailPolicy policy, CancellationToken ct) =>
+        _ = await RunAsync(true, async () =>
+        {
+            if (sender == recipient || records.Count == 0) throw Error(MailFailure.InvalidMail);
+            var name = Encoding.UTF8.GetString((await CharacterAsync(sender, ct).ConfigureAwait(false)).Name);
+            _ = await CharacterAsync(recipient, ct).ConfigureAwait(false);
+            var now = time.GetUtcNow();
+            foreach (var batch in records.Chunk(policy.AttachmentsPerMail))
+            {
+                var builder = MailBuilder.FromCharacter(sender, recipient)
+                    .WithText(string.Empty, policy.Body).ExpiresAt(now + policy.Retention);
+                foreach (var item in batch)
+                {
+                    if (item.IsPile) builder.AddStackable(item.ItemId, item.Count);
+                    else builder.AddEquipment(item.ItemUid ?? throw Error(MailFailure.InvalidItem));
+                }
+                var mail = builder.Build();
+                var prepared = mail.Attachments.Select((asset, index) => new PreparedMailAttachment(asset, [batch[index]])).ToArray();
+                await PersistDeliveryAsync(mail, name, now, prepared, ct).ConfigureAwait(false);
+            }
+            return true;
+        }, ct, rollbackByCaller: true).ConfigureAwait(false);
+
     private ValueTask<MailSendReceipt> SendCoreAsync(Dfo.Server.Data.Mail.Mail mail,
         IReadOnlyList<PreparedMailAttachment>? supplied, CancellationToken cancellationToken) =>
         RunAsync(true, async () =>
@@ -91,10 +115,17 @@ internal sealed class MailboxDomainService(IMailboxRepository repository, IChara
                         break;
                 }
             }
-            var id = await repository.InsertAsync(mail, senderName, now, prepared, cancellationToken);
-            await events.EnqueueAsync(new MailCreated(id, mail.Recipient), cancellationToken);
+            var id = await PersistDeliveryAsync(mail, senderName, now, prepared, cancellationToken).ConfigureAwait(false);
             return new MailSendReceipt(id, changes.ToImmutable());
         }, cancellationToken);
+
+    private async ValueTask<long> PersistDeliveryAsync(Dfo.Server.Data.Mail.Mail mail, string senderName,
+        DateTimeOffset now, IReadOnlyList<PreparedMailAttachment> prepared, CancellationToken ct)
+    {
+        var id = await repository.InsertAsync(mail, senderName, now, prepared, ct).ConfigureAwait(false);
+        await events.EnqueueAsync(new MailCreated(id, mail.Recipient), ct).ConfigureAwait(false);
+        return id;
+    }
 
     public ValueTask<IReadOnlyList<MailView>> InboxAsync(CharacterId recipient, CancellationToken cancellationToken = default) =>
         RunAsync<IReadOnlyList<MailView>>(false, async () =>
@@ -179,10 +210,10 @@ internal sealed class MailboxDomainService(IMailboxRepository repository, IChara
     }
     private static MailException Error(MailFailure reason) => new(reason, $"Mail operation refused: {reason}.");
 
-    private async ValueTask<T> RunAsync<T>(bool writing, Func<ValueTask<T>> action, CancellationToken ct)
+    private async ValueTask<T> RunAsync<T>(bool writing, Func<ValueTask<T>> action, CancellationToken ct, bool rollbackByCaller = false)
     {
         // The caller's unit settles the mailbox; this service never opens a boundary of its own.
-        if (transactions.Current is null)
+        if (transactions.Current is not { } transaction)
             throw new InvalidOperationException("Mailbox operations require the caller's transaction.");
         try
         {
@@ -191,12 +222,14 @@ internal sealed class MailboxDomainService(IMailboxRepository repository, IChara
         }
         catch (Exception originalCause)
         {
-            await AbortAsync(originalCause);
+            if (rollbackByCaller)
+            {
+                // The purchase command reports the action failure and owns the rollback.
+                if (transaction is not DomainTransaction { IsSettled: true }) transaction.RequireRollback();
+            }
+            else if (transaction is DomainTransaction active)
+                await active.AbortActionAsync(originalCause).ConfigureAwait(false);
             throw;
         }
-
-        // A caller cannot catch a mail refusal and accidentally commit partial assets.
-        ValueTask AbortAsync(Exception cause) => transactions.Current is DomainTransaction active
-            ? active.AbortActionAsync(cause) : ValueTask.CompletedTask;
     }
 }

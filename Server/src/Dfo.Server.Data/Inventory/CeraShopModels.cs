@@ -12,7 +12,10 @@ public sealed record CeraShopPurchaseEntry(byte Mode, byte Attribute, byte Varia
     ImmutableArray<CeraShopAvatarChoice> AvatarChoices, ImmutableArray<CeraShopSelection> Selections,
     int CouponItemId = 0, ushort CouponSlot = 0);
 public sealed record CeraShopPurchaseInput(byte Header0, byte Header1, byte CouponIndicator,
-    ImmutableArray<CeraShopPurchaseEntry> Entries, string? InvalidReason = null);
+    ImmutableArray<CeraShopPurchaseEntry> Entries, string? InvalidReason = null)
+{
+    public byte[]? GiftRecipientName { get; init; }
+}
 
 public enum CeraShopRejection
 {

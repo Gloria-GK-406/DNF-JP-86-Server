@@ -69,6 +69,36 @@ public sealed class CeraShopPurchaseProtocolCommandFlowTests(ITestOutputHelper o
         Write(mode, new { before, staged = t.StagedAssets, after = await Assets(f), sql.SqliteExtendedErrorCode, result = t.ResultKind });
     }
 
+    [Fact]
+    public async Task Gift_to_unknown_recipient_and_its_repeat_do_not_settle_an_ordinary_purchase()
+    {
+        var trace = new Trace("invalid-gift");
+        using var fixture = Fixture(trace);
+        var before = await Assets(fixture);
+        var ordinaryCart = CeraPurchaseWire.Body(Input());
+        byte[] giftCart = [0, 1, 4, 0, 0, 0, .. "Test"u8, .. ordinaryCart[2..]];
+
+        foreach (var sequence in new ushort[] { 7, 7 })
+        {
+            var request = await CeraPurchaseWire.SendAsync(fixture.Host, giftCart, sequence);
+            Assert.Equal(1, request.Input.Header1);
+            Assert.Null(request.Input.InvalidReason);
+            Assert.Equal("Test"u8.ToArray(), request.Input.GiftRecipientName);
+            Assert.Equal(110000, Assert.Single(request.Input.Entries).ProductId);
+            Assert.Equal(before, await Assets(fixture));
+        }
+        var response = Assert.IsType<CeraShopPurchaseResponse>(Assert.Single(fixture.Host.Sender.Messages));
+        Assert.Null(response.ProductId);
+        Assert.Equal(1, response.ErrorCode);
+        fixture.Host.Sender.Messages.Clear();
+
+        await CeraPurchaseWire.SendAsync(fixture.Host, ordinaryCart, 8);
+        Assert.Equal(110000, Assert.Single(fixture.Host.Sender.Messages.OfType<CeraShopPurchaseResponse>()).ProductId);
+        Assert.Equal(96400, fixture.Cera);
+        AssertHealthy(fixture);
+        AssertNoLedger(fixture);
+    }
+
     [Theory] [InlineData("nonfallible")] [InlineData("rollback")] [InlineData("scope")]
     public async Task Uncertain_or_scope_failure_is_not_a_storage_rejection_and_protects_the_exact_buyer(string mode)
     {

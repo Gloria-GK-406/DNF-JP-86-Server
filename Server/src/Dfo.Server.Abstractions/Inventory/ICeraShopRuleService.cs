@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Content;
 using Dfo.Server.Data.Inventory;
@@ -31,6 +32,7 @@ public sealed record CeraShopPlanningResult(CeraShopRejection Rejection, CeraSho
 
 public interface ICeraShopRuleService
 {
+    CeraShopGiftMailPolicy GiftMailPolicy(ReadOnlySpan<byte> senderName);
     CeraShopRestrictionPlanningResult PlanRestrictions(CeraShopQuote quote, CeraShopRestrictionSnapshot state, DateTimeOffset now);
     ValueTask<CeraShopQuoteResult> QuoteAsync(CeraShopPurchaseInput input, int characterLevel,
         DateTimeOffset now, CancellationToken cancellationToken);

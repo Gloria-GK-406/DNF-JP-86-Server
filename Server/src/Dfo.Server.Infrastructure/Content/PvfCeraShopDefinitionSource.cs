@@ -41,6 +41,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         internal static readonly PvfField<int> CreatureSpeciesField = PvfField.Int32("[creature species]", optional: true);
         internal static readonly PvfField<string> AttachTypeField = PvfField.String("[attach type]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> BuyOnlyCeraField = PvfField.Int32List("[buy only cera]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<int>> GiftDisallowanceField = PvfField.Int32List("[gift disallowance]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> BuyOnlyCeraPointField = PvfField.Int32List("[buy only cera point]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> NotStackableBuyField = PvfField.Int32List("[not stackable buy]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> BuyRestrictItemField = PvfField.Int32List("[buy restrict item]", optional: true);
@@ -72,6 +73,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
     private readonly Dictionary<int, CeraShopItemDefinition?> items = [];
     private readonly Dictionary<int, (string Category, PvfToken[] Values, bool Malformed)> rows = [];
     private readonly HashSet<int> serviceItems = [], serviceProducts = [], restricted = [], onlyCera = [], onlyPoint = [];
+    private readonly HashSet<int> giftDisallowed = [];
     private readonly Dictionary<int, CeraShopPurchaseRestrictionDeclaration> purchaseRestrictions = [];
     private readonly List<CeraShopDiagnostic> contentDiagnostics = [];
     private IReadOnlyDictionary<int, string>? equipment, stackables, creatures;
@@ -159,6 +161,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
                 }
             }
             if (section.Name == Fields.BuyOnlyCeraField.Name) AddIntegers(onlyCera, section, Fields.BuyOnlyCeraField);
+            if (section.Name == Fields.GiftDisallowanceField.Name) AddIntegers(giftDisallowed, section, Fields.GiftDisallowanceField);
             if (section.Name == Fields.BuyOnlyCeraPointField.Name) AddIntegers(onlyPoint, section, Fields.BuyOnlyCeraPointField);
             if (section.Name == Fields.NotStackableBuyField.Name) AddIntegers(restricted, section, Fields.NotStackableBuyField);
             if (section.Name == Fields.BuyRestrictItemField.Name)
@@ -214,6 +217,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         return result with
         {
             PurchaseRestriction = restriction,
+            GiftDisallowed = giftDisallowed.Contains(id),
             ServiceSlots = slots.ToImmutable(),
             // The declaration as the content states it; which premiums are on sale is the shop rule's to decide.
             Premium = row.Category == Fields.PremiumField.Name && premiumTerms.TryGetValue(itemId, out var premium)
