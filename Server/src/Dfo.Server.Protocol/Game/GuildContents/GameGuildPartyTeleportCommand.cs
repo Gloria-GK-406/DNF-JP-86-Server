@@ -13,6 +13,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.GuildInfo;
 using Dfo.Server.Protocol.Game.Party;
 
@@ -74,6 +75,7 @@ public sealed record GameGuildPartyTeleportCommand(NetworkDispatchContext Dispat
 internal sealed class GameGuildPartyTeleportCommandHandler(
     ISelectedSessionDomainService sessions,
     IGuildPartyTeleportDomainService planner,
+    IAuraPartyTeleportDomainService aura,
     IGuildBenefitDomainService benefits, IGuildOverviewDomainService overviews,
     ICharacterLocationDomainService locations,
     IOnlineCharacterRuntimeDomainService online,
@@ -85,7 +87,8 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
     IPartyProjectionStateDomainService partyState,
     ICommandWorkUnits units,
     ICommandProjections projections,
-    IGameCommandOutbox outbox) : ICommandHandler<GameGuildPartyTeleportCommand, bool>
+    IGameCommandOutbox outbox) : ICommandHandler<GameGuildPartyTeleportCommand, bool>,
+    ICommandHandler<GamePartyTeleportConfirmCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(
         CommandExecutionContext context, GameGuildPartyTeleportCommand command, CancellationToken ct)
@@ -94,74 +97,36 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
         if (GameRequestFreshness.IsStale(request.Metadata))
             return false;
         var connection = command.Dispatch.Connection;
-        if (request.Source == PartyTeleportSource.Aura)
-            return await RefuseAsync("光环组队传送暂未开放。").ConfigureAwait(false);
-        if (request.Source != PartyTeleportSource.Guild)
+        if (request.Source is not (PartyTeleportSource.Aura or PartyTeleportSource.Guild))
             return await RefuseAsync("无法发起组队传送。").ConfigureAwait(false);
+        var isAura = request.Source == PartyTeleportSource.Aura;
         if (request.Target is not { } target || !sessions.TryGetInWorld(connection.ConnectionId, out var actor))
-            return await RefuseAsync("无法发起公会组队传送。").ConfigureAwait(false);
+            return await RefuseAsync(isAura ? "无法发起光环组队传送。" : "无法发起公会组队传送。").ConfigureAwait(false);
 
         var prepared = await planner.PrepareAsync(actor, target, ct).ConfigureAwait(false);
         if (prepared.Plan is not { } plan)
             return await RefuseAsync(prepared.Refusal switch
             {
-                GuildPartyTeleportRefusal.PartyLeaderRequired => "请由队长发起公会组队传送。",
+                GuildPartyTeleportRefusal.PartyLeaderRequired => isAura ? "请由队长发起光环组队传送。" : "请由队长发起公会组队传送。",
                 GuildPartyTeleportRefusal.PartyNotTogether => "请让所有队员到同一城镇区域集合。",
                 GuildPartyTeleportRefusal.DestinationLocked => "存在无法前往该地区的队员。",
                 GuildPartyTeleportRefusal.AlreadyThere => "队伍已在目标位置。",
-                _ => "该地点无法使用公会组队传送。",
+                _ => isAura ? "该地点无法使用光环组队传送。" : "该地点无法使用公会组队传送。",
             }).ConfigureAwait(false);
 
-        var priorViews = new List<(TownAreaMember Member, SelectCharacterResult View)>(plan.Members.Count);
-        foreach (var member in plan.Members)
+        if (isAura)
         {
-            if (member.Area == plan.Destination && member.Position == plan.Position)
-                continue;
-            if (await views.TryLoadAsync(member.Session, ct).ConfigureAwait(false) is not { } current)
-                return await RefuseAsync("队员状态已变化，请重新发起传送。").ConfigureAwait(false);
-            priorViews.Add((member, current));
+            if (await aura.OpenAsync(actor, target, plan, ct).ConfigureAwait(false) is not { } invite)
+                return await RefuseAsync("请确认已穿戴可组队传送的光环，且当前没有冷却或待确认请求。").ConfigureAwait(false);
+            await outbox.RegisterCmdAsync(connection.ConnectionId, new GuildPartyTeleportReply(true, target.TownId), ct)
+                .ConfigureAwait(false);
+            await AuraPartyTeleportDelivery.PublishAsync(projections, new(invite, AuraPartyTeleportStage.Waiting), ct)
+                .ConfigureAwait(false);
+            return true;
         }
 
-        var participants = plan.Members.Select(member => member.Session == actor
-            ? new SelectedSessionRecipient(actor, connection, request.Metadata)
-            : new SelectedSessionRecipient(member.Session, null)).ToArray();
-        var settlement = await units.WriteAsync(context, new("guild-party-teleport", participants), async (_, token) =>
-        {
-            if (plan.Members.Any(member => online.StandingOf(member.Session) != member))
-                return new Settlement(GuildMutationStatus.CharacterUnavailable, GuildInfoPanel.Empty);
-
-            var consumed = await benefits.ConsumeTeleportAsync(actor.CharacterId, token).ConfigureAwait(false);
-            if (consumed.Status != GuildMutationStatus.Success)
-                return new Settlement(consumed.Status, GuildInfoPanel.Empty);
-
-            foreach (var (member, _) in priorViews)
-                await locations.PersistAsync(member.Session.AccountId, member.CharacterId,
-                    transit.StoredPositionAfter(member.Position, plan.Position), token).ConfigureAwait(false);
-
-            var panel = await GuildInfoPanel.ReadAsync(overviews, actor.CharacterId, token).ConfigureAwait(false);
-            return new Settlement(consumed.Status, panel);
-        }, ct).ConfigureAwait(false);
-        if (settlement.Status != GuildMutationStatus.Success)
-            return await RefuseAsync(settlement.Status == GuildMutationStatus.CharacterUnavailable
-                ? "队员状态已变化，请重新发起传送。"
-                : "公会组队传送剩余次数不足。").ConfigureAwait(false);
-
-        var moved = new List<(TownAreaMember Member, SelectCharacterResult View, TownAreaMembershipChange Crossing)>(priorViews.Count);
-        foreach (var (member, view) in priorViews)
-            if (transit.Cross(member.Session, plan.Destination, plan.Position.X, plan.Position.Y,
-                    sharesTownPresence: true, direction: plan.Position.Direction) is { } crossing)
-                moved.Add((member, view, crossing));
-
-        await outbox.RegisterCmdAsync(connection.ConnectionId, new GuildPartyTeleportReply(true, target.TownId), ct)
-            .ConfigureAwait(false);
-        var partyTown = new PartyTownProjectionDelivery(parties, areas, sessions, projections, partyState);
-        foreach (var (member, view, crossing) in moved)
-            await TownMovementProjection.TownProjectTransferAsync(sessions, areas, projections, partyTown, views,
-                housing, outbox, member.Session.ConnectionId, member.Session, view, member, ct, crossing.ClosedExpertStore).ConfigureAwait(false);
-
-        await projections.ProjectAsync(new NotificationAudience.TheseCharacters(
-            settlement.Panel.Members.Select(member => member.Character).ToArray()), settlement.Panel, ct).ConfigureAwait(false);
-        return true;
+        var failure = await TravelAsync(context, plan, actor, actor, connection, request.Metadata, null, ct).ConfigureAwait(false);
+        return failure is null || await RefuseAsync(failure).ConfigureAwait(false);
 
         async ValueTask<bool> RefuseAsync(string reason)
         {
@@ -170,6 +135,114 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
             await outbox.RegisterNotiAsync(connection.ConnectionId, new GameServerNoticeMessage(reason), ct).ConfigureAwait(false);
             return false;
         }
+    }
+
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GamePartyTeleportConfirmCommand command,
+        CancellationToken ct)
+    {
+        var request = command.Request;
+        if (GameRequestFreshness.IsStale(request.Metadata))
+            return false;
+        var connection = command.Dispatch.Connection;
+        if (request.Accepted is not { } accepted || !sessions.TryGetInWorld(connection.ConnectionId, out var actor)
+            || aura.Respond(actor, accepted) is not { } decision)
+            return false;
+
+        var invite = decision.Invitation;
+        switch (decision.Outcome)
+        {
+            case AuraPartyTeleportOutcome.Waiting:
+                await PublishAsync(AuraPartyTeleportStage.Waiting).ConfigureAwait(false);
+                return true;
+            case AuraPartyTeleportOutcome.Declined:
+                await PublishAsync(AuraPartyTeleportStage.Declined, actor.WireUserId).ConfigureAwait(false);
+                return true;
+            case AuraPartyTeleportOutcome.Cancelled:
+                await PublishAsync(AuraPartyTeleportStage.Cancelled).ConfigureAwait(false);
+                return false;
+        }
+
+        var prepared = await planner.PrepareAsync(invite.Leader, invite.Target, ct).ConfigureAwait(false);
+        if (prepared.Plan is { } plan
+            && await TravelAsync(context, plan, invite.Leader, actor, connection, request.Metadata, invite, ct)
+                .ConfigureAwait(false) is null)
+            return true;
+
+        await PublishAsync(AuraPartyTeleportStage.Cancelled).ConfigureAwait(false);
+        return false;
+
+        ValueTask PublishAsync(AuraPartyTeleportStage stage, ushort refusing = ushort.MaxValue) =>
+            AuraPartyTeleportDelivery.PublishAsync(projections, new(invite, stage, refusing), ct);
+    }
+
+    private async ValueTask<string?> TravelAsync(CommandExecutionContext context, GuildPartyTeleportPlan plan,
+        SelectedSessionIdentity leader, SelectedSessionIdentity requester, NetworkConnectionContext connection,
+        GameMessageMetadata metadata, AuraPartyTeleportInvitation? invite, CancellationToken ct)
+    {
+        var priorViews = new List<(TownAreaMember Member, SelectCharacterResult View)>(plan.Members.Count);
+        foreach (var member in plan.Members)
+        {
+            if (member.Area == plan.Destination && member.Position == plan.Position)
+                continue;
+            if (await views.TryLoadAsync(member.Session, ct).ConfigureAwait(false) is not { } current)
+                return "队员状态已变化，请重新发起传送。";
+            priorViews.Add((member, current));
+        }
+
+        var participants = plan.Members.Select(member => member.Session == requester
+            ? new SelectedSessionRecipient(requester, connection, metadata)
+            : new SelectedSessionRecipient(member.Session, null)).ToArray();
+        var settlement = await units.WriteAsync(context, new(invite is null ? "guild-party-teleport" : "aura-party-teleport", participants), async (_, token) =>
+        {
+            if (plan.Members.Any(member => online.StandingOf(member.Session) != member)
+                || (invite is not null && !await aura.CanCompleteAsync(invite, token).ConfigureAwait(false)))
+                return new Settlement(GuildMutationStatus.CharacterUnavailable, GuildInfoPanel.Empty);
+
+            if (invite is null)
+            {
+                var consumed = await benefits.ConsumeTeleportAsync(leader.CharacterId, token).ConfigureAwait(false);
+                if (consumed.Status != GuildMutationStatus.Success)
+                    return new Settlement(consumed.Status, GuildInfoPanel.Empty);
+            }
+
+            foreach (var (member, _) in priorViews)
+                await locations.PersistAsync(member.Session.AccountId, member.CharacterId,
+                    transit.StoredPositionAfter(member.Position, plan.Position), token).ConfigureAwait(false);
+
+            var panel = invite is null
+                ? await GuildInfoPanel.ReadAsync(overviews, leader.CharacterId, token).ConfigureAwait(false)
+                : GuildInfoPanel.Empty;
+            return new Settlement(GuildMutationStatus.Success, panel);
+        }, ct).ConfigureAwait(false);
+        if (settlement.Status != GuildMutationStatus.Success)
+            return settlement.Status == GuildMutationStatus.CharacterUnavailable
+                ? "队员状态已变化，请重新发起传送。"
+                : "公会组队传送剩余次数不足。";
+
+        if (invite is not null)
+            aura.StartCooldown(invite);
+
+        var moved = new List<(TownAreaMember Member, SelectCharacterResult View, TownAreaMembershipChange Crossing)>(priorViews.Count);
+        foreach (var (member, view) in priorViews)
+            if (transit.Cross(member.Session, plan.Destination, plan.Position.X, plan.Position.Y,
+                    sharesTownPresence: true, direction: plan.Position.Direction) is { } crossing)
+                moved.Add((member, view, crossing));
+
+        if (invite is null)
+            await outbox.RegisterCmdAsync(connection.ConnectionId, new GuildPartyTeleportReply(true, plan.Position.TownId), ct)
+                .ConfigureAwait(false);
+        else
+            await AuraPartyTeleportDelivery.PublishAsync(projections, new(invite, AuraPartyTeleportStage.Completed), ct)
+                .ConfigureAwait(false);
+        var partyTown = new PartyTownProjectionDelivery(parties, areas, sessions, projections, partyState);
+        foreach (var (member, view, crossing) in moved)
+            await TownMovementProjection.TownProjectTransferAsync(sessions, areas, projections, partyTown, views,
+                housing, outbox, member.Session.ConnectionId, member.Session, view, member, ct, crossing.ClosedExpertStore).ConfigureAwait(false);
+
+        if (invite is null)
+            await projections.ProjectAsync(new NotificationAudience.TheseCharacters(
+                settlement.Panel.Members.Select(member => member.Character).ToArray()), settlement.Panel, ct).ConfigureAwait(false);
+        return null;
     }
 
     private sealed record Settlement(GuildMutationStatus Status, GuildInfoPanel Panel);

@@ -5,6 +5,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Guilds;
 using Dfo.Server.Application.Notifications;
+using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.CharacterBuffs;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,5 +78,16 @@ internal static class GuildContentsRegistration
         services.AddProtocolCommandHandler<GameGuildPartyTeleportCommand, bool, GameGuildPartyTeleportCommandHandler>(
             new ProtocolCommandMessageBinding(teleport, typeof(GuildPartyTeleportRequest)));
         services.RegisterProtocolMessageHandler<GuildPartyTeleportRequestHandler, GuildPartyTeleportRequest, GameGuildPartyTeleportCommand>(teleport);
+
+        const ClientMessageType confirm = ClientMessageType.GamePartyTeleportConfirm;
+        services.AddGameCmdMessageDecoder<PartyTeleportConfirmDecoder>(confirm);
+        services.AddGameNotiMessageEncoder<AuraPartyTeleportStatus, AuraPartyTeleportStatusEncoder>();
+        services.AddNotificationHandler<AuraPartyTeleportStatus, AuraPartyTeleportStatusHandler>();
+        services.AddProtocolCommandHandler<GamePartyTeleportConfirmCommand, bool, GameGuildPartyTeleportCommandHandler>(
+            new ProtocolCommandMessageBinding(confirm, typeof(PartyTeleportConfirmRequest)));
+        services.RegisterProtocolMessageHandler<PartyTeleportConfirmHandler, PartyTeleportConfirmRequest, GamePartyTeleportConfirmCommand>(confirm);
+        services.AddScoped<AuraPartyTeleportExpiryTask>();
+        services.AddScheduledTask(new("aura-party-teleport.expiry", new IntervalTaskSchedule(TimeSpan.FromSeconds(1)),
+            typeof(AuraPartyTeleportExpiryTask)));
     }
 }
