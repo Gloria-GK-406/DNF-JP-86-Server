@@ -4,7 +4,7 @@
 
 核实「伙伴 → 直近の仲間」的 CMD `0x02A3` 名单与 NOTI `0x025F` 频道状态。交付应能按角色恢复有资格的同玩历史，显示同玩时间、在线状态及频道。曾与同伴一起游玩的角色可以看到自己的历史，同账号其他角色与无关账号不能读到这份历史。普通好友、师徒及其余拒绝规则留在 [#60](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/60)。
 
-实现已变基至 `origin/main` 的 `9881ea4a7`。[#60 更新](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/60#issuecomment-6844709584) 确认 [#318](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/318) 在 `58504032a` 合入，普通好友、黑名单和频道跟随已通过实机，近期同玩仍待完成。协议结论见 [CMD 0x02A3](../../../protocol/game/client-to-server/0x02A3.md) 与 [NOTI 0x025F](../../../protocol/game/server-to-client/NOTI-0x025F.md)。
+实现已变基至 `origin/main` 的 `c0a914786`。[#60 更新](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/60#issuecomment-6844709584) 确认 [#318](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/318) 在 `58504032a` 合入，普通好友、黑名单和频道跟随已通过实机，近期同玩仍待完成。协议结论见 [CMD 0x02A3](../../../protocol/game/client-to-server/0x02A3.md) 与 [NOTI 0x025F](../../../protocol/game/server-to-client/NOTI-0x025F.md)。
 
 本轮在 T3 独立工作树内取证、自动验证和本地提交。仓库目录及仓内 `Document/`、`protocol/` 为本地目录，T3 外层的 `Document`、`ClientEvidence` 和客户端目录指向共享位置。PVF、客户端内存镜像和参照服代码只读。自动验证使用任务目录内的构建产物和临时库。候选服使用该目录下的旧测试库快照。客户端验收由用户执行。
 
@@ -43,4 +43,5 @@
 - 239 项定向回归通过，覆盖双人通关及注册后的 0x02A3 非空应答、名单上限、旧关系数据迁移、在线观察者隔离与报文编码。
 - 候选服通过 SQLite 备份 API 复制旧的任务测试库，从 schema 59 迁至 61。Gate 和 CH10/CH11 探测通过，三个账号、四个角色均通过登录与选人，且收到合法空名单应答。
 - 已核对开发与上游 A21 PVF 菜单字段。Capstone 校验客户端镜像散列、16 条构包或消费指令、两个时间换算常量。
-- 表总数断言预期 159、实际 171，在未修改的 origin/main 独立复现。近期同玩相关的关系表字段与迁移断言通过。
+- 表总数断言预期 159、实际 171，在原主线基线 9881ea4a7 独立复现。近期同玩相关的关系表字段与迁移断言通过。
+- 合并每日挑战后的主线占用 schema 61。近期同玩顺延至 62，迁移测试覆盖主线 v60 连续升级与主线 v61 单步升级。
