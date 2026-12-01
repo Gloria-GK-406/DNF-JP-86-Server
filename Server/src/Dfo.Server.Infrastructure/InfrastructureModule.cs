@@ -196,6 +196,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IAvatarTreatmentDefinitionSource, PvfAvatarTreatmentDefinitionSource>();
         services.TryAddSingleton<IEquipmentMagicSealGradeDefinitionSource, PvfEquipmentMagicSealGradeDefinitionSource>();
         services.TryAddSingleton<IEquipmentCompoundDefinitionSource, PvfEquipmentCompoundDefinitionSource>();
+        services.TryAddSingleton<IEquipmentSynthesizerDefinitionSource, PvfEquipmentSynthesizerDefinitionSource>();
         services.TryAddSingleton<IEquipmentReinforcementDefinitionSource,
             PvfEquipmentReinforcementDefinitionSource>();
         services.TryAddSingleton<PvfEquipmentEnchantContentSource>();

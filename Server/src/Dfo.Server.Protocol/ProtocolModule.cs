@@ -114,6 +114,7 @@ using Dfo.Server.Protocol.Game.MagicSeal;
 using Dfo.Server.Protocol.Game.Outworld;
 using Dfo.Server.Protocol.Game.CompoundItem;
 using Dfo.Server.Protocol.Game.EquipmentCompound;
+using Dfo.Server.Protocol.Game.EquipmentSynthesizer;
 using Dfo.Server.Protocol.Game.CargoTransport;
 using Dfo.Server.Protocol.Game.UpgradeChronicle;
 using Dfo.Server.Protocol.Game.EpicCraft;
@@ -370,6 +371,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddLotteryOpeningSlice();
         services.AddCompoundItemSlice();
         services.AddEquipmentCompoundSlice();
+        services.AddEquipmentSynthesizerSlice();
         services.AddUpgradeChronicleSlice();
         services.AddPackageOpeningSlice();
         services.AddReviveCoinSlice();
