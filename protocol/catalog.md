@@ -2378,7 +2378,7 @@ CurrentImplementation + 自动测试，待实机。
 
 [NOTI 0x0286](game/server-to-client/NOTI-0x0286.md#a21-快照布局) 的 A21 五标记快照已有非空条目显示及同账号角色隔离实机结果。普通远古诺伊佩拉自然通关已实机确认推进挑战，对应出站顺序 `0x0286 → 0x0287`。[CMD 0x02BC](game/client-to-server/0x02BC.md#a21-组领奖) 已实机确认远古组奖 ×5、镇魂曲组奖 ×15。日切和组奖拒绝待实机。见 [#90 实机领奖](../Document/tasks/a21-issue-90/acceptance.md#实机领奖)。
 
-[CMD 0x0026](game/client-to-server/0x0026.md#a21-诺伊佩拉技能对照2026-12-01) 已采集剑神一觉与普通技能对照，并接入一觉挑战计数。被击数和最高连击仍需完整结算对照。见 [#90 当前实现与待取证项](../Document/tasks/a21-issue-90/acceptance.md#当前实现与待取证项)。
+[CMD 0x0026](game/client-to-server/0x0026.md#a21-诺伊佩拉技能对照2026-12-01) 已采集剑神一觉与普通技能对照，并接入一觉挑战计数。[CMD 0x002E](game/client-to-server/0x002E.md#a21-每日挑战被击数与连击取证2026-12-01) 已确认逐角色被击数与客户端条件子类 1 的取值关系。连击数值上行待取证。见 [#90 当前实现与待取证项](../Document/tasks/a21-issue-90/acceptance.md#当前实现与待取证项)。
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 
