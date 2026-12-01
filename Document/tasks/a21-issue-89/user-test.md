@@ -40,5 +40,20 @@
 出战角色邮箱无佣兵邮件，换角重试未产生新的投递。两条前一版本投递失败的测试记录亦在重启后恢复到原操作角色，各仅投递一次。
 验证产物见 `.a21-89-verification/live/reward-mail-smoke.json`。主线现有 `MailboxProtocolTests` 12 项通过。
 
-**下一轮实机。** 新候选账号 8901 用 `A89Hero` 分别提前召回 `A89Alt85`、领取 `A89Alt70`，
-直接打开 `A89Hero` 邮箱，查看两封信的发件人和正文。分钟边界显示和组队规则另测。
+## 在线新邮件提醒
+
+**ClientVerified / WireCaptured（修正收件人的候选）。** 用户以 `A89Hero` 领取和召回。
+`A89Hero` 邮箱打开时可见两封邮件，`A89Alt85` 邮箱为空。该次 `reference-mail-frames/packet_log.txt`
+第 830–840 行取得两次 `0x01B9` 应答，之间及之后未推 `NOTI 0x0063`。
+领取后的提示来自 A21 客户端奖励窗口，见 [CMD 0x01B9](../../../protocol/game/client-to-server/0x01B9.md#a21-召回与到期领取)。
+
+**原因与接线。** 隔离候选的 `MailboxService.SendSystemMail` 提交邮件后原先未调用通知入口。
+现复用参照服拍卖邮件采用的 `MailboxHandler.NotifyCommittedSystemMailAsync`，已投递且有邮件 ID 时在远征应答后提醒在线收件角色。
+候选沿用邮箱的提醒合并，两封之间打开邮箱即可重新触发。主线实现接入原有 `MailCreated → MailDelivered → NOTI 0x0063`。
+
+**隔离候选 / 自动 TCP。** 新库 `reference-mail-alarm.db`。非零早返与到期领取均先回 `0x01B9`，再推
+`NOTI 0x0063 / 01 00`。不足一小时的无奖励召回及重复领取均无提醒，只有操作角色收到奖励邮件。
+验证结果见 `.a21-89-verification/live/reward-mail-alarm-smoke.json`。
+
+**待实机。** 以 `A89Hero` 确认一条预置领取，打开邮箱前看新邮件提醒，再查看系统发件人和正文。
+邮箱打开后可以测第二条。分钟边界显示和组队规则另测。

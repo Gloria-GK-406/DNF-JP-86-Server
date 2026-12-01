@@ -84,6 +84,7 @@
 和 [邮箱领域](../../../Server/src/Dfo.Server.Application/Mail/MailboxDomainService.cs)。
 通过 `MailBuilder.FromSystem(领取角色)` 和唯一指派投递键提交奖励，使用现有邮箱投影编码正文。
 投递重试从结算记录取收件角色，验证重登或其他角色重试都不会改变收件人或多发。
+提交后沿用邮箱的 `MailCreated → MailDelivered → NOTI 0x0063` 投影，在线提醒的受众为实际收件角色。
 
 ## 独立自动验证
 
