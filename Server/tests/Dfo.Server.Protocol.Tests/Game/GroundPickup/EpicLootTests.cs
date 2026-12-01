@@ -18,7 +18,7 @@ public sealed class EpicLootTests
     [Fact]
     public void Only_shared_epic_equipment_from_actor_death_uses_the_ballot()
     {
-        var ballots = new EpicLootDomainService(TimeProvider.System);
+        var ballots = new EpicLootDomainService(TimeProvider.System, new());
         Assert.Equal(EpicLootOpeningStatus.Opened, Open(SharedEpic));
         Assert.Equal(EpicLootOpeningStatus.OrdinaryPickup, Open(SharedEpic with { OwnerCharacterId = Alice.CharacterId }));
         Assert.Equal(EpicLootOpeningStatus.OrdinaryPickup, Open(SharedEpic with { IsEquipment = false }));
@@ -32,7 +32,7 @@ public sealed class EpicLootTests
     [Fact]
     public void Final_rolls_have_one_highest_bidders_cannot_replace_votes()
     {
-        var ballots = new EpicLootDomainService(TimeProvider.System);
+        var ballots = new EpicLootDomainService(TimeProvider.System, new());
         var run = Run(SharedEpic);
         Assert.Equal(EpicLootOpeningStatus.Opened, ballots.TryOpen(run, Alice, SharedEpic.Number, [Alice, Bob]).Status);
         Assert.False(ballots.Choose(run, Alice with { ConnectionGeneration = 2 }, need: false, [Alice, Bob]).Accepted);
@@ -53,10 +53,19 @@ public sealed class EpicLootTests
     }
 
     [Fact]
+    public void Highest_tie_redraws_before_publishing_points()
+    {
+        // Seed 79 produces a tied 100/100 before the final draw.
+        var draw = new EpicLootRuleService().Draw(2, seed: 79);
+        Assert.Equal(new[] { 99, 43 }, draw.Points);
+        Assert.Equal(0, draw.WinnerIndex);
+    }
+
+    [Fact]
     public void Deadline_awards_to_the_sole_bidder_but_departure_cancels()
     {
         var time = new VoteClock();
-        var ballots = new EpicLootDomainService(time);
+        var ballots = new EpicLootDomainService(time, new());
         var run = Run(SharedEpic);
         Assert.Equal(EpicLootOpeningStatus.Opened, ballots.TryOpen(run, Alice, SharedEpic.Number, [Alice, Bob]).Status);
         Assert.True(ballots.Choose(run, Alice, need: true, [Alice, Bob]).Accepted);

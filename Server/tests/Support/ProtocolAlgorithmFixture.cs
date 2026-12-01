@@ -214,7 +214,8 @@ internal static class ProtocolAlgorithmFixture
         if (type == typeof(IOutboundOrdering)) return new Ordering();
         if (type == typeof(IPartyProjectionStateDomainService)) return new PartyProjectionStreamRegistry();
         if (type == typeof(Dfo.Server.Abstractions.World.IDungeonEntryIntentDomainService)) return new Dfo.Server.Application.World.DungeonEntryIntentDomainService(NoSaoFloors.Create());
-        if (type == typeof(IEpicLootDomainService)) return new Dfo.Server.Application.World.EpicLootDomainService(TimeProvider.System);
+        if (type == typeof(IEpicLootDomainService))
+            return new Dfo.Server.Application.World.EpicLootDomainService(TimeProvider.System, new());
         if (type == typeof(Dfo.Server.Abstractions.Quests.IQuestQueryDomainService)) return new NoQuests();
         if (type == typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl)) return new CardSignals();
         if (type == typeof(Dfo.Server.Abstractions.World.IHellDungeonEntryDomainService)) return new NoHell();

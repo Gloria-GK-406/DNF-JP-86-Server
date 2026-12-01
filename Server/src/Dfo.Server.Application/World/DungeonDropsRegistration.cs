@@ -66,6 +66,7 @@ internal static class DungeonDropsRegistration
         // The seams the command handlers reach the rules through, so that none of them holds a
         // rule service of its own.
         services.TryAddSingleton<IGroundPickupDomainService, GroundPickupDomainService>();
+        services.TryAddSingleton<EpicLootRuleService>();
         services.TryAddSingleton<IEpicLootDomainService, EpicLootDomainService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<DungeonCellCreationContext>, LuckySharedDropBenefits>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<MonsterDropContext>, GrowthBossDropBenefits>());
