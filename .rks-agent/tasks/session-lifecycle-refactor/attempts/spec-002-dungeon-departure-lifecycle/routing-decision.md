@@ -23,12 +23,18 @@
 
 ## Controller Selection
 
-（待根控制器激活后，由 single-spec-workflow 补充）
+- Controller: `sdd-standard`
+- Profile source: `single-spec-workflow` 共享 Profile `planned-delivery`，加 long-running 注意力控制（`compose_profile.py planned-delivery --controller sdd-standard --long-running`）
+- Rationale: 记录的失败路径有两条：L1、L4、L5 的成员粒度与帧位置在迁移中被抹平；以及表征尚未写入就开始迁移。这两点要求先写出顺序依赖的 Plan：表征 → 触发点与参与者 → 逐路径迁移 → L10 → 删除 sink 与冒名契约。触发点的分层位置与 Buff 帧的登记方式会传播到全部 10 条路径，若到最终评审才发现选错，返工面覆盖全部路径与约 20 个登记表消费方。Lite 没有 Plan，承载不了这条有序依赖链，所以选 Standard。迁移面跨越多次上下文，加 long-running 的任务单元与目标检查。本阶段预期零行为变更，持久化影响只有提交后触发的时点，不触及数据丢失、安全或不可逆外部变更；由表征测试与独立结果评审把关即可，不升级到 Governed。
 
 ## Execution Configuration
 
 Single Spec only. The composer must reproduce the stage order from this record.
 
-（待根控制器激活后补充 Profile、Spec baseline、Gates、Bound methods 与 Artifact path overrides）
+- Profile: `planned-delivery`; controller: `sdd-standard`; long-running: `true`（`attention_review: on-drift`）
+- Spec baseline: `fb41285c0aa49f2475964177df79688bf016b20f`
+- Gates: `spec: none`, `plan: none`, `implementation: auto`, `review: auto`, `verification: auto`（用户已授权到合并；重大偏差回到用户）
+- Bound methods: `spec: writing-specs`; `plan: writing-plans`; `implementation: executing-tasks, reviewing-work, test-driven-development`（表征测试先行，迁移步以表征测试把关）; `review: reviewing-work`（代码准则，新起独立评审者）; `verification: verification-before-completion`
+- Artifact path overrides: none（`spec.md`、`plan.md`、`tasks/`、`reviews/change-review.md`、`verification/completion-evidence.md`、`spec-result.md`，均在本 attempt 目录）
 
 - Parent controller: `../../multi-spec-map.md`
