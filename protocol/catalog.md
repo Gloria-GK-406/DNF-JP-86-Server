@@ -562,7 +562,7 @@ CH81 入场页战斗力（ClientStatic / CurrentImplementation / ClientVerified�
 已捕获单行与全体出战提交当前角色、参照服返回拒绝的线序。用户确认本人应可出战，参照服拒绝作为实现差异记录。
 [0x01B9](game/client-to-server/0x01B9.md) 已核提前召回和到期领取的请求用途及成功应答读取。
 隔离参照服已取得本人派遣、重进、召回、到期领取和在线邮件提醒的实帧。
-#89 的 JP86 候选接入持久派遣及系统邮件。已通过自动 TCP 验证，待 A21 实机复验批量、分钟边界及领取。
+#89 的 JP86 候选接入持久派遣及系统邮件。自动 TCP 与 A21 实机均已验证，涵盖全体出战、重登计时、领取提示及在线邮件。
 见 [#89 实机记录](../Document/tasks/a21-issue-89/user-test.md)。
 
 ## 2026-11-12 好友（#60，CurrentImplementation，待实机）

@@ -72,3 +72,10 @@
 - 构建和 Application 相关测试 104 项通过。Protocol 选角静态快照的第 13 帧存在基线失败，在未修改的分支基线复现同一哈希差异。该帧是 `USERINFO 1`。
 - A21 客户端待复验：在 CH.11 以 `A89Hero` 看 `A89Timer` 计时，单派本人再用全体出战派两个待机角色。切到 `A89Alt85` 领取预置到期的 `A89Harvest`，核对当前角色名、在线提醒、邮箱及再次派遣。
 - 选 `A89Timer` 进城时曾断线，服务端报角色 7 缺少必要档案。最初的测试夹具只建了名单行。已在隔离库为两个预置角色补齐档案和初始角色状态，自动 TCP 依次确认 `A89Timer`、`A89Harvest` 和 `A89Hero` 都可选角进城并收取名单。
+
+### 2026-12-01 JP86 实机验收
+
+- **ClientVerified。** 用户从城镇 Esc 菜单打开冒险团并进入佣兵页。右下角的支援兵入口与本次远征入口独立。
+- **ClientVerified / CurrentImplementation。** 用户确认「全体出战」正常。隔离库同一秒新增 `A89Hero`、`A89Alt85`、`A89Alt70` 三条指派，分别保存 336 小时、6 小时和 24 小时。
+- **ClientVerified / CurrentImplementation。** 用户领取两条预置到期远征后重新派遣，`A89Harvest` 与 `A89Timer` 各持久化 7200 秒。界面降到 1 小时 58 分钟，重登后计时一致。
+- **ClientVerified / CurrentImplementation。** 奖励窗显示实际操作角色，邮件和在线提醒符合预期。隔离库确认 `A89Timer` 收到两封系统邮件，每封 897 金币。领取后两名出战角色均可再派遣。
