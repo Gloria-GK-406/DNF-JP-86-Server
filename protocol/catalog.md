@@ -105,6 +105,8 @@
 
 日服 Act17 公告确认深渊队伍通关后概率出现、确认目标后本次地下城锁定、每次遇见只成交一次。ClientStatic 确认 [NOTI 0x02E8](game/server-to-client/NOTI-0x02E8.md) 重置交易状态并控制生成，[NOTI 0x02E9](game/server-to-client/NOTI-0x02E9.md) 投影候选，[CMD 0x032E](game/client-to-server/0x032E.md)、[0x032F](game/client-to-server/0x032F.md)、[0x0330](game/client-to-server/0x0330.md) 分别选目标、付费换料与成交。基线 `d51f0f5b3` 尚无完整兑换处理。概率量纲、模式范围、候选池和回房及成交帧序待证。 [任务契约与实机步骤](../Document/tasks/epic-piece-exchange-36/TaskContract.md)
 
+2026-12-02 隔离采样服用固定出场、目标及候选，A21 实机确认单人商人交互、碎片成交和付费换料。原服规则仍待取证。 [请求、回包与扣账记录](../Document/tasks/epic-piece-exchange-36/Playtest.md)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
