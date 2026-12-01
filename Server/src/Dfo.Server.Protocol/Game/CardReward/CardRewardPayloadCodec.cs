@@ -50,6 +50,7 @@ internal static class CardRewardPayloadCodec
 
     /// <summary>The face byte's paid value.</summary>
     public const byte PaidFaceByte = 0x01;
+    private const byte SaoLowerFaceByte = 0x02;
 
     /// <summary>
     /// The highest position number a request may name.
@@ -127,6 +128,8 @@ internal static class CardRewardPayloadCodec
         {
             FreeFaceByte => ReadFreeRequest(metadata, body),
             PaidFaceByte => ReadPaidRequest(metadata, body),
+            SaoLowerFaceByte when body.Length == SelectCardRequestLength && body[1] == 0 =>
+                new SelectCardRequest(metadata, ClearRewardCardKind.Paid, 0) { SaoLower = true },
             _ => null,
         };
     }
@@ -184,16 +187,17 @@ internal static class CardRewardPayloadCodec
                 selection.Kind is ClearRewardCardKind.Paid && selection.Index == column);
             writer.Write(free?.Seat ?? NoSeat);
             writer.Write(paid?.Seat ?? NoSeat);
-            writer.Write((byte)(paid is null ? 0 : 1 + (paid.Item is not null ? 1 : 0)));
-            if (paid is not null)
+            var showContents = paid is not null && !message.FacesAlreadyProjected;
+            writer.Write((byte)(showContents ? 1 + (paid!.Item is not null ? 1 : 0) : 0));
+            if (showContents)
             {
                 writer.Write(0); // Positional gold placeholder; item rendering starts at entry 1.
-                writer.Write(paid.Gold);
-            }
-            if (paid?.Item is { } item)
-            {
-                writer.Write(item.ItemId);
-                writer.Write(item.Quantity);
+                writer.Write(paid!.Gold);
+                if (paid.Item is { } item)
+                {
+                    writer.Write(item.ItemId);
+                    writer.Write(item.Quantity);
+                }
             }
             writer.Write((byte)0);
         }

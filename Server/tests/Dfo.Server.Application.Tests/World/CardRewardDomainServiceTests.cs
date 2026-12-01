@@ -696,7 +696,7 @@ public sealed class CardRewardDomainServiceTests
 
         Assert.Equal(
             [typeof(IClearRewardRuleService), typeof(IDungeonRunCardDomainService), typeof(IPremiumServiceDomainService),
-                typeof(IDimensionDungeonRuleService)],
+                typeof(IDimensionDungeonRuleService), typeof(ISaoTowerRuleService)],
             constructor.GetParameters().Select(parameter => parameter.ParameterType));
     }
 

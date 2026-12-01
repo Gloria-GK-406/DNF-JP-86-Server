@@ -17,7 +17,8 @@ namespace Dfo.Server.Application.World;
 internal sealed class CardRewardDomainService(
     IClearRewardRuleService cardRules,
     IDungeonRunCardDomainService runs,
-    IPremiumServiceDomainService premiums, IDimensionDungeonRuleService dimensions) : ICardRewardDomainService
+    IPremiumServiceDomainService premiums, IDimensionDungeonRuleService dimensions,
+    ISaoTowerRuleService? sao = null) : ICardRewardDomainService
 {
     public async ValueTask<ClearRewardSettlementResult?> SettleAsync(
         ClearRewardSettlement settlement, CancellationToken cancellationToken)
@@ -43,6 +44,17 @@ internal sealed class CardRewardDomainService(
         // announced figure can, and must not.
         if (run.ClearRewardCards is { } already)
             return new ClearRewardSettlementResult(already, already.PaidFlipCost);
+
+        if (run.Layout.Mode is DungeonRunMode.Sao { Plan: var plan })
+        {
+            var rules = sao ?? throw new InvalidOperationException("SAO card rules are unavailable.");
+            // The shared next floor may already have advanced by the time the clear settles.
+            var price = rules.CardPrice(plan.Progress.NextFloor);
+            var seed = unchecked((ulong)settlement.CharacterId.Value * 0x9E3779B97F4A7C15UL);
+            var upper = rules.DrawCard(ClearRewardCardKind.Free, SeedFor(run, ClearRewardCardKind.Free) ^ seed);
+            var lower = rules.DrawCard(ClearRewardCardKind.Paid, SeedFor(run, ClearRewardCardKind.Paid) ^ seed);
+            return Fix(settlement.CharacterId, run.RunId, upper, lower, price, null);
+        }
 
         // What a paid flip of this clear costs, asked of the rules and of nothing else, once, at
         // the basis level of the dungeon it was fought in. Null here is the archive pricing no
@@ -84,8 +96,13 @@ internal sealed class CardRewardDomainService(
         // The answer's price is read back off the cards rather than taken from the local, so that
         // a settlement which lost the race to another one reports the winner's price beside the
         // winner's faces instead of its own beside somebody else's.
-        var fixedRun = runs.FixClearRewardCards(
-            settlement.CharacterId, run.RunId, free, paid, cost, blackDiamond);
+        return Fix(settlement.CharacterId, run.RunId, free, paid, cost, blackDiamond);
+    }
+
+    private ClearRewardSettlementResult? Fix(CharacterId characterId, DungeonRunId runId,
+        ClearRewardCardFace free, ClearRewardCardFace paid, int? cost, ClearRewardCardFace? blackDiamond)
+    {
+        var fixedRun = runs.FixClearRewardCards(characterId, runId, free, paid, cost, blackDiamond);
         return fixedRun?.ClearRewardCards
             is { } fixedCards
             ? new ClearRewardSettlementResult(fixedCards, fixedCards.PaidFlipCost)

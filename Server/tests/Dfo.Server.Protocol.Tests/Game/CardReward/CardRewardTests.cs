@@ -509,12 +509,53 @@ public sealed class CardRewardTests
 
     /// <summary>A face this type does not have is dropped rather than answered.</summary>
     [Theory]
-    [InlineData(0x02)]
     [InlineData(0x03)]
     [InlineData(0xFF)]
     public void A_face_the_type_does_not_have_is_dropped(byte face)
     {
         Assert.Null(new SelectCardDecoder().Decode(GameMessageMetadata.Empty, [face, 0x00]));
+    }
+
+    [Fact]
+    public void Sao_lower_shape_is_distinguished_from_the_ordinary_paid_request()
+    {
+        var decoder = new SelectCardDecoder();
+        var request = Assert.IsType<SelectCardRequest>(decoder.Decode(GameMessageMetadata.Empty, [0x02, 0x00]));
+        Assert.Equal(ClearRewardCardKind.Paid, request.Kind);
+        Assert.True(request.SaoLower);
+        Assert.Equal(0, request.Index);
+        Assert.Null(decoder.Decode(GameMessageMetadata.Empty, [0x02, 0x01]));
+        Assert.Null(decoder.Decode(GameMessageMetadata.Empty, [0x02, 0x00, 0x00]));
+    }
+
+    [Fact]
+    public void Sao_reward_projects_two_counted_rows_and_keeps_the_paid_reply_ownership_only()
+    {
+        var item = new ClearRewardCardItem(10004323, 3, DropRarity.Common, 0);
+        var cards = new ClearRewardCardSet(
+            new(ClearRewardCardKind.Free, [new(0, item with { Quantity = 1 })], 0),
+            new(ClearRewardCardKind.Paid, [new(0, item)], 0),
+            System.Collections.Immutable.ImmutableHashSet<ClearRewardCardId>.Empty, 12000);
+        var body = SaoClearRewardEncoder.Body(new(12000, [new(0, new(cards, 12000))]));
+        using var reader = new BinaryReader(new MemoryStream(body));
+        Assert.Equal(60, body.Length);
+        for (var row = 0; row < 2; row++)
+        {
+            Assert.Equal(0u, reader.ReadUInt32());
+            Assert.Equal(row == 0 ? 0 : 12000, reader.ReadUInt16());
+            Assert.Equal(2, reader.ReadByte());
+            Assert.Equal(0ul, reader.ReadUInt64());
+            Assert.Equal(10004323u, reader.ReadUInt32());
+            Assert.Equal(row == 0 ? 1u : 3u, reader.ReadUInt32());
+            Assert.Equal(new byte[7], reader.ReadBytes(7));
+        }
+        var message = new SelectCardResponse([new(ClearRewardCardKind.Paid, 0, new(1), 0) { Item = item }])
+        {
+            FacesAlreadyProjected = true,
+        };
+        var acknowledgment = CardRewardPayloadCodec.EncodeSelectCardResponse(message);
+        Assert.Equal(33, acknowledgment.Length);
+        Assert.Equal(new byte[] { 1, 0xFF, 0, 0, 0 }, acknowledgment[..5]);
     }
 
     /// <summary>A position above the last card is dropped, on either face.</summary>
@@ -1875,7 +1916,7 @@ public sealed class CardRewardTests
     private sealed class BaseCost : ICardFlipCostDomainService
     {
         public ValueTask<CardFlipCostSettlement?> SettleAsync(AccountId account, CharacterId character,
-            ClearRewardCardKind kind, int? price, CancellationToken token) =>
+            ClearRewardCardKind kind, int? price, CancellationToken token, bool allowFreeGoldCard = true) =>
             ValueTask.FromResult<CardFlipCostSettlement?>(kind == ClearRewardCardKind.Paid && (price is null || price < 0)
                 ? null : new(kind == ClearRewardCardKind.Free ? 0 : price!.Value, new([]), []));
     }

@@ -37,6 +37,9 @@ internal static class DungeonCardSelectionProjection
         // carries the complete, party-ordered ownership snapshot.
         SelectCardResponse? shared = change.Selections.Count > 0
             ? new SelectCardResponse(change.Selections)
+            {
+                FacesAlreadyProjected = runs.Find(actor.CharacterId)?.Layout.Mode is DungeonRunMode.Sao,
+            }
             : null;
         var actorFrames = new List<IGameServerMessage>();
         if (shared is not null)

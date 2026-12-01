@@ -113,7 +113,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
             var hellInterest = run.PartyKey.Kind == PartyKeyKind.Real
                 ? (uint)(partyInterest.Read(run.PartyKey) ?? 0m) : 0u;
             var settled = attempt.Cards;
-            var partyCards = attempt.MemberCards?.Select(member => new PartyCardReward(member.Seat, member.Cards.Cards.Free.Slots,
+            var isSao = run.Layout.Mode is DungeonRunMode.Sao;
+            var partyCards = isSao ? null : attempt.MemberCards?.Select(member => new PartyCardReward(member.Seat, member.Cards.Cards.Free.Slots,
                 member.Cards.Cards.Free.Gold) { BlackDiamond = member.Cards.Cards.BlackDiamond }).ToList();
             var freeCards = settled.Cards.Free.Slots;
             var cardGold = settled.Cards.Free.Gold;
@@ -254,10 +255,17 @@ internal sealed partial class GameSetPlayResultCommandHandler(
             // Render the earned reward, independent of any progression ceiling.
             frames.Add(award is null
                 ? new ClearDungeonRewardNotification(0, 0, freeCards, cardGold, paidFlipCost, partyCards,
-                    BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest)
+                    BlackDiamond: settled.Cards.BlackDiamond, HellInterest: hellInterest, DedicatedCardPanel: isSao)
                 : new ClearDungeonRewardNotification(
                     award.Breakdown.Base, award.Breakdown.ClearRank, freeCards, cardGold, paidFlipCost, partyCards,
-                    run.KillExperience, award.Breakdown, settled.Cards.BlackDiamond, hellInterest));
+                    run.KillExperience, award.Breakdown, settled.Cards.BlackDiamond, hellInterest, DedicatedCardPanel: isSao));
+
+            if (isSao)
+            {
+                var members = attempt.MemberCards
+                    ?? [new(run.Participants.Single(participant => participant.CharacterId == session.CharacterId).Slot, settled)];
+                frames.Add(new SaoClearRewardNotification(checked((ushort)paidFlipCost), members));
+            }
 
             if (paid.Despair is { } tower)
                 frames.AddRange(DespairTowerProjection.Rewards(tower, result.World.PreparedAt));

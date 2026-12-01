@@ -99,7 +99,10 @@ internal sealed partial class GameCardCommandHandler(
         {
             await outbox.RegisterCmdAsync(
                 session.ConnectionId,
-                new SelectCardResponse(afterLayout.CardSelections),
+                new SelectCardResponse(afterLayout.CardSelections)
+                {
+                    FacesAlreadyProjected = run.Layout.Mode is DungeonRunMode.Sao,
+                },
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -132,6 +135,9 @@ internal sealed partial class GameCardCommandHandler(
         if (run is null || !selectedSessions.IsInWorld(session))
             return;
         if (!Admitted(session, run.RunId))
+            return;
+        if (message.Kind == ClearRewardCardKind.Paid
+            && message.SaoLower != (run.Layout.Mode is DungeonRunMode.Sao))
             return;
 
         var result = await AwardAsync(execution, session.AccountId, session.CharacterId, message.Kind,

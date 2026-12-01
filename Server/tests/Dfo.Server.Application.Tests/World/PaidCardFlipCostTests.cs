@@ -97,6 +97,51 @@ public sealed class PaidCardFlipCostTests
 
     private static readonly CharacterId Character = new(19);
 
+    [SkippableFact]
+    public async Task Sao_lower_flip_uses_the_entered_floor_and_claims_a_single_reward()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+            using var provider = ContentArchive.CreateContentProvider();
+            var world = new Flip(provider, funded: 20_001, settleAtLevel: Level, dungeonId: 3609, saoFloor: 10);
+            try
+            {
+                Assert.Equal(20_000, world.Announced);
+                var first = await world.Turn(ClearRewardCardKind.Paid, 0);
+                Assert.Equal(SelectCardStatus.Flipped, first.Status);
+                Assert.Equal(20_000, first.GoldCharged);
+                Assert.Equal(0, first.GoldPaid);
+                Assert.Equal(10004323, world.Bag.Landed!.ItemId);
+                Assert.InRange(world.Bag.Landed.Value, 3, 6);
+
+                var second = await world.Turn(ClearRewardCardKind.Paid, 0);
+                Assert.Equal(SelectCardStatus.AlreadyFlipped, second.Status);
+                Assert.Equal(1, await world.CarriedGold());
+            }
+            finally { world.Discard(); }
+        });
+    }
+
+    [SkippableFact]
+    public async Task Sao_lower_flip_with_insufficient_gold_awards_nothing()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+            using var provider = ContentArchive.CreateContentProvider();
+            var world = new Flip(provider, funded: 10_999, settleAtLevel: Level, dungeonId: 3610, saoFloor: 11);
+            try
+            {
+                Assert.Equal(11_000, world.Announced);
+                Assert.Equal(SelectCardStatus.NotEnoughGold, (await world.Turn(ClearRewardCardKind.Paid, 0)).Status);
+                Assert.Equal(10_999, await world.CarriedGold());
+                Assert.Null(world.Bag.Landed);
+            }
+            finally { world.Discard(); }
+        });
+    }
+
     /// <summary>
     /// An account with more than the archive's price pays exactly that price and gets the card.
     /// </summary>
@@ -403,7 +448,8 @@ public sealed class PaidCardFlipCostTests
             ServiceProvider provider,
             int funded,
             int? settleAtLevel = null,
-            int dungeonId = OrdinaryDungeonId)
+            int dungeonId = OrdinaryDungeonId,
+            int? saoFloor = null)
         {
             this._path = Path.Combine(Path.GetTempPath(), $"dfo-flip-{Guid.NewGuid():N}.db");
             var database = new SqliteDatabase(this._path, TestRequired.TransactionScope());
@@ -413,8 +459,13 @@ public sealed class PaidCardFlipCostTests
                 .AsTask().GetAwaiter().GetResult();
 
             var runs = TestParties.Runs();
-            var run = runs.Begin(Character, LayoutFor(dungeonId), difficulty: (DungeonDifficulty)1);
-            this._cards = new CardRewardDomainService(Rules(provider), runs, new Dfo.Server.Application.Tests.Support.CardPremiums(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>());
+            var layout = LayoutFor(dungeonId);
+            if (saoFloor is { } floor)
+                layout = layout with { Mode = new DungeonRunMode.Sao(new(new("test", NextFloor: floor))) };
+            var run = runs.Begin(Character, layout, difficulty: (DungeonDifficulty)1);
+            this._cards = new CardRewardDomainService(Rules(provider), runs, new Dfo.Server.Application.Tests.Support.CardPremiums(),
+                dimensions: TestRequired.Absent<IDimensionDungeonRuleService>(),
+                sao: saoFloor.HasValue ? new SaoTowerRuleService(provider.GetRequiredService<ISaoTowerContentSource>()) : null);
 
             if (settleAtLevel is { } settledAt)
             {
@@ -668,7 +719,7 @@ public sealed class PaidCardFlipCostTests
     private sealed class BaseCost : ICardFlipCostDomainService
     {
         public ValueTask<CardFlipCostSettlement?> SettleAsync(AccountId account, CharacterId character,
-            ClearRewardCardKind kind, int? price, CancellationToken token) =>
+            ClearRewardCardKind kind, int? price, CancellationToken token, bool allowFreeGoldCard = true) =>
             ValueTask.FromResult<CardFlipCostSettlement?>(kind == ClearRewardCardKind.Paid && (price is null || price < 0)
                 ? null : new(kind == ClearRewardCardKind.Free ? 0 : price!.Value, new([]), []));
     }

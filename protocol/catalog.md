@@ -75,8 +75,8 @@
 ### 艾恩葛朗特共享层数与专属翻牌（#159）
 
 [NOTI 0x03E9](game/server-to-client/NOTI-0x03E9.md) 已由共享塔投影生成，A21 原服轮次语义待取证。
-[NOTI 0x03EA](game/server-to-client/NOTI-0x03EA.md) 已静态确认两组奖励及付费字段。
-单人实机确认首层推进到第 2 层并发放袖珍罐，普通结算下排点击发 [CMD 0x0047 `02 00`](game/client-to-server/0x0047.md#艾恩葛朗特下排点击)，当前解码器拒绝。
+[NOTI 0x03EA](game/server-to-client/NOTI-0x03EA.md) 已静态确认两组奖励及付费字段。隔离候选接入专属牌面、楼层金币报价与一次性扣费发奖，帧序和显示待实机。
+单人实机确认首层推进到第 2 层并发放袖珍罐。普通结算基线下排点击发 [CMD 0x0047 `02 00`](game/client-to-server/0x0047.md#艾恩葛朗特下排点击)。
 专属牌面发送顺序、付费确认和奖池抽取规则仍待补证。
 [任务证据与待验收项](../Document/tasks/a21-followup-159/evidence.md)
 
@@ -2157,6 +2157,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x03DF` | `CapsuleStateMessage` | 仅证明 encoder 可产生该 identity | [0x03DF](game/server-to-client/NOTI-0x03DF.md) |
 | `0x00` NOTI | `0x03E0` | `CapsuleEnergyMessage` | 仅证明 encoder 可产生该 identity | [0x03E0](game/server-to-client/NOTI-0x03E0.md) |
 | `0x00` NOTI | `0x03E9` | `SaoCurrentFloorNotification` | 仅证明 encoder 可产生该 identity | [0x03E9](game/server-to-client/NOTI-0x03E9.md) |
+| `0x00` NOTI | `0x03EA` | `SaoClearRewardNotification` | 仅证明 encoder 可产生该 identity | [0x03EA](game/server-to-client/NOTI-0x03EA.md) |
 | `0x00` NOTI | `0x03EB` | `CollectionBoxContentsMessage` | 仅证明 encoder 可产生该 identity | [0x03EB](game/server-to-client/NOTI-0x03EB.md) |
 | `0x00` NOTI | `0x0406` | `LuckyCharacterListMessage` | 仅证明 encoder 可产生该 identity | [0x0406](game/server-to-client/NOTI-0x0406.md) |
 | `0x00` NOTI | `0x042B` | `GoldSilverHornQuotaMessage` | 仅证明 encoder 可产生该 identity | [0x042B](game/server-to-client/NOTI-0x042B.md) |

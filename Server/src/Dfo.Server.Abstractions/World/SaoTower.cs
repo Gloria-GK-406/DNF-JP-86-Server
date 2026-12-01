@@ -9,7 +9,15 @@ namespace Dfo.Server.Abstractions.World;
 
 public sealed record SaoTowerFloor(int Floor, int DungeonId, int MinimumLevel,
     IReadOnlyList<DungeonRequiredItem> Tickets);
-public sealed record SaoTowerCatalog(IReadOnlyList<SaoTowerFloor> Floors, int FirstClearRewardItemId);
+public sealed record SaoTowerCardPrize(ClearRewardCardItem Item, int Weight);
+public sealed record SaoTowerCardRules(
+    IReadOnlyDictionary<int, int> PricesByFloor,
+    IReadOnlyList<SaoTowerCardPrize> Upper,
+    IReadOnlyList<SaoTowerCardPrize> Lower);
+public sealed record SaoTowerCatalog(IReadOnlyList<SaoTowerFloor> Floors, int FirstClearRewardItemId)
+{
+    public SaoTowerCardRules? ClearCards { get; init; }
+}
 public interface ISaoTowerContentSource { SaoTowerCatalog Load(); }
 public interface ISaoTowerRuleService
 {
@@ -18,6 +26,8 @@ public interface ISaoTowerRuleService
     bool Supports(int dungeonId);
     SaoTowerCatalog Catalog { get; }
     SaoTowerFloor Floor(int floor);
+    int CardPrice(int floor);
+    ClearRewardCardFace DrawCard(ClearRewardCardKind kind, ulong seed);
 }
 
 /// <summary>One server-wide progression per activity season, never per character.</summary>
