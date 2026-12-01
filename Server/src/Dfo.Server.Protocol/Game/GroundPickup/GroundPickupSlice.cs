@@ -43,18 +43,15 @@ public sealed record GetItemRequest(GameMessageMetadata Metadata, ushort GroundD
 }
 
 /// <summary>
-/// The CMD acknowledgement under the same type: one byte for yes, two for a full bag.
+/// The CMD acknowledgement under the same type: one byte for yes, two for a refusal.
 /// </summary>
 /// <remarks>
-/// There is no third answer. The reference server sends this refusal when the inventory has no
-/// room and sends nothing at all for everything else -- a piece that is not there, a run that has
-/// ended, a character with no bag bound. Silence is the honest answer to those: each of them means
-/// the two sides disagree about what is on the floor, and every sentence this type can draw tells
-/// the player their bag is full.
+/// Ordinary pickup still uses only the full-bag refusal. The epic award optionally reports that
+/// the requested piece or the current election is busy, or that the sender cannot participate.
 /// </remarks>
-public sealed record GetItemResponse(bool Accepted) : IGameCmdMessage
+public sealed record GetItemResponse(bool Accepted, byte RefusalReason = GetItemResponse.InventoryFull) : IGameCmdMessage
 {
-    /// <summary>「背包已满」 -- the only refusal this type carries.</summary>
+    /// <summary>「背包已满」.</summary>
     public const byte InventoryFull = 0x04;
 
     public ServerMessageType MessageType => ServerMessageType.GameGetItem;
@@ -146,7 +143,7 @@ internal static class GroundPickupPayloadCodec
     }
 
     public static byte[] EncodeResponse(GetItemResponse message) =>
-        message.Accepted ? [0x01] : [0x00, GetItemResponse.InventoryFull];
+        message.Accepted ? [0x01] : [0x00, message.RefusalReason];
 
     /// <remarks>
     /// Eighteen bytes, and the picker is named twice. The first pair says who took it and the

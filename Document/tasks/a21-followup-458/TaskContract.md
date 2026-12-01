@@ -8,9 +8,17 @@
 - 同一地面物只能交付给锁定的胜者一次。两端显示、地面状态和胜者背包一致，重登复核物品实例。自动验证覆盖重复或迟到请求、并发、提交失败和房间重访。
 - 保留普通拾取、[#439 共享拾取掷点](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/439)、史诗碎片图鉴和翻牌各自的语义。
 
+## 本服接入规则
+
+用户接受将客户端保留的史诗分配窗口用于本服共享掉落。独立掉落普及后该窗口可能已不再触发，目前缺少现行原生 A21 的触发样本。
+
+- 入口是拾取由击杀产出的共享史诗装备。至少两名队员在同一副本实例且已加载当前房间、存活时开窗，投票绑定当前队员会话、房间和地面实例。独立掉落、普通共享拾取、史诗碎片和翻牌走各自的流程。
+- 一次处理一件，需求为 `00`，放弃为 `01`。按已开启的窗口接收每人一次选择；35 秒后把尚未选择者视为放弃。离队、断线或失去参与资格会取消，换房或退出副本清理旧窗口。仍在同房的队员可在失败后重新拾取。
+- 多人需求时各掷 1–100 点，最高点并列则本轮重掷。只给锁定的胜者提交一次入包，成功时先发胜者的库存更新，再向参与者发结算。胜者满包时结算失败，装备留在地面。多人需求的点数用系统栏一行发给本次参与者。
+
 ## 取证结果与接入边界
 
-本轮提交取证。A21 静态复核闭合了结果容器和槽位、客户端等待状态和拾取冲突提示。仍缺原生触发或归属交换的实帧，无法确定应在哪一笔地面事务接管。以下来源和状态需要双端验证。
+A21 静态复核闭合了结果容器和槽位、客户端等待状态和拾取冲突提示。原生触发与归属交换仍缺实帧。下表的待证项属于原生服务器行为。
 
 | 项目 | 证据与未决边界 |
 | --- | --- |
@@ -32,15 +40,20 @@
 - `processRouting` 在 `0x0860AD7B–0x0860ADB7` 直接选唯一候选人。多候选时 `0x0860ADF7` 调 `get_rand_int(100)`，`0x0860AE02–0x0860AE25` 比较当前最高值并记胜者队伍槽。这个支路确实比较点数，之后的史诗结果正文写成功标记、胜者槽、地面对象号、容器和入包槽。普通共享掷点的 70 版 `NOTI 0x0027` 则写四个点数，见 `CParty::get_item` VA `0x085A6246–0x085A632D`。A21 史诗多需求的算法及是否另报点数待取证。
 - `0x0860B069` 对选定角色尝试入包，返回 -1 则构造失败码 1。成功写物品容器与槽位，在 `0x0860B23A` 向胜者调用 `SendUpdateItem`，之后 `0x0860B25F` 向队伍发 NOTI `0x011A`。A21 有相符的成功字段消费，A21 触发条件、资格、服务端时限和线序仍待原生证据。
 
-**CurrentImplementation。** [深渊组奖励](../../../Server/src/Dfo.Server.Application/World/HellRewardRuleService.cs) 独立抽取装备和碎片，再由 [副本状态](../../../Server/src/Dfo.Server.Application/World/DungeonRunStore.Model.cs) 在符合条件的组内死亡结算释放地面物。它提供深渊候选来源。现有 [地面拾取](../../../Server/src/Dfo.Server.Application/World/GroundPickupDomainService.cs) 经副本实例及房间版本认领，提交后 [按拾取者入包投影](../../../Server/src/Dfo.Server.Protocol/Game/GroundPickup/GameGetItemCommandHandler.Pickup.cs)。[翻牌](../../../Server/src/Dfo.Server.Application/World/CardFlipDomainService.cs) 有自己的结算。主线未注册本族。
+**CurrentImplementation。** [深渊组奖励](../../../Server/src/Dfo.Server.Application/World/HellRewardRuleService.cs) 分别抽取装备和碎片，再由 [副本状态](../../../Server/src/Dfo.Server.Application/World/DungeonRunStore.Model.cs) 在符合条件的组内死亡结算释放地面物。[地面拾取](../../../Server/src/Dfo.Server.Application/World/GroundPickupDomainService.cs) 经副本实例及房间版本认领，[翻牌](../../../Server/src/Dfo.Server.Application/World/CardFlipDomainService.cs) 有自己的结算。
 
-证据闭合后，复用副本对地面物的所有权、既有物品容器与提交后投影。归属决定与本次地面实例绑定，同一事务锁定胜者并交付一次。以记录到的线序向双端投影。写入失败、候选退出或满包都应按采样确认的原生结果处理，提交失败须回滚且禁止重复发物。
+本服接入复用副本对地面物的所有权、既有物品容器和提交后投影。队伍投票状态在游戏命令执行器上更新，地面认领和库存写入沿用地面拾取事务。
 
 ## 隔离自动验证
 
 - .NET SDK `10.0.302`。Protocol.Tests 筛选 GroundPickup、CardReward 和 MonsterDeath，223 项通过。Application.Tests 使用只读 dev PVF，筛选 GroundPickupFailureBoundaryTests、DungeonPickupTransactionTests、MonsterDropDomainServiceTests、CardRewardDomainServiceTests、PaidCardFlipCostTests、HellRewardSettlementTests 和 HellRewardRuleServiceTests，82 项通过。最终合计 305 通过、0 失败、0 跳过。覆盖现行普通及共享拾取、领取失败与事务回滚、深渊组奖励、翻牌与付费翻牌。
 - 日志、临时 SQLite 与探针产物使用本工作树内被 Git 忽略的 `artifacts/a21-followup-458/`。服务端仓 `Document` 是实体目录，外层 `Document`、客户端及历史证据路径指向共享目录并且仅作读取。定向测试无需游戏服务监听。
 - 登记内存镜像与 [b1 文件](../../../protocol/evidence.md#内存镜像与解包-exe--证据目录)（SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`）的五段客户端指令窗口字节一致，起点为 RVA `0x00D616E0`、`0x00D48DB0`、`0x00D06050`、`0x02068690`、`0x012FC991`。三份协议页机器区逐字一致，本轮文档的本地链接均可解析。全仓协议对账器返回 786 条基线问题，包括无法解析现行入站注册常量，改动前后输出一致。
+
+### PR 候选验证
+
+- 服务端 Release 构建通过。协议定向测试 390 项、应用定向测试 82 项通过。全量协议测试 2,627 项通过、70 项跳过。选角记录的 Frame 13 哈希失败在干净的 `origin/main` 基线 `15c164807` 上同样复现，两次测试输出的失败哈希相同。
+- 从同一份候选代码构建双连接测试，测试副本仅注入固定掉落。验证双方开窗、全放弃后重试、双需求同点数播报且仅胜者先收库存帧、单需求、满包失败、断线取消、35 秒超时后余下需求者获奖、迟到请求被拒及普通拾取对照。用户此前通过 A21 隔离服验证满包提示。[实机验收记录](user-test.md#掷点版隔离服验收)
 
 ## 待实机步骤
 

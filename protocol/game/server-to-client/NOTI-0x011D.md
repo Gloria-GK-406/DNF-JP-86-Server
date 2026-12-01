@@ -72,3 +72,5 @@ BodyLength = 未知（字段集合已知不完整）
 **ClientStatic / Confirmed**。以上结果分支没有读取队员点数，`0x0206A39B–0x0206A483` 以胜者队伍槽渲染角色名和获得装备文案。若原生多需求另外播报点数，需要定位对应的消息和客户端消费路径。 [#458 取证边界](../../../Document/tasks/a21-followup-458/TaskContract.md#取证结果与接入边界)
 
 登记 A21 RVA 镜像基址 `0x00400000`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。
+
+**CurrentImplementation（本服规则）。** 胜者先收 `0x000E` 库存更新，再向参与者发本结果。全放弃返回 0；胜者满包返回 1 并保留地面物。多人需求时在结果后复用 `0x01F7` 模式 2 发送一行系统栏点数。[隔离服验收](../../../Document/tasks/a21-followup-458/user-test.md#掷点版隔离服验收)
