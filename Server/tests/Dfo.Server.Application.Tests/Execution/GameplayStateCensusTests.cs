@@ -95,6 +95,7 @@ public sealed class GameplayStateCensusTests(ITestOutputHelper output)
         [typeof(Dfo.Server.Protocol.Game.MarriageProposal.MarriageWeddingScheduler)] = new(Category.E1, ProducerRow, "typed source scheduling, accepted rounds, coalescing and drain; owns no gameplay state"),
         [typeof(Dfo.Server.Protocol.Game.StateSynchronization.SelectedSessionRefreshService)] = new(Category.E1, ProducerRow, "typed source scheduling, accepted rounds, coalescing and drain; what each session was sent stays in the domain owner"),
         [typeof(Dfo.Server.Protocol.Game.Tournament.TournamentRewardSweepService)] = new(Category.E1, ProducerRow, "typed source scheduling, accepted rounds, coalescing and drain; owns no gameplay state"),
+        [typeof(Dfo.Server.Protocol.Game.TownDisguise.TownDisguiseExpiryTimer)] = new(Category.E1, ProducerRow, "typed source schedules a tick; the executor command reads and expires disguise state"),
         [typeof(Dfo.Server.Protocol.Game.Weakness.WeaknessRecoveryService)] = new(Category.E1, ProducerRow, "typed source scheduling, accepted rounds, coalescing and drain; owns no gameplay state"),
 
         [typeof(Dfo.Server.Protocol.Game.BossTowerReturnSweepService)] = new(Category.E1, ProducerRow,

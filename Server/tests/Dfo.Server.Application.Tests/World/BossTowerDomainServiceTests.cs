@@ -354,7 +354,8 @@ public sealed partial class BossTowerDomainServiceTests
     private sealed class ItemUseRules : IItemUseRuleDefinitionSource
     {
         public ValueTask<ItemUseRule?> GetAsync(int id, CancellationToken ct) => ValueTask.FromResult<ItemUseRule?>(new(true,0,0,1,
-            ItemJobRestriction.Any,ItemPlaceRestriction.Anywhere) { SummonsApc=id==2000 });
+            ItemJobRestriction.Any,ItemPlaceRestriction.Anywhere)
+        { StackableType = "[waste]", RootTags = [id == 2000 ? "[summon apc]" : "[hp recovery]"], SummonsApc = id == 2000 });
     }
 
     [Fact]

@@ -15,6 +15,7 @@ using Dfo.Server.Protocol.Game.ReviveCoin;
 using Dfo.Server.Protocol.Game.SaveHotkeys;
 using Dfo.Server.Protocol.Game.SaveQuickChat;
 using Dfo.Server.Protocol.Game.CharacterMood;
+using Dfo.Server.Protocol.Game.TownDisguise;
 using Dfo.Server.Protocol.Game.OneToOneChat;
 using Dfo.Server.Protocol.Game.Blacklist;
 using Dfo.Server.Protocol.Game.PvpDailyMission;
@@ -392,6 +393,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddSaveHotkeysSlice();
         services.AddSaveQuickChatSlice();
         services.AddCharacterMoodSlice();
+        services.AddTownDisguiseSlice();
         services.AddSendChatSlice();
         Dfo.Server.Protocol.Game.ServerBroadcast.ServerBroadcastRegistration.AddServerBroadcastSlice(services);
         services.AddOneToOneChatSlice();

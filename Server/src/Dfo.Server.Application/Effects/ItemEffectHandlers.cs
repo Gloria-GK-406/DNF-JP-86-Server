@@ -6,6 +6,8 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Inventory;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Effects;
 
@@ -101,5 +103,43 @@ internal sealed class AddPetStomachEffectHandler(ICreatureInstanceDomainService 
         var pet = await ResolveAsync(context, effect, ct).ConfigureAwait(false);
         context.Footprint.DemandEffects(context.Owner);
         return new PetStomachChange(await pet.AddStomachAsync(effect.Amount, ct).ConfigureAwait(false));
+    }
+}
+
+internal sealed class StartTownDisguiseEffectHandler(ITownDisguiseDomainService disguises,
+    IDomainTransactionAccessor transactions) : EffectHandler<StartTownDisguiseEffect>
+{
+    public override ValueTask ValidateAsync(EffectExecutionContext context, StartTownDisguiseEffect effect, CancellationToken ct)
+    {
+        if (context.Session is null || !disguises.CanStart(context.Session)
+            || effect.Appearance.ModelId < 0 || !Enum.IsDefined(effect.Appearance.Kind) || effect.Duration <= TimeSpan.Zero)
+            throw new InvalidOperationException("Town disguise requires a current town session, valid model and duration.");
+        _ = context.At.Add(effect.Duration);
+        return ValueTask.CompletedTask;
+    }
+
+    public override ValueTask<EffectChange> ApplyAsync(EffectExecutionContext context, StartTownDisguiseEffect effect, CancellationToken ct)
+    {
+        context.Footprint.DemandEffects(context.Owner);
+        transactions.Current!.Enlist(new object(), () => new Commit(disguises, context.Session!, effect.Appearance, context.At.Add(effect.Duration)));
+        return ValueTask.FromResult<EffectChange>(new TownDisguiseChange());
+    }
+
+    private sealed class Commit(ITownDisguiseDomainService disguises, SelectedSessionIdentity session,
+        TownDisguiseAppearance appearance, DateTimeOffset expiresAt) : ITransactionParticipant
+    {
+        public bool CommitCanFail => false;
+        public ValueTask PrepareAsync(CancellationToken ct)
+        {
+            if (!disguises.CanStart(session))
+                throw new InvalidOperationException("The town session changed before disguise settlement.");
+            return ValueTask.CompletedTask;
+        }
+        public ValueTask RollbackAsync(CancellationToken ct) => ValueTask.CompletedTask;
+        public ValueTask CommitAsync(CancellationToken ct)
+        {
+            disguises.StartTownDisguise(session, appearance, expiresAt);
+            return ValueTask.CompletedTask;
+        }
     }
 }

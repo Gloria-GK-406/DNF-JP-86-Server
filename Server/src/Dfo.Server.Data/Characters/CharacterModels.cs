@@ -394,6 +394,7 @@ public sealed record CharacterPublicEntryState(
 {
     public AccountHonorLevel Honor { get; init; } = AccountHonorLevel.Initial;
     public CharacterAppearance? Display { get; init; }
+    public TownDisguiseAppearance? TownDisguise { get; init; }
     public Dfo.Server.Data.Guilds.GuildPublicIdentity? GuildIdentity { get; init; }
     public Dfo.Server.Data.Guilds.GuildMedalAura? ActiveGuildMedalAura { get; init; }
     public IReadOnlyList<Dfo.Server.Data.Guilds.GuildAttributeBonus> GuildAttributes { get; init; } = [];
@@ -408,6 +409,10 @@ public sealed record CharacterPublicEntryState(
             MagicalDefense = checked(stats.MagicalDefense + bonus.MagicalDefense),
         });
 }
+
+public enum TownDisguiseModelKind { Npc, Monster, Creature }
+
+public readonly record struct TownDisguiseAppearance(TownDisguiseModelKind Kind, int ModelId);
 
 public sealed record CharacterSkillState(
     short Slot,

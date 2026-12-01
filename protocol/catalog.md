@@ -1,5 +1,9 @@
 # 协议清单
 
+## #374 消耗品普通使用与城镇 NPC 变装
+
+**CurrentImplementation / ClientVerified（7434 初版、7457 与 490003400 通用版、6001 投掷、2600047 召唤）**。`CMD 0x002C` 拒绝没有可执行效果的普通消耗品，保留已审客户端效果及专用服务端结算。通用城镇 COS 从 PVF 取 NPC、怪物或宠物模型及持续时间，客户端处理冷却和触发解除。`NOTI 0x0002` subtype 0 同步公开外观，`CMD 0x00D4` 清理服务端状态。通用版经用户验收，记录了哥布林和多尼尔各扣一件及双端同步，原生解除上行待采集。[使用](game/client-to-server/0x002C.md#374-普通使用与城镇风振变装) · [公开外观](game/server-to-client/NOTI-0x0002.md#a21-城镇-npc-变装) · [解除](game/client-to-server/0x00D4.md#a21-城镇变装解除) · [实机记录](../Document/tasks/consumable-use-374/user-test.md)
+
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）
 
 **CurrentImplementation / ClientVerified。** [CMD 0x01FE](game/client-to-server/0x01FE.md) 确认后同事务扣普通卡并登记待更名权益。刷新扣费位置后复用服务端 [CMD 0x0007](game/client-to-server/0x0007.md) 回选批次。[NOTI 0x0002](game/server-to-client/NOTI-0x0002.md#2026-11-28-选角更名标志) 为有效权益写 `01 01`。[CMD 0x0087](game/client-to-server/0x0087.md) 同事务写新名并结清权益。A21 用户确认普通卡自动回选、正确文案、改名后少一张卡，也确认[商城卡购买](game/client-to-server/0x0040.md)、改名与再次购卡间隔提示。商城购买后的自动回选和边界场景待实机。[实机记录](../Document/tasks/a21-issue-405/user-test.md)
@@ -1612,6 +1616,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x00CE` | `ItemSocketDecoder` | 仅证明 decoder 已注册 | [0x00CE](game/client-to-server/0x00CE.md) |
 | `0x01` | `0x00CF` | `DailyReviveCoinDecoder` | 仅证明 decoder 已注册 | [0x00CF](game/client-to-server/0x00CF.md) |
 | `0x01` | `0x00D0` | `MagicBoxSingleOpeningDecoder` | 仅证明 decoder 已注册 | [0x00D0](game/client-to-server/0x00D0.md) |
+| `0x01` | `0x00D4` | `TownDisguiseCancelDecoder` | A21 静态空正文，通用 COS 已接解除，原生解除帧待采集 | [0x00D4](game/client-to-server/0x00D4.md) |
 | `0x01` | `0x00D7` | `VendingMachineDecoder` | 仅证明 decoder 已注册 | [0x00D7](game/client-to-server/0x00D7.md) |
 | `0x01` | `0x00D9` | `OverflowInfoDecoder` | 仅证明 decoder 已注册 | [0x00D9](game/client-to-server/0x00D9.md) |
 | `0x01` | `0x00ED` | `TeleportDecoder` | 仅证明 decoder 已注册 | [0x00ED](game/client-to-server/0x00ED.md) |

@@ -1,9 +1,42 @@
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Infrastructure.Content;
 
 namespace Dfo.Server.Infrastructure.Tests.Content;
 
 public sealed class PvfConsumableCooldownTests
 {
+    [SkippableTheory]
+    [InlineData(7434, TownDisguiseModelKind.Npc, 6, 10000)]
+    [InlineData(7432, TownDisguiseModelKind.Npc, 17, 10000)]
+    [InlineData(7457, TownDisguiseModelKind.Monster, 1, 10000)]
+    [InlineData(490003400, TownDisguiseModelKind.Creature, 10083, 300000)]
+    public async Task Actual_COS_templates_supply_the_model_and_duration(int itemId, TownDisguiseModelKind kind,
+        int modelId, int cooldown)
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var rule = Assert.IsType<ItemUseRule>(
+            await new PvfItemUseRuleDefinitionSource(provider).GetAsync(itemId, default));
+        Assert.Equal("[disguise]", rule.StackableType);
+        Assert.Equal(new ItemDisguiseDefinition(new(kind, modelId), 300), rule.Disguise);
+        Assert.Equal(cooldown, rule.CooldownMilliseconds);
+        Assert.Contains("[string data]", rule.RootTags);
+        Assert.Contains("[int data]", rule.RootTags);
+    }
+
+    [SkippableTheory]
+    [InlineData(10002290)] // Missing monster model.
+    [InlineData(10015150)] // Includes an upgrade-luck benefit.
+    [InlineData(10002384)] // Random disguise has its own settlement.
+    public async Task Actual_COS_templates_with_missing_models_or_other_effects_are_not_plain_disguises(int itemId)
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var rule = Assert.IsType<ItemUseRule>(await new PvfItemUseRuleDefinitionSource(provider).GetAsync(itemId, default));
+        Assert.Null(rule.Disguise);
+    }
+
     [SkippableTheory]
     [InlineData(2600047, 900000, false)]
     [InlineData(2600053, 900000, false)]

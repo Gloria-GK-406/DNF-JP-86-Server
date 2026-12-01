@@ -509,10 +509,14 @@ public sealed class GameplayWriteEntryTableTests
         ["GuardianAltarRuntimeStore.Put(CharacterId, GuardianAltarRuntime)"] = W,
 
         // OnlineCharacterRuntimeDomainService
+        ["OnlineCharacterRuntimeDomainService.ActiveDisguiseOf(SelectedSessionIdentity, DateTimeOffset)"] = R,
         ["OnlineCharacterRuntimeDomainService.ApplySpiritPotion(SelectedSessionIdentity, Double, TimeSpan)"] = W,
         ["OnlineCharacterRuntimeDomainService.Begin(SelectedSessionIdentity, TownAreaKey, CharacterPositionState, Boolean, Byte)"] = W,
+        ["OnlineCharacterRuntimeDomainService.CanStart(SelectedSessionIdentity)"] = R,
+        ["OnlineCharacterRuntimeDomainService.ClearTownDisguise(SelectedSessionIdentity)"] = W,
         ["OnlineCharacterRuntimeDomainService.CrossInto(SelectedSessionIdentity, TownAreaKey, Int16, Int16, Boolean, Byte?)"] = W,
         ["OnlineCharacterRuntimeDomainService.EndExact(SelectedSessionIdentity)"] = W,
+        ["OnlineCharacterRuntimeDomainService.ExpireTownDisguises(DateTimeOffset)"] = W,
         ["OnlineCharacterRuntimeDomainService.HpPercentOf(CharacterId)"] = R,
         ["OnlineCharacterRuntimeDomainService.IsCoolingDown(CharacterId, ItemCooldownKey)"] = R,
         ["OnlineCharacterRuntimeDomainService.PositionOf(CharacterId)"] = R,
@@ -526,6 +530,7 @@ public sealed class GameplayWriteEntryTableTests
         ["GameplayBenefitRegistry.Replace(GameplayBenefitBatch, Int64)"] = W,
         ["GameplayBenefitRegistry.Capture(IReadOnlyCollection<GameplayBenefitScope>)"] = R,
         ["OnlineCharacterRuntimeDomainService.StandingOf(SelectedSessionIdentity)"] = R,
+        ["OnlineCharacterRuntimeDomainService.StartTownDisguise(SelectedSessionIdentity, TownDisguiseAppearance, DateTimeOffset)"] = W,
         ["OnlineCharacterRuntimeDomainService.StartCooldown(SelectedSessionIdentity, ItemCooldownKey, TimeSpan)"] = W,
         ["OnlineCharacterRuntimeDomainService.StepTo(SelectedSessionIdentity, Int16, Int16, Byte)"] = W,
 

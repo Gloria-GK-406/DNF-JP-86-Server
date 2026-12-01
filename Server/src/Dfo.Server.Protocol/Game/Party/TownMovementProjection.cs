@@ -34,7 +34,6 @@ using Dfo.Server.Protocol.Game.IllusionTowerRanking;
 using Dfo.Server.Protocol.Game.IllusionTowerReward;
 using Dfo.Server.Protocol.Game.MonsterDeath;
 using Dfo.Server.Protocol.Game.Party;
-using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Weakness;
 using Dfo.Server.Protocol.Game;

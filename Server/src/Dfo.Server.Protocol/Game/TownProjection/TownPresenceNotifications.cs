@@ -93,7 +93,7 @@ internal static class TownPresenceMessages
             AddCharacter(messages, character);
         messages.Add(AreaRoster(state));
         foreach (var character in state.ExistingCharacters)
-            AddActiveMoodRefresh(messages, character);
+            AddActiveAppearanceRefresh(messages, character);
         return messages;
     }
 
@@ -104,7 +104,7 @@ internal static class TownPresenceMessages
         var messages = new List<IGameServerMessage>(5);
         AddCharacter(messages, state.Newcomer);
         messages.Add(AreaRoster(state, recipientCharacterId));
-        AddActiveMoodRefresh(messages, state.Newcomer);
+        AddActiveAppearanceRefresh(messages, state.Newcomer);
         return messages;
     }
 
@@ -126,13 +126,13 @@ internal static class TownPresenceMessages
             participant.Spawn.AreaId));
     }
 
-    private static void AddActiveMoodRefresh(
+    private static void AddActiveAppearanceRefresh(
         ICollection<IGameServerMessage> messages,
         TownParticipantEntryState participant)
     {
-        // A21 reads mood from USERINFO only into an existing scene actor. Keep the
-        // first USERINFO for spawning, then replay active moods after AREA_USERS.
-        if (participant.Public.Condition.MoodValue != 0)
+        // Mood and disguise rendering require an existing scene actor. The first
+        // USERINFO seeds the actor, and this refresh follows AREA_USERS.
+        if (participant.Public.Condition.MoodValue != 0 || participant.Public.TownDisguise is not null)
             messages.Add(CurrentState(participant));
     }
 
