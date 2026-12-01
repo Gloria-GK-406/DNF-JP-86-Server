@@ -142,9 +142,9 @@ internal sealed partial class GameGetItemCommandHandler
             var player = names.TryGetValue(roll.Member.CharacterId, out var identity)
                 ? Encoding.UTF8.GetString(identity.Name)
                 : roll.Member.CharacterId.Value.ToString(CultureInfo.InvariantCulture);
-            return $"{player}:{roll.Points.ToString(CultureInfo.InvariantCulture)}点";
+            return (player, roll.Points);
         });
-        return new($"[Roll] [{name}] {string.Join(' ', scores)}", GameServerNoticeModes.ChatLine);
+        return RollNotice(name, scores);
     }
 
     private async ValueTask BroadcastEpicLootAsync(IEnumerable<SelectedSessionIdentity> recipients,

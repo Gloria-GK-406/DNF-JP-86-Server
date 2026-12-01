@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.ServerBroadcast;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -25,7 +26,8 @@ internal sealed class GroundPickupDomainService(
     IItemGrantDomainService itemGrants,
     IQuestProgressDomainService questProgress,
     IServerBroadcastRuleService broadcasts,
-    IEventService events) : IGroundPickupDomainService
+    IEventService events,
+    GroundPickupDiceRuleService diceRules) : IGroundPickupDomainService
 {
     public ValueTask<GroundPiece?> FindOnFloorAsync(
         DungeonRunState run, ushort groundDropNumber, CancellationToken cancellationToken)
@@ -34,6 +36,20 @@ internal sealed class GroundPickupDomainService(
         cancellationToken.ThrowIfCancellationRequested();
         return ValueTask.FromResult(
             run.CurrentCellState.FindGroundItem(groundDropNumber)?.ToGroundPiece());
+    }
+
+    public GroundPickupDice? DrawSharedEquipment(DungeonRunState run, ushort groundDropNumber,
+        CharacterId picker, IReadOnlySet<CharacterId> currentMembers)
+    {
+        if (run.CurrentCellState.FindGroundItem(groundDropNumber) is not { } item
+            || !diceRules.CanRoute(run.PartyKey.Kind, item))
+            return null;
+
+        var candidates = run.Participants.Select(member => member.CharacterId)
+            .Where(id => diceRules.CanParticipate(currentMembers.Contains(id),
+                run.ReadyParticipants.Contains(id), run.DeadParticipants.Contains(id)))
+            .ToArray();
+        return diceRules.Draw(item.ItemId, picker, candidates, Random.Shared.Next());
     }
 
     public async ValueTask<GroundPickupOutcome> PickUpAsync(
