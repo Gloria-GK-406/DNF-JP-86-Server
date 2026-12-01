@@ -2,6 +2,7 @@ using System.Xml.Linq;
 
 namespace Dfo.Server.Host.Tests;
 
+[Trait("Category", "Unit")]
 public sealed class HostCompositionArchitectureTests
 {
     [Fact]

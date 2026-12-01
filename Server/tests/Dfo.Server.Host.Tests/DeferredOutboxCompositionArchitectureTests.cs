@@ -8,6 +8,7 @@ using Xunit.Abstractions;
 namespace Dfo.Server.Host.Tests;
 
 /// <summary>F-132: deferred composition remains unused by production, rather than being declared repaired.</summary>
+[Trait("Category", "Unit")]
 public sealed class DeferredOutboxCompositionArchitectureTests(ITestOutputHelper output)
 {
     private static readonly MethodInfo Forbidden = typeof(GameplayOutbox).GetMethods()

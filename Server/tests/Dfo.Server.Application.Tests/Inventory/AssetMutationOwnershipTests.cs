@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Dfo.Server.Application.Tests.Inventory;
 
+[Trait("Category", "Unit")]
 public sealed class AssetMutationOwnershipTests
 {
     [Theory]

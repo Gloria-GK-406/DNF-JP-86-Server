@@ -19,6 +19,7 @@ namespace Dfo.Server.Application.Tests.Characters;
 /// open set of handlers inside a job's scope; and the graph the container would build is checked for loops directly.
 /// Each rule has a case that feeds it a violation, so a rule that lets everything through cannot pass for a clean repository.
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class DependencyGraphArchitectureTests
 {
     /// <summary>Mechanisms that resolve by registered type at run time; each names why that cannot be a constructor edge.</summary>

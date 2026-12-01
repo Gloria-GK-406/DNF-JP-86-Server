@@ -19,6 +19,7 @@ namespace Dfo.Server.Application.Tests.Execution;
 /// any object. Entering a <c>Lock</c> explicitly is recognised by its parameterless <c>Enter</c>,
 /// <c>EnterScope</c> and <c>TryEnter</c> calls, since the text does not say a field's type at the call site.
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class LockRemovalSourceTests(ITestOutputHelper output)
 {
     private static readonly string[] Names =

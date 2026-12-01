@@ -2,6 +2,7 @@ using System.Xml.Linq;
 
 namespace Dfo.Server.HttpApi.Tests;
 
+[Trait("Category", "Unit")]
 public sealed class HttpApiArchitectureTests
 {
     [Fact]

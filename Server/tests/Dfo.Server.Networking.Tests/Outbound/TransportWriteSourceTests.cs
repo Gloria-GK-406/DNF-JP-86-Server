@@ -13,6 +13,7 @@ namespace Dfo.Server.Networking.Tests.Outbound;
 /// <c>SendToAsync</c>. A send through the gameplay sender interfaces (<c>sender.SendAsync</c>) is a
 /// registration, not a write, and does not match.
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class TransportWriteSourceTests(ITestOutputHelper output)
 {
     private static readonly (string Name, Regex Pattern)[] Writes =

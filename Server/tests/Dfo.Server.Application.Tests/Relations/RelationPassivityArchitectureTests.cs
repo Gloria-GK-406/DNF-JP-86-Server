@@ -20,6 +20,7 @@ namespace Dfo.Server.Application.Tests.Relations;
 /// and nothing it reaches may be a way to notify. Each rule has a case that feeds it a violation, so a rule that lets
 /// everything through cannot pass for a clean repository.
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class RelationPassivityArchitectureTests
 {
     private static readonly Type[] Allowed =

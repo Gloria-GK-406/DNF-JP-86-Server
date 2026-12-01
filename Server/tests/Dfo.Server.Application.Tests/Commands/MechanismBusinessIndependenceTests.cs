@@ -11,6 +11,7 @@ namespace Dfo.Server.Application.Tests.Commands;
 /// command needs only from its registration and unit declarations. No mechanism type may reference an HTTP
 /// or GM operation, in its signatures or in any method body, compiler-generated state machines included.
 /// </summary>
+[Trait("Category", "Unit")]
 public sealed class MechanismBusinessIndependenceTests
 {
     private static readonly string[] MechanismNamespaces = ["Dfo.Server.Application.Commands", "Dfo.Server.Application.Transactions"];

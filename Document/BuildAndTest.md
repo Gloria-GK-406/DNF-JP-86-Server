@@ -33,7 +33,7 @@ Networking__Enabled=true dotnet Dfo.Server.Host.dll
 ## 选择验证范围
 
 ```bash
-# 与 PR 相同的服务端 Unit 分类；完整 CI 还包含 GM 前端与报告判据
+# 与 PR 相同的服务端 Unit 分类（含架构／结构守护）；完整 CI 还包含 GM 前端与报告判据
 dotnet test Server/86JP.Server.slnx --filter 'Category=Unit'
 
 # 本地完整服务端测试；需按环境提供 PVF

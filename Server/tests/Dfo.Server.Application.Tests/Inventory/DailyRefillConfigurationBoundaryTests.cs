@@ -3,6 +3,7 @@ using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Tests.Inventory;
 
+[Trait("Category", "Unit")]
 public sealed class DailyRefillConfigurationBoundaryTests
 {
     [Fact]

@@ -18,6 +18,7 @@ namespace Dfo.Server.Application.Tests.Marriage;
 /// services; a pre-wedding quest service that reached the use cases would close that loop again. Each rule has a case that
 /// feeds it a violation, so a rule that lets everything through cannot pass for a clean repository.
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class MarriageArchitectureTests
 {
     private static readonly Type[] Upward =

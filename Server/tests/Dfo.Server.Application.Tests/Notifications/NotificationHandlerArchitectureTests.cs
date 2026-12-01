@@ -27,6 +27,7 @@ namespace Dfo.Server.Application.Tests.Notifications;
 /// because a store is where a write is settled.
 /// </para>
 /// </remarks>
+[Trait("Category", "Unit")]
 public sealed class NotificationHandlerArchitectureTests
 {
     /// <summary>
