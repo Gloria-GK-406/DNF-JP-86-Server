@@ -6,6 +6,32 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_fifty_eight_adds_empty_mercenary_expeditions_and_preserves_characters()
+    {
+        var path = Unversioned.NewPath("mercenary-expeditions-v58");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE character_mercenary_expeditions;
+                PRAGMA user_version=58;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'member');
+                INSERT INTO character_stats(character_id,carried_gold) VALUES(71,897);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((58L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM character_mercenary_expeditions"));
+            Assert.Equal(897, Scalar(path, "SELECT carried_gold FROM character_stats WHERE character_id=71"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_fifty_seven_adds_empty_divorce_storage_without_changing_existing_characters()
     {
         var path = Unversioned.NewPath("marriage-divorce-v57");
