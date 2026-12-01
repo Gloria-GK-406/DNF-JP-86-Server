@@ -86,8 +86,6 @@ internal sealed class OnlineCharacterRuntimeDomainService(
             Direction = direction ?? standing.Position.Direction,
         };
         var change = locations.Transfer(session, destination, position, sharesTownPresence);
-        if (change is not null && (destination != standing.Area || x != standing.Position.X || y != standing.Position.Y))
-            ClearTownDisguise(session);
         if (change is { Kind: TownAreaMembershipChangeKind.Transferred }) trades.Invalidate(session);
         return change;
     }
@@ -95,11 +93,9 @@ internal sealed class OnlineCharacterRuntimeDomainService(
     public TownAreaMovement? StepTo(SelectedSessionIdentity session, short x, short y, byte direction)
     {
         GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(StepTo));
-        if (locations.StandingOf(session) is not { } standing
-            || locations.Step(session, standing.Position with { X = x, Y = y, Direction = direction }) is not { } movement)
+        if (locations.StandingOf(session) is not { } standing)
             return null;
-        return (x != standing.Position.X || y != standing.Position.Y) && ClearTownDisguise(session)
-            ? movement with { DisguiseCleared = true } : movement;
+        return locations.Step(session, standing.Position with { X = x, Y = y, Direction = direction });
     }
 
     public TownAreaMembershipChange? LeaveTown(SelectedSessionIdentity session, TownAreaDepartureReason reason)
@@ -169,15 +165,15 @@ internal sealed class OnlineCharacterRuntimeDomainService(
         entries.TryGetValue(session.CharacterId, out var entry) && entry.Session == session
         && locations.StandingOf(session) is not null;
 
-    public void StartTownDisguise(SelectedSessionIdentity session, int npcId, DateTimeOffset expiresAt)
+    public void StartTownDisguise(SelectedSessionIdentity session, TownDisguiseAppearance appearance, DateTimeOffset expiresAt)
     {
         GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(StartTownDisguise));
-        _ = TryChange(session, entry => entry with { Disguise = new(npcId, expiresAt) });
+        _ = TryChange(session, entry => entry with { Disguise = new(appearance, expiresAt) });
     }
 
-    public int? ActiveNpcOf(SelectedSessionIdentity session, DateTimeOffset at) =>
+    public TownDisguiseAppearance? ActiveDisguiseOf(SelectedSessionIdentity session, DateTimeOffset at) =>
         entries.TryGetValue(session.CharacterId, out var entry) && entry.Session == session
-        && entry.Disguise is { } disguise && disguise.ExpiresAt > at ? disguise.NpcId : null;
+        && entry.Disguise is { } disguise && disguise.ExpiresAt > at ? disguise.Appearance : null;
 
     public bool ClearTownDisguise(SelectedSessionIdentity session)
     {
@@ -235,5 +231,5 @@ internal sealed class OnlineCharacterRuntimeDomainService(
         public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
     }
 
-    private sealed record TownDisguise(int NpcId, DateTimeOffset ExpiresAt);
+    private sealed record TownDisguise(TownDisguiseAppearance Appearance, DateTimeOffset ExpiresAt);
 }

@@ -6,6 +6,8 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Inventory;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Effects;
 
@@ -109,8 +111,9 @@ internal sealed class StartTownDisguiseEffectHandler(ITownDisguiseDomainService 
 {
     public override ValueTask ValidateAsync(EffectExecutionContext context, StartTownDisguiseEffect effect, CancellationToken ct)
     {
-        if (context.Session is null || !disguises.CanStart(context.Session) || effect.NpcId < 0 || effect.Duration <= TimeSpan.Zero)
-            throw new InvalidOperationException("Town disguise requires a current town session, NPC and duration.");
+        if (context.Session is null || !disguises.CanStart(context.Session)
+            || effect.Appearance.ModelId < 0 || !Enum.IsDefined(effect.Appearance.Kind) || effect.Duration <= TimeSpan.Zero)
+            throw new InvalidOperationException("Town disguise requires a current town session, valid model and duration.");
         _ = context.At.Add(effect.Duration);
         return ValueTask.CompletedTask;
     }
@@ -118,12 +121,12 @@ internal sealed class StartTownDisguiseEffectHandler(ITownDisguiseDomainService 
     public override ValueTask<EffectChange> ApplyAsync(EffectExecutionContext context, StartTownDisguiseEffect effect, CancellationToken ct)
     {
         context.Footprint.DemandEffects(context.Owner);
-        transactions.Current!.Enlist(new object(), () => new Commit(disguises, context.Session!, effect.NpcId, context.At.Add(effect.Duration)));
+        transactions.Current!.Enlist(new object(), () => new Commit(disguises, context.Session!, effect.Appearance, context.At.Add(effect.Duration)));
         return ValueTask.FromResult<EffectChange>(new TownDisguiseChange());
     }
 
-    private sealed class Commit(ITownDisguiseDomainService disguises, Dfo.Server.Data.World.SelectedSessionIdentity session,
-        int npcId, DateTimeOffset expiresAt) : ITransactionParticipant
+    private sealed class Commit(ITownDisguiseDomainService disguises, SelectedSessionIdentity session,
+        TownDisguiseAppearance appearance, DateTimeOffset expiresAt) : ITransactionParticipant
     {
         public bool CommitCanFail => false;
         public ValueTask PrepareAsync(CancellationToken ct)
@@ -135,7 +138,7 @@ internal sealed class StartTownDisguiseEffectHandler(ITownDisguiseDomainService 
         public ValueTask RollbackAsync(CancellationToken ct) => ValueTask.CompletedTask;
         public ValueTask CommitAsync(CancellationToken ct)
         {
-            disguises.StartTownDisguise(session, npcId, expiresAt);
+            disguises.StartTownDisguise(session, appearance, expiresAt);
             return ValueTask.CompletedTask;
         }
     }

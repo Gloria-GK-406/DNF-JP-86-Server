@@ -59,7 +59,7 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
         if (rule.Action is not null || rule.SharedEffectSelector is not null)
             return null;
         if (rule.StackableType == "[disguise]")
-            return TownDisguiseFor(itemId, rule) is not null ? rule : null;
+            return TownDisguiseFor(rule) is not null ? rule : null;
         if (rule.ReinforcementPotion is not null)
             return rule;
         if (rule.StackableType == "[throw]")
@@ -76,10 +76,11 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
             || hasExperienceEffect && tag is "[exp bonus rate]" or "[usable expired item]") ? rule : null;
     }
 
-    private static ItemDisguiseDefinition? TownDisguiseFor(int itemId, ItemUseRule rule) =>
-        itemId == 7434 && rule is { IsConsumedOnUse: true, StackableType: "[disguise]",
-            Disguise: { ModelKind: "npc", ModelId: 6, DurationSeconds: 300 } disguise }
-        && rule.RootTags.All(tag => OrdinaryItemTags.Contains(tag) || tag is "[int data]" or "[string data]")
+    private static ItemDisguiseDefinition? TownDisguiseFor(ItemUseRule rule) =>
+        rule is { IsConsumedOnUse: true, StackableType: "[disguise]", Action: null, SharedEffectSelector: null,
+            Disguise: { Appearance.ModelId: >= 0, DurationSeconds: > 0 } disguise }
+        && rule.RootTags.All(tag => tag is "[int data]" or "[string data]" or "[disguise appendage]" ||
+            OrdinaryItemTags.Contains(tag) && tag is not ("[effect maintenance]" or "[stat change duration]"))
             ? disguise : null;
 
     public async ValueTask<ItemUseRule?> GuildExtensionActionRuleAsync(int itemId, CancellationToken ct) =>
@@ -97,7 +98,7 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
     }
 
     public ItemCooldownPolicy? CooldownFor(int itemId, ItemUseRule rule, bool useSessionCooldown = false) =>
-        judgement.CooldownFor(itemId, rule, useSessionCooldown || TownDisguiseFor(itemId, rule) is not null);
+        rule.StackableType == "[disguise]" ? null : judgement.CooldownFor(itemId, rule, useSessionCooldown);
     public ItemUsePlan Build(ItemUseRule? rule, BusinessSlot source, ItemReference item,
         ItemUseCandidate? character, int? currentPetUid, DateTimeOffset at, bool useSessionCooldown = false)
     {
@@ -106,8 +107,10 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
             || source.Space == BusinessInventorySpace.CreatureConsumable && item.ItemId != 24)
             return new(ItemUsability.NotAUsableItem, []);
         if (character is null) return new(ItemUsability.CharacterStateUnavailable, []);
-        var disguise = TownDisguiseFor(item.ItemId, rule);
-        if (disguise is not null && character.Place != ItemUsePlace.Village)
+        var disguise = TownDisguiseFor(rule);
+        if (rule.StackableType == "[disguise]" && disguise is null)
+            return new(ItemUsability.NotAUsableItem, []);
+        if (disguise is not null && character.Place is not (ItemUsePlace.Village or ItemUsePlace.SeriaRoom))
             return new(ItemUsability.PlaceNotAllowed, []);
         var verdict = judgement.Judge(rule, character);
         if (verdict != ItemUsability.Allowed) return new(verdict, []);
@@ -121,7 +124,7 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
         if (rule.ReinforcementPotion is not null)
             effects.Add(new StartReinforcementPotionEffect(item.ItemId, TimeSpan.FromMilliseconds(rule.EffectDurationMilliseconds)));
         if (disguise is not null)
-            effects.Add(new StartTownDisguiseEffect(disguise.ModelId, TimeSpan.FromSeconds(disguise.DurationSeconds)));
+            effects.Add(new StartTownDisguiseEffect(disguise.Appearance, TimeSpan.FromSeconds(disguise.DurationSeconds)));
         if (item.ItemId == 24) effects.Add(new AddPetStomachEffect(currentPetUid!.Value, 30));
         return new(ItemUsability.Allowed, effects.AsReadOnly());
     }

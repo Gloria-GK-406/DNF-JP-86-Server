@@ -2,6 +2,7 @@ using Dfo.Pvf.Schema;
 using Dfo.Pvf;
 using Dfo.Pvf.Tokens;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Infrastructure.Content;
 
@@ -34,6 +35,8 @@ internal sealed class PvfItemUseRuleDefinitionSource(PvfArchiveProvider provider
             PvfField.Tokens("[action type]", optional: true);
         internal static readonly PvfField<IReadOnlyList<string>> StringDataField = PvfField.Strings("[string data]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> IntDataField = PvfField.Int32List("[int data]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<PvfToken>> DisguiseAppendageField =
+            PvfField.Tokens("[disguise appendage]", optional: true);
         internal static readonly PvfField<int> SharedEffectField = PvfField.Int32("[shared effect]", optional: true);
         internal static readonly PvfField<int> CoolTimeField = PvfField.Int32("[cool time]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> CooltimeMaintenanceField =
@@ -216,9 +219,29 @@ internal sealed class PvfItemUseRuleDefinitionSource(PvfArchiveProvider provider
         var unreadable = false;
         var strings = AllStrings(archive, ref reader, Fields.StringDataField, ref unreadable);
         var numbers = RootSectionValues(archive, ref reader, Fields.IntDataField, out var duplicate, out _);
-        return !unreadable && !duplicate && strings is [var kind]
-            && numbers is [{ Kind: PvfTokenKind.Int32, Value: var model }, { Kind: PvfTokenKind.Int32, Value: var seconds }]
-            ? new(kind, model, seconds) : null;
+        if (unreadable || duplicate || strings is not [var directory]
+            || numbers is not [{ Kind: PvfTokenKind.Int32, Value: >= 0 and var model },
+                { Kind: PvfTokenKind.Int32, Value: > 0 and var seconds }])
+            return null;
+        var appendage = RootSectionValues(archive, ref reader, Fields.DisguiseAppendageField, out var duplicateAppendage, out _);
+        // Town moving speed is applied on the client. Additional operands can grant server effects.
+        if (duplicateAppendage || appendage is not null && (appendage is not
+            [{ IsString: true } stat, { IsString: true } unit, { Kind: PvfTokenKind.Int32 }]
+            || archive.ResolveString(stat.Value) != "village moving speed" || archive.ResolveString(unit.Value) != "%"))
+            return null;
+        TownDisguiseModelKind? kind = directory switch
+        {
+            "npc" => TownDisguiseModelKind.Npc,
+            "monster" => TownDisguiseModelKind.Monster,
+            "creature" => TownDisguiseModelKind.Creature,
+            _ => null,
+        };
+        var list = $"{directory}/{directory}.lst";
+        if (kind is null || archive.FindFile(list) < 0
+            || !PvfListFile.Paths(archive, list, PvfListDuplicates.First).TryGetValue(model, out var path)
+            || archive.FindFile($"{directory}/{path}") < 0)
+            return null;
+        return new(new(kind.Value, model), seconds);
     }
 
     /// <summary>

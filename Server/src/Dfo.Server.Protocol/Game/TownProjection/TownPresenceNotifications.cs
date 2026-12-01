@@ -132,7 +132,7 @@ internal static class TownPresenceMessages
     {
         // Mood and disguise rendering require an existing scene actor. The first
         // USERINFO seeds the actor, and this refresh follows AREA_USERS.
-        if (participant.Public.Condition.MoodValue != 0 || participant.Public.TownDisguiseNpcId is not null)
+        if (participant.Public.Condition.MoodValue != 0 || participant.Public.TownDisguise is not null)
             messages.Add(CurrentState(participant));
     }
 

@@ -517,7 +517,7 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
     [InlineData(10015552, "[waste]", "[auto rooting]")]
     [InlineData(10099301, "[waste]", "[guild member point]")]
     [InlineData(2600463, "[waste]", "[alchemist extraction]")]
-    [InlineData(7432, "[disguise]", "[int data]")]
+    [InlineData(7432, "[disguise]", "[hp recovery]")]
     public async Task Unhandled_effects_keep_items_and_do_not_start_cooldown(int id, string type, string extraTag)
     {
         var inventory = new FakeInventory(3, id, 2, 2);
@@ -555,46 +555,54 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         Assert.Null(Assert.Single(setup.Sender.Sent.OfType<UseStackableResponse>()).ErrorCode);
     }
 
-    private static ItemUseRule WindDojoDisguise() => ItemUseRules.Potion() with
+    private static ItemUseRule DisguiseRule(TownDisguiseAppearance appearance, int durationSeconds = 300) => ItemUseRules.Potion() with
     {
         StackableType = "[disguise]",
-        Disguise = new("npc", 6, 300),
+        Disguise = new(appearance, durationSeconds),
         RootTags = ["[stackable type]", "[int data]", "[string data]"],
     };
 
-    [Fact]
-    public async Task Town_disguise_settlement_publishes_and_empty_cancel_restores_same_audience()
+    private static readonly TownDisguiseAppearance WindDojo = new(TownDisguiseModelKind.Npc, 6);
+
+    [Theory]
+    [InlineData(7434, TownDisguiseModelKind.Npc, 6, 300)]
+    [InlineData(7432, TownDisguiseModelKind.Npc, 17, 75)]
+    [InlineData(7457, TownDisguiseModelKind.Monster, 1, 90)]
+    [InlineData(2683640, TownDisguiseModelKind.Creature, 226, 180)]
+    public async Task Town_disguise_settlement_publishes_and_empty_cancel_restores_same_audience(
+        int itemId, TownDisguiseModelKind kind, int modelId, int durationSeconds)
     {
-        var inventory = new FakeInventory(3, 7434, 2, 2);
-        var setup = BuildDetailed(inventory, (7434, WindDojoDisguise()));
+        var appearance = new TownDisguiseAppearance(kind, modelId);
+        var inventory = new FakeInventory(3, itemId, 2, 2);
+        var setup = BuildDetailed(inventory, (itemId, DisguiseRule(appearance, durationSeconds)));
         var session = OneSession.Session;
         var peer = session with { CharacterId = new(61), ConnectionGeneration = 2 };
         setup.Appearance.Observers = [session, peer];
 
-        await setup.Handler.HandleAsync(Context, Request(3, 7434), default);
+        await setup.Handler.HandleAsync(Context, Request(3, itemId), default);
         Assert.Equal(1, inventory.Count);
         Assert.Collection(setup.Sender.Sent, msg => Assert.Null(Assert.IsType<UseStackableResponse>(msg).ErrorCode),
             msg => Assert.IsAssignableFrom<IGameNotiMessage>(msg));
-        Assert.Equal(6, setup.Potion.ActiveNpcOf(session, setup.Clock.GetUtcNow()));
-        Assert.Equal((6, setup.Appearance.Observers), Assert.Single(setup.Appearance.Notifications));
-        Assert.True(setup.Potion.IsCoolingDown(session.CharacterId, ItemCooldownKey.ForItem(7434)));
+        var now = setup.Clock.GetUtcNow();
+        Assert.Equal(appearance, setup.Potion.ActiveDisguiseOf(session, now.AddSeconds(durationSeconds - 1)));
+        Assert.Null(setup.Potion.ActiveDisguiseOf(session, now.AddSeconds(durationSeconds)));
+        Assert.Equal((appearance, setup.Appearance.Observers), Assert.Single(setup.Appearance.Notifications));
+        Assert.False(setup.Potion.IsCoolingDown(session.CharacterId, ItemCooldownKey.ForItem(itemId)));
 
         var request = Assert.IsType<TownDisguiseCancelRequest>(new TownDisguiseCancelDecoder().Decode(GameMessageMetadata.Empty, []));
         Assert.Throws<InvalidDataException>(() => new TownDisguiseCancelDecoder().Decode(GameMessageMetadata.Empty, [0]));
         await setup.Cancel.HandleAsync(Context, request with { Metadata = request.Metadata with { InboundOrdinal = 2 } }, default);
-        Assert.Equal(6, setup.Potion.ActiveNpcOf(session, setup.Clock.GetUtcNow()));
+        Assert.Equal(appearance, setup.Potion.ActiveDisguiseOf(session, now));
         await setup.Cancel.HandleAsync(Context, request, default);
         await setup.Cancel.HandleAsync(Context, request, default);
         Assert.Equal(1, inventory.Count);
         Assert.Equal(2, setup.Sender.Sent.Count);
-        Assert.Null(setup.Potion.ActiveNpcOf(session, setup.Clock.GetUtcNow()));
+        Assert.Null(setup.Potion.ActiveDisguiseOf(session, now));
         Assert.Equal((null, setup.Appearance.Observers), setup.Appearance.Notifications.Last());
         Assert.Equal(2, setup.Appearance.Notifications.Count);
     }
 
     [Theory]
-    [InlineData("move")]
-    [InlineData("cross")]
     [InlineData("depart")]
     [InlineData("expire")]
     [InlineData("relog")]
@@ -603,23 +611,19 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         await TestGameplay.RunAsync(() =>
         {
             var inventory = new FakeInventory(3, 7434, 2, 2);
-            var setup = BuildDetailed(inventory, (7434, WindDojoDisguise()));
+            var setup = BuildDetailed(inventory, (7434, DisguiseRule(WindDojo)));
             var session = OneSession.Session;
             var runtime = setup.Potion;
             var start = setup.Clock.GetUtcNow();
-            runtime.StartTownDisguise(session, 6, start.AddSeconds(300));
-            Assert.Equal(6, runtime.ActiveNpcOf(session, start.AddSeconds(299)));
-            Assert.NotNull(runtime.StepTo(session, 0, 0, 1));
-            Assert.Equal(6, runtime.ActiveNpcOf(session, start));
+            runtime.StartTownDisguise(session, WindDojo, start.AddSeconds(300));
+            Assert.Equal(WindDojo, runtime.ActiveDisguiseOf(session, start.AddSeconds(299)));
+            Assert.NotNull(runtime.StepTo(session, 3, 0, 1));
+            Assert.Equal(WindDojo, runtime.ActiveDisguiseOf(session, start));
+            Assert.NotNull(runtime.CrossInto(session, new(1, 1, 2), 3, 0, true));
+            Assert.Equal(WindDojo, runtime.ActiveDisguiseOf(session, start));
 
             switch (end)
             {
-                case "move":
-                    Assert.True(runtime.StepTo(session, 3, 0, 1)!.DisguiseCleared);
-                    break;
-                case "cross":
-                    Assert.NotNull(runtime.CrossInto(session, new(1, 1, 2), 3, 0, true));
-                    break;
                 case "depart":
                     Assert.NotNull(runtime.LeaveTown(session, TownAreaDepartureReason.DungeonSelection));
                     Assert.False(runtime.CanStart(session));
@@ -633,11 +637,11 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
                 case "relog":
                     var replacement = session with { ConnectionGeneration = session.ConnectionGeneration + 1 };
                     runtime.Begin(replacement, new(1, 1, 1), new(1, 1, 0, 0, 0), true, 100);
-                    Assert.Null(runtime.ActiveNpcOf(replacement, start));
+                    Assert.Null(runtime.ActiveDisguiseOf(replacement, start));
                     Assert.False(runtime.ClearTownDisguise(session));
                     break;
             }
-            Assert.Null(runtime.ActiveNpcOf(session, start));
+            Assert.Null(runtime.ActiveDisguiseOf(session, start));
             return Task.CompletedTask;
         });
     }
@@ -646,7 +650,7 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
     public async Task Town_disguise_is_refused_after_departure_without_consuming_the_item()
     {
         var inventory = new FakeInventory(3, 7434, 2, 2);
-        var setup = BuildDetailed(inventory, (7434, WindDojoDisguise()));
+        var setup = BuildDetailed(inventory, (7434, DisguiseRule(WindDojo)));
         var session = OneSession.Session;
         TestGameplay.Run(() => setup.Potion.LeaveTown(session, TownAreaDepartureReason.DungeonSelection));
 
@@ -897,7 +901,7 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
         : ICommandProjections, ICharacterVisibleSessionDomainService
     {
         public IReadOnlyList<SelectedSessionIdentity> Observers { get; set; } = [OneSession.Session];
-        public List<(int? Npc, IReadOnlyList<SelectedSessionIdentity> Audience)> Notifications { get; } = [];
+        public List<(TownDisguiseAppearance? Appearance, IReadOnlyList<SelectedSessionIdentity> Audience)> Notifications { get; } = [];
 
         public IReadOnlyList<SelectedSessionIdentity> Resolve(SelectedSessionIdentity owner) => Observers;
 
@@ -907,7 +911,7 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
             var change = Assert.IsType<CharacterUserStateRefresh>(notification);
             Assert.True(change.PublicOnly);
             var recipients = Assert.IsType<NotificationAudience.TheseSessions>(audience);
-            Notifications.Add((disguises.ActiveNpcOf(change.Owner, clock.GetUtcNow()), recipients.Sessions));
+            Notifications.Add((disguises.ActiveDisguiseOf(change.Owner, clock.GetUtcNow()), recipients.Sessions));
             return ValueTask.FromResult(new NotificationDelivery([]));
         }
     }

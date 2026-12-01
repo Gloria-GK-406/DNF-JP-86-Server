@@ -34,7 +34,6 @@ using Dfo.Server.Protocol.Game.IllusionTowerRanking;
 using Dfo.Server.Protocol.Game.IllusionTowerReward;
 using Dfo.Server.Protocol.Game.MonsterDeath;
 using Dfo.Server.Protocol.Game.Party;
-using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Weakness;
 using Dfo.Server.Protocol.Game;
@@ -95,14 +94,6 @@ internal static class TownMovementProjection
         var peers = visible.Select(candidate => candidate.Participant).ToArray();
         var peerSessions = visible.Select(candidate => candidate.Session).ToArray();
         var currentPosition = own.Position;
-        var disguiseCleared = false;
-        if (result.CharacterEntry is { Public.TownDisguiseNpcId: not null })
-        {
-            var refreshed = await currentViews.TryLoadAsync(session, cancellationToken).ConfigureAwait(false);
-            if (refreshed is null) return false;
-            result = refreshed;
-            disguiseCleared = result.CharacterEntry.Public.TownDisguiseNpcId is null;
-        }
         var spawn = result.World.Channel.Spawn with
         {
             TownId = currentPosition.TownId,
@@ -142,13 +133,6 @@ internal static class TownMovementProjection
             connectionId,
             new GameExplicitMessageDelivery(direct, []),
             cancellationToken).ConfigureAwait(false);
-        if (disguiseCleared)
-        {
-            // A real crossing already publishes the new look to peers through their arrival batch.
-            var audience = changedArea ? new[] { session } : [session, .. peerSessions];
-            await projections.ProjectAsync(new NotificationAudience.TheseSessions(audience),
-                new CharacterUserStateRefresh(session, PublicOnly: true), cancellationToken).ConfigureAwait(false);
-        }
         if (changedArea)
         {
             _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]),
@@ -222,13 +206,16 @@ internal static class TownMovementProjection
                 own.Position.Direction,
                 trailer),
             cancellationToken).ConfigureAwait(false);
-        var audience = own.SharesTownPresence ? current!.Members
+        if (!own.SharesTownPresence)
+            return true;
+
+        var audience = current!.Members
             .Where(member => member.SharesTownPresence
                 && member.CharacterId != session.CharacterId)
             .Select((member => TownArrivalProjection.TownExactSession(sessions, member)))
             .Where(candidate => candidate is not null)
             .Cast<SelectedSessionIdentity>()
-            .ToArray() : [];
+            .ToArray();
         if (audience.Length > 0)
         {
             await projections.ProjectAsync(
@@ -241,9 +228,6 @@ internal static class TownMovementProjection
                     trailer),
                 cancellationToken).ConfigureAwait(false);
         }
-        if (movement is { DisguiseCleared: true })
-            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session, .. audience]),
-                new CharacterUserStateRefresh(session, PublicOnly: true), cancellationToken).ConfigureAwait(false);
         return true;
     }
 }

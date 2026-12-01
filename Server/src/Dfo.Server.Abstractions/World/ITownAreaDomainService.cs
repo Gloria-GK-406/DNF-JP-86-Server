@@ -110,10 +110,7 @@ public sealed record TownAreaMembershipChange(
 public sealed record TownAreaMovement(
     CharacterId CharacterId,
     CharacterPositionState Position,
-    TownAreaSnapshot Area)
-{
-    public bool DisguiseCleared { get; init; }
-}
+    TownAreaSnapshot Area);
 
 /// <summary>Optional filters over the currently materialized area entities.</summary>
 public sealed record TownAreaFilter(

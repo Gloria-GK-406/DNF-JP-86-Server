@@ -509,7 +509,7 @@ public sealed class GameplayWriteEntryTableTests
         ["GuardianAltarRuntimeStore.Put(CharacterId, GuardianAltarRuntime)"] = W,
 
         // OnlineCharacterRuntimeDomainService
-        ["OnlineCharacterRuntimeDomainService.ActiveNpcOf(SelectedSessionIdentity, DateTimeOffset)"] = R,
+        ["OnlineCharacterRuntimeDomainService.ActiveDisguiseOf(SelectedSessionIdentity, DateTimeOffset)"] = R,
         ["OnlineCharacterRuntimeDomainService.ApplySpiritPotion(SelectedSessionIdentity, Double, TimeSpan)"] = W,
         ["OnlineCharacterRuntimeDomainService.Begin(SelectedSessionIdentity, TownAreaKey, CharacterPositionState, Boolean, Byte)"] = W,
         ["OnlineCharacterRuntimeDomainService.CanStart(SelectedSessionIdentity)"] = R,
@@ -530,7 +530,7 @@ public sealed class GameplayWriteEntryTableTests
         ["GameplayBenefitRegistry.Replace(GameplayBenefitBatch, Int64)"] = W,
         ["GameplayBenefitRegistry.Capture(IReadOnlyCollection<GameplayBenefitScope>)"] = R,
         ["OnlineCharacterRuntimeDomainService.StandingOf(SelectedSessionIdentity)"] = R,
-        ["OnlineCharacterRuntimeDomainService.StartTownDisguise(SelectedSessionIdentity, Int32, DateTimeOffset)"] = W,
+        ["OnlineCharacterRuntimeDomainService.StartTownDisguise(SelectedSessionIdentity, TownDisguiseAppearance, DateTimeOffset)"] = W,
         ["OnlineCharacterRuntimeDomainService.StartCooldown(SelectedSessionIdentity, ItemCooldownKey, TimeSpan)"] = W,
         ["OnlineCharacterRuntimeDomainService.StepTo(SelectedSessionIdentity, Int16, Int16, Byte)"] = W,
 

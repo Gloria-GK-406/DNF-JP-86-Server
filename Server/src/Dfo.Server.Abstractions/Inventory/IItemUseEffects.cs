@@ -26,7 +26,7 @@ public readonly record struct ItemCooldownPolicy(ItemCooldownKey Key, ItemCooldo
 public sealed record StartItemCooldownEffect(int ItemId, ItemCooldownPolicy Policy) : DomainEffect;
 public sealed record StartSpiritPotionEffect(double BonusRate, TimeSpan Duration) : DomainEffect;
 public sealed record StartReinforcementPotionEffect(int ItemId, TimeSpan Duration) : DomainEffect;
-public sealed record StartTownDisguiseEffect(int NpcId, TimeSpan Duration) : DomainEffect;
+public sealed record StartTownDisguiseEffect(TownDisguiseAppearance Appearance, TimeSpan Duration) : DomainEffect;
 public sealed record AddPetStomachEffect(int ItemUid, int Amount) : DomainEffect;
 
 public sealed record ContainerConsumptionChange(BusinessSlot Slot, int ItemId, int Consumed, int RemainingCount) : EffectChange;

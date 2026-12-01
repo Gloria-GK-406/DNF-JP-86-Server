@@ -1,3 +1,5 @@
+using Dfo.Server.Data.Characters;
+
 namespace Dfo.Server.Abstractions.Content;
 
 /// <summary>Where the archive says an item may be used.</summary>
@@ -108,7 +110,7 @@ public sealed record ItemUseRule(
 }
 
 public sealed record ReinforcementPotionDefinition(string Name, int SuccessUnits, bool IsCrystal);
-public sealed record ItemDisguiseDefinition(string ModelKind, int ModelId, int DurationSeconds);
+public sealed record ItemDisguiseDefinition(TownDisguiseAppearance Appearance, int DurationSeconds);
 
 /// <summary>Answers what the archive declares about using an item.</summary>
 public interface IItemUseRuleDefinitionSource

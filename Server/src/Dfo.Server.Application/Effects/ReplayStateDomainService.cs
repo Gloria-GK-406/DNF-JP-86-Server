@@ -176,7 +176,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
             appearance = new(character with { Identity = identity, Progression = progress!,
                 Fatigue = new(fatigue!.Value.Total, fatigue.Value.Used) { ConsumedToday = fatigue.Value.ConsumedToday } },
                 entry!.Public with { Extras = entry.Public.Extras with { CharacterExperience = progress!.Experience,
-                    SkillTreeIndex = builds!.SkillTreeIndex }, TownDisguiseNpcId = disguises.ActiveNpcOf(session, at) });
+                    SkillTreeIndex = builds!.SkillTreeIndex }, TownDisguise = disguises.ActiveDisguiseOf(session, at) });
         }
         safety.DemandCurrent(recipient);
         return new(session, request, at, inventory, pets, skills, quests, progress, points, fatigue,
