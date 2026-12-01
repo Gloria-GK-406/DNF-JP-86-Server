@@ -13,7 +13,7 @@
 | 路径 | 本轮交付 | 接入仍需的证据 |
 |---|---|---|
 | [CMD `0x0088`](../../../protocol/game/client-to-server/0x0088.md) | 查角色资料，已收数固定回 `0`。A21 仍用内置默认值 20 做当次确认前检查。 | 原服成功回包的显示尾字段可继续取证。 |
-| [CMD `0x0040`](../../../protocol/game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) | 赠礼购物车解包、报价、扣款和邮件交付在本地接通。同一连接的重送按传输序号挡住。 | A21 实机确认回执显示、领取和重登。跨连接缺少原生订单标识，待取证。 |
+| [CMD `0x0040`](../../../protocol/game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) | 赠礼扣款和邮件领取通过 A21 实测。同一连接的原帧重送有自动回归。 | 双向原始帧、重登及跨连接下的原生订单标识待取证。 |
 | [CMD `0x00FC`](../../../protocol/game/client-to-server/0x00FC.md) | 已确认商品记录的分流条件和请求、回执读取。70 参照指向独立限量活动货单。 | 当前 A21 可达的活动配置、可见商品及双向交易帧，尤其是商品记录 `+0x68` 的赋值来源。 |
 
 主线 `656c2057b` 已有普通限购结算，`d51f0f5b3` 包含 [100902 更名卡的实机验收](../a21-issue-405/user-test.md#2026-11-29-商城卡购买及改名实机通过)。
@@ -24,7 +24,7 @@
 
 **本服决定（2026-12-01）**。服务端不实施商城赠礼月限额，`0x0088` 的已收件数固定回 `0`，也不记录收送计数或执行月初重置。A21 在查询成功后用内置默认值 20 减去回包中的已收数，再比较本次拟赠数。固定回 `0` 让客户端每次查询都按完整额度计算，单次操作仍受客户端检查。早期日服公告按收件账号计数，70 参照按 `m_id` 查收礼数及月份，A21 正式服的计数主体、月界和入账规则仍未确认。[A21 取证](../../../protocol/game/client-to-server/0x0088.md#同号-cmd-应答与确认条件) · [Nexon 发布稿](https://www.4gamer.net/games/030/G003013/20110127041/)
 
-- 在 `0x0040` 的写事务内按角色名重验有效收件人、不同账号和 PVF 禁赠规则，再按商城报价扣款。物品记录、邮件及 `MailCreated` 与扣款一起提交。收件人在线时复用邮件提醒 `NOTI 0x0063`。发送端复用现有购买回执和钱包同步，其 A21 实机表现待验收。
+- 在 `0x0040` 的写事务内按角色名重验有效收件人、不同账号和 PVF 禁赠规则，再按商城报价扣款。物品记录、邮件及 `MailCreated` 与扣款一起提交。收件人在线时复用邮件提醒 `NOTI 0x0063`。发送端复用现有购买回执和钱包同步。A21 已实测成交和领取，双向回执原始帧仍待归档。
 - 邮件用购买角色身份和 PVF 正文模板「是[%s]送来的礼物」。采用本仓玩家邮件的 30 天保留期和既有批量发放的每封至多 10 个附件，属于本服实现选择。普通邮件继续应用已有的附件所有权校验。
 - 赠礼请求在进入事务前拦同一连接上序号未推进的帧。下一有效序号可再次买相同商品。客户端重新发起的请求如果使用新序号，会按新交易处理，跨重连同样缺少可确认原订单的标识。
 
@@ -35,6 +35,8 @@
 赠礼结算使用独立 SQLite 夹具验证。现行 dev PVF 的 `630020` 成交并写入装扮附件，禁赠表中的 `105016` 和 `100902` 由内容源识别。合成购物车覆盖同一帧重送、有效新序号购买相同商品、余额不足、自身、同账号、不存在名称和限期装扮。第二件附件写入故障后，钱包、物品和邮箱全部回滚，移除故障后可重新成交。永久装扮领取后保持属性和期限。同月完成 22 个商品条目的发放后，`0x0088` 已收数仍为 `0`。
 
 定向筛选 `FullyQualifiedName~CeraShop|FullyQualifiedName~CeraCargoCapacityRefresh|FullyQualifiedName~Mailbox|FullyQualifiedName~CommandHandlerArchitectureTests|FullyQualifiedName~ProtocolCommandRegistration`，305 项通过，包含隔离 TCP 用例。最终运行日志位于 `artifacts/issue-456/gift-settlement/recheck/run.log`。
+
+PR 前变基到 `main@adaf0c382`，两处冲突只涉及协议目录和待办文档。用同一筛选运行 `dotnet test Server/86JP.Server.slnx --no-restore -c Release`，305 项通过，日志位于 `artifacts/issue-456/pr-preflight/test.log`。
 
 2026-12-01 赠礼解包回归在原 decoder 下因提前拒绝失败，接入后验证通过。定向筛选 `FullyQualifiedName~CeraShop|FullyQualifiedName~CeraCargoCapacityRefresh|FullyQualifiedName~Mailbox` 运行解决方案，共 237 项通过，包含普通与赠礼的完整及截断正文、同一合成赠礼帧两次均不扣款、不发信，随后可正常购买，以及现有邮箱装填和领取逻辑。应用项目的 `CommandHandlerArchitectureTests|ProtocolCommandRegistration` 筛选另通过 58 项。日志在 `artifacts/issue-456/gift-mail/`。本轮无成功赠礼实机样本。
 
