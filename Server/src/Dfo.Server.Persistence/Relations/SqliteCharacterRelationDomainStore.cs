@@ -17,12 +17,13 @@ internal sealed class SqliteCharacterRelationDomainStore(SqliteDatabase database
     public ValueTask<IReadOnlyList<CharacterRelation>> ListAsync(
         CharacterId owner, CharacterRelationKind kind, CancellationToken cancellationToken) =>
         database.ReadAllAsync("""
-            SELECT r.target_id,r.created_at FROM character_relations r
+            SELECT r.target_id,r.created_at,r.dungeon_id FROM character_relations r
             JOIN characters c ON c.character_id=r.target_id AND c.delete_flag=0
             WHERE r.owner_id=@owner AND r.kind=@kind ORDER BY r.created_at,r.target_id
             """,
             p => { p.AddWithValue("@owner", owner.Value); p.AddWithValue("@kind", (int)kind); },
-            r => new CharacterRelation(new CharacterId(r.GetInt32(0)), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1))),
+            r => new CharacterRelation(new CharacterId(r.GetInt32(0)), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1)),
+                r.IsDBNull(2) ? null : r.GetInt32(2)),
             cancellationToken);
 
     public ValueTask<IReadOnlyList<CharacterId>> OwnersOfAsync(
@@ -66,6 +67,32 @@ internal sealed class SqliteCharacterRelationDomainStore(SqliteDatabase database
         await database.ExecuteAsync(
             "DELETE FROM character_relations WHERE owner_id=@owner AND kind=@kind AND target_id=@target",
             p => Bind(p, owner, target, kind), cancellationToken).ConfigureAwait(false) == 1;
+
+    public async ValueTask UpsertRecentPartnerAsync(CharacterId owner, CharacterId target, int dungeonId,
+        DateTimeOffset playedAt, CancellationToken cancellationToken) =>
+        _ = await database.ExecuteAsync("""
+            INSERT INTO character_relations(owner_id,target_id,kind,created_at,dungeon_id)
+            VALUES(@owner,@target,@kind,@at,@dungeon)
+            ON CONFLICT(owner_id,kind,target_id) DO UPDATE SET created_at=excluded.created_at,dungeon_id=excluded.dungeon_id
+            WHERE excluded.created_at >= character_relations.created_at
+            """, p =>
+            {
+                Bind(p, owner, target, CharacterRelationKind.RecentPartner);
+                p.AddWithValue("@at", playedAt.ToUnixTimeSeconds());
+                p.AddWithValue("@dungeon", dungeonId);
+            }, cancellationToken).ConfigureAwait(false);
+
+    public async ValueTask TrimRecentPartnersAsync(CharacterId owner, int capacity, CancellationToken cancellationToken) =>
+        _ = await database.ExecuteAsync("""
+            DELETE FROM character_relations WHERE owner_id=@owner AND kind=@kind AND target_id IN (
+                SELECT target_id FROM character_relations WHERE owner_id=@owner AND kind=@kind
+                ORDER BY created_at DESC,target_id DESC LIMIT -1 OFFSET @capacity)
+            """, p =>
+            {
+                p.AddWithValue("@owner", owner.Value);
+                p.AddWithValue("@kind", (int)CharacterRelationKind.RecentPartner);
+                p.AddWithValue("@capacity", capacity);
+            }, cancellationToken).ConfigureAwait(false);
 
     /// <remarks>
     /// The owners are read before the delete and in the same transaction, so the answer names exactly

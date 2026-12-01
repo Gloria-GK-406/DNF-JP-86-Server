@@ -17,18 +17,22 @@ internal static class UnitedFriendRegistration
         services.AddGameCmdMessageDecoder<AddFriendDecoder>(ClientMessageType.GameAddFriend);
         services.AddGameCmdMessageDecoder<DeleteFriendDecoder>(ClientMessageType.GameDeleteFriend);
         services.AddGameCmdMessageDecoder<UserChannelDecoder>(ClientMessageType.GameRequestUserChannel);
+        services.AddGameCmdMessageDecoder<RecentPartnerListDecoder>(ClientMessageType.GameRecentPartnerList);
         services.AddGameCmdMessageEncoder<AddFriendResponse, AddFriendResponseEncoder>();
         services.AddGameCmdMessageEncoder<DeleteFriendResponse, DeleteFriendResponseEncoder>();
         services.AddGameCmdMessageEncoder<UserChannelResponse, UserChannelResponseEncoder>();
+        services.AddGameCmdMessageEncoder<RecentPartnerListResponse, RecentPartnerListEncoder>();
         // The friend frames live at the Game layer because selection and the observer pushes send
         // them too; their one encoder registration each is here, and serves every sender.
         services.AddGameNotiMessageEncoder<FriendListMessage, FriendListEncoder>();
         services.AddGameNotiMessageEncoder<FriendRemovedMessage, FriendRemovedEncoder>();
         services.AddGameNotiMessageEncoder<FriendPresenceMessage, FriendPresenceEncoder>();
+        services.AddGameNotiMessageEncoder<RecentPartnerPresenceMessage, RecentPartnerPresenceEncoder>();
         // The pushes to a character's observers (Spec RQ-050 – RQ-053); they are raised from character
         // selection, the three cleanup deliveries, character deletion and the subscriptions below.
         services.AddNotificationHandler<FriendCameOnline, FriendCameOnlineHandler>();
         services.AddNotificationHandler<FriendWentOffline, FriendWentOfflineHandler>();
+        services.AddNotificationHandler<RecentPartnerPresenceChanged, RecentPartnerPresenceHandler>();
         services.AddNotificationHandler<FriendListChanged, FriendListChangedHandler>();
         services.AddNotificationHandler<FriendRemoved, FriendRemovedHandler>();
         services.AddDomainSubscriber<CharacterLevelChanged, FriendObserverRefreshSubscriber>("friend.level-refresh",
@@ -41,9 +45,12 @@ internal static class UnitedFriendRegistration
             new ProtocolCommandMessageBinding(ClientMessageType.GameDeleteFriend, typeof(DeleteFriendRequest)));
         services.AddProtocolCommandHandler<GameRequestUserChannelCommand, UserChannelOutcome, GameRequestUserChannelCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameRequestUserChannel, typeof(UserChannelRequest)));
+        services.AddProtocolCommandHandler<GameRecentPartnerListCommand, bool, GameRecentPartnerListCommandHandler>(
+            new ProtocolCommandMessageBinding(ClientMessageType.GameRecentPartnerList, typeof(RecentPartnerListRequest)));
         services.RegisterProtocolMessageHandler<AddFriendHandler, AddFriendRequest, GameAddFriendCommand>(ClientMessageType.GameAddFriend);
         services.RegisterProtocolMessageHandler<DeleteFriendHandler, DeleteFriendRequest, GameDeleteFriendCommand>(ClientMessageType.GameDeleteFriend);
         services.RegisterProtocolMessageHandler<UserChannelHandler, UserChannelRequest, GameRequestUserChannelCommand>(ClientMessageType.GameRequestUserChannel);
+        services.RegisterProtocolMessageHandler<RecentPartnerListHandler, RecentPartnerListRequest, GameRecentPartnerListCommand>(ClientMessageType.GameRecentPartnerList);
         return services;
     }
 }

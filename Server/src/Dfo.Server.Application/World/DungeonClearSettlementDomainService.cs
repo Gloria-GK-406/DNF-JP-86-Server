@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Rental;
+using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
@@ -27,7 +28,8 @@ internal sealed class DungeonClearSettlementDomainService(
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
-    IGuildMonthlyContributionDomainService monthlyContributions, IEventService events) : IDungeonClearSettlementDomainService
+    IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
+    ICharacterRelationDomainService relations) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -169,6 +171,13 @@ internal sealed class DungeonClearSettlementDomainService(
         ItemDeliveryReceipt? contribution = null;
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
+            if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
+                    Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }
+                && completed.ClearParticipants.Length > 1
+                && completed.ClearParticipants.Any(member => member.CharacterId == characterId && member.AccountId == accountId))
+                await relations.RecordRecentPartnersAsync([.. completed.ClearParticipants.Select(member => member.CharacterId)],
+                    completed.Layout.DungeonId, partyClearedAt, cancellationToken).ConfigureAwait(false);
+
             await monthlyContributions.RecordClearAsync(characterId, completed, settlementLevel, cancellationToken).ConfigureAwait(false);
             if (completed.Layout.Mode is not DungeonRunMode.GuildDungeon
                 || await guildDungeons.SettleAsync(accountId, characterId, completed, now, cancellationToken).ConfigureAwait(false))

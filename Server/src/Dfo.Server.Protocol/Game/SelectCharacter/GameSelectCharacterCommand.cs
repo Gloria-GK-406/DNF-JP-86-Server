@@ -438,7 +438,7 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new AntonRaidSessionArrived(session), cancellationToken).ConfigureAwait(false);
         EnsureCurrent(session);
-        await AnnounceToFriendsAsync(execution, session, cancellationToken).ConfigureAwait(false);
+        await AnnounceToRelationObserversAsync(execution, session, cancellationToken).ConfigureAwait(false);
         EnsureCurrent(session);
         if (prepared.CharacterEntry.GuildMember is not null && channel.ChannelId is > 0 and <= byte.MaxValue)
             await AnnounceToGuildAsync(execution, session, (byte)channel.ChannelId, cancellationToken).ConfigureAwait(false);
@@ -934,14 +934,21 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     // After publication, so the session the handler reads the channel from is in the world; after
     // any older session's cleanup was delivered, so its friends hear the departure first. Not tied
     // to the post-marker frames: those are the newcomer's own, and this goes to other people.
-    private async ValueTask AnnounceToFriendsAsync(CommandExecutionContext execution, SelectedSessionIdentity session,
+    private async ValueTask AnnounceToRelationObserversAsync(CommandExecutionContext execution, SelectedSessionIdentity session,
         CancellationToken ct)
     {
         var observers = await units.ReadOnlyAsync(execution, new("ReadFriendObservers", []),
             token => FriendObservers.InWorldAsync(session.CharacterId, relations, selectedSessions, token), ct).ConfigureAwait(false);
-        if (observers.Count == 0 || !selectedSessions.IsInWorld(session)) return;
-        _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters(observers),
-            new FriendCameOnline(session.CharacterId), ct).ConfigureAwait(false);
+        if (observers.Count > 0 && selectedSessions.IsInWorld(session))
+            _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters(observers),
+                new FriendCameOnline(session.CharacterId), ct).ConfigureAwait(false);
+
+        var recent = await units.ReadOnlyAsync(execution, new("ReadRecentPartnerObservers", []), async token =>
+            FriendObservers.InWorld(await relations.ObserversOfAsync(session.CharacterId, CharacterRelationKind.RecentPartner, token)
+                .ConfigureAwait(false), session.CharacterId, selectedSessions), ct).ConfigureAwait(false);
+        if (recent.Count > 0 && selectedSessions.IsInWorld(session))
+            _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters(recent),
+                new UnitedFriend.RecentPartnerPresenceChanged(session.CharacterId), ct).ConfigureAwait(false);
     }
     private ValueTask<NotificationDelivery> ProjectQuotaAsync(SelectedSessionIdentity session, UsageQuotaFamily family, CancellationToken ct) =>
         projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new UsageQuotaViewChanged(session.CharacterId, family), ct);

@@ -16,6 +16,7 @@ public sealed class SchemaVersionTests
             Execute(path, """
                 DROP TABLE character_daily_challenge_progress_events;
                 DROP TABLE character_daily_challenge_periods;
+                ALTER TABLE character_relations DROP COLUMN dungeon_id;
                 PRAGMA user_version=60;
                 INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
                 INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
@@ -732,6 +733,34 @@ public sealed class SchemaVersionTests
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='ix_character_relations_target'"));
             Execute(path, "INSERT INTO character_relations(owner_id,target_id,kind,created_at) VALUES(71,72,1,1800000000),(72,71,2,1800000001);");
             Assert.Equal(2, Scalar(path, "SELECT COUNT(*) FROM character_relations"));
+            _ = Unversioned.Open(path);
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
+    public void Version_sixty_one_upgrade_preserves_friend_and_blacklist_rows_and_adds_recent_partner_dungeon()
+    {
+        var path = Unversioned.NewPath("relations-v61");
+        try
+        {
+            _ = Unversioned.Open(path);
+            Execute(path, """
+                ALTER TABLE character_relations DROP COLUMN dungeon_id;
+                PRAGMA user_version=61;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,job,grow_type,level,exp) VALUES
+                    (71,7,'first',3,1,61,123),(72,7,'second',4,0,62,456);
+                INSERT INTO character_relations(owner_id,target_id,kind,created_at) VALUES
+                    (71,72,1,1800000000),(71,72,2,1800000001);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+            Assert.Equal((61L, 62L), (migrated.From, migrated.To));
+            Assert.Equal(2, Scalar(path, "SELECT COUNT(*) FROM character_relations WHERE dungeon_id IS NULL"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM character_relations WHERE kind=1 AND created_at=1800000000"));
+            Execute(path, "INSERT INTO character_relations(owner_id,target_id,kind,created_at,dungeon_id) VALUES(71,72,3,1800000002,144);");
+            Assert.Equal(144, Scalar(path, "SELECT dungeon_id FROM character_relations WHERE kind=3"));
             _ = Unversioned.Open(path);
         }
         finally { SqliteConnection.ClearAllPools(); File.Delete(path); }

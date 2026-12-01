@@ -418,10 +418,13 @@ internal sealed class SelectedSessionCleanupService(
         var keepers = await relations.ObserversOfAsync(character,
             Dfo.Server.Abstractions.Relations.CharacterRelationKind.Friend, CancellationToken.None).ConfigureAwait(false);
         CharacterId[] observers = [.. keepers.Where(observer => observer != character && sessions.TryGetInWorld(observer, out _)).Distinct()];
-        if (observers.Length == 0) return null;
+        var recent = await relations.ObserversOfAsync(character,
+            Dfo.Server.Abstractions.Relations.CharacterRelationKind.RecentPartner, CancellationToken.None).ConfigureAwait(false);
+        CharacterId[] recentObservers = [.. recent.Where(observer => observer != character && sessions.TryGetInWorld(observer, out _)).Distinct()];
+        if (observers.Length == 0 && recentObservers.Length == 0) return null;
         return (await identities.ReadAsync([character], CancellationToken.None).ConfigureAwait(false))
             .TryGetValue(character, out var identity)
-            ? new SelectedSessionFriendDeparture(character, identity.Name, observers)
+            ? new SelectedSessionFriendDeparture(character, identity.Name, observers) { RecentPartnerObservers = recentObservers }
             : null;
     }
 

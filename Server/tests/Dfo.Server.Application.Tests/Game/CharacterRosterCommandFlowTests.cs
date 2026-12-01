@@ -368,6 +368,9 @@ public sealed class CharacterRosterCommandFlowTests
     /// <summary>Nobody keeps the deleted character in a relation; the purge is only recorded.</summary>
     private sealed class Relations(IDomainTransactionAccessor transactions, List<string> trace) : Dfo.Server.Abstractions.Relations.ICharacterRelationDomainService
     {
+        public ValueTask RecordRecentPartnersAsync(IReadOnlyList<CharacterId> participants, int dungeonId, DateTimeOffset playedAt,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Dfo.Server.Abstractions.Relations.CharacterRelationPurge> PurgeAsync(CharacterId character, CancellationToken cancellationToken)
         {
             trace.Add("purge:" + (transactions.Current is not null));

@@ -76,7 +76,21 @@ public static class Migrator
             [58] = connection => CharacterDatabaseSchema.DeclareMercenaryExpeditions(connection),
             [59] = connection => CharacterDatabaseSchema.DeclareMainHudSettings(connection),
             [60] = connection => CharacterDatabaseSchema.DeclareDailyChallengePeriods(connection),
+            [61] = AddRecentPartnerDungeon,
         };
+
+    private static void AddRecentPartnerDungeon(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        if (!Shape.HasColumn(connection, transaction, "character_relations", "dungeon_id"))
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "ALTER TABLE character_relations ADD COLUMN dungeon_id INTEGER";
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
 
     private static void AddMarriageDivorce(SqliteConnection connection)
     {

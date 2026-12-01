@@ -10,6 +10,7 @@ internal sealed class CharacterRelationRuleService : ICharacterRelationRuleServi
     public int Capacity(CharacterRelationKind kind) => kind switch
     {
         CharacterRelationKind.Friend or CharacterRelationKind.Blacklist => ClientListCapacity,
+        CharacterRelationKind.RecentPartner => 15,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a relation kind."),
     };
 }

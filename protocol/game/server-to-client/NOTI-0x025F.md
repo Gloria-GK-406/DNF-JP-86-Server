@@ -60,4 +60,4 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ClientStatic / Confirmed**。开窗发空体 [CMD `0x02A3`](../client-to-server/0x02A3.md)，同号成功应答重建名单并写入同玩时间。提前到达的通知无法为尚未创建的条目补频道。已知角色可能走本地图标分支，验收时需同时核对报文字段与 UI。
 
-**CurrentImplementation**。核对远端主线 `4fe47b35b`，本通知尚未接入。普通好友用 [NOTI `0x0111`](NOTI-0x0111.md) 和 [NOTI `0x0112`](NOTI-0x0112.md) 与独立管理对象。ServerS4A21、旧 86JP、第三方 S4A21 v3.3 对本通知仅有枚举。现有归档中未找到可确认为本 NOTI 的样本。游戏服何时发送、是否在开窗时补发，以及上线、换频道、回选、正常下线或断线如何改变帧序和字段为 **Unknown**。[#60 任务契约与待实机取证](../../../Document/tasks/a21-followup-60/TaskContract.md)
+**CurrentImplementation**。本服由选中会话进出世界触发通知，发送给名单含该角色的在线观察者。登录带当前频道，离开世界带频道 0，开窗查询的初始频道由 CMD 应答给出。普通好友状态使用各自协议。ServerS4A21、旧 86JP、第三方 S4A21 v3.3 对本通知仅有枚举，原生 S2C 样本与发包时序仍待证。 [#60 任务契约与待实机验收](../../../Document/tasks/a21-followup-60/TaskContract.md)

@@ -8,6 +8,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.UnitedFriend;
 using Dfo.Server.Testing;
 
 namespace Dfo.Server.Application.Tests.Game;
@@ -46,8 +47,9 @@ public sealed partial class SelectCharacterLifecycleTests
             var fixture = await Fixture.CreateAsync(relations: observers);
             var selected = fixture.Result.Character.Identity.CharacterId;
             var online = EnterWorld(fixture, 4243, "Game:friend");
-            _ = EnterWorld(fixture, 4244, "Game:stranger");
+            var recent = EnterWorld(fixture, 4244, "Game:recent");
             observers.Of[selected] = [new CharacterId(4243), new CharacterId(4245)];
+            observers.Recent[selected] = [recent.CharacterId, new CharacterId(4245)];
 
             await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None);
 
@@ -55,6 +57,10 @@ public sealed partial class SelectCharacterLifecycleTests
                 entry => entry.Notification is FriendCameOnline);
             Assert.Equal([online.CharacterId], Assert.IsType<NotificationAudience.TheseCharacters>(audience).CharacterIds);
             Assert.Equal(selected, ((FriendCameOnline)notification).Character);
+            var (recentAudience, presence) = Assert.Single(fixture.Notifications.Published,
+                entry => entry.Notification is RecentPartnerPresenceChanged);
+            Assert.Equal([recent.CharacterId], Assert.IsType<NotificationAudience.TheseCharacters>(recentAudience).CharacterIds);
+            Assert.Equal(new RecentPartnerPresenceChanged(selected), presence);
         });
     }
 
@@ -126,12 +132,18 @@ public sealed partial class SelectCharacterLifecycleTests
     private sealed class Observers : ICharacterRelationQueryDomainService
     {
         public Dictionary<CharacterId, IReadOnlyList<CharacterId>> Of { get; } = [];
+        public Dictionary<CharacterId, IReadOnlyList<CharacterId>> Recent { get; } = [];
 
         public ValueTask<IReadOnlyList<CharacterRelation>> ListAsync(CharacterId owner, CharacterRelationKind kind, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IReadOnlyList<CharacterRelation>>([]);
 
         public ValueTask<IReadOnlyList<CharacterId>> ObserversOfAsync(CharacterId target, CharacterRelationKind kind, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(kind == CharacterRelationKind.Friend && Of.TryGetValue(target, out var list) ? list : (IReadOnlyList<CharacterId>)[]);
+            ValueTask.FromResult(kind switch
+            {
+                CharacterRelationKind.Friend => Of.GetValueOrDefault(target) ?? [],
+                CharacterRelationKind.RecentPartner => Recent.GetValueOrDefault(target) ?? [],
+                _ => [],
+            });
 
         public ValueTask<bool> ExistsAsync(CharacterId owner, CharacterId target, CharacterRelationKind kind, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
