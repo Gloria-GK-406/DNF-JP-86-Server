@@ -10,7 +10,7 @@
 
 ## 2026-12-01 街决斗（#451，双端对局已实测）
 
-**ClientStatic / ClientVerified / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)。用户确认 B 能应答，换区后关窗且回同区后可以重邀。双端独立房的开战、阵亡、回城与胜负提示已实测。第三端确认能看到战旗创建，参战场景无旁观者残影，两人回城后立即可见。旗的补发和清理画面、第三方血条和入房观战仍需取证。[证据和实机步骤](patterns/street-assault.md)
+**ClientStatic / ClientVerified / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)。用户确认 B 能应答，换区后关窗且回同区后可以重邀。双端独立房的开战、阵亡、回城与胜负提示已实测。第三端确认战旗两侧站位和旁观血条正常。参战场景无旁观者残影，两人回城后立即可见。换区补发和删旗的客户端画面及入房观战仍需取证。[证据和实机步骤](patterns/street-assault.md)
 
 双端对局候选由独立开关启用，覆盖加载、开战、阵亡和回城。下表为服务端注册，实机状态见[双端对局候选](patterns/street-assault.md#双端对局候选)。
 
