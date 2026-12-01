@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Protocol.Game.AvatarConversion;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +9,27 @@ namespace Dfo.Server.Application.Tests.Inventory;
 
 public sealed class AvatarConversionTests
 {
+    [Fact]
+    public async Task Weighted_conversion_reproduces_the_selection_for_each_supplied_seed()
+    {
+        var rules = new AvatarConversionRuleService(new WeightedHatContent());
+        var materials = Enumerable.Range(0, 6)
+            .Select(slot => new AvatarConversionMaterial(new(BusinessInventorySpace.Avatar, slot), 10));
+        var input = new AvatarConversionInput(0, [.. materials], 4);
+        var selected = new HashSet<int>();
+
+        for (var seed = 0; seed < 32; seed++)
+        {
+            var expected = new Random(seed).NextInt64(4) == 0 ? 30 : 31;
+            var first = await rules.PlanAsync(0, input, seed, default);
+            Assert.Equal(new AvatarConversionRuleService.Plan(AvatarConversionRejection.None, expected), first);
+            Assert.Equal(first, await rules.PlanAsync(0, input, seed, default));
+            selected.Add(first.OutputTemplateId);
+        }
+
+        Assert.Equal(2, selected.Count);
+    }
+
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -92,5 +114,22 @@ public sealed class AvatarConversionTests
             Assert.Equal(initial, fixture.Scalar("SELECT COUNT(*) FROM items WHERE avatar_color1=9 AND avatar_color2=3"));
             Assert.Equal(gold, fixture.Scalar("SELECT carried_gold FROM character_stats WHERE character_id=1"));
         }
+    }
+
+    private sealed class WeightedHatContent : IAvatarConversionDefinitionSource
+    {
+        private const string Hat = "hat avatar";
+
+        public AvatarConversionPart? FindPart(QuestJobRequirement job, string equipmentType) =>
+            job == QuestJobRequirement.Swordman && equipmentType == Hat ? new(Hat, 3, 20, [new(30, 1), new(31, 3)]) : null;
+
+        public ValueTask<AvatarConversionItem?> FindItemAsync(int templateId, CancellationToken ct) =>
+            ValueTask.FromResult<AvatarConversionItem?>(templateId switch
+            {
+                10 => new(new(10, Hat, 2, [4], true, false), IsClone: false, Untradeable: true, Free: false, ConversionEnabled: true),
+                20 => new(new(20, Hat, 3, [4], true, false), IsClone: true, Untradeable: true, Free: false, ConversionEnabled: true),
+                30 or 31 => new(new(templateId, Hat, 3, [4], true, false), IsClone: false, Untradeable: false, Free: true, ConversionEnabled: true),
+                _ => null,
+            });
     }
 }

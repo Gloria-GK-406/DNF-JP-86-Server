@@ -50,7 +50,8 @@ internal sealed class AvatarConversionDomainService(ISelectedSessionDomainServic
             ingredients.Add(item);
         }
 
-        var plan = await rules.PlanAsync(identity.Job, input, ct).ConfigureAwait(false);
+        var seed = input.Mode == 0 ? Random.Shared.Next() : 0;
+        var plan = await rules.PlanAsync(identity.Job, input, seed, ct).ConfigureAwait(false);
         if (plan.Rejection != AvatarConversionRejection.None) return new(plan.Rejection);
 
         // Reuse the first consumed slot even when the avatar inventory is full.

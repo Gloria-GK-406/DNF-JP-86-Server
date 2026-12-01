@@ -9,7 +9,7 @@ internal sealed class AvatarConversionRuleService(IAvatarConversionDefinitionSou
 {
     internal readonly record struct Plan(AvatarConversionRejection Rejection, int OutputTemplateId = 0);
 
-    public async ValueTask<Plan> PlanAsync(byte characterJob, AvatarConversionInput input, CancellationToken ct)
+    public async ValueTask<Plan> PlanAsync(byte characterJob, AvatarConversionInput input, int seed, CancellationToken ct)
     {
         var job = CharacterJobFamilies.Resolve(characterJob);
         var single = input.Mode == 1;
@@ -40,7 +40,7 @@ internal sealed class AvatarConversionRuleService(IAvatarConversionDefinitionSou
             if (!ValidOutput(candidate, clone: false)) return new(AvatarConversionRejection.UnsupportedContent);
             if (!SupportsAbility(candidate.Avatar, input.Ability)) return new(AvatarConversionRejection.InvalidAbility);
         }
-        return new(AvatarConversionRejection.None, Pick(part));
+        return new(AvatarConversionRejection.None, Pick(part, seed));
 
         bool ValidOutput([NotNullWhen(true)] AvatarConversionItem? item, bool clone) => item is not null && item.IsClone == clone
             && (clone ? item.Untradeable : item.Free) && item.Avatar.Permanent && item.Avatar.Grade == part.Grade
@@ -50,9 +50,9 @@ internal sealed class AvatarConversionRuleService(IAvatarConversionDefinitionSou
     private static bool SupportsAbility(AvatarCompoundItemDefinition item, int ability) =>
         item.Abilities.IsEmpty ? ability == 0 : item.Abilities.Contains(ability);
 
-    private static int Pick(AvatarConversionPart part)
+    private static int Pick(AvatarConversionPart part, int seed)
     {
-        var roll = Random.Shared.NextInt64(part.Rare.Sum(entry => (long)entry.Weight));
+        var roll = new Random(seed).NextInt64(part.Rare.Sum(entry => (long)entry.Weight));
         foreach (var item in part.Rare)
         {
             roll -= item.Weight;
