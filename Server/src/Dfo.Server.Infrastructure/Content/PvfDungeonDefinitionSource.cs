@@ -59,6 +59,7 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
         internal static readonly PvfField<int> TournamentField = PvfField.Int32("[tournament dungeon]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> NamedMonsterField = PvfField.Int32List("[named monster]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> RevengeField = PvfField.Int32List("[village attack revenge dungeon]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<int>> GiantDragonClearCardField = PvfField.Int32List("[clear_party_buff_card]", optional: true);
         internal static readonly PvfField<IReadOnlyList<int>> ChampionField = PvfField.Int32List("[champion]", optional: true);
     }
 
@@ -161,6 +162,7 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
         var hasStoryMode = false;
         var namedMonsterCodes = ImmutableHashSet.CreateBuilder<int>();
         IReadOnlyList<int> championRates = [];
+        IReadOnlyList<GiantDragonCard> giantDragonCards = [];
         var ignoresDefaultClear = false;
         List<DungeonClearCondition>? clearBlock = null;
         var inTeamClearBlock = false;
@@ -230,6 +232,19 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
             {
                 Require(section.Values.Count == 0, archivePath, IgnoreDefaultClear, "expected a bare marker");
                 ignoresDefaultClear = true;
+                continue;
+            }
+            if (dungeonId is >= 3200 and <= 3202 && Fields.GiantDragonClearCardField.Matches(section.Name))
+            {
+                Unique(Fields.GiantDragonClearCardField);
+                var weights = Fields.GiantDragonClearCardField.Decode(archive, section.Values, archivePath);
+                Require(weights.Count == 12, archivePath, Fields.GiantDragonClearCardField, "expected six card and weight pairs");
+                giantDragonCards = Enumerable.Range(0, weights.Count / 2)
+                    .Select(index => new GiantDragonCard(weights[index * 2], weights[index * 2 + 1])).ToArray();
+                Require(giantDragonCards.Select(card => card.Id).Order().SequenceEqual(Enumerable.Range(110, 6))
+                    && giantDragonCards.All(card => card.Weight is > 0 and <= 100)
+                    && giantDragonCards.Sum(card => card.Weight) == 100,
+                    archivePath, Fields.GiantDragonClearCardField, "expected ordinary dragon cards 110–115 with total weight 100");
                 continue;
             }
             if (Fields.EntryOnlyFatigueField.Matches(section.Name))
@@ -481,6 +496,7 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
             EventRequiredItems = eventRequiredItems, IsSpiciesDungeon = isSpicies, PartyLimit = partyLimit, ProhibitsPractice = prohibitsPractice,
             HasStoryMode = hasStoryMode, NoGiveupPenalty = noGiveupPenalty, NamedMonsterCodes = namedMonsterCodes.ToImmutable(),
             LinkedDungeon = PvfLinkedDungeonParser.Parse(document.Sections, archivePath), EntryOnlyFatigue = entryOnlyFatigue,
+            GiantDragonClearCards = giantDragonCards,
             ChampionRates = championRates, IgnoresDefaultClear = ignoresDefaultClear,
             BossRoomEntrance = bossRoomEntrance };
         admission = DungeonAdmissionDefinition.From(definition);

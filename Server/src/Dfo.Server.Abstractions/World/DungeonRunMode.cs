@@ -130,6 +130,7 @@ public abstract record DungeonRunMode
     /// <summary>A giant dragon run; the time reward is absent when the archive declares none.</summary>
     public sealed record GiantDragon(GiantDragonTimeRewardPlan? TimeReward) : DungeonRunMode
     {
+        public IReadOnlyList<GiantDragonCard> ClearCards { get; init; } = [];
         public override DungeonRunKind Kind => DungeonRunKind.GiantDragon;
     }
 
@@ -166,4 +167,6 @@ public abstract record DungeonRunModeState
 
     /// <summary>The fever gauge, and the exploration limit once every participant has loaded.</summary>
     public sealed record LostLand(LostLandFeverState Fever, LostLandExplorationState? Exploration = null) : DungeonRunModeState;
+
+    public sealed record GiantDragon(int ClearCardId) : DungeonRunModeState;
 }

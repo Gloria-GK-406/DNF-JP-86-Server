@@ -243,6 +243,20 @@ internal sealed partial class PvfEquipmentEnchantContentSource(PvfArchiveProvide
         return targetType.Length > 0 && allowed.Values.Skip(1).Any(token => Name(archive, token) == targetType);
     }
 
+    internal static bool IsMagicStoneBead(PvfArchive archive, string path, Func<int, string?> resolveCard)
+    {
+        var item = PvfDocument.TryOpen(archive, path, PvfPreamble.Ignore)?.AtRoot().Sections ?? [];
+        if (!IsBead(archive, item)
+            || PvfSections.SingleInt32(archive, item, Fields.MonsterCardIdField, PvfRepeats.AsUndeclared, path) is not { } cardId
+            || resolveCard(cardId) is not { } cardPath
+            || PvfDocument.TryOpen(archive, cardPath, PvfPreamble.Ignore) is not { } card)
+            return false;
+        var sections = card.AtRoot().Sections;
+        var targets = PvfSections.Single(sections, Fields.StringDataField, PvfRepeats.AsUndeclared, cardPath);
+        return IsMonsterCard(archive, sections) && HasSupportedEnchantIndex(card.Sections)
+            && targets is not null && targets.Values.Skip(1).Any(token => Name(archive, token) == "magic stone");
+    }
+
     private static bool IsMonsterCard(PvfArchive archive, IReadOnlyList<PvfSection> sections)
     {
         var category = PvfSections.Single(sections, Fields.ItemCategoryField, PvfRepeats.AsUndeclared, "card");

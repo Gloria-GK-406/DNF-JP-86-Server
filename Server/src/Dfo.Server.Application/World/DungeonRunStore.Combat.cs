@@ -112,8 +112,8 @@ internal sealed partial class DungeonRunStore
                     && !cell.HasLivingBossExcept(claim.Actor.Sequence))
                 {
                     var elapsed = (claim.OccurredAt ?? this.clock.GetUtcNow()) - aggregate.StartedAt;
-                    resolvedLoot = this.giantDragons
-                        .ResolveTimeReward(timeReward, elapsed, killedActor.PendingLoot);
+                    resolvedLoot = this.giantDragons.ResolveBossReward(timeReward, aggregate.Layout.DungeonId,
+                        aggregate.Layout.GiantDragonCardsAtEntry.Values, elapsed, killedActor.PendingLoot);
                     this.logger.LogInformation("Giant dragon time reward run={RunId} dungeon={DungeonId} actor={Actor} elapsedMs={ElapsedMs} item={ItemId} sharedCount={Count}",
                         aggregate.RunId, aggregate.Layout.DungeonId, claim.Actor.Sequence, elapsed.TotalMilliseconds,
                         timeReward.Material.ItemId, resolvedLoot.Where(x => x.ItemId == timeReward.Material.ItemId

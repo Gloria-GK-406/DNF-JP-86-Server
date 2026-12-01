@@ -35,8 +35,11 @@ public interface IGiantDragonRuleService
     bool Supports(int dungeonId);
     bool IsOpen(int dungeonId);
     ValueTask<GiantDragonEntryRule> EntryAsync(int dungeonId, CancellationToken ct);
-    IReadOnlyList<RolledDrop> ResolveTimeReward(GiantDragonTimeRewardPlan plan, TimeSpan elapsed,
-        IReadOnlyList<RolledDrop> pending);
+    bool IsCardActive(int dungeonId, int cardId);
+    IReadOnlyList<RolledDrop> ResolveBossReward(GiantDragonTimeRewardPlan plan, int dungeonId,
+        IEnumerable<GiantDragonEntryCard> cardsAtEntry, TimeSpan elapsed, IReadOnlyList<RolledDrop> pending);
+    int ResolveOrbDropBonus(int dungeonId, int monsterId, IEnumerable<GiantDragonEntryCard> cardsAtEntry);
+    int? DrawClearCard(int dungeonId, IReadOnlyList<GiantDragonCard> cards, Func<int, int> next);
 }
 
 public interface IGiantDragonDomainService

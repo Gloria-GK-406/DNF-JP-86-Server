@@ -207,6 +207,7 @@ public sealed record DungeonDefinition(
     DungeonEntryMode EntryMode = DungeonEntryMode.Maze)
 {
     public IReadOnlyList<int> RecommendedLevels { get; init; } = [];
+    public IReadOnlyList<GiantDragonCard> GiantDragonClearCards { get; init; } = [];
     public bool HasStoryMode { get; init; }
     public bool NoGiveupPenalty { get; init; }
     public ImmutableHashSet<int> NamedMonsterCodes { get; init; } = [];

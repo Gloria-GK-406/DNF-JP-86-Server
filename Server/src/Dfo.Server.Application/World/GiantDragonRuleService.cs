@@ -53,14 +53,52 @@ internal sealed class GiantDragonRuleService(IDungeonDefinitionSource dungeons, 
         };
     }
 
-    public IReadOnlyList<RolledDrop> ResolveTimeReward(GiantDragonTimeRewardPlan plan, TimeSpan elapsed,
-        IReadOnlyList<RolledDrop> pending)
+    public bool IsCardActive(int dungeonId, int cardId) => (dungeonId, cardId) switch
+    {
+        (3200, 110 or 111) or (3201, 112 or 113) or (3202, 114 or 115) => true,
+        _ => false,
+    };
+
+    public IReadOnlyList<RolledDrop> ResolveBossReward(GiantDragonTimeRewardPlan plan, int dungeonId,
+        IEnumerable<GiantDragonEntryCard> cardsAtEntry, TimeSpan elapsed, IReadOnlyList<RolledDrop> pending)
     {
         var count = GiantDragonTimeRewardRules.CountFor(plan, elapsed);
-        return pending.Where(drop => drop.ItemId != plan.Material.ItemId
-                || drop.OwnerCharacterId is not null || drop.Delivery != RolledDropDelivery.Ground)
-            .Concat(Enumerable.Repeat(plan.Material with { Count = 1 }, count)).ToArray();
+        var bonus = dungeonId is 3200 or 3201 ? DropBonus(cardsAtEntry) : 0;
+        var drops = pending.Where(drop => drop.ItemId != plan.Material.ItemId || !SharedGround(drop));
+        if (dungeonId == 3200)
+            count += count * bonus / 100;
+        else if (dungeonId == 3201 && bonus > 0)
+            drops = drops.Select(drop => drop.ItemId == 3326 && SharedGround(drop)
+                ? drop with { Count = checked(drop.Count * (100 + bonus) / 100) } : drop);
+        return drops.Concat(Enumerable.Repeat(plan.Material with { Count = 1 }, count)).ToArray();
     }
+
+    public int ResolveOrbDropBonus(int dungeonId, int monsterId, IEnumerable<GiantDragonEntryCard> cardsAtEntry) =>
+        dungeonId == 3202 && monsterId == 69761 ? DropBonus(cardsAtEntry) : 0;
+
+    public int? DrawClearCard(int dungeonId, IReadOnlyList<GiantDragonCard> cards, Func<int, int> next)
+    {
+        if (dungeonId is < 3200 or > 3202 || cards.Count == 0) return null;
+        var roll = next(cards.Sum(card => card.Weight));
+        foreach (var card in cards)
+        {
+            roll -= card.Weight;
+            if (roll < 0) return card.Id;
+        }
+        return null;
+    }
+
+    private static bool SharedGround(RolledDrop drop) =>
+        drop.OwnerCharacterId is null && drop.Delivery == RolledDropDelivery.Ground;
+
+    private static int DropBonus(IEnumerable<GiantDragonEntryCard> cardsAtEntry) =>
+        cardsAtEntry.Where(card => card.IsActive).Select(card => card.Id switch
+        {
+            110 => 50,
+            111 or 112 or 114 => 100,
+            113 or 115 => 200,
+            _ => 0,
+        }).DefaultIfEmpty().Max();
 }
 
 internal static class GiantDragonTimeRewardRules

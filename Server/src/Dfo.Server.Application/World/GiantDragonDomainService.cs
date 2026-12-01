@@ -42,7 +42,8 @@ internal sealed class GiantDragonDomainService(IGiantDragonRuleService rules, ID
         return await admission.ExecuteAsync(context with { Facts = facts }, new() { RequireMinimumLevel = true }, async (receipt, token) =>
         {
             return await visits.ResolveAndEnterAsync(structures, context.Participants, context.DungeonId, facts, receipt,
-                layout => layout with { Mode = new DungeonRunMode.GiantDragon(entry.TimeReward) }, token).ConfigureAwait(false);
+                layout => layout with { Mode = new DungeonRunMode.GiantDragon(entry.TimeReward)
+                { ClearCards = entry.TimeReward is null ? [] : entry.Dungeon.GiantDragonClearCards } }, token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
     }
 }

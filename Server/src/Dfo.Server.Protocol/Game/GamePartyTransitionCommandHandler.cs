@@ -264,7 +264,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
                 if (!returning.Any(value => value.Session == session))
                     return;
                 foreach (var member in returning)
-                    await GuildDungeon.GuildDungeonPartyBuffProjection.ClearAsync(outbox, sessions, member.Session, currentRun,
+                    await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, member.Session, currentRun,
                         cancellationToken).ConfigureAwait(false);
                 if (exits.RechallengeIntent(currentRun, message.Option == 0) is { } rechallenge)
                     foreach (var member in returning)
@@ -399,7 +399,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
             if (ended)
             {
                 registry.ParticipantDeparted(currentRun.RunId, session.CharacterId);
-                await GuildDungeon.GuildDungeonPartyBuffProjection.ClearAsync(outbox, sessions, session, currentRun,
+                await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, session, currentRun,
                     cancellationToken).ConfigureAwait(false);
             }
         }

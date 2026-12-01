@@ -29,7 +29,7 @@ internal sealed class BossTowerDomainService(
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IBossTowerRewardDomainService rewards,
     IEventService events, IDungeonParticipationDomainService participation,
-    ILogger<BossTowerDomainService> logger)
+    ILogger<BossTowerDomainService> logger, IDungeonRunEntryDomainService ordinaryEntries)
     : IBossTowerDomainService
 {
     private readonly object sync = new();
@@ -112,7 +112,10 @@ internal sealed class BossTowerDomainService(
                 new(DungeonParticipationMode.BossTower, run.RunId))) throw new InvalidOperationException("Tower participation changed during admission.");
             foreach (var member in members) Pending.AuthenticatedSessions.Add(member.Session);
             Pending.Add(run);
-            return new BossTowerEntryResult(null, run.Snapshot(), consumed.Receipt.InventoryChanges);
+            return new BossTowerEntryResult(null, run.Snapshot(), consumed.Receipt.InventoryChanges)
+            {
+                SpentDragonCards = ordinaryEntries.StageGiantDragonCardExpiry(members.Select(member => member.Session.CharacterId).ToArray()),
+            };
         }
         catch { scope.Current!.RequireRollback(); throw; }
     }, token);

@@ -69,7 +69,7 @@ internal sealed partial class TowerReturnCommandHandler
             wipeRegistry.ParticipantDeparted(runId, session.CharacterId);
         }
         foreach (var session in recipients)
-            await GuildDungeon.GuildDungeonPartyBuffProjection.ClearAsync(outbox, sessions, session, ended, token)
+            await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, session, ended, token)
                 .ConfigureAwait(false);
         // Only identity crosses the producer boundary; each recipient loads its current view in its own CMD.
         return recipients;

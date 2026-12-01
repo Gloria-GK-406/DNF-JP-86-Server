@@ -91,8 +91,10 @@ internal sealed partial class GameMapLoadingCommandHandler
         if (firstLoad)
         {
             await LoadingWeaknessAsync(session, cancellationToken).ConfigureAwait(false);
-            if (current.Layout.Mode is DungeonRunMode.GuildDungeon { PartyBuffId: { } buffId })
-                await GuildDungeon.GuildDungeonPartyBuffProjection.ActivateAsync(outbox, connectionId, buffId, cancellationToken)
+            var buffId = (current.Layout.Mode as DungeonRunMode.GuildDungeon)?.PartyBuffId
+                ?? CharacterBuffs.DungeonBuffProjection.ActiveGiantDragonCard(current, session.CharacterId);
+            if (buffId is { } id)
+                await CharacterBuffs.DungeonBuffProjection.ActivateAsync(outbox, connectionId, id, cancellationToken)
                     .ConfigureAwait(false);
         }
         return true;

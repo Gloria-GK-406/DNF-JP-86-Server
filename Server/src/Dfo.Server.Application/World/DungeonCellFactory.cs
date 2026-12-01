@@ -18,7 +18,7 @@ internal sealed class DungeonCellFactory(
     IQuestHelperGroundBonusDomainService questBonus,
     IHellRewardDomainService hellRewards, ILostLandDropRuleService lostLandDrops,
     IDropDrawMultiplierDomainService drawMultipliers, IDropMaterializationRuleService materialization, ILogger<DungeonCellFactory> logger,
-    GameplayBenefitsQuery<DungeonCellCreationContext> dropBenefits) : IDungeonCellFactory
+    GameplayBenefitsQuery<DungeonCellCreationContext> dropBenefits, IGiantDragonRuleService giantDragons) : IDungeonCellFactory
 {
     public async ValueTask<DungeonCellSeed> CreateAsync(
         DungeonCellCreationContext context,
@@ -95,6 +95,10 @@ internal sealed class DungeonCellFactory(
                     participants, context.DrawMultipliers)
                 {
                     RandomDropCount = described.Actor.RandomDropCount,
+                    GiantDragonOrbBonusPercent = context.Layout.Mode is DungeonRunMode.GiantDragon
+                        && described.Actor.IsBoss && context.Layout.KindOf(context.Cell) == DungeonRoomKind.Boss
+                            ? giantDragons.ResolveOrbDropBonus(context.Layout.DungeonId, described.Actor.Code,
+                                context.Layout.GiantDragonCardsAtEntry.Values) : 0,
                     SharedEquipmentBonuses = sharedEquipmentBonuses,
                     DimensionOrdinaryEntrants = (context.Layout.Mode as DungeonRunMode.Dimension)?.OrdinaryEntrants,
                     SourceType = described.IsAiCharacter

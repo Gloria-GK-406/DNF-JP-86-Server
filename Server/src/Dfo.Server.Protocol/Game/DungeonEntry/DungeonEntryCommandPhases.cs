@@ -132,7 +132,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 && previous.RunId != runId)
             {
                 if (departureSink.Find(previous.RunId).Contains(member.Session))
-                    await GuildDungeon.GuildDungeonPartyBuffProjection.ClearAsync(outbox, sessions, member.Session, previous,
+                    await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, member.Session, previous,
                         cancellationToken).ConfigureAwait(false);
                 departureSink.ParticipantDeparted(previous.RunId, member.Session.CharacterId);
             }
@@ -301,6 +301,8 @@ internal sealed partial class GameSelectDungeonCommandHandler
                     frames.Add(new DespairApcInfoNotification(0, view.Character, appearance, equipment));
                     frames.Add(new DespairApcInfoNotification(checked((byte)tower.Floor), view.Character, appearance, equipment));
                 }
+                if (CharacterBuffs.DungeonBuffProjection.GiantDragonEntry(visit.Run, receiver.Session.CharacterId) is { } spentCard)
+                    frames.Add(spentCard);
                 if (HellPartyProjection.For(visit.Run) is { } hellInfo) frames.Add(hellInfo);
                 frames.Add(new Fatigue.FatigueNotification(await fatigue.BalanceOfAsync(receiver.Session.CharacterId, cancellationToken).ConfigureAwait(false)));
                 deliveries.Add((receiver.Session, frames));

@@ -503,6 +503,11 @@ public interface IDungeonRunEntryDomainService : IDungeonRunQueryDomainService
     DungeonRunState? TryMoveByLostLandItem(CharacterId character, DungeonRunId run, long version,
         MazeCell target, DungeonCellSeed? preparedCell);
 
+    DungeonLayout WithGiantDragonCards(IReadOnlyList<DungeonRunParticipant> participants, DungeonLayout layout) => layout;
+
+    ImmutableDictionary<CharacterId, int> StageGiantDragonCardExpiry(IReadOnlyList<CharacterId> participants) =>
+        ImmutableDictionary<CharacterId, int>.Empty;
+
     /// <summary>Publishes a shared run together with its already-complete initial cell.</summary>
     DungeonEntryChange PreparePartyEntry(
         IReadOnlyList<DungeonRunParticipant> participants,

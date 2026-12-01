@@ -19,7 +19,7 @@ namespace Dfo.Server.Application.World;
 /// </remarks>
 internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDeadlineWake deadlines,
     IDungeonParticipationDomainService participation, IWeaknessDomainService weakness, ICreatureRuntimeDomainService creatures,
-    DungeonSecretShopRuleService secretShopRules)
+    DungeonSecretShopRuleService secretShopRules, IGiantDragonRuleService giantDragonRules)
     : IDungeonRunQueryDomainService
 {
     private readonly object gate = new();
@@ -28,6 +28,8 @@ internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDea
     private readonly Dictionary<PartyKey, DungeonRunAggregate> runsByParty = new();
     private readonly Dictionary<DungeonRunId, DungeonRunAggregate> runsById = new();
     private long nextClaim;
+    private readonly Dictionary<CharacterId, int> pendingGiantDragonCards = [];
+    private readonly IGiantDragonRuleService giantDragons = giantDragonRules;
 
     public DungeonRunState? Find(CharacterId characterId)
     {
@@ -149,6 +151,14 @@ internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDea
             var cell = aggregate.Cells[aggregate.CurrentCell];
             cell.ClearOpen = true;
             aggregate.ClearedAt = at;
+            if (aggregate.Layout.Mode is DungeonRunMode.GiantDragon { ClearCards.Count: > 0 } dragon
+                && aggregate.ModeState is null && !aggregate.Layout.IsPractice
+                && giantDragons.DrawClearCard(aggregate.Layout.DungeonId, dragon.ClearCards, Random.Shared.Next) is { } card)
+            {
+                aggregate.ModeState = new DungeonRunModeState.GiantDragon(card);
+                foreach (var member in members)
+                    pendingGiantDragonCards[member.CharacterId] = card;
+            }
             aggregate.ClearParticipants = [.. members.Select(member =>
                 new DungeonClearParticipant(member.AccountId, member.CharacterId,
                     membershipsAtClear?.TryGetValue(member.CharacterId, out var membershipId) == true ? membershipId : null))];

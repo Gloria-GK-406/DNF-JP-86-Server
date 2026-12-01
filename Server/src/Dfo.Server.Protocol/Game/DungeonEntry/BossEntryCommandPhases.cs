@@ -135,6 +135,8 @@ internal sealed partial class GameSelectDungeonCommandHandler
                 frames.Add(new UserStateNotification(wireUsers, 0x01));
                 frames.Add(new UdpHostNotification(hostSlot));
                 frames.Add(new SupportTagNotification());
+                if (entered.SpentDragonCards.TryGetValue(receiver.Session.CharacterId, out var spentCard))
+                    frames.Add(new CharacterBuffs.CharacterBuffRemoved(spentCard));
                 frames.Add(new BossTowerInfoNotification(run.DungeonId, run.TotalLevels));
                 frames.Add(new BossTowerMapNotification(run.Room));
                 batches.Add((receiver.Session, frames));

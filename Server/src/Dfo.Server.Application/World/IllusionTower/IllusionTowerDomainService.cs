@@ -21,7 +21,7 @@ internal sealed class IllusionTowerDomainService(
     IMaterialConsumptionDomainService materials, IMaterialConsumptionRuleService materialRules,
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IIllusionTowerRewardDomainService rewards, TowerInventoryDomainService towerInventory,
-    IEventService events, IDungeonParticipationDomainService participation)
+    IEventService events, IDungeonParticipationDomainService participation, IDungeonRunEntryDomainService ordinaryEntries)
     : IIllusionTowerDomainService
 {
     private readonly object sync = new();
@@ -130,7 +130,10 @@ internal sealed class IllusionTowerDomainService(
             Pending.AuthenticatedSessions.Add(member.Session);
         }
         Pending.Add(run);
-        return new TowerEntryResult(null, run.Snapshot(), debits);
+        return new TowerEntryResult(null, run.Snapshot(), debits)
+        {
+            SpentDragonCards = ordinaryEntries.StageGiantDragonCardExpiry(members.Select(member => member.Session.CharacterId).ToArray()),
+        };
     }, token);
     }
 
