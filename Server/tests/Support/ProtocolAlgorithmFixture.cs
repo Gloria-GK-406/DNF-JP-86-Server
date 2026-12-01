@@ -31,20 +31,50 @@ internal static class ProtocolAlgorithmFixture
     {
         var values = Complete(supplied).ToList();
         var ctor = typeof(T).GetConstructors().Single();
-        var created = (T)ctor.Invoke(ctor.GetParameters().Select(parameter =>
-            values.LastOrDefault(parameter.ParameterType.IsInstanceOfType) ?? (parameter.HasDefaultValue ? parameter.DefaultValue
-                : parameter.ParameterType == typeof(IDungeonParticipationDomainService) ? Participation(values)
-                : parameter.ParameterType == typeof(ITownTransitDomainService) ? Transit(values)
-                : parameter.ParameterType == typeof(IExpertStoreDomainService) ? Stores(values)
-                : parameter.ParameterType == typeof(IDungeonExitDomainService) ? Exit(values.ToArray())
-                : parameter.ParameterType == typeof(IEntryPlacementRuleService) ? Placement(values)
-                : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService)
-                    ? TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService>((method, _) =>
-                        method.Name == "ReadRosterAsync" ? ValueTask.FromResult(Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed) : null)
-                : Default(parameter.ParameterType))).ToArray());
+        var arguments = ctor.GetParameters().Select(parameter =>
+            parameter.ParameterType == typeof(IDungeonDepartureTrigger) && !values.Any(parameter.ParameterType.IsInstanceOfType)
+                ? null
+                : Argument(parameter, values)).ToArray();
+        // An unsupplied departure trigger is the real coordinator over the real finishing participants,
+        // built over the same delivery registry, card control, sessions and outbox the component itself
+        // was given, so a test observes the departure finishes exactly where it did before the trigger.
+        for (var index = 0; index < arguments.Length; index++)
+            if (arguments[index] is null && ctor.GetParameters()[index].ParameterType == typeof(IDungeonDepartureTrigger))
+                arguments[index] = Departures([.. arguments.OfType<object>(), .. values]);
+        var created = (T)ctor.Invoke(arguments);
         suppliedTo.AddOrUpdate(created, values.ToArray());
         return created;
     }
+
+    /// <summary>The real departure coordinator and participants over the first collaborators of each kind in <paramref name="values"/>.</summary>
+    internal static IDungeonDepartureTrigger Departures(params object?[] values)
+    {
+        var present = values.OfType<object>().ToArray();
+        var registry = present.OfType<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>().FirstOrDefault()
+            ?? new Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry();
+        var sessions = present.OfType<ISelectedSessionDomainService>().FirstOrDefault() ?? Default<ISelectedSessionDomainService>();
+        var cards = present.OfType<IDungeonCardPresentationControl>().FirstOrDefault() ?? Default<IDungeonCardPresentationControl>();
+        var outbox = present.OfType<IGameCommandOutbox>().FirstOrDefault() ?? Default<IGameCommandOutbox>();
+        return new Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator(
+            [
+                new Dfo.Server.Protocol.Game.CharacterBuffs.DungeonBuffDepartureParticipant(registry, sessions),
+                new Dfo.Server.Protocol.Game.CardReward.DungeonCardDepartureParticipant(cards),
+                new Dfo.Server.Protocol.Game.Dungeons.DungeonDeliveryDepartureParticipant(registry),
+            ],
+            outbox, NullLogger<Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator>.Instance);
+    }
+
+    private static object? Argument(ParameterInfo parameter, List<object> values) =>
+        values.LastOrDefault(parameter.ParameterType.IsInstanceOfType) ?? (parameter.HasDefaultValue ? parameter.DefaultValue
+            : parameter.ParameterType == typeof(IDungeonParticipationDomainService) ? Participation(values)
+            : parameter.ParameterType == typeof(ITownTransitDomainService) ? Transit(values)
+            : parameter.ParameterType == typeof(IExpertStoreDomainService) ? Stores(values)
+            : parameter.ParameterType == typeof(IDungeonExitDomainService) ? Exit(values.ToArray())
+            : parameter.ParameterType == typeof(IEntryPlacementRuleService) ? Placement(values)
+            : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService)
+                ? TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService>((method, _) =>
+                    method.Name == "ReadRosterAsync" ? ValueTask.FromResult(Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed) : null)
+            : Default(parameter.ParameterType));
 
     // Departures go through the exit service; unless a test supplies one, it is built over the
     // party and run departure doubles the test supplied.

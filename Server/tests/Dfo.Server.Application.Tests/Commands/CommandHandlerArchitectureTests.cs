@@ -36,6 +36,7 @@ public sealed class CommandHandlerArchitectureTests
         new Dictionary<Type, string>
         {
             [typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl)] = "仅原翻牌生产者的固定两阶段与精确取消，不提供world或任意调度能力。",
+            [typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger)] = "仅在域离场单元返回后交出副本离开事实，由协议参与者执行既有登记表移除、Buff 清除与翻牌取消；不提供事务、发件箱或任意调度。",
             [typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>)] =
                 "仅选角发布后的已注册补票能力及顺序；CMD继续逐项拥有事务、精确收件人与失败处理，不提供动态解析或任意委托。",
             [typeof(TimeProvider)] =

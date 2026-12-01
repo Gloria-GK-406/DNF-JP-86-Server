@@ -49,6 +49,7 @@ public sealed class DungeonReturnFailureIsolationTests
             services.AddSingleton<ISelectedSessionDomainService>(sessions);
             services.AddDungeonRunsAs(runs);
             services.AddDungeonRunViews();
+            services.AddSingleton(registry);
             services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService>(views);
             services.AddSingleton<IWeaknessDomainService>(new ReturnWeakness());
@@ -142,6 +143,7 @@ public sealed class DungeonReturnFailureIsolationTests
             services.AddSingleton(online);
             services.AddSingleton<ISelectedSessionDomainService>(sessions);
             services.AddDungeonRunsAs(tracedRuns);
+            services.AddSingleton(registry);
             services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService>(views);
             services.AddSingleton<IWeaknessDomainService>(new ReturnWeakness());

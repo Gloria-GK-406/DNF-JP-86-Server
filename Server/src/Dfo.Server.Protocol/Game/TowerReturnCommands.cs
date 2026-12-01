@@ -103,13 +103,13 @@ internal sealed partial class TowerReturnCommandHandler :
         ICommandConnectionClosures closures, IBossTowerDepartureProjectionDomainService bossDepartures,
         IIllusionTowerDepartureProjectionDomainService illusionDepartures, TimeProvider clock,
         ILogger<TowerReturnCommandHandler> logger, IDungeonRunTimerDomainService wipeRuns,
-        IDungeonRunProjectionDomainService wipeRegistry, Dfo.Server.Abstractions.World.IDungeonCardPresentationControl cards,
+        IDungeonRunProjectionDomainService wipeRegistry, Dfo.Server.Abstractions.World.IDungeonDepartureTrigger departures,
         IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments,
         IOutboundOrdering ordering, IWeaknessDomainService weaknessState)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.onlineCharacters = onlineCharacters; this.transit = transit; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.clock = clock; this.outbox = outbox; this.closures = closures; this.weaknessState = weaknessState; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties; this.ordering = ordering; this.bossDepartures = bossDepartures; this.illusionDepartures = illusionDepartures; this.wipeRuns = wipeRuns; this.wipeRegistry = wipeRegistry;
-      this.wipeCards = cards; this.wipeAltars = altars; this.wipeTournaments = tournaments;
+      this.wipeDepartures = departures; this.wipeAltars = altars; this.wipeTournaments = tournaments;
         Departures = new TowerPartyDeparture(this.sessions, this.onlineUsers, this.characters, this.clock, this.outbox,
             this.currentViews, this.currentState, this.onlineCharacters, workUnits, this.closures, closeTargets, this.logger,
             ReturnTownIsolatedAsync);

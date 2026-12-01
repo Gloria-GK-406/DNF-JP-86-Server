@@ -491,9 +491,8 @@ internal sealed partial class GamePartyTransitionCommandHandler
         {
             if (departingRun is not null && runs.Find(departing!.CharacterId) is null)
             {
-                registry.ParticipantDeparted(departingRun.RunId, departing!.CharacterId);
-                await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, departing, departingRun, token)
-                    .ConfigureAwait(false);
+                await dungeonDepartures.DepartAsync(new(departingRun.RunId, DungeonDepartureReason.PartyLeave, departingRun,
+                    [new DungeonDepartingMember(departing!.CharacterId, departing, true)]), token).ConfigureAwait(false);
             }
             await ProjectPartyAsync(result.Notifications, recipients, token).ConfigureAwait(false);
         }
