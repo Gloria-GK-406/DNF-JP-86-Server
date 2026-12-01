@@ -190,7 +190,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
             }
 
             // Keep the projection in party slot order ahead of the map load.
-            var ordinaryNonPractice = layout.Mode.Kind is DungeonRunKind.Ordinary && message.PracticeMode == 0;
+            var ordinaryNonPractice = layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && message.PracticeMode == 0;
             var entryWeakness = ordinaryNonPractice && orderedAttachments.Length > 1
                 ? orderedAttachments.ToDictionary(
                     member => member.Session.CharacterId, member => weakness.For(member.Session.CharacterId).Value)
@@ -255,7 +255,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
                         AncientGateInterest: selectionAncientGateInterest));
                 }
 
-                if (layout.AncientGateVariantDungeonId is not null)
+                if (layout.Mode is DungeonRunMode.AncientGate)
                     frames.Add(new AncientGateInterestNotification(0));
                 if (layout.Mode is DungeonRunMode.Mirror { Plan: var mission })
                     frames.Add(new Dfo.Server.Protocol.Game.MirrorDungeonEntry.MirrorDungeonMissionNotification(mission.QuestId));

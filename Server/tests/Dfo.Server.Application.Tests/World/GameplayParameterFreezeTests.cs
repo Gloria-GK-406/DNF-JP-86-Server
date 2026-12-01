@@ -26,7 +26,7 @@ public sealed partial class DungeonCellFactoryTests
             new NoLostLandDrops(), query, new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits),
             NullLogger<DungeonCellFactory>.Instance,
             TestGameplayBenefits.Query<DungeonCellCreationContext>(new LuckySharedDropBenefits(TestGameplayBenefits.LuckyRules)),
-            TestRequired.Absent<IGiantDragonRuleService>());
+            TestRequired.Absent<IGiantDragonRuleService>(), new AncientGateRuleService());
         var seed = await factory.CreateAsync(new(DungeonRunId.New(), layout, cell, 123, 0,
             DateTimeOffset.UnixEpoch, [new(new(1), new(10), 0, true), new(new(2), new(20), 1, false)]), default);
         Assert.Equal(3, Assert.Single(seed.GroundItems).Count);

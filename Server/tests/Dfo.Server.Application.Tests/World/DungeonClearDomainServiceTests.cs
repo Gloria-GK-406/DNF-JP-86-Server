@@ -92,7 +92,7 @@ public sealed class DungeonClearDomainServiceTests
             {
                 DungeonId = dungeonId,
                 IsPractice = practice,
-                AncientGateVariantDungeonId = encounteredGate ? 5047 : null,
+                Mode = encounteredGate ? new DungeonRunMode.AncientGate(new(5047, 55810, 59275)) : DungeonRunMode.Ordinary,
             }, 0);
             var clear = new DungeonClearDomainService(runs, new MutableRoomCleared { Cleared = true },
                 new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(),
@@ -114,8 +114,13 @@ public sealed class DungeonClearDomainServiceTests
     [InlineData(83, 83)]
     [InlineData(99.9, 99)]
     [InlineData(100, 100)]
-    public void Ancient_gate_chance_uses_the_integer_score_at_and_above_the_threshold(double interest, int chance) =>
-        Assert.Equal(chance, AncientGateRules.ChancePercent((decimal)interest));
+    public void Ancient_gate_chance_uses_the_integer_score_at_and_above_the_threshold(double interest, int chance)
+    {
+        var rules = new AncientGateRuleService();
+        Assert.Equal(chance, AncientGateRuleService.ChancePercent((decimal)interest));
+        const int seed = 73;
+        Assert.Equal(new Random(seed).Next(1, 101) <= chance, rules.ShouldEncounter((decimal)interest, seed));
+    }
 
     [Fact]
     public async Task Tournament_room_clear_never_opens_the_ordinary_result_screen()

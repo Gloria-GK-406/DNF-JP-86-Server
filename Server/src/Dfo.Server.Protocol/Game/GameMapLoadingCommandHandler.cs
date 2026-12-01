@@ -115,7 +115,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
         var completed = await CompleteOrdinaryLoadingAsync(id, token).ConfigureAwait(false);
         var selected = sessions.FindByConnection(id);
         if (completed && selected is not null
-            && runs.Find(selected.CharacterId) is { Layout.Mode.Kind: DungeonRunKind.Ordinary, Layout.IsPractice: false, RoomVersion: 0 })
+            && runs.Find(selected.CharacterId) is { Layout.Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.AncientGate, Layout.IsPractice: false, RoomVersion: 0 })
             await GuildVolunteerDelivery.SendAsync(volunteers, workUnits, outbox, execution, selected, clock.GetUtcNow(),
                 includeRoster: false, token).ConfigureAwait(false);
         if (completed && selected is not null

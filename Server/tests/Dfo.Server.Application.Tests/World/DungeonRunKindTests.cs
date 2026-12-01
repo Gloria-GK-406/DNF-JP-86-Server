@@ -7,7 +7,7 @@ public sealed class DungeonRunKindTests
 {
     private static readonly DungeonRunKind[] PlainKinds =
     [
-        DungeonRunKind.Ordinary, DungeonRunKind.Dimension, DungeonRunKind.SouthernDale, DungeonRunKind.TauKingdom,
+        DungeonRunKind.Ordinary, DungeonRunKind.SouthernDale, DungeonRunKind.TauKingdom,
         DungeonRunKind.SealedTreasure, DungeonRunKind.Heras, DungeonRunKind.GoldSilverHorn, DungeonRunKind.Couple,
     ];
 

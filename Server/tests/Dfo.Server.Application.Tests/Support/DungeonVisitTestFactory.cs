@@ -29,7 +29,7 @@ internal static class DungeonVisitTestFactory
         IDungeonStructureRuleService layouts, IDomainTransactionAccessor transactions)
     {
         var parties = TestParties.Create();
-        return new(parties, parties, layouts, transactions);
+        return new(parties, parties, layouts, transactions, new AncientGateRuleService());
     }
 
     internal static DungeonFatigueCosts WithoutFatigueBenefits(ICharacterFatigueDomainService fatigue) =>

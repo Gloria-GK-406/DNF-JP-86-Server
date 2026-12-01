@@ -925,6 +925,9 @@ public sealed class SetPlayResultHandlerTests
 
     private sealed class PurposeSettlementRules(bool canComplete) : IDungeonSettlementRuleService
     {
+        public decimal? AncientGateInterestGain(DungeonLayout layout, Dfo.Server.Data.Parties.PartyKeyKind partyKind, int participantCount) =>
+            throw new NotSupportedException();
+
         public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
             throw new NotSupportedException();
 

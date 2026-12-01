@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -19,8 +20,11 @@ internal sealed class DungeonSettlementRuleService
         DungeonClearConditionFacts facts) =>
         DungeonClearConditionRules.AreMet(conditions, facts);
 
+    public decimal? AncientGateInterestGain(DungeonLayout layout, PartyKeyKind partyKind, int participantCount) =>
+        AncientGateRules.ClearGain(layout, partyKind, participantCount);
+
     public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
-        layout.Mode.Kind == DungeonRunKind.Ordinary && !layout.IsPractice && layout.ConsumesFatigue
+        layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && !layout.IsPractice && layout.ConsumesFatigue
         && layout.BasisLevel >= RandomHellRules.MinimumDungeonLevel
         && RandomHellRules.Supports(layout.DungeonId, participantCount) && Enum.IsDefined(difficulty);
 

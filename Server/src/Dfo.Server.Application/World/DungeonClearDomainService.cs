@@ -60,7 +60,7 @@ public sealed class DungeonClearDomainService(
         var activeParticipant = run.Participant
             ?? throw new InvalidOperationException("An active run view requires one participant.");
         Dictionary<CharacterId, long>? memberships = null;
-        if (run.Layout.Mode.Kind == DungeonRunKind.Ordinary && run.Layout.ConsumesFatigue)
+        if (run.Layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && run.Layout.ConsumesFatigue)
         {
             memberships = new(run.Participants.Count);
             foreach (var participant in run.Participants)
@@ -76,7 +76,7 @@ public sealed class DungeonClearDomainService(
             return null;
         if (gain is { } amount && interest.Add(run.PartyKey, amount) is { } value)
             clear = clear with { HellInterest = (uint)value };
-        if (run.ClearedAt is null && AncientGateRules.ClearGain(run) is { } gateGain
+        if (run.ClearedAt is null && settlementRules.AncientGateInterestGain(run.Layout, run.PartyKey.Kind, run.Participants.Count) is { } gateGain
             && ancientGateInterest.Add(run.PartyKey, gateGain) is { } gateInterest)
             clear = clear with { AncientGateInterest = (uint)gateInterest };
         return clear;

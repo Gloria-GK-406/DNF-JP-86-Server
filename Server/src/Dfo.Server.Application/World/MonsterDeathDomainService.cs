@@ -20,7 +20,8 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
     IQuestItemDropDomainService questItems, IQuestProgressDomainService progress,
     ILogger<MonsterDeathDomainService> logger, ITournamentDungeonDomainService tournaments,
     IEventService events, IEnumerable<IDungeonBossClearHook> clearHooks,
-    IDungeonSettlementRuleService settlementRules, IAncientGateGuardianRewardDomainService ancientGateRewards) : IMonsterDeathDomainService
+    IDungeonSettlementRuleService settlementRules, IAncientGateGuardianRewardDomainService ancientGateRewards,
+    IAncientGateRuleService ancientGateRules) : IMonsterDeathDomainService
 {
     private readonly IReadOnlyDictionary<DungeonRunKind, IDungeonBossClearHook> clearHooksByKind =
         clearHooks.ToDictionary(hook => hook.Kind);
@@ -138,7 +139,7 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
                 ?? throw new InvalidOperationException("The accepted tournament death could not advance its round.")
             : null;
         footprint.DemandEffects(new(request.Reporter.AccountId, request.Reporter.CharacterId, request.Reporter));
-        if (kill.IsMonster && AncientGateRules.IsGuardian(run.Layout, run.CurrentRoomMapId, kill.Code))
+        if (kill.IsMonster && ancientGateRules.IsGuardian(run.Layout, run.CurrentRoomMapId, kill.Code))
         {
             var levels = result.ToDictionary(member => member.Session.CharacterId, member => member.Progress.Level);
             pending.DeathTimeLoot = await ancientGateRewards.PrepareAsync(death, levels, ct).ConfigureAwait(false);

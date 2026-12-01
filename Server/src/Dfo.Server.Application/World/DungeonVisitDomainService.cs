@@ -69,7 +69,7 @@ internal sealed class DungeonVisitDomainService(
     {
         ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(facts);
-        if (AncientGateRules.IsVariant(dungeonId))
+        if (ancientGate.IsVariant(dungeonId))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
         var options = new DungeonAdmissionOptions
         {
@@ -82,7 +82,7 @@ internal sealed class DungeonVisitDomainService(
             catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message); }
             if (layout is null)
                 return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
-            (layout, var encounterParty) = await ancientGate.TrySelectVariantAsync(layout, facts, participants, ct).ConfigureAwait(false);
+            (layout, var encounterParty) = await ancientGate.TrySelectVariantAsync(layout, facts, participants, Random.Shared.Next(), ct).ConfigureAwait(false);
             var attempt = await EnterGrantedPartyAsync(participants, layout, facts, receipt, ct).ConfigureAwait(false);
             if (encounterParty is { } expectedParty && attempt.Entry?.Change is { } change)
             {

@@ -22,24 +22,21 @@ internal static class AncientGateRules
 
     internal static bool IsVariant(int dungeonId) => dungeonId is >= 5040 and <= 5053;
 
-    internal static bool IsGuardian(DungeonLayout layout, int mapId, int monsterCode)
+    internal static AncientGateEntryPlan? PlanFor(int dungeonId)
     {
-        if (layout.AncientGateVariantDungeonId is not (>= 5040 and <= 5053) || layout.IsPractice)
-            return false;
-        var variant = layout.AncientGateVariantDungeonId.Value - 5040;
+        if (VariantOf(dungeonId) is not { } variantDungeonId)
+            return null;
+        var variant = variantDungeonId - 5040;
         var soul = variant >= 7;
-        return mapId == 55809 + 2 * (variant % 7) + (soul ? 1 : 0)
-            && monsterCode == (soul ? 59275 : 59272);
+        return new(variantDungeonId, 55809 + 2 * (variant % 7) + (soul ? 1 : 0), soul ? 59275 : 59272);
     }
-
-    internal static int ChancePercent(decimal interest) => interest < 83 ? 0 : (int)interest;
 
     internal static bool Eligible(DungeonLayout layout, int participantCount) =>
         layout.Mode.Kind == DungeonRunKind.Ordinary && layout.Purpose.Kind == DungeonRunPurposeKind.Ordinary
-        && !layout.IsPractice && layout.ConsumesFatigue && layout.AncientGateVariantDungeonId is null
-        && participantCount is >= 1 and <= 4 && VariantOf(layout.DungeonId) is not null;
+        && !layout.IsPractice && layout.ConsumesFatigue
+        && participantCount is >= 1 and <= 4;
 
-    internal static decimal? ClearGain(DungeonRunState run) =>
-        run.PartyKey.Kind == PartyKeyKind.Real && Eligible(run.Layout, run.Participants.Count)
-            ? ClearGains[run.Participants.Count - 1] : null;
+    internal static decimal? ClearGain(DungeonLayout layout, PartyKeyKind partyKind, int participantCount) =>
+        partyKind == PartyKeyKind.Real && Eligible(layout, participantCount) && VariantOf(layout.DungeonId) is not null
+            ? ClearGains[participantCount - 1] : null;
 }

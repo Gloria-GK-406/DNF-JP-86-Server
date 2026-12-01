@@ -6,14 +6,14 @@ using Dfo.Server.Data.Parties;
 namespace Dfo.Server.Application.World;
 
 internal sealed class AncientGateEntryDomainService(IPartyService parties, IPartyAncientGateInterestDomainService interest,
-    IDungeonStructureRuleService structures, IDomainTransactionAccessor transactions)
+    IDungeonStructureRuleService structures, IDomainTransactionAccessor transactions, IAncientGateRuleService rules)
 {
+    internal bool IsVariant(int dungeonId) => rules.IsVariant(dungeonId);
+
     internal async ValueTask<(DungeonLayout Layout, PartyKey? EncounterParty)> TrySelectVariantAsync(DungeonLayout ordinary,
-        DungeonEntryFacts facts, IReadOnlyList<DungeonRunParticipant> participants, CancellationToken ct)
+        DungeonEntryFacts facts, IReadOnlyList<DungeonRunParticipant> participants, int seed, CancellationToken ct)
     {
-        if (facts.IsPractice || facts.Intent.Kind is not (DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.OrdinaryRechallenge)
-            || !AncientGateRules.Eligible(ordinary, participants.Count)
-            || AncientGateRules.VariantOf(ordinary.DungeonId) is not { } variant)
+        if (rules.PlanFor(ordinary, facts, participants.Count) is not { } plan)
             return (ordinary, null);
 
         var key = parties.KeyOf(participants.Single(member => member.IsLeader).CharacterId);
@@ -22,8 +22,7 @@ internal sealed class AncientGateEntryDomainService(IPartyService parties, IPart
             || participants.Any(member => !roster.Members.Any(current => current.CharacterId == member.CharacterId)))
             return (ordinary, null);
 
-        var chance = AncientGateRules.ChancePercent(value);
-        if (chance == 0 || Random.Shared.Next(1, 101) > chance)
+        if (!rules.ShouldEncounter(value, seed))
             return (ordinary, null);
 
         // The alternate archive keeps its own maze and map selection. Business rules continue
@@ -31,11 +30,11 @@ internal sealed class AncientGateEntryDomainService(IPartyService parties, IPart
         var variantFacts = facts with { Intent = DungeonEntryIntent.Interactive, RequiredMazeIndex = null };
         try
         {
-            var layout = await structures.ResolveAsync(variant, variantFacts, ordinary.Seed, ct).ConfigureAwait(false);
+            var layout = await structures.ResolveAsync(plan.VariantDungeonId, variantFacts, ordinary.Seed, ct).ConfigureAwait(false);
             return layout is null ? (ordinary, null) : (layout with
             {
                 DungeonId = ordinary.DungeonId,
-                AncientGateVariantDungeonId = variant,
+                Mode = new DungeonRunMode.AncientGate(plan),
                 ConsumesFatigue = ordinary.ConsumesFatigue,
                 EntryOnlyFatigue = ordinary.EntryOnlyFatigue,
             }, key);

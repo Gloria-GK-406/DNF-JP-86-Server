@@ -26,6 +26,7 @@ public sealed class AncientGateContentTests
             var actors = fixture.Services.GetRequiredService<IDungeonRoomActorSource>();
             var parties = fixture.Services.GetRequiredService<IPartyService>();
             var interest = fixture.Services.GetRequiredService<IPartyAncientGateInterestDomainService>();
+            var rules = fixture.Services.GetRequiredService<IAncientGateRuleService>();
             var entries = fixture.Services.GetRequiredService<AncientGateEntryDomainService>();
             var leader = new DungeonRunParticipant(new(1), new(71), 0, true);
             Assert.True(parties.CreateOrUpdateSettings(new(leader.AccountId, leader.CharacterId, 71, null),
@@ -43,9 +44,11 @@ public sealed class AncientGateContentTests
                     var dungeonId = soul ? 200 + index : ordinaryIds[index];
                     var ordinary = await layouts.ResolveAsync(dungeonId, facts, 73, default);
                     Assert.NotNull(ordinary);
-                    var (layout, encounterParty) = await entries.TrySelectVariantAsync(ordinary, facts, [leader], default);
+                    var (layout, encounterParty) = await entries.TrySelectVariantAsync(ordinary, facts, [leader], seed: 73, default);
                     Assert.Equal(key, encounterParty);
                     Assert.Equal(dungeonId, layout.DungeonId);
+                    Assert.IsType<DungeonRunMode.AncientGate>(layout.Mode);
+                    Assert.Equal(ordinary.Mode.Capabilities, layout.Mode.Capabilities);
                     Assert.Equal(5040 + index + (soul ? 7 : 0), layout.ContentDungeonId);
 
                     var (x, y) = gateCells[index];
@@ -53,10 +56,10 @@ public sealed class AncientGateContentTests
                     Assert.Equal(55809 + 2 * index + (soul ? 1 : 0), room);
                     var guardian = soul ? 59275 : 59272;
                     Assert.Contains(await actors.GetAsync(room, default), actor => actor.Code == guardian);
-                    Assert.True(AncientGateRules.IsGuardian(layout, room, guardian));
-                    Assert.False(AncientGateRules.IsGuardian(ordinary, room, guardian));
-                    Assert.False(AncientGateRules.IsGuardian(layout, room + 1, guardian));
-                    Assert.False(AncientGateRules.IsGuardian(layout with { IsPractice = true }, room, guardian));
+                    Assert.True(rules.IsGuardian(layout, room, guardian));
+                    Assert.False(rules.IsGuardian(ordinary, room, guardian));
+                    Assert.False(rules.IsGuardian(layout, room + 1, guardian));
+                    Assert.False(rules.IsGuardian(layout with { IsPractice = true }, room, guardian));
                 }
             }
         });

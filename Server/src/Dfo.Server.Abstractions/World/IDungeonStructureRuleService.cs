@@ -166,8 +166,8 @@ public sealed record DungeonLayout(
     public ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard> GiantDragonCardsAtEntry { get; init; } =
         ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard>.Empty;
     public bool IsPractice { get; init; }
-    public int? AncientGateVariantDungeonId { get; init; }
-    public int ContentDungeonId => AncientGateVariantDungeonId ?? DungeonId;
+    public int ContentDungeonId => Mode is DungeonRunMode.AncientGate gate
+        ? gate.Plan.VariantDungeonId : DungeonId;
     public ushort? EntryOnlyFatigue { get; init; }
     // 70 CParty::giveup_game exempts every nonzero blood-dungeon type from stamina penalties.
     public bool NoGiveupPenalty { get; init; }

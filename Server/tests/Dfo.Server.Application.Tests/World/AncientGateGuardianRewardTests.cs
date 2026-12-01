@@ -76,7 +76,7 @@ public sealed class AncientGateGuardianRewardTests
             var room = new MazeCell(0, 0);
             var layout = new DungeonLayout(dungeonId, 0, 2, 1, room, new MazeCell(1, 0), map, 1,
                 new Dictionary<MazeCell, DungeonCellDefinition> { [room] = DungeonCellDefinition.Fixed(map) })
-                { AncientGateVariantDungeonId = soul ? 5047 : 5040 };
+                { Mode = new DungeonRunMode.AncientGate(new(soul ? 5047 : 5040, map, code)) };
             var members = participants.Select((session, slot) =>
                 new DungeonRunParticipant(session.AccountId, session.CharacterId, checked((byte)slot), slot == 0)).ToArray();
             var party = fixture.Services.GetRequiredService<IPartyService>();

@@ -98,7 +98,7 @@ public sealed class MonsterDeathHandlerTests
             NullLogger<MonsterDeathDomainService>.Instance,
             Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.World.ITournamentDungeonDomainService>(),
             new DeathEvents(scope), [], new Dfo.Server.Application.World.DungeonSettlementRuleService(),
-            Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<IAncientGateGuardianRewardDomainService>());
+            Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<IAncientGateGuardianRewardDomainService>(), new AncientGateRuleService());
         return new DeathAlgorithmDriver(sessions, runs, clear, clearProjection, scope, service, rewards,
             registry, sender, diagnostics, partyRecipients, creatures, safety);
     }
@@ -1321,6 +1321,9 @@ public sealed class MonsterDeathHandlerTests
 
     private sealed class AlwaysCompleteSettlementRules : IDungeonSettlementRuleService
     {
+        public decimal? AncientGateInterestGain(DungeonLayout layout, Dfo.Server.Data.Parties.PartyKeyKind partyKind, int participantCount) =>
+            throw new NotSupportedException();
+
         public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
             throw new NotSupportedException();
 
@@ -1835,6 +1838,9 @@ public sealed class MonsterDeathHandlerTests
 
     private sealed class RecordingSettlementRules : IDungeonSettlementRuleService
     {
+        public decimal? AncientGateInterestGain(DungeonLayout layout, Dfo.Server.Data.Parties.PartyKeyKind partyKind, int participantCount) =>
+            throw new NotSupportedException();
+
         public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
             throw new NotSupportedException();
 
