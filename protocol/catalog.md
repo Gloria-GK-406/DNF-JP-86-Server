@@ -94,6 +94,8 @@
 
 ClientStatic 已闭合 [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[选图 0x001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [结算 0x0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算古代之门关注度) 的同一关注度标量。现行 PVF 对应 14 个选图入口和 14 个带门变体，普通与魂均有守护者装备池。同期日服公告确认显式单人队伍可参与，守护者装备按角色首遇资格计算。当前缺出现和重置的真实线序、抽选行为及材料壶分配，未接入遭遇。[任务契约](../Document/tasks/a21-issue-73/TaskContract.md) · [内容与采样步骤](../Document/tasks/a21-issue-73/acceptance.md)
 
+2026-12-01 用户在隔离服通关普通王的遗迹，A21 [结算样本](game/server-to-client/samples/NOTI-0x0023-20261201-01.hex) 的古代关注度为 0。[对照范围与后续采样](../Document/tasks/a21-issue-73/acceptance.md#普通王的遗迹零关注度对照)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
