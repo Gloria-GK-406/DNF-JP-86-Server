@@ -100,6 +100,8 @@
 
 隔离探针经 A21 实机确认，远古选图的狮子图标受建队状态影响，显式单人队伍收到非零关注度后可看到档位，重新选图收到 0 后恢复「无」。[关注度对照结果](../Document/tasks/a21-issue-73/acceptance.md#古代之门注视度隔离探针)
 
+**ClientVerified / WireCaptured。** 普通与魂·王的遗迹的带门局均已实测，通关时 `0023` 关注度为 0，再次挑战回到无门版。魂巴斯顿的 PVF 独立装备掉落和拾取已经确认。[带门局与装备拾取](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证)
+
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 
 实机的「队伍信息(I)」是窗口 `0x10`，没有候补按钮。ClientStatic 定位的 [CMD `0x0283`](game/client-to-server/0x0283.md)
