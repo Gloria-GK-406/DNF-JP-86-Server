@@ -20,6 +20,7 @@ using Dfo.Server.Protocol.Game.OneToOneChat;
 using Dfo.Server.Protocol.Game.Blacklist;
 using Dfo.Server.Protocol.Game.PvpDailyMission;
 using Dfo.Server.Protocol.Game.PvpBattle;
+using Dfo.Server.Protocol.Game.StreetAssault;
 using Dfo.Server.Protocol.Game.PvpChannelInfo;
 using Dfo.Server.Protocol.Game.PvpMatchmaking;
 using Dfo.Server.Protocol.Game.PvpColosseum;
@@ -213,6 +214,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddPvpTotalMatchTeamSlice();
         services.AddPvpDailyMissionSlice();
         services.AddPvpBattleSlice();
+        services.AddStreetAssaultBattleSlice(bool.TryParse(configuration[Dfo.Server.Abstractions.Pvp.IStreetAssaultBattleDomainService.ProbeSetting],
+            out var streetAssaultBattleProbe) && streetAssaultBattleProbe);
         services.AddGameMessageSending();
         services.TryAddSingleton<Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink, ReplayStateProjectionDelivery>();
         services.AddDungeonsSlice();

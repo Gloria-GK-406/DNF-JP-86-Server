@@ -32,6 +32,10 @@
 
 - **70Reference。** 70 `df_game_r`（SHA-256 `cf45f4e8514c3bf560dd322c146f8441249f6c28246ec8566dcf9ebc4e1b2eb7`）的符号显示旧 `CAssaultMgr::OnRequestAssault`（`0x082EDFBA`）、`GetRequestAssaultNeedMoney`（`0x082EDC86`）、`OnRevivalUser`（`0x082EF464`）与 `OnEvadeAssaultPlace`（`0x082EFBF6`）。`OnRequestAssault` 调用 `CPowerWarLog::IncAssaultAttemptCount`（调用点 `0x082EE27E`）。旧 Assault 与势力战、费用及复活有联系，其业务规则不能据此套给 A21 type 4。
 - **Upstream / ThirdParty。** `ServerS4A21@5ea893b` 的 `GameProtocolHandler` 和 `PartyHandler` 有通用组队邀请及普通决斗分流，未见街决斗生命周期挂载。第三方 v3.3 的 `StreetAssaultHandler` 单独模拟双人邀请、房间和回城，`BeginAsync` 设置状态 3 并从城镇摘除双方，`EndAsync` 发 `0x0084` 后直接调用 `RestoreAsync`，该路径没有城镇战旗发布。第三方的同区单人准入、计时、虚弱和及时回城只供对照。
-- **CurrentImplementation（隔离候选）。** `StreetAssault:InvitationProbeEnabled` 默认关闭，开启后由 [REQUEST_PEER／RESPONSE_PEER type 4](../../Server/src/Dfo.Server.Protocol/Game/Party/PeerStreetAssaultCommands.cs) 消费。待处理邀请绑定双方的精确选角会话与城镇停留，要求同一公共区域，复用组队、决斗、交易与双向黑名单检查。每人限一个待处理邀请，30 秒到期，每秒检查离区、断线和占用。邀请先发 A 等待，后发 B 弹窗。`0x85` 的街决斗等待窗关闭来自 A21 静态验证；零尾值、资格护栏、限时及取消共用该提示是候选规则。有效接受只记录并清理邀请，双方仍在城镇。普通决斗房使用 type 2，公会战使用 `0x0D`。[#86](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/86)
+- **CurrentImplementation（隔离候选）。** `StreetAssault:InvitationProbeEnabled` 默认关闭，开启后由 [REQUEST_PEER／RESPONSE_PEER type 4](../../Server/src/Dfo.Server.Protocol/Game/Party/PeerStreetAssaultCommands.cs) 消费。待处理邀请绑定双方的精确选角会话与城镇停留，要求同一公共区域，复用组队、决斗、交易与双向黑名单检查。每人限一个待处理邀请，30 秒到期，每秒检查离区、断线和占用。邀请先发 A 等待，后发 B 弹窗。`0x85` 的街决斗等待窗关闭来自 A21 静态验证；零尾值、资格护栏、限时及取消共用该提示是候选规则。只启用邀请开关时，有效接受记录并清理邀请，双方仍在城镇。普通决斗房使用 type 2，公会战使用 `0x0D`。[#86](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/86)
 
-在支持完整玩法的同版环境或同版归档核准接受后的 `0x0080` 房间数据、A/B/C 三端收件与入场顺序，再以同区第三端补齐 `0x0086` 的战旗创建和清理、退出和回城。[实机取证步骤](../../Document/tasks/a21-issue-451/user-test.md)
+## 双端对局候选
+
+**CurrentImplementation。** `StreetAssault:BattleProbeEnabled` 默认关闭。与邀请开关同时启用时，以接受时的两名精确选角会话和各自城镇位置建立独立对局。先投递双方角色资料和 `NOTI 0x000B` 端点，再投递 `0x0080`。双方分别上报空体 `0x0091`，每名确认广播一次 `0x0081`；双方确认后广播一次空体 `0x0082`。对局中按 `0x0093` 的发送会话认定阵亡方，验证长度 17 和对方席位或 `FF`。对两端依次投递 `0x0083`、单字节 `0x0084`、携当前虚弱值的 `0x0089` 和城镇投影，并在聊天栏显示各自胜负。`0x00A7` 和精确会话断开可结束对局，`0x00F4` 用于观察原生回载。
+
+**候选规则。** 按现有 A21 读取和第三方参考，`0x0080` 采用双方原城镇地图键、type 4、席位 `0/1`、状态 `1/2`、空的第二名单。暂用 45 秒加载和 3 分钟战斗截止，关房后立即恢复城镇。以上取值、发布顺序、双方实际连通及死亡反馈还要通过 A21 双端实机确认。观战和 `0x0086` 战旗在玩家对局验收后继续。原生服务器对局帧样本仍待取得。[双端复测](../../Document/tasks/a21-issue-451/user-test.md#双端对局候选复测)

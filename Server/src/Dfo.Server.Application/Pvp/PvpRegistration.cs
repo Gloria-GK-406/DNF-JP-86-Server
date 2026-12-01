@@ -28,6 +28,7 @@ internal static class PvpRegistration
         services.TryAddSingleton<IPvpRoomDomainService>(sp => sp.GetRequiredService<PvpRoomDomainService>());
         services.TryAddSingleton<IPvpRoomQueryDomainService>(sp => sp.GetRequiredService<PvpRoomDomainService>());
         services.TryAddSingleton<IStreetAssaultInvitationDomainService, StreetAssaultInvitationDomainService>();
+        services.TryAddSingleton<IStreetAssaultBattleDomainService, StreetAssaultBattleDomainService>();
         services.TryAddSingleton<IPvpMatchmakingDomainService>(sp => sp.GetRequiredService<PvpRoomDomainService>());
         services.TryAddSingleton<IPvpSettlementRuleService, PvpSettlementRuleService>();
         services.TryAddSingleton<IPvpRoomRuleService, PvpRoomRuleService>();

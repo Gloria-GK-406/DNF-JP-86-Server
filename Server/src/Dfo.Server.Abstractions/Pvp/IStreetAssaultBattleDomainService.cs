@@ -1,0 +1,46 @@
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.World;
+
+namespace Dfo.Server.Abstractions.Pvp;
+
+public sealed record StreetAssaultBattle(uint Id, TownAreaKey Area, TownReturnRequest Inviter, TownReturnRequest Invitee)
+{
+    public IReadOnlyList<SelectedSessionIdentity> Sessions => [Inviter.Session, Invitee.Session];
+}
+
+public sealed class StreetAssaultBattleEntry(StreetAssaultBattle battle)
+{
+    public StreetAssaultBattle Battle { get; } = battle;
+    public IReadOnlyList<TownDepartureResult> Departures { get; private set; } = [];
+    public void Departed(IReadOnlyList<TownDepartureResult> departures) => Departures = departures;
+}
+
+public sealed record StreetAssaultBattleLoad(StreetAssaultBattle Battle, bool Start);
+
+public sealed class StreetAssaultBattleFinish(StreetAssaultBattle battle, SelectedSessionIdentity? defeated)
+{
+    public StreetAssaultBattle Battle { get; } = battle;
+    public SelectedSessionIdentity? Defeated { get; } = defeated;
+    public IReadOnlyList<TownReturnAdmission> Returns { get; private set; } = [];
+    public bool Restored { get; private set; }
+
+    public void Restore(IReadOnlyList<TownReturnAdmission> returns)
+    {
+        Returns = returns;
+        Restored = true;
+    }
+}
+
+public interface IStreetAssaultBattleDomainService
+{
+    const string ProbeSetting = "StreetAssault:BattleProbeEnabled";
+
+    bool Enabled { get; }
+    StreetAssaultBattle? Find(SelectedSessionIdentity session);
+    StreetAssaultBattleEntry? Open(StreetAssaultInvitation invitation);
+    StreetAssaultBattleLoad? ReportLoad(SelectedSessionIdentity session);
+    StreetAssaultBattleFinish? ReportDeath(SelectedSessionIdentity session, byte attackerSeat);
+    StreetAssaultBattleFinish? Leave(SelectedSessionIdentity session);
+    IReadOnlyList<StreetAssaultBattle> Due();
+    StreetAssaultBattleFinish? Expire(StreetAssaultBattle battle);
+}

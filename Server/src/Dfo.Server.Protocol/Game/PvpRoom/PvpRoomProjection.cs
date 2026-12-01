@@ -506,13 +506,18 @@ internal sealed class PvpRoomProjector(
 
     /// <summary>NOTI <c>0x000B</c> of these sessions' P2P endpoints, through the party endpoint encoder.</summary>
     private PartyEndpointsMessage Endpoints(IReadOnlyList<SelectedSessionIdentity> members) =>
+        Endpoints(members, onlineUsers, endpoints);
+
+    internal static PartyEndpointsMessage Endpoints(IReadOnlyList<SelectedSessionIdentity> members,
+        IOnlineUserQueryDomainService onlineUsers, IGameSessionEndpointDomainService endpoints) =>
         new(new PartySnapshot(0, 0, 0, members[0].WireUserId, new PartySettings(new byte[PartySettings.WireLength]), PartyTitle.Empty,
             [.. members.Select((member, index) => new PartyMemberSnapshot(
                 new PartyCharacterSnapshot(member.AccountId, member.CharacterId, member.WireUserId, null),
-                checked((byte)index), EndpointOf(member), 100))],
+                checked((byte)index), EndpointOf(member, onlineUsers, endpoints), 100))],
             IsVirtual: true));
 
-    private SessionEndpoint? EndpointOf(SelectedSessionIdentity session) =>
+    private static SessionEndpoint? EndpointOf(SelectedSessionIdentity session,
+        IOnlineUserQueryDomainService onlineUsers, IGameSessionEndpointDomainService endpoints) =>
         onlineUsers.TryGetByConnection(session.ConnectionId, out var user) && user is not null
             ? endpoints.Find(user.SessionIdentity)
             : null;

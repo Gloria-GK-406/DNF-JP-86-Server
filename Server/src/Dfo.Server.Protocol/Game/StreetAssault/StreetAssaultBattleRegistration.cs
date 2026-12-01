@@ -1,0 +1,42 @@
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Dispatching;
+using Dfo.Server.Application.Scheduling;
+using Dfo.Server.Data.Networking;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Protocol.Game.StreetAssault;
+
+internal static class StreetAssaultBattleRegistration
+{
+    internal static void AddStreetAssaultBattleSlice(this IServiceCollection services, bool enabled)
+    {
+        services.AddScoped<StreetAssaultBattleProjection>();
+        services.AddGameNotiMessageEncoder<StreetAssaultOpened, StreetAssaultOpenedEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultLoaded, StreetAssaultLoadedEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultStarted, StreetAssaultStartedEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultFallen, StreetAssaultFallenEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultEnded, StreetAssaultEndedEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultClosed, StreetAssaultClosedEncoder>();
+
+        services.AddGameCmdMessageDecoder<StreetAssaultLoadDecoder>(ClientMessageType.GameStreetAssaultLoad);
+        services.AddGameCmdMessageDecoder<StreetAssaultDeathDecoder>(ClientMessageType.GameStreetAssaultDeath);
+        services.AddGameCmdMessageDecoder<StreetAssaultLeaveDecoder>(ClientMessageType.GameStreetAssaultLeave);
+        services.AddGameCmdMessageDecoder<StreetAssaultReturnedDecoder>(ClientMessageType.GameStreetAssaultReturned);
+        services.AddProtocolCommandHandler<GameStreetAssaultCommand, bool, GameStreetAssaultCommandHandler>(
+            new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultLoad, typeof(StreetAssaultReport)),
+            new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultDeath, typeof(StreetAssaultReport)),
+            new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultLeave, typeof(StreetAssaultReport)),
+            new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultReturned, typeof(StreetAssaultReport)));
+        services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultLoad);
+        services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultDeath);
+        services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultLeave);
+        services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultReturned);
+
+        if (enabled)
+        {
+            services.AddScoped<StreetAssaultBattleExpiryTask>();
+            services.AddScheduledTask(new("street-assault.battle-expiry",
+                new IntervalTaskSchedule(TimeSpan.FromSeconds(1)), typeof(StreetAssaultBattleExpiryTask)));
+        }
+    }
+}

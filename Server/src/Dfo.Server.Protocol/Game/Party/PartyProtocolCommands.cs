@@ -340,7 +340,8 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
     IGameSessionEndpointDomainService endpoints, IWeaknessDomainService weakness, ICommandWorkUnits units,
     ILogger<GameResponsePeerCommandHandler> logger, AntonRaidSquadProjection raidSquads,
     IPvpTotalMatchCandidateQueryDomainService totalMatchCandidates,
-    TimeProvider clock, IPlayerTradeDomainService trades, IStreetAssaultInvitationDomainService streetAssault)
+    TimeProvider clock, IPlayerTradeDomainService trades, IStreetAssaultInvitationDomainService streetAssault,
+    IStreetAssaultBattleDomainService streetBattles, Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection streetBattleProjection)
     :
       ICommandHandler<GameResponsePeerCommand, bool>
 {

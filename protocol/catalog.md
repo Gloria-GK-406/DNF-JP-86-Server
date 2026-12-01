@@ -12,6 +12,21 @@
 
 **ClientStatic / ClientVerified（邀请、应答与 B 换区取消） / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)。自动取消分别向在线 A、B 投递 CMD `0x000A` 和 `0x000B` 关闭回执。用户确认 B 可见并能应答，换区后关窗且回同区后可以重邀。接受后的独立房、第三方战旗、胜负及回城待取证。[证据和实机步骤](patterns/street-assault.md)
 
+双端对局候选由独立开关启用，覆盖加载、开战、阵亡和回城。下表为服务端注册，实机状态见[双端对局候选](patterns/street-assault.md#双端对局候选)。
+
+| 族 | Type | 候选消息 | 协议记录 |
+| --- | --- | --- | --- |
+| `0x01` | `0x0091` | `StreetAssaultLoadDecoder` | [加载](game/client-to-server/0x0091.md) |
+| `0x01` | `0x0093` | `StreetAssaultDeathDecoder` | [阵亡](game/client-to-server/0x0093.md) |
+| `0x01` | `0x00A7` | `StreetAssaultLeaveDecoder` | [离开](game/client-to-server/0x00A7.md) |
+| `0x01` | `0x00F4` | `StreetAssaultReturnedDecoder` | [回载](game/client-to-server/0x00F4.md) |
+| `0x00` NOTI | `0x0080` | `StreetAssaultOpened` | [入房](game/server-to-client/NOTI-0x0080.md) |
+| `0x00` NOTI | `0x0081` | `StreetAssaultLoaded` | [就绪](game/server-to-client/NOTI-0x0081.md) |
+| `0x00` NOTI | `0x0082` | `StreetAssaultStarted` | [开战](game/server-to-client/NOTI-0x0082.md) |
+| `0x00` NOTI | `0x0083` | `StreetAssaultFallen` | [阵亡](game/server-to-client/NOTI-0x0083.md) |
+| `0x00` NOTI | `0x0084` | `StreetAssaultEnded` | [结束](game/server-to-client/NOTI-0x0084.md) |
+| `0x00` NOTI | `0x0089` | `StreetAssaultClosed` | [关房](game/server-to-client/NOTI-0x0089.md) |
+
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）
 
 **CurrentImplementation / ClientVerified。** [CMD 0x01FE](game/client-to-server/0x01FE.md) 确认后同事务扣普通卡并登记待更名权益。刷新扣费位置后复用服务端 [CMD 0x0007](game/client-to-server/0x0007.md) 回选批次。[NOTI 0x0002](game/server-to-client/NOTI-0x0002.md#2026-11-28-选角更名标志) 为有效权益写 `01 01`。[CMD 0x0087](game/client-to-server/0x0087.md) 同事务写新名并结清权益。A21 用户确认普通卡自动回选、正确文案、改名后少一张卡，也确认[商城卡购买](game/client-to-server/0x0040.md)、改名与再次购卡间隔提示。商城购买后的自动回选和边界场景待实机。[实机记录](../Document/tasks/a21-issue-405/user-test.md)

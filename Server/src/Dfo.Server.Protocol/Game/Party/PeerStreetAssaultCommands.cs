@@ -45,18 +45,25 @@ internal sealed partial class GameResponsePeerCommandHandler
             || !sessions.TryGetInWorld(connection.ConnectionId, out var invitee)
             || streetAssault.FindResponse(invitee, input.InviterWireUserId) is not { } invitation) return false;
 
-        var accepted = await units.WriteAsync(execution,
-            new("street-assault-answer", [new(invitee, connection, input.Metadata)]),
+        IReadOnlyList<SelectedSessionRecipient> participants = input.PeerValue == 1 && streetBattles.Enabled
+            ? [new(invitee, connection, input.Metadata), new(invitation.Inviter, null)]
+            : [new(invitee, connection, input.Metadata)];
+        var (accepted, entry) = await units.WriteAsync(execution,
+            new("street-assault-answer", participants),
             async (_, token) =>
             {
                 var capture = input.PeerValue == 1 && await streetAssault.CanAcceptAsync(invitation, token).ConfigureAwait(false);
                 streetAssault.Close(invitation);
-                return capture;
+                return (capture, capture && streetBattles.Enabled ? streetBattles.Open(invitation) : null);
             }, ct).ConfigureAwait(false);
 
         logger.LogInformation("Street assault answer inviter={Inviter} invitee={Invitee} decision={Decision} capturedAcceptance={CapturedAcceptance}",
             invitation.Inviter.WireUserId, invitee.WireUserId, input.PeerValue, accepted);
-        if (accepted)
+        if (entry is not null)
+        {
+            await streetBattleProjection.EnteredAsync(entry, ct).ConfigureAwait(false);
+        }
+        else if (accepted && !streetBattles.Enabled)
         {
             var notice = new GameServerNoticeMessage("已收到街头争霸同意请求。本次仅验证邀请，双方留在城镇。");
             await StreetAssaultWire.SendAsync(sessions, outbox, invitee, ct, notice).ConfigureAwait(false);
@@ -68,6 +75,6 @@ internal sealed partial class GameResponsePeerCommandHandler
             await StreetAssaultWire.SendAsync(sessions, outbox, invitation.Inviter, ct,
                 new StreetAssaultInvitationClosedMessage()).ConfigureAwait(false);
         }
-        return accepted;
+        return entry is not null || accepted && !streetBattles.Enabled;
     }
 }

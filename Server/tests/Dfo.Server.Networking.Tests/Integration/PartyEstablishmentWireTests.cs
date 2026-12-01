@@ -16,6 +16,80 @@ namespace Dfo.Server.Networking.Tests.Integration;
 public sealed class PartyEstablishmentWireTests
 {
     [PvfFact]
+    public async Task Street_battle_waits_for_both_players_and_returns_them_to_town_after_one_defeat()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?>
+            {
+                ["StreetAssault:InvitationProbeEnabled"] = "true",
+                ["StreetAssault:BattleProbeEnabled"] = "true",
+            },
+        }, ct);
+        var (a, b) = await TwoPlayersInTownAsync(server, ct);
+        using var first = a;
+        using var second = b;
+        using var c = await server.EnterWorldAsync("street-watch", "streetwatch", "StreetWatch", ct);
+        await c.MoveToSharedAreaAsync(ct);
+        await FenceAllAsync(ct, c, a, b);
+        var observerStart = c.Frames.Count();
+        byte[] invite = [.. U16(b.WireUserId), 4, 0, 0, 0, 0];
+        byte[] accept = [.. U16(a.WireUserId), 4, 1, 0, 0, 0];
+
+        await a.SendAsync(0x000A, invite, ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        await b.SendAsync(0x000B, accept, ct);
+        var aRoom = await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        var bRoom = await b.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        Assert.Equal<byte>(aRoom.Body, bRoom.Body);
+        Assert.Equal<byte>([1, 1, 4, .. U16(a.WireUserId), .. U16(b.WireUserId), 2,
+            0, 1, .. U16(a.WireUserId), 1, 2, .. U16(b.WireUserId), 0], aRoom.Body[4..]);
+        Assert.Contains(a.Frames, f => f.Is(0, 0x000B));
+
+        await a.SendAsync(0x0091, [], ct);
+        await a.SendAsync(0x0091, [], ct);
+        await b.SendAsync(0x0093, new byte[17], ct);
+        await c.SendAsync(0x0091, [], ct);
+        await FenceAllAsync(ct, a, b, c);
+        Assert.Equal<byte>(U16(a.WireUserId), Assert.Single(b.Frames, f => f.Is(0, 0x0081)).Body);
+        Assert.DoesNotContain(a.Frames, f => f.Is(0, 0x0082) || f.Is(0, 0x0084));
+
+        await b.SendAsync(0x0091, [], ct);
+        Assert.Empty((await a.ReadUntilAsync(f => f.Is(0, 0x0082), ct)).Body.ToArray());
+        await b.ReadUntilAsync(f => f.Is(0, 0x0082), ct);
+        await b.SendAsync(0x0093, new byte[17], ct);
+        await b.SendAsync(0x0093, new byte[17], ct);
+        await FenceAllAsync(ct, b, a, c);
+        foreach (var client in new[] { a, b })
+        {
+            Assert.Equal<byte>(U16(b.WireUserId), Assert.Single(client.Frames, f => f.Is(0, 0x0083)).Body);
+            Assert.Equal<byte>([0], Assert.Single(client.Frames, f => f.Is(0, 0x0084)).Body);
+            Assert.Single(client.Frames, f => f.Is(0, 0x0089));
+        }
+        Assert.DoesNotContain(c.Frames.Skip(observerStart), f => f.IsNoti && f.Type is >= 0x0080 and <= 0x0089);
+
+        await a.SendAsync(0x000A, invite, ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        await b.SendAsync(0x000B, accept, ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await a.SendAsync(0x00A7, [], ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0089), ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0089), ct);
+
+        await a.SendAsync(0x000A, invite, ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        await b.SendAsync(0x000B, accept, ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        b.Dispose();
+        await a.ReadUntilAsync(f => f.Is(0, 0x0089), ct);
+        Assert.Equal(3, a.Frames.Count(f => f.Is(0, 0x0084)));
+    }
+
+    [PvfFact]
     public async Task Street_invitation_closes_both_windows_when_the_invitee_changes_area()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);

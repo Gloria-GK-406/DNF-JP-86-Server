@@ -108,5 +108,11 @@ CMD	EquipmentLockReply	0x010C	Game/EquipmentLocks/EquipmentLockSlice.cs	shared e
 CMD	EquipmentLockReply	0x010D	Game/EquipmentLocks/EquipmentLockSlice.cs	shared encoder selects type from the equipment lock action
 CMD	StreetAssaultInvitationClosedMessage	0x000A	Game/Party/StreetAssaultInvitationSlice.cs	street assault closure uses GameRequestPeerRefusal
 CMD	ResponsePeerRefusal	0x000B	Game/Party/PartyRefusals.cs	message identity is GameResponsePeerRefusal, also used for street assault invitee closure
+NOTI	StreetAssaultOpened	0x0080	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultOpened
+NOTI	StreetAssaultLoaded	0x0081	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultLoaded
+NOTI	StreetAssaultStarted	0x0082	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultStarted
+NOTI	StreetAssaultFallen	0x0083	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultFallen
+NOTI	StreetAssaultEnded	0x0084	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultEnded
+NOTI	StreetAssaultClosed	0x0089	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultClosed
 NOTI	StreetAssaultInvitationMessage	0x01BC	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultInvitation
 NOTI	StreetAssaultWaitingMessage	0x01BD	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultWaiting

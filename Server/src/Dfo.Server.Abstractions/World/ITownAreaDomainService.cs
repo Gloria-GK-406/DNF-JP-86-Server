@@ -95,6 +95,7 @@ public enum TownAreaDepartureReason
     SessionEnded,
     /// <summary>Entered a duel room, which is not a town area; the place left is kept for the way back.</summary>
     PvpRoom,
+    StreetAssault,
 }
 
 /// <summary>The immutable result emitted by one committed membership mutation.</summary>
