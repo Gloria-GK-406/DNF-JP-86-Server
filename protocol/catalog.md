@@ -179,12 +179,12 @@ ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件�
 上述实机路径记为 ClientVerified。用户接受跳过独立实机重登，持久化由隔离测试覆盖。逐字段双向抓包仍待补。
 [任务契约](../Document/tasks/a21-issue-415/TaskContract.md) · [验收记录](../Document/tasks/a21-issue-415/verification.md)
 
-## 2026-12-01 A21 故事簿章节（#35，候选实现待实机）
+## 2026-12-01 A21 故事簿章节（#35，首章实机通过）
 
 [CMD `0x0204` 动作 `0x87`](game/client-to-server/0x0204.md#a21-故事簿用书动作-0x87)有 A21 实收样本，章节 ID 位于请求偏移 11。
 首轮实机在用书后收到 [CMD `0x001F`](game/client-to-server/0x001F.md#2026-12-01-35-故事簿接取runtimelog--currentimplementation) 接取请求，候选改在此确认时同时接取和扣书。
 [NOTI `0x02BF`](game/server-to-client/NOTI-0x02BF.md)为 `4 + n×48` 的整表替换。现行 PVF 的 45 个章节均声明账号任务，
-实体书已进入主线独立掉落池。候选实现接入用书、选角、账号进度和章节完成，原生成功界面与线序待验收。[任务契约](../Document/tasks/a21-issue-35/TaskContract.md)
+实体书已进入主线独立掉落池。A21 实机确认 3104 接取后可读并完成，隔离库只扣一册。账号切角与 NPC 章节仍待实机。[任务契约](../Document/tasks/a21-issue-35/TaskContract.md)
 
 | Command | Type | 当前入口 | 证据 |
 |---:|---:|---|---|
