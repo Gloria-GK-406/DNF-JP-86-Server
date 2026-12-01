@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Achievements;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
@@ -9,10 +10,10 @@ using Dfo.Server.Data.Characters;
 namespace Dfo.Server.Application.Quests;
 
 internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource activities, IQuestContentRuleService quests,
-    IDungeonDefinitionSource dungeons, ICharacterTable characters, IAwakeningChallengeDomainService awakening)
+    IDungeonDefinitionSource dungeons, ISkillRuleDefinitionSource skillDefinitions)
 {
     public async ValueTask<IReadOnlyList<DailyChallengeSeedGroup>> BuildAsync(
-        CharacterId character, byte level, DateOnly day, CancellationToken ct)
+        CharacterId character, byte level, CharacterCareer? career, DateOnly day, CancellationToken ct)
     {
         var groups = await activities.GetAllAsync(ct).ConfigureAwait(false);
         var selected = new HashSet<int>();
@@ -34,8 +35,7 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
                         continue;
                     if (MatchesFirstAwakening(quest))
                     {
-                        canOfferAwakening ??= await characters.FindStandingAsync(character, ct).ConfigureAwait(false) is { } standing
-                            && awakening.CanOffer(CharacterCareer.FromPacked(checked((byte)standing.Job), standing.GrowType));
+                        canOfferAwakening ??= career is { } value && CanOfferFirstAwakening(value);
                         if (!canOfferAwakening.Value) continue;
                     }
                     var target = TargetFor(quest);
@@ -50,6 +50,29 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
             if (entries.Count > 0) generated.Add(new(index, group.GroupId, entries));
         }
         return generated;
+    }
+
+    internal async ValueTask<ItemDeliveryGrant[]> GroupRewardAsync(int groupId, int claimedEntries, byte level, CancellationToken ct)
+    {
+        var definition = await activities.GetAsync(groupId, ct).ConfigureAwait(false);
+        // A21's client defaults an omitted threshold to two.
+        if (definition is null || claimedEntries < (definition.RequiredCompletionCount ?? 2)) return [];
+        return definition.Rewards.Where(reward => reward.Level.Includes(level))
+            .Select(reward => new ItemDeliveryGrant(reward.ItemTemplateId, reward.Count)).ToArray();
+    }
+
+    internal bool CanOfferFirstAwakening(CharacterCareer career) => FirstAwakenings(career).Any();
+
+    internal bool MatchesFirstAwakeningCost(CharacterCareer career, int skillId, int cubes) =>
+        FirstAwakenings(career).Any(skill => skill.SkillId == skillId && skill.FixedColorlessCubeCost == cubes);
+
+    private IEnumerable<SkillRuleDefinition> FirstAwakenings(CharacterCareer career)
+    {
+        var catalog = skillDefinitions.Get(career.Job);
+        foreach (var grant in catalog.FreeGrants)
+            if (grant.IsAwakeningSkill && grant.Awakening == 1 && grant.GrowType == career.GrowType
+                && catalog.Skills.GetValueOrDefault(grant.SkillId) is { IsActive: true, FixedColorlessCubeCost: > 0 } skill)
+                yield return skill;
     }
 
     internal static int TargetFor(QuestDefinition quest) => quest.ObjectiveTypeCode switch

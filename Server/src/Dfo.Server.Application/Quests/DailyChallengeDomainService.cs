@@ -14,7 +14,7 @@ namespace Dfo.Server.Application.Quests;
 internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
     DailyChallengeRuleService rules, IDailyResetRuleService days, TimeProvider clock,
     ICharacterDailyChallengeTable groups, ICharacterDailyChallengeEntryTable entries, ICharacterQuestLogDomainService quests,
-    ICharacterDomainService characters, IDailyActivityDefinitionSource definitions, IItemDeliveryDomainService delivery,
+    ICharacterDomainService characters, IItemDeliveryDomainService delivery,
     ICharacterTable owners, IQuestContentRuleService content, IQuestFactsDomainService questFacts, IEventService events)
     : IDailyChallengeDomainService
 {
@@ -28,7 +28,10 @@ internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
         if (await store.FindPeriodAsync(character, ct).ConfigureAwait(false) is { } existing && existing >= period)
             return false;
 
-        var groups = await rules.BuildAsync(character, level, days.PeriodDay(at), ct).ConfigureAwait(false);
+        var standing = await owners.FindStandingAsync(character, ct).ConfigureAwait(false);
+        var career = standing is null ? (CharacterCareer?)null
+            : CharacterCareer.FromPacked(checked((byte)standing.Job), standing.GrowType);
+        var groups = await rules.BuildAsync(character, level, career, days.PeriodDay(at), ct).ConfigureAwait(false);
         await store.ReplaceAsync(character, period, groups, ct).ConfigureAwait(false);
         await RefreshCollectionAsync(character, period, null, ct).ConfigureAwait(false);
         return true;
@@ -102,16 +105,13 @@ internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
             return null;
         var group = (await groups.ReadAsync(character, ct).ConfigureAwait(false)).SingleOrDefault(x => x.GroupIndex == index);
         if (group is null || group.Claimed
-            || await definitions.GetAsync(group.GroupId, ct).ConfigureAwait(false) is not { } definition
             || await characters.Get(character).ProgressAsync(ct).ConfigureAwait(false) is not { } progress)
             return null;
         var assigned = await entries.ReadAsync(character, group.GroupIndex, ct).ConfigureAwait(false);
         var cleared = (await quests.LogOf(account, character).ClearedAsync(ct).ConfigureAwait(false))
             .Where(x => x.Mark != 0).Select(x => x.QuestId).ToHashSet();
-        // A21's client defaults an omitted threshold to two.
-        if (assigned.Count(x => cleared.Contains(x.TrackLikeId)) < (definition.RequiredCompletionCount ?? 2)) return null;
-        var grants = definition.Rewards.Where(x => x.Level.Includes(progress.Level))
-            .Select(x => new ItemDeliveryGrant(x.ItemTemplateId, x.Count)).ToArray();
+        var claimedEntries = assigned.Count(entry => cleared.Contains(entry.TrackLikeId));
+        var grants = await rules.GroupRewardAsync(group.GroupId, claimedEntries, progress.Level, ct).ConfigureAwait(false);
         if (grants.Length == 0 || !await store.MarkGroupClaimedAsync(character, (int)index, at, ct).ConfigureAwait(false))
             return null;
         return await delivery.DeliverAsync(account, character, grants, "daily-challenge", ct,

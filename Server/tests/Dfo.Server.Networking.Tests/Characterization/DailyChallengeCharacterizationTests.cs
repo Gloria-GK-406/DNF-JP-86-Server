@@ -138,10 +138,10 @@ public sealed class DailyChallengeCharacterizationTests
         var catalog = server.Services.GetRequiredService<ISkillRuleDefinitionSource>().Get(0);
         Assert.Equal(5, catalog.Skills[86].FixedColorlessCubeCost);
         Assert.Contains(catalog.FreeGrants, entry => entry.SkillId == 86 && entry.GrowType == 1 && entry.Awakening == 1 && entry.IsAwakeningSkill);
-        var awakeningRules = server.Services.GetRequiredService<IAwakeningChallengeDomainService>();
-        Assert.True(awakeningRules.CanOffer(new(0, 1)));
-        Assert.False(awakeningRules.CanOffer(new(9)));
-        Assert.False(awakeningRules.CanOffer(new(10)));
+        var awakeningRules = server.Services.GetRequiredService<DailyChallengeRuleService>();
+        Assert.True(awakeningRules.CanOfferFirstAwakening(new(0, 1)));
+        Assert.False(awakeningRules.CanOfferFirstAwakening(new(9)));
+        Assert.False(awakeningRules.CanOfferFirstAwakening(new(10)));
         var skills = server.Services.GetRequiredService<ICharacterSkillStateDomainService>();
         var facts = await skills.ReadAsync(new(1), ct);
         Assert.NotNull(facts);

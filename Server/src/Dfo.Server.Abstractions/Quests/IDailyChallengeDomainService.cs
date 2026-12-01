@@ -37,7 +37,6 @@ public sealed record FirstAwakeningUsed(CharacterId Character) : IDomainEvent;
 
 public interface IAwakeningChallengeDomainService
 {
-    bool CanOffer(CharacterCareer career);
     void RecordPaidCubes(SelectedSessionIdentity session, long ordinal, MaterialDebit debit);
     bool HasPayment(SelectedSessionIdentity session, long castOrdinal);
     ValueTask<bool> RecordCastAsync(SelectedSessionIdentity session, long castOrdinal, int skillId, CancellationToken ct);
