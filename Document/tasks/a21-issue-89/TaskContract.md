@@ -15,6 +15,8 @@
 已存档的抓包覆盖 `0x01BA` 空名单和入场线序。日服实际入口可达性、角色占用及资产结算规则仍缺样本。
 生产代码、数据库 schema 与版本号均无变动。
 
+原生入口及后续实机样本见 [用户测试记录](user-test.md)。
+
 | 证据 | 当前结论 |
 |---|---|
 | ClientStatic / Confirmed | [查询与名单](../../../protocol/game/client-to-server/0x01BA.md)、[派遣](../../../protocol/game/client-to-server/0x01BB.md)、[召回与领取](../../../protocol/game/client-to-server/0x01B9.md) |
