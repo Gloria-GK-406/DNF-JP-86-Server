@@ -137,7 +137,7 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 | `0x01` | `0x03FB` | 配偶定位预检 | ClientStatic / CurrentImplementation / ClientVerified（用券流程） | [请求](game/client-to-server/0x03FB.md) |
 | `0x01` CMD | `0x03FB` | 配偶位置或不可用 | ClientStatic / CurrentImplementation / ClientVerified（不可用提示） | [回包](game/server-to-client/CMD-0x03FB.md) |
 | `0x01` | `0x03FC` | 确认后传送 | ClientStatic / CurrentImplementation / ClientVerified（传送成功） | [请求](game/client-to-server/0x03FC.md) |
-| `0x00` NOTI | `0x03D2` | 退婚和离婚结果，触发本地状态及属性清理 | ClientStatic，强制及协议离婚候选已接，待实机 | [通知](game/server-to-client/NOTI-0x03D2.md) |
+| `0x00` NOTI | `0x03D2` | 退婚和离婚结果，触发本地状态及属性清理 | 强制及协议离婚结算实机通过，在线强制申请者弹窗暂留 | [通知](game/server-to-client/NOTI-0x03D2.md) |
 | `0x00` NOTI | `0x03DD` | 刷新已有的他人角色对象及婚姻属性 | ClientStatic，主线未接 | [通知](game/server-to-client/NOTI-0x03DD.md) |
 
 实机反馈支持成功传送与失败提示，具体场景和双向帧样本仍待补证。[双端实机结果](../Document/tasks/a21-issue-421/user-test.md#2026-11-30-实机结果)。
