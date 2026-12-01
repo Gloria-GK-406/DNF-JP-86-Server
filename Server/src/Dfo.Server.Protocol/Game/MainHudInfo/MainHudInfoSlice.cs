@@ -18,11 +18,6 @@ internal sealed class MainHudInfoDecoder : IGameMessageDecoder
         new MainHudInfoRequest(metadata, body.Length == MainHudSettings.PayloadLength ? body.ToArray() : null);
 }
 
-internal sealed record MainHudInfoResponse(byte[]? Payload) : IGameCmdMessage
-{
-    public ServerMessageType MessageType => ServerMessageType.GameMainHudInfo;
-}
-
 internal sealed class MainHudInfoEncoder : GameCmdMessageEncoder<MainHudInfoResponse>
 {
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(MainHudInfoResponse message) =>

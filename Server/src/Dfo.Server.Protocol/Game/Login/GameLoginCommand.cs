@@ -9,7 +9,6 @@ using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Protocol.Game.AuctionService;
 using Dfo.Server.Protocol.Game.HonorLevel;
 using Dfo.Server.Protocol.Game.InformNotice;
-using Dfo.Server.Protocol.Game.MainHudInfo;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Logging;
 
