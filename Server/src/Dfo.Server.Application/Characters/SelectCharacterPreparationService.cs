@@ -43,7 +43,8 @@ public sealed class SelectCharacterPreparationService(
     Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService housing, Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService capsules, ICollectionBoxDomainService collections, ISouthernDaleQuestDomainService southern,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService crystalExchange,
     INpcFavorDomainService npcFavor,
-    IAccountStrikerSelectionDomainService strikerSelections) : ISelectCharacterPreparationDomainService
+    IAccountStrikerSelectionDomainService strikerSelections,
+    IMercenaryExpeditionDomainService mercenaries) : ISelectCharacterPreparationDomainService
 {
     public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
         SelectedSessionIdentity session,
@@ -241,6 +242,7 @@ public sealed class SelectCharacterPreparationService(
             CollectionBoxes = await collections.ReadAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
             Capsules = await capsules.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
             Housing = await housing.ReadAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false),
+            Mercenaries = await mercenaries.ReadAsync(accountId, cancellationToken).ConfigureAwait(false),
             NpcFavor = channelPolicy.SkillGroup == SkillGroup.Pve
                 ? await npcFavor.GetSnapshotAsync(character.Identity.CharacterId, preparedAt, cancellationToken).ConfigureAwait(false)
                 : [],

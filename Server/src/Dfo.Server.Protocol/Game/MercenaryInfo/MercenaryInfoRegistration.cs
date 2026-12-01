@@ -18,6 +18,18 @@ internal static class MercenaryInfoRegistration
         services.AddProtocolCommandHandler<GameMercenaryInfoCommand, bool, GameMercenaryInfoCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameMercenaryInfo, typeof(MercenaryInfoRequest)));
         services.RegisterProtocolMessageHandler<MercenaryInfoHandler, MercenaryInfoRequest, GameMercenaryInfoCommand>(ClientMessageType.GameMercenaryInfo);
+        services.AddGameCmdMessageDecoder<MercenaryDispatchDecoder>(ClientMessageType.GameMercenaryDispatch);
+        services.AddGameCmdMessageEncoder<MercenaryDispatchResponse, MercenaryDispatchEncoder>();
+        services.AddProtocolCommandHandler<GameMercenaryDispatchCommand, bool, GameMercenaryDispatchCommandHandler>(
+            new ProtocolCommandMessageBinding(ClientMessageType.GameMercenaryDispatch, typeof(MercenaryDispatchRequest)));
+        services.RegisterProtocolMessageHandler<MercenaryDispatchHandler, MercenaryDispatchRequest, GameMercenaryDispatchCommand>(
+            ClientMessageType.GameMercenaryDispatch);
+        services.AddGameCmdMessageDecoder<MercenaryReturnDecoder>(ClientMessageType.GameMercenaryReturn);
+        services.AddGameCmdMessageEncoder<MercenaryReturnResponse, MercenaryReturnEncoder>();
+        services.AddProtocolCommandHandler<GameMercenaryReturnCommand, bool, GameMercenaryReturnCommandHandler>(
+            new ProtocolCommandMessageBinding(ClientMessageType.GameMercenaryReturn, typeof(MercenaryReturnRequest)));
+        services.RegisterProtocolMessageHandler<MercenaryReturnHandler, MercenaryReturnRequest, GameMercenaryReturnCommand>(
+            ClientMessageType.GameMercenaryReturn);
         return services;
     }
 }

@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 58;
+    public const int Version = 59;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -171,6 +171,7 @@ internal static class CharacterDatabaseSchema
         DeclareTimedItemEffects(connection, transaction);
         DeclareNpcFavor(connection, transaction);
         DeclareNpcDye(connection, transaction);
+        DeclareMercenaryExpeditions(connection, transaction);
         DeclareCharacterRenames(connection, transaction);
         DeclareMarriageDivorce(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
@@ -295,6 +296,27 @@ internal static class CharacterDatabaseSchema
                 period_start_utc_ticks INTEGER NOT NULL CHECK (period_start_utc_ticks > 0),
                 PRIMARY KEY (character_id, npc_id)
             );
+            """,
+        ]);
+    }
+
+    internal static void DeclareMercenaryExpeditions(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS character_mercenary_expeditions (
+                character_id INTEGER PRIMARY KEY REFERENCES characters(character_id) ON DELETE CASCADE,
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                level INTEGER NOT NULL CHECK (level > 0),
+                area INTEGER NOT NULL CHECK (area BETWEEN 0 AND 254),
+                period INTEGER NOT NULL CHECK (period BETWEEN 0 AND 254),
+                started_at INTEGER NOT NULL,
+                ends_at INTEGER NOT NULL CHECK (ends_at > started_at),
+                base_seconds INTEGER NOT NULL CHECK (base_seconds > 0),
+                multiplier REAL NOT NULL CHECK (multiplier > 0)
+            );
+            CREATE INDEX IF NOT EXISTS idx_mercenary_expeditions_account ON character_mercenary_expeditions(account_id);
             """,
         ]);
     }
