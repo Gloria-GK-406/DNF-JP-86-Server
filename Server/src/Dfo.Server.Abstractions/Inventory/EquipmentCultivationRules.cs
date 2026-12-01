@@ -5,7 +5,8 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Abstractions.Inventory;
 
 public sealed record EquipmentReinforcementQuote(EquipmentReinforcementRejection Rejection,
-    IEquipmentReinforcementRule? Rule = null, bool IsTicket = false, EquipmentUpgradeKind? ResolvedKind = null);
+    IEquipmentReinforcementRule? Rule = null, bool IsTicket = false, EquipmentUpgradeKind? ResolvedKind = null,
+    bool IsPortable = false);
 
 public sealed record EquipmentProtectionCandidate(BusinessSlot Slot, int ItemId);
 

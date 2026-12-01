@@ -24,7 +24,7 @@ internal sealed class EquipmentEffectPlanRuleService(IEquipmentReinforcementFail
             : await failures.GetResultAsync(target, failure, ct).ConfigureAwait(false);
         if (decision.Rejection != EquipmentReinforcementRejection.None) return new(decision, []);
         var effects = new List<DomainEffect> { Consume(material) };
-        if (rule.FixedTargetLevel is null) effects.Add(new SpendGoldEffect(rule.GoldCost));
+        if (rule.GoldCost > 0) effects.Add(new SpendGoldEffect(rule.GoldCost));
         if (decision.ConsumeProtection) effects.Add(Consume(protection
             ?? throw new InvalidOperationException("Protected failure lacks its protection target.")));
         if (rule.FixedTargetLevel is null || succeeded && decision.Outcome != EquipmentReinforcementOutcome.Retained)

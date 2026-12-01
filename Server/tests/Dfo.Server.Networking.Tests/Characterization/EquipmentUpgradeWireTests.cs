@@ -16,6 +16,7 @@ public sealed class EquipmentUpgradeWireTests
     private const short LuckyForgeTicketSlot = 113;
     private const short PortableForgeSlot = 114;
     private const short RandomForgeSlot = 115;
+    private const short PortableReinforcementSlot = 116;
     private const short ForgeMaterialSlot = 170;
     private const int Gold = 100_000;
 
@@ -58,6 +59,14 @@ public sealed class EquipmentUpgradeWireTests
                 Assert.Single(response, frame => frame.Is(1, 0x01B7)).Body.ToArray());
             await RequestAsync(client, 0x01B7, fixedForge, ct, fixedForgeSequence);
 
+            await AssertRefusedAsync(client, 0x0050, ReinforcementRequest(1, PortableReinforcementSlot, PortableWeaponSlot), 0x13, ct);
+            var portable = ReinforcementRequest(0, PortableReinforcementSlot, PortableWeaponSlot);
+            var portableSequence = checked((ushort)(client.LastOutboundSequence + 1));
+            response = await RequestAsync(client, 0x0050, portable, ct);
+            Assert.Equal(new byte[] { 1, 0, 116, 0, 1, 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 1, 0, 59, 0, 0xFF, 0xFF },
+                Assert.Single(response, frame => frame.Is(1, 0x0050)).Body.ToArray());
+            await RequestAsync(client, 0x0050, portable, ct, portableSequence);
+
             response = await RequestAsync(client, 0x01B7, ForgingRequest(0, PortableForgeSlot, PortableWeaponSlot), ct);
             Assert.Equal(new byte[] { 1, 114, 0, 1, 0, 0, 0, 0, 0, 1, 0, 59, 0 },
                 Assert.Single(response, frame => frame.Is(1, 0x01B7)).Body.ToArray());
@@ -81,6 +90,7 @@ public sealed class EquipmentUpgradeWireTests
         Assert.Equal(Weapon, BinaryPrimitives.ReadInt32LittleEndian(weapon.AsSpan(2)));
         Assert.Equal(12, weapon[0x0A] & 0x1F);
         Assert.Equal(randomLevel, weapon[0x4A]);
+        Assert.Equal(1, MainEntry(main, PortableWeaponSlot)[0x0A] & 0x1F);
         Assert.Equal(1, MainEntry(main, PortableWeaponSlot)[0x4A]);
         Assert.Equal(originalUid, await WeaponUidAsync(server, ct));
         Assert.Equal(Gold, EntryCount(main, 0));
@@ -90,6 +100,7 @@ public sealed class EquipmentUpgradeWireTests
         Assert.Equal(2, EntryCount(main, LuckyForgeTicketSlot));
         Assert.Equal(1, EntryCount(main, PortableForgeSlot));
         Assert.Equal(1, EntryCount(main, RandomForgeSlot));
+        Assert.Equal(1, EntryCount(main, PortableReinforcementSlot));
         Assert.Equal(11, EntryCount(main, ForgeMaterialSlot));
     }
 
@@ -211,13 +222,14 @@ public sealed class EquipmentUpgradeWireTests
         $"""
         UPDATE character_stats SET carried_gold={Gold} WHERE character_id=1;
         {SeedSlot(WeaponSlot, Weapon, 1, equipment: true)}
-        {SeedSlot(PortableWeaponSlot, Weapon, 1, equipment: true)}
+        {SeedSlot(PortableWeaponSlot, Weapon, 1, equipment: true, level: 0)}
         {SeedSlot(FixedTicketSlot, 7275, 2)}
         {SeedSlot(LuckyTicketSlot, 10007406, 2)}
         {SeedSlot(FixedForgeTicketSlot, 10008378, 2)}
         {SeedSlot(LuckyForgeTicketSlot, 10007408, 2)}
         {SeedSlot(PortableForgeSlot, 10003912, 2)}
         {SeedSlot(RandomForgeSlot, 2683049, 2)}
+        {SeedSlot(PortableReinforcementSlot, 10007838, 2)}
         {SeedSlot(ForgeMaterialSlot, 3326, 50)}
         """, ct);
 

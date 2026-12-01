@@ -133,6 +133,65 @@ public sealed class EquipmentReinforcementDomainTests
     }
 
     [Dfo.Server.Testing.PvfTheory]
+    [InlineData(false, true, true, 15)]
+    [InlineData(false, false, true, 10)]
+    [InlineData(true, true, true, 15)]
+    [InlineData(true, false, true, 7)]
+    [InlineData(false, false, false, 0)]
+    [InlineData(true, false, false, 0)]
+    public async Task Success_omen_consumes_only_the_tool_and_any_triggered_protection(
+        bool amplify, bool succeeds, bool hasSuper, byte expectedLevel)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            using var provider = new Dfo.Server.Infrastructure.Content.PvfArchiveProvider(new());
+            var definitions = new Dfo.Server.Infrastructure.Content.PvfEquipmentReinforcementDefinitionSource(provider);
+            var table = amplify ? await definitions.GetAmplificationTableAsync(default) : await definitions.GetNormalTableAsync(default);
+            var baseFailure = Assert.Single(table!.Rows, row => row.TargetLevel == 15).FailureThreshold;
+            var boostedFailure = 100_000 - Math.Min(100_000, (100_000 - baseFailure) * 13 / 10);
+            Assert.InRange(boostedFailure, 1, baseFailure - 1);
+            using var shop = Fixture(0, configure: services =>
+            {
+                services.AddSingleton<IEquipmentReinforcementDefinitionSource>(definitions);
+                services.AddSingleton<IEquipmentDefinitionSource>(new TicketEquipment());
+                services.AddSingleton<IEquipmentReinforcementRollSource>(new CountingRoll(succeeds ? boostedFailure : boostedFailure - 1));
+            });
+            var tool = amplify ? 10007839 : 10007838;
+            var super = amplify ? 10007841 : 10007840;
+            var otherSuper = amplify ? 10007840 : 10007841;
+            var normal = amplify ? 10004511 : 7804;
+            var original = Piece(14) with { Durability = 0, AmplifyType = amplify ? (byte)2 : (byte)0,
+                AmplifyValue = amplify ? (ushort)5 : (ushort)0 };
+            await shop.SeedCore(9, original);
+            await shop.Seed(101, tool, 2);
+            await shop.Seed(121, normal, 2, 3);
+            await shop.Seed(122, otherSuper, 2, 3);
+            if (hasSuper) await shop.Seed(123, super, 2, 3);
+            await shop.Seed(124, 3242, 50, 3);
+            await shop.Seed(125, 3037, 50, 3);
+            var uid = EquipmentUid(shop);
+
+            var result = await Reinforce(shop, material: new(BusinessInventorySpace.Consumable, 36),
+                kind: amplify ? EquipmentUpgradeKind.Amplification : EquipmentUpgradeKind.Reinforcement);
+            Assert.Equal(EquipmentReinforcementRejection.None, result.Rejection);
+            Assert.Equal(succeeds ? EquipmentReinforcementOutcome.Succeeded : EquipmentReinforcementOutcome.Downgraded,
+                result.Receipt!.Outcome);
+            Assert.Equal(expectedLevel, result.Receipt.NewLevel);
+            Assert.Equal(1, shop.Count(tool));
+            Assert.Equal(hasSuper ? (succeeds ? 2 : 1) : 0, shop.Count(super));
+            Assert.Equal(!succeeds && !hasSuper ? 1 : 2, shop.Count(normal));
+            Assert.Equal(2, shop.Count(otherSuper));
+            Assert.Equal(50, shop.Count(3242));
+            Assert.Equal(50, shop.Count(3037));
+            Assert.Equal(100_000, shop.Gold);
+            shop.Services.GetRequiredService<ICharacterContainerDomainService>().Clear(shop.Session.CharacterId);
+            shop.Select(1);
+            Assert.Equal(uid, EquipmentUid(shop));
+            Assert.Equal(original with { Attribute = (byte)(0xC0 | expectedLevel) }, await Target(shop));
+        });
+    }
+
+    [Dfo.Server.Testing.PvfTheory]
     [InlineData(7275, 12, 99999, true, false)]
     [InlineData(7814, 13, 0, true, false)]
     [InlineData(10008100, 11, 89999, true, true)]
@@ -300,7 +359,7 @@ public sealed class EquipmentReinforcementDomainTests
     private sealed class CountingRoll(int draw) : IEquipmentReinforcementRollSource
     {
         public int Calls { get; private set; }
-        public int Next(int exclusiveUpperBound) { Calls++; return draw; }
+        public int Next(int exclusiveUpperBound) { Calls++; return Math.Min(draw, exclusiveUpperBound - 1); }
     }
 
     [Fact]

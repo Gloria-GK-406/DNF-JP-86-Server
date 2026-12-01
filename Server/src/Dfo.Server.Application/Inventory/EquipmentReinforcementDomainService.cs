@@ -63,7 +63,7 @@ internal sealed class EquipmentReinforcementDomainService(
         var resolvedKind = quote.ResolvedKind ?? kind;
         var oldLevel = target.Snapshot.ReinforcementLevel;
         var goldCost = rule.GoldCost;
-        if (quote.IsTicket && (source is null || source.Count < 1 || source.Snapshot.SortLockFlag != 0
+        if ((quote.IsTicket || quote.IsPortable) && (source is null || source.Count < 1 || source.Snapshot.SortLockFlag != 0
             || source.Snapshot.EquipmentLockId != 0
             || source.Snapshot.Lifetime.IsExpired(timeProvider.GetUtcNow())
             || await itemUse.CanUseAsync(session.CharacterId, source.ItemId, ct).ConfigureAwait(false) != ItemUsability.Allowed))

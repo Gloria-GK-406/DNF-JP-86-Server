@@ -1102,7 +1102,7 @@ CMD0050 `method=0` 支持 PVF `[enchant random]` 祝福强化券，按声明权�
 
 [请求](game/client-to-server/0x0050.md)与[结果](game/server-to-client/CMD-0x0050.md)已按 A21 静态读取路径、真实 PVF 和参考端规则接入普通强化；金币/材料/装备/破坏产物共命令事务，支持同连接同序列重放防二次消费。普通强化已有用户 GUI、保护券和重登反馈。2026-10-01 `method=1` 增幅事务已接入独立 `etc/amplifyupgrade.etc`，成功率、费用、失败处罚、保护券与返奖按增幅规则；高级 `method=2` 保持拒绝。增幅当前为 `ContentStatic + UpstreamReference + ClientStatic + CurrentImplementation`，实机确认待[验收清单](../Document/equipment-amplification-and-crystal-notifications.md)，不提前标记 ClientVerified。
 
-#373 [幸运券入口](game/client-to-server/0x0050.md#幸运券原生入口与现行内容373) 实帧确认强化、增幅幸运券发 `method=5`，辅助槽 `FFFF`。A21 静态确认其结果窗口识别回执的 `method=5`。候选按现行权重结算 +0 至 +14，+15 拒绝，候选成功回执待 A21 验收。新便携强化／增幅器以 `method=0/1` 发送实际材料槽，结算待证。[固定券](game/server-to-client/CMD-0x0050.md#固定券回执校验373) 实机验证偏移 10 为 0 时，`7275` 背包与穿戴都可 +3→+12，`10008100` 可 +3→+11。偏移 10 的完整校验条件及其与 #347 的关系仍待复现。
+#373 [幸运券入口](game/client-to-server/0x0050.md#幸运券原生入口与现行内容373) 实帧确认强化、增幅幸运券发 `method=5`，辅助槽 `FFFF`。A21 静态确认其结果窗口识别回执的 `method=5`。候选按现行权重结算 +0 至 +14，+15 拒绝，候选成功回执待 A21 验收。成功之兆以 `method=0/1`、实际器具槽及 `FFFF` 辅助槽提交，使用独立器具费用和既有自动保护，结算候选待 A21 验收。[固定券](game/server-to-client/CMD-0x0050.md#固定券回执校验373) 实机验证偏移 10 为 0 时，`7275` 背包与穿戴都可 +3→+12，`10008100` 可 +3→+11。偏移 10 的完整校验条件及其与 #347 的关系仍待复现。
 
 ## 2026-09-29 自动整理接入
 
