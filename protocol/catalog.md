@@ -10,7 +10,7 @@
 
 ## 2026-12-01 街决斗（#451，邀请候选）
 
-**ClientStatic / ClientVerified（发起、B 弹窗与应答） / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)。自动取消分别向在线 A、B 投递 CMD `0x000A` 和 `0x000B` 关闭回执。用户确认 B 可见并能应答，隔离服记录拒绝与接受。接受后的独立房、第三方战旗、胜负及回城待取证。[证据和实机步骤](patterns/street-assault.md)
+**ClientStatic / ClientVerified（邀请、应答与 B 换区取消） / CurrentImplementation（隔离候选）。** A21 实机已触发 [CMD `0x000A` type 4](game/client-to-server/0x000A.md#街决斗邀请451)，基线无下行。候选开关启用时接入 [NOTI `0x01BC`](game/server-to-client/NOTI-0x01BC.md)、[NOTI `0x01BD`](game/server-to-client/NOTI-0x01BD.md) 和 [CMD `0x000B` type 4](game/client-to-server/0x000B.md#街决斗应答451)。自动取消分别向在线 A、B 投递 CMD `0x000A` 和 `0x000B` 关闭回执。用户确认 B 可见并能应答，换区后关窗且回同区后可以重邀。接受后的独立房、第三方战旗、胜负及回城待取证。[证据和实机步骤](patterns/street-assault.md)
 
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）
 
