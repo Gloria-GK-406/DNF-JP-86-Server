@@ -18,6 +18,7 @@ internal static class GroundPickupRegistration
 {
     internal static IServiceCollection AddGroundPickupSlice(this IServiceCollection services)
     {
+        services.AddEpicLoot();
         services.AddGameNotiMessageEncoder<GroundPickupNotification, GroundPickupEncoder>();
         services.AddGameNotiMessageEncoder<
             GroundGoldPickupNotification, GroundGoldPickupEncoder>();

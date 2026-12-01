@@ -2,6 +2,7 @@ namespace Dfo.Server.Data.Networking;
 
 public enum ClientMessageType
 {
+    GameEpicLootChoice = 0x0001_012C,
     GameGuardianAltarOpen = 0x0001_0392,
     GameGuardianAltarBuy = 0x0001_0393,
     GameGuardianAltarSetSlot = 0x0001_0394,
@@ -462,6 +463,9 @@ public enum ClientMessageType
 
 public enum ServerMessageType
 {
+    GameEpicLootWindow = 0x0000_011C,
+    GameEpicLootResult = 0x0000_011D,
+    GameEpicLootChoice = 0x0001_012C,
     GameRentEquipment = 0x0001_03CF,
     GameChargeRentPoint = 0x0001_03D0,
     GameCollectionBox = 0x0001_03E5,

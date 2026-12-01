@@ -39,4 +39,6 @@ internal sealed class ItemCatalogDomainService(IItemCatalogRuleService rules,
         if (policy is not null && !policy.Allows(definition)) throw new ArgumentException("此物品不支持当前用途。");
         return await rules.DetailsAsync(definition, ct);
     }
+
+    public ValueTask<string?> ItemNameAsync(int itemId, CancellationToken ct) => rules.ItemNameAsync(itemId, ct);
 }
