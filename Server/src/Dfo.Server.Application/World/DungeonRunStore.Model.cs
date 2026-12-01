@@ -472,6 +472,7 @@ internal sealed partial class DungeonRunStore
 
     private sealed class ParticipantProgress
     {
+        public SkillPayment? PendingSkillPayment { get; set; }
         public ImmutableArray<DungeonSecretShopItem> SecretShopItems { get; set; } = [];
         public bool IsSettled { get; set; }
         public ClearRewardCardSet? ClearRewardCards { get; set; }
@@ -479,6 +480,8 @@ internal sealed partial class DungeonRunStore
         /// <summary>Set once the character has departed; the progress itself is kept.</summary>
         public bool Released { get; set; }
     }
+
+    private sealed record SkillPayment(SelectedSessionIdentity Session, long RoomVersion, long Ordinal, int Cubes);
 
     private readonly record struct ParticipantEffectKey(RoomActorId Actor, CharacterId CharacterId);
     private readonly record struct GroundDropClaimKey(GroundDropId Drop, CharacterId CharacterId);

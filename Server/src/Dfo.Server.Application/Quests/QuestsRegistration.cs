@@ -52,10 +52,12 @@ internal static class QuestsRegistration
         services.TryAddSingleton<DailyChallengeRuleService>();
         services.TryAddSingleton<DailyChallengeDomainService>();
         services.TryAddSingleton<IDailyChallengeDomainService>(sp => sp.GetRequiredService<DailyChallengeDomainService>());
+        services.TryAddSingleton<IAwakeningChallengeDomainService, AwakeningChallengeDomainService>();
         services.AddDomainEvent<DailyChallengeChanged>("quest.daily-challenge-changed", 1);
         services.AddDomainEvent<DailyChallengeDungeonSettled>("quest.daily-challenge-dungeon-settled", 1);
         services.AddDomainEvent<EquipmentDisjointedAtMachine>("inventory.equipment-disjointed-at-machine", 1);
         services.AddDomainEvent<ColorlessSkillCostPaid>("inventory.colorless-skill-cost-paid", 1);
+        services.AddDomainEvent<FirstAwakeningUsed>("quest.first-awakening-used", 1);
         services.AddDomainSubscriber<DailyChallengeDungeonSettled, DailyChallengeProgressSubscriber>("quest.daily-challenge-clear", DomainEventDeliveryPolicy.Reliable);
         services.AddDomainSubscriber<Dfo.Server.Abstractions.Achievements.MonsterDefeated, DailyChallengeProgressSubscriber>(
             "quest.daily-challenge-kill", DomainEventDeliveryPolicy.Reliable);
@@ -63,6 +65,8 @@ internal static class QuestsRegistration
             "quest.daily-challenge-disjoint", DomainEventDeliveryPolicy.Reliable);
         services.AddDomainSubscriber<ColorlessSkillCostPaid, DailyChallengeProgressSubscriber>(
             "quest.daily-challenge-colorless-skill", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainSubscriber<FirstAwakeningUsed, DailyChallengeProgressSubscriber>(
+            "quest.daily-challenge-first-awakening", DomainEventDeliveryPolicy.Reliable);
         services.AddDomainSubscriber<Dfo.Server.Abstractions.Inventory.InventoryContentsChanged, DailyChallengeProgressSubscriber>(
             "quest.daily-challenge-collection", DomainEventDeliveryPolicy.Reliable);
         services.AddDomainSubscriber<Dfo.Server.Abstractions.Achievements.QuestCompleted, DailyChallengeProgressSubscriber>(

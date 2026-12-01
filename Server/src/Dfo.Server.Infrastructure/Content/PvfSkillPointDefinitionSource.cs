@@ -78,6 +78,7 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
         var grow = -1;
         var awakening = 0;
         var accepting = false;
+        var isAwakeningSkill = false;
         var operands = new List<int>();
         var grants = new List<SkillFreeGrant>();
         var careers = new HashSet<CharacterCareer>();
@@ -88,12 +89,12 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
                 Flush();
                 var tag = archive.ResolveString(token.Value);
                 accepting = false;
+                isAwakeningSkill = tag.Equals(Fields.AwakeningSkillField.Name, StringComparison.OrdinalIgnoreCase);
                 if (GrowTypeFields.TryGetIndex(tag, out var value)) { grow = value - 1; awakening = 0; careers.Add(new(job, grow)); }
                 else if (AwakeningFields.TryGetIndex(tag, out value))
                 { awakening = value; careers.Add(new(job, grow, awakening)); }
                 else if (tag.Equals(Fields.InitialValueField.Name, StringComparison.OrdinalIgnoreCase)) { grow = -1; awakening = 0; }
-                else if (tag.Equals(Fields.SkillField.Name, StringComparison.OrdinalIgnoreCase)
-                    || tag.Equals(Fields.AwakeningSkillField.Name, StringComparison.OrdinalIgnoreCase)) accepting = true;
+                else if (tag.Equals(Fields.SkillField.Name, StringComparison.OrdinalIgnoreCase) || isAwakeningSkill) accepting = true;
             }
             else if (accepting)
             {
@@ -111,7 +112,7 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
                 throw new InvalidDataException($"PVF 'character/{relative}', field '{Fields.SkillField.Name}': incomplete skill/level pair.");
             if (accepting)
                 for (var i = 0; i + 1 < operands.Count; i += 2)
-                    grants.Add(new(operands[i], operands[i + 1], grow, awakening));
+                    grants.Add(new(operands[i], operands[i + 1], grow, awakening) { IsAwakeningSkill = isAwakeningSkill });
             operands.Clear();
         }
     }
@@ -134,6 +135,9 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
         var prerequisites = Values(Fields.PreRequiredSkillField);
         if (prerequisites.Count % 2 != 0)
             throw new InvalidDataException($"PVF '{path}', field '{Fields.PreRequiredSkillField}': incomplete prerequisite pair.");
+        var consumesCubes = sections.TryGetValue("[consume item]", out var consume)
+            && consume.Count >= 3 && consume[0] is { Kind: PvfTokenKind.Int32, Value: 3037 }
+            && consume.Skip(1).Any(value => value is { Kind: PvfTokenKind.Int32, Value: > 0 });
         return new SkillRuleDefinition(skillId,
             ReadStringSection(archive, path, Fields.NameField),
             ReadStringSection(archive, path, Fields.ExplainField), usesTp,
@@ -150,9 +154,9 @@ internal sealed class PvfSkillPointDefinitionSource(PvfArchiveProvider provider)
             First(archive, sections, path, Fields.SkillClassField), Values(Fields.SkillFitnessGrowtypeField).Count)
         {
             AllowsCommandCustomization = First(archive, sections, path, Fields.CommandCustomizingField, 1) != 0,
-            ConsumesColorlessCube = sections.TryGetValue("[consume item]", out var consume)
-                && consume.Count >= 3 && consume[0] is { Kind: PvfTokenKind.Int32, Value: 3037 }
-                && consume.Skip(1).Any(value => value is { Kind: PvfTokenKind.Int32, Value: > 0 }),
+            ConsumesColorlessCube = consumesCubes,
+            FixedColorlessCubeCost = consumesCubes && consume is [_, { Kind: PvfTokenKind.Int32, Value: > 0 } first,
+                { Kind: PvfTokenKind.Int32 } last] && first.Value == last.Value ? first.Value : null,
         };
     }
 

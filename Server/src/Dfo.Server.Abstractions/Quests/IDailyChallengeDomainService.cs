@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Quests;
 
@@ -29,6 +30,15 @@ public sealed record DailyChallengeDungeonSettled(CharacterId Character, Guid Ru
 
 public sealed record EquipmentDisjointedAtMachine(CharacterId Character) : IDomainEvent;
 public sealed record ColorlessSkillCostPaid(CharacterId Character) : IDomainEvent;
+public sealed record FirstAwakeningUsed(CharacterId Character) : IDomainEvent;
+
+public interface IAwakeningChallengeDomainService
+{
+    bool CanOffer(CharacterCareer career);
+    void RecordPaidCubes(SelectedSessionIdentity session, long ordinal, MaterialDebit debit);
+    bool HasPayment(SelectedSessionIdentity session, long castOrdinal);
+    ValueTask<bool> RecordCastAsync(SelectedSessionIdentity session, long castOrdinal, int skillId, CancellationToken ct);
+}
 
 public sealed record DailyChallengeViewChanged(CharacterId Character, long Period, Guid? DungeonClear)
     : INotification<DailyChallengeViewChanged>

@@ -24,6 +24,7 @@ public sealed class GameDeleteItemCommandHandler(
     IItemDiscardDomainService discards,
     IMaterialConsumptionDomainService materials,
     IQuestProgressDomainService quests,
+    IAwakeningChallengeDomainService awakening,
     TimeProvider clock,
     ICommandWorkUnits units,
     ICommandProjections notifications,
@@ -121,8 +122,13 @@ public sealed class GameDeleteItemCommandHandler(
         logger.LogInformation("Material consumption operation={Operation} character={CharacterId} slot={Slot} item={Item} count={Count} success={Success} reason={Reason}",
             message.OperationType, session?.CharacterId, message.Slot, message.ItemId, message.DeleteCount, result.Success, result.Rejection);
         if (result.Success)
+        {
+            var debit = result.Debits.Single();
+            if (message.OperationType == 2 && message.Metadata.SequenceIsFresh && message.Metadata.InboundOrdinal is > 0 and { } ordinal)
+                awakening.RecordPaidCubes(session!, ordinal, debit);
             await notifications.ProjectAsync(new NotificationAudience.TheseCharacters([session!.CharacterId]),
-                new MaterialsConsumed(session, result.Debits.Single(), DateTimeOffset.UtcNow), ct);
+                new MaterialsConsumed(session, debit, DateTimeOffset.UtcNow), ct);
+        }
         else if (session is null || sessions.IsInWorld(session))
             await outbox.RegisterCmdAsync(dispatch.Connection.ConnectionId,
                 new DeleteItemResponse(message.Slot, ErrorCode: DeleteItemResponse.CannotDelete), ct);

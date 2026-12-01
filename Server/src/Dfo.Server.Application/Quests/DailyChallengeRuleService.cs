@@ -9,7 +9,7 @@ using Dfo.Server.Data.Characters;
 namespace Dfo.Server.Application.Quests;
 
 internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource activities, IQuestContentRuleService quests,
-    IDungeonDefinitionSource dungeons)
+    IDungeonDefinitionSource dungeons, ICharacterTable characters, IAwakeningChallengeDomainService awakening)
 {
     public async ValueTask<IReadOnlyList<DailyChallengeSeedGroup>> BuildAsync(
         CharacterId character, byte level, DateOnly day, CancellationToken ct)
@@ -17,6 +17,7 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
         var groups = await activities.GetAllAsync(ct).ConfigureAwait(false);
         var selected = new HashSet<int>();
         var generated = new List<DailyChallengeSeedGroup>();
+        bool? canOfferAwakening = null;
         for (var index = 0; index < Math.Min(5, groups.Count); index++)
         {
             var group = groups[index];
@@ -31,6 +32,12 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
                     var quest = await quests.FindAsync(id, ct).ConfigureAwait(false);
                     if (quest?.Grade != QuestGrade.Challenge || quest.RequiredLevel is not { } band || !band.Includes(level))
                         continue;
+                    if (MatchesFirstAwakening(quest))
+                    {
+                        canOfferAwakening ??= await characters.FindStandingAsync(character, ct).ConfigureAwait(false) is { } standing
+                            && awakening.CanOffer(CharacterCareer.FromPacked(checked((byte)standing.Job), standing.GrowType));
+                        if (!canOfferAwakening.Value) continue;
+                    }
                     var target = TargetFor(quest);
                     if (target > 0) candidates.Add(new(id, target));
                 }
@@ -55,7 +62,7 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
             quest.ObjectiveArguments[^1],
         "clear quest by grade" when quest.ObjectiveArguments.Count == 2 => quest.ObjectiveArguments[1],
         "hunt monster" when quest.ObjectiveArguments.Count == 4 || IsOtherverseHunt(quest) => quest.ObjectiveArguments[^1],
-        "use skill" when MatchesColorlessSkill(quest) => quest.ObjectiveArguments[1],
+        "use skill" when MatchesColorlessSkill(quest) || MatchesFirstAwakening(quest) => quest.ObjectiveArguments[1],
         "disjoint item" when MatchesDisjoint(quest) => quest.ObjectiveCheckCount ?? 0,
         "seeking" when quest.SeekingItems is { Count: > 0 } items => items.Sum(x => x.RequiredCount),
         _ => 0,
@@ -121,6 +128,9 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
 
     internal static bool MatchesColorlessSkill(QuestDefinition quest) =>
         quest.ObjectiveTypeCode == "use skill" && quest.ObjectiveArguments is [0, > 0];
+
+    internal static bool MatchesFirstAwakening(QuestDefinition quest) =>
+        quest.ObjectiveTypeCode == "use skill" && quest.ObjectiveArguments is [1, > 0];
 
     private static bool IsOtherverseHunt(QuestDefinition quest) =>
         quest.QuestId == 14743 && quest.ObjectiveArguments is [-2, 13, -1, -11, 15];

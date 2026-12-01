@@ -19,7 +19,7 @@ internal sealed class DailyChallengeProgressSubscriber(
     DailyChallengeDomainService challenges, ICharacterTable owners)
     : IDomainEventSubscriber<DailyChallengeDungeonSettled>, IDomainEventSubscriber<QuestCompleted>,
       IDomainEventSubscriber<MonsterDefeated>, IDomainEventSubscriber<EquipmentDisjointedAtMachine>,
-      IDomainEventSubscriber<InventoryContentsChanged>, IDomainEventSubscriber<ColorlessSkillCostPaid>
+      IDomainEventSubscriber<InventoryContentsChanged>, IDomainEventSubscriber<ColorlessSkillCostPaid>, IDomainEventSubscriber<FirstAwakeningUsed>
 {
     public async ValueTask HandleAsync(DomainEventEnvelope<DailyChallengeDungeonSettled> message, CancellationToken ct)
     {
@@ -46,6 +46,10 @@ internal sealed class DailyChallengeProgressSubscriber(
     public ValueTask HandleAsync(DomainEventEnvelope<ColorlessSkillCostPaid> message, CancellationToken ct) =>
         AdvanceAsync(message.Payload.Character, message.OccurredAt, message.EventId, null,
             (quest, _) => ValueTask.FromResult(DailyChallengeRuleService.MatchesColorlessSkill(quest)), ct);
+
+    public ValueTask HandleAsync(DomainEventEnvelope<FirstAwakeningUsed> message, CancellationToken ct) =>
+        AdvanceAsync(message.Payload.Character, message.OccurredAt, message.EventId, null,
+            (quest, _) => ValueTask.FromResult(DailyChallengeRuleService.MatchesFirstAwakening(quest)), ct);
 
     public async ValueTask HandleAsync(DomainEventEnvelope<InventoryContentsChanged> message, CancellationToken ct)
     {

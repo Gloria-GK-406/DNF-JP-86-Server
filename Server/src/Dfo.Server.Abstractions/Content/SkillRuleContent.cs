@@ -7,6 +7,7 @@ public sealed record SkillPrerequisite(int SkillId, int Level);
 public sealed record SkillFreeGrant(int SkillId, int Level, int GrowType, int Awakening)
 {
     public bool IsInitial => GrowType < 0;
+    public bool IsAwakeningSkill { get; init; }
 }
 
 public sealed record SkillRuleDefinition(
@@ -18,6 +19,7 @@ public sealed record SkillRuleDefinition(
     bool IsActive, int RawGroup, int NumberOfGrowTypes)
 {
     public bool ConsumesColorlessCube { get; init; }
+    public int? FixedColorlessCubeCost { get; init; }
     public bool AllowsCommandCustomization { get; init; } = true;
 }
 

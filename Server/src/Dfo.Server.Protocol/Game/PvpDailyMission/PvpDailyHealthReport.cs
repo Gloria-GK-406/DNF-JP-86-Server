@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Pvp;
+using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
@@ -80,6 +81,7 @@ internal sealed class PvpDailySkillCommandHandler(
     ISelectedSessionDomainService sessions,
     IPvpRoomQueryDomainService roomQuery,
     IPvpRoomDomainService rooms,
+    IAwakeningChallengeDomainService awakening,
     ICommandWorkUnits units) : ICommandHandler<GamePvpDailySkillCommand, bool>
 {
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GamePvpDailySkillCommand command,
@@ -87,11 +89,16 @@ internal sealed class PvpDailySkillCommandHandler(
     {
         if (command.Input.Body.Length < 9 || !command.Input.Metadata.SequenceIsFresh
             || sessions.FindByConnection(command.Dispatch.Connection.ConnectionId) is not { } session
-            || !sessions.IsInWorld(session)
-            || roomQuery.FindSeated(session.CharacterId) is not { IsMatchmaking: true, Phase: PvpRoomPhase.Fighting })
+            || !sessions.IsInWorld(session))
             return ValueTask.FromResult(false);
         var skill = BinaryPrimitives.ReadUInt16LittleEndian(command.Input.Body.AsSpan(1));
-        return units.WriteAsync(execution, new CommandWorkUnitDeclaration("pvp.mission.skill", []),
-            (_, ct) => rooms.RecordDailySkillAsync(session, skill, ct), cancellationToken);
+        if (roomQuery.FindSeated(session.CharacterId) is { IsMatchmaking: true, Phase: PvpRoomPhase.Fighting })
+            return units.WriteAsync(execution, new CommandWorkUnitDeclaration("pvp.mission.skill", []),
+                (_, ct) => rooms.RecordDailySkillAsync(session, skill, ct), cancellationToken);
+        if (command.Input.Body.Length != 13 || command.Input.Metadata.InboundOrdinal is not (> 0 and { } ordinal)
+            || !awakening.HasPayment(session, ordinal))
+            return ValueTask.FromResult(false);
+        return units.WriteAsync(execution, new CommandWorkUnitDeclaration("quest.daily-challenge.awakening", []),
+            (_, ct) => awakening.RecordCastAsync(session, ordinal, skill, ct), cancellationToken);
     }
 }

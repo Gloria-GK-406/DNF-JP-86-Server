@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
@@ -6,6 +7,7 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
 using Microsoft.Data.Sqlite;
@@ -16,6 +18,102 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 [Collection(CharacterizationCollection.Name)]
 public sealed class DailyChallengeCharacterizationTests
 {
+    [PvfFact]
+    public async Task First_awakening_requires_a_committed_cost_in_the_current_run_and_counts_once()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(null, ct);
+        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
+        using var player = await server.EnterWorldAsync("awakening-challenge", "awakening", "Challenge", ct,
+            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={experience}, grow_type=33 WHERE character_id=1;", ct));
+        await server.ExecuteSqlAsync("""
+            DELETE FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id=14683;
+            INSERT INTO character_daily_challenge_entries(character_id,group_index,entry_index,track_like_id,value_a,value_b)
+            VALUES(1,0,99,14683,6,6);
+            """, ct);
+        var runs = server.Services.GetRequiredService<IDungeonRunEntryDomainService>();
+        var cell = new MazeCell(0, 0);
+        var layout = new DungeonLayout(1502, 0, 1, 1, cell, cell, 7101, 9,
+            new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(7101) });
+        var seed = new DungeonCellSeed(cell, 7101, 1, [new(1, new(123, 1, 0), false, false, [])], []);
+        var runId = DungeonRunId.New();
+        var grant = await TestGameplay.RunAsync(server.Services, async () =>
+        {
+            var cubes = await TestUseCase.RunAsync(server.Services, async () =>
+            {
+                runs.PreparePartyEntry([new(new(1), new(1), 0, true)], layout, 0, seed, runId, CharacterizationHost.Now);
+                return await server.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(new(1), 3037, 30, ct);
+            });
+            Assert.NotNull(runs.TryMarkParticipantReady(new(1), runId, 0));
+            return cubes;
+        });
+
+        var dungeon = server.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(new CharacterId(1));
+        Assert.NotNull(dungeon);
+        Assert.Contains(new CharacterId(1), dungeon.ReadyParticipants);
+        Assert.False(dungeon.ClearOpen);
+        var catalog = server.Services.GetRequiredService<ISkillRuleDefinitionSource>().Get(0);
+        Assert.Equal(5, catalog.Skills[86].FixedColorlessCubeCost);
+        Assert.Contains(catalog.FreeGrants, entry => entry.SkillId == 86 && entry.GrowType == 1 && entry.Awakening == 1 && entry.IsAwakeningSkill);
+        var awakeningRules = server.Services.GetRequiredService<IAwakeningChallengeDomainService>();
+        Assert.True(awakeningRules.CanOffer(new(0, 1)));
+        Assert.False(awakeningRules.CanOffer(new(9)));
+        Assert.False(awakeningRules.CanOffer(new(10)));
+        var skills = server.Services.GetRequiredService<ICharacterSkillStateDomainService>();
+        var facts = await skills.ReadAsync(new(1), ct);
+        Assert.NotNull(facts);
+        var build = (await skills.BuildsAsync(new(1), ct)).Active.Value;
+        Assert.DoesNotContain(Assert.Single(facts.Pages, page => page.PageIndex == build).Skills, skill => skill.SkillId == 86);
+        var pay = Convert.FromHexString("000102006601DD0B0000050000000000000001");
+        var ordinaryCost = Convert.FromHexString("000102006601DD0B0000020000000000000001");
+        var cubeSlot = A21InventoryLayout.ToGameSlot(Assert.Single(grant.Items).Slot);
+        foreach (var request in new[] { pay, ordinaryCost })
+        {
+            request[0] = (byte)cubeSlot.Space;
+            BinaryPrimitives.WriteUInt16LittleEndian(request.AsSpan(4), checked((ushort)cubeSlot.Index));
+        }
+        var awakening = Convert.FromHexString("005600CF2E561300007DB7851E");
+        var ordinary = Convert.FromHexString("0049008D715B340000D1036FDC");
+        var trigger = Convert.FromHexString("21005B390000");
+        const string remaining = "SELECT value_b FROM character_daily_challenge_entries WHERE character_id=1 AND track_like_id=14683;";
+        await player.SendAsync(0x0021, trigger, ct);
+        await player.SendAsync(0x0026, awakening, ct);
+        await player.SendAsync(0x0012, ordinaryCost, ct);
+        await player.SendAsync(0x0026, ordinary, ct);
+        Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0012), ct)).Body[0]);
+        await player.SendAsync(0x0012, ordinaryCost, ct);
+        await player.SendAsync(0x0026, awakening, ct);
+        Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0012), ct)).Body[0]);
+        await player.SendAsync(0x0012, pay, ct);
+        await player.SendAsync(0x0026, awakening, ct);
+        Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0012), ct)).Body[0]);
+        await player.FenceAsync(ct);
+        Assert.Equal(6, await ReadAsync(server, remaining, ct));
+
+        await server.ExecuteSqlAsync($"""
+            INSERT INTO character_skills(character_id,mode,page_index,slot,skill_id,level,extra_values)
+            VALUES(1,'pve',{build},300,86,1,X'');
+            """, ct);
+        await player.SendAsync(0x0012, ordinaryCost, ct);
+        await player.SendAsync(0x0026, awakening, ct);
+        Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0012), ct)).Body[0]);
+        await player.FenceAsync(ct);
+        Assert.Equal(6, await ReadAsync(server, remaining, ct));
+        await player.SendAsync(0x0012, pay, ct);
+        await player.SendAsync(0x0026, awakening, ct);
+        var castSequence = player.LastOutboundSequence;
+        Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0012), ct)).Body[0]);
+        for (var attempt = 0; attempt < 20 && await ReadAsync(server, remaining, ct) == 6; attempt++)
+            await Task.Delay(50, ct);
+        Assert.Equal(5, await ReadAsync(server, remaining, ct));
+        await player.SendAsync(0x0026, awakening, ct, replaySequence: castSequence);
+        await player.SendAsync(0x0026, awakening, ct);
+        await player.SendAsync(0x0021, trigger, ct);
+        await player.FenceAsync(ct);
+        Assert.Equal(5, await ReadAsync(server, remaining, ct));
+    }
+
     [PvfFact]
     public async Task Generated_ancient_entries_advance_once_and_require_individual_claims_for_group_reward()
     {
