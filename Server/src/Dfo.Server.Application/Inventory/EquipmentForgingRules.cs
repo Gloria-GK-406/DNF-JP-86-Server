@@ -59,6 +59,17 @@ internal static class EquipmentForgingRules
             succeeded ? checked((byte)targetLevel) : oldLevel, successWeight, roll, cost);
     }
 
+    public static EquipmentForgingDecision DecideLuckyTicket(EquipmentForgingTable table, EquipmentDefinition equipment,
+        byte oldLevel, int itemId, EquipmentLuckyUpgradeTicket ticket, Func<int, int> draw)
+    {
+        if (!ticket.AllowedRarities.Contains(equipment.Rarity))
+            return new(EquipmentForgingRejection.InvalidRequest);
+        if (oldLevel >= table.MaxLevel || !ticket.Levels.TryGetValue(oldLevel, out var weights))
+            return new(EquipmentForgingRejection.MaxLevel);
+        return Roll(itemId, 1, oldLevel, oldLevel + 1, weights.Increase * 100, draw(10_000),
+            EquipmentForgingCostKind.Ticket);
+    }
+
     public static EquipmentForgingDecision DecideRandomTicket(EquipmentForgingTable table,
         EquipmentDefinition equipment, byte sealFlag, int itemId,
         EquipmentForgingConsumable.RandomTicket ticket, Func<int, int> draw)

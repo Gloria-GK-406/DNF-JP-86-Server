@@ -35,8 +35,7 @@ public sealed class GameForgingCommandHandler(
             await Reject(command.Dispatch, ct, 0x04).ConfigureAwait(false);
             return new(EquipmentForgingRejection.NoSession);
         }
-        // Tail 2 is the separate lucky-deed path. Tail 1 must match a weighted forging ticket.
-        if (request.Variant is not (0 or 1))
+        if (request.Variant is not (0 or 1 or 2))
         {
             await Reject(command.Dispatch, ct, 0x0D).ConfigureAwait(false);
             return new(EquipmentForgingRejection.InvalidRequest);
@@ -70,7 +69,7 @@ public sealed class GameForgingCommandHandler(
         var result = await units.WriteAsync(context,
             new("forging", [selected.Recipient], CommandWorkUnitKind.MainSettlement),
             (unit, token) => forging.ForgeAsync(session, target, request.TargetItemId, material, unit.Footprint,
-                token, randomTicket: request.Variant == 1), ct).ConfigureAwait(false);
+                token, (EquipmentForgingMode)request.Variant), ct).ConfigureAwait(false);
         if (result.Receipt is not { } receipt)
         {
             var errorCode = ErrorCode(result.Rejection);

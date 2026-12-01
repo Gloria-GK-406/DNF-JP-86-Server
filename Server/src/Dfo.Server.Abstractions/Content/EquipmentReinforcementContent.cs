@@ -57,10 +57,24 @@ public sealed record EquipmentUpgradeTicketDefinition(EquipmentUpgradeKind Kind,
 }
 public sealed record EquipmentUpgradeTicketLevel(byte Level, int Weight);
 
+public enum EquipmentLuckyUpgradeKind
+{
+    Reinforcement,
+    Amplification,
+    Forging,
+}
+
+public sealed record EquipmentLuckyUpgradeWeights(int Downgrade, int Retain, int Increase);
+
+public sealed record EquipmentLuckyUpgradeTicket(EquipmentLuckyUpgradeKind Kind,
+    IReadOnlyList<int> AllowedRarities, IReadOnlyDictionary<byte, EquipmentLuckyUpgradeWeights> Levels);
+
 public interface IEquipmentReinforcementDefinitionSource
 {
     ValueTask<EquipmentUpgradeTicketDefinition?> GetTicketAsync(int itemId, CancellationToken cancellationToken) =>
         ValueTask.FromResult<EquipmentUpgradeTicketDefinition?>(null);
+    ValueTask<EquipmentLuckyUpgradeTicket?> GetLuckyTicketAsync(int itemId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<EquipmentLuckyUpgradeTicket?>(null);
 
     ValueTask<EquipmentReinforcementTable?> GetNormalTableAsync(CancellationToken cancellationToken);
     ValueTask<EquipmentReinforcementTable?> GetGuildMedalTableAsync(CancellationToken cancellationToken) =>

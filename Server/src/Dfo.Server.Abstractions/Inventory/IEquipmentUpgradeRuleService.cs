@@ -15,7 +15,7 @@ public interface IEquipmentUpgradeRuleService
         byte selectedOption, int seed, CancellationToken ct);
     ValueTask<EquipmentForgingDecision> DecideForgingAsync(int equipmentItemId,
         ushort durability, byte oldLevel, int materialItemId, Func<int, int> draw, CancellationToken ct,
-        bool randomTicket = false, byte sealFlag = 0);
+        EquipmentForgingMode mode = EquipmentForgingMode.Ordinary, byte sealFlag = 0);
     /// <summary>Queries amplification admission without consuming assets.</summary>
     ValueTask<EquipmentAmplificationEligibility> CheckAmplificationAsync(ItemSnapshot core, CancellationToken ct);
 }

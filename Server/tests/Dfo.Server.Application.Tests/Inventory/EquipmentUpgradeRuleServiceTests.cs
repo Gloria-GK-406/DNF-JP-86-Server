@@ -66,6 +66,35 @@ public sealed class EquipmentUpgradeRuleServiceTests
     }
 
     [Theory]
+    [InlineData(19, 5, EquipmentReinforcementOutcome.Downgraded)]
+    [InlineData(20, 6, EquipmentReinforcementOutcome.Retained)]
+    [InlineData(49, 6, EquipmentReinforcementOutcome.Retained)]
+    [InlineData(50, 7, EquipmentReinforcementOutcome.Succeeded)]
+    public async Task Lucky_ticket_resolves_each_weighted_outcome(int draw, byte level, EquipmentReinforcementOutcome outcome)
+    {
+        var rules = Rules(new(80, 82, 2, "weapon", 45));
+        var quote = await rules.QuoteReinforcementAsync(Piece() with { Attribute = 6 }, default,
+            EquipmentUpgradeKind.LuckyDeed, 10007406);
+        var rule = Assert.IsAssignableFrom<IEquipmentReinforcementRule>(quote.Rule).ResolveRoll(draw);
+        Assert.Equal(level, rule.FixedTargetLevel);
+        Assert.Equal(outcome, rule.AppliedTicketOutcome);
+    }
+
+    [Theory]
+    [InlineData(5999, true, 2)]
+    [InlineData(6000, false, 1)]
+    public async Task Lucky_forging_failure_keeps_the_stage(int draw, bool succeeds, byte stage)
+    {
+        var rules = Rules(new(80, 82, 2, "weapon", 45));
+        var decision = await rules.DecideForgingAsync(3000, 45, 1, 10007408, _ => draw, default,
+            EquipmentForgingMode.LuckyTicket);
+        Assert.Equal(EquipmentForgingRejection.None, decision.Rejection);
+        Assert.Equal(succeeds, decision.Succeeded);
+        Assert.Equal(stage, decision.NewLevel);
+        Assert.Equal(1, decision.MaterialCount);
+    }
+
+    [Theory]
     [InlineData("amulet", 7)]
     [InlineData("wrist", 8)]
     [InlineData("ring", 9)]
@@ -162,6 +191,16 @@ public sealed class EquipmentUpgradeRuleServiceTests
             ValueTask.FromResult<EquipmentUpgradeTicketDefinition?>(itemId == 7275
                 ? new(EquipmentUpgradeKind.Reinforcement, 5, 100, "fixed", -1) : null);
 
+        public ValueTask<EquipmentLuckyUpgradeTicket?> GetLuckyTicketAsync(int itemId, CancellationToken ct) =>
+            ValueTask.FromResult<EquipmentLuckyUpgradeTicket?>(itemId switch
+            {
+                10007406 => new(EquipmentLuckyUpgradeKind.Reinforcement, [2],
+                    new Dictionary<byte, EquipmentLuckyUpgradeWeights> { [6] = new(20, 30, 50) }),
+                10007408 => new(EquipmentLuckyUpgradeKind.Forging, [2],
+                    new Dictionary<byte, EquipmentLuckyUpgradeWeights> { [1] = new(0, 40, 60) }),
+                _ => null,
+            });
+
         public async ValueTask<EquipmentReinforcementTable?> GetGuildMedalTableAsync(CancellationToken ct) =>
             (await GetNormalTableAsync(ct))! with { MedalMaterialWeights = [1, 1, 1] };
 
@@ -176,7 +215,7 @@ public sealed class EquipmentUpgradeRuleServiceTests
                 new Dictionary<int, EquipmentOutworldMaterialDefinition>(),
                 new Dictionary<int, IReadOnlyDictionary<byte, ushort>> { [2] = new Dictionary<byte, ushort> { [3] = 5 } }, []));
         ValueTask<EquipmentForgingTable?> IEquipmentForgingContentSource.GetAsync(CancellationToken ct) =>
-            ValueTask.FromResult<EquipmentForgingTable?>(new(1, [new(1, 10000, 1)],
+            ValueTask.FromResult<EquipmentForgingTable?>(new(2, [new(1, 10000, 1), new(2, 5000, 1.11)],
                 new Dictionary<int, EquipmentForgingMaterial> { [82] = new(3326, 39) }, [1, 1, 1]));
     }
 }

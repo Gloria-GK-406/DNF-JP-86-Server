@@ -27,7 +27,7 @@ internal sealed class EquipmentForgingDomainService(
 {
     public async ValueTask<EquipmentForgingResult> ForgeAsync(SelectedSessionIdentity session,
         BusinessSlot targetSlot, int expectedTargetItemId, BusinessSlot materialSlot,
-        IEffectFootprintRecorder footprint, CancellationToken ct, bool randomTicket = false)
+        IEffectFootprintRecorder footprint, CancellationToken ct, EquipmentForgingMode mode = EquipmentForgingMode.Ordinary)
     {
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
         if (!sessions.IsInWorld(session))
@@ -69,7 +69,7 @@ internal sealed class EquipmentForgingDomainService(
             || material.Snapshot.EquipmentLockId != 0 || material.Snapshot.SortLockFlag != 0
             || material.Snapshot.Lifetime.IsExpired(clock.GetUtcNow()))
             return new(EquipmentForgingRejection.MaterialUnavailable);
-        var plan = await rules.ForgingAsync(target, materialSlot, material.ItemId, rolls.Next, ct, randomTicket).ConfigureAwait(false);
+        var plan = await rules.ForgingAsync(target, materialSlot, material.ItemId, rolls.Next, ct, mode).ConfigureAwait(false);
         var decision = plan.Decision;
         if (decision.Rejection != EquipmentForgingRejection.None)
             return new(decision.Rejection);

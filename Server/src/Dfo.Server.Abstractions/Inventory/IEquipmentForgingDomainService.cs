@@ -8,7 +8,7 @@ public interface IEquipmentForgingDomainService
 {
     ValueTask<EquipmentForgingResult> ForgeAsync(SelectedSessionIdentity session,
         BusinessSlot targetSlot, int expectedTargetItemId, BusinessSlot materialSlot,
-        IEffectFootprintRecorder footprint, CancellationToken ct, bool randomTicket = false);
+        IEffectFootprintRecorder footprint, CancellationToken ct, EquipmentForgingMode mode = EquipmentForgingMode.Ordinary);
 }
 
 /// <summary>Draws from the probability or weighted level range of a forging attempt.</summary>

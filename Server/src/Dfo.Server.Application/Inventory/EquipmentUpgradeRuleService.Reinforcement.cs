@@ -33,6 +33,10 @@ internal sealed partial class EquipmentUpgradeRuleService
         EquipmentUpgradeKind kind = EquipmentUpgradeKind.Reinforcement, int? materialItemId = null, bool hasProtection = false)
     {
         var medal = core.Type.HasFlag(ItemTraits.GuildMedal);
+        if (kind == EquipmentUpgradeKind.LuckyDeed)
+            return !medal && !hasProtection && materialItemId is { } luckyItem
+                ? await QuoteLuckyTicketAsync(core, luckyItem, ct).ConfigureAwait(false)
+                : new(EquipmentReinforcementRejection.InvalidRequest);
         if (!medal && materialItemId is { } material)
         {
             var ticket = await QuoteTicketAsync(core, material, ct, kind).ConfigureAwait(false);

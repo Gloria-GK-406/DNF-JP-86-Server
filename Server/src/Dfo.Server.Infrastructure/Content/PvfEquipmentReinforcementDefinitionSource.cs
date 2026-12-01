@@ -7,7 +7,7 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Infrastructure.Content;
 
 /// <summary>Reads separate reinforcement and amplification declarations, without applying a roll.</summary>
-internal sealed class PvfEquipmentReinforcementDefinitionSource(PvfArchiveProvider provider)
+internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchiveProvider provider)
     : IEquipmentReinforcementDefinitionSource, Dfo.Server.Abstractions.Content.IContentWarmup
 {
     private const string MedalTableName = "flag_upgrade_table";

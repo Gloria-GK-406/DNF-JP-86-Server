@@ -2,6 +2,13 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Data.Inventory;
 
+public enum EquipmentForgingMode : byte
+{
+    Ordinary = 0,
+    RandomTicket = 1,
+    LuckyTicket = 2,
+}
+
 public enum EquipmentForgingRejection
 {
     None,
