@@ -142,7 +142,7 @@ public sealed class GameplayStateCensusTests(ITestOutputHelper output)
         // R061: the write unit of work, RQ-061's first entry.
         [typeof(Dfo.Server.Application.Transactions.DomainTransactionScope)] = new(Category.R061,
             nameof(GameplayWriteEntryTableTests.Transactions_are_created_only_at_the_listed_sites_and_the_writes_assert),
-            "its AsyncLocal holds the job's own transaction; Begin asserts before it opens a writable one, and every new DomainTransaction( is a listed site"),
+            "its AsyncLocals hold the job's own transaction and the session departure coordinator's participant mark, both per flow; Begin asserts before it opens a writable one, and every new DomainTransaction( is a listed site"),
     };
 
     /// <summary>Write entries that hold no state of their own: they work on state their callers pass in, or their owner's.</summary>

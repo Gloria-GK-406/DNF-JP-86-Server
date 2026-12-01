@@ -22,6 +22,7 @@ internal sealed class DomainTransactionScope(
     ILogger<DomainTransaction> logger, GameplayOutboxes outboxes) : IDomainTransactionAccessor
 {
     private readonly AsyncLocal<DomainTransaction?> ambient = new();
+    private readonly AsyncLocal<object?> participantsRunning = new();
 
     /// <summary>
     /// The transaction of the use case running on this flow, if one is still open.
@@ -39,6 +40,8 @@ internal sealed class DomainTransactionScope(
 
     public DomainTransactionLease Begin(bool readOnly = false)
     {
+        if (this.participantsRunning.Value is not null)
+            throw new InvalidOperationException("A session departure participant cannot open a transaction.");
         if (!readOnly) GameplayWriteAssertion.Writing(nameof(DomainTransactionScope) + "." + nameof(Begin));
         if (this.ambient.Value is { IsSettled: false })
         {
@@ -49,6 +52,30 @@ internal sealed class DomainTransactionScope(
         var transaction = new DomainTransaction(readOnly, logger, readOnly ? null : outboxes.CurrentOrNull?.BeginUnit());
         this.ambient.Value = transaction;
         return new DomainTransactionLease(transaction);
+    }
+
+    /// <summary>Refuses <see cref="Begin"/> on this flow until the returned mark is disposed.</summary>
+    /// <remarks>
+    /// Held by the session departure coordinator around every participant call, so that the only boundaries a
+    /// departure has are the ones the coordinator opens and settles itself: a participant that opened its own
+    /// would commit or roll back outside the step it is counted in. The mark is set and cleared synchronously in
+    /// the coordinator's own frame, so it flows into the participant's awaits and never back out to the caller.
+    /// <see cref="BeginSnapshot"/> stays open: sampling reads through the never-committed snapshot.
+    /// </remarks>
+    internal IDisposable ForbidParticipantTransactions()
+    {
+        var previous = this.participantsRunning.Value;
+        var mark = new ParticipantMark(this, previous);
+        this.participantsRunning.Value = mark;
+        return mark;
+    }
+
+    private sealed class ParticipantMark(DomainTransactionScope scope, object? previous) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (ReferenceEquals(scope.participantsRunning.Value, this)) scope.participantsRunning.Value = previous;
+        }
     }
 
     /// <summary><see cref="Begin"/> in write mode without the RQ-061 assertion, for the never-committed read snapshot.</summary>

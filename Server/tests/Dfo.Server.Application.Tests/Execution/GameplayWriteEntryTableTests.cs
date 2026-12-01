@@ -849,6 +849,7 @@ public sealed class GameplayWriteEntryTableTests
             [("Dfo.Server.Application/Transactions/CommandWorkUnits.cs", "RunAsync")] = "The executor's work units own command boundaries.",
             [("Dfo.Server.Application/Transactions/CommandFailureAudit.cs", "RunAsync")] = "The failure audit settles after its command's own unit has ended.",
             [("Dfo.Server.Application/Sessions/SelectCharacterLifecycleServices.cs", "SettleStepAsync")] = "Disconnect cleanup is not a command; each of its steps settles alone.",
+            [("Dfo.Server.Application/Sessions/Lifecycle/SessionDepartureCoordinator.cs", "SettleAsync")] = "A session departure is not a command; the coordinator settles each durable participant step alone, and participants cannot open one.",
             [("Dfo.Server.Application/Inventory/EpicBookDomainService.cs", "InitializeAsync")] = "Startup migration runs before any command exists.",
         };
 

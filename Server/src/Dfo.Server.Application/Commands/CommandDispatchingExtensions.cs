@@ -20,6 +20,7 @@ public static class CommandDispatchingExtensions
         services.TryAddSingleton<ICommandWorkUnits, CommandWorkUnits>();
         services.TryAddSingleton<ICommandFailureAudit, CommandFailureAudit>();
         services.TryAddSingleton<ICommandSelectedSessionCleanup, CommandSelectedSessionCleanup>();
+        services.TryAddSingleton<ICommandSessionDeparture, CommandSessionDeparture>();
         services.TryAddSingleton<SelectedSessionSafety>();
         services.TryAddSingleton<EffectOperationLedger>();
         // The scope holds the open transaction for the flow the command runs on. Stores are

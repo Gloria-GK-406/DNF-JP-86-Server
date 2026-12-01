@@ -170,6 +170,7 @@ using Dfo.Server.Protocol.Game.MainHudInfo;
 using Dfo.Server.Protocol.Game.SaveCharacterOption;
 using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.SessionMetrics;
 using Dfo.Server.Protocol.Game.QuestAcceptance;
@@ -235,6 +236,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddCreaturesSlice();
         services.AddSelectedSessionRefresh();
         services.AddStateSynchronizationSlice(configuration);
+        services.AddSessionDeparture();
         services.AddCeraShopPurchaseSlice();
         services.AddCeraShopRecipientSlice();
         services.AddAltarSlice();
