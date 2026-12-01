@@ -18,15 +18,18 @@ internal sealed class DimensionDungeonDomainService(IDimensionDungeonRuleService
     {
         var period = daily.PeriodDay(at);
         var row = await quotas.ReadAsync(character, UsageQuotaKey.Dimension(period), ct).ConfigureAwait(false);
-        var bonus = await quotas.ReadAsync(character, UsageQuotaKey.DimensionBonus(period), ct).ConfigureAwait(false);
+        var bonus = await ReadBonusAsync(character, period, ct).ConfigureAwait(false);
         return rules.Snapshot(period, row?.UsedCount ?? 0, bonus?.UsedCount ?? 0);
     }
+
+    private ValueTask<UsageQuotaValue?> ReadBonusAsync(CharacterId character, DateOnly period, CancellationToken ct) =>
+        quotas.ReadAsync(character, UsageQuotaKey.DimensionBonus(period), ct);
 
     public async ValueTask<bool> TryAddEntriesAsync(CharacterId character, int count, DateTimeOffset at, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         var period = daily.PeriodDay(at);
-        var expected = await quotas.ReadAsync(character, UsageQuotaKey.DimensionBonus(period), ct).ConfigureAwait(false);
+        var expected = await ReadBonusAsync(character, period, ct).ConfigureAwait(false);
         var initial = rules.Snapshot(period, 0);
         var bonus = (long)(expected?.UsedCount ?? 0) + count;
         if (initial.Remaining + (long)initial.ExtraRemaining + bonus > int.MaxValue) return false;
@@ -43,9 +46,18 @@ internal sealed class DimensionDungeonDomainService(IDimensionDungeonRuleService
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var period = daily.PeriodDay(clock.GetUtcNow());
         var initial = rules.Snapshot(period, 0);
+        var maximums = ImmutableDictionary.CreateBuilder<CharacterId, int>();
+        foreach (var character in context.Participants.Select(member => member.CharacterId).Distinct())
+        {
+            var bonus = await ReadBonusAsync(character, period, ct).ConfigureAwait(false);
+            var allowance = rules.Snapshot(period, 0, bonus?.UsedCount ?? 0);
+            maximums.Add(character, checked(allowance.Remaining + allowance.ExtraRemaining));
+        }
+
         return await admission.ExecuteAsync(context, new()
         {
-            Quota = new(UsageQuotaFamily.DimensionDungeon, period, checked(initial.Remaining + initial.ExtraRemaining)),
+            Quota = new(UsageQuotaFamily.DimensionDungeon, period, checked(initial.Remaining + initial.ExtraRemaining))
+                { ParticipantMaximums = maximums.ToImmutable() },
         }, async (receipt, token) =>
         {
             var ordinary = receipt.Permits.Where(member => member.Costs.OfType<DungeonQuotaAdmissionCost>()

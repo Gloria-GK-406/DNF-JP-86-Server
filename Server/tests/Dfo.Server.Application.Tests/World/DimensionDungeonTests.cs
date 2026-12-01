@@ -204,7 +204,7 @@ public sealed class DimensionDungeonTests
                 var events = fixture.Services.GetRequiredService<IEventService>();
                 await events.DirectAsync(new DimensionEntryRecorded([
                     new(new(71), period, null, 4), new(new(72), period, null, 5)]));
-                Assert.True(await service.TryAddEntriesAsync(new(71), 1, clock.Now, default));
+                Assert.True(await service.TryAddEntriesAsync(new(71), 2, clock.Now, default));
                 Assert.True(await service.TryAddEntriesAsync(new(72), 1, clock.Now, default));
                 await tx.CommitAsync(default);
             }
@@ -218,7 +218,7 @@ public sealed class DimensionDungeonTests
                     Assert.IsType<DungeonRunMode.Dimension>(entry.Layout.Mode).OrdinaryEntrants));
                 await tx.CommitAsync(default);
             }
-            Assert.Equal(new DimensionQuotaSnapshot(period, 5, 0, 1), await service.ReadQuotaAsync(new(71), default));
+            Assert.Equal(new DimensionQuotaSnapshot(period, 5, 0, 2), await service.ReadQuotaAsync(new(71), default));
             Assert.Equal(new DimensionQuotaSnapshot(period, 6, 0, 0), await service.ReadQuotaAsync(new(72), default));
 
             await using (var tx = fixture.Scope.Begin())
@@ -228,11 +228,11 @@ public sealed class DimensionDungeonTests
                 Assert.Equal((byte)1, refused.BlockedSlot);
                 await tx.CommitAsync(default);
             }
-            Assert.Equal(1, (await service.ReadQuotaAsync(new(71), default)).ExtraRemaining);
+            Assert.Equal(2, (await service.ReadQuotaAsync(new(71), default)).ExtraRemaining);
 
             await using var reload = new LearningFixture(existing: fixture.Path);
             var store = reload.Services.GetRequiredService<IUsageQuotaDomainService>();
-            Assert.Equal(1, (await store.ReadAsync(new(71), UsageQuotaKey.DimensionBonus(period), default))!.UsedCount);
+            Assert.Equal(2, (await store.ReadAsync(new(71), UsageQuotaKey.DimensionBonus(period), default))!.UsedCount);
             Assert.Equal(6, (await store.ReadAsync(new(72), UsageQuotaKey.Dimension(period), default))!.UsedCount);
         });
     }
