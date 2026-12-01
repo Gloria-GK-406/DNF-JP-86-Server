@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Protocol.Game.AvatarConversion;
 
 namespace Dfo.Server.Protocol.Tests.Game.AvatarConversion;
@@ -11,7 +12,7 @@ public sealed class AvatarConversionRequestBodyTests
     [Fact]
     public void Six_material_request_preserves_wire_order_and_option()
     {
-        var result = Assert.IsType<AvatarConversionRequestBody>(AvatarConversionRequestBody.Decode(Convert.FromHexString(SixMaterials)));
+        var result = Assert.IsType<AvatarConversionInput>(AvatarConversionRequestBody.Decode(Convert.FromHexString(SixMaterials)));
         Assert.Equal(0, result.Mode);
         Assert.Equal(4, result.Ability);
         Assert.Equal(new[] { (0, 101550512), (1, 101550512), (3, 101550547), (2, 101550512), (4, 101550547), (5, 101550547) },
@@ -21,7 +22,7 @@ public sealed class AvatarConversionRequestBodyTests
     [Fact]
     public void One_material_request_preserves_slot_template_and_option()
     {
-        var result = Assert.IsType<AvatarConversionRequestBody>(AvatarConversionRequestBody.Decode(Convert.FromHexString(OneMaterial)));
+        var result = Assert.IsType<AvatarConversionInput>(AvatarConversionRequestBody.Decode(Convert.FromHexString(OneMaterial)));
         Assert.Equal(1, result.Mode);
         Assert.Equal(4, result.Ability);
         var material = Assert.Single(result.Materials);

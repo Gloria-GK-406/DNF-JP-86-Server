@@ -82,6 +82,8 @@ internal static class InventoryRegistration
         services.TryAddSingleton<AvatarCompoundDomainService>();
         services.TryAddSingleton<IAvatarCompoundDomainService>(provider => provider.GetRequiredService<AvatarCompoundDomainService>());
         services.TryAddSingleton<IAvatarCompoundPlusDomainService>(provider => provider.GetRequiredService<AvatarCompoundDomainService>());
+        services.TryAddSingleton<IAvatarConversionDomainService, AvatarConversionDomainService>();
+        services.TryAddSingleton<AvatarConversionRuleService>();
         services.TryAddSingleton<AvatarDisjointRuleService>();
         services.TryAddSingleton<IAvatarDisjointDomainService, AvatarDisjointDomainService>();
         services.TryAddSingleton<IEquipmentWearRuleService, EquipmentWearRuleService>();

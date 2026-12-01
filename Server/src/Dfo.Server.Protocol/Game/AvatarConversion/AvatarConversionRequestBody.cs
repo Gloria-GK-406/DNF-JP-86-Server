@@ -4,14 +4,13 @@ using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Protocol.Game.AvatarConversion;
 
-internal sealed record AvatarConversionRequestBody(ushort Mode,
-    ImmutableArray<AvatarConversionMaterial> Materials, ushort Ability)
+internal static class AvatarConversionRequestBody
 {
-    internal static AvatarConversionRequestBody? Decode(ReadOnlySpan<byte> body)
+    internal static AvatarConversionInput? Decode(ReadOnlySpan<byte> body)
     {
         if (body.Length < sizeof(ushort)) return null;
         var mode = BinaryPrimitives.ReadUInt16LittleEndian(body);
-        var count = mode switch { 0 => 6, 1 => 1, _ => 0 };
+        var count = AvatarConversionInput.MaterialCount(mode);
         const int materialSize = sizeof(ushort) + sizeof(int);
         if (count == 0 || body.Length != 2 * sizeof(ushort) + count * materialSize) return null;
 
@@ -38,5 +37,3 @@ internal sealed record AvatarConversionRequestBody(ushort Mode,
         return new(mode, materials.MoveToImmutable(), BinaryPrimitives.ReadUInt16LittleEndian(body[^sizeof(ushort)..]));
     }
 }
-
-internal readonly record struct AvatarConversionMaterial(BusinessSlot Slot, int TemplateId);
