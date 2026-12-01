@@ -685,7 +685,7 @@ CurrentImplementation：[0010](game/client-to-server/0x0010.md#巨龙候选路�
 worldmap98及任务20720–20735为用户授权的本服资源恢复。当前规则与限定验收见
 [功能说明](../Document/tasks/giant-dragon/README.md)、[验证边界](../Document/tasks/giant-dragon/Verification.md)。
 
-**ClientStatic / ContentStatic / CurrentImplementation / ClientVerified（部分）**。普通巨龙 [通关增益卡 NOTI 0268](game/server-to-client/NOTI-0x0268.md) 已接入本服通关抽卡和下次入场消费规则。A21 单刷确认 3200 结晶 +100% 卡面和下局 Boss 结晶 9 → 18。其余卡、组队和消费边界待实机。魔法石宝珠倍率需要 PVF 提供对应基础掉落。恢复入口与 20735 计时暂缓。见 [#167 后续](../Document/tasks/a21-issue-167/TaskContract.md)。
+**ClientStatic / ContentStatic / CurrentImplementation / ClientVerified（部分）**。普通巨龙 [通关增益卡 NOTI 0268](game/server-to-client/NOTI-0x0268.md) 已接入本服规则。A21 单刷确认 3200 结晶 +100% 卡面和下局 Boss 结晶 9 → 18。双人实测确认组队 Buff 表现，Host 核实两席结算和共享结晶只生成一份。其余卡、三人和消费边界待实机。魔法石宝珠倍率需要 PVF 提供对应基础掉落。恢复入口与 20735 计时暂缓。见 [#167 后续](../Document/tasks/a21-issue-167/TaskContract.md)。
 
 ## 守护者祭坛实现与实机范围
 

@@ -19,6 +19,7 @@ public sealed class IndependentDropRuleServiceTests
     }
 
     [Fact]
+    [Trait("Category", "Unit")]
     public void Giant_dragon_orb_bonus_scales_only_the_magic_stone_drop_for_its_boss()
     {
         var orb = Row(item: 100);
