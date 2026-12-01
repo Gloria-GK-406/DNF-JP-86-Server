@@ -200,10 +200,6 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                 context.Connection.ConnectionId, onlineUser.Generation, cancellationToken).ConfigureAwait(false);
             session = prepared.Session;
             pendingCloses.AddRange(prepared.ConnectionsToClose);
-            foreach (var notifications in prepared.CleanupNotifications)
-            {
-                await DeliverCleanupAsync(notifications, cancellationToken).ConfigureAwait(false);
-            }
             Exception? cleanupActionFailure = null;
             bool cleaned;
             try
@@ -257,18 +253,8 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         }
         catch (SelectCharacterPhaseFailure phaseFailure)
         {
+            // Preparation has already delivered whatever its departures announced.
             pendingCloses.AddRange(phaseFailure.ConnectionsToClose);
-            foreach (var notifications in phaseFailure.CleanupNotifications)
-            {
-                try
-                {
-                    await DeliverCleanupAsync(notifications, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch
-                {
-                    // Preserve the phase failure that required compensation.
-                }
-            }
             failure = phaseFailure.Failure;
         }
         catch (Exception error)
@@ -664,14 +650,31 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     }
 
 
-    private ValueTask<PreparedSelectedCharacterSession> PrepareSessionAsync(CommandExecutionContext execution,
-        Dfo.Server.Data.Accounts.AccountId accountId, ushort rosterIndex, ChannelEntryIdentity channel,
-        NetworkConnectionId connectionId, long generation, CancellationToken cancellationToken) =>
-        units.WriteAsync(execution, new("PrepareSelectedCharacterSession", []), (unit, token) =>
-            PrepareSessionCoreAsync(execution, unit, accountId, rosterIndex, channel, connectionId, generation, token), cancellationToken);
-    internal async ValueTask<PreparedSelectedCharacterSession> PrepareSessionCoreAsync(CommandExecutionContext execution,
-        CommandWorkUnit? unit, AccountId accountId, ushort rosterIndex, ChannelEntryIdentity channel,
+    // Preparation runs in three steps so that a replaced session's departure is never part of the new session's
+    // transaction: whatever that departure committed stays committed when the selection fails afterwards, and its
+    // notifications are registered before anything of the new session is.
+    internal async ValueTask<PreparedSelectedCharacterSession> PrepareSessionAsync(CommandExecutionContext execution,
+        AccountId accountId, ushort rosterIndex, ChannelEntryIdentity channel,
         NetworkConnectionId connectionId, long generation, CancellationToken cancellationToken)
+    {
+        var selected = await units.ReadOnlyAsync(execution, new("PreflightSelectedCharacterSession", []), token =>
+            PreflightSessionAsync(accountId, rosterIndex, channel, connectionId, generation, token), cancellationToken)
+            .ConfigureAwait(false);
+        var previous = selectedSessions.Find(accountId);
+        NetworkConnectionId[] displaced = previous is not null && previous.ConnectionId != connectionId
+            ? [previous.ConnectionId]
+            : [];
+        if (previous is not null)
+            await DepartPreviousSessionAsync(execution, previous, connectionId, cancellationToken).ConfigureAwait(false);
+        var session = await SelectSessionAsync(execution, accountId, selected, channel, connectionId, generation,
+            previous, displaced, cancellationToken).ConfigureAwait(false);
+        return new PreparedSelectedCharacterSession(session, selected, channel, displaced);
+    }
+
+    // Everything that can refuse the selection is asked here, before any previous session is touched: a refused
+    // selection leaves the account's current session exactly as it was.
+    private async ValueTask<ActiveCharacterState> PreflightSessionAsync(AccountId accountId, ushort rosterIndex,
+        ChannelEntryIdentity channel, NetworkConnectionId connectionId, long generation, CancellationToken cancellationToken)
     {
         if (!users.TryGetByConnection(connectionId, out var online)
             || online?.AccountId != accountId || online.Generation != generation)
@@ -683,79 +686,104 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         // This must precede every lifecycle side effect. A selected character that cannot be
         // represented by the game protocol is not an accepted session.
         _ = SelectedSessionIdentity.ToWireUserId(selected.Identity.CharacterId);
-        var cleanupNotifications = new List<SelectedSessionCleanupNotificationPlan>();
-        var previous = selectedSessions.Find(accountId);
-        if (previous?.ConnectionId == connectionId)
+        return selected;
+    }
+
+    // The previous session leaves outside every unit, so each of its durable steps commits on its own. Only a switch
+    // on the owner's own connection tells the owner. A displaced connection is closed whatever its departure did; when
+    // the departure fails, this connection is closed too, because no selection follows an unfinished departure.
+    private async ValueTask DepartPreviousSessionAsync(CommandExecutionContext execution, SelectedSessionIdentity previous,
+        NetworkConnectionId connectionId, CancellationToken cancellationToken)
+    {
+        var sameConnection = previous.ConnectionId == connectionId;
+        NetworkConnectionId[] closedOnFailure = sameConnection ? [connectionId] : [previous.ConnectionId, connectionId];
+        SelectedSessionCleanupNotificationPlan departed;
+        try
         {
             try
             {
-                cleanupNotifications.Add(await cleanup.CleanupAsync(execution, previous, includeOwner: true, unit, cancellationToken).ConfigureAwait(false));
+                departed = await cleanup.CleanupAsync(execution, previous, includeOwner: sameConnection,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception error)
+            finally
             {
-                if (error is SelectedSessionCleanupFailure cleanupFailure)
-                    cleanupNotifications.Add(cleanupFailure.NotificationPlan);
-                _ = selectedSessions.ReleaseExact(previous);
-                throw SelectCharacterPhaseFailure.Create(
-                    error, [connectionId], cleanupNotifications);
+                // A displaced session never stays selected beside its replacement, even when its departure failed.
+                if (!sameConnection) _ = selectedSessions.ReleaseExact(previous);
             }
-        }
-
-        if (!users.TryGetByConnection(connectionId, out var refreshed)
-            || refreshed?.AccountId != accountId
-            || (previous?.ConnectionId != connectionId
-                && refreshed.Generation != generation))
-        {
-            throw new InvalidOperationException(
-                "Select-character connection changed during cleanup.");
-        }
-
-        var session = SelectedSessionIdentity.Create(
-            accountId,
-            selected.Identity.CharacterId,
-            connectionId,
-            refreshed.Generation,
-            channel.ListenerPort);
-        var pendingCloses = new List<NetworkConnectionId>();
-        try
-        {
-            if (previous is not null && previous.ConnectionId != connectionId)
-            {
-                pendingCloses.Add(previous.ConnectionId);
-                try
-                {
-                    cleanupNotifications.Add(await cleanup.CleanupAsync(execution, previous, includeOwner: false, unit, cancellationToken).ConfigureAwait(false));
-                }
-                finally
-                {
-                    _ = selectedSessions.ReleaseExact(previous);
-                }
-            }
-
-            // Cleanup must finish while the displaced session is still the current owner, otherwise
-            // its character artifacts would be indistinguishable from replacement state at the
-            // cleanup seam.
-            var displaced = selectedSessions.Select(session);
-            if (displaced is not null)
-                throw new InvalidOperationException(
-                    "A selected session changed during account selection.");
-
-            return new PreparedSelectedCharacterSession(
-                session, selected, channel, cleanupNotifications, pendingCloses);
         }
         catch (Exception error)
         {
-            if (error is SelectedSessionCleanupFailure phaseCleanupFailure)
-                cleanupNotifications.Add(phaseCleanupFailure.NotificationPlan);
+            if (sameConnection) _ = selectedSessions.ReleaseExact(previous);
+            // A failed departure still announces what it had already resolved.
+            if (error is SelectedSessionCleanupFailure cleanupFailure)
+                await TryDeliverCleanupAsync(cleanupFailure.NotificationPlan).ConfigureAwait(false);
+            throw SelectCharacterPhaseFailure.Create(error, closedOnFailure);
+        }
+
+        try
+        {
+            await DeliverCleanupAsync(departed, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            throw SelectCharacterPhaseFailure.Create(error, closedOnFailure);
+        }
+    }
+
+    // The new session is selected in the unit named for the whole preparation. When that unit fails, the session is
+    // cleaned and released only after the unit has rolled back, and this connection is closed with any displaced one.
+    private async ValueTask<SelectedSessionIdentity> SelectSessionAsync(CommandExecutionContext execution,
+        AccountId accountId, ActiveCharacterState selected, ChannelEntryIdentity channel, NetworkConnectionId connectionId,
+        long generation, SelectedSessionIdentity? previous, IReadOnlyList<NetworkConnectionId> displaced,
+        CancellationToken cancellationToken)
+    {
+        SelectedSessionIdentity? session = null;
+        try
+        {
+            return await units.WriteAsync(execution, new("PrepareSelectedCharacterSession", []), (_, _) =>
+            {
+                if (!users.TryGetByConnection(connectionId, out var refreshed)
+                    || refreshed?.AccountId != accountId
+                    || (previous?.ConnectionId != connectionId
+                        && refreshed.Generation != generation))
+                {
+                    throw new InvalidOperationException(
+                        "Select-character connection changed during cleanup.");
+                }
+
+                session = SelectedSessionIdentity.Create(
+                    accountId,
+                    selected.Identity.CharacterId,
+                    connectionId,
+                    refreshed.Generation,
+                    channel.ListenerPort);
+                // The previous session has already left, so whatever it held cannot be mistaken for this one's.
+                if (selectedSessions.Select(session) is not null)
+                    throw new InvalidOperationException(
+                        "A selected session changed during account selection.");
+                return ValueTask.FromResult(session);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            // The connection changed before a session was made: there is nothing of this selection to release, and
+            // this connection stays open as it always has; a displaced connection is still closed.
+            if (session is null)
+            {
+                if (displaced.Count == 0) throw;
+                throw SelectCharacterPhaseFailure.Create(error, displaced);
+            }
+
+            SelectedSessionCleanupNotificationPlan? cleaned = null;
             try
             {
-                cleanupNotifications.Add(await cleanup.CleanupAsync(execution, session, includeOwner: true, unit, CancellationToken.None).ConfigureAwait(false));
+                cleaned = await cleanup.CleanupAsync(execution, session, includeOwner: true,
+                    cancellationToken: CancellationToken.None).ConfigureAwait(false);
             }
             catch (SelectedSessionCleanupFailure cleanupFailure)
             {
-                cleanupNotifications.Add(cleanupFailure.NotificationPlan);
-                // Preparation failure remains primary; the failed cleanup still exposes its
-                // already-resolved notification plan to the protocol handler.
+                // Preparation failure remains primary; the failed cleanup still announces what it had resolved.
+                cleaned = cleanupFailure.NotificationPlan;
             }
             catch
             {
@@ -767,9 +795,21 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                 _ = selectedSessions.ReleaseExact(session);
             }
 
-            pendingCloses.Add(session.ConnectionId);
-            throw SelectCharacterPhaseFailure.Create(
-                error, pendingCloses, cleanupNotifications);
+            if (cleaned is not null)
+                await TryDeliverCleanupAsync(cleaned).ConfigureAwait(false);
+            throw SelectCharacterPhaseFailure.Create(error, [.. displaced, session.ConnectionId]);
+        }
+    }
+
+    private async ValueTask TryDeliverCleanupAsync(SelectedSessionCleanupNotificationPlan plan)
+    {
+        try
+        {
+            await DeliverCleanupAsync(plan, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            // The failure that ended the selection remains primary.
         }
     }
     internal ValueTask<bool> CleanupExpiredAsync(CommandExecutionContext execution, SelectedSessionIdentity session,

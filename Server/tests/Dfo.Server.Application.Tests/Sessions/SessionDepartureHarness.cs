@@ -327,10 +327,18 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
     /// <remarks>
     /// The whole selection command runs. Its preparation, inventory, quest and pet stages and the entry batch are
     /// fixed answers; the session entry, the town it publishes into and the relations it announces to are real.
+    /// With <paramref name="failSelection"/>, the directory selects the new session but reports that another one was
+    /// selected meanwhile, which fails the unit that selects it after any previous session has already left.
     /// </remarks>
-    public Task SelectAsync(NetworkConnectionContext connection) => RunAsync(async () =>
+    public Task SelectAsync(NetworkConnectionContext connection, bool failSelection = false) => RunAsync(async () =>
     {
         var departure = ComposeDeparture();
+        ISelectedSessionDomainService sessions = failSelection
+            ? ProtocolAlgorithmFixture.Decorate<ISelectedSessionDomainService>(Sessions, (method, args) =>
+                method.Name == nameof(ISelectedSessionDomainService.Select)
+                    ? (true, Sessions.Select((SelectedSessionIdentity)args[0]!) ?? (SelectedSessionIdentity)args[0]!)
+                    : (false, null))
+            : Sessions;
         var handler = ProtocolAlgorithmFixture.Create<GameSelectCharacterCommandHandler>(
             Users, Sessions, Channels, Xo.Game, Projections, Xo.Closer, departure.Cleanup, Units,
             new FixedPreparation(Result), new FixedEntryInventory(), new FixedEntryMessages(),
@@ -343,7 +351,7 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
                 ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
             Answering<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
             Parties, ProjectionState, Locations, Runtime, Relations, PvpRooms, Guilds, Xo.Ordering,
-            SelectCharacterDeliveryOptions.Everything);
+            SelectCharacterDeliveryOptions.Everything, sessions);
         var input = new SelectCharacterRequest(GameMessageMetadata.Empty, RosterIndex);
         var dispatch = new NetworkDispatchContext(connection);
         await HandleAsync(dispatch, input, typeof(GameSelectCharacterCommand), handler.GetType(), async context =>

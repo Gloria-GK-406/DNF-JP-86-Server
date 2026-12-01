@@ -1152,7 +1152,7 @@ public sealed partial class SelectCharacterLifecycleTests
         public ValueTask<T> ReadOnlyAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
             Func<CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull
         {
-            Assert.Contains(declaration.Name, (string[])["ReadItemUsageSnapshot", "ReadSelectedCharacterRelations", "ReadSelectedCharacterPvpRecord", "ReadFriendObservers", "ReadRecentPartnerObservers"]);
+            Assert.Contains(declaration.Name, (string[])["PreflightSelectedCharacterSession", "ReadItemUsageSnapshot", "ReadSelectedCharacterRelations", "ReadSelectedCharacterPvpRecord", "ReadFriendObservers", "ReadRecentPartnerObservers"]);
             return actual.ReadOnlyAsync(context, declaration, action, ct);
         }
         public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,

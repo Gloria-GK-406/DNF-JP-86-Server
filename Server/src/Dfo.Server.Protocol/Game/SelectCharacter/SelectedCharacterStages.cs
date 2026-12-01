@@ -18,7 +18,6 @@ public sealed record PreparedSelectedCharacterSession(
     SelectedSessionIdentity Session,
     ActiveCharacterState Selected,
     ChannelEntryIdentity Channel,
-    IReadOnlyList<SelectedSessionCleanupNotificationPlan> CleanupNotifications,
     IReadOnlyList<NetworkConnectionId> ConnectionsToClose);
 
 
@@ -41,18 +40,15 @@ internal sealed class SelectCharacterPhaseFailure : Exception
 {
     private SelectCharacterPhaseFailure(
         Exception failure,
-        IReadOnlyList<NetworkConnectionId> connectionsToClose,
-        IReadOnlyList<SelectedSessionCleanupNotificationPlan>? cleanupNotifications = null)
+        IReadOnlyList<NetworkConnectionId> connectionsToClose)
         : base("A SelectCharacter phase failed after the session was prepared.", failure)
     {
         Failure = ExceptionDispatchInfo.Capture(failure);
         ConnectionsToClose = connectionsToClose;
-        CleanupNotifications = cleanupNotifications ?? [];
     }
 
     public ExceptionDispatchInfo Failure { get; }
     public IReadOnlyList<NetworkConnectionId> ConnectionsToClose { get; }
-    public IReadOnlyList<SelectedSessionCleanupNotificationPlan> CleanupNotifications { get; }
 
     public static SelectCharacterPhaseFailure Create(
         Exception failure,
@@ -63,10 +59,4 @@ internal sealed class SelectCharacterPhaseFailure : Exception
         Exception failure,
         IReadOnlyList<NetworkConnectionId> connectionsToClose) =>
         new(failure, connectionsToClose);
-
-    public static SelectCharacterPhaseFailure Create(
-        Exception failure,
-        IReadOnlyList<NetworkConnectionId> connectionsToClose,
-        IReadOnlyList<SelectedSessionCleanupNotificationPlan> cleanupNotifications) =>
-        new(failure, connectionsToClose, cleanupNotifications);
 }

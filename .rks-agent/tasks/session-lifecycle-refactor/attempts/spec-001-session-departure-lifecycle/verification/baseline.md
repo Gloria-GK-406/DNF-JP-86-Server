@@ -15,3 +15,7 @@ macOS，.NET SDK 10，`PVF_ARCHIVE_PATH=~/Downloads/Script.pvf`，2026-12-02。
 3. `GameplayStateCensusTests.Every_singleton_holding_mutable_state_is_a_write_entry_or_a_listed_exemption`：14 个违规持有者——`GoldLimitRuleService`、`EquipmentCompoundDomainService`、`AuraPartyTeleportDomainService`、`StreetAssaultBattleDomainService`、`StreetAssaultInvitationDomainService`、`StoryBookDomainService`、`PlayerTradeDomainService`、`AncientGateRules`、`EpicLootDomainService`、`RandomHellRules`、`EquipmentUnlockTimer`、`EpicLootTimer`、`StreetAssaultResultNotices`、`StreetAssaultTownFlags`。
 
 判定口径：完成提交上这三项的失败身份必须是上列集合的子集（违规持有者、未分类成员、未列文件均不得新增）。
+
+## 补记：非 Unit 的既有失败
+
+- `SelectCharacterAcceptedTranscriptTests.AcceptedEntryTranscript_StaticBytesExceptReferenceOnlyTitleExtensionMatchAcceptedBaseline`（Frame 13 哈希不符）：TASK-03 执行时在 3858b51dc 的 `git archive` 副本上复现同样失败；该测试只经状态消息工厂与编码器，不经选角命令，不带 `Category=Unit`。完成验证时以同一身份对照。

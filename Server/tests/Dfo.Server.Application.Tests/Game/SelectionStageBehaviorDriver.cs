@@ -79,7 +79,7 @@ internal sealed class PrepareSelectedCharacterSessionStageHandler(IOnlineUserQue
     : ISelectionStageHandler<PrepareSelectedCharacterSessionStage,PreparedSelectedCharacterSession>
 {
     public ValueTask<PreparedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,PrepareSelectedCharacterSessionStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(users:users,preparation:preparation,sessions:sessions,cleanup:cleanup).PrepareSessionCoreAsync(context,null,stage.AccountId,stage.RosterIndex,stage.Channel,stage.ConnectionId,stage.ExpectedConnectionGeneration,ct);
+        ProductionSelectionStages.Select(users:users,preparation:preparation,sessions:sessions,cleanup:cleanup).PrepareSessionAsync(context,stage.AccountId,stage.RosterIndex,stage.Channel,stage.ConnectionId,stage.ExpectedConnectionGeneration,ct);
 }
 internal sealed class CleanupExpiredCharacterItemsStageHandler(IExpiredCharacterItemCleanupDomainService expiredItems) : ISelectionStageHandler<CleanupExpiredCharacterItemsStage,bool>
 {
