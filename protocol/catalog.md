@@ -92,7 +92,7 @@
 
 ### 2026-12-01 古代之门（#73）
 
-**ClientStatic / CurrentImplementation。** [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[选图 0x001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [结算 0x0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算古代之门关注度) 同步队伍关注度。#73 分支按本服规则累积、抽选并清零，支持普通与魂的 14 个带门变体。材料壶与按角色首遇结算留待单独验收。[任务契约](../Document/tasks/a21-issue-73/TaskContract.md) · [正式接入与验证](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证)
+**ClientStatic / CurrentImplementation。** [NOTI 0x02FC](game/server-to-client/NOTI-0x02FC.md)、[选图 0x001B](game/server-to-client/NOTI-0x001B.md#a21-深渊关注度初始投影) 和 [结算 0x0023](game/server-to-client/NOTI-0x0023.md#a21-通关结算古代之门关注度) 同步队伍关注度。本服按队伍累积、抽选并清零，支持普通与魂的 14 个带门变体。普通首杀拾取、镇魂复杀及同角色当日装备资格已核对，材料壶暂缓。[任务契约](../Document/tasks/a21-issue-73/TaskContract.md) · [正式接入与验证](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证) · [装备实机验收](../Document/tasks/a21-issue-73/acceptance.md#守护者专属装备资格)
 
 2026-12-01 用户在隔离服通关普通王的遗迹，A21 [结算样本](game/server-to-client/samples/NOTI-0x0023-20261201-01.hex) 的古代关注度为 0。[对照范围与后续采样](../Document/tasks/a21-issue-73/acceptance.md#普通王的遗迹零关注度对照)
 
