@@ -6,7 +6,7 @@
 
 - 客户端标识为 `1F8244D3F7309BBE2FDE4299E1863A894F6B28D5707BF01732980585B20B00DD`。本次离线反汇编使用 `ClientEvidence/dumps/dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`，SHA-256 为 `9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`，镜像基址为 `0x00400000`，文件偏移按 RVA。用 Capstone x86-32 在协议页所列 RVA 读取，绝对调用地址减基址后与 [A21 序列化原语](../../../protocol/patterns/data/probes/a21-census-anchors.md#序列化原语) 一致。
 - **ClientStatic。** [NOTI 0x0286](../../../protocol/game/server-to-client/NOTI-0x0286.md#a21-快照布局) 的五槽约束来自客户端状态更新函数。[NOTI 0x0287](../../../protocol/game/server-to-client/NOTI-0x0287.md#a21-接收行为) 只读取一个整数。[CMD 0x02BC](../../../protocol/game/client-to-server/0x02BC.md#a21-组领奖) 有原生面板请求和响应处理器，能定位组索引与成功/失败分支。
-- **WireCaptured / Unknown。** 历史 [A21 进城跟踪](../../../protocol/patterns/data/traces/a21-live-entry-20260825.md) 记录空的旧格式 `0x0286`。在协议库和已归档 ClientEvidence 日志中未找到匹配现行内容的非空快照、合格通关和组领奖实帧。面板显示、奖励 UI 和跨日行为均待实机。
+- **WireCaptured / Unknown。** 历史 [A21 进城跟踪](../../../protocol/patterns/data/traces/a21-live-entry-20260825.md) 记录空的旧格式 `0x0286`。现行测试面板的显示结果见[实机观察](#实机观察)。本轮客户端未生成通用帧捕获日志。合格通关、领奖和日切的实帧待采。
 
 ## 现行内容
 
@@ -42,6 +42,18 @@ ServerS4A21 本地比对提交为 `5ea893b6056426d3e0167963d229a2a7efb7376c`。�
 - Release 构建了 PvfProbe 和打线测试项目。选角及称号相关协议聚焦回归 100 项通过，含非空快照顺序、五个标记和旧第六槽过滤。dev、release 两份真实 PVF 各通过 6 项内容源测试。
 - 新增真实 TCP 测试通过。测试在独立 SQLite 中预置挑战，核对选角、同日重登和同账号切另一角色时的字节。测试进程使用空闲端口，SQLite、日志和测试结果落在任务工作树。
 - 历史协议整帧快照的第 13 帧 `USERINFO` 哈希差异在未修改主线复现。该测试单列于聚焦回归之外。既有全量打线特征测试在任务分支与主线均为 4 通过、15 失败，失败用例及其首条错误一致。协议注册对账脚本自测通过，全仓对账的常量解析错误同样在主线复现。任务页内链、目标协议页再生成与 `git diff --check` 通过。
+
+## 实机观察
+
+2026-12-01，用户在隔离服 `0938ad6bf` 使用 `Client-90` 与 dev PVF（`A97132DD…`）。主角色 Lv.85，远古组预置三条完成，镇魂曲组预置四条完成，没有种入单条领奖完成记录。同账号对照角色没有预置挑战。
+
+| 场景 | 用户看到的结果 |
+|---|---|
+| 主角色远古列表 | 前三条为 `1/1` 且各自的领奖按钮可用。组奖为 ×5，底部计数 `0/4`，组按钮为灰色。[列表](acceptance-images/ancient-entries.png)、[组奖](acceptance-images/ancient-group-reward.png) |
+| 主角色镇魂曲列表 | 前四条为 `1/1` 且各自的领奖按钮可用。组奖为 ×15，底部仍为 `0/4`，组按钮为灰色。[列表](acceptance-images/requiem-entries.png)、[组奖](acceptance-images/requiem-group-reward.png) |
+| 同账号对照角色 | 用户确认没有继承主角色进度。 |
+
+**ClientVerified** 覆盖预置进度的面板显示及同账号角色隔离。镇魂曲样本表明，仅设置四条的剩余值为零不足以激活组奖。需进一步确认单条领奖完成后使用哪个客户端状态累计组奖，才能确定 `0x02BC` 的本服资格条件。记录时测试客户端连接 CH10；CH100 实机对照、完整退出重登、组奖请求以及日切尚待采样。
 
 ## 待实机
 
