@@ -21,6 +21,7 @@ public sealed record IndependentDropTable(ImmutableArray<IndependentDropRow> Row
     ImmutableDictionary<int, RolledDrop?> Items)
 {
     public ImmutableHashSet<int> BossEquipmentIds { get; init; } = [];
+    public ImmutableHashSet<int> MagicStoneBeadIds { get; init; } = [];
     // Conservative server policy: explicit special dungeon declarations are excluded.
     public ImmutableHashSet<int> GrowthBonusDungeonIds { get; init; } = [];
 }

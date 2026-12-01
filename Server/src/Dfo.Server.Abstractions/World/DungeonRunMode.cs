@@ -130,6 +130,7 @@ public abstract record DungeonRunMode
     /// <summary>A giant dragon run; the time reward is absent when the archive declares none.</summary>
     public sealed record GiantDragon(GiantDragonTimeRewardPlan? TimeReward) : DungeonRunMode
     {
+        public IReadOnlyList<GiantDragonCard> ClearCards { get; init; } = [];
         public override DungeonRunKind Kind => DungeonRunKind.GiantDragon;
     }
 

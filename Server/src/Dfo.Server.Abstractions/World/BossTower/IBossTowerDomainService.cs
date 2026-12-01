@@ -22,6 +22,7 @@ public sealed record BossTowerSnapshot(Guid RunId, int DungeonId, ImmutableArray
 public sealed record BossTowerEntryResult(string? Rejection, BossTowerSnapshot? Run,
     IReadOnlyList<DungeonEntryInventoryChange> InventoryChanges)
 {
+    public ImmutableDictionary<CharacterId, int> SpentDragonCards { get; init; } = ImmutableDictionary<CharacterId, int>.Empty;
     public byte? BlockedSlot { get; init; }
     public DungeonEntryFailure? Failure { get; init; }
 }

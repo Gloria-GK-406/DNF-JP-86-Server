@@ -18,6 +18,62 @@ internal sealed partial class DungeonRunStore
 {
     internal sealed partial class EntryService
     {
+        public DungeonLayout WithGiantDragonCards(IReadOnlyList<DungeonRunParticipant> participants, DungeonLayout layout)
+        {
+            var cards = CaptureGiantDragonCards(participants.Select(member => member.CharacterId));
+            return cards.IsEmpty ? layout : layout with { GiantDragonCardsAtEntry = cards };
+        }
+
+        public ImmutableDictionary<CharacterId, int> StageGiantDragonCardExpiry(IReadOnlyList<CharacterId> participants)
+        {
+            GameplayWriteAssertion.Writing(nameof(EntryService) + "." + nameof(StageGiantDragonCardExpiry));
+            var cards = CaptureGiantDragonCards(participants);
+            if (!cards.IsEmpty)
+            {
+                var transaction = transactions.Current ?? throw new InvalidOperationException("Card consumption requires an entry transaction.");
+                transaction.Enlist(new object(), () => new DragonCardExpiry(this, cards));
+            }
+            return cards;
+        }
+
+        private ImmutableDictionary<CharacterId, int> CaptureGiantDragonCards(IEnumerable<CharacterId> participants)
+        {
+            lock (store.gate)
+                return store.pendingGiantDragonCards.Count == 0
+                    ? ImmutableDictionary<CharacterId, int>.Empty
+                    : participants.Where(store.pendingGiantDragonCards.ContainsKey)
+                        .ToImmutableDictionary(character => character, character => store.pendingGiantDragonCards[character]);
+        }
+
+        private void ConsumeGiantDragonCards(ImmutableDictionary<CharacterId, int> cards)
+        {
+            foreach (var character in cards.Keys)
+                store.pendingGiantDragonCards.Remove(character);
+        }
+
+        private bool CardsChanged(ImmutableDictionary<CharacterId, int> cards) =>
+            cards.Any(pair => store.pendingGiantDragonCards.GetValueOrDefault(pair.Key) != pair.Value);
+
+        private sealed class DragonCardExpiry(EntryService owner, ImmutableDictionary<CharacterId, int> cards) : ITransactionParticipant
+        {
+            public bool CommitCanFail => false;
+            public ValueTask PrepareAsync(CancellationToken token)
+            {
+                lock (owner.store.gate)
+                    if (owner.CardsChanged(cards))
+                        throw new InvalidOperationException("Giant dragon cards changed before entry.");
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask CommitAsync(CancellationToken token)
+            {
+                lock (owner.store.gate) owner.ConsumeGiantDragonCards(cards);
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask RollbackAsync(CancellationToken token) => ValueTask.CompletedTask;
+        }
+
         public DungeonEntryChange PreparePartyEntry(
             IReadOnlyList<DungeonRunParticipant> participants,
             DungeonLayout layout,
@@ -72,6 +128,8 @@ internal sealed partial class DungeonRunStore
             if (!this.participation.TryClaim(
                 frozen.Select(x => x.CharacterId).ToArray(), new(DungeonParticipationMode.Ordinary, runId.Value)))
                 throw new InvalidOperationException("A dungeon participant is already occupied.");
+            if (layout.Mode is DungeonRunMode.Tournament)
+                layout = WithGiantDragonCards(frozen, layout);
             var aggregate = new DungeonRunAggregate(
                 runId, partyKey, this.parties, frozen, layout, difficulty, startedAt, initialCell, this.materialization.Rule);
 
@@ -88,6 +146,7 @@ internal sealed partial class DungeonRunStore
                     _ = this.store.EndRun(replaced);
 
                 this.store.Publish(aggregate);
+                ConsumeGiantDragonCards(layout.GiantDragonCardsAtEntry);
                 foreach (var participant in frozen)
                     this.weakness.For(participant.CharacterId).PauseRecovery();
 
@@ -157,6 +216,8 @@ internal sealed partial class DungeonRunStore
                     return false;
                 }
 
+                foreach (var (character, card) in aggregate.Layout.GiantDragonCardsAtEntry)
+                    store.pendingGiantDragonCards.TryAdd(character, card);
                 _ = this.store.EndRun(aggregate);
                 return true;
             }
@@ -294,7 +355,8 @@ internal sealed partial class DungeonRunStore
             public ValueTask PrepareAsync(CancellationToken token)
             {
                 lock (owner.store.gate)
-                    if (owner.store.runsByParty.GetValueOrDefault(next.PartyKey) != previous)
+                    if (owner.store.runsByParty.GetValueOrDefault(next.PartyKey) != previous
+                        || owner.CardsChanged(next.Layout.GiantDragonCardsAtEntry))
                         throw new InvalidOperationException("Dungeon entry changed before commit.");
                 return ValueTask.CompletedTask;
             }
@@ -305,6 +367,7 @@ internal sealed partial class DungeonRunStore
                     if (previous is not null)
                         _ = owner.store.EndRun(previous);
                     owner.store.Publish(next);
+                    owner.ConsumeGiantDragonCards(next.Layout.GiantDragonCardsAtEntry);
                     foreach (var id in next.EntrantIds)
                     {
                         owner.weakness.For(id).PauseRecovery();

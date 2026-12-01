@@ -41,6 +41,7 @@ public sealed record DungeonRunState(
     DungeonCellState? CurrentCellState = null)
 {
     public DateTimeOffset? ClearedAt { get; init; }
+    public int? GiantDragonClearCardId { get; init; }
     public DungeonSecretShopOffer? SecretShop { get; init; }
     public ImmutableArray<DungeonClearParticipant> ClearParticipants { get; init; } = [];
     public ImmutableHashSet<MazeCell> ClearedCells { get; init; } = [];
@@ -502,6 +503,11 @@ public interface IDungeonRunEntryDomainService : IDungeonRunQueryDomainService
 {
     DungeonRunState? TryMoveByLostLandItem(CharacterId character, DungeonRunId run, long version,
         MazeCell target, DungeonCellSeed? preparedCell);
+
+    DungeonLayout WithGiantDragonCards(IReadOnlyList<DungeonRunParticipant> participants, DungeonLayout layout) => layout;
+
+    ImmutableDictionary<CharacterId, int> StageGiantDragonCardExpiry(IReadOnlyList<CharacterId> participants) =>
+        ImmutableDictionary<CharacterId, int>.Empty;
 
     /// <summary>Publishes a shared run together with its already-complete initial cell.</summary>
     DungeonEntryChange PreparePartyEntry(

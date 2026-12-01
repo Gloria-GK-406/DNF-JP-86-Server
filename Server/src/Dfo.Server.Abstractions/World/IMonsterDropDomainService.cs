@@ -83,6 +83,7 @@ public sealed record MonsterDropContext(
 {
     /// <summary>Map monster's seventh integer; zero disables both random channels.</summary>
     public int RandomDropCount { get; init; } = 1;
+    public int GiantDragonOrbBonusPercent { get; init; }
     public ImmutableArray<SharedEquipmentDropBenefit> SharedEquipmentBonuses { get; init; } = [];
     public IndependentDropSourceType SourceType { get; init; } = IndependentDropSourceType.Monster;
     public ImmutableHashSet<CharacterId>? DimensionOrdinaryEntrants { get; init; }

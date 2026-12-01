@@ -60,6 +60,7 @@ public sealed record TowerMemberDebit(SelectedSessionIdentity Session, IReadOnly
 public sealed record TowerEntryResult(string? Rejection, IllusionTowerSnapshot? Run,
     IReadOnlyList<TowerMemberDebit> Debits)
 {
+    public ImmutableDictionary<CharacterId, int> SpentDragonCards { get; init; } = ImmutableDictionary<CharacterId, int>.Empty;
     public byte? BlockedSlot { get; init; }
 }
 // Facts are provisional until the enclosing command transaction commits.

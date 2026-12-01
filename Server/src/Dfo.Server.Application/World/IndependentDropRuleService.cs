@@ -10,7 +10,7 @@ internal sealed class IndependentDropRuleService(
     IIndependentDropTableSource source,
     ILogger<IndependentDropRuleService> logger, IndependentDropOptions options) : IIndependentDropRuleService
 {
-    private sealed record Prepared(IndependentDropRow Row, ImmutableArray<int> Ends, bool BossEquipment);
+    private sealed record Prepared(IndependentDropRow Row, ImmutableArray<int> Ends, bool BossEquipment, bool MagicStoneBead);
     private sealed record Cache(IndependentDropTable Table,
         IReadOnlyDictionary<(IndependentDropSourceType, int), Prepared[]> Rows);
     private readonly Lazy<Cache> cache = new(() => Prepare(source.Load(), logger));
@@ -52,6 +52,9 @@ internal sealed class IndependentDropRuleService(
                 && request.MonsterRank == 3 && growthBonusPercent > 0)
                 probability = GrowthProbability(probability, growthBonusPercent,
                     options.DebugGuaranteeGrowthBossEquipment);
+            if (prepared.MagicStoneBead && request is { MonsterCode: 69761, MonsterRank: 3, Context: { DungeonId: 3202,
+                    SourceType: IndependentDropSourceType.Monster, GiantDragonOrbBonusPercent: > 0 and var orbBonus } })
+                probability = GrowthProbability(probability, orbBonus, guarantee: false);
             var count = IndependentDropRules.SuccessfulAttempts(row.Fields[7 + request.PartyMemberCount],
                 row.Fields[12], probability, 1000000, random);
             for (var i = 0; i < count; i++)
@@ -99,7 +102,9 @@ internal sealed class IndependentDropRuleService(
             var bossEquipment = row.PoolMode == 1 && tagged == row.Choices.Length && tagged > 0;
             if (tagged > 0 && !bossEquipment)
                 logger.LogWarning("Independent drop row={Row} mixes boss equipment with other items; growth bonus disabled", row.Ordinal);
-            prepared.Add(new(row, ends.ToImmutable(), bossEquipment));
+            var magicStoneBead = row.PoolMode == 0 ? table.MagicStoneBeadIds.Contains(row.ItemId)
+                : row.Choices.All(choice => table.MagicStoneBeadIds.Contains(choice.ItemId));
+            prepared.Add(new(row, ends.ToImmutable(), bossEquipment, magicStoneBead));
         }
         return new(table, prepared.GroupBy(p => ((IndependentDropSourceType)p.Row.SourceType, p.Row.SourceId))
             .ToDictionary(g => g.Key, g => g.ToArray()));

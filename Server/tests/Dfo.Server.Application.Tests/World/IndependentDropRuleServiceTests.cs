@@ -18,6 +18,38 @@ public sealed class IndependentDropRuleServiceTests
         public IndependentDropTable Load() => table;
     }
 
+    [Fact]
+    public void Giant_dragon_orb_bonus_scales_only_the_magic_stone_drop_for_its_boss()
+    {
+        var orb = Row(item: 100);
+        orb = orb with { Fields = orb.Fields.SetItem(1, 69761).SetItem(4, 400000) };
+        var other = orb with { Ordinal = 1, Fields = orb.Fields.SetItem(2, 101) };
+        var table = new IndependentDropTable([orb, other],
+            new[] { 100, 101 }.ToImmutableDictionary(id => id,
+                id => (RolledDrop?)new RolledDrop(id, 1, DropRarity.Unique, DropItemKind.Stackable)))
+        { MagicStoneBeadIds = [100] };
+        var service = new IndependentDropRuleService(new FixedTable(table),
+            NullLogger<IndependentDropRuleService>.Instance, new IndependentDropOptions());
+        var request = new MonsterDropRequest(69761, Request().Context with { DungeonId = 3202, MonsterRank = 3 });
+        var unboosted = 0;
+        var doubled = 0;
+        for (var seed = 1; seed <= 1000; seed++)
+        {
+            var context = request.Context with { Seed = seed };
+            var baseline = service.Draw(request with { Context = context }, 86);
+            var twice = service.Draw(request with { Context = context with { GiantDragonOrbBonusPercent = 100 } }, 86);
+            var thrice = service.Draw(request with { Context = context with { GiantDragonOrbBonusPercent = 200 } }, 86);
+            unboosted += baseline.Count(x => x.ItemId == 100);
+            doubled += twice.Count(x => x.ItemId == 100);
+            Assert.Single(thrice, x => x.ItemId == 100);
+            Assert.Equal(baseline.Where(x => x.ItemId == 101), thrice.Where(x => x.ItemId == 101));
+            Assert.Equal(baseline, service.Draw(request with { Context = context with {
+                DungeonId = 3201, GiantDragonOrbBonusPercent = 200 } }, 86));
+        }
+        Assert.InRange(unboosted, 350, 450);
+        Assert.InRange(doubled, 750, 850);
+    }
+
     [Theory]
     [InlineData(6288, 20, 7545)]
     [InlineData(6288, 30, 8174)]

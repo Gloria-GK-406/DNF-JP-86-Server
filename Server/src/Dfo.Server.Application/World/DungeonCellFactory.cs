@@ -95,6 +95,9 @@ internal sealed class DungeonCellFactory(
                     participants, context.DrawMultipliers)
                 {
                     RandomDropCount = described.Actor.RandomDropCount,
+                    GiantDragonOrbBonusPercent = context.Layout.DungeonId == 3202 && described.Actor.IsBoss
+                        && described.Actor.Code == 69761 && context.Layout.KindOf(context.Cell) == DungeonRoomKind.Boss
+                            ? context.Layout.GiantDragonDropBonus : 0,
                     SharedEquipmentBonuses = sharedEquipmentBonuses,
                     DimensionOrdinaryEntrants = (context.Layout.Mode as DungeonRunMode.Dimension)?.OrdinaryEntrants,
                     SourceType = described.IsAiCharacter

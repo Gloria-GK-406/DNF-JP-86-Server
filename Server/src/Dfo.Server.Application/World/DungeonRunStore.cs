@@ -28,6 +28,7 @@ internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDea
     private readonly Dictionary<PartyKey, DungeonRunAggregate> runsByParty = new();
     private readonly Dictionary<DungeonRunId, DungeonRunAggregate> runsById = new();
     private long nextClaim;
+    private readonly Dictionary<CharacterId, int> pendingGiantDragonCards = [];
 
     public DungeonRunState? Find(CharacterId characterId)
     {
@@ -149,6 +150,21 @@ internal sealed partial class DungeonRunStore(IPartyService parties, IDungeonDea
             var cell = aggregate.Cells[aggregate.CurrentCell];
             cell.ClearOpen = true;
             aggregate.ClearedAt = at;
+            if (aggregate.Layout.Mode is DungeonRunMode.GiantDragon { ClearCards.Count: > 0 } dragon
+                && aggregate.Layout.DungeonId is >= 3200 and <= 3202
+                && aggregate.GiantDragonClearCardId is null && !aggregate.Layout.IsPractice)
+            {
+                int roll = Random.Shared.Next(dragon.ClearCards.Sum(card => card.Weight));
+                foreach (var card in dragon.ClearCards)
+                {
+                    roll -= card.Weight;
+                    if (roll >= 0) continue;
+                    aggregate.GiantDragonClearCardId = card.Id;
+                    foreach (var member in members)
+                        pendingGiantDragonCards[member.CharacterId] = card.Id;
+                    break;
+                }
+            }
             aggregate.ClearParticipants = [.. members.Select(member =>
                 new DungeonClearParticipant(member.AccountId, member.CharacterId,
                     membershipsAtClear?.TryGetValue(member.CharacterId, out var membershipId) == true ? membershipId : null))];

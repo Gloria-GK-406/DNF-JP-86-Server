@@ -54,6 +54,22 @@ internal sealed class CharacterDungeonBuffsEncoder : GameNotiMessageEncoder<Char
     }
 }
 
+internal sealed record GiantDragonClearCard(int BuffId) : IGameNotiMessage
+{
+    public ServerMessageType MessageType => ServerMessageType.GameGiantDragonClearCard;
+}
+
+internal sealed class GiantDragonClearCardEncoder : GameNotiMessageEncoder<GiantDragonClearCard>
+{
+    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(GiantDragonClearCard message)
+    {
+        var body = new byte[5];
+        body[0] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), message.BuffId);
+        return OnePayload(message, body);
+    }
+}
+
 internal static class CharacterBuffRegistration
 {
     internal static void AddCharacterBuffSlice(IServiceCollection services)
@@ -61,5 +77,6 @@ internal static class CharacterBuffRegistration
         services.AddGameNotiMessageEncoder<CharacterBuffAdded, CharacterBuffAddedEncoder>();
         services.AddGameNotiMessageEncoder<CharacterBuffRemoved, CharacterBuffRemovedEncoder>();
         services.AddGameNotiMessageEncoder<CharacterDungeonBuffs, CharacterDungeonBuffsEncoder>();
+        services.AddGameNotiMessageEncoder<GiantDragonClearCard, GiantDragonClearCardEncoder>();
     }
 }

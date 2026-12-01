@@ -26,6 +26,13 @@ internal sealed class PvfDropItemReader
         return bossEquipment.Contains(id);
     }
 
+    public bool IsMagicStoneBead(int id)
+    {
+        if (!paths.TryGetValue(id, out var item) || item.Kind != DropItemKind.Stackable) return false;
+        return PvfEquipmentEnchantContentSource.IsMagicStoneBead(archive, item.Path,
+            cardId => paths.TryGetValue(cardId, out var card) && card.Kind == DropItemKind.Stackable ? card.Path : null);
+    }
+
     public PvfDropItemReader(PvfArchive archive)
     {
         this.archive = archive;

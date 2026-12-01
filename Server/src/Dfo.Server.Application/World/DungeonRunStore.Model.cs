@@ -100,6 +100,7 @@ internal sealed partial class DungeonRunStore
         public DungeonRunParticipant Leader =>
             this.Participants.Single(participant => participant.IsLeader);
         public DateTimeOffset? ClearedAt { get; set; }
+        public int? GiantDragonClearCardId { get; set; }
         public int? SecretShopNpcId { get; set; }
         public ImmutableArray<DungeonClearParticipant> ClearParticipants { get; set; } = [];
         public DungeonLayout Layout { get; }
@@ -219,6 +220,7 @@ internal sealed partial class DungeonRunStore
                 EntryPurposeOwner = this.entryParticipants.Single(participant => participant.IsLeader),
                 Kills = this.kills.ToImmutableArray(),
                 ClearedAt = this.ClearedAt,
+                GiantDragonClearCardId = this.GiantDragonClearCardId,
                 SecretShop = !progress.Released && this.SecretShopNpcId is { } shopNpc && !progress.SecretShopItems.IsEmpty
                     ? new(shopNpc, progress.SecretShopItems) : null,
                 ClearParticipants = this.ClearParticipants,

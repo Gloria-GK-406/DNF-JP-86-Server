@@ -96,7 +96,9 @@ internal sealed partial class GameDungeonSelectionCommandHandler
             return false;
 
         var currentRun = dungeonRuns.Find(session.CharacterId);
-        var attached = currentRun?.Layout.Mode is DungeonRunMode.GuildDungeon { PartyBuffId: not null }
+        var attached = currentRun is not null
+            && (currentRun.Layout.Mode is DungeonRunMode.GuildDungeon { PartyBuffId: not null }
+                || currentRun.Layout.GiantDragonCardsAtEntry.Count > 0)
             ? departureSink.Find(currentRun.RunId) : [];
         IReadOnlyList<CharacterId> ended = currentRun is null ? [] : await workUnits.WriteAsync(execution, new("return-to-selection",
                 returning.Select(member => new SelectedSessionRecipient(member.Session,
@@ -105,7 +107,7 @@ internal sealed partial class GameDungeonSelectionCommandHandler
                 (_, token) => exits.ReturnToSelectionAsync(session, currentRun, token), cancellationToken).ConfigureAwait(false);
         foreach (var member in attached)
             if (ended.Contains(member.CharacterId))
-                await GuildDungeon.GuildDungeonPartyBuffProjection.ClearAsync(outbox, sessions, member, currentRun,
+                await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, member, currentRun,
                     cancellationToken).ConfigureAwait(false);
         foreach (var character in ended)
             departureSink.ParticipantDeparted(currentRun!.RunId, character);
