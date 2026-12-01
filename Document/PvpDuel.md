@@ -120,7 +120,7 @@
 
 ## 离场
 
-清理链（断线、回选角、选角替换）在 `SelectCharacterLifecycleServices.DepartRoomAsync` 调 `Depart`；心跳超时由截止调度触发。
+选中会话离开（断线、回选角、选角顶替旧会话）由离开参与者 `PvpRoomDepartureParticipant` 调 `DepartAsync`；心跳超时由截止调度触发。
 
 | 离场时阶段 | 结果 |
 |---|---|

@@ -361,7 +361,7 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
         // The dispatcher grants these two commands the selected-session lifecycle capability.
         var request = new CommandRequestContext.ProtocolNonEffect(dispatch, input,
             new ProtocolFrameMetadata.Game(GameMessageMetadata.Empty), () => true)
-        { SelectedSessionCleanup = CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle };
+        { SessionDeparture = CommandSessionDepartureCapability.SelectedSessionLifecycle };
         try { await handle(new CommandExecutionContext(Guid.NewGuid(), command, handler) { Request = request }); }
         finally
         {

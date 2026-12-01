@@ -47,7 +47,7 @@ public sealed class CommandRegistrationTests : IDisposable
     {
         using var provider=BuildProductionGraph();
         var row=Assert.Single(provider.GetServices<CommandHandlerRegistration>(),x=>x.CommandType==command);
-        Assert.Equal(CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle,row.SelectedSessionCleanup);
+        Assert.Equal(CommandSessionDepartureCapability.SelectedSessionLifecycle,row.SessionDeparture);
         Assert.Equal(CommandRouteKind.Protocol,row.Route);
         Assert.Single(row.ProtocolMessages!);
         _=new CommandHandlerRegistry([row]);
@@ -89,7 +89,7 @@ public sealed class CommandRegistrationTests : IDisposable
             "Effect" => rows.First(x=>x.Route==CommandRouteKind.Protocol && x.ProtocolMessages!.Any(m=>typeof(Dfo.Server.Abstractions.Networking.IEffectSettlementRequest).IsAssignableFrom(m.MessageClrType))),
             _ => rows.Single(x=>x.CommandType==typeof(Dfo.Server.Protocol.Game.Exit.GameExitCommand)),
         };
-        Assert.Throws<InvalidOperationException>(()=>new CommandHandlerRegistry([row with { SelectedSessionCleanup=CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle }]));
+        Assert.Throws<InvalidOperationException>(()=>new CommandHandlerRegistry([row with { SessionDeparture=CommandSessionDepartureCapability.SelectedSessionLifecycle }]));
     }
 
     [Fact]
@@ -656,7 +656,7 @@ public sealed class CommandRegistrationTests : IDisposable
         var registrations = provider.GetServices<CommandHandlerRegistration>()
             .ToDictionary(value => value.CommandType);
         Assert.Equal(CommandRouteKind.Protocol, registrations[typeof(GameReturnToSelectionCommand)].Route);
-        Assert.Equal(CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle, registrations[typeof(GameReturnToSelectionCommand)].SelectedSessionCleanup);
+        Assert.Equal(CommandSessionDepartureCapability.SelectedSessionLifecycle, registrations[typeof(GameReturnToSelectionCommand)].SessionDeparture);
         Assert.DoesNotContain(registrations.Keys, type => type.Name is "PrepareReturnToSelectionCommand" or "CompleteReturnToSelectionCommand");
     }
 

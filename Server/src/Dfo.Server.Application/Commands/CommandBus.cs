@@ -196,7 +196,7 @@ internal sealed class CommandBus(
             }
             request.RegistrationExits = registration.RegistrationExits ?? [];
             request.SelfSettlement = registration.SelfSettlement;
-            request.SelectedSessionCleanup = registration.SelectedSessionCleanup;
+            request.SessionDeparture = registration.SessionDeparture;
             request.DisconnectedLifecycleCleanup = command is DisconnectedLifecycleCommand;
             var context = new CommandExecutionContext(Guid.NewGuid(), registration.CommandType, registration.HandlerType) { Request = request };
             request.DemandCurrent();

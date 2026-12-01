@@ -29,7 +29,7 @@ internal static class SessionDepartureWorlds
         var dispatch = new NetworkDispatchContext(world.ConnectionOf(leaver));
         var request = new CommandRequestContext.ProtocolNonEffect(dispatch, new ReturnToSelectionRequest(GameMessageMetadata.Empty),
             new ProtocolFrameMetadata.Game(GameMessageMetadata.Empty), () => true)
-        { SelectedSessionCleanup = CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle };
+        { SessionDeparture = CommandSessionDepartureCapability.SelectedSessionLifecycle };
         try
         {
             await body(new CommandExecutionContext(Guid.NewGuid(), typeof(GameReturnToSelectionCommand),

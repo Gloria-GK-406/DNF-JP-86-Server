@@ -67,41 +67,37 @@ public abstract class CommandRequestContext
     }
     private bool closed;
     private bool unitOpen;
-    private CommandWorkUnit? activeUnit;
-    private object? selectedSessionCleanup;
-    internal CommandSelectedSessionCleanupCapability SelectedSessionCleanup { get; set; }
+    private object? sessionDeparture;
+    internal CommandSessionDepartureCapability SessionDeparture { get; set; }
     internal bool DisconnectedLifecycleCleanup { get; set; }
-    internal void AttachUnit(CommandWorkUnit unit) => activeUnit = unit;
-    internal object BeginSelectedSessionCleanup(CommandWorkUnit? unit)
+    internal object BeginSessionDeparture()
     {
-        DemandSelectedSessionCleanupLifetime();
-        if (selectedSessionCleanup is not null || pendingSelfSettlement is not null
-            || (unit is null ? !OperationsCompleted : !ReferenceEquals(unit, activeUnit) || !unit.IsInAction))
-            throw new InvalidOperationException("Selected-session cleanup requires its sole live action or completed operations.");
+        DemandSessionDepartureLifetime();
+        if (sessionDeparture is not null || pendingSelfSettlement is not null || !OperationsCompleted)
+            throw new InvalidOperationException("A session departure requires completed operations.");
         // A first authority loss is a failure, never a way to finish the protocol successfully.
         try { DemandCurrent(); }
         catch (Exception error) { Failed(error); }
         var invocation = new object();
-        if (Interlocked.CompareExchange(ref selectedSessionCleanup, invocation, null) is not null)
-            throw new InvalidOperationException("Selected-session cleanup is already in progress.");
+        if (Interlocked.CompareExchange(ref sessionDeparture, invocation, null) is not null)
+            throw new InvalidOperationException("A session departure is already in progress.");
         return invocation;
     }
-    private void DemandSelectedSessionCleanupLifetime()
+    private void DemandSessionDepartureLifetime()
     {
         if (closed || GameplayJob.Current?.Id != job || !(
-            this is ProtocolNonEffect && SelectedSessionCleanup == CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle
+            this is ProtocolNonEffect && SessionDeparture == CommandSessionDepartureCapability.SelectedSessionLifecycle
             || DisconnectedLifecycleCleanup && this is TrustedInternal { Origin.Kind: GameplayCallSource.Lifecycle, Origin.SourceConnection: null }))
-            throw new InvalidOperationException("The request has no live selected-session cleanup permission.");
+            throw new InvalidOperationException("The request has no live session departure permission.");
     }
-    internal void DemandSelectedSessionCleanup(object invocation, CommandWorkUnit? unit)
+    internal void DemandSessionDeparture(object invocation)
     {
-        DemandSelectedSessionCleanupLifetime();
-        if (!ReferenceEquals(selectedSessionCleanup, invocation) || unit is not null
-            && (!ReferenceEquals(activeUnit, unit) || !unit.IsInAction))
-            throw new InvalidOperationException("The selected-session cleanup invocation has ended.");
+        DemandSessionDepartureLifetime();
+        if (!ReferenceEquals(sessionDeparture, invocation))
+            throw new InvalidOperationException("The session departure invocation has ended.");
     }
-    internal void EndSelectedSessionCleanup(object invocation)
-    { Interlocked.CompareExchange(ref selectedSessionCleanup, null, invocation); }
+    internal void EndSessionDeparture(object invocation)
+    { Interlocked.CompareExchange(ref sessionDeparture, null, invocation); }
 
     private readonly List<Task> operations = [];
     private CommandRequestContext() { }
@@ -142,18 +138,18 @@ public abstract class CommandRequestContext
     {
         DemandCurrent();
         DemandNoIncompleteAttempt();
-        if (selectedSessionCleanup is not null) throw new InvalidOperationException("Selected-session cleanup is in progress.");
+        if (sessionDeparture is not null) throw new InvalidOperationException("A session departure is in progress.");
         if (unitOpen) throw new InvalidOperationException("Command work units cannot overlap.");
         unitOpen = true;
     }
     internal void TrackOperation(Task operation) => operations.Add(operation);
-    internal void EndUnit() { unitOpen = false; activeUnit = null; }
+    internal void EndUnit() => unitOpen = false;
     internal void DemandFinished()
     {
         DemandCurrent();
         DemandNoIncompleteAttempt();
         if (this is ProtocolEffectSelected selected) selected.State.DemandFinished();
-        if (selectedSessionCleanup is not null || unitOpen || operations.Any(operation => !operation.IsCompleted))
+        if (sessionDeparture is not null || unitOpen || operations.Any(operation => !operation.IsCompleted))
             throw new InvalidOperationException("A command returned with an unfinished work unit.");
     }
     internal async ValueTask DrainOperationsAsync()
@@ -188,7 +184,7 @@ public abstract class CommandRequestContext
     internal void BeginFailureAuditUnit()
     {
         DemandFailureAuditLifetime();
-        if (unitOpen || selectedSessionCleanup is not null || pendingSelfSettlement is not null)
+        if (unitOpen || sessionDeparture is not null || pendingSelfSettlement is not null)
             throw new InvalidOperationException("The failure audit cannot overlap another operation.");
         unitOpen = true;
     }

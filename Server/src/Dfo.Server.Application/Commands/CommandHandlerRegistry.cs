@@ -3,7 +3,7 @@ using Dfo.Server.Data.Networking;
 
 namespace Dfo.Server.Application.Commands;
 
-public enum CommandSelectedSessionCleanupCapability { None, SelectedSessionLifecycle }
+public enum CommandSessionDepartureCapability { None, SelectedSessionLifecycle }
 public enum CommandSelfSettlementCapability { None, SelfSettledAction }
 public enum InternalActionCancellationCapability { None, ConfirmedRollbackWriteResult }
 /// <summary>A read-only unit of this command has no effect, so its requested body cancellation can return to the producer.</summary>
@@ -19,7 +19,7 @@ public sealed record CommandHandlerRegistration(
     IReadOnlyList<ProtocolCommandMessageBinding>? ProtocolMessages = null,
     IReadOnlyCollection<CommandRegistrationExit>? RegistrationExits = null,
     CommandSelfSettlementCapability SelfSettlement = CommandSelfSettlementCapability.None,
-    CommandSelectedSessionCleanupCapability SelectedSessionCleanup = CommandSelectedSessionCleanupCapability.None,
+    CommandSessionDepartureCapability SessionDeparture = CommandSessionDepartureCapability.None,
     ReadOnlyActionCancellationCapability ReadOnlyActionCancellation = ReadOnlyActionCancellationCapability.None,
     InternalActionCancellationCapability InternalActionCancellation = InternalActionCancellationCapability.None,
     CommandFailureAuditCapability FailureAudit = CommandFailureAuditCapability.None)
@@ -64,13 +64,13 @@ public sealed class CommandHandlerRegistry
                 throw new InvalidOperationException("Read-only cancellation requires its named internal registration.");
             if (!Enum.IsDefined(item.FailureAudit) || item.FailureAudit != CommandFailureAuditCapability.None && item.Route != CommandRouteKind.Internal)
                 throw new InvalidOperationException("A failure audit requires its named internal registration.");
-            if (!Enum.IsDefined(item.SelectedSessionCleanup)
-                || item.SelectedSessionCleanup != CommandSelectedSessionCleanupCapability.None
+            if (!Enum.IsDefined(item.SessionDeparture)
+                || item.SessionDeparture != CommandSessionDepartureCapability.None
                     && (item.Route != CommandRouteKind.Protocol || item.ProtocolMessages is not { Count: 1 }
                         || item.ProtocolMessages.Any(x => x.MessageType is not (ClientMessageType.GameSelectCharacter
                                 or ClientMessageType.GameReturnToSelection or ClientMessageType.GameActivateCharacterRenameCard)
                             || typeof(IEffectSettlementRequest).IsAssignableFrom(x.MessageClrType))))
-                throw new InvalidOperationException("Selected-session cleanup requires its named non-effect lifecycle protocol binding.");
+                throw new InvalidOperationException("A session departure requires its named non-effect lifecycle protocol binding.");
             if (!Enum.IsDefined(item.SelfSettlement)) throw new InvalidOperationException("Unknown self-settlement capability.");
             if (item.SelfSettlement != CommandSelfSettlementCapability.None
                 && (item.Route != CommandRouteKind.Protocol || item.ProtocolMessages is not { Count: > 0 }

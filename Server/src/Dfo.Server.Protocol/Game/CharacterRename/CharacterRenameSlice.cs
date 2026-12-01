@@ -148,7 +148,7 @@ internal static class CharacterRenameRegistration
         services.AddGameCmdMessageDecoder<ActivateCharacterRenameCardDecoder>(ClientMessageType.GameActivateCharacterRenameCard);
         services.AddGameCmdMessageEncoder<ActivateCharacterRenameCardResponse, ActivateCharacterRenameCardEncoder>();
         services.AddProtocolCommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus, GameReturnToSelectionCommandHandler>(
-            CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle,
+            CommandSessionDepartureCapability.SelectedSessionLifecycle,
             new ProtocolCommandMessageBinding(ClientMessageType.GameActivateCharacterRenameCard, typeof(ActivateCharacterRenameCardRequest)));
         services.RegisterProtocolMessageHandler<ActivateCharacterRenameCardHandler, ActivateCharacterRenameCardRequest, GameActivateCharacterRenameCardCommand>(
             ClientMessageType.GameActivateCharacterRenameCard);

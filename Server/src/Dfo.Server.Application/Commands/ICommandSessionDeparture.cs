@@ -41,7 +41,7 @@ internal sealed class CommandSessionDeparture(SessionDepartureCoordinator coordi
     {
         var request = context.Request ?? throw new InvalidOperationException("An explicit departure request is required.");
         object invocation;
-        try { invocation = request.BeginSelectedSessionCleanup(null); }
+        try { invocation = request.BeginSessionDeparture(); }
         catch (Exception error) { request.Failed(error); GameplayJob.RecordProgramError(error); throw; }
         var operation = RunAsync().AsTask();
         request.TrackOperation(operation);
@@ -58,7 +58,7 @@ internal sealed class CommandSessionDeparture(SessionDepartureCoordinator coordi
                 return await coordinator.DepartAsync(plan, footprint, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception error) { request.Failed(error); throw; }
-            finally { request.EndSelectedSessionCleanup(invocation); }
+            finally { request.EndSessionDeparture(invocation); }
         }
     }
 
@@ -71,7 +71,7 @@ internal sealed class CommandSessionDeparture(SessionDepartureCoordinator coordi
         {
             try
             {
-                request.DemandSelectedSessionCleanup(invocation, null);
+                request.DemandSessionDeparture(invocation);
                 if (closed || owner is null || !owners.Contains(owner))
                     throw new InvalidOperationException("The departure footprint has ended or does not own this exact session.");
             }

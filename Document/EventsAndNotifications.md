@@ -38,10 +38,14 @@ LiveOnly 只处理本进程的新鲜事件：发送前提交一次消费决定�
 `ICommandProjections.ProjectAsync`，最后由作业发件箱统一交付；不在薄 handler 中再次调用总线或 sender。
 选角的 PVP 发布、精确清理等流程保自己的受众和顺序，不能为了统一写法移动事务点。
 
-会话清理计划由 `CleanupNotificationStages.DeliverAsync` 统一登记：属主 Required 通知 → 城镇精确会话人群 →
-队伍投影 → 私聊离场 → 好友离线 → 公会离线。外层保持 XO-5 / DR-10，队伍阶段继续使用原 XO-6 顺序、修订水位与采样受众。
-断线的 `ICleanupNotificationDelivery` 和回选、选角 CMD 均转调该实现，共用发件箱及即时投影能力。
-调用点仍负责取消 token、部分失败计划、补偿及异常处理；共享阶段不捕获异常或增加取消检查，空计划不会因 token 已取消而报错。
+选中会话的离开由 `SessionDepartureCoordinator` 编排。各领域登记离开参与者（`ISessionDepartureParticipant`），
+按 `SessionDepartureSlots.Ordered` 的槽位顺序执行；持久槽的每一步由编排器单独开启并提交事务，离开不加入调用方事务。
+参与者只交出领域离开通知，协议切片按通知类型登记投影（`SessionDepartureNoticeProjection<T>`），
+`SessionDepartureNoticeDelivery` 在一个顺序组内按 `SessionDepartureNoticeSegments.Ordered` 交付：属主必达段 →
+专家商店访客 → 城镇同区 → 队伍 → 攻坚 → 对话 → 好友 → 最近队友 → 公会 → 通用段。外层保持 XO-5 / DR-10
+（属主段 Required，其后 BestEffort），队伍段继续使用原 XO-6 顺序、修订水位与采样受众。
+断线、回选、选角顶替旧会话三个入口都经 `ICommandSessionDeparture.DepartAsync` 进入同一编排与交付。
+某一步失败只损失该步的效果与通知，其余步骤照常执行并交付后以 `SessionDepartureFailure` 汇总报告；调用方的取消 token 只作用于交付。
 
 ## 通知受众与处理器
 
@@ -53,8 +57,8 @@ LiveOnly 只处理本进程的新鲜事件：发送前提交一次消费决定�
   两个限定缺一不可——按角色取会话（`TryGetInWorld`）本身不是禁令的对象：
   `ExperienceBonusDomainService` 这类调用取的是**会话标识**当运行态目录的键，**从不读 `ConnectionId`**，合规。
   按「见到按角色取会话就是违规」去 grep 会把它们误判。
-  不禁的是「这次操作本身就发生在其上的那个连接」：清理计划带着离开者自己的
-  `session.ConnectionId`（`SelectCharacterLifecycleServices.cs`），必送给本人的那一半直接走它，
+  不禁的是「这次操作本身就发生在其上的那个连接」：离开通知带着离开者自己的
+  `session.ConnectionId`（`SessionDepartureOwnerNotice`），必送给本人的那一半直接走它，
   不是扇出。
   **别把这条豁免读宽**：`SelectedSessionIdentity` 里带着 `ConnectionId`，它作为参数传入领域服务不代表该服务可以替任意角色定位连接。
   豁免的是**这次操作的主体自己的**那一个，不是任何拿得到的连接；

@@ -19,7 +19,7 @@ internal static class SelectCharacterRegistration
         services.TryAddSingleton<ISelectedCharacterStateMessageFactory, SelectedCharacterStateMessageFactoryService>();
         services.AddGameCmdMessageDecoder<SelectCharacterMessageDecoder>(ClientMessageType.GameSelectCharacter);
         services.AddProtocolCommandHandler<GameSelectCharacterCommand, bool, GameSelectCharacterCommandHandler>(
-            CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle,
+            CommandSessionDepartureCapability.SelectedSessionLifecycle,
             new ProtocolCommandMessageBinding(ClientMessageType.GameSelectCharacter, typeof(SelectCharacterRequest)));
         services.AddNotificationHandler<PvpParticipantPublished, PvpParticipantPublishedHandler>();
         services.RegisterProtocolMessageHandler<SelectCharacterHandler, SelectCharacterRequest, GameSelectCharacterCommand>(ClientMessageType.GameSelectCharacter);

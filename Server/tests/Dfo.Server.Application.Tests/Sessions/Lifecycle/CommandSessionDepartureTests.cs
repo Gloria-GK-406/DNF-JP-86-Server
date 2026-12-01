@@ -30,9 +30,9 @@ public sealed class CommandSessionDepartureTests
             new Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterRequest(GameMessageMetadata.Empty, 0),
             new ProtocolFrameMetadata.Game(GameMessageMetadata.Empty), authority ?? (() => true))
         {
-            SelectedSessionCleanup = permitted
-                ? CommandSelectedSessionCleanupCapability.SelectedSessionLifecycle
-                : CommandSelectedSessionCleanupCapability.None,
+            SessionDeparture = permitted
+                ? CommandSessionDepartureCapability.SelectedSessionLifecycle
+                : CommandSessionDepartureCapability.None,
         };
         return new(Guid.NewGuid(), typeof(CommandSessionDepartureTests), typeof(CommandSessionDepartureTests)) { Request = request };
     }
