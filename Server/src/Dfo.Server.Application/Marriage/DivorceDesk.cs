@@ -7,14 +7,14 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Marriage;
 
-internal sealed class DivorceDesk(IMarriageDivorceDomainStore store, IMarriageProposalContentSource content,
+internal sealed class DivorceDesk(IMarriageDivorceDomainStore store,
     IMarriageProposalRuleService proposalRules, IDailyResetRuleService days, TimeProvider clock,
     ICharacterDomainService characters, ICharacterTable owners)
 {
     // A restarted host can reuse a network connection ID and generation.
     private readonly Guid serverRunId = Guid.NewGuid();
 
-    public int ForcedFee => content.Load().MarriedDivorceGold;
+    public int ForcedFee => proposalRules.MarriedDivorceGold;
 
     public ValueTask<int?> TryChargeAsync(CharacterId payer, int fee, CancellationToken ct) =>
         characters.Get(payer).TrySpendGoldAsync(fee, ct);
@@ -24,7 +24,7 @@ internal sealed class DivorceDesk(IMarriageDivorceDomainStore store, IMarriagePr
 
     public ValueTask RecordCooldownAsync(CharacterId first, CharacterId second, CancellationToken ct) =>
         store.RecordCooldownAsync(first, second,
-            days.PeriodStart(clock.GetUtcNow()).AddDays(content.Load().DivorceCooldownDays), ct);
+            days.PeriodStart(clock.GetUtcNow()).AddDays(proposalRules.DivorceCooldownDays), ct);
 
     public async ValueTask<bool> PermitsPairAsync(CharacterId first, CharacterId second, CancellationToken ct)
     {

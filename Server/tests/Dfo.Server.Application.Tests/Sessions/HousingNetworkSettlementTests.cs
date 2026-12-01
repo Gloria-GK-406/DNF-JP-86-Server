@@ -97,16 +97,28 @@ public sealed partial class HousingNetworkSettlementTests
         else Assert.Empty(frames);
     }
 
-    [Fact]
-    public async Task Deleting_spouse_returns_the_survivor_from_the_couple_room_and_retires_bound_quests()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Deleting_spouse_returns_the_survivor_from_the_couple_room_and_retires_bound_quests(bool rememberReturn)
     {
         using var f = Fixture(services => services
+            .AddSingleton<ITownDefinitionSource, ChurchTestTowns>()
             .AddSingleton<ISelectedCharacterCurrentViewDomainService, EntryFailureProbe.CompleteView>());
         var relation = await Marry(f);
         var connection = DeletingAccountConnection(f, true, stayInHousing: true);
         var returnPosition = new CharacterPositionState(2, 0, 101, 201, 5);
         var housingSessions = f.Services.GetRequiredService<IMarriageHousingSessionDomainService>();
-        TestGameplay.Run(f.Services, () => housingSessions.RememberReturn(f.Session, returnPosition));
+        if (rememberReturn)
+            TestGameplay.Run(f.Services, () => housingSessions.RememberReturn(f.Session, returnPosition));
+        else
+            await TestGameplay.RunAsync(f.Services, async () =>
+            {
+                await using var tx = f.Services.GetRequiredService<DomainTransactionScope>().Begin();
+                await f.Services.GetRequiredService<Dfo.Server.Abstractions.Characters.ICharacterLocationDomainService>()
+                    .PersistAsync(f.Session.AccountId, f.Session.CharacterId, returnPosition, default);
+                await tx.CommitAsync(default);
+            });
         f.Sql($"INSERT INTO marriage_quest_bindings VALUES(1,20737,'{relation:N}',0), (1,20738,'{relation:N}',0); "
             + "INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(1,20737,1),(1,42,1); "
             + "INSERT INTO character_active_quests(character_id,slot,quest_id) VALUES(1,1,20738); "

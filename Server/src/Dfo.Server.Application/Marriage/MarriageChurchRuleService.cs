@@ -13,6 +13,10 @@ internal sealed class MarriageChurchRuleService(IMarriageCeremonyContentSource c
     public async ValueTask<bool> IsChurchAsync(byte townId, byte areaId, CancellationToken ct) =>
         (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is { } area && IsChurch(area);
 
+    public async ValueTask<bool> IsWeddingPriestAreaAsync(byte townId, byte areaId, CancellationToken ct) =>
+        (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is { } area
+        && (await towns.GetNpcIdsAsync(area.MapPath, ct).ConfigureAwait(false)).Contains(20013);
+
     public TimeSpan PreparationTime(int waitIndex)
     {
         var values = ceremony.Load().WaitDurations;

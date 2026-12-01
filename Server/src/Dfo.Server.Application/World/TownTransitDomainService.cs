@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Marriage;
@@ -21,7 +22,8 @@ internal sealed class TownTransitDomainService(
     IGuildHallAccessDomainService halls,
     GuildTravelRuleService travelRules,
     ICharacterLocationDomainService positions,
-    IExpertStoreDomainService expertStores) : ITownTransitDomainService
+    IExpertStoreDomainService expertStores,
+    IChannelEntryDomainService channels) : ITownTransitDomainService
 {
     public async ValueTask<TownCrossingRefusal?> RefuseCrossingAsync(
         SelectedSessionIdentity session,
@@ -143,6 +145,36 @@ internal sealed class TownTransitDomainService(
                 admissions.Add(new TownReturnAdmission(request, CloseDepartedStore(request.Session, change)!, previous));
         }
         return admissions;
+    }
+
+    public async ValueTask<TownReturnAdmission?> LeaveCoupleRoomAsync(
+        SelectedSessionIdentity session, CancellationToken cancellationToken)
+    {
+        if (!sessions.IsInWorld(session) || onlineCharacters.StandingOf(session) is not { } previous
+            || !placement.IsHouseholdTown(previous.Area.TownId))
+            return null;
+
+        var home = housingSessions.ReturnFor(session)
+            ?? await RecoverCoupleRoomReturnAsync(session, cancellationToken).ConfigureAwait(false);
+
+        var visible = await towns.SharesTownPresenceAsync(home.TownId, home.AreaId, cancellationToken).ConfigureAwait(false);
+        if (!sessions.IsInWorld(session) || onlineCharacters.StandingOf(session)?.Area != previous.Area)
+            return null;
+        var change = await CrossAsync(session, previous.Area.ChannelId, home.TownId, home.AreaId, home.X, home.Y,
+            visible, cancellationToken).ConfigureAwait(false);
+        return change is null ? null : new(new(session, previous.Area.ChannelId, home), change, previous);
+    }
+
+    private async ValueTask<CharacterPositionState> RecoverCoupleRoomReturnAsync(
+        SelectedSessionIdentity session, CancellationToken cancellationToken)
+    {
+        var saved = await positions.ReadAsync(session.AccountId, session.CharacterId, cancellationToken).ConfigureAwait(false);
+        if (saved is not null && !placement.IsHouseholdTown(saved.TownId)
+            && await placement.DeclaresAreaAsync(saved.TownId, saved.AreaId, cancellationToken).ConfigureAwait(false))
+            return saved;
+        var channel = await channels.ResolveAsync(session.ListenerPort, cancellationToken).ConfigureAwait(false);
+        var spawn = (await placement.ResolveAsync(channel, 0, cancellationToken).ConfigureAwait(false)).Spawn;
+        return new(spawn.TownId, spawn.AreaId, spawn.X, spawn.Y, spawn.Direction);
     }
 
     public IReadOnlyList<TownDepartureResult> LeaveTown(

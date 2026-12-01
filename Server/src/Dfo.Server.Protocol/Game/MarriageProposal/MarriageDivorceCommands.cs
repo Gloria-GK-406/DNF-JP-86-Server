@@ -15,7 +15,7 @@ internal sealed record WeddingDivorceNotification(byte Action) : IGameNotiMessag
 internal sealed class WeddingDivorceEncoder : GameNotiMessageEncoder<WeddingDivorceNotification>
 {
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(WeddingDivorceNotification message) =>
-        OnePayload(0x03D2, new byte[] { message.Action });
+        OnePayload(GameProtocol.WeddingDivorceNotificationType, new byte[] { message.Action });
 }
 
 internal sealed partial class GameMarriageCommandHandler
@@ -94,8 +94,17 @@ internal sealed partial class GameMarriageCommandHandler
         byte action, int? balance, CancellationToken ct)
     {
         var gold = balance is { } value ? GameInventoryDelivery.CarriedGoldNotification(value, clock.GetUtcNow()) : null;
-        await marriageEnd.DivorceAsync(origin, payer, action, gold, ct).ConfigureAwait(false);
-        await marriageEnd.DivorceAsync(origin, partner, action, null, ct).ConfigureAwait(false);
+        await ProjectFormerSpouseAsync(origin, payer, action, gold, ct).ConfigureAwait(false);
+        await ProjectFormerSpouseAsync(origin, partner, action, null, ct).ConfigureAwait(false);
+    }
+
+    private async ValueTask ProjectFormerSpouseAsync(NetworkConnectionId origin, CharacterId character, byte action,
+        IGameServerMessage? gold, CancellationToken ct)
+    {
+        if (!sessions.TryGetInWorld(character, out var actor)) return;
+        await marriageEnd.NotifyDivorceAsync(origin, actor, action, gold, ct).ConfigureAwait(false);
+        var departure = await transit.LeaveCoupleRoomAsync(actor, ct).ConfigureAwait(false);
+        await marriageEnd.RefreshAsync(origin, actor, departure, ct).ConfigureAwait(false);
     }
 
     private static int DivorceStatus(MarriageDivorceStatus status, int fallback) => status switch

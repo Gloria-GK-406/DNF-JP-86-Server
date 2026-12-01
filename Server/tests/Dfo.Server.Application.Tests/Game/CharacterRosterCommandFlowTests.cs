@@ -260,7 +260,8 @@ public sealed class CharacterRosterCommandFlowTests
             services.AddSingleton(TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageCharacterDeletionDomainService>(
                 (method, _) => method.Name == "CloseForCharacterDeletionAsync"
                     ? ValueTask.FromResult<CharacterId?>(null) : null));
-            services.AddSingleton(new Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection(sessions, null!, null!, null!, null!, null!, null!, null!));
+            services.AddSingleton(TestRequired.Absent<Dfo.Server.Abstractions.World.ITownTransitDomainService>());
+            services.AddSingleton(new Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection(sessions, null!, null!, null!));
             services.AddSingleton<Dfo.Server.Abstractions.DomainEvents.ICommandProjections>(new NoProjections());
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<INetworkConnectionContexts>(new Connections(Connection));

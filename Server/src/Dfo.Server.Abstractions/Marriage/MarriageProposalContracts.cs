@@ -22,6 +22,8 @@ public interface IMarriageProposalRuleService
     TimeSpan Lifetime { get; }
     int TrialQuestId { get; }
     int MaterialQuestId { get; }
+    int MarriedDivorceGold { get; }
+    int DivorceCooldownDays { get; }
     bool CanPair(byte firstJob, byte secondJob);
     bool IsFemale(byte job);
 }

@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -33,6 +34,7 @@ public sealed class GameDeleteCharacterCommandHandler(
     Dfo.Server.Abstractions.Auction.IAuctionQueryDomainService auctions,
     IGuildMembershipDomainService guilds,
     IMarriageCharacterDeletionDomainService marriage,
+    ITownTransitDomainService transit,
     MarriageEndProjection marriageProjection,
     ICommandProjections projections,
     TimeProvider clock,
@@ -100,8 +102,12 @@ public sealed class GameDeleteCharacterCommandHandler(
                 _ = await projections.ProjectAsync(audience, new FriendListChanged(clock.LocalTimeZone), cancellationToken).ConfigureAwait(false);
             }
         }
-        if (deletion.FormerPartner is { } partner)
-            await marriageProjection.RefreshAsync(command.Dispatch.Connection.ConnectionId, partner, cancellationToken).ConfigureAwait(false);
+        if (deletion.FormerPartner is { } partner && sessions.TryGetInWorld(partner, out var survivor))
+        {
+            var departure = await transit.LeaveCoupleRoomAsync(survivor, cancellationToken).ConfigureAwait(false);
+            await marriageProjection.RefreshAsync(command.Dispatch.Connection.ConnectionId, survivor, departure, cancellationToken)
+                .ConfigureAwait(false);
+        }
         return result;
     }
 

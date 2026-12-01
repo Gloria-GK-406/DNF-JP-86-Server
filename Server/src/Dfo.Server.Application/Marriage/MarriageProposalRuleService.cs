@@ -14,6 +14,8 @@ internal sealed class MarriageProposalRuleService(IMarriageProposalContentSource
     public TimeSpan Lifetime => options.Lifetime;
     public int TrialQuestId => content.Load().TrialQuestId;
     public int MaterialQuestId => content.Load().MaterialQuestId;
+    public int MarriedDivorceGold => content.Load().MarriedDivorceGold;
+    public int DivorceCooldownDays => content.Load().DivorceCooldownDays;
     public bool CanPair(byte firstJob, byte secondJob) => firstJob < GenderByJob.Length
         && secondJob < GenderByJob.Length && GenderByJob[firstJob] != GenderByJob[secondJob];
 }

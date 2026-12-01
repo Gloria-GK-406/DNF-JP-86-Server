@@ -20,6 +20,7 @@ internal static class GameProtocol
     public const ushort WeddingResponseType = 0x03F1;
     public const ushort WeddingProposalNotificationType = 0x03CD;
     public const ushort WeddingResponseNotificationType = 0x03CE;
+    public const ushort WeddingDivorceNotificationType = 0x03D2;
     public const ushort IllusionTowerInfoType = 0x008E;
     public const ushort IllusionTowerMapType = 0x008F;
     public const ushort IllusionTowerRankingType = 0x0090;
