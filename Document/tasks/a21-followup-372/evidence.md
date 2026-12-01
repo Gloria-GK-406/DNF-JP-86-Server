@@ -66,3 +66,5 @@ T3 外层工作区的 `Document`、`ClientEvidence` 和客户端目录是共享�
 | Lv20 裂创心灵之刃 `27651`、Lv50 流光星陨刀 `27675` | 35 | 槽 10，Lv35 神格护心器 `109040200`，提升 0 级 | 4 → 3 |
 
 四件底材均已扣除，两件成品各一、封装标记均为 1。两笔测试前后的金币都是 2,000,000。神器结果窗细节、客户端冷重登、失败提示和双向原帧待补。
+
+PR 前变基到主线 `13841d2da`，无冲突。以 dev PVF 重跑 `EquipmentSynthesizerTests`、`SeriaEquipmentCompoundTests` 和 `CommandHandlerArchitectureTests`，76 项通过。
