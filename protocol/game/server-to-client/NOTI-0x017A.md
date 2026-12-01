@@ -76,3 +76,5 @@ BodyLength = 未知（字段集合已知不完整）
 **70Reference / High**。台服 70 的 `CPartyTelePort::send_teleport_status`（VA `0x085BB96E`）以 NOTI `0x0179` 向队伍发送城镇、阶段、四组角色 ID 与槽状态、尾部状态值，正文 15 字节。A21 多出第三字节和发起人槽，成员区扩为八槽。本号各阶段组合、实际接收者及最终房间迁移的帧序仍缺 A21 原帧。公会直达记录见 [CMD `0x01B3`](../client-to-server/0x01B3.md)。
 
 登记镜像为 [CMD `0x01B3`](../client-to-server/0x01B3.md#a21-构包与光环入口) 所列 A21 RVA 转储。
+
+**CurrentImplementation（实机候选）**。光环来源按上述布局编码。队伍状态候选为待确认 `0`、完成 `1`、拒绝 `2`、撤销或过期 `3`。槽状态候选为拒绝 `0`、同意 `1`、等待 `2`，尾字节写 `0`。发送时仅向原邀请的有效会话投递。候选序列以 [双端实机](../../../Document/tasks/a21-party-teleport-297/user-test.md#光环确认候选测试) 验证。

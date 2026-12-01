@@ -158,6 +158,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IDungeonExperienceProgressionPolicySource,
             PvfDungeonExperienceProgressionPolicySource>();
         services.TryAddSingleton<IEquipmentRequirementDefinitionSource, PvfEquipmentRequirementDefinitionSource>();
+        services.TryAddSingleton<IAuraPartyTeleportContentSource, PvfAuraPartyTeleportContentSource>();
         services.TryAddSingleton<IInventorySortKeySource, PvfInventorySortKeySource>();
         services.TryAddSingleton<IPremiumServiceDefinitionSource, PvfPremiumServiceDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Rental.ILuckyStarRentalContentSource, PvfLuckyStarRentalContentSource>();

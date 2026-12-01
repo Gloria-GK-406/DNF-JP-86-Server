@@ -16,6 +16,7 @@ internal static class PartiesRegistration
     internal static IServiceCollection AddParties(this IServiceCollection services)
     {
         services.TryAddSingleton<IPartyMemberStatusDomainService, PartyMemberStatusDomainService>();
+        services.TryAddSingleton<IAuraPartyTeleportDomainService, AuraPartyTeleportDomainService>();
         services.TryAddSingleton<IPartyModeRuleService, PartyModeRuleService>();
         services.TryAddSingleton<IPartyMemberSessionEndpointSource,
             PartyMemberSessionEndpointSource>();
