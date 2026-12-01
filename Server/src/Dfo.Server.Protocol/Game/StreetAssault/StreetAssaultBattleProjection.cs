@@ -40,12 +40,20 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
 
         var peers = PvpRoomProjector.Endpoints(battle.Sessions, onlineUsers, endpoints);
         var room = new StreetAssaultOpened(battle);
+        // Clear bystanders from each fighter's town scene before switching to Assault mode.
+        var aInTown = Presence(battle.Inviter, inviter.World.Channel.Spawn.AreaState);
+        var bInTown = Presence(battle.Invitee, invitee.World.Channel.Spawn.AreaState);
+        var aRoster = new AreaUsersNotification(battle.Area.TownId, battle.Area.AreaId, [aInTown, bInTown]);
+        var bRoster = new AreaUsersNotification(battle.Area.TownId, battle.Area.AreaId, [bInTown, aInTown]);
         await StreetAssaultWire.SendAsync(sessions, outbox, a, ct,
-            PvpRoomProjector.Full(inviter, null), PvpRoomProjector.Full(invitee, b.WireUserId), peers, room).ConfigureAwait(false);
+            PvpRoomProjector.Full(inviter, null), PvpRoomProjector.Full(invitee, b.WireUserId), aRoster, peers, room).ConfigureAwait(false);
         await StreetAssaultWire.SendAsync(sessions, outbox, b, ct,
-            PvpRoomProjector.Full(invitee, null), PvpRoomProjector.Full(inviter, a.WireUserId), peers, room).ConfigureAwait(false);
+            PvpRoomProjector.Full(invitee, null), PvpRoomProjector.Full(inviter, a.WireUserId), bRoster, peers, room).ConfigureAwait(false);
         logger.LogInformation("Street assault {Battle} loading inviter={Inviter} invitee={Invitee}", battle.Id, a.WireUserId, b.WireUserId);
     }
+
+    private static AreaUserPresence Presence(TownReturnRequest request, byte areaState) =>
+        new(request.Session.WireUserId, request.Position.X, request.Position.Y, request.Position.Direction, areaState);
 
     internal async ValueTask LoadedAsync(StreetAssaultBattleLoad load, SelectedSessionIdentity actor, CancellationToken ct)
     {

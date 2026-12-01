@@ -160,13 +160,11 @@ internal static class TownArrivalProjection
             .ToHashSet();
         foreach (var delivery in deliveries)
         {
-            var preExistingPeers = delivery.Peers
-                .Where(peer => !returningCharacters.Contains(peer.Session.CharacterId))
-                .ToArray();
             await TownArrivalProjection.TownPublishTownReturnCoreAsync(sessions, townAreas, projections, partyTown, 
                 delivery.Admission,
                 delivery.Area,
-                preExistingPeers,
+                delivery.Peers,
+                returningCharacters,
                 cancellationToken).ConfigureAwait(false);
         }
     }
@@ -175,9 +173,13 @@ internal static class TownArrivalProjection
         TownAreaAdmission admission,
         TownAreaSnapshot current,
         IReadOnlyList<(SelectedSessionIdentity Session, TownParticipantEntryState Participant)> peers,
+        IReadOnlySet<CharacterId> returningCharacters,
         CancellationToken cancellationToken)
     {
-        var peerSessions = peers.Select(candidate => candidate.Session).ToArray();
+        // Returning owners already received their full town entry. Keep them in the area
+        // roster sent to existing observers, because AREA_USERS replaces the entire roster.
+        var peerSessions = peers.Select(candidate => candidate.Session)
+            .Where(session => !returningCharacters.Contains(session.CharacterId)).ToArray();
         var own = current.Members.Single(member => member.Session == admission.Entry.Session);
         if (admission.Change.Kind != TownAreaMembershipChangeKind.Unchanged
             && own.SharesTownPresence

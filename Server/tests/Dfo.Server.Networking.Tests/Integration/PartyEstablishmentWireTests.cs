@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Abstractions.Execution;
@@ -36,12 +37,17 @@ public sealed class PartyEstablishmentWireTests
         using var c = await server.EnterWorldAsync("street-flag-watch", "streetflagwatch", "StreetWatch", ct);
         using var d = await server.EnterWorldAsync("street-flag-late", "streetflaglate", "StreetLate", ct);
         await c.MoveToSharedAreaAsync(ct);
+        await FenceAllAsync(ct, a, b, c);
+        var aBeforeEntry = a.Frames.Count();
+        var bBeforeEntry = b.Frames.Count();
 
         await a.SendAsync(0x000A, [.. U16(b.WireUserId), 4, 0, 0, 0, 0], ct);
         await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
         await b.SendAsync(0x000B, [.. U16(a.WireUserId), 4, 1, 0, 0, 0], ct);
         var room = await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
         await b.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        var aEntry = a.Frames.Skip(aBeforeEntry).ToArray();
+        var bEntry = b.Frames.Skip(bBeforeEntry).ToArray();
         await a.SendAsync(0x0091, [], ct);
         await b.ReadUntilAsync(f => f.Is(0, 0x0081), ct);
         await c.FenceAsync(ct);
@@ -81,6 +87,26 @@ public sealed class PartyEstablishmentWireTests
         Assert.DoesNotContain(c.Frames.Concat(d.Frames), f => f.Is(0, 0x0080));
         Assert.Equal(3, c.Frames.Count(f => f.Is(0, 0x0086)));
         Assert.Equal(2, d.Frames.Count(f => f.Is(0, 0x0086)));
+        ushort[] restored = [a.WireUserId, b.WireUserId, c.WireUserId, d.WireUserId];
+        foreach (var client in new[] { a, b, c, d })
+        {
+            var ids = AreaRosterUserIds(client.Frames.Last(f => f.Is(0, 0x0018)));
+            Assert.Equal(client.WireUserId, ids[0]);
+            Assert.Equal(restored.Order(), ids.Order());
+        }
+
+        Assert.Equal<ushort>([a.WireUserId, b.WireUserId],
+            AreaRosterUserIds(Assert.Single(aEntry.TakeWhile(f => !f.Is(0, 0x0080)), f => f.Is(0, 0x0018))));
+        Assert.Equal<ushort>([b.WireUserId, a.WireUserId],
+            AreaRosterUserIds(Assert.Single(bEntry.TakeWhile(f => !f.Is(0, 0x0080)), f => f.Is(0, 0x0018))));
+    }
+
+    private static ushort[] AreaRosterUserIds(WireFrame frame)
+    {
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(frame.Body[2..]);
+        Assert.Equal(4 + count * 8, frame.Body.Length);
+        return Enumerable.Range(0, count)
+            .Select(index => BinaryPrimitives.ReadUInt16LittleEndian(frame.Body[(4 + index * 8)..])).ToArray();
     }
 
     [PvfFact]
