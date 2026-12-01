@@ -28,15 +28,17 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
     internal const uint LuckyStarAction = 105;
     internal const uint RandomFatiguePotionAction = 107;
     internal const uint AuraSkinSlotAction = 123;
-    internal const uint AbyssQuestClearAction = 126;
+    internal const uint ListedQuestClearAction = 126;
     internal const uint GuildDungeonExtensionAction = 0x90;
+    internal const uint DimensionEntryAction = 151;
 
     public ReplayProjectionNeeds MinimumReplayNeeds => ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.ItemUsage | (Action switch
     {
         58 or RandomFatiguePotionAction => ReplayProjectionNeeds.Fatigue,
         LuckyStarAction => ReplayProjectionNeeds.Rental,
         AuraSkinSlotAction => ReplayProjectionNeeds.CharacterAppearance,
-        AbyssQuestClearAction => ReplayProjectionNeeds.Quests,
+        ListedQuestClearAction => ReplayProjectionNeeds.Quests,
+        DimensionEntryAction => ReplayProjectionNeeds.DimensionQuota,
         _ => ReplayProjectionNeeds.None,
     });
     public ClientMessageType MessageType => ClientMessageType.GameQuestClearCoupon;

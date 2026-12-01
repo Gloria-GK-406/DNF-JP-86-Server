@@ -96,6 +96,7 @@ internal sealed class DungeonCellFactory(
                 {
                     RandomDropCount = described.Actor.RandomDropCount,
                     SharedEquipmentBonuses = sharedEquipmentBonuses,
+                    DimensionOrdinaryEntrants = (context.Layout.Mode as DungeonRunMode.Dimension)?.OrdinaryEntrants,
                     SourceType = described.IsAiCharacter
                         ? IndependentDropSourceType.APC : IndependentDropSourceType.Monster,
                 };

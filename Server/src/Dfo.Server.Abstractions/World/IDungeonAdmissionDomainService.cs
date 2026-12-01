@@ -31,6 +31,9 @@ public sealed record DungeonAdmissionOptions
 /// <summary>The daily entry counter an admission charges. Only dungeon entry families have one.</summary>
 public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Period, int Maximum, int? DungeonId = null)
 {
+    /// <summary>Effective per-character maximums supplied by the gameplay owner, when allowances differ.</summary>
+    public ImmutableDictionary<CharacterId, int>? ParticipantMaximums { get; init; }
+
     /// <summary>Whether this family counts dungeon entries; the others are not admission quotas.</summary>
     public static bool CountsEntries(UsageQuotaFamily family) => family switch
     {
@@ -57,10 +60,14 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
     };
 
     /// <summary>
-    /// Whether <paramref name="used"/> entries exhaust the quota. Dimension passes what remains, so zero refuses;
-    /// every other family passes its daily allowance, where zero means the content sets no limit.
+    /// Whether <paramref name="used"/> entries exhaust this character's allowance. Zero means no entries
+    /// for Dimension and no limit for the other families.
     /// </summary>
-    public bool IsExhaustedBy(int used) => Family == UsageQuotaFamily.DimensionDungeon ? used >= Maximum : Maximum > 0 && used >= Maximum;
+    public bool IsExhaustedBy(CharacterId character, int used)
+    {
+        var maximum = ParticipantMaximums is null ? Maximum : ParticipantMaximums[character];
+        return Family == UsageQuotaFamily.DimensionDungeon ? used >= maximum : maximum > 0 && used >= maximum;
+    }
 }
 
 /// <summary>Issued by the admission service for one participant in one entry transaction.</summary>
@@ -75,6 +82,7 @@ public interface IDungeonAdmissionBatch
 }
 public interface IDungeonAdmissionReceipt
 {
+    ImmutableArray<IDungeonAdmissionPermit> Permits { get; }
     IReadOnlyList<DungeonEntryInventoryChange> InventoryChanges { get; }
 }
 public sealed record DungeonAdmissionDecision(IDungeonAdmissionBatch? Batch, DungeonEntryAttempt? Refusal = null);

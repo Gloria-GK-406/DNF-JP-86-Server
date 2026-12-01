@@ -62,7 +62,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             throw new InvalidOperationException("Stackable action requires its originally selected actor.");
 
         Branch branch;
-        int? sourceItemId;
+        int? sourceItemId = null;
         try
         {
             var slot = OpeningWireSlots.FromMain(message.SourceSlot);
@@ -73,8 +73,9 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.LuckyStarAction => Branch.LuckyStar,
                 QuestClearCouponRequest.RandomFatiguePotionAction => Branch.Fatigue,
                 QuestClearCouponRequest.AuraSkinSlotAction => Branch.AuraSkinSlot,
-                QuestClearCouponRequest.AbyssQuestClearAction => Branch.AbyssTicket,
+                QuestClearCouponRequest.ListedQuestClearAction => Branch.ListedTicket,
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
+                QuestClearCouponRequest.DimensionEntryAction => Branch.DimensionEntry,
                 _ => source is not null && message.Action is 99 or 101 && await lostLandItems.SupportsAsync(source.ItemId, ct).ConfigureAwait(false) ? Branch.LostLand
                     : source is not null && entryAllowances.Supports(source.ItemId) ? Branch.Entry
                     : message.IsFatiguePotion ? Branch.Fatigue : Branch.Coupon,
@@ -82,12 +83,18 @@ public sealed class GameQuestClearCouponCommandHandler(
         }
         catch (Exception failure) when (CanRefuse(failure))
         {
-            logger.LogWarning(failure, "Heras entry coupon refused character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
+            logger.LogWarning(failure, "Could not resolve stackable action character={CharacterId} slot={Slot} item={ItemId} action={Action}",
+                session.CharacterId, message.SourceSlot, sourceItemId, message.Action);
             await RefuseAsync(connection, message, false, ct).ConfigureAwait(false); return false;
         }
         if (branch != Branch.LostLand && (message.Reserved2 != 0 || message.Reserved3 != 0)
             || branch == Branch.Coupon && !message.IsSupported)
-        { await RefuseAsync(connection, message, true, ct).ConfigureAwait(false); return false; }
+        {
+            logger.LogInformation("Unsupported stackable action character={CharacterId} slot={Slot} item={ItemId} action={Action}",
+                session.CharacterId, message.SourceSlot, sourceItemId, message.Action);
+            await RefuseAsync(connection, message, true, ct).ConfigureAwait(false);
+            return false;
+        }
 
         var outcome = await units.WriteResultAsync(context,
             new("QuestClearCoupon." + branch, [selected.Recipient], CommandWorkUnitKind.MainSettlement),
@@ -105,6 +112,9 @@ public sealed class GameQuestClearCouponCommandHandler(
                             footprint, token).ConfigureAwait(false);
                         return new ActionOutcome(used.Inventory, null, null, used.Movement);
                     }
+                    if (branch == Branch.DimensionEntry)
+                        return new ActionOutcome(await entryAllowances.UseDimensionTicketAsync(session, slot,
+                            clock.GetUtcNow(), footprint, token).ConfigureAwait(false), null, null);
                     if (branch == Branch.Entry)
                     {
                         var source = await inventory.SourceAsync(session, slot, clock.GetUtcNow(), token).ConfigureAwait(false);
@@ -132,8 +142,8 @@ public sealed class GameQuestClearCouponCommandHandler(
                             ?? throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Aura skin slot is already open."), null, null);
                     }
                     var at = clock.GetUtcNow();
-                    var result = branch == Branch.AbyssTicket
-                        ? await coupons.UseAbyssTicketAsync(session, slot, at, footprint, token).ConfigureAwait(false)
+                    var result = branch == Branch.ListedTicket
+                        ? await coupons.UseListedTicketAsync(session, slot, at, footprint, token).ConfigureAwait(false)
                         : await coupons.UseAsync(session, slot, at, footprint, token).ConfigureAwait(false);
                     return new ActionOutcome(result.Inventory, result, null);
                 }
@@ -151,36 +161,14 @@ public sealed class GameQuestClearCouponCommandHandler(
         };
         if (action.Failure is { } actionFailure)
         {
-            if (branch == Branch.LostLand)
-            {
-                if (actionFailure is OpeningRejectedException)
-                    logger.LogInformation("LostLand consumable refused character={CharacterId} slot={Slot} action={Action}: {Reason}",
-                        session.CharacterId, message.SourceSlot, message.Action, actionFailure.Message);
-                else logger.LogError(actionFailure, "LostLand consumable failed character={CharacterId} slot={Slot} action={Action}",
-                    session.CharacterId, message.SourceSlot, message.Action);
-            }
-            else if (branch == Branch.Entry)
-                logger.LogWarning(actionFailure, "Heras entry coupon refused character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
-            else if (branch == Branch.Fatigue)
-            {
-                if (actionFailure is OpeningRejectedException rejected)
-                    logger.LogInformation("Fatigue potion refused character={CharacterId} slot={Slot}: {Reason}", session.CharacterId, message.SourceSlot, rejected.Message);
-                else logger.LogError(actionFailure, "Fatigue potion failed character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
-            }
-            else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension)
-            {
-                if (actionFailure is OpeningRejectedException refusal)
-                    logger.LogInformation("Stackable action refused character={CharacterId} slot={Slot} item={ItemId} action={Action}: {Reason}",
-                        session.CharacterId, message.SourceSlot, sourceItemId, message.Action, refusal.Message);
-                else
-                    logger.LogError(actionFailure, "Stackable action failed character={CharacterId} slot={Slot} item={ItemId} action={Action}",
-                        session.CharacterId, message.SourceSlot, sourceItemId, message.Action);
-            }
-            else if (actionFailure is OpeningRejectedException rejected)
-                logger.LogInformation("Quest clear coupon rejected character={CharacterId} slot={Slot}: {Reason}", session.CharacterId, message.SourceSlot, rejected.Reason);
-            else logger.LogError(actionFailure, "Quest clear coupon failed character={CharacterId} slot={Slot}", session.CharacterId, message.SourceSlot);
+            if (actionFailure is OpeningRejectedException refusal)
+                logger.LogInformation("Stackable action refused character={CharacterId} slot={Slot} item={ItemId} action={Action} branch={Branch} reason={Reason}: {Detail}",
+                    session.CharacterId, message.SourceSlot, sourceItemId, message.Action, branch, refusal.Reason, refusal.Message);
+            else
+                logger.LogError(actionFailure, "Stackable action failed character={CharacterId} slot={Slot} item={ItemId} action={Action} branch={Branch}",
+                    session.CharacterId, message.SourceSlot, sourceItemId, message.Action, branch);
             await RefuseAsync(connection, message, branch == Branch.Coupon, ct).ConfigureAwait(false);
-            if (branch == Branch.Fatigue && actionFailure is OpeningRejectedException)
+            if (branch is Branch.Fatigue or Branch.DimensionEntry && actionFailure is OpeningRejectedException)
                 await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
             return false;
         }
@@ -193,12 +181,15 @@ public sealed class GameQuestClearCouponCommandHandler(
             logger.LogInformation("LostLand consumable accepted character={CharacterId} slot={Slot} action={Action}",
                 session.CharacterId, message.SourceSlot, message.Action);
         }
-        else if (branch == Branch.Entry)
+        else if (branch is Branch.Entry or Branch.DimensionEntry)
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }]), ct).ConfigureAwait(false);
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
-                new UsageQuotaViewChanged(session.CharacterId, UsageQuotaFamily.HerasDungeon), ct).ConfigureAwait(false);
+                new UsageQuotaViewChanged(session.CharacterId, branch == Branch.DimensionEntry
+                    ? UsageQuotaFamily.DimensionDungeon : UsageQuotaFamily.HerasDungeon), ct).ConfigureAwait(false);
+            if (branch == Branch.DimensionEntry)
+                await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
         }
         else if (branch == Branch.Fatigue)
         {
@@ -304,6 +295,6 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, AbyssTicket, GuildDungeonExtension }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure, DungeonRoomVisit? Movement = null);
 }

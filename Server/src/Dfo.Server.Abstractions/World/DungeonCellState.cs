@@ -41,6 +41,7 @@ public sealed record DungeonGroundItem(
     DropItemKind Kind = DropItemKind.Stackable,
     CharacterId? OwnerCharacterId = null)
 {
+    public bool RequiresOrdinaryDimensionEntry { get; init; }
     public bool IsGold => this.ItemId == RolledDrop.GoldItemId;
 
     public GroundPiece ToGroundPiece() => new(
@@ -50,7 +51,8 @@ public sealed record DungeonGroundItem(
         this.IsEquipment,
         this.Source.ObjectIndex,
         this.Source.ActorSequence,
-        this.OwnerCharacterId);
+        this.OwnerCharacterId)
+        { RequiresOrdinaryDimensionEntry = this.RequiresOrdinaryDimensionEntry };
 
     public MonsterDrop ToMonsterDrop() => new(
         this.Number,
@@ -60,7 +62,7 @@ public sealed record DungeonGroundItem(
             this.Rarity,
             this.Kind,
             this.Durability,
-            this.OwnerCharacterId));
+            this.OwnerCharacterId) { RequiresOrdinaryDimensionEntry = this.RequiresOrdinaryDimensionEntry });
 }
 
 /// <summary>One actor and the runtime facts that belong to its cell.</summary>
@@ -165,7 +167,10 @@ public sealed record DungeonGroundItemDraft(
     DungeonGroundItemSource Source,
     DropRarity Rarity = DropRarity.Common,
     DropItemKind Kind = DropItemKind.Stackable,
-    CharacterId? OwnerCharacterId = null);
+    CharacterId? OwnerCharacterId = null)
+{
+    public bool RequiresOrdinaryDimensionEntry { get; init; }
+}
 
 /// <summary>One ordered addition to a published Cell's unified ground-item collection.</summary>
 public sealed record DungeonGroundItemsAddedChange(

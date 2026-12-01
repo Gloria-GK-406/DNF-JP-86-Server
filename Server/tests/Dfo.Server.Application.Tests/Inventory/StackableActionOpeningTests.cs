@@ -1,12 +1,16 @@
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Rental;
+using Dfo.Server.Abstractions.UsageQuotas;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Tests.Inventory;
 
@@ -18,11 +22,38 @@ public sealed class StackableActionOpeningTests
     private const int AbyssTicket = 10005122;
     private const int AbyssCoin = 10005117;
     private const int SideTicket = 10157196;
+    private const int KronosTicket = 10005434;
+    private const int DimensionTicket = 10158126;
+    private const int DimensionShopMaterial = 10155143;
+    private static readonly byte[] KronosTicketRequest = Convert.FromHexString("030000000000007E0000000000000000000000");
+    private static readonly byte[] DimensionTicketRequest = Convert.FromHexString("03000000000000970000000000000000000000");
     private static readonly byte[] LuckyStarRequest = Convert.FromHexString("03000000000000690000000000000000000000");
     private static readonly byte[] AuraTicketRequest = Convert.FromHexString("040000000000007B0000000000000000000000");
     private static readonly byte[] AbyssTicketRequest = Convert.FromHexString("080000000000007E0000000000000000000000");
     private static readonly byte[] SideTicketRequest = Convert.FromHexString("030000000000004D0000000000000000000000");
     private static readonly int[] SideQuestStatRewards = [3043,12683,12689,12690,12694,13502,13504,13507,13510,13513];
+
+    [PvfTheory]
+    [InlineData(10005434, (byte)126)]
+    [InlineData(10158126, byte.MaxValue)]
+    public async Task Refusal_records_the_held_item_and_requested_action_without_spending(int itemId, byte action)
+    {
+        var log = new ActionLog();
+        using var shop = new CeraShopFixture(useArchive: true, questProtocol: true,
+            configure: services => services.AddSingleton<ILogger<GameQuestClearCouponCommandHandler>>(log));
+        shop.Host.SetLevel(84);
+        await shop.Host.Seed(8, itemId, 2);
+        var body = AbyssTicketRequest.ToArray();
+        body[7] = action;
+
+        await Send(shop.Host, 1, body);
+
+        var refusal = Assert.Single(shop.Host.Sender.Messages.OfType<QuestClearCouponResponse>());
+        Assert.Equal(new byte[] { 0, 2, 8, 0, 0, 0 }, QuestClearCouponPayloadCodec.Encode(refusal));
+        Assert.Equal(2, shop.Host.Count(itemId));
+        Assert.Contains(log.Entries, fields => fields.Any(field => field.Key == "ItemId" && Equals(field.Value, itemId))
+            && fields.Any(field => field.Key == "Action" && Equals(field.Value, (uint)action)));
+    }
 
     [PvfFact]
     public async Task Captured_side_ticket_catches_up_side_quests_and_projects_permanent_attributes()
@@ -157,6 +188,141 @@ public sealed class StackableActionOpeningTests
     }
 
     [PvfFact]
+    public async Task Captured_kronos_ticket_only_clears_listed_quests_and_pays_no_rewards()
+    {
+        using var shop = CreateQuestFixture();
+        var host = shop.Host;
+        int[] questIds = [2293, 2294, 2295, 2296, 2297, 2300, 2301, 2489, 2490, 2491, 2492, 2493,
+            2494, 2495, 2496, 2498, 2499, 2500, 2501, 2516, 2517, 2525, 2526, 2527, 2530, 2531, 3000, 3001, 3002];
+        host.Sql("INSERT INTO character_invisible_flags VALUES(1,2294,1);");
+        host.Sql("INSERT INTO character_active_quests VALUES(1,0,3001,0),(1,1,2292,0);");
+        await host.Seed(3, KronosTicket, 2);
+
+        await Send(host, 1, KronosTicketRequest);
+
+        AssertAck(host, 3, 126, succeeded: true);
+        Assert.Equal(1, host.Count(KronosTicket));
+        Assert.Equal(questIds.Length, host.Scalar("SELECT COUNT(*) FROM character_invisible_flags WHERE character_id=1 AND flag_value=1"));
+        var visibility = Assert.Single(host.Sender.Messages.OfType<QuestVisibilityMessage>());
+        Assert.All(questIds, id => Assert.Equal(1, visibility.Flags[id]));
+        Assert.Equal(0, visibility.Flags[2292]);
+        Assert.Equal(1, host.Scalar("SELECT COUNT(*) FROM character_active_quests WHERE character_id=1"));
+        Assert.Equal(2292, host.Scalar("SELECT quest_id FROM character_active_quests WHERE character_id=1"));
+        Assert.Equal(100000, host.Scalar("SELECT carried_gold FROM character_stats WHERE character_id=1"));
+        Assert.Equal(checked((int)host.ExperienceForLevel(85)), host.Scalar("SELECT exp FROM characters WHERE character_id=1"));
+        Assert.Equal(1, host.Scalar("SELECT COALESCE(SUM(count),0) FROM item_slots WHERE owner_scope='character' AND owner_id=1"));
+        Assert.Empty(host.Sender.Messages.OfType<ExtendedUserStateMessage>());
+
+        host.Sender.Messages.Clear();
+        await Send(host, 1, KronosTicketRequest);
+        Assert.Empty(host.Sender.Messages.OfType<QuestClearCouponResponse>());
+        Assert.Contains(host.Sender.Messages.OfType<QuestVisibilityMessage>(), message => message.Flags[3002] == 1);
+
+        host.Sender.Messages.Clear();
+        await Send(host, 2, KronosTicketRequest);
+        AssertAck(host, 3, 126, succeeded: false);
+        Assert.Equal(1, host.Count(KronosTicket));
+    }
+
+    [PvfTheory]
+    [InlineData(0)]
+    [InlineData(20)]
+    public async Task Captured_dimension_ticket_grants_extra_entries_and_honors_cooldown_and_reset(int materials)
+    {
+        using var shop = CreateQuestFixture();
+        var host = shop.Host;
+        host.SetLevel(69);
+        await host.Seed(3, DimensionTicket, 3);
+        if (materials > 0)
+            await host.Seed(124, DimensionShopMaterial, materials);
+        var dimension = host.Services.GetRequiredService<IDimensionDungeonDomainService>();
+        var beforeReset = new DateTimeOffset(2026, 9, 9, 5, 59, 0, TimeSpan.FromHours(8));
+        host.Clock.Advance(beforeReset - host.Clock.GetUtcNow());
+
+        await Send(host, 1, DimensionTicketRequest);
+        AssertAck(host, 3, 151, succeeded: false);
+        Assert.Equal(3, host.Count(DimensionTicket));
+        Assert.Equal(0, (await dimension.ReadQuotaAsync(host.Session.CharacterId, default)).ExtraRemaining);
+
+        host.SetLevel(70);
+        host.Sender.Messages.Clear();
+        await Send(host, 2, DimensionTicketRequest);
+        AssertAck(host, 3, 151, succeeded: true);
+        Assert.Equal(2, host.Count(DimensionTicket));
+        Assert.Contains(host.Sender.Messages.OfType<DimensionDungeonQuotaMessage>(), message =>
+            message.State.Remaining == 5 && message.State.ExtraRemaining == 1);
+        Assert.Contains(host.Sender.Messages.OfType<ItemCooldownStateMessage>(), message =>
+            message.Entries.Any(entry => entry.ItemId == DimensionTicket && entry.Value == 10));
+        var quota = await dimension.ReadQuotaAsync(host.Session.CharacterId, default);
+        Assert.Equal(new DimensionQuotaSnapshot(new(2026, 9, 8), 0, 5, 1), quota);
+
+        host.Sender.Messages.Clear();
+        await Send(host, 2, DimensionTicketRequest);
+        Assert.Empty(host.Sender.Messages.OfType<QuestClearCouponResponse>());
+        Assert.Contains(host.Sender.Messages.OfType<DimensionDungeonQuotaMessage>(), message => message.State == quota);
+
+        host.Clock.Advance(TimeSpan.FromSeconds(9));
+        host.Sender.Messages.Clear();
+        await Send(host, 3, DimensionTicketRequest);
+        AssertAck(host, 3, 151, succeeded: false);
+        Assert.Equal(2, host.Count(DimensionTicket));
+        Assert.Equal(quota, await dimension.ReadQuotaAsync(host.Session.CharacterId, default));
+
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        host.Sender.Messages.Clear();
+        await Send(host, 4, DimensionTicketRequest);
+        AssertAck(host, 3, 151, succeeded: true);
+        Assert.Equal(1, host.Count(DimensionTicket));
+        Assert.Equal(materials, host.Count(DimensionShopMaterial));
+        Assert.Equal(2, (await dimension.ReadQuotaAsync(host.Session.CharacterId, default)).ExtraRemaining);
+
+        host.Clock.Advance(beforeReset.AddMinutes(1) - host.Clock.GetUtcNow());
+        Assert.Equal(new DimensionQuotaSnapshot(new(2026, 9, 9), 0, 5, 0),
+            await dimension.ReadQuotaAsync(host.Session.CharacterId, default));
+    }
+
+    [PvfTheory]
+    [InlineData(KronosTicket)]
+    [InlineData(DimensionTicket)]
+    public async Task Dedicated_stackable_action_tickets_cannot_be_spent_through_ordinary_use(int ticket)
+    {
+        using var shop = CreateQuestFixture();
+        var host = shop.Host;
+        await host.Seed(3, ticket, 1);
+        var source = A21InventoryLayout.ToBusinessSlot(new GameSlot(InventoryContainerType.Main, 3));
+        var result = await host.Services.GetRequiredService<Dfo.Server.Application.Commands.ICommandBus>()
+            .SendAsync(WholeUse.Command(host.Services, host.Session, source, ticket));
+
+        Assert.NotEqual(Dfo.Server.Protocol.Game.UseStackable.ItemUseStatus.Used, result.Status);
+        Assert.Equal(1, host.Count(ticket));
+        Assert.Equal(0, host.Scalar("SELECT COUNT(*) FROM character_invisible_flags"));
+        Assert.Equal(0, (await host.Services.GetRequiredService<IDimensionDungeonDomainService>()
+            .ReadQuotaAsync(host.Session.CharacterId, default)).ExtraRemaining);
+    }
+
+    [PvfFact]
+    public async Task Dimension_ticket_consumption_failure_rolls_back_granted_entry_and_can_retry()
+    {
+        using var shop = CreateQuestFixture();
+        var host = shop.Host;
+        await host.Seed(3, DimensionTicket, 1);
+        host.Sql("CREATE TRIGGER reject_dimension_ticket BEFORE DELETE ON item_slots BEGIN SELECT RAISE(ABORT,'forced'); END;");
+        var dimension = host.Services.GetRequiredService<IDimensionDungeonDomainService>();
+
+        await Send(host, 1, DimensionTicketRequest);
+        AssertAck(host, 3, 151, succeeded: false);
+        Assert.Equal(1, host.Count(DimensionTicket));
+        Assert.Equal(0, (await dimension.ReadQuotaAsync(host.Session.CharacterId, default)).ExtraRemaining);
+
+        host.Sql("DROP TRIGGER reject_dimension_ticket;");
+        host.Sender.Messages.Clear();
+        await Send(host, 2, DimensionTicketRequest);
+        AssertAck(host, 3, 151, succeeded: true);
+        Assert.Equal(0, host.Count(DimensionTicket));
+        Assert.Equal(1, (await dimension.ReadQuotaAsync(host.Session.CharacterId, default)).ExtraRemaining);
+    }
+
+    [PvfFact]
     public async Task Captured_lucky_star_action_credits_the_account_and_debits_only_once()
     {
         using var shop = new CeraShopFixture(useArchive: true);
@@ -252,5 +418,19 @@ public sealed class StackableActionOpeningTests
         Assert.Equal(succeeded, response.Succeeded);
         Assert.Equal(slot, response.SourceSlot);
         Assert.Equal(action, response.Action);
+    }
+
+    private sealed class ActionLog : ILogger<GameQuestClearCouponCommandHandler>
+    {
+        public List<IReadOnlyList<KeyValuePair<string, object?>>> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (state is IReadOnlyList<KeyValuePair<string, object?>> fields) Entries.Add(fields);
+        }
     }
 }

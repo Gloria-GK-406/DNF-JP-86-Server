@@ -1064,6 +1064,45 @@ public sealed partial class DungeonRunDomainServiceTests
     }
 
     [Fact]
+    public void Extra_dimension_entrant_cannot_roll_or_claim_shared_chronicle_equipment()
+    {
+        TestGameplay.Run(() =>
+        {
+            var service = TestParties.Runs();
+            DungeonRunParticipant[] members = [new(new(1), new(1), 0, true), new(new(2), new(2), 1, false)];
+            var ordinary = members[0].CharacterId;
+            var extra = members[1].CharacterId;
+            var layout = Tutorial with { Mode = new DungeonRunMode.Dimension(
+                System.Collections.Immutable.ImmutableHashSet.Create(ordinary)) };
+            TestParties.EnsureEntryParty(service, members);
+            var equipment = new RolledDrop(170200, 1, DropRarity.Chronicle, DropItemKind.Equipment)
+                { RequiresOrdinaryDimensionEntry = true };
+            var run = service.PreparePartyEntry(members, layout, DungeonDifficulty.Normal,
+                CellSeed(layout.StartCell, layout.StartRoomMapId,
+                    [CellActor(FirstSequence, new DungeonRoomActor(61670, 1, 0), pendingLoot: [equipment])]),
+                DungeonRunId.New(), DateTimeOffset.UtcNow).Run;
+            service.TryMarkParticipantReady(ordinary, run.RunId, run.RoomVersion);
+            service.TryMarkParticipantReady(extra, run.RunId, run.RoomVersion);
+
+            var death = Assert.IsType<DungeonActorDeathClaim>(service.TryClaimActorDeath(ordinary, FirstSequence));
+            var change = Assert.IsType<DungeonActorDeathChange>(service.CommitActorDeathChange(death));
+            var item = Assert.Single(change.AddedGroundItems);
+            Assert.True(item.RequiresOrdinaryDimensionEntry);
+
+            var floor = ProtocolAlgorithmFixture.Create<GroundPickupDomainService>(service, new GroundPickupDiceRuleService());
+            var updated = service.Find(ordinary)!;
+            var current = new HashSet<CharacterId> { ordinary, extra };
+            Assert.Null(floor.DrawSharedEquipment(updated, item.Number, extra, current)!.Winner);
+            var roll = floor.DrawSharedEquipment(updated, item.Number, ordinary, current)!;
+            Assert.Equal(ordinary, roll.Winner);
+            Assert.Equal(ordinary, Assert.Single(Assert.Single(roll.Rounds)).CharacterId);
+
+            Assert.Null(service.TryClaimGroundDrop(extra, run.RunId, run.RoomVersion, item.Number));
+            Assert.NotNull(service.TryClaimGroundDrop(ordinary, run.RunId, run.RoomVersion, item.Number));
+        });
+    }
+
+    [Fact]
     public void Committed_pickups_publish_one_monotonic_change_to_active_participants()
     {
         TestGameplay.Run(() =>

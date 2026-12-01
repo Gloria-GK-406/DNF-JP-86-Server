@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Raids;
 using Dfo.Server.Data.Guilds;
@@ -55,6 +56,9 @@ public abstract record DungeonRunMode
 
     public DungeonRunCapabilities Capabilities => DungeonRunCapabilities.Of(Kind);
 
+    public bool UsedOrdinaryDimensionEntry(CharacterId character) =>
+        this is Dimension dimension && dimension.OrdinaryEntrants.Contains(character);
+
     public static Plain Ordinary { get; } = new(DungeonRunKind.Ordinary);
 
     /// <summary>A kind whose behaviour is fixed by its kind alone.</summary>
@@ -64,10 +68,10 @@ public abstract record DungeonRunMode
         {
             Kind = kind switch
             {
-                DungeonRunKind.Ordinary or DungeonRunKind.Dimension or DungeonRunKind.SouthernDale
+                DungeonRunKind.Ordinary or DungeonRunKind.SouthernDale
                     or DungeonRunKind.TauKingdom or DungeonRunKind.SealedTreasure or DungeonRunKind.Heras
                     or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple => kind,
-                DungeonRunKind.Hell or DungeonRunKind.Mirror or DungeonRunKind.Sao or DungeonRunKind.Despair
+                DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror or DungeonRunKind.Sao or DungeonRunKind.Despair
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon => throw new ArgumentException(
@@ -76,6 +80,11 @@ public abstract record DungeonRunMode
         }
 
         public override DungeonRunKind Kind { get; }
+    }
+
+    public sealed record Dimension(ImmutableHashSet<CharacterId> OrdinaryEntrants) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.Dimension;
     }
 
     public sealed record LostLand(LostLandEntryPlan Plan) : DungeonRunMode

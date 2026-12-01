@@ -10,6 +10,8 @@
 
 ## 阅读顺序
 
+主线覆盖、当前候选和待实机项目见 [后续复核](follow-up.md)，工作范围见 [本轮任务契约](TaskContract.md)。
+
 1. [调查与关键判断](investigation.md)：证据、适用范围、现有 owner、原盘点需要纠正的结论。
 2. [逐动作矩阵](action-matrix.md)：79 行全部覆盖，逐行列代表物品、模板数、参数组合、建议效果、owner 和取证门槛。
 3. [实现方案](implementation-plan.md)：实施顺序、职责、事务、通知、数据兼容和放行条件。

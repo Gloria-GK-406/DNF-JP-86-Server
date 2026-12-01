@@ -43,6 +43,7 @@ internal sealed partial class DungeonRunStore
                     return null;
                 var key = new GroundDropClaimKey(drop, characterId);
                 if (item is null
+                    || item.RequiresOrdinaryDimensionEntry && !aggregate.Layout.Mode.UsedOrdinaryDimensionEntry(characterId)
                     || aggregate.Claims.GroundDrops.Keys.Any(candidate => candidate.Drop == drop)
                     || aggregate.Claims.PreparedGroundDrops.Any(candidate => candidate.Drop == drop))
                     return null;

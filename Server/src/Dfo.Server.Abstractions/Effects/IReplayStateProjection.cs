@@ -18,6 +18,7 @@ public enum ReplayProjectionNeeds
     Fatigue = 32, ItemUsage = 64, Premium = 128, CharacterAppearance = 256,
     TownLocation = 512, Joust = 1024, EpicBook = 2048, AvatarCompound = 4096, HerasQuota = 8192, MarriageLovePoints = 16384, MarriageHousing = 32768, CoupleCapsules = 65536, CollectionBox = 131072, Rental = 262144,
     AvatarCompoundPlus = 524288,
+    DimensionQuota = 1048576,
     // UI recovery is opt-in for an actual compound request, never part of a generic full snapshot.
     All = Inventory | Pets | Skills | Quests | Experience | Fatigue | ItemUsage | Premium | CharacterAppearance | TownLocation | Joust | EpicBook | CollectionBox,
 }
@@ -29,7 +30,7 @@ public sealed record ReplayProjectionRequest(ReplayProjectionNeeds Needs, Immuta
     public void Validate()
     {
         const ReplayProjectionNeeds compounds = ReplayProjectionNeeds.AvatarCompound | ReplayProjectionNeeds.AvatarCompoundPlus;
-        if ((Needs & ~(ReplayProjectionNeeds.All | compounds | ReplayProjectionNeeds.HerasQuota | ReplayProjectionNeeds.MarriageLovePoints | ReplayProjectionNeeds.MarriageHousing | ReplayProjectionNeeds.CoupleCapsules | ReplayProjectionNeeds.Rental)) != 0 || TouchedSlots.IsDefault)
+        if ((Needs & ~(ReplayProjectionNeeds.All | compounds | ReplayProjectionNeeds.HerasQuota | ReplayProjectionNeeds.DimensionQuota | ReplayProjectionNeeds.MarriageLovePoints | ReplayProjectionNeeds.MarriageHousing | ReplayProjectionNeeds.CoupleCapsules | ReplayProjectionNeeds.Rental)) != 0 || TouchedSlots.IsDefault)
             throw new InvalidDataException("Unknown replay projection flags or unavailable slot collection.");
         if ((Needs & compounds) != 0 && !Needs.HasFlag(ReplayProjectionNeeds.Inventory))
             throw new InvalidDataException("Compound UI recovery requires a current inventory snapshot.");
@@ -148,6 +149,7 @@ public sealed record ReplayStateSnapshot(SelectedSessionIdentity Session, Replay
     public Dfo.Server.Data.Marriage.MarriageInfoSnapshot? MarriageInfo { get; init; }
     public int? LovePoints { get; init; }
     public HerasQuotaSnapshot? HerasQuota { get; init; }
+    public Dfo.Server.Abstractions.UsageQuotas.DimensionQuotaSnapshot? DimensionQuota { get; init; }
     public Dfo.Server.Data.Events.JoustState? Joust { get; init; }
     public ImmutableArray<EpicPieceBalance> EpicPieces { get; init; }
 }

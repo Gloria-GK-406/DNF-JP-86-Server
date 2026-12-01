@@ -145,7 +145,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                 }
                 else expected = await Quotas.ReadAsync(member.CharacterId, key, ct).ConfigureAwait(false);
                 var used = expected?.UsedCount ?? 0;
-                if (limit.IsExhaustedBy(used))
+                if (limit.IsExhaustedBy(member.CharacterId, used))
                     return Refuse(limit.Family == UsageQuotaFamily.DimensionDungeon && context.Participants.Count > 1
                         ? DungeonEntryFailure.MemberEntryLimitReached : DungeonEntryFailure.DailyEntryLimitReached, member.Slot);
                 costs.Add(new DungeonQuotaAdmissionCost(key, expected, checked(used + 1)));
@@ -292,6 +292,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     private sealed class Receipt(Batch batch, IReadOnlyList<DungeonEntryInventoryChange> inventoryChanges) : IDungeonAdmissionReceipt
     {
         public Batch Batch { get; } = batch;
+        public ImmutableArray<IDungeonAdmissionPermit> Permits => Batch.Permits;
         public IReadOnlyList<DungeonEntryInventoryChange> InventoryChanges { get; } = inventoryChanges;
         public bool Started { get; set; }
     }

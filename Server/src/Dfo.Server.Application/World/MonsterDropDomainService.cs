@@ -37,7 +37,8 @@ internal sealed partial class MonsterDropDomainService(
         var result = new List<RolledDrop>();
         var multipliers = context.DrawMultipliers;
         if (context.SourceType == IndependentDropSourceType.APC)
-            return await IndependentAsync(request, 0, multipliers, cancellationToken).ConfigureAwait(false);
+            return ApplyDimensionEquipmentEligibility(context,
+                await IndependentAsync(request, 0, multipliers, cancellationToken).ConfigureAwait(false));
         result.AddRange(this.GenerateRandomDrops(request, multipliers, out var includeOrdinaryItems));
         result.AddRange(GenerateMonsterDeclared(request, multipliers));
         var bossEquipmentBonus = 0;
@@ -55,7 +56,23 @@ internal sealed partial class MonsterDropDomainService(
             result.AddRange(GenerateSharedEquipmentBonuses(request));
         if (dimensions.HasMonsterReward(request))
             result.AddRange(await GenerateDimensionGroundAsync(request, cancellationToken).ConfigureAwait(false));
-        return result;
+        return ApplyDimensionEquipmentEligibility(context, result);
+    }
+
+    private static IReadOnlyList<RolledDrop> ApplyDimensionEquipmentEligibility(
+        MonsterDropContext context, IReadOnlyList<RolledDrop> drops)
+    {
+        if (context.DimensionOrdinaryEntrants is not { } ordinary) return drops;
+        var canDropEquipment = context.Participants.Any(participant => ordinary.Contains(participant.CharacterId));
+        var eligible = new List<RolledDrop>(drops.Count);
+        foreach (var drop in drops)
+        {
+            var chronicle = drop.Kind == DropItemKind.Equipment
+                && (drop.RequiresOrdinaryDimensionEntry || drop.Rarity == DropRarity.Chronicle);
+            if (!chronicle) eligible.Add(drop);
+            else if (canDropEquipment) eligible.Add(drop with { RequiresOrdinaryDimensionEntry = true });
+        }
+        return eligible;
     }
 
     public async ValueTask<IReadOnlyList<RolledDrop>> GeneratePersonalAsync(

@@ -191,6 +191,53 @@ public sealed class DimensionDungeonTests
     }
 
     [Fact]
+    public async Task Shared_entry_uses_each_members_ordinary_quota_before_their_bonus_and_freezes_eligibility()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var clock = new Clock();
+            await using var fixture = await Fixture(clock);
+            var service = Service(fixture, clock, new Visits());
+            DateOnly period = new(2026, 10, 10);
+            await using (var tx = fixture.Scope.Begin())
+            {
+                var events = fixture.Services.GetRequiredService<IEventService>();
+                await events.DirectAsync(new DimensionEntryRecorded([
+                    new(new(71), period, null, 4), new(new(72), period, null, 5)]));
+                Assert.True(await service.TryAddEntriesAsync(new(71), 2, clock.Now, default));
+                Assert.True(await service.TryAddEntriesAsync(new(72), 1, clock.Now, default));
+                await tx.CommitAsync(default);
+            }
+            var context = new DungeonEntryContext(7100, DungeonEntryFacts.None, 0, 0,
+                [new(new(1), new(71), 0, true), new(new(2), new(72), 1, false)]);
+            await using (var tx = fixture.Scope.Begin())
+            {
+                var entry = (await service.EnterAsync(context, default)).Entry;
+                Assert.NotNull(entry);
+                Assert.Equal(new CharacterId(71), Assert.Single(
+                    Assert.IsType<DungeonRunMode.Dimension>(entry.Layout.Mode).OrdinaryEntrants));
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(new DimensionQuotaSnapshot(period, 5, 0, 2), await service.ReadQuotaAsync(new(71), default));
+            Assert.Equal(new DimensionQuotaSnapshot(period, 6, 0, 0), await service.ReadQuotaAsync(new(72), default));
+
+            await using (var tx = fixture.Scope.Begin())
+            {
+                var refused = await service.EnterAsync(context, default);
+                Assert.Equal(DungeonEntryFailure.MemberEntryLimitReached, refused.Failure);
+                Assert.Equal((byte)1, refused.BlockedSlot);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(2, (await service.ReadQuotaAsync(new(71), default)).ExtraRemaining);
+
+            await using var reload = new LearningFixture(existing: fixture.Path);
+            var store = reload.Services.GetRequiredService<IUsageQuotaDomainService>();
+            Assert.Equal(2, (await store.ReadAsync(new(71), UsageQuotaKey.DimensionBonus(period), default))!.UsedCount);
+            Assert.Equal(6, (await store.ReadAsync(new(72), UsageQuotaKey.Dimension(period), default))!.UsedCount);
+        });
+    }
+
+    [Fact]
     public void Monster_equipment_is_not_locked_to_the_recipients_career()
     {
         var rules = new DimensionDungeonRuleService(new CrossCareerSource());
@@ -293,7 +340,7 @@ public sealed class DimensionDungeonTests
         f.Services.GetRequiredService<IUsageQuotaDomainService>(), new DungeonAdmissionDomainService(f.Services.GetRequiredService<Dfo.Server.Abstractions.Characters.ICharacterDungeonDifficultyDomainService>(),
             new DungeonDifficultyRuleService(TestRequired.NoDungeonAdmissions), f.Services.GetRequiredService<Dfo.Server.Abstractions.Characters.ICharacterFatigueDomainService>(),
             quotas: f.Services.GetRequiredService<IUsageQuotaDomainService>(), events: f.Services.GetRequiredService<IEventService>(), transactions: f.Scope, characters: Dfo.Server.Application.Tests.Support.CurrentCharacterStub.Domain(new() { Progress = new(85, 0) }), tower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), quests: TestRequired.Absent<Dfo.Server.Abstractions.Quests.ICharacterQuestLogDomainService>(), sessions: TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>(), onlineCharacters: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IOnlineCharacterRuntimeDomainService>(), runs: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonRunDomainService>(), admissionRules: TestRequired.AdmissionRulesFrom(new Structures()), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), couples: new Dfo.Server.Application.World.CoupleDungeonRule(TestRequired.Absent<Dfo.Server.Application.Marriage.IMarriageRelations>()), materials: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonEntryMaterialsDomainService>()),
-        new Daily(), clock);
+        new Daily(), clock, f.Services.GetRequiredService<IEventService>());
     private sealed class Source : IDimensionDungeonContentSource
     {
         public DimensionDungeonContent Load() => new(new HashSet<int> { 7100 }, 5, 0,

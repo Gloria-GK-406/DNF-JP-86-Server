@@ -63,7 +63,11 @@ internal sealed class DungeonEntranceDomainService(
             used.Add(next);
             var context = new MonsterDropContext(run.RunId, run.Layout.DungeonId, run.Layout.Seed, run.CurrentCell,
                 run.CurrentRoomMapId, run.Difficulty, next, template.Level, template.ActorType, requester.CharacterId,
-                participants, multipliers) { RandomDropCount = template.RandomDropCount };
+                participants, multipliers)
+            {
+                RandomDropCount = template.RandomDropCount,
+                DimensionOrdinaryEntrants = (run.Layout.Mode as DungeonRunMode.Dimension)?.OrdinaryEntrants,
+            };
             var pending = new List<RolledDrop>();
             if (run.Layout.Mode is not DungeonRunMode.AntonRaid)
             {

@@ -39,7 +39,7 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
             rule = rule with { HasUnreadableDeclaration = true };
         // These tickets have dedicated settlement; ordinary use would only spend them.
         if (rule is not null && (itemId is 490002848 or AuraSkinSlotRuleService.ActionTicketItemId
-            or QuestClearCouponRuleService.SideCouponItemId || AbyssQuestClearTicketRuleService.IsTicket(itemId)))
+            or QuestClearCouponRuleService.SideCouponItemId || ListedQuestClearTicketRuleService.IsTicket(itemId)))
             rule = rule with { HasUnreadableDeclaration = true };
         return rule;
     }
