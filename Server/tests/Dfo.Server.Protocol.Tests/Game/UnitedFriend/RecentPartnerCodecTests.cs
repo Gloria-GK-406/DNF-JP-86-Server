@@ -3,6 +3,7 @@ using Dfo.Server.Protocol.Game.UnitedFriend;
 
 namespace Dfo.Server.Protocol.Tests.Game.UnitedFriend;
 
+[Trait("Category", "Unit")]
 public sealed class RecentPartnerCodecTests
 {
     [Fact]
