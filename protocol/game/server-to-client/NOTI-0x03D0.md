@@ -1,5 +1,9 @@
 # NOTI `0x03D0` `WEDDING_INFO`
 
+## #234 配偶删角后的状态投影
+
+**CurrentImplementation（候选）。** 本服在选角删角提交后向仍在线的原配偶发送 15 字节全零的无关系快照，并复用 [0x03D8](NOTI-0x03D8.md) 空房快照。若原配偶仍在婚房，先用已有城镇迁移带出。离线方沿现有选角快照恢复。线上显示和发送时机待此次原生客户端验收。[任务记录](../../../Document/tasks/a21-followup-421/TaskContract.md#234-删角联动候选)
+
 ## 2026-10-17 婚龄与心意点闭合
 
 ClientStatic / Confirmed：@6 u32 为婚礼完成的Unix秒时间，manager+68→getter422D0→UI877DC0，婚龄=floor((now-time)/86400)+1；@10 u32 为双方共享心意点。CurrentImplementation：保存completed_at毫秒与love_points，重登投影真实值，历史行不猜日期（阶段与结婚时刻由 `marriage_relations` 关系记录保存，03D0 state 由阶段投影；心意点为每人一份，保存在 `marriage_personal_points`，按查看者经 ledger 读取；关系行与婚礼行的旧 `love_points` 列已退役删除。线上字节不变。见 [婚姻聚合设计稿](../../../Document/MarriageAggregateDesign-20261017.md) 落地状态。）；本次已确认旧关系由首次Completed日志回填。下列旧人工区“未闭合/其它字段0”对应此前阶段，不再代表当前实现。见[修复报告](../../../Document/MarriageWeddingSixIssues-20261017.md)。

@@ -50,8 +50,11 @@ internal sealed class SqliteMarriageProposalDomainStore(SqliteDatabase database)
                 p.AddWithValue("@response", response is null ? DBNull.Value : response.Value); }, ct).ConfigureAwait(false);
         if (updated != 1) return false;
         if (state is MarriageProposalState.Rejected or MarriageProposalState.Expired)
-            await database.ExecuteAsync("UPDATE marriage_proposal_participants SET active=0 WHERE proposal_id=@id",
-                p => p.AddWithValue("@id", expected.Id.ToString("N")), ct).ConfigureAwait(false);
+            await ReleaseParticipantsAsync(expected.Id, ct).ConfigureAwait(false);
         return true;
     }
+
+    public async ValueTask ReleaseParticipantsAsync(Guid relation, CancellationToken ct) =>
+        _ = await database.ExecuteAsync("UPDATE marriage_proposal_participants SET active=0 WHERE proposal_id=@id AND active=1",
+            p => p.AddWithValue("@id", relation.ToString("N")), ct).ConfigureAwait(false);
 }

@@ -146,6 +146,8 @@ ClientVerified 确认白卡和蓝卡的成功结果显示及切回角色后资�
 
 2026-12-01 隔离主线观察到 A21 强制离婚报价 50 万及两种离婚请求。主线均返回拒绝。两种婚姻状态可删角，删角后 [0402 收割](game/client-to-server/0x0402.md) 因配偶投递失败而断线。候选把该失败投影为原生拒绝，配偶删角规则仍由 [#234](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/234) 跟踪。[实机记录](../Document/tasks/a21-followup-421/TaskContract.md#2026-12-01-a21-隔离服观察)
 
+[#234 删角联动候选](../Document/tasks/a21-followup-421/TaskContract.md#234-删角联动候选) 在 [0006 删角](game/client-to-server/0x0006.md) 同事务关闭关系。存活方在线时复用 [03D0 无配偶快照](game/server-to-client/NOTI-0x03D0.md#234-配偶删角后的状态投影)，原生刷新待验。
+
 ## 2026-11-30 金币携带与普通拍卖金额升档（#418，A21 实机验收通过）
 
 ClientStatic 复核 [CMD 0x03BA](game/client-to-server/0x03BA.md) 的请求目标档及专用应答，

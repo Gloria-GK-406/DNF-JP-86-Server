@@ -14,6 +14,7 @@ internal static class DeleteCharacterRegistration
 {
     internal static IServiceCollection AddDeleteCharacterSlice(this IServiceCollection services)
     {
+        services.AddSingleton<MarriageDeletionProjection>();
         services.AddGameCmdMessageDecoder<DeleteCharacterMessageDecoder>(ClientMessageType.GameDeleteCharacter);
         services.AddGameCmdMessageEncoder<DeleteCharacterResponse, DeleteCharacterResponseEncoder>();
         services.AddProtocolCommandHandler<GameDeleteCharacterCommand, CharacterDeletionResult, GameDeleteCharacterCommandHandler>(

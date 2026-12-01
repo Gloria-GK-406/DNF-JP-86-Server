@@ -78,26 +78,31 @@ internal sealed partial class MarriageDomainService
         return null;
     }
 
-    public async ValueTask<MarriageWeddingTransition?> AdvanceAsync(Guid id, CancellationToken ct)
+    public ValueTask<MarriageWeddingTransition?> AdvanceAsync(Guid id, CancellationToken ct) =>
+        AdvanceAsync(id, null, ct);
+
+    private async ValueTask<MarriageWeddingTransition?> AdvanceAsync(Guid id,
+        (MarriageRelation Relation, CharacterId Character)? deletion, CancellationToken ct)
     {
         var wedding = await settlement.ReadAsync(id, ct).ConfigureAwait(false);
         var room = await church.RoomAsync(id, ct).ConfigureAwait(false);
         if (wedding is null) return null;
         if (wedding.Phase != MarriageWeddingPhase.Preparing)
-            return await RetryCleanupAsync(wedding, room, ct).ConfigureAwait(false);
-        if (room is null) return null;
+            return deletion is null ? await RetryCleanupAsync(wedding, room, ct).ConfigureAwait(false) : null;
+        if (room is null || deletion is { } removed && wedding.Ceremony.RelationId != removed.Relation.Id) return null;
         var occupied = church.Occupants(room);
-        if (clock.GetUtcNow() < room.ReadyUntil) return null;
+        if (deletion is null && clock.GetUtcNow() < room.ReadyUntil) return null;
         var ceremony = wedding.Ceremony;
-        var both = church.IsPresent(ceremony.Applicant, room) && church.IsPresent(ceremony.Partner, room)
+        var both = deletion is null && church.IsPresent(ceremony.Applicant, room) && church.IsPresent(ceremony.Partner, room)
             && await church.IsAdmittedAsync(id, ceremony.Applicant.CharacterId, ct).ConfigureAwait(false)
             && await church.IsAdmittedAsync(id, ceremony.Partner.CharacterId, ct).ConfigureAwait(false);
         var phase = both ? MarriageWeddingPhase.Completed : MarriageWeddingPhase.Cancelled;
         var finishedAt = clock.GetUtcNow();
-        var relation = await ledger.ReadAsync(ceremony.RelationId, ct).ConfigureAwait(false);
+        var relation = deletion?.Relation ?? await ledger.ReadAsync(ceremony.RelationId, ct).ConfigureAwait(false);
         if (!await settlement.FinishAsync(id, phase, finishedAt, ct).ConfigureAwait(false)) return null;
-        await ledger.MustCommitAsync(relation, both ? MarriageTrigger.WeddingCompleted : MarriageTrigger.WeddingCancelled,
-            null, finishedAt, ct).ConfigureAwait(false);
+        var trigger = deletion is not null ? MarriageTrigger.ParticipantDeleted
+            : both ? MarriageTrigger.WeddingCompleted : MarriageTrigger.WeddingCancelled;
+        await ledger.MustCommitAsync(relation, trigger, null, finishedAt, ct).ConfigureAwait(false);
         if (both) await housingState.EnsureAsync(ceremony.RelationId, ct).ConfigureAwait(false);
         var invitations = await guests.InvitationsAsync(id, ct).ConfigureAwait(false);
         var rule = settlement.Rules(ceremony.Tier);
@@ -114,7 +119,9 @@ internal sealed partial class MarriageDomainService
         if (both) standing = await settlement.CompleteAsync(ceremony, rule, invitations, ct).ConfigureAwait(false);
         else
         {
-            await reservations.TransitionAsync(ceremony, MarriageCeremonyState.Expired, 2, ct).ConfigureAwait(false);
+            var expired = await reservations.TransitionAsync(ceremony, MarriageCeremonyState.Expired, 2, ct).ConfigureAwait(false);
+            if (deletion is not null && !expired)
+                throw new InvalidOperationException($"Could not expire marriage reservation {id} during character deletion.");
             await settlement.RefundAsync(wedding, invitations, ct).ConfigureAwait(false);
             // Include offline admitted characters: persisted church coordinates must not survive cancellation.
             await settlement.PersistExitAsync(room, new[] { ceremony.Applicant.CharacterId, ceremony.Partner.CharacterId }
@@ -127,8 +134,9 @@ internal sealed partial class MarriageDomainService
             if (invitations.SingleOrDefault(x => x.Guest == actor.CharacterId) is { } invitation)
                 guestEntries.Add(new(actor, await church.SnapshotAsync(ceremony, room, invitation.Key, ct).ConfigureAwait(false)));
         foreach (var owner in new[] { ceremony.Applicant, ceremony.Partner })
-            await settlement.QueueCleanupAsync(id, new(owner.CharacterId, await church.SnapshotAsync(ceremony, room,
-                checked((uint)PeerOf(ceremony, owner.CharacterId).Value), ct).ConfigureAwait(false)), ct).ConfigureAwait(false);
+            if (owner.CharacterId != deletion?.Character)
+                await settlement.QueueCleanupAsync(id, new(owner.CharacterId, await church.SnapshotAsync(ceremony, room,
+                    checked((uint)PeerOf(ceremony, owner.CharacterId).Value), ct).ConfigureAwait(false)), ct).ConfigureAwait(false);
         var cleanup = new List<MarriageWeddingAdmission>();
         if (!both) cleanup.AddRange(participants.Where(x => !occupied.Contains(x.Actor)));
         foreach (var invitation in invitations)

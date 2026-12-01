@@ -9,12 +9,16 @@ using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Tests.Marriage;
+using Dfo.Server.Application.Tests.World;
 using Dfo.Server.Application.Transactions;
+using Dfo.Server.Application.Users;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Marriage;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Networking.Runtime;
 using Dfo.Server.Protocol.Game.BuyItem;
+using Dfo.Server.Protocol.Game.DeleteCharacter;
 using Dfo.Server.Protocol.Game.MarriageHousing;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Testing;
@@ -55,6 +59,118 @@ public sealed partial class HousingNetworkSettlementTests
         s.AddSingleton<IMarriageCapsuleContentSource, MarriageHousingTests.CapsuleContent>();
         configure?.Invoke(s);
     });
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(4, true)]
+    [InlineData(4, false)]
+    public async Task Deleting_spouse_releases_the_relationship_and_refreshes_only_the_online_survivor(
+        int originalStage, bool survivorOnline)
+    {
+        using var f = Fixture();
+        var relation = await Marry(f);
+        f.Sql($"UPDATE marriage_relations SET stage={originalStage}, "
+            + $"ceremony_id=CASE WHEN {originalStage}=4 THEN ceremony_id END WHERE id='{relation:N}'; "
+            + $"INSERT INTO marriage_housing_storage VALUES('{relation:N}',0,10002688,1);");
+        var connection = DeletingAccountConnection(f, survivorOnline);
+
+        await DeleteSpouseAsync(f, connection);
+
+        Assert.Equal(1, f.Scalar("SELECT delete_flag FROM characters WHERE character_id=3"));
+        Assert.Equal((int)MarriageStage.Closed, f.Scalar("SELECT stage FROM marriage_relations"));
+        Assert.Equal(0, f.Scalar("SELECT COUNT(*) FROM marriage_proposal_participants WHERE active=1"));
+        Assert.Equal(1, f.Scalar("SELECT count(*) FROM marriage_housing_storage"));
+        Assert.Equal(1000000, f.Gold);
+        Assert.Null(await f.Services.GetRequiredService<IMarriageHousingQueryDomainService>()
+            .ReadAsync(f.Session.AccountId, f.Session.CharacterId, default));
+        var snapshot = await f.Services.GetRequiredService<IMarriageQueryDomainService>()
+            .SnapshotAsync(f.Session.AccountId, f.Session.CharacterId, default);
+        Assert.False(snapshot.IsEngaged);
+
+        var frames = f.Sender.Outbound.Entries.Where(x => !x.IsClose && x.Connection.ConnectionId == f.Session.ConnectionId)
+            .SelectMany(f.Sender.Outbound.FramesOf).ToArray();
+        if (survivorOnline)
+        {
+            var state = Assert.Single(frames, frame => frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x03D0);
+            Assert.Equal(new byte[15], state[15..]);
+        }
+        else Assert.Empty(frames);
+    }
+
+    [Fact]
+    public async Task Deleting_spouse_returns_the_survivor_from_the_couple_room_and_retires_bound_quests()
+    {
+        using var f = Fixture(services => services
+            .AddSingleton<ISelectedCharacterCurrentViewDomainService, EntryFailureProbe.CompleteView>());
+        var relation = await Marry(f);
+        var connection = DeletingAccountConnection(f, true, stayInHousing: true);
+        var returnPosition = new CharacterPositionState(2, 0, 101, 201, 5);
+        var housingSessions = f.Services.GetRequiredService<IMarriageHousingSessionDomainService>();
+        TestGameplay.Run(f.Services, () => housingSessions.RememberReturn(f.Session, returnPosition));
+        f.Sql($"INSERT INTO marriage_quest_bindings VALUES(1,20737,'{relation:N}',0), (1,20738,'{relation:N}',0); "
+            + "INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(1,20737,1),(1,42,1); "
+            + "INSERT INTO character_active_quests(character_id,slot,quest_id) VALUES(1,1,20738); "
+            + "INSERT INTO character_quest_notify_selections(character_id,slot_index,quest_id) VALUES(1,0,20738);");
+
+        await DeleteSpouseAsync(f, connection);
+
+        var standing = f.Services.GetRequiredService<ITownAreaDomainService>().Find(f.Session.CharacterId)!;
+        Assert.Equal((returnPosition.TownId, returnPosition.AreaId, returnPosition.X, returnPosition.Y),
+            (standing.Position.TownId, standing.Position.AreaId, standing.Position.X, standing.Position.Y));
+        Assert.Null(housingSessions.ReturnFor(f.Session));
+        Assert.Equal(1, f.Scalar("SELECT count(*) FROM character_invisible_flags WHERE character_id=1 AND slot_index=42"));
+        Assert.Equal(0, f.Scalar("SELECT count(*) FROM character_invisible_flags WHERE character_id=1 AND slot_index=20737"));
+        Assert.Equal(0, f.Scalar("SELECT count(*) FROM character_active_quests WHERE character_id=1 AND quest_id=20738"));
+        Assert.Equal(0, f.Scalar("SELECT count(*) FROM character_quest_notify_selections WHERE character_id=1 AND quest_id=20738"));
+
+        var frames = f.Sender.Outbound.Entries.Where(x => !x.IsClose && x.Connection.ConnectionId == f.Session.ConnectionId)
+            .SelectMany(f.Sender.Outbound.FramesOf).Where(frame => frame[0] == 0).ToArray();
+        var types = frames.Select(frame => BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1))).ToArray();
+        Assert.Contains((ushort)0x0017, types);
+        Assert.Equal(new ushort[] { 0x03D8, 0x03D0 }, types.Where(type => type is 0x03D8 or 0x03D0));
+        Assert.Empty(f.Sender.Outbound.Closes);
+    }
+
+    [Fact]
+    public async Task A_failed_marriage_transition_rolls_back_character_deletion()
+    {
+        using var f = Fixture();
+        await Marry(f);
+        var connection = DeletingAccountConnection(f, false);
+        f.Sql("""
+            CREATE TRIGGER block_marriage_close BEFORE UPDATE OF stage ON marriage_relations WHEN NEW.stage=5
+            BEGIN SELECT RAISE(ABORT,'test marriage close failed'); END;
+            """);
+
+        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => DeleteSpouseAsync(f, connection));
+
+        Assert.Equal(0, f.Scalar("SELECT delete_flag FROM characters WHERE character_id=3"));
+        Assert.Equal((int)MarriageStage.Married, f.Scalar("SELECT stage FROM marriage_relations"));
+        Assert.Equal(2, f.Scalar("SELECT COUNT(*) FROM marriage_proposal_participants WHERE active=1"));
+    }
+
+    private static NetworkConnectionContext DeletingAccountConnection(ShopFixture f, bool survivorOnline, bool stayInHousing = false)
+    {
+        var connection = new NetworkConnectionContext(new("spouse-at-roster"), NetworkEndpointKind.Game, 10011);
+        f.Sender.Outbound.Connections.Add(connection);
+        TestGameplay.Run(f.Services, () =>
+        {
+            var registry = f.Services.GetRequiredService<OnlineStateRegistry>();
+            registry.Authenticate(registry.RegisterConnection(connection).OnlineUserId, new(2));
+            if (!survivorOnline) f.Services.GetRequiredService<ISelectedSessionDomainService>().ReleaseExact(f.Session);
+            else if (!stayInHousing)
+            {
+                var position = new CharacterPositionState(2, 0, 100, 200, 5);
+                f.Services.GetRequiredService<ITownAreaDomainService>()
+                    .TransferExact(f.Session, new(1, 2, 0), position, true);
+            }
+        });
+        return connection;
+    }
+
+    private static async Task DeleteSpouseAsync(ShopFixture f, NetworkConnectionContext connection) =>
+        await f.Services.GetRequiredService<INetworkMessageDispatcher>().DispatchAsync(new(connection),
+            new DeleteCharacterRequest(new GameMessageMetadata(1, 6, 0, 1), 0, "peer"u8.ToArray()), default);
 
     [Fact]
     public async Task Harvest_with_deleted_spouse_refuses_without_closing_or_settling()

@@ -7,7 +7,13 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Marriage;
 
-// The four faces below are implemented by one marriage entity; callers inject only the face they use.
+// Callers inject only the face of the marriage entity that they use.
+
+public interface IMarriageCharacterDeletionDomainService
+{
+    /// <summary>Closes the character's relation in the deletion transaction and returns the former partner.</summary>
+    ValueTask<CharacterId?> CloseForCharacterDeletionAsync(AccountId account, CharacterId character, CancellationToken ct);
+}
 
 public interface IMarriageQueryDomainService
 {

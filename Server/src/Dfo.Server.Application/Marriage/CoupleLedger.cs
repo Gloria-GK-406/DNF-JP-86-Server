@@ -140,6 +140,8 @@ internal sealed class CoupleLedger(IMarriageRelationDomainStore store, IMarriage
         var at = clock.GetUtcNow();
         var married = stage == MarriageStage.Married ? marriedAt : null;
         if (!await store.TransitionAsync(relation, stage, reference, at, married, ct).ConfigureAwait(false)) return null;
+        if (stage == MarriageStage.Closed)
+            await proposals.ReleaseParticipantsAsync(relation.Id, ct).ConfigureAwait(false);
         return relation with
         {
             Stage = stage, Revision = relation.Revision + 1, CeremonyId = reference, StageSince = at,
