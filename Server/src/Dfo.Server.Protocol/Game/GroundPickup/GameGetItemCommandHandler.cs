@@ -46,7 +46,8 @@ using Dfo.Server.Protocol.Game.Party;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game.GroundPickup;
 
-internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGetItemCommand,bool>
+internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGetItemCommand,bool>,
+    ICommandHandler<EpicLootChoiceCommand, bool>, ICommandHandler<EpicLootTick, bool>
 {
     private readonly ISelectedSessionDomainService sessions;
     private readonly ILogger logger;
@@ -68,14 +69,17 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
     private readonly IGroundPickupDomainService floor;
     private readonly ICommandConnectionClosures closures;
     private readonly Dfo.Server.Abstractions.Raids.IAntonRaidDomainService raids;
-    private readonly EpicLootDelivery? epicLoot;
+    private readonly IEpicLootDomainService epicLoot;
+    private readonly ICharacterIdentityQueryDomainService identities;
+    private readonly IItemCatalogDomainService items;
 
     public GameGetItemCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunQueryDomainService runs,
         IDungeonRunProjectionDomainService registry, IPartyService parties, IDungeonClearDomainService clearEvaluator,
         IGroundPickupDomainService floor, IQuestQueryDomainService quests, IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
         IDungeonParticipationDomainService participation, IOnlineUserQueryDomainService onlineUsers, ICommandWorkUnits units, IGameCommandOutbox outbox,
         ICommandConnectionClosures closures, TimeProvider clock, ILogger<GameGetItemCommandHandler> logger,
-        Dfo.Server.Abstractions.Raids.IAntonRaidDomainService raids, EpicLootDelivery? epicLoot = null)
+        Dfo.Server.Abstractions.Raids.IAntonRaidDomainService raids, IEpicLootDomainService epicLoot,
+        ICharacterIdentityQueryDomainService identities, IItemCatalogDomainService items)
 
     {
         this.sessions = sessions; this.logger = logger; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.clock = clock; this.outbox = outbox; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties;
@@ -83,6 +87,8 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
         this.floor=floor;this.closures=closures;
         this.raids = raids;
         this.epicLoot = epicLoot;
+        this.identities = identities;
+        this.items = items;
     }
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution,GameGetItemCommand command,CancellationToken token)
     {
@@ -109,10 +115,13 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
     {
         var run=runs.Find(session.CharacterId);
         if(!sessions.IsInWorld(session))return;
-        if(run is not null && !FindRecipients(session,run.RunId).Contains(session))return;
-        if (run is not null && epicLoot is not null
-            && await epicLoot.TryOpenAsync(run, session, groundDropNumber, token).ConfigureAwait(false))
-            return;
+        if (run is not null)
+        {
+            var recipients = FindRecipients(session, run.RunId);
+            if (!recipients.Contains(session)
+                || await TryOpenEpicLootAsync(run, session, groundDropNumber, recipients, token).ConfigureAwait(false))
+                return;
+        }
         var result=await SettleAsync(execution,new(session.AccountId,session.CharacterId,groundDropNumber,
             run?.RunId??default,run?.RoomVersion),token).ConfigureAwait(false);
         // The committed quest pickup changes authoritative clear state before any currentness-dependent projection.

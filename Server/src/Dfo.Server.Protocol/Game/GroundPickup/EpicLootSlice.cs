@@ -4,7 +4,6 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Execution;
-using Dfo.Server.Application.World;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,17 +14,15 @@ internal static class EpicLootRegistration
 {
     internal static void AddEpicLoot(this IServiceCollection services)
     {
-        services.AddSingleton<EpicLootBallots>();
-        services.AddSingleton<EpicLootDelivery>();
         services.AddGameNotiMessageEncoder<EpicLootWindow, EpicLootWindowEncoder>();
         services.AddGameNotiMessageEncoder<EpicLootResult, EpicLootResultEncoder>();
         services.AddGameCmdMessageEncoder<EpicLootChoiceResponse, EpicLootChoiceEncoder>();
         services.AddGameCmdMessageDecoder<EpicLootChoiceDecoder>(ClientMessageType.GameEpicLootChoice);
-        services.AddProtocolCommandHandler<EpicLootChoiceCommand, bool, EpicLootCommands>(
+        services.AddProtocolCommandHandler<EpicLootChoiceCommand, bool, GameGetItemCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameEpicLootChoice, typeof(EpicLootChoiceRequest)));
         services.RegisterProtocolMessageHandler<EpicLootChoiceHandler, EpicLootChoiceRequest, EpicLootChoiceCommand>(
             ClientMessageType.GameEpicLootChoice);
-        services.AddInternalCommandHandler<EpicLootTick, bool, EpicLootCommands>();
+        services.AddInternalCommandHandler<EpicLootTick, bool, GameGetItemCommandHandler>();
         services.AddTypedGameplayTimer<EpicLootTimer>();
     }
 }

@@ -15,6 +15,7 @@ public interface IItemCatalogDomainService
 {
     ValueTask<ItemCatalogPage> SearchAsync(ItemCatalogFilter filter, string? selectionKey, CancellationToken ct);
     ValueTask<ItemCatalogDetails> ItemAsync(int itemId, string? selectionKey, CancellationToken ct);
+    ValueTask<string?> ItemNameAsync(int itemId, CancellationToken ct);
 }
 
 public interface IItemCatalogRuleService
