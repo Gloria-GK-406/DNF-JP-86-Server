@@ -45,10 +45,12 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
         var bInTown = Presence(battle.Invitee, invitee.World.Channel.Spawn.AreaState);
         var aRoster = new AreaUsersNotification(battle.Area.TownId, battle.Area.AreaId, [aInTown, bInTown]);
         var bRoster = new AreaUsersNotification(battle.Area.TownId, battle.Area.AreaId, [bInTown, aInTown]);
-        await StreetAssaultWire.SendAsync(sessions, outbox, a, ct,
-            PvpRoomProjector.Full(inviter, null), PvpRoomProjector.Full(invitee, b.WireUserId), aRoster, peers, room).ConfigureAwait(false);
-        await StreetAssaultWire.SendAsync(sessions, outbox, b, ct,
-            PvpRoomProjector.Full(invitee, null), PvpRoomProjector.Full(inviter, a.WireUserId), bRoster, peers, room).ConfigureAwait(false);
+        await StreetAssaultParticipantDelivery.PublishAsync(projections, [a],
+            [PvpRoomProjector.Full(inviter, null), PvpRoomProjector.Full(invitee, b.WireUserId), aRoster, peers, room], ct)
+            .ConfigureAwait(false);
+        await StreetAssaultParticipantDelivery.PublishAsync(projections, [b],
+            [PvpRoomProjector.Full(invitee, null), PvpRoomProjector.Full(inviter, a.WireUserId), bRoster, peers, room], ct)
+            .ConfigureAwait(false);
         logger.LogInformation("Street assault {Battle} loading inviter={Inviter} invitee={Invitee}", battle.Id, a.WireUserId, b.WireUserId);
     }
 
@@ -59,8 +61,7 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
     {
         var loaded = new StreetAssaultLoaded(actor.WireUserId);
         IGameServerMessage[] frames = load.Start ? [loaded, new StreetAssaultStarted()] : [loaded];
-        foreach (var session in load.Battle.Sessions)
-            await StreetAssaultWire.SendAsync(sessions, outbox, session, ct, frames).ConfigureAwait(false);
+        await StreetAssaultParticipantDelivery.PublishAsync(projections, load.Battle.Sessions, frames, ct).ConfigureAwait(false);
         if (load.Start) await flags.ShowAsync(load.Battle, ct).ConfigureAwait(false);
         logger.LogInformation("Street assault {Battle} loaded={Actor} start={Started}", load.Battle.Id, actor.WireUserId, load.Start);
     }
@@ -80,7 +81,7 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
             IGameServerMessage[] frames = finish.Defeated is { } defeated
                 ? [new StreetAssaultFallen(defeated.WireUserId), new StreetAssaultEnded(), close]
                 : [new StreetAssaultEnded(), close];
-            await StreetAssaultWire.SendAsync(sessions, outbox, session, ct, frames).ConfigureAwait(false);
+            await StreetAssaultParticipantDelivery.PublishAsync(projections, [session], frames, ct).ConfigureAwait(false);
             if (await views.TryLoadAsync(session, ct).ConfigureAwait(false) is { } view)
                 admissions.Add(new(new TownAreaEntry(session, view, admitted.Request.Position), admitted.Change, null));
         }
@@ -110,9 +111,10 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
 
     internal async ValueTask<bool> ShowResultAsync(SelectedSessionIdentity session, CancellationToken ct)
     {
-        if (results.Take(session) is not { } text || !sessions.IsInWorld(session)) return false;
-        await StreetAssaultWire.SendAsync(sessions, outbox, session, ct, new GameServerNoticeMessage(text)).ConfigureAwait(false);
-        return true;
+        if (results.Take(session) is not { } text) return false;
+        var delivery = await StreetAssaultParticipantDelivery.PublishAsync(projections, [session], [new GameServerNoticeMessage(text)], ct)
+            .ConfigureAwait(false);
+        return delivery.Attempts.Any(attempt => attempt.RegistrationAccepted);
     }
 
     internal async ValueTask ShowDueResultsAsync(CancellationToken ct)

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
@@ -14,6 +15,8 @@ internal static class StreetAssaultBattleRegistration
         services.AddScoped<StreetAssaultBattleProjection>();
         services.AddSingleton<StreetAssaultResultNotices>();
         services.AddSingleton<StreetAssaultTownFlags>();
+        services.AddSingleton<IStreetAssaultTownObservationQueryDomainService>(provider => provider.GetRequiredService<StreetAssaultTownFlags>());
+        services.AddNotificationHandler<StreetAssaultParticipantFrames, StreetAssaultParticipantFramesHandler>();
         services.AddNotificationHandler<StreetAssaultFlagChanged, StreetAssaultFlagChangedHandler>();
         services.AddNotificationHandler<StreetAssaultObserverHealthChanged, StreetAssaultObserverHealthChangedHandler>();
         services.AddGameNotiMessageEncoder<StreetAssaultOpened, StreetAssaultOpenedEncoder>();

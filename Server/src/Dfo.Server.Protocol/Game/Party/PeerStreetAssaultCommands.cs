@@ -1,4 +1,5 @@
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Protocol.Game.StreetAssault;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.Party;
@@ -19,16 +20,16 @@ internal sealed partial class GameRequestPeerCommandHandler
                 new("street-assault-invitation", [new(inviter, connection, input.Metadata), new(invitee, null)]),
                 (_, token) => streetAssault.InviteAsync(inviter, invitee, token), ct).ConfigureAwait(false))
         {
-            await StreetAssaultWire.SendAsync(sessions, outbox, inviter, ct,
-                new GameServerNoticeMessage("街头争霸邀请未发出。请确认双方都在同一公共区域，且没有其它待处理邀请。"))
+            await StreetAssaultParticipantDelivery.PublishAsync(projections, [inviter],
+                [new GameServerNoticeMessage("街头争霸邀请未发出。请确认双方都在同一公共区域，且没有其它待处理邀请。")], ct)
                 .ConfigureAwait(false);
             return false;
         }
 
-        await StreetAssaultWire.SendAsync(sessions, outbox, inviter, ct,
-            new StreetAssaultWaitingMessage(invitee.WireUserId)).ConfigureAwait(false);
-        await StreetAssaultWire.SendAsync(sessions, outbox, invitee, ct,
-            new StreetAssaultInvitationMessage(inviter.WireUserId)).ConfigureAwait(false);
+        await StreetAssaultParticipantDelivery.PublishAsync(projections, [inviter],
+            [new StreetAssaultWaitingMessage(invitee.WireUserId)], ct).ConfigureAwait(false);
+        await StreetAssaultParticipantDelivery.PublishAsync(projections, [invitee],
+            [new StreetAssaultInvitationMessage(inviter.WireUserId)], ct).ConfigureAwait(false);
         return true;
     }
 }
@@ -66,14 +67,14 @@ internal sealed partial class GameResponsePeerCommandHandler
         else if (accepted && !streetBattles.Enabled)
         {
             var notice = new GameServerNoticeMessage("已收到街头争霸同意请求。本次仅验证邀请，双方留在城镇。");
-            await StreetAssaultWire.SendAsync(sessions, outbox, invitee, ct, notice).ConfigureAwait(false);
-            await StreetAssaultWire.SendAsync(sessions, outbox, invitation.Inviter, ct,
-                new StreetAssaultInvitationClosedMessage(), notice).ConfigureAwait(false);
+            await StreetAssaultParticipantDelivery.PublishAsync(projections, [invitee], [notice], ct).ConfigureAwait(false);
+            await StreetAssaultParticipantDelivery.PublishAsync(projections, [invitation.Inviter],
+                [new StreetAssaultInvitationClosedMessage(), notice], ct).ConfigureAwait(false);
         }
         else
         {
-            await StreetAssaultWire.SendAsync(sessions, outbox, invitation.Inviter, ct,
-                new StreetAssaultInvitationClosedMessage()).ConfigureAwait(false);
+            await StreetAssaultParticipantDelivery.PublishAsync(projections, [invitation.Inviter],
+                [new StreetAssaultInvitationClosedMessage()], ct).ConfigureAwait(false);
         }
         return entry is not null || accepted && !streetBattles.Enabled;
     }

@@ -1,12 +1,11 @@
 using System.Buffers.Binary;
-using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Scheduling;
-using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Networking;
-using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.StreetAssault;
 
 namespace Dfo.Server.Protocol.Game.Party;
 
@@ -22,12 +21,6 @@ internal static class StreetAssaultWire
         body[2] = PeerType;
         return body;
     }
-
-    internal static ValueTask SendAsync(ISelectedSessionDomainService sessions, IGameCommandOutbox outbox,
-        SelectedSessionIdentity recipient, CancellationToken ct, params IGameServerMessage[] messages) =>
-        sessions.IsInWorld(recipient)
-            ? outbox.RegisterExplicitAsync(recipient.ConnectionId, new(messages, []), ct)
-            : ValueTask.CompletedTask;
 }
 
 internal sealed record StreetAssaultInvitationMessage(ushort Inviter) : IGameNotiMessage
@@ -65,18 +58,18 @@ internal sealed class StreetAssaultInvitationClosedEncoder : GameCmdMessageEncod
 }
 
 internal sealed class StreetAssaultInvitationExpiryTask(IStreetAssaultInvitationDomainService streetAssault,
-    ISelectedSessionDomainService sessions, IGameCommandOutbox outbox) : IScheduledGameplayTask
+    ICommandProjections projections) : IScheduledGameplayTask
 {
     public async ValueTask<ScheduledTaskBusinessResult> RunAsync(CommandExecutionContext execution,
         ScheduledTaskContext scheduled, CancellationToken ct)
     {
         foreach (var invitation in streetAssault.RemoveInvalid())
         {
-            await StreetAssaultWire.SendAsync(sessions, outbox, invitation.Inviter, ct,
-                new StreetAssaultInvitationClosedMessage()).ConfigureAwait(false);
+            await StreetAssaultParticipantDelivery.PublishAsync(projections, [invitation.Inviter],
+                [new StreetAssaultInvitationClosedMessage()], ct).ConfigureAwait(false);
             // The invitee owns window 0xE8, which the type 4 RESPONSE_PEER failure closes in town.
-            await StreetAssaultWire.SendAsync(sessions, outbox, invitation.Invitee, ct,
-                new ResponsePeerRefusal(StreetAssaultWire.ClosedReason, StreetAssaultWire.PeerType)).ConfigureAwait(false);
+            await StreetAssaultParticipantDelivery.PublishAsync(projections, [invitation.Invitee],
+                [new ResponsePeerRefusal(StreetAssaultWire.ClosedReason, StreetAssaultWire.PeerType)], ct).ConfigureAwait(false);
         }
         return ScheduledTaskBusinessResult.Success;
     }

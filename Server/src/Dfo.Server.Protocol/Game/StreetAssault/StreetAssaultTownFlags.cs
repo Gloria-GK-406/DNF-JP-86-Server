@@ -63,6 +63,7 @@ internal sealed class StreetAssaultTownHealthEncoder : GameNotiMessageEncoder<St
 // This is client delivery state on the gameplay executor. It never grants town or battle membership.
 internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITownAreaDomainService towns,
     ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService views, ICommandProjections projections)
+    : IStreetAssaultTownObservationQueryDomainService
 {
     private const int FlagSideDistance = 130;
     private const int FlagSideDepth = 10;
@@ -113,28 +114,14 @@ internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITown
         return true;
     }
 
-    internal IReadOnlyList<IServerNetworkMessage> PreserveObservedFighters(NotificationRecipient recipient,
-        IReadOnlyList<IServerNetworkMessage> messages)
+    public IReadOnlyList<StreetAssaultObservedFighter> ReadFor(SelectedSessionIdentity session, byte townId, byte areaId)
     {
-        if (!healthEnabled || active.Count == 0 || towns.Find(recipient.CharacterId) is not { SharesTownPresence: true } observer
-            || observer.Session.ConnectionId != recipient.ConnectionId
-            || (recipient.ExpectedSession is { } expected && observer.Session != expected)) return messages;
+        if (!healthEnabled || active.Count == 0 || towns.Find(session.CharacterId) is not { SharesTownPresence: true } observer
+            || observer.Session != session || observer.Area.TownId != townId || observer.Area.AreaId != areaId)
+            return [];
 
-        var fighters = ObservedFighters(observer).ToArray();
-        if (fighters.Length == 0) return messages;
-
-        var composed = new List<IServerNetworkMessage>(messages.Count + fighters.Length);
-        foreach (var message in messages)
-        {
-            if (message is AreaUsersNotification roster && roster.TownId == observer.Area.TownId && roster.AreaId == observer.Area.AreaId)
-            {
-                composed.Add(WithFighters(roster, fighters));
-                composed.AddRange(fighters.Select(fighter => fighter.Health));
-            }
-            else
-                composed.Add(message);
-        }
-        return composed;
+        return [.. ObservedFighters(observer).Select(fighter =>
+            new StreetAssaultObservedFighter(fighter.Session.CharacterId, fighter.Participant.Spawn, fighter.Percent))];
     }
 
     private async ValueTask PublishToNewObserversAsync(Flag flag, CancellationToken ct)
@@ -184,9 +171,6 @@ internal sealed class StreetAssaultTownFlags(IConfiguration configuration, ITown
     private IEnumerable<Fighter> ObservedFighters(TownAreaMember observer) =>
         active.Values.Where(flag => flag.Battle.Area == observer.Area && flag.HasObserved(observer))
             .SelectMany(flag => flag.Fighters);
-
-    private static AreaUsersNotification WithFighters(AreaUsersNotification roster, IReadOnlyList<Fighter> fighters) =>
-        roster with { Users = [.. roster.Users, .. fighters.Select(fighter => fighter.Presence)] };
 
     private IEnumerable<TownAreaMember> Observers(StreetAssaultBattle battle) =>
         (towns.Find(battle.Area)?.Members ?? []).Where(member => member.SharesTownPresence
