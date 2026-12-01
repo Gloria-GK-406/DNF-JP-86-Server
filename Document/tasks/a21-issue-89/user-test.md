@@ -49,7 +49,7 @@
 
 **原因与接线。** 隔离候选的 `MailboxService.SendSystemMail` 提交邮件后原先未调用通知入口。
 现复用参照服拍卖邮件采用的 `MailboxHandler.NotifyCommittedSystemMailAsync`，已投递且有邮件 ID 时在远征应答后提醒在线收件角色。
-候选沿用邮箱的提醒合并，两封之间打开邮箱即可重新触发。主线实现接入原有 `MailCreated → MailDelivered → NOTI 0x0063`。
+候选沿用邮箱的提醒合并，两封之间打开邮箱即可重新触发。JP86 远征落地时应沿用原有 `MailCreated → MailDelivered → NOTI 0x0063`。
 
 **隔离候选 / 自动 TCP。** 新库 `reference-mail-alarm.db`。非零早返与到期领取均先回 `0x01B9`，再推
 `NOTI 0x0063 / 01 00`。不足一小时的无奖励召回及重复领取均无提醒，只有操作角色收到奖励邮件。
@@ -58,4 +58,9 @@
 **ClientVerified / WireCaptured（补接在线提醒后）。** 用户确认收件人、邮件展示与在线提醒符合预期。
 `reference-mail-alarm-frames/packet_log.txt` 第 488–492 行记录 `A89Hero` 领取到期奖励后收到 `0x0063`。
 奖励窗「佣金将发给 […]」仍显示出战者。静态确认该文本使用 STR 42371，取名单记录的姓名，
-由客户端补丁改用当前登录角色姓名。补丁画面、分钟边界显示和组队规则另测。
+客户端补丁改用当前登录角色姓名，用户已确认画面符合预期。补丁已随 [ClientHack PR #9](https://github.com/Gloria-GK-406/DNF-JP-86-ClientHack/pull/9)
+合入 ClientHack 主线（合并提交 `f69868e0d`）。
+
+补丁实机复验仍连接隔离参照服。抓包第 904–912 行覆盖以 `A89Hero` 领取 `A89Alt70` 后收到在线邮件提醒，
+其后提前召回 `A89Alt85`。JP86 主线目前只回空名单，尚需实现指派与结算、接入奖励邮件，并复验主线候选。
+组队、角色占用、分钟边界及完整奖励规则待补。
