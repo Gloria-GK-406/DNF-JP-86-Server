@@ -18,6 +18,7 @@
 | --- | --- | --- | --- |
 | `0x01` | `0x0091` | `StreetAssaultLoadDecoder` | [加载](game/client-to-server/0x0091.md) |
 | `0x01` | `0x0093` | `StreetAssaultDeathDecoder` | [阵亡](game/client-to-server/0x0093.md) |
+| `0x01` | `0x0095` | `StreetAssaultHealthDecoder` | [旁观血量候选](game/client-to-server/0x0095.md) |
 | `0x01` | `0x00A7` | `StreetAssaultLeaveDecoder` | [离开](game/client-to-server/0x00A7.md) |
 | `0x01` | `0x00F4` | `StreetAssaultReturnedDecoder` | [回载](game/client-to-server/0x00F4.md) |
 | `0x00` NOTI | `0x0080` | `StreetAssaultOpened` | [入房](game/server-to-client/NOTI-0x0080.md) |
@@ -26,6 +27,7 @@
 | `0x00` NOTI | `0x0083` | `StreetAssaultFallen` | [阵亡](game/server-to-client/NOTI-0x0083.md) |
 | `0x00` NOTI | `0x0084` | `StreetAssaultEnded` | [结束](game/server-to-client/NOTI-0x0084.md) |
 | `0x00` NOTI | `0x0086` | `StreetAssaultTownFlag` | [城镇战旗候选](game/server-to-client/NOTI-0x0086.md#城镇战旗候选) |
+| `0x00` NOTI | `0x0088` | `StreetAssaultTownHealth` | [旁观血条候选](game/server-to-client/NOTI-0x0088.md#旁观血条候选) |
 | `0x00` NOTI | `0x0089` | `StreetAssaultClosed` | [关房](game/server-to-client/NOTI-0x0089.md) |
 
 ## 2026-11-28 角色更名卡与选角改名（#405，成功路径 A21 实机通过）

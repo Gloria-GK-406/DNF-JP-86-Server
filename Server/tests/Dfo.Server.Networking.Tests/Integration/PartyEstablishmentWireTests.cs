@@ -17,6 +17,76 @@ namespace Dfo.Server.Networking.Tests.Integration;
 public sealed class PartyEstablishmentWireTests
 {
     [PvfFact]
+    public async Task Street_town_observer_sees_fighters_and_the_latest_valid_health()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?>
+            {
+                ["StreetAssault:InvitationProbeEnabled"] = "true",
+                ["StreetAssault:BattleProbeEnabled"] = "true",
+                ["StreetAssault:TownFlagProbeEnabled"] = "true",
+                ["StreetAssault:TownObserverHealthProbeEnabled"] = "true",
+            },
+        }, ct);
+        var (a, b) = await TwoPlayersInTownAsync(server, ct);
+        using var first = a;
+        using var second = b;
+        using var c = await server.EnterWorldAsync("street-health-watch", "streethealthwatch", "StreetWatch", ct);
+        using var d = await server.EnterWorldAsync("street-health-late", "streethealthlate", "StreetLate", ct);
+        await c.MoveToSharedAreaAsync(ct);
+        await a.SendAsync(0x000A, [.. U16(b.WireUserId), 4, 0, 0, 0, 0], ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x01BC), ct);
+        await b.SendAsync(0x000B, [.. U16(a.WireUserId), 4, 1, 0, 0, 0], ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await b.ReadUntilAsync(f => f.Is(0, 0x0080), ct);
+        await a.SendAsync(0x0091, [], ct);
+        await b.SendAsync(0x0091, [], ct);
+        await a.ReadUntilAsync(f => f.Is(0, 0x0082), ct);
+        var flag = await c.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        await c.FenceAsync(ct);
+        var roster = c.Frames.Last(f => f.Is(0, 0x0018));
+        Assert.Equal<ushort>([c.WireUserId, a.WireUserId, b.WireUserId], AreaRosterUserIds(roster));
+        Assert.Equal(1724, BinaryPrimitives.ReadInt16LittleEndian(roster.Body[14..]));
+        Assert.Equal(265, BinaryPrimitives.ReadInt16LittleEndian(roster.Body[16..]));
+        Assert.Equal(6, roster.Body[18]);
+        Assert.Equal(1984, BinaryPrimitives.ReadInt16LittleEndian(roster.Body[22..]));
+        Assert.Equal(265, BinaryPrimitives.ReadInt16LittleEndian(roster.Body[24..]));
+        Assert.Equal(4, roster.Body[26]);
+        Assert.Equal<byte>([2, 0, .. U16(a.WireUserId), 6, .. U16(b.WireUserId), 4], flag.Body[11..]);
+        var start = Assert.Single(c.Frames, f => f.Is(0, 0x0003) && f.Body.Length == 7 && f.Body[3] == 5);
+        Assert.Equal<byte>([2, .. U16(a.WireUserId), 5, .. U16(b.WireUserId), 5], start.Body);
+
+        await b.SendAsync(0x0095, [43, 0, 0, 0], ct);
+        await b.SendAsync(0x0095, [43, 0, 0, 0], ct);
+        await b.SendAsync(0x0095, [0x81, 0x26, 0, 0], ct);
+        await c.SendAsync(0x0095, [77, 0, 0, 0], ct);
+        await c.SendAsync(0x000A, [.. U16(b.WireUserId), 4, 0, 0, 0, 0], ct);
+        await FenceAllAsync(ct, b, c, d);
+        var health = c.Frames.Where(f => f.Is(0, 0x0088)).ToArray();
+        Assert.Equal(3, health.Length);
+        Assert.Equal<byte>([.. U16(b.WireUserId), 43, 0, 0, 0], health[^1].Body);
+        Assert.DoesNotContain(d.Frames, f => f.Is(0, 0x0088));
+        Assert.Equal(1, b.Frames.Count(f => f.Is(0, 0x01BC)));
+
+        await d.MoveToSharedAreaAsync(ct);
+        if (!d.Frames.Any(f => f.Is(0, 0x0086))) await d.ReadUntilAsync(f => f.Is(0, 0x0086), ct);
+        await FenceAllAsync(ct, c, d);
+        Assert.Equal<byte>([.. U16(b.WireUserId), 43, 0, 0, 0], d.Frames.Last(f => f.Is(0, 0x0088)).Body);
+        Assert.Equal(4, AreaRosterUserIds(c.Frames.Last(f => f.Is(0, 0x0018))).Length);
+
+        b.Dispose();
+        await a.ReadUntilAsync(f => f.Is(0, 0x0089), ct);
+        await FenceAllAsync(ct, c, d);
+        Assert.Equal(new[] { a.WireUserId, c.WireUserId, d.WireUserId }.Order(),
+            AreaRosterUserIds(c.Frames.Last(f => f.Is(0, 0x0018))).Order());
+        Assert.DoesNotContain(c.Frames.Concat(d.Frames), f => f.Is(0, 0x0080));
+    }
+
+    [PvfFact]
     public async Task Street_battle_flag_is_visible_only_to_town_observers_until_the_battle_ends()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);

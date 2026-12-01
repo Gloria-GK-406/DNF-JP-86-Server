@@ -278,6 +278,7 @@ public enum ClientMessageType
     GameRequestPeer = 0x0001_000A,
     GameStreetAssaultLoad = 0x0001_0091,
     GameStreetAssaultDeath = 0x0001_0093,
+    GameStreetAssaultHealth = 0x0001_0095,
     GameStreetAssaultLeave = 0x0001_00A7,
     GameStreetAssaultReturned = 0x0001_00F4,
     GameRequestAntonRaidPeer = 0x010A_000A,
@@ -800,6 +801,7 @@ public enum ServerMessageType
     GameStreetAssaultFallen = 0x0000_0083,
     GameStreetAssaultEnded = 0x0000_0084,
     GameStreetAssaultTownFlag = 0x0000_0086,
+    GameStreetAssaultTownHealth = 0x0000_0088,
     GameStreetAssaultClosed = 0x0000_0089,
     GamePartyRoster = 0x0000_0009,
     // Synthetic catalogue identity: the encoder emits NOTI 0x0009 type 1, while a distinct key

@@ -65,6 +65,9 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
         logger.LogInformation("Street assault {Battle} loaded={Actor} start={Started}", load.Battle.Id, actor.WireUserId, load.Start);
     }
 
+    internal ValueTask<bool> HealthReportedAsync(StreetAssaultBattle battle, SelectedSessionIdentity actor,
+        byte percent, CancellationToken ct) => flags.ReportHealthAsync(battle.Id, actor, percent, ct);
+
     internal async ValueTask FinishedAsync(StreetAssaultBattleFinish finish, CancellationToken ct)
     {
         if (!finish.Restored) return;

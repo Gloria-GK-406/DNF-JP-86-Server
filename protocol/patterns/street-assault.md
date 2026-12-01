@@ -50,3 +50,4 @@
 - `0x0080` 的第二名单在已复核的 A21 接收路径只读不使用。点旗或原生菜单进入 Assault 房的第三方上行尚未定位。第三方验收先采城镇端的标记、血条和帧序，保留入房观战为待证行为。
 - **CurrentImplementation（战旗隔离候选）。** 启用 `StreetAssault:TownFlagProbeEnabled` 后仅向原公共区域的在线第三方发旗。两边加载完成开战时发布，同区新停留补发，对局收尾时删除。固定取邀请方离城前的位置，对局 ID 为对象键，列表留空以避免未取证的朝向或角色投影变化。待三端验收实际显示。[三端验收](../../Document/tasks/a21-issue-451/user-test.md#城镇战旗候选复测)
 - **ClientVerified / CurrentImplementation（战旗与城镇显示）。** 三端实测观察者能见旗，点击无响应。旧候选的部分 `0x0018` 相互覆盖导致回城缺人。修正候选发送完整回城名册，并在 `0x0080` 前投递只含参战者的原城镇名册。用户复测确认场内无观察者残影，观察者留原地可同时看到两名回城者。[三端实测记录](../../Document/tasks/a21-issue-451/user-test.md#2026-12-01-入房与回城显示修正复测)
+- **CurrentImplementation / ClientVerified（城镇旁观血条候选）。** 额外启用 `StreetAssault:TownObserverHealthProbeEnabled` 时，给观察者的城镇名册加入两名参战者的静态显示和状态 5，投递各自的 0 至 100 血量。首轮实测看到人物与血条。修正候选沿用 70 双人站位，将两人放在战旗两侧。后来者接收最新血量，接纳其他城镇成员时保留正在显示的参战者，对局结束或参战者断线时撤销显示。认证和范围沿用已开战的会话及城镇区域。入房观战仍缺客户端上行证据。[站位](../game/server-to-client/NOTI-0x0086.md#城镇战旗候选) · [血条](../game/server-to-client/NOTI-0x0088.md#旁观血条候选)

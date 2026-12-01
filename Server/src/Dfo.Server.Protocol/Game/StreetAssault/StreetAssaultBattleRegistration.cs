@@ -19,19 +19,23 @@ internal static class StreetAssaultBattleRegistration
         services.AddGameNotiMessageEncoder<StreetAssaultFallen, StreetAssaultFallenEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultEnded, StreetAssaultEndedEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultTownFlag, StreetAssaultTownFlagEncoder>();
+        services.AddGameNotiMessageEncoder<StreetAssaultTownHealth, StreetAssaultTownHealthEncoder>();
         services.AddGameNotiMessageEncoder<StreetAssaultClosed, StreetAssaultClosedEncoder>();
 
         services.AddGameCmdMessageDecoder<StreetAssaultLoadDecoder>(ClientMessageType.GameStreetAssaultLoad);
         services.AddGameCmdMessageDecoder<StreetAssaultDeathDecoder>(ClientMessageType.GameStreetAssaultDeath);
+        services.AddGameCmdMessageDecoder<StreetAssaultHealthDecoder>(ClientMessageType.GameStreetAssaultHealth);
         services.AddGameCmdMessageDecoder<StreetAssaultLeaveDecoder>(ClientMessageType.GameStreetAssaultLeave);
         services.AddGameCmdMessageDecoder<StreetAssaultReturnedDecoder>(ClientMessageType.GameStreetAssaultReturned);
         services.AddProtocolCommandHandler<GameStreetAssaultCommand, bool, GameStreetAssaultCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultLoad, typeof(StreetAssaultReport)),
             new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultDeath, typeof(StreetAssaultReport)),
+            new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultHealth, typeof(StreetAssaultReport)),
             new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultLeave, typeof(StreetAssaultReport)),
             new ProtocolCommandMessageBinding(ClientMessageType.GameStreetAssaultReturned, typeof(StreetAssaultReport)));
         services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultLoad);
         services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultDeath);
+        services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultHealth);
         services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultLeave);
         services.RegisterProtocolMessageHandler<StreetAssaultReportHandler, StreetAssaultReport, GameStreetAssaultCommand>(ClientMessageType.GameStreetAssaultReturned);
 

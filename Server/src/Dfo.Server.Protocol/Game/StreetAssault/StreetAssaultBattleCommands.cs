@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Scheduling;
@@ -12,16 +13,23 @@ using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game.StreetAssault;
 
 internal sealed record StreetAssaultReport(GameMessageMetadata Metadata, ClientMessageType MessageType,
-    bool Valid, byte AttackerSeat) : IClientNetworkMessage;
+    bool Valid, byte AttackerSeat, byte? HealthPercent) : IClientNetworkMessage;
 
 internal abstract class StreetAssaultReportDecoder(ClientMessageType type, int length) : IGameMessageDecoder
 {
-    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
-        new StreetAssaultReport(metadata, type, body.Length == length, length == 17 && body.Length == length ? body[0] : byte.MaxValue);
+    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body)
+    {
+        var valid = body.Length == length;
+        var attackerSeat = valid && type == ClientMessageType.GameStreetAssaultDeath ? body[0] : byte.MaxValue;
+        byte? health = valid && type == ClientMessageType.GameStreetAssaultHealth
+            && BinaryPrimitives.ReadUInt32LittleEndian(body) <= 100 ? body[0] : null;
+        return new StreetAssaultReport(metadata, type, valid, attackerSeat, health);
+    }
 }
 
 internal sealed class StreetAssaultLoadDecoder() : StreetAssaultReportDecoder(ClientMessageType.GameStreetAssaultLoad, 0);
 internal sealed class StreetAssaultDeathDecoder() : StreetAssaultReportDecoder(ClientMessageType.GameStreetAssaultDeath, 17);
+internal sealed class StreetAssaultHealthDecoder() : StreetAssaultReportDecoder(ClientMessageType.GameStreetAssaultHealth, 4);
 internal sealed class StreetAssaultLeaveDecoder() : StreetAssaultReportDecoder(ClientMessageType.GameStreetAssaultLeave, 0);
 internal sealed class StreetAssaultReturnedDecoder() : StreetAssaultReportDecoder(ClientMessageType.GameStreetAssaultReturned, 0);
 
@@ -54,7 +62,10 @@ internal sealed class GameStreetAssaultCommandHandler(ISelectedSessionDomainServ
             logger.LogInformation("Street assault return loading report for uid={Actor}", actor.WireUserId);
             return await projection.ShowResultAsync(actor, ct).ConfigureAwait(false);
         }
-        if (battles.Find(actor) is null) return false;
+        if (battles.Find(actor) is not { } battle) return false;
+        if (report.MessageType == ClientMessageType.GameStreetAssaultHealth)
+            return report.HealthPercent is { } percent
+                && await projection.HealthReportedAsync(battle, actor, percent, ct).ConfigureAwait(false);
 
         var change = await units.WriteAsync(execution, new("street-assault-report", [new(actor, connection, report.Metadata)]),
             (_, _) => ValueTask.FromResult(Advance(report, actor)), ct).ConfigureAwait(false);
