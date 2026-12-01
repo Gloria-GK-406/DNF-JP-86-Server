@@ -73,7 +73,7 @@
 | 选角拖拽换位 | [C2S CMD 0x0127](../../../protocol/game/client-to-server/0x0127.md)、[#27](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/27) | 普通源槽与目标槽构包已确认，主线缺持久交换。同页、跨页、空槽和另一布局分支逐项实机确认。 |
 | 根特北门 AT-5T 载具 | [NOTI 0x001D](../../../protocol/game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459)、[C2S CMD 0x013C](../../../protocol/game/client-to-server/0x013C.md)、[载具队列静态证据](../../../protocol/game/server-to-client/NOTI-0x0128.md) | DGN88 普通及任务 `2159` 的初生、单人驾驶与通关已通过实机。已取得挂载与离车上报，组队同步、销毁与独立 `0x0128` 仍待取证。 |
 | 精制／神圣装备合成器 | [CMD 0x0145](../../../protocol/game/client-to-server/0x0145.md)、[#372](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/372) | 绝望塔发放的 `1252` 已接双底材结算，传承与神器均有实机对账。余项为 `1251` 自然取得途径、A21 同版原始成功与失败回应及原版等级概率。[实机与取证记录](../a21-followup-372/evidence.md) |
-| 普通小队成员换位 | [C2S CMD 0x014F](../../../protocol/game/client-to-server/0x014F.md)、[#59](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/59) | A21 普通队伍窗口有独立源槽和目标控件。现行队长委任保持成员槽位，换位与双端名册需独立验收。 |
+| 普通小队成员换位 | [C2S CMD 0x014F](../../../protocol/game/client-to-server/0x014F.md)、[#59](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/59) | 研究归档。A21 普通队伍窗口发送源槽及方向，成功回执使用实际目标槽。双端 P2P 名册及换位后入图待实机确认。 |
 | 聊天会话邀请与多人扩员 | [S2C NOTI 0x016B](../../../protocol/game/server-to-client/NOTI-0x016B.md)、[C2S CMD 0x01A4](../../../protocol/game/client-to-server/0x01A4.md) | A21 既有聊天窗支持选名邀请和成员加入消息，主线会话固定双人。第三人开窗、名单同步与退出责任待三端验收。 |
 | 聊天表情宏配置 | [S2C NOTI 0x019C](../../../protocol/game/server-to-client/NOTI-0x019C.md)、[C2S CMD 0x01D9](../../../protocol/game/client-to-server/0x01D9.md) | A21 有常驻表情设置、保存、重置和配置下发，主线未接。待核配置归属、登录下发和字节编码。 |
 | 任务提示追踪清单保存 | [C2S CMD 0x01FB](../../../protocol/game/client-to-server/0x01FB.md#a21-静态复核c2s-cmd-0x01fb) | 复用已有按角色存储及选角四槽。接玩家清单替换后验证空清单、顺序和隔离。 |
@@ -84,7 +84,7 @@
 | 决战哈尔特山四塔限时分支 | [S2C CMD 0x026B](../../../protocol/game/client-to-server/0x026B.md#a21-静态复核s2c-cmd-0x026b) | #357 下的 DGN2005／8001 专属机制。先闭合限时、开门、过场与分支选择，A21 回包成功体需校验两个业务字节。 |
 | 特快列车追击战小游戏和成败分流 | [CMD 0x026D](../../../protocol/game/client-to-server/0x026D.md#a21-静态复核c2s-cmd-0x026d) | DGN2006／8002 有原生追车与成败房配置。主线缺结果与转移，需采参与者筛选、非邻接去向、增益生效及离场清除。 |
 | 斗兽场装备专用冶炼 | [CMD 0x02A0](../../../protocol/game/client-to-server/0x02A0.md#a21-静态复核c2s-cmd-0x02a0) | #84 下的独立功能。原生冶炼炉、角色操作和配置产物已确认，装备实际取得、强化加成及库存投影待验。 |
-| 副本中预约退队 | [CMD 0x02B4](../../../protocol/game/client-to-server/0x02B4.md#a21-静态复核c2s-cmd-0x02b4) | #59 的队伍功能。原生菜单、预约标记与撤销已定位，按队长选图时点验权威退队和队友状态。 |
+| 副本中预约退队 | [CMD 0x02B4](../../../protocol/game/client-to-server/0x02B4.md#a21-静态复核c2s-cmd-0x02b4) | #59 研究归档。原生菜单、预约标记与撤销已定位。结算、队长选图和成员解绑之间缺双端原帧，详见[取证步骤](../a21-party-followup-59/user-test.md#0x02b4-取证)。 |
 | 邮件快捷选择本人角色 | [CMD 0x0314](../../../protocol/game/client-to-server/0x0314.md#a21-静态复核c2s-cmd-0x0314)、[NOTI 0x02CE](../../../protocol/game/server-to-client/NOTI-0x02CE.md#a21-静态复核s2c-noti-0x02ce) | A21 写信树按服务器组取角色名。手输收件人已验，树的服务端投影未接，服务器分组和实际跨世界寄件能力分别验证。 |
 | 角色详情的同频道更名履历 | [NOTI 0x02DD](../../../protocol/game/server-to-client/NOTI-0x02DD.md#a21-静态复核s2c-noti-0x02dd) | 改名交易与历史写入已合主线。A21 履历另走 0x0008 mode 5，显示日期和区服。数据来源及历史披露范围待采。 |
 | 剧情地下城难度选择引导 | [NOTI 0x02DE](../../../protocol/game/server-to-client/NOTI-0x02DE.md#a21-静态复核s2c-noti-0x02de) | A21 有简单／困难的原生引导、配置及本机设置保存，主线普通难度许可另走既有投影。服务器触发和实际入图使用待验。 |
