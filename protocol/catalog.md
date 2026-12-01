@@ -366,6 +366,8 @@ A21 实机完成了进频道、建团、申请、批准和编入第 6 队，其�
 
 [活动列表 `0x006C`](game/server-to-client/NOTI-0x006C.md) 的无详情身份 `181` 启用 A21 的团队频道入口。
 
+[攻坚对象动作](../Document/tasks/a21-raid-behavior-79/README.md)已核对 A21 六字节请求及场景内接收。现行 PVF 留有未启用的测试脚本，`0x0296`／`0x0247` 仅作协议记录。[记录 #485](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/485)
+
 | 范围 | CMD 交换页 | NOTI |
 | --- | --- | --- |
 | 招募、编组与退团 | [建团](game/client-to-server/0x0299.md)、[退团](game/client-to-server/0x029A.md)、[等待](game/client-to-server/0x029C.md)、[改编](game/client-to-server/0x029E.md)、[改标题](game/client-to-server/0x029F.md)、[入团预检](game/client-to-server/0x0364.md)、[邀请](game/client-to-server/0x000A.md)、[应答](game/client-to-server/0x000B.md) | [邀请 UI](game/server-to-client/NOTI-0x0007.md)、[目录](game/server-to-client/NOTI-0x024F.md)、[团对象与编组](game/server-to-client/NOTI-0x0250.md) |
@@ -373,10 +375,14 @@ A21 实机完成了进频道、建团、申请、批准和编入第 6 队，其�
 | 攻坚阶段和地图 | [行为](game/client-to-server/0x0296.md)、[符号](game/client-to-server/0x0297.md)、[buff](game/client-to-server/0x02B7.md)、[怪物状态](game/client-to-server/0x02B8.md) | [行为](game/server-to-client/NOTI-0x0247.md)、[符号](game/server-to-client/NOTI-0x0248.md)、[参与](game/server-to-client/NOTI-0x0249.md)、[地图表](game/server-to-client/NOTI-0x024A.md)、[单图状态](game/server-to-client/NOTI-0x024B.md)、[阶段](game/server-to-client/NOTI-0x024C.md)、[成员](game/server-to-client/NOTI-0x024E.md)、[阶段计时](game/server-to-client/NOTI-0x0255.md)、[剩余时长](game/server-to-client/NOTI-0x0256.md)、[buff](game/server-to-client/NOTI-0x027A.md)、[怪物状态](game/server-to-client/NOTI-0x027B.md) |
 | 过场与结算 | [过场](game/client-to-server/0x0294.md)、[选牌](game/client-to-server/0x0295.md) | [过场](game/server-to-client/NOTI-0x0258.md)、[奖励](game/server-to-client/NOTI-0x0259.md)、[结果与本地任务事件](game/server-to-client/NOTI-0x025A.md) |
 
-| S→C 族 | Type | 招募切片的投影 | 布局记录 |
+| S→C 族 | Type | 攻坚切片的投影 | 布局记录 |
 | --- | --- | --- | --- |
+| `0x01` CMD | `0x0294` | `AntonRaidReply` 过场确认应答 | [0x0294](game/client-to-server/0x0294.md) |
+| `0x01` CMD | `0x0295` | `AntonRaidReply` 选牌应答 | [0x0295](game/client-to-server/0x0295.md) |
 | `0x01` CMD | `0x0299` | `AntonRaidReply` 建团应答 | [0x0299](game/client-to-server/0x0299.md) |
 | `0x01` CMD | `0x029A` | `AntonRaidReply` 退出应答 | [0x029A](game/client-to-server/0x029A.md) |
+| `0x01` CMD | `0x029B` | `AntonRaidReply` 开团应答 | [0x029B](game/client-to-server/0x029B.md) |
+| `0x01` CMD | `0x029D` | `AntonRaidReply` 重入应答 | [0x029D](game/client-to-server/0x029D.md) |
 | `0x01` CMD | `0x0364` | `AntonRaidReply` 入团预检应答 | [0x0364](game/client-to-server/0x0364.md) |
 | `0x00` NOTI | `0x0007` | `AntonRaidApprovalNotice` 审批提示 | [0x0007](game/server-to-client/NOTI-0x0007.md) |
 | `0x00` NOTI | `0x024F` | `AntonRaidDirectoryNotice` 当前频道目录 | [0x024F](game/server-to-client/NOTI-0x024F.md) |
