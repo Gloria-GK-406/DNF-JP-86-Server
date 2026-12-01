@@ -5,6 +5,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.CardReward;
 using Dfo.Server.Protocol.Game.DungeonClear;
+using Dfo.Server.Protocol.Game.Dungeons.Departure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -21,6 +22,7 @@ internal static class CardRewardRegistration
         services.TryAddSingleton<DungeonCardPresentationCoordinator>();
         services.AddSingleton<IDungeonCardPresentationControl>(p => p.GetRequiredService<DungeonCardPresentationCoordinator>());
         services.AddSingleton<Dfo.Server.Abstractions.Execution.IGameplayProducerDrain>(provider => provider.GetRequiredService<DungeonCardPresentationCoordinator>());
+        services.AddDungeonDepartureParticipant<DungeonCardDepartureParticipant>();
         services.AddGameCmdMessageDecoder<CardSelectRightStateDecoder>(ClientMessageType.GameCardSelectRightState);
         services.AddGameCmdMessageDecoder<SelectCardDecoder>(ClientMessageType.GameSelectCard);
         services.AddGameCmdMessageEncoder<

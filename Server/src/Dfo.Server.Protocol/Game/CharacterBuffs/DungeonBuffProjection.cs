@@ -17,17 +17,29 @@ internal static class DungeonBuffProjection
         SelectedSessionIdentity session, DungeonRunState? run, CancellationToken token)
     {
         if (run is null || !sessions.IsInWorld(session)) return ValueTask.CompletedTask;
+        var frames = ClearFrames(run, session.CharacterId);
+        return frames.Count == 0
+            ? ValueTask.CompletedTask
+            : outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), token);
+    }
+
+    /// <summary>What clears the dungeon buff the character carried in this run; empty when it carried none.</summary>
+    /// <remarks>
+    /// A guild dungeon's party buff goes with its buff list. A giant dragon card active at entry is removed, and
+    /// shown again as a fresh card when the run has already drawn that same card as its clear card.
+    /// </remarks>
+    internal static IReadOnlyList<IGameServerMessage> ClearFrames(DungeonRunState run, CharacterId characterId)
+    {
         if (run.Layout.Mode is DungeonRunMode.GuildDungeon { PartyBuffId: { } guildBuff })
-            return outbox.RegisterExplicitAsync(session.ConnectionId,
-                new([new CharacterBuffRemoved(guildBuff), new CharacterDungeonBuffs([])], []), token);
-        if (ActiveGiantDragonCard(run, session.CharacterId) is { } card)
+            return [new CharacterBuffRemoved(guildBuff), new CharacterDungeonBuffs([])];
+        if (ActiveGiantDragonCard(run, characterId) is { } card)
         {
             List<IGameServerMessage> frames = [new CharacterBuffRemoved(card)];
             if (run.ModeState is DungeonRunModeState.GiantDragon drawn && drawn.ClearCardId == card)
                 frames.Add(new CharacterBuffAdded(card, State1: 0));
-            return outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), token);
+            return frames;
         }
-        return ValueTask.CompletedTask;
+        return [];
     }
 
     internal static IGameServerMessage? GiantDragonEntry(DungeonRunState run, CharacterId characterId) =>

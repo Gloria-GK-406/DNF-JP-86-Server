@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.Dungeons;
+using Dfo.Server.Protocol.Game.Dungeons.Departure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -19,6 +20,8 @@ internal static class DungeonsRegistration
             provider.GetRequiredService<DungeonRunDeliveryRegistry>());
         services.TryAddSingleton<IDungeonRunParticipantDepartureSink>(provider =>
             provider.GetRequiredService<DungeonRunDeliveryRegistry>());
+        services.TryAddSingleton<IDungeonDepartureTrigger, DungeonDepartureCoordinator>();
+        services.AddDungeonDepartureParticipant<DungeonDeliveryDepartureParticipant>();
         services.AddGameNotiMessageEncoder<HellPartyMonsterInfoNotification, HellPartyMonsterInfoEncoder>();
         services.AddGameNotiMessageEncoder<HellPartyInterestNotification, HellPartyInterestEncoder>();
         services.AddGameNotiMessageEncoder<AncientGateInterestNotification, AncientGateInterestEncoder>();
