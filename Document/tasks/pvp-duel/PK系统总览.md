@@ -52,7 +52,7 @@
 | 个人乱斗（individual，3–4 人）、团队 2v2 | matchingmode 有定义 | 选模式界面无 | Hypothesis：无入口 | — | — | — |
 | 僵尸（zombie，3v3，绑频道） | `ui/pvp02/ingame/zombie` | 绑频道 | 存疑 | — | — | — |
 | 斗兽场 | C `0x020F` 买票、`0x0210`、`0x02A0` 分解；S `0x0262`/`0x0263` | 匹配界面模块 | Hypothesis：依附 1v1 综合匹配（`pvpcolosseum.etc` 有入场 RP 800、10 胜 3 负、奖励表） | 无 | 第三方有 | 无 |
-| 公平决斗 | 只有战绩查询 `0x0177` | 无入口 | High：未开放（`fairpvpstat.etc`、`fairpvpequipment.etc` 在，但频道与 matchingmode 均无） | 有 | — | 无 |
+| 旧公正决斗场 | 保留频道类型 15、16；`0x0177` 由普通 HUD 发起战绩查询 | 2013 年并入一般决斗场 | A21 日服公开主线为带补正的一般决斗。见 [#82 官方沿革](../a21-fair-pvp-82/TaskContract.md#日服官方沿革) | 有 | 仅查战绩 | 无独立入口 |
 | 最强者战 | — | — | 否（`[pvp event] the strongest off`） | — | — | — |
 | 锦标赛预选（preTournament 1v1） | C `0x0227`/`0x0228`；TOURNAMENT_JOIN 系列客户端无 | 选模式界面"1:1 预选" | 存疑（锦标赛参数日期为 2016） | — | — | 无 |
 | 城镇 PK（Assault） | [#451 协议与证据](../../../protocol/patterns/street-assault.md) | 角色菜单分支已静态定位 | 待实机 | 有旧势力战 Assault | 第三方有模拟 | 无 |
@@ -148,7 +148,7 @@ flowchart TB
 | 称号 | `titleanimation/pvptitle/1–10stage.ani`、`pvpfightdolltitle` | 客户端显示；服务端发放条件未查 |
 | 地图池 | `pvpmapbasicdata.etc` `[pvp map order]`（0 = 随机）、`igatable.etc` `[pvp map set]` | 服务端（本仓已做） |
 | 对战时限与流程参数 | `pvp_ref` 时限；`[pvp direct wait] 5`、`[pvp timeout] 20`、`[pvp rematch] 3` | 服务端（时限已读；其余未接） |
-| 公平决斗 | `fairpvpstat.etc`、`fairpvpequipment.etc` | 未开放 |
+| 公平决斗 | `fairpvpstat.etc`、`fairpvpequipment.etc` | 现行独立入口与数值消费者待证 |
 | 胜点 | PVF 没有 win point 字段 | 70 的商城货币；A21 对应物未证 |
 
 战斗本身（伤害、HP、命中）是客户端之间 P2P 计算，服务端不参与；服务端只收死亡与超时上报判胜。70Ref、Upstream、ClientStatic 一致，High。
