@@ -112,6 +112,8 @@ Visit 在创建出生房时默认扣除 1 点；声明 `[use fatigue only start 
 
 ## 客户端设置
 
+HUD 主菜单显隐由 `IClientSettingsDomainService` 按账号保存原生表。已保存的表在 Game 登录成功批次末尾回放，见 [CMD 0x034E](../protocol/game/client-to-server/0x034E.md#本服候选实现)。
+
 C5 主设置、170两个快捷聊天bank由`IClientSettingsDomainService`按账号独立更新；
 C6完整文本按账号＋profile存入`account_hotkey_options`。登录使用普通profile，选角职业10使用缔造者profile1，
 其余使用0；精确连接上下文归属上传，未下发／无法归属的profile不猜写。旧`character_hotkey_slots`和账号

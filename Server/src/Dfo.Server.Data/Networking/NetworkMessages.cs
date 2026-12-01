@@ -150,6 +150,7 @@ public enum ClientMessageType
     GameJoustHistory = 0x0001_04E8,
     GameWeeklyAttendance = 0x0001_0441,
     GameSaveGameOption1 = 0x0001_00C5,
+    GameMainHudInfo = 0x0001_034E,
     GameChangeCharacterMood = 0x0001_00FE,
     GameSaveHotkeys = 0x0001_00C6,
     GameSaveQuickChat = 0x0001_0170,
@@ -476,6 +477,7 @@ public enum ClientMessageType
 
 public enum ServerMessageType
 {
+    GameMainHudInfo = (int)ClientMessageType.GameMainHudInfo,
     GameEpicLootWindow = 0x0000_011C,
     GameEpicLootResult = 0x0000_011D,
     GameEpicLootChoice = 0x0001_012C,

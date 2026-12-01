@@ -165,6 +165,7 @@ using Dfo.Server.Protocol.Game.AccountStriker;
 using Dfo.Server.Protocol.Game.AdventureGroup;
 using Dfo.Server.Protocol.Game.RosterFollowUp;
 using Dfo.Server.Protocol.Game.SaveGameOption;
+using Dfo.Server.Protocol.Game.MainHudInfo;
 using Dfo.Server.Protocol.Game.SaveCharacterOption;
 using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.StateSynchronization;
@@ -352,6 +353,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddAccountStrikerSlice();
         services.AddAdventureGroupSlice();
         services.AddSaveGameOptionSlice();
+        services.AddMainHudInfoSlice();
         services.AddContentsPlayInfoSlice();
         services.AddConnectionCheckSlice();
         services.AddMapEntryReportsSlice();

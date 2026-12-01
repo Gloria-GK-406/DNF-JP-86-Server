@@ -264,6 +264,8 @@ public sealed class GameLoginCommandFlowTests
         public void ForgetConnection(NetworkConnectionId id){} public void ForgetConnection(GameSessionIdentity id){}
         public ValueTask<ClientAppearanceOptions> ReadAppearanceAsync(AccountId id,byte b,CancellationToken ct)=>throw new NotSupportedException();
         public ValueTask<bool> SaveMainAsync(ClientSettingsOrigin o,byte[] p,CancellationToken ct)=>throw new NotSupportedException();
+        public ValueTask<byte[]?> ReadMainHudAsync(AccountId id, CancellationToken ct) => ValueTask.FromResult<byte[]?>(null);
+        public ValueTask<bool> SaveMainHudAsync(ClientSettingsOrigin o, byte[] p, CancellationToken ct) => throw new NotSupportedException();
         public ValueTask<bool> SaveQuickChatAsync(ClientSettingsOrigin o,byte b,byte[] p,CancellationToken ct)=>throw new NotSupportedException();
         public ValueTask<bool> SaveHotkeysAsync(ClientHotkeyUploadContext o,byte[] p,CancellationToken ct)=>throw new NotSupportedException();
         public ValueTask<IReadOnlyList<HotkeyProfileState>> ReadHotkeysAsync(AccountId id,CancellationToken ct)=>throw new NotSupportedException();

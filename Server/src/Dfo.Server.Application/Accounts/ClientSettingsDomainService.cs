@@ -43,6 +43,18 @@ internal sealed class ClientSettingsDomainService(IClientSettingsTable table,
     public async ValueTask<ClientAppearanceOptions> ReadAppearanceAsync(AccountId accountId, byte fallbackVisibility, CancellationToken ct) =>
         new(await table.ReadMainAsync(accountId, ct).ConfigureAwait(false), fallbackVisibility);
 
+    public ValueTask<byte[]?> ReadMainHudAsync(AccountId accountId, CancellationToken ct) =>
+        table.ReadMainHudAsync(accountId, ct);
+
+    public async ValueTask<bool> SaveMainHudAsync(ClientSettingsOrigin origin, byte[] payload, CancellationToken ct)
+    {
+        GameplayWriteAssertion.Writing(nameof(ClientSettingsDomainService) + "." + nameof(SaveMainHudAsync));
+        DemandTransaction();
+        if (payload.Length != MainHudSettings.PayloadLength || !IsCurrent(origin)) return false;
+        await table.SaveMainHudAsync(origin.AccountId, [.. payload], ct).ConfigureAwait(false);
+        return true;
+    }
+
     public async ValueTask<bool> SaveQuickChatAsync(ClientSettingsOrigin origin, byte bank, byte[] payload, CancellationToken ct)
     {
         GameplayWriteAssertion.Writing(nameof(ClientSettingsDomainService) + "." + nameof(SaveQuickChatAsync));

@@ -99,6 +99,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x0087 cannot spend a new card when a replayed request matches a restored name"),
         new(Rule.Stale, "Game/CharacterSlotChange/CharacterSlotChangeSlice.cs", "HandleAsync", 1,
             "0x0127 drops a replayed exchange before it can undo an accepted roster swap"),
+        new(Rule.Stale, "Game/MainHudInfo/GameSaveMainHudInfoCommand.cs", "HandleAsync", 1,
+            "0x034E drops an older save before it can overwrite newer account HUD settings"),
         new(Rule.Stale, "Game/DarkKnightCombo/DarkKnightComboSlice.cs",
             "HandleAsync(CommandExecutionContext, SaveDarkKnightComboCommand, CancellationToken)", 1,
             "0x01FD cannot apply an older combo edit after a newer one."),

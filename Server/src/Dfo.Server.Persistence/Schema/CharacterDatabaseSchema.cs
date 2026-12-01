@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 59;
+    public const int Version = 60;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -167,6 +167,7 @@ internal static class CharacterDatabaseSchema
     internal static void DeclareTables(SqliteConnection connection, SqliteTransaction? transaction)
     {
         Apply(connection, transaction, Tables);
+        DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
         DeclareNpcFavor(connection, transaction);
@@ -295,6 +296,19 @@ internal static class CharacterDatabaseSchema
                 gifts_used INTEGER NOT NULL CHECK (gifts_used BETWEEN 1 AND 255),
                 period_start_utc_ticks INTEGER NOT NULL CHECK (period_start_utc_ticks > 0),
                 PRIMARY KEY (character_id, npc_id)
+            );
+            """,
+        ]);
+    }
+
+    internal static void DeclareMainHudSettings(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            $"""
+            CREATE TABLE IF NOT EXISTS account_main_hud_settings (
+                account_id INTEGER PRIMARY KEY REFERENCES accounts(account_id) ON DELETE CASCADE,
+                payload BLOB NOT NULL CHECK (typeof(payload) = 'blob' AND length(payload) = {Dfo.Server.Data.Accounts.MainHudSettings.PayloadLength})
             );
             """,
         ]);
