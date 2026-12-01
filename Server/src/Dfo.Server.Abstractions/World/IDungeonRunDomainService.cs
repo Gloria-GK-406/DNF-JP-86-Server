@@ -320,6 +320,8 @@ public sealed record DungeonActorDeathClaim(
     DungeonCellActorState? ActorState = null)
 {
     public DateTimeOffset? OccurredAt { get; init; }
+    /// <summary>Additional drops that can only be settled in the death transaction.</summary>
+    public IReadOnlyList<RolledDrop> DeathTimeLoot { get; init; } = [];
 }
 
 /// <summary>The ordered Cell change produced by one committed actor death.</summary>

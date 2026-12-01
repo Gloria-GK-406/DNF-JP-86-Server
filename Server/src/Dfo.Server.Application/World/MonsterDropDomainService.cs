@@ -37,19 +37,22 @@ internal sealed partial class MonsterDropDomainService(
         var result = new List<RolledDrop>();
         var multipliers = context.DrawMultipliers;
         if (context.SourceType == IndependentDropSourceType.APC)
-            return ApplyDimensionEquipmentEligibility(context,
+            return context.DeferIndependentDropsToDeath ? [] : ApplyDimensionEquipmentEligibility(context,
                 await IndependentAsync(request, 0, multipliers, cancellationToken).ConfigureAwait(false));
         result.AddRange(this.GenerateRandomDrops(request, multipliers, out var includeOrdinaryItems));
         result.AddRange(GenerateMonsterDeclared(request, multipliers));
-        var bossEquipmentBonus = 0;
-        if (context.MonsterRank == 3)
+        if (!context.DeferIndependentDropsToDeath)
         {
-            var declared = await dropBenefits.ReadAsync(context, cancellationToken, GameplayBenefitScope.Global,
-                DropBenefitScopes.Run(context.RunId)).ConfigureAwait(false);
-            bossEquipmentBonus = IndependentDropRuleService.BossEquipmentBonusPercent(
-                declared.Effects<BossEquipmentDropBenefit>().ToImmutableArray());
+            var bossEquipmentBonus = 0;
+            if (context.MonsterRank == 3)
+            {
+                var declared = await dropBenefits.ReadAsync(context, cancellationToken, GameplayBenefitScope.Global,
+                    DropBenefitScopes.Run(context.RunId)).ConfigureAwait(false);
+                bossEquipmentBonus = IndependentDropRuleService.BossEquipmentBonusPercent(
+                    declared.Effects<BossEquipmentDropBenefit>().ToImmutableArray());
+            }
+            result.AddRange(await IndependentAsync(request, bossEquipmentBonus, multipliers, cancellationToken).ConfigureAwait(false));
         }
-        result.AddRange(await IndependentAsync(request, bossEquipmentBonus, multipliers, cancellationToken).ConfigureAwait(false));
         result.AddRange(Rounds(request, DropDrawEntry.World, multipliers, worldDrops.Draw));
         result.AddRange(GenerateSpecialMode(request));
         if (includeOrdinaryItems && !context.SharedEquipmentBonuses.IsDefaultOrEmpty)

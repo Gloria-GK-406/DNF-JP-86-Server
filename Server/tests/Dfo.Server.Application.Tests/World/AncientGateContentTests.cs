@@ -51,7 +51,12 @@ public sealed class AncientGateContentTests
                     var (x, y) = gateCells[index];
                     var room = Assert.Single(layout.Cells[new(x, y)].MapCandidates);
                     Assert.Equal(55809 + 2 * index + (soul ? 1 : 0), room);
-                    Assert.Contains(await actors.GetAsync(room, default), actor => actor.Code == (soul ? 59275 : 59272));
+                    var guardian = soul ? 59275 : 59272;
+                    Assert.Contains(await actors.GetAsync(room, default), actor => actor.Code == guardian);
+                    Assert.True(AncientGateRules.IsGuardian(layout, room, guardian));
+                    Assert.False(AncientGateRules.IsGuardian(ordinary, room, guardian));
+                    Assert.False(AncientGateRules.IsGuardian(layout, room + 1, guardian));
+                    Assert.False(AncientGateRules.IsGuardian(layout with { IsPractice = true }, room, guardian));
                 }
             }
         });

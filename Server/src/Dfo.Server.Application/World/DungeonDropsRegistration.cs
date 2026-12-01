@@ -39,6 +39,7 @@ internal static class DungeonDropsRegistration
         services.TryAddSingleton<IDropMaterializationRuleService, DropMaterializationRuleService>();
         services.TryAddSingleton<IDropRuleService, DropRuleService>();
         services.TryAddSingleton<IIndependentDropRuleService, IndependentDropRuleService>();
+        services.TryAddSingleton<IAncientGateGuardianRewardDomainService, AncientGateGuardianRewardDomainService>();
         services.TryAddSingleton(new IndependentDropOptions
         {
             DebugGuaranteeGrowthBossEquipment = bool.Parse(configuration["IndependentDrops:DebugGuaranteeGrowthBossEquipment"] ?? "false"),

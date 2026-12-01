@@ -41,7 +41,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
             or UsageQuotaFamily.AltarDungeon or UsageQuotaFamily.TournamentDungeon or UsageQuotaFamily.HerasDungeon
             or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.LostLand => true,
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
-            or UsageQuotaFamily.GiantDragonCrystalExchange => false,
+            or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => false,
     };
 
     /// <summary>The stored counter an entry of this family charges.</summary>
@@ -56,7 +56,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
         UsageQuotaFamily.GoldSilverHorn => UsageQuotaKey.GoldSilverHorn(Period),
         UsageQuotaFamily.LostLand => UsageQuotaKey.LostLand(Period),
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
-            or UsageQuotaFamily.GiantDragonCrystalExchange => throw new InvalidOperationException($"{Family} is not an entry quota."),
+            or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => throw new InvalidOperationException($"{Family} is not an entry quota."),
     };
 
     /// <summary>

@@ -22,6 +22,16 @@ internal static class AncientGateRules
 
     internal static bool IsVariant(int dungeonId) => dungeonId is >= 5040 and <= 5053;
 
+    internal static bool IsGuardian(DungeonLayout layout, int mapId, int monsterCode)
+    {
+        if (layout.AncientGateVariantDungeonId is not (>= 5040 and <= 5053) || layout.IsPractice)
+            return false;
+        var variant = layout.AncientGateVariantDungeonId.Value - 5040;
+        var soul = variant >= 7;
+        return mapId == 55809 + 2 * (variant % 7) + (soul ? 1 : 0)
+            && monsterCode == (soul ? 59275 : 59272);
+    }
+
     internal static int ChancePercent(decimal interest) => interest < 83 ? 0 : (int)interest;
 
     internal static bool Eligible(DungeonLayout layout, int participantCount) =>

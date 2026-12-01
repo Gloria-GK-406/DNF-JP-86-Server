@@ -97,7 +97,8 @@ public sealed class MonsterDeathHandlerTests
             Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Quests.IQuestProgressDomainService>(),
             NullLogger<MonsterDeathDomainService>.Instance,
             Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.World.ITournamentDungeonDomainService>(),
-            new DeathEvents(scope), [], new Dfo.Server.Application.World.DungeonSettlementRuleService());
+            new DeathEvents(scope), [], new Dfo.Server.Application.World.DungeonSettlementRuleService(),
+            Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<IAncientGateGuardianRewardDomainService>());
         return new DeathAlgorithmDriver(sessions, runs, clear, clearProjection, scope, service, rewards,
             registry, sender, diagnostics, partyRecipients, creatures, safety);
     }
