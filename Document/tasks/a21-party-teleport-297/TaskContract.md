@@ -9,7 +9,7 @@
 | 光环装备资格和发起权 | A21 本地检查实际穿戴、能力类型、冷却及当前队伍的队长槽。原报告已见队长发来源 1。见 [CMD `0x01B3`](../../../protocol/game/client-to-server/0x01B3.md#a21-构包与光环入口) |
 | 允许发起、收到邀请和抵达的地点 | 原报告目的地 `14:1` 是现行 PVF 的斯曼工业基地上街，声明最低 79 级。请求样本只证明可以选该地并发包。A21 发起地、远端队员、目标门禁及成员变更时的服务端规则待证 |
 | 目标回应和移城 | 已确认 [NOTI `0x017A`](../../../protocol/game/server-to-client/NOTI-0x017A.md#a21-静态复核s2c-noti-0x017a) 的固定八槽读法和 [CMD `0x01B4`](../../../protocol/game/client-to-server/0x01B4.md) 的接受／拒绝。还缺原生发布、逐人确认、完成、取消与过期的实际帧序及接收方 |
-| 过期、跨队和重复 | `0x01B4` 只有一字节动作，没有请求标识。后续需要绑定当前队伍及参与会话，并核对超时及新一轮请求遇到旧回应的结果。本轮自动验证无待确认时的安全边界，真实待确认状态尚无实现 |
+| 过期、跨队和重复 | `0x01B4` 只有一字节动作，没有请求标识。本服绑定当前队伍及参与会话，TCP 回归覆盖逾期、跨队和重复确认。携带新序号的旧一轮回应无法仅凭包体和新一轮回应区分 |
 | 公会来源 2 | #392（`83e39bdde`）已合入，2026-11-26 用户确认双端到银色村庄且次数 10 → 9。见 [公会实机验收](../guild-system/a21-guild-contents.md#L12) |
 
 **CurrentImplementation（实机候选）。** 两个来源均由现有落点规划器检查队长、同一公共区、成员可达性。公会来源直接迁移并扣次。光环来源由队伍域保存待确认状态，消费最终接受后重检队伍、站位和穿戴，在同一城镇事务中批量保存位置，成功后按 PVF 启动发起角色的冷却。光环冷却存在候选服内存中，服务重启后清除。具体参见 [协议命令](../../../Server/src/Dfo.Server.Protocol/Game/GuildContents/GameGuildPartyTeleportCommand.cs) 和 [光环确认状态](../../../Server/src/Dfo.Server.Application/Parties/AuraPartyTeleportDomainService.cs)。
@@ -40,5 +40,7 @@
 构建、日志、临时 SQLite 和测试宿主均位于仓库内 `artifacts/issue-297`，测试宿主由夹具动态申请回环端口。外层 `Document` 和 `ClientEvidence` 是共享链接，取证只读，提交文件均位于独立服务端仓库。
 
 候选 Host 已构建。88 项验证通过（应用 77、协议 9、TCP 2）。[隔离 TCP 回归](../../../Server/tests/Dfo.Server.Networking.Tests/Integration/GuildPartyTeleportWireTests.cs) 覆盖无光环、安全拒绝、队外确认、重复确认、逾期回应、确认前不迁移、光环成功后冷却及不扣公会次数，以及公会来源双端迁移并扣次。日志和 TRX 位于本地 `artifacts/issue-297/aura/`。
+
+PR 前将穿戴资格与 PVF 冷却查询集中到规则服务后，本地 Windows Release 的 `Category=Unit` 通过 2291 项，使用 dev PVF 重跑上述 TCP 回归通过 2 项。日志为 `pr-unit-release.log` 和 `pr-wire.log`。
 
 目录同步脚本无法解析基线的协议注册常量，首次纯取证提交已记录这一限制。候选新增的协议键由协议结构测试和真实 TCP 回归验证。

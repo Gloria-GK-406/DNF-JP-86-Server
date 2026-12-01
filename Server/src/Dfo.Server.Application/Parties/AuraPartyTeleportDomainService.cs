@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
@@ -13,7 +12,7 @@ namespace Dfo.Server.Application.Parties;
 
 internal sealed class AuraPartyTeleportDomainService(
     IPartyService parties, IOnlineCharacterRuntimeDomainService online,
-    ICharacterBusinessInventoryDomainService inventories, IAuraPartyTeleportContentSource content,
+    ICharacterBusinessInventoryDomainService inventories, AuraPartyTeleportRuleService rules,
     TimeProvider clock) : IAuraPartyTeleportDomainService
 {
     private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(10);
@@ -26,8 +25,7 @@ internal sealed class AuraPartyTeleportDomainService(
         var party = PartyOf(leader);
         if (party.IsVirtual || party.IsLeased || party.LeaderWireUserId != leader.WireUserId
             || pending.ContainsKey(party.Key) || cooldowns.GetValueOrDefault(leader.CharacterId) > clock.GetUtcNow()
-            || await ReadAuraAsync(leader, ct).ConfigureAwait(false) is not { } aura
-            || content.CooldownOf(aura.ItemId) is not { } cooldown)
+            || rules.Evaluate(await ReadWornAuraAsync(leader, ct).ConfigureAwait(false), clock.GetUtcNow()) is not { } aura)
             return null;
 
         var byCharacter = plan.Members.ToDictionary(member => member.Session.CharacterId);
@@ -35,7 +33,7 @@ internal sealed class AuraPartyTeleportDomainService(
             new AuraPartyTeleportMember(byCharacter[member.CharacterId].Session, member.Slot,
                 member.WireUserId == leader.WireUserId)).ToArray();
         var invitation = new AuraPartyTeleportInvitation(party.Key, party.Revision, leader, party.LeaderMember.Slot,
-            byCharacter[leader.CharacterId].Area, target, aura.Uid, cooldown, clock.GetUtcNow() + ConfirmationWindow, members);
+            byCharacter[leader.CharacterId].Area, target, aura.Uid, aura.Cooldown, clock.GetUtcNow() + ConfirmationWindow, members);
         pending.Add(party.Key, invitation);
         return invitation;
     }
@@ -67,8 +65,8 @@ internal sealed class AuraPartyTeleportDomainService(
 
     public async ValueTask<bool> CanCompleteAsync(AuraPartyTeleportInvitation invitation, CancellationToken ct) =>
         !IsInvalid(invitation)
-        && await ReadAuraAsync(invitation.Leader, ct).ConfigureAwait(false) is { } aura && aura.Uid == invitation.Aura
-        && content.CooldownOf(aura.ItemId) == invitation.Cooldown;
+        && rules.Evaluate(await ReadWornAuraAsync(invitation.Leader, ct).ConfigureAwait(false), clock.GetUtcNow()) is { } aura
+        && aura.Uid == invitation.Aura && aura.Cooldown == invitation.Cooldown;
 
     public void StartCooldown(AuraPartyTeleportInvitation invitation) =>
         cooldowns[invitation.Leader.CharacterId] = clock.GetUtcNow() + invitation.Cooldown;
@@ -103,14 +101,10 @@ internal sealed class AuraPartyTeleportDomainService(
     private PartySnapshot PartyOf(SelectedSessionIdentity session) =>
         parties.FindParty(new(session.AccountId, session.CharacterId, session.WireUserId, null));
 
-    private async ValueTask<(ItemIdentity Uid, int ItemId)?> ReadAuraAsync(SelectedSessionIdentity leader, CancellationToken ct)
+    private async ValueTask<ItemReference?> ReadWornAuraAsync(SelectedSessionIdentity leader, CancellationToken ct)
     {
         var worn = inventories.GetStore(leader.CharacterId, BusinessInventoryStoreKind.Avatar)
             .FindContainer(BusinessInventorySpace.WornAvatar);
-        var held = worn is null ? null : await worn.GetAsync(9, ct).ConfigureAwait(false);
-        if (held is not { ItemUid: { } uid, Snapshot: { AvatarDetail.DeleteDate: 0 } snapshot }
-            || snapshot.Lifetime.IsExpired(clock.GetUtcNow()))
-            return null;
-        return (uid, held.ItemId);
+        return worn is null ? null : await worn.GetAsync(9, ct).ConfigureAwait(false);
     }
 }
