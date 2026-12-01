@@ -117,7 +117,7 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
         if (!sessions.IsInWorld(session)) return;
         var groundDropNumber = request.GroundDropNumber;
         var awardee = session;
-        string? rollText = null;
+        PickupRollDisplay? roll = null;
         IReadOnlyList<SelectedSessionRecipient> writeParticipants = [];
         if (run is not null)
         {
@@ -139,7 +139,7 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
                 awardee = recipients.Single(member => member.CharacterId == winner);
                 var requester = new SelectedSessionRecipient(session, connection, request.Metadata);
                 writeParticipants = awardee == session ? [requester] : [requester, CaptureParticipant(awardee)];
-                rollText = await PreparePickupRollAsync(dice, winner, token).ConfigureAwait(false);
+                roll = await PreparePickupRollAsync(dice, winner, token).ConfigureAwait(false);
             }
         }
         var input = new GroundPickupInput(awardee.AccountId, awardee.CharacterId, groundDropNumber,
@@ -154,7 +154,7 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
                 connection.ConnectionId, session.WireUserId, groundDropNumber, result.Status, result.ItemId,
                 awardee.WireUserId, result.SlotIndex, result.Amount, result.Total);
             _ = await DeliverPickupAsync(session, result, token, awardee,
-                rollText is null ? null : DiceNotice(rollText, "获得装备")).ConfigureAwait(false);
+                roll?.WithResult("获得装备")).ConfigureAwait(false);
             if(clear is not null)
                 _ = await DungeonClearCommandProjection.DeliverAsync(sessions, runs, FindRecipients(awardee, clear.RunId),
                     quests, outbox, awardee, clear, token, raidSettling: raids.SettlementOf(awardee) is not null).ConfigureAwait(false);
@@ -162,8 +162,8 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
         }
         logger.LogInformation("Get item {ConnectionId} user={WireUserId}: drop {Number} refused as {Status}",
             connection.ConnectionId, session.WireUserId, groundDropNumber, result.Status);
-        if (rollText is not null)
-            await RefuseDicePickupAsync(session, run!.RunId, rollText, result.Status, token).ConfigureAwait(false);
+        if (roll is not null)
+            await RefuseDicePickupAsync(session, run!.RunId, roll, result.Status, token).ConfigureAwait(false);
         else if (result.Status is GroundPickupStatus.InventoryFull)
             await RefuseInventoryFullAsync(session, token).ConfigureAwait(false);
     }

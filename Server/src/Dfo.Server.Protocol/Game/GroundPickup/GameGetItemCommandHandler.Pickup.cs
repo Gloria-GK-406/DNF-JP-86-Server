@@ -45,7 +45,7 @@ internal sealed partial class GameGetItemCommandHandler
         GroundPickupResult result,
         CancellationToken cancellationToken,
         SelectedSessionIdentity? awardee = null,
-        GameServerNoticeMessage? diceNotice = null)
+        IReadOnlyList<GameServerNoticeMessage>? diceNotices = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(result);
@@ -133,8 +133,8 @@ internal sealed partial class GameGetItemCommandHandler
             var messages = new List<IGameServerMessage> { notification };
             if (member == receiver)
                 messages.AddRange(receiverMessages);
-            if (diceNotice is not null)
-                messages.Add(diceNotice);
+            if (diceNotices is not null)
+                messages.AddRange(diceNotices);
             return messages;
         }
     }

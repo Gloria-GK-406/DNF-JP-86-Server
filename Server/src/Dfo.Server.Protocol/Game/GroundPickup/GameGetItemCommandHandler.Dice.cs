@@ -9,7 +9,7 @@ namespace Dfo.Server.Protocol.Game.GroundPickup;
 
 internal sealed partial class GameGetItemCommandHandler
 {
-    private async ValueTask<string> PreparePickupRollAsync(GroundPickupDice dice, CharacterId winner,
+    private async ValueTask<PickupRollDisplay> PreparePickupRollAsync(GroundPickupDice dice, CharacterId winner,
         CancellationToken token)
     {
         var itemName = await items.ItemNameAsync(dice.ItemId, token).ConfigureAwait(false)
@@ -21,23 +21,32 @@ internal sealed partial class GameGetItemCommandHandler
             ? Encoding.UTF8.GetString(identity.Name)
             : id.Value.ToString(CultureInfo.InvariantCulture);
 
-        var rounds = dice.Rounds.Select(round => string.Join(' ', round.Select(score =>
-            $"{Name(score.CharacterId)}:{score.Points.ToString(CultureInfo.InvariantCulture)}点")));
-        return $"[Roll] [{itemName}] {string.Join(" | 加掷 ", rounds)} | 最高点：{Name(winner)}";
+        var scores = dice.Rounds.Select(round =>
+            RollNotice(itemName, round.Select(score => (Name(score.CharacterId), score.Points)))).ToArray();
+        return new(scores, Name(winner));
     }
 
-    private static GameServerNoticeMessage DiceNotice(string rollText, string result) =>
-        new($"{rollText}，{result}", GameServerNoticeModes.ChatLine);
+    private static GameServerNoticeMessage RollNotice(string itemName, IEnumerable<(string Player, int Points)> rolls)
+    {
+        var scores = rolls.Select(roll => $"{roll.Player}:{roll.Points.ToString(CultureInfo.InvariantCulture)}点");
+        return new($"[Roll] [{itemName}] {string.Join(' ', scores)}", GameServerNoticeModes.ChatLine);
+    }
+
+    private sealed record PickupRollDisplay(IReadOnlyList<GameServerNoticeMessage> Scores, string Winner)
+    {
+        public GameServerNoticeMessage[] WithResult(string result) =>
+            [.. Scores, new($"胜者：{Winner}，{result}", GameServerNoticeModes.ChatLine)];
+    }
 
     private async ValueTask RefuseDicePickupAsync(SelectedSessionIdentity requester, DungeonRunId runId,
-        string rollText, GroundPickupStatus status, CancellationToken token)
+        PickupRollDisplay roll, GroundPickupStatus status, CancellationToken token)
     {
         var full = status is GroundPickupStatus.InventoryFull;
-        var notice = DiceNotice(rollText, full ? "背包已满，装备留在地面" : "装备未发放");
+        var notices = roll.WithResult(full ? "背包已满，装备留在地面" : "装备未发放");
         var others = FindRecipients(requester, runId).Where(member => member != requester)
-            .Select(member => new GameExplicitMessageTarget(member.ConnectionId, [notice])).ToArray();
+            .Select(member => new GameExplicitMessageTarget(member.ConnectionId, notices)).ToArray();
+        var response = new GetItemResponse(false, full ? GetItemResponse.InventoryFull : (byte)0x01);
         await outbox.RegisterExplicitAsync(requester.ConnectionId,
-            new GameExplicitMessageDelivery([new GetItemResponse(false, full ? GetItemResponse.InventoryFull : (byte)0x01), notice], others),
-            token).ConfigureAwait(false);
+            new GameExplicitMessageDelivery([response, .. notices], others), token).ConfigureAwait(false);
     }
 }

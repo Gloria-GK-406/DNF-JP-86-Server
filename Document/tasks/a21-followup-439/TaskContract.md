@@ -41,17 +41,10 @@ Release 回归通过 2333 项，0 失败、0 跳过。范围包括 Unit、Ground
 
 自动验证使用 `dotnet test Server/86JP.Server.slnx -c Release -m:4 --filter 'Category=Unit|FullyQualifiedName~.GroundPickup.|FullyQualifiedName~DungeonPickupTransactionTests'`。独立打线日志位于本地 `artifacts/a21-439/live/wire-fixture/`。
 
-## 待实机验证
+## 双 A21 验收
 
-```yaml
-kind: rks-verification
-decision: manual_required
-```
+2026-12-01，用户在两台 A21 测试客户端确认掷点流程正常。14:32:19，B（`14502 / 0x38A6`）对地面编号 19 点「掷点」，[实帧](../../../protocol/game/client-to-server/samples/0x002B-2026-12-01-03.hex) 为选择 1、确认表单 4，ACK 为 `01`。A、B 收到[相同的拾取通知](../../../protocol/game/server-to-client/samples/NOTI-0x0027-2026-12-01-03.hex)，该通知保留 B 为发起者，指定 A（`14501 / 0x38A5`）为胜者、槽 17。服务日志与只读 SQLite 查询确认 170200 入 A 的槽 17。
 
-服务端回归和双连接验证通过。A21 两端的系统栏、入包显示和重登持久化待验。
+按用户验收后的文案要求，勇者装备与史诗共用 `[Roll] [装备名] 角色:点数点 …` 点数行格式。每轮各发一条，胜者或满包留地另发系统行。发起者获胜、并发重发、离场、满包及房间重访以隔离自动验证覆盖。原生资格、专用结果窗及原生结果消息仍待取证。
 
-实机沿用测试账号和固定掉落候选。候选启动脚本位于本地 `artifacts/a21-439/live/Start-Dice-Lab.ps1`，使用 #439 专用测试库和原测试端口。待实机窗口切换测试 Host 后执行以下步骤。
-
-1. 双 A21 进入固定掉落测试服，击杀任意怪拾取 170200。按「掷点」直到分别观察到发起者胜和队友胜，核对两端系统栏、地面移除、胜者背包槽及重登后的装备。
-2. 按「确认」对照普通领取。让一端离队或未完成加载，确认该端没有参掷。把可能获胜角色的装备槽填满，核对满包提示、留地及再次拾取。
-3. 原生规则与专用结果窗单列待取证。
+格式调整后，Release 回归再次通过 2333 项，双连接分别验证了成功与满包时每轮点数行与独立结果行的顺序、正文和受众。
