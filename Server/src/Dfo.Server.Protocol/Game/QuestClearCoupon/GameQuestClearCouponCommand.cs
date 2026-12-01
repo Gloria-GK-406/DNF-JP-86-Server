@@ -111,8 +111,8 @@ public sealed class GameQuestClearCouponCommandHandler(
                 {
                     var slot = OpeningWireSlots.FromMain(message.SourceSlot);
                     if (branch == Branch.StoryBook)
-                        return new ActionOutcome(await storyBooks.OpenAsync(session, slot, (int)message.Reserved2,
-                            clock.GetUtcNow(), footprint, token).ConfigureAwait(false), null, null);
+                        return new ActionOutcome(null, null, null, StoryBook: await storyBooks.PrepareAsync(
+                            session, slot, (int)message.Reserved2, clock.GetUtcNow(), token).ConfigureAwait(false));
                     if (branch == Branch.LostLand)
                     {
                         var used = await lostLandItems.UseAsync(session, slot,
@@ -181,6 +181,14 @@ public sealed class GameQuestClearCouponCommandHandler(
                 await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
             return false;
         }
+        if (action.StoryBook is { } opening)
+        {
+            storyBooks.Arm(session, opening);
+            await outbox.RegisterCmdAsync(connection,
+                new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }, ct)
+                .ConfigureAwait(false);
+            return true;
+        }
         var receipt = action.Inventory ?? throw new InvalidOperationException("Stackable action returned no inventory receipt.");
         if (branch == Branch.LostLand)
         {
@@ -217,17 +225,6 @@ public sealed class GameQuestClearCouponCommandHandler(
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
                     FollowingMessages: following), ct).ConfigureAwait(false);
-        }
-        else if (branch == Branch.StoryBook)
-        {
-            var carried = await questLogs.LogOf(session.AccountId, session.CharacterId).CarriedAsync(ct).ConfigureAwait(false);
-            var merged = await mirror.MergeAsync(session.CharacterId, new(carried), ct).ConfigureAwait(false);
-            var progress = new AcceptedQuestProgressMessage(merged.Quests.OrderBy(quest => quest.Slot)
-                .Select(quest => new AcceptedQuestProgressState(checked((ushort)quest.QuestId), unchecked((uint)quest.TriggerValue))).ToArray());
-            var chapterState = new StoryBook.StoryBookInfoMessage(await storyBooks.ReadAsync(session.AccountId, ct).ConfigureAwait(false));
-            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
-                new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
-                    FollowingMessages: [progress, chapterState]), ct).ConfigureAwait(false);
         }
         else await ProjectCouponAsync(session, message, action.Coupon!, ct).ConfigureAwait(false);
         return true;
@@ -316,5 +313,6 @@ public sealed class GameQuestClearCouponCommandHandler(
         { Action = request.Action }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
     private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook }
-    private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure, DungeonRoomVisit? Movement = null);
+    private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
+        DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null);
 }

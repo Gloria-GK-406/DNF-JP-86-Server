@@ -182,6 +182,7 @@ ClientVerified 覆盖四档升档、拒绝提示、普通拍卖上架、邮件�
 ## 2026-12-01 A21 故事簿章节（#35，候选实现待实机）
 
 [CMD `0x0204` 动作 `0x87`](game/client-to-server/0x0204.md#a21-故事簿用书动作-0x87)有 A21 实收样本，章节 ID 位于请求偏移 11。
+首轮实机在用书后收到 [CMD `0x001F`](game/client-to-server/0x001F.md#2026-12-01-35-故事簿接取runtimelog--currentimplementation) 接取请求，候选改在此确认时同时接取和扣书。
 [NOTI `0x02BF`](game/server-to-client/NOTI-0x02BF.md)为 `4 + n×48` 的整表替换。现行 PVF 的 45 个章节均声明账号任务，
 实体书已进入主线独立掉落池。候选实现接入用书、选角、账号进度和章节完成，原生成功界面与线序待验收。[任务契约](../Document/tasks/a21-issue-35/TaskContract.md)
 

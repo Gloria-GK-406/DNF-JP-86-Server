@@ -33,12 +33,12 @@ public sealed class StoryBookWireTests
             return client;
         }
 
-        using var first = await EnterAsync(ticket, 0, create: true);
-        Assert.Contains(first.Frames, frame => frame.Is(0, 0x02BF) && frame.Body.SequenceEqual(U32(0)));
-        await first.MoveToSharedAreaAsync(ct);
+        using var unconfirmed = await EnterAsync(ticket, 0, create: true);
+        Assert.Contains(unconfirmed.Frames, frame => frame.Is(0, 0x02BF) && frame.Body.SequenceEqual(U32(0)));
+        await unconfirmed.MoveToSharedAreaAsync(ct);
         var grant = await TestGameplay.RunAsync(host.Services, () => TestUseCase.RunAsync(host.Services, () =>
             host.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(
-                new(first.WireUserId), 10149044, 2, ct)));
+                new(unconfirmed.WireUserId), 10149044, 2, ct)));
         var slots = grant.Items.Select(x => checked((ushort)A21InventoryLayout.ToGameSlot(x.Slot).Index)).ToArray();
         Assert.Equal(2, slots.Length);
 
@@ -56,8 +56,35 @@ public sealed class StoryBookWireTests
             return sequence;
         }
 
+        async Task AcceptChapterAsync(WireClient client, bool accepted)
+        {
+            var before = client.Frames.Count();
+            await client.SendAsync(0x001F, [.. U16(0x001F), .. U16(3104)], ct);
+            await client.FenceAsync(ct);
+            Assert.Contains(client.Frames.Skip(before), frame => frame.Is(1, 0x001F) &&
+                frame.Body[0] == (accepted ? 1 : 0));
+        }
+
+        await AcceptChapterAsync(unconfirmed, accepted: false);
+        await ReadBookAsync(unconfirmed, slots[0], 3104, accepted: true);
+        unconfirmed.Dispose();
+
+        using var first = await EnterAsync(await host.IssueTicketAsync(login, ct), 0, create: false);
+        Assert.Contains(first.Frames, frame => frame.Is(0, 0x02BF) && frame.Body.SequenceEqual(U32(0)));
+        await first.MoveToSharedAreaAsync(ct);
+        await AcceptChapterAsync(first, accepted: false);
         await ReadBookAsync(first, slots[0], 3105, accepted: false);
+        var beforeUse = first.Frames.Count();
         var readSequence = await ReadBookAsync(first, slots[0], 3104, accepted: true);
+        Assert.DoesNotContain(first.Frames.Skip(beforeUse), frame => frame.Is(0, 0x023F) || frame.Is(0, 0x02BF));
+        var beforeAccept = first.Frames.Count();
+        await AcceptChapterAsync(first, accepted: true);
+        var acceptanceFrames = first.Frames.Skip(beforeAccept).ToArray();
+        Assert.Contains(acceptanceFrames, frame => frame.Is(0, 0x02BF) &&
+            frame.Body.Length == 52 && frame.Body[4] == 0 && frame.Body.Slice(8, 4).SequenceEqual(U32(3104)));
+        Assert.Equal(new ushort[] { 0x001F, 0x000E, 0x02BF }, acceptanceFrames.Where(frame =>
+            frame.Is(1, 0x001F) || frame.Is(0, 0x000E) || frame.Is(0, 0x02BF)).Select(frame => frame.Type));
+        await AcceptChapterAsync(first, accepted: false);
         var beforeReplay = first.Frames.Count();
         await first.SendAsync(0x0204, ReadBookRequest(slots[0], 3104), ct, replaySequence: readSequence);
         await first.FenceAsync(ct);
@@ -77,6 +104,7 @@ public sealed class StoryBookWireTests
             host.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(
                 new(second.WireUserId), 10149044, 1, ct)));
         var otherSlot = checked((ushort)A21InventoryLayout.ToGameSlot(Assert.Single(duplicate.Items).Slot).Index);
+        await AcceptChapterAsync(second, accepted: false);
         await ReadBookAsync(second, otherSlot, 3104, accepted: false);
 
         await using (var connection = new SqliteConnection($"Data Source={host.DatabasePath};Mode=ReadOnly;Pooling=False"))

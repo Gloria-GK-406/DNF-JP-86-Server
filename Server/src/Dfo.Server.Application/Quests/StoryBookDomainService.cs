@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
@@ -15,6 +16,10 @@ internal sealed class StoryBookDomainService(ICharacterRepository characters, IC
     ITownAreaDomainService towns, IQuestFactsDomainService facts)
     : IStoryBookDomainService
 {
+    // Both handlers receive the canonical selected-session instance from the online registry.
+    // Unconfirmed openings end with that selection and do not reserve or remove an item.
+    private readonly ConditionalWeakTable<SelectedSessionIdentity, StoryBookOpening> pending = new();
+
     public async ValueTask<bool> IsChapterAsync(int questId, CancellationToken ct) =>
         (await quests.FindAsync(questId, ct).ConfigureAwait(false))?.IsStoryBookChapter == true;
 
@@ -39,25 +44,51 @@ internal sealed class StoryBookDomainService(ICharacterRepository characters, IC
         return chapters.Values.ToArray();
     }
 
-    public async ValueTask<OpeningInventoryReceipt> OpenAsync(SelectedSessionIdentity session, BusinessSlot slot,
-        int chapter, DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct)
+    public async ValueTask<StoryBookOpening> PrepareAsync(SelectedSessionIdentity session, BusinessSlot slot,
+        int chapter, DateTimeOffset at, CancellationToken ct)
     {
+        var (source, _) = await ResolveAsync(session, slot, chapter, at, ct).ConfigureAwait(false);
+        if (await AlreadyOpenedAsync(session.AccountId, chapter, ct).ConfigureAwait(false))
+            throw new OpeningRejectedException(OpeningRejection.InvalidChoice, "This account already opened the chapter.");
+        return new(chapter, slot, source.ItemUid);
+    }
+
+    public void Arm(SelectedSessionIdentity session, StoryBookOpening opening) => pending.AddOrUpdate(session, opening);
+    public void Disarm(SelectedSessionIdentity session) => pending.Remove(session);
+
+    public async ValueTask<StoryBookAcceptance> AcceptAsync(SelectedSessionIdentity session, ushort chapter,
+        DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        if (await AlreadyOpenedAsync(session.AccountId, chapter, ct).ConfigureAwait(false))
+            return StoryBookAcceptance.Refuse(QuestAcceptanceRefusal.AlreadyCarried);
+        if (!pending.TryGetValue(session, out var opening) || opening.Chapter != chapter)
+            return StoryBookAcceptance.Refuse(QuestAcceptanceRefusal.NotAcceptable);
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+        var (source, quest) = await ResolveAsync(session, opening.Slot, chapter, at, ct).ConfigureAwait(false);
+        if (source.ItemUid != opening.ItemUid)
+            throw new OpeningRejectedException(OpeningRejection.WrongItem, "The prepared story book has moved.");
+
+        var accepted = await logs.LogOf(session.AccountId, session.CharacterId).AcceptAsync(quest, ct).ConfigureAwait(false);
+        if (!accepted.Accepted)
+            throw new OpeningRejectedException(OpeningRejection.InvalidChoice, $"Cannot open the story book: {accepted.Refusal}.");
+
+        var receipt = (await inventory.ApplyAsync(session, [new ConsumeFromContainerEffect(opening.Slot, source.ItemId, 1)],
+            at, footprint, ct).ConfigureAwait(false)).Inventory;
+        return new(receipt, unchecked((uint)accepted.TriggerValue));
+    }
+
+    private async ValueTask<(ItemReference Item, QuestDefinition Quest)> ResolveAsync(SelectedSessionIdentity session,
+        BusinessSlot slot, int chapter, DateTimeOffset at, CancellationToken ct)
+    {
         if (towns.Find(session.CharacterId) is null)
             throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Story books require a town.");
 
         var source = await inventory.SourceAsync(session, slot, at, ct).ConfigureAwait(false);
         var subject = await facts.SubjectAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
         var quest = await rules.ResolveOpeningAsync(source.ItemId, chapter, subject, at, ct).ConfigureAwait(false);
-
-        if ((await ReadAsync(session.AccountId, ct).ConfigureAwait(false)).Any(entry => entry.QuestId == chapter))
-            throw new OpeningRejectedException(OpeningRejection.InvalidChoice, "This account already opened the chapter.");
-
-        var accepted = await logs.LogOf(session.AccountId, session.CharacterId).AcceptAsync(quest, ct).ConfigureAwait(false);
-        if (!accepted.Accepted)
-            throw new OpeningRejectedException(OpeningRejection.InvalidChoice, $"Cannot open the story book: {accepted.Refusal}.");
-
-        return (await inventory.ApplyAsync(session, [new ConsumeFromContainerEffect(slot, source.ItemId, 1)],
-            at, footprint, ct).ConfigureAwait(false)).Inventory;
+        return (source, quest);
     }
+
+    private async ValueTask<bool> AlreadyOpenedAsync(AccountId account, int chapter, CancellationToken ct) =>
+        (await ReadAsync(account, ct).ConfigureAwait(false)).Any(entry => entry.QuestId == chapter);
 }
