@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Transactions;
@@ -26,6 +27,8 @@ internal static class TestRequired
 
     public static IAccountHonorDomainService InitialHonor { get; } = new FreshAccountHonor();
     public static IExperienceCapsuleDomainService EmptyGrowthCapsule { get; } = new NoCapsuleExperience();
+    public static IPartyAncientGateInterestDomainService NoAncientGateInterest { get; } =
+        Absent<IPartyAncientGateInterestDomainService>();
     public static IDungeonSecretShopContentSource NoSecretShops { get; } = new EmptySecretShops();
     public static IStoryBookDomainService NoStoryBooks { get; } = Absent<IStoryBookDomainService>((method, _) =>
         method.Name switch

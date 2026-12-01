@@ -165,7 +165,7 @@ public sealed class GetItemHandlerTests
             var sender = new ThrowingSender();
             var clear = new DungeonClearDomainService(
                 runs,
-                new ClearedRoom(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>());
+                new ClearedRoom(), new DungeonSettlementRuleService(), TestRequired.Absent<IGuildMembershipQueryDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), TestRequired.Absent<global::Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService>(), TestRequired.NoAncientGateInterest);
             var projection = new PickupProjectionDriver(
                 sessions, runs, run, registry, sender, TimeProvider.System);
             var postCommit = new PickupClearDriver(

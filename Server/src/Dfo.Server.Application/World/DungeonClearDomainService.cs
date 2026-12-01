@@ -17,7 +17,7 @@ public sealed class DungeonClearDomainService(
     IGuildMembershipQueryDomainService guilds,
     ICharacterDomainService characters,
     IPartyHellInterestDomainService interest,
-    IPartyAncientGateInterestDomainService? ancientGateInterest = null) : IDungeonClearDomainService
+    IPartyAncientGateInterestDomainService ancientGateInterest) : IDungeonClearDomainService
 {
     public async ValueTask<DungeonClearChange?> TryOpenClearAsync(
         AccountId accountId,
@@ -77,7 +77,7 @@ public sealed class DungeonClearDomainService(
         if (gain is { } amount && interest.Add(run.PartyKey, amount) is { } value)
             clear = clear with { HellInterest = (uint)value };
         if (run.ClearedAt is null && AncientGateRules.ClearGain(run) is { } gateGain
-            && ancientGateInterest?.Add(run.PartyKey, gateGain) is { } gateInterest)
+            && ancientGateInterest.Add(run.PartyKey, gateGain) is { } gateInterest)
             clear = clear with { AncientGateInterest = (uint)gateInterest };
         return clear;
     }
