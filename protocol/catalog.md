@@ -245,7 +245,7 @@ A21 真实点击已捕获[更换图标](game/client-to-server/0x0312.md)与[编�
 
 A21 已捕获[购买公会内容](game/client-to-server/0x02F8.md)，请求行号 13 和 1 对应组队传送次数和永久公会属性。双端线路验证两笔购买、已购列表与永久属性。[组队传送](game/client-to-server/0x01B3.md)末字节区分光环（1）和公会（2）。双端线路验证光环请求保留公会次数，公会传送成功后扣 1 次。[购买界面和公会传送已通过原生客户端验收](../Document/tasks/guild-system/a21-guild-contents.md)。
 
-[#297 光环组队传送](../Document/tasks/a21-party-teleport-297/TaskContract.md)已有原生发起请求与队长入口静态证据。[确认请求](game/client-to-server/0x01B4.md)区分接受和拒绝／取消，[状态通知](game/server-to-client/NOTI-0x017A.md)的 A21 读取分支已核到固定 30 字节。来源 1 仍返回拒绝，原生状态发布、确认到迁移和超时线序待取证。
+[#297 光环组队传送](../Document/tasks/a21-party-teleport-297/TaskContract.md)已有原生发起请求与队长入口静态证据。[确认请求](game/client-to-server/0x01B4.md)区分接受和拒绝／取消，[状态通知](game/server-to-client/NOTI-0x017A.md)的 A21 读取分支已核到固定 30 字节。[双端实机](../Document/tasks/a21-party-teleport-297/user-test.md#2026-12-01-本服双端实机)复核来源 1 的拒绝提示及后续来源 2 的双端迁移、扣次。来源 1 的状态发布、确认到迁移和超时线序待取证。
 
 公会志愿兵 [#389](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/389) 已进入候选验收。已核对 PVF 类别 2 权益，并按 A21 客户端静态证据记录
 [登记](game/client-to-server/0x02FE.md)、[移除](game/client-to-server/0x02FF.md)、[租用](game/client-to-server/0x0300.md)、[取消](game/client-to-server/0x0301.md)、[详情](game/client-to-server/0x0302.md)、[出战](game/client-to-server/0x0303.md)
