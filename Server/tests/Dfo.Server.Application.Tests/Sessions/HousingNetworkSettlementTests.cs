@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text.Json;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
@@ -14,6 +15,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Networking.Runtime;
 using Dfo.Server.Protocol.Game.BuyItem;
+using Dfo.Server.Protocol.Game.MarriageHousing;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Testing;
 
@@ -53,6 +55,43 @@ public sealed partial class HousingNetworkSettlementTests
         s.AddSingleton<IMarriageCapsuleContentSource, MarriageHousingTests.CapsuleContent>();
         configure?.Invoke(s);
     });
+
+    [Fact]
+    public async Task Harvest_with_deleted_spouse_refuses_without_closing_or_settling()
+    {
+        using var f = Fixture();
+        var relation = await Marry(f);
+        var now = f.Clock.GetUtcNow();
+        var tree = new HousingTree(Guid.NewGuid(), 1, now, now.AddDays(30), 30, 0, 0, 0, 1);
+        f.Sql($"INSERT INTO marriage_housing_trees VALUES('{relation:N}','{JsonSerializer.Serialize(tree)}'); "
+            + "UPDATE characters SET delete_flag=1 WHERE character_id=3;");
+
+        var dispatch = f.Services.GetRequiredService<INetworkMessageDispatcher>();
+        var counter = new GameInboundFrameCounter();
+        for (ushort sequence = 1; sequence <= 2; sequence++)
+        {
+            f.Sender.Outbound.Clear();
+            var (ordinal, fresh) = counter.Observe(sequence);
+            var metadata = new GameMessageMetadata(1, 0x0402, 0, sequence)
+                { InboundOrdinal = ordinal, SequenceIsFresh = fresh };
+            await dispatch.DispatchAsync(new(f.Connection),
+                new HousingNetworkRequest(metadata.WithRawBody([]), 0x0402, new(HousingAction.Harvest)), default);
+
+            var reply = Assert.Single(f.Sender.Outbound.Frames);
+            Assert.Equal((byte)1, reply[0]);
+            Assert.Equal(0x0402, BinaryPrimitives.ReadUInt16LittleEndian(reply.AsSpan(1)));
+            Assert.Equal((byte)1, reply[15]);
+            Assert.Equal(-5, BinaryPrimitives.ReadInt32LittleEndian(reply.AsSpan(16)));
+            Assert.Empty(f.Sender.Outbound.Closes);
+        }
+
+        Assert.Equal(0, f.Scalar("SELECT COUNT(*) FROM mailbox_messages"));
+        Assert.Equal(0, f.Scalar("SELECT COUNT(*) FROM marriage_housing_harvests"));
+        Assert.Equal((int)MarriageStage.Married, f.Scalar("SELECT stage FROM marriage_relations"));
+        var housing = f.Services.GetRequiredService<IMarriageHousingQueryDomainService>();
+        Assert.Equal(tree, (await housing.ReadAsync(f.Session.AccountId, f.Session.CharacterId, default))!.Tree);
+    }
+
     [Fact]
     public async Task Full_bag_purchase_rolls_back_gold_and_points_returns_native_failure_and_allows_the_next_request()
     {
