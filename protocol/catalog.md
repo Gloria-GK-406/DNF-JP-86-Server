@@ -2,7 +2,7 @@
 
 ## 2026-12-01 商城赠礼与活动单件购买（#456，已采集收件人查询）
 
-**WireCaptured / ClientVerified（限定）**。A21 触发了 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)，当前服未登记，停在名称检查。普通 `0x0040` 两笔付款和账号限购落库已对账。**ClientStatic** 已复核 [CMD 0x0088 查询回执](game/client-to-server/0x0088.md#同号-cmd-应答与确认条件)、[CMD 0x0040 赠礼构包](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 和 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)。成功查询、赠礼交付及活动货单待证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
+**WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)，普通 `0x0040` 两笔付款和账号限购落库已对账。**CurrentImplementation** 已接入 [0x0088 名称检查](game/client-to-server/0x0088.md#当前实现和验收)，客户端显示待复测。**ClientStatic** 已复核 [CMD 0x0040 赠礼构包](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 和 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)。赠礼交付及活动货单待证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
 
 ## #374 消耗品普通使用与城镇 NPC 变装
 
@@ -1200,6 +1200,7 @@ CMD `0x01DE` / NOTI `0x01A1` = Primary；CMD `0x01F8` / NOTI `0x01B9` = Secondar
 | `0x01` | `0x0078` | `REQUEST_BLACKLIST` | Query / 有响应 | 实现服务端功能（黑名单，#60，待实机） | [0x0078.md](game/client-to-server/0x0078.md) |
 | `0x01` | `0x0079` | `CHANGE_HOST` | Mutation / 按稳定槽位委任队长；成功无 CMD 回包 | ClientVerified（A21 城镇两人队 slot 1 接任且槽位不重排） | [0x0079.md](game/client-to-server/0x0079.md) |
 | `0x01` | `0x0084` | `BACK_2_VILLAGE` | Mutation / 关闭选图界面并恢复城镇投影 | 实现服务端功能（A21 空请求实帧；实现后的按钮行为待复验） | [0x0084.md](game/client-to-server/0x0084.md) |
+| `0x01` | `0x0088` | `QUERY_CHARAC_INFO` | Query / 有响应 | 实现服务端功能（A21 请求已采，回执待实机） | [0x0088.md](game/client-to-server/0x0088.md) |
 | `0x01` | `0x008F` | `CHANGE_TUTORIAL_FLAG` | Report / 无响应 | 双向验证结束 | [0x008F.md](game/client-to-server/0x008F.md) |
 | `0x01` | `0x00A0` | `USE_BOOSTER_ITEM` | Mutation / 有响应 | 实现服务端功能（A21，普通、自选礼包实机通过） | [0x00A0.md](game/client-to-server/0x00A0.md) |
 | `0x01` | `0x00AB` | `CLIENT_SPEC_STATISTIC` | Report / 无响应 | 双向验证结束 | [0x00AB.md](game/client-to-server/0x00AB.md) |
@@ -1604,6 +1605,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0087` | `RenameCharacterDecoder` | 仅证明 decoder 已注册 | [0x0087](game/client-to-server/0x0087.md) |
 | `0x01` | `0x0084` | `BackToVillageDecoder` | 仅证明 decoder 已注册 | [0x0084](game/client-to-server/0x0084.md) |
 | `0x01` | `0x0086` | `MailboxActionDecoder` | 仅证明 decoder 已注册 | [0x0086](game/client-to-server/0x0086.md) |
+| `0x01` | `0x0088` | `CeraShopRecipientDecoder` | 仅证明 decoder 已注册 | [0x0088](game/client-to-server/0x0088.md) |
 | `0x01` | `0x008F` | `TaggedIdReportMessageDecoder` | 仅证明 decoder 已注册 | [0x008F](game/client-to-server/0x008F.md) |
 | `0x01` | `0x009F` | `IllusionTowerStageDecoder` | 仅证明 decoder 已注册 | [0x009F](game/client-to-server/0x009F.md) |
 | `0x01` | `0x00A0` | `PackageOpeningDecoder` | 仅证明 decoder 已注册 | [0x00A0](game/client-to-server/0x00A0.md) |
@@ -1812,6 +1814,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0084` | `BackToVillageResponse` | 仅证明 encoder 可产生该 identity | [0x0084](game/client-to-server/0x0084.md) |
 | `0x01` CMD | `0x0086` | `MailboxActionResponse` | 仅证明 encoder 可产生该 identity | [0x0086](game/client-to-server/0x0086.md) |
 | `0x01` CMD | `0x0087` | `RenameCharacterResponse` | 仅证明 encoder 可产生该 identity | [0x0087](game/client-to-server/0x0087.md) |
+| `0x01` CMD | `0x0088` | `CeraShopRecipientResponse` | 仅证明 encoder 可产生该 identity | [0x0088](game/client-to-server/0x0088.md) |
 | `0x01` CMD | `0x008F` | `TutorialFlagAcknowledgement` | 仅证明 encoder 可产生该 identity | [0x008F](game/client-to-server/0x008F.md) |
 | `0x01` CMD | `0x00A0` | `OpeningRewardPopup`、`PackageOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x00A0](game/client-to-server/0x00A0.md) |
 | `0x01` CMD | `0x00C9` | `ItemSocketResponse` | 仅证明 encoder 可产生该 identity | [0x00C9](game/client-to-server/0x00C9.md) |

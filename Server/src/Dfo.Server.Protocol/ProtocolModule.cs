@@ -90,6 +90,7 @@ using Dfo.Server.Protocol.Game.MoveItemSpace;
 using Dfo.Server.Protocol.Game.ChangeKnightShieldDeck;
 using Dfo.Server.Protocol.Game.BuyItem;
 using Dfo.Server.Protocol.Game.CeraShopPurchase;
+using Dfo.Server.Protocol.Game.CeraShopRecipient;
 using Dfo.Server.Protocol.Game.MagicBoxBatchOpening;
 using Dfo.Server.Protocol.Game.MagicBoxSingleOpening;
 using Dfo.Server.Protocol.Game.PackageOpening;
@@ -226,6 +227,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddSelectedSessionRefresh();
         services.AddStateSynchronizationSlice(configuration);
         services.AddCeraShopPurchaseSlice();
+        services.AddCeraShopRecipientSlice();
         services.AddAltarSlice();
         services.AddGuardianAltarSlice();
         services.AddIsolatedWorldMaintenanceCommands();
