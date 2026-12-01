@@ -42,7 +42,7 @@
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
 
-**ClientVerified / WireCaptured**。高好感角色能打开赛丽亚的染色窗，已捕获 `0x032A` 操作 `1` 的四部位提交。用户已确认本服首次染色成功，隔离库对账确认四部位落库及资产保留。选角 `NOTI 0x02E7` 恢复已保存的角色私有颜色，已通过打线。重登后的 A21 显示、`0xB9` 门控来源及参考服完整线序待实机。 [染色样本](game/client-to-server/samples/032A-20261201-01.hex) · [验证记录](../Document/tasks/a21-followup-420/verification.md)
+**ClientVerified / WireCaptured**。高好感角色可给赛丽亚染色，已捕获 `0x032A` 操作 `1` 的四部位提交。用户确认本服染色即时生效及重登保留，隔离库对账确认四部位落库及资产保留。选角 `NOTI 0x02E7` 恢复角色私有颜色已通过打线。`0xB9` 门控来源及参考服完整线序待取证。 [染色样本](game/client-to-server/samples/032A-20261201-01.hex) · [实机验收](../Document/tasks/a21-followup-420/verification.md#实机验收)
 
 ## 2026-11-29 账号内支援兵（#411，候选服已验证单人主流程）
 
