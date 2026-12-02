@@ -89,6 +89,15 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
 
     private SessionDepartureHarness()
     {
+        // Absent, as a world without creatures has them; only the calls that begin or end a session's creatures are
+        // kept, so that a departure's hand-over to them can be read back.
+        Creatures = TestRequired.Absent<ICreatureRuntimeDomainService>((method, args) =>
+        {
+            if (method.Name is nameof(ICreatureRuntimeDomainService.Enter) or nameof(ICreatureRuntimeDomainService.LeaveAsync)
+                or nameof(ICreatureRuntimeDomainService.DiscardExact))
+                CreatureCalls.Add((method.Name, (SelectedSessionIdentity)args![0]!));
+            return null;
+        });
         Xo = new XoDelivery();
         Scope = new DomainTransactionScope(NullLogger<DomainTransaction>.Instance,
             Xo.Services.GetRequiredService<GameplayOutboxes>());
@@ -146,7 +155,10 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
     public PartyProjectionStreamRegistry ProjectionState { get; } = new();
     public IGuildMembershipQueryDomainService Guilds { get; }
     public IAntonRaidDomainService Raids { get; }
-    public ICreatureRuntimeDomainService Creatures { get; } = TestRequired.Absent<ICreatureRuntimeDomainService>();
+    public ICreatureRuntimeDomainService Creatures { get; }
+
+    /// <summary>Every <c>Enter</c>, <c>LeaveAsync</c> and <c>DiscardExact</c> the creature runtime was asked, in order.</summary>
+    public List<(string Call, SelectedSessionIdentity Session)> CreatureCalls { get; } = [];
     public StubChannelEntryPolicy Channels { get; } = new();
     public ICommandWorkUnits Units { get; }
 
@@ -284,9 +296,14 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
     // ---- the three entries ------------------------------------------------------------------------------------
 
     /// <summary>The transport of <paramref name="session"/>'s connection closed: the disconnect observer runs.</summary>
-    public Task DisconnectAsync(SelectedSessionIdentity session)
+    public Task DisconnectAsync(SelectedSessionIdentity session) => DisconnectAsync(ConnectionOf(session));
+
+    /// <summary>
+    /// The transport of <paramref name="connection"/> closed: the disconnect observer runs for whatever the connection
+    /// holds by then, which may be no selected session at all.
+    /// </summary>
+    public Task DisconnectAsync(NetworkConnectionContext connection)
     {
-        var connection = ConnectionOf(session);
         return RunAsync(async () =>
         {
             var departure = ComposeDeparture();
@@ -333,6 +350,7 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
     public Task SelectAsync(NetworkConnectionContext connection, bool failSelection = false,
         SessionEntryOptions? entry = null) => RunAsync(async () =>
     {
+        entryOptions = entry ?? SessionEntryOptions.Plain;
         var departure = ComposeDeparture();
         ISelectedSessionDomainService sessions = failSelection
             ? ProtocolAlgorithmFixture.Decorate<ISelectedSessionDomainService>(Sessions, (method, args) =>
@@ -345,11 +363,12 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
         var handler = ProtocolAlgorithmFixture.Create<GameSelectCharacterCommandHandler>(
         [
             Users, Sessions, Channels, Xo.Game, Projections, Xo.Closer, departure, Units,
-            new FixedPreparation(result, EntryLedger), new FixedEntryInventory(EntryLedger, options.RefillCommits),
+            new FixedPreparation(result, EntryLedger, options.DurableEntryWrites ? Positions : null),
+            new FixedEntryInventory(RecordWrite, options.RefillCommits, options.DurableEntryWrites ? Containers : null),
             options.RealEntryBatch ? new SelectedCharacterStateMessageFactoryService() : new FixedEntryMessages(),
             RecordingSessionEntry(new SelectCharacterSessionEntryService(Sessions, new FixedCurrentViews(result), Locations,
                 Lobby, RoomsWithoutLobbyList(), Runtime, Creatures)),
-            new RecordingQuests(EntryLedger, options.QuestChange), new RecordingPets(EntryLedger, options.PetRevival),
+            new RecordingQuests(RecordWrite, options.QuestChange), new RecordingPets(EntryLedger, options.PetRevival),
             new NoExpiredItems(EntryLedger),
             Recording<IQuestHelperPuppetDomainService>(nameof(IQuestHelperPuppetDomainService.EnsureDailyAsync), "puppets",
                 ValueTask.FromResult(false)),
@@ -659,7 +678,12 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
 
     // ---- the selection's fixed stages -------------------------------------------------------------------------
 
-    private sealed class FixedPreparation(SelectCharacterResult result, List<string> ledger) : ISelectCharacterPreparationDomainService
+    /// <param name="spawns">
+    /// When given, the spawn is stored there inside the preparation's transaction, as the production preparation stores
+    /// it on a channel that keeps positions; otherwise it is only stamped.
+    /// </param>
+    private sealed class FixedPreparation(SelectCharacterResult result, List<string> ledger,
+        ISelectedSessionPositionPersistence? spawns = null) : ISelectCharacterPreparationDomainService
     {
         public ValueTask<ActiveCharacterState> PreflightAsync(AccountId accountId, ushort rosterIndex,
             Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken) =>
@@ -672,31 +696,53 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
             return ValueTask.FromResult(result);
         }
 
-        /// <summary>Stamps the spawn without storing it: the arrival's own position is not what these cases observe.</summary>
-        public ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(SelectedSessionIdentity session, SelectCharacterResult prepared,
+        /// <summary>Stamps the spawn, and stores it only when told to: most cases do not observe the arrival's own position.</summary>
+        public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(SelectedSessionIdentity session, SelectCharacterResult prepared,
             CancellationToken cancellationToken)
         {
-            var spawn = prepared.World.Channel.Spawn;
-            return ValueTask.FromResult(prepared with
-            {
-                Character = prepared.Character with
-                {
-                    Position = new CharacterPositionState(spawn.TownId, spawn.AreaId, spawn.X, spawn.Y, spawn.Direction),
-                },
-            });
+            var placed = AtSpawn(prepared);
+            if (spawns is not null)
+                await spawns.PersistAsync(session.AccountId, session.CharacterId, placed.Character.Position, cancellationToken);
+            return placed;
         }
     }
 
+    /// <summary>The prepared entry standing at its channel's spawn, as the preparation places it.</summary>
+    private static SelectCharacterResult AtSpawn(SelectCharacterResult prepared)
+    {
+        var spawn = prepared.World.Channel.Spawn;
+        return prepared with
+        {
+            Character = prepared.Character with
+            {
+                Position = new CharacterPositionState(spawn.TownId, spawn.AreaId, spawn.X, spawn.Y, spawn.Direction),
+            },
+        };
+    }
+
     /// <summary>The daily refill, which tops the character up by <see cref="RefillCommit"/> when told to.</summary>
-    private sealed class FixedEntryInventory(List<string> ledger, bool commits) : ISelectCharacterEntryInventoryDomainService
+    /// <param name="binds">
+    /// When given, the lease binds the character's container there, rebinding from scratch, as the production lease
+    /// binds the containers its items live in; otherwise it binds nothing.
+    /// </param>
+    private sealed class FixedEntryInventory(Action<string> record, bool commits, ICharacterContainerDomainService? binds = null)
+        : ISelectCharacterEntryInventoryDomainService
     {
         public ValueTask<SelectCharacterResult> PrepareLeaseAsync(SelectedSessionIdentity session, SelectCharacterResult result,
-            CancellationToken cancellationToken) => ValueTask.FromResult(result);
+            CancellationToken cancellationToken)
+        {
+            if (binds is not null)
+            {
+                binds.Clear(session.CharacterId);
+                binds.Register(session.CharacterId, new EmptyBag());
+            }
+            return ValueTask.FromResult(result);
+        }
 
         public ValueTask<EntryInventoryPreparation> ApplyDailyRefillAsync(SelectedSessionIdentity session,
             SelectCharacterResult result, CancellationToken cancellationToken)
         {
-            ledger.Add("refill");
+            record("refill");
             return ValueTask.FromResult(new EntryInventoryPreparation(result, commits ? [RefillCommit] : []));
         }
     }

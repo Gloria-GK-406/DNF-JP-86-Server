@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Channel;
@@ -11,6 +12,7 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
@@ -91,6 +93,40 @@ internal sealed record SessionEntryOptions
 
     /// <summary>The online ticket refills registered, by name, in their selection order.</summary>
     public IReadOnlyList<string> TicketRefills { get; init; } = [];
+
+    /// <summary>
+    /// The entry's durable writes are made where production makes them, inside their transactions: the preparation
+    /// stores the spawn (<see cref="SessionDepartureHarness.Positions"/>) and the inventory lease binds the character's
+    /// container (<see cref="SessionDepartureHarness.Containers"/>); contract puppets, housing, the daily refill, ruins
+    /// recovery, each ticket refill and the quest synchronization each enlist one write, whose commit or rollback is kept in
+    /// <see cref="SessionDepartureHarness.EntryCommits"/>.
+    /// </summary>
+    public bool DurableEntryWrites { get; init; }
+
+    /// <summary>
+    /// The domain write recorded under this label (<c>puppets</c>, <c>housing</c>, <c>refill</c>, <c>ruins-recover</c>,
+    /// <c>ticket:NAME</c> or <c>quest</c>) is made and then fails with <see cref="InjectedEntryFailure"/>.
+    /// </summary>
+    public string? FailAt { get; init; }
+}
+
+/// <summary>The failure <see cref="SessionEntryOptions.FailAt"/> injects into one of the entry's domain writes.</summary>
+internal sealed class InjectedEntryFailure(string stage) : Exception($"The entry's '{stage}' write failed.")
+{
+    public string Stage { get; } = stage;
+}
+
+/// <summary>How far a selection got before it stopped, for a session built without the selection command.</summary>
+internal enum HalfEntry
+{
+    /// <summary>Selected and its containers bound; it has not entered the world.</summary>
+    Selected,
+
+    /// <summary>Entered the world and published: it stands in its spawn area with its runtime begun.</summary>
+    Published,
+
+    /// <summary>Published on a duel channel and marked ready in the duel lobby.</summary>
+    PublishedReadyToDuel,
 }
 
 internal sealed partial class SessionDepartureHarness
@@ -100,6 +136,15 @@ internal sealed partial class SessionDepartureHarness
 
     /// <summary>What the selection's domain stand-ins were asked to do, in call order.</summary>
     public List<string> EntryLedger { get; } = [];
+
+    /// <summary>
+    /// With <see cref="SessionEntryOptions.DurableEntryWrites"/>, the entry writes whose transactions committed and
+    /// those whose transactions rolled back, by ledger label, in the order each was decided.
+    /// </summary>
+    public EntryWriteOutcomes EntryCommits { get; } = new();
+
+    /// <summary>The options of the selection running now; the domain stand-ins read them when they are called.</summary>
+    private SessionEntryOptions entryOptions = SessionEntryOptions.Plain;
 
     /// <summary>The bag change a refill that topped the character up commits.</summary>
     private static readonly CommittedInventoryUpdateState RefillCommit = new(
@@ -297,9 +342,82 @@ internal sealed partial class SessionDepartureHarness
         ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<T>(), (method, _) =>
         {
             if (method.Name != name) return (false, null);
-            EntryLedger.Add(label);
+            RecordWrite(label);
             return (true, result);
         });
+
+    /// <summary>The labels whose calls are durable writes when <see cref="SessionEntryOptions.DurableEntryWrites"/> is set.</summary>
+    private static bool IsDurableWrite(string label) =>
+        label is "puppets" or "housing" or "refill" or "ruins-recover" or "quest" || label.StartsWith("ticket:", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Records a stand-in's call in <see cref="EntryLedger"/>; when the options say so, also writes it inside the
+    /// current transaction and then fails it.
+    /// </summary>
+    private void RecordWrite(string label)
+    {
+        EntryLedger.Add(label);
+        if (entryOptions.DurableEntryWrites && IsDurableWrite(label))
+        {
+            var transaction = Scope.Current
+                ?? throw new InvalidOperationException($"The entry's '{label}' write is made inside a domain transaction.");
+            _ = transaction.Enlist(new object(), () => new EntryWrite(EntryCommits, label));
+        }
+        if (entryOptions.FailAt == label) throw new InjectedEntryFailure(label);
+    }
+
+    /// <summary>One entry write, recorded as its transaction decides it.</summary>
+    private sealed class EntryWrite(EntryWriteOutcomes outcomes, string label) : ITransactionParticipant
+    {
+        public bool CommitCanFail => false;
+        public ValueTask PrepareAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask CommitAsync(CancellationToken cancellationToken)
+        {
+            outcomes.Committed.Add(label);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask RollbackAsync(CancellationToken cancellationToken)
+        {
+            outcomes.RolledBack.Add(label);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    // ---- sessions a selection left half entered -------------------------------------------------------------------
+
+    /// <summary>
+    /// Selects <see cref="SelectedCharacter"/> for <see cref="SelectingAccount"/> on <paramref name="connection"/> and
+    /// takes it as far as <paramref name="stage"/>, with the production session entry and nothing after it: what a
+    /// selection that stopped there leaves behind. Runs inside a job.
+    /// </summary>
+    /// <remarks>
+    /// The containers are bound as the inventory lease binds them, before publication; publication is the production
+    /// <c>SelectCharacterSessionEntryService.Publish</c> over this world's town areas, runtime and creatures, and duel
+    /// readiness its <c>MarkPvpReady</c> over this world's lobby.
+    /// </remarks>
+    public SelectedSessionIdentity HalfEnter(NetworkConnectionContext connection, HalfEntry stage)
+    {
+        Assert.True(State.TryGetByConnection(connection.ConnectionId, out var user));
+        var session = SelectedSessionIdentity.Create(SelectingAccount, SelectedCharacter, connection.ConnectionId,
+            user!.Generation, ListenerPort);
+        Assert.Null(Sessions.Select(session));
+        Containers.Clear(SelectedCharacter);
+        Containers.Register(SelectedCharacter, new EmptyBag());
+        if (stage == HalfEntry.Selected) return session;
+
+        var options = stage == HalfEntry.PublishedReadyToDuel
+            ? new SessionEntryOptions { Channel = ChannelEntryKind.TotalMatchDuel }
+            : SessionEntryOptions.Plain;
+        var result = AtSpawn(Shape(Result, options));
+        var entry = new Dfo.Server.Application.Sessions.SelectCharacterSessionEntryService(Sessions,
+            new FixedCurrentViews(result), Locations, Lobby, RoomsWithoutLobbyList(), Runtime, Creatures);
+        Sessions.EnterWorld(session);
+        entry.Publish(session, result);
+        if (stage == HalfEntry.PublishedReadyToDuel) entry.MarkPvpReady(session, result);
+        return session;
+    }
 
     /// <summary>The ruins: reward recovery finds nothing to recover; the selection offers one dungeon when asked to.</summary>
     private IDarkElfRuinsDomainService Ruins(bool offers) =>
@@ -308,7 +426,7 @@ internal sealed partial class SessionDepartureHarness
             switch (method.Name)
             {
                 case nameof(IDarkElfRuinsDomainService.RecoverRewardsAsync):
-                    EntryLedger.Add("ruins-recover");
+                    RecordWrite("ruins-recover");
                     return (true, ValueTask.CompletedTask);
                 case nameof(IDarkElfRuinsDomainService.SelectionAsync):
                     EntryLedger.Add("ruins-selection");
@@ -335,12 +453,12 @@ internal sealed partial class SessionDepartureHarness
     }
 
     /// <summary>The quest synchronization, which changes one accepted quest when told to.</summary>
-    private sealed class RecordingQuests(List<string> ledger, bool changes) : ISelectCharacterQuestEntryDomainService
+    private sealed class RecordingQuests(Action<string> record, bool changes) : ISelectCharacterQuestEntryDomainService
     {
         public ValueTask<SelectCharacterQuestSynchronization?> SynchronizeAsync(SelectedSessionIdentity session,
             SelectCharacterResult result, CancellationToken cancellationToken)
         {
-            ledger.Add("quest");
+            record("quest");
             if (!changes) return ValueTask.FromResult<SelectCharacterQuestSynchronization?>(null);
             var updated = result with
             {
@@ -375,4 +493,11 @@ internal sealed partial class SessionDepartureHarness
             return ValueTask.FromResult<SelectCharacterPetRevival?>(new(updated, new PetRevivalState(session.WireUserId, 88, 1)));
         }
     }
+}
+
+/// <summary>Which of the entry's durable writes committed and which rolled back, by ledger label.</summary>
+internal sealed class EntryWriteOutcomes
+{
+    public List<string> Committed { get; } = [];
+    public List<string> RolledBack { get; } = [];
 }
