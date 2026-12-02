@@ -33,7 +33,7 @@ internal sealed class ExpertStoreGameplayDomainService(
         if (location != ExpertStoreRejection.None)
             return new(location);
 
-        // TryOpen refuses a second store of the owner's own (spec-005 class c).
+        // TryOpen refuses a second store of the owner's own; the admission table leaves that check to the store.
         if (Standing(owner)?.Area != standing.Area || stores.TryOpen(owner, standing.Area, placement) is not { } store)
             return new(ExpertStoreRejection.InvalidState);
         _ = onlineCharacters.StepTo(owner, placement.X, placement.Y, standing.Position.Direction);

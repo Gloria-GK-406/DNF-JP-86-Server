@@ -33,7 +33,7 @@ internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes p
         CancellationToken ct)
     {
         GameplayWriteAssertion.Writing(nameof(StreetAssaultInvitationDomainService) + "." + nameof(InviteAsync));
-        // A pending invitation on either side is this owner's own occupancy (spec-005 class c).
+        // A pending invitation on either side is this owner's own occupancy, not an admission table row.
         if (!Enabled || inviter.AccountId == invitee.AccountId || active.ContainsKey(inviter) || active.ContainsKey(invitee)
             || !CanInviteInTown(inviter, invitee) || await IsBlockedAsync(inviter, invitee, ct).ConfigureAwait(false))
             return false;

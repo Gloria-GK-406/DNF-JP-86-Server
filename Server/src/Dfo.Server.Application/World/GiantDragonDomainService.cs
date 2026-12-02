@@ -27,7 +27,7 @@ internal sealed class GiantDragonDomainService(IGiantDragonRuleService rules, ID
             if (!sessions.TryGetInWorld(member.CharacterId, out var selected) || selected.AccountId != member.AccountId
                 || runtime.PositionOf(selected) is not { } position || position.TownId != entry.TownId || position.AreaId != entry.AreaId)
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
-            // Rechallenging a settled run is exempt; whether it is settled is the run's own state (spec-005 category b).
+            // Rechallenging a settled run is exempt; whether it is settled is the run's own state, not an activity.
             if (activityAdmission.Conflict(ActivityAdmission.RunKindEntry, selected) is not null
                 && !(context.Facts.Intent.Kind == DungeonEntryIntentKind.OrdinaryRechallenge
                     && runs.Find(member.CharacterId) is { IsSettled: true }))

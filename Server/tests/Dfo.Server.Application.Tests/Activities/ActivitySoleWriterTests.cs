@@ -261,7 +261,16 @@ public sealed class ActivitySoleWriterTests
     /// Every call of a store write member: a <c>Hold</c>, <c>Drop</c> or <c>EndSession</c> on a name the file declares as
     /// the store, or a <c>Hold</c> or <c>Drop</c> told how to write (an <see cref="ActivityWrite"/>) on any name.
     /// </summary>
-    /// <remarks>Comment lines are skipped. The kinds are the write's first argument, read as written.</remarks>
+    /// <remarks>
+    /// <para>Comment lines are skipped. The kinds are the write's first argument, read as written.</para>
+    /// <para>
+    /// Known gaps, since the scan reads text one file at a time: a name declared as the store in another file, such as
+    /// the store field an owner's main file declares and its partial files use, is not known as the store, so a write
+    /// on it is seen only when an <c>ActivityWrite.</c> literal is among its arguments; one whose write mode comes in a
+    /// variable, and any <c>EndSession</c> on it, goes unseen. A write call in a comment after code on the same line,
+    /// or inside a block comment, is read as code.
+    /// </para>
+    /// </remarks>
     private static WriteScan Scan(IReadOnlyDictionary<string, string> sources)
     {
         var violations = new List<string>();

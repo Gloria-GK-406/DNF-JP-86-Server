@@ -149,7 +149,7 @@ internal sealed class ExpertStoreDomainService(IDomainTransactionAccessor transa
 
     /// <summary>Writes <paramref name="store"/>'s owner to the activity store as <see cref="open"/> now answers it.</summary>
     /// <remarks>
-    /// Both keys the reader asks: the exact owner session, as <see cref="HasOpenStore(SelectedSessionIdentity)"/>, and
+    /// Both keys the store answers: the exact owner session, as <see cref="HasOpenStore(SelectedSessionIdentity)"/>, and
     /// the character, held by the session the open store names, as <see cref="HasOpenStore(CharacterId)"/>. Called under
     /// <see cref="gate"/> at the only two changes to <see cref="open"/>, which take effect at once (or on the closing
     /// transaction's commit), so the write is immediate.

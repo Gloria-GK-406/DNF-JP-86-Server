@@ -94,7 +94,7 @@ internal sealed class PrivateStoreDomainService(
             throw Refuse(PrivateStoreRefusal.NotPermitted);
         lock (gate)
         {
-            // The stall's own occupancy, which stays with the stall (spec-005 class c).
+            // The stall's own occupancy, which stays with the stall rather than in the admission table.
             if (stalls.TryGetValue(owner.CharacterId, out var existing) && sessions.IsInWorld(existing.Owner))
                 throw Refuse(PrivateStoreRefusal.AlreadyOpen);
             var stall = new Stall(owner, spot, doll, dollItem);

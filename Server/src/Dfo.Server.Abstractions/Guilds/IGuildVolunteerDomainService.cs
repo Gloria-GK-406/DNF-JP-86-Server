@@ -38,7 +38,7 @@ public interface IGuildVolunteerDomainService
 
     /// <summary>
     /// The activity that refuses registering, removing, renting or cancelling a volunteer for the session; null when
-    /// none does. Any dungeon participation refuses them (spec-005 Q12); using a rental needs a run instead.
+    /// none does. Any dungeon participation refuses them (admission row Q12); using a rental needs a run instead.
     /// </summary>
     CharacterActivity? ChangeConflict(SelectedSessionIdentity actor);
 }

@@ -10,8 +10,8 @@ namespace Dfo.Server.Abstractions.Activities;
 /// always have. Sides and candidates are asked in the order given and none after the first conflict.
 /// </para>
 /// <para>
-/// A service of its own rather than part of <c>IPartyService</c>: the seat, raid recruitment and run owners these rows
-/// read all depend on the party service, so it cannot ask them, and the party contracts carry no session identity.
+/// A service of its own rather than part of <c>IPartyService</c>: the party contracts carry no session identity, and
+/// the seat, raid recruitment and run owners that write these rows' kinds all depend on the party service.
 /// Nothing may depend on this one in turn.
 /// </para>
 /// </remarks>

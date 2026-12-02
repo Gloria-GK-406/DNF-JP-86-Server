@@ -23,7 +23,7 @@ public interface IWeaknessDomainService
         ValueTask.FromResult<IReadOnlyList<CharacterId>>([]);
 
     /// <summary>The activity that refuses recovering the session's weakness; null when none does.</summary>
-    /// <remarks>Any dungeon participation refuses it (spec-005 Q11).</remarks>
+    /// <remarks>Any dungeon participation refuses it (admission row Q11).</remarks>
     CharacterActivity? RecoveryConflict(SelectedSessionIdentity session);
 }
 

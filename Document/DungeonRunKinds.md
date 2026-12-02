@@ -87,7 +87,7 @@
 ## 是否在副本中
 
 “这个角色是否在任何副本里”的唯一来源是 `IDungeonParticipationDomainService.Find`。普通副本与两座塔开局时都会在这里登记占用。
-为准入拒绝而问时经活动准入 `ICharacterActivityAdmission`（或判定方所属领域服务）查表；普通副本、幻影塔、魔塔三种占位活动，活动读取器只从这项占用登记读出。
+为准入拒绝而问时经活动准入 `ICharacterActivityAdmission`（或判定方所属领域服务）查表；普通副本、幻影塔、魔塔三种占位活动由这项占用登记在占用变化时写入活动存储，准入只读活动存储。
 需要知道具体在哪座塔、由谁收件时，用 `DungeonLocator.Locate`：它要求登记与塔的座位一致。
 不要再用 `runs.Find(...) || illusion.IsInTower(...)` 这类拼接，它会漏掉另一座塔。
 

@@ -102,15 +102,15 @@ public enum CharacterActivity
     Dungeon = OrdinaryDungeon | IllusionTowerDungeon | BossTowerDungeon,
 }
 
-/// <summary>What a selected session is doing, read from the owner of each kind.</summary>
+/// <summary>What a selected session is doing, read from the activity store the owner of each kind writes.</summary>
 public interface ICharacterActivityQuery
 {
     /// <summary>
     /// The kinds the session holds; <see cref="CharacterActivity.None"/> when it is not its account's current selection.
     /// </summary>
     /// <remarks>
-    /// Read synchronously through the owners' own queries in the caller's context, so inside a writable transaction it
-    /// sees what the owners stage there, as a judgement asking those owners directly at the same moment would.
+    /// Read synchronously from the store in the caller's context, so inside a writable transaction it also sees what
+    /// the owners staged there, as a judgement asking those owners directly at the same moment would.
     /// </remarks>
     CharacterActivity Of(SelectedSessionIdentity session);
 }
