@@ -26,6 +26,11 @@ public sealed class CharacterActivityReadingTests
     private static readonly SelectedSessionIdentity Current = SelectedSessionIdentity.Create(new(1), new(1), new("activity-1"), 2, 10011);
     private static readonly SelectedSessionIdentity Older = Current with { ConnectionGeneration = 1 };
 
+    /// <summary>Every owner writes the activity store, so every kind a reader answers is checked against it.</summary>
+    [Fact]
+    public void Every_kind_is_compared_with_the_activity_store() =>
+        Assert.Equal(CharacterActivityReading.All, CharacterActivityReading.Compared);
+
     [Fact]
     public void A_session_that_is_not_its_accounts_current_selection_holds_nothing_and_no_owner_is_asked()
     {

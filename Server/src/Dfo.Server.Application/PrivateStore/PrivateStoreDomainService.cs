@@ -49,7 +49,8 @@ internal sealed class PrivateStoreDomainService(
     IDomainTransactionAccessor transactions,
     TimeProvider clock,
     CharacterActivityReading activityReading,
-    ExpertStoreActivityReader expertStoreActivity) : IPrivateStoreDomainService, IPrivateStoreQueryDomainService
+    ExpertStoreActivityReader expertStoreActivity,
+    CharacterActivityStore activities) : IPrivateStoreDomainService, IPrivateStoreQueryDomainService
 {
     private const string LetterTitle = "个人商店";
 
@@ -101,6 +102,7 @@ internal sealed class PrivateStoreDomainService(
                 throw Refuse(PrivateStoreRefusal.AlreadyOpen);
             var stall = new Stall(owner, spot, doll, dollItem);
             stalls[owner.CharacterId] = stall;
+            Track(owner.CharacterId);
             return stall.View();
         }
     }
@@ -250,6 +252,7 @@ internal sealed class PrivateStoreDomainService(
             if (!stalls.TryGetValue(owner.CharacterId, out var stall) || stall.Owner != owner) return null;
             stalls.Remove(owner.CharacterId);
             ForgetVisitsTo(owner.CharacterId);
+            Track(owner.CharacterId);
             return stall.View();
         }
     }
@@ -316,6 +319,21 @@ internal sealed class PrivateStoreDomainService(
         sessions.IsInWorld(visit.Visitor) && sessions.IsInWorld(visit.Owner)
         && stalls.TryGetValue(visit.Owner.CharacterId, out var stall) && stall.Owner == visit.Owner;
 
+    /// <summary>Writes the seller's stall to the activity store as <see cref="stalls"/> now holds it, under its owner session.</summary>
+    /// <remarks>
+    /// Mirrors the dictionary rather than <see cref="Find"/>: the store counts a stall only while its holding session is
+    /// in the world, the same condition, so a stall whose seller has left needs no write of its own. Called under
+    /// <see cref="gate"/> at every change to <see cref="stalls"/>, which takes effect at once (or on its transaction's
+    /// commit), so the write is immediate.
+    /// </remarks>
+    private void Track(CharacterId seller)
+    {
+        if (stalls.TryGetValue(seller, out var stall))
+            activities.Hold(CharacterActivity.PrivateStall, seller, stall.Owner, ActivityWrite.Immediate);
+        else
+            activities.Drop(CharacterActivity.PrivateStall, seller, ActivityWrite.Immediate);
+    }
+
     private void ForgetVisitsTo(CharacterId owner)
     {
         foreach (var visitor in visitors.Where(pair => pair.Value.Owner.CharacterId == owner).Select(pair => pair.Key).ToArray())
@@ -368,6 +386,7 @@ internal sealed class PrivateStoreDomainService(
                     {
                         owner.stalls.Remove(seller);
                         owner.ForgetVisitsTo(seller);
+                        owner.Track(seller);
                     }
                     if (ReferenceEquals(owner.reservations.GetValueOrDefault(seller), this)) owner.reservations.Remove(seller);
                 }

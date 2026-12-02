@@ -23,7 +23,7 @@ namespace Dfo.Server.Application.Tests.PrivateStore;
 /// A visit belongs to the exact visitor and owner sessions, never to a later session of either character;
 /// taking a stall down settles with the transaction that returns its goods.
 /// </summary>
-public sealed class PrivateStoreVisitTests
+public sealed partial class PrivateStoreVisitTests
 {
     private static readonly TownAreaKey Area = new(1, 2, 2);
 
@@ -35,6 +35,9 @@ public sealed class PrivateStoreVisitTests
         public HashSet<SelectedSessionIdentity> InWorld { get; } = [];
         public DomainTransaction Transaction { get; set; } = new();
         public PrivateStoreDomainService Stores { get; }
+
+        /// <summary>The activity store the stalls write.</summary>
+        public CharacterActivityStore Activities { get; }
 
         /// <summary>The goods laid out in custody; empty unless a test puts some there.</summary>
         public Custody Goods { get; } = new();
@@ -71,9 +74,11 @@ public sealed class PrivateStoreVisitTests
                 return ValueTask.FromResult(new MailSendReceipt(Mailed.Count, []));
             });
             var transactions = new Accessor(this);
+            var activities = Activities = new CharacterActivityStore(transactions, sessions);
             Stores = new PrivateStoreDomainService(new PrivateStoreRuleService(), null!, premiums, sessions, towns,
                 null!, null!, null!, items, owners, mailbox, null!, transactions, TimeProvider.System,
-                new CharacterActivityReading(sessions, new CharacterActivityStore(transactions, sessions)), new ExpertStoreActivityReader(new ExpertStoreDomainService(transactions)));
+                new CharacterActivityReading(sessions, activities), new ExpertStoreActivityReader(new ExpertStoreDomainService(transactions, activities)),
+                activities);
         }
 
         public SelectedSessionIdentity Join(SelectedSessionIdentity session)
@@ -149,7 +154,8 @@ public sealed class PrivateStoreVisitTests
             Assert.NotNull(await world.Stores.CloseAsync(owner, default));
         });
 
-        await world.Transaction.CommitAsync(default);
+        // A commit runs on the executor, as every transaction a stall changes in does.
+        await TestGameplay.RunAsync(async () => await world.Transaction.CommitAsync(default));
 
         Assert.Null(world.Stores.Find(owner.CharacterId));
         Assert.Null(world.Stores.Visiting(visitor));

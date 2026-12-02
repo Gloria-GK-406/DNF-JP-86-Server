@@ -378,6 +378,6 @@ public sealed partial class OccupancyDepartureTests
             method.Name == nameof(IPremiumServiceDomainService.For) ? premium : null);
         return new PrivateStoreDomainService(new PrivateStoreRuleService(), null!, premiums, world.Sessions, world.Locations,
             null!, null!, null!, TestRequired.Absent<IItemDomainStore>(), null!, null!, null!, world.Scope, TimeProvider.System,
-            new CharacterActivityReading(world.Sessions, world.Activities), new ExpertStoreActivityReader(world.Stores));
+            new CharacterActivityReading(world.Sessions, world.Activities), new ExpertStoreActivityReader(world.Stores), world.Activities);
     }
 }

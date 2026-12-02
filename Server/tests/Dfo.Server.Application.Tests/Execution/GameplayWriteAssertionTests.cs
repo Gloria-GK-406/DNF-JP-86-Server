@@ -547,7 +547,9 @@ public sealed class GameplayWriteAssertionTests
     [Fact]
     public void ExpertStoreDomainService_refuses_a_write_off_the_executor_and_reads_anywhere()
     {
-        var stores = new Dfo.Server.Application.Sessions.ExpertStoreDomainService(TestRequired.TransactionScope());
+        var scope = TestRequired.TransactionScope();
+        var stores = new Dfo.Server.Application.Sessions.ExpertStoreDomainService(scope,
+            new Dfo.Server.Application.Activities.CharacterActivityStore(scope, TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
         var seen = ViolationCapture.Attach();
 
         var session = Session();

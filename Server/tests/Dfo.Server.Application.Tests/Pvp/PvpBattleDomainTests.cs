@@ -921,7 +921,7 @@ public sealed class PvpBattleDomainTests
             Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
             TownAreas = presence,
             Parties = parties,
-            Stores = new ExpertStoreDomainService(scope),
+            Stores = new ExpertStoreDomainService(scope, new Dfo.Server.Application.Activities.CharacterActivityStore(scope, TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>())),
             Lobby = f.Lobby,
             Runs = TestParties.Runs(parties: parties),
             Relations = new TestCharacterRelations(),

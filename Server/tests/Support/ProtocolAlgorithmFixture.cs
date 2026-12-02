@@ -198,11 +198,16 @@ internal static class ProtocolAlgorithmFixture
         values.OfType<IChannelEntryDomainService>().LastOrDefault() ?? Default<IChannelEntryDomainService>(),
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 
-    private static IExpertStoreDomainService Stores(List<object> values) =>
-        values.OfType<IExpertStoreDomainService>().LastOrDefault()
-        ?? new Dfo.Server.Application.Sessions.ExpertStoreDomainService(
-            values.OfType<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>().LastOrDefault()
-            ?? TestRequired.TransactionScope());
+    private static IExpertStoreDomainService Stores(List<object> values)
+    {
+        if (values.OfType<IExpertStoreDomainService>().LastOrDefault() is { } supplied) return supplied;
+        var scope = values.OfType<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>().LastOrDefault()
+            ?? TestRequired.TransactionScope();
+        return new Dfo.Server.Application.Sessions.ExpertStoreDomainService(scope,
+            values.OfType<Dfo.Server.Application.Activities.CharacterActivityStore>().LastOrDefault()
+            ?? new Dfo.Server.Application.Activities.CharacterActivityStore(scope,
+                values.OfType<ISelectedSessionDomainService>().LastOrDefault() ?? Default<ISelectedSessionDomainService>()));
+    }
     // Placement reads content only through the town definitions a test supplies; its couple-room
     // rules are pure and answer without any.
     private static Dfo.Server.Application.World.EntryPlacementRuleService Placement(List<object> values) => new(

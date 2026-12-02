@@ -107,9 +107,9 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
         Sessions = new SelectedSessionDomainService(State);
         Users = new OnlineUserDomainService(State);
         Runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, Locations);
-        Stores = new ExpertStoreDomainService(Scope);
-        Containers = new CharacterContainerDomainService(Scope);
         Activities = new CharacterActivityStore(Scope, Sessions);
+        Stores = new ExpertStoreDomainService(Scope, Activities);
+        Containers = new CharacterContainerDomainService(Scope);
         // The protocol's projection over the party service, as the host registers it: it gives a cleared party
         // the client number its notifications carry.
         var parties = TestParties.Create(Locations);

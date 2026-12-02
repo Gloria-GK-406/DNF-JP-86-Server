@@ -319,7 +319,7 @@ public sealed class SelectedSessionPartyCleanupTests
                 Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
                 TownAreas = presence,
                 Parties = Parties.Service,
-                Stores = new ExpertStoreDomainService(TestRequired.TransactionScope()),
+                Stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>())),
                 Positions = [new KeptPositions()],
                 Runs = TestParties.Runs(),
                 Conversations = Conversations,

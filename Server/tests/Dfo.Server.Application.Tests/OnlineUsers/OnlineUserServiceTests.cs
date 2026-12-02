@@ -98,7 +98,7 @@ public sealed class UserServiceTests
             Containers = new Dfo.Server.Application.Inventory.CharacterContainerDomainService(transactions: TestRequired.TransactionScope()),
             TownAreas = new SessionPresenceDomainService(),
             Parties = parties,
-            Stores = new ExpertStoreDomainService(TestRequired.TransactionScope()),
+            Stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>())),
             Positions = [new KeptPositions()],
             Runs = TestParties.Runs(parties: parties),
             Relations = new TestCharacterRelations(),

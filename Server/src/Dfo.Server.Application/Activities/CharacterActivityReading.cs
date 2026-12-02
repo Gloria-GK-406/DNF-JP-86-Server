@@ -46,6 +46,9 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
         | CharacterActivity.TradeAccepted
         | CharacterActivity.StreetAssaultInvitation
         | CharacterActivity.StreetAssaultBattle
+        | CharacterActivity.PrivateStall
+        | CharacterActivity.ExpertStoreOfSession
+        | CharacterActivity.ExpertStoreOfCharacter
         | CharacterActivity.RaidRecruitment;
 
     /// <summary>Every single kind; a complete set of readers answers each exactly once.</summary>

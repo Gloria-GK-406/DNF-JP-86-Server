@@ -39,7 +39,7 @@ public sealed class SessionGenerationOwnershipTests
             var oldSession = Session("old", generation: 3);
             var current = Session("new", generation: 4);
             var presence = new SessionPresenceDomainService();
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             var lobby = new PvpLobbyDomainService();
 
             presence.Admit(new SessionPresence(current.CharacterId, 10011, 1, 2, true, current));
@@ -88,7 +88,7 @@ public sealed class SessionGenerationOwnershipTests
             var presence = new SessionPresenceDomainService();
             presence.Admit(new SessionPresence(owner.CharacterId, 10011, 1, 2, true, owner));
             presence.Admit(new SessionPresence(peer.CharacterId, 10011, 1, 2, true, peer));
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             Open(stores, owner);
             var service = Cleanup(directory, presence, stores, runtime: new ThrowingRuntime());
 
@@ -131,7 +131,7 @@ public sealed class SessionGenerationOwnershipTests
             presence.Admit(new SessionPresence(peer1.CharacterId, 10011, 1, 2, true, peer1));
             presence.Admit(new SessionPresence(
                 otherListener.CharacterId, 10012, 1, 2, true, otherListener));
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             var store = Open(stores, owner);
             Assert.True(stores.Enter(peer1, store));
             Assert.True(stores.Enter(visitor, store));
@@ -275,7 +275,7 @@ public sealed class SessionGenerationOwnershipTests
             directory.Select(replacement);
             var presence = new SessionPresenceDomainService();
             presence.Admit(new SessionPresence(replacement.CharacterId, 10011, 1, 2, true, replacement));
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             var store = Open(stores, replacement);
             var runs = TestParties.Runs();
             var replacementRun = runs.Begin(
@@ -385,7 +385,7 @@ public sealed class SessionGenerationOwnershipTests
             Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
             TownAreas = areas,
             Parties = new PassiveParties(),
-            Stores = stores ?? new ExpertStoreDomainService(TestRequired.TransactionScope()),
+            Stores = stores ?? new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>())),
             Positions = [persistence ?? new RecordingPositionPersistence()],
             Channels = channels ?? new StubChannelEntryPolicy(),
             Runs = runs ?? TestParties.Runs(),
