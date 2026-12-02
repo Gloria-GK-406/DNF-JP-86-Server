@@ -7,6 +7,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.SessionDeparture;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -74,5 +75,6 @@ internal static class GuildPresenceRegistration
         services.AddGameNotiMessageEncoder<GuildMemberPresenceMessage, GuildMemberPresenceEncoder>();
         services.AddNotificationHandler<GuildMemberPresenceChanged, GuildMemberPresenceHandler>();
         services.AddSessionDepartureNoticeProjection<GuildDepartureNotice, GuildDepartureNoticeProjection>();
+        services.AddSessionEntryParticipant<GuildPresenceEntryParticipant>();
     }
 }

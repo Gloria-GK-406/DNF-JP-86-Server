@@ -1,65 +1,25 @@
-using Dfo.Server.Abstractions.World.IllusionTower;
-using Dfo.Server.Application.Execution;
-using Dfo.Server.Data.Inventory;
-using Dfo.Server.Data.Parties;
-using Dfo.Server.Protocol.Game.CharacterDeath;
-using Dfo.Server.Protocol.Game.DeleteItem;
-using Dfo.Server.Protocol.Game.DungeonClear;
-using Dfo.Server.Protocol.Game.DungeonEntry;
-using Dfo.Server.Protocol.Game.DungeonSelection;
-using Dfo.Server.Protocol.Game.FinishLoading;
-using Dfo.Server.Protocol.Game.GroundPickup;
-using Dfo.Server.Protocol.Game.IllusionTowerContinue;
-using Dfo.Server.Protocol.Game.IllusionTowerInfo;
-using Dfo.Server.Protocol.Game.IllusionTowerMap;
-using Dfo.Server.Protocol.Game.IllusionTowerRanking;
-using Dfo.Server.Protocol.Game.IllusionTowerReward;
-using Dfo.Server.Protocol.Game.MonsterDeath;
-using Dfo.Server.Protocol.Game.Weakness;
-using Dfo.Server.Protocol.Game;
-using Microsoft.Extensions.Hosting;
-using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
-using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Pvp;
-using Dfo.Server.Abstractions.UsageQuotas;
-using Dfo.Server.Abstractions.World;
-using Dfo.Server.Abstractions.World.BossTower;
-using Dfo.Server.Abstractions.Execution;
-using Dfo.Server.Application.Transactions;
 using Dfo.Server.Abstractions.Transactions;
-using Dfo.Server.Abstractions.DomainEvents;
 using System.Runtime.ExceptionServices;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Networking;
-using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
-using Dfo.Server.Application.Sessions;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
-using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
-using Dfo.Server.Protocol.Game.AntonRaid;
-using Dfo.Server.Protocol.Game.GuildAttendance;
-using Dfo.Server.Protocol.Game.GuildVolunteers;
-using Dfo.Server.Protocol.Game.GuildDungeon;
-using Dfo.Server.Protocol.Game.GuildPresence;
-using Dfo.Server.Protocol.Game.Party;
-using Dfo.Server.Protocol.Game.PvpDailyMission;
 using Dfo.Server.Protocol.Game.PvpTotalMatchTeam;
-using Dfo.Server.Protocol.Game.TownProjection;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.SelectCharacter;
@@ -71,17 +31,12 @@ public sealed record GameSelectCharacterCommand(NetworkDispatchContext Dispatch,
 }
 internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandler<GameSelectCharacterCommand, bool>
 {
-    private readonly ITownAreaDomainService townAreas;
-    private readonly ICommandProjections projections;
-    private readonly IPartyProjectionStateDomainService projectionState;
     private readonly ILogger logger;
     private readonly TimeProvider clock;
-    private readonly IPartyService parties;
 
     private readonly IOnlineUserQueryDomainService users;
     private readonly IChannelEntryDomainService channels;
     private readonly ISelectedCharacterStateMessageFactory stateMessages;
-    private readonly IExperienceCapsuleDomainService growthCapsules;
     private readonly ISelectedSessionDomainService selectedSessions;
     private readonly IGameCommandOutbox outbox;
     private readonly ICommandConnectionClosures closures;
@@ -90,79 +45,41 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     private readonly ISelectCharacterPreparationDomainService preparation;
     private readonly ISelectCharacterEntryInventoryDomainService inventoryEntry;
     private readonly ISelectCharacterSessionEntryDomainService sessionEntry;
-    private readonly ISelectCharacterQuestEntryDomainService questEntry;
-    private readonly ISelectCharacterPetEntryDomainService petEntry;
     private readonly IExpiredCharacterItemCleanupDomainService expiredItems;
     private readonly IQuestHelperPuppetDomainService puppets;
     private readonly IMarriageHousingDomainService housingEntry;
     private readonly SelectCharacterDeliveryOptions delivery;
-    private readonly LotteryCounterExperimentOptions lotteryCounterExperiment;
-    private readonly IWeaknessDomainService weaknessState;
-    private readonly IItemUsageDomainService itemUsage;
-    private readonly IClientSettingsDomainService clientSettings;
-    private readonly ISaoTowerDomainService sao;
-    private readonly OnlineTicketRefillRegistration[] ticketRefills;
-    private readonly IDarkElfRuinsDomainService ruins;
     private readonly ICharacterRelationQueryDomainService relations;
     private readonly ICharacterIdentityQueryDomainService identities;
-    private readonly IGuildMembershipQueryDomainService guilds;
-    private readonly GuildAttendanceDelivery guildAttendance;
-    private readonly GuildDailyContributionDelivery guildDailyContribution;
-    private readonly IGuildDungeonDomainService guildDungeons;
-    private readonly IGuildVolunteerDomainService volunteers;
     private readonly IPvpRecordDomainService pvpRecords;
     private readonly IPvpTotalMatchTeamDomainService pvpTotalMatchTeams;
     private readonly IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch;
-    private readonly PvpTotalMatchCandidateProjection totalMatchCandidates;
-    private readonly PvpDailyMissionProjection dailyMissions;
+    private readonly SessionEntryCoordinator coordinator;
+    private readonly ISessionEntryBody body;
     public GameSelectCharacterCommandHandler(IOnlineUserQueryDomainService users, IChannelEntryDomainService channels,
         ISelectedCharacterStateMessageFactory stateMessages, ISelectedSessionDomainService selectedSessions,
-        IGameCommandOutbox outbox, ICommandProjections projections, ICommandConnectionClosures closures,
+        IGameCommandOutbox outbox, ICommandConnectionClosures closures,
         ICommandSessionDeparture departure, ICommandWorkUnits units, ISelectCharacterPreparationDomainService preparation,
         ISelectCharacterEntryInventoryDomainService inventoryEntry, ISelectCharacterSessionEntryDomainService sessionEntry,
-        ISelectCharacterQuestEntryDomainService questEntry, ISelectCharacterPetEntryDomainService petEntry,
         IExpiredCharacterItemCleanupDomainService expiredItems, IQuestHelperPuppetDomainService puppets,
-        IMarriageHousingDomainService housingEntry, IPartyService parties, IPartyProjectionStateDomainService projectionState,
-        ITownAreaDomainService townAreas, ILogger<GameSelectCharacterCommandHandler> logger,
-        SelectCharacterDeliveryOptions delivery, TimeProvider clock, LotteryCounterExperimentOptions lotteryCounterExperiment,
-        IWeaknessDomainService weaknessState, IItemUsageDomainService itemUsage,
-        IClientSettingsDomainService clientSettings,
-        ISaoTowerDomainService sao, IEnumerable<OnlineTicketRefillRegistration> ticketRefills,
-        IDarkElfRuinsDomainService ruins,
+        IMarriageHousingDomainService housingEntry, ILogger<GameSelectCharacterCommandHandler> logger,
+        SelectCharacterDeliveryOptions delivery, TimeProvider clock,
         ICharacterRelationQueryDomainService relations, ICharacterIdentityQueryDomainService identities,
         IPvpRecordDomainService pvpRecords, IPvpTotalMatchTeamDomainService pvpTotalMatchTeams,
-        IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch, IPvpRoomQueryDomainService pvpRooms,
-        IPvpTotalMatchCandidateQueryDomainService totalMatchCandidates, IPvpDailyMissionQueryDomainService dailyMissions,
-        IPvpColosseumDomainService colosseum,
-        IGuildMembershipQueryDomainService guilds, IGuildAttendanceDomainService attendance,
-        IGuildMonthlyContributionDomainService monthly, IGuildOverviewDomainService overviews,
-        IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService contributions,
-        IGuildVolunteerDomainService volunteers, IExperienceCapsuleDomainService growthCapsules)
-
+        IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch,
+        SessionEntryCoordinator coordinator, ISessionEntryBody body)
     {
-        this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.clock = clock; this.parties = parties;
+        this.logger = logger; this.clock = clock;
         this.users=users; this.channels=channels; this.stateMessages=stateMessages; this.selectedSessions=selectedSessions;
         this.outbox=outbox; this.closures=closures; this.departure=departure; this.units=units; this.preparation=preparation;
-        this.inventoryEntry=inventoryEntry; this.sessionEntry=sessionEntry; this.questEntry=questEntry; this.petEntry=petEntry;
+        this.inventoryEntry=inventoryEntry; this.sessionEntry=sessionEntry;
         this.expiredItems=expiredItems; this.puppets=puppets; this.housingEntry=housingEntry; this.delivery=delivery;
-        this.lotteryCounterExperiment=lotteryCounterExperiment; this.weaknessState=weaknessState; this.itemUsage=itemUsage;
-        this.clientSettings=clientSettings; this.sao=sao;
-        this.ticketRefills = ticketRefills.OrderBy(refill => refill.SelectionOrder).ToArray();
-        if (this.ticketRefills.Select(refill => refill.SelectionOrder).Distinct().Count() != this.ticketRefills.Length)
-            throw new InvalidOperationException("Selected-character ticket refill orders must be unique.");
-        this.ruins = ruins;
         this.relations = relations; this.identities = identities;
         this.pvpRecords = pvpRecords;
         this.pvpTotalMatchTeams = pvpTotalMatchTeams;
         this.representativeSwitch = representativeSwitch;
-        this.totalMatchCandidates = new(pvpRooms, totalMatchCandidates, outbox, clock);
-        this.dailyMissions = new(dailyMissions, outbox, colosseum);
-        this.guildAttendance = new(attendance, monthly, overviews, units, selectedSessions, projections, outbox, clock, logger);
-        this.guildDailyContribution = new(contributions, units, selectedSessions, outbox, clock, logger);
-        this.guilds = guilds;
-        this.guildDungeons = guildDungeons;
-        this.volunteers = volunteers;
-        this.growthCapsules = growthCapsules;
+        this.coordinator = coordinator;
+        this.body = body;
     }
     private bool SendsFramesAfterTheCompletionMarker =>
         delivery.SendsFramesAfterTheCompletionMarker;
@@ -224,7 +141,10 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
             await InitializeHousingAsync(execution, session, cancellationToken).ConfigureAwait(false);
             var state = await PrepareStateAsync(execution, session, prepared.Selected, prepared.Channel, cancellationToken)
                 .ConfigureAwait(false);
-            await ExecuteAcceptedWorkflowAsync(execution, session, state, prepared.Channel, refreshRoster, cancellationToken)
+            var entry = new SessionEntryState(context.Connection, accountId, message.RosterIndex, prepared.Channel,
+                SendsFramesAfterTheCompletionMarker);
+            entry.Select(session, prepared.Selected);
+            await ExecuteAcceptedWorkflowAsync(execution, entry, state, refreshRoster, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (ChannelAdmissionRefusedException refusal)
@@ -306,10 +226,11 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
     }
 
     private async ValueTask ExecuteAcceptedWorkflowAsync(
-        CommandExecutionContext execution, SelectedSessionIdentity session,
-        SelectCharacterResult prepared, ChannelEntryIdentity channel, bool refreshRoster,
+        CommandExecutionContext execution, SessionEntryState entry,
+        SelectCharacterResult prepared, bool refreshRoster,
         CancellationToken cancellationToken)
     {
+        var session = entry.Session;
         var friends = await ReadRelationsAsync(execution, session, cancellationToken).ConfigureAwait(false);
         var (record, team) = await ReadPvpEntryAsync(execution, session, cancellationToken).ConfigureAwait(false);
         var messages = WithPvpRecord(stateMessages.CreateValidated(prepared, friends), record, team);
@@ -363,210 +284,9 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         }
         EnsureCurrent(session);
 
-        var publication = await PublishAsync(session, prepared, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        await units.WriteAsync(execution, new("RecoverDarkElfRuinsRewards", [TicketRecipient(execution, session)]),
-            async (_, token) => { await ruins.RecoverRewardsAsync(session, token).ConfigureAwait(false); return true; }, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-        {
-            // A21 snapshots its global license records into the local seat before the first
-            // selection response. A later 02F7 replaces only the global records, so prime them
-            // during login as well as refreshing them when selection is requested.
-            var selection = await ruins.SelectionAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
-            EnsureCurrent(session);
-            await outbox.RegisterExplicitAsync(session.ConnectionId,
-                new GameExplicitMessageDelivery(Dfo.Server.Protocol.Game.DarkElfRuins.RuinsProjection.Selection(selection), []),
-                cancellationToken).ConfigureAwait(false);
-        }
-        // Selection can straddle 06:00 while the scheduled snapshot sees it as unpublished.
-        // Recheck the current period after publication using the same durable ticket claim.
-        foreach (var refill in ticketRefills)
-            await units.WriteAsync(execution, new(refill.SelectionWorkUnitName, [TicketRecipient(execution, session)]),
-                (_, token) => refill.Service.RefillOnlineTicketAsync(session, token), cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        {
-            if (!users.TryGetByConnection(session.ConnectionId, out var current) || current is null)
-                throw new InvalidOperationException("Selected hotkey profile has no current connection.");
-            var origin = new Dfo.Server.Data.Accounts.ClientSettingsOrigin(current.SessionIdentity, session.AccountId, current.Generation, session);
-            // Job 10 is Creator in the server career catalog (70/upstream reference); A21's
-            // receiver selects its Creator default resource when 1C7.keyType is 1.
-            var keyType = prepared.Character.Identity.Job == 10 ? (byte)1 : (byte)0;
-            if (!await ActivateHotkeysAsync(execution, origin, keyType, cancellationToken))
-                throw new InvalidOperationException("Selected hotkey profile identity changed during delivery.");
-        }
-        if (SendsFramesAfterTheCompletionMarker && publication.TownPresence is { } town)
-        {
-            await PublishCommittedEntryAsync(
-                session, town, cancellationToken).ConfigureAwait(false);
-        }
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker && channel.Kind == ChannelEntryKind.Raid)
-            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
-                new AntonRaidTownArrived(session), cancellationToken).ConfigureAwait(false);
-        if (SendsFramesAfterTheCompletionMarker)
-            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
-                new AntonRaidSessionArrived(session), cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        await AnnounceToRelationObserversAsync(execution, session, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (prepared.CharacterEntry.GuildMember is not null && channel.ChannelId is > 0 and <= byte.MaxValue)
-            await AnnounceToGuildAsync(execution, session, (byte)channel.ChannelId, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker && publication.PvpLobby is { } pvp)
-        {
-            await outbox.RegisterExplicitAsync(
-                session.ConnectionId,
-                new GameExplicitMessageDelivery([new PvpLobbySnapshotMessage(pvp)], []),
-                cancellationToken).ConfigureAwait(false);
-            EnsureCurrent(session);
-            var pvpPublication = await MarkPvpReadyAsync(session, prepared, cancellationToken).ConfigureAwait(false);
-            EnsureCurrent(session);
-            if (team?.Representative == session.CharacterId)
-            {
-                await totalMatchCandidates.ProjectLobbyAsync(session, channel, cancellationToken).ConfigureAwait(false);
-                EnsureCurrent(session);
-            }
-            if (channel.SupportsMatchmaking)
-            {
-                await dailyMissions.ProjectAsync(session, channel, cancellationToken).ConfigureAwait(false);
-                EnsureCurrent(session);
-            }
-            // The command decided who; telling them is a separate step, and this is the shape
-            // that pairing takes everywhere from here on. What this used to do instead was build
-            // a delivery plan out of connections the domain service had looked up for it.
-            if (pvpPublication.Publication.Audience.Count > 0)
-            {
-                await projections.ProjectAsync(
-                    new NotificationAudience.TheseCharacters(pvpPublication.Publication.Audience),
-                    new PvpParticipantPublished(pvpPublication.Publication.Newcomer),
-                    cancellationToken).ConfigureAwait(false);
-            }
-        }
-
-        if (SendsFramesAfterTheCompletionMarker)
-        {
-            await outbox.RegisterExplicitAsync(
-                session.ConnectionId,
-                new GameExplicitMessageDelivery(
-                    [new TrailingEquipmentLockSnapshotMessage(
-                        prepared.CharacterInventory, prepared.AccountInventory)],
-                    []),
-                cancellationToken).ConfigureAwait(false);
-        }
-
-        EnsureCurrent(session);
-
-        var quests = await SynchronizeQuestsAsync(execution, session, prepared, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (quests.Change is { } questChange)
-        {
-            prepared = questChange.Result;
-            if (SendsFramesAfterTheCompletionMarker)
-                await outbox.RegisterExplicitAsync(
-                session.ConnectionId,
-                new GameExplicitMessageDelivery(
-                    [new AcceptedQuestProgressMessage(questChange.State.Quests)], []),
-                cancellationToken).ConfigureAwait(false);
-        }
-        EnsureCurrent(session);
-
-        var pet = await RevivePetAsync(execution, session, prepared, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (pet.Change is { } petChange)
-        {
-            prepared = petChange.Result;
-            if (SendsFramesAfterTheCompletionMarker)
-                await outbox.RegisterExplicitAsync(
-                session.ConnectionId,
-                new GameExplicitMessageDelivery(
-                    [new PetRevivalStateMessage(petChange.State)], []),
-                cancellationToken).ConfigureAwait(false);
-        }
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            await ProjectWeaknessAsync(session, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            await outbox.RegisterExplicitAsync(session.ConnectionId,
-                new GameExplicitMessageDelivery([new PremiumServiceStateMessage(prepared.Account.Entitlements,
-                    prepared.CharacterEntry.Progression.PremiumUsageSlots, prepared.World.PreparedAt)], []),
-                cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            await ProjectItemUsageAsync(execution, session, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.DimensionDungeon,
-                cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.MirrorDungeon,
-                cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.DespairTower,
-                cancellationToken).ConfigureAwait(false);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.AltarDungeon,
-                cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.TournamentDungeon,
-                cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.HerasDungeon, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.LostLand, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker)
-            _ = await ProjectQuotaAsync(session, Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.GoldSilverHorn, cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker
-            && await sao.ReadStatusAsync(cancellationToken).ConfigureAwait(false) is { } saoProgress)
-            await outbox.RegisterExplicitAsync(session.ConnectionId,
-                new GameExplicitMessageDelivery([new SaoCurrentFloorNotification(saoProgress)], []), cancellationToken).ConfigureAwait(false);
-        EnsureCurrent(session);
-        if (SendsFramesAfterTheCompletionMarker && lotteryCounterExperiment is { Enabled: true } experiment)
-        {
-            await outbox.RegisterExplicitAsync(session.ConnectionId,
-                new GameExplicitMessageDelivery([new LotteryCounterStateMessage(experiment.Current, experiment.Threshold)], []),
-                cancellationToken).ConfigureAwait(false);
-            logger.LogInformation("Lottery counter experiment character={CharacterId}: current={Current} threshold={Threshold}",
-                session.CharacterId, experiment.Current, experiment.Threshold);
-        }
-
-        if (prepared.CharacterEntry.GuildMember is not null)
-        {
-            await guildAttendance.RecordAsync(execution, session, cancellationToken).ConfigureAwait(false);
-            await guildDailyContribution.AwardAsync(execution, session, GuildDailyContributionKind.Attendance,
-                cancellationToken).ConfigureAwait(false);
-        }
-        if (SendsFramesAfterTheCompletionMarker)
-        {
-            var guildDungeon = prepared.CharacterEntry.GuildMember is null ? new GuildDungeonInfoMessage(null)
-                : await units.ReadOnlyAsync(execution, new("ReadGuildDungeonProgress", []),
-                    async token => new GuildDungeonInfoMessage(
-                        await guildDungeons.ReadAsync(session.CharacterId, token).ConfigureAwait(false)),
-                    cancellationToken).ConfigureAwait(false);
-            if (prepared.CharacterEntry.Skills.ProtocolMirror is { } points
-                && await growthCapsules.ReadAsync(session.AccountId, prepared.Character.Progression.Level,
-                    cancellationToken).ConfigureAwait(false) is { } gauge)
-            {
-                await outbox.RegisterNotiAsync(session.ConnectionId,
-                    new ExperienceNotification(prepared.Character.Progression.Level, prepared.Character.Progression.Experience,
-                        points, prepared.CharacterEntry.Public.Honor, ExperienceBonusLines.None,
-                        GrowthCapsuleExperience: gauge),
-                    cancellationToken).ConfigureAwait(false);
-            }
-            await outbox.RegisterNotiAsync(session.ConnectionId, guildDungeon, cancellationToken)
-                .ConfigureAwait(false);
-            if (prepared.CharacterEntry.GuildMember is not null)
-                await GuildVolunteerDelivery.SendAsync(volunteers, units, outbox, execution, session, clock.GetUtcNow(),
-                    includeRoster: true, cancellationToken).ConfigureAwait(false);
-        }
+        entry.Prepare(prepared);
+        entry.Publish(await PublishAsync(session, prepared, cancellationToken).ConfigureAwait(false));
+        await coordinator.RunPostPublicationAsync(execution, entry, body, cancellationToken).ConfigureAwait(false);
     }
 
     private static IReadOnlyList<IGameServerMessage> BuildPrePublicationMessages(
@@ -808,73 +528,11 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
         return new(await sessionEntry.PlanTownPublicationAsync(session, prepared, ct).ConfigureAwait(false),
             await sessionEntry.PlanPvpAsync(session, prepared, ct).ConfigureAwait(false));
     }
-    private SelectedSessionRecipient TicketRecipient(CommandExecutionContext execution, SelectedSessionIdentity session)
-    {
-        var request = (CommandRequestContext.ProtocolNonEffect)execution.Request!;
-        // Match the old selected-scope capture: current exact session, original physical input and frame metadata.
-        var connection = users.TryGetByConnection(session.ConnectionId, out var user) ? user?.Connection : null;
-        return new(session, connection, ((ProtocolFrameMetadata.Game)request.Metadata).Value);
-    }
-    private ValueTask<bool> ActivateHotkeysAsync(CommandExecutionContext execution, ClientSettingsOrigin origin, byte keyType, CancellationToken ct)
-    {
-        execution.Request!.DemandCurrent();
-        if (origin.SelectedSession is { } session)
-        {
-            if (selectedSessions.StandingOf(session) is not { Fenced: false })
-                throw new InvalidOperationException("The selected session is stale or has an unknown settlement outcome.");
-            if (users.TryGetByConnection(session.ConnectionId, out var user) && user is not null
-                && (user.AccountId != session.AccountId || user.CurrentCharacterId != session.CharacterId))
-                throw new InvalidOperationException("The recipient connection no longer owns the selected character.");
-        }
-        return ValueTask.FromResult(clientSettings.ActivateHotkeyProfile(origin, keyType));
-    }
-    internal ValueTask<SelectedCharacterPvpPublication> MarkPvpReadyAsync(SelectedSessionIdentity session, SelectCharacterResult prepared, CancellationToken ct)
-    {
-        var publication = sessionEntry.PlanPvpPublication(session, prepared);
-        sessionEntry.MarkPvpReady(session, prepared);
-        return ValueTask.FromResult(new SelectedCharacterPvpPublication(publication));
-    }
-    internal ValueTask<SynchronizedSelectedCharacterQuests> SynchronizeQuestsAsync(CommandExecutionContext execution,
-        SelectedSessionIdentity session, SelectCharacterResult prepared, CancellationToken ct) =>
-        units.WriteAsync(execution, new("SynchronizeSelectedCharacterQuests", []), async (_, token) =>
-            new SynchronizedSelectedCharacterQuests(await questEntry.SynchronizeAsync(session, prepared, token).ConfigureAwait(false)), ct);
-    internal ValueTask<RevivedSelectedCharacterPet> RevivePetAsync(CommandExecutionContext execution,
-        SelectedSessionIdentity session, SelectCharacterResult prepared, CancellationToken ct) =>
-        units.WriteAsync(execution, new("ReviveSelectedCharacterPet", []), async (_, token) =>
-            new RevivedSelectedCharacterPet(await petEntry.ReviveAsync(session, prepared, token).ConfigureAwait(false)), ct);
     internal async ValueTask CompensateAsync(CommandExecutionContext execution,
         SelectedSessionIdentity session, CancellationToken ct)
     {
         try { await departure.DepartAsync(execution, session, notifyOwner: true, ct).ConfigureAwait(false); }
         finally { selectedSessions.ReleaseExact(session); }
-    }
-    private async ValueTask PublishCommittedEntryAsync(SelectedSessionIdentity session, TownParticipantPublicationPlan publication, CancellationToken ct)
-    {
-        if (!selectedSessions.IsInWorld(session)) return;
-        await outbox.RegisterExplicitAsync(session.ConnectionId, new(TownPresenceMessages.ForNewcomer(publication.State), []), ct).ConfigureAwait(false);
-        if (!selectedSessions.IsInWorld(session)) return;
-        await PartyTownProjection.PartyTownRefreshObservedPartiesAsync(townAreas, projections, projectionState, parties, [session], ct).ConfigureAwait(false);
-        if (!selectedSessions.IsInWorld(session)) return;
-        var registered = await PartyExactNotificationDelivery.PublishWithRetryAsync(projections, publication.Audience,
-            new TownParticipantPublished(publication.State), ct).ConfigureAwait(false);
-        if (!registered.Registered.IsEmpty)
-            await PartyTownProjection.PartyTownRefreshObservedPartiesAsync(townAreas, projections, projectionState, parties, registered.Registered, ct).ConfigureAwait(false);
-    }
-    private ValueTask ProjectWeaknessAsync(SelectedSessionIdentity session, CancellationToken ct) => selectedSessions.IsInWorld(session)
-        ? outbox.RegisterNotiAsync(session.ConnectionId, new WeaknessProjectionNotification(weaknessState.For(session.CharacterId).Value), ct)
-        : ValueTask.CompletedTask;
-    private async ValueTask ProjectItemUsageAsync(CommandExecutionContext execution, SelectedSessionIdentity session, CancellationToken ct)
-    {
-        var snapshot = await units.ReadOnlyAsync(execution, new("ReadItemUsageSnapshot", []),
-            token => ItemUsageSnapshotReader.ReadAsync(itemUsage, selectedSessions, clock, session, token), ct).ConfigureAwait(false);
-        if (!snapshot.IsCurrent || !selectedSessions.IsInWorld(session)) return;
-        var messages = ItemUsageCountMessage.FullSnapshot(snapshot.Items).Cast<IGameNotiMessage>()
-            .Concat(ItemUsageCooldownProjection.Snapshot(snapshot.Items, snapshot.At));
-        foreach (var message in messages)
-        {
-            if (!selectedSessions.IsInWorld(session)) return;
-            await outbox.RegisterNotiAsync(session.ConnectionId, message, ct).ConfigureAwait(false);
-        }
     }
     /// <summary>The selected character's record and the account's current total-match team projection.</summary>
     private ValueTask<(PvpRecordView Record, PvpTotalMatchTeamView? Team)> ReadPvpEntryAsync(CommandExecutionContext execution,
@@ -920,53 +578,4 @@ internal sealed partial class GameSelectCharacterCommandHandler : ICommandHandle
                 session.CharacterId.Value, skipped.Character.Value, skipped.Name.Length);
         return refresh;
     }
-    // RQ-050: the characters keeping this one as a friend are told it came online, with its channel.
-    // After publication, so the session the handler reads the channel from is in the world; after
-    // any older session's cleanup was delivered, so its friends hear the departure first. Not tied
-    // to the post-marker frames: those are the newcomer's own, and this goes to other people.
-    private async ValueTask AnnounceToRelationObserversAsync(CommandExecutionContext execution, SelectedSessionIdentity session,
-        CancellationToken ct)
-    {
-        var observers = await units.ReadOnlyAsync(execution, new("ReadFriendObservers", []),
-            token => FriendObservers.InWorldAsync(session.CharacterId, relations, selectedSessions, token), ct).ConfigureAwait(false);
-        if (observers.Count > 0 && selectedSessions.IsInWorld(session))
-            _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters(observers),
-                new FriendCameOnline(session.CharacterId), ct).ConfigureAwait(false);
-
-        var recent = await units.ReadOnlyAsync(execution, new("ReadRecentPartnerObservers", []), async token =>
-            FriendObservers.InWorld(await relations.ObserversOfAsync(session.CharacterId, CharacterRelationKind.RecentPartner, token)
-                .ConfigureAwait(false), session.CharacterId, selectedSessions), ct).ConfigureAwait(false);
-        if (recent.Count > 0 && selectedSessions.IsInWorld(session))
-            _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters(recent),
-                new RecentPartnerPresenceChanged(session.CharacterId), ct).ConfigureAwait(false);
-    }
-    private ValueTask<NotificationDelivery> ProjectQuotaAsync(SelectedSessionIdentity session, UsageQuotaFamily family, CancellationToken ct) =>
-        projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new UsageQuotaViewChanged(session.CharacterId, family), ct);
-
-    private async ValueTask AnnounceToGuildAsync(
-        CommandExecutionContext execution, SelectedSessionIdentity session, byte channel, CancellationToken ct)
-    {
-        var roster = await units.ReadOnlyAsync<IReadOnlyList<GuildRosterEntry>>(execution, new("ReadGuildPresenceObservers", []),
-            async token =>
-            {
-                try
-                {
-                    return await guilds.ReadRosterEntriesAsync(session.CharacterId, token).ConfigureAwait(false);
-                }
-                catch (Exception error) when (error is not OperationCanceledException)
-                {
-                    logger.LogWarning(error, "Guild arrival notice dropped for character {Character}: reading its guild failed",
-                        session.CharacterId.Value);
-                    return [];
-                }
-            }, ct).ConfigureAwait(false);
-
-        if (GuildPresenceAudience.FromRoster(session.CharacterId, roster) is not { } audience ||
-            !selectedSessions.IsInWorld(session))
-            return;
-
-        await projections.ProjectAsync(new NotificationAudience.TheseCharacters(audience.OtherMembers),
-            new GuildMemberPresenceChanged(audience.Character, audience.Name, channel, session), ct).ConfigureAwait(false);
-    }
-
 }

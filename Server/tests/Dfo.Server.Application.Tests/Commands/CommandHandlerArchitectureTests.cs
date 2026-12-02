@@ -37,8 +37,10 @@ public sealed class CommandHandlerArchitectureTests
         {
             [typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl)] = "仅原翻牌生产者的固定两阶段与精确取消，不提供world或任意调度能力。",
             [typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger)] = "仅在域离场单元返回后交出副本离开事实，由协议参与者执行既有登记表移除、Buff 清除与翻牌取消；不提供事务、发件箱或任意调度。",
-            [typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>)] =
-                "仅选角发布后的已注册补票能力及顺序；CMD继续逐项拥有事务、精确收件人与失败处理，不提供动态解析或任意委托。",
+            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator)] =
+                "选角进入编排方：按唯一槽位表执行已登记的进入参与者，并持有其事务边界与帧登记；不认识具体功能，不派发其它CMD。",
+            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody)] =
+                "选角入场本体帧：只从入场快照投影本体段交给编排方登记，不读写世界、不开启事务。",
             [typeof(TimeProvider)] =
                 "环境时钟。它不是这个游戏知道的任何东西，注入它是为了让时间在测试里可控。",
             [typeof(Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink)] = "仅Joust首次成功在独立当前态读取后登记Inventory与Joust快照；不嵌套派发或授raw。",
@@ -175,13 +177,17 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.Departure.IDungeonDepartureParticipant))]
     [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.Dungeons.Departure.IDungeonDepartureParticipant>))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonDeliveryDepartureParticipant))]
+    [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant))]
+    [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant>))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
     [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl))]
     [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry))]
-    [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))]
     [InlineData(typeof(ICharacterDomainService))]
     [InlineData(typeof(IPartyService))]
     [InlineData(typeof(Dfo.Server.Abstractions.Inventory.IItemDomainStore))]

@@ -25,7 +25,7 @@ internal interface ISessionEntryParticipant
     ValueTask EnterAsync(ISessionEntryContext context, CancellationToken cancellationToken);
 }
 
-/// <summary>A next step a write-slot participant hands over through <see cref="ISessionEntryContext.Then"/>.</summary>
+/// <summary>A next step a write or steps slot's participant hands over through <see cref="ISessionEntryContext.Then"/>.</summary>
 /// <remarks>
 /// Runs after the step that handed it over has committed, in a write transaction of its own under the same slot
 /// and protection, named <see cref="UnitName"/>. Held to the same rules as a participant.
@@ -87,7 +87,7 @@ internal interface ISessionEntryContext
     /// <summary>Replaces the character the snapshot will be read from; only before the snapshot.</summary>
     void ReplaceCharacter(ActiveCharacterState character);
 
-    /// <summary>Replaces the entry snapshot for every later slot; from the snapshot on.</summary>
+    /// <summary>Replaces the entry snapshot for every later slot; from the snapshot on, except where only steps are handed over.</summary>
     /// <remarks>In a write slot the replacement takes effect only if the participant's transaction commits.</remarks>
     void Replace(SelectCharacterResult snapshot);
 
@@ -109,7 +109,10 @@ internal interface ISessionEntryContext
     /// </summary>
     void Decline(Exception cause);
 
-    /// <summary>Hands over a next step, run after this one commits; only in a write slot.</summary>
+    /// <summary>
+    /// Hands over a next step, run after this one commits; only in a write slot, or in a steps slot, where the
+    /// participant hands over nothing else.
+    /// </summary>
     void Then(ISessionEntryStep next);
 }
 

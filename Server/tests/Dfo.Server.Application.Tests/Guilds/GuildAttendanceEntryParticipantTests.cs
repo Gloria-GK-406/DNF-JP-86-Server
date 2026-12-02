@@ -5,14 +5,22 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
+using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Tests.Characters;
+using Dfo.Server.Application.Tests.Sessions.Entry;
 using Dfo.Server.Application.Tests.Transactions;
+using Dfo.Server.Application.Transactions;
+using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Guilds;
+using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.GuildAttendance;
 using Dfo.Server.Protocol.Game.GuildInfo;
+using Dfo.Server.Protocol.Game.SelectCharacter;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,8 +28,12 @@ using static Dfo.Server.Application.Tests.Commands.ProtocolCommandExecutionTests
 
 namespace Dfo.Server.Application.Tests.Guilds;
 
+/// <summary>
+/// The guild attendance and daily contribution a guild member's selection records, through the session entry
+/// coordinator that runs their participants after publication.
+/// </summary>
 [Trait("Category", "Unit")]
-public sealed class GuildAttendanceDeliveryTests
+public sealed class GuildAttendanceEntryParticipantTests
 {
     [Theory]
     [InlineData(false, false, false, false)]
@@ -68,8 +80,9 @@ public sealed class GuildAttendanceDeliveryTests
             if (method.Name == nameof(IGuildMembershipQueryDomainService.FindMembershipAsync))
             {
                 panelReads++;
-                Assert.True(participant.Applied);
-                Assert.True(transactions.Current!.IsReadOnly);
+                // The panel is read after both records, in their transaction, so it shows them.
+                Assert.Same(attendanceTransaction, transactions.Current);
+                Assert.Equal(2, recordTimes.Count);
                 return ValueTask.FromResult<GuildMembership?>(new(guild, member));
             }
             if (method.Name == nameof(IGuildMembershipQueryDomainService.ReadRosterAsync))
@@ -80,6 +93,8 @@ public sealed class GuildAttendanceDeliveryTests
         {
             var audience = Assert.IsType<NotificationAudience.TheseCharacters>(args![0]);
             Assert.Equal(actor.CharacterId, Assert.Single(audience.CharacterIds));
+            // Delivered only once the records have committed.
+            Assert.True(participant.Applied);
             deliveries.Add(args[1]!.GetType());
             return ValueTask.FromResult(new NotificationDelivery([]));
         });
@@ -87,6 +102,7 @@ public sealed class GuildAttendanceDeliveryTests
         {
             Assert.Equal(nameof(IGameCommandOutbox.RegisterNotiAsync), method.Name);
             Assert.Equal(actor.ConnectionId, args![0]);
+            Assert.True(participant.Applied);
             deliveries.Add(args[1]!.GetType());
             return ValueTask.CompletedTask;
         });
@@ -94,8 +110,8 @@ public sealed class GuildAttendanceDeliveryTests
             TestRequired.Absent<IGuildBenefitDomainService>(), TestRequired.Absent<IGuildAllianceDomainService>());
         var sessions = TestRequired.Absent<ISelectedSessionDomainService>((_, _) => true);
         var units = world.Services.GetRequiredService<ICommandWorkUnits>();
-        var delivery = new GuildAttendanceDelivery(attendance, monthly, overviews,
-            units, sessions, projections, outbox, TimeProvider.System, NullLogger<GuildAttendanceDelivery>.Instance);
+        var recording = new GuildAttendanceEntryParticipant(attendance, monthly, overviews, sessions, TimeProvider.System,
+            NullLogger<GuildAttendanceEntryParticipant>.Instance);
         var contributions = TestRequired.Absent<IGuildContributionDomainService>((method, args) =>
         {
             Assert.Equal(nameof(IGuildContributionDomainService.AwardDailyAsync), method.Name);
@@ -105,12 +121,20 @@ public sealed class GuildAttendanceDeliveryTests
             if (dailyRewardFails) throw new InvalidOperationException("Cannot deliver daily reward");
             return ValueTask.FromResult<ItemDeliveryReceipt?>(null);
         });
-        var daily = new GuildDailyContributionDelivery(contributions, units, sessions, outbox,
-            TimeProvider.System, NullLogger<GuildDailyContributionDelivery>.Instance);
+        var daily = new GuildContributionEntryParticipant(contributions, sessions, TimeProvider.System,
+            NullLogger<GuildContributionEntryParticipant>.Instance);
+        var coordinator = new SessionEntryCoordinator([recording, daily], units,
+            world.Services.GetRequiredService<IParticipantTransactionFence>(), TestRequired.Absent<IOnlineUserQueryDomainService>(),
+            sessions, outbox, projections, NullLogger<SessionEntryCoordinator>.Instance);
+        var selected = await CharacterEntryInventoryTests.CreateLifecycleResultAsync(actor.AccountId, actor.CharacterId.Value, 1);
         world.Settings.Action = async context =>
         {
-            await delivery.RecordAsync(context, actor, default);
-            await daily.AwardAsync(context, actor, GuildDailyContributionKind.Attendance, default);
+            var entry = new SessionEntryState(new NetworkConnectionContext(actor.ConnectionId, NetworkEndpointKind.Game, 10010),
+                actor.AccountId, 1, new ChannelEntryIdentity(1, 10010, ChannelEntryKind.General), sendsTrailingFrames: true);
+            entry.Select(actor, SessionEntryCoordinatorTests.Opaque<ActiveCharacterState>());
+            entry.Prepare(selected with { CharacterEntry = selected.CharacterEntry with { GuildMember = member } });
+            entry.Publish(new PublishedSelectedCharacterSession(null, null));
+            await coordinator.RunPostPublicationAsync(context, entry, new NoBody(), default);
             return 1;
         };
 
@@ -124,5 +148,12 @@ public sealed class GuildAttendanceDeliveryTests
         if (contributionFails) Assert.Empty(deliveries);
         else if (newAttendance || newContribution) Assert.Equal([typeof(GuildInfoPanel)], deliveries);
         else Assert.Equal([typeof(GuildInfoMessage), typeof(GuildHallInfoMessage)], deliveries);
+    }
+
+    /// <summary>The body slots between the guild participants carry nothing here.</summary>
+    private sealed class NoBody : ISessionEntryBody
+    {
+        public ValueTask WriteAsync(SessionEntrySlot slot, SessionEntryState entry, ISessionEntryFrames frames,
+            CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 }

@@ -183,10 +183,14 @@ public sealed class SessionEntryCoordinatorTests
                 world.Store.Write("quests");
                 await context.Frames.RegisterAsync(new Noti("quests"), token);
             }),
-            world.Participant(SessionEntrySlots.GuildVolunteer, async (context, token) =>
+            world.Participant(SessionEntrySlots.GuildVolunteer, (context, _) =>
             {
-                world.Store.Write("volunteer");
-                await context.Frames.NotifyAsync(new NotificationAudience.TheseSessions([context.Session]), new Notice("volunteer"), token);
+                context.Then(world.Step("guild-volunteer-projection", async (step, token) =>
+                {
+                    world.Store.Write("volunteer");
+                    await step.Frames.NotifyAsync(new NotificationAudience.TheseSessions([step.Session]), new Notice("volunteer"), token);
+                }));
+                return ValueTask.CompletedTask;
             }));
 
         await world.RunPostPublicationAsync(coordinator);
@@ -215,17 +219,23 @@ public sealed class SessionEntryCoordinatorTests
     {
         var world = new Entries();
         var coordinator = world.Coordinator(
-            world.Participant(SessionEntrySlots.TicketRefill, async (context, token) =>
+            world.Participant(SessionEntrySlots.Ruins, async (context, token) =>
             {
-                await context.Frames.RegisterAsync(new Noti("refills"), token);
-                context.Then(world.Step("RefillOnlineTauTicket", async (step, stepToken) =>
+                world.Store.Write("ruins");
+                await context.Frames.RegisterAsync(new Noti("ruins"), token);
+                context.Then(world.Step("AfterRuins", async (step, stepToken) =>
                 {
-                    world.Store.Write("tau");
-                    await step.Frames.RegisterAsync(new Noti("tau"), stepToken);
+                    world.Store.Write("after");
+                    await step.Frames.RegisterAsync(new Noti("after"), stepToken);
+                    step.Then(world.Step("AfterAfterRuins", (_, _) =>
+                    {
+                        world.Store.Write("after after");
+                        return ValueTask.CompletedTask;
+                    }));
                 }));
-                context.Then(world.Step("RefillOnlineSouthernTicket", (_, _) =>
+                context.Then(world.Step("LastAfterRuins", (_, _) =>
                 {
-                    world.Store.Write("southern");
+                    world.Store.Write("last");
                     return ValueTask.CompletedTask;
                 }));
             }),
@@ -233,13 +243,59 @@ public sealed class SessionEntryCoordinatorTests
 
         await world.RunPostPublicationAsync(coordinator);
 
-        Assert.Equal(["RefillOnlineTickets", "RefillOnlineTauTicket", "RefillOnlineSouthernTicket"], world.Units.Select(unit => unit.Name));
-        // Each step declares the slot's protection, as each refill declared its recipient.
+        // Depth first: a step's own next steps run before the next step handed over beside it.
+        Assert.Equal(["RecoverDarkElfRuinsRewards", "AfterRuins", "AfterAfterRuins", "LastAfterRuins"], world.Units.Select(unit => unit.Name));
+        // Each step declares the slot's protection.
         Assert.All(world.Units, unit => Assert.Equal(Entering, Assert.Single(unit.Participants).Session));
+        Assert.Equal(["ruins", "after", "after after", "last"], world.Store.Committed);
+        Assert.Equal(
+        [
+            "begin RecoverDarkElfRuinsRewards", "commit RecoverDarkElfRuinsRewards", "noti ruins",
+            "begin AfterRuins", "commit AfterRuins", "noti after",
+            "begin AfterAfterRuins", "commit AfterAfterRuins",
+            "begin LastAfterRuins", "commit LastAfterRuins",
+            "cmd hotkeys",
+        ], world.Log.Where(entry => !entry.Contains(" body ", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// A steps slot opens no unit for its participant: only the steps it hands over get one each, named by the step
+    /// and declaring the slot's protection, and a participant that hands over none opens nothing at all.
+    /// </summary>
+    [Fact]
+    public async Task A_steps_slot_opens_a_unit_per_step_and_none_for_the_participant_itself()
+    {
+        var world = new Entries();
+        var coordinator = world.Coordinator(
+            world.Participant(SessionEntrySlots.TicketRefill, (context, _) =>
+            {
+                world.Log.Add(world.Scope.Current is null ? "refills decide" : "refills decide (in transaction)");
+                context.Then(world.Step("RefillOnlineTauTicket", async (step, token) =>
+                {
+                    world.Store.Write("tau");
+                    await step.Frames.RegisterAsync(new Noti("tau"), token);
+                }));
+                context.Then(world.Step("RefillOnlineSouthernTicket", (_, _) =>
+                {
+                    world.Store.Write("southern");
+                    return ValueTask.CompletedTask;
+                }));
+                return ValueTask.CompletedTask;
+            }),
+            // A guild step that does not apply: nothing is handed over, so nothing is opened.
+            world.Participant(SessionEntrySlots.GuildAttendance, (_, _) => ValueTask.CompletedTask),
+            world.Participant(SessionEntrySlots.GuildVolunteer, (_, _) => ValueTask.CompletedTask),
+            world.Participant(SessionEntrySlots.Hotkeys, (context, token) => context.Frames.RegisterAsync(new Cmd("hotkeys"), token)));
+
+        await world.RunPostPublicationAsync(coordinator);
+
+        Assert.Equal(["RefillOnlineTauTicket", "RefillOnlineSouthernTicket"], world.Units.Select(unit => unit.Name));
+        Assert.All(world.Units, unit => Assert.Equal(
+            new SelectedSessionRecipient(Entering, world.Connection, GameMessageMetadata.Empty), Assert.Single(unit.Participants)));
         Assert.Equal(["tau", "southern"], world.Store.Committed);
         Assert.Equal(
         [
-            "begin RefillOnlineTickets", "commit RefillOnlineTickets", "noti refills",
+            "refills decide",
             "begin RefillOnlineTauTicket", "commit RefillOnlineTauTicket", "noti tau",
             "begin RefillOnlineSouthernTicket", "commit RefillOnlineSouthernTicket",
             "cmd hotkeys",
@@ -271,7 +327,7 @@ public sealed class SessionEntryCoordinatorTests
 
         Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => world.RunPostPublicationAsync(coordinator)));
 
-        Assert.Equal(["RefillOnlineTickets", "RefillOnlineTauTicket"], world.Units.Select(unit => unit.Name));
+        Assert.Equal(["RefillOnlineTauTicket"], world.Units.Select(unit => unit.Name));
         Assert.Equal(["tau"], world.Store.RolledBack);
         Assert.Empty(world.Store.Committed);
         Assert.DoesNotContain("noti tau", world.Log);
@@ -313,16 +369,24 @@ public sealed class SessionEntryCoordinatorTests
         var world = new Entries();
         var cause = new InvalidDataException("attendance");
         var coordinator = world.Coordinator(
-            world.Participant(SessionEntrySlots.GuildAttendance, async (context, token) =>
+            world.Participant(SessionEntrySlots.GuildAttendance, (context, _) =>
             {
-                world.Store.Write("attendance");
-                await context.Frames.RegisterAsync(new Noti("attendance"), token);
-                context.Decline(cause);
+                context.Then(world.Step("RecordGuildAttendance", async (step, token) =>
+                {
+                    world.Store.Write("attendance");
+                    await step.Frames.RegisterAsync(new Noti("attendance"), token);
+                    step.Decline(cause);
+                }));
+                return ValueTask.CompletedTask;
             }),
-            world.Participant(SessionEntrySlots.GuildContribution, async (context, token) =>
+            world.Participant(SessionEntrySlots.GuildContribution, (context, _) =>
             {
-                world.Store.Write("contribution");
-                await context.Frames.RegisterAsync(new Noti("contribution"), token);
+                context.Then(world.Step("GuildDailyContribution", async (step, token) =>
+                {
+                    world.Store.Write("contribution");
+                    await step.Frames.RegisterAsync(new Noti("contribution"), token);
+                }));
+                return ValueTask.CompletedTask;
             }),
             world.Participant(SessionEntrySlots.GuildDungeon, (context, token) => context.Frames.RegisterAsync(new Noti("dungeon"), token)));
 
@@ -349,12 +413,17 @@ public sealed class SessionEntryCoordinatorTests
         var world = new Entries();
         if (failure == "commit rolls back") world.CommitFails.Add("RecordGuildAttendance");
         var coordinator = world.Coordinator(
-            world.Participant(SessionEntrySlots.GuildAttendance, async (context, token) =>
+            world.Participant(SessionEntrySlots.GuildAttendance, (context, _) =>
             {
-                world.Store.Write("attendance");
-                await context.Frames.RegisterAsync(new Noti("attendance"), token);
-                context.Then(world.Step("AttendancePanel", (_, _) => throw new InvalidOperationException("not reached")));
-                if (failure == "throws") throw new InvalidDataException("attendance");
+                context.Then(world.Step("RecordGuildAttendance", async (step, token) =>
+                {
+                    world.Store.Write("attendance");
+                    await step.Frames.RegisterAsync(new Noti("attendance"), token);
+                    step.Then(world.Step("AttendancePanel", (_, _) => throw new InvalidOperationException("not reached")));
+                    if (failure == "throws") throw new InvalidDataException("attendance");
+                }));
+                context.Then(world.Step("AfterAttendance", (_, _) => throw new InvalidOperationException("not reached")));
+                return ValueTask.CompletedTask;
             }),
             world.Participant(SessionEntrySlots.GuildDungeon, (context, token) => context.Frames.RegisterAsync(new Noti("dungeon"), token)));
 
@@ -372,7 +441,11 @@ public sealed class SessionEntryCoordinatorTests
     {
         var world = new Entries();
         var coordinator = world.Coordinator(
-            world.Participant(SessionEntrySlots.GuildAttendance, (_, _) => throw new OperationCanceledException()),
+            world.Participant(SessionEntrySlots.GuildAttendance, (context, _) =>
+            {
+                context.Then(world.Step("RecordGuildAttendance", (_, _) => throw new OperationCanceledException()));
+                return ValueTask.CompletedTask;
+            }),
             world.Participant(SessionEntrySlots.GuildDungeon, (context, token) => context.Frames.RegisterAsync(new Noti("dungeon"), token)));
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => world.RunPostPublicationAsync(coordinator));
@@ -483,8 +556,12 @@ public sealed class SessionEntryCoordinatorTests
             }),
             world.Participant(SessionEntrySlots.GuildAttendance, (context, _) =>
             {
-                context.Replace(declined);
-                context.Decline(new InvalidDataException("attendance"));
+                context.Then(world.Step("RecordGuildAttendance", (step, _) =>
+                {
+                    step.Replace(declined);
+                    step.Decline(new InvalidDataException("attendance"));
+                    return ValueTask.CompletedTask;
+                }));
                 return ValueTask.CompletedTask;
             }),
             world.Participant(SessionEntrySlots.GuildDungeon, (context, _) =>
@@ -558,7 +635,7 @@ public sealed class SessionEntryCoordinatorTests
     /// What each kind of slot may use: the character only before the snapshot, the snapshot once read, the
     /// publication only after it, frames from the selection on, the raw outbox and projections only without a
     /// transaction, a refusal only before publication, a decline only where failures are tolerated, next steps only
-    /// with a transaction of its own.
+    /// with a transaction of its own or where only steps are handed over, which may do nothing else.
     /// </summary>
     [Theory]
     [InlineData("admission",
@@ -571,6 +648,8 @@ public sealed class SessionEntryCoordinatorTests
         "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication Frames Replace DemandCurrent Then")]
     [InlineData("tolerant",
         "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication Frames Replace DemandCurrent Decline Then")]
+    [InlineData("steps",
+        "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication DemandCurrent Then")]
     [InlineData("registered",
         "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication Frames Outbox Projections Replace DemandCurrent")]
     public async Task Each_member_of_the_context_is_available_only_where_its_stage_and_slot_allow_it(string where, string expected)
@@ -582,13 +661,21 @@ public sealed class SessionEntryCoordinatorTests
             "before snapshot" => SessionEntrySlots.ExpiredItems,
             "after snapshot" => SessionEntrySlots.SpawnPlacement,
             "write" => SessionEntrySlots.Quests,
-            "tolerant" => SessionEntrySlots.GuildAttendance,
+            "tolerant" or "steps" => SessionEntrySlots.GuildAttendance,
             _ => SessionEntrySlots.Hotkeys,
         };
         string? seen = null;
+        // A tolerant slot's work runs in the steps its participant hands over; the probe is such a step.
         var coordinator = world.Coordinator(world.Participant(slot, (context, _) =>
         {
-            seen = Available(context);
+            if (where == "tolerant")
+                context.Then(world.Step("Probe", (step, _) =>
+                {
+                    seen = Available(step);
+                    return ValueTask.CompletedTask;
+                }));
+            else
+                seen = Available(context);
             return ValueTask.CompletedTask;
         }));
 

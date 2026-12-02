@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.GuildAttendance;
@@ -86,6 +87,8 @@ internal static class GuildAttendanceRegistration
 {
     internal static void AddGuildAttendanceSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<GuildAttendanceEntryParticipant>();
+        services.AddSessionEntryParticipant<GuildContributionEntryParticipant>();
         services.AddGameCmdMessageDecoder<GuildAttendanceDetailDecoder>(ClientMessageType.GameGuildAttendanceDetail);
         services.AddGameCmdMessageEncoder<GuildAttendanceDetailReply, GuildAttendanceDetailEncoder>();
         services.AddProtocolCommandHandler<GameGuildAttendanceDetailCommand, bool, GameGuildAttendanceDetailCommandHandler>(

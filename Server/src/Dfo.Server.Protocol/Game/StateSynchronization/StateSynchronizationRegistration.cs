@@ -14,6 +14,7 @@ using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.SessionDeparture;
 
 namespace Dfo.Server.Protocol.Game.StateSynchronization;
@@ -30,6 +31,9 @@ internal static class StateSynchronizationRegistration
         services.AddInternalCommandHandler<RefreshPremiumSessionCommand, bool, SelectedSessionRefreshCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
         services.AddInternalCommandHandler<RefreshItemUsageSessionCommand, bool, SelectedSessionRefreshCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
         services.AddNotificationHandler<Dfo.Server.Abstractions.UsageQuotas.UsageQuotaViewChanged, UsageQuotaViewChangedHandler>();
+        services.AddSessionEntryParticipant<ItemUsageEntryParticipant>();
+        services.AddSessionEntryParticipant<UsageQuotaEntryParticipant>();
+        services.AddSessionEntryParticipant<LotteryCounterEntryParticipant>();
         services.TryAddScoped<ClientAppearanceVisibilityProjection>();
         services.AddNotificationHandler<ClientAppearanceVisibilityRefresh, ClientAppearanceVisibilityProjection>();
         services.AddNotificationHandler<ExpiredItemsRefresh, ExpiredItemsRefreshHandler>();

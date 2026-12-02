@@ -6,6 +6,7 @@ using Dfo.Server.Application.World;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Protocol.Game.SessionDeparture;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.AntonRaid;
 
@@ -13,6 +14,7 @@ internal static class AntonRaidRegistration
 {
     internal static void AddAntonRaidSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<AntonRaidArrivalEntryParticipant>();
         ClientMessageType[] types =
         [
             ClientMessageType.GameCreateAntonRaid,

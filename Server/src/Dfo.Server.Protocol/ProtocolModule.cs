@@ -309,6 +309,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddAccountRosterSlice();
         services.TryAddSingleton<ChannelProtocolKeyProvider>();
         services.AddSelectCharacterSlice();
+        Dfo.Server.Protocol.Game.OnlineTicketRefill.OnlineTicketRefillProtocolRegistration.AddOnlineTicketRefillSlice(services);
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<Dfo.Server.Application.Commands.INetworkConnectionLifecycleHandler, OnlineUserConnectionObserver>());
         services.AddLoginSlice();
@@ -342,6 +343,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddEplpRechallengeSlice();
         services.AddGameNotiMessageEncoder<DespairClearRewardNotification, DespairClearRewardEncoder>();
         services.AddGameNotiMessageEncoder<SaoCurrentFloorNotification, SaoCurrentFloorEncoder>();
+        Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryParticipantRegistration.AddSessionEntryParticipant<SaoTowerEntryParticipant>(services);
         services.AddGameNotiMessageEncoder<SaoClearRewardNotification, SaoClearRewardEncoder>();
         services.AddDomainSubscriber<SaoTowerCleared, SaoTowerNotificationSubscriber>("sao-tower.notifications", DomainEventDeliveryPolicy.LiveOnly);
         services.AddSouthernDaleSlice();

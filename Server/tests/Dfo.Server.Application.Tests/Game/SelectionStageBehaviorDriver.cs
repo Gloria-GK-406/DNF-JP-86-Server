@@ -101,20 +101,19 @@ internal sealed class PublishSelectedCharacterSessionStageHandler(ISelectedSessi
     public ValueTask<PublishedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,PublishSelectedCharacterSessionStage stage,CancellationToken ct) =>
         ProductionSelectionStages.Select(sessions:sessions,entry:entry).PublishAsync(stage.Session,stage.State,ct);
 }
-internal sealed class MarkSelectedCharacterPvpReadyStageHandler(ISelectCharacterSessionEntryDomainService entry) : ISelectionStageHandler<MarkSelectedCharacterPvpReadyStage,SelectedCharacterPvpPublication>
+// These three stages run in the session entry participants now (PvP lobby, quest synchronization, pet revival); the
+// lifecycle fixture only reads the domain service each carries and hands it to the whole command.
+internal sealed class MarkSelectedCharacterPvpReadyStageHandler(ISelectCharacterSessionEntryDomainService entry)
 {
-    public ValueTask<SelectedCharacterPvpPublication> HandleAsync(CommandExecutionContext context,MarkSelectedCharacterPvpReadyStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(entry:entry).MarkPvpReadyAsync(stage.Session,stage.State,ct);
+    public ISelectCharacterSessionEntryDomainService Entry => entry;
 }
-internal sealed class SynchronizeSelectedCharacterQuestsStageHandler(ISelectCharacterQuestEntryDomainService quests) : ISelectionStageHandler<SynchronizeSelectedCharacterQuestsStage,SynchronizedSelectedCharacterQuests>
+internal sealed class SynchronizeSelectedCharacterQuestsStageHandler(ISelectCharacterQuestEntryDomainService quests)
 {
-    public ValueTask<SynchronizedSelectedCharacterQuests> HandleAsync(CommandExecutionContext context,SynchronizeSelectedCharacterQuestsStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(quests:quests).SynchronizeQuestsAsync(context,stage.Session,stage.State,ct);
+    public ISelectCharacterQuestEntryDomainService Quests => quests;
 }
-internal sealed class ReviveSelectedCharacterPetStageHandler(ISelectCharacterPetEntryDomainService pets) : ISelectionStageHandler<ReviveSelectedCharacterPetStage,RevivedSelectedCharacterPet>
+internal sealed class ReviveSelectedCharacterPetStageHandler(ISelectCharacterPetEntryDomainService pets)
 {
-    public ValueTask<RevivedSelectedCharacterPet> HandleAsync(CommandExecutionContext context,ReviveSelectedCharacterPetStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(pets:pets).RevivePetAsync(context,stage.Session,stage.State,ct);
+    public ISelectCharacterPetEntryDomainService Pets => pets;
 }
 internal sealed class CompensateSelectedCharacterSessionStageHandler(ICommandSessionDeparture departure,ISelectedSessionDomainService sessions) : ISelectionStageHandler<CompensateSelectedCharacterSessionStage,CompensatedSelectedCharacterSession>
 {
@@ -144,23 +143,14 @@ internal static class ProductionSelectionStages
     internal static GameSelectCharacterCommandHandler Select(IOnlineUserQueryDomainService? users=null,
         ISelectCharacterPreparationDomainService? preparation=null,ISelectedSessionDomainService? sessions=null,ICommandSessionDeparture? departure=null,
         ISelectCharacterEntryInventoryDomainService? inventory=null,ISelectCharacterSessionEntryDomainService? entry=null,
-        IExpiredCharacterItemCleanupDomainService? expiredItems=null,ISelectCharacterQuestEntryDomainService? quests=null,ISelectCharacterPetEntryDomainService? pets=null) =>
-        new(users!,null!,null!,sessions!,new UnusedOutbox(),null!,null!,departure!,new InlineUnits(),preparation!,
-            inventory!,entry!,quests!,pets!,expiredItems!,null!,null!,null!,new Dfo.Server.Protocol.Game.Party.PartyProjectionStreamRegistry(),null!,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler>.Instance,SelectCharacterDeliveryOptions.Everything,TimeProvider.System, lotteryCounterExperiment: ProtocolAlgorithmFixture.Default<LotteryCounterExperimentOptions>(), weaknessState: ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), itemUsage: ProtocolAlgorithmFixture.Default<IItemUsageDomainService>(), clientSettings: ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(), sao: ProtocolAlgorithmFixture.Default<ISaoTowerDomainService>(), ticketRefills: [], ruins: ProtocolAlgorithmFixture.Default<IDarkElfRuinsDomainService>(), relations: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(), identities: ProtocolAlgorithmFixture.Default<ICharacterIdentityQueryDomainService>(), pvpRecords: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService>(),
+        IExpiredCharacterItemCleanupDomainService? expiredItems=null) =>
+        new(users!,null!,null!,sessions!,new UnusedOutbox(),null!,departure!,new InlineUnits(),preparation!,
+            inventory!,entry!,expiredItems!,null!,null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler>.Instance,SelectCharacterDeliveryOptions.Everything,TimeProvider.System,
+            relations: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(), identities: ProtocolAlgorithmFixture.Default<ICharacterIdentityQueryDomainService>(), pvpRecords: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService>(),
             pvpTotalMatchTeams: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchTeamDomainService>(),
             representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
-            pvpRooms: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpRoomQueryDomainService>(),
-            totalMatchCandidates: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchCandidateQueryDomainService>(),
-            dailyMissions: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpDailyMissionQueryDomainService>(),
-            colosseum: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpColosseumDomainService>(),
-            guilds: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>(),
-            attendance: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildAttendanceDomainService>(),
-            monthly: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMonthlyContributionDomainService>(),
-            overviews: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildOverviewDomainService>(),
-            guildDungeons: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService>(),
-            contributions: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildContributionDomainService>(),
-            volunteers: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildVolunteerDomainService>(), growthCapsules: TestRequired.EmptyGrowthCapsule);
+            coordinator: null!, body: null!);
     internal static GameReturnToSelectionCommandHandler Return(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,
         ICharacterRosterDomainService characters,ICommandSessionDeparture departure) =>
         new(users,sessions,characters,TestRequired.InitialHonor,null!,departure,null!,null!,

@@ -8,6 +8,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.GuildVolunteers;
 
@@ -73,6 +74,7 @@ internal static class GuildVolunteerRegistration
 {
     internal static void AddGuildVolunteerSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<GuildVolunteerEntryParticipant>();
         ClientMessageType[] types =
         [
             ClientMessageType.GameGuildVolunteerRegister,

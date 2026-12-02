@@ -23,7 +23,8 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 /// <item>Before publication, every participant shares one write transaction with the snapshot read and the body;
 /// what they hand over is kept and registered after the commit, in slot order, and dropped with a rollback.</item>
 /// <item>After publication, a write slot's participant runs in a transaction of its own, and its frames, notices and
-/// next steps follow its commit. A slot without a transaction registers at once, so other people's frames follow the
+/// next steps follow its commit. A steps slot's participant runs without one and only hands over next steps, each in a
+/// transaction of its own. A slot without a transaction registers at once, so other people's frames follow the
 /// order participants complete in.</item>
 /// <item>A failure ends the entry where it happened: the participants after it do not run. Only a tolerant slot's
 /// participant fails alone, rolled back, logged and without its frames.</item>
@@ -155,16 +156,25 @@ internal sealed class SessionEntryCoordinator
             EnsureCurrent(session);
             foreach (var participant in listed)
             {
-                if (slot.Boundary == SessionEntryBoundary.None)
+                switch (slot.Boundary)
                 {
-                    var registered = new RegisteredFrames(outbox, projections, session.ConnectionId);
-                    await EnterAsync(participant.EnterAsync, new Context(this, execution, entry, slot, Mode.Registered, registered),
-                        entry, cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    await WriteAsync(execution, entry, slot, participant.GetType().Name, slot.UnitName, participant.EnterAsync,
-                        cancellationToken).ConfigureAwait(false);
+                    case SessionEntryBoundary.None:
+                        var registered = new RegisteredFrames(outbox, projections, session.ConnectionId);
+                        await EnterAsync(participant.EnterAsync, new Context(this, execution, entry, slot, Mode.Registered, registered),
+                            entry, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case SessionEntryBoundary.Write:
+                        await WriteAsync(execution, entry, slot, participant.GetType().Name, slot.UnitName, participant.EnterAsync,
+                            cancellationToken).ConfigureAwait(false);
+                        break;
+                    case SessionEntryBoundary.Steps:
+                        // Deciding which steps apply writes nothing, so it opens no unit; only the steps do.
+                        var deciding = new Context(this, execution, entry, slot, Mode.Steps, null);
+                        await EnterAsync(participant.EnterAsync, deciding, entry, cancellationToken).ConfigureAwait(false);
+                        await RunNextAsync(execution, entry, slot, deciding.Next, cancellationToken).ConfigureAwait(false);
+                        break;
+                    default:
+                        throw new InvalidOperationException($"Slot {slot.Name} declares an unknown boundary {slot.Boundary}.");
                 }
             }
         }
@@ -243,15 +253,21 @@ internal sealed class SessionEntryCoordinator
         EnsureCurrent(entry.Session);
         context.Settle(entry);
         await kept.RegisterAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var next in context.Next)
+        await RunNextAsync(execution, entry, slot, context.Next, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>The next steps a participant or step handed over, in order, each in a write transaction of its own.</summary>
+    private async ValueTask RunNextAsync(CommandExecutionContext execution, SessionEntryState entry, SessionEntrySlot slot,
+        IReadOnlyList<ISessionEntryStep> steps, CancellationToken cancellationToken)
+    {
+        foreach (var next in steps)
         {
             // A tolerant slot's failed step drops the steps after it; the entry still continues.
             if (!await WriteAsync(execution, entry, slot, next.GetType().Name, next.UnitName, next.EnterAsync, cancellationToken)
                     .ConfigureAwait(false))
                 break;
         }
-
-        return true;
     }
 
     /// <summary>A participant outside a write slot's own transaction; what it changed applies once it returned.</summary>
@@ -319,6 +335,9 @@ internal sealed class SessionEntryCoordinator
 
         /// <summary>After publication without a transaction; frames are registered at once.</summary>
         Registered,
+
+        /// <summary>After publication without a transaction, only handing over next steps; no frames.</summary>
+        Steps,
     }
 
     private sealed class Context(SessionEntryCoordinator coordinator, CommandExecutionContext execution,
@@ -419,7 +438,7 @@ internal sealed class SessionEntryCoordinator
         public void Replace(SelectCharacterResult replacement)
         {
             ArgumentNullException.ThrowIfNull(replacement);
-            Demand(nameof(Replace), slot.Stage >= SessionEntryStage.AfterSnapshot);
+            Demand(nameof(Replace), slot.Stage >= SessionEntryStage.AfterSnapshot && mode != Mode.Steps);
             snapshot = replacement;
         }
 
@@ -452,7 +471,7 @@ internal sealed class SessionEntryCoordinator
         public void Then(ISessionEntryStep step)
         {
             ArgumentNullException.ThrowIfNull(step);
-            Demand(nameof(Then), mode == Mode.Write);
+            Demand(nameof(Then), mode is Mode.Write or Mode.Steps);
             next.Add(step);
         }
 

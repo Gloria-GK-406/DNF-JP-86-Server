@@ -7,6 +7,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +18,7 @@ internal static class DarkElfRuinsRegistration
 {
     internal static IServiceCollection AddDarkElfRuinsSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<DarkElfRuinsEntryParticipant>();
         services.AddGameCmdMessageDecoder<RuinsPlayResultDecoder>(ClientMessageType.GameRuinsPlayResult);
         services.AddGameCmdMessageDecoder<RuinsRewardDecoder>(ClientMessageType.GameRuinsReward);
         services.AddProtocolCommandHandler<GameRuinsPlayResultCommand, bool, GameRuinsPlayResultCommandHandler>(

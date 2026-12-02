@@ -925,6 +925,8 @@ public sealed partial class SelectCharacterLifecycleTests
                     ledger, failTrailingLocks, failPvp, failPvpTarget, failStatic, blockStatic);
                 var sessionEntry = new SessionEntry(ledger, planPvp);
                 var notifications = new RecordingNotifications(ledger, failFirstTownPublication);
+                var questEntry = new QuestEntry(ledger, changeQuest, failQuest);
+                var petEntry = new PetEntry(ledger, revivePet);
                 var partyProjection = new RecordingPartyTownProjectionDelivery(ledger);
                 var townAreaProjection = global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.TownProjection.TownAreaProjectionDelivery>(new SessionPresenceDomainService(), directory, new EmptyCurrentViews(), notifications, partyProjection, gameSender ?? sender, new EveryTownMovement());
                 var preparation = refuseAdmission
@@ -944,11 +946,13 @@ public sealed partial class SelectCharacterLifecycleTests
                     new ApplySelectedCharacterDailyRefillStageHandler(inventory),
                     new PublishSelectedCharacterSessionStageHandler(active, sessionEntry),
                     new MarkSelectedCharacterPvpReadyStageHandler(sessionEntry),
-                    new SynchronizeSelectedCharacterQuestsStageHandler(
-                        new QuestEntry(ledger, changeQuest, failQuest)),
-                    new ReviveSelectedCharacterPetStageHandler(
-                        new PetEntry(ledger, revivePet)),
+                    new SynchronizeSelectedCharacterQuestsStageHandler(questEntry),
+                    new ReviveSelectedCharacterPetStageHandler(petEntry),
                     new CompensateSelectedCharacterSessionStageHandler(cleanup, directory));
+                // The quest and pet participants replace the entry snapshot themselves; what they replaced it with is
+                // observed where it is handed over, as a unit's result was observed before.
+                questEntry.Observed = bus.Observe;
+                petEntry.Observed = bus.Observe;
                 var stateMessages = new StubStateMessageFactory();
                 // The departure's notices go out the way the selection's own frames do, unless a case wires them elsewhere.
                 cleanup.Delivery = departureDelivery ?? SessionDepartureComposition.Delivery(
@@ -1030,8 +1034,8 @@ public sealed partial class SelectCharacterLifecycleTests
             {
                 case SelectCharacterResult value: State = value; break;
                 case EntryInventoryPreparation value: State = value.Result; break;
-                case SynchronizedSelectedCharacterQuests { Change: { } value }: State = value.Result; break;
-                case RevivedSelectedCharacterPet { Change: { } value }: State = value.Result; break;
+                case SelectCharacterQuestSynchronization value: State = value.Result; break;
+                case SelectCharacterPetRevival value: State = value.Result; break;
             }
         }
     }
@@ -1155,7 +1159,7 @@ public sealed partial class SelectCharacterLifecycleTests
         public ValueTask<T> ReadOnlyAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
             Func<CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull
         {
-            Assert.Contains(declaration.Name, (string[])["PreflightSelectedCharacterSession", "ReadItemUsageSnapshot", "ReadSelectedCharacterRelations", "ReadSelectedCharacterPvpRecord", "ReadFriendObservers", "ReadRecentPartnerObservers"]);
+            Assert.Contains(declaration.Name, (string[])["PreflightSelectedCharacterSession", "ReadSelectedCharacterRelations", "ReadSelectedCharacterPvpRecord"]);
             return actual.ReadOnlyAsync(context, declaration, action, ct);
         }
         public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
@@ -1426,6 +1430,8 @@ public sealed partial class SelectCharacterLifecycleTests
 
     private sealed class QuestEntry(List<string> ledger, bool changes, bool fails = false) : ISelectCharacterQuestEntryDomainService
     {
+        public Action<object>? Observed { get; set; }
+
         public ValueTask<SelectCharacterQuestSynchronization?> SynchronizeAsync(
             SelectedSessionIdentity session, SelectCharacterResult result,
             CancellationToken cancellationToken)
@@ -1444,9 +1450,11 @@ public sealed partial class SelectCharacterLifecycleTests
                         { ActiveQuests = [new CharacterQuestProgressState(0, 77, 3)] }
                     }
                 };
-                return ValueTask.FromResult<SelectCharacterQuestSynchronization?>(new(
+                var synchronization = new SelectCharacterQuestSynchronization(
                     updated, new AcceptedQuestSynchronizationState(
-                        [new AcceptedQuestProgressState(77, 3)])));
+                        [new AcceptedQuestProgressState(77, 3)]));
+                Observed?.Invoke(synchronization);
+                return ValueTask.FromResult<SelectCharacterQuestSynchronization?>(synchronization);
             }
             return ValueTask.FromResult<SelectCharacterQuestSynchronization?>(null);
         }
@@ -1454,6 +1462,8 @@ public sealed partial class SelectCharacterLifecycleTests
 
     private sealed class PetEntry(List<string> ledger, bool changes) : ISelectCharacterPetEntryDomainService
     {
+        public Action<object>? Observed { get; set; }
+
         public ValueTask<SelectCharacterPetRevival?> ReviveAsync(
             SelectedSessionIdentity session, SelectCharacterResult result,
             CancellationToken cancellationToken)
@@ -1469,8 +1479,9 @@ public sealed partial class SelectCharacterLifecycleTests
                         { Pets = [new CharacterPetRuntimeState(88, 1, 0, 0, 0, 0, 0, [], 0)] }
                     }
                 };
-                return ValueTask.FromResult<SelectCharacterPetRevival?>(new(
-                    updated, new PetRevivalState(session.WireUserId, 88, 1)));
+                var revival = new SelectCharacterPetRevival(updated, new PetRevivalState(session.WireUserId, 88, 1));
+                Observed?.Invoke(revival);
+                return ValueTask.FromResult<SelectCharacterPetRevival?>(revival);
             }
             return ValueTask.FromResult<SelectCharacterPetRevival?>(null);
         }

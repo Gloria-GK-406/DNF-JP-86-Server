@@ -29,6 +29,17 @@ internal enum SessionEntryBoundary
 
     /// <summary>Each participant runs in a write transaction of its own; its frames follow the commit.</summary>
     Write,
+
+    /// <summary>
+    /// The participant runs without a transaction and only hands over next steps; each step runs in a write
+    /// transaction of its own, named by the step.
+    /// </summary>
+    /// <remarks>
+    /// For writes that happen only when the participant finds that they apply, or once per registration: an entry
+    /// they do not apply to opens no unit at all, as the selection never opened one for them. The participant can
+    /// neither hand over frames nor replace the snapshot; its steps can.
+    /// </remarks>
+    Steps,
 }
 
 /// <summary>The exact session a write slot's transaction declares as the one it protects.</summary>
@@ -96,6 +107,7 @@ internal sealed class SessionEntrySlot
     public SessionEntrySlotOwner Owner { get; }
 
     /// <summary>The work unit name of a write slot's participants; the slot name where none was given.</summary>
+    /// <remarks>A <see cref="SessionEntryBoundary.Steps"/> slot opens no unit of its own; each step names its unit.</remarks>
     public string UnitName { get; }
 
     public override string ToString() => Name;
@@ -164,7 +176,7 @@ internal static class SessionEntrySlots
 
     /// <summary>The online ticket refills; each registration is a next step in a unit of its own, named by it.</summary>
     public static SessionEntrySlot TicketRefill { get; } = new(nameof(TicketRefill), SessionEntryStage.PostPublication,
-        SessionEntryBoundary.Write, SessionEntryProtection.Recipient, unitName: "RefillOnlineTickets");
+        SessionEntryBoundary.Steps, SessionEntryProtection.Recipient);
     public static SessionEntrySlot Hotkeys { get; } = new(nameof(Hotkeys), SessionEntryStage.PostPublication);
     public static SessionEntrySlot Town { get; } = new(nameof(Town), SessionEntryStage.PostPublication);
     public static SessionEntrySlot AntonArrival { get; } = new(nameof(AntonArrival), SessionEntryStage.PostPublication);
@@ -183,13 +195,13 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot Sao { get; } = new(nameof(Sao), SessionEntryStage.PostPublication);
     public static SessionEntrySlot LotteryExperiment { get; } = new(nameof(LotteryExperiment), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildAttendance { get; } = new(nameof(GuildAttendance), SessionEntryStage.PostPublication,
-        SessionEntryBoundary.Write, tolerant: true, unitName: "RecordGuildAttendance");
+        SessionEntryBoundary.Steps, tolerant: true);
     public static SessionEntrySlot GuildContribution { get; } = new(nameof(GuildContribution), SessionEntryStage.PostPublication,
-        SessionEntryBoundary.Write, tolerant: true, unitName: "GuildDailyContribution");
+        SessionEntryBoundary.Steps, tolerant: true);
     public static SessionEntrySlot GrowthCapsule { get; } = new(nameof(GrowthCapsule), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildDungeon { get; } = new(nameof(GuildDungeon), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildVolunteer { get; } = new(nameof(GuildVolunteer), SessionEntryStage.PostPublication,
-        SessionEntryBoundary.Write, SessionEntryProtection.Session, unitName: "guild-volunteer-projection");
+        SessionEntryBoundary.Steps, SessionEntryProtection.Session);
 
     public static IReadOnlyList<SessionEntrySlot> Ordered { get; } = Checked(
     [
@@ -271,11 +283,11 @@ internal static class SessionEntrySlots
             if (!names.Add(slot.Name)) problems.Add($"{slot.Name} is listed twice");
             if (index > 0 && slot.Stage < slots[index - 1].Stage)
                 problems.Add($"{slot.Name} ({slot.Stage}) comes after {slots[index - 1].Name} ({slots[index - 1].Stage})");
-            if (slot.Boundary == SessionEntryBoundary.Write && slot.Stage != SessionEntryStage.PostPublication)
+            if (slot.Boundary != SessionEntryBoundary.None && slot.Stage != SessionEntryStage.PostPublication)
                 problems.Add($"{slot.Name} has a transaction of its own before publication");
-            if (slot.Tolerant && slot.Boundary != SessionEntryBoundary.Write)
+            if (slot.Tolerant && slot.Boundary == SessionEntryBoundary.None)
                 problems.Add($"{slot.Name} tolerates failures without a transaction of its own");
-            if (slot.Protection != SessionEntryProtection.None && slot.Boundary != SessionEntryBoundary.Write)
+            if (slot.Protection != SessionEntryProtection.None && slot.Boundary == SessionEntryBoundary.None)
                 problems.Add($"{slot.Name} protects a session without a transaction of its own");
             if (slot.Owner == SessionEntrySlotOwner.EntryBody
                 && (slot.Tolerant || slot.Boundary != SessionEntryBoundary.None || slot.Stage < SessionEntryStage.AfterSnapshot))

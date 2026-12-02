@@ -5,6 +5,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.Weakness;
 
@@ -18,6 +19,7 @@ internal static class WeaknessRegistration
             provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WeaknessRecoveryService>>()));
         services.AddTypedGameplayTimer<WeaknessRecoveryService>();
         services.AddInternalCommandHandler<RecoverWeaknessTickCommand, bool, RecoverWeaknessTickCommandHandler>();
+        services.AddSessionEntryParticipant<WeaknessEntryParticipant>();
         return services;
     }
 }

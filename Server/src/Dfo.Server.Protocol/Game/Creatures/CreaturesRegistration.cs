@@ -6,6 +6,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.Creatures;
 
@@ -14,6 +15,7 @@ internal static class CreaturesRegistration
 {
     internal static IServiceCollection AddCreaturesSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<PetRevivalEntryParticipant>();
         services.AddTypedGameplayTimer<CreatureClockService>();
         services.AddInternalCommandHandler<AdvanceCreatureTickCommand, bool, AdvanceCreatureTickCommandHandler>(internalActionCancellation: InternalActionCancellationCapability.ConfirmedRollbackWriteResult);
         services.AddGameNotiMessageEncoder<CreatureExperienceNotification, CreatureExperienceEncoder>();

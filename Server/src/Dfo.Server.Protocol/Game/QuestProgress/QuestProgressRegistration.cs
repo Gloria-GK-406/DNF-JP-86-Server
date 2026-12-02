@@ -8,6 +8,7 @@ using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.QuestProgress;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.QuestProgress;
 
@@ -16,6 +17,7 @@ internal static class QuestProgressRegistration
 {
     internal static IServiceCollection AddQuestProgressSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<QuestSynchronizationEntryParticipant>();
         services.AddNotificationHandler<Dfo.Server.Abstractions.Quests.MirrorQuestViewChanged, Dfo.Server.Protocol.Game.QuestProgress.MirrorQuestViewChangedHandler>();
         services.AddNotificationHandler<Dfo.Server.Abstractions.Quests.QuestProgressViewChanged, Dfo.Server.Protocol.Game.QuestProgress.QuestProgressViewChangedHandler>();
         services.AddNotificationHandler<DailyChallengeViewChanged, DailyChallengeViewChangedHandler>();

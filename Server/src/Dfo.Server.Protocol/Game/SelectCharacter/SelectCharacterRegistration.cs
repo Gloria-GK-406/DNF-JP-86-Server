@@ -5,6 +5,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.SelectCharacter;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -17,6 +18,8 @@ internal static class SelectCharacterRegistration
     {
         services.TryAddSingleton(SelectCharacterDeliveryOptions.Everything);
         services.TryAddSingleton<ISelectedCharacterStateMessageFactory, SelectedCharacterStateMessageFactoryService>();
+        services.TryAddSingleton<ISessionEntryBody, SelectedCharacterEntryBody>();
+        services.TryAddSingleton<SessionEntryCoordinator>();
         services.AddGameCmdMessageDecoder<SelectCharacterMessageDecoder>(ClientMessageType.GameSelectCharacter);
         services.AddProtocolCommandHandler<GameSelectCharacterCommand, bool, GameSelectCharacterCommandHandler>(
             CommandSessionDepartureCapability.SelectedSessionLifecycle,

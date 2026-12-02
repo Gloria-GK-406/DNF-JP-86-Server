@@ -32,7 +32,9 @@ internal static class ProtocolAlgorithmFixture
         var values = Complete(supplied).ToList();
         var ctor = typeof(T).GetConstructors().Single();
         var arguments = ctor.GetParameters().Select(parameter =>
-            parameter.ParameterType == typeof(IDungeonDepartureTrigger) && !values.Any(parameter.ParameterType.IsInstanceOfType)
+            (parameter.ParameterType == typeof(IDungeonDepartureTrigger)
+                || parameter.ParameterType == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))
+            && !values.Any(parameter.ParameterType.IsInstanceOfType)
                 ? null
                 : Argument(parameter, values)).ToArray();
         // An unsupplied departure trigger is the real coordinator over the real finishing participants,
@@ -41,6 +43,12 @@ internal static class ProtocolAlgorithmFixture
         for (var index = 0; index < arguments.Length; index++)
             if (arguments[index] is null && ctor.GetParameters()[index].ParameterType == typeof(IDungeonDepartureTrigger))
                 arguments[index] = Departures([.. arguments.OfType<object>(), .. values]);
+        // An unsupplied session entry coordinator is the real one over every production entry participant, each built
+        // from the same collaborators the component itself was given, as the departure trigger above is.
+        for (var index = 0; index < arguments.Length; index++)
+            if (arguments[index] is null
+                && ctor.GetParameters()[index].ParameterType == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))
+                arguments[index] = Entries([.. arguments.OfType<object>(), .. values]);
         var created = (T)ctor.Invoke(arguments);
         suppliedTo.AddOrUpdate(created, values.ToArray());
         return created;
@@ -63,6 +71,33 @@ internal static class ProtocolAlgorithmFixture
             ],
             outbox, NullLogger<Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator>.Instance);
     }
+
+    /// <summary>
+    /// The real session entry coordinator over every production entry participant, each built by <see cref="Create{T}"/>
+    /// over <paramref name="values"/>, and the coordinator's own mechanism over the first collaborators of each kind.
+    /// </summary>
+    internal static Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator Entries(params object?[] values)
+    {
+        var present = values.OfType<object>().ToArray();
+        var create = typeof(ProtocolAlgorithmFixture).GetMethod(nameof(Create), BindingFlags.Static | BindingFlags.NonPublic)!;
+        var participants = EntryParticipantTypes
+            .Select(type =>
+            {
+                try { return (Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant)create.MakeGenericMethod(type).Invoke(null, [present])!; }
+                catch (TargetInvocationException error) when (error.InnerException is not null)
+                { ExceptionDispatchInfo.Capture(error.InnerException).Throw(); throw; }
+            })
+            .ToArray();
+        return Create<Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator>([.. present, participants]);
+    }
+
+    /// <summary>Every production session entry participant, as the protocol slices register them.</summary>
+    internal static IReadOnlyList<Type> EntryParticipantTypes { get; } =
+        typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false }
+                && typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant).IsAssignableFrom(type))
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)
+            .ToArray();
 
     private static object? Argument(ParameterInfo parameter, List<object> values) =>
         values.LastOrDefault(parameter.ParameterType.IsInstanceOfType) ?? (parameter.HasDefaultValue ? parameter.DefaultValue
@@ -258,6 +293,10 @@ internal static class ProtocolAlgorithmFixture
         if (type == typeof(Dfo.Server.Abstractions.Inventory.IEpicBookDomainService)) return new NoEpicPieces();
         if (type == typeof(IWeaknessDomainService)) return new NoWeakness();
         if (type == typeof(ICommandWorkUnits)) return new Units();
+        // A fence of its own: a test that wants participants fenced off its own transactions supplies its scope.
+        if (type == typeof(IParticipantTransactionFence)) return TestRequired.TransactionScope();
+        if (type == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))
+            return new Dfo.Server.Protocol.Game.SelectCharacter.SelectedCharacterEntryBody();
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService)) return new UntouchedPvpRecord();
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpTotalMatchTeamDomainService)) return new NoPvpTotalMatchTeam();
         if (type == typeof(ILogger)) return NullLogger.Instance;

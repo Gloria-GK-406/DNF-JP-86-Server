@@ -39,6 +39,52 @@ public sealed class SessionEntryStructureTests
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 
+    /// <summary>
+    /// Every post-publication step of the selection is a production participant the sweep above reads, each
+    /// registered by its own slice through the protocol module, in the slot its work belongs to.
+    /// </summary>
+    [Fact]
+    public void The_sweep_finds_every_production_participant_and_the_protocol_module_registers_each()
+    {
+        var expected = new Dictionary<string, SessionEntrySlot>
+        {
+            ["Dfo.Server.Protocol.Game.DarkElfRuins.DarkElfRuinsEntryParticipant"] = SessionEntrySlots.Ruins,
+            ["Dfo.Server.Protocol.Game.OnlineTicketRefill.OnlineTicketRefillEntryParticipant"] = SessionEntrySlots.TicketRefill,
+            ["Dfo.Server.Protocol.Game.SaveHotkeys.HotkeyProfileEntryParticipant"] = SessionEntrySlots.Hotkeys,
+            ["Dfo.Server.Protocol.Game.TownProjection.TownPresenceEntryParticipant"] = SessionEntrySlots.Town,
+            ["Dfo.Server.Protocol.Game.AntonRaid.AntonRaidArrivalEntryParticipant"] = SessionEntrySlots.AntonArrival,
+            ["Dfo.Server.Protocol.Game.UnitedFriend.RelationPresenceEntryParticipant"] = SessionEntrySlots.RelationPresence,
+            ["Dfo.Server.Protocol.Game.GuildPresence.GuildPresenceEntryParticipant"] = SessionEntrySlots.GuildPresence,
+            ["Dfo.Server.Protocol.Game.PvpChannelInfo.PvpLobbyEntryParticipant"] = SessionEntrySlots.PvpLobby,
+            ["Dfo.Server.Protocol.Game.QuestProgress.QuestSynchronizationEntryParticipant"] = SessionEntrySlots.Quests,
+            ["Dfo.Server.Protocol.Game.Creatures.PetRevivalEntryParticipant"] = SessionEntrySlots.Pet,
+            ["Dfo.Server.Protocol.Game.Weakness.WeaknessEntryParticipant"] = SessionEntrySlots.Weakness,
+            ["Dfo.Server.Protocol.Game.StateSynchronization.ItemUsageEntryParticipant"] = SessionEntrySlots.ItemUsage,
+            ["Dfo.Server.Protocol.Game.StateSynchronization.UsageQuotaEntryParticipant"] = SessionEntrySlots.UsageQuotas,
+            ["Dfo.Server.Protocol.Game.SaoTowerEntryParticipant"] = SessionEntrySlots.Sao,
+            ["Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterEntryParticipant"] = SessionEntrySlots.LotteryExperiment,
+            ["Dfo.Server.Protocol.Game.GuildAttendance.GuildAttendanceEntryParticipant"] = SessionEntrySlots.GuildAttendance,
+            ["Dfo.Server.Protocol.Game.GuildAttendance.GuildContributionEntryParticipant"] = SessionEntrySlots.GuildContribution,
+            ["Dfo.Server.Protocol.Game.GrowthCapsule.GrowthCapsuleEntryParticipant"] = SessionEntrySlots.GrowthCapsule,
+            ["Dfo.Server.Protocol.Game.GuildDungeon.GuildDungeonEntryParticipant"] = SessionEntrySlots.GuildDungeon,
+            ["Dfo.Server.Protocol.Game.GuildVolunteers.GuildVolunteerEntryParticipant"] = SessionEntrySlots.GuildVolunteer,
+        };
+        var swept = Production.SelectMany(EntryTypes).Where(typeof(ISessionEntryParticipant).IsAssignableFrom).ToArray();
+        foreach (var (name, slot) in expected)
+        {
+            var type = Assert.Single(swept, type => type.FullName == name);
+            var participant = (ISessionEntryParticipant)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
+            Assert.Same(slot, participant.Slot);
+        }
+
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        new ProtocolModule().ConfigureServices(services, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        var registered = services.Where(descriptor => descriptor.ServiceType == typeof(ISessionEntryParticipant))
+            .Select(descriptor => descriptor.ImplementationType!.FullName!).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(swept.Select(type => type.FullName!).Order(StringComparer.Ordinal), registered);
+        Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), registered);
+    }
+
     [Fact]
     public void The_sweep_finds_the_tests_own_participants_and_steps()
     {
@@ -97,6 +143,9 @@ public sealed class SessionEntryStructureTests
     public void The_slot_table_is_consistent_and_ordered_by_stage()
     {
         Assert.Empty(SessionEntrySlots.Inconsistencies(SessionEntrySlots.Ordered));
+        // A steps slot tolerates failures and protects a session through the transactions of its steps.
+        Assert.Empty(SessionEntrySlots.Inconsistencies(
+            [new("Steps", SessionEntryStage.PostPublication, SessionEntryBoundary.Steps, SessionEntryProtection.Recipient, tolerant: true)]));
         Assert.Equal(SessionEntrySlots.Ordered.OrderBy(slot => slot.Stage), SessionEntrySlots.Ordered);
         // Every static slot of the table is listed in its order, so none is known yet never run.
         var declared = typeof(SessionEntrySlots).GetProperties(BindingFlags.Static | BindingFlags.Public)
@@ -108,6 +157,7 @@ public sealed class SessionEntryStructureTests
     [Theory]
     [InlineData("Late (BeforeSnapshot) comes after Published (PostPublication)")]
     [InlineData("Early has a transaction of its own before publication")]
+    [InlineData("EarlySteps has a transaction of its own before publication")]
     [InlineData("Lenient tolerates failures without a transaction of its own")]
     [InlineData("Guarded protects a session without a transaction of its own")]
     [InlineData("Body places the entry body with a boundary, a tolerance or before the snapshot")]
@@ -123,6 +173,8 @@ public sealed class SessionEntryStructureTests
             [new("Published", SessionEntryStage.PostPublication), new("Late", SessionEntryStage.BeforeSnapshot)],
         ["Early has a transaction of its own before publication"] =
             [new("Early", SessionEntryStage.AfterSnapshot, SessionEntryBoundary.Write)],
+        ["EarlySteps has a transaction of its own before publication"] =
+            [new("EarlySteps", SessionEntryStage.BeforeSnapshot, SessionEntryBoundary.Steps)],
         ["Lenient tolerates failures without a transaction of its own"] =
             [new("Lenient", SessionEntryStage.PostPublication, tolerant: true)],
         ["Guarded protects a session without a transaction of its own"] =
