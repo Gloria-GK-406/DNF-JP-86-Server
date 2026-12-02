@@ -151,6 +151,8 @@ public sealed class BossTowerFrameIntegrationTests
     }
     private sealed class Tower : IBossTowerDomainService
     {
+        public void QuarantineDeparture(BossTowerSnapshot sampled) => throw new NotSupportedException();
+
         public BossTowerSnapshot? Current { get; private set; }
         public int Choices { get; private set; }
         public int Kills { get; private set; }

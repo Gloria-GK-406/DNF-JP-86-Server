@@ -782,6 +782,8 @@ public sealed partial class BossTowerProjectionConcurrencyTests
 
     private sealed class TowerDomain(params BossTowerSnapshot[] values) : IBossTowerDomainService
     {
+        public void QuarantineDeparture(BossTowerSnapshot sampled) => throw new NotSupportedException();
+
         private readonly Dictionary<CharacterId, BossTowerSnapshot> runs = values
             .SelectMany(run => run.Members.Select(member => (member.Session.CharacterId, Run: run)))
             .ToDictionary(value => value.CharacterId, value => value.Run);

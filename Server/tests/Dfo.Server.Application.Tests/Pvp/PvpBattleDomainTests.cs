@@ -792,6 +792,29 @@ public sealed class PvpBattleDomainTests
     }
 
     [Fact]
+    public async Task Another_departure_leaves_a_match_of_unknown_outcome_to_the_deadline()
+    {
+        var scope = TestRequired.TransactionScope();
+        var f = new PvpRoomFixture(scope) { DuelChannel = Ranked };
+        var (_, fighters) = await f.FightAsync();
+        await f.Commit(rooms => rooms.ReportDeathAsync(fighters[1], fighters[0].CharacterId, default));
+        await f.Commit(rooms => rooms.AcknowledgeRankAsync(fighters[1], default));
+        var match = Assert.Single(f.Rooms.PendingConclusions()).MatchId;
+        var cleanup = Cleanup(f, scope, [new RecordingSink()], new UncertainSettlement(f.Settlement));
+
+        await Assert.ThrowsAsync<SessionDepartureFailure>(() => TestGameplay.RunAsync(async () =>
+            await cleanup.DepartUngatedAsync(fighters[0], notifyOwner: false)));
+
+        await TestGameplay.RunAsync(async () =>
+            await cleanup.DepartUngatedAsync(fighters[1], notifyOwner: false));
+
+        Assert.Equal(match, Assert.Single(f.Rooms.PendingConclusions()).MatchId);
+        Assert.Contains(match, f.Rooms.Deadlines(f.Clock.Now).DueSettlements);
+        await f.SettleAsync(match);
+        Assert.Single(f.Records.Matches);
+    }
+
+    [Fact]
     public async Task A_failing_sink_keeps_no_other_sink_from_the_departure()
     {
         var scope = TestRequired.TransactionScope();

@@ -662,6 +662,7 @@ public sealed class UserServiceTests
             new Dfo.Server.Application.Inventory.CharacterContainerDomainService(scope),
             new Dfo.Server.Application.Activities.CharacterActivityStore(scope, sessions),
             delivery ?? SessionDepartureComposition.Recording(),
+            TestRequired.SessionSafety(sessions),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDepartureCoordinator>.Instance));
     }
 

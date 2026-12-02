@@ -206,6 +206,8 @@ internal sealed class DungeonOwnerRoutingWorld
 
     internal sealed class BossTowers(ISelectedSessionDomainService sessions, CharacterActivityStore activities) : IBossTowerDomainService, ICharacterTowerSeats
     {
+        public void QuarantineDeparture(BossTowerSnapshot sampled) => throw new NotSupportedException();
+
         private readonly List<BossTowerSnapshot> runs = [];
         public List<TowerAction> Actions { get; } = [];
         /// <summary>Whether a leader's selection request releases the run (the tower's own rule).</summary>
@@ -266,6 +268,8 @@ internal sealed class DungeonOwnerRoutingWorld
 
     internal sealed class IllusionTowers(ISelectedSessionDomainService sessions, CharacterActivityStore activities) : IIllusionTowerDomainService, ICharacterTowerSeats
     {
+        public void QuarantineDeparture(IllusionTowerSnapshot sampled) => throw new NotSupportedException();
+
         private readonly List<IllusionTowerSnapshot> runs = [];
         public List<TowerAction> Actions { get; } = [];
 

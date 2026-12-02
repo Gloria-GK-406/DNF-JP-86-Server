@@ -111,7 +111,7 @@ public sealed class SessionDepartureStructureTests
         Assert.Equal(
             [typeof(IEnumerable<ISessionDepartureParticipant>), typeof(DomainTransactionScope), typeof(ISelectedSessionDomainService),
                 typeof(IOnlineCharacterRuntimeDomainService), typeof(ICharacterContainerDomainService), typeof(CharacterActivityStore),
-                typeof(ISessionDepartureNoticeDelivery), typeof(ILogger<SessionDepartureCoordinator>)],
+                typeof(ISessionDepartureNoticeDelivery), typeof(SelectedSessionSafety), typeof(ILogger<SessionDepartureCoordinator>)],
             Parameters(typeof(SessionDepartureCoordinator)));
         Assert.Equal(
             [typeof(IEnumerable<ISessionDepartureNoticeProjection>), typeof(IOutboundOrdering)],

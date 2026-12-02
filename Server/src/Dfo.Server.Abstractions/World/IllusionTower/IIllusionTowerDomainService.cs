@@ -75,6 +75,9 @@ public sealed record TowerActionResult(bool Changed, IllusionTowerSnapshot? Run,
 public interface IIllusionTowerDomainService
 {
     IllusionTowerSnapshot? Find(SelectedSessionIdentity session);
+
+    /// <summary>Removes the sampled run from runtime when a departure can no longer settle it safely.</summary>
+    void QuarantineDeparture(IllusionTowerSnapshot sampled);
     bool IsInTower(CharacterId characterId);
     bool TryReserveOrdinaryEntry(IReadOnlyList<CharacterId> members);
     ValueTask<TowerEntryResult> EnterAsync(IReadOnlyList<TowerEntryMember> members,

@@ -30,6 +30,7 @@ namespace Dfo.Server.Application.Users;
 /// </remarks>
 internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transactions)
 {
+    private static long lastGeneration;
     private readonly object sync = new();
     private readonly Dictionary<OnlineUserId, OnlineUser> byId = [];
     private readonly Dictionary<NetworkConnectionId, OnlineUserId> byConnection = [];
@@ -490,8 +491,6 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
 
         /// <summary>Connected or authenticated; whether a character is active is read off the selection.</summary>
         public OnlineUserState State { get; private set; } = OnlineUserState.Connected;
-
-        private static long lastGeneration;
 
         public long Generation { get; private set; } = NextGeneration();
 

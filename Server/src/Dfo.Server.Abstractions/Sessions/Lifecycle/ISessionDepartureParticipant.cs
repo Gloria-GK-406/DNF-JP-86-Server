@@ -38,6 +38,12 @@ public interface ISessionDepartureAction
     /// has dealt with the failure itself, such as leaving a settlement to its deadline scheduler.
     /// </remarks>
     bool Failed(Exception error, ISessionDepartureContext context) => true;
+
+    /// <summary>The exact sampled sessions affected by this action, when narrower than the participant's footprint.</summary>
+    IReadOnlyCollection<SelectedSessionIdentity>? SettlementSessions => null;
+
+    /// <summary>Removes this action's affected run from settlement after an uncertain transaction, without opening a transaction.</summary>
+    void Quarantine() { }
 }
 
 /// <summary>What a departure step is given: the session, and where its notices and next steps go.</summary>

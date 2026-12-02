@@ -34,6 +34,9 @@ internal sealed class PvpRoomDepartureParticipant(
     {
         if (SeatedRoom(capture.Session) is not { } room) return ValueTask.FromResult<ISessionDepartureAction?>(null);
         foreach (var member in room.Members) capture.Affects(member.Member.Session);
+        // A fighter who already left the room can still be in the match's settlement.
+        if (room.Match is { } match)
+            foreach (var fighter in match.Fighters) capture.Affects(fighter.Session);
         return ValueTask.FromResult<ISessionDepartureAction?>(this);
     }
 
@@ -44,7 +47,7 @@ internal sealed class PvpRoomDepartureParticipant(
             is not PvpRoomOutcome.Changed departure)
             return;
         context.Then(departure.SettlementDue is { } match
-            ? new Settle(settlement, sinks, logger, departure, match)
+            ? new Settle(rooms, settlement, sinks, logger, departure, match)
             : new Departed(sinks, logger, departure, null));
     }
 
@@ -54,7 +57,7 @@ internal sealed class PvpRoomDepartureParticipant(
             && room.Seats[seat] is PvpSeat.Taken taken && taken.Session == session
             ? room : null;
 
-    private sealed class Settle(IPvpSettlementDomainService settlement, IEnumerable<IPvpRoomDepartureSink> sinks, ILogger logger,
+    private sealed class Settle(IPvpRoomDomainService rooms, IPvpSettlementDomainService settlement, IEnumerable<IPvpRoomDepartureSink> sinks, ILogger logger,
         PvpRoomOutcome.Changed departure, PvpMatchId match) : ISessionDepartureAction
     {
         public async ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
@@ -62,6 +65,13 @@ internal sealed class PvpRoomDepartureParticipant(
             var settled = await settlement.SettleAsync(match, CancellationToken.None).ConfigureAwait(false);
             context.Then(new Departed(sinks, logger, departure, settled));
         }
+
+        public IReadOnlyCollection<SelectedSessionIdentity> SettlementSessions { get; } =
+            [.. (departure.Concluded?.Fighters ?? departure.After?.Match?.Fighters ?? departure.Before?.Match?.Fighters
+                ?? throw new InvalidOperationException("A departure settlement requires the sampled match."))
+                .Select(fighter => fighter.Session)];
+
+        public void Quarantine() => rooms.DeferUncertainDepartureSettlement(match);
 
         public bool Failed(Exception error, ISessionDepartureContext context)
         {

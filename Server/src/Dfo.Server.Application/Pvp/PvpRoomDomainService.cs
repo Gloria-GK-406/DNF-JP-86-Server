@@ -587,6 +587,16 @@ internal sealed partial class PvpRoomDomainService(
             Stage(pending, room, next, PvpRoomChangeKind.Departed, (seat, PvpSeatReleaseReason.Departed)));
     }
 
+    public void DeferUncertainDepartureSettlement(PvpMatchId match)
+    {
+        GameplayWriteAssertion.Writing(nameof(PvpRoomDomainService) + "." + nameof(DeferUncertainDepartureSettlement));
+        lock (gate)
+        {
+            if (conclusions.TryGetValue(match, out var waiting))
+                conclusions[match] = waiting with { DepartureSettlementDeferred = true };
+        }
+    }
+
     public bool RecordDailyHealth(SelectedSessionIdentity session, IReadOnlyList<ushort> missionIds)
     {
         GameplayWriteAssertion.Writing(nameof(PvpRoomDomainService) + "." + nameof(RecordDailyHealth));
@@ -930,9 +940,11 @@ internal sealed partial class PvpRoomDomainService(
             if (next.Phase == PvpRoomPhase.AwaitRank
                 && match.Fighters.All(fighter => fighter.Departed || fighter.Reports.HasFlag(PvpFighterReports.RankAcknowledged)))
             {
-                due = match.Id;
+                var waiting = pending.FindConclusion(match.Id);
+                if (kind != PvpRoomChangeKind.Departed || waiting is not { DepartureSettlementDeferred: true })
+                    due = match.Id;
                 // Settled now by the caller, or by the scheduler at once when the caller leaves it.
-                if (pending.FindConclusion(match.Id) is { } waiting && waiting.SettleBy > Now)
+                if (waiting is not null && waiting.SettleBy > Now)
                     pending.PutConclusion(match.Id, waiting with { SettleBy = Now });
             }
             if (next.Phase == PvpRoomPhase.AwaitResult

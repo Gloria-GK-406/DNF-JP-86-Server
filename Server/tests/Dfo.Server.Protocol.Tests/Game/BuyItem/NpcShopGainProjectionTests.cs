@@ -22,7 +22,7 @@ public sealed class NpcShopGainProjectionTests
         await TestGameplay.RunAsync(async () =>
         {
             var session = SelectedSessionIdentity.Create(new(1), new(2), new("gain"), 2, 10011);
-            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
+            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); session = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
             var handler = new NpcShopPurchaseCompletedHandler(sessions);
             var client = new NativeStackConsumer();
             client.Seed(new(BusinessInventorySpace.QuickSlot, 0), 5000, initial);
@@ -49,7 +49,7 @@ public sealed class NpcShopGainProjectionTests
         await TestGameplay.RunAsync(async () =>
         {
             var session = SelectedSessionIdentity.Create(new(1), new(2), new("split"), 2, 10011);
-            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
+            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); session = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
             var client = new NativeStackConsumer();
             client.Seed(new(BusinessInventorySpace.QuickSlot, 0), 5000, 9);
             client.Seed(new(BusinessInventorySpace.Material, 0), 1000, 5);
@@ -72,7 +72,7 @@ public sealed class NpcShopGainProjectionTests
         await TestGameplay.RunAsync(async () =>
         {
             var session = SelectedSessionIdentity.Create(new(1), new(2), new("limited"), 2, 10011);
-            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
+            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); session = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
             var client = new NativeStackConsumer();
             client.Seed(new(BusinessInventorySpace.QuickSlot, 0), 5000, 2);
             client.Purchased[5000] = 2;

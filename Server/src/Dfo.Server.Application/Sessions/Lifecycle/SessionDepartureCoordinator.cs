@@ -4,7 +4,9 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Sessions.Lifecycle;
+using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Activities;
+using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
@@ -29,7 +31,8 @@ public sealed class SessionDepartureFailure(
 public sealed record SessionDepartureResult(IReadOnlyList<ISessionDepartureNotice> Notices);
 
 /// <summary>One participant's sampled action.</summary>
-internal sealed record SessionDepartureStep(ISessionDepartureParticipant Participant, ISessionDepartureAction Action);
+internal sealed record SessionDepartureStep(ISessionDepartureParticipant Participant, ISessionDepartureAction Action,
+    IReadOnlySet<SelectedSessionIdentity> Affected);
 
 /// <summary>What sampling found: the actions to run and the exact sessions the departure may settle.</summary>
 /// <remarks>Runs once: a second departure of the same session samples again.</remarks>
@@ -75,6 +78,10 @@ internal sealed class SessionDepartureCoordinator
     private readonly ICharacterContainerDomainService containers;
     private readonly CharacterActivityStore activities;
     private readonly ISessionDepartureNoticeDelivery delivery;
+    private readonly SelectedSessionSafety safety;
+    // Successful departures consume the facts sampled by their owners. An uncertain departure
+    // may leave those facts behind, even after an exact value copy is handed to a later job.
+    private readonly Dictionary<SelectedSessionIdentity, HashSet<ISessionDepartureParticipant>> uncertain = [];
     private readonly ILogger<SessionDepartureCoordinator> logger;
 
     public SessionDepartureCoordinator(
@@ -85,6 +92,7 @@ internal sealed class SessionDepartureCoordinator
         ICharacterContainerDomainService containers,
         CharacterActivityStore activities,
         ISessionDepartureNoticeDelivery delivery,
+        SelectedSessionSafety safety,
         ILogger<SessionDepartureCoordinator> logger)
     {
         var listed = participants.ToArray();
@@ -104,6 +112,7 @@ internal sealed class SessionDepartureCoordinator
         this.containers = containers;
         this.activities = activities;
         this.delivery = delivery;
+        this.safety = safety;
         this.logger = logger;
     }
 
@@ -113,17 +122,24 @@ internal sealed class SessionDepartureCoordinator
     {
         ArgumentNullException.ThrowIfNull(session);
         DemandNoOpenTransaction();
-        var capture = new SessionDepartureCapture(session, notifyOwner);
+        uncertain.TryGetValue(session, out var terminal);
+        var affected = new HashSet<SelectedSessionIdentity> { session };
         var steps = new List<SessionDepartureStep>();
         var failures = new List<Exception>();
         foreach (var participant in participants)
         {
+            if (terminal?.Contains(participant) == true) continue;
             try
             {
+                var capture = new SessionDepartureCapture(session, notifyOwner);
                 ISessionDepartureAction? action;
                 using (transactions.ForbidParticipantTransactions())
                     action = await participant.CaptureAsync(capture, CancellationToken.None).ConfigureAwait(false);
-                if (action is not null) steps.Add(new(participant, action));
+                if (action is not null)
+                {
+                    steps.Add(new(participant, action, capture.Affected));
+                    affected.UnionWith(capture.Affected);
+                }
             }
             catch (Exception error)
             {
@@ -131,7 +147,7 @@ internal sealed class SessionDepartureCoordinator
             }
         }
 
-        return new(session, notifyOwner, capture.Affected.ToFrozenSet(), steps, failures);
+        return new(session, notifyOwner, affected.ToFrozenSet(), steps, failures);
     }
 
     /// <summary>Runs the sampled steps in slot order, ends the session, and delivers what settled.</summary>
@@ -146,7 +162,11 @@ internal sealed class SessionDepartureCoordinator
         var failures = new List<Exception>(plan.CaptureFailures);
         var notices = new List<ISessionDepartureNotice>();
         foreach (var step in plan.Steps)
-            await RunAsync(step.Participant, step.Action, plan, footprint, notices, failures).ConfigureAwait(false);
+        {
+            if (uncertain.TryGetValue(plan.Session, out var terminal) && terminal.Contains(step.Participant))
+                continue;
+            await RunAsync(step, step.Action, plan, footprint, notices, failures).ConfigureAwait(false);
+        }
 
         End(plan.Session, failures);
 
@@ -165,12 +185,33 @@ internal sealed class SessionDepartureCoordinator
     }
 
     /// <summary>One step, then the next steps it registered, depth first.</summary>
-    private async ValueTask RunAsync(ISessionDepartureParticipant participant, ISessionDepartureAction action,
+    private async ValueTask RunAsync(SessionDepartureStep step, ISessionDepartureAction action,
         SessionDeparturePlan plan, IEffectFootprintRecorder footprint, List<ISessionDepartureNotice> notices, List<Exception> failures)
     {
+        var participant = step.Participant;
+        var durable = participant.Slot.Transaction == SessionDepartureTransaction.Durable;
+        SelectedSessionRecipient[] recipients;
+        try
+        {
+            var affected = action.SettlementSessions ?? step.Affected;
+            if (affected.Any(session => !step.Affected.Contains(session)))
+                throw new InvalidOperationException("A departure action cannot widen its participant's sampled sessions.");
+            recipients = durable ? affected.Select(safety.CaptureForDeparture).ToArray() : [];
+        }
+        catch (Exception captureError)
+        {
+            failures.Add(Counted(participant, captureError));
+            return;
+        }
+
         var context = new StepContext(plan, footprint);
-        var error = await SettleAsync(participant, action, context).ConfigureAwait(false);
+        var (completion, error) = await SettleAsync(participant, action, context).ConfigureAwait(false);
         context.Close();
+        if (completion == DomainTransactionCompletion.Uncertain)
+        {
+            MarkUncertain(plan.Session, participant);
+            await QuarantineAsync(action, recipients, participant, error!, failures).ConfigureAwait(false);
+        }
         if (error is not null)
         {
             // What the failed step handed over went with its rollback; only what Failed hands over is kept.
@@ -184,46 +225,91 @@ internal sealed class SessionDepartureCoordinator
             catch (Exception handling)
             {
                 context.Close();
-                failures.Add(Counted(participant, error));
+                if (completion != DomainTransactionCompletion.Uncertain) failures.Add(Counted(participant, error));
                 failures.Add(Counted(participant, handling));
                 return;
             }
 
             context.Close();
-            if (counts) failures.Add(Counted(participant, error));
+            if (counts && completion != DomainTransactionCompletion.Uncertain) failures.Add(Counted(participant, error));
         }
 
         notices.AddRange(context.Notices);
         foreach (var next in context.Next)
-            await RunAsync(participant, next, plan, footprint, notices, failures).ConfigureAwait(false);
+            await RunAsync(step, next, plan, footprint, notices, failures).ConfigureAwait(false);
     }
 
-    /// <summary>Runs a step in its slot's boundary; the failure, if any, after that boundary has been rolled back.</summary>
-    private async ValueTask<Exception?> SettleAsync(
+    private void MarkUncertain(SelectedSessionIdentity session, ISessionDepartureParticipant participant)
+    {
+        if (!uncertain.TryGetValue(session, out var terminal))
+        {
+            terminal = new(ReferenceEqualityComparer.Instance);
+            uncertain.Add(session, terminal);
+        }
+        terminal.Add(participant);
+    }
+
+    private async ValueTask QuarantineAsync(ISessionDepartureAction action, SelectedSessionRecipient[] recipients,
+        ISessionDepartureParticipant participant, Exception error, List<Exception> failures)
+    {
+        failures.Add(Counted(participant, error));
+        try
+        {
+            using (transactions.ForbidParticipantTransactions())
+                action.Quarantine();
+        }
+        catch (Exception cleanup)
+        {
+            failures.Add(Counted(participant, cleanup));
+        }
+
+        foreach (var recipient in recipients)
+        {
+            try
+            {
+                await safety.BlockAsync(recipient, error, participant.Slot.Name).ConfigureAwait(false);
+            }
+            catch (Exception close)
+            {
+                failures.Add(Counted(participant, close));
+            }
+        }
+    }
+
+    /// <summary>Settles the step and reads the final lease outcome, including failure while rolling back.</summary>
+    private async ValueTask<(DomainTransactionCompletion Completion, Exception? Error)> SettleAsync(
         ISessionDepartureParticipant participant, ISessionDepartureAction action, StepContext context)
     {
+        DomainTransactionLease? lease = null;
         try
         {
             if (participant.Slot.Transaction == SessionDepartureTransaction.Runtime)
             {
                 using (transactions.ForbidParticipantTransactions())
                     await action.DepartAsync(context, CancellationToken.None).ConfigureAwait(false);
-                return null;
+                return (DomainTransactionCompletion.Open, null);
             }
 
-            await using var lease = transactions.Begin();
-            using (transactions.ForbidParticipantTransactions())
-                await action.DepartAsync(context, CancellationToken.None).ConfigureAwait(false);
-            await lease.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-            // A participant may have marked the transaction rollback-only; the commit then rolls back without throwing.
-            if (lease.Completion != DomainTransactionCompletion.Committed)
-                throw new InvalidOperationException(
-                    $"The departure step of '{participant.GetType().Name}' did not commit ({lease.Completion}).");
-            return null;
+            lease = transactions.Begin();
+            await using (lease)
+            {
+                using (transactions.ForbidParticipantTransactions())
+                    await action.DepartAsync(context, CancellationToken.None).ConfigureAwait(false);
+                await lease.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+                // A rollback-only step can settle without throwing.
+                if (lease.Completion != DomainTransactionCompletion.Committed)
+                    throw new InvalidOperationException(
+                        $"The departure step of '{participant.GetType().Name}' did not commit ({lease.Completion}).");
+            }
+
+            return (lease.Completion, null);
         }
         catch (Exception error)
         {
-            return error;
+            var completion = lease?.Completion ?? DomainTransactionCompletion.Open;
+            if (lease is not null && TransactionOutcomeUncertainException.Contains(error))
+                completion = DomainTransactionCompletion.Uncertain;
+            return (completion, error);
         }
     }
 

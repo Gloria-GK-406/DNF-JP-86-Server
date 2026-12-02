@@ -43,9 +43,12 @@ public sealed class TownAreaProjectionDeliveryTests
             var areas = new SessionPresenceDomainService();
             var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations);
             var views = new FixedCurrentViews();
+            bride = sessions.EnterWorldWithConnection(state, bride);
+            groom = sessions.EnterWorldWithConnection(state, groom);
+            guest = sessions.EnterWorldWithConnection(state, guest);
+            outside = sessions.EnterWorldWithConnection(state, outside);
             foreach (var actor in new[] { bride, groom, guest, outside })
             {
-                sessions.EnterWorldWithConnection(state, actor);
                 var area = actor == outside ? (byte)6 : (byte)12;
                 positions.Begin(actor, new(2, area, 100, 200, 5), 100);
                 ((ITownAreaDomainService)areas).Enter(Member(actor, new(11, 2, area), 100));
@@ -98,9 +101,10 @@ public sealed class TownAreaProjectionDeliveryTests
             var areas = new SessionPresenceDomainService();
             var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations);
             var views = new FixedCurrentViews();
+            bride = sessions.EnterWorldWithConnection(state, bride);
+            groom = sessions.EnterWorldWithConnection(state, groom);
             foreach (var actor in new[] { bride, groom })
             {
-                sessions.EnterWorldWithConnection(state, actor);
                 positions.Begin(actor, new(2, 12, 100, 200, 5), 100);
                 ((ITownAreaDomainService)areas).Enter(Member(actor, new(11, 2, 12), 100));
             }
@@ -181,7 +185,7 @@ public sealed class TownAreaProjectionDeliveryTests
         await TestGameplay.RunAsync(async () =>
         {
             var first = Session(1, "groom"); var second = Session(2, "bride");
-            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); sessions.EnterWorldWithConnection(state, first); sessions.EnterWorldWithConnection(state, second);
+            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state); first = sessions.EnterWorldWithConnection(state, first); second = sessions.EnterWorldWithConnection(state, second);
             var views = new FixedCurrentViews(); views.Publish(first, Entry(first, 100)); views.Publish(second, Entry(second, 300));
             var areas = new SessionPresenceDomainService();
             var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations);
@@ -217,8 +221,8 @@ public sealed class TownAreaProjectionDeliveryTests
             var returning = Session(1, "returning");
             var existing = Session(2, "existing");
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            sessions.EnterWorldWithConnection(state, returning);
-            sessions.EnterWorldWithConnection(state, existing);
+            returning = sessions.EnterWorldWithConnection(state, returning);
+            existing = sessions.EnterWorldWithConnection(state, existing);
             var currentViews = new FixedCurrentViews();
             var beforeExit = Entry(returning, x: 100);
             var dungeonIdentity = new CharacterPublicIdentityEntryState(3, 4, 1);
@@ -279,8 +283,8 @@ public sealed class TownAreaProjectionDeliveryTests
             var returning = Session(1, "returning");
             var existing = Session(2, "existing");
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            sessions.EnterWorldWithConnection(state, returning);
-            sessions.EnterWorldWithConnection(state, existing);
+            returning = sessions.EnterWorldWithConnection(state, returning);
+            existing = sessions.EnterWorldWithConnection(state, existing);
             var currentViews = new FixedCurrentViews();
             var returningBaseline = Entry(returning, x: 100);
             var returningResult = returningBaseline with
@@ -334,9 +338,9 @@ public sealed class TownAreaProjectionDeliveryTests
             var second = Session(2, "second");
             var existing = Session(3, "existing");
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            sessions.EnterWorldWithConnection(state, first);
-            sessions.EnterWorldWithConnection(state, second);
-            sessions.EnterWorldWithConnection(state, existing);
+            first = sessions.EnterWorldWithConnection(state, first);
+            second = sessions.EnterWorldWithConnection(state, second);
+            existing = sessions.EnterWorldWithConnection(state, existing);
             var currentViews = new FixedCurrentViews();
             var firstResult = Entry(first, 100);
             var secondResult = Entry(second, 200);
@@ -385,8 +389,8 @@ public sealed class TownAreaProjectionDeliveryTests
             var first = Session(1, "first");
             var second = Session(2, "second");
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            sessions.EnterWorldWithConnection(state, first);
-            sessions.EnterWorldWithConnection(state, second);
+            first = sessions.EnterWorldWithConnection(state, first);
+            second = sessions.EnterWorldWithConnection(state, second);
             var currentViews = new FixedCurrentViews();
             currentViews.Publish(first, Entry(first, 100));
             currentViews.Publish(second, Entry(second, 200));
@@ -423,8 +427,8 @@ public sealed class TownAreaProjectionDeliveryTests
                 2,
                 10011);
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            sessions.EnterWorldWithConnection(state, old);
-            sessions.EnterWorldWithConnection(state, replacement);
+            old = sessions.EnterWorldWithConnection(state, old);
+            replacement = sessions.EnterWorldWithConnection(state, replacement);
             var currentViews = new FixedCurrentViews();
             var replacementResult = Entry(replacement, 300);
             currentViews.Publish(replacement, replacementResult);

@@ -177,14 +177,14 @@ public sealed class TownProjectionHandlerTests
             var otherListenerOldPeer = PeerIdentity(63, "old-other-listener", listenerPort: 10011);
             var otherListenerNewPeer = PeerIdentity(64, "new-other-listener", listenerPort: 10011);
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var onlineState);
-            sessions.EnterWorldWithConnection(onlineState, Identity);
-            sessions.EnterWorldWithConnection(onlineState, oldPeer);
-            sessions.EnterWorldWithConnection(onlineState, secondOldPeer);
-            sessions.EnterWorldWithConnection(onlineState, newPeer);
-            sessions.EnterWorldWithConnection(onlineState, otherListenerOldPeer);
-            sessions.EnterWorldWithConnection(onlineState, otherListenerNewPeer);
+            var identity = sessions.EnterWorldWithConnection(onlineState, Identity);
+            oldPeer = sessions.EnterWorldWithConnection(onlineState, oldPeer);
+            secondOldPeer = sessions.EnterWorldWithConnection(onlineState, secondOldPeer);
+            newPeer = sessions.EnterWorldWithConnection(onlineState, newPeer);
+            otherListenerOldPeer = sessions.EnterWorldWithConnection(onlineState, otherListenerOldPeer);
+            otherListenerNewPeer = sessions.EnterWorldWithConnection(onlineState, otherListenerNewPeer);
             var currentViews = new FixedCurrentViews();
-            currentViews.Publish(Identity, EntryFor(Identity, WalkedTownId, WalkedAreaId, WalkedX));
+            currentViews.Publish(identity, EntryFor(identity, WalkedTownId, WalkedAreaId, WalkedX));
             currentViews.Publish(oldPeer, EntryFor(oldPeer, WalkedTownId, WalkedAreaId, x: 700));
             currentViews.Publish(secondOldPeer, EntryFor(secondOldPeer, WalkedTownId, WalkedAreaId, x: 750));
             currentViews.Publish(newPeer, EntryFor(newPeer, CrossedTownId, CrossedAreaId, x: 800));
@@ -192,7 +192,7 @@ public sealed class TownProjectionHandlerTests
                 EntryFor(otherListenerOldPeer, WalkedTownId, WalkedAreaId, x: 900));
             currentViews.Publish(otherListenerNewPeer,
                 EntryFor(otherListenerNewPeer, CrossedTownId, CrossedAreaId, x: 950));
-            var positions = Standing(out var placed);
+            var positions = Standing(out var placed, identity);
             positions.Begin(
                 oldPeer,
                 new CharacterPositionState(
@@ -260,18 +260,18 @@ public sealed class TownProjectionHandlerTests
             var partyProjection = new RecordingPartyTownProjectionDelivery(order);
             // This observation starts at the town-transfer protocol stage. Business crossing
             // remains covered through the real CMD in the other area-change cases above.
-            var previous = ((ITownAreaDomainService)presence).Find(Identity.CharacterId)!;
+            var previous = ((ITownAreaDomainService)presence).Find(identity.CharacterId)!;
             Assert.NotNull(await Dfo.Server.Testing.ProtocolAlgorithmFixture.TownTransit(null, sessions, presence, positions)
-                .CrossAsync(Identity, 10, CrossedTownId, CrossedAreaId, CrossedX, CrossedY, true, CancellationToken.None));
+                .CrossAsync(identity, 10, CrossedTownId, CrossedAreaId, CrossedX, CrossedY, true, CancellationToken.None));
             await TownMovementProjection.TownProjectTransferAsync(
                 sessions, presence, new global::Dfo.Server.Testing.TestCommandProjections(notifications), partyProjection,
                 currentViews, Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(),
                 new Dfo.Server.Testing.ProtocolAlgorithmFixture.Outbox(sender),
-                Identity.ConnectionId, Identity, (await currentViews.TryLoadAsync(Identity, default))!, previous, CancellationToken.None);
+                identity.ConnectionId, identity, (await currentViews.TryLoadAsync(identity, default))!, previous, CancellationToken.None);
 
             var expertStores = Assert.Single(notifications.Published, item => item.Notification is ExpertStoreArrival);
-            Assert.Equal(Identity, Assert.IsType<ExpertStoreArrival>(expertStores.Notification).Viewer);
-            Assert.Equal([Identity], Assert.IsType<NotificationAudience.TheseSessions>(expertStores.Audience).Sessions);
+            Assert.Equal(identity, Assert.IsType<ExpertStoreArrival>(expertStores.Notification).Viewer);
+            Assert.Equal([identity], Assert.IsType<NotificationAudience.TheseSessions>(expertStores.Audience).Sessions);
             Assert.Collection(
                 notifications.Published.Where(item => item.Notification is not (PrivateStoreArrival or ExpertStoreArrival)),
                 item =>
@@ -307,7 +307,7 @@ public sealed class TownProjectionHandlerTests
                         Assert.IsType<NotificationAudience.TheseSessions>(item.Audience).Sessions
                             .Select(value => value.CharacterId));
                     var published = Assert.IsType<TownParticipantPublished>(item.Notification);
-                    Assert.Equal(Identity.CharacterId, published.State.Newcomer.Character.Identity.CharacterId);
+                    Assert.Equal(identity.CharacterId, published.State.Newcomer.Character.Identity.CharacterId);
                     Assert.Equal(
                         newPeer.CharacterId,
                         Assert.Single(published.State.ExistingCharacters).Character.Identity.CharacterId);
@@ -397,10 +397,14 @@ public sealed class TownProjectionHandlerTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var positions = Standing(out var placed);
+            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var onlineState);
+            var identity = sessions.EnterWorldWithConnection(onlineState, Identity);
+            var positions = Standing(out var placed, identity);
             var presence = placed;
             var peer = PeerIdentity(61, "peer");
+            peer = sessions.EnterWorldWithConnection(onlineState, peer);
             var otherListenerPeer = PeerIdentity(62, "other-listener", listenerPort: 10011);
+            otherListenerPeer = sessions.EnterWorldWithConnection(onlineState, otherListenerPeer);
             presence.Admit(new SessionPresence(
                 peer.CharacterId,
                 peer.ListenerPort,
@@ -417,10 +421,6 @@ public sealed class TownProjectionHandlerTests
                 StandingInTown: true,
                 otherListenerPeer,
                 ChannelId: 99));
-            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var onlineState);
-            sessions.EnterWorldWithConnection(onlineState, Identity);
-            sessions.EnterWorldWithConnection(onlineState, peer);
-            sessions.EnterWorldWithConnection(onlineState, otherListenerPeer);
             var notifications = new RecordingNotifications();
             var sender = new RecordingSender();
             var runtimes = new OneRuntimeSession(Entry());
@@ -462,7 +462,9 @@ public sealed class TownProjectionHandlerTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var positions = Standing(out var placed);
+            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var onlineState);
+            var identity = sessions.EnterWorldWithConnection(onlineState, Identity);
+            var positions = Standing(out var placed, identity);
             var presence = placed;
             // An area lease is the connection generation alone, and two connections can stand at the
             // same generation; the stale record keeps an earlier one so that only the session decides.
@@ -475,8 +477,6 @@ public sealed class TownProjectionHandlerTests
                 StandingInTown: true,
                 oldPeer,
                 ChannelId: 10));
-            var sessions = Dfo.Server.Testing.TestSessions.Directory(out var onlineState);
-            sessions.EnterWorldWithConnection(onlineState, Identity);
             sessions.Select(oldPeer);
             sessions.EnterWorldWithConnection(onlineState, oldPeer with
             {
@@ -548,19 +548,20 @@ public sealed class TownProjectionHandlerTests
     /// the position gets there in production: entry places it once and every later frame reports a
     /// move. It is also what leaves the snapshot behind -- the copy entry took is never revisited.
     /// </remarks>
-    private static OnlineCharacterRuntimeDomainService Standing(out SessionPresenceDomainService presence)
+    private static OnlineCharacterRuntimeDomainService Standing(out SessionPresenceDomainService presence, SelectedSessionIdentity? selected = null)
     {
+        var identity = selected ?? Identity;
         presence = new SessionPresenceDomainService();
         var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations);
         positions.Begin(
-            Identity,
+            identity,
             new TownAreaKey(10, PlacedTownId, PlacedAreaId),
             new CharacterPositionState(
                 PlacedTownId, PlacedAreaId, PlacedX, PlacedY, PlacedDirection),
             true,
             100);
-        positions.CrossInto(Identity, new TownAreaKey(10, WalkedTownId, WalkedAreaId), 500, 400, true);
-        positions.StepTo(Identity, WalkedX, WalkedY, WalkedDirection);
+        positions.CrossInto(identity, new TownAreaKey(10, WalkedTownId, WalkedAreaId), 500, 400, true);
+        positions.StepTo(identity, WalkedX, WalkedY, WalkedDirection);
         return positions;
     }
 

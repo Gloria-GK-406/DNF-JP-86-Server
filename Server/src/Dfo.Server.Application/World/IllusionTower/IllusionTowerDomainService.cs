@@ -47,6 +47,25 @@ internal sealed class IllusionTowerDomainService(
     }
     public bool IsInTower(CharacterId characterId) => Lookup(characterId) is not null;
 
+    public void QuarantineDeparture(IllusionTowerSnapshot sampled)
+    {
+        GameplayWriteAssertion.Writing(nameof(IllusionTowerDomainService) + "." + nameof(QuarantineDeparture));
+        lock (sync)
+        {
+            runs.Remove(sampled.RunId);
+            var claim = new DungeonParticipationOwner(DungeonParticipationMode.IllusionTower, sampled.RunId);
+            foreach (var member in sampled.Members)
+            {
+                var character = member.Session.CharacterId;
+                if (membership.TryGetValue(character, out var current) && current != sampled.RunId)
+                    continue;
+                membership.Remove(character);
+                participation.ReleaseCommitted(character, claim);
+                activityStore.Drop(CharacterActivity.IllusionTowerSeat, character, ActivityWrite.Immediate);
+            }
+        }
+    }
+
     // The caller's unit (or the session cleanup's own step) settles this; it is never opened here.
     private ValueTask<T> Execute<T>(Func<ValueTask<T>> action, CancellationToken token)
     {
@@ -329,7 +348,8 @@ internal sealed class IllusionTowerDomainService(
         footprint.DemandEffects(new(context.Session.AccountId, context.Session.CharacterId, context.Session));
         if (current.UsesTowerInventory)
         {
-            foreach (var departed in current.Members.Where(member => !next.Members.Any(x => x.Session == member.Session)))
+            foreach (var departed in current.Members.Where(member => !next.Members.Any(x => x.Session == member.Session)
+                && sessions.StandingOf(member.Session) is not null))
                 towerInventory
                     .Leave(departed.Session.CharacterId, current.RunId);
         }

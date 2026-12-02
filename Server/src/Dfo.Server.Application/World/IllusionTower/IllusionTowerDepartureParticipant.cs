@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.World.IllusionTower;
 /// </remarks>
 internal sealed class IllusionTowerDepartureParticipant(
     IIllusionTowerDomainService tower, IEnumerable<IIllusionTowerDepartureSink> sinks)
-    : ISessionDepartureParticipant, ISessionDepartureAction
+    : ISessionDepartureParticipant
 {
     public SessionDepartureSlot Slot => SessionDepartureSlots.IllusionTower;
 
@@ -21,15 +21,20 @@ internal sealed class IllusionTowerDepartureParticipant(
     {
         if (tower.Find(capture.Session) is not { } run) return ValueTask.FromResult<ISessionDepartureAction?>(null);
         foreach (var member in run.Members) capture.Affects(member.Session);
-        return ValueTask.FromResult<ISessionDepartureAction?>(this);
+        return ValueTask.FromResult<ISessionDepartureAction?>(new Leave(tower, sinks, run));
     }
 
-    public async ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
+    private sealed class Leave(IIllusionTowerDomainService tower, IEnumerable<IIllusionTowerDepartureSink> sinks,
+        IllusionTowerSnapshot run) : ISessionDepartureAction
     {
-        if (tower.Find(context.Session) is not { } run) return;
-        var departure = await tower.LeaveAsync(new TowerActionContext(context.Session, run.RunId, run.Room.Version),
-            disconnected: true, context.Footprint, CancellationToken.None).ConfigureAwait(false);
-        if (departure.Changed) context.Then(new Departed(sinks, departure));
+        public async ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
+        {
+            var departure = await tower.LeaveAsync(new TowerActionContext(context.Session, run.RunId, run.Room.Version),
+                true, context.Footprint, CancellationToken.None).ConfigureAwait(false);
+            if (departure.Changed) context.Then(new Departed(sinks, departure));
+        }
+
+        public void Quarantine() => tower.QuarantineDeparture(run);
     }
 
     private sealed class Departed(IEnumerable<IIllusionTowerDepartureSink> sinks, TowerActionResult departure) : ISessionDepartureAction

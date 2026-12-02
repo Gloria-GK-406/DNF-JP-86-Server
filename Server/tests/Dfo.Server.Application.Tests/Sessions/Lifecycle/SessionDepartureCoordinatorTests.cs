@@ -495,6 +495,7 @@ public sealed class SessionDepartureCoordinatorTests
                     method.Name == nameof(ICharacterContainerDomainService.Clear) ? Logged<object?>("clear", new object()) : null),
                 Activities,
                 this,
+                TestRequired.SessionSafety(Sessions),
                 NullLogger<SessionDepartureCoordinator>.Instance);
 
         /// <summary>Samples and departs as one job, the way the command capability does.</summary>

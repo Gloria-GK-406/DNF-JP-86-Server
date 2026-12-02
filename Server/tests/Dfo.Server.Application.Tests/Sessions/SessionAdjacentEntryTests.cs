@@ -287,7 +287,7 @@ public sealed class SessionAdjacentEntryTests
         foreach (var candidate in presence.Query(SessionPresenceScope.Global))
         {
             if (candidate.Session is { } exact)
-                sessions.EnterWorldWithConnection(state, exact);
+                presence.Admit(candidate with { Session = sessions.EnterWorldWithConnection(state, exact) });
         }
 
         return new SessionAdjacentEntryDomainService(presence, sessions, stores, lobby);

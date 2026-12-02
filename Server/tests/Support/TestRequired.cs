@@ -66,6 +66,13 @@ internal static class TestRequired
     /// <summary>Outboxes with no current job.</summary>
     public static GameplayOutboxes Outboxes() => new(NullLogger<GameplayOutbox>.Instance);
 
+    /// <summary>Session safety for a fixture with no registered network connections.</summary>
+    public static Dfo.Server.Application.Commands.SelectedSessionSafety SessionSafety(ISelectedSessionDomainService sessions) =>
+        new(Absent<Dfo.Server.Abstractions.OnlineUsers.IOnlineUserQueryDomainService>(), sessions,
+            Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(),
+            Absent<Dfo.Server.Abstractions.Networking.INetworkConnectionCloser>(),
+            NullLogger<Dfo.Server.Application.Commands.SelectedSessionSafety>.Instance);
+
     /// <summary>Records no inventory contents event; for stores whose test does not observe them.</summary>
     public static IInventoryContentsEventDomainService NoContentsEvents { get; } = new IgnoredContentsEvents();
 

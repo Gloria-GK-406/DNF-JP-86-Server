@@ -275,11 +275,16 @@ public sealed class SessionDepartureParticipantTests
             var seats = Enumerable.Repeat(PvpSeat.OpenSeat, PvpRoomSnapshot.SeatCount).ToImmutableArray()
                 .SetItem(0, new PvpSeat.Taken(Leaver, PvpTeam.First, false))
                 .SetItem(1, new PvpSeat.Taken(Session(2), PvpTeam.Second, false));
+            var peer = Session(2);
+            var match = settlementDue ? new PvpMatch(PvpMatchId.New(),
+                [new(0, Leaver.CharacterId, Leaver, PvpTeam.First), new(1, peer.CharacterId, peer, PvpTeam.Second)],
+                0, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch) : null;
             room = new PvpRoomSnapshot(PvpRoomId.New(), 1, StubChannelEntryPolicy.GeneralChannel, 0, [0x41], false, 0,
-                PvpBattleMode.Individual, 0, seats, PvpRoomPhase.Waiting, 1, PvpRoomOrigin.PlayerCreated, null);
+                PvpBattleMode.Individual, 0, seats, match is null ? PvpRoomPhase.Waiting : PvpRoomPhase.AwaitRank,
+                1, PvpRoomOrigin.PlayerCreated, match);
             var departure = new PvpRoomOutcome.Changed(PvpRoomChangeKind.Left, room, null, [], TestRequired.Absent<IPvpTownMoves>())
             {
-                SettlementDue = settlementDue ? PvpMatchId.New() : null,
+                SettlementDue = match?.Id,
             };
             var rooms = TestRequired.Absent<IPvpRoomDomainService>((method, args) => method.Name switch
             {

@@ -149,7 +149,7 @@ internal static class SessionDepartureComposition
 
     public static SessionDepartureCoordinator Coordinator(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
         new(Participants(domain), domain.Scope, domain.Sessions, domain.Runtime, domain.Containers, domain.Activities, delivery,
-            NullLogger<SessionDepartureCoordinator>.Instance);
+            TestRequired.SessionSafety(domain.Sessions), NullLogger<SessionDepartureCoordinator>.Instance);
 
     public static ICommandSessionDeparture Command(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
         new CommandSessionDeparture(Coordinator(domain, delivery));

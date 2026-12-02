@@ -29,10 +29,10 @@ public sealed class TownPresencePublicationTests
             var first = await EntryAsync(1, 60, "Game:first", x: 100);
             var second = await EntryAsync(2, 61, "Game:second", x: 300);
 
-            sessions.EnterWorldWithConnection(state, first.Session);
+            first.Session = sessions.EnterWorldWithConnection(state, first.Session);
             service.Publish(first.Session, first.Result);
             currentViews.Publish(first.Session, first.Result);
-            sessions.EnterWorldWithConnection(state, second.Session);
+            second.Session = sessions.EnterWorldWithConnection(state, second.Session);
             service.Publish(second.Session, second.Result);
             currentViews.Publish(second.Session, second.Result);
 
@@ -61,10 +61,10 @@ public sealed class TownPresencePublicationTests
             var first = await EntryAsync(1, 60, "Game:first", x: 100, sharesTownPresence: false);
             var second = await EntryAsync(2, 61, "Game:second", x: 300, sharesTownPresence: false);
 
-            sessions.EnterWorldWithConnection(state, first.Session);
+            first.Session = sessions.EnterWorldWithConnection(state, first.Session);
             service.Publish(first.Session, first.Result);
             currentViews.Publish(first.Session, first.Result);
-            sessions.EnterWorldWithConnection(state, second.Session);
+            second.Session = sessions.EnterWorldWithConnection(state, second.Session);
             service.Publish(second.Session, second.Result);
             currentViews.Publish(second.Session, second.Result);
 
@@ -86,10 +86,10 @@ public sealed class TownPresencePublicationTests
             var first = await EntryAsync(1, 60, "Game:first", x: 100, listenerPort: 10012);
             var second = await EntryAsync(2, 61, "Game:second", x: 300, listenerPort: 10011);
 
-            sessions.EnterWorldWithConnection(state, first.Session);
+            first.Session = sessions.EnterWorldWithConnection(state, first.Session);
             service.Publish(first.Session, first.Result);
             currentViews.Publish(first.Session, first.Result);
-            sessions.EnterWorldWithConnection(state, second.Session);
+            second.Session = sessions.EnterWorldWithConnection(state, second.Session);
             service.Publish(second.Session, second.Result);
             currentViews.Publish(second.Session, second.Result);
 
@@ -113,12 +113,12 @@ public sealed class TownPresencePublicationTests
             var old = await EntryAsync(1, 60, "Game:old", x: 100, listenerPort: 10011);
             var newcomer = await EntryAsync(2, 61, "Game:newcomer", x: 300, listenerPort: 10011);
 
-            sessions.EnterWorldWithConnection(state, old.Session);
+            old.Session = sessions.EnterWorldWithConnection(state, old.Session);
             service.Publish(old.Session, old.Result);
             currentViews.Publish(old.Session, old.Result);
             _ = sessions.InWorld(
                 state, old.Session.AccountId, old.Session.CharacterId, "Game:replacement", listenerPort: 10012);
-            sessions.EnterWorldWithConnection(state, newcomer.Session);
+            newcomer.Session = sessions.EnterWorldWithConnection(state, newcomer.Session);
             service.Publish(newcomer.Session, newcomer.Result);
             currentViews.Publish(newcomer.Session, newcomer.Result);
 

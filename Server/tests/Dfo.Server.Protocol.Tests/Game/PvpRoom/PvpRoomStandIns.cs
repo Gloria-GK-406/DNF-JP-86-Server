@@ -19,6 +19,8 @@ namespace Dfo.Server.Protocol.Tests.Game.PvpRoom;
 /// <summary>A room owner whose answers a test scripts; it records which writes were asked for.</summary>
 internal sealed class ScriptedPvpRooms : IPvpRoomDomainService
 {
+    public void DeferUncertainDepartureSettlement(PvpMatchId match) => throw new NotSupportedException();
+
     public List<string> Calls { get; } = [];
 
     /// <summary>The room <see cref="FindSeated"/> answers for its members.</summary>

@@ -79,28 +79,13 @@ internal static class TestSessions
         });
     }
 
-    /// <summary>
-    /// Enters an already-built session: registers its connection, and authenticates it, under the
-    /// generation the session carries. Only for sessions created at the authenticated generation.
-    /// </summary>
-    public static void EnterWorldWithConnection(
+    /// <summary>Uses a fixture's identity fields and returns the session admitted at the live generation.</summary>
+    public static SelectedSessionIdentity EnterWorldWithConnection(
         this Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService sessions,
         OnlineStateRegistry state,
-        SelectedSessionIdentity session)
-    {
-        TestGameplay.Run(() =>
-        {
-            if (!state.TryGetByConnection(session.ConnectionId, out _))
-            {
-                var online = state.RegisterConnection(new NetworkConnectionContext(
-                    session.ConnectionId, NetworkEndpointKind.Game, session.ListenerPort));
-                state.Authenticate(online.OnlineUserId, session.AccountId);
-            }
-            if (sessions.Find(session.AccountId) != session)
-                sessions.Select(session);
-            sessions.EnterWorld(session);
-        });
-    }
+        SelectedSessionIdentity template) =>
+        InWorld(sessions, state, template.AccountId, template.CharacterId,
+            template.ConnectionId.Value, template.ListenerPort);
 
     /// <summary>
     /// The same connection selects the same character again: the previous session is released

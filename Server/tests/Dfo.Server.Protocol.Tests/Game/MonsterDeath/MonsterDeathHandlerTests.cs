@@ -574,8 +574,8 @@ public sealed class MonsterDeathHandlerTests
             var leader = SelectedSessionIdentity.Create(new(1), new(60), new("leader"), 2, 10010);
             var member = SelectedSessionIdentity.Create(new(2), new(61), new("member"), 2, 10011);
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, leader);
-            Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, member);
+            leader = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, leader);
+            member = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, member);
             var run = new PartyRun([
                 new(leader.AccountId, leader.CharacterId, 0, true),
                 new(member.AccountId, member.CharacterId, 1, false)]);
