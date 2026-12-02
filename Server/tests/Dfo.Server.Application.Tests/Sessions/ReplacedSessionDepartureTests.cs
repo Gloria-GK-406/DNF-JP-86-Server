@@ -10,7 +10,8 @@ namespace Dfo.Server.Application.Tests.Sessions;
 
 /// <summary>
 /// A selection that replaces a session lets that session leave on its own: what the departure committed stays
-/// committed when the new session's selection fails afterwards, and the failure is handled as it always was.
+/// committed when the new session's selection fails afterwards, and the failure closes the connections it always did.
+/// The session the failed unit selected is not released by the selection (D9, RQ-009 d): the disconnect does that.
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class ReplacedSessionDepartureTests
@@ -31,6 +32,7 @@ public sealed class ReplacedSessionDepartureTests
         AssertDepartedAndRefused(world, leaver, peer);
         Assert.True(world.Xo.CloseRegistered(leaver.ConnectionId));
         Assert.True(world.Xo.CloseRegistered(next.ConnectionId));
+        await AssertReleasedByTheDisconnectAsync(world, next);
     }
 
     [Fact]
@@ -39,12 +41,14 @@ public sealed class ReplacedSessionDepartureTests
         await using var world = await SessionDepartureHarness.CreateAsync();
         var (leaver, peer) = await StandAsync(world);
 
+        var connection = world.ConnectionOf(leaver);
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => world.SelectAsync(world.ConnectionOf(leaver), failSelection: true));
+            () => world.SelectAsync(connection, failSelection: true));
         await world.Xo.SettledAsync();
 
         AssertDepartedAndRefused(world, leaver, peer);
         Assert.True(world.Xo.CloseRegistered(leaver.ConnectionId));
+        await AssertReleasedByTheDisconnectAsync(world, connection);
     }
 
     /// <summary>The account's previous session in the shared area, with a peer there to hear it leave.</summary>
@@ -75,7 +79,19 @@ public sealed class ReplacedSessionDepartureTests
         Assert.DoesNotContain(world.Projections.Published,
             entry => entry.Notification is Protocol.Game.TownProjection.TownParticipantPublished);
 
-        // The new session was released.
+        // The new session stays selected, never in the world, until its connection's disconnect.
+        var attempt = Assert.IsType<SelectedSessionIdentity>(world.Sessions.Find(SelectingAccount));
+        Assert.Equal(SelectedCharacter, attempt.CharacterId);
+        Assert.False(world.Sessions.IsInWorld(attempt));
+    }
+
+    /// <summary>Once the connection the failed selection was made on is gone, so is the session it selected.</summary>
+    private static async Task AssertReleasedByTheDisconnectAsync(SessionDepartureHarness world,
+        NetworkConnectionContext connection)
+    {
+        await world.DisconnectAsync(connection);
+        await world.Xo.SettledAsync();
+
         Assert.Null(world.Sessions.Find(SelectingAccount));
         Assert.Null(world.Sessions.FindByCharacter(SelectedCharacter));
     }

@@ -50,8 +50,12 @@ public sealed class SelectionLifecycleProtocolCommandFlowTests
         Assert.True(f.Sender.Outbound.Entries.Last().IsClose);
     }
 
+    /// <summary>
+    /// D9 (RQ-009 a): the failed selection is closed, not compensated. The session it selected stays selected, never in
+    /// the world, until the connection's disconnect departs it; nothing of a dead session is restored either way.
+    /// </summary>
     [Fact]
-    public async Task Real_prepare_failure_compensates_the_new_selection_without_restoring_a_dead_session()
+    public async Task Real_prepare_failure_closes_the_new_selection_for_the_disconnect_without_restoring_a_dead_session()
     {
         var cause = new IOException("selection preparation");
         // The preparation's first step fails: its writes before the snapshot begin with the dungeon effects now.
@@ -62,10 +66,21 @@ public sealed class SelectionLifecycleProtocolCommandFlowTests
         Assert.NotNull(failure); Assert.True(Contains(failure, cause));
         TestGameplay.Run(f.Services, () =>
         {
-            Assert.Null(f.Services.GetRequiredService<ISelectedSessionDomainService>().Find(f.Session.AccountId));
+            var attempt = f.Services.GetRequiredService<ISelectedSessionDomainService>().Find(f.Session.AccountId);
+            Assert.NotNull(attempt);
+            Assert.False(f.Services.GetRequiredService<ISelectedSessionDomainService>().IsInWorld(attempt));
             Assert.Null(f.Services.GetRequiredService<IOnlineUserQueryDomainService>().GetRequired(f.OnlineUser).CurrentCharacterId);
         });
         Assert.Equal(100000, f.Gold); Assert.Same(f.Connection, f.Sender.Outbound.Entries.Last(e => e.IsClose).Connection);
+
+        // The closed transport's disconnect departs the session the selection left behind.
+        var observer = f.Services.GetServices<Dfo.Server.Application.Commands.INetworkConnectionLifecycleHandler>()
+            .OfType<Dfo.Server.Protocol.Game.OnlineUserConnectionObserver>().Single();
+        await TestGameplay.RunAsync(f.Services, async () =>
+            await Dfo.Server.Protocol.Game.LifecycleStageTestDriver.DisconnectedAsync(observer, f.Connection, CancellationToken.None));
+        TestGameplay.Run(f.Services, () =>
+            Assert.Null(f.Services.GetRequiredService<ISelectedSessionDomainService>().Find(f.Session.AccountId)));
+        Assert.Equal(100000, f.Gold);
     }
     private static bool Contains(Exception failure, Exception cause) => ReferenceEquals(failure, cause)
         || failure.InnerException is { } inner && Contains(inner, cause)

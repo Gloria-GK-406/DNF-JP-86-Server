@@ -32,7 +32,7 @@ internal sealed record PrepareSelectedCharacterSessionStage(
     ChannelEntryIdentity Channel,
     NetworkConnectionId ConnectionId,
     long ExpectedConnectionGeneration)
-    : ISelectionStage<PreparedSelectedCharacterSession>;
+    : ISelectionStage<SelectedSessionIdentity>;
 internal sealed record CleanupExpiredCharacterItemsStage(SelectedSessionIdentity Session)
     : ISelectionStage<bool>;
 internal sealed record PrepareSelectedCharacterStateStage(
@@ -74,11 +74,14 @@ internal sealed record EnsureDailyContractPuppetsStage(SelectedSessionIdentity S
 internal sealed record InitializeHousingStage(SelectedSessionIdentity Session) : ISelectionStage<bool>;
 internal sealed record RefillTauStage(SelectedSessionIdentity Session) : ISelectionStage<bool>;
 
+// Preflight, the previous session's departure and the selection are the entry coordinator's fixed steps now; the
+// lifecycle fixture only reads the domain services this stage carries and hands them to the whole command.
 internal sealed class PrepareSelectedCharacterSessionStageHandler(IOnlineUserQueryDomainService users,ISelectCharacterPreparationDomainService preparation,ISelectedSessionDomainService sessions,ICommandSessionDeparture departure)
-    : ISelectionStageHandler<PrepareSelectedCharacterSessionStage,PreparedSelectedCharacterSession>
 {
-    public ValueTask<PreparedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,PrepareSelectedCharacterSessionStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(users:users,preparation:preparation,sessions:sessions,departure:departure).PrepareSessionAsync(context,stage.AccountId,stage.RosterIndex,stage.Channel,stage.ConnectionId,stage.ExpectedConnectionGeneration,ct);
+    public IOnlineUserQueryDomainService Users => users;
+    public ISelectCharacterPreparationDomainService Preparation => preparation;
+    public ISelectedSessionDomainService Sessions => sessions;
+    public ICommandSessionDeparture Departure => departure;
 }
 // These three stages run inside the one pre-publication transaction now (the expired items participant, the snapshot
 // read with the spawn and container participants around it, the daily refill participant); the lifecycle fixture only
@@ -96,10 +99,11 @@ internal sealed class ApplySelectedCharacterDailyRefillStageHandler(ISelectChara
 {
     public ISelectCharacterEntryInventoryDomainService Inventory => inventory;
 }
-internal sealed class PublishSelectedCharacterSessionStageHandler(ISelectedSessionDomainService sessions,ISelectCharacterSessionEntryDomainService entry) : ISelectionStageHandler<PublishSelectedCharacterSessionStage,PublishedSelectedCharacterSession>
+// Publication is the entry coordinator's fixed step now; the lifecycle fixture only reads the services it carries.
+internal sealed class PublishSelectedCharacterSessionStageHandler(ISelectedSessionDomainService sessions,ISelectCharacterSessionEntryDomainService entry)
 {
-    public ValueTask<PublishedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,PublishSelectedCharacterSessionStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(sessions:sessions,entry:entry).PublishAsync(stage.Session,stage.State,ct);
+    public ISelectedSessionDomainService Sessions => sessions;
+    public ISelectCharacterSessionEntryDomainService Entry => entry;
 }
 // These three stages run in the session entry participants now (PvP lobby, quest synchronization, pet revival); the
 // lifecycle fixture only reads the domain service each carries and hands it to the whole command.
@@ -115,13 +119,12 @@ internal sealed class ReviveSelectedCharacterPetStageHandler(ISelectCharacterPet
 {
     public ISelectCharacterPetEntryDomainService Pets => pets;
 }
-internal sealed class CompensateSelectedCharacterSessionStageHandler(ICommandSessionDeparture departure,ISelectedSessionDomainService sessions) : ISelectionStageHandler<CompensateSelectedCharacterSessionStage,CompensatedSelectedCharacterSession>
+// A failed selection is not compensated any more (D9); the departure this carries is the one a replaced session
+// leaves through, which the lifecycle fixture hands to the whole command.
+internal sealed class CompensateSelectedCharacterSessionStageHandler(ICommandSessionDeparture departure,ISelectedSessionDomainService sessions)
 {
-    public async ValueTask<CompensatedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,CompensateSelectedCharacterSessionStage stage,CancellationToken ct)
-    {
-        await ProductionSelectionStages.Select(sessions:sessions,departure:departure).CompensateAsync(context,stage.Session,ct);
-        return new(stage.Session.ConnectionId);
-    }
+    public ICommandSessionDeparture Departure => departure;
+    public ISelectedSessionDomainService Sessions => sessions;
 }
 internal sealed class PrepareReturnToSelectionStageHandler(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,ICharacterRosterDomainService characters) : ISelectionStageHandler<PrepareReturnToSelectionStage,PreparedReturnToSelection>
 {
@@ -136,30 +139,16 @@ internal sealed class CompleteReturnToSelectionStageHandler(IOnlineUserQueryDoma
         return new();
     }
 }
-// The isolation fixtures execute the production ownership and compensation algorithms. Only the
-// footprint adapter over the departure is test owned; real runner and wire tests exercise production admission.
+// The isolation fixtures execute the production return-to-selection algorithm. Only the footprint adapter over the
+// departure is test owned; real runner and wire tests exercise production admission.
 internal static class ProductionSelectionStages
 {
-    internal static GameSelectCharacterCommandHandler Select(IOnlineUserQueryDomainService? users=null,
-        ISelectCharacterPreparationDomainService? preparation=null,ISelectedSessionDomainService? sessions=null,ICommandSessionDeparture? departure=null,
-        ISelectCharacterSessionEntryDomainService? entry=null) =>
-        new(users!,null!,sessions!,new UnusedOutbox(),null!,departure!,new InlineUnits(),preparation!,
-            entry!,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler>.Instance,SelectCharacterDeliveryOptions.Everything,
-            representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
-            coordinator: null!, body: null!);
     internal static GameReturnToSelectionCommandHandler Return(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,
         ICharacterRosterDomainService characters,ICommandSessionDeparture departure) =>
         new(users,sessions,characters,TestRequired.InitialHonor,null!,departure,null!,null!,
             representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
             luckyCharacters: null!,
             rename: TestRequired.Absent<ICharacterRenameDomainService>(), clock: TimeProvider.System);
-    private sealed class InlineUnits : ICommandWorkUnits
-    {
-        public ValueTask<T> WriteAsync<T>(CommandExecutionContext context,CommandWorkUnitDeclaration declaration,Func<CommandWorkUnit,CancellationToken,ValueTask<T>> action,CancellationToken ct=default) where T:notnull => action(null!,ct);
-        public ValueTask<T> ReadOnlyAsync<T>(CommandExecutionContext context,CommandWorkUnitDeclaration declaration,Func<CancellationToken,ValueTask<T>> action,CancellationToken ct=default) where T:notnull => action(ct);
-        public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context,CommandWorkUnitDeclaration declaration,Func<CommandWorkUnit,CancellationToken,ValueTask<T>> action,CancellationToken ct=default) where T:notnull => throw new NotSupportedException();
-    }
     /// <summary>The real departure without its command gate: the stages run on contexts that carry no request.</summary>
     internal sealed class DepartureAdapter(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator coordinator) : ICommandSessionDeparture
     {
@@ -167,12 +156,5 @@ internal static class ProductionSelectionStages
         public ValueTask<Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureResult> DepartAsync(CommandExecutionContext context,
             SelectedSessionIdentity session,bool notifyOwner,CancellationToken cancellationToken) =>
             Dfo.Server.Application.Tests.Sessions.Lifecycle.SessionDepartureComposition.DepartUngatedAsync(coordinator,session,notifyOwner);
-    }
-    private sealed class UnusedOutbox : Dfo.Server.Protocol.Game.IGameCommandOutbox
-    {
-        public ValueTask RegisterCmdAsync(NetworkConnectionId id,Dfo.Server.Protocol.Game.IGameCmdMessage m,CancellationToken ct)=>throw new NotSupportedException();
-        public ValueTask RegisterNotiAsync(NetworkConnectionId id,Dfo.Server.Protocol.Game.IGameNotiMessage m,CancellationToken ct)=>throw new NotSupportedException();
-        public ValueTask RegisterBatchAsync(NetworkConnectionContext c,IReadOnlyList<Dfo.Server.Protocol.Game.IGameServerMessage> m,CancellationToken ct)=>throw new NotSupportedException();
-        public ValueTask RegisterExplicitAsync(NetworkConnectionId id,Dfo.Server.Protocol.Game.GameExplicitMessageDelivery m,CancellationToken ct)=>throw new NotSupportedException();
     }
 }

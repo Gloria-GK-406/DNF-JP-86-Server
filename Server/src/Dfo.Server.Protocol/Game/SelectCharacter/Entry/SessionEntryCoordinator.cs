@@ -1,3 +1,6 @@
+using System.Runtime.ExceptionServices;
+using Dfo.Server.Abstractions.Channel;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
@@ -16,9 +19,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
-/// <summary>Runs a selection entry's participants stage by stage, in the order of <see cref="SessionEntrySlots.Ordered"/>.</summary>
+/// <summary>
+/// Enters the character a selection asks for: the fixed steps, and between them the participants stage by stage, in
+/// the order of <see cref="SessionEntrySlots.Ordered"/>.
+/// </summary>
 /// <remarks>
-/// The coordinator owns every boundary and every registration; participants own neither (spec RQ-003, RQ-005).
+/// The coordinator owns every fixed step, every boundary and every registration; participants own neither (spec
+/// RQ-003, RQ-005). The fixed steps are authentication and the channel, admission, the read-only preflight, the
+/// previous session's departure, selecting the new session, the pre-publication stage, publication, the
+/// post-publication stage and the closes (<see cref="EnterAsync"/>).
 /// <list type="bullet">
 /// <item>Before publication, every participant shares one write transaction with the snapshot read and the body;
 /// what they hand over is kept and registered after the commit, in slot order, and dropped with a rollback.</item>
@@ -28,6 +37,9 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 /// order participants complete in.</item>
 /// <item>A failure ends the entry where it happened: the participants after it do not run. Only a tolerant slot's
 /// participant fails alone, rolled back, logged and without its frames.</item>
+/// <item>Once the new session is selected, a failure undoes nothing of the entry here (D9): what committed stays,
+/// the frames registered before it are delivered, the connection is closed and the failure is thrown. The
+/// connection's disconnect departs the session as it stands, as it would any session whose connection is gone.</item>
 /// </list>
 /// Every participant call is fenced (<see cref="IParticipantTransactionFence"/>), so a participant cannot open a
 /// boundary the coordinator does not know of. The coordinator knows no feature: a new entry step is a participant,
@@ -45,6 +57,13 @@ internal sealed class SessionEntryCoordinator
     private readonly ISelectedSessionDomainService sessions;
     private readonly IGameCommandOutbox outbox;
     private readonly ICommandProjections projections;
+    private readonly IChannelEntryDomainService channels;
+    private readonly ICommandSessionDeparture departure;
+    private readonly ICommandConnectionClosures closures;
+    private readonly ISelectCharacterPreparationDomainService preparation;
+    private readonly ISelectCharacterSessionEntryDomainService publication;
+    private readonly ISessionEntryBody body;
+    private readonly SelectCharacterDeliveryOptions delivery;
     private readonly ILogger<SessionEntryCoordinator> logger;
 
     public SessionEntryCoordinator(
@@ -55,6 +74,13 @@ internal sealed class SessionEntryCoordinator
         ISelectedSessionDomainService sessions,
         IGameCommandOutbox outbox,
         ICommandProjections projections,
+        IChannelEntryDomainService channels,
+        ICommandSessionDeparture departure,
+        ICommandConnectionClosures closures,
+        ISelectCharacterPreparationDomainService preparation,
+        ISelectCharacterSessionEntryDomainService publication,
+        ISessionEntryBody body,
+        SelectCharacterDeliveryOptions delivery,
         ILogger<SessionEntryCoordinator> logger)
     {
         var listed = participants.ToArray();
@@ -79,7 +105,203 @@ internal sealed class SessionEntryCoordinator
         this.sessions = sessions;
         this.outbox = outbox;
         this.projections = projections;
+        this.channels = channels;
+        this.departure = departure;
+        this.closures = closures;
+        this.preparation = preparation;
+        this.publication = publication;
+        this.body = body;
+        this.delivery = delivery;
         this.logger = logger;
+    }
+
+    /// <summary>Enters the character <paramref name="request"/> selects on the connection it came from.</summary>
+    /// <remarks>
+    /// Authentication, the channel and admission fail as they are, with nothing closed. After them, every way out
+    /// ends in the closes this entry decided on (<see cref="Closes"/>): the displaced connection, once preflight let
+    /// the entry find one, always; this one whenever the entry fails in the previous session's departure or once a
+    /// session has been made for it.
+    /// </remarks>
+    /// <exception cref="ChannelAdmissionRefusedException">The channel refused the character; it was told so.</exception>
+    public async ValueTask EnterAsync(CommandExecutionContext execution, NetworkDispatchContext dispatch,
+        SelectCharacterRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(execution);
+        ArgumentNullException.ThrowIfNull(dispatch);
+        ArgumentNullException.ThrowIfNull(request);
+        var connection = dispatch.Connection;
+        if (!users.TryGetByConnection(connection.ConnectionId, out var online) || online?.AccountId is not { } account)
+            throw new InvalidOperationException($"Game connection '{connection.ConnectionId}' is not authenticated.");
+        var channel = await channels.ResolveAsync(connection.ListenerPort, cancellationToken).ConfigureAwait(false);
+        var entry = new SessionEntryState(connection, account, request.RosterIndex, channel,
+            delivery.SendsFramesAfterTheCompletionMarker);
+        await RunAdmissionAsync(execution, entry, cancellationToken).ConfigureAwait(false);
+
+        var closes = new Closes(connection);
+        ExceptionDispatchInfo? failure = null;
+        try
+        {
+            await SelectAsync(execution, entry, online.Generation, closes, cancellationToken).ConfigureAwait(false);
+            // Everything from the expired items through the supplement frames is one transaction; its frames are
+            // registered once it committed, in slot order.
+            await RunPrePublicationAsync(execution, entry,
+                (character, token) => preparation.ReadSnapshotAsync(character, account, channel, token), body,
+                cancellationToken).ConfigureAwait(false);
+            entry.Publish(await PublishAsync(entry.Session, entry.Snapshot, cancellationToken).ConfigureAwait(false));
+            await RunPostPublicationAsync(execution, entry, body, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ChannelAdmissionRefusedException refusal)
+        {
+            // Preflight refuses before anything of the account's current session is touched, so nothing is closed.
+            try
+            {
+                await outbox.RegisterExplicitAsync(connection.ConnectionId,
+                    new GameExplicitMessageDelivery(
+                        new SessionEntryRefusal(refusal.Refusal.ErrorCode, refusal.Refusal.Message).Frames, []),
+                    cancellationToken).ConfigureAwait(false);
+                failure = ExceptionDispatchInfo.Capture(refusal);
+            }
+            catch (Exception deliveryFailure)
+            {
+                failure = ExceptionDispatchInfo.Capture(deliveryFailure);
+            }
+        }
+        catch (Exception error)
+        {
+            // A refusal is answered only when it is the request's one failure: a storage rollback that failed under
+            // it is an infrastructure failure, not a refusal the player should be told of. What the selection fails
+            // with is what made the participant refuse.
+            var rejection = error is SessionEntryRefusedException refused && execution.Request!.HasOnlyFailure(refused)
+                ? refused.Refusal : null;
+            failure = ExceptionDispatchInfo.Capture(rejection?.Cause ?? error);
+            if (rejection is not null)
+            {
+                try
+                {
+                    await outbox.RegisterExplicitAsync(connection.ConnectionId,
+                        new GameExplicitMessageDelivery(rejection.Frames, []), CancellationToken.None).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // The refusal remains the selection's failure, and the connection is closed all the same.
+                }
+            }
+
+            // D9: the selected session is neither departed nor released here, whatever stage failed. Closing the
+            // connection is what ends it: the disconnect departs it as it stands, and a refusal's frames go out first.
+            if (entry.IsSelected) closes.Own();
+        }
+
+        if (failure is not null)
+            logger.LogWarning("Character selection failed account={AccountId} roster={RosterIndex} connection={ConnectionId} cause={Cause}",
+                account, request.RosterIndex, connection.ConnectionId, failure.SourceException.GetType().Name);
+
+        // After the entry has finished, whichever way: closing runs each connection's own cleanup.
+        await closes.CloseAsync(closures).ConfigureAwait(false);
+        failure?.Throw();
+    }
+
+    // Selection runs in three steps so that a replaced session's departure is never part of the new session's
+    // transaction: whatever that departure committed stays committed when the selection fails afterwards, and its
+    // notifications are registered before anything of the new session is.
+    private async ValueTask SelectAsync(CommandExecutionContext execution, SessionEntryState entry, long generation,
+        Closes closes, CancellationToken cancellationToken)
+    {
+        var selected = await units.ReadOnlyAsync(execution, new("PreflightSelectedCharacterSession", []), token =>
+            PreflightAsync(entry, generation, token), cancellationToken).ConfigureAwait(false);
+        var connectionId = entry.Connection.ConnectionId;
+        var previous = sessions.Find(entry.Account);
+        if (previous is not null)
+        {
+            if (previous.ConnectionId != connectionId) closes.Displaced(previous.ConnectionId);
+            await DepartPreviousAsync(execution, previous, connectionId, closes, cancellationToken).ConfigureAwait(false);
+        }
+
+        SelectedSessionIdentity? made = null;
+        try
+        {
+            var session = await units.WriteAsync(execution, new("PrepareSelectedCharacterSession", []), (_, _) =>
+            {
+                if (!users.TryGetByConnection(connectionId, out var refreshed)
+                    || refreshed?.AccountId != entry.Account
+                    || (previous?.ConnectionId != connectionId && refreshed.Generation != generation))
+                {
+                    throw new InvalidOperationException("Select-character connection changed during cleanup.");
+                }
+
+                made = SelectedSessionIdentity.Create(entry.Account, selected.Identity.CharacterId, connectionId,
+                    refreshed.Generation, entry.Channel.ListenerPort);
+                // The previous session has already left, so whatever it held cannot be mistaken for this one's.
+                if (sessions.Select(made) is not null)
+                    throw new InvalidOperationException("A selected session changed during account selection.");
+                return ValueTask.FromResult(made);
+            }, cancellationToken).ConfigureAwait(false);
+            entry.Select(session, selected);
+        }
+        catch when (made is not null)
+        {
+            // D9: the session this unit made stays selected; closing this connection departs it with the disconnect.
+            // When the connection changed before a session was made, there is nothing of this selection to end, and
+            // this connection stays open as it always has.
+            closes.Own();
+            throw;
+        }
+    }
+
+    // Everything that can refuse the selection is asked here, before any previous session is touched: a refused
+    // selection leaves the account's current session exactly as it was.
+    private async ValueTask<ActiveCharacterState> PreflightAsync(SessionEntryState entry, long generation,
+        CancellationToken cancellationToken)
+    {
+        if (!users.TryGetByConnection(entry.Connection.ConnectionId, out var online)
+            || online?.AccountId != entry.Account || online.Generation != generation)
+            throw new InvalidOperationException("Select-character connection generation is stale.");
+        var selected = await preparation.PreflightAsync(entry.Account, entry.RosterIndex, entry.Channel, cancellationToken)
+            .ConfigureAwait(false);
+
+        // This must precede every lifecycle side effect. A selected character that cannot be
+        // represented by the game protocol is not an accepted session.
+        _ = SelectedSessionIdentity.ToWireUserId(selected.Identity.CharacterId);
+        return selected;
+    }
+
+    // The previous session leaves outside every unit, so each of its durable steps commits on its own. Only a switch
+    // on the owner's own connection tells the owner. A displaced connection is closed whatever its departure did; when
+    // the departure fails, this connection is closed too, because no selection follows an unfinished departure.
+    private async ValueTask DepartPreviousAsync(CommandExecutionContext execution, SelectedSessionIdentity previous,
+        NetworkConnectionId connectionId, Closes closes, CancellationToken cancellationToken)
+    {
+        var sameConnection = previous.ConnectionId == connectionId;
+        try
+        {
+            try
+            {
+                // A failed departure has still delivered what did settle; a failed delivery fails it the same way.
+                await departure.DepartAsync(execution, previous, notifyOwner: sameConnection, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                // A displaced session never stays selected beside its replacement, even when its departure failed.
+                if (!sameConnection) _ = sessions.ReleaseExact(previous);
+            }
+        }
+        catch
+        {
+            if (sameConnection) _ = sessions.ReleaseExact(previous);
+            closes.Own();
+            throw;
+        }
+    }
+
+    /// <summary>Publication, a fixed step: the session enters the world and the town and duel lobby plans are read.</summary>
+    private async ValueTask<PublishedSelectedCharacterSession> PublishAsync(SelectedSessionIdentity session,
+        SelectCharacterResult snapshot, CancellationToken cancellationToken)
+    {
+        sessions.EnterWorld(session);
+        publication.Publish(session, snapshot);
+        return new(await publication.PlanTownPublicationAsync(session, snapshot, cancellationToken).ConfigureAwait(false),
+            await publication.PlanPvpAsync(session, snapshot, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Runs the admission participants, before anything of the selection changes.</summary>
@@ -321,6 +543,31 @@ internal sealed class SessionEntryCoordinator
 
     private static IEnumerable<SessionEntrySlot> Slots(SessionEntryStage stage) =>
         SessionEntrySlots.Ordered.Where(slot => slot.Stage == stage);
+
+    /// <summary>The connections one entry closes once it has finished: the displaced one first, then its own.</summary>
+    /// <remarks>
+    /// Decided as the entry goes rather than carried by its failure, so each fixed step that knows a close is due
+    /// says so where it knows it.
+    /// </remarks>
+    private sealed class Closes(NetworkConnectionContext own)
+    {
+        private NetworkConnectionId? displaced;
+        private bool closesOwn;
+
+        /// <summary>The previous session's other connection, closed however the entry ends.</summary>
+        public void Displaced(NetworkConnectionId connection) => displaced = connection;
+
+        /// <summary>This entry's own connection, closed because the entry failed past the point of leaving it open.</summary>
+        public void Own() => closesOwn = true;
+
+        public async ValueTask CloseAsync(ICommandConnectionClosures closures)
+        {
+            if (displaced is { } other)
+                await closures.ResolveAndRequestCloseAsync(other, CancellationToken.None).ConfigureAwait(false);
+            if (closesOwn)
+                await closures.RequestCloseAsync(own, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
 
     private enum Mode
     {

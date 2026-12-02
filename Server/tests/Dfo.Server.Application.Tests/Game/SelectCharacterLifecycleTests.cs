@@ -197,8 +197,12 @@ public sealed partial class SelectCharacterLifecycleTests
         });
     }
 
+    /// <summary>
+    /// D9 (RQ-009 a): a failure after publication departs nothing in the command. The attempt stays in the world until
+    /// its connection's disconnect departs it; only that connection is closed.
+    /// </summary>
     [Fact]
-    public async Task RequiredOwnerFailure_CompensatesExactAttemptAndClosesOnlyItsConnection()
+    public async Task RequiredOwnerFailure_LeavesTheAttemptToTheDisconnectAndClosesOnlyItsConnection()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -210,21 +214,24 @@ public sealed partial class SelectCharacterLifecycleTests
 
             Assert.Equal(
                 ["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
-                    "plan-pvp", "x11", "cleanup", "close"],
+                    "plan-pvp", "x11", "close"],
                 fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
-            Assert.Null(fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
+            var attempt = Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId));
+            Assert.True(fixture.Directory.IsInWorld(attempt));
+            Assert.Equal(attempt.CharacterId, fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
+            Assert.Empty(fixture.Cleanup.Calls);
             Assert.Equal([fixture.ConnectionId], fixture.Closer.Closed);
         });
     }
 
     /// <summary>
     /// DR-1, the kept workflow branch (TASK-24 R1): the trailing locks cannot be registered for the requester (their
-    /// encoding fails at the registration point, where the transitional double threw). The exact attempt is
-    /// compensated and the connection is closed after the entries already registered, as before the outbox.
+    /// encoding fails at the registration point, where the transitional double threw). The connection is closed after
+    /// the entries already registered, as before the outbox; the attempt is not compensated (D9, RQ-009 a) and stays
+    /// selected until the disconnect departs it.
     /// </summary>
     [Fact]
-    public async Task An_entry_message_that_cannot_be_registered_compensates_and_closes_the_requester()
+    public async Task An_entry_message_that_cannot_be_registered_closes_the_requester_without_compensation()
     {
         await using var outbound = new Dfo.Server.Protocol.Tests.Outbox.XoDelivery();
         var fixture = await Fixture.CreateAsync(
@@ -238,8 +245,8 @@ public sealed partial class SelectCharacterLifecycleTests
             fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None).AsTask()));
         await outbound.SettledAsync();
 
-        Assert.Contains("cleanup", fixture.Ledger);
-        Assert.Null(fixture.Directory.Find(fixture.AccountId));
+        Assert.DoesNotContain("cleanup", fixture.Ledger);
+        Assert.NotNull(TestGameplay.Run(() => fixture.Directory.Find(fixture.AccountId)));
         Assert.True(outbound.CloseRegistered(fixture.ConnectionId));
         var entries = outbound.Recorder.Entries.ToList();
         Assert.True(entries.FindIndex(entry => !entry.IsClose) < entries.FindIndex(entry => entry.IsClose),
@@ -275,11 +282,12 @@ public sealed partial class SelectCharacterLifecycleTests
     /// <summary>
     /// AC-011, the third wire-level case, at the sender level (TASK-24 ruling 3; on the characterization host the
     /// requester always lands on the non-shared town gate, so no peer could be told without a production change).
-    /// A selection fails after its publication; the compensation's departure notices reach the real notice delivery,
-    /// the peer's cleanup notice is registered, and the requester is closed after it.
+    /// A selection fails after its publication. D9 (RQ-009 a): the selection itself tells the peer nothing and only
+    /// closes the requester; the departure runs when the requester's connection is gone, and that is when the peer's
+    /// cleanup notice reaches the real notice delivery, after the close.
     /// </summary>
     [Fact]
-    public async Task A_selection_compensated_after_publication_registers_the_peers_cleanup_notice_before_the_close()
+    public async Task A_selection_failing_after_publication_leaves_the_peers_cleanup_notice_to_the_disconnect()
     {
         await using var outbound = new Dfo.Server.Protocol.Tests.Outbox.XoDelivery();
         var peer = SelectedSessionIdentity.Create(
@@ -297,22 +305,40 @@ public sealed partial class SelectCharacterLifecycleTests
             fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None).AsTask()));
         await outbound.SettledAsync();
 
-        Assert.Contains("cleanup", fixture.Ledger);
+        Assert.DoesNotContain("cleanup", fixture.Ledger);
+        Assert.Equal(-1, PeerNotice(outbound.Recorder.Entries.ToList(), peer));
+        Assert.True(outbound.CloseRegistered(fixture.ConnectionId));
+        Assert.True(await outbound.ClosedAsync(fixture.ConnectionId));
+
+        // The requester's transport has closed: its disconnect departs what the selection left in the world.
+        var observer = new OnlineUserConnectionObserver(fixture.Users, fixture.Directory, fixture.Cleanup,
+            new StubChannelEntryPolicy(), new StubServerConfigService(), new LifecycleTestOutbox(outbound.Game),
+            TimeProvider.System, clientSettings: ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(),
+                (method, args) => method.Name == nameof(IClientSettingsDomainService.ForgetConnection) ? (true, null) : (false, null)));
+        await outbound.RunAsync(() => observer.DisconnectedAsync(fixture.Context.Connection, CancellationToken.None).AsTask());
+        await outbound.SettledAsync();
+
+        var (departed, notifyOwner) = Assert.Single(fixture.Cleanup.Calls);
+        Assert.Equal(fixture.ConnectionId, departed.ConnectionId);
+        Assert.False(notifyOwner);
         var entries = outbound.Recorder.Entries.ToList();
-        var notice = entries.FindIndex(entry => entry.Connection.ConnectionId == peer.ConnectionId
-            && entry.Messages.Any(message => message is Dfo.Server.Protocol.Tests.Outbox.XoProjected { Notification: "SessionCleanupAnnounced" }));
+        var notice = PeerNotice(entries, peer);
         var close = entries.FindIndex(entry => entry.IsClose && entry.Connection.ConnectionId == fixture.ConnectionId);
         Assert.True(notice >= 0, "the peer's cleanup notice was registered");
-        Assert.True(close > notice, "the requester is closed after the peer is told");
+        Assert.True(notice > close, "the peer is told by the disconnect, after the requester was closed");
         Assert.Equal(Dfo.Server.Abstractions.Execution.OutboundOutcome.Delivered, outbound.Observer.OutcomeOf(entries[notice]));
         Assert.False(outbound.Transport.IsClosed(peer.ConnectionId));
-        Assert.True(await outbound.ClosedAsync(fixture.ConnectionId));
     }
+
+    private static int PeerNotice(List<Dfo.Server.Abstractions.Execution.OutboundEntry> entries, SelectedSessionIdentity peer) =>
+        entries.FindIndex(entry => entry.Connection.ConnectionId == peer.ConnectionId
+            && entry.Messages.Any(message => message is Dfo.Server.Protocol.Tests.Outbox.XoProjected { Notification: "SessionCleanupAnnounced" }));
 
     /// <summary>
     /// D9: the batch is registered once the one pre-publication transaction committed, so a batch frame that cannot
-    /// be registered fails the selection after the refill committed; the refill is not taken back. The next
-    /// selection refills again under its own per-period claim.
+    /// be registered fails the selection after the refill committed; the refill is not taken back, and the selected
+    /// attempt is not departed by the selection (RQ-009 a). The next selection on the same connection departs it as a
+    /// switch and refills again under its own per-period claim.
     /// </summary>
     [Fact]
     public async Task StaticRegistrationFailure_FailsTheSelectionAfterTheRefillCommitted()
@@ -324,8 +350,8 @@ public sealed partial class SelectCharacterLifecycleTests
             await Assert.ThrowsAsync<IOException>(async () =>
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
-            Assert.Equal(["prepare", "position", "inventory", "static", "cleanup", "close"], fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            Assert.Equal(["prepare", "position", "inventory", "static", "close"], fixture.Ledger);
+            Assert.NotNull(fixture.Directory.Find(fixture.AccountId));
             Assert.Equal(1, fixture.Inventory.Claims);
 
             fixture.Sender.FailStatic = false;
@@ -337,8 +363,12 @@ public sealed partial class SelectCharacterLifecycleTests
         });
     }
 
+    /// <summary>
+    /// The refusal pair, then the close; D9 (RQ-009 a): the selected attempt is no longer departed and released by
+    /// the selection, the disconnect the close causes does that.
+    /// </summary>
     [Fact]
-    public async Task ExpiredItemCleanupRefusal_RejectsBeforeCharacterSnapshotAndCompensates()
+    public async Task ExpiredItemCleanupRefusal_RejectsBeforeCharacterSnapshotAndCloses()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -347,16 +377,17 @@ public sealed partial class SelectCharacterLifecycleTests
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
-            Assert.Equal(["prepare", "x08", "cleanup", "close"], fixture.Ledger);
+            Assert.Equal(["prepare", "x08", "close"], fixture.Ledger);
             Assert.Equal(0, fixture.Sender.StateMessageCount);
             Assert.Equal(0, fixture.Inventory.Claims);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            Assert.False(fixture.Directory.IsInWorld(Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId))));
             Assert.DoesNotContain(typeof(PrepareSelectedCharacterStateStage), fixture.Bus.DispatchedCommands);
         });
     }
 
+    /// <summary>As the refusal above (D9, RQ-009 a): the pair, the close, and the attempt left to the disconnect.</summary>
     [Fact]
-    public async Task ExpiredItemCleanupException_RejectsBeforeCharacterSnapshotAndCompensates()
+    public async Task ExpiredItemCleanupException_RejectsBeforeCharacterSnapshotAndCloses()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -366,9 +397,9 @@ public sealed partial class SelectCharacterLifecycleTests
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.IsType<IOException>(error.InnerException);
-            Assert.Equal(["prepare", "x08", "cleanup", "close"], fixture.Ledger);
+            Assert.Equal(["prepare", "x08", "close"], fixture.Ledger);
             Assert.Equal(0, fixture.Sender.StateMessageCount);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            Assert.False(fixture.Directory.IsInWorld(Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId))));
         });
     }
 
@@ -390,7 +421,8 @@ public sealed partial class SelectCharacterLifecycleTests
 
             Assert.Equal(0, fixture.Sender.StateMessageCount);
             Assert.DoesNotContain("pre", fixture.Ledger);
-            Assert.Equal(["prepare", "position", "cleanup", "close"], fixture.Ledger);
+            // D9 (RQ-009 a): closed, not compensated.
+            Assert.Equal(["prepare", "position", "close"], fixture.Ledger);
         });
     }
 
@@ -532,8 +564,9 @@ public sealed partial class SelectCharacterLifecycleTests
         });
     }
 
+    /// <summary>D9 (RQ-009 a): the selected attempt is closed, not departed or released by the selection.</summary>
     [Fact]
-    public async Task FullPreparationFailure_AfterRegistrationCompensatesExactSessionAndCloses()
+    public async Task FullPreparationFailure_AfterRegistrationClosesWithoutCompensating()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -543,14 +576,18 @@ public sealed partial class SelectCharacterLifecycleTests
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.Equal(1, fixture.Preparation!.FullPreparationCalls);
-            Assert.Equal(["prepare", "cleanup", "close"], fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            Assert.Equal(["prepare", "close"], fixture.Ledger);
+            Assert.NotNull(fixture.Directory.Find(fixture.AccountId));
             Assert.Equal([fixture.ConnectionId], fixture.Closer.Closed);
         });
     }
 
+    /// <summary>
+    /// D9 (RQ-009 a): the published attempt is not departed by the selection; it stays in the world, not ready, until
+    /// its connection's disconnect departs it.
+    /// </summary>
     [Fact]
-    public async Task PvpDirectFailure_DoesNotMarkReadyAndRollsBackPublishedAttempt()
+    public async Task PvpDirectFailure_DoesNotMarkReadyAndLeavesThePublishedAttemptToTheDisconnect()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -562,11 +599,12 @@ public sealed partial class SelectCharacterLifecycleTests
 
             Assert.Equal(
                 ["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
-                    "plan-pvp", "pvp", "cleanup", "close"],
+                    "plan-pvp", "pvp", "close"],
                 fixture.Ledger);
             Assert.DoesNotContain("ready", fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
-            Assert.Null(fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
+            var attempt = Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId));
+            Assert.True(fixture.Directory.IsInWorld(attempt));
+            Assert.Equal(attempt.CharacterId, fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
         });
     }
 

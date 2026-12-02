@@ -54,7 +54,10 @@ internal static class EntryPreparationDriver
             TestRequired.Absent<ISelectedSessionDomainService>((method, _) =>
                 method.Name == nameof(ISelectedSessionDomainService.IsSelected) ? true : null),
             TestRequired.Absent<IGameCommandOutbox>(), TestRequired.Absent<ICommandProjections>(),
-            NullLogger<SessionEntryCoordinator>.Instance);
+            TestRequired.Absent<Dfo.Server.Abstractions.Channel.IChannelEntryDomainService>(), TestRequired.Absent<Dfo.Server.Application.Commands.ICommandSessionDeparture>(),
+            TestRequired.Absent<Dfo.Server.Abstractions.Networking.ICommandConnectionClosures>(), TestRequired.Absent<Dfo.Server.Abstractions.Characters.ISelectCharacterPreparationDomainService>(),
+            TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectCharacterSessionEntryDomainService>(), TestRequired.Absent<Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody>(),
+            Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions.Everything, NullLogger<SessionEntryCoordinator>.Instance);
 
         var connection = new NetworkConnectionContext(new NetworkConnectionId("Game:entry-preparation"),
             NetworkEndpointKind.Game, channel.ListenerPort);

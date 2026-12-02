@@ -867,7 +867,11 @@ public sealed class SessionEntryCoordinatorTests
             new(participants, new CountingUnits(this), Scope, new Users(Connection),
                 TestRequired.Absent<ISelectedSessionDomainService>((method, _) =>
                     method.Name == nameof(ISelectedSessionDomainService.IsSelected) ? Current : null),
-                new Outbox(this), new Projections(this), Logger);
+                new Outbox(this), new Projections(this),
+                TestRequired.Absent<Dfo.Server.Abstractions.Channel.IChannelEntryDomainService>(), TestRequired.Absent<Dfo.Server.Application.Commands.ICommandSessionDeparture>(),
+                TestRequired.Absent<Dfo.Server.Abstractions.Networking.ICommandConnectionClosures>(), TestRequired.Absent<Dfo.Server.Abstractions.Characters.ISelectCharacterPreparationDomainService>(),
+                TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectCharacterSessionEntryDomainService>(), TestRequired.Absent<Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody>(),
+                Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions.Everything, Logger);
 
         public Participant Participant(SessionEntrySlot slot, Func<ISessionEntryContext, CancellationToken, ValueTask> enter) =>
             new(slot, enter);

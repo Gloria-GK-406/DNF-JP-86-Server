@@ -125,7 +125,11 @@ public sealed class GuildAttendanceEntryParticipantTests
             NullLogger<GuildContributionEntryParticipant>.Instance);
         var coordinator = new SessionEntryCoordinator([recording, daily], units,
             world.Services.GetRequiredService<IParticipantTransactionFence>(), TestRequired.Absent<IOnlineUserQueryDomainService>(),
-            sessions, outbox, projections, NullLogger<SessionEntryCoordinator>.Instance);
+            sessions, outbox, projections,
+            TestRequired.Absent<Dfo.Server.Abstractions.Channel.IChannelEntryDomainService>(), TestRequired.Absent<Dfo.Server.Application.Commands.ICommandSessionDeparture>(),
+            TestRequired.Absent<Dfo.Server.Abstractions.Networking.ICommandConnectionClosures>(), TestRequired.Absent<Dfo.Server.Abstractions.Characters.ISelectCharacterPreparationDomainService>(),
+            TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectCharacterSessionEntryDomainService>(), TestRequired.Absent<Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody>(),
+            Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions.Everything, NullLogger<SessionEntryCoordinator>.Instance);
         var selected = await CharacterEntryInventoryTests.CreateLifecycleResultAsync(actor.AccountId, actor.CharacterId.Value, 1);
         world.Settings.Action = async context =>
         {

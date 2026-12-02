@@ -48,6 +48,7 @@ public sealed class SessionEntryStructureTests
     {
         var expected = new Dictionary<string, SessionEntrySlot>
         {
+            ["Dfo.Server.Protocol.Game.PvpTotalMatchTeam.RepresentativeSwitchEntryParticipant"] = SessionEntrySlots.RosterRefreshVeto,
             ["Dfo.Server.Protocol.Game.StateSynchronization.ExpiredItemsEntryParticipant"] = SessionEntrySlots.ExpiredItems,
             ["Dfo.Server.Protocol.Game.Mailbox.ContractPuppetsEntryParticipant"] = SessionEntrySlots.ContractPuppets,
             ["Dfo.Server.Protocol.Game.MarriageHousing.HousingEntryParticipant"] = SessionEntrySlots.Housing,
@@ -211,7 +212,9 @@ public sealed class SessionEntryStructureTests
 
     /// <summary>
     /// The coordinator knows no feature: a new entry step changes registrations and, at most, the slot table, never
-    /// its constructor. TASK-07 replaces this list with the final mechanism list.
+    /// its constructor. Besides the participants and the stage mechanism it holds the fixed steps' own: the channel,
+    /// the departure, the closes, the preflight and snapshot read, publication, the entry body and the trailing-frame
+    /// switch. TASK-07 replaces this list with the final mechanism list.
     /// </summary>
     [Fact]
     public void The_coordinator_depends_on_no_feature()
@@ -219,7 +222,12 @@ public sealed class SessionEntryStructureTests
         Assert.Equal(
             [typeof(IEnumerable<ISessionEntryParticipant>), typeof(ICommandWorkUnits), typeof(IParticipantTransactionFence),
                 typeof(IOnlineUserQueryDomainService), typeof(ISelectedSessionDomainService), typeof(IGameCommandOutbox),
-                typeof(ICommandProjections), typeof(ILogger<SessionEntryCoordinator>)],
+                typeof(ICommandProjections), typeof(Dfo.Server.Abstractions.Channel.IChannelEntryDomainService),
+                typeof(ICommandSessionDeparture), typeof(Dfo.Server.Abstractions.Networking.ICommandConnectionClosures),
+                typeof(Dfo.Server.Abstractions.Characters.ISelectCharacterPreparationDomainService),
+                typeof(ISelectCharacterSessionEntryDomainService), typeof(ISessionEntryBody),
+                typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions),
+                typeof(ILogger<SessionEntryCoordinator>)],
             Assert.Single(typeof(SessionEntryCoordinator).GetConstructors()).GetParameters().Select(parameter => parameter.ParameterType));
     }
 

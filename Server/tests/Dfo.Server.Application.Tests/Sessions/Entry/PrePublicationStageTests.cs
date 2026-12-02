@@ -212,7 +212,10 @@ public sealed class PrePublicationStageTests
                 registered.Add(method.Name);
                 return null;
             }),
-            NullLogger<SessionEntryCoordinator>.Instance);
+            TestRequired.Absent<Dfo.Server.Abstractions.Channel.IChannelEntryDomainService>(), TestRequired.Absent<Dfo.Server.Application.Commands.ICommandSessionDeparture>(),
+            TestRequired.Absent<Dfo.Server.Abstractions.Networking.ICommandConnectionClosures>(), TestRequired.Absent<Dfo.Server.Abstractions.Characters.ISelectCharacterPreparationDomainService>(),
+            TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectCharacterSessionEntryDomainService>(), TestRequired.Absent<Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody>(),
+            Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions.Everything, NullLogger<SessionEntryCoordinator>.Instance);
 
     /// <summary>The pre-publication stage for <see cref="Entering"/>, with a body that hands over a frame at each body slot.</summary>
     private static async Task RunAsync(SessionEntryCoordinator coordinator, CommandExecutionContext context)
