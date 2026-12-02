@@ -1,8 +1,8 @@
 ---
 kind: rks-review
-target: d1332709a..3d03470ff
-round: 1
-verdict: changes_required
+target: d1332709a..e2094cd20
+round: 2
+verdict: approved
 route: complete-result
 criteria: [code, deliverable]
 governing:
@@ -12,7 +12,9 @@ governing:
 reviewer: 独立新上下文，未参与 spec-005 的规划与实现
 ---
 
-# spec-005 完整交付评审（d1332709a..3d03470ff）
+# spec-005 完整交付评审
+
+# 第 1 轮（d1332709a..3d03470ff）：changes_required
 
 ## 结论
 
@@ -148,3 +150,57 @@ reviewer: 独立新上下文，未参与 spec-005 的规划与实现
   - 11 处不对称清单与锁定用例（见上表）。
   - 测试改动的逐条记录。
 - `verification/completion-evidence.md`（AC-010）需写入：Networking 时序不稳定用例的处置（`CeraShopRecipientWireTests`、`EquipmentUpgradeWireTests.Lucky_tickets…` 等）。R1 修正后，要在新的完成提交上重新取得新鲜证据。
+
+# 第 2 轮（3d03470ff..e2094cd20）：approved
+
+```yaml
+kind: rks-review
+round: 2
+verdict: approved
+```
+
+## 范围
+
+本轮只核对 R1 是否已解决，以及修正是否带来新的核心问题。
+
+- 依据：`git diff 3d03470ff e2094cd20` 的生产代码与测试改动。`reviews/remediation-r1.md` 只作为线索，未作为证据。
+- 复跑：Release，`--no-build`，dll 晚于全部源文件，带 PVF。Application.Tests 中以下测试共 325 例，全部通过：`AdmissionCharacterization`、`Activities`（含新增的 `CharacterActivityAdmissionByCharacterTests`）、`CharacterItemUseTests`、`MirrorDungeonEntryTests`、`DungeonEntryMaterialTests`、`IllusionTowerDomainServiceTests`、`DependencyGraphArchitecture`。
+- 遵照控制器要求，未跑 Networking 和全量测试。
+
+## R1：已解决
+
+**单一路径**
+
+- Activities 新增 `CharacterActivityReading.ConflictOfCharacter`，与 `Conflict` 共用同一张表的同一行、同一套读取器覆盖校验，以及同一个「按行序、命中即停」的 `FirstConflict`。唯一的区别是不做当前会话限定。
+- 「按角色读取」只写在 `ICharacterKeyedActivityReader.Read(CharacterId)` 里。各读取器的 `Read(session)` 都委托给它，所以按会话和按角色读到的是同一个 owner 查询。
+- 原来的 10 处双路径都改成只调用这个入口，手写的 owner 原式全部删除：P1、P3、P22 物品场所、P27 的七个引擎。检索结果显示，`World/` 与物品场所中已经没有 `FindByCharacter ? … : …` 形状；唯一剩下的 `GuardianAltarDomainService.cs:92` 是取本会话，用于 `IsSelecting`，不属于（d）类。
+- 随之删除的多余注入：P1 的 `tower`、`participation`；物品场所的 `participation`、`sessions`；四个引擎的 `runs`、`sessions`。P1 的 `runs` 仍用于（b）类安图恩换图豁免，保留合理。
+
+**行为等价**
+
+- 原来的（d）分支本来就按角色读取。查表分支取到的是 `FindByCharacter` 返回的当前选中会话，读取器也按角色读取，所以两条分支原本就等价，改成按角色读取不改变结果。
+- P1 的三种情况逐一核对：
+  - 豁免时问 RaidTransferEntry，即只问幻影塔座位，与原式 `F ∧ ¬豁免 ∨ Ti` 中 F 被豁免的情况一致；
+  - 非豁免时问 DungeonEntry，依次读三种占位和幻影塔座位；
+  - 镜像时另问 MirrorEntry，即 run。
+- P3 问 OrdinaryEntryReservation，只看两种塔模式，等价于原来的 `Mode: not Ordinary`。
+- P27 问 RunKindEntry，只看 run。
+- 表征测试在本轮零改动，仍然通过。
+
+**新增守护有效**
+
+- 传入按会话读取的读取器，或某行含有按会话读取的种类时，直接抛程序错误。交易、街决斗、专家商店、攻坚招募都不能用角色查询，这一点有用例锁定。
+- 有用例从注册表反推「按角色读取的读取器集合」，新增或修改读取器时能察觉。
+- 有用例锁定「没有选中会话但占位残留的角色，物品场所仍判为副本」，补上了第 1 轮所说的（d）类无测试缺口。
+
+**既有测试改动**
+
+只删去被移除的构造参数，或补传按角色读取的读取器，没有改任何断言。`CharacterItemUseTests` 只新增了上面那条用例。
+
+## 新问题
+
+没有阻断问题。
+
+一处轻微不一致，作为建议记录：赫拉斯、失落之地、封印宝藏三个引擎原来注入完整的 `ICharacterActivityAdmission`，现在改成 `CharacterActivityReading` 加 run 读取器。原因是按角色查询只有带读取器参数的入口，没有完整准入版本；而它们本来就依赖 run 存储，没有新增依赖边。这个理由不在修订后 RQ-008 列出的情形中（依赖环、部分模块组合无法解析）。建议在 spec-result 的窄入口清单中写成「（d）类按角色入口只接受显式读取器」，或者补充 RQ-008 的措辞。它与第 1 轮的 S1 属于同一类，可以一并处理。
+
+第 1 轮的 S1～S4 和「封存前须补」仍然有效：`spec-result.md`、`verification/completion-evidence.md` 尚未产出，需要在完成提交 `e2094cd20` 或之后的提交上取得新鲜证据。
