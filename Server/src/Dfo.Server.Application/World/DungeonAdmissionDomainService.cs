@@ -267,7 +267,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     /// <remarks>
     /// Whether the Anton raid map change exempts the member's participation compares run identity and stays with the
     /// caller. An entry names its members by character, and one may have no current selection (an entry built from
-    /// identities, a member whose session is gone while its occupancy stays), so the rows are asked by character.
+    /// identities), so the rows are asked by character.
     /// </remarks>
     private bool AlreadyInDungeon(DungeonRunParticipant member, bool raidTransfer, bool mirror) =>
         activityReading.ConflictOfCharacter(raidTransfer ? ActivityAdmission.RaidTransferEntry : ActivityAdmission.DungeonEntry,

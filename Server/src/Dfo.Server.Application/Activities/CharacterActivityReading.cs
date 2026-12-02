@@ -50,7 +50,8 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
     /// For a judgement that names its members by character alone: a dungeon entry's members, an ordinary entry's
     /// reservation, an item use's place, a run kind engine's entry. It has no session to name, and the judgements this
     /// replaces asked their owners by character whether or not the character had a current selection, so nothing here
-    /// restricts to one: a character whose session is gone while its occupancy stays is still refused.
+    /// restricts to one: an entry is matched by character whoever holds it. An entry ends with the session holding it,
+    /// so after that session leaves only an entry no session holds still refuses the character.
     /// </para>
     /// <para>
     /// Kept apart from <see cref="Conflict"/> so that the restriction stays the only answer wherever a session is the
