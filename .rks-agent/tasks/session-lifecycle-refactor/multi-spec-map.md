@@ -35,12 +35,12 @@ workspace:
 | SC-1 | 会话离开统一编排、参与者登记、参与者不得碰事务 | satisfied | spec-001 seal 399f4f9b0；spec-result.md | 无 | aligned |
 | SC-2 | 四类绕开清理的离开纳入编排；扫描职责收敛 | satisfied | spec-001 seal 399f4f9b0（五个扫描均保留为业务到期／托管退还职责） | 无 | aligned |
 | SC-3 | 副本离开单一触发点 | satisfied | spec-002 seal c4a25b09d；spec-result.md | 无 | aligned |
-| SC-4 | 会话进入参与者登记、补票并入 | not_started | none | 阶段 3 | aligned |
-| SC-5 | 进入失败回滚并断开，无补偿流程 | not_started | none | 阶段 3.5 | aligned |
+| SC-4 | 会话进入参与者登记、补票并入 | satisfied | spec-003 seal 3c7b14135；spec-result.md（48 槽位、40 个参与者在切片登记，补票豁免已删） | 无 | aligned |
+| SC-5 | 进入失败回滚并断开，无补偿流程 | satisfied | spec-003 seal 3c7b14135（补偿流程删除；断线离开单独清理半进入会话有测试证明） | 无 | aligned |
 | SC-6 | 活动状态唯一回答者与准入表 | not_started | none | 阶段 5 | aligned |
 | SC-7 | 同频道具名判定 | not_started | none | 阶段 4 | aligned |
 | SC-8 | 幽灵发现与限流清理 | not_started | none | 阶段 6 | aligned |
-| SC-9 | 行为变更仅限所列各项 | in_progress | spec-001：摆摊离场关店、对方即时通知、顶替独立离开；spec-002：无有意变更，失败边角差异 7 项见其 spec-result | 后续阶段 | aligned |
+| SC-9 | 行为变更仅限所列各项 | in_progress | spec-001：摆摊离场关店、对方即时通知、顶替独立离开；spec-002：无有意变更，失败边角差异 7 项见其 spec-result；spec-003：选中后失败只断开、由断线离开善后，发布前写入合为一笔事务（补货失败连同回滚），批帧登记失败时补货不撤回 | 后续阶段 | aligned |
 | SC-10 | 架构文档与基线同步、偏离复查 | not_started | none | 阶段 7 | aligned |
 | SC-11 | 全部经一个 PR 合入并清理 | not_started | none | 根完成后 | aligned |
 | SC-12 | 向用户报告注意事项 | not_started | none | 收尾 | aligned |
@@ -53,4 +53,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 |---:|---|---|---|---|---|---|
 | 1 | `spec-001` | `attempts/spec-001-session-departure-lifecycle/TaskContract.md` | 会话离开表征测试与会话离开生命周期（方案阶段 0.1／0.2 顶替部分、1.1～1.7） | SC-1, SC-2, SC-9 | `attempts/spec-001-session-departure-lifecycle/spec-result.md`（completed） | seal `399f4f9b0` |
 | 2 | `spec-002` | `attempts/spec-002-dungeon-departure-lifecycle/TaskContract.md` | 副本离开表征测试与副本离开生命周期（方案 0.3、2.1～2.4） | SC-3 | `attempts/spec-002-dungeon-departure-lifecycle/spec-result.md`（completed） | seal `c4a25b09d` |
-| 3 | `spec-003` | `attempts/spec-003-session-entry-lifecycle/TaskContract.md` | 会话进入生命周期（方案 0.2 余项、3.1～3.6） | SC-4, SC-5, SC-9 | | |
+| 3 | `spec-003` | `attempts/spec-003-session-entry-lifecycle/TaskContract.md` | 会话进入生命周期（方案 0.2 余项、3.1～3.6） | SC-4, SC-5, SC-9 | `attempts/spec-003-session-entry-lifecycle/spec-result.md`（completed） | seal `3c7b14135` |
