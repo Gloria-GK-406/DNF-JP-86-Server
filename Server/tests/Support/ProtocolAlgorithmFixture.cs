@@ -116,17 +116,25 @@ internal static class ProtocolAlgorithmFixture
     /// The real party admission over the last collaborators of each kind in <paramref name="values"/>: the sessions,
     /// duel rooms, raid, runs and occupancy registry a party command asked before it asked them through the admission.
     /// </summary>
-    /// <remarks>An owner the test did not supply is the fixture's default, which a row only reads when it names it.</remarks>
+    /// <remarks>
+    /// An owner the test did not supply is the fixture's default, which a row only reads when it names it. The reading's
+    /// activity store is the one supplied, else the derived registry's, else a fresh one the derived registry then writes.
+    /// </remarks>
     internal static Dfo.Server.Abstractions.Activities.IPartyAdmissionDomainService PartyAdmission(params object?[] values)
     {
         var present = values.OfType<object>().ToList();
         T Owner<T>() where T : class => present.OfType<T>().LastOrDefault() ?? Default<T>();
+        var sessions = Owner<ISelectedSessionDomainService>();
+        var participation = present.OfType<IDungeonParticipationDomainService>().LastOrDefault() ?? Participation(present);
+        var activities = present.OfType<Dfo.Server.Application.Activities.CharacterActivityStore>().LastOrDefault()
+            ?? (participation as DerivedDungeonParticipation)?.Activities
+            ?? new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), sessions);
+        foreach (var mirror in present.Append(participation).OfType<IActivityStoreMirror>()) mirror.Activities ??= activities;
         return new Dfo.Server.Application.Activities.PartyAdmissionDomainService(
             new Dfo.Server.Application.Activities.CharacterActivityAdmission(
-                Dfo.Server.Testing.TestRequired.ActivityReading(Owner<ISelectedSessionDomainService>()),
+                new Dfo.Server.Application.Activities.CharacterActivityReading(sessions, activities),
                 [
-                    new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(
-                        present.OfType<IDungeonParticipationDomainService>().LastOrDefault() ?? Participation(present)),
+                    new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(participation),
                     new Dfo.Server.Application.Activities.IllusionTowerSeatActivityReader(
                         Owner<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>()),
                     new Dfo.Server.Application.Activities.BossTowerSeatActivityReader(

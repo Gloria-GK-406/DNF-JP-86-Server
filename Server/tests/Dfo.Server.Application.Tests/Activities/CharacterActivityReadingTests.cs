@@ -30,7 +30,7 @@ public sealed class CharacterActivityReadingTests
     public void A_session_that_is_not_its_accounts_current_selection_holds_nothing_and_no_owner_is_asked()
     {
         var seat = new FakeReader(DuelSeat, DuelSeat);
-        var reading = Reading(Current);
+        var reading = Reading(Current, seat);
 
         Assert.Equal(None, reading.Read(Older, CharacterActivityReading.All, [seat]));
         Assert.Null(reading.Conflict(ActivityAdmission.PartyDuelSeat, Older, seat));
@@ -48,15 +48,15 @@ public sealed class CharacterActivityReadingTests
         var seat = new FakeReader(DuelSeat | PracticeDuelSeat, DuelSeat | PracticeDuelSeat);
         var trade = new FakeReader(TradeUnaccepted | TradeAccepted, TradeAccepted);
 
-        Assert.Equal(PracticeDuelSeat, Reading(Current).Read(Current, PracticeDuelSeat, [participation, seat, trade]));
+        Assert.Equal(PracticeDuelSeat, Reading(Current, participation, seat, trade).Read(Current, PracticeDuelSeat, [participation, seat, trade]));
         Assert.Equal((0, 1, 0), (participation.Calls, seat.Calls, trade.Calls));
 
         // An admission asks only the owners its row names: the stackable row names the practice seat alone.
-        Assert.Equal(PracticeDuelSeat, Reading(Current).Conflict(ActivityAdmission.StackableItemUse, Current, participation, seat, trade));
+        Assert.Equal(PracticeDuelSeat, Reading(Current, participation, seat, trade).Conflict(ActivityAdmission.StackableItemUse, Current, participation, seat, trade));
         Assert.Equal((0, 2, 0), (participation.Calls, seat.Calls, trade.Calls));
 
         // The row's first kind is held, so nothing after it is asked.
-        Assert.Equal(OrdinaryDungeon, Reading(Current).Conflict(ActivityAdmission.CareerChange, Current, participation, seat, trade));
+        Assert.Equal(OrdinaryDungeon, Reading(Current, participation, seat, trade).Conflict(ActivityAdmission.CareerChange, Current, participation, seat, trade));
         Assert.Equal((1, 2, 0), (participation.Calls, seat.Calls, trade.Calls));
     }
 
@@ -71,7 +71,7 @@ public sealed class CharacterActivityReadingTests
         var seat = new FakeReader(DuelSeat | PracticeDuelSeat, DuelSeat);
         var trade = new FakeReader(TradeUnaccepted | TradeAccepted, TradeAccepted);
 
-        Assert.Equal(DuelSeat, Reading(Current).Conflict(ActivityAdmission.CareerChange, Current, trade, seat, participation));
+        Assert.Equal(DuelSeat, Reading(Current, trade, seat, participation).Conflict(ActivityAdmission.CareerChange, Current, trade, seat, participation));
         Assert.Equal((1, 1, 0), (participation.Calls, seat.Calls, trade.Calls));
 
         // Three participation kinds, one owner: asked once. The street assault row names both trade kinds: asked once.
@@ -254,17 +254,35 @@ public sealed class CharacterActivityReadingTests
             .Where(type => type.IsClass && typeof(ICharacterActivityReader).IsAssignableFrom(type)).Distinct().ToArray();
     }
 
-    private static CharacterActivityReading Reading(SelectedSessionIdentity? current) =>
-        TestRequired.ActivityReading(Recording.Of<ISelectedSessionDomainService>((method, args) =>
+    /// <summary>The reading for which <paramref name="current"/> is the only selection, its store holding what <paramref name="held"/> hold for it.</summary>
+    /// <remarks>The fakes stand in for owners, so their occupancy is written to the store as the owners would write it.</remarks>
+    private static CharacterActivityReading Reading(SelectedSessionIdentity? current, params FakeReader[] held)
+    {
+        var sessions = Recording.Of<ISelectedSessionDomainService>((method, args) =>
             method.Name == nameof(ISelectedSessionDomainService.Find) && args[0] is AccountId account
                 ? current is not null && current.AccountId == account ? current : null
-                : throw new NotSupportedException(method.Name)));
+                : throw new NotSupportedException(method.Name));
+        var store = new CharacterActivityStore(TestRequired.TransactionScope(), sessions);
+        TestGameplay.Run(() =>
+        {
+            foreach (var kinds in held.Select(fake => fake.Held))
+            {
+                if ((kinds & CharacterActivityKeys.ByCharacter) is var byCharacter and not None)
+                    store.Hold(byCharacter, Current.CharacterId, Current, ActivityWrite.Immediate);
+                if ((kinds & CharacterActivityKeys.BySession) is var bySession and not None)
+                    store.Hold(bySession, Current, ActivityWrite.Immediate);
+            }
+        });
+        return new(sessions, store);
+    }
 
     private sealed class FakeReader(CharacterActivity kinds, CharacterActivity held) : ICharacterActivityReader
     {
         public int Calls { get; private set; }
 
         public CharacterActivity Kinds => kinds;
+
+        public CharacterActivity Held => held;
 
         public CharacterActivity Read(SelectedSessionIdentity session)
         {

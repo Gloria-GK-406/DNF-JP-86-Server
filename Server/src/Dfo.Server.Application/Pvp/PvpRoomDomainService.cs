@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Execution;
@@ -8,6 +9,7 @@ using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Parties;
@@ -44,8 +46,11 @@ internal sealed partial class PvpRoomDomainService(
     ICharacterSkillStateDomainService skillStates,
     PvpColosseumDomainService colosseum,
     PvpMatchmakingRuleService matchmakingRules,
-    PvpDailyMissionRuleService missionRules) : IPvpRoomDomainService, IPvpMatchmakingDomainService
+    PvpDailyMissionRuleService missionRules,
+    CharacterActivityStore activityStore) : IPvpRoomDomainService, IPvpMatchmakingDomainService
 {
+    private readonly CharacterActivityStore activityStore = activityStore;
+
     // A due item still waiting after a failed attempt is retried after a quarter of how long it has been
     // overdue, within these bounds: neither forgotten nor spun on.
     private static readonly TimeSpan RetryFloor = TimeSpan.FromSeconds(1);
@@ -1165,6 +1170,7 @@ internal sealed partial class PvpRoomDomainService(
         /// <summary>Stages a room's next state; its version is one past the committed one, however often it is staged.</summary>
         public Room? Put(PvpRoomId id, Room? before, Room? after, TownMoves town)
         {
+            var shown = Find(id);
             var committed = rooms.TryGetValue(id, out var prior) ? prior.Before : before;
             var stamped = after is null ? null : after with
             {
@@ -1172,7 +1178,32 @@ internal sealed partial class PvpRoomDomainService(
             };
             rooms[id] = (committed, stamped);
             towns.Add(town);
+            // Whoever the room seated before this change, and whoever it seats now.
+            Seat([.. Seated(shown), .. Seated(before), .. Seated(stamped)]);
             return stamped;
+        }
+
+        private static IEnumerable<PvpSeat.Taken> Seated(Room? room) =>
+            room?.Snapshot.Members.Select(entry => entry.Member) ?? [];
+
+        /// <summary>Stages each touched character's seat activities as <see cref="FindSeated"/> now answers them, held by its seat's session.</summary>
+        /// <remarks>Staged with the change, so a seat the transaction rolls back is never seen by anyone else.</remarks>
+        private void Seat(IEnumerable<PvpSeat.Taken> touched)
+        {
+            const CharacterActivity seats = CharacterActivity.DuelSeat | CharacterActivity.PracticeDuelSeat;
+            foreach (var character in touched.Select(member => member.CharacterId).Distinct())
+            {
+                if (FindSeated(character) is not { } room)
+                {
+                    owner.activityStore.Drop(seats, character, ActivityWrite.Staged);
+                    continue;
+                }
+                var held = room.Snapshot.IsPractice ? seats : CharacterActivity.DuelSeat;
+                var session = room.Snapshot.Members.First(entry => entry.Member.CharacterId == character).Member.Session;
+                if ((seats & ~held) != CharacterActivity.None)
+                    owner.activityStore.Drop(seats & ~held, character, ActivityWrite.Staged);
+                owner.activityStore.Hold(held, character, session, ActivityWrite.Staged);
+            }
         }
 
         public PvpInvitation? FindInvitation(InvitationKey key)

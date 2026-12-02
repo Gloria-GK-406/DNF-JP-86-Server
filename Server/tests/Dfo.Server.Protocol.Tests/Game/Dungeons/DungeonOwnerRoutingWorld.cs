@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Effects;
@@ -8,6 +9,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Data.Accounts;
@@ -59,10 +61,14 @@ internal sealed class DungeonOwnerRoutingWorld
         Parties = new PartyClientProjectionService(TestParties.Create(), new PartyClientIdRegistry());
         Runs = TestParties.Runs(parties: Parties);
         Floor = ProtocolAlgorithmFixture.Create<Dfo.Server.Application.World.GroundPickupDomainService>(Runs);
-        Boss = new BossTowers(Sessions);
-        Illusion = new IllusionTowers(Sessions);
-        Participation = new DerivedDungeonParticipation(Boss, Illusion, Runs, Sessions);
+        Activities = new CharacterActivityStore(TestRequired.TransactionScope(), Sessions);
+        Boss = new BossTowers(Sessions, Activities);
+        Illusion = new IllusionTowers(Sessions, Activities);
+        Participation = new DerivedDungeonParticipation(Boss, Illusion, Runs, Sessions) { Activities = Activities };
     }
+
+    /// <summary>The activity store the towers and the registry stand-ins write, as the owners they stand in for would.</summary>
+    public CharacterActivityStore Activities { get; }
 
     public ISelectedSessionDomainService Sessions { get; }
     public IPartyService Parties { get; }
@@ -160,7 +166,7 @@ internal sealed class DungeonOwnerRoutingWorld
         handle(Handler<THandler>(), ComponentContext.For(command, typeof(THandler)), command);
 
     private T Handler<T>() where T : class => ProtocolAlgorithmFixture.Create<T>(
-        Sessions, Parties, Runs, Floor, Registry, Boss, Illusion, Participation, Outbox, Units, Views, Projections);
+        Sessions, Parties, Runs, Floor, Registry, Boss, Illusion, Participation, Activities, Outbox, Units, Views, Projections);
 
     /// <summary>Nothing registered, no unit written and no tower asked: what a dropped request leaves behind.</summary>
     public void AssertUntouched()
@@ -182,7 +188,16 @@ internal sealed class DungeonOwnerRoutingWorld
 
     internal sealed record TowerAction(string Name, SelectedSessionIdentity Session, Guid RunId);
 
-    internal sealed class BossTowers(ISelectedSessionDomainService sessions) : IBossTowerDomainService, ICharacterTowerSeats
+    /// <summary>Writes a tower's seats as the tower would on entry and release, under each member's own session.</summary>
+    private static void Seat(CharacterActivityStore activities, CharacterActivity seat, IReadOnlyList<SelectedSessionIdentity> members, bool held) =>
+        TestGameplay.Run(() =>
+        {
+            foreach (var member in members)
+                if (held) activities.Hold(seat, member.CharacterId, member, ActivityWrite.Immediate);
+                else activities.Drop(seat, member.CharacterId, ActivityWrite.Immediate);
+        });
+
+    internal sealed class BossTowers(ISelectedSessionDomainService sessions, CharacterActivityStore activities) : IBossTowerDomainService, ICharacterTowerSeats
     {
         private readonly List<BossTowerSnapshot> runs = [];
         public List<TowerAction> Actions { get; } = [];
@@ -193,6 +208,7 @@ internal sealed class DungeonOwnerRoutingWorld
         {
             runs.Add(new(Guid.NewGuid(), 3505, [.. members.Select((member, slot) => new TowerMember(member, (byte)slot, slot == 0, false))],
                 Room(), [], null, DateTimeOffset.UnixEpoch));
+            Seat(activities, CharacterActivity.BossTowerSeat, members, true);
             return members[0];
         }
         /// <summary>The run seating this character under any session generation, as the occupancy registry sees it.</summary>
@@ -222,6 +238,7 @@ internal sealed class DungeonOwnerRoutingWorld
             Record(nameof(ReleaseForSelectionAsync), context);
             if (!ReleasesForSelection || Find(context.Session) is not { } run) return ValueTask.FromResult(new BossTowerActionResult(false, Find(context.Session)));
             runs.Remove(run);
+            Seat(activities, CharacterActivity.BossTowerSeat, [.. run.Members.Select(member => member.Session)], false);
             return ValueTask.FromResult(new BossTowerActionResult(true, run));
         }
         public IReadOnlyList<TowerActionContext> FindReturnsDue(DateTimeOffset now) => [];
@@ -240,7 +257,7 @@ internal sealed class DungeonOwnerRoutingWorld
         }
     }
 
-    internal sealed class IllusionTowers(ISelectedSessionDomainService sessions) : IIllusionTowerDomainService, ICharacterTowerSeats
+    internal sealed class IllusionTowers(ISelectedSessionDomainService sessions, CharacterActivityStore activities) : IIllusionTowerDomainService, ICharacterTowerSeats
     {
         private readonly List<IllusionTowerSnapshot> runs = [];
         public List<TowerAction> Actions { get; } = [];
@@ -249,6 +266,7 @@ internal sealed class DungeonOwnerRoutingWorld
         {
             runs.Add(new(Guid.NewGuid(), 11001, [.. members.Select((member, slot) => new TowerMember(member, (byte)slot, slot == 0, false))],
                 Room(), [], null, DateTimeOffset.UnixEpoch) { TotalLevels = 3 });
+            Seat(activities, CharacterActivity.IllusionTowerSeat, members, true);
             return members[0];
         }
         /// <summary>The run seating this character under any session generation, as the occupancy registry sees it.</summary>

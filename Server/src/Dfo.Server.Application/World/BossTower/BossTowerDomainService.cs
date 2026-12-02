@@ -33,10 +33,11 @@ internal sealed class BossTowerDomainService(
     IEventService events, IDungeonParticipationDomainService participation,
     ILogger<BossTowerDomainService> logger, IDungeonRunEntryDomainService ordinaryEntries,
     CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
-    OrdinaryRunActivityReader runActivity)
+    OrdinaryRunActivityReader runActivity, CharacterActivityStore activityStore)
     : IBossTowerDomainService
 {
     private readonly object sync = new();
+    private readonly CharacterActivityStore activityStore = activityStore;
     private readonly Dictionary<Guid, BossTowerRun> runs = [];
     private readonly Dictionary<CharacterId, Guid> membership = [];
     private readonly Dictionary<Guid, Changes> reservations = [];
@@ -428,9 +429,31 @@ internal sealed class BossTowerDomainService(
                 return changes.ContainsKey(runId) ? null : owner.runs[runId];
             }
         }
-        public void Add(BossTowerRun next) => changes.Add(next.RunId, (null, next));
-        public void Put(BossTowerRun previous, BossTowerRun next) => changes[next.RunId] =
-            (changes.TryGetValue(next.RunId, out var existing) ? existing.Before : previous, next);
+        public void Add(BossTowerRun next)
+        {
+            changes.Add(next.RunId, (null, next));
+            Seat(next.Members);
+        }
+        public void Put(BossTowerRun previous, BossTowerRun next)
+        {
+            var staged = changes.TryGetValue(next.RunId, out var existing);
+            changes[next.RunId] = (staged ? existing.Before : previous, next);
+            // Whoever the run showed before this change, and whoever it shows now.
+            Seat([.. staged ? existing.After.Members : previous.Members, .. previous.Members, .. next.Members]);
+        }
+
+        /// <summary>Stages each touched character's seat activity as <see cref="Find"/> now answers it, held by its member's session.</summary>
+        /// <remarks>Staged with the change, so a seat the transaction rolls back is never seen by anyone else.</remarks>
+        private void Seat(IEnumerable<TowerMember> touched)
+        {
+            foreach (var character in touched.Select(member => member.Session.CharacterId).Distinct())
+            {
+                if (Find(character) is { } run)
+                    owner.activityStore.Hold(CharacterActivity.BossTowerSeat, character,
+                        run.Members.FirstOrDefault(member => member.Session.CharacterId == character)?.Session, ActivityWrite.Staged);
+                else owner.activityStore.Drop(CharacterActivity.BossTowerSeat, character, ActivityWrite.Staged);
+            }
+        }
         public ValueTask PrepareAsync(CancellationToken token)
         {
             lock (owner.sync)

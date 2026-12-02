@@ -1,12 +1,16 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 namespace Dfo.Server.Application.World;
 
-internal sealed class DungeonParticipationDomainService(IDomainTransactionAccessor transactions) : IDungeonParticipationDomainService
+internal sealed class DungeonParticipationDomainService(IDomainTransactionAccessor transactions, CharacterActivityStore activityStore)
+    : IDungeonParticipationDomainService
 {
     private readonly object gate = new();
+    private readonly CharacterActivityStore activityStore = activityStore;
     private readonly Dictionary<CharacterId, DungeonParticipationOwner> members = [];
     private readonly Dictionary<CharacterId, Changes> reservations = [];
     private Changes Pending => (transactions.Current ?? throw new InvalidOperationException("Participation changes require a transaction."))
@@ -33,8 +37,22 @@ internal sealed class DungeonParticipationDomainService(IDomainTransactionAccess
     public void ReleaseCommitted(CharacterId id, DungeonParticipationOwner expected)
     {
         GameplayWriteAssertion.Writing(nameof(DungeonParticipationDomainService) + "." + nameof(ReleaseCommitted));
-        lock (gate) if (members.GetValueOrDefault(id) == expected) members.Remove(id);
+        lock (gate)
+        {
+            if (members.GetValueOrDefault(id) != expected) return;
+            members.Remove(id);
+            activityStore.Drop(CharacterActivity.Dungeon, id, ActivityWrite.Immediate);
+        }
     }
+
+    /// <summary>The activity a participation of <paramref name="mode"/> holds.</summary>
+    private static CharacterActivity ActivityOf(DungeonParticipationMode mode) => mode switch
+    {
+        DungeonParticipationMode.Ordinary => CharacterActivity.OrdinaryDungeon,
+        DungeonParticipationMode.IllusionTower => CharacterActivity.IllusionTowerDungeon,
+        DungeonParticipationMode.BossTower => CharacterActivity.BossTowerDungeon,
+        _ => throw new InvalidOperationException($"Participation mode {mode} has no activity."),
+    };
     private sealed class Changes(DungeonParticipationDomainService owner) : ITransactionParticipant
     {
         private readonly Dictionary<CharacterId, (DungeonParticipationOwner? Before, DungeonParticipationOwner? After)> changes = [];
@@ -48,6 +66,16 @@ internal sealed class DungeonParticipationDomainService(IDomainTransactionAccess
         {
             if (changes.TryGetValue(id, out var prior)) changes[id] = (prior.Before, next);
             else lock (owner.gate) changes[id] = (owner.members.GetValueOrDefault(id), next);
+            // Staged with this change, so the activity rolls back with it; the owner records no session, so the
+            // store takes the character's current selection.
+            if (next is null)
+            {
+                owner.activityStore.Drop(CharacterActivity.Dungeon, id, ActivityWrite.Staged);
+                return;
+            }
+            var held = ActivityOf(next.Mode);
+            owner.activityStore.Drop(CharacterActivity.Dungeon & ~held, id, ActivityWrite.Staged);
+            owner.activityStore.Hold(held, id, null, ActivityWrite.Staged);
         }
         public ValueTask PrepareAsync(CancellationToken ct)
         {

@@ -33,16 +33,16 @@ public sealed class CharacterActivityAdmissionByCharacterTests
         var run = new FakeKeyedReader(OrdinaryRun, OrdinaryRun);
 
         // The dungeon entry row asks the participation, then the seat; the run is not in it.
-        Assert.Equal(IllusionTowerSeat, Reading().ConflictOfCharacter(ActivityAdmission.DungeonEntry, Current.CharacterId, run, seat, participation));
+        Assert.Equal(IllusionTowerSeat, Reading(run, seat, participation).ConflictOfCharacter(ActivityAdmission.DungeonEntry, Current.CharacterId, run, seat, participation));
         Assert.Equal((1, 1, 0), (participation.Calls, seat.Calls, run.Calls));
 
         // The boss tower entry row asks the run first; it is held, so the participation is not asked.
-        Assert.Equal(OrdinaryRun, Reading().ConflictOfCharacter(ActivityAdmission.BossTowerEntry, Current.CharacterId, participation, run));
+        Assert.Equal(OrdinaryRun, Reading(run, seat, participation).ConflictOfCharacter(ActivityAdmission.BossTowerEntry, Current.CharacterId, participation, run));
         Assert.Equal((1, 1, 1), (participation.Calls, seat.Calls, run.Calls));
 
         // Three participation kinds, one owner: asked once.
         var tower = new FakeKeyedReader(Dungeon, BossTowerDungeon);
-        Assert.Equal(BossTowerDungeon, Reading().ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, Current.CharacterId, tower));
+        Assert.Equal(BossTowerDungeon, Reading(tower).ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, Current.CharacterId, tower));
         Assert.Equal(1, tower.Calls);
     }
 
@@ -53,12 +53,12 @@ public sealed class CharacterActivityAdmissionByCharacterTests
         var seat = new FakeKeyedReader(IllusionTowerSeat, IllusionTowerSeat);
         var run = new FakeKeyedReader(OrdinaryRun, OrdinaryRun);
 
-        Assert.Null(Reading().ConflictOfCharacter(ActivityAdmission.DungeonEntry, Other, participation, seat, run));
-        Assert.Null(Reading().ConflictOfCharacter(ActivityAdmission.RunKindEntry, Other, run));
+        Assert.Null(Reading(participation, seat, run).ConflictOfCharacter(ActivityAdmission.DungeonEntry, Other, participation, seat, run));
+        Assert.Null(Reading(participation, seat, run).ConflictOfCharacter(ActivityAdmission.RunKindEntry, Other, run));
         Assert.Equal((1, 1, 1), (participation.Calls, seat.Calls, run.Calls));
 
         // A held kind the row does not name is no conflict: the reservation row names only the tower modes.
-        Assert.Null(Reading().ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, Current.CharacterId, participation));
+        Assert.Null(Reading(participation).ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, Current.CharacterId, participation));
     }
 
     /// <summary>A session-keyed reader cannot be asked about a character, whether its row names its kinds or not.</summary>
@@ -149,14 +149,16 @@ public sealed class CharacterActivityAdmissionByCharacterTests
         await TestGameplay.RunAsync(async () =>
         {
             var scope = TestRequired.TransactionScope();
-            var participation = new DungeonParticipationDomainService(scope);
+            var sessions = Sessions(selected: null);
+            var activities = new CharacterActivityStore(scope, sessions);
+            var participation = new DungeonParticipationDomainService(scope, activities);
             await using (var claim = scope.Begin())
             {
                 Assert.True(participation.TryClaim([Current.CharacterId], new(DungeonParticipationMode.Ordinary, Guid.NewGuid())));
                 await claim.CommitAsync(CancellationToken.None);
             }
             var held = new DungeonParticipationActivityReader(participation);
-            var noSelection = Reading(selected: null);
+            var noSelection = new CharacterActivityReading(sessions, activities);
 
             Assert.Null(noSelection.Conflict(ActivityAdmission.TownItemAction, Current, held));
             Assert.Equal(OrdinaryDungeon, noSelection.ConflictOfCharacter(ActivityAdmission.TownItemAction, Current.CharacterId, held));
@@ -167,15 +169,33 @@ public sealed class CharacterActivityAdmissionByCharacterTests
     }
 
     /// <summary>The reading over a session directory; with no argument, one that fails any question, so none is asked.</summary>
-    private static CharacterActivityReading Reading() =>
-        TestRequired.ActivityReading(Recording.Of<ISelectedSessionDomainService>((method, _) =>
-            throw new InvalidOperationException($"An admission by character asked the session directory {method.Name}.")));
+    /// <summary>
+    /// The reading over a session directory that fails any question, so none is asked; its store holds what
+    /// <paramref name="held"/> hold for <see cref="Current"/>'s character, as the owners they stand in for would write it.
+    /// </summary>
+    private static CharacterActivityReading Reading(params FakeKeyedReader[] held)
+    {
+        var sessions = Recording.Of<ISelectedSessionDomainService>((method, _) =>
+            throw new InvalidOperationException($"An admission by character asked the session directory {method.Name}."));
+        var store = new CharacterActivityStore(TestRequired.TransactionScope(), sessions);
+        TestGameplay.Run(() =>
+        {
+            foreach (var kinds in held.Select(fake => fake.Held))
+                if (kinds != None) store.Hold(kinds, Current.CharacterId, Current, ActivityWrite.Immediate);
+        });
+        return new(sessions, store);
+    }
 
-    private static CharacterActivityReading Reading(SelectedSessionIdentity? selected) =>
-        TestRequired.ActivityReading(Recording.Of<ISelectedSessionDomainService>((method, args) =>
-            method.Name == nameof(ISelectedSessionDomainService.Find) && args[0] is AccountId account
-                ? selected is not null && selected.AccountId == account ? selected : null
-                : throw new NotSupportedException(method.Name)));
+    /// <summary>A session directory whose only selection, if any, is <paramref name="selected"/>.</summary>
+    private static ISelectedSessionDomainService Sessions(SelectedSessionIdentity? selected) =>
+        Recording.Of<ISelectedSessionDomainService>((method, args) => (method.Name, args.FirstOrDefault()) switch
+        {
+            (nameof(ISelectedSessionDomainService.Find), AccountId account) =>
+                selected is not null && selected.AccountId == account ? selected : null,
+            (nameof(ISelectedSessionDomainService.FindByCharacter), CharacterId character) =>
+                selected is not null && selected.CharacterId == character ? selected : null,
+            _ => throw new NotSupportedException(method.Name),
+        });
 
     /// <summary>Holds <paramref name="held"/> for <see cref="Current"/>'s character and nothing for any other.</summary>
     private sealed class FakeKeyedReader(CharacterActivity kinds, CharacterActivity held) : ICharacterKeyedActivityReader
@@ -183,6 +203,8 @@ public sealed class CharacterActivityAdmissionByCharacterTests
         public int Calls { get; private set; }
 
         public CharacterActivity Kinds => kinds;
+
+        public CharacterActivity Held => held;
 
         public CharacterActivity Read(SelectedSessionIdentity session) =>
             throw new InvalidOperationException("An admission by character read a session.");

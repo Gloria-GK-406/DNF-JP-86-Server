@@ -19,14 +19,22 @@ public sealed class LuckyCharacterEventTests
     public async Task Burning_cannot_change_while_a_character_occupies_a_dungeon()
     {
         var owner = new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, Guid.NewGuid());
+        var scope = TestRequired.TransactionScope();
+        var activities = new Dfo.Server.Application.Activities.CharacterActivityStore(scope, TestSessions.Directory());
+        var participation = new Dfo.Server.Application.World.DungeonParticipationDomainService(scope, activities);
+        await TestGameplay.RunAsync(async () =>
+        {
+            await using var claim = scope.Begin();
+            Assert.True(participation.TryClaim([new(1)], owner));
+            await claim.CommitAsync(CancellationToken.None);
+        });
         var player = new LuckyCharacterPlayerDomainService(
             TestRequired.Absent<ILuckyCharacterEventQuery>(), TestRequired.Absent<ILuckyCharacterBurning>(),
             TestRequired.Absent<IChannelEntryDomainService>(), TestRequired.Absent<IOnlineCharacterRuntimeDomainService>(),
             TestRequired.Absent<ICharacterDomainService>(), TestRequired.Absent<ICharacterFatigueDomainService>(),
             TestRequired.Absent<IDungeonEntryIntentDomainService>(),
             Support.TestActivities.Admission([new SelectedSessionIdentity(new(1), new(1), new("lucky-character"), 1, 1, 10011)],
-                TestRequired.Absent<IDungeonParticipationDomainService>((method, _) =>
-                    method.Name == nameof(IDungeonParticipationDomainService.Find) ? owner : null)),
+                participation, activities),
             TestGameplayBenefits.LuckyRules, TimeProvider.System);
         var session = new SelectedSessionIdentity(new(1), new(1), new("lucky-character"), 1, 1, 10011);
 

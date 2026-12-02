@@ -22,12 +22,15 @@ namespace Dfo.Server.Application.Tests.Support;
 internal static class TestActivities
 {
     /// <summary>The admission for which exactly <paramref name="current"/> are their accounts' current selections.</summary>
+    /// <param name="activities">The store <paramref name="participation"/> writes, when it holds anything; else one nobody writes.</param>
     public static ICharacterActivityAdmission Admission(IReadOnlyList<SelectedSessionIdentity> current,
-        IDungeonParticipationDomainService? participation = null) =>
-        new CharacterActivityAdmission(TestRequired.ActivityReading(TestRequired.Absent<ISelectedSessionDomainService>((method, args) =>
-                method.Name == nameof(ISelectedSessionDomainService.Find) && args?[0] is Data.Accounts.AccountId account
-                    ? current.FirstOrDefault(session => session.AccountId == account)
-                    : null)),
+        IDungeonParticipationDomainService? participation = null, CharacterActivityStore? activities = null)
+    {
+        var sessions = TestRequired.Absent<ISelectedSessionDomainService>((method, args) =>
+            method.Name == nameof(ISelectedSessionDomainService.Find) && args?[0] is Data.Accounts.AccountId account
+                ? current.FirstOrDefault(session => session.AccountId == account)
+                : null);
+        return new CharacterActivityAdmission(new CharacterActivityReading(sessions, activities ?? new(TestRequired.TransactionScope(), sessions)),
             [
                 new DungeonParticipationActivityReader(participation ?? TestRequired.Absent<IDungeonParticipationDomainService>()),
                 new IllusionTowerSeatActivityReader(TestRequired.Absent<IIllusionTowerDomainService>()),
@@ -41,4 +44,5 @@ internal static class TestActivities
                 new ExpertStoreActivityReader(TestRequired.Absent<IExpertStoreDomainService>()),
                 new RaidRecruitmentActivityReader(TestRequired.Absent<IAntonRaidDomainService>()),
             ]);
+    }
 }

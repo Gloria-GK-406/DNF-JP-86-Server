@@ -35,7 +35,12 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
     /// A migration check, removed together with the readers once the store answers alone: it grows as each owner
     /// starts writing, and until then a disagreement fails the read that found it.
     /// </remarks>
-    internal static readonly CharacterActivity Compared = CharacterActivity.None;
+    internal static readonly CharacterActivity Compared =
+        CharacterActivity.Dungeon
+        | CharacterActivity.IllusionTowerSeat
+        | CharacterActivity.BossTowerSeat
+        | CharacterActivity.DuelSeat
+        | CharacterActivity.PracticeDuelSeat;
 
     /// <summary>Every single kind; a complete set of readers answers each exactly once.</summary>
     internal static readonly CharacterActivity All = Enum.GetValues<CharacterActivity>()

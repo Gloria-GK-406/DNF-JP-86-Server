@@ -265,7 +265,7 @@ public sealed class GameplayWriteAssertionTests
     public async Task DungeonParticipationDomainService_refuses_a_write_off_the_executor_and_reads_anywhere()
     {
         var scope = TestRequired.TransactionScope();
-        var participation = new DungeonParticipationDomainService(scope);
+        var participation = new DungeonParticipationDomainService(scope, new(scope, TestSessions.Directory()));
         var owner = new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, Guid.NewGuid());
         await TestGameplay.RunAsync(async () =>
         {
@@ -305,7 +305,7 @@ public sealed class GameplayWriteAssertionTests
     {
         var scope = TestRequired.TransactionScope();
         var towers = new BossTowerDomainService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
-            null!, null!, scope, TimeProvider.System, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.BossTower.BossTowerDomainService>.Instance, rewards: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerRewardDomainService>(), events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), ordinaryEntries: null!, activityReading: null!, participationActivity: null!, runActivity: null!);
+            null!, null!, scope, TimeProvider.System, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.BossTower.BossTowerDomainService>.Instance, rewards: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerRewardDomainService>(), events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), ordinaryEntries: null!, activityReading: null!, participationActivity: null!, runActivity: null!, activityStore: null!);
         var context = new TowerActionContext(Session(), Guid.NewGuid(), 1);
         var seen = ViolationCapture.Attach();
 
@@ -332,7 +332,7 @@ public sealed class GameplayWriteAssertionTests
     {
         var scope = TestRequired.TransactionScope();
         var towers = new IllusionTowerDomainService(null!, null!, null!, null!, null!, null!, null!, scope,
-            TimeProvider.System, rewards: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerRewardDomainService>(), towerInventory: null!, events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), ordinaryEntries: null!, activityReading: null!, participationActivity: null!, runActivity: null!);
+            TimeProvider.System, rewards: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerRewardDomainService>(), towerInventory: null!, events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), ordinaryEntries: null!, activityReading: null!, participationActivity: null!, runActivity: null!, activityStore: null!);
         var context = new TowerActionContext(Session(), Guid.NewGuid(), 1);
         var seen = ViolationCapture.Attach();
 
@@ -465,7 +465,7 @@ public sealed class GameplayWriteAssertionTests
         // report names the member rather than the missing transaction.
         var scope = TestRequired.TransactionScope();
         var towers = new BossTowerDomainService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
-            null!, null!, scope, TimeProvider.System, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.BossTower.BossTowerDomainService>.Instance, rewards: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerRewardDomainService>(), events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), ordinaryEntries: null!, activityReading: null!, participationActivity: null!, runActivity: null!);
+            null!, null!, scope, TimeProvider.System, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.BossTower.BossTowerDomainService>.Instance, rewards: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerRewardDomainService>(), events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), ordinaryEntries: null!, activityReading: null!, participationActivity: null!, runActivity: null!, activityStore: null!);
         var context = new TowerActionContext(Session(), Guid.NewGuid(), 1);
         var seen = ViolationCapture.Attach();
 
