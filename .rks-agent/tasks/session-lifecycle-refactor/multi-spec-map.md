@@ -39,8 +39,8 @@ workspace:
 | SC-5 | 进入失败回滚并断开，无补偿流程 | satisfied | spec-003 seal 3c7b14135（补偿流程删除；断线离开单独清理半进入会话有测试证明） | 无 | aligned |
 | SC-6 | 活动状态唯一回答者与准入表 | satisfied | spec-005 seal eb441365b（只读查询与 31 行准入表）；spec-006 seal 7842a6c4b（活动存储为唯一回答者，16 种活动由各自 owner 写入／清除，离开编排尾步清该会话全部条目，读取器与组合委托删除） | 无 | aligned |
 | SC-7 | 同频道具名判定 | satisfied | spec-004 seal 08b9f1dec；spec-result.md（8 处会话间比较改调 `ISameChannelDomainService`，守护禁止 Pvp 外比较监听端口） | 无 | aligned |
-| SC-8 | 幽灵发现与限流清理 | not_started | none | 阶段 6 | aligned |
-| SC-9 | 行为变更仅限所列各项 | in_progress | spec-001：摆摊离场关店、对方即时通知、顶替独立离开；spec-002：无有意变更，失败边角差异 7 项见其 spec-result；spec-003：选中后失败只断开、由断线离开善后，发布前写入合为一笔事务（补货失败连同回滚），批帧登记失败时补货不撤回；spec-004：仅两个监听端口配置相同频道号时，喊话／详情／称号簿／婚姻／公会传送改判为同频道（频道号 0 的会话在连接时即被拒绝，D-07 所述「频道号 0」分歧在现行代码中不发生）；spec-005：无有意变更，11 处不对称保持可观察结果；spec-006：无有意变更，D11 连带差异——离开步骤失败时同角色后继会话不再被残留占用拒绝 | 后续阶段 | aligned |
+| SC-8 | 幽灵发现与限流清理 | satisfied | spec-007 seal 91efbac77；spec-result.md（出站收口按绑定代次丢弃幽灵角色帧并投信箱，首批立即、之后约 3 分钟一批清理；控制器裁定：结果不明的离开结算隔离并断开、不重跑；在线用户代次改为进程级单调分配以消除连接 ID 复用导致的身份碰撞） | 无 | aligned |
+| SC-9 | 行为变更仅限所列各项 | in_progress | spec-001：摆摊离场关店、对方即时通知、顶替独立离开；spec-002：无有意变更，失败边角差异 7 项见其 spec-result；spec-003：选中后失败只断开、由断线离开善后，发布前写入合为一笔事务（补货失败连同回滚），批帧登记失败时补货不撤回；spec-004：仅两个监听端口配置相同频道号时，喊话／详情／称号簿／婚姻／公会传送改判为同频道（频道号 0 的会话在连接时即被拒绝，D-07 所述「频道号 0」分歧在现行代码中不发生）；spec-005：无有意变更，11 处不对称保持可观察结果；spec-006：无有意变更，D11 连带差异——离开步骤失败时同角色后继会话不再被残留占用拒绝；spec-007：发往幽灵的角色帧被丢弃并触发离开清理，离开结算结果不明时同事务在线会话被隔离并断开，在线用户代次进程级单调分配（对外不可见） | 阶段 7 汇总 | aligned |
 | SC-10 | 架构文档与基线同步、偏离复查 | not_started | none | 阶段 7 | aligned |
 | SC-11 | 全部经一个 PR 合入并清理 | not_started | none | 根完成后 | aligned |
 | SC-12 | 向用户报告注意事项 | not_started | none | 收尾 | aligned |
@@ -57,4 +57,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 | 4 | `spec-004` | `attempts/spec-004-same-channel-judgement/TaskContract.md` | 同频道具名判定（方案阶段 4，4.1～4.3） | SC-7, SC-9 | `attempts/spec-004-same-channel-judgement/spec-result.md`（completed） | seal `08b9f1dec` |
 | 5 | `spec-005` | `attempts/spec-005-activity-query-and-admission/TaskContract.md` | 活动只读查询与准入表（方案 0.4、5a.1～5a.3） | SC-6, SC-9 | `attempts/spec-005-activity-query-and-admission/spec-result.md`（completed） | seal `eb441365b` |
 | 6 | `spec-006` | `attempts/spec-006-activity-sole-writer/TaskContract.md` | 活动状态唯一写方（方案 5b.1～5b.3） | SC-6, SC-9 | `attempts/spec-006-activity-sole-writer/spec-result.md`（completed） | seal `7842a6c4b` |
-| 7 | `spec-007` | `attempts/spec-007-ghost-session-discovery/TaskContract.md` | 幽灵发现与限流清理（方案阶段 6，6.1～6.3） | SC-8, SC-9 | | |
+| 7 | `spec-007` | `attempts/spec-007-ghost-session-discovery/TaskContract.md` | 幽灵发现与限流清理（方案阶段 6，6.1～6.3） | SC-8, SC-9 | `attempts/spec-007-ghost-session-discovery/spec-result.md`（completed） | seal `91efbac77` |
