@@ -9,7 +9,7 @@ namespace Dfo.Server.Protocol.Game.GuildPresence;
 
 /// <summary>Tells a guild member's fellow members that it came online, on which channel.</summary>
 /// <remarks>
-/// Only on a channel the presence frame can carry (1 to 255). A roster that cannot be read drops the notice and
+/// Only on a channel the presence frame can carry (1 to 255). An ordinary roster read failure drops the notice and
 /// is logged; the entry continues without it. The roster is read outside any transaction, as a read needs none.
 /// </remarks>
 internal sealed class GuildPresenceEntryParticipant(IGuildMembershipQueryDomainService guilds, ISelectedSessionDomainService sessions,
@@ -28,7 +28,7 @@ internal sealed class GuildPresenceEntryParticipant(IGuildMembershipQueryDomainS
         {
             roster = await guilds.ReadRosterEntriesAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (Exception error) when (SessionEntryFailures.CanUseFallback(error))
         {
             logger.LogWarning(error, "Guild arrival notice dropped for character {Character}: reading its guild failed",
                 session.CharacterId.Value);

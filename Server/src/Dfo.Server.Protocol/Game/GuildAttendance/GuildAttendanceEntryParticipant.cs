@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Protocol.Game.GuildInfo;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
@@ -15,7 +14,7 @@ namespace Dfo.Server.Protocol.Game.GuildAttendance;
 /// moment, so they settle together. A failure to record rolls back both and is logged; the entry continues without
 /// the panel. The panel is read in the same transaction after the records, so it shows them: a change goes to
 /// every member in the world, no change only to the member itself with the guild hall frame, and a panel that
-/// cannot be read is logged and taken as empty.
+/// fails with an ordinary read error is logged and taken as empty.
 /// </remarks>
 internal sealed class GuildAttendanceEntryParticipant(IGuildAttendanceDomainService attendance,
     IGuildMonthlyContributionDomainService monthly, IGuildOverviewDomainService overviews, ISelectedSessionDomainService sessions,
@@ -48,7 +47,7 @@ internal sealed class GuildAttendanceEntryParticipant(IGuildAttendanceDomainServ
                 var contributed = await monthly.RecordAttendanceAsync(session.CharacterId, now, cancellationToken).ConfigureAwait(false);
                 changed = attended || contributed;
             }
-            catch (Exception error) when (error is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(error))
+            catch (Exception error) when (SessionEntryFailures.CanUseFallback(error))
             {
                 logger.LogWarning(error, "Guild attendance could not be recorded for character {Character}", session.CharacterId.Value);
                 context.Decline(error);
@@ -60,7 +59,7 @@ internal sealed class GuildAttendanceEntryParticipant(IGuildAttendanceDomainServ
             {
                 panel = await GuildInfoPanel.ReadAsync(overviews, session.CharacterId, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            catch (Exception error) when (SessionEntryFailures.CanUseFallback(error))
             {
                 logger.LogWarning(error, "Guild attendance was recorded but the panel could not be read for character {Character}",
                     session.CharacterId.Value);

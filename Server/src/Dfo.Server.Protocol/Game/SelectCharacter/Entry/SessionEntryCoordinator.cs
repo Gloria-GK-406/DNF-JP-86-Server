@@ -8,7 +8,6 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Accounts;
@@ -447,9 +446,7 @@ internal sealed class SessionEntryCoordinator
                     await CallAsync(enter, context, token).ConfigureAwait(false);
                     declined = context.Declined;
                 }
-                catch (Exception error) when (error is not OperationCanceledException
-                    && !TransactionOutcomeUncertainException.Contains(error)
-                    && !ParticipantBoundaryException.Contains(error))
+                catch (Exception error) when (SessionEntryFailures.CanUseFallback(error))
                 {
                     thrown = error;
                 }
@@ -714,6 +711,8 @@ internal sealed class SessionEntryCoordinator
         {
             ArgumentNullException.ThrowIfNull(refusal);
             Demand(nameof(Refuse), mode == Mode.PrePublication);
+            if (refusal.Cause is { } cause && ParticipantBoundaryException.Contains(cause))
+                ExceptionDispatchInfo.Throw(cause);
             Refusal ??= refusal;
         }
 

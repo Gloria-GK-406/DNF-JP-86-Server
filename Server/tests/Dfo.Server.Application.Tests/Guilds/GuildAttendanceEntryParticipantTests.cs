@@ -36,14 +36,17 @@ namespace Dfo.Server.Application.Tests.Guilds;
 public sealed class GuildAttendanceEntryParticipantTests
 {
     [Theory]
-    [InlineData(false, false, false, false)]
-    [InlineData(true, false, false, false)]
-    [InlineData(false, true, false, false)]
-    [InlineData(true, true, false, false)]
-    [InlineData(true, false, true, false)]
-    [InlineData(true, false, false, true)]
+    [InlineData(false, false, false, false, null)]
+    [InlineData(true, false, false, false, null)]
+    [InlineData(false, true, false, false, null)]
+    [InlineData(true, true, false, false, null)]
+    [InlineData(true, false, true, false, null)]
+    [InlineData(true, false, false, true, null)]
+    [InlineData(true, false, false, false, "ordinary")]
+    [InlineData(true, false, false, false, "transaction fence")]
+    [InlineData(true, false, false, false, "uncertain")]
     public async Task Entry_settles_both_records_together_before_delivering_the_panel(
-        bool newAttendance, bool newContribution, bool contributionFails, bool dailyRewardFails)
+        bool newAttendance, bool newContribution, bool contributionFails, bool dailyRewardFails, string? panelFailure)
     {
         await using var world = new CommandWorld();
         var transactions = world.Services.GetRequiredService<IDomainTransactionAccessor>();
@@ -83,7 +86,14 @@ public sealed class GuildAttendanceEntryParticipantTests
                 // The panel is read after both records, in their transaction, so it shows them.
                 Assert.Same(attendanceTransaction, transactions.Current);
                 Assert.Equal(2, recordTimes.Count);
-                return ValueTask.FromResult<GuildMembership?>(new(guild, member));
+                return panelFailure switch
+                {
+                    "ordinary" => throw new IOException("Cannot read the guild overview."),
+                    "transaction fence" => OpenNestedTransactionAsync(),
+                    "uncertain" => throw new TransactionOutcomeUncertainException(
+                        TransactionUncertaintyReason.PostDurableCleanupFailure, "Outcome unknown.", new IOException("storage")),
+                    _ => ValueTask.FromResult<GuildMembership?>(new(guild, member)),
+                };
             }
             if (method.Name == nameof(IGuildMembershipQueryDomainService.ReadRosterAsync))
                 return ValueTask.FromResult<IReadOnlyList<GuildMember>>([member]);
@@ -142,6 +152,22 @@ public sealed class GuildAttendanceEntryParticipantTests
             return 1;
         };
 
+        if (panelFailure is "transaction fence" or "uncertain")
+        {
+            var error = await Record.ExceptionAsync(() => world.Internal(new InternalProbe()).AsTask());
+            Assert.NotNull(error);
+            if (panelFailure == "transaction fence")
+                Assert.True(ParticipantBoundaryException.Contains(error));
+            else
+                Assert.True(TransactionOutcomeUncertainException.Contains(error));
+            Assert.True(participant.RolledBack);
+            Assert.False(participant.Applied);
+            Assert.False(dailyParticipant.Applied);
+            Assert.False(dailyParticipant.RolledBack);
+            Assert.Empty(deliveries);
+            return;
+        }
+
         Assert.Equal(1, await world.Internal(new InternalProbe()));
         Assert.Equal(2, recordTimes.Count);
         Assert.Equal(recordTimes[0], recordTimes[1]);
@@ -149,9 +175,15 @@ public sealed class GuildAttendanceEntryParticipantTests
         Assert.Equal(dailyRewardFails, dailyParticipant.RolledBack);
         Assert.Equal(!dailyRewardFails, dailyParticipant.Applied);
         Assert.Equal(contributionFails ? 0 : 1, panelReads);
-        if (contributionFails) Assert.Empty(deliveries);
+        if (contributionFails || panelFailure is not null) Assert.Empty(deliveries);
         else if (newAttendance || newContribution) Assert.Equal([typeof(GuildInfoPanel)], deliveries);
         else Assert.Equal([typeof(GuildInfoMessage), typeof(GuildHallInfoMessage)], deliveries);
+
+        async ValueTask<GuildMembership?> OpenNestedTransactionAsync()
+        {
+            await using var lease = world.Services.GetRequiredService<DomainTransactionScope>().Begin();
+            return new(guild, member);
+        }
     }
 
     /// <summary>The body slots between the guild participants carry nothing here.</summary>

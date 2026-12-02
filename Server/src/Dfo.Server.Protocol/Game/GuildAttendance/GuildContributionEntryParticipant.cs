@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.Logging;
@@ -42,7 +41,7 @@ internal sealed class GuildContributionEntryParticipant(IGuildContributionDomain
                 var receipt = await contributions.AwardDailyAsync(session, Kind, cancellationToken).ConfigureAwait(false);
                 awarded = ItemGrantWireProjection.InventoryFrames(receipt, clock.GetUtcNow());
             }
-            catch (Exception error) when (error is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(error))
+            catch (Exception error) when (SessionEntryFailures.CanUseFallback(error))
             {
                 logger.LogWarning(error, "Could not award guild {Kind} contribution to {Character}", Kind, session.CharacterId.Value);
                 context.Decline(error);
