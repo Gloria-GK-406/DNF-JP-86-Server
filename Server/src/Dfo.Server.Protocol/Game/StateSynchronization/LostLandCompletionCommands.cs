@@ -41,7 +41,7 @@ internal sealed class LostLandCompletionCommandHandler(IDungeonRunTimerDomainSer
         // A room still loading is closed now; its summary notification waits for FINISH_LOADING.
         foreach (var session in recipients)
             if (sessions.IsInWorld(session) && runs.Find(session.CharacterId)?.RunId == completion.RunId)
-                await outbox.RegisterNotiAsync(session.ConnectionId, DungeonRoomTransitionProjection.CompleteLostLand(), token)
+                await outbox.RegisterSessionNotiAsync(session, DungeonRoomTransitionProjection.CompleteLostLand(), token)
                     .ConfigureAwait(false);
         logger.LogInformation("LostLand exploration completed run={RunId} deadline={Deadline} notified={Recipients}",
             completion.RunId, completion.EndsAt, recipients.Length);

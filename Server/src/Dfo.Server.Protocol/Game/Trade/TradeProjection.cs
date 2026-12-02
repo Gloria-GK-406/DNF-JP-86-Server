@@ -36,14 +36,14 @@ internal static class TradeProjection
             var mainLocks = inventory.EquipmentLocks.Where(value => value.ContainerType == main.ContainerType).ToArray();
             if (mainLocks.Length != 0)
                 messages.Add(new InventoryLocksMessage(mainLocks, []));
-            await outbox.RegisterExplicitAsync(member.ConnectionId, new(messages, []), ct).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(member, new(messages, []), ct).ConfigureAwait(false);
         }
     }
 
     internal static ValueTask SendAsync(ISelectedSessionDomainService sessions, IGameCommandOutbox outbox,
         SelectedSessionIdentity recipient, IGameServerMessage message, CancellationToken ct) =>
         sessions.IsInWorld(recipient)
-            ? outbox.RegisterExplicitAsync(recipient.ConnectionId, new([message], []), ct)
+            ? outbox.RegisterSessionExplicitAsync(recipient, new([message], []), ct)
             : ValueTask.CompletedTask;
 
     internal static IReadOnlyList<SelectedSessionRecipient> Recipients(SelectedSessionIdentity actor,

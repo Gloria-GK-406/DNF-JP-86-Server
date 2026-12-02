@@ -46,6 +46,8 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Application.DomainEvents.ICommandDomainEventConsumption)] = "仅事件注册分发及原可靠消费/重试阶段，不向CMD暴露持久化或动态解析。",
             [typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch)] = "仅已注册typed计划任务的固定分发，不传业务委托或world输入。",
             [typeof(ICommandConnectionLifecycle)] = "仅连接生命周期typed注册分发与原深度降级，不接受任意业务委托。",
+            [typeof(Dfo.Server.Application.Sessions.Lifecycle.ICommandGhostCleanup)] =
+                "仅清理当前无来源生命周期 CMD 取走的幽灵批，经既有精确会话离开执行；无通用信箱读写及调度权。",
             [typeof(ICommandSessionDeparture)] = "只执行已批准入口的固定精确会话离开，不授正常工作、通用恢复或事务。",
             [typeof(ICommandFailureAudit)] = "仅已声明审计能力的命令在声明单元失败后的一次固定审计；不恢复普通写入或登记。",
             [typeof(ICommandWorkUnits)] = "当前CMD的显式事务边界，不派发其它CMD。",
@@ -166,6 +168,7 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Persistence.ICharacterTable>))]
     [InlineData(typeof(IEnumerable<IPretendScheduledDispatch>))]
     [InlineData(typeof(string))]
+    [InlineData(typeof(Dfo.Server.Application.Sessions.Lifecycle.GhostSessionMailbox))]
     [InlineData(typeof(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator))]
     [InlineData(typeof(Dfo.Server.Abstractions.Sessions.Lifecycle.ISessionDepartureNoticeDelivery))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator))]

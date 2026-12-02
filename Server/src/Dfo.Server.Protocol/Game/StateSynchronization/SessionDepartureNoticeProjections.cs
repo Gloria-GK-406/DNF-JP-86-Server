@@ -22,7 +22,8 @@ internal sealed class SessionDepartureOwnerNoticeProjection(IGameCommandOutbox o
     {
         foreach (var connection in notices.GroupBy(notice => notice.Connection))
             await outbox.RegisterExplicitAsync(connection.Key,
-                new([.. connection.Select(notice => CleanupNoticeMessages.ToMessage(notice.Notice))], []), cancellationToken)
+                new GameExplicitMessageDelivery([.. connection.Select(notice => CleanupNoticeMessages.ToMessage(notice.Notice))], [])
+                    { DirectIsConnectionLevel = true }, cancellationToken)
                 .ConfigureAwait(false);
     }
 }

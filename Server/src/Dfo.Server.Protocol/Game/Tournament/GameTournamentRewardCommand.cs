@@ -23,8 +23,8 @@ public sealed class GameTournamentRewardCommandHandler(ISelectedSessionDomainSer
         var run = runs.Find(session.CharacterId);
         if (run is null)
         {
-            if (message.Row is null) await outbox.RegisterCmdAsync(session.ConnectionId, new TournamentStatusResponse(false, 0), ct).ConfigureAwait(false);
-            else await outbox.RegisterCmdAsync(session.ConnectionId, new TournamentSelectionResponse(null, 0), ct).ConfigureAwait(false);
+            if (message.Row is null) await outbox.RegisterSessionCmdAsync(session, new TournamentStatusResponse(false, 0), ct).ConfigureAwait(false);
+            else await outbox.RegisterSessionCmdAsync(session, new TournamentSelectionResponse(null, 0), ct).ConfigureAwait(false);
             return false;
         }
         if (!sessions.IsInWorld(session)) return false;
@@ -35,7 +35,7 @@ public sealed class GameTournamentRewardCommandHandler(ISelectedSessionDomainSer
         {
             var started = await units.WriteAsync(execution, new("BeginTournamentRewards", participants),
                 (_, _) => ValueTask.FromResult(tournaments.BeginRewardSelection(session, run.RunId)), ct).ConfigureAwait(false);
-            await outbox.RegisterCmdAsync(session.ConnectionId, new TournamentStatusResponse(started, slot,
+            await outbox.RegisterSessionCmdAsync(session, new TournamentStatusResponse(started, slot,
                 state is { Rewards.Count: > 1 } && state.Rewards[1].Count > 0), ct).ConfigureAwait(false);
             return started;
         }
@@ -44,7 +44,7 @@ public sealed class GameTournamentRewardCommandHandler(ISelectedSessionDomainSer
                 message.Row.Value, message.Index!.Value, token).ConfigureAwait(false)), ct).ConfigureAwait(false)).Action;
         var frames = action is null ? new List<IGameServerMessage>() : TournamentCompletionFrames.CompletionFrames(action, clock).ToList();
         frames.Add(new TournamentSelectionResponse(action?.State, slot));
-        await outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionExplicitAsync(session, new(frames, []), ct).ConfigureAwait(false);
         return action is not null;
     }
 }

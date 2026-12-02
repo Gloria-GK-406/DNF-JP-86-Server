@@ -1,5 +1,7 @@
 using Dfo.Server.Abstractions.Execution;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Execution.Outbox;
@@ -17,6 +19,8 @@ public sealed class GameplayOutboxes
     private readonly IOutboundSender? sender;
     private readonly GameplayCloseCauses? causes;
     private readonly ILogger<GameplayOutbox> logger;
+    private readonly SelectedSessionBindings? bindings;
+    private readonly GhostSessionMailbox? mailbox;
 
     /// <summary>Without a sender (a container without networking) flushed entries are dropped as stale.</summary>
     public GameplayOutboxes(ILogger<GameplayOutbox> logger) => this.logger = logger;
@@ -32,6 +36,14 @@ public sealed class GameplayOutboxes
 
     internal GameplayOutboxes(IOutboundSender sender, GameplayCloseCauses causes, ILogger<GameplayOutbox> logger)
         : this(sender, logger) => this.causes = causes;
+
+    internal GameplayOutboxes(IOutboundSender? sender, GameplayCloseCauses causes, ILogger<GameplayOutbox> logger,
+        SelectedSessionBindings bindings, GhostSessionMailbox mailbox) : this(causes, logger)
+    {
+        this.sender = sender;
+        this.bindings = bindings;
+        this.mailbox = mailbox;
+    }
 
     /// <summary>
     /// The running job's outbox. Off the executor this is a program error, reported to the gameplay
@@ -51,7 +63,7 @@ public sealed class GameplayOutboxes
 
     private GameplayOutbox Create()
     {
-        var outbox = new GameplayOutbox(logger);
+        var outbox = new GameplayOutbox(logger, bindings, mailbox);
         // Every outbox is flushed exactly once, when its job ends and before the job's caller sees the
         // result (RQ-005): "completed" for a dispatcher means handed to the sender.
         GameplayJob.OnEnd("Flushing the gameplay outbox", end => Flush(outbox, end));
@@ -66,6 +78,11 @@ public sealed class GameplayOutboxes
     private Exception? Flush(GameplayOutbox outbox, GameplayJobEnd end)
     {
         var entries = outbox.Complete(end.Failed, end.Source);
+        if (outbox.ObservedGhosts != 0)
+        {
+            try { logger.LogDebug("Observed {Count} outbound entries for released sessions", outbox.ObservedGhosts); }
+            catch (Exception) { /* Observation cannot decide whether the sender receives an entry. */ }
+        }
         if (entries.Count == 0)
             return null;
         if (sender is null)
@@ -176,7 +193,17 @@ public sealed class GameplayOutbox
     private OrderedScope? ordered;
     private bool completed;
 
-    internal GameplayOutbox(ILogger logger) => this.logger = logger;
+    private readonly SelectedSessionBindings? bindings;
+    private readonly GhostSessionMailbox? mailbox;
+    private int recipients;
+    internal int ObservedGhosts { get; private set; }
+
+    internal GameplayOutbox(ILogger logger, SelectedSessionBindings? bindings = null, GhostSessionMailbox? mailbox = null)
+    {
+        this.logger = logger;
+        this.bindings = bindings;
+        this.mailbox = mailbox;
+    }
 
     public GameplayOutboxUnit BeginUnit()
     {
@@ -187,12 +214,24 @@ public sealed class GameplayOutbox
         return open;
     }
 
-    public void Register(OutboundEntry entry)
+    public void Register(OutboundEntry entry) => Register(entry, null, connectionOnly: false);
+
+    internal void Register(OutboundEntry entry, SelectedSessionIdentity? exact, bool connectionOnly)
     {
         ArgumentNullException.ThrowIfNull(entry);
         EnsureWritable();
+        var target = connectionOnly ? null : Snapshot(entry, exact);
         // Close requests never belong to a unit (plan, R-1) nor to an ordered group: they are always carried out.
-        slots.Add(new Slot(entry.IsClose ? null : open, entry, null, entry.IsClose ? null : Mark(entry)));
+        slots.Add(new Slot(entry.IsClose ? null : open, entry, null, entry.IsClose ? null : Mark(entry), target));
+    }
+
+    private SelectedSessionBinding? Snapshot(OutboundEntry entry, SelectedSessionIdentity? exact)
+    {
+        if (entry.IsClose || bindings?.Freeze(entry.Connection, exact) is not { } target)
+            return null;
+
+        mailbox?.Reserve(++recipients);
+        return target;
     }
 
     public void RequestClose(NetworkConnectionContext connection) => Register(OutboundEntry.Close(connection));
@@ -223,7 +262,7 @@ public sealed class GameplayOutbox
         ArgumentNullException.ThrowIfNull(recipients);
         ArgumentNullException.ThrowIfNull(compose);
         EnsureWritable();
-        var composition = new OutboxComposition<TRecipient>([.. recipients], compose, logger);
+        var composition = new OutboxComposition<TRecipient>([.. recipients], compose, logger, entry => Snapshot(entry, null));
         slots.Add(new Slot(open, null, composition, ordered?.Mark()));
         if (open is null)
             await composition.ComposeAsync(cancellationToken).ConfigureAwait(false);
@@ -284,14 +323,31 @@ public sealed class GameplayOutbox
             if (slot.Unit is { State: not GameplayOutboxUnitState.Committed })
                 continue;
             if (slot.Entry is { } entry)
+            {
+                Observe(slot.Binding);
                 flushed.Add(Ordered(entry, slot.Group, sequences));
+            }
             else
-                flushed.AddRange(slot.Composition!.ComposedEntries.Select(composed => Ordered(composed, slot.Group, sequences)));
+            {
+                var composedEntries = slot.Composition!.ComposedEntries;
+                for (var index = 0; index < composedEntries.Count; index++)
+                {
+                    var composed = composedEntries[index];
+                    Observe(composed.Binding);
+                    flushed.Add(Ordered(composed.Entry, slot.Group, sequences));
+                }
+            }
         }
 
         if (failed && source is not null)
             flushed.Add(OutboundEntry.Close(source));
         return flushed;
+    }
+
+    private void Observe(SelectedSessionBinding? binding)
+    {
+        if (binding is { } target && !bindings!.IsCurrent(target))
+            ObservedGhosts++;
     }
 
     private static OutboundEntry Ordered(
@@ -337,7 +393,7 @@ public sealed class GameplayOutbox
     }
 
     private sealed record Slot(GameplayOutboxUnit? Unit, OutboundEntry? Entry, IOutboxComposition? Composition, GroupMark? Group,
-        bool WithoutCause = false);
+        SelectedSessionBinding? Binding = null, bool WithoutCause = false);
 
     private readonly record struct GroupMark(OutboundOrderGroup Group, OutboundDelivery Delivery);
 
@@ -459,9 +515,11 @@ public sealed class GameplayOutboxUnit : IDisposable
     }
 }
 
+internal readonly record struct RegisteredOutbound(OutboundEntry Entry, SelectedSessionBinding? Binding);
+
 internal interface IOutboxComposition
 {
-    IEnumerable<OutboundEntry> ComposedEntries { get; }
+    IReadOnlyList<RegisteredOutbound> ComposedEntries { get; }
 
     ValueTask ComposeAsync(CancellationToken cancellationToken);
 }
@@ -472,23 +530,27 @@ public sealed class OutboxComposition<TRecipient> : IOutboxComposition
     private readonly TRecipient[] recipients;
     private readonly Func<TRecipient, CancellationToken, ValueTask<IReadOnlyList<OutboundEntry>>> compose;
     private readonly ILogger logger;
+    private readonly Func<OutboundEntry, SelectedSessionBinding?> snapshot;
     private OutboxRecipientResult<TRecipient>[] results = [];
+    private List<RegisteredOutbound> registered = [];
 
     internal OutboxComposition(
         TRecipient[] recipients,
         Func<TRecipient, CancellationToken, ValueTask<IReadOnlyList<OutboundEntry>>> compose,
-        ILogger logger)
+        ILogger logger,
+        Func<OutboundEntry, SelectedSessionBinding?> snapshot)
     {
         this.recipients = recipients;
         this.compose = compose;
         this.logger = logger;
+        this.snapshot = snapshot;
     }
 
     public bool IsComposed { get; private set; }
 
     public IReadOnlyList<OutboxRecipientResult<TRecipient>> Results => results;
 
-    IEnumerable<OutboundEntry> IOutboxComposition.ComposedEntries => results.SelectMany(result => result.Entries);
+    IReadOnlyList<RegisteredOutbound> IOutboxComposition.ComposedEntries => registered;
 
     async ValueTask IOutboxComposition.ComposeAsync(CancellationToken cancellationToken) =>
         await ComposeAsync(cancellationToken).ConfigureAwait(false);
@@ -496,8 +558,14 @@ public sealed class OutboxComposition<TRecipient> : IOutboxComposition
     internal async ValueTask ComposeAsync(CancellationToken cancellationToken)
     {
         var composed = new OutboxRecipientResult<TRecipient>[recipients.Length];
+        var entries = new List<RegisteredOutbound>();
         for (var i = 0; i < recipients.Length; i++)
+        {
             composed[i] = await ComposeOneAsync(recipients[i], cancellationToken).ConfigureAwait(false);
+            foreach (var entry in composed[i].Entries)
+                entries.Add(new(entry, snapshot(entry)));
+        }
+        registered = entries;
         results = composed;
         IsComposed = true;
     }

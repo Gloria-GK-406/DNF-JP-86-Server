@@ -39,6 +39,6 @@ internal sealed class GuildDailyContributionDelivery(IGuildContributionDomainSer
             logger.LogWarning(failure, "Could not award guild {Kind} contribution to {Character}", kind, actor.CharacterId.Value);
         if (result is CommandWriteResult<IReadOnlyList<IGameServerMessage>>.Returned { Value.Count: > 0 } awarded
             && sessions.IsInWorld(actor))
-            await outbox.RegisterExplicitAsync(actor.ConnectionId, new(awarded.Value, []), ct).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(actor, new(awarded.Value, []), ct).ConfigureAwait(false);
     }
 }

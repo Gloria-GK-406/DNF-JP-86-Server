@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Execution;
 using System.Diagnostics.CodeAnalysis;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
@@ -28,7 +29,7 @@ namespace Dfo.Server.Application.Users;
 /// not a disagreement between stores: <see cref="StandingOf"/> reports it.
 /// </para>
 /// </remarks>
-internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transactions)
+internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transactions, SelectedSessionBindings bindings)
 {
     private static long lastGeneration;
     private readonly object sync = new();
@@ -36,6 +37,8 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
     private readonly Dictionary<NetworkConnectionId, OnlineUserId> byConnection = [];
     private readonly Dictionary<AccountId, Selection> selections = [];
     private readonly Dictionary<GameSessionIdentity, SessionEndpoint> endpoints = [];
+
+    internal OnlineStateRegistry(IDomainTransactionAccessor transactions) : this(transactions, new()) { }
 
     public void PrepareAuthentication(OnlineUserId onlineUserId, AccountId accountId)
     {
@@ -160,7 +163,11 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
             selections.TryGetValue(session.AccountId, out var displaced);
             // Selecting the session that is already selected changes nothing, its stage included.
             if (displaced?.Session != session)
+            {
+                if (displaced?.Connection is { } previous)
+                    bindings.Release(previous, displaced.Session);
                 selections[session.AccountId] = new Selection(session);
+            }
             return displaced?.Session;
         }
     }
@@ -181,7 +188,8 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
             // Entering advances the online user's generation, while the session keeps the
             // generation it was selected under.
             owner.Advance();
-            selection.EnterWorld(owner.Id);
+            bindings.Bind(owner.Connection, selection.Session);
+            selection.EnterWorld(owner.Id, owner.Connection);
         }
     }
 
@@ -209,6 +217,8 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
                 && byId.TryGetValue(ownerId, out var owner)
                 && owner.Connection.ConnectionId == session.ConnectionId)
                 owner.Advance();
+            if (selection.Connection is { } connection)
+                bindings.Release(connection, selection.Session);
             return selections.Remove(session.AccountId);
         }
     }
@@ -472,10 +482,13 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
 
         public bool Fenced { get; private set; }
 
-        public void EnterWorld(OnlineUserId owner)
+        public NetworkConnectionContext? Connection { get; private set; }
+
+        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection)
         {
             Phase = SelectedSessionPhase.InWorld;
             Owner = owner;
+            Connection = connection;
         }
 
         public void Fence() => Fenced = true;

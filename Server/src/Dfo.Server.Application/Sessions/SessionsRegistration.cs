@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Execution;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Sessions.Lifecycle;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -29,6 +30,9 @@ internal static class SessionsRegistration
         services.TryAddSingleton<ISessionAdjacentEntryDomainService, SessionAdjacentEntryDomainService>();
         // Participants register themselves with their domain; the delivery is the protocol's.
         services.TryAddSingleton<SessionDepartureCoordinator>();
+        services.TryAddSingleton<ICommandGhostCleanup, CommandGhostCleanup>();
+        services.AddInternalCommandHandler<SweepGhostSessionsCommand, bool, SweepGhostSessionsCommandHandler>();
+        services.AddTypedGameplayTimer<GhostSessionSweep>();
         services.TryAddSingleton<ISelectCharacterSessionEntryDomainService, SelectCharacterSessionEntryService>();
         return services;
     }

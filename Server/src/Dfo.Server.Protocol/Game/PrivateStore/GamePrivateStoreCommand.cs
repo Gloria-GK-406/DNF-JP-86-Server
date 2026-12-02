@@ -111,7 +111,7 @@ public sealed class GamePrivateStoreCommandHandler(
         var view = await stores.OpenAsync(session, new(0, create.TownId, create.AreaId, create.X, create.Y), create.Doll, ct).ConfigureAwait(false);
         logger.LogInformation("Private store opened character={Character} town={Town} area={Area} doll={Doll}",
             session.CharacterId.Value, view.Spot.TownId, view.Spot.AreaId, view.Doll);
-        await outbox.RegisterCmdAsync(session.ConnectionId, new PrivateStoreReply(ServerMessageType.GamePrivateStoreCreate, []), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionCmdAsync(session, new PrivateStoreReply(ServerMessageType.GamePrivateStoreCreate, []), ct).ConfigureAwait(false);
         await ToAreaAsync(view, new PrivateStoreNotice(ServerMessageType.GamePrivateStoreOpened,
             PrivateStorePayloadCodec.Opened(session.WireUserId, view.Spot, view.Doll)), ct).ConfigureAwait(false);
     }
@@ -159,7 +159,7 @@ public sealed class GamePrivateStoreCommandHandler(
             _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]),
                 new PrivateStoreCompleted(session, reply, projection), ct).ConfigureAwait(false);
         else
-            await outbox.RegisterCmdAsync(session.ConnectionId, reply, ct).ConfigureAwait(false);
+            await outbox.RegisterSessionCmdAsync(session, reply, ct).ConfigureAwait(false);
         if (closure is null) return;
         logger.LogInformation("Private store closed character={Character} mailed={Mailed}", session.CharacterId.Value, closure.Mailed);
         await PrivateStoreClosureNotices.PublishAsync(projections, townAreas, closure.Store, visitorsBefore, ct).ConfigureAwait(false);

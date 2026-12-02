@@ -15,11 +15,11 @@ public sealed class PvpColosseumProjection(IPvpColosseumDomainService colosseum,
     {
         if (!channel.SupportsMatchmaking) return;
         var state = await colosseum.ReadLobbyAsync(session, ct).ConfigureAwait(false);
-        await outbox.RegisterNotiAsync(session.ConnectionId, new ColosseumContextNotice(session.WireUserId, state), ct)
+        await outbox.RegisterSessionNotiAsync(session, new ColosseumContextNotice(session.WireUserId, state), ct)
             .ConfigureAwait(false);
         var run = channel.Kind == ChannelEntryKind.TotalMatchDuel ? state.TotalMatch : state.Individual;
         if (run is { Complete: true })
-            await outbox.RegisterNotiAsync(session.ConnectionId, new ColosseumRewardsNotice(run.Prizes), ct).ConfigureAwait(false);
+            await outbox.RegisterSessionNotiAsync(session, new ColosseumRewardsNotice(run.Prizes), ct).ConfigureAwait(false);
     }
 }
 

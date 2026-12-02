@@ -42,7 +42,7 @@ internal sealed class LostLandFeverCommandHandler(IDungeonRunTimerDomainService 
             var current = runs.Find(session.CharacterId);
             if (sessions.IsInWorld(session) && current?.RunId == expiry.RunId
                 && current.ReadyParticipants.Contains(session.CharacterId))
-                await outbox.RegisterNotiAsync(session.ConnectionId, new DungeonFeverGaugeMessage(0), token)
+                await outbox.RegisterSessionNotiAsync(session, new DungeonFeverGaugeMessage(0), token)
                     .ConfigureAwait(false);
         }
         logger.LogDebug("LostLand fever expired run={RunId} deadline={Deadline}", expiry.RunId, expiry.ActiveUntil);

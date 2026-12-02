@@ -112,7 +112,7 @@ internal sealed partial class TowerReturnCommandHandler
         if (rejected is not null) { logger.LogError(rejected, "Party wipe return failed run={RunId}", runId); return []; }
         var action = ((CommandWriteResult<TournamentCommandResult>.Returned)write).Value.Action;
         if (action is not null && sessions.IsInWorld(session))
-            await outbox.RegisterExplicitAsync(session.ConnectionId, new(TournamentCompletionFrames.CompletionFrames(action, clock), []), token).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(session, new(TournamentCompletionFrames.CompletionFrames(action, clock), []), token).ConfigureAwait(false);
         return [];
     }
 }

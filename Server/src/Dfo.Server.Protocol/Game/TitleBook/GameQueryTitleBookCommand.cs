@@ -33,7 +33,7 @@ public sealed class GameQueryTitleBookCommandHandler(ISelectedSessionDomainServi
                 return await titles.GetAsync(target.CharacterId, token).ConfigureAwait(false);
             }, ct).ConfigureAwait(false);
         if (!sessions.IsInWorld(target) || !sessions.IsInWorld(session)) return false;
-        await outbox.RegisterExplicitAsync(session.ConnectionId,
+        await outbox.RegisterSessionExplicitAsync(session,
             new([.. rows.Select(x => (IGameServerMessage)new TitleBookStateMessage(x with { InfoType = 1, OwnerId16 = target.WireUserId }))], []), ct).ConfigureAwait(false);
         return true;
     }

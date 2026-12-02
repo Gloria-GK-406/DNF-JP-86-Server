@@ -200,7 +200,7 @@ internal sealed class GameEnchanterStoreCommandHandler(ISelectedSessionDomainSer
         frames.Add(new EnchanterStoreReply(reply, 0, Use: receipt));
         var paid = !self && visit.Store.Cost > 0;
         if (paid) frames.Add(GameInventoryDelivery.CarriedGoldNotification(receipt.GuestGold, receipt.PreparedAt));
-        await outbox.RegisterExplicitAsync(actor.ConnectionId, new(frames, []), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionExplicitAsync(actor, new(frames, []), ct).ConfigureAwait(false);
         if (!self || receipt.ExperienceChanged || receipt.LevelChanged)
             _ = await projections.ProjectAsync(new NotificationAudience.TheseSessions([owner]),
                 new EnchanterStoreOwnerProjection(owner, !self, paid, receipt), ct).ConfigureAwait(false);

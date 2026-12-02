@@ -106,6 +106,8 @@ public sealed class GameplayStateCensusTests(ITestOutputHelper output)
             "the executor's own started and abandoned marks"),
         [typeof(Dfo.Server.Application.Scheduling.ScheduledTaskHostedService)] = new(Category.E1, ProducerRow,
             "the scheduled tasks' due queue and in-flight executions: decides when a task's CMD is enqueued"),
+        [typeof(Dfo.Server.Application.Sessions.Lifecycle.GhostSessionSweep)] = new(Category.E1, ProducerRow,
+            "waits for the mailbox signal and the next admission time, then drains submitted lifecycle work"),
         [typeof(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator)] = new(Category.E1,
             "会话离开参与者的独立事务", "process-local uncertain outcomes of exact departures, keyed by identity value to prevent a retry after selection release"),
         [typeof(Dfo.Server.Application.Execution.GameplayCloseCauses)] = new(Category.E1, ProducerRow,

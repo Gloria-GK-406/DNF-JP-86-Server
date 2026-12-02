@@ -85,7 +85,7 @@ internal static class TowerActionProjection
     {
         try
         {
-            await outbox.RegisterExplicitAsync(member.ConnectionId, batch, token).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(member, batch, token).ConfigureAwait(false);
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {
@@ -94,7 +94,7 @@ internal static class TowerActionProjection
             if (!TowerActionProjection.Exact(sessions, kind, member, run)
                 || !Equals(kind.Find(member)?.Completion?.Receipt, run.Completion?.Receipt))
                 throw;
-            await outbox.RegisterExplicitAsync(member.ConnectionId, batch, token).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(member, batch, token).ConfigureAwait(false);
         }
     }
 
@@ -169,12 +169,12 @@ internal static class TowerActionProjection
                 var position = onlineCharacters.PositionOf(member);
                 if (runtime is null || position is null) continue;
                 if (response is not null)
-                    await outbox.RegisterExplicitAsync(member.ConnectionId,
+                    await outbox.RegisterSessionExplicitAsync(member,
                         new GameExplicitMessageDelivery([response], []), token).ConfigureAwait(false);
                 if (restoreInventory)
                 {
                     var restored = await currentState.RefreshAsync(runtime, token).ConfigureAwait(false);
-                    await outbox.RegisterExplicitAsync(member.ConnectionId, new GameExplicitMessageDelivery([
+                    await outbox.RegisterSessionExplicitAsync(member, new GameExplicitMessageDelivery([
                         new InventoryFullSnapshotMessage(restored.CharacterInventory.Containers.Single(value => value.ContainerType == InventoryContainerType.Main),
                             restored.CharacterInventory, restored.AccountInventory, restored.World.PreparedAt)], []), token).ConfigureAwait(false);
                 }
@@ -229,7 +229,7 @@ internal static class TowerActionProjection
         {
             try
             {
-                await outbox.RegisterExplicitAsync(member.ConnectionId,
+                await outbox.RegisterSessionExplicitAsync(member,
                     new GameExplicitMessageDelivery(frames, []), token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)

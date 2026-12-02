@@ -25,7 +25,7 @@ public sealed class GameSetTitleAppearanceCommandHandler(ISelectedSessionDomainS
         { await outbox.RegisterCmdAsync(context.Connection.ConnectionId, new SetTitleAppearanceResponse(false, 0), ct).ConfigureAwait(false); return false; }
         var success = await units.WriteAsync(execution, new("SetTitleAppearance", [new(session, context.Connection, message.Metadata)]),
             (_, token) => titles.SetAppearanceAsync(session.CharacterId, message.ItemId, token), ct).ConfigureAwait(false);
-        await outbox.RegisterCmdAsync(session.ConnectionId, new SetTitleAppearanceResponse(success, Math.Max(0, message.ItemId)), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionCmdAsync(session, new SetTitleAppearanceResponse(success, Math.Max(0, message.ItemId)), ct).ConfigureAwait(false);
         return success;
     }
 }

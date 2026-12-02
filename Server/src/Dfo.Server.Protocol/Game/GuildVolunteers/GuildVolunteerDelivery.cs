@@ -14,7 +14,7 @@ internal static class GuildVolunteerDelivery
         var panel = await units.WriteAsync(execution, new("guild-volunteer-projection", [new(session, null)]),
             (_, token) => volunteers.ReadAsync(session.CharacterId, token), ct).ConfigureAwait(false);
         if (Messages(panel, session, now, includeRoster) is { } messages)
-            await outbox.RegisterExplicitAsync(session.ConnectionId, new(messages, []), ct).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(session, new(messages, []), ct).ConfigureAwait(false);
     }
 
     /// <summary>What <paramref name="session"/> is shown of <paramref name="panel"/>; null when it is shown nothing.</summary>

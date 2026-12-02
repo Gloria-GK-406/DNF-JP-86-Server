@@ -88,7 +88,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
                     var notice = new GameServerNoticeMessage(
                         $"队员[{name}]尚未解锁该地下城，无法进入。", GameServerNoticeModes.ChatLine);
                     var peers = attachments.Members.Where(member => member.Session != requester)
-                        .Select(member => new GameExplicitMessageTarget(member.Session.ConnectionId, [notice])).ToArray();
+                        .Select(member => GameExplicitMessageTarget.ForSession(member.Session, [notice])).ToArray();
                     await outbox.RegisterExplicitAsync(requesterConnection,
                         new GameExplicitMessageDelivery([new SelectDungeonRefusal(error, slot), notice], peers),
                         cancellationToken).ConfigureAwait(false);

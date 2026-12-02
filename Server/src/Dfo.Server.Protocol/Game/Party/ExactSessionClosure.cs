@@ -75,6 +75,6 @@ internal static class TownWeaknessProjection
 {
     internal static ValueTask RegisterAsync(ISelectedSessionDomainService sessions, IWeaknessDomainService weakness,
         IGameCommandOutbox outbox, SelectedSessionIdentity session, CancellationToken token) => sessions.IsInWorld(session)
-        ? outbox.RegisterNotiAsync(session.ConnectionId, new WeaknessProjectionNotification(weakness.For(session.CharacterId).Value), token)
+        ? outbox.RegisterSessionNotiAsync(session, new WeaknessProjectionNotification(weakness.For(session.CharacterId).Value), token)
         : ValueTask.CompletedTask;
 }

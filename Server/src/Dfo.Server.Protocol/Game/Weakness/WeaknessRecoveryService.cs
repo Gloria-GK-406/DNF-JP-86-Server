@@ -39,7 +39,7 @@ public sealed class RecoverWeaknessTickCommandHandler(IWeaknessDomainService wea
             try { message = new(weakness.For(session.CharacterId).Value); }
             catch (Exception error) when (error is not OperationCanceledException && !Dfo.Server.Abstractions.Transactions.TransactionOutcomeUncertainException.Contains(error))
             { logger.LogWarning(error, "Weakness projection failed character={CharacterId}", id); continue; }
-            await outbox.RegisterNotiAsync(session.ConnectionId, message, token).ConfigureAwait(false);
+            await outbox.RegisterSessionNotiAsync(session, message, token).ConfigureAwait(false);
             recipients.Add(session);
         }
         await PartyWeaknessProjection.RefreshAsync(recipients, parties, sessions, projections, token).ConfigureAwait(false);

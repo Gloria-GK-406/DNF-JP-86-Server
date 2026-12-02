@@ -137,7 +137,9 @@ internal sealed class NotificationBus : INotificationBus
                 try
                 {
                     if (sender is ICommandMessageOutbox registration)
-                        accepted = await registration.RegisterBatchWithOutcomeAsync(connection, messages, cancellationToken).ConfigureAwait(false);
+                        accepted = recipient.ExpectedSession is { } exact
+                            ? await registration.RegisterSessionBatchWithOutcomeAsync(connection, exact, messages, cancellationToken).ConfigureAwait(false)
+                            : await registration.RegisterBatchWithOutcomeAsync(connection, messages, cancellationToken).ConfigureAwait(false);
                     else await sender.SendBatchAsync(connection, messages, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception error) { observation.CompleteFailure(error); throw; }

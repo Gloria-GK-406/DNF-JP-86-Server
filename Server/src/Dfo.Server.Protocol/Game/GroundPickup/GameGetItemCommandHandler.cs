@@ -131,7 +131,7 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
             {
                 if (dice.Winner is not { } winner)
                 {
-                    await outbox.RegisterCmdAsync(session.ConnectionId, new GetItemResponse(false, 0x01), token)
+                    await outbox.RegisterSessionCmdAsync(session, new GetItemResponse(false, 0x01), token)
                         .ConfigureAwait(false);
                     return;
                 }

@@ -50,7 +50,7 @@ internal sealed class EquipmentUnlockCompletionHandler(IEquipmentLockDomainServi
             (_, token) => locks.CompleteAsync(command.Due, token), ct).ConfigureAwait(false);
 
         if (result.VisibleSlot is { } current && actor is not null && sessions.IsInWorld(actor))
-            await outbox.RegisterNotiAsync(actor.ConnectionId,
+            await outbox.RegisterSessionNotiAsync(actor,
                 new EquipmentUnlockedNotice(A21InventoryLayout.ToGameSlot(current)), ct).ConfigureAwait(false);
         return result.Completed;
     }

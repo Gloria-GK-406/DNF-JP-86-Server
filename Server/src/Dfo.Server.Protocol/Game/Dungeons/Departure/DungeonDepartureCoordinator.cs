@@ -58,7 +58,7 @@ internal sealed class DungeonDepartureCoordinator : IDungeonDepartureTrigger
 
                 // Only a participant that completed has its frames registered, in the order it handed them over.
                 foreach (var (session, frames) in context.Sent)
-                    await outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), cancellationToken).ConfigureAwait(false);
+                    await outbox.RegisterSessionExplicitAsync(session, new(frames, []), cancellationToken).ConfigureAwait(false);
             }
             catch (Exception error)
             {

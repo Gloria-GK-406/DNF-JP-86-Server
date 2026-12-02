@@ -106,7 +106,7 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
 
         var activation = await units.WriteAsync(execution, new("activate-character-rename-card", []),
             (_, token) => rename.ActivateAsync(session, slot, token), ct).ConfigureAwait(false);
-        await outbox.RegisterCmdAsync(connectionId, new ActivateCharacterRenameCardResponse(activation.Status), ct).ConfigureAwait(false);
+        await outbox.RegisterConnectionCmdAsync(connectionId, new ActivateCharacterRenameCardResponse(activation.Status), ct).ConfigureAwait(false);
         if (activation.Status != CharacterRenameCardStatus.Activated)
             return activation.Status;
 
@@ -115,7 +115,7 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
         var inventory = activation.Remaining is { } remaining
             ? GameInventoryDelivery.Notification(new(gameSlot.Space, [new(null, gameSlot.Index, remaining.ToCore())], at))
             : GameInventoryDelivery.ClearedSlotNotification(gameSlot.Space, gameSlot.Index, at);
-        await outbox.RegisterNotiAsync(connectionId, inventory, ct).ConfigureAwait(false);
+        await outbox.RegisterConnectionNotiAsync(connectionId, inventory, ct).ConfigureAwait(false);
 
         if (!users.TryGetByConnection(connectionId, out var online) || online?.AccountId != session.AccountId)
             throw new InvalidOperationException("The character that activated the rename card is no longer authenticated.");

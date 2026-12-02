@@ -74,6 +74,8 @@ public sealed class GameplayWriteEntryTableTests
     internal static readonly IReadOnlyList<Type> Types =
     [
         typeof(OnlineStateRegistry),
+        typeof(Dfo.Server.Application.Sessions.Lifecycle.SelectedSessionBindings),
+        typeof(Dfo.Server.Application.Sessions.Lifecycle.GhostSessionMailbox),
         typeof(LoginSessionRegistry),
         typeof(DungeonRunStore.EntryService),
         typeof(DungeonRunStore.CombatService),
@@ -143,6 +145,16 @@ public sealed class GameplayWriteEntryTableTests
     {
         ["QuestOfferDomainService.ReadAvailableAsync(WorldContentSubject, CancellationToken)"] = W,
         ["QuestOfferDomainService.RemoveOnCommit(CharacterId, QuestDefinition)"] = W,
+        ["SelectedSessionBindings.Bind(NetworkConnectionContext, SelectedSessionIdentity)"] = W,
+        ["SelectedSessionBindings.Release(NetworkConnectionContext, SelectedSessionIdentity)"] = W,
+        ["SelectedSessionBindings.Freeze(NetworkConnectionContext, SelectedSessionIdentity)"] = R,
+        ["SelectedSessionBindings.IsCurrent(SelectedSessionBinding)"] = R,
+        ["GhostSessionMailbox.Reserve(Int32)"] = W,
+        ["GhostSessionMailbox.Add(SelectedSessionIdentity)"] = W,
+        ["GhostSessionMailbox.Wake()"] = W,
+        ["GhostSessionMailbox.Take()"] = W,
+        ["GhostSessionMailbox.WaitAsync(CancellationToken)"] = R,
+
         // OnlineStateRegistry
         ["OnlineStateRegistry.Authenticate(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.EnterWorld(SelectedSessionIdentity)"] = W,

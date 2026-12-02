@@ -19,7 +19,7 @@ internal static class GuardianAltarProjection
         var restored = await currentState.RefreshAsync(view, ct).ConfigureAwait(false);
         if (!sessions.IsInWorld(session)) return;
         // The altar replaces the local item quickbar; rebuild it from current inventory before town entry.
-        await outbox.RegisterExplicitAsync(session.ConnectionId, new([
+        await outbox.RegisterSessionExplicitAsync(session, new([
             new InventoryFullSnapshotMessage(restored.CharacterInventory.Containers.Single(x => x.ContainerType == InventoryContainerType.Main),
                 restored.CharacterInventory, restored.AccountInventory, restored.World.PreparedAt)], []), ct).ConfigureAwait(false);
     }
@@ -41,6 +41,6 @@ internal static class GuardianAltarProjection
             if (state.Status != GuardianAltarStatus.BetweenRounds) frames.Add(new GuardianAltarEplpMessage(state, progress.FreeTickets + progress.ExtraTickets > 0));
         }
         frames.AddRange(ItemGrantWireProjection.InventoryFrames(action.Delivery, clock.GetUtcNow()));
-        if (frames.Count > 0) await outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), ct).ConfigureAwait(false);
+        if (frames.Count > 0) await outbox.RegisterSessionExplicitAsync(session, new(frames, []), ct).ConfigureAwait(false);
     }
 }
