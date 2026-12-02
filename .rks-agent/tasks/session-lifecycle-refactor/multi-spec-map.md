@@ -55,3 +55,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 | 2 | `spec-002` | `attempts/spec-002-dungeon-departure-lifecycle/TaskContract.md` | 副本离开表征测试与副本离开生命周期（方案 0.3、2.1～2.4） | SC-3 | `attempts/spec-002-dungeon-departure-lifecycle/spec-result.md`（completed） | seal `c4a25b09d` |
 | 3 | `spec-003` | `attempts/spec-003-session-entry-lifecycle/TaskContract.md` | 会话进入生命周期（方案 0.2 余项、3.1～3.6） | SC-4, SC-5, SC-9 | `attempts/spec-003-session-entry-lifecycle/spec-result.md`（completed） | seal `3c7b14135` |
 | 4 | `spec-004` | `attempts/spec-004-same-channel-judgement/TaskContract.md` | 同频道具名判定（方案阶段 4，4.1～4.3） | SC-7, SC-9 | `attempts/spec-004-same-channel-judgement/spec-result.md`（completed） | seal `08b9f1dec` |
+| 5 | `spec-005` | `attempts/spec-005-activity-query-and-admission/TaskContract.md` | 活动只读查询与准入表（方案 0.4、5a.1～5a.3） | SC-6, SC-9 | | |
