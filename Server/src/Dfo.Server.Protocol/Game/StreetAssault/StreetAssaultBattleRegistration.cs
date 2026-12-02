@@ -4,15 +4,22 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SessionDeparture;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.StreetAssault;
 
 internal static class StreetAssaultBattleRegistration
 {
-    internal static void AddStreetAssaultBattleSlice(this IServiceCollection services, bool enabled)
+    internal static void AddStreetAssaultBattleSlice(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddScoped<StreetAssaultBattleProjection>();
+        var enabled = bool.TryParse(configuration[IStreetAssaultBattleDomainService.ProbeSetting], out var battles) && battles;
+        services.AddSingleton(StreetAssaultTownFlagProbes.From(configuration));
+        // A singleton so the departure's projection, which the one delivery holds, can project a battle's end too.
+        services.AddSingleton<StreetAssaultBattleProjection>();
+        // Registered whatever the probe: with it off no battle is ever opened, so none ends in a departure.
+        services.AddSessionDepartureNoticeProjection<StreetAssaultBattleDepartureNotice, StreetAssaultBattleDepartureNoticeProjection>();
         services.AddSingleton<StreetAssaultResultNotices>();
         services.AddSingleton<StreetAssaultTownFlags>();
         services.AddSingleton<IStreetAssaultTownObservationQueryDomainService>(provider => provider.GetRequiredService<StreetAssaultTownFlags>());

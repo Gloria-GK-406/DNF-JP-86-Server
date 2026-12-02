@@ -110,6 +110,6 @@ internal sealed partial class GameMarriageCommandHandler
         var message = new ForcedTownPositionNotification(actor.WireUserId, own.Position.X, own.Position.Y, own.Position.Direction);
         var targets = own.SharesTownPresence ? movement.Area.Members.Where(member => member.SharesTownPresence && member.CharacterId != actor.CharacterId)
             .Select((member => TownArrivalProjection.TownExactSession(sessions, member))).Where(candidate => candidate is not null).Select(candidate => new GameExplicitMessageTarget(candidate!.ConnectionId, [message])).ToArray() : [];
-        await outbox.RegisterExplicitAsync(actor.ConnectionId, new([message], targets), token).ConfigureAwait(false);
+        await outbox.RegisterSessionExplicitAsync(actor, new([message], targets), token).ConfigureAwait(false);
     }
 }

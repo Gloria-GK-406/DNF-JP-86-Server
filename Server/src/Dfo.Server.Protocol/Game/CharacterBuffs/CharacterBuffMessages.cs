@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.Dungeons.Departure;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.CharacterBuffs;
 
@@ -78,5 +80,7 @@ internal static class CharacterBuffRegistration
         services.AddGameNotiMessageEncoder<CharacterBuffRemoved, CharacterBuffRemovedEncoder>();
         services.AddGameNotiMessageEncoder<CharacterDungeonBuffs, CharacterDungeonBuffsEncoder>();
         services.AddGameNotiMessageEncoder<GiantDragonClearCard, GiantDragonClearCardEncoder>();
+        services.AddDungeonDepartureParticipant<DungeonBuffDepartureParticipant>();
+        services.AddSessionEntryParticipant<GuildAttributeBuffEntryParticipant>();
     }
 }

@@ -55,13 +55,13 @@ A21 在 `PREPARE_START_RAID` 中按编组走普通组队命令：单成员组发
 - 组队类协议命令先识别涉及的角色是否为团员。是团员就交给攻坚实例裁决，由它经租借句柄写容器；不是团员才交给 `PartyService`。各状态下的处理见 [服务设计](tasks/anton-raid/design.md#43-团员发出的普通组队请求)。
 - `PartyService` 自身拒绝任何直接作用于借出容器或其成员的普通操作，返回专门的失败原因，作为分流遗漏时的兜底。
 - 周围队伍查询（`Query`）过滤借出容器，团本小队不出现在城镇的公开队伍列表里（[目录查询](../Server/src/Dfo.Server.Application/Parties/PartyService.cs#L38)）。
-- 会话清理里的 `CleanupCharacter` 不处理借出容器的成员。攻坚实例在会话清理流程中登记自己的一步，放在现在组队清理的位置（[会话清理](../Server/src/Dfo.Server.Application/Sessions/SelectCharacterLifecycleServices.cs#L178)）。这一步要先把角色移出容器，再结束本局，因为副本离场要求成员先离队（[副本离场](../Server/src/Dfo.Server.Application/World/DungeonRunStore.Departure.cs#L72)）。
+- 会话清理里的 `CleanupCharacter` 不处理借出容器的成员。攻坚实例在会话清理流程中登记自己的一步，放在现在组队清理的位置（[攻坚离开参与者](../Server/src/Dfo.Server.Application/Raids/AntonRaidLeaseDepartureParticipant.cs)，槽位排在[队伍离开参与者](../Server/src/Dfo.Server.Application/Parties/PartyDepartureParticipant.cs)之前，见 `SessionDepartureSlots`）。这一步要先把角色移出容器，再结束本局，因为副本离场要求成员先离队（[副本离场](../Server/src/Dfo.Server.Application/World/DungeonRunStore.Departure.cs#L72)）。
 
 ## 未编队团员与虚拟队
 
 已编入小队的团员拿到借出容器的 key，不受虚拟队影响。未编队区的团员不在任何容器里，`PartyService` 把他们视为单人虚拟队：
 
-- **普通组队**：未编队团员可能互相邀请、被外人邀请或申请加入普通队。`PartyService` 只感知借出的容器，不感知团员名单。「团员不能自组普通队」是攻坚实例的规则，由上一节的分流交给攻坚实例裁决，做法与 [`PartyRunAdmission`](../Server/src/Dfo.Server.Protocol/Game/Party/PartyProtocolCommands.cs#L305) 一样放在协议命令里。
+- **普通组队**：未编队团员可能互相邀请、被外人邀请或申请加入普通队。`PartyService` 只感知借出的容器，不感知团员名单。「团员不能自组普通队」是攻坚实例的规则：组队命令经组队准入 [`IPartyAdmissionDomainService`](../Server/src/Dfo.Server.Abstractions/Activities/IPartyAdmissionDomainService.cs) 询问招募成员，再按上一节的分流交给攻坚实例裁决是否转入攻坚小队流程。
 - **单人下图**：未编队团员若能走到普通选图入口，会以虚拟队开一局。团本城镇内的入场是否放行由攻坚实例判定。
 - **入团前已在普通队**：入团时攻坚实例先让角色走普通离队流程退出原队，再登记为团员。退队失败则入团失败。
 
@@ -84,7 +84,7 @@ A21 在 `PREPARE_START_RAID` 中按编组走普通组队命令：单成员组发
 
 ## 依据与待确认项
 
-- **JP86 当前实现。** `PartyService` 的队伍实例必须有队长，最后一名成员离队时注销队伍，掉线清理直接走离队逻辑。`DungeonRunStore` 以 `PartyKey` 绑定一局，成员取自 `FindByKey`，已有按 `RunId` 结束整局并释放占用的入口。协议层以投影服务包住 `IPartyService`，按 `PartyKey` 与队长版本分配客户端队伍号。租借设计需要拆出容器、扩展归属索引、租借句柄、普通入口拦截、目录过滤与会话清理中的攻坚步骤。[组队服务](../Server/src/Dfo.Server.Application/Parties/PartyService.cs#L393) · [副本成员](../Server/src/Dfo.Server.Application/World/DungeonRunStore.Model.cs#L77) · [整局离场](../Server/src/Dfo.Server.Application/World/DungeonRunStore.Departure.cs#L32) · [会话清理](../Server/src/Dfo.Server.Application/Sessions/SelectCharacterLifecycleServices.cs#L175)
+- **JP86 当前实现。** `PartyService` 的队伍实例必须有队长，最后一名成员离队时注销队伍，掉线清理直接走离队逻辑。`DungeonRunStore` 以 `PartyKey` 绑定一局，成员取自 `FindByKey`，已有按 `RunId` 结束整局并释放占用的入口。协议层以投影服务包住 `IPartyService`，按 `PartyKey` 与队长版本分配客户端队伍号。租借设计需要拆出容器、扩展归属索引、租借句柄、普通入口拦截、目录过滤与会话清理中的攻坚步骤。[组队服务](../Server/src/Dfo.Server.Application/Parties/PartyService.cs#L393) · [副本成员](../Server/src/Dfo.Server.Application/World/DungeonRunStore.Model.cs#L77) · [整局离场](../Server/src/Dfo.Server.Application/World/DungeonRunStore.Departure.cs#L32) · [会话离开槽位](../Server/src/Dfo.Server.Abstractions/Sessions/Lifecycle/SessionDepartureSlots.cs)
 - **ServerS4A21 参照实现 `1870c85`。** 招募时 `Network/Handlers/RaidHandler.cs` 的 `HandleRaidManagerWork` 更新攻坚编组。攻坚中和阶段间歇，`Network/Handlers/PartyHandler.cs` 的 `ReassignLiveRaidPartyAsync` 联动实际小队，并检查受影响成员的选图及出战状态。上游用于对照行为与协议，小队容器租借是 JP86 的设计。
 - **A21 待实机确认。**
   - 借出小队在客户端怎样显示：走普通队伍名单与端点通知（`0x0009`、`0x000B`），还是只靠团本专用协议。普通下图依赖队伍端点做 P2P，很可能仍需普通队伍通知；这决定改编后的通知复用组队通知计划还是由攻坚实例自行投影。

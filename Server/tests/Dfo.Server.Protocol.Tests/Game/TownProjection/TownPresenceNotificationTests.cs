@@ -15,13 +15,12 @@ using Dfo.Server.Protocol.Game.StreetAssault;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Tests.Game.SelectCharacter;
 using Dfo.Server.Testing;
-using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Protocol.Tests.Game.TownProjection;
 
 public sealed class TownPresenceNotificationTests
 {
-    internal static StreetAssaultTownFlags NoStreetAssaultFlags() => new(new ConfigurationBuilder().Build(),
+    internal static StreetAssaultTownFlags NoStreetAssaultFlags() => new(new StreetAssaultTownFlagProbes(false, false),
         TestRequired.Absent<ITownAreaDomainService>(), TestRequired.Absent<ISelectedSessionDomainService>(),
         TestRequired.Absent<ISelectedCharacterCurrentViewDomainService>(), TestRequired.Absent<ICommandProjections>());
 

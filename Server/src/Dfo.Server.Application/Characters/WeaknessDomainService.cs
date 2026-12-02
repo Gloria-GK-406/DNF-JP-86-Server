@@ -1,7 +1,9 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Characters;
@@ -9,7 +11,8 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class WeaknessDomainService(
     ICharacterDomainService characters, IWeaknessRuleService rules,
     ILogger<WeaknessDomainService> logger,
-    IDomainTransactionAccessor transactions) : IWeaknessDomainService
+    IDomainTransactionAccessor transactions,
+    ICharacterActivityAdmission activityAdmission) : IWeaknessDomainService
 {
     private readonly ICharacterDomainService characterSource = characters;
     private readonly IWeaknessRuleService ruleSource = rules;
@@ -60,6 +63,9 @@ internal sealed class WeaknessDomainService(
     private sealed class PendingPenalty { public bool IsRecover { get; set; } = true; }
 
     public IWeakness For(CharacterId characterId) => new Weakness(this, characterId);
+
+    public CharacterActivity? RecoveryConflict(SelectedSessionIdentity session) =>
+        activityAdmission.Conflict(ActivityAdmission.StaminaRecovery, session);
     public TimeSpan RecoveryInterval => ruleSource.RecoveryInterval;
 
     public IReadOnlyList<CharacterId> AdvanceRecovery()

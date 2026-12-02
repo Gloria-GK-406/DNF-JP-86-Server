@@ -92,7 +92,7 @@ public sealed class GameCareerChangeCommandHandler(ISelectedSessionDomainService
             return [];
         return [.. area.VisibleTo(session.CharacterId)
             .Where(observer => observer.Session != session && sessions.IsInWorld(observer.Session))
-            .Select(observer => new GameExplicitMessageTarget(observer.Session.ConnectionId, [appearance]))];
+            .Select(observer => GameExplicitMessageTarget.ForSession(observer.Session, [appearance]))];
     }
 
     private static bool TryMapBookSlot(ICareerChangeRequest message, out BusinessSlot? source)

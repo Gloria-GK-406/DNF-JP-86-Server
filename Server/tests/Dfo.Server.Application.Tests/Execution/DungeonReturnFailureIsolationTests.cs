@@ -49,7 +49,7 @@ public sealed class DungeonReturnFailureIsolationTests
             services.AddSingleton<ISelectedSessionDomainService>(sessions);
             services.AddDungeonRunsAs(runs);
             services.AddDungeonRunViews();
-            services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
+            services.AddSingleton(registry);
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService>(views);
             services.AddSingleton<IWeaknessDomainService>(new ReturnWeakness());
             services.AddSingleton<ITownMovementDomainService>(ProtocolAlgorithmFixture.Default<ITownMovementDomainService>());
@@ -142,7 +142,7 @@ public sealed class DungeonReturnFailureIsolationTests
             services.AddSingleton(online);
             services.AddSingleton<ISelectedSessionDomainService>(sessions);
             services.AddDungeonRunsAs(tracedRuns);
-            services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
+            services.AddSingleton(registry);
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService>(views);
             services.AddSingleton<IWeaknessDomainService>(new ReturnWeakness());
             services.AddSingleton<ITownMovementDomainService>(ProtocolAlgorithmFixture.Default<ITownMovementDomainService>());
@@ -228,6 +228,7 @@ public sealed class DungeonReturnFailureIsolationTests
     }
     private sealed class ReturnWeakness : IWeaknessDomainService, IWeakness
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         public IWeakness For(CharacterId id) => this;
         public byte Value => 37;
         public TimeSpan RecoveryInterval => TimeSpan.FromMinutes(1);

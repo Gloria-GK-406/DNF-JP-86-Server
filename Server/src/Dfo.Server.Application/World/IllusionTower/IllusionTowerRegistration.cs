@@ -7,6 +7,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Sessions;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.World.IllusionTower;
 
@@ -19,6 +20,7 @@ internal static class IllusionTowerRegistration
         services.TryAddSingleton<IIllusionTowerRewardRuleService, IllusionTowerRewardRuleService>();
         services.TryAddSingleton<IIllusionTowerRewardDomainService, IllusionTowerRewardDomainService>();
         services.TryAddSingleton<IIllusionTowerDomainService, IllusionTowerDomainService>();
+        services.AddSessionDepartureParticipant<IllusionTowerDepartureParticipant>();
         return services;
     }
 }

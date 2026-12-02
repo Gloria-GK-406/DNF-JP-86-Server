@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Pvp;
 using Dfo.Server.Application.ExpertJobs;
 using Dfo.Server.Application.UsageQuotas;
@@ -46,6 +47,7 @@ using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Channel;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,8 +96,7 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.Guilds.GuildRegistration.AddGuilds(services);
         Dfo.Server.Application.Auction.AuctionRegistration.AddAuction(services, configuration);
         Dfo.Server.Application.PrivateStore.PrivateStoreRegistration.AddPrivateStore(services);
-        services.TryAddSingleton<Dfo.Server.Application.Trade.PlayerTradeAssets>();
-        services.TryAddSingleton<Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService, Dfo.Server.Application.Trade.PlayerTradeDomainService>();
+        Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
         services.AddEvents(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
@@ -135,15 +136,17 @@ public sealed class ApplicationModule : IServerModule
         services.AddInitialization();
         services.AddSingleton<IItemCatalogSelectionRuleService>(p => p.GetRequiredService<IDailyRefillConfigurationRuleService>());
         services.AddSessions();
-        services.AddPvp();
+        services.AddPvp(configuration);
         services.AddAuthentication(configuration);
         services.AddParties();
+        services.AddActivities();
         services.TryAddSingleton<AntonRaidRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             Dfo.Server.Abstractions.Events.IEventInfoEntryDomainService, AntonRaidEventInfoDomainService>());
         services.TryAddSingleton<AntonRaidRewardRuleService>();
         services.TryAddSingleton<AntonRaidDomainService>();
         services.TryAddSingleton<IAntonRaidDomainService>(provider => provider.GetRequiredService<AntonRaidDomainService>());
+        services.AddSessionDepartureParticipant<Dfo.Server.Application.Raids.AntonRaidLeaseDepartureParticipant>();
         services.AddSingleton<IDungeonBossClearHook>(provider => provider.GetRequiredService<AntonRaidDomainService>());
         services.AddDomainEvent<AntonRaidCombatChanged>("raid.anton-combat", 1);
         services.AddDomainEvent<AntonRaidPhaseConcluded>("raid.anton-phase-concluded", 1);

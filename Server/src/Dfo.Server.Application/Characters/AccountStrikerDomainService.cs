@@ -1,7 +1,9 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Characters;
 
@@ -9,9 +11,13 @@ internal sealed class AccountStrikerDomainService(
     ICharacterRosterDomainService rosters,
     AccountStrikerRuleService rules,
     ICharacterMercenarySupportTable relations,
-    StrikerCharacterProjection projection)
+    StrikerCharacterProjection projection,
+    ICharacterActivityAdmission admission)
     : IAccountStrikerSkillQueryDomainService, IAccountStrikerSelectionDomainService
 {
+    public CharacterActivity? SelectionConflict(SelectedSessionIdentity session) =>
+        admission.Conflict(ActivityAdmission.AccountStrikerSelection, session);
+
     public async ValueTask<AccountStrikerSkillPage?> ReadAsync(
         AccountId account, CharacterId requester, ushort rosterPosition, CancellationToken ct)
     {

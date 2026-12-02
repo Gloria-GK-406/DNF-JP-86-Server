@@ -69,7 +69,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                     await ruins.ResultAsync(session, token).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
             var reward = read.Reward;
             if (reward is not null && selectedSessions.IsInWorld(session))
-                await outbox.RegisterExplicitAsync(session.ConnectionId,
+                await outbox.RegisterSessionExplicitAsync(session,
                     new(Dfo.Server.Protocol.Game.DarkElfRuins.RuinsProjection.Result(reward,
                         await ruins.SelectionAsync(session.CharacterId, cancellationToken).ConfigureAwait(false), 0x002E), []), cancellationToken).ConfigureAwait(false);
             return;

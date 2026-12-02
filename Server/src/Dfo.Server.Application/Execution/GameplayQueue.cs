@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Execution.Outbox;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -47,13 +48,14 @@ public static class GameplayExecutionServiceCollectionExtensions
         // A close a CMD's outbox carries is the cause of that connection's teardown (RQ-050).
         services.TryAddSingleton<GameplayCloseCauses>();
         services.TryAddSingleton<GameplayDepthGuard>();
+        services.TryAddSingleton<SelectedSessionBindings>();
+        services.TryAddSingleton<GhostSessionMailbox>();
         services.TryAddSingleton(provider =>
         {
             var causes = provider.GetRequiredService<GameplayCloseCauses>();
             var logger = provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<GameplayOutbox>>();
-            return provider.GetService<IOutboundSender>() is { } sender
-                ? new GameplayOutboxes(sender, causes, logger)
-                : new GameplayOutboxes(causes, logger);
+            return new GameplayOutboxes(provider.GetService<IOutboundSender>(), causes, logger,
+                provider.GetRequiredService<SelectedSessionBindings>(), provider.GetRequiredService<GhostSessionMailbox>());
         });
         services.TryAddSingleton<OutboxNetworkMessageSender>();
         services.TryAddSingleton<INetworkMessageSender>(provider => provider.GetRequiredService<OutboxNetworkMessageSender>());

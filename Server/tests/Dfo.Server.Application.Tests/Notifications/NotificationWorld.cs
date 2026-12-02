@@ -10,6 +10,7 @@ using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Execution;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Testing;
 using Dfo.Server.Data.Accounts;
@@ -226,11 +227,9 @@ internal sealed class WorldConnections : INetworkConnectionContexts
         get { lock (contexts) return [.. lookups]; }
     }
 
-    public NetworkConnectionContext Add(NetworkConnectionId connectionId, int listenerPort)
+    public void Add(NetworkConnectionContext connection)
     {
-        var context = new NetworkConnectionContext(connectionId, NetworkEndpointKind.Game, listenerPort);
-        lock (contexts) contexts[connectionId] = context;
-        return context;
+        lock (contexts) contexts[connection.ConnectionId] = connection;
     }
 
     public bool TryGet(NetworkConnectionId connectionId, out NetworkConnectionContext? connection)
@@ -306,10 +305,13 @@ internal sealed class NotificationWorld
 
     public NotificationWorld()
     {
-        sessions = TestSessions.Directory(out state);
+        var bindings = new SelectedSessionBindings();
+        state = new OnlineStateRegistry(TestRequired.TransactionScope(), bindings);
+        sessions = new SelectedSessionDomainService(state);
         Sessions = new AwkwardSessions(sessions);
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddProvider(Log));
+        services.AddSingleton(bindings);
         services.AddSingleton<ISelectedSessionDomainService>(Sessions);
         services.AddSingleton<INetworkConnectionContexts>(connections);
         services.AddSingleton<IOutboundMessageEncoder>(new WorldEncoder());
@@ -463,6 +465,10 @@ internal sealed class NotificationWorld
         }
     }
 
-    private void Connect(SelectedSessionIdentity session) =>
-        Sender.Connect(connections.Add(session.ConnectionId, session.ListenerPort));
+    private void Connect(SelectedSessionIdentity session)
+    {
+        Assert.True(state.TryGetByConnection(session.ConnectionId, out var owner));
+        connections.Add(owner!.Connection);
+        Sender.Connect(owner.Connection);
+    }
 }

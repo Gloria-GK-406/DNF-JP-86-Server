@@ -88,7 +88,7 @@ internal sealed class GameRenameCreatureCommandHandler(ISelectedSessionDomainSer
                 continue;
             try
             {
-                await outbox.RegisterNotiAsync(receiver.ConnectionId, notification, ct).ConfigureAwait(false);
+                await outbox.RegisterSessionNotiAsync(receiver, notification, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception exception)

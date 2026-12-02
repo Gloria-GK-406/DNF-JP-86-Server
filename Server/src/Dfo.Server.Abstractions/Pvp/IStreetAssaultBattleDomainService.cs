@@ -45,6 +45,16 @@ public interface IStreetAssaultBattleDomainService
     StreetAssaultBattleLoad? ReportLoad(SelectedSessionIdentity session);
     StreetAssaultBattleFinish? ReportDeath(SelectedSessionIdentity session, byte attackerSeat);
     StreetAssaultBattleFinish? Leave(SelectedSessionIdentity session);
+
+    /// <summary>
+    /// Ends the battle this exact session fights because the session is leaving; null when it fights none.
+    /// </summary>
+    /// <remarks>
+    /// Like <see cref="Leave"/>, staged in the caller's transaction; but only the fighter left behind goes back to
+    /// town. The leaver is still in the world until its departure ends, and returning it would put a leaving session
+    /// back into a town area and show its arrival there.
+    /// </remarks>
+    StreetAssaultBattleFinish? Depart(SelectedSessionIdentity session);
     IReadOnlyList<StreetAssaultBattle> Due();
     StreetAssaultBattleFinish? Expire(StreetAssaultBattle battle);
 }

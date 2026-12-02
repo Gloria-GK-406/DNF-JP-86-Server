@@ -4,12 +4,14 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Quests;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -22,9 +24,6 @@ namespace Dfo.Server.Testing;
 /// </remarks>
 internal static class TestRequired
 {
-    public static Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService NoPlayerTrades { get; } =
-        Absent<Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService>();
-
     public static IAccountHonorDomainService InitialHonor { get; } = new FreshAccountHonor();
     public static IExperienceCapsuleDomainService EmptyGrowthCapsule { get; } = new NoCapsuleExperience();
     public static IPartyAncientGateInterestDomainService NoAncientGateInterest { get; } =
@@ -60,8 +59,19 @@ internal static class TestRequired
     public static DomainTransactionScope TransactionScope() =>
         new(NullLogger<DomainTransaction>.Instance, Outboxes());
 
+    /// <summary>The activity reading over <paramref name="sessions"/>, with an activity store of its own that no owner writes.</summary>
+    public static Dfo.Server.Application.Activities.CharacterActivityReading ActivityReading(ISelectedSessionDomainService sessions) =>
+        new(sessions, new Dfo.Server.Application.Activities.CharacterActivityStore(TransactionScope(), sessions));
+
     /// <summary>Outboxes with no current job.</summary>
     public static GameplayOutboxes Outboxes() => new(NullLogger<GameplayOutbox>.Instance);
+
+    /// <summary>Session safety for a fixture with no registered network connections.</summary>
+    public static Dfo.Server.Application.Commands.SelectedSessionSafety SessionSafety(ISelectedSessionDomainService sessions) =>
+        new(Absent<Dfo.Server.Abstractions.OnlineUsers.IOnlineUserQueryDomainService>(), sessions,
+            Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(),
+            Absent<Dfo.Server.Abstractions.Networking.INetworkConnectionCloser>(),
+            NullLogger<Dfo.Server.Application.Commands.SelectedSessionSafety>.Instance);
 
     /// <summary>Records no inventory contents event; for stores whose test does not observe them.</summary>
     public static IInventoryContentsEventDomainService NoContentsEvents { get; } = new IgnoredContentsEvents();
@@ -178,7 +188,21 @@ internal static class TestRequired
         services.TryAddSingleton(NoSecretShops);
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ILostLandFeverRuleService>(new Dfo.Server.Application.World.LostLandFeverRuleService());
         services.TryAddSingleton(TimeProvider.System);
+        // The fixture's party service tells the run its moves when it is the real one; a stand-in moves nobody.
+        services.TryAddSingleton<Dfo.Server.Application.Parties.IPartyMembershipSource>(provider =>
+            provider.GetRequiredService<IPartyService>() as Dfo.Server.Application.Parties.IPartyMembershipSource ?? NoPartyMoves.Instance);
+        services.TryAddSingleton(provider => new Dfo.Server.Application.Activities.CharacterActivityStore(
+            provider.GetService<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>() ?? TransactionScope(),
+            provider.GetService<ISelectedSessionDomainService>() ?? Absent<ISelectedSessionDomainService>()));
         return services;
+    }
+
+    /// <summary>A party stand-in's moves: none, since its membership is the test's to keep still.</summary>
+    public sealed class NoPartyMoves : Dfo.Server.Application.Parties.IPartyMembershipSource
+    {
+        public static NoPartyMoves Instance { get; } = new();
+
+        public void Observe(Dfo.Server.Application.Parties.IPartyMembershipObserver observer) { }
     }
 
     /// <summary>No expiration rule: an item keeps the lifetime it arrives with, as when the rule was left out.</summary>

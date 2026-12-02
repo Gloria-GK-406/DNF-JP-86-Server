@@ -45,6 +45,8 @@ internal sealed class SelectedSessionDomainService(OnlineStateRegistry state)
 
     public bool IsInWorld(SelectedSessionIdentity session) => state.IsInWorld(session);
 
+    public bool IsInWorld(SelectedSessionIdentity session, out bool missing) => state.IsInWorld(session, out missing);
+
     public bool TryGetInWorld(CharacterId characterId, [NotNullWhen(true)] out SelectedSessionIdentity? session) =>
         state.TryGetInWorld(characterId, out session);
 

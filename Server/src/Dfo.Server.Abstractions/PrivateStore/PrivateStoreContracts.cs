@@ -98,6 +98,16 @@ public interface IPrivateStoreDomainService
 
     /// <summary>Mails back goods of stalls whose seller is no longer there to keep them.</summary>
     ValueTask<int> ReturnAbandonedAsync(int limit, CancellationToken ct);
+
+    /// <summary>
+    /// Takes down the stall this exact owner session keeps, in memory only, ending the visits to it; null when the
+    /// session keeps none.
+    /// </summary>
+    /// <remarks>
+    /// For a seller whose session is leaving: its goods stay in custody, untouched and outside any transaction, and
+    /// <see cref="ReturnAbandonedAsync"/> mails them back as it does for any stall whose seller is gone.
+    /// </remarks>
+    PrivateStoreView? Withdraw(SelectedSessionIdentity owner);
 }
 
 /// <summary>Reads stalls; a domain service so notification handlers may ask it.</summary>

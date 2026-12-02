@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Execution;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Networking.Outbound;
@@ -90,10 +92,26 @@ internal sealed class XoDelivery : IAsyncDisposable
         foreach (var session in sessions) Connect(session.ConnectionId);
     }
 
-    public void Connect(NetworkConnectionId connectionId) => Transport.Add(connections.Add(connectionId));
+    public void Connect(NetworkConnectionId connectionId) => ConnectRegistered(connections.Add(connectionId));
 
     /// <summary>Registers this exact context, so an exact close of it is carried out.</summary>
-    public void Connect(NetworkConnectionContext context) => Transport.Add(connections.Add(context));
+    public void Connect(NetworkConnectionContext context) => ConnectRegistered(connections.Add(context));
+
+    private void ConnectRegistered(NetworkConnectionContext connection)
+    {
+        Transport.Add(connection);
+        // A prebuilt test directory may have entered the world before this transport and executor existed.
+        // Give those recipients a slot in the same binding table as the real outbox.
+        if (provider.GetService<ISelectedSessionDomainService>() is not { } sessions)
+            return;
+
+        TestGameplay.Run(provider, () =>
+        {
+            var bindings = provider.GetRequiredService<SelectedSessionBindings>();
+            if (bindings.Freeze(connection, null) is null && sessions.TryGetInWorld(connection.ConnectionId, out var session))
+                bindings.Bind(connection, session);
+        });
+    }
 
     /// <summary>The body as one job; its outbox is handed to the sender when it ends.</summary>
     public Task RunAsync(Func<Task> body) =>

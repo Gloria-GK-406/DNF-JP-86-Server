@@ -212,7 +212,7 @@ internal sealed class GameDisjointMachineCommandHandler(ISelectedSessionDomainSe
         }
         if (!self && visit.Store.Cost > 0)
             frames.Add(GameInventoryDelivery.CarriedGoldNotification(receipt.RequesterGold, receipt.PreparedAt));
-        await outbox.RegisterExplicitAsync(actor.ConnectionId, new(frames, []), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionExplicitAsync(actor, new(frames, []), ct).ConfigureAwait(false);
         if (!self || receipt.ExperienceChanged)
             _ = await projections.ProjectAsync(new NotificationAudience.TheseSessions([owner]),
                 new DisjointMachineOwnerProjection(owner, !self, receipt), ct).ConfigureAwait(false);

@@ -106,6 +106,10 @@ public sealed class GameplayStateCensusTests(ITestOutputHelper output)
             "the executor's own started and abandoned marks"),
         [typeof(Dfo.Server.Application.Scheduling.ScheduledTaskHostedService)] = new(Category.E1, ProducerRow,
             "the scheduled tasks' due queue and in-flight executions: decides when a task's CMD is enqueued"),
+        [typeof(Dfo.Server.Application.Sessions.Lifecycle.GhostSessionSweep)] = new(Category.E1, ProducerRow,
+            "waits for the mailbox signal and the next admission time, then drains submitted lifecycle work"),
+        [typeof(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator)] = new(Category.E1,
+            "会话离开参与者的独立事务", "process-local uncertain outcomes of exact departures, keyed by identity value to prevent a retry after selection release"),
         [typeof(Dfo.Server.Application.Execution.GameplayCloseCauses)] = new(Category.E1, ProducerRow,
             "call-chain metadata: the CMD that asked for a close, per connection context (TASK-29 section 3 item 9)"),
         [typeof(Dfo.Server.Application.DomainEvents.DomainEventCallChains)] = new(Category.E1, ProducerRow,
@@ -142,7 +146,7 @@ public sealed class GameplayStateCensusTests(ITestOutputHelper output)
         // R061: the write unit of work, RQ-061's first entry.
         [typeof(Dfo.Server.Application.Transactions.DomainTransactionScope)] = new(Category.R061,
             nameof(GameplayWriteEntryTableTests.Transactions_are_created_only_at_the_listed_sites_and_the_writes_assert),
-            "its AsyncLocal holds the job's own transaction; Begin asserts before it opens a writable one, and every new DomainTransaction( is a listed site"),
+            "its AsyncLocals hold the job's own transaction and the session departure coordinator's participant mark, both per flow; Begin asserts before it opens a writable one, and every new DomainTransaction( is a listed site"),
     };
 
     /// <summary>Write entries that hold no state of their own: they work on state their callers pass in, or their owner's.</summary>

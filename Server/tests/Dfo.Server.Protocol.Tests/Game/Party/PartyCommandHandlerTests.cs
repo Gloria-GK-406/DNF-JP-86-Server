@@ -35,16 +35,17 @@ public sealed partial class PartyCommandHandlerTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var parties = new PartyClientProjectionService(new PartyService(
+            var inner = new PartyService(
                 new FixedPartyMemberStatus(), new PartyModeRuleService(),
-                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService()), new PartyClientIdRegistry());
+                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
+            var parties = new PartyClientProjectionService(inner, new PartyClientIdRegistry());
             var scope = new PartyDirectoryScope(11, 1, 1);
             var first = Character(Inviter) with { DirectoryScope = scope };
             var second = Character(Invitee) with { DirectoryScope = scope };
             Assert.True(parties.RequestInvite(first, second,
                 new PartyInviteDisplayState(0, 0, 0, 0)).Succeeded);
             Assert.True(parties.AcceptInvite(second, first).Succeeded);
-            var runs = TestParties.Runs(parties: parties);
+            var runs = TestParties.Runs(parties: parties, membership: inner);
             var layout = new DungeonLayout(
                 10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                 61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new MazeCell(0, 0)] = DungeonCellDefinition.Fixed(61000)});
@@ -75,16 +76,20 @@ public sealed partial class PartyCommandHandlerTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var parties = new PartyClientProjectionService(new PartyService(
+            var inner = new PartyService(
                 new FixedPartyMemberStatus(), new PartyModeRuleService(),
-                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService()), new PartyClientIdRegistry());
+                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
+            var parties = new PartyClientProjectionService(inner, new PartyClientIdRegistry());
             var scope = new PartyDirectoryScope(11, 1, 1);
             var leader = Character(Inviter) with { DirectoryScope = scope };
             var target = Character(Invitee) with { DirectoryScope = scope };
             Assert.True(parties.RequestInvite(leader, target,
                 new PartyInviteDisplayState(0, 0, 0, 0)).Succeeded);
             Assert.True(parties.AcceptInvite(target, leader).Succeeded);
-            var runs = TestParties.Runs(parties: parties);
+            var sessions = new SessionDirectory(Inviter, Invitee);
+            var transactions = TestRequired.TransactionScope();
+            var runs = TestParties.Runs(transactions, parties: parties, membership: inner,
+                activities: new(transactions, sessions));
             var layout = new DungeonLayout(
                 10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                 61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new MazeCell(0, 0)] = DungeonCellDefinition.Fixed(61000)});
@@ -95,12 +100,18 @@ public sealed partial class PartyCommandHandlerTests
                 DungeonRunId.New(), DateTimeOffset.UnixEpoch).Run;
             var deliveries = new DungeonRunDeliveryRegistry();
             deliveries.Register(run.RunId, [Inviter, Invitee]);
+            // The entry's members hold the ordinary participation its entry claims; the derived registry the handler is
+            // built over writes nothing, so it is written where the run is.
+            var activities = DungeonRunTestComposition.ActivitiesOf(runs)!;
+            foreach (var member in new[] { Inviter, Invitee })
+                activities.Hold(Dfo.Server.Abstractions.Activities.CharacterActivity.OrdinaryDungeon, member.CharacterId, member,
+                    Dfo.Server.Application.Activities.ActivityWrite.Immediate);
             var context = DomainCommandFixture.Context(
                 Guid.NewGuid(), typeof(object), typeof(object), FixtureUnitKind.Direct);
 
             var sender = new RecordingSender();
             var result = await PartyMutationTestDriver.Bus(PartyMutationTestDriver.Handler(
-                new SessionDirectory(Inviter, Invitee), parties, Presence, Notifications.Events,
+                sessions, parties, Presence, Notifications.Events,
                 sender: sender, runs: runs, deliveries: deliveries))
                 .SendAsync(new GameRemovePartyMemberCommand(Dispatch(Inviter), new(GameMessageMetadata.Empty, 1)));
 
@@ -749,13 +760,13 @@ public sealed partial class PartyCommandHandlerTests
 
     private static RequestPeerHandler DriveRequestPeer(ISelectedSessionDomainService sessions,
         ITownAreaDomainService town, RecordingCommandBus commands, TestProjection projection, ILogger<RequestPeerHandler> _) =>
-        new(new DirectBus<GameRequestPeerCommand>(new GameRequestPeerCommandHandler(sessions,            town,commands.Domain,new FixedPartyMemberStatus(),new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(),TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),PeerRoomStandIns.Rooms,PeerRoomStandIns.Views,PeerRoomStandIns.Units,NullLogger<GameRequestPeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), TestRequired.Absent<IPlayerTradeDomainService>(), TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()), commands));
+        new(new DirectBus<GameRequestPeerCommand>(new GameRequestPeerCommandHandler(sessions,            town,commands.Domain,new FixedPartyMemberStatus(),new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(),ProtocolAlgorithmFixture.PartyAdmission(sessions, TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), PeerRoomStandIns.Rooms), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),PeerRoomStandIns.Rooms,PeerRoomStandIns.Views,PeerRoomStandIns.Units,NullLogger<GameRequestPeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), TestRequired.Absent<IPlayerTradeDomainService>(), TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()), commands));
 
     private static ResponsePeerHandler DriveResponsePeer(ISelectedSessionDomainService sessions,
         ITownAreaDomainService town, RecordingCommandBus commands, TestProjection projection, ILogger<ResponsePeerHandler> _) =>
         new(new DirectBus<GameResponsePeerCommand>(new GameResponsePeerCommandHandler(sessions, town, commands.Domain,
             new TestCommandProjections(projection.Events), projection.Streams, ProtocolAlgorithmFixture.Default<IOutboundOrdering>(),
-            TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),
+            ProtocolAlgorithmFixture.PartyAdmission(sessions, TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), PeerRoomStandIns.Rooms), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),
             PeerRoomStandIns.Rooms, PeerRoomStandIns.Lobby, PeerRoomStandIns.Views, PeerRoomStandIns.Online,
             PeerRoomStandIns.OnlineUsers, PeerRoomStandIns.Endpoints, PeerRoomStandIns.Weakness, PeerRoomStandIns.Units,
             NullLogger<GameResponsePeerCommandHandler>.Instance,
@@ -766,7 +777,7 @@ public sealed partial class PartyCommandHandlerTests
 
     private static SetPartyInfoHandler DriveSetPartyInfo(ISelectedSessionDomainService sessions,
         ITownAreaDomainService town, RecordingCommandBus commands, TestProjection projection, ILogger<SetPartyInfoHandler> _) =>
-        new(new DirectBus<GameSetPartyInfoCommand>(new GameSetPartyInfoCommandHandler(sessions,            town,commands.Domain,new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),NullLogger<GameSetPartyInfoCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>()), commands));
+        new(new DirectBus<GameSetPartyInfoCommand>(new GameSetPartyInfoCommandHandler(sessions,            town,commands.Domain,new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),NullLogger<GameSetPartyInfoCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), ProtocolAlgorithmFixture.PartyAdmission(sessions, TestRequired.Absent<IAntonRaidDomainService>())), commands));
 
     private static CallPartyMemberRealtimeInfoHandler DriveCallPartyMemberRealtimeInfo(ISelectedSessionDomainService sessions,
         RecordingCommandBus commands, TestProjection projection, ILogger<CallPartyMemberRealtimeInfoHandler> _) =>

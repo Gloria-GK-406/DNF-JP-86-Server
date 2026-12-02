@@ -3,9 +3,8 @@ using System.Diagnostics;
 namespace Dfo.Server.Abstractions.Execution;
 
 /// <summary>
-/// The one diagnostic source every gameplay assertion reports to: the write, network-wait and leaked-flow
-/// assertions below. Plan transition rule 2's gate assertion, which reported here too, was deleted with the
-/// two party delivery gates in T-006; the source's name and event name did not change.
+/// The diagnostic source for write, network-wait and leaked-flow assertions.
+/// Consumers subscribe by the source name and event name.
 /// </summary>
 /// <remarks>
 /// Every violation is written here before it is thrown, because an off-executor violation has no job to
@@ -71,8 +70,7 @@ public static class GameplayNetworkWaitAssertion
 /// <summary>
 /// F-58: a flow that still carries the token of a job that has ended (a continuation started inside the
 /// job without suppressing the flow) is a leak, not an off-executor caller, and must not reach the bus
-/// as a fresh root. <see cref="GameplayJob.RunDetached(Action)"/> clears the token, so a detached call is
-/// not a leak. To be reviewed when T-008 turns the frame into explicit data.
+/// as a fresh root. <see cref="GameplayJob.RunDetached(Action)"/> clears that token and permits a new root.
 /// </summary>
 public static class GameplayLeakAssertion
 {

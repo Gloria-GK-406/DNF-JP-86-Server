@@ -298,6 +298,7 @@ internal sealed partial class AntonRaidDomainService
         {
             if (raid.Stage == AntonRaidStage.Failed)
             {
+                var listed = raid.Members.Select(member => member.Session).ToArray();
                 foreach (var member in raid.Members)
                 {
                     memberships.Remove(member.Session.CharacterId);
@@ -305,6 +306,7 @@ internal sealed partial class AntonRaidDomainService
                 }
                 raid.Members.Clear();
                 raids.Remove(raid.Number);
+                Track(listed);
             }
             raid.PreparedSquads.Clear();
             raid.DeferredSquadMembers.Clear();

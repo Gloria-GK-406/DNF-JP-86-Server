@@ -33,7 +33,11 @@ internal static class TestParties
         areas ?? new OnlineCharacterLocationDomainService());
 
     /// <summary>A run service over <paramref name="parties"/>, or over a fresh real party service.</summary>
-    /// <remarks>A missing transaction accessor gives a scope with no ambient transaction: the immediate-apply path.</remarks>
+    /// <remarks>
+    /// A missing transaction accessor gives a scope with no ambient transaction: the immediate-apply path. A missing
+    /// activity store gives one of the run's own, which <c>DungeonRunTestComposition.ActivitiesOf</c> finds. A party
+    /// service that wraps the real one passes the real one as <paramref name="membership"/>, which tells the run its moves.
+    /// </remarks>
     public static IDungeonRunDomainService Runs(
         IDomainTransactionAccessor? transactions = null,
         IPartyService? parties = null,
@@ -46,11 +50,15 @@ internal static class TestParties
         ISealedTreasureRuleService? sealedTreasureRules = null,
         IDungeonParticipationDomainService? participation = null,
         IGiantDragonRuleService? giantDragons = null,
-        IDungeonSecretShopContentSource? secretShops = null)
+        IDungeonSecretShopContentSource? secretShops = null,
+        Dfo.Server.Application.Activities.CharacterActivityStore? activities = null,
+        Dfo.Server.Application.Parties.IPartyMembershipSource? membership = null)
     {
         parties ??= Create();
+        transactions ??= Dfo.Server.Testing.TestRequired.TransactionScope();
+        activities ??= new(transactions, Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>());
         var runs = DungeonRunTestComposition.Build(
-            transactions ?? Dfo.Server.Testing.TestRequired.TransactionScope(), parties,
+            transactions, parties,
             weakness ?? Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Characters.IWeaknessDomainService>(),
             creatures ?? Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(),
             lifecycle ?? Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonLifecycleDomainService>(), clock ?? TimeProvider.System,
@@ -59,7 +67,7 @@ internal static class TestParties
             sealedTreasureRules ?? new SealedTreasureRuleService(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Content.IDungeonDefinitionSource>()),
             participation ?? Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(),
             giantDragons ?? Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.World.IGiantDragonRuleService>(),
-            secretShops);
+            secretShops, activities, membership);
         PartiesOfRuns.AddOrUpdate(runs, parties);
         return runs;
     }

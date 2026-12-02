@@ -52,7 +52,7 @@ internal sealed class GameGuardianAltarCommandHandler(IGuardianAltarDomainServic
             }
         }
         frames.AddRange(ItemGrantWireProjection.InventoryFrames(result.Delivery, clock.GetUtcNow()));
-        await outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionExplicitAsync(session, new(frames, []), ct).ConfigureAwait(false);
         if (result.Action is { } action) await GuardianAltarProjection.PublishAsync(action, altar, sessions, runs, outbox, clock, ct).ConfigureAwait(false);
         return true;
     }

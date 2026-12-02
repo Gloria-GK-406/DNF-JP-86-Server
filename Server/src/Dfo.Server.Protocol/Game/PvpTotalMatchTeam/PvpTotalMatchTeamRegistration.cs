@@ -2,6 +2,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.PvpBattle;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.PvpTotalMatchTeam;
@@ -31,6 +32,7 @@ internal static class PvpTotalMatchTeamRegistration
             ClientMessageType.GameCheckPvpTotalMatchTeamName);
         services.RegisterProtocolMessageHandler<SetPvpTotalMatchTeamHandler, SetPvpTotalMatchTeamRequest, GameSetPvpTotalMatchTeamCommand>(
             ClientMessageType.GameSetPvpTotalMatchTeam);
+        services.AddSessionEntryParticipant<RepresentativeSwitchEntryParticipant>();
         return services;
     }
 }

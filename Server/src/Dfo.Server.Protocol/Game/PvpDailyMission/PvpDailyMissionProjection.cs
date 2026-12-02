@@ -21,7 +21,7 @@ public sealed class PvpDailyMissionProjection(IPvpDailyMissionQueryDomainService
         if (!channel.SupportsMatchmaking) return;
         var snapshot = await missions.CurrentAsync(session, channel, cancellationToken).ConfigureAwait(false);
         if (snapshot.Count > 0)
-            await outbox.RegisterNotiAsync(session.ConnectionId, new PvpDailyMissionList(snapshot), cancellationToken)
+            await outbox.RegisterSessionNotiAsync(session, new PvpDailyMissionList(snapshot), cancellationToken)
                 .ConfigureAwait(false);
         await new PvpColosseumProjection(colosseum, outbox).ProjectAsync(session, channel, cancellationToken)
             .ConfigureAwait(false);

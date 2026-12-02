@@ -29,7 +29,7 @@ public sealed record GameUseStackableCommand(NetworkDispatchContext Dispatch, Us
 }
 
 public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService sessions, IBusinessInventorySlotDomainService inventory,
-    IItemUseEffectDomainService effects, IPvpRoomQueryDomainService rooms, ICommandWorkUnits units, IGameCommandOutbox outbox,
+    IItemUseEffectDomainService effects, ICommandWorkUnits units, IGameCommandOutbox outbox,
     ILogger<GameUseStackableCommandHandler> logger, TimeProvider timeProvider,
     IExpertJobDomainService expertJobs, ISelectedCharacterCurrentViewDomainService views,
     ICharacterVisibleSessionDomainService visibility, ICommandProjections projections)
@@ -124,7 +124,7 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
         unit.Footprint.DemandActive(session);
         if (!sessions.IsInWorld(session))
             return ItemUseResult.Refused(ItemUseStatus.NoSession);
-        if (rooms.FindSeated(session.CharacterId) is { IsPractice: true })
+        if (effects.StackableUseConflict(session) is not null)
             return ItemUseResult.Refused(ItemUseStatus.PlaceNotAllowed);
 
         if (!slotAddress.Space.IsCarriedItemSpace()

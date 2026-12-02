@@ -46,7 +46,7 @@ public sealed partial class SelectCharacterLifecycleTests
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Category", "Unit")]
-    public async Task Refill_failure_or_cancellation_stops_later_refills_and_preserves_selection_cleanup(bool cancelled)
+    public async Task Refill_failure_or_cancellation_stops_later_refills_and_leaves_the_session_to_the_disconnect(bool cancelled)
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -66,9 +66,11 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.Contains("ticket:first", fixture.Ledger);
             Assert.DoesNotContain("ticket:last", fixture.Ledger);
             Assert.DoesNotContain("quest", fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            // D9 (RQ-009 a): the published session is closed, not departed; the disconnect departs it.
+            Assert.True(fixture.Directory.IsInWorld(Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId))));
+            Assert.DoesNotContain("cleanup", fixture.Ledger);
             Assert.Equal(new[] { fixture.ConnectionId }, fixture.Closer.Closed);
-            Assert.True(fixture.Ledger.IndexOf("ticket:first") < fixture.Ledger.IndexOf("cleanup"));
+            Assert.True(fixture.Ledger.IndexOf("ticket:first") < fixture.Ledger.IndexOf("close"));
         });
     }
 

@@ -23,8 +23,7 @@ public sealed record SortItemReceipt(SelectedSessionIdentity Session, CharacterI
 public sealed class GameSortItemCommandHandler(IInventorySortDomainService sorting,
     ISelectedSessionDomainService sessions, IOnlineUserQueryDomainService users,
     ICharacterInventoryEntryDomainService characterInventory, IAccountInventoryEntryDomainService accountInventory,
-    TimeProvider clock, ICommandWorkUnits units, ICommandProjections projections, IGameCommandOutbox outbox,
-    Dfo.Server.Abstractions.World.IDungeonParticipationDomainService participation)
+    TimeProvider clock, ICommandWorkUnits units, ICommandProjections projections, IGameCommandOutbox outbox)
     : ICommandHandler<GameSortItemCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameSortItemCommand command, CancellationToken ct)
@@ -43,7 +42,7 @@ public sealed class GameSortItemCommandHandler(IInventorySortDomainService sorti
                     || current?.OnlineUserId != onlineUserId)
                     return new Outcome(null);
                 if (space is BusinessInventorySpace.PersonalCargo or BusinessInventorySpace.AccountCargo
-                    && participation.Find(session.CharacterId) is not null)
+                    && sorting.CargoSortConflict(session) is not null)
                     return new Outcome(null);
                 if (!await sorting.SortAsync(session.CharacterId, space, order, token).ConfigureAwait(false))
                     return new Outcome(null);

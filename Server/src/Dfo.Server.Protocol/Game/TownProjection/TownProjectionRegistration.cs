@@ -9,6 +9,7 @@ using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.CharacterName;
 using Dfo.Server.Protocol.Game.HiddenCharacterInfo;
 using Dfo.Server.Protocol.Game.SelectCharacter;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,6 +22,8 @@ internal static class TownProjectionRegistration
     internal static IServiceCollection AddTownProjectionSlice(this IServiceCollection services)
     {
         services.TryAddSingleton<TownAreaProjectionDelivery>();
+        services.AddSessionEntryParticipant<TownPresenceEntryParticipant>();
+        services.AddSessionEntryParticipant<SpawnPlacementEntryParticipant>();
         services.AddNotificationHandler<TownParticipantPublished, TownParticipantPublishedHandler>();
         services.AddNotificationHandler<TownPositionChanged, TownPositionChangedHandler>();
         services.AddNotificationHandler<TownAreaRosterReconciled, TownAreaRosterReconciledHandler>();

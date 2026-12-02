@@ -19,6 +19,7 @@ internal sealed class GuildPartyTeleportDomainService(
     ICharacterDomainService characters,
     ICharacterQuestLogDomainService quests,
     IChannelEntryDomainService channels,
+    ISameChannelDomainService sameChannel,
     GuildTravelRuleService travelRules,
     ITownTransitDomainService transit,
     IMarriageQueryDomainService marriage) : IGuildPartyTeleportDomainService
@@ -38,7 +39,7 @@ internal sealed class GuildPartyTeleportDomainService(
         foreach (var member in party.Members)
         {
             if (!sessions.TryGetInWorld(member.CharacterId, out var session) || session.WireUserId != member.WireUserId
-                || session.AccountId != member.Character.AccountId || session.ListenerPort != leader.ListenerPort
+                || session.AccountId != member.Character.AccountId || !sameChannel.AreOnSameChannel(leader, session)
                 || online.StandingOf(session) is not { SharesTownPresence: true } location || location.Area != standing.Area)
                 return new(null, GuildPartyTeleportRefusal.PartyNotTogether);
             members.Add(location);

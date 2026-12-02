@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
 using System.Collections.Immutable;
@@ -8,6 +9,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -21,10 +23,12 @@ internal sealed class IllusionTowerDomainService(
     IMaterialConsumptionDomainService materials, IMaterialConsumptionRuleService materialRules,
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IIllusionTowerRewardDomainService rewards, TowerInventoryDomainService towerInventory,
-    IEventService events, IDungeonParticipationDomainService participation, IDungeonRunEntryDomainService ordinaryEntries)
+    IEventService events, IDungeonParticipationDomainService participation, IDungeonRunEntryDomainService ordinaryEntries,
+    CharacterActivityReading activityReading, ICharacterActivityAdmission activityAdmission, CharacterActivityStore activityStore)
     : IIllusionTowerDomainService
 {
     private readonly object sync = new();
+    private readonly CharacterActivityStore activityStore = activityStore;
     private readonly Dictionary<Guid, IllusionTowerDgn> runs = [];
     private readonly Dictionary<CharacterId, Guid> membership = [];
     private bool ValidSession(SelectedSessionIdentity session) => sessions.IsInWorld(session);
@@ -43,6 +47,25 @@ internal sealed class IllusionTowerDomainService(
     }
     public bool IsInTower(CharacterId characterId) => Lookup(characterId) is not null;
 
+    public void QuarantineDeparture(IllusionTowerSnapshot sampled)
+    {
+        GameplayWriteAssertion.Writing(nameof(IllusionTowerDomainService) + "." + nameof(QuarantineDeparture));
+        lock (sync)
+        {
+            runs.Remove(sampled.RunId);
+            var claim = new DungeonParticipationOwner(DungeonParticipationMode.IllusionTower, sampled.RunId);
+            foreach (var member in sampled.Members)
+            {
+                var character = member.Session.CharacterId;
+                if (membership.TryGetValue(character, out var current) && current != sampled.RunId)
+                    continue;
+                membership.Remove(character);
+                participation.ReleaseCommitted(character, claim);
+                activityStore.Drop(CharacterActivity.IllusionTowerSeat, character, ActivityWrite.Immediate);
+            }
+        }
+    }
+
     // The caller's unit (or the session cleanup's own step) settles this; it is never opened here.
     private ValueTask<T> Execute<T>(Func<ValueTask<T>> action, CancellationToken token)
     {
@@ -53,10 +76,15 @@ internal sealed class IllusionTowerDomainService(
     public bool TryReserveOrdinaryEntry(IReadOnlyList<CharacterId> members)
     {
         GameplayWriteAssertion.Writing(nameof(IllusionTowerDomainService) + "." + nameof(TryReserveOrdinaryEntry));
-        if (members.Any(x => IsInTower(x) || participation.Find(x) is { Mode: not DungeonParticipationMode.Ordinary })) return false;
+        if (members.Any(x => IsInTower(x) || HoldsTowerParticipation(x))) return false;
         if (scope.Current is not null) Pending.OrdinaryEntries.UnionWith(members);
         return true;
     }
+
+    // An ordinary entry names its members by character, and one may have no current selection to ask about, so the row
+    // is asked by character.
+    private bool HoldsTowerParticipation(CharacterId character) =>
+        activityReading.ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, character) is not null;
 
     public ValueTask<TowerEntryResult> EnterAsync(IReadOnlyList<TowerEntryMember> members,
         SelectedSessionIdentity leader, uint seed, CancellationToken token, int dungeonId)
@@ -76,7 +104,10 @@ internal sealed class IllusionTowerDomainService(
         {
             var member = candidate.Session;
             if (!sessions.IsInWorld(member)) return Refuse("NoSession");
-            if (participation.Find(member.CharacterId) is not null || IsInTower(member.CharacterId) || ordinary.Find(member.CharacterId) is not null || Pending.OrdinaryEntries.Contains(member.CharacterId)) return Refuse("AlreadyInDungeon");
+            // The tower's own seat and the ordinary entries this transaction has reserved stay the tower's; the member
+            // is in the world, so its session is the one to ask about.
+            if (activityAdmission.Conflict(ActivityAdmission.IllusionTowerEntry, member) is not null
+                || IsInTower(member.CharacterId) || Pending.OrdinaryEntries.Contains(member.CharacterId)) return Refuse("AlreadyInDungeon");
             var progress = await characters.Get(member.CharacterId).ProgressAsync(token).ConfigureAwait(false);
             if (progress is null || progress.Level < definition.MinimumLevel) return Refuse("LevelTooLow", candidate.Slot);
             var costs = new List<MaterialCost>();
@@ -317,7 +348,8 @@ internal sealed class IllusionTowerDomainService(
         footprint.DemandEffects(new(context.Session.AccountId, context.Session.CharacterId, context.Session));
         if (current.UsesTowerInventory)
         {
-            foreach (var departed in current.Members.Where(member => !next.Members.Any(x => x.Session == member.Session)))
+            foreach (var departed in current.Members.Where(member => !next.Members.Any(x => x.Session == member.Session)
+                && sessions.StandingOf(member.Session) is not null))
                 towerInventory
                     .Leave(departed.Session.CharacterId, current.RunId);
         }
@@ -350,9 +382,31 @@ internal sealed class IllusionTowerDomainService(
                 return changes.ContainsKey(runId) ? null : owner.runs[runId];
             }
         }
-        public void Add(IllusionTowerDgn next) => changes.Add(next.RunId, (null, next));
-        public void Put(IllusionTowerDgn previous, IllusionTowerDgn next) => changes[next.RunId] =
-            (changes.TryGetValue(next.RunId, out var existing) ? existing.Before : previous, next);
+        public void Add(IllusionTowerDgn next)
+        {
+            changes.Add(next.RunId, (null, next));
+            Seat(next.Members);
+        }
+        public void Put(IllusionTowerDgn previous, IllusionTowerDgn next)
+        {
+            var staged = changes.TryGetValue(next.RunId, out var existing);
+            changes[next.RunId] = (staged ? existing.Before : previous, next);
+            // Whoever the run showed before this change, and whoever it shows now.
+            Seat([.. staged ? existing.After.Members : previous.Members, .. previous.Members, .. next.Members]);
+        }
+
+        /// <summary>Stages each touched character's seat activity as <see cref="Find"/> now answers it, held by its member's session.</summary>
+        /// <remarks>Staged with the change, so a seat the transaction rolls back is never seen by anyone else.</remarks>
+        private void Seat(IEnumerable<TowerMember> touched)
+        {
+            foreach (var character in touched.Select(member => member.Session.CharacterId).Distinct())
+            {
+                if (Find(character) is { } run)
+                    owner.activityStore.Hold(CharacterActivity.IllusionTowerSeat, character,
+                        run.Members.FirstOrDefault(member => member.Session.CharacterId == character)?.Session, ActivityWrite.Staged);
+                else owner.activityStore.Drop(CharacterActivity.IllusionTowerSeat, character, ActivityWrite.Staged);
+            }
+        }
         public ValueTask PrepareAsync(CancellationToken token)
         {
             lock (owner.sync)

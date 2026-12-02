@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Parties;
 
 namespace Dfo.Server.Abstractions.Parties;
@@ -29,4 +30,10 @@ public interface IAuraPartyTeleportDomainService
     ValueTask<bool> CanCompleteAsync(AuraPartyTeleportInvitation invitation, CancellationToken ct);
     void StartCooldown(AuraPartyTeleportInvitation invitation);
     IReadOnlyList<AuraPartyTeleportInvitation> RemoveInvalid();
+
+    /// <summary>The pending invitation that invited <paramref name="character"/> on this town visit, or null.</summary>
+    AuraPartyTeleportInvitation? Find(CharacterId character, long townVisit);
+
+    /// <summary>Withdraws the invitation if it is still the pending one of its party; false when it already ended.</summary>
+    bool Cancel(AuraPartyTeleportInvitation invitation);
 }

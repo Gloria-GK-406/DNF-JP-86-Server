@@ -1,5 +1,6 @@
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Abstractions.Execution;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Auction;
 using Dfo.Server.Abstractions.Characters;
@@ -9,6 +10,7 @@ using Dfo.Server.Abstractions.PrivateStore;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Mail;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -44,7 +46,8 @@ internal sealed class PrivateStoreDomainService(
     MailItemTransfers transfers,
     IDomainTransactionAccessor transactions,
     TimeProvider clock,
-    IExpertStoreDomainService expertStores) : IPrivateStoreDomainService, IPrivateStoreQueryDomainService
+    ICharacterActivityAdmission activityAdmission,
+    CharacterActivityStore activities) : IPrivateStoreDomainService, IPrivateStoreQueryDomainService
 {
     private const string LetterTitle = "个人商店";
 
@@ -74,7 +77,8 @@ internal sealed class PrivateStoreDomainService(
     {
         GameplayWriteAssertion.Writing(nameof(PrivateStoreDomainService) + "." + nameof(OpenAsync));
         if (!sessions.IsInWorld(owner)) throw Refuse(PrivateStoreRefusal.NotHere);
-        if (expertStores.HasOpenStore(owner)) throw Refuse(PrivateStoreRefusal.AlreadyOpen);
+        if (activityAdmission.Conflict(ActivityAdmission.PrivateStoreOpening, owner) is not null)
+            throw Refuse(PrivateStoreRefusal.AlreadyOpen);
         if (townAreas.Find(owner.CharacterId) is not { } standing || standing.Area.TownId != spot.TownId
             || standing.Area.AreaId != spot.AreaId)
             throw Refuse(PrivateStoreRefusal.NotHere);
@@ -90,10 +94,12 @@ internal sealed class PrivateStoreDomainService(
             throw Refuse(PrivateStoreRefusal.NotPermitted);
         lock (gate)
         {
+            // The stall's own occupancy, which stays with the stall rather than in the admission table.
             if (stalls.TryGetValue(owner.CharacterId, out var existing) && sessions.IsInWorld(existing.Owner))
                 throw Refuse(PrivateStoreRefusal.AlreadyOpen);
             var stall = new Stall(owner, spot, doll, dollItem);
             stalls[owner.CharacterId] = stall;
+            Track(owner.CharacterId);
             return stall.View();
         }
     }
@@ -235,6 +241,19 @@ internal sealed class PrivateStoreDomainService(
         return returned;
     }
 
+    public PrivateStoreView? Withdraw(SelectedSessionIdentity owner)
+    {
+        GameplayWriteAssertion.Writing(nameof(PrivateStoreDomainService) + "." + nameof(Withdraw));
+        lock (gate)
+        {
+            if (!stalls.TryGetValue(owner.CharacterId, out var stall) || stall.Owner != owner) return null;
+            stalls.Remove(owner.CharacterId);
+            ForgetVisitsTo(owner.CharacterId);
+            Track(owner.CharacterId);
+            return stall.View();
+        }
+    }
+
     // ---- Read face -----------------------------------------------------------------------------
 
     /// <remarks>Reads which premium services are active; the rule service says whether they permit a stall.</remarks>
@@ -297,6 +316,21 @@ internal sealed class PrivateStoreDomainService(
         sessions.IsInWorld(visit.Visitor) && sessions.IsInWorld(visit.Owner)
         && stalls.TryGetValue(visit.Owner.CharacterId, out var stall) && stall.Owner == visit.Owner;
 
+    /// <summary>Writes the seller's stall to the activity store as <see cref="stalls"/> now holds it, under its owner session.</summary>
+    /// <remarks>
+    /// Mirrors the dictionary rather than <see cref="Find"/>: the store counts a stall only while its holding session is
+    /// in the world, the same condition, so a stall whose seller has left needs no write of its own. Called under
+    /// <see cref="gate"/> at every change to <see cref="stalls"/>, which takes effect at once (or on its transaction's
+    /// commit), so the write is immediate.
+    /// </remarks>
+    private void Track(CharacterId seller)
+    {
+        if (stalls.TryGetValue(seller, out var stall))
+            activities.Hold(CharacterActivity.PrivateStall, seller, stall.Owner, ActivityWrite.Immediate);
+        else
+            activities.Drop(CharacterActivity.PrivateStall, seller, ActivityWrite.Immediate);
+    }
+
     private void ForgetVisitsTo(CharacterId owner)
     {
         foreach (var visitor in visitors.Where(pair => pair.Value.Owner.CharacterId == owner).Select(pair => pair.Key).ToArray())
@@ -349,6 +383,7 @@ internal sealed class PrivateStoreDomainService(
                     {
                         owner.stalls.Remove(seller);
                         owner.ForgetVisitsTo(seller);
+                        owner.Track(seller);
                     }
                     if (ReferenceEquals(owner.reservations.GetValueOrDefault(seller), this)) owner.reservations.Remove(seller);
                 }

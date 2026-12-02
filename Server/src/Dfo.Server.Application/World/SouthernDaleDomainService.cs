@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
@@ -6,6 +7,7 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -17,7 +19,8 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
     IDailyRefillConfigurationDomainService refills, IDailyRefillDomainService refill,
     ISelectedSessionDomainService sessions,
     IEventService events,
-    IDomainTransactionAccessor transactions, TimeProvider clock) : ISouthernDaleDomainService
+    IDomainTransactionAccessor transactions, TimeProvider clock,
+    CharacterActivityReading activityReading) : ISouthernDaleDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.SouthernDale;
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -34,7 +37,8 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
         catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message); }
         if (context.Participants.Count < 1 || context.Participants.Count > definition.PartyLimit)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (context.Participants.Any(x => runs.Find(x.CharacterId) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         return await admission.ExecuteAsync(context, new()
         {

@@ -95,7 +95,7 @@ public sealed class OtherCharacterDetailQueryDomainServiceTests
             var cross = await fixture.Details.QueryAsync(requester, crossListener.WireUserId, CancellationToken.None);
 
             Assert.False(cross.Succeeded);
-            Assert.Equal(CharacterDetailQueryFailure.DifferentListener, cross.Failure);
+            Assert.Equal(CharacterDetailQueryFailure.DifferentChannel, cross.Failure);
             Assert.Null(cross.Projection);
 
             var noRuntime = fixture.Admit(303, 3, "no-runtime", 10011, publishRuntime: false);
@@ -121,11 +121,11 @@ public sealed class OtherCharacterDetailQueryDomainServiceTests
             Assert.Equal(CharacterDetailQueryFailure.RequesterNotCurrent, staleRequester.Failure);
 
             var currentRequester = fixture.Sessions.Find(new AccountId(101))!;
-            _ = fixture.Admit(202, 2, "target-new", 10011, publishRuntime: true);
+            var currentTarget = fixture.Admit(202, 2, "target-new", 10011, publishRuntime: true);
             var staleTargetId = await fixture.Details.QueryAsync(currentRequester, target.WireUserId, CancellationToken.None);
 
             Assert.True(staleTargetId.Succeeded);
-            Assert.Equal(2, staleTargetId.Projection!.Target.ConnectionGeneration);
+            Assert.Equal(currentTarget, staleTargetId.Projection!.Target);
             Assert.NotEqual(target, staleTargetId.Projection.Target);
         });
     }
@@ -155,11 +155,13 @@ public sealed class OtherCharacterDetailQueryDomainServiceTests
         {
             Sessions = Dfo.Server.Testing.TestSessions.Directory(out state);
             Details = new OtherCharacterDetailQueryDomainService(
-                Sessions, Views, TimeProvider.System);
+                Sessions, Views, Locations, TimeProvider.System);
         }
 
         public SelectedSessionDomainService Sessions { get; }
         public FixedCurrentViews Views { get; } = new();
+        // Each listener here is its own channel, as a launcher deployment maps them one to one.
+        private Dfo.Server.Application.World.OnlineCharacterLocationDomainService Locations { get; } = new();
         public OtherCharacterDetailQueryDomainService Details { get; }
 
         public SelectedSessionIdentity Admit(
@@ -176,6 +178,8 @@ public sealed class OtherCharacterDetailQueryDomainServiceTests
                 new CharacterId(characterId),
                 connectionId,
                 listenerPort);
+            var area = new Dfo.Server.Abstractions.World.TownAreaKey(listenerPort - 10000, 1, 1);
+            Locations.Begin(identity, area, new CharacterPositionState(1, 1, 0, 0, 0), sharesTownPresence: true);
             if (publishRuntime)
                 Views.Publish(identity, RuntimeState(identity.CharacterId));
             return identity;

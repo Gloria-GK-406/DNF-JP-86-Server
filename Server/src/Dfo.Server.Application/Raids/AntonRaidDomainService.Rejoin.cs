@@ -22,6 +22,7 @@ internal sealed partial class AntonRaidDomainService
         var now = clock.GetUtcNow();
         var index = raid.Members.FindIndex(member => member.Session == session);
         raid.Members[index] = raid.Members[index] with { DisconnectedAt = now, RejoinUntil = now + raidRules.Current.RejoinTime };
+        Track([session]);
         raid.DeferredSquadMembers.Remove(session.CharacterId);
         if (raid.Stage == AntonRaidStage.Preparing)
             RestoreFromPreparation(raid);
@@ -55,8 +56,10 @@ internal sealed partial class AntonRaidDomainService
         var oldParty = ExitOrdinaryParty(session);
         if (!oldParty.Succeeded)
             return AntonRaidRecruitmentResult.Refused;
+        var held = raid.Members[index].Session;
         var returning = raid.Members[index] with { Session = session, DisconnectedAt = null, RejoinUntil = null };
         raid.Members[index] = returning;
+        Track([held, session]);
         if (returning.Squad != 0 && raid.Stage is AntonRaidStage.Attacking or AntonRaidStage.Settling
             && raid.Members.Any(member => member != returning && member.Squad == returning.Squad
                 && dungeonRuns.Find(member.Session.CharacterId) is { } run

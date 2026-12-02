@@ -782,6 +782,8 @@ public sealed class IllusionTowerProjectionConcurrencyTests
 
     private sealed class TowerDomain(params IllusionTowerSnapshot[] values) : IIllusionTowerDomainService
     {
+        public void QuarantineDeparture(IllusionTowerSnapshot sampled) => throw new NotSupportedException();
+
         private readonly Dictionary<CharacterId, IllusionTowerSnapshot> runs = values
             .SelectMany(run => run.Members.Select(member => (member.Session.CharacterId, Run: run)))
             .ToDictionary(value => value.CharacterId, value => value.Run);

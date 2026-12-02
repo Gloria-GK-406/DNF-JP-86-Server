@@ -265,7 +265,7 @@ public sealed class InfrastructureModule : IServerModule
         .AddContentWarmup<IDungeonRoomActorSource>()
         .AddContentWarmup<Dfo.Server.Abstractions.World.IAltarDungeonContentSource>()
         .AddContentWarmup<Dfo.Server.Abstractions.World.IGuardianAltarContentSource>()
-        // Whole indexes outside the synthetic load that executor jobs still reach (TASK-15 round 3, review B2).
+        // Whole indexes outside the synthetic load that executor jobs still reach.
         .AddContentWarmup<ICreatureDefinitionSource>()
         .AddContentWarmup<ICreatureEquipmentLifetimeSource>()
         .AddContentWarmup<ICreatureRuleSource>()

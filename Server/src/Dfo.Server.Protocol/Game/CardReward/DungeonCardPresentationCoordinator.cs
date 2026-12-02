@@ -35,8 +35,8 @@ internal sealed class SystemDungeonCardPresentationDelay(TimeProvider clock)
 /// </summary>
 /// <remarks>
 /// Each delay runs detached from the job that scheduled it; once due it enqueues a timer CMD and
-/// waits for it (spec appendix A row 6). As a producer drain it cancels the delays and waits for the
-/// timers in flight before the executor stops (RQ-009). Stopping takes no lock (TASK-10 ruling 5).
+/// waits for it. As a producer drain it cancels the delays and waits for the
+/// timers in flight before the executor stops. The drain waits outside the executor.
 /// </remarks>
 public sealed class DungeonCardPresentationCoordinator(
     ICommandBus commandBus, IDungeonCardPresentationDelay delay,

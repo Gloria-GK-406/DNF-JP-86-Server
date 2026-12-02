@@ -44,13 +44,13 @@ public sealed class LostLandFeverTests
             global::Dfo.Server.Testing.TestParties.Runs(provider.GetRequiredService<IDomainTransactionAccessor>(),
                 parties: provider.GetRequiredService<Dfo.Server.Abstractions.Parties.IPartyService>(),
                 participation: provider.GetRequiredService<IDungeonParticipationDomainService>(),
-                clock: provider.GetRequiredService<TimeProvider>())));
+                clock: provider.GetRequiredService<TimeProvider>(), activities: provider.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>())));
         var run = TestGameplay.Run(fixture.Services, () =>
         {
             var runs = fixture.Services.DungeonRuns();
             var run = fixture.InTransaction(() => Begin(runs));
             for (ushort actor = 1; actor <= 99; actor++) Death(runs, actor, fixture.Clock.GetUtcNow());
-            fixture.Services.GetRequiredService<IDungeonRunProjectionDomainService>().Register(run.RunId, [fixture.Session]);
+            fixture.Services.GetRequiredService<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>().Register(run.RunId, [fixture.Session]);
             if (!loading) runs.TryMarkParticipantReady(Character, run.RunId, run.RoomVersion);
             return run;
         });

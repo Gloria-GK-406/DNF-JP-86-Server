@@ -26,7 +26,9 @@ handler 实现同一 `ICommandHandler<TCommand,TResult>`；内部命令使用 `I
 业务依赖只允许 Abstractions 中的 `*DomainService`、`*DomainStore` 和既有具名 `IPartyService`。
 角色／任务簿／容器实例从领域服务取得，事实值从命令输入传入。
 机制能力限定为显式工作单元、作业发件箱／关闭／投影、出站顺序、固定槽位换算、时钟和日志；
-选角、翻牌、祭坛、Joust、HTTP 审计、生命周期、事件和调度的特殊能力须有具名理由。选角补票可注入 `IEnumerable<OnlineTicketRefillRegistration>`，仅承载已注册的补票能力与阶段元数据；选角仍拥有各项事务和精确会话边界，规则见 [每日补给](DailyRefillSettings.md#在线补票的注册与触发)。精确注入表由
+选角、翻牌、祭坛、Joust、HTTP 审计、生命周期、事件和调度的特殊能力须有具名理由。选角 CMD 可注入
+`SessionEntryCoordinator` 用于自身入场流程，离开入口可使用 `ICommandSessionDeparture`，副本离场入口可使用
+`IDungeonDepartureTrigger`。进入参与者集合由协调者接收。精确注入表由
 [CommandHandlerArchitectureTests](../Server/tests/Dfo.Server.Application.Tests/Commands/CommandHandlerArchitectureTests.cs)
 维护。禁止总线、queue、executor、传输 sender／closer、内容源／规则服务、行网关和 service locator。
 机制能力不因为有相似名称就自动获准。
@@ -87,7 +89,7 @@ handler 实现同一 `ICommandHandler<TCommand,TResult>`；内部命令使用 `I
 扫描协议层生产源码，每个允许位置都固定出现次数：
 - 13 个副本命令在路由方法入口判陈旧，0x009F、0x0010 在各自入口判定。匹配申请、取消、对阵确认和两种加载报告等独立用例在清单中单列。
 - 两塔服务的 `Find`、`IsInTower` 只出现在定位器，以及逐项注明理由的非路由清单中。
-- 占用登记的 `Find` 只出现在定位器。
+- 副本路由用的占位 `Find` 经定位器。协议投影对自身所需事实的查询另有用途，例如每周签到决定幸运角色刷新是否适用。跨领域活动准入见 [活动准入](CurrentCharacterFacts.md#活动准入与同频道)。
 - `DungeonLocator.Locate`、`LocateParty` 只出现在路由方法与 `LocatePartyOf`，0x000F 也只定位一次。
 
 新增合理用法时，在清单中登记并写明理由。行为由同目录的表征测试、陈旧帧矩阵测试与 `DungeonLocatorTests` 覆盖。
@@ -122,8 +124,8 @@ Game 经 `IGameCommandOutbox` 登记，Channel 经 `ICommandMessageOutbox` 登�
   using 导入的类型，同名会得到 CS0118。`AccountRoster` 之所以不叫
   `AccountCharacterRoster` 就是因为这个。
 - 新协议的注册写在切片自己的 `<切片>Registration.cs`（`Add<切片>Slice()`），`ProtocolModule` 只加一行调用。
-  `ApplicationModule` 不承载任何单个协议的注册。
-- opcode 只在目录成员（`ClientMessageType`／`ServerMessageType`）里写一次。解码器用 `AddGameCmdMessageDecoder<T>(ClientMessageType.X)` 登记，线上类型由成员推出；一组 opcode 解到同一个成员（收藏箱、婚房、胶囊的各动作）时用 `AddGameCmdFamilyDecoder`，且该成员自己的键也必须已登记。编码器写 `OnePayload(message, …)`，取消息的 `MessageType`；目录没有成员的同步帧（`GameStateSynchronization` 哨兵）由消息记录声明 `Type`，编码器读它。`OpcodeArchitectureTests` 在生产组合上检查解码键，并扫描 Protocol 源码拒绝 `OnePayload` 首参出现数字，均带反例。
+  `ApplicationModule` 不承载任何单个协议的注册。协议模块另登记 endpoint 共用机制。
+- opcode 按线级方向和类别在目录成员（`ClientMessageType`／`ServerMessageType`）中各登记一次。解码器用 `AddGameCmdMessageDecoder<T>(ClientMessageType.X)` 登记，线上类型由成员推出；一组 opcode 解到同一个成员（收藏箱、婚房、胶囊的各动作）时用 `AddGameCmdFamilyDecoder`，且该成员自己的键也必须已登记。编码器写 `OnePayload(message, …)`，取消息的 `MessageType`；目录没有成员的同步帧（`GameStateSynchronization` 哨兵）由消息记录声明 `Type`，编码器读它。`OpcodeArchitectureTests` 在生产组合上检查解码键，并扫描 Protocol 源码拒绝 `OnePayload` 首参出现数字，均带反例。
 
 Game `0x01` 是 CMD、`0x00` 是 NOTI；每个出站消息必须且只能实现 `IGameCmdMessage` 或
 `IGameNotiMessage` 之一，编码器继承固定类别基类。CMD 用 `IGameCommandOutbox.RegisterCmdAsync`／
@@ -171,10 +173,15 @@ listener 对应的环境与部署端点。按原次序登记成功 CMD、游戏�
 
 ## SelectCharacter：接受与状态同步
 
-薄 `SelectCharacterHandler` 只提交 `GameSelectCharacterCommand`。其 CMD 顺序执行准备、补货、发布、
-PVP、任务、宠物和同步投影，保留每段独立事务及当前性检查，不嵌套派发。`01/0004` 是进入接受，
-发送前完整预校验必达接受／前置状态；失败走具名精确 cleanup 与原补偿顺序，再登记连接关闭。
-清理自己的独立失败不能被原失败遮盖，也不能借 cleanup 重新开启普通业务。
+薄 `SelectCharacterHandler` 只提交 `GameSelectCharacterCommand`，CMD 把选角用例交给 `SessionEntryCoordinator`。
+协调者拥有选中身份、发布、连接关闭和 `SessionEntrySlots.Ordered` 定义的固定顺序。`SelectedCharacterEntryBody`
+组装固定协议段，切片在自己的注册入口用 `AddSessionEntryParticipant<T>()` 登记功能参与者。
+
+装配只接受参与者槽位。回调通过 `ISessionEntryContext` 交出本槽位允许的状态变化、帧或后继步骤，
+能力在返回时失效。仅城镇槽能取得即时投影通道做精确受众重试，仅决斗大厅槽能取得发件箱复用候选、任务、
+斗兽场投影。其他槽用上下文的 `Frames`。工作单元、事务访问、传输、直接注入发件箱或投影器和栅栏都不交给参与者。
+`CommandHandlerArchitectureTests` 和 `SessionEntryStructureTests` 固定具名许可并拒绝越界形状。
+事务和失败处理见[会话生命周期](GameplayExecution.md#会话生命周期)。
 
 进入接受、PremiumService、CloneTitle 为 CMD，其余当前状态推送为 NOTI；拒绝仍为相邻的
 `01/0004` 与 `00/01F7`。关闭登记排在此前消息之后，真正发送和关闭由作业外发送端执行。

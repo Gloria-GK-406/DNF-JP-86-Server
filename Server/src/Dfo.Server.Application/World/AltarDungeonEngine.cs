@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Execution;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Achievements;
@@ -10,6 +11,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -21,7 +23,7 @@ internal sealed class AltarDungeonEngine(IAltarDungeonRuleService rules,
     IDungeonRunCombatDomainService runs, IUsageQuotaDomainService quotas, ICharacterDomainService characters,
     ISelectedSessionDomainService sessions, IMonsterDropDomainService loot, IDropDrawMultiplierDomainService drawMultipliers, IItemDeliveryDomainService delivery,
     IDailyResetRuleService daily, IEventService events, IDomainTransactionAccessor transactions, TimeProvider clock,
-    ICharacterGameplayFactDomainService gameplay)
+    ICharacterGameplayFactDomainService gameplay, CharacterActivityReading activityReading)
 {
     public DateOnly Period() => daily.PeriodDay(clock.GetUtcNow());
     public AltarDungeonState? Find(AltarStateStore store, DungeonRunId runId) => runs.Find(runId) is not null ? store.Find(runId) : null;
@@ -41,7 +43,8 @@ internal sealed class AltarDungeonEngine(IAltarDungeonRuleService rules,
         if (context.DungeonId != dungeonId || context.Participants.Count is < 1 or > 4 || context.RequestMode != 0
             || context.PracticeMode != 0 || context.MirrorQuestId is not null || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (context.Participants.Any(x => runs.Find(x.CharacterId) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         var at = clock.GetUtcNow();
         if (!rules.IsOpen(dungeonId, at)) return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);

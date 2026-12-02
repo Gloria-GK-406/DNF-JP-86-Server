@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Authentication;
 using Dfo.Server.Application.Effects;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
@@ -196,8 +197,8 @@ internal sealed class CommandBus(
             }
             request.RegistrationExits = registration.RegistrationExits ?? [];
             request.SelfSettlement = registration.SelfSettlement;
-            request.SelectedSessionCleanup = registration.SelectedSessionCleanup;
-            request.DisconnectedLifecycleCleanup = command is DisconnectedLifecycleCommand;
+            request.SessionDeparture = registration.SessionDeparture;
+            request.DisconnectedLifecycleCleanup = command is DisconnectedLifecycleCommand or SweepGhostSessionsCommand;
             var context = new CommandExecutionContext(Guid.NewGuid(), registration.CommandType, registration.HandlerType) { Request = request };
             request.DemandCurrent();
             if (request is CommandRequestContext.ProtocolEffectSelected { State.IsReplay: true } replayRequest)

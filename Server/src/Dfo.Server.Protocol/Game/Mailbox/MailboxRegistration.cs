@@ -8,6 +8,7 @@ using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.ClientHardwareDetail;
 using Dfo.Server.Protocol.Game.AvatarCompound;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.Mailbox;
 
@@ -16,6 +17,7 @@ internal static class MailboxRegistration
 {
     internal static IServiceCollection AddMailboxSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<ContractPuppetsEntryParticipant>();
         services.RegisterProtocolMessageHandler<MailboxSendHandler, MailboxSendRequest, GameMailboxCommand>(ClientMessageType.GameMailboxSend);
         services.RegisterProtocolMessageHandler<MailboxSendHandler, MailboxSendRequest, GameMailboxCommand>(ClientMessageType.GameMailboxSendMulti);
         services.AddGameCmdMessageDecoder<MailboxSendDecoder>(ClientMessageType.GameMailboxSend);

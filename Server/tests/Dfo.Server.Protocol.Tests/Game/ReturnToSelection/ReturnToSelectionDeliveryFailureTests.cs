@@ -71,7 +71,7 @@ public sealed class ReturnToSelectionDeliveryFailureTests
     }
 
     // Exercise the real preparation and completion against a selected session. Count the
-    // existing cleanup capability, rather than overriding the command's completion stage.
+    // existing departure capability, rather than overriding the command's completion stage.
     private sealed class ReturnWorkflow
     {
         private readonly GameReturnToSelectionCommandHandler command;
@@ -88,15 +88,14 @@ public sealed class ReturnToSelectionDeliveryFailureTests
                 execution with { Request = new CommandRequestContext.ProtocolNonEffect(input.Dispatch, input.Input,
                     new ProtocolFrameMetadata.Game(input.Input.Metadata), () => true) }, input, ct);
     }
-    private sealed class Cleanup(ReturnCommands stages) : ICommandSelectedSessionCleanup
+    private sealed class Cleanup(ReturnCommands stages) : ICommandSessionDeparture
     {
         public void RecordDisconnectedDeliveryFailure(CommandExecutionContext context, Exception cause) => throw new NotSupportedException();
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(CommandExecutionContext context,
-            SelectedSessionIdentity session, bool includeOwner, CommandWorkUnit? action = null,
-            CancellationToken cancellationToken = default)
+        public ValueTask<Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureResult> DepartAsync(CommandExecutionContext context,
+            SelectedSessionIdentity session, bool notifyOwner, CancellationToken cancellationToken)
         {
             stages.Completed++;
-            return ValueTask.FromResult(SelectedSessionCleanupNotificationPlan.Empty(session));
+            return ValueTask.FromResult(new Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureResult([]));
         }
     }
     private sealed class Roster : ICharacterRosterDomainService
@@ -137,11 +136,5 @@ public sealed class ReturnToSelectionDeliveryFailureTests
             found = id == connection.ConnectionId ? user : null;
             return found is not null;
         }
-    }
-
-    private sealed class NoCleanup : ICleanupNotificationDelivery
-    {
-        public ValueTask DeliverAsync(SelectedSessionCleanupNotificationPlan plan, CancellationToken cancellationToken) =>
-            ValueTask.CompletedTask;
     }
 }

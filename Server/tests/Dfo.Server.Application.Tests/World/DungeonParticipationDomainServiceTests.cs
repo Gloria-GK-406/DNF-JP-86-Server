@@ -1,5 +1,7 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
@@ -14,7 +16,7 @@ public sealed class DungeonParticipationDomainServiceTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var accessor = new Accessor(); var service = new DungeonParticipationDomainService(accessor);
+            var accessor = new Accessor(); var service = new DungeonParticipationDomainService(accessor, new(accessor, TestSessions.Directory()));
             var boss = new DungeonParticipationOwner(DungeonParticipationMode.BossTower, Guid.NewGuid());
             var ordinary = new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, Guid.NewGuid());
             var first = new DomainTransaction(); accessor.Current = first;
@@ -39,7 +41,7 @@ public sealed class DungeonParticipationDomainServiceTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var accessor = new Accessor(); var service = new DungeonParticipationDomainService(accessor);
+            var accessor = new Accessor(); var service = new DungeonParticipationDomainService(accessor, new(accessor, TestSessions.Directory()));
             var owner = new DungeonParticipationOwner(DungeonParticipationMode.BossTower, Guid.NewGuid());
             var first = new DomainTransaction(); accessor.Current = first; Assert.True(service.TryClaim([new(1)], owner));
             first.Enlist(new object(), () => new FailedPrepare());
@@ -48,7 +50,94 @@ public sealed class DungeonParticipationDomainServiceTests
             await second.CommitAsync(default); accessor.Current = null; Assert.Equal(owner, service.Find(new(1)));
         });
     }
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task A_claim_and_a_release_reach_the_activity_store_with_their_transaction_and_a_committed_release_at_once()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var accessor = new Accessor(); var activities = new CharacterActivityStore(accessor, TestSessions.Directory());
+            var service = new DungeonParticipationDomainService(accessor, activities);
+            var ordinary = new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, Guid.NewGuid());
+            var illusion = new DungeonParticipationOwner(DungeonParticipationMode.IllusionTower, Guid.NewGuid());
+            var boss = new DungeonParticipationOwner(DungeonParticipationMode.BossTower, Guid.NewGuid());
+            CharacterActivity Held() => activities.ReadCharacter(new(1), CharacterActivity.Dungeon);
+
+            var rolledBack = new DomainTransaction(); accessor.Current = rolledBack;
+            Assert.True(service.TryClaim([new(1)], illusion));
+            Assert.Equal(CharacterActivity.IllusionTowerDungeon, Held());
+            await rolledBack.RollbackAsync(); accessor.Current = null;
+            Assert.Equal(CharacterActivity.None, Held());
+
+            var claim = new DomainTransaction(); accessor.Current = claim;
+            Assert.True(service.TryClaim([new(1)], illusion));
+            await claim.CommitAsync(default); accessor.Current = null;
+            Assert.Equal(CharacterActivity.IllusionTowerDungeon, Held());
+
+            // A release and a claim of another mode in one transaction leave only the new mode's kind.
+            var change = new DomainTransaction(); accessor.Current = change;
+            service.Release(new(1), illusion);
+            Assert.Equal(CharacterActivity.None, Held());
+            Assert.True(service.TryClaim([new(1)], boss));
+            await change.CommitAsync(default); accessor.Current = null;
+            Assert.Equal(CharacterActivity.BossTowerDungeon, Held());
+
+            var release = new DomainTransaction(); accessor.Current = release;
+            service.Release(new(1), boss);
+            await release.CommitAsync(default); accessor.Current = null;
+            Assert.Equal(CharacterActivity.None, Held());
+
+            var again = new DomainTransaction(); accessor.Current = again;
+            Assert.True(service.TryClaim([new(1)], ordinary));
+            await again.CommitAsync(default); accessor.Current = null;
+            service.ReleaseCommitted(new(1), boss);
+            Assert.Equal(CharacterActivity.OrdinaryDungeon, Held());
+            service.ReleaseCommitted(new(1), ordinary);
+            Assert.Equal(CharacterActivity.None, Held());
+        });
+    }
+
+    /// <summary>
+    /// A party entering again claims the new run in its entry transaction and ends the earlier run when that transaction
+    /// commits, releasing the earlier claim at once: whichever commits first, the new claim is left in the owner and the
+    /// store alike, because a committed release only removes the claim it names.
+    /// </summary>
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_committed_release_of_the_earlier_claim_during_the_new_claims_commit_leaves_the_new_claim_in_both(bool releaseFirst)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var accessor = new Accessor(); var activities = new CharacterActivityStore(accessor, TestSessions.Directory());
+            var service = new DungeonParticipationDomainService(accessor, activities);
+            var earlier = new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, Guid.NewGuid());
+            var next = new DungeonParticipationOwner(DungeonParticipationMode.Ordinary, Guid.NewGuid());
+            var claim = new DomainTransaction(); accessor.Current = claim;
+            Assert.True(service.TryClaim([new(1)], earlier));
+            await claim.CommitAsync(default);
+
+            var entry = new DomainTransaction(); accessor.Current = entry;
+            var ending = new OnCommit(() => service.ReleaseCommitted(new(1), earlier));
+            if (releaseFirst) entry.Enlist(ending, () => ending);
+            Assert.True(service.TryClaim([new(1)], next));
+            if (!releaseFirst) entry.Enlist(ending, () => ending);
+            await entry.CommitAsync(default); accessor.Current = null;
+
+            Assert.Equal(next, service.Find(new(1)));
+            Assert.Equal(CharacterActivity.OrdinaryDungeon, activities.ReadCharacter(new(1), CharacterActivity.Dungeon));
+        });
+    }
+
     private sealed class Accessor : IDomainTransactionAccessor { public IDomainTransaction? Current { get; set; } }
+    private sealed class OnCommit(Action apply) : ITransactionParticipant
+    {
+        public bool CommitCanFail => false;
+        public ValueTask PrepareAsync(CancellationToken ct) => ValueTask.CompletedTask;
+        public ValueTask CommitAsync(CancellationToken ct) { apply(); return ValueTask.CompletedTask; }
+        public ValueTask RollbackAsync(CancellationToken ct) => ValueTask.CompletedTask;
+    }
     private sealed class Barrier : ITransactionParticipant
     {
         public bool CommitCanFail => true;

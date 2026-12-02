@@ -21,7 +21,8 @@ public sealed partial class PartyService(
     IPartyModeRuleService modeRules,
     TimeProvider clock,
     IPartyMemberSessionEndpointSource sessionEndpoints,
-    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService, IPartyAncientGateInterestDomainService
+    ITownAreaDomainService townAreas) : IPartyService, IPartyLeaseService, IPartyHellInterestDomainService, IPartyAncientGateInterestDomainService,
+    IPartyMembershipSource
 {
     internal static readonly TimeSpan InvitationLifetime = TimeSpan.FromSeconds(30);
 
@@ -34,6 +35,9 @@ public sealed partial class PartyService(
     // earlier one that the recipient then answered.
     private readonly Dictionary<(CharacterId Recipient, CharacterId Sender), PendingInvite> invitations = [];
     private long nextGeneration;
+    // Who changed party since the observers were last told; drained after the lock is released.
+    private readonly List<CharacterId> moved = [];
+    private ImmutableArray<IPartyMembershipObserver> observers = [];
 
     public IReadOnlyList<PartySnapshot> Query(PartyDirectoryQuery query)
     {
@@ -70,6 +74,7 @@ public sealed partial class PartyService(
         PartyTitle title)
     {
         GameplayWriteAssertion.Writing(nameof(PartyService) + "." + nameof(CreateOrUpdateSettings));
+        using var told = new MovesTold(this);
         ArgumentNullException.ThrowIfNull(character);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(title);
@@ -107,7 +112,7 @@ public sealed partial class PartyService(
                 checked(++nextGeneration), character, settings, title,
                 modeRules.MaximumCapacity, modeRules.InitialHellInterest, modeRules.InitialAncientGateInterest);
             parties.Add(created.Key, created);
-            membership.Add(character.CharacterId, created);
+            Join(character.CharacterId, created);
             var createdSnapshot = Snapshot(created);
             return PartyOperationResult.Success(new PartyNotificationPlan(
                 [], createdSnapshot,
@@ -190,6 +195,7 @@ public sealed partial class PartyService(
         PartyCharacterSnapshot inviter)
     {
         GameplayWriteAssertion.Writing(nameof(PartyService) + "." + nameof(AcceptInvite));
+        using var told = new MovesTold(this);
         ArgumentNullException.ThrowIfNull(invitee);
         ArgumentNullException.ThrowIfNull(inviter);
 
@@ -251,7 +257,7 @@ public sealed partial class PartyService(
             {
                 nextGeneration = party.Generation;
                 parties.Add(party.Key, party);
-                membership.Add(inviter.CharacterId, party);
+                Join(inviter.CharacterId, party);
             }
             else
             {
@@ -260,7 +266,7 @@ public sealed partial class PartyService(
 
             ForgetRequestsTo(invitee.CharacterId);
             ForgetRequestsTo(inviter.CharacterId, onlyFrom: invitee.CharacterId);
-            membership.Add(invitee.CharacterId, party);
+            Join(invitee.CharacterId, party);
             var snapshot = Snapshot(party);
             return PartyOperationResult.Success(new PartyNotificationPlan(
                 [invitee.CharacterId], snapshot,
@@ -279,6 +285,7 @@ public sealed partial class PartyService(
     public PartyOperationResult LeaveParty(CharacterId characterId)
     {
         GameplayWriteAssertion.Writing(nameof(PartyService) + "." + nameof(LeaveParty));
+        using var told = new MovesTold(this);
         lock (sync)
             return IsLeased(characterId)
                 ? PartyOperationResult.Reject(PartyFailureReason.RaidRecruiting)
@@ -300,7 +307,7 @@ public sealed partial class PartyService(
         var previous = DirectoryScopeOf(party);
         party.RefreshCharacter(leader);
         party.Add(applicant);
-        membership.Add(applicant.CharacterId, party);
+        Join(applicant.CharacterId, party);
         // The leader may still approve other applicants; the joined applicant answers nothing more.
         ForgetRequestsTo(leader.CharacterId, onlyFrom: applicant.CharacterId);
         ForgetRequestsTo(applicant.CharacterId);
@@ -354,6 +361,7 @@ public sealed partial class PartyService(
         CharacterId targetCharacterId)
     {
         GameplayWriteAssertion.Writing(nameof(PartyService) + "." + nameof(RemoveMember));
+        using var told = new MovesTold(this);
         lock (sync)
         {
             if (!membership.TryGetValue(currentLeaderCharacterId, out var party))
@@ -371,7 +379,7 @@ public sealed partial class PartyService(
 
             var previous = DirectoryScopeOf(party);
             party.Remove(targetCharacterId);
-            membership.Remove(targetCharacterId);
+            Part(targetCharacterId);
             var snapshot = Snapshot(party);
             return PartyOperationResult.Success(new PartyNotificationPlan(
                 [targetCharacterId],
@@ -387,6 +395,7 @@ public sealed partial class PartyService(
     public PartyOperationResult CleanupCharacter(CharacterId characterId)
     {
         GameplayWriteAssertion.Writing(nameof(PartyService) + "." + nameof(CleanupCharacter));
+        using var told = new MovesTold(this);
         lock (sync)
         {
             ForgetRequestsInvolving(characterId);
@@ -459,7 +468,7 @@ public sealed partial class PartyService(
                 .Select(value => value!.Character.CharacterId)
                 .ToImmutableArray();
             party.Remove(characterId);
-            membership.Remove(characterId);
+            Part(characterId);
             parties.Remove(party.Key);
             return PartyOperationResult.Success(new PartyNotificationPlan(
                 audience,
@@ -483,7 +492,7 @@ public sealed partial class PartyService(
         }
 
         party.Remove(characterId);
-        membership.Remove(characterId);
+        Part(characterId);
         var snapshot = Snapshot(party);
         return PartyOperationResult.Success(new PartyNotificationPlan(
             clearAudience, snapshot,
@@ -492,6 +501,52 @@ public sealed partial class PartyService(
             ClearPartyGeneration: party.Generation,
             ClearPartyRevision: party.Revision,
             DirectoryChange: new PartyDirectoryChange(previous, DirectoryScopeOf(party))));
+    }
+
+    void IPartyMembershipSource.Observe(IPartyMembershipObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        lock (sync)
+            observers = observers.Add(observer);
+    }
+
+    private void Join(CharacterId characterId, PartyInstance party)
+    {
+        membership.Add(characterId, party);
+        moved.Add(characterId);
+    }
+
+    private void Part(CharacterId characterId)
+    {
+        membership.Remove(characterId);
+        moved.Add(characterId);
+    }
+
+    /// <summary>Tells the observers who changed party; outside the lock, since an observer reads this service back.</summary>
+    /// <remarks>
+    /// Whichever call drains the moves tells them, so a move is told once even when two calls interleave; an observer
+    /// reads the membership as it stands, not as it was when the move happened.
+    /// </remarks>
+    private void TellMoved()
+    {
+        CharacterId[] characters;
+        ImmutableArray<IPartyMembershipObserver> told;
+        lock (sync)
+        {
+            if (moved.Count == 0)
+                return;
+            characters = [.. moved.Distinct()];
+            moved.Clear();
+            told = observers;
+        }
+        foreach (var observer in told)
+            observer.Moved(characters);
+    }
+
+    /// <summary>Tells the moves a changing call made once it returns, after its lock is released.</summary>
+    private readonly struct MovesTold(PartyService owner) : IDisposable
+    {
+        public void Dispose() => owner.TellMoved();
     }
 
     private void ForgetRequestsInvolving(CharacterId characterId)

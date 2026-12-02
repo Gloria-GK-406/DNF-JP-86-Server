@@ -147,7 +147,7 @@ public sealed class LostLandCompletionTests
                 provider.GetRequiredService<IDomainTransactionAccessor>(),
                 parties: provider.GetRequiredService<Dfo.Server.Abstractions.Parties.IPartyService>(),
                 participation: provider.GetRequiredService<IDungeonParticipationDomainService>(),
-                clock: provider.GetRequiredService<TimeProvider>()));
+                clock: provider.GetRequiredService<TimeProvider>(), activities: provider.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>()));
         });
         fixture.Sql("INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0); INSERT INTO character_settings(character_id) VALUES(1); INSERT INTO character_pvp_record(character_id) VALUES(1); INSERT INTO character_pvp_skill_state(character_id) VALUES(1); INSERT INTO character_expert_job(character_id) VALUES(1);");
         return fixture;
@@ -177,7 +177,7 @@ public sealed class LostLandCompletionTests
             layout, 0, new(layout.StartCell, 61000, 1,
                 [new DungeonCellActorState(1, new(3001, 1, 0) { IsHostile = true }, false, false, [], IsMonster: true)], []),
             DungeonRunId.New(), fixture.Clock.GetUtcNow()).Run);
-        fixture.Services.GetRequiredService<IDungeonRunProjectionDomainService>().Register(run.RunId, [fixture.Session]);
+        fixture.Services.GetRequiredService<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>().Register(run.RunId, [fixture.Session]);
         if (loaded) runs.TryMarkParticipantReady(fixture.Session.CharacterId, run.RunId, run.RoomVersion);
         return run;
     }

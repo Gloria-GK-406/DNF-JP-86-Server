@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
@@ -14,7 +15,7 @@ internal sealed class DarkElfRuinsDomainService(IDarkElfRuinsRuleService rules, 
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
     IDungeonRunCombatDomainService runs, ISelectedSessionDomainService sessions, ICharacterDomainService characters,
     IDailyResetRuleService daily, TimeProvider clock, IDomainTransactionAccessor transactions,
-    IItemDeliveryDomainService delivery, IEventService events) : IDarkElfRuinsDomainService
+    IItemDeliveryDomainService delivery, IEventService events, ICharacterActivityAdmission activityAdmission) : IDarkElfRuinsDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.DarkElfRuins;
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -60,7 +61,8 @@ internal sealed class DarkElfRuinsDomainService(IDarkElfRuinsRuleService rules, 
             var selected = sessions.Find(member.AccountId);
             if (selected?.CharacterId != member.CharacterId || !sessions.IsInWorld(selected))
                 return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-            if (runs.Find(member.CharacterId) is not null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
+            if (activityAdmission.Conflict(ActivityAdmission.RunKindEntry, selected) is not null)
+                return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
             var raw = await store.ReadAsync(member.CharacterId, ct).ConfigureAwait(false);
             var state = At(raw, day);
             if (state.Entries >= rules.Catalog.DailyEntries) return DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);

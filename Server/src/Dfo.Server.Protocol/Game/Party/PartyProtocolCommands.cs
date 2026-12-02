@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
@@ -163,7 +164,7 @@ internal sealed class GameSetUdpIpPortCommandHandler(IOnlineUserQueryDomainServi
 internal sealed partial class GameRequestPeerCommandHandler(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas,
     IPartyService parties, IPartyMemberStatusDomainService memberStatus,
     ICommandProjections projections, IPartyProjectionStateDomainService projectionState, IOutboundOrdering ordering,
-    IDungeonRunQueryDomainService runs, IAntonRaidDomainService raids, IGameCommandOutbox outbox,
+    IPartyAdmissionDomainService admission, IAntonRaidDomainService raids, IGameCommandOutbox outbox,
     IPvpRoomDomainService rooms, ISelectedCharacterCurrentViewDomainService currentViews, ICommandWorkUnits units,
     ILogger<GameRequestPeerCommandHandler> logger, AntonRaidSquadProjection raidSquads, IPlayerTradeDomainService trades,
     IStreetAssaultInvitationDomainService streetAssault)
@@ -209,7 +210,7 @@ internal sealed partial class GameRequestPeerCommandHandler(ISelectedSessionDoma
             return false;
         }
 
-        if (rooms.IsSeated(inviter.CharacterId) || rooms.IsSeated(target.CharacterId))
+        if (admission.SeatConflict(inviter, target) is not null)
         {
             logger.LogInformation("REQUEST_PEER inviter={Inviter} target={Target} refused: a side holds a duel room seat",
                 inviter.WireUserId, message.TargetWireUserId);
@@ -240,14 +241,15 @@ internal sealed partial class GameRequestPeerCommandHandler(ISelectedSessionDoma
 
         async ValueTask<PartyOperationResult> InviteAsync(PartyCharacterSnapshot inviterCharacter, PartyCharacterSnapshot targetCharacter)
         {
-            if (raids.IsRecruitingMember(inviter) || raids.IsRecruitingMember(target))
+            if (Recruiting(inviter) || Recruiting(target))
             {
+                // Which squad step follows is the raid's own dispatch.
                 if (raids.IsPreparing(inviter))
                 {
                     var prepared = raids.PrepareSquad(inviter, AntonRaidSquadSignal.Invite, target);
                     return prepared with { Notifications = raidSquads.Project(prepared.Notifications) };
                 }
-                if (raids.IsRecruitingMember(inviter) && raids.IsRecruitingMember(target))
+                if (Recruiting(inviter) && Recruiting(target))
                 {
                     var raidDisplay = await memberStatus.InvitationOfAsync(inviterCharacter, cancellationToken).ConfigureAwait(false);
                     request.DemandCurrent();
@@ -258,9 +260,12 @@ internal sealed partial class GameRequestPeerCommandHandler(ISelectedSessionDoma
 
             var display = await memberStatus.InvitationOfAsync(inviterCharacter, cancellationToken).ConfigureAwait(false);
             request.DemandCurrent();
-            return PartyRunAdmission.Refusal(runs, inviterCharacter, targetCharacter)
-                ?? parties.RequestInvite(inviterCharacter, targetCharacter, display);
+            return admission.RunConflict(inviter, target) is not null
+                ? PartyOperationResult.Reject(PartyFailureReason.NotStandingInTown)
+                : parties.RequestInvite(inviterCharacter, targetCharacter, display);
         }
+
+        bool Recruiting(SelectedSessionIdentity side) => admission.RaidRecruitmentConflict(side) is not null;
 
         ValueTask RefuseAsync(PartyFailureReason failure) => RefuseWithAsync(PartyRefusalCode.ForInvite(failure));
 
@@ -334,7 +339,7 @@ internal sealed partial class GameRequestPeerCommandHandler(ISelectedSessionDoma
 internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas,
     IPartyService parties,
     ICommandProjections projections, IPartyProjectionStateDomainService projectionState, IOutboundOrdering ordering,
-    IDungeonRunQueryDomainService runs, IAntonRaidDomainService raids, IGameCommandOutbox outbox,
+    IPartyAdmissionDomainService admission, IAntonRaidDomainService raids, IGameCommandOutbox outbox,
     IPvpRoomDomainService rooms, IPvpLobbyDomainService lobby, ISelectedCharacterCurrentViewDomainService currentViews,
     IOnlineCharacterRuntimeDomainService online, IOnlineUserQueryDomainService onlineUsers,
     IGameSessionEndpointDomainService endpoints, IWeaknessDomainService weakness, ICommandWorkUnits units,
@@ -385,7 +390,7 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
             return false;
         }
 
-        if (rooms.IsSeated(invitee.CharacterId) || rooms.IsSeated(inviter.CharacterId))
+        if (admission.SeatConflict(invitee, inviter) is not null)
         {
             logger.LogInformation("RESPONSE_PEER invitee={Invitee} inviter={Inviter} refused: a side holds a duel room seat",
                 invitee.WireUserId, message.InviterWireUserId);
@@ -395,12 +400,13 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
 
         var result = await (!sessions.IsInWorld(invitee) || !sessions.IsInWorld(inviter)
                 ? ValueTask.FromResult(PartyOperationResult.Reject(PartyFailureReason.CallerNotCurrent))
-                : raids.IsRecruitingMember(invitee) || raids.IsRecruitingMember(inviter)
+                : Recruiting(invitee) || Recruiting(inviter)
                     ? PrepareRaidSquadAsync()
                 : PartyCharacterProjection.TryCapture(invitee, townAreas, out var inviteeCharacter)
                     && PartyCharacterProjection.TryCapture(inviter, townAreas, out var inviterCharacter)
-                    ? ValueTask.FromResult(PartyRunAdmission.Refusal(runs, inviteeCharacter, inviterCharacter)
-                        ?? parties.AcceptInvite(inviteeCharacter, inviterCharacter))
+                    ? ValueTask.FromResult(admission.RunConflict(invitee, inviter) is not null
+                        ? PartyOperationResult.Reject(PartyFailureReason.NotStandingInTown)
+                        : parties.AcceptInvite(inviteeCharacter, inviterCharacter))
                     : ValueTask.FromResult(PartyOperationResult.Reject(
                         PartyFailureReason.NotStandingInTown))).ConfigureAwait(false);
         var recipients = PartyNotificationRecipientCapture.Capture(result.Notifications, sessions, townAreas);
@@ -417,6 +423,7 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
 
         async ValueTask<PartyOperationResult> PrepareRaidSquadAsync()
         {
+            // Which squad step follows is the raid's own dispatch.
             if (raids.IsPreparing(invitee))
             {
                 if (message.PeerValue != 0)
@@ -424,7 +431,7 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
                 var prepared = raids.PrepareSquad(invitee, AntonRaidSquadSignal.Accept, inviter);
                 return prepared with { Notifications = raidSquads.Project(prepared.Notifications) };
             }
-            if (raids.IsRecruitingMember(invitee) && raids.IsRecruitingMember(inviter))
+            if (Recruiting(invitee) && Recruiting(inviter))
             {
                 var accepted = raids.RespondSquadInvite(invitee, inviter, message.PeerValue == 0);
                 if (accepted.Succeeded)
@@ -437,6 +444,8 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
         }
 
         ValueTask RefuseAsync(PartyFailureReason failure) => RefuseWithAsync(PartyRefusalCode.ForAcceptance(failure));
+
+        bool Recruiting(SelectedSessionIdentity side) => admission.RaidRecruitmentConflict(side) is not null;
 
         ValueTask RefuseWithAsync(byte reason) => outbox.RegisterExplicitAsync(
             context.Connection.ConnectionId,
@@ -494,29 +503,11 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
     }
 }
 
-/// <summary>A party bound to a dungeon run takes no new members.</summary>
-/// <remarks>
-/// A run's members are its party's current members who entered it, so growing that party would hand a
-/// character outside the entry roster a place beside the run. The refusal sits in the protocol commands
-/// because the party service must not depend on runs. Either side being in a run refuses: an invite or an
-/// application into a running party, and a run member (alone in a virtual party too) joining elsewhere.
-/// Both commands already require both sides to stand in town and entering a run leaves it, so this is
-/// unreachable today; it reports what the party service reports for a side outside town.
-/// </remarks>
-internal static class PartyRunAdmission
-{
-    public static PartyOperationResult? Refusal(IDungeonRunQueryDomainService runs,
-        PartyCharacterSnapshot first, PartyCharacterSnapshot second) =>
-        runs.Find(first.CharacterId) is not null || runs.Find(second.CharacterId) is not null
-            ? PartyOperationResult.Reject(PartyFailureReason.NotStandingInTown)
-            : null;
-}
-
 internal sealed partial class GameSetPartyInfoCommandHandler(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas,
     IPartyService parties,
     ICommandProjections projections, IPartyProjectionStateDomainService projectionState, IOutboundOrdering ordering,
     IAntonRaidDomainService raids, IGameCommandOutbox outbox, ILogger<GameSetPartyInfoCommandHandler> logger,
-    AntonRaidSquadProjection raidSquads)
+    AntonRaidSquadProjection raidSquads, IPartyAdmissionDomainService admission)
     :
       ICommandHandler<GameSetPartyInfoCommand, bool>
 {
@@ -537,7 +528,7 @@ internal sealed partial class GameSetPartyInfoCommandHandler(ISelectedSessionDom
             return false;
         }
 
-        var result = raids.IsRecruitingMember(session)
+        var result = admission.RaidRecruitmentConflict(session) is not null
             ? PrepareRaidSquad()
             : sessions.IsInWorld(session) && PartyCharacterProjection.TryCapture(session, townAreas, out var character)
                 ? parties.CreateOrUpdateSettings(character, message.Settings, message.Title)

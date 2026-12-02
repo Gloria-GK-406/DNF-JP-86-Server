@@ -356,11 +356,25 @@ public sealed class AccountStrikerSkillInfoFlowTests
         private readonly ServiceProvider services;
 
         public RecordedOutbound Output { get; }
-        public DungeonRunState? CurrentRun { get; set; }
-        public Dictionary<CharacterId, DungeonParticipationOwner> TowerOccupancy { get; } = new();
+        private DungeonRunState? currentRun;
+
+        /// <summary>The run the run and registry stand-ins show; its participant's participation is written to the activity store.</summary>
+        public DungeonRunState? CurrentRun
+        {
+            get => currentRun;
+            set
+            {
+                var left = currentRun?.Participant?.CharacterId;
+                currentRun = value;
+                if (left is { } character) TowerOccupancy.Write(character);
+                if (value?.Participant?.CharacterId is { } entered && entered != left) TowerOccupancy.Write(entered);
+            }
+        }
+        public Occupancy TowerOccupancy { get; }
 
         public ServerFixture(bool withSupportEquipment = false, int minimumSupportLevel = 1)
         {
+            TowerOccupancy = new(this);
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Database:Path"] = path,
@@ -418,6 +432,52 @@ public sealed class AccountStrikerSkillInfoFlowTests
                 VALUES(19,'pve',0,2,91,3), (19,'pve',1,4,4660,0), (19,'pve',1,5,4661,7),
                       (19,'pvp',1,4,99,9), (14,'pve',0,3,201,1), (28,'pve',0,3,44,5);
                 """).GetAwaiter().GetResult();
+        }
+
+        /// <summary>
+        /// The tower participations the registry stand-in shows; whatever it shows for a character, the current run's
+        /// included, is written to the activity store as the registry would have written it.
+        /// </summary>
+        internal sealed class Occupancy(ServerFixture server)
+        {
+            private readonly Dictionary<CharacterId, DungeonParticipationOwner> owners = [];
+
+            public DungeonParticipationOwner? GetValueOrDefault(CharacterId character) => owners.GetValueOrDefault(character);
+
+            public void Add(CharacterId character, DungeonParticipationOwner owner)
+            {
+                owners.Add(character, owner);
+                Write(character);
+            }
+
+            public void Clear()
+            {
+                var cleared = owners.Keys.ToArray();
+                owners.Clear();
+                foreach (var character in cleared) Write(character);
+            }
+
+            /// <summary>Writes what the registry stand-in now shows for <paramref name="character"/>.</summary>
+            internal void Write(CharacterId character)
+            {
+                var shown = owners.GetValueOrDefault(character)?.Mode
+                    ?? (server.CurrentRun?.Participant?.CharacterId == character ? DungeonParticipationMode.Ordinary : null);
+                var held = shown switch
+                {
+                    DungeonParticipationMode.Ordinary => Dfo.Server.Abstractions.Activities.CharacterActivity.OrdinaryDungeon,
+                    DungeonParticipationMode.IllusionTower => Dfo.Server.Abstractions.Activities.CharacterActivity.IllusionTowerDungeon,
+                    DungeonParticipationMode.BossTower => Dfo.Server.Abstractions.Activities.CharacterActivity.BossTowerDungeon,
+                    _ => Dfo.Server.Abstractions.Activities.CharacterActivity.None,
+                };
+                TestGameplay.Run(server.services, () =>
+                {
+                    var activities = server.services.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>();
+                    activities.Drop(Dfo.Server.Abstractions.Activities.CharacterActivity.Dungeon, character,
+                        Dfo.Server.Application.Activities.ActivityWrite.Immediate);
+                    if (held != Dfo.Server.Abstractions.Activities.CharacterActivity.None)
+                        activities.Hold(held, character, null, Dfo.Server.Application.Activities.ActivityWrite.Immediate);
+                });
+            }
         }
 
         public SelectedSessionIdentity Connect(string connection, int account, int character)

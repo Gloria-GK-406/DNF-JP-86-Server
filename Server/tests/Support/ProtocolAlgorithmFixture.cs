@@ -31,19 +31,105 @@ internal static class ProtocolAlgorithmFixture
     {
         var values = Complete(supplied).ToList();
         var ctor = typeof(T).GetConstructors().Single();
-        var created = (T)ctor.Invoke(ctor.GetParameters().Select(parameter =>
-            values.LastOrDefault(parameter.ParameterType.IsInstanceOfType) ?? (parameter.HasDefaultValue ? parameter.DefaultValue
-                : parameter.ParameterType == typeof(IDungeonParticipationDomainService) ? Participation(values)
-                : parameter.ParameterType == typeof(ITownTransitDomainService) ? Transit(values)
-                : parameter.ParameterType == typeof(IExpertStoreDomainService) ? Stores(values)
-                : parameter.ParameterType == typeof(IDungeonExitDomainService) ? Exit(values.ToArray())
-                : parameter.ParameterType == typeof(IEntryPlacementRuleService) ? Placement(values)
-                : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService)
-                    ? TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService>((method, _) =>
-                        method.Name == "ReadRosterAsync" ? ValueTask.FromResult(Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed) : null)
-                : Default(parameter.ParameterType))).ToArray());
+        var arguments = ctor.GetParameters().Select(parameter =>
+            (parameter.ParameterType == typeof(IDungeonDepartureTrigger)
+                || parameter.ParameterType == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))
+            && !values.Any(parameter.ParameterType.IsInstanceOfType)
+                ? null
+                : Argument(parameter, values)).ToArray();
+        // An unsupplied departure trigger is the real coordinator over the real finishing participants,
+        // built over the same delivery registry, card control, sessions and outbox the component itself
+        // was given, so a test observes the departure finishes exactly where it did before the trigger.
+        for (var index = 0; index < arguments.Length; index++)
+            if (arguments[index] is null && ctor.GetParameters()[index].ParameterType == typeof(IDungeonDepartureTrigger))
+                arguments[index] = Departures([.. arguments.OfType<object>(), .. values]);
+        // An unsupplied session entry coordinator is the real one over every production entry participant, each built
+        // from the same collaborators the component itself was given, as the departure trigger above is.
+        for (var index = 0; index < arguments.Length; index++)
+            if (arguments[index] is null
+                && ctor.GetParameters()[index].ParameterType == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))
+                arguments[index] = Entries([.. arguments.OfType<object>(), .. values]);
+        var created = (T)ctor.Invoke(arguments);
         suppliedTo.AddOrUpdate(created, values.ToArray());
         return created;
+    }
+
+    /// <summary>The real departure coordinator and participants over the first collaborators of each kind in <paramref name="values"/>.</summary>
+    internal static IDungeonDepartureTrigger Departures(params object?[] values)
+    {
+        var present = values.OfType<object>().ToArray();
+        var registry = present.OfType<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>().FirstOrDefault()
+            ?? new Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry();
+        var sessions = present.OfType<ISelectedSessionDomainService>().FirstOrDefault() ?? Default<ISelectedSessionDomainService>();
+        var cards = present.OfType<IDungeonCardPresentationControl>().FirstOrDefault() ?? Default<IDungeonCardPresentationControl>();
+        var outbox = present.OfType<IGameCommandOutbox>().FirstOrDefault() ?? Default<IGameCommandOutbox>();
+        return new Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator(
+            [
+                new Dfo.Server.Protocol.Game.CharacterBuffs.DungeonBuffDepartureParticipant(registry, sessions),
+                new Dfo.Server.Protocol.Game.CardReward.DungeonCardDepartureParticipant(cards),
+                new Dfo.Server.Protocol.Game.Dungeons.DungeonDeliveryDepartureParticipant(registry),
+            ],
+            outbox, NullLogger<Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator>.Instance);
+    }
+
+    /// <summary>
+    /// The real session entry coordinator over every production entry participant, each built by <see cref="Create{T}"/>
+    /// over <paramref name="values"/>, and the coordinator's own mechanism over the first collaborators of each kind.
+    /// </summary>
+    internal static Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator Entries(params object?[] values)
+    {
+        var present = values.OfType<object>().ToArray();
+        var create = typeof(ProtocolAlgorithmFixture).GetMethod(nameof(Create), BindingFlags.Static | BindingFlags.NonPublic)!;
+        var participants = EntryParticipantTypes
+            .Select(type =>
+            {
+                try { return (Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant)create.MakeGenericMethod(type).Invoke(null, [present])!; }
+                catch (TargetInvocationException error) when (error.InnerException is not null)
+                { ExceptionDispatchInfo.Capture(error.InnerException).Throw(); throw; }
+            })
+            .ToArray();
+        return Create<Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator>([.. present, participants]);
+    }
+
+    /// <summary>Every production session entry participant, as the protocol slices register them.</summary>
+    internal static IReadOnlyList<Type> EntryParticipantTypes { get; } =
+        typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false }
+                && typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant).IsAssignableFrom(type))
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)
+            .ToArray();
+
+    private static object? Argument(ParameterInfo parameter, List<object> values) =>
+        values.LastOrDefault(parameter.ParameterType.IsInstanceOfType) ?? (parameter.HasDefaultValue ? parameter.DefaultValue
+            : parameter.ParameterType == typeof(IDungeonParticipationDomainService) ? Participation(values)
+            : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Activities.IPartyAdmissionDomainService) ? PartyAdmission([.. values])
+            : parameter.ParameterType == typeof(ITownTransitDomainService) ? Transit(values)
+            : parameter.ParameterType == typeof(IExpertStoreDomainService) ? Stores(values)
+            : parameter.ParameterType == typeof(IDungeonExitDomainService) ? Exit(values.ToArray())
+            : parameter.ParameterType == typeof(IEntryPlacementRuleService) ? Placement(values)
+            : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService)
+                ? TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService>((method, _) =>
+                    method.Name == "ReadRosterAsync" ? ValueTask.FromResult(Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed) : null)
+            : Default(parameter.ParameterType));
+
+    /// <summary>
+    /// The real party admission over the sessions and the activity store among <paramref name="values"/>, the last of
+    /// each kind.
+    /// </summary>
+    /// <remarks>
+    /// The admission reads the store alone: the one supplied, else the one a run service built by hand writes, else a
+    /// fresh one nobody writes. A test whose party command must meet an occupancy writes that store where it arranges it.
+    /// </remarks>
+    internal static Dfo.Server.Abstractions.Activities.IPartyAdmissionDomainService PartyAdmission(params object?[] values)
+    {
+        var present = values.OfType<object>().ToList();
+        var sessions = present.OfType<ISelectedSessionDomainService>().LastOrDefault() ?? Default<ISelectedSessionDomainService>();
+        var activities = present.OfType<Dfo.Server.Application.Activities.CharacterActivityStore>().LastOrDefault()
+            ?? DungeonRunTestComposition.ActivitiesOf(present.OfType<IDungeonRunQueryDomainService>().LastOrDefault())
+            ?? new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), sessions);
+        return new Dfo.Server.Application.Activities.PartyAdmissionDomainService(
+            new Dfo.Server.Application.Activities.CharacterActivityAdmission(
+                new Dfo.Server.Application.Activities.CharacterActivityReading(sessions, activities)));
     }
 
     // Departures go through the exit service; unless a test supplies one, it is built over the
@@ -86,13 +172,19 @@ internal static class ProtocolAlgorithmFixture
             values.OfType<IEntryPlacementRuleService>().LastOrDefault() ?? Placement(values)),
         values.OfType<ICharacterLocationDomainService>().LastOrDefault() ?? Default<ICharacterLocationDomainService>(),
         Stores(values),
-        values.OfType<IChannelEntryDomainService>().LastOrDefault() ?? Default<IChannelEntryDomainService>());
+        values.OfType<IChannelEntryDomainService>().LastOrDefault() ?? Default<IChannelEntryDomainService>(),
+        values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 
-    private static IExpertStoreDomainService Stores(List<object> values) =>
-        values.OfType<IExpertStoreDomainService>().LastOrDefault()
-        ?? new Dfo.Server.Application.Sessions.ExpertStoreDomainService(
-            values.OfType<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>().LastOrDefault()
-            ?? TestRequired.TransactionScope());
+    private static IExpertStoreDomainService Stores(List<object> values)
+    {
+        if (values.OfType<IExpertStoreDomainService>().LastOrDefault() is { } supplied) return supplied;
+        var scope = values.OfType<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>().LastOrDefault()
+            ?? TestRequired.TransactionScope();
+        return new Dfo.Server.Application.Sessions.ExpertStoreDomainService(scope,
+            values.OfType<Dfo.Server.Application.Activities.CharacterActivityStore>().LastOrDefault()
+            ?? new Dfo.Server.Application.Activities.CharacterActivityStore(scope,
+                values.OfType<ISelectedSessionDomainService>().LastOrDefault() ?? Default<ISelectedSessionDomainService>()));
+    }
     // Placement reads content only through the town definitions a test supplies; its couple-room
     // rules are pure and answer without any.
     private static Dfo.Server.Application.World.EntryPlacementRuleService Placement(List<object> values) => new(
@@ -133,7 +225,7 @@ internal static class ProtocolAlgorithmFixture
                 values.Add(locations);
             }
             if (locations is not null)
-                values.Add(new Dfo.Server.Application.Characters.OnlineCharacterRuntimeDomainService(TimeProvider.System, locations, TestRequired.NoPlayerTrades));
+                values.Add(new Dfo.Server.Application.Characters.OnlineCharacterRuntimeDomainService(TimeProvider.System, locations));
         }
         // The party reads where its members stand from the same town areas.
         if (!values.Any(value => value is Dfo.Server.Abstractions.Parties.IPartyService)
@@ -206,7 +298,7 @@ internal static class ProtocolAlgorithmFixture
             (Dfo.Server.Abstractions.World.ITownAreaDomainService)Default(typeof(Dfo.Server.Abstractions.World.ITownAreaDomainService)));
         if (type == typeof(Dfo.Server.Abstractions.World.ITownAreaDomainService)) return new Dfo.Server.Application.World.OnlineCharacterLocationDomainService();
         if (type == typeof(ISelectedSessionDomainService)) return TestSessions.Directory();
-        if (type == typeof(Dfo.Server.Abstractions.Networking.IDungeonRunProjectionDomainService)) return new Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry();
+        if (type == typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry)) return new Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry();
         if (type == typeof(ISelectedCharacterCurrentViewDomainService)) return new NoCurrentView();
         if (type == typeof(Dfo.Server.Abstractions.World.ITownMovementDomainService)) return new EveryTown();
         // Every narrow dungeon run service is a view of the same empty run registry.
@@ -227,6 +319,13 @@ internal static class ProtocolAlgorithmFixture
         if (type == typeof(Dfo.Server.Abstractions.Inventory.IEpicBookDomainService)) return new NoEpicPieces();
         if (type == typeof(IWeaknessDomainService)) return new NoWeakness();
         if (type == typeof(ICommandWorkUnits)) return new Units();
+        // A fence of its own, which only fences what is begun through this fresh scope. Unless a test supplies the
+        // scope its work units and participants' transactions run on as the fence, the coordinator's fence blocks
+        // nothing: a participant opening a transaction elsewhere passes unnoticed here. The structure tests keep
+        // participants from reaching a boundary at all; a test about the fence itself supplies its scope.
+        if (type == typeof(IParticipantTransactionFence)) return TestRequired.TransactionScope();
+        if (type == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))
+            return new Dfo.Server.Protocol.Game.SelectCharacter.SelectedCharacterEntryBody();
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService)) return new UntouchedPvpRecord();
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpTotalMatchTeamDomainService)) return new NoPvpTotalMatchTeam();
         if (type == typeof(ILogger)) return NullLogger.Instance;
@@ -305,6 +404,7 @@ internal static class ProtocolAlgorithmFixture
     }
     private sealed class NoWeakness : IWeaknessDomainService
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         public IWeakness For(Dfo.Server.Data.Characters.CharacterId character) => new Zero();
         public TimeSpan RecoveryInterval => TimeSpan.FromSeconds(1);
         public IReadOnlyList<Dfo.Server.Data.Characters.CharacterId> AdvanceRecovery() => throw new NotSupportedException();

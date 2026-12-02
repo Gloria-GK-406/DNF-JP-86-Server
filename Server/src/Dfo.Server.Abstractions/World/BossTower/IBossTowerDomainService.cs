@@ -41,6 +41,9 @@ public interface IBossTowerDomainService
 {
     bool Supports(int dungeonId);
     BossTowerSnapshot? Find(SelectedSessionIdentity session);
+
+    /// <summary>Removes the sampled run from runtime when a departure can no longer settle it safely.</summary>
+    void QuarantineDeparture(BossTowerSnapshot sampled);
     bool IsInTower(CharacterId characterId);
     ValueTask<BossTowerEntryResult> EnterAsync(IReadOnlyList<TowerEntryMember> members,
         SelectedSessionIdentity leader, uint seed, CancellationToken ct, byte requestMode = 0,

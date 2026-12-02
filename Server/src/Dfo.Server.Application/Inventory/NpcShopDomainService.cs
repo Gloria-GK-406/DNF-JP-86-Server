@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Accounts;
@@ -25,7 +26,7 @@ internal sealed class NpcShopDomainService(
     IItemPlacementRuleService placements,
     INpcShopRuleService rules,
     INpcShopPurchaseTable purchases, IItemLifecycleDomainService lifecycle, IItemGrantDomainService grants,
-    Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService bossTower, IDungeonParticipationDomainService participation,
+    Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService bossTower, ICharacterActivityAdmission activityAdmission,
     IGuildHallAccessDomainService halls, IGuildDungeonDomainService guildDungeons,
     IExpertJobQueryDomainService expertJobs, IDungeonRunSettlementDomainService dungeonRuns) : INpcShopDomainService
 {
@@ -36,9 +37,10 @@ internal sealed class NpcShopDomainService(
         footprint.DemandActive(session);
         if (!sessions.IsInWorld(session))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.NoSession);
+        // Which shop applies is the boss tower's dispatch; outside it, the admission table answers.
         var inBossTower = bossTower.Find(session) is not null;
         if (inBossTower ? !bossTower.CanShop(session, npcId, shopId)
-            : participation.Find(session.CharacterId) is not null
+            : activityAdmission.Conflict(ActivityAdmission.NpcShop, session) is not null
                 || onlineCharacters.StandingOf(session) is null)
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);

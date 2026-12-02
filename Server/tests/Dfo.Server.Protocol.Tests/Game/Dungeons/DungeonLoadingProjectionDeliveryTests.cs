@@ -213,6 +213,7 @@ public sealed class DungeonLoadingProjectionDeliveryTests
 
     private sealed class WeaknessState(byte value) : IWeaknessDomainService, IWeakness
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         public byte Value => value;
         public ValueTask<int> RecoveryGoldCost(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public IWeakness For(CharacterId id) => this;

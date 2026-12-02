@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Abstractions.World;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.World;
 
@@ -25,6 +26,7 @@ internal static class DungeonRunRegistration
         services.TryAddSingleton<IDungeonRunCardDomainService, DungeonRunStore.CardService>();
         services.TryAddSingleton<IDungeonRunTimerDomainService, DungeonRunStore.TimerService>();
         services.TryAddSingleton<IDungeonRunDepartureDomainService, DungeonRunStore.DepartureService>();
+        services.AddSessionDepartureParticipant<DungeonRunDepartureParticipant>();
         services.TryAddSingleton<DungeonRunStore.SkillPaymentService>();
         return services;
     }

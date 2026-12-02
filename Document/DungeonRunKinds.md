@@ -84,9 +84,24 @@
 
 新增一种局内限时：在 `DungeonDeadlineKind` 加成员，实现来源并用 `AddDungeonDeadlineSource<T>()` 登记，在状态所有者的提交处唤醒。
 
+## 副本离场
+
+领域离场用例落定状态后调用 `IDungeonDepartureTrigger.DepartAsync`，交出原因、离场前 run、成员及范围。
+十条触发路径覆盖组队回城、放弃、离队、回副本选择、定时返回、替换旧 run、入场中止、会话离开、
+安图恩成员离场和守护祭坛返回。领主之塔的定时回城复用定时返回路径。
+
+`DungeonDepartureCoordinator` 按 `DungeonDepartureSlots.Ordered` 运行协议切片登记的收尾参与者，
+例如投递成员清理、卡牌取消及 Buff 清除。各参与者根据原因和成员事实决定适用范围。组队回城和放弃在对应离场
+写单元之前调用同一触发契约的 `BeforeWrite`，分别向拟回城成员和放弃者取消卡牌计时。取消是运行态操作，
+离场写单元回滚后仍然有效。定时返回的卡牌取消在离场落定后执行。
+
+触发方决定离场域写和原帧投影的边界。写后参与者交出自己的帧，由协调者登记。写后单项失败时仍运行其它参与者，
+汇总后交调用方。新增跨入口收尾按槽位登记，并逐原因确认阶段和适用范围。
+
 ## 是否在副本中
 
-“这个角色是否在任何副本里”只问 `IDungeonParticipationDomainService.Find`。普通副本与两座塔开局时都会在这里登记占用。
+“这个角色是否在任何副本里”的唯一来源是 `IDungeonParticipationDomainService.Find`。普通副本与两座塔开局时都会在这里登记占用。
+为准入拒绝而问时经活动准入 `ICharacterActivityAdmission`（或判定方所属领域服务）查表；普通副本、幻影塔、魔塔三种占位活动由这项占用登记在占用变化时写入活动存储，准入只读活动存储。
 需要知道具体在哪座塔、由谁收件时，用 `DungeonLocator.Locate`：它要求登记与塔的座位一致。
 不要再用 `runs.Find(...) || illusion.IsInTower(...)` 这类拼接，它会漏掉另一座塔。
 

@@ -1,7 +1,7 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Abstractions.Parties;
-using Dfo.Server.Abstractions.PrivateStore;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.ExpertJobs;
@@ -13,15 +13,17 @@ namespace Dfo.Server.Application.Sessions;
 internal sealed class ExpertStoreGameplayDomainService(
     IExpertStoreDomainService stores, ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas,
     ExpertStorePlacementRuleService placementRules, IExpertJobQueryDomainService jobs, IExpertJobRuleService rules, IPartyService parties,
-    IPrivateStoreQueryDomainService privateStores, IOnlineCharacterRuntimeDomainService onlineCharacters) : IExpertStoreGameplayDomainService
+    ICharacterActivityAdmission activityAdmission,
+    IOnlineCharacterRuntimeDomainService onlineCharacters) : IExpertStoreGameplayDomainService
 {
     public async ValueTask<ExpertStoreResult> OpenAsync(SelectedSessionIdentity owner, ExpertStorePlacement placement, CancellationToken ct)
     {
         if (placement.Name.IsDefault || placement.Name.Length > byte.MaxValue || placement.Cost < 0 || !Enum.IsDefined(placement.Kind))
             return new(ExpertStoreRejection.InvalidRequest);
         var standing = Standing(owner);
+        // A real party is a precondition, not an activity, and stays here.
         if (standing is null || standing.Area.TownId == 0 || parties.KeyOf(owner.CharacterId).Kind == PartyKeyKind.Real
-            || privateStores.Find(owner.CharacterId) is not null || stores.HasOpenStore(owner.CharacterId))
+            || activityAdmission.Conflict(ActivityAdmission.ExpertStoreOpening, owner) is not null)
             return new(ExpertStoreRejection.InvalidState);
 
         if (await MachineAsync(owner, placement.Kind, ct).ConfigureAwait(false) is not { } machine
@@ -31,6 +33,7 @@ internal sealed class ExpertStoreGameplayDomainService(
         if (location != ExpertStoreRejection.None)
             return new(location);
 
+        // TryOpen refuses a second store of the owner's own; the admission table leaves that check to the store.
         if (Standing(owner)?.Area != standing.Area || stores.TryOpen(owner, standing.Area, placement) is not { } store)
             return new(ExpertStoreRejection.InvalidState);
         _ = onlineCharacters.StepTo(owner, placement.X, placement.Y, standing.Position.Direction);

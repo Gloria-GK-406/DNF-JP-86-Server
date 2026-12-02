@@ -182,7 +182,8 @@ public sealed class DungeonSecretShopTests
         var catalog = new SecretShopContent(new([], [new(144, 1003, [1])], [],
             [new(1003, 144, true, 1, [new(new(2000, 35, 0, 3), 1)])]));
         using var fixture = new ShopFixture(services => services.AddDungeonRunsAs(provider =>
-            TestParties.Runs(provider.GetRequiredService<IDomainTransactionAccessor>(), secretShops: catalog)));
+            TestParties.Runs(provider.GetRequiredService<IDomainTransactionAccessor>(), secretShops: catalog,
+                activities: provider.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>())));
         var runs = fixture.Services.DungeonRuns();
         var actor = fixture.Session;
         var helper = new Dfo.Server.Data.Characters.CharacterId(2);

@@ -11,7 +11,8 @@ namespace Dfo.Server.Application.Tests.Sessions;
 
 public sealed class SessionAdjacentEntryTests
 {
-    private static readonly ExpertStoreDomainService Stores = new(TestRequired.TransactionScope());
+    private static readonly ExpertStoreDomainService Stores = new(TestRequired.TransactionScope(),
+        new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
 
     /// <remarks>
     /// The registry exists whether or not anyone has been admitted to it, so a quiet server
@@ -176,7 +177,7 @@ public sealed class SessionAdjacentEntryTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             Open(stores, Presence(99).Session!);
             var presence = new SessionPresenceDomainService();
             var service = Service(presence, stores, new PvpLobbyDomainService());
@@ -193,7 +194,7 @@ public sealed class SessionAdjacentEntryTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             Open(stores, Presence(10).Session!);
             var registry = new SessionPresenceDomainService();
             registry.Admit(Presence(10));
@@ -211,7 +212,7 @@ public sealed class SessionAdjacentEntryTests
     {
         TestGameplay.Run(() =>
         {
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             var owner = Presence(10).Session!;
             var store = Open(stores, owner);
             Assert.Same(store, stores.CloseOwned(owner)?.Store);
@@ -286,7 +287,7 @@ public sealed class SessionAdjacentEntryTests
         foreach (var candidate in presence.Query(SessionPresenceScope.Global))
         {
             if (candidate.Session is { } exact)
-                sessions.EnterWorldWithConnection(state, exact);
+                presence.Admit(candidate with { Session = sessions.EnterWorldWithConnection(state, exact) });
         }
 
         return new SessionAdjacentEntryDomainService(presence, sessions, stores, lobby);

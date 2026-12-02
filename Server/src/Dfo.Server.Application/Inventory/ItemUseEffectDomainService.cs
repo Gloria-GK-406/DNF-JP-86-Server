@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Creatures;
@@ -16,13 +17,16 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
     ICreatureInstanceDomainService creatures, TimeProvider clock,
     Dfo.Server.Abstractions.DomainEvents.IEventService events,
     IExperienceItemDomainService experienceItems, IEntryAllowanceItemDomainService entryItems,
-    IDungeonParticipationDomainService participation, IReviveCoinDomainService reviveCoins,
+    ICharacterActivityAdmission activityAdmission, IReviveCoinDomainService reviveCoins,
     Dfo.Server.Abstractions.Rental.IAccountLuckyStarDomainService luckyStars,
     IOpeningInventoryDomainService openingInventory,
     IGuildDungeonDomainService guildDungeons, ITimedItemEffectTable itemEffects,
     ITownDisguiseDomainService disguises) : IItemUseEffectDomainService
 {
     private enum UsePath { Ordinary, SharedEffect, LuckyStarAction, GuildExtensionAction }
+
+    public CharacterActivity? StackableUseConflict(SelectedSessionIdentity session) =>
+        activityAdmission.Conflict(ActivityAdmission.StackableItemUse, session);
 
     public async ValueTask<ItemUseApplication> UseAsync(SelectedSessionIdentity session, BusinessSlot source,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
@@ -93,7 +97,8 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
         ItemReference item, ItemUseRule rule, DateTimeOffset at, IEffectFootprintRecorder footprint,
         UsePath path, CancellationToken ct)
     {
-        if (rule.SummonsApc && participation.Find(session.CharacterId)?.Mode == DungeonParticipationMode.BossTower)
+        // Every entry takes its session from the connection inside the same command, so it is the current one.
+        if (rule.SummonsApc && activityAdmission.Conflict(ActivityAdmission.ApcSummon, session) is not null)
             return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
         var facts = !rule.IsReadable ? null : await itemUse.FactsAsync(session.CharacterId,
             rules.CooldownFor(item.ItemId, rule), at, ct).ConfigureAwait(false);

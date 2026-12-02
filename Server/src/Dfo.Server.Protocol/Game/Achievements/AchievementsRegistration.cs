@@ -9,6 +9,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.Achievements;
 
@@ -17,6 +18,7 @@ internal static class AchievementsRegistration
 {
     internal static IServiceCollection AddAchievementsSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<AchievementEntryParticipant>();
         services.AddProtocolCommandHandler<GameAchievementTriggerCommand, bool, GameAchievementTriggerCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameAchievementTrigger, typeof(AchievementTriggerRequest)));
         services.AddDomainSubscriber<AchievementProgressChanged, AchievementEventSubscriber>("achievement.noti", DomainEventDeliveryPolicy.LiveOnly, f => f.CharacterId.Value.ToString());

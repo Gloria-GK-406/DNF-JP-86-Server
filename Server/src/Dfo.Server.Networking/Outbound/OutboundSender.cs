@@ -129,8 +129,10 @@ internal sealed class OutboundSender : IOutboundSender, IAsyncDisposable, IDispo
         try
         {
             // A close request is carried out even when its group broke (RQ-031(c)).
-            if (item.Predecessor is { } predecessor && !await PredecessorsDeliveredAsync(predecessor, ending).ConfigureAwait(false)
-                && !item.Entry.IsClose)
+            var earlierFailed = item.Predecessor is { } predecessor
+                && !await PredecessorsDeliveredAsync(predecessor, ending).ConfigureAwait(false);
+            if (!item.Entry.IsClose && (earlierFailed || item.Entry.Order is { } order
+                && order.Group.IsAfterUndeliveredRequired(order.Sequence)))
             {
                 Complete(item, OutboundOutcome.Skipped);
                 return;

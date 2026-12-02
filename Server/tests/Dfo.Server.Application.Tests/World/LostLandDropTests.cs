@@ -117,7 +117,7 @@ public sealed class LostLandDropTests
             context.RunId,fixture.Clock.GetUtcNow()).Run);
         var change=TestGameplay.Run(fixture.Services,()=>
         {
-            fixture.Services.GetRequiredService<IDungeonRunProjectionDomainService>().Register(run.RunId,[fixture.Session]);
+            fixture.Services.GetRequiredService<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>().Register(run.RunId,[fixture.Session]);
             runs.TryMarkParticipantReady(fixture.Session.CharacterId,run.RunId,run.RoomVersion);
             return runs.CommitActorDeathChange(runs.TryClaimActorDeath(fixture.Session.CharacterId,1)!)!;
         });

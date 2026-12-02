@@ -54,7 +54,7 @@ public sealed class DeleteItemCodecTests
         {
             var session = SelectedSessionIdentity.Create(new(1), new(2), new("discard-quest"), 2, 10011);
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
+            session = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
             var receipt = new ItemDiscardReceipt(
                 session, new BusinessSlot(BusinessInventorySpace.Consumable, 0), 5000, 1,
                 null, DateTimeOffset.UnixEpoch);

@@ -152,7 +152,8 @@ public sealed partial class SendChatCommandTests
         await w.Fixture.Seed(MegaphoneSlot, 37, 3);
         var b = w.Add(2, FirstChannel, OtherArea);
         w.LeaveTown(b);
-        var c = w.Add(3, DuelChannel, SpeakerArea);
+        // The same town and area on another channel: the position records the channel a session entered on.
+        var c = w.Add(3, DuelChannel, new TownAreaKey(2, SpeakerArea.TownId, SpeakerArea.AreaId));
 
         await w.SendAsync(w.Speaker, Chat(13, "sale", aux: (uint)MegaphoneSlot));
 

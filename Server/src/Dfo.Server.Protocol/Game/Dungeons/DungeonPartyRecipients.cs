@@ -21,7 +21,7 @@ public sealed class DungeonPartyRecipients(
 
     internal static IReadOnlyList<SelectedSessionIdentity> FindCurrent(
         IPartyService parties, ISelectedSessionDomainService sessions, IDungeonRunQueryDomainService runs,
-        Dfo.Server.Abstractions.Networking.IDungeonRunProjectionDomainService runGenerations,
+        DungeonRunDeliveryRegistry runGenerations,
         SelectedSessionIdentity actor, DungeonRunId runId)
     {
         ArgumentNullException.ThrowIfNull(actor);

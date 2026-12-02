@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
 using System.Collections.Immutable;
@@ -12,6 +13,7 @@ using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Quests;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -29,10 +31,12 @@ internal sealed class BossTowerDomainService(
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IBossTowerRewardDomainService rewards,
     IEventService events, IDungeonParticipationDomainService participation,
-    ILogger<BossTowerDomainService> logger, IDungeonRunEntryDomainService ordinaryEntries)
+    ILogger<BossTowerDomainService> logger, IDungeonRunEntryDomainService ordinaryEntries,
+    ICharacterActivityAdmission activityAdmission, CharacterActivityStore activityStore)
     : IBossTowerDomainService
 {
     private readonly object sync = new();
+    private readonly CharacterActivityStore activityStore = activityStore;
     private readonly Dictionary<Guid, BossTowerRun> runs = [];
     private readonly Dictionary<CharacterId, Guid> membership = [];
     private readonly Dictionary<Guid, Changes> reservations = [];
@@ -53,6 +57,26 @@ internal sealed class BossTowerDomainService(
         return run is not null && run.Members.Any(x => x.Session == session) ? run.Snapshot() : null;
     }
     public bool IsInTower(CharacterId characterId) => Lookup(characterId) is not null;
+
+    public void QuarantineDeparture(BossTowerSnapshot sampled)
+    {
+        GameplayWriteAssertion.Writing(nameof(BossTowerDomainService) + "." + nameof(QuarantineDeparture));
+        lock (sync)
+        {
+            runs.Remove(sampled.RunId);
+            reservations.Remove(sampled.RunId);
+            var claim = new DungeonParticipationOwner(DungeonParticipationMode.BossTower, sampled.RunId);
+            foreach (var member in sampled.Members)
+            {
+                var character = member.Session.CharacterId;
+                if (membership.TryGetValue(character, out var current) && current != sampled.RunId)
+                    continue;
+                membership.Remove(character);
+                participation.ReleaseCommitted(character, claim);
+                activityStore.Drop(CharacterActivity.BossTowerSeat, character, ActivityWrite.Immediate);
+            }
+        }
+    }
 
     // The caller's unit (or the session cleanup's own step) settles this; it is never opened here.
     private ValueTask<T> Execute<T>(Func<ValueTask<T>> action, CancellationToken token)
@@ -82,8 +106,11 @@ internal sealed class BossTowerDomainService(
         foreach (var candidate in members)
         {
             if (!ValidSession(candidate.Session)) return Refuse("NoSession", candidate.Slot);
-            if (IsInTower(candidate.Session.CharacterId) || ordinary.Find(candidate.Session.CharacterId) is not null
-                || participation.Find(candidate.Session.CharacterId) is not null) return Refuse("AlreadyInDungeon", candidate.Slot);
+            // The tower's own seat stays the tower's; the candidate is in the world, so its session is the one to ask
+            // about.
+            if (IsInTower(candidate.Session.CharacterId)
+                || activityAdmission.Conflict(ActivityAdmission.BossTowerEntry, candidate.Session) is not null)
+                return Refuse("AlreadyInDungeon", candidate.Slot);
         }
         var participants = members.Select(x => new DungeonRunParticipant(x.Session.AccountId, x.Session.CharacterId,
             x.Slot, x.Session == leader)).ToImmutableArray();
@@ -421,9 +448,31 @@ internal sealed class BossTowerDomainService(
                 return changes.ContainsKey(runId) ? null : owner.runs[runId];
             }
         }
-        public void Add(BossTowerRun next) => changes.Add(next.RunId, (null, next));
-        public void Put(BossTowerRun previous, BossTowerRun next) => changes[next.RunId] =
-            (changes.TryGetValue(next.RunId, out var existing) ? existing.Before : previous, next);
+        public void Add(BossTowerRun next)
+        {
+            changes.Add(next.RunId, (null, next));
+            Seat(next.Members);
+        }
+        public void Put(BossTowerRun previous, BossTowerRun next)
+        {
+            var staged = changes.TryGetValue(next.RunId, out var existing);
+            changes[next.RunId] = (staged ? existing.Before : previous, next);
+            // Whoever the run showed before this change, and whoever it shows now.
+            Seat([.. staged ? existing.After.Members : previous.Members, .. previous.Members, .. next.Members]);
+        }
+
+        /// <summary>Stages each touched character's seat activity as <see cref="Find"/> now answers it, held by its member's session.</summary>
+        /// <remarks>Staged with the change, so a seat the transaction rolls back is never seen by anyone else.</remarks>
+        private void Seat(IEnumerable<TowerMember> touched)
+        {
+            foreach (var character in touched.Select(member => member.Session.CharacterId).Distinct())
+            {
+                if (Find(character) is { } run)
+                    owner.activityStore.Hold(CharacterActivity.BossTowerSeat, character,
+                        run.Members.FirstOrDefault(member => member.Session.CharacterId == character)?.Session, ActivityWrite.Staged);
+                else owner.activityStore.Drop(CharacterActivity.BossTowerSeat, character, ActivityWrite.Staged);
+            }
+        }
         public ValueTask PrepareAsync(CancellationToken token)
         {
             lock (owner.sync)

@@ -11,6 +11,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.TitleBook;
 
@@ -19,6 +20,7 @@ internal static class TitleBookRegistration
 {
     internal static IServiceCollection AddTitleBookSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<TitleBookEntryParticipant>();
         services.AddProtocolCommandHandler<GameTitleBookMutationCommand, bool, GameTitleBookMutationCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameStoreTitle, typeof(TitleBookMutationRequest)),
             new ProtocolCommandMessageBinding(ClientMessageType.GameWithdrawTitle, typeof(TitleBookMutationRequest)));

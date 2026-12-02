@@ -11,7 +11,7 @@ namespace Dfo.Server.Networking.Runtime;
 /// </summary>
 /// <remarks>
 /// TouchSocket 4.3.1 normally closes its sessions and awaits their close callbacks while its service
-/// stops (measured for TASK-10), but a client that disconnects while the service is stopping can lose
+/// stops, but a client that disconnects while the service is stopping can lose
 /// its close callback: the entry stays registered and no callback ever comes. A connection still
 /// registered here is therefore torn down by the drain itself, with the removal from the registry
 /// deciding between the drain and a late callback, so the teardown runs exactly once. Closing goes

@@ -8,6 +8,7 @@ using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Pvp;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Transactions;
@@ -46,6 +47,7 @@ internal sealed class PvpRoomFixture
         Scope = scope;
         IDomainTransactionAccessor transactions = scope is null ? Transactions : scope;
         Sessions = TestSessions.Directory(out state);
+        Activities = new CharacterActivityStore(transactions, Sessions);
         var matchmakingRules = new PvpMatchmakingRuleService();
         BattleRules = new PvpSettlementRuleService(new FixedGrades(), PvpSettlementRuleServiceTests.Days, matchmakingRules);
         Records = new PvpRecordStore(transactions);
@@ -67,7 +69,7 @@ internal sealed class PvpRoomFixture
             new Positions(), new PvpRoomRuleService(new Maps()), BattleRules, Wake, Clock, NullLogger<PvpRoomDomainService>.Instance,
             candidates, TestRequired.Absent<ICharacterIdentityQueryDomainService>(), traditional,
             TestRequired.Absent<ICharacterSkillRuleService>(),
-            TestRequired.Absent<ICharacterSkillStateDomainService>(), colosseum, matchmakingRules, missionRules);
+            TestRequired.Absent<ICharacterSkillStateDomainService>(), colosseum, matchmakingRules, missionRules, Activities);
         Settlement = new PvpSettlementDomainService(Rooms, Records, BattleRules, duel, traditional, daily, Events, colosseum);
     }
 
@@ -95,6 +97,9 @@ internal sealed class PvpRoomFixture
 
     public Ambient Transactions { get; } = new();
     public SelectedSessionDomainService Sessions { get; }
+
+    /// <summary>The activity store the rooms write their seats to.</summary>
+    public CharacterActivityStore Activities { get; }
     public PvpLobbyDomainService Lobby { get; } = new();
     public PartyMembership Parties { get; } = new();
     public Blacklists Relations { get; } = new();

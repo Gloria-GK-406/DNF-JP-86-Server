@@ -4,12 +4,13 @@ using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Scheduling;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dfo.Server.Application.PrivateStore;
 
-/// <summary>Private store terms (#43, user decisions P1-P5).</summary>
+/// <summary>Private store terms (#43).</summary>
 /// <remarks>
 /// The licence stall holds 14 lines (A21 PVF item 16 "最多陈列 14 种"); a shop doll holds its own
 /// number (items 2600471-2600473, <c>[shop doll]</c> 0/1/2 → 1/2/3 lines). The fee is the licence
@@ -30,7 +31,7 @@ internal sealed class PrivateStoreRuleService : IPrivateStoreRuleService
 
     /// <remarks>
     /// The trade licence (premium 8, item 16; 70 IsPermissionPrivateStore reads premium 8) or the
-    /// auction coupon, whose PVF explanation includes the licence (user decision #43 P1).
+    /// auction coupon, whose PVF explanation includes the licence (see #43).
     /// </remarks>
     public bool Permits(IReadOnlyCollection<PremiumServiceType> activeServices) =>
         activeServices.Contains(PremiumServiceType.PrivateStoreLicense) || activeServices.Contains(PremiumServiceType.AuctionCoupon);
@@ -46,6 +47,7 @@ internal static class PrivateStoreRegistration
         services.TryAddSingleton<PrivateStoreDomainService>();
         services.TryAddSingleton<IPrivateStoreDomainService>(sp => sp.GetRequiredService<PrivateStoreDomainService>());
         services.TryAddSingleton<IPrivateStoreQueryDomainService>(sp => sp.GetRequiredService<PrivateStoreDomainService>());
+        services.AddSessionDepartureParticipant<PrivateStoreDepartureParticipant>();
         services.AddScoped<PrivateStoreReturnTask>();
         services.AddScheduledTask(new("private-store.return", new IntervalTaskSchedule(TimeSpan.FromMinutes(1)), typeof(PrivateStoreReturnTask))
         { MissedRun = ScheduledTaskMissedRunPolicy.RunOnce });

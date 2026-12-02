@@ -16,7 +16,7 @@ internal sealed record CaptureLostLandFeverExpiriesCommand : ICommand<LostLandFe
 internal sealed record ExpireLostLandFeverCommand(LostLandFeverExpiry Expiry) : ICommand<bool>;
 
 internal sealed class LostLandFeverCommandHandler(IDungeonRunTimerDomainService runs,
-    IDungeonRunProjectionDomainService registry, ISelectedSessionDomainService sessions,
+    DungeonRunDeliveryRegistry registry, ISelectedSessionDomainService sessions,
     IOnlineUserQueryDomainService users, ICommandWorkUnits units, IGameCommandOutbox outbox,
     TimeProvider clock, ILogger<LostLandFeverCommandHandler> logger)
     : ICommandHandler<CaptureLostLandFeverExpiriesCommand, LostLandFeverSchedule>,
@@ -42,7 +42,7 @@ internal sealed class LostLandFeverCommandHandler(IDungeonRunTimerDomainService 
             var current = runs.Find(session.CharacterId);
             if (sessions.IsInWorld(session) && current?.RunId == expiry.RunId
                 && current.ReadyParticipants.Contains(session.CharacterId))
-                await outbox.RegisterNotiAsync(session.ConnectionId, new DungeonFeverGaugeMessage(0), token)
+                await outbox.RegisterSessionNotiAsync(session, new DungeonFeverGaugeMessage(0), token)
                     .ConfigureAwait(false);
         }
         logger.LogDebug("LostLand fever expired run={RunId} deadline={Deadline}", expiry.RunId, expiry.ActiveUntil);

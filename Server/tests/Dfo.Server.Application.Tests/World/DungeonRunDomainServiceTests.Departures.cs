@@ -296,6 +296,7 @@ public sealed partial class DungeonRunDomainServiceTests
 
     private sealed class RecordingWeakness : IWeaknessDomainService
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         private readonly Dictionary<CharacterId, List<string>> calls = [];
         public IReadOnlyList<string> Calls(CharacterId character) => calls.GetValueOrDefault(character) ?? [];
         public IWeakness For(CharacterId characterId)

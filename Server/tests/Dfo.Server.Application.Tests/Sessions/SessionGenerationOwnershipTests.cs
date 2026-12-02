@@ -10,7 +10,10 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Inventory;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Testing;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.Tests.Characters;
@@ -36,7 +39,7 @@ public sealed class SessionGenerationOwnershipTests
             var oldSession = Session("old", generation: 3);
             var current = Session("new", generation: 4);
             var presence = new SessionPresenceDomainService();
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             var lobby = new PvpLobbyDomainService();
 
             presence.Admit(new SessionPresence(current.CharacterId, 10011, 1, 2, true, current));
@@ -66,8 +69,8 @@ public sealed class SessionGenerationOwnershipTests
             directory.Select(session);
             var service = Cleanup(directory, runtime: new ThrowingRuntime());
 
-            await Assert.ThrowsAsync<SelectedSessionCleanupFailure>(async () =>
-                await TestEffectFootprints.Run(session, cap => service.CleanupAsync(session, includeOwner: false, cap, CancellationToken.None)));
+            await Assert.ThrowsAsync<SessionDepartureFailure>(async () =>
+                await service.DepartUngatedAsync(session, notifyOwner: false));
 
             Assert.Null(directory.Find(session.AccountId));
         });
@@ -85,23 +88,24 @@ public sealed class SessionGenerationOwnershipTests
             var presence = new SessionPresenceDomainService();
             presence.Admit(new SessionPresence(owner.CharacterId, 10011, 1, 2, true, owner));
             presence.Admit(new SessionPresence(peer.CharacterId, 10011, 1, 2, true, peer));
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             Open(stores, owner);
             var service = Cleanup(directory, presence, stores, runtime: new ThrowingRuntime());
 
-            var failure = await Assert.ThrowsAsync<SelectedSessionCleanupFailure>(async () =>
-                await TestEffectFootprints.Run(owner, cap => service.CleanupAsync(owner, includeOwner: true, cap, CancellationToken.None)));
+            var failure = await Assert.ThrowsAsync<SessionDepartureFailure>(async () =>
+                await service.DepartUngatedAsync(owner, notifyOwner: true));
 
             Assert.Equal(
                 [SelectedSessionCleanupNoticeKind.ExpertStoreClosed],
-                failure.NotificationPlan.RequiredOwnerNotices.Select(value => value.Kind));
-            Assert.Equal(
+                failure.Notices.OfType<SessionDepartureOwnerNotice>().Select(value => value.Notice.Kind));
+            var peers = failure.Notices.OfType<TownPeerDepartureNotice>().ToArray();
+            Assert.All(peers, notice => Assert.Equal(
                 [peer.CharacterId],
-                failure.NotificationPlan.PeerAudience.Select(value => value.CharacterId));
+                notice.Audience.Select(value => value.CharacterId)));
             Assert.Equal(
                 [SelectedSessionCleanupNoticeKind.ExpertStoreClosed,
                     SelectedSessionCleanupNoticeKind.TownDeparture],
-                failure.NotificationPlan.PeerNotices.Select(value => value.Kind));
+                peers.Select(value => value.Notice.Kind));
             Assert.Null(directory.Find(owner.AccountId));
         });
     }
@@ -127,27 +131,29 @@ public sealed class SessionGenerationOwnershipTests
             presence.Admit(new SessionPresence(peer1.CharacterId, 10011, 1, 2, true, peer1));
             presence.Admit(new SessionPresence(
                 otherListener.CharacterId, 10012, 1, 2, true, otherListener));
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             var store = Open(stores, owner);
             Assert.True(stores.Enter(peer1, store));
             Assert.True(stores.Enter(visitor, store));
             var service = Cleanup(directory, presence, stores);
 
-            var delivery = await TestEffectFootprints.Run(owner, cap => service.CleanupAsync(owner, includeOwner, cap, CancellationToken.None));
+            var delivery = (await service.DepartUngatedAsync(owner, includeOwner)).Notices;
 
-            Assert.Equal(includeOwner ? 1 : 0, delivery.RequiredOwnerNotices.Count);
+            var ownerNotices = delivery.OfType<SessionDepartureOwnerNotice>().ToArray();
+            Assert.Equal(includeOwner ? 1 : 0, ownerNotices.Length);
             if (includeOwner)
                 Assert.Equal(
                     SelectedSessionCleanupNoticeKind.ExpertStoreClosed,
-                    delivery.RequiredOwnerNotices[0].Kind);
-            Assert.Equal(
+                    ownerNotices[0].Notice.Kind);
+            var peers = delivery.OfType<TownPeerDepartureNotice>().ToArray();
+            Assert.All(peers, notice => Assert.Equal(
                 [peer1.CharacterId, peer2.CharacterId],
-                delivery.PeerAudience.Select(value => value.CharacterId));
+                notice.Audience.Select(value => value.CharacterId)));
             Assert.Equal(
                 [SelectedSessionCleanupNoticeKind.ExpertStoreClosed,
                     SelectedSessionCleanupNoticeKind.TownDeparture],
-                delivery.PeerNotices.Select(value => value.Kind));
-            var closure = Assert.IsType<SelectedSessionExpertStoreDeparture>(delivery.ExpertStoreDeparture);
+                peers.Select(value => value.Notice.Kind));
+            var closure = Assert.Single(delivery.OfType<ExpertStoreVisitorDepartureNotice>());
             Assert.Equal(owner.WireUserId, closure.Notice.UserId);
             Assert.Equal([visitor], closure.Audience);
             Assert.Null(stores.Visiting(peer1));
@@ -170,7 +176,7 @@ public sealed class SessionGenerationOwnershipTests
             var session = Session("position", 9);
             var result = await CharacterEntryInventoryTests.CreateLifecycleResultAsync(
                 session.AccountId, session.CharacterId.Value, 1);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, result.Character.Position, 100);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
@@ -178,7 +184,7 @@ public sealed class SessionGenerationOwnershipTests
             var service = Cleanup(directory, runtime: runtime, channels: new KindChannels(kind),
                 persistence: persistence);
 
-            await TestEffectFootprints.Run(session, cap => service.CleanupAsync(session, false, cap, CancellationToken.None));
+            await service.DepartUngatedAsync(session, notifyOwner: false);
 
             Assert.Equal(expectedWrites, persistence.Writes);
             if (expectedWrites == 1)
@@ -191,9 +197,9 @@ public sealed class SessionGenerationOwnershipTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            // Teardown is not a command: no unit is open, so the cleanup opens one per step.
+            // A departure never joins a unit: the coordinator opens one transaction per durable step.
             var session = Session("own-steps", 9);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, new CharacterPositionState(1, 0, 0, 0, 0), 100);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
@@ -203,7 +209,7 @@ public sealed class SessionGenerationOwnershipTests
             var service = Cleanup(directory, runtime: runtime, channels: new KindChannels(ChannelEntryKind.General),
                 persistence: persistence, scope: scope, creatures: creatures);
 
-            await TestEffectFootprints.Run(session, cap => service.CleanupAsync(session, false, cap, CancellationToken.None));
+            await service.DepartUngatedAsync(session, notifyOwner: false);
 
             Assert.Equal(1, persistence.Writes);
             var position = Assert.IsType<DomainTransaction>(persistence.Transaction);
@@ -227,7 +233,7 @@ public sealed class SessionGenerationOwnershipTests
             var channels = new KindChannels(ChannelEntryKind.General);
             var service = Cleanup(directory, channels: channels, persistence: persistence);
 
-            await TestEffectFootprints.Run(session, cap => service.CleanupAsync(session, false, cap, CancellationToken.None));
+            await service.DepartUngatedAsync(session, notifyOwner: false);
 
             Assert.Equal(0, persistence.Writes);
             Assert.Equal(0, channels.Resolutions);
@@ -240,7 +246,7 @@ public sealed class SessionGenerationOwnershipTests
         await TestGameplay.RunAsync(async () =>
         {
             var session = Session("channel-fails", 9);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, new CharacterPositionState(1, 0, 10, 10, 0), 100);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
@@ -248,8 +254,8 @@ public sealed class SessionGenerationOwnershipTests
             var service = Cleanup(directory, runtime: runtime, channels: new FailingChannels(),
                 persistence: persistence);
 
-            var failure = await Assert.ThrowsAsync<SelectedSessionCleanupFailure>(async () =>
-                await TestEffectFootprints.Run(session, cap => service.CleanupAsync(session, false, cap, CancellationToken.None)));
+            var failure = await Assert.ThrowsAsync<SessionDepartureFailure>(async () =>
+                await service.DepartUngatedAsync(session, notifyOwner: false));
 
             Assert.Contains(failure.InnerExceptions, error => error.Message == "channel unavailable");
             Assert.Equal(0, persistence.Writes);
@@ -269,7 +275,7 @@ public sealed class SessionGenerationOwnershipTests
             directory.Select(replacement);
             var presence = new SessionPresenceDomainService();
             presence.Admit(new SessionPresence(replacement.CharacterId, 10011, 1, 2, true, replacement));
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             var store = Open(stores, replacement);
             var runs = TestParties.Runs();
             var replacementRun = runs.Begin(
@@ -278,20 +284,19 @@ public sealed class SessionGenerationOwnershipTests
                     10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                     61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new(0, 0)] = DungeonCellDefinition.Fixed(61000)}),
                 difficulty: 0);
-            var departure = new RecordingDepartureSink();
-            var service = Cleanup(directory, presence, stores, runs: runs, departures: [departure]);
+            var departure = new RecordingDungeonDepartures();
+            var service = Cleanup(directory, presence, stores, runs: runs, departures: departure);
 
-            var delivery = await TestEffectFootprints.Run(stale, cap => service.CleanupAsync(
-                stale, includeOwner: true, cap, CancellationToken.None));
+            var delivery = (await service.DepartUngatedAsync(stale, notifyOwner: true)).Notices;
 
-            Assert.Empty(delivery.RequiredOwnerNotices);
-            Assert.Empty(delivery.PeerAudience);
-            Assert.Empty(delivery.PeerNotices);
+            Assert.Empty(delivery.OfType<SessionDepartureOwnerNotice>());
+            Assert.Empty(delivery.OfType<TownPeerDepartureNotice>().SelectMany(notice => notice.Audience));
+            Assert.Empty(delivery.OfType<TownPeerDepartureNotice>());
             Assert.Equal(replacement, directory.Find(replacement.AccountId));
             Assert.Equal(replacement, presence.Find(replacement.CharacterId)!.Session);
             Assert.Same(store, stores.FindOwned(replacement));
             Assert.Equal(replacementRun.RunId, runs.Find(replacement.CharacterId)!.RunId);
-            Assert.Empty(departure.Calls);
+            Assert.Empty(departure.Departures);
         });
     }
 
@@ -308,13 +313,13 @@ public sealed class SessionGenerationOwnershipTests
             var session = Session("cleanup-cooldown", 11);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(session);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(session, new CharacterPositionState(1, 0, 0, 0, 0), 100);
             runtime.StartCooldown(session, ItemCooldownKey.ForGroup(70), TimeSpan.FromMinutes(30));
             runtime.ApplySpiritPotion(session, 1, TimeSpan.FromHours(2));
             var service = Cleanup(directory, runtime: runtime, channels: new KindChannels(ChannelEntryKind.Raid));
 
-            await TestEffectFootprints.Run(session, cap => service.CleanupAsync(session, includeOwner: false, cap, CancellationToken.None));
+            await service.DepartUngatedAsync(session, notifyOwner: false);
 
             Assert.False(
                 runtime.IsCoolingDown(session.CharacterId, ItemCooldownKey.ForGroup(70)));
@@ -335,13 +340,13 @@ public sealed class SessionGenerationOwnershipTests
             var returned = Session("cooldown-returned", 13);
             var directory = Dfo.Server.Testing.TestSessions.Directory();
             directory.Select(returned);
-            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             runtime.Begin(returned, new CharacterPositionState(1, 0, 0, 0, 0), 100);
             runtime.StartCooldown(returned, ItemCooldownKey.ForGroup(70), TimeSpan.FromMinutes(30));
             runtime.ApplySpiritPotion(returned, 1, TimeSpan.FromHours(2));
             var service = Cleanup(directory, runtime: runtime);
 
-            await TestEffectFootprints.Run(departing, cap => service.CleanupAsync(departing, includeOwner: false, cap, CancellationToken.None));
+            await service.DepartUngatedAsync(departing, notifyOwner: false);
 
             Assert.True(
                 runtime.IsCoolingDown(returned.CharacterId, ItemCooldownKey.ForGroup(70)));
@@ -358,7 +363,8 @@ public sealed class SessionGenerationOwnershipTests
             new AccountId(7), new CharacterId(70), new NetworkConnectionId(connection),
             generation, 10011);
 
-    private static SelectedSessionCleanupService Cleanup(
+    /// <summary>The production departure over these services; whatever a case does not hold stands absent.</summary>
+    private static SessionDepartureCoordinator Cleanup(
         SelectedSessionDomainService directory,
         SessionPresenceDomainService? presence = null,
         ExpertStoreDomainService? stores = null,
@@ -366,26 +372,35 @@ public sealed class SessionGenerationOwnershipTests
         IChannelEntryDomainService? channels = null,
         RecordingPositionPersistence? persistence = null,
         IDungeonRunDomainService? runs = null,
-        IEnumerable<IDungeonRunParticipantDepartureSink>? departures = null,
+        IDungeonDepartureTrigger? departures = null,
         DomainTransactionScope? scope = null,
         ICreatureRuntimeDomainService? creatures = null)
     {
         var areas = presence ?? new SessionPresenceDomainService();
-        return new(directory, new CharacterContainerDomainService(TestRequired.TransactionScope()),
-            areas, stores ?? new ExpertStoreDomainService(TestRequired.TransactionScope()),
-            new PvpLobbyDomainService(), [persistence ?? new RecordingPositionPersistence()],
-            runtime ?? new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations, TestRequired.NoPlayerTrades),
-            channels ?? new StubChannelEntryPolicy(),
-            new PassiveParties(), runs ?? TestParties.Runs(), departures ?? [], scope ?? TestRequired.TransactionScope(), creatures: creatures ?? TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(), illusionTower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), illusionTowerDepartures: [], housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingSessionDomainService>(), bossTower: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>(), bossTowerDepartures: [], conversations: new Dfo.Server.Application.Chat.ChatConversationDomainService(), relations: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), identities: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), pvpRooms: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpRoomDomainService>(), pvpSettlement: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpSettlementDomainService>(), pvpDepartures: [], logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<SelectedSessionCleanupService>.Instance,
-            raids: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(),
-            guilds: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>());
+        return SessionDepartureComposition.Coordinator(new SessionDepartureDomain
+        {
+            Scope = scope ?? TestRequired.TransactionScope(),
+            Sessions = directory,
+            Runtime = runtime ?? new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations),
+            Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
+            TownAreas = areas,
+            Parties = new PassiveParties(),
+            Stores = stores ?? new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>())),
+            Positions = [persistence ?? new RecordingPositionPersistence()],
+            Channels = channels ?? new StubChannelEntryPolicy(),
+            Runs = runs ?? TestParties.Runs(),
+            RunDepartures = departures ?? new RecordingDungeonDepartures(),
+            Creatures = creatures ?? TestRequired.Absent<ICreatureRuntimeDomainService>(),
+            Relations = new TestCharacterRelations(),
+            Identities = new TestCharacterRelations(),
+        }, SessionDepartureComposition.Recording());
     }
 
     /// <summary>Ending the online character's record fails; everything after it still runs.</summary>
     private sealed class ThrowingRuntime(OnlineCharacterLocationDomainService? locations = null) : IOnlineCharacterRuntimeDomainService
     {
         private readonly OnlineCharacterRuntimeDomainService inner =
-            new(TimeProvider.System, locations ?? new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            new(TimeProvider.System, locations ?? new OnlineCharacterLocationDomainService());
 
         public TownAreaMembershipChange Begin(SelectedSessionIdentity session, TownAreaKey area, CharacterPositionState position, bool sharesTownPresence, byte hpPercent) => inner.Begin(session, area, position, sharesTownPresence, hpPercent);
         public bool EndExact(SelectedSessionIdentity session) => throw new InvalidOperationException("fault");
@@ -520,13 +535,5 @@ public sealed class SessionGenerationOwnershipTests
             Transactions.Add(scope.Current);
             return ValueTask.CompletedTask;
         }
-    }
-
-    private sealed class RecordingDepartureSink : IDungeonRunParticipantDepartureSink
-    {
-        public List<(DungeonRunId RunId, CharacterId CharacterId)> Calls { get; } = [];
-
-        public void ParticipantDeparted(DungeonRunId runId, CharacterId characterId) =>
-            Calls.Add((runId, characterId));
     }
 }

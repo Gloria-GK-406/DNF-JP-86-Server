@@ -81,8 +81,6 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
         new(Rule.Stale, "Game/MercenaryInfo/MercenaryOperationsSlice.cs",
             "HandleAsync(CommandExecutionContext, GameMercenaryReturnCommand, CancellationToken)", 1,
             "0x01B9 refuses a stale return before it can settle a newer expedition"),
-        new(Rule.ParticipationLookup, "Game/AccountStriker/AccountStrikerSelectSlice.cs", "HandleAsync", 1,
-            "0x01E8 refuses selection changes while the character occupies a dungeon"),
         new(Rule.Stale, "Game/TowerLoadingCommandPhases.cs", "StartIllusionAsync", 1,
             "0x009F illusion stage start: a single illusion channel with no routing, judged at its entry"),
         new(Rule.Stale, "Game/DungeonEntry/SelectDungeonCommandPhases.cs", "SelectDungeonAsync", 1,
@@ -163,8 +161,6 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "A repeated socket request must not consume another gem."),
         new(Rule.Stale, "Game/GuildVolunteers/GameGuildVolunteerCommandHandler.cs", "HandleAsync", 1,
             "guild volunteers drop replayed requests before resolving the actor, charging gold or consuming a use"),
-        new(Rule.ParticipationLookup, "Game/GuildVolunteers/GameGuildVolunteerCommandHandler.cs", "HandleAsync", 1,
-            "guild volunteer registration and rental changes are town-only across all dungeon engines"),
         new(Rule.Stale, "Game/CareerChange/GameCareerChangeCommand.cs", "HandleAsync", 1,
             "0x01F7 and 0x0310 drop replayed confirmations before locating the session or charging."),
         new(Rule.Stale, "Game/CeraShopPurchase/GameCeraShopPurchaseCommand.cs", "HandleAsync", 1,
@@ -268,13 +264,6 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "quest completion appearance: placed once to choose the tower or ordinary audience"),
         new(Rule.TowerLookup, "Game/QuestCompletion/GameFinishQuestCommand.cs", "HandleAsync", 2,
             "quest completion appearance: shown to the peers still seated in the located Boss or illusion run"),
-        // Commands refused inside any dungeon ask the occupancy registry, which covers both towers.
-        new(Rule.ParticipationLookup, PartyStages, "PartyStandsInADungeon", 1,
-            "party removal is a town operation: any member occupying a dungeon refuses it (#241)"),
-        new(Rule.ParticipationLookup, "Game/InventorySort/GameSortItemCommand.cs", "HandleAsync", 1,
-            "cargo sorting is refused inside any dungeon"),
-        new(Rule.ParticipationLookup, "Game/RecoverStamina/RecoverStaminaSlice.cs", "RecoverAsync", 1,
-            "fatigue recovery is refused inside any dungeon"),
     ];
 
     [Fact]

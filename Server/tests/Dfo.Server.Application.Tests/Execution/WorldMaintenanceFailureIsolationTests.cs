@@ -58,7 +58,7 @@ public sealed class WorldMaintenanceFailureIsolationTests
             services.AddSingleton<ISelectedSessionDomainService>(sessions);
             services.AddDungeonRunsAs(runs);
             services.AddDungeonRunViews();
-            services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
+            services.AddSingleton(registry);
             services.AddSingleton(altars);
             services.AddSingleton<ICommandProjections>(projections);
         });

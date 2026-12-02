@@ -48,7 +48,7 @@ internal sealed class PvpTotalMatchTeamCommandHandler(
         var available = refusal == PvpTotalMatchTeamRefusal.None;
         var reply = new PvpTotalMatchTeamReply(ServerMessageType.GameCheckPvpTotalMatchTeamName,
             available ? [1] : [0, refusal == PvpTotalMatchTeamRefusal.NameTaken ? (byte)3 : (byte)0x9F]);
-        await outbox.RegisterCmdAsync(session.ConnectionId, reply, ct).ConfigureAwait(false);
+        await outbox.RegisterSessionCmdAsync(session, reply, ct).ConfigureAwait(false);
         return available;
     }
 
@@ -64,7 +64,7 @@ internal sealed class PvpTotalMatchTeamCommandHandler(
 
         if (team is not null)
         {
-            await outbox.RegisterNotiAsync(session.ConnectionId, new PvpTotalMatchTeamInfo(team), ct).ConfigureAwait(false);
+            await outbox.RegisterSessionNotiAsync(session, new PvpTotalMatchTeamInfo(team), ct).ConfigureAwait(false);
             if (team.Representative != session.CharacterId)
                 representativeSwitch.Expect(connection, session.AccountId, team.Positions[0]);
         }
@@ -76,7 +76,7 @@ internal sealed class PvpTotalMatchTeamCommandHandler(
                 PvpTotalMatchTeamRefusal.InvalidComposition => (byte)2,
                 _ => (byte)0x9F,
             }]);
-        await outbox.RegisterCmdAsync(session.ConnectionId, reply, ct).ConfigureAwait(false);
+        await outbox.RegisterSessionCmdAsync(session, reply, ct).ConfigureAwait(false);
         // A21 closes the team editor on the successful CMD before it consumes the refreshed candidates.
         if (team?.Representative == session.CharacterId)
             await new PvpTotalMatchCandidateProjection(rooms, candidates, outbox, clock)

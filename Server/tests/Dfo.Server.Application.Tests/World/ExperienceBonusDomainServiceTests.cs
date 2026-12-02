@@ -90,7 +90,7 @@ public sealed class ExperienceBonusDomainServiceTests
     {
         TestGameplay.Run(() =>
         {
-            var potions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var potions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             potions.Begin(OneSession.Identity, new Dfo.Server.Data.Characters.CharacterPositionState(1, 0, 0, 0, 0), 100);
             potions.ApplySpiritPotion(OneSession.Identity, 1, TimeSpan.FromHours(2));
             var found = Collect(Service(premiums: [new(84, 4_000_000_000)], potions: potions), OtherDungeon, occasion);
@@ -294,7 +294,7 @@ public sealed class ExperienceBonusDomainServiceTests
         BuildService(new OneSession(published),
             new PremiumServiceDomainService(new NoPremium(premiums ?? []), TestRequired.TransactionScope(), TimeProvider.System, new Rates(), new Dfo.Server.Infrastructure.Configuration.ServerConfigService(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Premium:BlackDiamondEnabled"] = blackDiamond.ToString() }).Build())),
             new OneChannel(channelId), new FixedChannelExperience(channels ?? TwoChannels),
-            potions ?? new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades),
+            potions ?? new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService()),
             TestRequired.Absent<IAdventureGroupDomainService>((method, _) =>
                 method.Name == nameof(IAdventureGroupDomainService.ClearExperienceRateAsync)
                     ? ValueTask.FromResult(adventureRate) : null),

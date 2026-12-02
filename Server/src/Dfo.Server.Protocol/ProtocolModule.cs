@@ -170,6 +170,7 @@ using Dfo.Server.Protocol.Game.MainHudInfo;
 using Dfo.Server.Protocol.Game.SaveCharacterOption;
 using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.SessionMetrics;
 using Dfo.Server.Protocol.Game.QuestAcceptance;
@@ -219,8 +220,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddPvpTotalMatchTeamSlice();
         services.AddPvpDailyMissionSlice();
         services.AddPvpBattleSlice();
-        services.AddStreetAssaultBattleSlice(bool.TryParse(configuration[Dfo.Server.Abstractions.Pvp.IStreetAssaultBattleDomainService.ProbeSetting],
-            out var streetAssaultBattleProbe) && streetAssaultBattleProbe);
+        services.AddStreetAssaultBattleSlice(configuration);
         services.AddGameMessageSending();
         services.TryAddSingleton<Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink, ReplayStateProjectionDelivery>();
         services.AddDungeonsSlice();
@@ -235,6 +235,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddCreaturesSlice();
         services.AddSelectedSessionRefresh();
         services.AddStateSynchronizationSlice(configuration);
+        services.AddSessionDeparture();
         services.AddCeraShopPurchaseSlice();
         services.AddCeraShopRecipientSlice();
         services.AddAltarSlice();
@@ -308,6 +309,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddAccountRosterSlice();
         services.TryAddSingleton<ChannelProtocolKeyProvider>();
         services.AddSelectCharacterSlice();
+        Dfo.Server.Protocol.Game.OnlineTicketRefill.OnlineTicketRefillProtocolRegistration.AddOnlineTicketRefillSlice(services);
+        Dfo.Server.Protocol.Game.EntryInventory.EntryInventoryRegistration.AddEntryInventorySlice(services);
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<Dfo.Server.Application.Commands.INetworkConnectionLifecycleHandler, OnlineUserConnectionObserver>());
         services.AddLoginSlice();
@@ -341,6 +344,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddEplpRechallengeSlice();
         services.AddGameNotiMessageEncoder<DespairClearRewardNotification, DespairClearRewardEncoder>();
         services.AddGameNotiMessageEncoder<SaoCurrentFloorNotification, SaoCurrentFloorEncoder>();
+        Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryParticipantRegistration.AddSessionEntryParticipant<SaoTowerEntryParticipant>(services);
         services.AddGameNotiMessageEncoder<SaoClearRewardNotification, SaoClearRewardEncoder>();
         services.AddDomainSubscriber<SaoTowerCleared, SaoTowerNotificationSubscriber>("sao-tower.notifications", DomainEventDeliveryPolicy.LiveOnly);
         services.AddSouthernDaleSlice();

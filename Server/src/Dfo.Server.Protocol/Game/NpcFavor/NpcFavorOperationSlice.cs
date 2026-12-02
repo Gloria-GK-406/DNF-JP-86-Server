@@ -8,6 +8,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.NpcFavor;
 
@@ -159,6 +160,7 @@ internal static class NpcFavorOperationRegistration
 {
     internal static void AddNpcFavorOperationSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<NpcFavorEntryParticipant>();
         const ClientMessageType type = ClientMessageType.GameNpcFavorOperation;
         services.AddGameCmdMessageDecoder<NpcFavorOperationDecoder>(type);
         services.AddGameCmdMessageEncoder<NpcFavorGiftReply, NpcFavorGiftEncoder>();

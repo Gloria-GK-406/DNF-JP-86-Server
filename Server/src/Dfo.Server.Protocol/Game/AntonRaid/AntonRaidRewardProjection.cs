@@ -135,5 +135,5 @@ internal sealed class AntonRaidRewardProjection(IAntonRaidRewardSettlementDomain
             && snapshot.Seed.Eligible.Any(member => member.Character == other && member.Squad == own.Squad);
 
     private ValueTask SendAsync(SelectedSessionIdentity session, IReadOnlyList<IGameServerMessage> frames, CancellationToken ct) =>
-        outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), ct);
+        outbox.RegisterSessionExplicitAsync(session, new(frames, []), ct);
 }

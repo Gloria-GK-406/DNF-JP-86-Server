@@ -6,6 +6,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.PvpBattle;
 
@@ -19,6 +20,7 @@ internal static class PvpBattleRegistration
 {
     internal static IServiceCollection AddPvpBattleSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<PvpRecordEntryParticipant>();
         services.TryAddSingleton<PvpDepartureProjectionQueue>();
         services.TryAddSingleton<IPvpDepartureProjectionDomainService>(p => p.GetRequiredService<PvpDepartureProjectionQueue>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPvpRoomDepartureSink, PvpDepartureProjectionQueue>(

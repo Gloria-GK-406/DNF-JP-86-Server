@@ -19,7 +19,7 @@ public sealed record ReturnGuardianAltarCommand(GuardianAltarRunState Expected) 
 public sealed record GuardianAltarSchedule(DateTimeOffset? Next, IReadOnlyList<GuardianAltarRunState> Due);
 
 internal sealed class GuardianAltarReturnCommandHandler(IGuardianAltarDomainService altar, IDungeonRunDepartureDomainService runs, ICommandWorkUnits units,
-    ISelectedSessionDomainService sessions, IDungeonRunProjectionDomainService registry, TimeProvider clock,
+    ISelectedSessionDomainService sessions, IDungeonDepartureTrigger departures, TimeProvider clock,
     ISelectedCharacterCurrentViewDomainService currentViews, ICharacterStateProjectionDomainService currentState, IGameCommandOutbox outbox)
     : ICommandHandler<ReturnGuardianAltarCommand, ImmutableArray<Dfo.Server.Data.World.SelectedSessionIdentity>>
 {
@@ -33,7 +33,8 @@ internal sealed class GuardianAltarReturnCommandHandler(IGuardianAltarDomainServ
             || current.Deadline is null || current.Deadline > clock.GetUtcNow()) return [];
         if (!await units.WriteAsync(context, new("guardian-altar.return", [new SelectedSessionRecipient(expected.Session, null)]),
                 (_, _) => runs.EndAsync(expected.Session.CharacterId, expected.RunId), ct).ConfigureAwait(false)) return [];
-        registry.ParticipantDeparted(expected.RunId, expected.Session.CharacterId);
+        await departures.DepartAsync(new(expected.RunId, DungeonDepartureReason.GuardianAltarReturn, null,
+            [new DungeonDepartingMember(expected.Session.CharacterId, expected.Session, true)]), ct).ConfigureAwait(false);
         await GuardianAltarProjection.RestoreInventoryAsync(expected.Session, sessions, currentViews, currentState, outbox, ct).ConfigureAwait(false);
         return [expected.Session];
     }

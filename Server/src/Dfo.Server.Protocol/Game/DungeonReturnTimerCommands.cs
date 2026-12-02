@@ -9,6 +9,7 @@ using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Tournament;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 public sealed record MaintainDungeonReturnsCommand : ICommand<ImmutableArray<ReturnDungeonRunCommand>>;
@@ -17,8 +18,8 @@ public sealed record ProjectDungeonReturnCommand(SelectedSessionIdentity Session
 internal sealed partial class TowerReturnCommandHandler
 {
     private readonly IDungeonRunTimerDomainService wipeRuns;
-    private readonly IDungeonRunProjectionDomainService wipeRegistry;
-    private readonly IDungeonCardPresentationControl wipeCards;
+    private readonly DungeonRunDeliveryRegistry wipeRegistry;
+    private readonly IDungeonDepartureTrigger wipeDepartures;
     private readonly IAltarDungeonDomainService wipeAltars;
     private readonly ITournamentDungeonDomainService wipeTournaments;
     public ValueTask<ImmutableArray<ReturnDungeonRunCommand>> HandleAsync(CommandExecutionContext context, MaintainDungeonReturnsCommand command, CancellationToken token)
@@ -61,16 +62,12 @@ internal sealed partial class TowerReturnCommandHandler
                 ? await wipeRuns.TryEndClearReturnAsync(runId, clock.GetUtcNow()).ConfigureAwait(false)
                 : await wipeRuns.TryEndPartyWipeAsync(runId, clock.GetUtcNow()).ConfigureAwait(false)), token).ConfigureAwait(false)).Run;
         if (ended is null) return [];
-        var recipients = frozen.Where(session => ended.Participants.Any(participant => participant.CharacterId == session.CharacterId))
-            .ToImmutableArray();
-        foreach (var session in frozen)
-        {
-            wipeCards.Cancel(session.CharacterId, runId);
-            wipeRegistry.ParticipantDeparted(runId, session.CharacterId);
-        }
-        foreach (var session in recipients)
-            await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, session, ended, token)
-                .ConfigureAwait(false);
+        bool Released(SelectedSessionIdentity session) =>
+            ended.Participants.Any(participant => participant.CharacterId == session.CharacterId);
+        var recipients = frozen.Where(Released).ToImmutableArray();
+        await wipeDepartures.DepartAsync(new(runId, DungeonDepartureReason.ReturnTimer, ended,
+            frozen.Select(session => new DungeonDepartingMember(session.CharacterId, session, Released(session))).ToArray()),
+            token).ConfigureAwait(false);
         // Only identity crosses the producer boundary; each recipient loads its current view in its own CMD.
         return recipients;
     }
@@ -115,7 +112,7 @@ internal sealed partial class TowerReturnCommandHandler
         if (rejected is not null) { logger.LogError(rejected, "Party wipe return failed run={RunId}", runId); return []; }
         var action = ((CommandWriteResult<TournamentCommandResult>.Returned)write).Value.Action;
         if (action is not null && sessions.IsInWorld(session))
-            await outbox.RegisterExplicitAsync(session.ConnectionId, new(TournamentCompletionFrames.CompletionFrames(action, clock), []), token).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(session, new(TournamentCompletionFrames.CompletionFrames(action, clock), []), token).ConfigureAwait(false);
         return [];
     }
 }

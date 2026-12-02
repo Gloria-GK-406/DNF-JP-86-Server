@@ -1,32 +1,39 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
-using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Pvp;
 
-internal sealed class StreetAssaultInvitationDomainService(IConfiguration configuration, TimeProvider clock, StreetAssaultRuleService rules,
+/// <remarks>
+/// <para>
+/// Both sides are busy with a pending invitation for as long as it is held here, usable or not: an invitation shows
+/// only once its transaction commits and goes when that of its close commits or when the sweep removes it, so each
+/// writes the activity store at once at that point.
+/// </para>
+/// </remarks>
+internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes probes, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, IPartyService parties,
-    IPvpRoomQueryDomainService rooms, IPlayerTradeDomainService trades,
-    ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions)
+    ICharacterActivityAdmission activityAdmission,
+    ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions, CharacterActivityStore activities)
     : IStreetAssaultInvitationDomainService
 {
     private readonly Dictionary<SelectedSessionIdentity, PendingInvitation> active = [];
 
-    public bool Enabled { get; } = bool.TryParse(configuration[IStreetAssaultInvitationDomainService.ProbeSetting],
-        out var enabled) && enabled;
+    public bool Enabled => probes.Invitations;
 
     public async ValueTask<bool> InviteAsync(SelectedSessionIdentity inviter, SelectedSessionIdentity invitee,
         CancellationToken ct)
     {
         GameplayWriteAssertion.Writing(nameof(StreetAssaultInvitationDomainService) + "." + nameof(InviteAsync));
+        // A pending invitation on either side is this owner's own occupancy, not an admission table row.
         if (!Enabled || inviter.AccountId == invitee.AccountId || active.ContainsKey(inviter) || active.ContainsKey(invitee)
             || !CanInviteInTown(inviter, invitee) || await IsBlockedAsync(inviter, invitee, ct).ConfigureAwait(false))
             return false;
@@ -42,6 +49,7 @@ internal sealed class StreetAssaultInvitationDomainService(IConfiguration config
         {
             active.Add(inviter, pending);
             active.Add(invitee, pending);
+            Track(invitation);
         });
         return true;
     }
@@ -49,6 +57,8 @@ internal sealed class StreetAssaultInvitationDomainService(IConfiguration config
     public StreetAssaultInvitation? FindResponse(SelectedSessionIdentity invitee, ushort inviterWireUserId) =>
         active.TryGetValue(invitee, out var pending) && pending.Invitation.Invitee == invitee
             && pending.Invitation.Inviter.WireUserId == inviterWireUserId ? pending.Invitation : null;
+
+    public StreetAssaultInvitation? Find(SelectedSessionIdentity session) => active.GetValueOrDefault(session)?.Invitation;
 
     public async ValueTask<bool> CanAcceptAsync(StreetAssaultInvitation invitation, CancellationToken ct) =>
         active.TryGetValue(invitation.Inviter, out var pending) && ReferenceEquals(pending.Invitation, invitation)
@@ -75,6 +85,17 @@ internal sealed class StreetAssaultInvitationDomainService(IConfiguration config
     {
         active.Remove(invitation.Inviter);
         active.Remove(invitation.Invitee);
+        Track(invitation);
+    }
+
+    /// <summary>Writes whether each side of <paramref name="invitation"/> now finds a pending invitation.</summary>
+    private void Track(StreetAssaultInvitation invitation)
+    {
+        foreach (var side in (ReadOnlySpan<SelectedSessionIdentity>)[invitation.Inviter, invitation.Invitee])
+        {
+            if (active.ContainsKey(side)) activities.Hold(CharacterActivity.StreetAssaultInvitation, side, ActivityWrite.Immediate);
+            else activities.Drop(CharacterActivity.StreetAssaultInvitation, side, ActivityWrite.Immediate);
+        }
     }
 
     private bool CanInviteInTown(SelectedSessionIdentity inviter, SelectedSessionIdentity invitee) =>
@@ -84,11 +105,13 @@ internal sealed class StreetAssaultInvitationDomainService(IConfiguration config
         && EligibleTownMember(pending.Invitation.Inviter)?.VisitId == pending.InviterVisitId
         && EligibleTownMember(pending.Invitation.Invitee)?.VisitId == pending.InviteeVisitId;
 
+    // Inviting, accepting and the sweep that closes an invitation no longer usable all ask this, for either side.
     private TownAreaMember? EligibleTownMember(SelectedSessionIdentity session) =>
         sessions.IsInWorld(session)
         && towns.Find(session.CharacterId) is { SharesTownPresence: true, Area.Instance: 0, VisitId: > 0 } member
         && member.Session == session && parties.KeyOf(session.CharacterId).Kind != PartyKeyKind.Real
-        && !rooms.IsSeated(session.CharacterId) && trades.Find(session) is null ? member : null;
+        && activityAdmission.Conflict(ActivityAdmission.StreetAssaultInvitation, session) is null
+            ? member : null;
 
     private async ValueTask<bool> IsBlockedAsync(SelectedSessionIdentity inviter, SelectedSessionIdentity invitee,
         CancellationToken ct) =>

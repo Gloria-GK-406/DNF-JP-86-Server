@@ -7,6 +7,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.EquipmentLocks;
 
@@ -126,6 +127,7 @@ internal static class EquipmentLockRegistration
 {
     internal static void AddEquipmentLockSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<EquipmentLockEntryParticipant>();
         services.AddGameCmdMessageDecoder<LockEquipmentDecoder>(ClientMessageType.GameEquipmentLock);
         services.AddGameCmdMessageDecoder<RequestEquipmentUnlockDecoder>(ClientMessageType.GameEquipmentUnlock);
         services.AddGameCmdMessageDecoder<CancelEquipmentUnlockDecoder>(ClientMessageType.GameEquipmentUnlockCancel);

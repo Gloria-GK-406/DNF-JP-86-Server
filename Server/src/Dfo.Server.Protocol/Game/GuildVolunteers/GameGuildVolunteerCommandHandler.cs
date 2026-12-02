@@ -14,7 +14,7 @@ namespace Dfo.Server.Protocol.Game.GuildVolunteers;
 
 internal sealed class GameGuildVolunteerCommandHandler(
     IGuildVolunteerDomainService volunteers, ISelectedSessionDomainService sessions,
-    IDungeonParticipationDomainService participation, IDungeonRunQueryDomainService runs,
+    IDungeonRunQueryDomainService runs,
     ICommandWorkUnits units, IGameCommandOutbox outbox, ICommandProjections projections, TimeProvider clock)
     : ICommandHandler<GameGuildVolunteerCommand, bool>
 {
@@ -37,12 +37,13 @@ internal sealed class GameGuildVolunteerCommandHandler(
                 await units.WriteAsync(execution, operation,
                     (_, token) => ReadDetailAsync(actor.CharacterId, new GuildId(request.Argument), request.Target, token), ct)
                     .ConfigureAwait(false),
+            // Using a rental requires the run it is used in: a precondition, not an admission.
             ClientMessageType.GameGuildVolunteerUse when runs.Find(actor.CharacterId) is { } run =>
                 await units.WriteAsync(execution, operation,
                     (_, token) => volunteers.UseAsync(actor.CharacterId, run, token), ct).ConfigureAwait(false),
             ClientMessageType.GameGuildVolunteerRegister or ClientMessageType.GameGuildVolunteerRemove
                 or ClientMessageType.GameGuildVolunteerRent or ClientMessageType.GameGuildVolunteerCancel
-                when participation.Find(actor.CharacterId) is null =>
+                when volunteers.ChangeConflict(actor) is null =>
                 await units.WriteAsync(execution, operation, (_, token) => MutateAsync(actor.CharacterId, request, token), ct)
                     .ConfigureAwait(false),
             _ => new GuildVolunteerResult(GuildVolunteerStatus.Unavailable),

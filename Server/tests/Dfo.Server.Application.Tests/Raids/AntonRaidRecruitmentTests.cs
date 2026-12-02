@@ -1,8 +1,10 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Raids;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Raids;
 using Dfo.Server.Application.Sessions;
@@ -158,6 +160,79 @@ public sealed class AntonRaidRecruitmentTests
             Assert.Null(fixture.Raids.Disconnected(leader.Session));
             Assert.Equal(returning.Session, fixture.Raids.Find(200, raid.Number)!.Leader.Session);
         });
+    }
+
+    [Fact]
+    public void A_member_is_recruiting_until_it_leaves_or_holds_a_place_and_a_returning_session_takes_it_back()
+    {
+        TestGameplay.Run(() =>
+        {
+            var fixture = new Fixture();
+            var leader = fixture.Admit(1);
+            var applicant = fixture.Admit(2);
+            var other = fixture.Admit(3);
+            var raid = fixture.Raids.Create(leader, "test"u8.ToArray());
+            Assert.True(Recruiting(fixture, leader.Session));
+
+            foreach (var member in new[] { applicant, other })
+            {
+                Assert.False(Recruiting(fixture, member.Session));
+                Assert.NotNull(fixture.Raids.Request(member, leader));
+                Assert.True(fixture.Raids.Respond(leader.Session, member.Session, true).Succeeded);
+                Assert.True(Recruiting(fixture, member.Session));
+            }
+
+            // A held place is not recruiting; the session that comes back for it is, and the one that held it is not.
+            fixture.Raids.Disconnected(applicant.Session);
+            Assert.False(Recruiting(fixture, applicant.Session));
+            fixture.End(applicant.Session);
+            var returning = fixture.Admit(2, suffix: "returning");
+            Assert.False(Recruiting(fixture, returning.Session));
+            Assert.True(fixture.Raids.Rejoin(returning.Session, raid.Number).Succeeded);
+            Assert.True(Recruiting(fixture, returning.Session));
+            Assert.False(Recruiting(fixture, applicant.Session));
+
+            Assert.True(fixture.Raids.Leave(returning.Session, returning.Session.WireUserId).Succeeded);
+            Assert.False(Recruiting(fixture, returning.Session));
+            Assert.True(Recruiting(fixture, leader.Session));
+
+            // The leader's place lapsing passes the lead on; the member it passes to stays recruiting.
+            fixture.Raids.Disconnected(leader.Session);
+            Assert.False(Recruiting(fixture, leader.Session));
+            fixture.Clock.Now += TimeSpan.FromMinutes(5);
+            Assert.NotNull(fixture.Raids.ExpireRejoin(Assert.Single(fixture.Raids.RejoinExpirations())));
+            Assert.False(Recruiting(fixture, leader.Session));
+            Assert.True(Recruiting(fixture, other.Session));
+        });
+    }
+
+    [Fact]
+    public void A_leader_leaving_with_only_held_places_behind_ends_every_membership()
+    {
+        TestGameplay.Run(() =>
+        {
+            var fixture = new Fixture();
+            var leader = fixture.Admit(1);
+            var applicant = fixture.Admit(2);
+            fixture.Raids.Create(leader, "test"u8.ToArray());
+            Assert.NotNull(fixture.Raids.Request(applicant, leader));
+            Assert.True(fixture.Raids.Respond(leader.Session, applicant.Session, true).Succeeded);
+            fixture.Raids.Disconnected(applicant.Session);
+
+            Assert.True(fixture.Raids.Leave(leader.Session, leader.Session.WireUserId).Succeeded);
+
+            Assert.False(Recruiting(fixture, leader.Session));
+            Assert.False(Recruiting(fixture, applicant.Session));
+            Assert.Null(fixture.Raids.RejoinOffer(fixture.Admit(2, suffix: "late").Session));
+        });
+    }
+
+    /// <summary>Whether <paramref name="session"/> is recruiting, once the store is checked to answer as the raid does.</summary>
+    private static bool Recruiting(Fixture fixture, SelectedSessionIdentity session)
+    {
+        var held = fixture.Activities.Read(session, CharacterActivity.RaidRecruitment) == CharacterActivity.RaidRecruitment;
+        Assert.Equal(fixture.Raids.IsRecruitingMember(session), held);
+        return held;
     }
 
     [Fact]
@@ -369,7 +444,7 @@ public sealed class AntonRaidRecruitmentTests
         {
             sessions = TestSessions.Directory(out registry);
             var locations = new OnlineCharacterLocationDomainService();
-            runtime = new OnlineCharacterRuntimeDomainService(Clock, locations, TestRequired.NoPlayerTrades);
+            runtime = new OnlineCharacterRuntimeDomainService(Clock, locations);
             Parties = TestParties.Create();
             var item = new ItemReference(new object(), default, 0, 1, new ItemSnapshot { ItemId = 10096296, Count = 1 });
             var container = TestRequired.Absent<IBusinessItemContainer>((method, _) => method.Name == "GetAllAsync"
@@ -386,11 +461,13 @@ public sealed class AntonRaidRecruitmentTests
                 materials, inventory, materialRules, TestRequired.Absent<IDungeonDeadlineWake>(), Transactions,
                 TestRequired.Absent<IChannelEntryDomainService>(), TestRequired.Absent<IDungeonAdmissionDomainService>(),
                 TestRequired.Absent<IDungeonVisitDomainService>(), TestRequired.Absent<IDungeonStructureRuleService>(),
-                TestRequired.Absent<IDungeonRunQueryDomainService>(), TestRequired.Absent<IEventService>());
+                TestRequired.Absent<IDungeonRunQueryDomainService>(), TestRequired.Absent<IEventService>(), Activities);
         }
 
         public TestClock Clock { get; } = new();
         public DomainTransactionScope Transactions { get; } = TestRequired.TransactionScope();
+        public CharacterActivityStore Activities => activities ??= new(Transactions, sessions);
+        private CharacterActivityStore? activities;
         public Dfo.Server.Application.Parties.PartyService Parties { get; }
         public AntonRaidDomainService Raids { get; }
         public bool TicketAvailable { get; set; }

@@ -19,7 +19,6 @@ namespace Dfo.Server.Application.Characters;
 public sealed class SelectCharacterPreparationService(
     ICharacterRosterDomainService rosters,
     ICharacterInventoryEntryDomainService characterInventoryEntries,
-    IEquipmentLockDomainService equipmentLocks,
     IAccountInventoryEntryDomainService accountInventoryEntries,
     ICharacterEntryStateDomainService characterEntries,
     IAccountEntryStateDomainService accountEntries,
@@ -27,13 +26,10 @@ public sealed class SelectCharacterPreparationService(
     IEquippedCreatureQuery equippedCreature,
     IWorldContentEntryDomainService worldContent,
     ICharacterEntryPreparationRuleService preparationRules,
-    IEnumerable<ICharacterSkillGroupInitializer> skillGroupInitializers,
-    IDungeonPersistentEffectRecoveryRepository dungeonEffects,
-    IExpertSkillContractReconciliationRepository expertSkillReconciliation,
+    IEnumerable<ICharacterSkillGroupReader> skillGroupReaders,
     IChannelEntryDomainService channels,
     IEntryPlacementRuleService placement,
     ISessionAdjacentEntryDomainService sessionAdjacent,
-    ISelectedSessionPositionPersistence positions,
     TimeProvider timeProvider,
     Dfo.Server.Abstractions.Events.IEventPlayerProjectionDomainService events,
     IEpicBookDomainService epicBook,
@@ -46,38 +42,8 @@ public sealed class SelectCharacterPreparationService(
     INpcFavorDomainService npcFavor,
     IAccountStrikerSelectionDomainService strikerSelections,
     IMercenaryExpeditionDomainService mercenaries,
-    IStoryBookDomainService storyBooks,
-    IDailyChallengeDomainService dailyChallenges) : ISelectCharacterPreparationDomainService
+    IStoryBookDomainService storyBooks) : ISelectCharacterPreparationDomainService
 {
-    public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
-        SelectedSessionIdentity session,
-        SelectCharacterResult prepared,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(prepared);
-        var spawn = prepared.World.Channel.Spawn;
-        var resolved = new CharacterPositionState(
-            spawn.TownId, spawn.AreaId, spawn.X, spawn.Y, spawn.Direction);
-        var placed = prepared with
-        {
-            Character = prepared.Character with
-            {
-                Position = resolved,
-                LastInnTownId = prepared.World.Channel.PersistsPosition
-                    ? spawn.TownId : prepared.Character.LastInnTownId,
-            },
-        };
-        if (placed.World.Channel.PersistsPosition)
-        {
-            await positions.PersistAsync(
-                session.AccountId, session.CharacterId, resolved, cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        return placed;
-    }
-
     public async ValueTask<ActiveCharacterState> PreflightAsync(
         AccountId accountId, ushort rosterIndex, ChannelEntryIdentity channel,
         CancellationToken cancellationToken)
@@ -101,24 +67,17 @@ public sealed class SelectCharacterPreparationService(
         return character;
     }
 
-    public async ValueTask<SelectCharacterResult> PrepareAsync(
-        ActiveCharacterState character, AccountId accountId, ChannelEntryIdentity channel,
-        CancellationToken cancellationToken)
-        => await BuildResultAsync(character, accountId, channel, cancellationToken).ConfigureAwait(false);
-
-    private async ValueTask<SelectCharacterResult> BuildResultAsync(
+    /// <remarks>
+    /// Everything the entry writes before its snapshot has run by now, in its own participant: the dungeon effects
+    /// (which may hand over a character read again), the equipment locks, achievements, titles, daily challenges,
+    /// the expert skill reconciliation and the skill group seeding. What follows only reads what they left, so the
+    /// inventory, the achievements, the title books, the skills and the skill group pages below are theirs.
+    /// </remarks>
+    public async ValueTask<SelectCharacterResult> ReadSnapshotAsync(
         ActiveCharacterState character, AccountId accountId, ChannelEntryIdentity channel,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(channel);
-
-        var recovery = await dungeonEffects.RecoverAsync(
-            accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
-        if (recovery.FailedCount > 0 || recovery.RemainingCount > 0)
-            throw new InvalidDataException("Dungeon persistent effects were not completely recovered.");
-        if (recovery.RequiresReload)
-            character = await rosters.LoadForSelectionAsync(
-                accountId, character.Identity.SlotIndex, cancellationToken).ConfigureAwait(false);
 
         var roster = await rosters.GetAccountRosterAsync(
             accountId,
@@ -129,35 +88,16 @@ public sealed class SelectCharacterPreparationService(
             throw new InvalidDataException("Selected character is absent from the account roster.");
         }
 
-        await equipmentLocks.CompleteAtEntryAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
         var characterInventory = await characterInventoryEntries.LoadAsync(accountId, character.Identity.CharacterId, cancellationToken)
             .ConfigureAwait(false);
         var accountInventory = await accountInventoryEntries.LoadAsync(
             accountId,
             character.Identity.CharacterId,
             cancellationToken).ConfigureAwait(false);
-        await achievements.PrepareAsync(character.Identity.CharacterId, character.Progression.Level, cancellationToken).ConfigureAwait(false);
-        await achievements.UnlockSatisfiedAchievementsAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
-        await titles.PrepareAsync(character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
-        await dailyChallenges.PrepareAsync(character.Identity.CharacterId, character.Progression.Level,
-            timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         var characterEntry = await characterEntries.LoadAsync(
             accountId,
             character.Identity.CharacterId,
             cancellationToken).ConfigureAwait(false);
-        var learnedSkillIds = characterEntry.Skills.Pages.SelectMany(value => value.Skills)
-            .Select(value => checked((int)value.SkillId)).Distinct().ToArray();
-        var reconciliationDefinitions = await preparationRules.SkillPointsAsync(
-            character.Identity.Job, character.Identity.GrowType, character.Progression.Level,
-            learnedSkillIds, cancellationToken).ConfigureAwait(false);
-        var freeBaseline = reconciliationDefinitions.FreeGrants.GroupBy(value => value.SkillId)
-            .ToDictionary(group => group.Key, group => group.Max(value => value.Level));
-        if (await expertSkillReconciliation.ReconcileAsync(
-                accountId, character.Identity.CharacterId,
-                preparationRules.OverSkillPremiumTypes(), reconciliationDefinitions.Skills,
-                freeBaseline, cancellationToken).ConfigureAwait(false))
-            characterEntry = await characterEntries.LoadAsync(
-                accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false);
         var accountEntry = await accountEntries.LoadAsync(
             accountId,
             cancellationToken).ConfigureAwait(false);
@@ -187,9 +127,9 @@ public sealed class SelectCharacterPreparationService(
             cancellationToken).ConfigureAwait(false);
         if (channelPolicy.SkillGroup != SkillGroup.Pve)
         {
-            var initializer = skillGroupInitializers.SingleOrDefault(value => value.Group == channelPolicy.SkillGroup)
-                ?? throw new InvalidOperationException($"Skill group {channelPolicy.SkillGroup} has no entry initializer.");
-            var (pages, skillTreeIndex) = await initializer.PrepareAsync(accountId, character, cancellationToken)
+            var reader = skillGroupReaders.SingleOrDefault(value => value.Group == channelPolicy.SkillGroup)
+                ?? throw new InvalidOperationException($"Skill group {channelPolicy.SkillGroup} has no entry reader.");
+            var (pages, skillTreeIndex) = await reader.ReadAsync(accountId, character, cancellationToken)
                 .ConfigureAwait(false);
             characterEntry = characterEntry with
             {

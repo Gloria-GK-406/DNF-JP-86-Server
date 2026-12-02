@@ -610,7 +610,7 @@ public sealed partial class BossTowerProjectionConcurrencyTests
                 },
             });
             var areas = new SessionPresenceDomainService();
-            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations, TestRequired.NoPlayerTrades);
+            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, areas.Locations);
             positions.Begin(party.First, new CharacterPositionState(1, 1, 100, 100, 0), 100);
             positions.LeaveTown(party.First, TownAreaDepartureReason.DungeonEntry);
             var sender = new GiveUpOwnerSender(party.First.ConnectionId);
@@ -782,6 +782,8 @@ public sealed partial class BossTowerProjectionConcurrencyTests
 
     private sealed class TowerDomain(params BossTowerSnapshot[] values) : IBossTowerDomainService
     {
+        public void QuarantineDeparture(BossTowerSnapshot sampled) => throw new NotSupportedException();
+
         private readonly Dictionary<CharacterId, BossTowerSnapshot> runs = values
             .SelectMany(run => run.Members.Select(member => (member.Session.CharacterId, Run: run)))
             .ToDictionary(value => value.CharacterId, value => value.Run);

@@ -1,9 +1,9 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
@@ -12,7 +12,7 @@ using Dfo.Server.Abstractions.World.IllusionTower;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class CargoTransferDomainService(ISelectedSessionDomainService sessions,
-    IDungeonParticipationDomainService participation,
+    ICharacterActivityAdmission activityAdmission,
     IBusinessInventorySlotDomainService slots, ICargoItemRuleService rules,
     IItemMovementDomainService movement, IItemPlacementRuleService placements, IItemArrivalRuleService arrivals,
     TimeProvider time) : ICargoTransferDomainService
@@ -20,7 +20,7 @@ internal sealed class CargoTransferDomainService(ISelectedSessionDomainService s
     public async ValueTask<ItemMoveOutcome> MoveAsync(SelectedSessionIdentity session, BusinessSlot source,
         BusinessSlot destination, int count, CancellationToken cancellationToken)
     {
-        if (!sessions.IsInWorld(session) || participation.Find(session.CharacterId) is not null
+        if (!sessions.IsInWorld(session) || activityAdmission.Conflict(ActivityAdmission.TownItemAction, session) is not null
             || !Served(source.Space) || !Served(destination.Space))
             return new ItemMoveOutcome.Refused(ItemMoveRefusal.ItemCannotOccupySlot);
         var from = slots.Find(session.CharacterId, source);

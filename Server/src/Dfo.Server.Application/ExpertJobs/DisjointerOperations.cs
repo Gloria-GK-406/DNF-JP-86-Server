@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.ExpertJobs;
@@ -17,7 +18,8 @@ internal sealed class DisjointerOperations(IExpertJobStateStore states, IExpertJ
     IPackageOpeningRuleService grants, IInventoryEffectPreflightDomainService preview, IApplyEffectsDomainService effects,
     IBusinessInventorySlotDomainService slots, ICharacterDomainService characters,
     IExpertStoreGameplayDomainService gameplay, IExpertStoreDomainService stores,
-    ISelectedSessionDomainService sessions, ITownAreaDomainService areas, TimeProvider clock)
+    ISelectedSessionDomainService sessions, ITownAreaDomainService areas, TimeProvider clock,
+    ICharacterActivityAdmission activityAdmission)
 {
     public IDisjointerDomainService Bind(CharacterId owner) => new Disjointer(this, owner);
 
@@ -100,7 +102,8 @@ internal sealed class DisjointerOperations(IExpertJobStateStore states, IExpertJ
     private async ValueTask<ExpertMachineMaintenanceResult> MaintainAsync(CharacterId owner, SelectedSessionIdentity session,
         bool upgrade, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
-        if (owner != session.CharacterId || !sessions.IsInWorld(session) || stores.HasOpenStore(session)
+        if (owner != session.CharacterId || !sessions.IsInWorld(session)
+            || activityAdmission.Conflict(ActivityAdmission.ExpertMachineMaintenance, session) is not null
             || areas.Find(owner) is not { SharesTownPresence: true } standing || standing.Session != session
             || await states.ReadAsync(owner, ct).ConfigureAwait(false) is not { Type: ExpertJobType.Disjointer } state
             || await definitions.FindAsync(ExpertJobType.Disjointer, ct).ConfigureAwait(false) is not { DisjointMachine: { } machine } definition)

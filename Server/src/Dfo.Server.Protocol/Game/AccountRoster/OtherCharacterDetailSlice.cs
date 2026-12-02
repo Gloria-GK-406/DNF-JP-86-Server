@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Characters;
@@ -27,7 +28,8 @@ public sealed record OtherCharacterDetailResponse(
 }
 
 public sealed class OtherCharacterDetailRequestedHandler(
-    ISelectedSessionDomainService sessions)
+    ISelectedSessionDomainService sessions,
+    ISameChannelDomainService channels)
     : INotificationHandler<OtherCharacterDetailRequested>
 {
     public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
@@ -41,7 +43,7 @@ public sealed class OtherCharacterDetailRequestedHandler(
         var isExactRequester = recipient.CharacterId == requester.CharacterId
             && recipient.ConnectionId == requester.ConnectionId
             && sessions.IsInWorld(requester);
-        var isExactTarget = target.ListenerPort == requester.ListenerPort
+        var isExactTarget = channels.AreOnSameChannel(requester, target)
             && sessions.IsInWorld(target)
             && projection.TargetState.Character.Identity.CharacterId == target.CharacterId;
 

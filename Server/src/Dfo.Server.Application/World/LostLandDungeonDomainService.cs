@@ -1,7 +1,9 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.World;
@@ -9,7 +11,7 @@ namespace Dfo.Server.Application.World;
 internal sealed class LostLandDungeonDomainService(ILostLandRuleService rules,
     ICharacterFatigueDomainService fatigue, IUsageQuotaDomainService quotas, IDailyResetRuleService days,
     IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits,
-    IDungeonRunQueryDomainService runs, TimeProvider clock) : ILostLandDungeonDomainService
+    TimeProvider clock, CharacterActivityReading activityReading) : ILostLandDungeonDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
     public ValueTask<LostLandQuotaSnapshot> ReadQuotaAsync(CharacterId character, CancellationToken cancellationToken) =>
@@ -36,7 +38,8 @@ internal sealed class LostLandDungeonDomainService(ILostLandRuleService rules,
             || context.Facts.Intent.DirectedDungeonId is { } directed && directed != context.DungeonId
             || context.Facts.Intent.Kind is DungeonEntryIntentKind.Cycle or DungeonEntryIntentKind.OrdinaryRechallenge)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (runs.Find(context.Participants[0].CharacterId) is not null)
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, context.Participants[0].CharacterId) is not null)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         DungeonLayout layout;
         LostLandDefinition definition;

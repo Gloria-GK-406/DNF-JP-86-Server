@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.Trade;
@@ -36,6 +37,13 @@ public sealed class SetTradeStateHandler(ICommandBus commands)
         await commands.SendAsync(new GameSetTradeStateCommand(context, message), ct).ConfigureAwait(false);
 }
 
+/// <summary>Closes the trades that stopped being usable and tells their sides.</summary>
+/// <remarks>
+/// What stops a trade here is its own business: an invitation unanswered for a minute, or a side that moved to another
+/// area or left town (<see cref="IPlayerTradeDomainService.Invalidate"/> when it moved). A side whose session left
+/// had its trade closed in the departure; a trade still found here with a side out of the world is one whose departure
+/// step failed.
+/// </remarks>
 internal sealed class TradeExpiryTask(IPlayerTradeDomainService trades, ISelectedSessionDomainService sessions,
     IGameCommandOutbox outbox, ICharacterInventoryEntryDomainService inventories,
     IAccountInventoryEntryDomainService accounts, TimeProvider clock) : IScheduledGameplayTask
@@ -62,6 +70,7 @@ internal static class TradeRegistration
             new ProtocolCommandMessageBinding(ClientMessageType.GameSetTradeState, typeof(SetTradeStateRequest)));
         services.RegisterProtocolMessageHandler<SetTradeStateHandler, SetTradeStateRequest, GameSetTradeStateCommand>(
             ClientMessageType.GameSetTradeState, typeof(SetTradeStateRequest));
+        services.AddSessionDepartureNoticeProjection<PlayerTradeDepartureNotice, PlayerTradeDepartureNoticeProjection>();
         services.AddScoped<TradeExpiryTask>();
         services.AddScheduledTask(new("player-trade.expiry", new IntervalTaskSchedule(TimeSpan.FromSeconds(1)),
             typeof(TradeExpiryTask)));

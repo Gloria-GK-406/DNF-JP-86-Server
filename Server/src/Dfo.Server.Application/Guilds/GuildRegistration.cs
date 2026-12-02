@@ -4,6 +4,7 @@ using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Application.DomainEvents;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.Guilds;
 
@@ -26,6 +27,7 @@ internal static class GuildRegistration
         services.TryAddSingleton<IGuildAllianceDomainService, GuildAllianceDomainService>();
         services.TryAddSingleton<IGuildDiscoveryDomainService, GuildDiscoveryDomainService>();
         services.TryAddSingleton<IGuildMembershipQueryDomainService, GuildMembershipQueryDomainService>();
+        services.AddSessionDepartureParticipant<GuildDepartureParticipant>();
         services.TryAddSingleton<IGuildOverviewDomainService, GuildOverviewDomainService>();
         services.TryAddSingleton<IGuildAttendanceDomainService, GuildAttendanceDomainService>();
         services.TryAddSingleton<IGuildContributionDomainService, GuildContributionDomainService>();

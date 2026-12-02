@@ -137,15 +137,22 @@ internal sealed class NotificationBus : INotificationBus
                 try
                 {
                     if (sender is ICommandMessageOutbox registration)
-                        accepted = await registration.RegisterBatchWithOutcomeAsync(connection, messages, cancellationToken).ConfigureAwait(false);
+                        accepted = recipient.ExpectedSession is { } exact
+                            ? await registration.RegisterSessionBatchWithOutcomeAsync(connection, exact, messages, cancellationToken).ConfigureAwait(false)
+                            : await registration.RegisterBatchWithOutcomeAsync(connection, messages, cancellationToken).ConfigureAwait(false);
                     else await sender.SendBatchAsync(connection, messages, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception error) { observation.CompleteFailure(error); throw; }
 
             }
-            else if (logger.IsEnabled(LogLevel.Debug))
-                logger.LogDebug("Notification for character {CharacterId} was dropped: {ConnectionId} is no longer registered",
-                    recipient.CharacterId.Value, recipient.ConnectionId);
+            else
+            {
+                if (contexts is not null && recipient.ExpectedSession is { } exact)
+                    outboxes.Current.RegisterMissingSession(exact);
+                if (logger.IsEnabled(LogLevel.Debug))
+                    logger.LogDebug("Notification for character {CharacterId} was dropped: {ConnectionId} is no longer registered",
+                        recipient.CharacterId.Value, recipient.ConnectionId);
+            }
 
             return (NotificationOutcome.Registered, accepted);
         }
@@ -171,9 +178,14 @@ internal sealed class NotificationBus : INotificationBus
     /// An exact audience checks the whole selected-session identity, including generation and
     /// listener. Asking before composing is why a replaced recipient costs no handler call.
     /// </remarks>
-    private bool IsStillHere(NotificationRecipient recipient) =>
-        recipient.ExpectedSession is { } exact
-            ? sessions.IsInWorld(exact)
-            : sessions.TryGetInWorld(recipient.CharacterId, out var session)
+    private bool IsStillHere(NotificationRecipient recipient)
+    {
+        if (recipient.ExpectedSession is not { } exact)
+            return sessions.TryGetInWorld(recipient.CharacterId, out var session)
                 && session.ConnectionId == recipient.ConnectionId;
+
+        var reachable = sessions.IsInWorld(exact, out var missing);
+        if (missing) outboxes.Current.RegisterMissingSession(exact);
+        return reachable;
+    }
 }

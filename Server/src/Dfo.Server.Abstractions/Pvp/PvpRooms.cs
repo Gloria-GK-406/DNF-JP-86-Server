@@ -504,6 +504,9 @@ public interface IPvpRoomDomainService : IPvpRoomQueryDomainService
     ValueTask<PvpRoomOutcome> DepartAsync(
         SelectedSessionIdentity session, PvpDepartureReason reason, CancellationToken cancellationToken);
 
+    /// <summary>Stops departure-triggered settlement retries of this exact match while it waits for its deadline.</summary>
+    void DeferUncertainDepartureSettlement(PvpMatchId match);
+
     /// <summary>The rooms and settlements whose deadlines have passed, and the next deadline after them.</summary>
     PvpDeadlineScan Deadlines(DateTimeOffset now);
 

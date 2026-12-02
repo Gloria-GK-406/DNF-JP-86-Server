@@ -168,6 +168,32 @@ public sealed class CharacterItemUseTests
         });
     }
 
+    /// <summary>
+    /// Whether the character is in a dungeon is asked by character: one whose account has no current selection while
+    /// its participation stays is still in the dungeon (spec-005 category d).
+    /// </summary>
+    [Fact]
+    public async Task A_character_without_a_current_selection_whose_participation_stays_is_still_in_the_dungeon()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var scope = TestRequired.TransactionScope();
+            var activities = new Dfo.Server.Application.Activities.CharacterActivityStore(scope, TestSessions.Directory());
+            var participation = new DungeonParticipationDomainService(scope, activities);
+            await using (var claim = scope.Begin())
+            {
+                Assert.True(participation.TryClaim([Character], new(DungeonParticipationMode.Ordinary, Guid.NewGuid())));
+                await claim.CommitAsync(CancellationToken.None);
+            }
+            var clock = new AdvanceableTimeProvider(new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero));
+            var usability = ItemUse(CharacterRow.At(level: 50), new ItemUseRuleService(new FakeItemUseRules((8474, ItemUseRules.UsableIn(ItemUsePlace.Village)))),
+                new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService()),
+                PresentCharacters.StandingInTown(Character), clock: clock, activities: activities);
+
+            Assert.Equal(ItemUsability.PlaceNotAllowed, await usability.CanUseAsync(8474, CancellationToken.None));
+        });
+    }
+
     [Fact]
     public async Task An_item_usable_in_a_village_is_allowed_in_town()
     {
@@ -377,7 +403,7 @@ public sealed class CharacterItemUseTests
         {
             var clock = new AdvanceableTimeProvider(new DateTimeOffset(2026, 8, 19, 12, 0, 0, TimeSpan.Zero));
             var usability = ItemUse(CharacterRow.At(level: 50), new ItemUseRuleService(new FakeItemUseRules((8474, ItemUseRules.PersistentPotion()))),
-                new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades),
+                new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService()),
                 new SessionPresenceDomainService());
 
             Assert.Equal(
@@ -403,7 +429,7 @@ public sealed class CharacterItemUseTests
         {
             var clock = new AdvanceableTimeProvider(new DateTimeOffset(2026, 8, 19, 12, 0, 0, TimeSpan.Zero));
             var usability = ItemUse(CharacterRow.None, new ItemUseRuleService(new FakeItemUseRules((8474, ItemUseRules.PersistentPotion()))),
-                new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades),
+                new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService()),
                 PresentCharacters.StandingInTown(Character));
 
             Assert.Equal(
@@ -459,7 +485,7 @@ public sealed class CharacterItemUseTests
                 var usability = ItemUse(new SqliteCharacterTable(database), new ItemUseRuleService(new FakeItemUseRules((8474, ItemUseRules.PersistentPotion()))),
                 new OnlineCharacterRuntimeDomainService(
                         new AdvanceableTimeProvider(
-                            new DateTimeOffset(2026, 8, 19, 12, 0, 0, TimeSpan.Zero)), new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades),
+                            new DateTimeOffset(2026, 8, 19, 12, 0, 0, TimeSpan.Zero)), new OnlineCharacterLocationDomainService()),
                 PresentCharacters.StandingInTown(Character));
 
                 Assert.Equal(
@@ -554,14 +580,15 @@ public sealed class CharacterItemUseTests
         params (int ItemId, ItemUseRule Rule)[] rules)
     {
         var clock = new AdvanceableTimeProvider(new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero));
-        var cooldowns = new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+        var cooldowns = new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService());
         var session = Dfo.Server.Data.World.SelectedSessionIdentity.Create(
             new Dfo.Server.Data.Accounts.AccountId(1), Character,
             new Dfo.Server.Data.Networking.NetworkConnectionId("Game:item-use"), 2, 10011);
         cooldowns.Begin(session, new CharacterPositionState(1, 0, 0, 0, 0), 100);
         fixture = new Fixture(clock, cooldowns, session, new TestConsumableCooldownTable());
         return ItemUse(CharacterRow.At(level, job), new ItemUseRuleService(new FakeItemUseRules(rules)),
-            cooldowns, PresentCharacters.StandingInTown(Character), inTower ? new TowerSeat() : null, fixture.Table, clock);
+            cooldowns, PresentCharacters.StandingInTown(Character), fixture.Table, clock,
+            inTower ? TowerSeat.Store() : null);
     }
 
     /// <summary>What the cases ask: whether this one character may use an item, through the item-use service.</summary>
@@ -575,26 +602,32 @@ public sealed class CharacterItemUseTests
     }
 
     private static Usability ItemUse(ICharacterTable row, IItemUseRuleService judgement,
-        IOnlineCharacterRuntimeDomainService runtime, ITownAreaDomainService town, IDungeonParticipationDomainService? seats = null,
-        TestConsumableCooldownTable? table = null, TimeProvider? clock = null) =>
+        IOnlineCharacterRuntimeDomainService runtime, ITownAreaDomainService town,
+        TestConsumableCooldownTable? table = null, TimeProvider? clock = null,
+        Dfo.Server.Application.Activities.CharacterActivityStore? activities = null) =>
         new(new CharacterItemUseDomainService(
             new CharacterDomainStub(id => new PlayingCharacter(id, new NoCarriedGold(), new StoredCarryLimitOnly(), row,
                 new NoSkillPointLedger(), null!, null!, new Dfo.Server.Application.Tests.Support.TestExperienceRules(), null!, Dfo.Server.Testing.TestRequired.InitialHonor, null!, null!)),
             judgement, new ConsumableCooldownDomainService(table ?? new(), runtime, null!), clock ?? TimeProvider.System,
-            town, seats ?? NobodyThere.Create<IDungeonParticipationDomainService>(), new StubEntryPlacementRuleService()));
+            town, new StubEntryPlacementRuleService(), activities is null
+                ? Dfo.Server.Testing.TestRequired.ActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>())
+                : new(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>(), activities)));
 
     private static Usability Build(
         out Fixture fixture,
         params (int ItemId, ItemUseRule Rule)[] rules) =>
         Build(out fixture, level: 50, job: 0, rules);
 
-    /// <summary>The character holds an illusion tower seat, the way the tower claims it on entry.</summary>
-    private sealed class TowerSeat : IDungeonParticipationDomainService
+    /// <summary>The character holds an illusion tower participation, the way the tower claims it on entry.</summary>
+    private static class TowerSeat
     {
-        public DungeonParticipationOwner? Find(CharacterId character) =>
-            character == Character ? new(DungeonParticipationMode.IllusionTower, Guid.Empty) : null;
-        public bool TryClaim(IReadOnlyList<CharacterId> characters, DungeonParticipationOwner owner) => throw new NotSupportedException();
-        public void Release(CharacterId character, DungeonParticipationOwner expected) => throw new NotSupportedException();
-        public void ReleaseCommitted(CharacterId character, DungeonParticipationOwner expected) => throw new NotSupportedException();
+        /// <summary>A store holding the participation, as the registry would have written it.</summary>
+        public static Dfo.Server.Application.Activities.CharacterActivityStore Store()
+        {
+            var store = new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestSessions.Directory());
+            TestGameplay.Run(() => store.Hold(Dfo.Server.Abstractions.Activities.CharacterActivity.IllusionTowerDungeon, Character, null,
+                Dfo.Server.Application.Activities.ActivityWrite.Immediate));
+            return store;
+        }
     }
 }

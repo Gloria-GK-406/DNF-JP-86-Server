@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
@@ -66,4 +67,11 @@ public interface IItemUseEffectDomainService
         DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken cancellationToken);
     ValueTask<OpeningInventoryReceipt> UseGuildDungeonExtensionActionAsync(SelectedSessionIdentity session, BusinessSlot source,
         DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken cancellationToken);
+
+    /// <summary>The activity that refuses the session using a stackable item at all; null when none does.</summary>
+    /// <remarks>
+    /// Only a practice duel room seat refuses it; an ordinary duel room seat does not. Asked before
+    /// the slot is read, so it refuses whatever the slot holds.
+    /// </remarks>
+    CharacterActivity? StackableUseConflict(SelectedSessionIdentity session);
 }

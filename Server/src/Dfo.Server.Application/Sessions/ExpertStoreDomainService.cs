@@ -1,14 +1,17 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Sessions;
 
 /// <summary>Keeps open expert stores and their visits in one process-local registry.</summary>
-internal sealed class ExpertStoreDomainService(IDomainTransactionAccessor transactions) : IExpertStoreDomainService
+internal sealed class ExpertStoreDomainService(IDomainTransactionAccessor transactions, CharacterActivityStore activities)
+    : IExpertStoreDomainService
 {
     private readonly Lock gate = new();
     private readonly Dictionary<CharacterId, ExpertStoreSnapshot> open = [];
@@ -55,6 +58,7 @@ internal sealed class ExpertStoreDomainService(IDomainTransactionAccessor transa
             DemandUnreserved(owner.CharacterId);
             var store = new ExpertStoreSnapshot(checked(++lastInstance), owner, area, placement);
             open.Add(owner.CharacterId, store);
+            Track(store);
             return store;
         }
     }
@@ -140,6 +144,24 @@ internal sealed class ExpertStoreDomainService(IDomainTransactionAccessor transa
         foreach (var entry in visitors.ToArray())
             if (ReferenceEquals(entry.Value.Store, store))
                 visitors.Remove(entry.Key);
+        Track(store);
+    }
+
+    /// <summary>Writes <paramref name="store"/>'s owner to the activity store as <see cref="open"/> now answers it.</summary>
+    /// <remarks>
+    /// Both keys the store answers: the exact owner session, as <see cref="HasOpenStore(SelectedSessionIdentity)"/>, and
+    /// the character, held by the session the open store names, as <see cref="HasOpenStore(CharacterId)"/>. Called under
+    /// <see cref="gate"/> at the only two changes to <see cref="open"/>, which take effect at once (or on the closing
+    /// transaction's commit), so the write is immediate.
+    /// </remarks>
+    private void Track(ExpertStoreSnapshot store)
+    {
+        var owner = store.Owner;
+        if (FindOwnedLocked(owner) is not null) activities.Hold(CharacterActivity.ExpertStoreOfSession, owner, ActivityWrite.Immediate);
+        else activities.Drop(CharacterActivity.ExpertStoreOfSession, owner, ActivityWrite.Immediate);
+        if (open.TryGetValue(owner.CharacterId, out var current))
+            activities.Hold(CharacterActivity.ExpertStoreOfCharacter, owner.CharacterId, current.Owner, ActivityWrite.Immediate);
+        else activities.Drop(CharacterActivity.ExpertStoreOfCharacter, owner.CharacterId, ActivityWrite.Immediate);
     }
 
     private void DemandUnreserved(CharacterId owner)

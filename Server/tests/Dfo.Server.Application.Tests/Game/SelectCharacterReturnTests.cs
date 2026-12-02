@@ -7,7 +7,9 @@ using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Parties;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Application.World;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Data.Accounts;
@@ -41,14 +43,14 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.True(prepared.ResetKnightDeck);
 
             var presence = new SessionPresenceDomainService();
-            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations, TestRequired.NoPlayerTrades);
+            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, presence.Locations);
             presence.Admit(new SessionPresence(selected.CharacterId, 10011, 1, 2, true, selected));
             positions.Begin(selected, f.Result.Character.Position, 100);
-            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope());
+            var stores = new ExpertStoreDomainService(TestRequired.TransactionScope(), new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
             Assert.NotNull(stores.TryOpen(selected, new(11, 1, 2),
                 new(ExpertStoreKind.DisjointMachine, [], 0, 0, 0, 0)));
             var runs = TestParties.Runs();
-            var departure = new RecordingDungeonDeparture();
+            var departure = new RecordingDungeonDepartures();
             var memberSession = SelectedSessionIdentity.Create(
                 new AccountId(43), new CharacterId(502), new NetworkConnectionId("Game:return-member"), 1, 10011);
             f.Directory.Select(memberSession);
@@ -59,18 +61,23 @@ public sealed partial class SelectCharacterLifecycleTests
                 ],
                 new(10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                     61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new(0, 0)] = DungeonCellDefinition.Fixed(61000)}), 0);
-            var cleanup = new SelectedSessionCleanupService(f.Directory,
-                new CharacterContainerDomainService(TestRequired.TransactionScope()),
-                presence, stores, new PvpLobbyDomainService(), [f.Mutations], positions,
-                new StubChannelEntryPolicy(),
-                TestParties.Of(runs),
-                runs,
-                [departure], TestRequired.TransactionScope(), creatures: TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureRuntimeDomainService>(), illusionTower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), illusionTowerDepartures: [], housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingSessionDomainService>(), bossTower: TestRequired.Absent<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>(), bossTowerDepartures: [], conversations: new Dfo.Server.Application.Chat.ChatConversationDomainService(), relations: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), identities: new Dfo.Server.Application.Tests.Support.TestCharacterRelations(), pvpRooms: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpRoomDomainService>(), pvpSettlement: TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpSettlementDomainService>(), pvpDepartures: [], logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<SelectedSessionCleanupService>.Instance,
-                raids: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(),
-                guilds: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>());
-            var complete = new CompleteReturnToSelectionStageHandler(f.Users, f.Directory, cleanup);
+            var departures = new ProductionSelectionStages.DepartureAdapter(SessionDepartureComposition.Coordinator(new()
+            {
+                Scope = TestRequired.TransactionScope(),
+                Sessions = f.Directory,
+                Runtime = positions,
+                Containers = new CharacterContainerDomainService(TestRequired.TransactionScope()),
+                TownAreas = presence,
+                Parties = TestParties.Of(runs),
+                Stores = stores,
+                Positions = [f.Mutations],
+                Runs = runs,
+                RunDepartures = departure,
+                Relations = new TestCharacterRelations(),
+                Identities = new TestCharacterRelations(),
+            }, new NoDelivery()));
+            var complete = new CompleteReturnToSelectionStageHandler(f.Users, f.Directory, departures);
 
-            using var footprint = new TestEffectFootprints.Lease(selected);
             var returnContext = ReturnContext();
 
             await complete.HandleAsync(returnContext, new(prepared), CancellationToken.None);
@@ -82,7 +89,7 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.False(stores.HasOpenStore(selected.CharacterId));
             Assert.Null(runs.Find(selected.CharacterId));
             Assert.Equal(started.RunId, runs.Find(memberSession.CharacterId)!.RunId);
-            Assert.Equal([(started.RunId, selected.CharacterId)], departure.Calls);
+            Assert.Equal([(started.RunId, selected.CharacterId)], Departed(departure));
             Assert.Equal(f.Result.Character.Position, f.Mutations.PersistedPosition);
             var returned = f.Users.GetRequired(f.OnlineUserId);
             Assert.Equal(f.AccountId, returned.AccountId);
@@ -93,11 +100,11 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.Equal(selected.CharacterId, f.Users.GetRequired(f.OnlineUserId).CurrentCharacterId);
             Assert.NotEqual(selected, f.Directory.Find(f.AccountId));
 
-            await TestEffectFootprints.Run(memberSession, cap => cleanup.CleanupAsync(memberSession, includeOwner: false, cap, CancellationToken.None));
+            await departures.DepartAsync(ReturnContext(), memberSession, notifyOwner: false, CancellationToken.None);
             Assert.Null(runs.Find(memberSession.CharacterId));
             Assert.Equal(
                 [(started.RunId, selected.CharacterId), (started.RunId, memberSession.CharacterId)],
-                departure.Calls);
+                Departed(departure));
         });
     }
 
@@ -170,11 +177,24 @@ public sealed partial class SelectCharacterLifecycleTests
         public ValueTask<CharacterDeletionResult> DeleteCharacterAsync(AccountId id, ushort slot, byte[] name, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class RecordingDungeonDeparture : IDungeonRunParticipantDepartureSink
+    /// <summary>Nobody around these sessions is told anything; only the departure's own effects are read.</summary>
+    private sealed class NoDelivery : ISessionDepartureNoticeDelivery
     {
-        public List<(DungeonRunId RunId, CharacterId CharacterId)> Calls { get; } = [];
-
-        public void ParticipantDeparted(DungeonRunId runId, CharacterId characterId) =>
-            Calls.Add((runId, characterId));
+        public ValueTask DeliverAsync(IReadOnlyList<ISessionDepartureNotice> notices, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
     }
+
+    /// <summary>Each departure handed over, as the run and the one ended character a session departure names.</summary>
+    private static (DungeonRunId RunId, CharacterId CharacterId)[] Departed(RecordingDungeonDepartures departures) =>
+    [
+        .. departures.Departures.Select(departure =>
+        {
+            Assert.Equal(DungeonDepartureReason.SessionDeparture, departure.Reason);
+            Assert.Equal(departure.Run, departure.Snapshot?.RunId);
+            var member = Assert.Single(departure.Members);
+            Assert.True(member.Ended);
+            Assert.Equal(member.Character, member.Session?.CharacterId);
+            return (departure.Run, member.Character);
+        }),
+    ];
 }

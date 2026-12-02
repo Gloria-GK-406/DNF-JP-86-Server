@@ -31,7 +31,7 @@ internal sealed class GameRuinsPlayResultCommandHandler(ISelectedSessionDomainSe
         var reward = read.Reward;
         if (reward is null || !sessions.IsInWorld(session)) return false;
         var selection = await ruins.SelectionAsync(session.CharacterId, ct).ConfigureAwait(false);
-        await outbox.RegisterExplicitAsync(session.ConnectionId,
+        await outbox.RegisterSessionExplicitAsync(session,
             new(RuinsProjection.Result(reward, selection, 0x032C), []), ct).ConfigureAwait(false);
         return true;
     }
@@ -47,7 +47,7 @@ internal sealed class GameRuinsRewardCommandHandler(ISelectedSessionDomainServic
         if (session is null || !sessions.IsInWorld(session)) return false;
         if (!await units.WriteAsync(execution, new("ruins-claim-reward", [new SelectedSessionRecipient(session, command.Dispatch.Connection)]),
             (_, token) => ruins.ClaimAsync(session, token), ct).ConfigureAwait(false)) return false;
-        await outbox.RegisterCmdAsync(session.ConnectionId, new RuinsAcknowledgement(0x032D), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionCmdAsync(session, new RuinsAcknowledgement(0x032D), ct).ConfigureAwait(false);
         return true;
     }
 }

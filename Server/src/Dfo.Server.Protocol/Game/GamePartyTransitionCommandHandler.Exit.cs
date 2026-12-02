@@ -40,7 +40,7 @@ internal sealed partial class GamePartyTransitionCommandHandler
         if (!TowerActionProjection.Exact(sessions, bossKind, session, expected)) return;
         if (state == 2)
         {
-            await outbox.RegisterExplicitAsync(session.ConnectionId, new([new EplpCommandResponse(state, option)], []), token).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(session, new([new EplpCommandResponse(state, option)], []), token).ConfigureAwait(false);
             return;
         }
         if (state != 1 || option > 2) return;
@@ -70,7 +70,7 @@ internal sealed partial class GamePartyTransitionCommandHandler
         Exception? failure = null;
         if (action.Changed)
         {
-            try { await outbox.RegisterExplicitAsync(session.ConnectionId, new([new EplpCommandResponse(state, option)], []), token).ConfigureAwait(false); }
+            try { await outbox.RegisterSessionExplicitAsync(session, new([new EplpCommandResponse(state, option)], []), token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception error) { failure = error; }
         }

@@ -56,6 +56,9 @@ public sealed record PvpMatchConclusion(
     public PvpDuelBusiness Business => PvpDuelBusinessRoute.Of(Channel, Origin, Mode);
     public ImmutableArray<PvpTotalMatchAppearance> TotalMatchAppearances { get; init; } = [];
 
+    /// <summary>An uncertain departure left settlement to the once-per-match deadline path.</summary>
+    public bool DepartureSettlementDeferred { get; init; }
+
     public ImmutableDictionary<int, ImmutableDictionary<ushort, int>> DailyHealthReports { get; init; } =
         ImmutableDictionary<int, ImmutableDictionary<ushort, int>>.Empty;
 

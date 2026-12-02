@@ -13,6 +13,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
@@ -240,8 +241,8 @@ public sealed class ExplicitEffectExecutionTests
         using var f = new ShopFixture(services =>
         {
             services.AddSingleton<INetworkConnectionLifecycleHandler>(source);
-            services.AddSingleton<ISelectedSessionCleanupDomainService>(provider => cleanup = new CleanupApply(
-                provider.GetRequiredService<IApplyEffectsDomainService>(), provider.GetRequiredService<DomainTransactionScope>()));
+            services.AddSingleton<ISessionDepartureParticipant>(provider => cleanup = new CleanupApply(
+                provider.GetRequiredService<IApplyEffectsDomainService>()));
         });
         var root = GameplayCallChain.NewRoot(GameplayCallSource.Connection, new("other-root-cause"));
         f.Services.GetRequiredService<GameplayCloseCauses>().Record(f.Connection, root);
@@ -264,17 +265,17 @@ public sealed class ExplicitEffectExecutionTests
     public async Task Lifecycle_factory_refuses_unknown_default_and_wrong_job_origins_and_is_no_command_injection_exemption()
     {
         using var f = new ShopFixture();
-        var cap = f.Services.GetRequiredService<ICommandSelectedSessionCleanup>();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => cap.CleanupAsync(
+        var cap = f.Services.GetRequiredService<ICommandSessionDeparture>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cap.DepartAsync(
             new(Guid.NewGuid(), typeof(DisconnectedLifecycleCommand), typeof(OnlineUserConnectionObserver)),
-            f.Session, false).AsTask());
+            f.Session, false, default).AsTask());
         await Assert.ThrowsAsync<InvalidOperationException>(() => TestGameplay.RunAsync(f.Services, async () =>
         {
             foreach (var kind in new[] { GameplayCallSource.Event, GameplayCallSource.Timer, GameplayCallSource.Lifecycle })
             {
                 var request = new CommandRequestContext.TrustedInternal(new(kind, GameplayJob.Current!.Value, "wrong-origin"));
                 var context = DomainCommandFixture.Context(Guid.NewGuid(), typeof(ConnectedLifecycleCommand), typeof(OnlineUserConnectionObserver)) with { Request = request };
-                await Assert.ThrowsAsync<InvalidOperationException>(() => cap.CleanupAsync(context, f.Session, false).AsTask());
+                await Assert.ThrowsAsync<InvalidOperationException>(() => cap.DepartAsync(context, f.Session, false, default).AsTask());
             }
             new Dfo.Server.Application.Tests.Commands.CommandHandlerArchitectureTests()
                 .ATypeOutsideTheVocabularyIsRefused(typeof(INetworkConnectionLifecycleHandler));
@@ -534,17 +535,18 @@ public sealed class ExplicitEffectExecutionTests
         public ValueTask<NotificationDelivery> ProjectAsync<TNotification>(NotificationAudience audience, TNotification notification, CancellationToken ct = default)
             where TNotification : class, INotification<TNotification> => inner.ProjectAsync(audience, notification, ct);
     }
-    private sealed class CleanupApply(IApplyEffectsDomainService effects, DomainTransactionScope transactions) : ISelectedSessionCleanupDomainService
+    /// <summary>A durable participant that spends gold through the departure's footprint, in the step's own transaction.</summary>
+    private sealed class CleanupApply(IApplyEffectsDomainService effects) : ISessionDepartureParticipant, ISessionDepartureAction
     {
-        public IReadOnlySet<SelectedSessionIdentity> AffectedSessions(SelectedSessionIdentity session) => new HashSet<SelectedSessionIdentity> { session };
         public IEffectFootprintRecorder? Cap;
-        public async ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(SelectedSessionIdentity session, bool includeOwner, IEffectFootprintRecorder footprint, CancellationToken ct)
+        public SessionDepartureSlot Slot => SessionDepartureSlots.GeneralDurable;
+        public ValueTask<ISessionDepartureAction?> CaptureAsync(SessionDepartureCapture capture, CancellationToken ct) =>
+            ValueTask.FromResult<ISessionDepartureAction?>(this);
+        public async ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken ct)
         {
-            Cap = footprint;
-            await using var tx = transactions.Begin();
-            await effects.ApplyAsync(new(session.AccountId, session.CharacterId, DateTimeOffset.UtcNow, footprint, session), [new SpendGoldEffect(7)], ct);
-            await tx.CommitAsync(ct);
-            return new(session.ConnectionId, [], [], [], PartyNotificationPlan.Empty);
+            Cap = context.Footprint;
+            var session = context.Session;
+            await effects.ApplyAsync(new(session.AccountId, session.CharacterId, DateTimeOffset.UtcNow, context.Footprint, session), [new SpendGoldEffect(7)], ct);
         }
     }
 }

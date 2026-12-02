@@ -63,7 +63,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
     private readonly IPartyService parties;
 
     private readonly IDungeonRunQueryDomainService runs;
-    private readonly IDungeonRunProjectionDomainService registry;
+    private readonly DungeonRunDeliveryRegistry registry;
     private readonly IDungeonClearDomainService clearEvaluator;
     private readonly IMonsterDeathDomainService deaths;
     private readonly ICreatureRuntimeDomainService creatures;
@@ -72,7 +72,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
     private readonly IGuardianAltarDomainService guardian;
     private readonly Dfo.Server.Abstractions.Raids.IAntonRaidDomainService raids;
     public GameMonsterDeathCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunQueryDomainService runs,
-        IDungeonRunProjectionDomainService registry, IPartyService parties, IDungeonClearDomainService clearEvaluator,
+        DungeonRunDeliveryRegistry registry, IPartyService parties, IDungeonClearDomainService clearEvaluator,
         IMonsterDeathDomainService deaths, ICreatureRuntimeDomainService creatures, IQuestQueryDomainService quests,
         IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
         IDungeonParticipationDomainService participation,
@@ -154,7 +154,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
             var objects = await DestroyObjectAsync(execution, reporter, run.RunId, run.RoomVersion, code, participants, ct).ConfigureAwait(false);
             if (objects.Rewards is null) return;
             var targets = objects.Rewards.Where(x => sessions.IsInWorld(x.Session))
-                .Select(x => new GameExplicitMessageTarget(x.Session.ConnectionId, MonsterQuestFrames.Of(x.Effects))).ToArray();
+                .Select(x => GameExplicitMessageTarget.ForSession(x.Session, MonsterQuestFrames.Of(x.Effects))).ToArray();
             await DeliverAsync(reporter, targets, ct).ConfigureAwait(false);
             // A destroyed object may be the maze's last [destroy object] condition (70
             // DestroyPassiveObject @ 0x085B6540 -> ClearDungeon); 1842's boss room has no other way out.
@@ -193,7 +193,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
             var death = new MonsterDeathNotification(message.ActorSequence, drops, reporter.WireUserId,
                 GroundDropInstance.ForKill(change.Run, message.ActorSequence), owners);
             var targets = settled.Participants.Where(x => sessions.IsInWorld(x.Session))
-                .Select(x => new GameExplicitMessageTarget(x.Session.ConnectionId,
+                .Select(x => GameExplicitMessageTarget.ForSession(x.Session,
                     // The last hunted entrance target: the leader's client now asks for the summon
                     // its current map declares (A21 0x01193290), so it follows the kill frames.
                     settled.CompletesEntranceCondition

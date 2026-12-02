@@ -6,6 +6,8 @@ namespace Dfo.Server.Protocol.Tests.Support;
 
 internal sealed class TowerDomainStub(params SelectedSessionIdentity[] members) : IIllusionTowerDomainService
 {
+    public void QuarantineDeparture(IllusionTowerSnapshot sampled) => throw new NotSupportedException();
+
     public IllusionTowerSnapshot Snapshot { get; } = new(
         Guid.NewGuid(),
         11001,

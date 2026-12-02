@@ -7,6 +7,7 @@ using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.GuildInfo;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.GuildDungeon;
 
@@ -78,6 +79,7 @@ internal static class GuildDungeonRegistration
 {
     internal static void AddGuildDungeonSlice(IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<GuildDungeonEntryParticipant>();
         services.AddGameNotiMessageEncoder<GuildDungeonInfoMessage, GuildDungeonInfoEncoder>();
         services.AddNotificationHandler<GuildDungeonProgressNotification, GuildDungeonProgressHandler>();
         services.AddGameNotiMessageEncoder<GuildDungeonRepeatBonusInfoMessage, GuildDungeonRepeatBonusInfoEncoder>();

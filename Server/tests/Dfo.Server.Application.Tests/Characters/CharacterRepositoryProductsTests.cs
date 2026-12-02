@@ -96,7 +96,7 @@ public sealed class CharacterRepositoryProductsTests
             new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero));
         var rules = new FakeItemUseRules((Potion, ItemUseRules.Potion(cooldownMilliseconds: 0)));
         var judgement = new ItemUseRuleService(rules);
-        var cooldowns = new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+        var cooldowns = new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService());
 
         // Both are being played, so that the row is the only thing left to tell them apart. A
         // character nobody is playing is refused before its row is ever read, and this case would
@@ -115,8 +115,8 @@ public sealed class CharacterRepositoryProductsTests
         var (characters, judgement, cooldowns, presence) = Parts();
         return new CharacterItemUseDomainService(characters, judgement,
             new ConsumableCooldownDomainService(new TestConsumableCooldownTable(), cooldowns, null!), TimeProvider.System,
-            presence, NobodyThere.Create<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(),
-            new StubEntryPlacementRuleService());
+            presence,
+            new StubEntryPlacementRuleService(), Dfo.Server.Testing.TestRequired.ActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
     }
 
     /// <summary>A table holding a row for character 60 and for nobody else.</summary>

@@ -27,6 +27,10 @@ internal interface ICharacterTowerSeats
 /// <see cref="Residual"/> holds what the services can no longer show, such as an ordinary
 /// registration left after a party departure that has not yet ended the character's part.
 /// Registry writes belong to the services' own entry and exit, so they are refused here.
+/// <para>
+/// The registry it stands in for writes the activity store as it claims and releases; this one has no claims and writes
+/// nothing, so a test whose admission must see the participation writes the store where it arranges it.
+/// </para>
 /// </remarks>
 internal sealed class DerivedDungeonParticipation(
     IBossTowerDomainService bossTowers,

@@ -2,6 +2,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Execution.Outbox;
@@ -9,11 +10,11 @@ namespace Dfo.Server.Application.Execution.Outbox;
 /// <summary>
 /// The only <see cref="INetworkMessageSender"/>: it registers, it never touches the transport (RQ-030).
 /// Every message is encoded here, on the job, so an unencodable message still fails the call that sent
-/// it (TASK-23 ruling 1); the encoded batch then waits in the job's outbox until the job ends.
+/// it; the encoded batch then waits in the job's outbox until the job ends.
 /// </summary>
 /// <remarks>
 /// Order inside each call: find the connection, check the caller is a job (RQ-061, with its evidence),
-/// encode, register. The position check comes first (F-97, TASK-30 ruling 2) so that a call off the
+/// encode, register. The position check comes first so that a call off the
 /// executor is refused as the program error it is, with its evidence, whatever it sends. A connection
 /// that is no longer registered is not an error: the entry is dropped after the position check and the
 /// job goes on (F-83).
@@ -46,20 +47,36 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
     public async ValueTask SendAsync(NetworkConnectionId connectionId, IServerNetworkMessage message, CancellationToken cancellationToken) =>
         _ = await RegisterWithOutcomeAsync(connectionId, message, cancellationToken).ConfigureAwait(false);
 
-    public ValueTask<bool> RegisterWithOutcomeAsync(NetworkConnectionId connectionId, IServerNetworkMessage message, CancellationToken cancellationToken)
+    public ValueTask<bool> RegisterWithOutcomeAsync(NetworkConnectionId connectionId, IServerNetworkMessage message, CancellationToken cancellationToken) =>
+        RegisterMessage(connectionId, message, connectionOnly: false, cancellationToken);
+
+    public async ValueTask RegisterConnectionAsync(NetworkConnectionId connectionId, IServerNetworkMessage message,
+        CancellationToken cancellationToken) =>
+        _ = await RegisterMessage(connectionId, message, connectionOnly: true, cancellationToken).ConfigureAwait(false);
+
+    public async ValueTask RegisterSessionAsync(SelectedSessionIdentity session, IServerNetworkMessage message,
+        CancellationToken cancellationToken) =>
+        _ = await RegisterMessage(session.ConnectionId, message, connectionOnly: false, cancellationToken, session).ConfigureAwait(false);
+
+    public ValueTask<bool> RegisterSessionWithOutcomeAsync(SelectedSessionIdentity session, IServerNetworkMessage message,
+        CancellationToken cancellationToken) =>
+        RegisterMessage(session.ConnectionId, message, connectionOnly: false, cancellationToken, session);
+
+    private ValueTask<bool> RegisterMessage(NetworkConnectionId connectionId, IServerNetworkMessage message, bool connectionOnly,
+        CancellationToken cancellationToken, SelectedSessionIdentity? exact = null)
     {
         ArgumentNullException.ThrowIfNull(message);
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryFind(connectionId, out var connection))
         {
-            _ = Dropped(connectionId);
+            Dropped(connectionId, exact);
             return ValueTask.FromResult(false);
         }
         var outbox = outboxes.Current;
         byte[] frames;
         try { frames = encoder!.EncodeMessage(connection, message); }
         catch (Exception error) { outbox.RecordRequiredEncodingFailure(connection, error); throw; }
-        outbox.Register(OutboundEntry.Batch(connection, [message], frames));
+        outbox.Register(OutboundEntry.Batch(connection, [message], frames), exact, connectionOnly);
         return ValueTask.FromResult(true);
     }
 
@@ -75,8 +92,13 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
         IReadOnlyList<IServerNetworkMessage> messages, CancellationToken cancellationToken) =>
         RegisterBatchCore(expectedConnection, messages, null, cancellationToken);
 
+    public ValueTask<bool> RegisterSessionBatchWithOutcomeAsync(NetworkConnectionContext expectedConnection, SelectedSessionIdentity session,
+        IReadOnlyList<IServerNetworkMessage> messages, CancellationToken cancellationToken) =>
+        RegisterBatchCore(expectedConnection, messages, null, cancellationToken, session);
+
     private ValueTask<bool> RegisterBatchCore(NetworkConnectionContext expectedConnection,
-        IReadOnlyList<IServerNetworkMessage> messages, CommandRegistrationAttempt? attempt, CancellationToken cancellationToken)
+        IReadOnlyList<IServerNetworkMessage> messages, CommandRegistrationAttempt? attempt, CancellationToken cancellationToken,
+        SelectedSessionIdentity? exact = null)
     {
         ArgumentNullException.ThrowIfNull(expectedConnection);
         attempt?.DemandTarget(expectedConnection);
@@ -90,12 +112,12 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
         }
 
         if (encoder is null)
-        { _ = Dropped(expectedConnection.ConnectionId); return ValueTask.FromResult(false); }
+        { Dropped(expectedConnection.ConnectionId); return ValueTask.FromResult(false); }
         var outbox = outboxes.Current;
         byte[] frames;
         try { frames = EncodeBatch(expectedConnection, batch, attempt); }
         catch (Exception error) { outbox.RecordRequiredEncodingFailure(expectedConnection, error); throw; }
-        outbox.Register(OutboundEntry.Batch(expectedConnection, batch, frames));
+        outbox.Register(OutboundEntry.Batch(expectedConnection, batch, frames), exact, connectionOnly: false);
         return ValueTask.FromResult(true);
     }
 
@@ -126,11 +148,12 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
                 byte[] frames;
                 try { frames = EncodeEach(direct, delivery.RequiredDirectMessages, attempt); }
                 catch (Exception error) { outbox.RecordRequiredEncodingFailure(direct, error); throw; }
-                outbox.Register(OutboundEntry.Batch(direct, delivery.RequiredDirectMessages, frames));
+                outbox.Register(OutboundEntry.Batch(direct, delivery.RequiredDirectMessages, frames),
+                    delivery.DirectSession, delivery.DirectIsConnectionLevel);
             }
             else
             {
-                _ = Dropped(requiredDirectConnectionId);
+                Dropped(requiredDirectConnectionId, delivery.DirectIsConnectionLevel ? null : delivery.DirectSession);
             }
         }
 
@@ -140,7 +163,7 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
                 continue;
             if (!TryFind(target.ConnectionId, out var connection))
             {
-                _ = Dropped(target.ConnectionId);
+                Dropped(target.ConnectionId, target.Session);
                 continue;
             }
 
@@ -159,7 +182,7 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
             }
 
             outbox.Register(OutboundEntry.Batch(
-                connection, target.OrderedMessages, frames, OutboundDelivery.BestEffort));
+                connection, target.OrderedMessages, frames, OutboundDelivery.BestEffort), target.Session, connectionOnly: false);
         }
 
         return ValueTask.CompletedTask;
@@ -219,14 +242,15 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
         return false;
     }
 
-    private ValueTask Dropped(NetworkConnectionId connectionId)
+    private void Dropped(NetworkConnectionId connectionId, SelectedSessionIdentity? session = null)
     {
         // Still a registration point: off the executor this is the program error it always is.
-        _ = outboxes.Current;
+        var outbox = outboxes.Current;
+        if (contexts is not null && session is not null)
+            outbox.RegisterMissingSession(session);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Outbound messages for {ConnectionId} were dropped: the connection is no longer registered",
                 connectionId);
-        return ValueTask.CompletedTask;
     }
 
     private static void ValidateExplicitDelivery(ExplicitMessageDelivery delivery)

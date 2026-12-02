@@ -36,6 +36,8 @@ internal static class UseCaseDungeons
 
     private sealed class BossTower(IBossTowerDomainService inner, IServiceProvider services) : IBossTowerDomainService
     {
+        public void QuarantineDeparture(BossTowerSnapshot sampled) => inner.QuarantineDeparture(sampled);
+
         private ValueTask<T> Write<T>(Func<ValueTask<T>> call) => new(TestUseCase.RunAsync(services, call));
 
         public bool Supports(int dungeonId) => inner.Supports(dungeonId);
@@ -73,6 +75,8 @@ internal static class UseCaseDungeons
 
     private sealed class IllusionTower(IIllusionTowerDomainService inner, IServiceProvider services) : IIllusionTowerDomainService
     {
+        public void QuarantineDeparture(IllusionTowerSnapshot sampled) => inner.QuarantineDeparture(sampled);
+
         private ValueTask<T> Write<T>(Func<ValueTask<T>> call) => new(TestUseCase.RunAsync(services, call));
 
         public IllusionTowerSnapshot? Find(SelectedSessionIdentity session) => inner.Find(session);

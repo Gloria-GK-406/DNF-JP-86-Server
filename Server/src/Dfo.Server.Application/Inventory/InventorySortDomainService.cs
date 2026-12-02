@@ -1,15 +1,20 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class InventorySortDomainService(
     ICharacterBusinessInventoryDomainService inventories, IInventorySortRuleService sorting,
-    ILogger<InventorySortDomainService> logger)
+    ILogger<InventorySortDomainService> logger, ICharacterActivityAdmission admission)
     : IInventorySortDomainService
 {
+    public CharacterActivity? CargoSortConflict(SelectedSessionIdentity session) =>
+        admission.Conflict(ActivityAdmission.CargoSort, session);
+
     public async ValueTask<bool?> ChangeLockAsync(CharacterId character, BusinessSlot slot,
         InventorySortLockAction action, CancellationToken ct)
     {

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
@@ -20,7 +21,7 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits, IDungeonRunCombatDomainService runs,
     IDungeonEntryIntentDomainService intents, IItemDeliveryDomainService delivery, IDailyResetRuleService daily,
     IDomainTransactionAccessor transactions, TimeProvider clock, IEventManagementDomainService events, IPartyService parties,
-    IDungeonParticipationDomainService participation, IOnlineCharacterRuntimeDomainService onlineCharacters, IExpertStoreDomainService stores) : IGuardianAltarDomainService,
+    IOnlineCharacterRuntimeDomainService onlineCharacters, ICharacterActivityAdmission activityAdmission) : IGuardianAltarDomainService,
     IDomainEventSubscriber<DungeonParticipantLeft>
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -49,9 +50,10 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     public async ValueTask<GuardianAltarProgress?> OpenAsync(SelectedSessionIdentity session, CancellationToken ct)
     {
         Writing(nameof(OpenAsync));
-        if (!sessions.IsInWorld(session) || runs.Find(session.CharacterId) is not null
-            || participation.Find(session.CharacterId) is not null || onlineCharacters.StandingOf(session) is null
-            || stores.HasOpenStore(session.CharacterId)
+        // Every refusal here is the same null, so the store the row asks after the dungeon may come before the
+        // standing it used to follow.
+        if (!sessions.IsInWorld(session) || activityAdmission.Conflict(ActivityAdmission.GuardianAltarOpening, session) is not null
+            || onlineCharacters.StandingOf(session) is null
             || !parties.FindParty(new(session.AccountId, session.CharacterId, session.WireUserId, null)).IsVirtual
             || !await IsOpenAsync(session, ct).ConfigureAwait(false)
             || ((await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false))?.Level ?? 0) < rules.MinimumLevel) return null;
@@ -91,7 +93,7 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
         if (session is null || !IsSelecting(session)) return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite,
             $"guardian selection missing: session={session is not null} selecting={session is not null && IsSelecting(session)}");
         if (!await IsOpenAsync(session, ct).ConfigureAwait(false)) return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite, "guardian activity disabled");
-        if (runs.Find(member.CharacterId) is not null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
+        if (activityAdmission.Conflict(ActivityAdmission.RunKindEntry, session) is not null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         var old = await LoadAsync(member.CharacterId, ct).ConfigureAwait(false);
         var plan = rules.Admission(old, context.DungeonId, (GuardianAltarDifficulty)context.Facts.Difficulty);
         if (plan is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
@@ -314,7 +316,7 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     private async ValueTask<GuardianAltarProgress?> ChangeAsync(SelectedSessionIdentity session,
         Func<GuardianAltarProgress, GuardianAltarProgress?> change, CancellationToken ct)
     {
-        if (!IsSelecting(session) || runs.Find(session.CharacterId) is not null) return null;
+        if (!IsSelecting(session) || activityAdmission.Conflict(ActivityAdmission.GuardianAltarProgress, session) is not null) return null;
         var old = await LoadAsync(session.CharacterId, ct).ConfigureAwait(false); var updated = change(old);
         return updated is null ? null : await SaveAsync(session.CharacterId, old, updated, ct).ConfigureAwait(false);
     }
@@ -334,7 +336,7 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     public async ValueTask<GuardianAltarProgress?> ResetStarsAsync(SelectedSessionIdentity session, CancellationToken ct)
     {
         Writing(nameof(ResetStarsAsync));
-        if (!IsSelecting(session) || runs.Find(session.CharacterId) is not null) return null;
+        if (!IsSelecting(session) || activityAdmission.Conflict(ActivityAdmission.GuardianAltarProgress, session) is not null) return null;
         var old = await LoadAsync(session.CharacterId, ct).ConfigureAwait(false);
         if (await characters.Get(session.CharacterId).TrySpendGoldAsync(rules.ResetGold(old), ct).ConfigureAwait(false) is null) return null;
         return await SaveAsync(session.CharacterId, old, rules.ResetStars(old), ct).ConfigureAwait(false);
@@ -342,7 +344,7 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     public async ValueTask<(GuardianAltarProgress Progress, ItemDeliveryReceipt Delivery)?> ClaimAchievementAsync(SelectedSessionIdentity session, int id, CancellationToken ct)
     {
         Writing(nameof(ClaimAchievementAsync));
-        if (!IsSelecting(session) || runs.Find(session.CharacterId) is not null) return null;
+        if (!IsSelecting(session) || activityAdmission.Conflict(ActivityAdmission.GuardianAltarProgress, session) is not null) return null;
         var old = await LoadAsync(session.CharacterId, ct).ConfigureAwait(false);
         var reward = rules.ClaimableAchievement(old, id); if (reward is null) return null;
         var updated = await SaveAsync(session.CharacterId, old, old with { ClaimedAchievements = old.ClaimedAchievements.Add(id) }, ct).ConfigureAwait(false);

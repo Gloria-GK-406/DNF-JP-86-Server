@@ -380,7 +380,8 @@ internal sealed partial class GamePartyTransitionCommandHandler
                  AntonRaidRuntimeNotice.Tickets(tickets)], token).ConfigureAwait(false);
             return true;
         }
-        if (raids.IsRecruitingMember(caller))
+        // A recruitment member's party is the raid's squad, so the raid answers the change.
+        if (admission.RaidRecruitmentConflict(caller) is not null)
         {
             var result = change == PartyChange.Leave ? raids.LeaveSquad(caller) : ApplyRaidSquadChange();
             if (result.Succeeded)
@@ -404,7 +405,7 @@ internal sealed partial class GamePartyTransitionCommandHandler
         }
 
         var (candidates, place) = LocatePartyOf(caller, targetSlot);
-        if (change == PartyChange.Remove && PartyStandsInADungeon(candidates.Candidates))
+        if (change == PartyChange.Remove && admission.RemovalConflict(candidates.Candidates) is not null)
         {
             // Removal is a town operation (#241). A21 offers no removal once the party has entered a
             // dungeon, and 70's handler never judges the place, leaving that edge to the client
@@ -449,14 +450,6 @@ internal sealed partial class GamePartyTransitionCommandHandler
             new GameExplicitMessageDelivery([refusal], []), token);
     }
 
-    /// <summary>Whether any candidate (caller, target, online member) occupies any dungeon.</summary>
-    /// <remarks>
-    /// The occupancy registry is the one answer to "is this character in a dungeon"
-    /// (Document/DungeonRunKinds.md); the locator only says which tower owns a request.
-    /// </remarks>
-    private bool PartyStandsInADungeon(IReadOnlyList<SelectedSessionIdentity> candidates) =>
-        candidates.Any(candidate => participation.Find(candidate.CharacterId) is not null);
-
     private async ValueTask<bool> MutatePartyOrdinaryAsync(CommandExecutionContext execution, NetworkDispatchContext dispatch,
         PartyChange change, SelectedSessionIdentity caller, byte? targetSlot, CancellationToken token)
     {
@@ -491,9 +484,8 @@ internal sealed partial class GamePartyTransitionCommandHandler
         {
             if (departingRun is not null && runs.Find(departing!.CharacterId) is null)
             {
-                registry.ParticipantDeparted(departingRun.RunId, departing!.CharacterId);
-                await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, departing, departingRun, token)
-                    .ConfigureAwait(false);
+                await dungeonDepartures.DepartAsync(new(departingRun.RunId, DungeonDepartureReason.PartyLeave, departingRun,
+                    [new DungeonDepartingMember(departing!.CharacterId, departing, true)]), token).ConfigureAwait(false);
             }
             await ProjectPartyAsync(result.Notifications, recipients, token).ConfigureAwait(false);
         }

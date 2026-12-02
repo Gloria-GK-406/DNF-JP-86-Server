@@ -96,8 +96,7 @@ internal static class PartyNotificationStages
                 resolver.Character(member.CharacterId) is not { } current
                 || !stream.FullStateMembers.Contains(current));
         // XO-6: each stage's entries are delivered only after the stage before it; a stage is
-        // Required, so a recipient whose delivery fails stops the later stages, as a stage with
-        // a failure stops the advance here (TASK-23 ruling 5).
+        // Required, so a failed delivery stops the later stages.
         bool stateDelivered;
         using (ordering.Begin("XO-6 party state stages", OutboundDelivery.Required))
         {

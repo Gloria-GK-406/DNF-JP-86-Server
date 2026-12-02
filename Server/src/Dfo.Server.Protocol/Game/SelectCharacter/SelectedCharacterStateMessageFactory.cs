@@ -1,56 +1,40 @@
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
-using Dfo.Server.Protocol.Game.GuildMemberInfo;
-using Dfo.Server.Protocol.Game.CharacterBuffs;
 using Dfo.Server.Protocol.Game.GoldLimitUpgrade;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.LuckyCharacter;
-using Dfo.Server.Protocol.Game.NpcFavor;
 
 namespace Dfo.Server.Protocol.Game.SelectCharacter;
 
-public interface ISelectedCharacterStateMessageFactory
-{
-    /// <param name="relations">The character's friend list and blacklist, read by the selecting command.</param>
-    IReadOnlyList<IGameServerMessage> CreateValidated(SelectCharacterResult result, FriendListRefresh relations);
-}
-
-internal sealed class SelectedCharacterStateMessageFactoryService
-    : ISelectedCharacterStateMessageFactory
-{
-    public IReadOnlyList<IGameServerMessage> CreateValidated(SelectCharacterResult result, FriendListRefresh relations)
-    {
-        var messages = SelectedCharacterStateMessageFactory.Create(result, relations);
-        var entry = new List<IGameServerMessage>(messages.Count + 1);
-        foreach (var message in messages)
-        {
-            _ = message.EncodeBody();
-            entry.Add(message);
-            // The client can apply its private guild rank after the selected actor exists.
-            if (message is CurrentUserStateMessage)
-            {
-                entry.Add(GuildMemberInfoMessage.From(result.CharacterEntry.GuildMember));
-                if (result.Character.CareerChange is { } careerChange)
-                    entry.Add(new Dfo.Server.Protocol.Game.CareerChange.CharacterManageInfoMessage(careerChange));
-            }
-            // The successful SELECT_CHARACTER response clears the previous character's favor cache.
-            if (message is TownReadyStateMessage && result.NpcFavor.Count > 0)
-                entry.Add(new NpcFavorPointInfo(result.NpcFavor));
-        }
-        foreach (var attributes in result.CharacterEntry.Public.GuildAttributes)
-            entry.Add(new CharacterBuffAdded(attributes.BuffId, State1: 1));
-        return entry;
-    }
-}
+/// <summary>
+/// The entry batch's own frames, projected from the entry snapshot in A21 order and cut where frames of other features
+/// sit between them.
+/// </summary>
+/// <remarks>
+/// Only what the snapshot projects is here. The guild rank and job management information after the user state, the
+/// duel record and team after the hotkeys, NPC favour after town readiness, the friend list and blacklist after the
+/// wallet and the guild attribute buffs at the end are handed over by their features at the batch slots of
+/// <see cref="Entry.SessionEntrySlots"/>, which join the segments back into the one batch.
+/// </remarks>
+/// <param name="Opening">The accepted entry and the user state.</param>
+/// <param name="Body">From the title books through the hotkeys.</param>
+/// <param name="Events">From the event block through town readiness.</param>
+/// <param name="Wallet">Mercenary support and the cera balance.</param>
+/// <param name="Closing">The position and what follows it.</param>
+internal sealed record SelectedCharacterEntryBatch(
+    IReadOnlyList<GameStateSynchronizationMessage> Opening,
+    IReadOnlyList<GameStateSynchronizationMessage> Body,
+    IReadOnlyList<GameStateSynchronizationMessage> Events,
+    IReadOnlyList<GameStateSynchronizationMessage> Wallet,
+    IReadOnlyList<GameStateSynchronizationMessage> Closing);
 
 internal static class SelectedCharacterStateMessageFactory
 {
-    public static IReadOnlyList<GameStateSynchronizationMessage> Create(SelectCharacterResult result, FriendListRefresh relations)
+    public static SelectedCharacterEntryBatch Create(SelectCharacterResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        ArgumentNullException.ThrowIfNull(relations);
-        var messages = new List<GameStateSynchronizationMessage>(59)
+        var opening = new List<GameStateSynchronizationMessage>(2)
         {
             new CharacterEntryAcceptedMessage(
                 result.Character, result.Account, result.CharacterEntry.Quests,
@@ -64,9 +48,10 @@ internal static class SelectedCharacterStateMessageFactory
         // against what reads well.
         var equipment = result.CharacterInventory.Containers
             .SingleOrDefault(value => value.ContainerType == InventoryContainerType.Equipment)?.Items ?? [];
-        messages.Add(new CurrentUserStateMessage(
+        opening.Add(new CurrentUserStateMessage(
             result.Character, result.CharacterEntry.Public, equipment, result.CharacterEntry.Features.Pets));
 
+        var messages = new List<GameStateSynchronizationMessage>(30);
         var titleBooks = result.CharacterEntry.Features.Collections.TitleBooks
             .OrderBy(value => value.Category).ToArray();
         RequireAtLeast(titleBooks, 5, "title-book categories");
@@ -102,6 +87,9 @@ internal static class SelectedCharacterStateMessageFactory
         messages.Add(new DailyChallengeStateMessage(result.CharacterEntry.Progression));
         messages.Add(new AccountGameOptionsMessage(result.Account.Settings));
         messages.Add(new HotkeyStateMessage(result.Account.Settings, result.CharacterEntry.Settings, result.Character.Identity.Job == 10 ? (byte)1 : (byte)0));
+        var body = messages;
+
+        messages = new List<GameStateSynchronizationMessage>(40);
         if (result.Events is { } events)
         {
             messages.Add(new Dfo.Server.Protocol.Game.WeeklyAttendance.EventInformationMessage(events.Information));
@@ -175,22 +163,27 @@ internal static class SelectedCharacterStateMessageFactory
         // Subtype six, not a second copy of the subtype the batch opened with. The older client
         // took nothing here; A21's own server sends this frame once, right after the marker.
         messages.Add(new TownReadyStateMessage(result.Character.Identity.CharacterId, result.CharacterEntry.Public.ActiveGuildMedalAura));
-        messages.Add(new MercenarySupportStateMessage(result.CharacterEntry.Public.Extras.AdventureGroup, result.Mercenaries));
-        messages.Add(new CeraBalanceStateMessage(result.Account.Wallet));
-        // The real list where the reference has its 0x0111, and the blacklist right behind it: the
-        // full list wipes the client's blacklist, and nothing else in entry restores it.
-        messages.Add(new FriendListStateMessage(relations.Friends));
-        messages.Add(new BlacklistListStateMessage(relations.Blacklist));
-        messages.Add(new CharacterPositionStateMessage(
-            result.Character.Identity.CharacterId, result.World.Channel.Spawn));
+        var throughTownReady = messages;
+
+        IReadOnlyList<GameStateSynchronizationMessage> wallet =
+        [
+            new MercenarySupportStateMessage(result.CharacterEntry.Public.Extras.AdventureGroup, result.Mercenaries),
+            new CeraBalanceStateMessage(result.Account.Wallet),
+        ];
+        // The reference has its 0x0111 friend list and the blacklist here, between the wallet and the position.
+
+        var closing = new List<GameStateSynchronizationMessage>(2)
+        {
+            new CharacterPositionStateMessage(result.Character.Identity.CharacterId, result.World.Channel.Spawn),
+        };
         // UPDATE_ITEM_LIST is not sent from here. The reference carries exactly one 0x000E in
         // this window and it is not an empty envelope: it is the daily refill's own result, five
         // entries in slots 0xB1..0xB5. Sending a zero-count frame here and the real delta later
         // produced two frames where the reference has one, in neither of its positions.
 
         if (result.World.Content.PetWelcome is { Lines.Count: > 0 } welcome)
-            messages.Add(new PetWelcomeStateMessage(result.Character.Identity.CharacterId, welcome));
-        return messages;
+            closing.Add(new PetWelcomeStateMessage(result.Character.Identity.CharacterId, welcome));
+        return new SelectedCharacterEntryBatch(opening, body, throughTownReady, wallet, closing);
     }
 
     private static void AddInventorySnapshots(

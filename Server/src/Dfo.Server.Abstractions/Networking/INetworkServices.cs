@@ -1,4 +1,5 @@
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Networking;
 
@@ -13,7 +14,10 @@ public interface INetworkMessageDispatcher
 /// <summary>An explicitly addressed best-effort message batch for one connection.</summary>
 public sealed record ExplicitMessageTarget(
     NetworkConnectionId ConnectionId,
-    IReadOnlyList<IServerNetworkMessage> OrderedMessages);
+    IReadOnlyList<IServerNetworkMessage> OrderedMessages)
+{
+    public SelectedSessionIdentity? Session { get; init; }
+}
 
 /// <summary>
 /// A protocol-neutral explicit-recipient delivery plan. Required messages are delivered first to
@@ -26,7 +30,11 @@ public sealed record ExplicitMessageTarget(
 /// </remarks>
 public sealed record ExplicitMessageDelivery(
     IReadOnlyList<IServerNetworkMessage> RequiredDirectMessages,
-    IReadOnlyList<ExplicitMessageTarget> BestEffortTargets);
+    IReadOnlyList<ExplicitMessageTarget> BestEffortTargets)
+{
+    public SelectedSessionIdentity? DirectSession { get; init; }
+    public bool DirectIsConnectionLevel { get; init; }
+}
 
 /// <summary>
 /// Registers outbound messages in the running gameplay job's outbox (RQ-030): they are encoded here and

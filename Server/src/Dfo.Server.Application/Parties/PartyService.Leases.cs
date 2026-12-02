@@ -47,6 +47,7 @@ public sealed partial class PartyService
     public PartyLeaseMutation? Replace(PartyLease lease, IReadOnlyList<PartyLeaseSquad> squads)
     {
         GameplayWriteAssertion.Writing(nameof(PartyService) + "." + nameof(Replace));
+        using var told = new MovesTold(this);
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(squads);
 
@@ -74,10 +75,14 @@ public sealed partial class PartyService
             }
 
             // Remove every old mapping before adding any new ones, so full squads can exchange members.
+            var before = new Dictionary<CharacterId, PartyInstance>();
             foreach (var change in changes)
             {
                 foreach (var member in change.Previous)
+                {
+                    before[member.CharacterId] = change.Party;
                     membership.Remove(member.CharacterId);
+                }
             }
             foreach (var change in changes)
             {
@@ -86,8 +91,12 @@ public sealed partial class PartyService
                 {
                     membership.Add(member.CharacterId, change.Party);
                     ForgetRequestsInvolving(member.CharacterId);
+                    // A member kept in the same squad has not changed party.
+                    if (!before.Remove(member.CharacterId, out var previous) || previous != change.Party)
+                        moved.Add(member.CharacterId);
                 }
             }
+            moved.AddRange(before.Keys);
 
             return new PartyLeaseMutation(changes.Select(change =>
             {

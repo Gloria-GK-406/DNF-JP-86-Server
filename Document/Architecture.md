@@ -16,7 +16,7 @@
 | `Dfo.Server.Abstractions` | 接缝层：`IServerModule` + 各领域服务/仓储/内容源/网络契约 + 通用只读服务器配置契约 |
 | `Dfo.Server.Application` | **领域编排核心**：玩法执行器与发件箱、命令总线与显式工作单元、消息分发机制、领域服务 |
 | `Dfo.Server.Infrastructure` | PVF 内容源 + 频道脚本 + 启动配置内存快照 |
-| `Dfo.Server.Persistence` | SQLite 仓储与存储 + `Schema/` 唯一建表归属者（只支持当前结构版本，旧库由 `Tool/DbMigrate` 迁移，见 [数据库结构版本与迁移](DatabaseSchemaMigration.md)）+ `Database/` 事务参与者。**全部类型 `internal`**，对外只经 Abstractions 契约 |
+| `Dfo.Server.Persistence` | SQLite 仓储与存储 + `Schema/` 唯一建表归属者（只支持当前结构版本，旧库由 `Tool/DbMigrate` 迁移，见 [数据库结构版本与迁移](DatabaseSchemaMigration.md)）+ `Database/` 事务参与者。实现只经 Abstractions 契约消费，迁移工具为建表契约的具名调用者 |
 | `Dfo.Server.Networking` | TouchSocket **传输**：帧适配/解析、TCP 服务、插件、出站编码器、发送端（每连接发送队列、交付期限、队列上限、失败即关连接）、注册表。收发路径上不含任何单个协议的知识；发送端也只表达必达/尽力、跨连接的交付顺序和逐目标失败隔离 |
 | `Dfo.Server.Protocol` | **协议切片**：一个协议一个目录，含其消息、解包器、编码器、消息 handler、命令与命令 handler，以及登记它们的 `<切片>Registration`；`ProtocolModule` 按序调用各切片 |
 | `Dfo.Server.HttpApi` | HTTP 组件：Kestrel 装配、路由、中间件、HTTP 就绪；gate 接口、token 认证与限流（见 [gate 接口](GateApi.md)） |
@@ -39,10 +39,9 @@
   "某个领域服务"的代码，只能落在 `Protocol` 里。
 - `Application` 不引用 `Infrastructure`/`Persistence`/`Networking`。
 - `Persistence` 与 `Infrastructure` **互不引用**，且 `Persistence` 不引用 `Dfo.Pvf`。
-  持久化要的三处内容侧事实（地下城经验策略、技能点表、物品到达规则）是 `Abstractions`
-  里的接口，由组合根注入实现。这是两者能各自成项目的原因。
-- 但 `PersistenceModule` 与 `InfrastructureModule` **必须同时注册**：前者有三处注册
-  要后者提供的内容源，只装其一的容器解析不出可用服务。二者是并列不是可选。
+  游戏组合根并列登记各模块。`PersistenceModule` 消费 `Application` 实现的
+  `IDomainTransactionAccessor` 和 `IInventoryContentsEventDomainService` 两个契约，分别用于
+  SQLite 环境事务和物品内容变更。内容源由 `InfrastructureModule` 提供给规则层。
 
 测试的依赖例外：
 `Dfo.Server.Application.Tests` 引用 Infrastructure 与 Persistence 是刻意的测试例外
@@ -74,6 +73,13 @@ TCP 字节 → Networking 帧适配（A21 入站 Game 14B／Channel 11B，出站
 Networking 不认识单个协议；传输等待本条处理完成后才读该连接下一帧。
 当前模型及新增协议示例见 [协议 CMD 开发指南](ProtocolCommands.md)。
 
+| 指令 | 结构落点 |
+|---|---|
+| 选中会话进入 | 选角 CMD 交给 Protocol 的 `SessionEntryCoordinator`，由切片登记的进入参与者和固定入场段组成。见[选角扩展](ProtocolCommands.md#selectcharacter接受与状态同步)。 |
+| 选中会话离开 | `ICommandSessionDeparture` 交给 Application 的 `SessionDepartureCoordinator`，由领域参与者交出事实，协议切片提供投影。见[生命周期事务](GameplayExecution.md#会话生命周期)和[离开通知](EventsAndNotifications.md#离开通知)。 |
+| 副本离场 | 既有离场用例经 `IDungeonDepartureTrigger` 触发，Protocol 按阶段和槽位完成共享收尾。见[副本离场](DungeonRunKinds.md#副本离场)。 |
+| 幽灵发现 | 作业发件箱收口归集失配的精确会话，Application 信箱合批并提交内部清理 CMD。见[幽灵发现](GameplayExecution.md#幽灵发现与清理)。 |
+
 ## 领域与规则
 
 领域按目录组织：`Accounts/`（账号 entry 状态）、`Channel/`（入场策略）、
@@ -91,8 +97,13 @@ Networking 不认识单个协议；传输等待本条处理完成后才读该连
 `IOnlineCharacterRuntimeDomainService` 读写：按会话代数归属，不并入角色领域服务。位置由
 `World/OnlineCharacterLocationDomainService` 唯一保存：站在哪个城镇区域与坐标是同一事实，区域广播要在同一把锁下
 读到全员坐标；离城（选图、副本中）时记录不删，保留离开时的落点供回城和下线写库。它的写方法只供运行时调用，
-其他代码经运行时改位置，经只读的 `ITownAreaDomainService` 查区域成员。位置记录不依赖任何服务：
+其他代码经运行时改位置，经只读的 `ITownAreaDomainService` 查区域成员，经
+`ISameChannelDomainService` 查询[同频道判定](CurrentCharacterFacts.md#活动准入与同频道)。位置记录不依赖任何服务：
 组队服务按需读取队员所在区域（队伍列在队长所在的共享区），不保留位置副本，也不接收推送。
+跨领域准入只读取 `Activities` 的 `CharacterActivityStore`。这是具名的占用索引，由每种活动的领域 owner 写入并随
+精确会话离开失效。队伍在同一调用发布成员变化，副本 run owner 经 `IPartyMembershipSource` 与
+`IPartyMembershipObserver` 重算受影响成员的 run 占用。依赖、失效和守护见
+[活动准入与同频道](CurrentCharacterFacts.md#活动准入与同频道)。
 服务只做业务；`Persistence` 提供仓储与存储实现，`Infrastructure` 提供 PVF 内容源实现。
 
 **三层是上下关系，不是三选一。**
@@ -142,6 +153,8 @@ CMD 编排多个领域能力，但不接管领域规则；领域服务不认识�
 | `*DefinitionSource` / `*ContentSource` / `*Catalog` | 内容源 | 读归档，确定性、可缓存。**只被规则服务注入** |
 | `*Policy` | 策略 | 规则服务的一种，回答"允不允许"；频道规则由领域服务内部调用 |
 | `*Query` / `*Reader` | 只读投影/查询 | 只读，不改世界状态 |
+| `*Participant`（生命周期登记） | 编排者的一段能力 | 按槽位获得最小上下文。生命周期参与者与领域事务参与者分别登记。 |
+| `*Coordinator`（生命周期） | 生命周期编排 | 统一决定槽位顺序、事务边界和失败处理。上表所列编排者各自拥有对应主线。 |
 | `*Decoder` / `*Encoder` / `*Sender` / `*Dispatcher` / `*Handler` / `*Observer` / `*Closer` | 传输与协议 | 各自后缀已表明 |
 | `*Module` | 组合根接线 | `IServerModule`，只注册不执行业务 |
 | `IGameplayQueue`（按名字认，不按后缀） | 执行器机制 | 由 `CommandBus` 等机制将 typed CMD 变成作业；生产者经总线提交，不注入 CMD handler。在执行器上调用并等待即自我等待，以程序错误失败 |
@@ -164,8 +177,8 @@ LOGIN 经 `IChannelEntryDomainService` 与 typed 来源读取同一配置快照�
 - 依赖没有可选的：容器构造的类型，构造参数里的服务不可空、不带默认值，注册的实现只有一个公开构造器；缺了就该启动失败，
   不能传 null 后跳过一段或在罕见路径上才抛错。可执行程序经 `ServerComposition` 组合，任何环境都开启 `ValidateOnBuild`／`ValidateScopes`；
   `RequiredDependencyArchitectureTests` 在同一组合上检查，并带拒绝违规形状的反例。服务自己组装的对象（容器、会话、上下文）不在此列，由持有依赖的 owner 负责。
-- 注册跟着领域走：Application 各领域在 `<领域>/<领域>Registration.cs` 的 `Add<领域>()` 里登记自己的服务，`ApplicationModule` 只按序调用，
-  World 按玩法拆成 `World/` 下的几个 `Add…()`；模块里只留机制和零散的单条登记。同一服务类型只登记一种实现，除非有构造器以 `IEnumerable` 整组读取它；
+- 注册跟着领域走：Application 各领域在 `<领域>/<领域>Registration.cs` 的 `Add<领域>()` 里登记自己的服务，`ApplicationModule` 按序调用，
+  World 按玩法拆成 `World/` 下的几个 `Add…()`。模块也直接登记跨领域机制及尚在组合模块中的服务，协议切片的新增注册见 [切片边界](ProtocolCommands.md#切片边界)。同一服务类型只登记一种实现，除非有构造器以 `IEnumerable` 整组读取它；
   `RegistrationArchitectureTests` 在生产组合上检查，后登记者静默覆盖前者的情形会被拒绝。
 - 分层先看项目引用图；CMD 注入与结构由 `CommandHandlerArchitectureTests` 的真实类型判据守护。
 - 内容源只进规则服务：`ContentBoundaryArchitectureTests` 把「构造参数含 PVF 档案或频道脚本的 Infrastructure 实现所实现的接口」认定为内容源，

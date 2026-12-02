@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -85,6 +86,7 @@ internal static class PvpChannelInfoRegistration
             new ProtocolCommandMessageBinding(ClientMessageType.GamePvpChannelInfo, typeof(PvpChannelInfoRequest)));
         services.RegisterProtocolMessageHandler<PvpChannelInfoHandler, PvpChannelInfoRequest, GamePvpChannelInfoCommand>(
             ClientMessageType.GamePvpChannelInfo);
+        services.AddSessionEntryParticipant<PvpLobbyEntryParticipant>();
         return services;
     }
 }

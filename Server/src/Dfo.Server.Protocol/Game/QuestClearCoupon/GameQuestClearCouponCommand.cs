@@ -255,7 +255,7 @@ public sealed class GameQuestClearCouponCommandHandler(
         foreach (var message in messages)
         {
             if (!sessions.IsInWorld(session)) return;
-            await outbox.RegisterNotiAsync(session.ConnectionId, message, ct).ConfigureAwait(false);
+            await outbox.RegisterSessionNotiAsync(session, message, ct).ConfigureAwait(false);
         }
     }
     private async ValueTask ProjectCouponAsync(SelectedSessionIdentity session, QuestClearCouponRequest message, QuestClearCouponResult result, CancellationToken ct)

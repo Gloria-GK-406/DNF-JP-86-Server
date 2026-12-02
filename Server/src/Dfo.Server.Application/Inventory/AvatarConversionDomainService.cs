@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
@@ -11,7 +12,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class AvatarConversionDomainService(ISelectedSessionDomainService sessions,
-    ITownAreaDomainService towns, IDungeonParticipationDomainService participation,
+    ITownAreaDomainService towns, ICharacterActivityAdmission activityAdmission,
     ICharacterDomainService characters, IBusinessInventorySlotDomainService slots,
     AvatarConversionRuleService rules, IItemLifecycleDomainService lifecycle,
     IDomainTransactionAccessor transactions, TimeProvider clock) : IAvatarConversionDomainService
@@ -22,7 +23,7 @@ internal sealed class AvatarConversionDomainService(ISelectedSessionDomainServic
         footprint.DemandActive(session);
         _ = transactions.Current ?? throw new InvalidOperationException("Avatar conversion requires a transaction.");
         if (!sessions.IsInWorld(session) || towns.Find(session.CharacterId)?.Session != session
-            || participation.Find(session.CharacterId) is not null)
+            || activityAdmission.Conflict(ActivityAdmission.TownItemAction, session) is not null)
             return new(AvatarConversionRejection.NoSession);
         if (input.Materials.IsDefaultOrEmpty || input.Materials.Length != AvatarConversionInput.MaterialCount(input.Mode)
             || input.Materials.Any(material => material.Slot.Space != BusinessInventorySpace.Avatar)

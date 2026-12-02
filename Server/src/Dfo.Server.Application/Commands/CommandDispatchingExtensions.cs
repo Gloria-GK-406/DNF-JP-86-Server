@@ -19,7 +19,7 @@ public static class CommandDispatchingExtensions
         services.TryAddSingleton<CommandJobEntry>();
         services.TryAddSingleton<ICommandWorkUnits, CommandWorkUnits>();
         services.TryAddSingleton<ICommandFailureAudit, CommandFailureAudit>();
-        services.TryAddSingleton<ICommandSelectedSessionCleanup, CommandSelectedSessionCleanup>();
+        services.TryAddSingleton<ICommandSessionDeparture, CommandSessionDeparture>();
         services.TryAddSingleton<SelectedSessionSafety>();
         services.TryAddSingleton<EffectOperationLedger>();
         // The scope holds the open transaction for the flow the command runs on. Stores are
@@ -27,6 +27,8 @@ public static class CommandDispatchingExtensions
         // transaction by injection; both ask this accessor for it instead.
         services.TryAddSingleton<DomainTransactionScope>();
         services.TryAddSingleton<IDomainTransactionAccessor>(
+            provider => provider.GetRequiredService<DomainTransactionScope>());
+        services.TryAddSingleton<IParticipantTransactionFence>(
             provider => provider.GetRequiredService<DomainTransactionScope>());
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, CommandHandlerRegistryValidationService>());
@@ -52,10 +54,10 @@ public static class CommandDispatchingExtensions
         Add<TCommand, TResult, THandler>(services, CommandRouteKind.Protocol, [.. messages], selfSettlement: capability);
 
     public static IServiceCollection AddProtocolCommandHandler<TCommand, TResult, THandler>(this IServiceCollection services,
-        CommandSelectedSessionCleanupCapability capability, params ProtocolCommandMessageBinding[] messages)
+        CommandSessionDepartureCapability capability, params ProtocolCommandMessageBinding[] messages)
         where TCommand : class, IProtocolCommand<TResult> where TResult : notnull
         where THandler : class, ICommandHandler<TCommand, TResult> =>
-        Add<TCommand, TResult, THandler>(services, CommandRouteKind.Protocol, [.. messages], selectedSessionCleanup: capability);
+        Add<TCommand, TResult, THandler>(services, CommandRouteKind.Protocol, [.. messages], sessionDeparture: capability);
 
     public static IServiceCollection AddInternalCommandHandler<TCommand, TResult, THandler>(this IServiceCollection services,
         ReadOnlyActionCancellationCapability readOnlyActionCancellation = ReadOnlyActionCancellationCapability.None,
@@ -69,7 +71,7 @@ public static class CommandDispatchingExtensions
     private static IServiceCollection Add<TCommand, TResult, THandler>(IServiceCollection services,
         CommandRouteKind route, IReadOnlyList<ProtocolCommandMessageBinding>? messages, IReadOnlyCollection<CommandRegistrationExit>? exits = null,
         CommandSelfSettlementCapability selfSettlement = CommandSelfSettlementCapability.None,
-        CommandSelectedSessionCleanupCapability selectedSessionCleanup = CommandSelectedSessionCleanupCapability.None,
+        CommandSessionDepartureCapability sessionDeparture = CommandSessionDepartureCapability.None,
         ReadOnlyActionCancellationCapability readOnlyActionCancellation = ReadOnlyActionCancellationCapability.None,
         InternalActionCancellationCapability internalActionCancellation = InternalActionCancellationCapability.None,
         CommandFailureAuditCapability failureAudit = CommandFailureAuditCapability.None)
@@ -83,7 +85,7 @@ public static class CommandDispatchingExtensions
             typeof(TCommand),
             typeof(THandler),
             typeof(CommandInvoker<TCommand, TResult>),
-            route, messages, exits, selfSettlement, selectedSessionCleanup, readOnlyActionCancellation, internalActionCancellation, failureAudit).Freeze());
+            route, messages, exits, selfSettlement, sessionDeparture, readOnlyActionCancellation, internalActionCancellation, failureAudit).Freeze());
         return services;
     }
 }

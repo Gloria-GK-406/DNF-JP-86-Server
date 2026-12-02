@@ -166,7 +166,7 @@ internal sealed partial class GameMarriageCommandHandler :
             }
         }, ct);
     private ValueTask AppearanceAsync(SelectedSessionIdentity actor, MarriageChurchSnapshot church, bool restore, CancellationToken ct) =>
-        outbox.RegisterExplicitAsync(actor.ConnectionId, new([new WeddingAvatarNotification(church, restore)], []), ct);
+        outbox.RegisterSessionExplicitAsync(actor, new([new WeddingAvatarNotification(church, restore)], []), ct);
     private async ValueTask<bool> MoveAsync(SelectedSessionIdentity actor, int channel, MarriageChurchLocation location, CancellationToken ct)
     {
         if (!sessions.IsInWorld(actor) || onlineCharacters.StandingOf(actor) is not { } previous

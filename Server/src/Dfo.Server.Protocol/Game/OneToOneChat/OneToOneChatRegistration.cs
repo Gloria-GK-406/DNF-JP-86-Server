@@ -3,6 +3,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 
 namespace Dfo.Server.Protocol.Game.OneToOneChat;
 
@@ -20,6 +21,7 @@ internal static class OneToOneChatRegistration
         services.AddGameNotiMessageEncoder<ConversationMessage, ConversationMessageEncoder>();
         services.AddNotificationHandler<ChatConversationOpened, ChatConversationOpenedHandler>();
         services.AddNotificationHandler<ChatConversationLeft, ChatConversationLeftHandler>();
+        services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Chat.ConversationDepartureNotice, ConversationDepartureNoticeProjection>();
         services.AddProtocolCommandHandler<GameOpenConversationCommand, bool, GameOpenConversationCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameOpenConversation, typeof(OpenConversationRequest)));
         services.AddProtocolCommandHandler<GameLeaveConversationCommand, bool, GameLeaveConversationCommandHandler>(

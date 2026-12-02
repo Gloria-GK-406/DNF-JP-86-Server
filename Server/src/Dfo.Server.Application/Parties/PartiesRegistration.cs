@@ -7,6 +7,7 @@ using Dfo.Server.Application.Parties;
 using Dfo.Server.Application.Sessions;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.Parties;
 
@@ -24,6 +25,10 @@ internal static class PartiesRegistration
         services.TryAddSingleton<PartyService>();
         services.TryAddSingleton<IPartyService>(provider =>
             provider.GetRequiredService<PartyService>());
+        services.TryAddSingleton<IPartyMembershipSource>(provider =>
+            provider.GetRequiredService<PartyService>());
+        services.AddSessionDepartureParticipant<PartyDepartureParticipant>();
+        services.AddSessionDepartureParticipant<AuraPartyTeleportDepartureParticipant>();
         services.TryAddSingleton<IPartyLeaseService>(provider =>
             provider.GetRequiredService<PartyService>());
         services.TryAddSingleton<IPartyHellInterestDomainService>(provider =>

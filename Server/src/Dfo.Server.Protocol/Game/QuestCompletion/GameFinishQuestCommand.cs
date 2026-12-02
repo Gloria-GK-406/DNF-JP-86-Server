@@ -58,7 +58,7 @@ public sealed class GameFinishQuestCommandHandler(
     ITownAreaDomainService townAreas,
     IDungeonRunQueryDomainService dungeonRuns,
     IWeaknessDomainService weakness,
-    IDungeonRunProjectionDomainService runGenerations,
+    DungeonRunDeliveryRegistry runGenerations,
     Dfo.Server.Abstractions.Settlement.IQuestCompletionSettlementDomainService completion,
     IBusinessInventorySlotDomainService inventorySlots,
     IIllusionTowerDomainService towers,
@@ -326,7 +326,7 @@ public sealed class GameFinishQuestCommandHandler(
             new GameExplicitMessageDelivery(frames, targets),
             cancellationToken).ConfigureAwait(false);
         if (outcome.GrowType is not null && selectedSessions.IsInWorld(session))
-            await outbox.RegisterNotiAsync(session.ConnectionId,
+            await outbox.RegisterSessionNotiAsync(session,
                 new WeaknessProjectionNotification(weakness.For(session.CharacterId).Value), cancellationToken).ConfigureAwait(false);
         return outcome;
     }

@@ -358,6 +358,7 @@ public sealed class FinishQuestHandlerTests
 
     private sealed class WeaknessState : IWeaknessDomainService, IWeakness
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         public byte Value => 28;
         public IWeakness For(CharacterId id) => this;
         public TimeSpan RecoveryInterval => TimeSpan.FromMinutes(1);

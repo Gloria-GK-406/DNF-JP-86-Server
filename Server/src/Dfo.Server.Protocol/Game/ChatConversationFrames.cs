@@ -93,16 +93,3 @@ public sealed class ChatConversationLeftHandler : INotificationHandler<ChatConve
     }
 }
 
-/// <summary>What a session cleanup has to project for the 1:1 conversations it ended.</summary>
-/// <remarks>
-/// CleanupNotificationStages projects these after the party notices. The remaining member is
-/// addressed by the exact session sampled when the conversation ended.
-/// </remarks>
-internal static class ConversationDepartureNotices
-{
-    public static IEnumerable<(NotificationAudience Audience, ChatConversationLeft Notification)> For(
-        SelectedSessionCleanupNotificationPlan plan) =>
-        plan.ConversationDepartures.Select(departure => (
-            (NotificationAudience)new NotificationAudience.TheseSessions([departure.Remaining.Session]),
-            new ChatConversationLeft(departure)));
-}

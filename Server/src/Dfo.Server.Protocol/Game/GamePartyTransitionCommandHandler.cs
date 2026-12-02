@@ -21,6 +21,7 @@ using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.Hosting;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Execution;
@@ -79,35 +80,37 @@ internal sealed partial class GamePartyTransitionCommandHandler :
 
     private readonly IDungeonRunDepartureDomainService runs;
     private readonly IDungeonExitDomainService exits;
-    private readonly IDungeonRunProjectionDomainService registry;
-    private readonly IDungeonCardPresentationControl cardPresentation;
+    private readonly DungeonRunDeliveryRegistry registry;
+    private readonly IDungeonDepartureTrigger dungeonDepartures;
     private readonly IDungeonEntryIntentDomainService entryIntents;
     private readonly IAltarDungeonDomainService altars;
     private readonly IOutboundOrdering ordering;
     private readonly IGuardianAltarDomainService guardian;
     private readonly IAntonRaidDomainService raids;
     private readonly AntonRaidSquadProjection raidSquads;
+    private readonly IPartyAdmissionDomainService admission;
     public GamePartyTransitionCommandHandler(ISelectedSessionDomainService sessions,
         ISelectedCharacterCurrentViewDomainService currentViews, IOnlineCharacterRuntimeDomainService onlineCharacters,
-        IDungeonRunDepartureDomainService runs, IDungeonExitDomainService exits, IDungeonRunProjectionDomainService registry, IPartyService parties,
+        IDungeonRunDepartureDomainService runs, IDungeonExitDomainService exits, DungeonRunDeliveryRegistry registry, IPartyService parties,
         ITownAreaDomainService townAreas, ICommandProjections projections, IPartyProjectionStateDomainService projectionState,
         ICharacterStateProjectionDomainService currentState, ICharacterDomainService characters,
         ITownTransitDomainService transit, IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
         IDungeonParticipationDomainService participation,
         IOnlineUserQueryDomainService onlineUsers, ICommandWorkUnits units, IGameCommandOutbox outbox,
-        ICommandConnectionClosures closures, IDungeonCardPresentationControl cardPresentation,
+        ICommandConnectionClosures closures, IDungeonDepartureTrigger departures,
         IDungeonEntryIntentDomainService entryIntents, IAltarDungeonDomainService altars,
         IWeaknessDomainService weakness, TimeProvider clock,
         ILogger<GamePartyTransitionCommandHandler> logger, IOutboundOrdering ordering, IGuardianAltarDomainService guardian,
-        IAntonRaidDomainService raids, AntonRaidSquadProjection raidSquads)
+        IAntonRaidDomainService raids, AntonRaidSquadProjection raidSquads, IPartyAdmissionDomainService admission)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.onlineCharacters = onlineCharacters; this.transit = transit; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.clock = clock; this.outbox = outbox; this.closures = closures; this.weaknessState = weakness; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties;
-        this.runs = runs; this.exits = exits; this.registry = registry; this.cardPresentation = cardPresentation;
+        this.runs = runs; this.exits = exits; this.registry = registry; this.dungeonDepartures = departures;
         this.entryIntents = entryIntents; this.altars = altars; this.ordering = ordering;
         this.guardian = guardian;
         this.raids = raids;
         this.raidSquads = raidSquads;
+        this.admission = admission;
         Departures = new TowerPartyDeparture(this.sessions, this.onlineUsers, this.characters, this.clock, this.outbox,
             this.currentViews, this.currentState, this.onlineCharacters, workUnits, this.closures, closeTargets, this.logger,
             ReturnTownIsolatedAsync);
@@ -244,17 +247,16 @@ internal sealed partial class GamePartyTransitionCommandHandler :
 
             if (currentRun is not null)
             {
-                foreach (var member in returning)
-                    cardPresentation.Cancel(member.Session.CharacterId, currentRun.RunId);
+                dungeonDepartures.BeforeWrite(new(currentRun.RunId, DungeonDepartureReason.PartyReturn, currentRun,
+                    [.. returning.Select(member => new DungeonDepartingMember(member.Session.CharacterId, member.Session, false))]));
                 var ended = await workUnits.WriteAsync(execution, new("end-dungeon-run",
                     ProtectedParticipants(returning.Select(member => member.Session).ToArray(), session)),
                     (_, token) => exits.EndWholeRunAsync(currentRun.RunId, token), cancellationToken).ConfigureAwait(false);
                 foreach (var character in ended)
-                {
-                    registry.ParticipantDeparted(currentRun.RunId, character);
                     endedCharacters.Add(character);
-                }
                 runEnded = endedCharacters.Count > 0;
+                await dungeonDepartures.DepartAsync(new(currentRun.RunId, DungeonDepartureReason.PartyReturn, currentRun,
+                    PartyReturnMembers(currentRun.RunId, returning, endedCharacters)), cancellationToken).ConfigureAwait(false);
             }
             if (currentRun is not null && !runEnded)
                 return;
@@ -263,9 +265,6 @@ internal sealed partial class GamePartyTransitionCommandHandler :
                 returning.RemoveAll(value => !endedCharacters.Contains(value.Session.CharacterId));
                 if (!returning.Any(value => value.Session == session))
                     return;
-                foreach (var member in returning)
-                    await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, member.Session, currentRun,
-                        cancellationToken).ConfigureAwait(false);
                 if (exits.RechallengeIntent(currentRun, message.Option == 0) is { } rechallenge)
                     foreach (var member in returning)
                         entryIntents.RestoreIfAbsent(member.Session, rechallenge);
@@ -330,6 +329,27 @@ internal sealed partial class GamePartyTransitionCommandHandler :
         SelectedSessionIdentity Session,
         SelectCharacterResult Runtime,
         CharacterPositionState Position);
+
+    // The returning members, plus every character the whole-run end released that did not answer the return
+    // (not in the world, or its view or position could not be read): those are finished under the session the
+    // run's frozen audience holds for them, if any.
+    private IReadOnlyList<DungeonDepartingMember> PartyReturnMembers(
+        DungeonRunId run, IReadOnlyList<ReturnMember> returning, IReadOnlySet<CharacterId> ended)
+    {
+        var members = returning
+            .Select(member => new DungeonDepartingMember(member.Session.CharacterId, member.Session,
+                ended.Contains(member.Session.CharacterId)))
+            .ToList();
+        var frozen = registry.Find(run);
+        foreach (var character in ended)
+        {
+            if (returning.Any(member => member.Session.CharacterId == character))
+                continue;
+            members.Add(new DungeonDepartingMember(character,
+                frozen.FirstOrDefault(session => session.CharacterId == character), true));
+        }
+        return members;
+    }
     private async ValueTask GiveUpAsync(
         CommandExecutionContext execution, NetworkDispatchContext context,
         GiveUpGameRequest message,
@@ -387,7 +407,8 @@ internal sealed partial class GamePartyTransitionCommandHandler :
             await SettleAltarExitAsync(execution, session, currentRun.RunId, true, cancellationToken).ConfigureAwait(false);
         if (currentRun is not null)
         {
-            cardPresentation.Cancel(session.CharacterId, currentRun.RunId);
+            dungeonDepartures.BeforeWrite(new(currentRun.RunId, DungeonDepartureReason.GiveUp, currentRun,
+                [new DungeonDepartingMember(session.CharacterId, session, false)]));
             var gaveUp = await workUnits.WriteAsync(execution, new("give-up-dungeon-run", [CaptureParticipant(session)]),
                 (_, token) => exits.GiveUpAsync(session.CharacterId, currentRun.RunId, token), cancellationToken).ConfigureAwait(false);
             var partyResult = gaveUp.Party;
@@ -396,12 +417,8 @@ internal sealed partial class GamePartyTransitionCommandHandler :
                 PartyNotificationRecipientCapture.Capture(
                     partyResult.Notifications, sessions, townAreas));
             ended = gaveUp.Ended;
-            if (ended)
-            {
-                registry.ParticipantDeparted(currentRun.RunId, session.CharacterId);
-                await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, session, currentRun,
-                    cancellationToken).ConfigureAwait(false);
-            }
+            await dungeonDepartures.DepartAsync(new(currentRun.RunId, DungeonDepartureReason.GiveUp, currentRun,
+                [new DungeonDepartingMember(session.CharacterId, session, ended)]), cancellationToken).ConfigureAwait(false);
         }
 
         if (partyExecution is { Result.Succeeded: true })

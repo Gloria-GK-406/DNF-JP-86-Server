@@ -15,7 +15,7 @@ namespace Dfo.Server.Application.Dispatching;
 /// <c>lifecycle:connected</c> is a new root. <c>lifecycle:disconnected</c> is the child of the CMD whose outbox
 /// carried the close (RQ-050, <see cref="GameplayCloseCauses"/>); any other teardown (a client that went away, a
 /// close the sender made on its own, RQ-036) is a new root. There is one CMD type for both: the chain tells them
-/// apart (TASK-29 ruling 3). <c>lifecycle:connected</c> carries its connection as the job's source, so a failed
+/// apart. <c>lifecycle:connected</c> carries its connection as the job's source, so a failed
 /// connect closes it after what its outbox keeps (RQ-031(c)); a disconnected connection has no source left to close.
 /// </remarks>
 internal sealed class NetworkConnectionLifecycleDispatcher(

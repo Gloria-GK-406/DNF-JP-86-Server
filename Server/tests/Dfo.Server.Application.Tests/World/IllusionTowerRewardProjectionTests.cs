@@ -10,6 +10,8 @@ using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Testing;
 
+using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 namespace Dfo.Server.Application.Tests.World;
 
 public sealed class IllusionTowerRewardProjectionTests
@@ -68,7 +70,7 @@ public sealed class IllusionTowerRewardProjectionTests
             sender.OnAttempt = () => states.Add(Assets(fixture));
             closer.OnClose = async connectionId =>
             {
-                _ = await TestEffectFootprints.Run(session, cap => fixture.Services.GetRequiredService<ISelectedSessionCleanupDomainService>().CleanupAsync(session, includeOwner: false, cap, default));
+                _ = await fixture.Services.GetRequiredService<SessionDepartureCoordinator>().DepartUngatedAsync(session, notifyOwner: false);
             };
 
             Assert.True(await TestEffectFootprints.NonEffect(fixture.Services, GameMessageMetadata.Empty, () => MonsterDeathRouteDriver.KillAsync(fixture.Services, session.ConnectionId,
@@ -105,15 +107,15 @@ public sealed class IllusionTowerRewardProjectionTests
             Assert.Single(sender.Attempts);
             Assert.Empty(closer.Closed);
             Assert.NotNull(replacement);
-            var cleanup = fixture.Services.GetRequiredService<ISelectedSessionCleanupDomainService>();
-            _ = await TestEffectFootprints.Run(old, cap => cleanup.CleanupAsync(old, includeOwner: false, cap, default));
+            var cleanup = fixture.Services.GetRequiredService<SessionDepartureCoordinator>();
+            _ = await cleanup.DepartUngatedAsync(old, notifyOwner: false);
             Assert.Null(Tower(fixture).Find(old));
             Assert.Equal(replacement, fixture.Services.GetRequiredService<ISelectedSessionDomainService>()
                 .FindByCharacter(old.CharacterId));
             var next = await Tower(fixture).EnterAsync([new(replacement, 0)], replacement, 43, default, 11001);
             Assert.NotNull(next.Run);
             Assert.NotEqual(run.RunId, next.Run.RunId);
-            _ = await TestEffectFootprints.Run(old, cap => cleanup.CleanupAsync(old, includeOwner: false, cap, default));
+            _ = await cleanup.DepartUngatedAsync(old, notifyOwner: false);
             Assert.Equal(next.Run.RunId, Tower(fixture).Find(replacement)!.RunId);
             Assert.Single(sender.Attempts);
             Assert.Empty(closer.Closed);

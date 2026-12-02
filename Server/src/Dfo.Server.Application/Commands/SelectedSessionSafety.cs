@@ -39,6 +39,17 @@ public sealed class SelectedSessionSafety(IOnlineUserQueryDomainService users, I
         }
         return new(session, connection, metadata);
     }
+    internal SelectedSessionRecipient CaptureForDeparture(SelectedSessionIdentity session)
+    {
+        if (sessions.StandingOf(session) is not { ConnectionRevoked: false } standing
+            || !users.TryGetByConnection(session.ConnectionId, out var user) || user is null
+            || user.AccountId != session.AccountId
+            || (standing.Phase == SelectedSessionPhase.InWorld
+                ? user.CurrentCharacterId != session.CharacterId
+                : user.Generation != session.ConnectionGeneration))
+            return new(session, null);
+        return new(session, user.Connection);
+    }
     public void DemandCurrent(SelectedSessionIdentity session)
     {
         if (sessions.StandingOf(session) is not { Fenced: false })

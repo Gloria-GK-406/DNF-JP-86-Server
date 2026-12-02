@@ -42,6 +42,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Party;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game.DungeonEntry;
 public sealed record GameSelectDungeonCommand(NetworkDispatchContext Dispatch, SelectDungeonRequest Input) : IProtocolCommand<bool>
@@ -68,7 +69,8 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
     private readonly ICommandConnectionClosures closures;
     private readonly ICommandWorkUnits workUnits;
     private readonly IOnlineUserQueryDomainService onlineUsers;
-    private readonly IDungeonRunProjectionDomainService departureSink;
+    private readonly DungeonRunDeliveryRegistry departureSink;
+    private readonly IDungeonDepartureTrigger dungeonDepartures;
     private readonly IPartyService parties;
 
     private readonly ICommandConnectionClosures entryClosures;
@@ -85,7 +87,7 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
     public GameSelectDungeonCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         ITownAreaDomainService townAreas, IPartyService parties,
         IPartyProjectionStateDomainService projectionState, ICharacterStateProjectionDomainService currentState,
-        ICharacterDomainService characters, ITownTransitDomainService transit, IDungeonRunProjectionDomainService departureSink,
+        ICharacterDomainService characters, ITownTransitDomainService transit, DungeonRunDeliveryRegistry departureSink,
         ICommandProjections projections, IGameCommandOutbox outbox, ICommandWorkUnits units, ICommandConnectionClosures closures,
         IOnlineUserQueryDomainService onlineUsers, ILogger<GameSelectDungeonCommandHandler> logger,
         IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers, IMarriageHousingQueryDomainService housing, TimeProvider clock,
@@ -97,7 +99,8 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
         IOutboundOrdering ordering,
         IDespairTowerDomainService despair,
         IDungeonEntryRoutingDomainService entries, Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid,
-        IWeaknessDomainService weakness)
+        IWeaknessDomainService weakness,
+        IDungeonDepartureTrigger dungeonDepartures)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.transit = transit; this.housing = housing; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; this.clock = clock; this.outbox = outbox; this.closures = closures; this.workUnits = units; this.onlineUsers = onlineUsers; this.departureSink = departureSink; this.parties = parties;
@@ -112,6 +115,7 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
         this.entries = entries;
         this.antonRaid = antonRaid;
         this.weakness = weakness;
+        this.dungeonDepartures = dungeonDepartures;
     }
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSelectDungeonCommand command, CancellationToken token)
     {

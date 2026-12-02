@@ -290,6 +290,8 @@ public sealed class IllusionTowerPublicFlowTests
 
     private sealed class SweepFindGate(IIllusionTowerDomainService inner) : IIllusionTowerDomainService
     {
+        public void QuarantineDeparture(IllusionTowerSnapshot sampled) => inner.QuarantineDeparture(sampled);
+
         private int armedThread = -1;
         private int blockNextFind;
 

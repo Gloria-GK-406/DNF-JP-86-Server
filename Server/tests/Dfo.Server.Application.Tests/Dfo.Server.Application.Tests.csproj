@@ -64,11 +64,13 @@
     <Compile Include="../Support/CharacterDoubles.cs" Link="Support/CharacterDoubles.cs" />
     <Compile Include="../Support/SessionSafetyDoubles.cs" Link="Support/SessionSafetyDoubles.cs" />
     <Compile Include="../Support/XoDelivery.cs" Link="Support/XoDelivery.cs" />
+    <Compile Include="../Support/SessionDepartureDeliveries.cs" Link="Support/SessionDepartureDeliveries.cs" />
     <Compile Include="../Support/OutboundRegistrationParts.cs" Link="Support/OutboundRegistrationParts.cs" />
     <Compile Include="../Support/RecordedOutbound.cs" Link="Support/RecordedOutbound.cs" />
     <Compile Include="../Support/RecordedOutbound.Game.cs" Link="Support/RecordedOutbound.Game.cs" />
   </ItemGroup>
   <ItemGroup><Compile Include="../Support/ProtocolAlgorithmFixture.cs" Link="Support/ProtocolAlgorithmFixture.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../Support/EntryPreparationDriver.cs" Link="Support/EntryPreparationDriver.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../Support/DerivedDungeonParticipation.cs" Link="Support/DerivedDungeonParticipation.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../Support/DungeonClearProjectionDriver.cs" Link="Support/DungeonClearProjectionDriver.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../Support/TestRequired.cs" Link="Support/TestRequired.cs" /></ItemGroup>

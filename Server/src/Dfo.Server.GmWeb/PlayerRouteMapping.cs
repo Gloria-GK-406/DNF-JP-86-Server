@@ -69,7 +69,7 @@ internal sealed class PlayerRouteReplyMapper : IHttpRouteReplyMapper
 
     public ValueTask<IResult> MapAsync(HttpContext context, HttpRouteOperation operation, HttpRouteReply reply)
     {
-        // The grant committed; only its reminder failed. It answers as the success it is (TASK-04 decision 8.6).
+        // The grant committed; only its reminder failed. It answers as the success it is.
         if (reply is { Outcome: "reminderFailed", Value: PlayerCeraGrantResult reminded })
         {
             Log(context, reply.Error, operation, reply.Outcome);

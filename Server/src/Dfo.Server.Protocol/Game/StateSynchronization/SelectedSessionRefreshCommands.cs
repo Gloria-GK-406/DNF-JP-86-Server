@@ -86,10 +86,10 @@ internal sealed class SelectedSessionRefreshCommandHandler(ISelectedSessionRefre
         if (!refresh.NeedsRefresh(topic, session, state)) return false;
         var accepted = true;
         if (!state.CrystalActive && (previous?.CrystalActive == true || previous is null && crystal is not null))
-            accepted &= await outbox.RegisterNotiWithOutcomeAsync(session.ConnectionId, new PremiumGrantedMessage(new((int)PremiumServiceType.CrystalContract, 0), snapshot.PreparedAt), token).ConfigureAwait(false);
+            accepted &= await outbox.RegisterSessionNotiWithOutcomeAsync(session, new PremiumGrantedMessage(new((int)PremiumServiceType.CrystalContract, 0), snapshot.PreparedAt), token).ConfigureAwait(false);
         if (!state.GrowthActive && (previous?.GrowthActive == true || previous is null && growth is not null))
-            accepted &= await outbox.RegisterNotiWithOutcomeAsync(session.ConnectionId, new PremiumGrantedMessage(new((int)PremiumServiceType.GrowthContract, 0), snapshot.PreparedAt), token).ConfigureAwait(false);
-        accepted &= await outbox.RegisterCmdWithOutcomeAsync(session.ConnectionId, new PremiumServiceStateMessage(snapshot.Entitlements, snapshot.Usage, snapshot.PreparedAt), token).ConfigureAwait(false);
+            accepted &= await outbox.RegisterSessionNotiWithOutcomeAsync(session, new PremiumGrantedMessage(new((int)PremiumServiceType.GrowthContract, 0), snapshot.PreparedAt), token).ConfigureAwait(false);
+        accepted &= await outbox.RegisterSessionCmdWithOutcomeAsync(session, new PremiumServiceStateMessage(snapshot.Entitlements, snapshot.Usage, snapshot.PreparedAt), token).ConfigureAwait(false);
         return accepted && refresh.MarkRegistered(topic, command.Period, session, state);
     }
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, RefreshItemUsageSessionCommand command, CancellationToken token)
@@ -112,7 +112,7 @@ internal sealed class SelectedSessionRefreshCommandHandler(ISelectedSessionRefre
         foreach (var message in messages)
         {
             if (!refresh.IsCurrent(topic, command.Period, session)) return false;
-            accepted &= await outbox.RegisterNotiWithOutcomeAsync(session.ConnectionId, message, token).ConfigureAwait(false);
+            accepted &= await outbox.RegisterSessionNotiWithOutcomeAsync(session, message, token).ConfigureAwait(false);
         }
         return accepted && refresh.MarkRegistered(topic, command.Period, session, state);
     }
@@ -127,7 +127,7 @@ internal sealed class SelectedSessionRefreshCommandHandler(ISelectedSessionRefre
         { logger.LogWarning(error, "Fatigue projection failed character={CharacterId}", session.CharacterId); return false; }
         var state = new FatigueRefreshState(balance);
         if (!refresh.IsCurrent(topic, command.Period, session) || !refresh.NeedsRefresh(topic, session, state)) return false;
-        var accepted = await outbox.RegisterNotiWithOutcomeAsync(session.ConnectionId, new FatigueNotification(balance), token).ConfigureAwait(false);
+        var accepted = await outbox.RegisterSessionNotiWithOutcomeAsync(session, new FatigueNotification(balance), token).ConfigureAwait(false);
         return accepted && refresh.MarkRegistered(topic, command.Period, session, state);
     }
 }

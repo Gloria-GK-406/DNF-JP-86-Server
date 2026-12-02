@@ -153,7 +153,7 @@ public sealed class ChatScopeDomainServiceTests
             var guilds = TestRequired.Absent<IGuildDomainStore>((method, args) =>
                 method.Name == nameof(IGuildDomainStore.ReadRosterCharacterIdsAsync)
                     ? ValueTask.FromResult(GuildRosters.GetValueOrDefault((CharacterId)args![0]!) ?? []) : null);
-            Chat = new ChatScopeDomainService(sessions, sessions, areas, parties, Conversations, guilds);
+            Chat = new ChatScopeDomainService(sessions, sessions, areas, areas, parties, Conversations, guilds);
         }
 
         private IChatScopeDomainService Chat { get; }

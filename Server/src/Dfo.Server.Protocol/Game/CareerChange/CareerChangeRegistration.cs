@@ -3,6 +3,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.CareerChange;
 
@@ -16,6 +17,7 @@ internal static class CareerChangeRegistration
         services.AddGameCmdMessageDecoder<PaidCareerChangeDecoder>(paid);
         services.AddGameCmdMessageEncoder<CareerChangeReply, CareerChangeReplyEncoder>();
         services.AddGameNotiMessageEncoder<CharacterManageInfoMessage, CharacterManageInfoEncoder>();
+        services.AddSessionEntryParticipant<CareerChangeEntryParticipant>();
         services.AddProtocolCommandHandler<GameCareerChangeCommand, CareerChangeResult, GameCareerChangeCommandHandler>(
             new ProtocolCommandMessageBinding(book, typeof(CareerChangeBookRequest)),
             new ProtocolCommandMessageBinding(paid, typeof(PaidCareerChangeRequest)));

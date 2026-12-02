@@ -1,7 +1,9 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -9,9 +11,10 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class GoldSilverHornDomainService(IGoldSilverHornRuleService rules,
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
-    IDungeonVisitDomainService visits, IDungeonRunQueryDomainService runs,
+    IDungeonVisitDomainService visits,
     IEventManagementDomainService activities, IUsageQuotaDomainService quotas,
-    IDailyResetRuleService daily, TimeProvider clock) : IGoldSilverHornDomainService
+    IDailyResetRuleService daily, TimeProvider clock,
+    CharacterActivityReading activityReading) : IGoldSilverHornDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
     private DateOnly Period() => daily.PeriodDay(clock.GetUtcNow());
@@ -30,7 +33,8 @@ internal sealed class GoldSilverHornDomainService(IGoldSilverHornRuleService rul
             || context.MirrorQuestId is not null || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle
             || context.Participants.Count != 1)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (context.Participants.Any(x => runs.Find(x.CharacterId) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         if (!await activities.IsOpenAsync(rules.EventId, clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);

@@ -229,24 +229,3 @@ internal static class CleanupNoticeMessages
                 $"Unknown selected-session cleanup notice '{notice.Kind}'."),
         };
 }
-
-/// <summary>Delivers a disconnect's cleanup plan through the shared cleanup stages.</summary>
-public interface ICleanupNotificationDelivery
-{
-    ValueTask DeliverAsync(
-        SelectedSessionCleanupNotificationPlan plan, CancellationToken cancellationToken);
-}
-
-internal sealed class CleanupNotificationDelivery(
-    IGameCommandOutbox outbox,
-    ICommandProjections projections,
-    IPartyProjectionStateDomainService projectionState,
-    IPartyService parties,
-    IOutboundOrdering ordering,
-    Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection raidSquads) : ICleanupNotificationDelivery
-{
-
-    public ValueTask DeliverAsync(
-        SelectedSessionCleanupNotificationPlan plan, CancellationToken cancellationToken) =>
-        CleanupNotificationStages.DeliverAsync(plan, outbox, projections, projectionState, parties, ordering, raidSquads, cancellationToken);
-}

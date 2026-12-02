@@ -45,6 +45,8 @@ internal sealed class EntryPlacementRuleService(
             channel.ChannelId,
             spawn,
             PersistsPosition: !channel.IsTransient,
+            // Always the channel's own group: the selection seeds that group's pages from the channel before its
+            // snapshot, and the snapshot reads them for the group resolved here.
             SkillGroup: channel.CharacterSkillGroup);
     }
 

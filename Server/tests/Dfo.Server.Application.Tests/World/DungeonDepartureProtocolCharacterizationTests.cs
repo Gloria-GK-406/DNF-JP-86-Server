@@ -222,9 +222,17 @@ public sealed class DungeonDepartureProtocolCharacterizationTests
         public DungeonRunDeliveryRegistry Deliveries => F.Services.GetRequiredService<DungeonRunDeliveryRegistry>();
 
         /// <param name="party">False enters the leader alone (a virtual party); the second character stays online outside it.</param>
-        public static async Task<TwoMemberRun> EnterAsync(bool party = true)
+        /// <param name="layout">Shapes the entered layout from the leader's and the member's characters (for example a guild buff).</param>
+        /// <param name="services">Further container replacements, applied after the production registrations.</param>
+        public static async Task<TwoMemberRun> EnterAsync(bool party = true,
+            Func<CharacterId, CharacterId, DungeonLayout, DungeonLayout>? layout = null,
+            Action<IServiceCollection>? services = null)
         {
-            var f = new ShopFixture(s => s.AddSingleton<ISelectedCharacterCurrentViewDomainService, EntryFailureProbe.CompleteView>());
+            var f = new ShopFixture(s =>
+            {
+                s.AddSingleton<ISelectedCharacterCurrentViewDomainService, EntryFailureProbe.CompleteView>();
+                services?.Invoke(s);
+            });
             SelectedSessionIdentity member = null!;
             NetworkConnectionContext connection = null!;
             await TestGameplay.RunAsync(f.Services, async () =>
@@ -235,7 +243,8 @@ public sealed class DungeonDepartureProtocolCharacterizationTests
                 connection = user!.Connection;
             });
             f.Sender.Outbound.Connections.Add(connection);
-            var run = CharacterDeathProtocolLifecycleTests.Enter(f, party ? member : null);
+            var run = CharacterDeathProtocolLifecycleTests.Enter(f, party ? member : null,
+                configure: layout is null ? null : value => layout(f.Session.CharacterId, member.CharacterId, value));
             TestGameplay.Run(f.Services, () => Assert.NotNull(f.Services.GetRequiredService<ITownAreaDomainService>()
                 .LeaveExact(f.Session, TownAreaDepartureReason.DungeonSelection)));
             f.Sender.Outbound.Clear();

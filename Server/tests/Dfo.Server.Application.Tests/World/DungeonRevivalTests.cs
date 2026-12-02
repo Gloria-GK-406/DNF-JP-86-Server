@@ -96,7 +96,7 @@ public sealed class DungeonRevivalTests
         using var shop = new ShopFixture(services => services.AddDungeonRunsAs(provider =>
             TestParties.Runs(
                 provider.GetRequiredService<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>(),
-                provider.GetService<Dfo.Server.Abstractions.Parties.IPartyService>())));
+                provider.GetService<Dfo.Server.Abstractions.Parties.IPartyService>(), activities: provider.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>())));
         await shop.Seed(1, 1, 10, 0);
         var runs = shop.Services.DungeonRuns();
         var layout = new DungeonLayout(144, 0, 1, 1, new(0, 0), new(0, 0), 61000, 1,
@@ -215,7 +215,7 @@ public sealed class DungeonRevivalTests
     private sealed record RevivalInput(SelectedSessionIdentity Payer, Dfo.Server.Data.Characters.CharacterId Target, DungeonRunId Run);
     private sealed class RevivalDriver(IServiceProvider services)
     {
-        private readonly GameUseRevivalCoinCommandHandler handler = new(ProtocolAlgorithmFixture.Default<ISelectedSessionDomainService>(),ProtocolAlgorithmFixture.Default<IOnlineUserQueryDomainService>(),ProtocolAlgorithmFixture.Default<IDungeonRunDomainService>(),ProtocolAlgorithmFixture.Default<IDungeonRunProjectionDomainService>(),        services.GetRequiredService<IDungeonRevivalDomainService>(),services.GetRequiredService<ICommandWorkUnits>(),ProtocolAlgorithmFixture.Default<IGameCommandOutbox>(),        services.GetRequiredService<TimeProvider>(),Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.CharacterDeath.GameUseRevivalCoinCommandHandler>.Instance,ProtocolAlgorithmFixture.Default<IBossTowerDomainService>(),
+        private readonly GameUseRevivalCoinCommandHandler handler = new(ProtocolAlgorithmFixture.Default<ISelectedSessionDomainService>(),ProtocolAlgorithmFixture.Default<IOnlineUserQueryDomainService>(),ProtocolAlgorithmFixture.Default<IDungeonRunDomainService>(),ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>(),        services.GetRequiredService<IDungeonRevivalDomainService>(),services.GetRequiredService<ICommandWorkUnits>(),ProtocolAlgorithmFixture.Default<IGameCommandOutbox>(),        services.GetRequiredService<TimeProvider>(),Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.CharacterDeath.GameUseRevivalCoinCommandHandler>.Instance,ProtocolAlgorithmFixture.Default<IBossTowerDomainService>(),
             ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(),ProtocolAlgorithmFixture.Default<IDungeonParticipationDomainService>());
         public async ValueTask<DungeonRevivalResult> SendAsync(RevivalInput input)
         {

@@ -47,7 +47,7 @@ public sealed class SweepTournamentRewardsCommandHandler(ITournamentDungeonDomai
             if (result.Action is not {} action) continue;
             current = action.State;
             var slot = runs.Find(candidate.CharacterId)?.Participant?.Slot ?? 0;
-            await outbox.RegisterExplicitAsync(session.ConnectionId, new([.. TournamentCompletionFrames.CompletionFrames(action, clock),
+            await outbox.RegisterSessionExplicitAsync(session, new([.. TournamentCompletionFrames.CompletionFrames(action, clock),
                 new TournamentSelectionResponse(current, slot)], []), token).ConfigureAwait(false);
             logger.LogInformation("Tournament automatic card selected character={CharacterId} run={RunId} row={Row} deadlineLagMs={Lag}",
                 current.CharacterId, current.RunId, row, (clock.GetUtcNow() - deadline).TotalMilliseconds);

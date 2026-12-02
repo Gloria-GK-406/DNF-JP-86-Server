@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
 using Dfo.Server.Networking.Framing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -62,14 +63,23 @@ internal abstract class GameNotiMessageEncoder<TMessage>()
 /// <summary>An explicitly addressed ordered batch of strongly classified Game messages.</summary>
 public sealed record GameExplicitMessageTarget(
     NetworkConnectionId ConnectionId,
-    IReadOnlyList<IGameServerMessage> OrderedMessages);
+    IReadOnlyList<IGameServerMessage> OrderedMessages)
+{
+    public static GameExplicitMessageTarget ForSession(SelectedSessionIdentity session, IReadOnlyList<IGameServerMessage> messages) =>
+        new(session.ConnectionId, messages) { Session = session };
+
+    public SelectedSessionIdentity? Session { get; init; }
+}
 
 /// <summary>
 /// A Game delivery plan whose individual messages carry their own non-overridable CMD/NOTI class.
 /// </summary>
 public sealed record GameExplicitMessageDelivery(
     IReadOnlyList<IGameServerMessage> RequiredDirectMessages,
-    IReadOnlyList<GameExplicitMessageTarget> BestEffortTargets);
+    IReadOnlyList<GameExplicitMessageTarget> BestEffortTargets)
+{
+    public bool DirectIsConnectionLevel { get; init; }
+}
 
 public interface IGameMessageSender
 {
@@ -196,6 +206,7 @@ internal static class GameDeliveryConversions
         ArgumentNullException.ThrowIfNull(delivery);
         return new([.. delivery.RequiredDirectMessages.Cast<IServerNetworkMessage>()],
             [.. delivery.BestEffortTargets.Select(target => new ExplicitMessageTarget(
-                target.ConnectionId, [.. target.OrderedMessages.Cast<IServerNetworkMessage>()]))]);
+                target.ConnectionId, [.. target.OrderedMessages.Cast<IServerNetworkMessage>()]) { Session = target.Session })])
+            { DirectIsConnectionLevel = delivery.DirectIsConnectionLevel };
     }
 }

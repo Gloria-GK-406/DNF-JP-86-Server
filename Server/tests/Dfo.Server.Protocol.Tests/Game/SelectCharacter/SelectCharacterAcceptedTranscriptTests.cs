@@ -355,7 +355,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         var main = source.CharacterInventory.Containers.Single(
             value => value.ContainerType == InventoryContainerType.Main);
         var snapshot = Assert.IsType<InventorySnapshotMessage>(
-            SelectedCharacterStateMessageFactory.Create(source, Dfo.Server.Protocol.Game.FriendListRefresh.None)
+            Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(source, Dfo.Server.Protocol.Game.FriendListRefresh.None)
                 .First(value => value is InventorySnapshotMessage));
         var delta = new InventoryDeltaMessage(
             InventoryContainerType.Main,
@@ -518,8 +518,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
                 },
             };
         }
-        var messages = new SelectedCharacterStateMessageFactoryService()
-            .CreateValidated(result, FriendListRefresh.None);
+        var messages = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Validated(result, FriendListRefresh.None);
         var frames = EncodeThroughRegisteredEncoders(messages);
         var rank = Assert.Single(frames, frame =>
             frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x007F);
@@ -538,8 +537,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         {
             NpcFavor = [new(2, 12137, 5), new(78, 300, 0)],
         };
-        var factory = new SelectedCharacterStateMessageFactoryService();
-        var messages = factory.CreateValidated(result, FriendListRefresh.None);
+        var messages = EntryBatchComposition.Validated(result, FriendListRefresh.None);
         var ready = Assert.Single(messages.OfType<TownReadyStateMessage>());
         var frames = EncodeThroughRegisteredEncoders(messages);
         var favor = Assert.Single(frames, frame =>
@@ -547,7 +545,7 @@ public sealed class SelectCharacterAcceptedTranscriptTests
         Assert.Same(favor, frames[Array.IndexOf(messages.ToArray(), ready) + 1]);
         Assert.Equal(new byte[] { 2, 2, 0, 0, 0, 0x69, 0x2f, 0, 0, 5, 0, 78, 0, 0, 0, 0x2c, 1, 0, 0, 0, 0 }, favor[15..]);
 
-        var dyed = factory.CreateValidated(result with
+        var dyed = EntryBatchComposition.Validated(result with
         {
             NpcFavor = [result.NpcFavor[0] with { Colors = [new(0, 5), new(3, 3)] }, result.NpcFavor[1]],
         }, FriendListRefresh.None);
@@ -555,13 +553,13 @@ public sealed class SelectCharacterAcceptedTranscriptTests
             frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x02E7);
         Assert.Equal(Convert.FromHexString("0202000000692F00000502000503034E0000002C0100000000"), dyedFavor[15..]);
 
-        var empty = factory.CreateValidated(result with { NpcFavor = [] }, FriendListRefresh.None);
+        var empty = EntryBatchComposition.Validated(result with { NpcFavor = [] }, FriendListRefresh.None);
         Assert.DoesNotContain(empty, message => message.MessageType == ServerMessageType.GameNpcFavorPointInfo);
     }
 
     private static IReadOnlyList<byte[]> CaptureCurrentTranscript(
         Dfo.Server.Data.Game.SelectCharacterResult result) =>
-        EncodeThroughRegisteredEncoders(SelectedCharacterStateMessageFactory.Create(result, Dfo.Server.Protocol.Game.FriendListRefresh.None));
+        EncodeThroughRegisteredEncoders(Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(result, Dfo.Server.Protocol.Game.FriendListRefresh.None));
 
     private static IReadOnlyList<byte[]> EncodeThroughRegisteredEncoders(
         IReadOnlyList<IGameServerMessage> messages)

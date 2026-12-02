@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Achievements;
 using Dfo.Server.Abstractions.Characters;
@@ -10,6 +11,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -22,7 +24,8 @@ internal sealed class TournamentDungeonDomainService(ITournamentDungeonRuleServi
     IItemDeliveryDomainService delivery, IQuestProgressDomainService quests,
     ISelectedSessionDomainService sessions, IDomainTransactionAccessor transactions, TimeProvider clock,
     ICharacterGameplayFactDomainService gameplay, IQuestEnemyDropDomainService questLoot,
-    IUsageQuotaDomainService quotas, IDailyResetRuleService daily)
+    IUsageQuotaDomainService quotas, IDailyResetRuleService daily,
+    CharacterActivityReading activityReading)
     : ITournamentDungeonDomainService, IDomainEventSubscriber<DungeonParticipantLeft>
 {
     private readonly IDungeonRunEntryDomainService dungeonRuns = runs;
@@ -61,7 +64,8 @@ internal sealed class TournamentDungeonDomainService(ITournamentDungeonRuleServi
             || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var player = context.Participants[0];
-        if (dungeonRuns.Find(player.CharacterId) is not null)
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, player.CharacterId) is not null)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         var selected = context.Participants
             .Select(member => sessions.TryGetInWorld(member.CharacterId, out var inWorld) ? inWorld : null).ToArray();

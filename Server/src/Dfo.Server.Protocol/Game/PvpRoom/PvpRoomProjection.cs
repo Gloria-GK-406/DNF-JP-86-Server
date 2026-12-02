@@ -186,7 +186,7 @@ internal sealed class PvpRoomProjector(
         })]);
         foreach (var receiver in members)
         {
-            await outbox.RegisterExplicitAsync(receiver.ConnectionId, new GameExplicitMessageDelivery(
+            await outbox.RegisterSessionExplicitAsync(receiver, new GameExplicitMessageDelivery(
                 [participants, .. views.Select(item => Full(item.View,
                     item.Session == receiver ? null : item.Session.WireUserId)),
                     peerEndpoints, roomInfo, states, seats, .. candidates, versus], []), cancellationToken).ConfigureAwait(false);
@@ -215,7 +215,7 @@ internal sealed class PvpRoomProjector(
         var owner = room.Owner.Session;
         var state = PvpRoomLobbyView.Of(room);
         if (await currentViews.TryLoadAsync(owner, cancellationToken).ConfigureAwait(false) is { } view)
-            await outbox.RegisterExplicitAsync(owner.ConnectionId, new GameExplicitMessageDelivery(
+            await outbox.RegisterSessionExplicitAsync(owner, new GameExplicitMessageDelivery(
                 [Full(view, null), new PvpRoomInfoMessage([state]), RoomArea(owner, view)], []), cancellationToken).ConfigureAwait(false);
         else
             logger.LogWarning("Duel room {Room} created by character {Character} whose current view is gone; owner frames skipped",
@@ -262,7 +262,7 @@ internal sealed class PvpRoomProjector(
             if (!invited) own.Add(new EnterPvpRoomAccepted([.. room.Seats.Select(x => x is PvpSeat.Taken { Ready: true })]));
             own.Add(seatFrame);
             own.Add(RoomArea(newcomer, newcomerView));
-            await outbox.RegisterExplicitAsync(newcomer.ConnectionId, new GameExplicitMessageDelivery(own, []), cancellationToken)
+            await outbox.RegisterSessionExplicitAsync(newcomer, new GameExplicitMessageDelivery(own, []), cancellationToken)
                 .ConfigureAwait(false);
             if (members.Length > 0)
                 await BroadcastAsync(members,
@@ -377,7 +377,7 @@ internal sealed class PvpRoomProjector(
             await BroadcastAsync(returning, roomFrames, cancellationToken).ConfigureAwait(false);
         if (change.Kind == PvpRoomChangeKind.MatchAdmissionCancelled)
             foreach (var member in returning.Where(sessions.IsInWorld))
-                await outbox.RegisterExplicitAsync(member.ConnectionId, new GameExplicitMessageDelivery(
+                await outbox.RegisterSessionExplicitAsync(member, new GameExplicitMessageDelivery(
                     [PvpMatchmakingStateNotice.Cancelled, new CancelPvpMatchmakingResponse(true)], []), cancellationToken)
                     .ConfigureAwait(false);
         await ReturnToTownAsync(change, cancellationToken).ConfigureAwait(false);

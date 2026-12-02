@@ -245,6 +245,7 @@ public sealed class InventorySortProtocolCommandFlowTests(ITestOutputHelper outp
     }
     private sealed class ObserveSorting(IInventorySortDomainService actual,IServiceProvider services,Trace trace):IInventorySortDomainService
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? CargoSortConflict(Dfo.Server.Data.World.SelectedSessionIdentity session)=>actual.CargoSortConflict(session);
         private Attempt Begin(){var tx=Assert.IsType<DomainTransaction>(services.GetRequiredService<IDomainTransactionAccessor>().Current);Assert.False(tx.IsReadOnly);Assert.False(tx.IsSettled);var attempt=new Attempt(tx);trace.Attempts.Add(attempt);trace.Active=attempt;return attempt;}
         public async ValueTask<bool> SortAsync(CharacterId character,BusinessInventorySpace space,InventorySortOrder order,CancellationToken ct)
         {

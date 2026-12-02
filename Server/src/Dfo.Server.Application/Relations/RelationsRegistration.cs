@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Relations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Application.Sessions.Lifecycle;
 
 namespace Dfo.Server.Application.Relations;
 
@@ -15,6 +16,7 @@ internal static class RelationsRegistration
         services.TryAddSingleton<CharacterRelationDomainService>();
         services.TryAddSingleton<ICharacterRelationDomainService>(sp => sp.GetRequiredService<CharacterRelationDomainService>());
         services.TryAddSingleton<ICharacterRelationQueryDomainService>(sp => sp.GetRequiredService<CharacterRelationDomainService>());
+        services.AddSessionDepartureParticipant<FriendDepartureParticipant>();
         return services;
     }
 }

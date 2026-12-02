@@ -1,5 +1,7 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Inventory;
 
@@ -27,4 +29,8 @@ public interface IInventorySortDomainService
 
     ValueTask<bool> SortAsync(CharacterId character, BusinessInventorySpace space,
         InventorySortOrder order, CancellationToken ct);
+
+    /// <summary>The activity that refuses sorting a cargo for the session; null when none does.</summary>
+    /// <remarks>Any dungeon participation refuses it; the carried spaces sort anywhere.</remarks>
+    CharacterActivity? CargoSortConflict(SelectedSessionIdentity session);
 }

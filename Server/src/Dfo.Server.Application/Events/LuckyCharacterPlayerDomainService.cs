@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
@@ -11,7 +12,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class LuckyCharacterPlayerDomainService(
     ILuckyCharacterEventQuery events, ILuckyCharacterBurning burning, IChannelEntryDomainService channels,
     IOnlineCharacterRuntimeDomainService runtime, ICharacterDomainService characters, ICharacterFatigueDomainService fatigue,
-    IDungeonEntryIntentDomainService entryIntents, IDungeonParticipationDomainService participation,
+    IDungeonEntryIntentDomainService entryIntents, ICharacterActivityAdmission activityAdmission,
     LuckyCharacterBenefitRuleService rules, TimeProvider clock) : ILuckyCharacterPlayerDomainService
 {
     public async ValueTask<LuckyCharacterPeriod> ReadRosterAsync(int listenerPort, CancellationToken ct)
@@ -25,7 +26,8 @@ internal sealed class LuckyCharacterPlayerDomainService(
     public async ValueTask<LuckyCharacterBurningResult> SetBurningAsync(
         SelectedSessionIdentity session, bool enabled, CancellationToken ct)
     {
-        if (participation.Find(session.CharacterId) is not null)
+        // The only caller takes the session from its connection inside the same command, so it is the current one.
+        if (activityAdmission.Conflict(ActivityAdmission.TownItemAction, session) is not null)
             return new(LuckyCharacterBurningError.OutsideTown);
         var inOrdinaryDungeonSelection = entryIntents.Find(session)?.Kind is
             DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.Directed or DungeonEntryIntentKind.OrdinaryRechallenge;

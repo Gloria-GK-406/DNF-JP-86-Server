@@ -23,7 +23,7 @@ public sealed class DarkElfRuinsCodecTests
         {
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var online);
             var session = Dfo.Server.Data.World.SelectedSessionIdentity.Create(new(1), new(2), new("ruins-gain"), 2, 10011);
-            Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, online, session);
+            session = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, online, session);
             var rewardSlots = new[] { new Dfo.Server.Data.Inventory.BusinessSlot(Dfo.Server.Data.Inventory.BusinessInventorySpace.Consumable, 0),
                 new Dfo.Server.Data.Inventory.BusinessSlot(Dfo.Server.Data.Inventory.BusinessInventorySpace.Material, 0) };
             var items = new[] { (rewardSlots[0], 10155137, 3), (rewardSlots[1], 10155143, 8) };

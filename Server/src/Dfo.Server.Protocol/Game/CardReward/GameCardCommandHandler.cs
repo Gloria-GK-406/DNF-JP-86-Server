@@ -17,7 +17,7 @@ namespace Dfo.Server.Protocol.Game.CardReward;
 internal sealed partial class GameCardCommandHandler(
     ISelectedSessionDomainService selectedSessions, ISelectedCharacterCurrentViewDomainService currentViews,
     IDungeonRunCardDomainService runs, IDungeonRunTimerDomainService returns, ICardFlipDomainService flips, ICommandWorkUnits units, IGameCommandOutbox outbox,
-    IDungeonCardPresentationControl cardPresentation, IDungeonRunProjectionDomainService deliveries,
+    IDungeonCardPresentationControl cardPresentation, DungeonRunDeliveryRegistry deliveries,
     IPartyService parties, TimeProvider clock, ILogger<GameCardCommandHandler> logger)
     : ICommandHandler<GameScoreScrollStateCommand, bool>, ICommandHandler<GameCardSelectRightStateCommand, bool>,
       ICommandHandler<GameSelectCardCommand, bool>, ICommandHandler<DungeonCardLayoutCommand, bool>,
@@ -176,7 +176,7 @@ internal sealed partial class GameCardCommandHandler(
     private async ValueTask ProjectAsync(SelectedSessionIdentity session, SelectCardResult result, DateTimeOffset at, CancellationToken ct)
     {
         var delivery = DungeonCardSelectionProjection.CreateDelivery(selectedSessions, runs, DungeonPartyRecipients.FindCurrent(parties, selectedSessions, runs, deliveries, session, result.Change!.RunId), session, result, at, out _);
-        if (delivery is not null) await outbox.RegisterExplicitAsync(session.ConnectionId, delivery, ct).ConfigureAwait(false);
+        if (delivery is not null) await outbox.RegisterSessionExplicitAsync(session, delivery, ct).ConfigureAwait(false);
     }
     private async ValueTask ScrollAsync(NetworkDispatchContext context, ScoreScrollStateRequest message, CancellationToken cancellationToken)
     {

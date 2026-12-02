@@ -47,14 +47,14 @@ public sealed class SelectCharacterProductionStateTests
             {
                 var session = SelectedSessionIdentity.Create(seed.Account.AccountId, seed.Character.Identity.CharacterId,
                     new Dfo.Server.Data.Networking.NetworkConnectionId("achievement-read"), 1, 10011);
-                var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+                var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
                 positions.Begin(session, seed.Character.Position, 100);
                 result = await Query(sources, seed, positions, achievements).ReadAsync(session, default);
             }
             Assert.Equal(6501, Assert.Single(result.CharacterEntry.Features.Collections.Achievements).AchievementId);
             Assert.Equal(1, achievements.Reads);
             Assert.Equal(login ? 2 : 0, achievements.Writes);
-            Assert.DoesNotContain(Assert.Single(new SelectedCharacterStateMessageFactoryService().CreateValidated(result, Dfo.Server.Protocol.Game.FriendListRefresh.None)
+            Assert.DoesNotContain(Assert.Single(Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Validated(result, Dfo.Server.Protocol.Game.FriendListRefresh.None)
                 .OfType<Dfo.Server.Protocol.Game.StateSynchronization.AchievementStateMessage>()).Achievements, x => x.AchievementId == 4303);
         });
     }
@@ -107,7 +107,7 @@ public sealed class SelectCharacterProductionStateTests
             var session = SelectedSessionIdentity.Create(
                 seed.Account.AccountId, seed.Character.Identity.CharacterId,
                 new Dfo.Server.Data.Networking.NetworkConnectionId("current-view"), 1, 10011);
-            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             positions.Begin(session, seed.Character.Position, 100);
             var service = Query(sources, seed, positions);
             var equipment = seed.CharacterInventory.Containers.Single(container =>
@@ -147,7 +147,7 @@ public sealed class SelectCharacterProductionStateTests
             var session = SelectedSessionIdentity.Create(
                 seed.Account.AccountId, seed.Character.Identity.CharacterId,
                 new Dfo.Server.Data.Networking.NetworkConnectionId("time-gate"), 1, 10011);
-            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             var standing = new CharacterPositionState(town, area, 185, 215, 2);
             positions.Begin(session, standing, 100);
 
@@ -179,7 +179,7 @@ public sealed class SelectCharacterProductionStateTests
                 seed.Account.AccountId, seed.Character.Identity.CharacterId,
                 new Dfo.Server.Data.Networking.NetworkConnectionId("missing-position"), 1, 10011);
             await Assert.ThrowsAsync<InvalidDataException>(async () =>
-                await Query(sources, seed, new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades)).ReadAsync(session, CancellationToken.None));
+                await Query(sources, seed, new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService())).ReadAsync(session, CancellationToken.None));
             Assert.Equal(0, sources.PlacementCalls);
         });
     }
@@ -201,7 +201,7 @@ public sealed class SelectCharacterProductionStateTests
             var sources = new Sources(seed, []);
             var session = SelectedSessionIdentity.Create(seed.Account.AccountId, seed.Character.Identity.CharacterId,
                 new Dfo.Server.Data.Networking.NetworkConnectionId("dungeon-appearance"), 1, 10011);
-            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+            var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
             positions.Begin(session, seed.Character.Position, 100);
             var participation = new Participation();
             var query = Query(sources, seed, positions, participation: participation);
@@ -286,7 +286,7 @@ public sealed class SelectCharacterProductionStateTests
         result = (await inventoryEntry.ApplyDailyRefillAsync(
             session, result, CancellationToken.None)).Result;
 
-        var messages = new SelectedCharacterStateMessageFactoryService().CreateValidated(result, Dfo.Server.Protocol.Game.FriendListRefresh.None);
+        var messages = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Validated(result, Dfo.Server.Protocol.Game.FriendListRefresh.None);
 
         Assert.NotEmpty(messages);
         var worn = result.CharacterInventory.Containers.Single(container =>
@@ -301,20 +301,20 @@ public sealed class SelectCharacterProductionStateTests
     {
         var seed = SelectCharacterPayloadTestData.CreateComplete();
         var sources = new Sources(seed, []);
+        var rules = new CharacterEntryPreparationRuleService(sources, sources, sources, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.CharacterEntryPreparationRuleService>.Instance);
         var handler = new SelectCharacterPreparationService(
-            sources, sources, TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IEquipmentLockDomainService>(
-                (method, _) => method.Name == "CompleteAtEntryAsync" ? ValueTask.CompletedTask : null),
+            sources, sources,
             sources, sources, sources, new Dfo.Server.Application.Characters.CharacterAppearanceRuleService(), sources, sources,
-            new CharacterEntryPreparationRuleService(sources, sources, sources, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.CharacterEntryPreparationRuleService>.Instance),
-            [], sources, sources, sources, sources, sources, sources,
-            new FixedTimeProvider(seed.World.PreparedAt), epicBook: new QueryOnlyEpicBook(), events: EmptyEvents(), achievements: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(), titles: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>((method, _) => method.Name == "GetAsync" ? ValueTask.FromResult<IReadOnlyList<CharacterTitleBookCategoryState>>(seed.CharacterEntry.Features.Collections.TitleBooks) : null), marriage: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService>(), weddingQuests: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), housing: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(), capsules: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService>(), collections: TestRequired.Unanswered<Dfo.Server.Abstractions.Characters.ICollectionBoxDomainService>(), southern: TestRequired.Unanswered<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Unanswered<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(), npcFavor: TestRequired.Absent<INpcFavorDomainService>(), strikerSelections: NoStrikerSelection(), mercenaries: TestRequired.Absent<IMercenaryExpeditionDomainService>(), storyBooks: TestRequired.NoStoryBooks, dailyChallenges: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService>());
+            rules,
+            [], sources, sources, sources,
+            new FixedTimeProvider(seed.World.PreparedAt), epicBook: new QueryOnlyEpicBook(), events: EmptyEvents(), achievements: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(), titles: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>((method, _) => method.Name == "GetAsync" ? ValueTask.FromResult<IReadOnlyList<CharacterTitleBookCategoryState>>(seed.CharacterEntry.Features.Collections.TitleBooks) : null), marriage: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService>(), weddingQuests: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), housing: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(), capsules: TestRequired.Unanswered<Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService>(), collections: TestRequired.Unanswered<Dfo.Server.Abstractions.Characters.ICollectionBoxDomainService>(), southern: TestRequired.Unanswered<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Unanswered<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(), npcFavor: TestRequired.Absent<INpcFavorDomainService>(), strikerSelections: NoStrikerSelection(), mercenaries: TestRequired.Absent<IMercenaryExpeditionDomainService>(), storyBooks: TestRequired.NoStoryBooks);
         var channel = new ChannelEntryIdentity(1, 10011, ChannelEntryKind.General);
 
         var selected = await handler.PreflightAsync(seed.Account.AccountId,
             seed.Character.Identity.SlotIndex, channel, CancellationToken.None);
-        var result = await handler.PrepareAsync(
-            selected, seed.Account.AccountId, channel, CancellationToken.None);
-        var messages = new SelectedCharacterStateMessageFactoryService().CreateValidated(result, Dfo.Server.Protocol.Game.FriendListRefresh.None);
+        var result = await EntryPreparationDriver.PrepareAsync(handler, seed.Account.AccountId, selected, channel,
+            CancellationToken.None, PreparationWrites(sources, rules, TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(), seed));
+        var messages = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Validated(result, Dfo.Server.Protocol.Game.FriendListRefresh.None);
 
         Assert.NotNull(result.CharacterEntry.Skills.ProtocolMirror);
         Assert.All(result.CharacterEntry.Features.Collections.CollectionBoxes,
@@ -414,19 +414,35 @@ public sealed class SelectCharacterProductionStateTests
     private static async Task<SelectCharacterResult> PrepareAsync(
         Sources sources, SelectCharacterResult seed, IAchievementDomainService? achievements = null)
     {
+        var rules = new CharacterEntryPreparationRuleService(sources, sources, sources, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.CharacterEntryPreparationRuleService>.Instance);
         var handler = new SelectCharacterPreparationService(
-            sources, sources, TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IEquipmentLockDomainService>(
-                (method, _) => method.Name == "CompleteAtEntryAsync" ? ValueTask.CompletedTask : null),
+            sources, sources,
             sources, sources, sources, new Dfo.Server.Application.Characters.CharacterAppearanceRuleService(), sources, sources,
-            new CharacterEntryPreparationRuleService(sources, sources, sources, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.CharacterEntryPreparationRuleService>.Instance),
-            [], sources, sources, sources, sources, sources, sources,
-            new FixedTimeProvider(seed.World.PreparedAt), achievements: achievements ?? TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(), events: EmptyEvents(), epicBook: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IEpicBookDomainService>(), titles: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>((method, _) => method.Name == "GetAsync" ? ValueTask.FromResult<IReadOnlyList<CharacterTitleBookCategoryState>>(seed.CharacterEntry.Features.Collections.TitleBooks) : null), marriage: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService>(), weddingQuests: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(), capsules: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService>(), collections: TestRequired.Absent<Dfo.Server.Abstractions.Characters.ICollectionBoxDomainService>(), southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(), npcFavor: TestRequired.Absent<INpcFavorDomainService>(), strikerSelections: NoStrikerSelection(), mercenaries: TestRequired.Absent<IMercenaryExpeditionDomainService>(), storyBooks: TestRequired.NoStoryBooks, dailyChallenges: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService>());
+            rules,
+            [], sources, sources, sources,
+            new FixedTimeProvider(seed.World.PreparedAt), achievements: achievements ?? TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(), events: EmptyEvents(), epicBook: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IEpicBookDomainService>(), titles: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>((method, _) => method.Name == "GetAsync" ? ValueTask.FromResult<IReadOnlyList<CharacterTitleBookCategoryState>>(seed.CharacterEntry.Features.Collections.TitleBooks) : null), marriage: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService>(), weddingQuests: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(), capsules: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService>(), collections: TestRequired.Absent<Dfo.Server.Abstractions.Characters.ICollectionBoxDomainService>(), southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(), npcFavor: TestRequired.Absent<INpcFavorDomainService>(), strikerSelections: NoStrikerSelection(), mercenaries: TestRequired.Absent<IMercenaryExpeditionDomainService>(), storyBooks: TestRequired.NoStoryBooks);
         var channel = new ChannelEntryIdentity(1, 10011, ChannelEntryKind.General);
         var selected = await handler.PreflightAsync(
             seed.Account.AccountId, seed.Character.Identity.SlotIndex, channel, CancellationToken.None);
-        return await handler.PrepareAsync(
-            selected, seed.Account.AccountId, channel, CancellationToken.None);
+        return await EntryPreparationDriver.PrepareAsync(handler, seed.Account.AccountId, selected, channel,
+            CancellationToken.None, PreparationWrites(sources, rules,
+                achievements ?? TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(), seed));
     }
+
+    /// <summary>The writes the preparation made before its snapshot, over the same stand-ins it read from.</summary>
+    private static object[] PreparationWrites(Sources sources, CharacterEntryPreparationRuleService rules,
+        IAchievementDomainService achievements, SelectCharacterResult seed) =>
+    [
+        new Dfo.Server.Application.Characters.DungeonEffectEntryRecoveryDomainService(sources, sources),
+        TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IEquipmentLockDomainService>(
+            (method, _) => method.Name == "CompleteAtEntryAsync" ? ValueTask.CompletedTask : null),
+        achievements,
+        TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>(),
+        TestRequired.Absent<Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService>(),
+        new FixedTimeProvider(seed.World.PreparedAt),
+        new Dfo.Server.Application.Characters.ExpertSkillEntryReconciliationDomainService(sources, rules, sources),
+        new Dfo.Server.Application.Characters.CharacterSkillGroupEntryDomainService([]),
+    ];
 
     private static IAccountStrikerSelectionDomainService NoStrikerSelection() =>
         TestRequired.Absent<IAccountStrikerSelectionDomainService>((method, args) =>

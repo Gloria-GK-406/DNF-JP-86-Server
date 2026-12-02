@@ -14,6 +14,8 @@ using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 
 namespace Dfo.Server.Protocol.Game.StateSynchronization;
 
@@ -29,6 +31,11 @@ internal static class StateSynchronizationRegistration
         services.AddInternalCommandHandler<RefreshPremiumSessionCommand, bool, SelectedSessionRefreshCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
         services.AddInternalCommandHandler<RefreshItemUsageSessionCommand, bool, SelectedSessionRefreshCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
         services.AddNotificationHandler<Dfo.Server.Abstractions.UsageQuotas.UsageQuotaViewChanged, UsageQuotaViewChangedHandler>();
+        services.AddSessionEntryParticipant<ItemUsageEntryParticipant>();
+        services.AddSessionEntryParticipant<UsageQuotaEntryParticipant>();
+        services.AddSessionEntryParticipant<LotteryCounterEntryParticipant>();
+        services.AddSessionEntryParticipant<ExpiredItemsEntryParticipant>();
+        services.AddSessionEntryParticipant<DailyChallengeEntryParticipant>();
         services.TryAddScoped<ClientAppearanceVisibilityProjection>();
         services.AddNotificationHandler<ClientAppearanceVisibilityRefresh, ClientAppearanceVisibilityProjection>();
         services.AddNotificationHandler<ExpiredItemsRefresh, ExpiredItemsRefreshHandler>();
@@ -51,8 +58,10 @@ internal static class StateSynchronizationRegistration
         if (lotteryCounterExperiment.Current > 127 || lotteryCounterExperiment.Threshold > 127)
             throw new InvalidOperationException("LotteryCounterExperiment values must be in 0..127.");
         services.TryAddSingleton(lotteryCounterExperiment);
-        services.TryAddSingleton<ICleanupNotificationDelivery, CleanupNotificationDelivery>();
         services.AddNotificationHandler<SessionCleanupAnnounced, SessionCleanupAnnouncedHandler>();
+        services.AddSessionDepartureNoticeProjection<SessionDepartureOwnerNotice, SessionDepartureOwnerNoticeProjection>();
+        services.AddSessionDepartureNoticeProjection<ExpertStoreVisitorDepartureNotice, ExpertStoreVisitorDepartureProjection>();
+        services.AddSessionDepartureNoticeProjection<TownPeerDepartureNotice, TownPeerDepartureProjection>();
         services.AddGameCmdMessageDecoder<PremiumServiceUsageReportDecoder>(ClientMessageType.GamePremiumServiceUsageReport);
 
         StateSynchronizationEncoderRegistration.AddStateSynchronizationEncoders(services);

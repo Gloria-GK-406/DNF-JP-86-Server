@@ -1,7 +1,9 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Guilds;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Guilds;
 
@@ -33,6 +35,12 @@ public interface IGuildVolunteerDomainService
     ValueTask<GuildVolunteerResult> RentAsync(CharacterId buyer, CharacterId volunteer, ushort skill, CancellationToken ct);
     ValueTask<GuildVolunteerResult> CancelAsync(CharacterId buyer, CancellationToken ct);
     ValueTask<GuildVolunteerResult> UseAsync(CharacterId buyer, DungeonRunState expected, CancellationToken ct);
+
+    /// <summary>
+    /// The activity that refuses registering, removing, renting or cancelling a volunteer for the session; null when
+    /// none does. Any dungeon participation refuses them; using a rental needs a run instead.
+    /// </summary>
+    CharacterActivity? ChangeConflict(SelectedSessionIdentity actor);
 }
 
 public interface IGuildVolunteerStore

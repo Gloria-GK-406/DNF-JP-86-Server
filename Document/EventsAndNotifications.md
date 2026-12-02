@@ -36,12 +36,16 @@ LiveOnly 只处理本进程的新鲜事件：发送前提交一次消费决定�
 
 协议即时投影在 CMD 内按原阶段登记。领域动作完成及所属事务落定之后，CMD 将具名结果交给
 `ICommandProjections.ProjectAsync`，最后由作业发件箱统一交付；不在薄 handler 中再次调用总线或 sender。
-选角的 PVP 发布、精确清理等流程保自己的受众和顺序，不能为了统一写法移动事务点。
+选角的受众和顺序由其[固定槽位](ProtocolCommands.md#selectcharacter接受与状态同步)与投影定义。
 
-会话清理计划由 `CleanupNotificationStages.DeliverAsync` 统一登记：属主 Required 通知 → 城镇精确会话人群 →
-队伍投影 → 私聊离场 → 好友离线 → 公会离线。外层保持 XO-5 / DR-10，队伍阶段继续使用原 XO-6 顺序、修订水位与采样受众。
-断线的 `ICleanupNotificationDelivery` 和回选、选角 CMD 均转调该实现，共用发件箱及即时投影能力。
-调用点仍负责取消 token、部分失败计划、补偿及异常处理；共享阶段不捕获异常或增加取消检查，空计划不会因 token 已取消而报错。
+## 离开通知
+
+领域参与者交出类型化 `ISessionDepartureNotice`，并按[离开事务规则](GameplayExecution.md#会话生命周期)收集通知。
+协议切片通过 `SessionDepartureNoticeProjection<T>` 为通知类型登记投影及目标段。
+`SessionDepartureNoticeDelivery` 按 `SessionDepartureNoticeSegments.Ordered` 在同一顺序组登记。顺序为属主必达段 →
+专家商店访客 → 城镇同区 → 队伍 → 攻坚 → 对话 → 好友 → 最近队友 → 公会 → 通用段。
+属主段 Required，其余 BestEffort。队伍段仍以采样受众、修订水位和段内有序交付为准。
+调用方的取消 token 只作用于这段交付。
 
 ## 通知受众与处理器
 
@@ -53,8 +57,8 @@ LiveOnly 只处理本进程的新鲜事件：发送前提交一次消费决定�
   两个限定缺一不可——按角色取会话（`TryGetInWorld`）本身不是禁令的对象：
   `ExperienceBonusDomainService` 这类调用取的是**会话标识**当运行态目录的键，**从不读 `ConnectionId`**，合规。
   按「见到按角色取会话就是违规」去 grep 会把它们误判。
-  不禁的是「这次操作本身就发生在其上的那个连接」：清理计划带着离开者自己的
-  `session.ConnectionId`（`SelectCharacterLifecycleServices.cs`），必送给本人的那一半直接走它，
+  不禁的是「这次操作本身就发生在其上的那个连接」：离开通知带着离开者自己的
+  `session.ConnectionId`（`SessionDepartureOwnerNotice`），必送给本人的那一半直接走它，
   不是扇出。
   **别把这条豁免读宽**：`SelectedSessionIdentity` 里带着 `ConnectionId`，它作为参数传入领域服务不代表该服务可以替任意角色定位连接。
   豁免的是**这次操作的主体自己的**那一个，不是任何拿得到的连接；

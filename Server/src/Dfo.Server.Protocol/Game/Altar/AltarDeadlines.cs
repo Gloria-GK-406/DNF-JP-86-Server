@@ -16,7 +16,7 @@ public sealed record AltarNextDeadline(DateTimeOffset? At)
 }
 public sealed class AltarTimerCommandHandler(IAltarDungeonDomainService altars, IDungeonRunQueryDomainService runs,
     Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService sessions,
-    Dfo.Server.Abstractions.Networking.IDungeonRunProjectionDomainService registry,
+    DungeonRunDeliveryRegistry registry,
     Dfo.Server.Abstractions.OnlineUsers.IOnlineUserQueryDomainService users,
     ICommandWorkUnits units, Dfo.Server.Abstractions.DomainEvents.ICommandProjections projections,
     TimeProvider clock, ILogger<AltarTimerCommandHandler> logger)

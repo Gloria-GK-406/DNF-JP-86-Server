@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -19,7 +20,8 @@ namespace Dfo.Server.Application.Notifications;
 /// </remarks>
 internal sealed class NotificationAudienceResolver(
     ISelectedSessionDomainService sessions,
-    ITownAreaDomainService townAreas)
+    ITownAreaDomainService townAreas,
+    GameplayOutboxes outboxes)
     : INotificationAudienceResolver
 {
     private readonly ITownAreaDomainService townAreas = townAreas;
@@ -47,15 +49,8 @@ internal sealed class NotificationAudienceResolver(
                      .SelectMany(area => area.Members)
                      .Where(member => member.SharesTownPresence))
         {
-            if (!sessions.TryGetInWorld(candidate.CharacterId, out var current)
-                || candidate.Session != current)
-            {
-                continue;
-            }
-            recipients.Add(new NotificationRecipient(
-                candidate.CharacterId,
-                current.ConnectionId,
-                current));
+            if (IsReachable(candidate.Session))
+                recipients.Add(new NotificationRecipient(candidate.CharacterId, candidate.Session.ConnectionId, candidate.Session));
         }
 
         return recipients;
@@ -69,7 +64,7 @@ internal sealed class NotificationAudienceResolver(
         foreach (var exact in exactSessions)
         {
             ArgumentNullException.ThrowIfNull(exact);
-            if (sessions.IsInWorld(exact))
+            if (IsReachable(exact))
             {
                 recipients.Add(new NotificationRecipient(
                     exact.CharacterId,
@@ -79,6 +74,13 @@ internal sealed class NotificationAudienceResolver(
         }
 
         return recipients;
+    }
+
+    private bool IsReachable(SelectedSessionIdentity session)
+    {
+        var reachable = sessions.IsInWorld(session, out var missing);
+        if (missing) outboxes.CurrentOrNull?.RegisterMissingSession(session);
+        return reachable;
     }
 
     private IReadOnlyList<NotificationRecipient> Reachable(IReadOnlyList<CharacterId> characterIds)

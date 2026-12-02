@@ -17,7 +17,10 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
+using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
 using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.Users;
@@ -120,7 +123,7 @@ public sealed partial class SelectCharacterLifecycleTests
             // USER_POSITION, ahead of the invisibility flags, the clone title, the roster payload and
             // the honour level.
             Assert.Equal(
-                WithSupplementalStages(["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
+                WithSupplementalStages(["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
                     "plan-pvp", "x11", "quest", "pet", "premium"]),
                 fixture.Ledger);
             AssertSupplementalDelivery(fixture);
@@ -165,7 +168,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 fixture.Context, fixture.Command, CancellationToken.None);
 
             Assert.Equal(
-                WithSupplementalStages(["prepare", "position", "static", "message", "inventory", "delta", "pre", "active", "publish",
+                WithSupplementalStages(["prepare", "position", "inventory", "static", "message", "message", "delta", "pre", "active", "publish",
                     "plan-pvp", "x11", "quest", "pet", "premium"]),
                 fixture.Ledger);
             AssertSupplementalDelivery(fixture);
@@ -194,8 +197,12 @@ public sealed partial class SelectCharacterLifecycleTests
         });
     }
 
+    /// <summary>
+    /// D9 (RQ-009 a): a failure after publication departs nothing in the command. The attempt stays in the world until
+    /// its connection's disconnect departs it; only that connection is closed.
+    /// </summary>
     [Fact]
-    public async Task RequiredOwnerFailure_CompensatesExactAttemptAndClosesOnlyItsConnection()
+    public async Task RequiredOwnerFailure_LeavesTheAttemptToTheDisconnectAndClosesOnlyItsConnection()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -206,22 +213,50 @@ public sealed partial class SelectCharacterLifecycleTests
                     fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.Equal(
-                ["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
-                    "plan-pvp", "x11", "cleanup", "close"],
+                ["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
+                    "plan-pvp", "x11", "close"],
                 fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
-            Assert.Null(fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
+            var attempt = Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId));
+            Assert.True(fixture.Directory.IsInWorld(attempt));
+            Assert.Equal(attempt.CharacterId, fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
+            Assert.Empty(fixture.Cleanup.Calls);
+            Assert.Equal([fixture.ConnectionId], fixture.Closer.Closed);
+        });
+    }
+
+    /// <summary>
+    /// The publication step itself failing (D9, RQ-009 a): the session has entered the world and stays so, nothing
+    /// after publication runs, nothing is departed here, and only this connection is closed for the disconnect to
+    /// depart it.
+    /// </summary>
+    [Fact]
+    public async Task PublicationFailure_LeavesTheSessionInTheWorldForTheDisconnectAndClosesOnlyItsConnection()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var fixture = await Fixture.CreateAsync(failPublication: true);
+
+            await Assert.ThrowsAsync<IOException>(async () =>
+                await fixture.Handler.HandleAsync(
+                    fixture.Context, fixture.Command, CancellationToken.None));
+
+            Assert.Equal(["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "close"],
+                fixture.Ledger);
+            var attempt = Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId));
+            Assert.True(fixture.Directory.IsInWorld(attempt));
+            Assert.Empty(fixture.Cleanup.Calls);
             Assert.Equal([fixture.ConnectionId], fixture.Closer.Closed);
         });
     }
 
     /// <summary>
     /// DR-1, the kept workflow branch (TASK-24 R1): the trailing locks cannot be registered for the requester (their
-    /// encoding fails at the registration point, where the transitional double threw). The exact attempt is
-    /// compensated and the connection is closed after the entries already registered, as before the outbox.
+    /// encoding fails at the registration point, where the transitional double threw). The connection is closed after
+    /// the entries already registered, as before the outbox; the attempt is not compensated (D9, RQ-009 a) and stays
+    /// selected until the disconnect departs it.
     /// </summary>
     [Fact]
-    public async Task An_entry_message_that_cannot_be_registered_compensates_and_closes_the_requester()
+    public async Task An_entry_message_that_cannot_be_registered_closes_the_requester_without_compensation()
     {
         await using var outbound = new Dfo.Server.Protocol.Tests.Outbox.XoDelivery();
         var fixture = await Fixture.CreateAsync(
@@ -235,8 +270,8 @@ public sealed partial class SelectCharacterLifecycleTests
             fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None).AsTask()));
         await outbound.SettledAsync();
 
-        Assert.Contains("cleanup", fixture.Ledger);
-        Assert.Null(fixture.Directory.Find(fixture.AccountId));
+        Assert.DoesNotContain("cleanup", fixture.Ledger);
+        Assert.NotNull(TestGameplay.Run(() => fixture.Directory.Find(fixture.AccountId)));
         Assert.True(outbound.CloseRegistered(fixture.ConnectionId));
         var entries = outbound.Recorder.Entries.ToList();
         Assert.True(entries.FindIndex(entry => !entry.IsClose) < entries.FindIndex(entry => entry.IsClose),
@@ -272,23 +307,22 @@ public sealed partial class SelectCharacterLifecycleTests
     /// <summary>
     /// AC-011, the third wire-level case, at the sender level (TASK-24 ruling 3; on the characterization host the
     /// requester always lands on the non-shared town gate, so no peer could be told without a production change).
-    /// A selection fails after its publication; the compensation's cleanup plan reaches the real cleanup delivery,
-    /// the peer's cleanup notice is registered, and the requester is closed after it.
+    /// A selection fails after its publication. D9 (RQ-009 a): the selection itself tells the peer nothing and only
+    /// closes the requester; the departure runs when the requester's connection is gone, and that is when the peer's
+    /// cleanup notice reaches the real notice delivery, after the close.
     /// </summary>
     [Fact]
-    public async Task A_selection_compensated_after_publication_registers_the_peers_cleanup_notice_before_the_close()
+    public async Task A_selection_failing_after_publication_leaves_the_peers_cleanup_notice_to_the_disconnect()
     {
         await using var outbound = new Dfo.Server.Protocol.Tests.Outbox.XoDelivery();
         var peer = SelectedSessionIdentity.Create(
             new AccountId(777), new CharacterId(4243), new NetworkConnectionId("Game:peer"), 1, 10011);
-        var cleanupDelivery = ProtocolAlgorithmFixture.Create<CleanupNotificationDelivery>(
-            outbound.Game, outbound.Projections,
-            new PartyProjectionStreamRegistry(), outbound.Ordering);
+        var departureDelivery = SessionDepartureComposition.Delivery(outbound.Ordering,
+            outbound.Game, outbound.Projections, new PartyProjectionStreamRegistry());
         var fixture = await Fixture.CreateAsync(failQuest: true,
-            gameSender: outbound.Game, connectionCloser: outbound.Closer, cleanupDelivery: cleanupDelivery);
-        fixture.Cleanup.Plan = session => new SelectedSessionCleanupNotificationPlan(
-            session.ConnectionId, [], [peer],
-            [new SelectedSessionCleanupNotice(SelectedSessionCleanupNoticeKind.TownDeparture, session.WireUserId)]);
+            gameSender: outbound.Game, connectionCloser: outbound.Closer, departureDelivery: departureDelivery);
+        fixture.Cleanup.Notices = session =>
+            [new TownPeerDepartureNotice([peer], new SelectedSessionCleanupNotice(SelectedSessionCleanupNoticeKind.TownDeparture, session.WireUserId))];
         outbound.Connect(fixture.Context.Connection);
         outbound.Connect(peer.ConnectionId);
 
@@ -296,20 +330,43 @@ public sealed partial class SelectCharacterLifecycleTests
             fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None).AsTask()));
         await outbound.SettledAsync();
 
-        Assert.Contains("cleanup", fixture.Ledger);
+        Assert.DoesNotContain("cleanup", fixture.Ledger);
+        Assert.Equal(-1, PeerNotice(outbound.Recorder.Entries.ToList(), peer));
+        Assert.True(outbound.CloseRegistered(fixture.ConnectionId));
+        Assert.True(await outbound.ClosedAsync(fixture.ConnectionId));
+
+        // The requester's transport has closed: its disconnect departs what the selection left in the world.
+        var observer = new OnlineUserConnectionObserver(fixture.Users, fixture.Directory, fixture.Cleanup,
+            new StubChannelEntryPolicy(), new StubServerConfigService(), new LifecycleTestOutbox(outbound.Game),
+            TimeProvider.System, clientSettings: ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(),
+                (method, args) => method.Name == nameof(IClientSettingsDomainService.ForgetConnection) ? (true, null) : (false, null)));
+        await outbound.RunAsync(() => observer.DisconnectedAsync(fixture.Context.Connection, CancellationToken.None).AsTask());
+        await outbound.SettledAsync();
+
+        var (departed, notifyOwner) = Assert.Single(fixture.Cleanup.Calls);
+        Assert.Equal(fixture.ConnectionId, departed.ConnectionId);
+        Assert.False(notifyOwner);
         var entries = outbound.Recorder.Entries.ToList();
-        var notice = entries.FindIndex(entry => entry.Connection.ConnectionId == peer.ConnectionId
-            && entry.Messages.Any(message => message is Dfo.Server.Protocol.Tests.Outbox.XoProjected { Notification: "SessionCleanupAnnounced" }));
+        var notice = PeerNotice(entries, peer);
         var close = entries.FindIndex(entry => entry.IsClose && entry.Connection.ConnectionId == fixture.ConnectionId);
         Assert.True(notice >= 0, "the peer's cleanup notice was registered");
-        Assert.True(close > notice, "the requester is closed after the peer is told");
+        Assert.True(notice > close, "the peer is told by the disconnect, after the requester was closed");
         Assert.Equal(Dfo.Server.Abstractions.Execution.OutboundOutcome.Delivered, outbound.Observer.OutcomeOf(entries[notice]));
         Assert.False(outbound.Transport.IsClosed(peer.ConnectionId));
-        Assert.True(await outbound.ClosedAsync(fixture.ConnectionId));
     }
 
+    private static int PeerNotice(List<Dfo.Server.Abstractions.Execution.OutboundEntry> entries, SelectedSessionIdentity peer) =>
+        entries.FindIndex(entry => entry.Connection.ConnectionId == peer.ConnectionId
+            && entry.Messages.Any(message => message is Dfo.Server.Protocol.Tests.Outbox.XoProjected { Notification: "SessionCleanupAnnounced" }));
+
+    /// <summary>
+    /// D9: the batch is registered once the one pre-publication transaction committed, so a batch frame that cannot
+    /// be registered fails the selection after the refill committed; the refill is not taken back, and the selected
+    /// attempt is not departed by the selection (RQ-009 a). The next selection on the same connection departs it as a
+    /// switch and refills again under its own per-period claim.
+    /// </summary>
     [Fact]
-    public async Task StaticFailure_DoesNotInvokeDailyRefillMutation()
+    public async Task StaticRegistrationFailure_FailsTheSelectionAfterTheRefillCommitted()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -318,21 +375,25 @@ public sealed partial class SelectCharacterLifecycleTests
             await Assert.ThrowsAsync<IOException>(async () =>
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
-            Assert.Equal(["prepare", "position", "static", "cleanup", "close"], fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
-            Assert.Equal(0, fixture.Inventory.Claims);
+            Assert.Equal(["prepare", "position", "inventory", "static", "close"], fixture.Ledger);
+            Assert.NotNull(fixture.Directory.Find(fixture.AccountId));
+            Assert.Equal(1, fixture.Inventory.Claims);
 
             fixture.Sender.FailStatic = false;
             await fixture.Handler.HandleAsync(
                 fixture.Context,
                 fixture.Command,
                 CancellationToken.None);
-            Assert.Equal(1, fixture.Inventory.Claims);
+            Assert.Equal(2, fixture.Inventory.Claims);
         });
     }
 
+    /// <summary>
+    /// The refusal pair, then the close; D9 (RQ-009 a): the selected attempt is no longer departed and released by
+    /// the selection, the disconnect the close causes does that.
+    /// </summary>
     [Fact]
-    public async Task ExpiredItemCleanupRefusal_RejectsBeforeCharacterSnapshotAndCompensates()
+    public async Task ExpiredItemCleanupRefusal_RejectsBeforeCharacterSnapshotAndCloses()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -341,16 +402,17 @@ public sealed partial class SelectCharacterLifecycleTests
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
-            Assert.Equal(["prepare", "x08", "cleanup", "close"], fixture.Ledger);
+            Assert.Equal(["prepare", "x08", "close"], fixture.Ledger);
             Assert.Equal(0, fixture.Sender.StateMessageCount);
             Assert.Equal(0, fixture.Inventory.Claims);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            Assert.False(fixture.Directory.IsInWorld(Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId))));
             Assert.DoesNotContain(typeof(PrepareSelectedCharacterStateStage), fixture.Bus.DispatchedCommands);
         });
     }
 
+    /// <summary>As the refusal above (D9, RQ-009 a): the pair, the close, and the attempt left to the disconnect.</summary>
     [Fact]
-    public async Task ExpiredItemCleanupException_RejectsBeforeCharacterSnapshotAndCompensates()
+    public async Task ExpiredItemCleanupException_RejectsBeforeCharacterSnapshotAndCloses()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -360,9 +422,9 @@ public sealed partial class SelectCharacterLifecycleTests
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.IsType<IOException>(error.InnerException);
-            Assert.Equal(["prepare", "x08", "cleanup", "close"], fixture.Ledger);
+            Assert.Equal(["prepare", "x08", "close"], fixture.Ledger);
             Assert.Equal(0, fixture.Sender.StateMessageCount);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            Assert.False(fixture.Directory.IsInWorld(Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId))));
         });
     }
 
@@ -384,7 +446,8 @@ public sealed partial class SelectCharacterLifecycleTests
 
             Assert.Equal(0, fixture.Sender.StateMessageCount);
             Assert.DoesNotContain("pre", fixture.Ledger);
-            Assert.Equal(["prepare", "position", "cleanup", "close"], fixture.Ledger);
+            // D9 (RQ-009 a): closed, not compensated.
+            Assert.Equal(["prepare", "position", "close"], fixture.Ledger);
         });
     }
 
@@ -450,7 +513,7 @@ public sealed partial class SelectCharacterLifecycleTests
         });
 
         var observer = new OnlineUserConnectionObserver(
-            fixture.Users,            fixture.Directory,            new CommandSelectedSessionCleanup(fixture.Cleanup),            new StubChannelEntryPolicy(),            new StubServerConfigService(),            new LifecycleTestOutbox(fixture.Sender),            new NoopCleanupDelivery(),TimeProvider.System,clientSettings: ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(),
+            fixture.Users,            fixture.Directory,            fixture.Cleanup,            new StubChannelEntryPolicy(),            new StubServerConfigService(),            new LifecycleTestOutbox(fixture.Sender),            TimeProvider.System,clientSettings: ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<IClientSettingsDomainService>(),
                 (method, args) => method.Name == nameof(IClientSettingsDomainService.ForgetConnection) ? (true, null) : (false, null)));
         await TestGameplay.RunAsync(async () =>
         {
@@ -463,7 +526,7 @@ public sealed partial class SelectCharacterLifecycleTests
         {
             var cleanup = Assert.Single(fixture.Cleanup.Calls);
             Assert.Equal(selected, cleanup.Session);
-            Assert.False(cleanup.IncludeOwner);
+            Assert.False(cleanup.NotifyOwner);
             Assert.Null(fixture.Directory.FindByConnection(fixture.ConnectionId));
             Assert.Null(fixture.Directory.Find(fixture.AccountId));
         });
@@ -526,8 +589,9 @@ public sealed partial class SelectCharacterLifecycleTests
         });
     }
 
+    /// <summary>D9 (RQ-009 a): the selected attempt is closed, not departed or released by the selection.</summary>
     [Fact]
-    public async Task FullPreparationFailure_AfterRegistrationCompensatesExactSessionAndCloses()
+    public async Task FullPreparationFailure_AfterRegistrationClosesWithoutCompensating()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -537,14 +601,18 @@ public sealed partial class SelectCharacterLifecycleTests
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.Equal(1, fixture.Preparation!.FullPreparationCalls);
-            Assert.Equal(["prepare", "cleanup", "close"], fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
+            Assert.Equal(["prepare", "close"], fixture.Ledger);
+            Assert.NotNull(fixture.Directory.Find(fixture.AccountId));
             Assert.Equal([fixture.ConnectionId], fixture.Closer.Closed);
         });
     }
 
+    /// <summary>
+    /// D9 (RQ-009 a): the published attempt is not departed by the selection; it stays in the world, not ready, until
+    /// its connection's disconnect departs it.
+    /// </summary>
     [Fact]
-    public async Task PvpDirectFailure_DoesNotMarkReadyAndRollsBackPublishedAttempt()
+    public async Task PvpDirectFailure_DoesNotMarkReadyAndLeavesThePublishedAttemptToTheDisconnect()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -555,12 +623,13 @@ public sealed partial class SelectCharacterLifecycleTests
                     fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.Equal(
-                ["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
-                    "plan-pvp", "pvp", "cleanup", "close"],
+                ["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
+                    "plan-pvp", "pvp", "close"],
                 fixture.Ledger);
             Assert.DoesNotContain("ready", fixture.Ledger);
-            Assert.Null(fixture.Directory.Find(fixture.AccountId));
-            Assert.Null(fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
+            var attempt = Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId));
+            Assert.True(fixture.Directory.IsInWorld(attempt));
+            Assert.Equal(attempt.CharacterId, fixture.Users.GetRequired(fixture.OnlineUserId).CurrentCharacterId);
         });
     }
 
@@ -575,7 +644,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 fixture.Context, fixture.Command, CancellationToken.None);
 
             Assert.Equal(
-                WithSupplementalStages(["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
+                WithSupplementalStages(["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
                     "plan-pvp", "pvp", "ready", "target", "x11", "quest", "pet", "premium"]),
                 fixture.Ledger);
             AssertSupplementalDelivery(fixture);
@@ -661,10 +730,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 new AccountId(777), new CharacterId(4243), new NetworkConnectionId("Game:peer"), 1, 10011);
             var departure = new Dfo.Server.Data.Chat.ChatConversationDeparture(new(9),
                 new(old, "old"u8.ToArray()), new(remaining, "peer"u8.ToArray()));
-            fixture.Cleanup.Plan = session => new SelectedSessionCleanupNotificationPlan(session.ConnectionId, [], [], [])
-            {
-                ConversationDepartures = [departure],
-            };
+            fixture.Cleanup.Notices = _ => [new Dfo.Server.Abstractions.Chat.ConversationDepartureNotice([departure])];
 
             await fixture.Handler.HandleAsync(
                 fixture.Context, fixture.Command, CancellationToken.None);
@@ -755,7 +821,7 @@ public sealed partial class SelectCharacterLifecycleTests
             RecordingActive active,
             RecordingCloser closer,
             UserDomainServices users,
-            RecordingCleanup cleanup,
+            RecordingDeparture cleanup,
             CharacterMutations mutations,
             InventoryPreparation inventory,
             RecordingSender sender,
@@ -802,7 +868,7 @@ public sealed partial class SelectCharacterLifecycleTests
         public RecordingActive Active { get; }
         public RecordingCloser Closer { get; }
         public UserDomainServices Users { get; }
-        public RecordingCleanup Cleanup { get; }
+        public RecordingDeparture Cleanup { get; }
         public CharacterMutations Mutations { get; }
         public InventoryPreparation Inventory { get; }
         public RecordingSender Sender { get; }
@@ -813,8 +879,6 @@ public sealed partial class SelectCharacterLifecycleTests
         public SelectCharacterHandler Handler { get; }
         public SelectCharacterRequest Command { get; }
 
-        /// <summary>The batch factory, which records the relation lists the command handed it.</summary>
-        public StubStateMessageFactory StateMessages { get; private init; } = null!;
 
         /// <summary>
         /// The connected user this fixture logs in. Which character an account is playing is read
@@ -848,12 +912,13 @@ public sealed partial class SelectCharacterLifecycleTests
             IGameMessageSender? gameSender = null,
             INetworkConnectionCloser? connectionCloser = null,
             bool failQuest = false,
-            ICleanupNotificationDelivery? cleanupDelivery = null,
+            ISessionDepartureNoticeDelivery? departureDelivery = null,
             IDarkElfRuinsDomainService? ruins = null,
             Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService? relations = null,
             ICharacterIdentityQueryDomainService? identities = null,
             IReadOnlyList<OnlineTicketRefillRegistration>? ticketRefills = null,
-            int mood = 0)
+            int mood = 0,
+            bool failPublication = false)
         {
             return await TestGameplay.RunAsync(async () =>
             {
@@ -920,48 +985,43 @@ public sealed partial class SelectCharacterLifecycleTests
                 var directory = users.Sessions;
                 var active = new RecordingActive(directory, ledger);
                 var closer = new RecordingCloser(ledger);
-                var cleanup = new RecordingCleanup(directory, ledger);
+                var cleanup = new RecordingDeparture(directory, ledger);
                 var mutations = new CharacterMutations(ledger);
                 var inventory = new InventoryPreparation(result, ledger, refillCommits);
                 var sender = new RecordingSender(
                     ledger, failTrailingLocks, failPvp, failPvpTarget, failStatic, blockStatic);
-                var sessionEntry = new SessionEntry(ledger, planPvp);
+                var sessionEntry = new SessionEntry(ledger, planPvp, failPublication);
                 var notifications = new RecordingNotifications(ledger, failFirstTownPublication);
+                var questEntry = new QuestEntry(ledger, changeQuest, failQuest);
+                var petEntry = new PetEntry(ledger, revivePet);
                 var partyProjection = new RecordingPartyTownProjectionDelivery(ledger);
                 var townAreaProjection = global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.TownProjection.TownAreaProjectionDelivery>(new SessionPresenceDomainService(), directory, new EmptyCurrentViews(), notifications, partyProjection, gameSender ?? sender, new EveryTownMovement());
                 var preparation = refuseAdmission
                     ? null
-                    : new Preparation(result, ledger, failPreparation, mutations);
-                var prepareHandler = new PrepareSelectedCharacterSessionStageHandler(
-                    users,
-                    refuseAdmission ? new RefusingPreparation(ledger) : preparation!,
-                    directory,
-                    cleanup);
+                    : new Preparation(result, ledger, failPreparation);
                 var bus = new RecordingCommandBus(
-                    prepareHandler,
-                    new CleanupExpiredCharacterItemsStageHandler(
-                        new StubExpiredCleanup(refuseExpiredCleanup, failExpiredCleanup)),
-                    new PrepareSelectedCharacterStateStageHandler(
-                        refuseAdmission ? new RefusingPreparation(ledger) : preparation!, inventory),
-                    new ApplySelectedCharacterDailyRefillStageHandler(inventory),
-                    new PublishSelectedCharacterSessionStageHandler(active, sessionEntry),
-                    new MarkSelectedCharacterPvpReadyStageHandler(sessionEntry),
-                    new SynchronizeSelectedCharacterQuestsStageHandler(
-                        new QuestEntry(ledger, changeQuest, failQuest)),
-                    new ReviveSelectedCharacterPetStageHandler(
-                        new PetEntry(ledger, revivePet)),
-                    new CompensateSelectedCharacterSessionStageHandler(cleanup, directory));
-                var stateMessages = new StubStateMessageFactory();
-                bus.Workflow = new LifecycleWorkflow(users, new TestEntryChannel(), stateMessages, directory,
+                    refuseAdmission ? new RefusingPreparation(ledger) : preparation!,
+                    new StubExpiredCleanup(refuseExpiredCleanup, failExpiredCleanup),
+                    inventory, active, sessionEntry, questEntry, petEntry, cleanup);
+                // The quest and pet participants replace the entry snapshot themselves; what they replaced it with is
+                // observed where it is handed over, as a unit's result was observed before.
+                questEntry.Observed = bus.Observe;
+                petEntry.Observed = bus.Observe;
+                var stateMessages = new StubEntryBody();
+                // The departure's notices go out the way the selection's own frames do, unless a case wires them elsewhere.
+                cleanup.Delivery = departureDelivery ?? SessionDepartureComposition.Delivery(
+                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), new TestGameOutbox(gameSender ?? sender),
+                    new TestProjections(notifications), new PartyProjectionStreamRegistry());
+                bus.Workflow = new LifecycleWorkflow(users, new TestEntryChannel(), stateMessages, new Spawn(mutations), directory,
                     gameSender ?? sender, notifications, connectionCloser ?? closer, bus,
-                    cleanupDelivery ?? new NoopCleanupDelivery(), townAreaProjection, tau, ledger, ruins, relations, identities, ticketRefills);
+                    townAreaProjection, tau, ledger, ruins, relations, identities, ticketRefills);
                 var handler = new SelectCharacterHandler(bus);
                 var command = new SelectCharacterRequest(GameMessageMetadata.Empty, 3);
                 return new Fixture(
                     accountId, connectionId, result, ledger, directory, active, closer,
                     users, cleanup, mutations, inventory, sender, notifications, sessionEntry,
                     preparation, bus, handler, command,
-                    registered.OnlineUserId, authenticated.Generation) { StateMessages = stateMessages };
+                    registered.OnlineUserId, authenticated.Generation);
             });
         }
     }
@@ -981,16 +1041,19 @@ public sealed partial class SelectCharacterLifecycleTests
             ValueTask.FromResult(true);
     }
 
+    /// <summary>The services the whole command is built from, and what it was observed doing.</summary>
+    /// <remarks>
+    /// The dependencies keep the order the fixture always resolved them in: a later supply of the same type wins.
+    /// </remarks>
     private sealed class RecordingCommandBus(
-        PrepareSelectedCharacterSessionStageHandler prepare,
-        CleanupExpiredCharacterItemsStageHandler cleanupExpired,
-        PrepareSelectedCharacterStateStageHandler prepareState,
-        ApplySelectedCharacterDailyRefillStageHandler refill,
-        PublishSelectedCharacterSessionStageHandler publish,
-        MarkSelectedCharacterPvpReadyStageHandler markPvpReady,
-        SynchronizeSelectedCharacterQuestsStageHandler quests,
-        ReviveSelectedCharacterPetStageHandler pet,
-        CompensateSelectedCharacterSessionStageHandler compensate) : ICommandBus
+        ISelectCharacterPreparationDomainService preparation,
+        IExpiredCharacterItemCleanupDomainService expiredItems,
+        ISelectCharacterEntryInventoryDomainService inventory,
+        ISelectedSessionDomainService sessions,
+        ISelectCharacterSessionEntryDomainService sessionEntry,
+        ISelectCharacterQuestEntryDomainService quests,
+        ISelectCharacterPetEntryDomainService pets,
+        ICommandSessionDeparture departure) : ICommandBus
     {
         public ValueTask<TInternal> SendInternalAsync<TInternal>(ICommand<TInternal> command, InternalCommandOrigin origin, CancellationToken ct = default) where TInternal : notnull =>
             ValueTask.FromException<TInternal>(new NotSupportedException("This protocol-only test double does not accept internal commands."));
@@ -1011,16 +1074,7 @@ public sealed partial class SelectCharacterLifecycleTests
         }
         public object[] Dependencies =>
         [
-            ProtocolAlgorithmFixture.Field<ISelectCharacterPreparationDomainService>(prepare),
-            ProtocolAlgorithmFixture.Field<IExpiredCharacterItemCleanupDomainService>(cleanupExpired),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterEntryInventoryDomainService>(prepareState),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterEntryInventoryDomainService>(refill),
-            ProtocolAlgorithmFixture.Field<ISelectedSessionDomainService>(publish),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterSessionEntryDomainService>(publish),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterSessionEntryDomainService>(markPvpReady),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterQuestEntryDomainService>(quests),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterPetEntryDomainService>(pet),
-            ProtocolAlgorithmFixture.Field<ISelectedSessionCleanupDomainService>(compensate),
+            preparation, expiredItems, inventory, sessions, sessionEntry, quests, pets, departure,
         ];
         public void Observe(object result)
         {
@@ -1028,8 +1082,8 @@ public sealed partial class SelectCharacterLifecycleTests
             {
                 case SelectCharacterResult value: State = value; break;
                 case EntryInventoryPreparation value: State = value.Result; break;
-                case SynchronizedSelectedCharacterQuests { Change: { } value }: State = value.Result; break;
-                case RevivedSelectedCharacterPet { Change: { } value }: State = value.Result; break;
+                case SelectCharacterQuestSynchronization value: State = value.Result; break;
+                case SelectCharacterPetRevival value: State = value.Result; break;
             }
         }
     }
@@ -1048,17 +1102,46 @@ public sealed partial class SelectCharacterLifecycleTests
     private sealed class LifecycleWorkflow
     {
         private readonly GameSelectCharacterCommandHandler handler;
+        private readonly RecordingCommandBus stages;
         public LifecycleWorkflow(IOnlineUserQueryDomainService users, Dfo.Server.Abstractions.Channel.IChannelEntryDomainService channels,
-            ISelectedCharacterStateMessageFactory factory, ISelectedSessionDomainService sessions, IGameMessageSender sender,
+            Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody body, ISelectCharacterSpawnDomainService spawn,
+            ISelectedSessionDomainService sessions, IGameMessageSender sender,
             IEventService events, INetworkConnectionCloser closer, RecordingCommandBus stages,
-            ICleanupNotificationDelivery cleanupDelivery, TownAreaProjectionDelivery town, ITauKingdomDomainService? tau,
+            TownAreaProjectionDelivery town, ITauKingdomDomainService? tau,
             List<string> ledger, IDarkElfRuinsDomainService? ruins,
             Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService? relations = null,
             ICharacterIdentityQueryDomainService? identities = null,
             IReadOnlyList<OnlineTicketRefillRegistration>? ticketRefills = null)
         {
+            this.stages = stages;
             var dependencies = stages.Dependencies.ToList();
             if (ruins is not null) dependencies.Add(ruins);
+            void Stage<T>(string name, Type stage) where T : class
+            {
+                var actual = dependencies.OfType<T>().First();
+                dependencies.RemoveAll(dependency => dependency is T);
+                dependencies.Add(ProtocolAlgorithmFixture.Decorate(actual, (method, _) =>
+                {
+                    if (method.Name == name) stages.DispatchedCommands.Add(stage);
+                    return (false, null);
+                }));
+            }
+            // The steps before publication share one unit now; each is still observed where it runs, at its domain call.
+            Stage<IExpiredCharacterItemCleanupDomainService>(nameof(IExpiredCharacterItemCleanupDomainService.CleanupAsync),
+                typeof(CleanupExpiredCharacterItemsStage));
+            Stage<ISelectCharacterPreparationDomainService>(nameof(ISelectCharacterPreparationDomainService.ReadSnapshotAsync),
+                typeof(PrepareSelectedCharacterStateStage));
+            var inventory = dependencies.OfType<ISelectCharacterEntryInventoryDomainService>().First();
+            dependencies.RemoveAll(dependency => dependency is ISelectCharacterEntryInventoryDomainService);
+            dependencies.Add(ProtocolAlgorithmFixture.Decorate(inventory, (method, args) =>
+            {
+                if (method.Name != nameof(ISelectCharacterEntryInventoryDomainService.ApplyDailyRefillAsync)) return (false, null);
+                stages.DispatchedCommands.Add(typeof(ApplySelectedCharacterDailyRefillStage));
+                // The refill hands its result to the entry; it is observed here, as the refill unit's result was.
+                var refill = inventory.ApplyDailyRefillAsync((SelectedSessionIdentity)args[0]!, (SelectCharacterResult)args[1]!,
+                    (CancellationToken)args[2]!);
+                return (true, Observed(refill));
+            }));
             var entry = dependencies.OfType<ISelectCharacterSessionEntryDomainService>().First();
             dependencies.Add(ProtocolAlgorithmFixture.Decorate(entry, (method, args) =>
             {
@@ -1066,13 +1149,6 @@ public sealed partial class SelectCharacterLifecycleTests
                     stages.DispatchedCommands.Add(typeof(PublishSelectedCharacterSessionStage));
                 if (method.Name == nameof(ISelectCharacterSessionEntryDomainService.PlanPvpPublication))
                     stages.DispatchedCommands.Add(typeof(MarkSelectedCharacterPvpReadyStage));
-                return (false, null);
-            }));
-            var cleanup = new ProductionSelectionStages.CleanupAdapter(dependencies.OfType<ISelectedSessionCleanupDomainService>().Single());
-            dependencies.Add(ProtocolAlgorithmFixture.Decorate<ICommandSelectedSessionCleanup>(cleanup, (method, args) =>
-            {
-                if (method.Name == nameof(ICommandSelectedSessionCleanup.CleanupAsync))
-                    stages.DispatchedCommands.Add(typeof(CompensateSelectedCharacterSessionStage));
                 return (false, null);
             }));
             var areas = ProtocolAlgorithmFixture.Field<ITownAreaDomainService>(town);
@@ -1088,12 +1164,15 @@ public sealed partial class SelectCharacterLifecycleTests
                 new("southern-dale.ticket-refill.online", 1, "RefillOnlineSouthernTicket", FixtureMethod<ISouthernDaleDomainService>(nameof(ISouthernDaleDomainService.RefillOnlineTicketAsync), ValueTask.FromResult(false))),
                 new("boss-tower.ticket-refill.online", 2, "RefillOnlineBossTowerTicket", FixtureMethod<IBossTowerTicketDomainService>(nameof(IBossTowerTicketDomainService.RefillOnlineTicketAsync), ValueTask.FromResult(false))),
             };
+            dependencies.AddRange(SelectionPreparationWrites.Absent());
             dependencies.AddRange(new object[]
             {
-                users, channels, factory, new TestGameOutbox(sender), new TestClosures(closer),
-                new SelectionUnits(stages, tau is not null, refills.Select(refill => refill.SelectionWorkUnitName).ToHashSet()), new SelectionProjections(events, cleanupDelivery),
-                FixtureMethod<IQuestHelperPuppetDomainService>(nameof(IQuestHelperPuppetDomainService.EnsureDailyAsync), ValueTask.FromResult(false)),
-                FixtureMethod<IMarriageHousingDomainService>(nameof(IMarriageHousingDomainService.InitializeAsync), ValueTask.CompletedTask),
+                users, channels, body, spawn, new TestGameOutbox(sender), new TestClosures(closer),
+                new SelectionUnits(stages, tau is not null, refills.Select(refill => refill.SelectionWorkUnitName).ToHashSet()), new TestProjections(events),
+                StageMethod<IQuestHelperPuppetDomainService>(nameof(IQuestHelperPuppetDomainService.EnsureDailyAsync), ValueTask.FromResult(false),
+                    typeof(EnsureDailyContractPuppetsStage)),
+                StageMethod<IMarriageHousingDomainService>(nameof(IMarriageHousingDomainService.InitializeAsync), ValueTask.CompletedTask,
+                    typeof(InitializeHousingStage)),
                 refills,
                 FixtureMethod<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
                 FixtureMethod<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync), ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
@@ -1118,6 +1197,22 @@ public sealed partial class SelectCharacterLifecycleTests
         private static T FixtureMethod<T>(string name, object result) where T : class =>
             ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<T>(), (method, args) =>
                 method.Name == name ? (true, result) : (false, null));
+
+        /// <summary>The stand-in answering <paramref name="name"/>, which records <paramref name="stage"/> when it is asked.</summary>
+        private T StageMethod<T>(string name, object result, Type stage) where T : class =>
+            ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<T>(), (method, args) =>
+            {
+                if (method.Name != name) return (false, null);
+                stages.DispatchedCommands.Add(stage);
+                return (true, result);
+            });
+
+        private async ValueTask<EntryInventoryPreparation> Observed(ValueTask<EntryInventoryPreparation> refill)
+        {
+            var result = await refill;
+            stages.Observe(result);
+            return result;
+        }
     }
     private sealed class SelectionUnits(RecordingCommandBus stages, bool observeTau, IReadOnlySet<string> refillUnits) : ICommandWorkUnits
     {
@@ -1128,11 +1223,8 @@ public sealed partial class SelectCharacterLifecycleTests
             Type? stage = declaration.Name switch
             {
                 "PrepareSelectedCharacterSession" => typeof(PrepareSelectedCharacterSessionStage),
-                "CleanupExpiredCharacterItems" => typeof(CleanupExpiredCharacterItemsStage),
-                "EnsureDailyContractPuppets" => typeof(EnsureDailyContractPuppetsStage),
-                "InitializeHousing" => typeof(InitializeHousingStage),
-                "PrepareSelectedCharacterState" => typeof(PrepareSelectedCharacterStateStage),
-                "ApplySelectedCharacterDailyRefill" => typeof(ApplySelectedCharacterDailyRefillStage),
+                // Expired items through the daily refill: one unit, whose steps are observed at their domain calls.
+                "PrepareSelectedCharacterEntry" => null,
                 "RefillOnlineTauTicket" => observeTau ? typeof(RefillTauStage) : null,
                 "RefillOnlineSouthernTicket" or "RefillOnlineBossTowerTicket" or "RecoverDarkElfRuinsRewards" => null,
                 "SynchronizeSelectedCharacterQuests" => typeof(SynchronizeSelectedCharacterQuestsStage),
@@ -1152,19 +1244,11 @@ public sealed partial class SelectCharacterLifecycleTests
         public ValueTask<T> ReadOnlyAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
             Func<CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull
         {
-            Assert.Contains(declaration.Name, (string[])["ReadItemUsageSnapshot", "ReadSelectedCharacterRelations", "ReadSelectedCharacterPvpRecord", "ReadFriendObservers", "ReadRecentPartnerObservers"]);
+            Assert.Contains(declaration.Name, (string[])["PreflightSelectedCharacterSession"]);
             return actual.ReadOnlyAsync(context, declaration, action, ct);
         }
         public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
             Func<CommandWorkUnit, CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull => throw new NotSupportedException();
-    }
-    private sealed class SelectionProjections(IEventService events, ICleanupNotificationDelivery cleanupDelivery) : ICommandProjections
-    {
-        public ValueTask<NotificationDelivery> ProjectAsync<T>(NotificationAudience audience, T notification, CancellationToken ct = default)
-            where T : class, INotification<T> =>
-            notification is SessionCleanupAnnounced && cleanupDelivery is not NoopCleanupDelivery
-                ? ProtocolAlgorithmFixture.Field<ICommandProjections>(cleanupDelivery).ProjectAsync(audience, notification, ct)
-                : events.ProjectAsync(audience, notification, ct);
     }
     private sealed class TestGameOutbox(IGameMessageSender sender) : IGameCommandOutbox
     {
@@ -1210,14 +1294,29 @@ public sealed partial class SelectCharacterLifecycleTests
             throw new InvalidOperationException("Rejected login must not load account settings.");
     }
 
-    private sealed class StubStateMessageFactory : ISelectedCharacterStateMessageFactory
+    /// <summary>
+    /// The entry body with its batch standing in as one state frame; the batch's checks and every frame after the batch
+    /// are the production body's. The frames features add to the batch are the production participants'.
+    /// </summary>
+    private sealed class StubEntryBody : Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody
     {
-        public FriendListRefresh? Relations { get; private set; }
+        private readonly SelectedCharacterEntryBody production = new();
 
-        public IReadOnlyList<IGameServerMessage> CreateValidated(SelectCharacterResult result, FriendListRefresh relations)
+        public ValueTask WriteAsync(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlot slot,
+            Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryState entry,
+            Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryFrames frames, CancellationToken cancellationToken)
         {
-            Relations = relations;
-            return [new StubStateMessage()];
+            if (slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchOpening)
+            {
+                SelectedCharacterEntryBody.ValidatePrePublication(entry);
+                return frames.RegisterAsync(new StubStateMessage(), cancellationToken);
+            }
+            return slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchBody
+                || slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchEvents
+                || slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchWallet
+                || slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchClosing
+                ? ValueTask.CompletedTask
+                : production.WriteAsync(slot, entry, frames, cancellationToken);
         }
 
         private sealed record StubStateMessage : IGameNotiMessage
@@ -1227,12 +1326,9 @@ public sealed partial class SelectCharacterLifecycleTests
     }
 
 
-    private sealed class Preparation(
-        SelectCharacterResult result, List<string> ledger, bool failPreparation,
-        ISelectedSessionPositionPersistence positions)
-        : ISelectCharacterPreparationDomainService
+    /// <summary>The real spawn service's own act: stamp the spawn, then store it when the channel keeps positions.</summary>
+    private sealed class Spawn(ISelectedSessionPositionPersistence positions) : ISelectCharacterSpawnDomainService
     {
-        /// <summary>The real service's own act: stamp the spawn, then store it when the channel keeps positions.</summary>
         public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
             SelectedSessionIdentity session, SelectCharacterResult prepared,
             CancellationToken cancellationToken)
@@ -1253,13 +1349,18 @@ public sealed partial class SelectCharacterLifecycleTests
 
             return placed;
         }
+    }
 
+    private sealed class Preparation(
+        SelectCharacterResult result, List<string> ledger, bool failPreparation)
+        : ISelectCharacterPreparationDomainService
+    {
         public int FullPreparationCalls { get; private set; }
         public ValueTask<ActiveCharacterState> PreflightAsync(
             AccountId accountId, ushort slotIndex, Dfo.Server.Data.Channel.ChannelEntryIdentity channel,
             CancellationToken cancellationToken)
         { ledger.Add("prepare"); return ValueTask.FromResult(result.Character); }
-        public ValueTask<SelectCharacterResult> PrepareAsync(
+        public ValueTask<SelectCharacterResult> ReadSnapshotAsync(
             ActiveCharacterState selected, AccountId accountId,
             Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken)
         {
@@ -1281,12 +1382,8 @@ public sealed partial class SelectCharacterLifecycleTests
                 new Dfo.Server.Data.Channel.ChannelAdmissionRefusedException(
                     channel, new Dfo.Server.Data.Channel.ChannelAdmissionRefusal(9, "restricted")));
         }
-        public ValueTask<SelectCharacterResult> PrepareAsync(ActiveCharacterState selected,
+        public ValueTask<SelectCharacterResult> ReadSnapshotAsync(ActiveCharacterState selected,
             AccountId accountId, Dfo.Server.Data.Channel.ChannelEntryIdentity channel,
-            CancellationToken cancellationToken) => throw new InvalidOperationException();
-
-        public ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
-            SelectedSessionIdentity session, SelectCharacterResult prepared,
             CancellationToken cancellationToken) => throw new InvalidOperationException();
     }
 
@@ -1334,7 +1431,7 @@ public sealed partial class SelectCharacterLifecycleTests
     }
 
     private sealed class SessionEntry(
-        List<string> ledger, bool planPvp)
+        List<string> ledger, bool planPvp, bool failPublication = false)
         : ISelectCharacterSessionEntryDomainService
     {
         public ValueTask<TownParticipantPublicationPlan?> PlanTownPublicationAsync(
@@ -1394,6 +1491,7 @@ public sealed partial class SelectCharacterLifecycleTests
 
         public void Publish(SelectedSessionIdentity session, SelectCharacterResult result)
         {
+            if (failPublication) throw new IOException("publication failed");
             RuntimeResult = result;
             ledger.Add("publish");
         }
@@ -1431,6 +1529,8 @@ public sealed partial class SelectCharacterLifecycleTests
 
     private sealed class QuestEntry(List<string> ledger, bool changes, bool fails = false) : ISelectCharacterQuestEntryDomainService
     {
+        public Action<object>? Observed { get; set; }
+
         public ValueTask<SelectCharacterQuestSynchronization?> SynchronizeAsync(
             SelectedSessionIdentity session, SelectCharacterResult result,
             CancellationToken cancellationToken)
@@ -1449,9 +1549,11 @@ public sealed partial class SelectCharacterLifecycleTests
                         { ActiveQuests = [new CharacterQuestProgressState(0, 77, 3)] }
                     }
                 };
-                return ValueTask.FromResult<SelectCharacterQuestSynchronization?>(new(
+                var synchronization = new SelectCharacterQuestSynchronization(
                     updated, new AcceptedQuestSynchronizationState(
-                        [new AcceptedQuestProgressState(77, 3)])));
+                        [new AcceptedQuestProgressState(77, 3)]));
+                Observed?.Invoke(synchronization);
+                return ValueTask.FromResult<SelectCharacterQuestSynchronization?>(synchronization);
             }
             return ValueTask.FromResult<SelectCharacterQuestSynchronization?>(null);
         }
@@ -1459,6 +1561,8 @@ public sealed partial class SelectCharacterLifecycleTests
 
     private sealed class PetEntry(List<string> ledger, bool changes) : ISelectCharacterPetEntryDomainService
     {
+        public Action<object>? Observed { get; set; }
+
         public ValueTask<SelectCharacterPetRevival?> ReviveAsync(
             SelectedSessionIdentity session, SelectCharacterResult result,
             CancellationToken cancellationToken)
@@ -1474,8 +1578,9 @@ public sealed partial class SelectCharacterLifecycleTests
                         { Pets = [new CharacterPetRuntimeState(88, 1, 0, 0, 0, 0, 0, [], 0)] }
                     }
                 };
-                return ValueTask.FromResult<SelectCharacterPetRevival?>(new(
-                    updated, new PetRevivalState(session.WireUserId, 88, 1)));
+                var revival = new SelectCharacterPetRevival(updated, new PetRevivalState(session.WireUserId, 88, 1));
+                Observed?.Invoke(revival);
+                return ValueTask.FromResult<SelectCharacterPetRevival?>(revival);
             }
             return ValueTask.FromResult<SelectCharacterPetRevival?>(null);
         }
@@ -1524,29 +1629,40 @@ public sealed partial class SelectCharacterLifecycleTests
             inner.TryGetInWorld(connectionId, out session);
     }
 
-    private sealed class RecordingCleanup(
+    /// <summary>
+    /// The departure the selection calls, standing in for the participants: it records the call, releases the exact
+    /// session the way the departure's fixed end does, and hands what a case says the departure announced to the
+    /// real notice delivery.
+    /// </summary>
+    private sealed class RecordingDeparture(
         ISelectedSessionDomainService directory, List<string> ledger)
-        : ISelectedSessionCleanupDomainService
+        : ICommandSessionDeparture
     {
-        public IReadOnlySet<SelectedSessionIdentity> AffectedSessions(SelectedSessionIdentity session) => new HashSet<SelectedSessionIdentity> { session };
-        public List<(SelectedSessionIdentity Session, bool IncludeOwner)> Calls { get; } = [];
+        public List<(SelectedSessionIdentity Session, bool NotifyOwner)> Calls { get; } = [];
         public List<SelectedSessionIdentity?> SelectedOwnersAtCall { get; } = [];
         public SelectedSessionIdentity? FailureSession { get; set; }
 
-        /// <summary>The plan the cleanup hands back; the empty one unless a case needs people around the session.</summary>
-        public Func<SelectedSessionIdentity, SelectedSessionCleanupNotificationPlan>? Plan { get; set; }
+        /// <summary>What the departure announces; nothing unless a case needs people around the session.</summary>
+        public Func<SelectedSessionIdentity, IReadOnlyList<ISessionDepartureNotice>>? Notices { get; set; }
 
-        public ValueTask<SelectedSessionCleanupNotificationPlan> CleanupAsync(
-            SelectedSessionIdentity session, bool includeOwner, Dfo.Server.Abstractions.Effects.IEffectFootprintRecorder footprint, CancellationToken cancellationToken)
+        public ISessionDepartureNoticeDelivery Delivery { get; set; } = null!;
+
+        public void RecordDisconnectedDeliveryFailure(CommandExecutionContext context, Exception cause) =>
+            throw new NotSupportedException("No departure in these cases fails its delivery.");
+
+        public async ValueTask<SessionDepartureResult> DepartAsync(CommandExecutionContext context,
+            SelectedSessionIdentity session, bool notifyOwner, CancellationToken cancellationToken)
         {
             ledger.Add("cleanup");
-            Calls.Add((session, includeOwner));
+            Calls.Add((session, notifyOwner));
             SelectedOwnersAtCall.Add(directory.Find(session.AccountId));
             if (FailureSession == session)
-                return ValueTask.FromException<SelectedSessionCleanupNotificationPlan>(
-                    new IOException("cleanup failed"));
+                throw new IOException("cleanup failed");
             _ = directory.ReleaseExact(session);
-            return ValueTask.FromResult(Plan?.Invoke(session) ?? SelectedSessionCleanupNotificationPlan.Empty(session));
+            var notices = Notices?.Invoke(session) ?? [];
+            if (notices.Count > 0)
+                await Delivery.DeliverAsync(notices, cancellationToken);
+            return new SessionDepartureResult(notices);
         }
     }
 
@@ -1596,6 +1712,9 @@ public sealed partial class SelectCharacterLifecycleTests
         /// <summary>State messages that reached the registration point.</summary>
         public int StateMessageCount { get; private set; }
 
+        /// <summary>Every CMD and NOTI that reached the registration point, in order.</summary>
+        public List<IGameServerMessage> Registered { get; } = [];
+
         public ValueTask SendCmdAsync(
             NetworkConnectionId connectionId, IGameCmdMessage message,
             CancellationToken cancellationToken) =>
@@ -1608,6 +1727,7 @@ public sealed partial class SelectCharacterLifecycleTests
 
         private async ValueTask SendClassifiedAsync(NetworkConnectionId target, IGameServerMessage message, Func<ValueTask> register)
         {
+            Registered.Add(message);
             var firstStatic = false;
             if (message.MessageType == ServerMessageType.GameStateSynchronization)
             {
@@ -1720,19 +1840,6 @@ public sealed partial class SelectCharacterLifecycleTests
                 : [];
             return ValueTask.FromResult(new NotificationDelivery(attempts));
         }
-    }
-
-    /// <summary>The cleanup plans these cases produce are empty, and this keeps them silent.</summary>
-    /// <remarks>
-    /// Before the peer half moved to the notification service, an empty plan reached
-    /// <see cref="RecordingSender"/> and was dropped there without touching the ledger. This does
-    /// the same for the same reason, so the ordered sequences these cases assert keep their shape.
-    /// </remarks>
-    private sealed class NoopCleanupDelivery : ICleanupNotificationDelivery
-    {
-        public ValueTask DeliverAsync(
-            SelectedSessionCleanupNotificationPlan plan, CancellationToken cancellationToken) =>
-            ValueTask.CompletedTask;
     }
 
     private sealed class RecordingPartyTownProjectionDelivery(List<string> ledger)

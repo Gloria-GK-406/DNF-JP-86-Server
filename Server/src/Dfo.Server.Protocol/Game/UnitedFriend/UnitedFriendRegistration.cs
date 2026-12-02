@@ -6,6 +6,8 @@ using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 
 namespace Dfo.Server.Protocol.Game.UnitedFriend;
 
@@ -30,7 +32,11 @@ internal static class UnitedFriendRegistration
         // The pushes to a character's observers (Spec RQ-050 – RQ-053); they are raised from character
         // selection, the three cleanup deliveries, character deletion and the subscriptions below.
         services.AddNotificationHandler<FriendCameOnline, FriendCameOnlineHandler>();
+        services.AddSessionEntryParticipant<RelationPresenceEntryParticipant>();
+        services.AddSessionEntryParticipant<FriendListEntryParticipant>();
         services.AddNotificationHandler<FriendWentOffline, FriendWentOfflineHandler>();
+        services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Relations.FriendDepartureNotice, FriendDepartureNoticeProjection>();
+        services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Relations.RecentPartnerDepartureNotice, RecentPartnerDepartureNoticeProjection>();
         services.AddNotificationHandler<FriendListChanged, FriendListChangedHandler>();
         services.AddNotificationHandler<FriendRemoved, FriendRemovedHandler>();
         services.AddDomainSubscriber<CharacterLevelChanged, FriendObserverRefreshSubscriber>("friend.level-refresh",

@@ -297,7 +297,7 @@ internal sealed partial class RecordedOutbound
             if (type.GetProperty("Entry")!.GetValue(slot) is OutboundEntry entry)
                 pending.Add(entry);
             else if (type.GetProperty("Composition")!.GetValue(slot) is IOutboxComposition composition)
-                pending.AddRange(composition.ComposedEntries);
+                pending.AddRange(composition.ComposedEntries.Select(entry => entry.Entry));
         }
         return pending;
     }

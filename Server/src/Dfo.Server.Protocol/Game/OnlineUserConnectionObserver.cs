@@ -9,20 +9,18 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Application.Sessions;
+using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Protocol.Game.InitialConnection;
-using Dfo.Server.Protocol.Game.StateSynchronization;
 
 namespace Dfo.Server.Protocol.Game;
 
 public sealed class OnlineUserConnectionObserver(
     IOnlineUserDomainService onlineUsers,
     ISelectedSessionDomainService selectedSessions,
-    ICommandSelectedSessionCleanup cleanup,
+    ICommandSessionDeparture departure,
     IChannelEntryDomainService channels,
     IServerConfigService serverConfig,
     IGameCommandOutbox gameSender,
-    ICleanupNotificationDelivery cleanupDelivery,
     TimeProvider timeProvider, Dfo.Server.Abstractions.Accounts.IClientSettingsDomainService clientSettings) : INetworkConnectionLifecycleHandler
 {
     public async ValueTask ConnectedAsync(
@@ -81,17 +79,17 @@ public sealed class OnlineUserConnectionObserver(
             // had selected still reads as revoked and its other resources need full cleanup.
             if (selectedSessions.FindByConnection(connection.ConnectionId) is { } orphaned)
             {
-                _ = await CleanupSelectedAsync(context, orphaned).ConfigureAwait(false);
+                _ = await DepartSelectedAsync(context, orphaned).ConfigureAwait(false);
             }
             return;
         }
 
         var selected = selectedSessions.FindByConnection(connection.ConnectionId);
-        var cleanedSelected = selected is not null
-            && await CleanupSelectedAsync(context, selected).ConfigureAwait(false);
+        var departedSelected = selected is not null
+            && await DepartSelectedAsync(context, selected).ConfigureAwait(false);
         if (onlineUsers.TryGetByConnection(connection.ConnectionId, out var current)
             && current is not null && current.OnlineUserId == observed.OnlineUserId
-            && (cleanedSelected || current.Generation == observed.Generation))
+            && (departedSelected || current.Generation == observed.Generation))
         {
             onlineUsers.TryDisconnectConnection(connection.ConnectionId);
             // Remove again by the observed session identity as well, and never remove a
@@ -100,9 +98,9 @@ public sealed class OnlineUserConnectionObserver(
         }
     }
 
-    private async ValueTask<bool> CleanupSelectedAsync(CommandExecutionContext context, SelectedSessionIdentity selected)
+    private async ValueTask<bool> DepartSelectedAsync(CommandExecutionContext context, SelectedSessionIdentity selected)
     {
-        // A command may have completed exact cleanup before this observer ran. Never clean a
+        // A command may have completed the exact departure before this observer ran. Never depart a
         // replacement selected by the same account or a reused connection identifier.
         if (selectedSessions.StandingOf(selected) is null)
         {
@@ -111,28 +109,16 @@ public sealed class OnlineUserConnectionObserver(
 
         try
         {
-            var notifications = await cleanup.CleanupAsync(
-                context, selected, includeOwner: false, cancellationToken: CancellationToken.None).ConfigureAwait(false);
-            await cleanupDelivery.DeliverAsync(
-                notifications, CancellationToken.None).ConfigureAwait(false);
+            await departure.DepartAsync(context, selected, notifyOwner: false, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (SelectedSessionCleanupFailure cleanupFailure)
+        catch (SessionDepartureFailure)
         {
-            try
-            {
-                await cleanupDelivery.DeliverAsync(
-                    cleanupFailure.NotificationPlan,
-                    CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (Exception deliveryFailure)
-            {
-                cleanup.RecordDisconnectedDeliveryFailure(context, deliveryFailure);
-            }
+            // The failed steps are already the request's failure, and what did settle has been delivered.
         }
         catch (Exception error)
         {
-            cleanup.RecordDisconnectedDeliveryFailure(context, error);
-            // Cleanup is internally compensating and may aggregate individual failures.
+            // A delivery that failed on its own, or a departure that could not start.
+            departure.RecordDisconnectedDeliveryFailure(context, error);
             // A closed transport still must release the matching online connection.
         }
 

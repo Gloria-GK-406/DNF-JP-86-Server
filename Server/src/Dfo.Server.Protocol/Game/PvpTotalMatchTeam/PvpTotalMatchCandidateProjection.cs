@@ -52,7 +52,7 @@ internal sealed class PvpTotalMatchCandidateProjection(
         var preparedAt = clock.GetUtcNow();
         var lineup = await candidates.ReadAsync(session, preparedAt, cancellationToken).ConfigureAwait(false);
         if (lineup is not null && CanLoadCandidates(session, lobby))
-            await outbox.RegisterNotiAsync(session.ConnectionId,
+            await outbox.RegisterSessionNotiAsync(session,
                 new PvpTotalMatchCharacterInfo(session.WireUserId, lineup.Candidates, preparedAt), cancellationToken)
                 .ConfigureAwait(false);
     }

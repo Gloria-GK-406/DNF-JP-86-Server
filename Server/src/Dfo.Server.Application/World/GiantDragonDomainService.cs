@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
@@ -8,7 +9,7 @@ namespace Dfo.Server.Application.World;
 internal sealed class GiantDragonDomainService(IGiantDragonRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService structures, IDungeonVisitDomainService visits, IDungeonRunQueryDomainService runs,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
-    ICharacterQuestLogDomainService quests) : IGiantDragonDomainService
+    ICharacterQuestLogDomainService quests, ICharacterActivityAdmission activityAdmission) : IGiantDragonDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
 
@@ -26,8 +27,10 @@ internal sealed class GiantDragonDomainService(IGiantDragonRuleService rules, ID
             if (!sessions.TryGetInWorld(member.CharacterId, out var selected) || selected.AccountId != member.AccountId
                 || runtime.PositionOf(selected) is not { } position || position.TownId != entry.TownId || position.AreaId != entry.AreaId)
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
-            if (runs.Find(member.CharacterId) is { } previous
-                && !(context.Facts.Intent.Kind == DungeonEntryIntentKind.OrdinaryRechallenge && previous.IsSettled))
+            // Rechallenging a settled run is exempt; whether it is settled is the run's own state, not an activity.
+            if (activityAdmission.Conflict(ActivityAdmission.RunKindEntry, selected) is not null
+                && !(context.Facts.Intent.Kind == DungeonEntryIntentKind.OrdinaryRechallenge
+                    && runs.Find(member.CharacterId) is { IsSettled: true }))
                 return new(null, DungeonEntryFailure.AlreadyInDungeon, member.Slot);
             if (entry.QuestId is { } quest)
             {

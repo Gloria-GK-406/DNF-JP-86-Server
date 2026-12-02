@@ -36,8 +36,9 @@ public sealed class CommandHandlerArchitectureTests
         new Dictionary<Type, string>
         {
             [typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl)] = "仅原翻牌生产者的固定两阶段与精确取消，不提供world或任意调度能力。",
-            [typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>)] =
-                "仅选角发布后的已注册补票能力及顺序；CMD继续逐项拥有事务、精确收件人与失败处理，不提供动态解析或任意委托。",
+            [typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger)] = "仅在域离场单元返回后交出副本离开事实，由协议参与者执行既有登记表移除、Buff 清除与翻牌取消；不提供事务、发件箱或任意调度。",
+            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator)] =
+                "选角进入编排方：执行选角固定步骤，并按唯一槽位表执行已登记进入参与者的固定入场阶段，持有其事务边界与帧登记；不授CMD事务、发件箱或任意调度，不认识具体功能，不派发其它CMD。",
             [typeof(TimeProvider)] =
                 "环境时钟。它不是这个游戏知道的任何东西，注入它是为了让时间在测试里可控。",
             [typeof(Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink)] = "仅Joust首次成功在独立当前态读取后登记Inventory与Joust快照；不嵌套派发或授raw。",
@@ -45,10 +46,9 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Application.DomainEvents.ICommandDomainEventConsumption)] = "仅事件注册分发及原可靠消费/重试阶段，不向CMD暴露持久化或动态解析。",
             [typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch)] = "仅已注册typed计划任务的固定分发，不传业务委托或world输入。",
             [typeof(ICommandConnectionLifecycle)] = "仅连接生命周期typed注册分发与原深度降级，不接受任意业务委托。",
-            [typeof(ICommandSelectedSessionCleanup)] = "只执行已批准选角与回选的固定精确会话清理，不授正常工作或通用恢复。",
-            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.ISelectedCharacterStateMessageFactory)] = "既有纯协议帧工厂及完整预校验，不读写世界。",
-            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions)] = "既有协议尾帧发送配置。",
-            [typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions)] = "既有彩票实验协议开关，默认关闭。",
+            [typeof(Dfo.Server.Application.Sessions.Lifecycle.ICommandGhostCleanup)] =
+                "仅清理当前无来源生命周期 CMD 取走的幽灵批，经既有精确会话离开执行；无通用信箱读写及调度权。",
+            [typeof(ICommandSessionDeparture)] = "只执行已批准入口的固定精确会话离开，不授正常工作、通用恢复或事务。",
             [typeof(ICommandFailureAudit)] = "仅已声明审计能力的命令在声明单元失败后的一次固定审计；不恢复普通写入或登记。",
             [typeof(ICommandWorkUnits)] = "当前CMD的显式事务边界，不派发其它CMD。",
             [typeof(Dfo.Server.Abstractions.Networking.ICommandMessageOutbox)] = "只登记当前CMD的消息，不等待传输。",
@@ -64,6 +64,8 @@ public sealed class CommandHandlerArchitectureTests
                 "婚姻关系关闭提交后刷新指定角色的选中会话，复用城镇迁移和已有空态帧。",
             [typeof(Dfo.Server.Protocol.Game.DungeonTownReturnProjection)] =
                 "仅对指定会话执行已批准的返回城镇及其固定帧序，不选择副本或开启工作单元。",
+            [typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry)] =
+                "Protocol 自有的副本投影受众登记表：冻结 run 开始时的选中会话代次，供投递前比对当前会话；只登记、查找与移除受众，不读写世界、不开启事务。离场移除由离场参与者执行。",
             [typeof(Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection)] =
                 "登记已提交的街决斗入场、开战与回城投影，事务由命令持有。",
             [typeof(IPartyService)] =
@@ -166,11 +168,29 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Persistence.ICharacterTable>))]
     [InlineData(typeof(IEnumerable<IPretendScheduledDispatch>))]
     [InlineData(typeof(string))]
+    [InlineData(typeof(Dfo.Server.Application.Sessions.Lifecycle.GhostSessionMailbox))]
+    [InlineData(typeof(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator))]
+    [InlineData(typeof(Dfo.Server.Abstractions.Sessions.Lifecycle.ISessionDepartureNoticeDelivery))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.Departure.IDungeonDepartureParticipant))]
+    [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.Dungeons.Departure.IDungeonDepartureParticipant>))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonDeliveryDepartureParticipant))]
+    [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant))]
+    [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant>))]
+    // What only the entry coordinator holds is no command's to take: the body, the trailing-frame switch, the
+    // participant fence, and the lottery experiment switch only its participant reads.
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions))]
+    [InlineData(typeof(Dfo.Server.Application.Transactions.IParticipantTransactionFence))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
     [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl))]
-    [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>))]
+    [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))]
     [InlineData(typeof(ICharacterDomainService))]
     [InlineData(typeof(IPartyService))]
     [InlineData(typeof(Dfo.Server.Abstractions.Inventory.IItemDomainStore))]
@@ -180,10 +200,7 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(ICommandConnectionLifecycle))]
     [InlineData(typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch))]
     [InlineData(typeof(Dfo.Server.Application.DomainEvents.ICommandDomainEventConsumption))]
-    [InlineData(typeof(ICommandSelectedSessionCleanup))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.ISelectedCharacterStateMessageFactory))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
+    [InlineData(typeof(ICommandSessionDeparture))]
     [InlineData(typeof(ICommandFailureAudit))]
     [InlineData(typeof(ICommandWorkUnits))]
     [InlineData(typeof(Dfo.Server.Abstractions.Networking.ICommandMessageOutbox))]

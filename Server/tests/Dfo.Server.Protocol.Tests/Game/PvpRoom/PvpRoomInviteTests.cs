@@ -82,7 +82,7 @@ public sealed class PvpRoomInviteTests
     [InlineData(false)]
     public Task A_party_invitation_from_or_to_a_seated_character_is_refused(bool inviterSeated) => Run(async world =>
     {
-        world.Rooms.AlsoSeated.Add(inviterSeated ? world.A.CharacterId : world.B.CharacterId);
+        world.SeatElsewhere(inviterSeated ? world.A : world.B);
         Assert.False(await world.RequestAsync(world.A, world.B, 0, 0));
         Assert.Equal(new RequestPeerRefusal(PartyRefusalCode.Refused, 0), AssertSingleTo(world, world.A));
         Assert.Equal(PartyKeyKind.Virtual, world.Parties.KeyOf(world.A.CharacterId).Kind);
@@ -137,7 +137,7 @@ public sealed class PvpRoomInviteTests
     [InlineData(false)]
     public Task Accepting_a_party_invitation_while_either_side_is_seated_is_refused(bool inviteeSeated) => Run(async world =>
     {
-        world.Rooms.AlsoSeated.Add(inviteeSeated ? world.B.CharacterId : world.A.CharacterId);
+        world.SeatElsewhere(inviteeSeated ? world.B : world.A);
         Assert.False(await world.RespondAsync(world.B, world.A, 0, 0));
         Assert.Equal(new ResponsePeerRefusal(PartyRefusalCode.Refused, 0), AssertSingleTo(world, world.B));
         Assert.Equal(PartyKeyKind.Virtual, world.Parties.KeyOf(world.B.CharacterId).Kind);
@@ -163,11 +163,24 @@ public sealed class PvpRoomInviteTests
         public RecordingProjections Projections => rooms.Projections;
         public IPartyService Parties { get; } = ProtocolAlgorithmFixture.Default<IPartyService>();
 
+        /// <summary>The activity store the party admission reads; the scripted rooms write nothing, so a seat is written here.</summary>
+        public Dfo.Server.Application.Activities.CharacterActivityStore Activities { get; }
+
+        public World() => Activities = new(TestRequired.TransactionScope(), rooms.Sessions);
+
+        /// <summary>Seats <paramref name="session"/> in a room nothing else asks about, as the room owner would record it.</summary>
+        public void SeatElsewhere(SelectedSessionIdentity session)
+        {
+            Rooms.AlsoSeated.Add(session.CharacterId);
+            Activities.Hold(Dfo.Server.Abstractions.Activities.CharacterActivity.DuelSeat, session.CharacterId, session,
+                Dfo.Server.Application.Activities.ActivityWrite.Immediate);
+        }
+
         public Task<bool> RequestAsync(SelectedSessionIdentity from, SelectedSessionIdentity to, byte type, int peer, byte[]? tail = null) =>
             SendAsync(new GameRequestPeerCommandHandler(rooms.Sessions, ProtocolAlgorithmFixture.Default<ITownAreaDomainService>(), Parties,
                     ProtocolAlgorithmFixture.Default<IPartyMemberStatusDomainService>(), Projections,
                     ProtocolAlgorithmFixture.Default<IPartyProjectionStateDomainService>(),
-                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ProtocolAlgorithmFixture.Default<IDungeonRunQueryDomainService>(),
+                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ProtocolAlgorithmFixture.PartyAdmission(rooms.Sessions, Activities),
                     DefaultAnswers.Create<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(), Outbox, Rooms, rooms.Views, ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
                     NullLogger<GameRequestPeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), DefaultAnswers.Create<IPlayerTradeDomainService>(), DefaultAnswers.Create<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()),
                 new GameRequestPeerCommand(PvpRoomCommandTests.Dispatch(from),
@@ -176,7 +189,7 @@ public sealed class PvpRoomInviteTests
         public Task<bool> RespondAsync(SelectedSessionIdentity from, SelectedSessionIdentity inviter, byte type, int peer, byte[]? tail = null) =>
             SendAsync(new GameResponsePeerCommandHandler(rooms.Sessions, ProtocolAlgorithmFixture.Default<ITownAreaDomainService>(), Parties,
                     Projections, ProtocolAlgorithmFixture.Default<IPartyProjectionStateDomainService>(),
-                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ProtocolAlgorithmFixture.Default<IDungeonRunQueryDomainService>(),
+                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ProtocolAlgorithmFixture.PartyAdmission(rooms.Sessions, Activities),
                     DefaultAnswers.Create<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(), Outbox, Rooms, rooms.Lobby, rooms.Views, DefaultAnswers.Create<IOnlineCharacterRuntimeDomainService>(),
                     ProtocolAlgorithmFixture.NoOnline(), DefaultAnswers.Create<IGameSessionEndpointDomainService>(),
                     ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),

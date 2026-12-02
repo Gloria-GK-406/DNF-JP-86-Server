@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
@@ -7,18 +8,19 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Abstractions.World.IllusionTower;
 using Dfo.Server.Data.World;
+using Dfo.Server.Application.Activities;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyDomainService difficulties, IDungeonDifficultyRuleService difficultyRules,
     ICharacterFatigueDomainService fatigue, IDungeonEntryMaterialsDomainService materials,
-    ICharacterDomainService characters, IIllusionTowerDomainService tower,
+    ICharacterDomainService characters,
     ICharacterQuestLogDomainService quests, IUsageQuotaDomainService quotas,
     IEventService events, IDomainTransactionAccessor transactions,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService onlineCharacters,
-    IDungeonRunQueryDomainService runs, CoupleDungeonRule couples, IDungeonAdmissionRuleService admissionRules, IDungeonParticipationDomainService participation) : IDungeonAdmissionDomainService
+    IDungeonRunQueryDomainService runs, CoupleDungeonRule couples, IDungeonAdmissionRuleService admissionRules,
+    CharacterActivityReading activityReading) : IDungeonAdmissionDomainService
 {
     public async ValueTask<DungeonAdmissionDecision> PrepareAsync(DungeonEntryContext context, DungeonAdmissionOptions options, CancellationToken ct)
     {
@@ -51,8 +53,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
         {
             var permittedRaidTransfer = context.IsRaidChannel && options.RaidTransferFrom is { } source
                 && runs.Find(member.CharacterId) is { Layout.Mode: DungeonRunMode.AntonRaid } current && current.RunId == source;
-            if (participation.Find(member.CharacterId) is not null && !permittedRaidTransfer || tower.IsInTower(member.CharacterId)
-                || options.MirrorCatalog is not null && runs.Find(member.CharacterId) is not null)
+            if (AlreadyInDungeon(member, permittedRaidTransfer, options.MirrorCatalog is not null))
                 return Refuse(DungeonEntryFailure.AlreadyInDungeon, member.Slot);
             SelectedSessionIdentity? selected = null;
             if (context.DungeonId == CoupleDungeonRule.DungeonId)
@@ -261,6 +262,17 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
         }
         catch { transactions.Current?.RequireRollback(); throw; }
     }
+
+    /// <summary>Whether a member is already held by a dungeon, the illusion tower, or, for a mirror entry, a run.</summary>
+    /// <remarks>
+    /// Whether the Anton raid map change exempts the member's participation compares run identity and stays with the
+    /// caller. An entry names its members by character, and one may have no current selection (an entry built from
+    /// identities), so the rows are asked by character.
+    /// </remarks>
+    private bool AlreadyInDungeon(DungeonRunParticipant member, bool raidTransfer, bool mirror) =>
+        activityReading.ConflictOfCharacter(raidTransfer ? ActivityAdmission.RaidTransferEntry : ActivityAdmission.DungeonEntry,
+            member.CharacterId) is not null
+        || mirror && activityReading.ConflictOfCharacter(ActivityAdmission.MirrorEntry, member.CharacterId) is not null;
 
     private IUsageQuotaDomainService Quotas => quotas;
     private async ValueTask<bool> HasOpeningQuestAsync(DungeonRunParticipant member, IReadOnlySet<int> openingQuests, CancellationToken ct)

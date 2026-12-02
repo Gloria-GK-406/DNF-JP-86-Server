@@ -97,7 +97,7 @@ public sealed class AltarProjectionFailureTests
                 services.AddSingleton<IOnlineUserQueryDomainService>(users);
                 services.AddDungeonRunsAs(runs);
                 services.AddDungeonRunViews();
-                services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
+                services.AddSingleton(registry);
                 services.AddSingleton(altars);
                 services.AddSingleton<TimeProvider>(TimeProvider.System);
                 services.AddInternalCommandHandler<AdvanceAltarDeadlineCommand, bool, AltarTimerCommandHandler>();

@@ -5,7 +5,6 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
-using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -25,7 +24,7 @@ namespace Dfo.Server.Application.Characters;
 /// </para>
 /// </remarks>
 internal sealed class OnlineCharacterRuntimeDomainService(
-    TimeProvider clock, OnlineCharacterLocationDomainService locations, IPlayerTradeDomainService trades)
+    TimeProvider clock, OnlineCharacterLocationDomainService locations)
     : IOnlineCharacterRuntimeDomainService, ITownDisguiseDomainService, Dfo.Server.Abstractions.Events.ILuckyCharacterBurning
 {
     private readonly ConcurrentDictionary<CharacterId, Entry> entries = new();
@@ -50,7 +49,6 @@ internal sealed class OnlineCharacterRuntimeDomainService(
     {
         GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(EndExact));
         ArgumentNullException.ThrowIfNull(session);
-        trades.Invalidate(session);
         var ended = locations.End(session);
         while (entries.TryGetValue(session.CharacterId, out var current) && current.Session == session)
         {
@@ -85,9 +83,7 @@ internal sealed class OnlineCharacterRuntimeDomainService(
             Y = y,
             Direction = direction ?? standing.Position.Direction,
         };
-        var change = locations.Transfer(session, destination, position, sharesTownPresence);
-        if (change is { Kind: TownAreaMembershipChangeKind.Transferred }) trades.Invalidate(session);
-        return change;
+        return locations.Transfer(session, destination, position, sharesTownPresence);
     }
 
     public TownAreaMovement? StepTo(SelectedSessionIdentity session, short x, short y, byte direction)
@@ -103,10 +99,7 @@ internal sealed class OnlineCharacterRuntimeDomainService(
         GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(LeaveTown));
         var change = locations.Depart(session, reason);
         if (change is not null)
-        {
             ClearTownDisguise(session);
-            trades.Invalidate(session);
-        }
         return change;
     }
 

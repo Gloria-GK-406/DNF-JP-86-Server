@@ -17,7 +17,7 @@ public sealed class FriendEntrySequenceTests
     [Fact]
     public void The_friend_list_keeps_its_place_after_cera_and_the_blacklist_follows_it()
     {
-        var messages = SelectedCharacterStateMessageFactory.Create(SelectCharacterPayloadTestData.CreateComplete(), Relations);
+        var messages = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(SelectCharacterPayloadTestData.CreateComplete(), Relations);
         var identities = messages.Select(message => (message is IGameCmdMessage ? 1 : 0, message.Type)).ToArray();
 
         var friends = Array.IndexOf(identities, (0, (ushort)0x0111));
@@ -31,7 +31,7 @@ public sealed class FriendEntrySequenceTests
     [Fact]
     public void The_entry_frames_are_the_bytes_of_the_lists_handed_in()
     {
-        var messages = SelectedCharacterStateMessageFactory.Create(SelectCharacterPayloadTestData.CreateComplete(), Relations);
+        var messages = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(SelectCharacterPayloadTestData.CreateComplete(), Relations);
 
         Assert.Equal(
             FriendListEncoder.EncodeBody(Relations.Friends),
@@ -44,7 +44,7 @@ public sealed class FriendEntrySequenceTests
     [Fact]
     public void A_character_with_no_relations_enters_with_the_eight_byte_empty_list_and_an_empty_blacklist()
     {
-        var messages = SelectedCharacterStateMessageFactory.Create(SelectCharacterPayloadTestData.CreateComplete(), FriendListRefresh.None);
+        var messages = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(SelectCharacterPayloadTestData.CreateComplete(), FriendListRefresh.None);
 
         Assert.Equal(new byte[8], Assert.Single(messages, message => message.Type == 0x0111).EncodeBody());
         Assert.Equal(new byte[] { 1, 0 }, Assert.Single(messages, message => message.Type == 0x0078).EncodeBody());
@@ -56,6 +56,6 @@ public sealed class FriendEntrySequenceTests
         var unreadable = Relations with { Friends = new([new(0, new byte[256], 1, 0, 0)]) };
 
         Assert.Throws<InvalidDataException>(() =>
-            new SelectedCharacterStateMessageFactoryService().CreateValidated(SelectCharacterPayloadTestData.CreateComplete(), unreadable));
+            Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Validated(SelectCharacterPayloadTestData.CreateComplete(), unreadable));
     }
 }

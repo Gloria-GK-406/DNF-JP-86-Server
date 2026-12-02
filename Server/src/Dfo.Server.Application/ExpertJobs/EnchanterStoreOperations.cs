@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
@@ -18,7 +19,8 @@ internal sealed class EnchanterStoreOperations(IExpertJobStateStore states, IExp
     ITownAreaDomainService areas, IBusinessInventorySlotDomainService slots, IEquipmentDomainService equipment,
     ExpertEnchantmentRuleService enchantmentRules, ICharacterDomainService characters, IInventoryEffectPreflightDomainService preflight,
     IApplyEffectsDomainService effects, ICharacterBusinessInventoryDomainService bags,
-    IOpeningEffectPlanRuleService materials, TimeProvider clock)
+    IOpeningEffectPlanRuleService materials, TimeProvider clock,
+    ICharacterActivityAdmission activityAdmission)
 {
     public async ValueTask<EnchanterStoreUseResult> EnchantAsync(CharacterId owner, ExpertStoreVisit visit, int recipeId,
         BusinessSlot cardSlot, BusinessSlot targetSlot, IEffectFootprintRecorder footprint, CancellationToken ct)
@@ -108,7 +110,8 @@ internal sealed class EnchanterStoreOperations(IExpertJobStateStore states, IExp
     public async ValueTask<ExpertMachineMaintenanceResult> RepairAsync(CharacterId owner, SelectedSessionIdentity session,
         IEffectFootprintRecorder footprint, CancellationToken ct)
     {
-        if (owner != session.CharacterId || !sessions.IsInWorld(session) || stores.HasOpenStore(session)
+        if (owner != session.CharacterId || !sessions.IsInWorld(session)
+            || activityAdmission.Conflict(ActivityAdmission.ExpertMachineMaintenance, session) is not null
             || areas.Find(owner) is not { SharesTownPresence: true } standing || standing.Session != session
             || await states.ReadAsync(owner, ct).ConfigureAwait(false) is not { Type: ExpertJobType.Enchanter } state
             || await rules.FindAsync(state.Type, ct).ConfigureAwait(false) is not { Enchantment: { } enchantment } definition)

@@ -18,6 +18,7 @@ internal sealed class ChatScopeDomainService(
     ISelectedSessionSnapshotQuery online,
     ISelectedSessionDomainService sessions,
     ITownAreaDomainService townAreas,
+    ISameChannelDomainService channels,
     IPartyService parties,
     IChatConversationDomainService conversations,
     IGuildDomainStore guilds) : IChatScopeDomainService
@@ -65,10 +66,10 @@ internal sealed class ChatScopeDomainService(
             .Select(member => member.CharacterId)];
     }
 
-    // One game listener is one channel, the same identity the client was told at connection.
+    // Everyone on the channel the anchor entered on, wherever they stand.
     private CharacterId[] ChannelOf(CharacterId anchor) =>
         sessions.TryGetInWorld(anchor, out var session)
-            ? InWorld(other => other.ListenerPort == session.ListenerPort)
+            ? InWorld(other => channels.AreOnSameChannel(session, other))
             : [];
 
     // A member counts only from the session it opened the window on; a later one has no such window.

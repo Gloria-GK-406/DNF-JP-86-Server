@@ -63,7 +63,7 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
     private readonly IPartyService parties;
 
     private readonly IDungeonRunQueryDomainService runs;
-    private readonly IDungeonRunProjectionDomainService registry;
+    private readonly DungeonRunDeliveryRegistry registry;
     private readonly IDungeonClearDomainService clearEvaluator;
     private readonly IQuestQueryDomainService quests;
     private readonly IGroundPickupDomainService floor;
@@ -74,7 +74,7 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
     private readonly IItemCatalogDomainService items;
 
     public GameGetItemCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunQueryDomainService runs,
-        IDungeonRunProjectionDomainService registry, IPartyService parties, IDungeonClearDomainService clearEvaluator,
+        DungeonRunDeliveryRegistry registry, IPartyService parties, IDungeonClearDomainService clearEvaluator,
         IGroundPickupDomainService floor, IQuestQueryDomainService quests, IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
         IDungeonParticipationDomainService participation, IOnlineUserQueryDomainService onlineUsers, ICommandWorkUnits units, IGameCommandOutbox outbox,
         ICommandConnectionClosures closures, TimeProvider clock, ILogger<GameGetItemCommandHandler> logger,
@@ -131,7 +131,7 @@ internal sealed partial class GameGetItemCommandHandler : ICommandHandler<GameGe
             {
                 if (dice.Winner is not { } winner)
                 {
-                    await outbox.RegisterCmdAsync(session.ConnectionId, new GetItemResponse(false, 0x01), token)
+                    await outbox.RegisterSessionCmdAsync(session, new GetItemResponse(false, 0x01), token)
                         .ConfigureAwait(false);
                     return;
                 }

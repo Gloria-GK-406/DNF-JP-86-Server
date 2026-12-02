@@ -149,7 +149,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
             using (ordering.Begin("XO-4 illusion tower entry", OutboundDelivery.BestEffort))
             {
                 foreach (var batch in batches.OrderBy(value => value.Session == requester ? 1 : 0))
-                    await outbox.RegisterExplicitAsync(batch.Session.ConnectionId,
+                    await outbox.RegisterSessionExplicitAsync(batch.Session,
                         new GameExplicitMessageDelivery(batch.Frames, []), token).ConfigureAwait(false);
             }
             await TownDepartureProjection.TownProjectDeparturesAsync(sessions, townAreas, projections, projectionState, currentViews, parties,

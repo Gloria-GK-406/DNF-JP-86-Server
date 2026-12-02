@@ -5,6 +5,8 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SessionDeparture;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.AntonRaid;
 
@@ -12,6 +14,7 @@ internal static class AntonRaidRegistration
 {
     internal static void AddAntonRaidSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<AntonRaidArrivalEntryParticipant>();
         ClientMessageType[] types =
         [
             ClientMessageType.GameCreateAntonRaid,
@@ -57,6 +60,7 @@ internal static class AntonRaidRegistration
             "raid.anton-phase-rewards", Dfo.Server.Abstractions.DomainEvents.DomainEventDeliveryPolicy.Reliable);
         services.AddAntonRaidRewardsSlice();
         services.AddTransient<AntonRaidSquadProjection>();
+        services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Raids.AntonRaidDepartureNotice, AntonRaidDepartureNoticeProjection>();
         services.AddTransient<DungeonTownReturnProjection>();
         services.AddDungeonDeadlineSource<AntonRaidDeadlineSource>();
     }

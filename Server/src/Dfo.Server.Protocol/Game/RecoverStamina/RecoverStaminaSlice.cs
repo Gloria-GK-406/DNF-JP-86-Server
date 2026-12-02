@@ -90,7 +90,7 @@ public sealed record GameRecoverStaminaCommand(NetworkDispatchContext Dispatch, 
 
 public sealed class GameRecoverStaminaCommandHandler(
     ISelectedSessionDomainService sessions, IOnlineUserQueryDomainService onlineUsers,
-    IDungeonParticipationDomainService participation, IWeaknessDomainService weakness, ICharacterDomainService characters,
+    IWeaknessDomainService weakness, ICharacterDomainService characters,
     IPremiumServiceDomainService premiums, IPremiumServiceUsageDomainService premiumUsage,
     ICommandWorkUnits units, ICommandProjections notifications, IGameCommandOutbox outbox,
     IPartyService parties, TimeProvider clock, ILogger<GameRecoverStaminaCommandHandler> logger)
@@ -149,7 +149,7 @@ public sealed class GameRecoverStaminaCommandHandler(
         // The requested payment mode does not establish entitlement.
         if (mode > 1 || !sessions.IsInWorld(session)
             || !onlineUsers.TryGetByConnection(session.ConnectionId, out var online)
-            || online?.OnlineUserId != onlineUser || participation.Find(session.CharacterId) is not null)
+            || online?.OnlineUserId != onlineUser || weakness.RecoveryConflict(session) is not null)
             return new(4);
 
         var state = weakness.For(session.CharacterId);

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
@@ -5,7 +6,6 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
@@ -21,7 +21,7 @@ internal sealed class InventoryExpansionDomainService(ISelectedSessionDomainServ
     ICharacterBusinessInventoryDomainService inventories, IItemPlacementRuleService placements,
     IDomainTransactionAccessor transactions, IItemDomainStore items,
     ICharacterInventoryEntryDomainService characterInventory, IAccountInventoryEntryDomainService accountInventory,
-    IItemLifecycleDomainService lifecycle, IDungeonParticipationDomainService participation)
+    IItemLifecycleDomainService lifecycle, ICharacterActivityAdmission activityAdmission)
     : IInventoryExpansionDomainService
 {
     public async ValueTask<InventoryExpansionResult> UseItemAsync(SelectedSessionIdentity session, BusinessSlot slot,
@@ -149,7 +149,7 @@ internal sealed class InventoryExpansionDomainService(ISelectedSessionDomainServ
             await accountInventory.LoadAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false), at);
     }
     private async ValueTask<bool> CurrentAsync(SelectedSessionIdentity session, CancellationToken ct) =>
-        sessions.IsInWorld(session) && participation.Find(session.CharacterId) is null;
+        sessions.IsInWorld(session) && activityAdmission.Conflict(ActivityAdmission.TownItemAction, session) is null;
     private ValueTask<int> ParameterAsync(SelectedSessionIdentity session, InventoryExpansionKind kind, CancellationToken ct) =>
         levels.GetLevelAsync(Container(session, kind), ct);
     private ValueTask ChangeAsync(SelectedSessionIdentity session, InventoryExpansionChange change, CancellationToken ct) =>

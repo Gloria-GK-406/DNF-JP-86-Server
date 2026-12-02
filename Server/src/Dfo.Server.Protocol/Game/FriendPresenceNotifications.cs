@@ -136,20 +136,6 @@ internal static class FriendObservers
         [.. observers.Where(observer => observer != character && sessions.TryGetInWorld(observer, out _)).Distinct()];
 }
 
-/// <summary>What a session cleanup has to project for the friends of the character that left.</summary>
-/// <remarks>
-/// CleanupNotificationStages projects this after the conversation notices so observers stop showing
-/// the departed character online. The plan carries the observers sampled during cleanup.
-/// </remarks>
-internal static class FriendDepartureNotices
-{
-    public static IEnumerable<(NotificationAudience Audience, FriendWentOffline Notification)> For(
-        SelectedSessionCleanupNotificationPlan plan) =>
-        plan.FriendDeparture is { Observers.Count: > 0 } departure
-            ? [(new NotificationAudience.TheseCharacters(departure.Observers), new FriendWentOffline(departure.Character, departure.Name))]
-            : [];
-}
-
 /// <summary>Sends a character's observers their lists again after its level or grow type changed (Spec RQ-052).</summary>
 /// <remarks>
 /// Live only: a refresh that missed its moment is worth nothing, because the next login sends the

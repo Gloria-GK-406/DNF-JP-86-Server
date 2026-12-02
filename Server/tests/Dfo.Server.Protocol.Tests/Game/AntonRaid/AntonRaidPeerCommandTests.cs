@@ -35,7 +35,7 @@ public sealed class AntonRaidPeerCommandTests
         var leader = sessions.InWorld(registry, new(1), new(1), "leader", 10200);
         var applicant = sessions.InWorld(registry, new(2), new(2), "applicant", 10200);
         var town = new OnlineCharacterLocationDomainService();
-        var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, town, TestRequired.NoPlayerTrades);
+        var runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, town);
         var area = new TownAreaKey(200, 19, 1);
         var position = new CharacterPositionState(19, 1, 100, 20, 0);
         runtime.Begin(leader, area, position, true, 100);
@@ -45,8 +45,9 @@ public sealed class AntonRaidPeerCommandTests
             method.Name == nameof(IAntonRaidContentSource.Load)
                 ? new AntonRaidRules(2, 20, default, default, default, 0, 0, 0, 0, []) : null);
         var raidRules = new AntonRaidRuleService(content, new PartyModeRuleService());
+        var activities = new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), sessions);
         var raids = new AntonRaidDomainService(sessions, town, parties, ChannelEntryOptions.Legacy, TimeProvider.System,
-            parties, raidRules, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+            parties, raidRules, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, activities);
         var raid = raids.Create(new(leader, "Leader"u8.ToArray(), 0, 0, 0), "RaidLab"u8.ToArray());
         Assert.True(raid.Succeeded);
 
@@ -70,7 +71,7 @@ public sealed class AntonRaidPeerCommandTests
         var rewards = new AntonRaidRewardProjection(TestRequired.Absent<IAntonRaidRewardSettlementDomainService>(),
             raids, sessions, views, outbox, TimeProvider.System);
         var handler = ProtocolAlgorithmFixture.Create<GameAntonRaidCommandHandler>(sessions, raids, channels, views, workUnits,
-            projections, parties, order, partyProjection, outbox, squadProjection, returnProjection, rewards);
+            projections, parties, order, partyProjection, outbox, squadProjection, returnProjection, rewards, activities);
         var command = new GameAntonRaidCommand(new(new(applicant.ConnectionId, NetworkEndpointKind.Game, 10200)),
             new(GameMessageMetadata.Empty, ClientMessageType.GameRequestAntonRaidPeer, Target: leader.WireUserId));
         var request = new CommandRequestContext.ProtocolNonEffect(command.Dispatch, command.Message, command.Frame, () => true);

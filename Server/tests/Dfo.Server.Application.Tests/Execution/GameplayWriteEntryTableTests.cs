@@ -74,6 +74,8 @@ public sealed class GameplayWriteEntryTableTests
     internal static readonly IReadOnlyList<Type> Types =
     [
         typeof(OnlineStateRegistry),
+        typeof(Dfo.Server.Application.Sessions.Lifecycle.SelectedSessionBindings),
+        typeof(Dfo.Server.Application.Sessions.Lifecycle.GhostSessionMailbox),
         typeof(LoginSessionRegistry),
         typeof(DungeonRunStore.EntryService),
         typeof(DungeonRunStore.CombatService),
@@ -97,6 +99,7 @@ public sealed class GameplayWriteEntryTableTests
         typeof(Dfo.Server.Application.PrivateStore.PrivateStoreDomainService),
         typeof(OnlineCharacterLocationDomainService),
         typeof(DungeonParticipationDomainService),
+        typeof(Dfo.Server.Application.Activities.CharacterActivityStore),
         typeof(DungeonCardPresentationCoordinator),
         typeof(BossTowerDomainService),
         typeof(IllusionTowerDomainService),
@@ -142,6 +145,16 @@ public sealed class GameplayWriteEntryTableTests
     {
         ["QuestOfferDomainService.ReadAvailableAsync(WorldContentSubject, CancellationToken)"] = W,
         ["QuestOfferDomainService.RemoveOnCommit(CharacterId, QuestDefinition)"] = W,
+        ["SelectedSessionBindings.Bind(NetworkConnectionContext, SelectedSessionIdentity)"] = W,
+        ["SelectedSessionBindings.Release(NetworkConnectionContext, SelectedSessionIdentity)"] = W,
+        ["SelectedSessionBindings.Freeze(NetworkConnectionContext, SelectedSessionIdentity)"] = R,
+        ["SelectedSessionBindings.IsCurrent(SelectedSessionBinding)"] = R,
+        ["GhostSessionMailbox.Reserve(Int32)"] = W,
+        ["GhostSessionMailbox.Add(SelectedSessionIdentity)"] = W,
+        ["GhostSessionMailbox.Wake()"] = W,
+        ["GhostSessionMailbox.Take()"] = W,
+        ["GhostSessionMailbox.WaitAsync(CancellationToken)"] = R,
+
         // OnlineStateRegistry
         ["OnlineStateRegistry.Authenticate(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.EnterWorld(SelectedSessionIdentity)"] = W,
@@ -153,6 +166,7 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineStateRegistry.FindEndpoint(GameSessionIdentity)"] = R,
         ["OnlineStateRegistry.GetRequiredUser(OnlineUserId)"] = R,
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity)"] = R,
+        ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity, Boolean&)"] = R,
         ["OnlineStateRegistry.IsSelected(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.PrepareAuthentication(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.RegisterConnection(NetworkConnectionContext)"] = W,
@@ -180,6 +194,7 @@ public sealed class GameplayWriteEntryTableTests
         // DungeonRunStore
         ["DungeonRunStore.Find(CharacterId)"] = R,
         ["DungeonRunStore.Find(DungeonRunId)"] = R,
+        ["DungeonRunStore.Moved(IReadOnlyList<CharacterId>)"] = W,
 
         // Dungeon run services (each also forwards the two store lookups)
         ["EntryService.Find(CharacterId)"] = R,
@@ -296,6 +311,8 @@ public sealed class GameplayWriteEntryTableTests
         ["PartyService.RemoveMember(CharacterId, CharacterId)"] = W,
         ["PartyService.RequestInvite(PartyCharacterSnapshot, PartyCharacterSnapshot, PartyInviteDisplayState)"] = W,
         ["PartyService.TransferLeadership(CharacterId, CharacterId)"] = W,
+        ["PartyService.Dfo.Server.Application.Parties.IPartyMembershipSource.Observe(IPartyMembershipObserver)"] =
+            Exempt(StartupRow, "attaches an observer while the container builds its singletons, before any party changes"),
 
         // PrivateStoreDomainService
         ["PrivateStoreDomainService.BuyAsync(SelectedSessionIdentity, CharacterId, Byte, Int32, CancellationToken)"] = W,
@@ -311,6 +328,7 @@ public sealed class GameplayWriteEntryTableTests
         ["PrivateStoreDomainService.ReturnAbandonedAsync(Int32, CancellationToken)"] = W,
         ["PrivateStoreDomainService.Visiting(SelectedSessionIdentity)"] = R,
         ["PrivateStoreDomainService.VisitorsOf(SelectedSessionIdentity)"] = R,
+        ["PrivateStoreDomainService.Withdraw(SelectedSessionIdentity)"] = W,
 
         // ChatConversationDomainService
         ["ChatConversationDomainService.EndAllOf(SelectedSessionIdentity)"] = W,
@@ -410,6 +428,7 @@ public sealed class GameplayWriteEntryTableTests
         ["GuildNameOperationSessionDomainService.Cancel(SelectedSessionIdentity)"] = W,
 
         // OnlineCharacterLocationDomainService
+        ["OnlineCharacterLocationDomainService.AreOnSameChannel(SelectedSessionIdentity, SelectedSessionIdentity)"] = R,
         ["OnlineCharacterLocationDomainService.Arrive(SelectedSessionIdentity, TownAreaKey, CharacterPositionState, Boolean)"] = W,
         ["OnlineCharacterLocationDomainService.Begin(SelectedSessionIdentity, TownAreaKey, CharacterPositionState, Boolean)"] = W,
         ["OnlineCharacterLocationDomainService.Depart(SelectedSessionIdentity, TownAreaDepartureReason)"] = W,
@@ -428,6 +447,14 @@ public sealed class GameplayWriteEntryTableTests
         ["DungeonParticipationDomainService.Release(CharacterId, DungeonParticipationOwner)"] = W,
         ["DungeonParticipationDomainService.ReleaseCommitted(CharacterId, DungeonParticipationOwner)"] = W,
         ["DungeonParticipationDomainService.TryClaim(IReadOnlyList<CharacterId>, DungeonParticipationOwner)"] = W,
+        // CharacterActivityStore
+        ["CharacterActivityStore.Drop(CharacterActivity, CharacterId, ActivityWrite)"] = W,
+        ["CharacterActivityStore.Drop(CharacterActivity, SelectedSessionIdentity, ActivityWrite)"] = W,
+        ["CharacterActivityStore.EndSession(SelectedSessionIdentity)"] = W,
+        ["CharacterActivityStore.Hold(CharacterActivity, CharacterId, SelectedSessionIdentity, ActivityWrite)"] = W,
+        ["CharacterActivityStore.Hold(CharacterActivity, SelectedSessionIdentity, ActivityWrite)"] = W,
+        ["CharacterActivityStore.Read(SelectedSessionIdentity, CharacterActivity)"] = ReadNote("reads this transaction's staged entries without enlisting"),
+        ["CharacterActivityStore.ReadCharacter(CharacterId, CharacterActivity)"] = ReadNote("reads this transaction's staged entries without enlisting"),
 
         // DungeonCardPresentationCoordinator
         ["DungeonCardPresentationCoordinator.Cancel(CharacterId, DungeonRunId)"] = W,
@@ -449,6 +476,7 @@ public sealed class GameplayWriteEntryTableTests
         ["BossTowerDomainService.LoadAsync(TowerActionContext, CancellationToken)"] = W,
         ["BossTowerDomainService.NextLevelAsync(TowerActionContext, Byte, Byte, CancellationToken)"] = W,
         ["BossTowerDomainService.PickupAsync(TowerActionContext, UInt16, CancellationToken)"] = W,
+        ["BossTowerDomainService.QuarantineDeparture(BossTowerSnapshot)"] = W,
         ["BossTowerDomainService.ReleaseForSelectionAsync(TowerActionContext, Int32, CancellationToken)"] = W,
         ["BossTowerDomainService.SelectResultAsync(TowerActionContext, Byte, CancellationToken)"] = W,
         ["BossTowerDomainService.StartAsync(TowerActionContext, CancellationToken)"] = W,
@@ -468,6 +496,7 @@ public sealed class GameplayWriteEntryTableTests
         ["IllusionTowerDomainService.MarkSettledAsync(TowerActionContext, TowerSettlementReceipt, CancellationToken)"] = W,
         ["IllusionTowerDomainService.NextLevelAsync(TowerActionContext, CancellationToken)"] = W,
         ["IllusionTowerDomainService.PickupAsync(TowerActionContext, UInt16, CancellationToken)"] = W,
+        ["IllusionTowerDomainService.QuarantineDeparture(IllusionTowerSnapshot)"] = W,
         ["IllusionTowerDomainService.SelectReturnAsync(TowerActionContext, Byte, CancellationToken)"] = W,
         ["IllusionTowerDomainService.StartAsync(TowerActionContext, CancellationToken)"] = W,
         ["IllusionTowerDomainService.SupportsDungeonAsync(Int32, CancellationToken)"] = R,
@@ -554,6 +583,7 @@ public sealed class GameplayWriteEntryTableTests
         // WeaknessDomainService (its handle's writes, on the private Weakness class, assert as Weakness.*)
         ["WeaknessDomainService.AdvanceRecovery()"] = W,
         ["WeaknessDomainService.For(CharacterId)"] = ReadNote("returns a handle, the private Weakness listed below; its write members assert"),
+        ["WeaknessDomainService.RecoveryConflict(SelectedSessionIdentity)"] = R,
         ["WeaknessDomainService.RetryPendingWeakness(CancellationToken)"] = W,
         ["WeaknessDomainService.get_RecoveryInterval()"] = R,
 
@@ -628,6 +658,7 @@ public sealed class GameplayWriteEntryTableTests
         ["PvpRoomDomainService.CompleteSettlement(PvpMatchConclusion, IReadOnlyList<PvpFighterResult>)"] = W,
         ["PvpRoomDomainService.CreateAsync(PvpRoomCreation, CancellationToken)"] = W,
         ["PvpRoomDomainService.Deadlines(DateTimeOffset)"] = R,
+        ["PvpRoomDomainService.DeferUncertainDepartureSettlement(PvpMatchId)"] = W,
         ["PvpRoomDomainService.DepartAsync(SelectedSessionIdentity, PvpDepartureReason, CancellationToken)"] = W,
         ["PvpRoomDomainService.EnterAsync(SelectedSessionIdentity, UInt16, ImmutableArray<Byte>?, CancellationToken)"] = W,
         ["PvpRoomDomainService.Find(PvpRoomId)"] = ReadNote(ConditionalEnlist),
@@ -659,6 +690,7 @@ public sealed class GameplayWriteEntryTableTests
         // SelectedSessionSafety
         ["SelectedSessionSafety.BlockAsync(SelectedSessionRecipient, Exception, String)"] = W,
         ["SelectedSessionSafety.Capture(SelectedSessionIdentity, GameMessageMetadata)"] = R,
+        ["SelectedSessionSafety.CaptureForDeparture(SelectedSessionIdentity)"] = R,
         ["SelectedSessionSafety.DemandCurrent(SelectedSessionIdentity)"] = R,
         ["SelectedSessionSafety.DemandCurrent(SelectedSessionRecipient)"] = R,
         ["SelectedSessionSafety.IsBlocked(NetworkConnectionContext)"] = R,
@@ -672,7 +704,6 @@ public sealed class GameplayWriteEntryTableTests
 
         // DungeonRunDeliveryRegistry
         ["DungeonRunDeliveryRegistry.Find(DungeonRunId)"] = R,
-        ["DungeonRunDeliveryRegistry.ParticipantDeparted(DungeonRunId, CharacterId)"] = W,
         ["DungeonRunDeliveryRegistry.Register(DungeonRunId, IReadOnlyList<SelectedSessionIdentity>)"] = W,
         ["DungeonRunDeliveryRegistry.RemoveParticipant(DungeonRunId, CharacterId)"] = W,
 
@@ -848,7 +879,7 @@ public sealed class GameplayWriteEntryTableTests
             [("Dfo.Server.Application/Transactions/CommandWorkUnits.cs", "RunSelfSettledAsync")] = "The executor's work units own command boundaries.",
             [("Dfo.Server.Application/Transactions/CommandWorkUnits.cs", "RunAsync")] = "The executor's work units own command boundaries.",
             [("Dfo.Server.Application/Transactions/CommandFailureAudit.cs", "RunAsync")] = "The failure audit settles after its command's own unit has ended.",
-            [("Dfo.Server.Application/Sessions/SelectCharacterLifecycleServices.cs", "SettleStepAsync")] = "Disconnect cleanup is not a command; each of its steps settles alone.",
+            [("Dfo.Server.Application/Sessions/Lifecycle/SessionDepartureCoordinator.cs", "SettleAsync")] = "A session departure is not a command; the coordinator settles each durable participant step alone, and participants cannot open one.",
             [("Dfo.Server.Application/Inventory/EpicBookDomainService.cs", "InitializeAsync")] = "Startup migration runs before any command exists.",
         };
 
@@ -1166,12 +1197,12 @@ public sealed class GameplayWriteEntryTableTests
         return calls;
     }
 
-    private static readonly IReadOnlyDictionary<short, OpCode> OpCodesByValue = typeof(OpCodes)
+    internal static readonly IReadOnlyDictionary<short, OpCode> OpCodesByValue = typeof(OpCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(field => (OpCode)field.GetValue(null)!)
         .ToDictionary(opCode => opCode.Value);
 
-    private static int OperandSize(OperandType type, byte[] il, int offset) => type switch
+    internal static int OperandSize(OperandType type, byte[] il, int offset) => type switch
     {
         OperandType.InlineNone => 0,
         OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,

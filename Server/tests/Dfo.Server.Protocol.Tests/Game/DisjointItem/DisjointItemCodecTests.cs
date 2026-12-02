@@ -57,7 +57,7 @@ public sealed class DisjointItemCodecTests
         {
             var session = SelectedSessionIdentity.Create(new(1), new(2), new("disjoint-sync"), 2, 10011);
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
+            session = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
             var receipt = new EquipmentDisjointReceipt(
                 session,
                 new BusinessSlot(BusinessInventorySpace.CarriedEquipment, 0),
@@ -98,7 +98,7 @@ public sealed class DisjointItemCodecTests
         {
             var session = SelectedSessionIdentity.Create(new(1), new(2), new("disjoint-account"), 2, 10011);
             var sessions = Dfo.Server.Testing.TestSessions.Directory(out var state);
-            Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
+            session = Dfo.Server.Testing.TestSessions.EnterWorldWithConnection(sessions, state, session);
             var receipt = new EquipmentDisjointReceipt(
                 session,
                 new BusinessSlot(BusinessInventorySpace.CarriedEquipment, 0),

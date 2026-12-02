@@ -13,15 +13,15 @@ namespace Dfo.Server.Application.Transactions;
 /// character, so neither can be handed the transaction by injection. They ask this scope for it
 /// instead, which is what keeps the business code free of any transaction vocabulary.
 /// <para>
-/// A writable transaction opened on a job opens the job's outbox work unit with it (plan "组装点"); a
-/// read-only one and the read snapshot never commit, so they open none, and what is registered under
-/// them counts as outside a unit.
+/// A writable transaction opened on a job also opens an outbox work unit. Read-only transactions
+/// and the read snapshot register outside a unit because they cannot commit outbox entries.
 /// </para>
 /// </remarks>
 internal sealed class DomainTransactionScope(
-    ILogger<DomainTransaction> logger, GameplayOutboxes outboxes) : IDomainTransactionAccessor
+    ILogger<DomainTransaction> logger, GameplayOutboxes outboxes) : IDomainTransactionAccessor, IParticipantTransactionFence
 {
     private readonly AsyncLocal<DomainTransaction?> ambient = new();
+    private readonly AsyncLocal<object?> participantFence = new();
 
     /// <summary>
     /// The transaction of the use case running on this flow, if one is still open.
@@ -39,6 +39,8 @@ internal sealed class DomainTransactionScope(
 
     public DomainTransactionLease Begin(bool readOnly = false)
     {
+        if (this.participantFence.Value is not null)
+            throw new ParticipantTransactionFenceException();
         if (!readOnly) GameplayWriteAssertion.Writing(nameof(DomainTransactionScope) + "." + nameof(Begin));
         if (this.ambient.Value is { IsSettled: false })
         {
@@ -51,10 +53,35 @@ internal sealed class DomainTransactionScope(
         return new DomainTransactionLease(transaction);
     }
 
-    /// <summary><see cref="Begin"/> in write mode without the RQ-061 assertion, for the never-committed read snapshot.</summary>
+    /// <summary>Refuses <see cref="Begin"/> on this flow until the returned mark is disposed.</summary>
+    /// <remarks>
+    /// Held by the session departure coordinator, and by the session entry coordinator through
+    /// <see cref="IParticipantTransactionFence"/>, around every participant call, so that the only boundaries a
+    /// departure or an entry has are the ones its coordinator opens and settles itself: a participant that opened
+    /// its own would commit or roll back outside the step it is counted in. The mark is set and cleared
+    /// synchronously in the coordinator's own frame, so it flows into the participant's awaits and never back out
+    /// to the caller. <see cref="BeginSnapshot"/> stays open: sampling reads through the never-committed snapshot.
+    /// </remarks>
+    public IDisposable ForbidParticipantTransactions()
+    {
+        var previous = this.participantFence.Value;
+        var mark = new ParticipantMark(this, previous);
+        this.participantFence.Value = mark;
+        return mark;
+    }
+
+    private sealed class ParticipantMark(DomainTransactionScope scope, object? previous) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (ReferenceEquals(scope.participantFence.Value, this)) scope.participantFence.Value = previous;
+        }
+    }
+
+    /// <summary><see cref="Begin"/> in write mode without the gameplay write assertion, for the never-committed read snapshot.</summary>
     /// <remarks>
     /// Only <c>AmbientStoreAccess.ReadSnapshotAsync</c> may call it, and that never commits; both are pinned by
-    /// <c>GameplayWriteEntryTableTests</c> (TASK-18 ruling 3). Write mode is kept because item custody sessions
+    /// <c>GameplayWriteEntryTableTests</c>. Write mode is kept because item custody sessions
     /// enlist lifecycle participants a read-only transaction refuses.
     /// </remarks>
     internal DomainTransactionLease BeginSnapshot()

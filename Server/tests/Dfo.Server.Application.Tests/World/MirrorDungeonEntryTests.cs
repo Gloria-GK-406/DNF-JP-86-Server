@@ -197,7 +197,7 @@ public sealed class MirrorDungeonEntryTests
         if (boundary != "member-quest") fixture.Sql("INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(72,14395,1);");
         var sessions = fixture.Services.GetRequiredService<ISelectedSessionDomainService>();
         var other = fixture.EnterWorld(2, 72, "mirror-member");
-        var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService(), TestRequired.NoPlayerTrades);
+        var positions = new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService());
         positions.Begin(fixture.Session, new(21, 2, 865, 208, 0), 100);
         positions.Begin(other, new(21, boundary == "position" ? (byte)1 : (byte)2, 865, 208, 0), 100);
         var visits = new Visits();
@@ -210,7 +210,7 @@ public sealed class MirrorDungeonEntryTests
             quests: fixture.Services.GetRequiredService<ICharacterQuestLogDomainService>(),
             quotas: fixture.Services.GetRequiredService<Dfo.Server.Abstractions.UsageQuotas.IUsageQuotaDomainService>(),
             events: fixture.Services.GetRequiredService<Dfo.Server.Abstractions.DomainEvents.IEventService>(), transactions: fixture.Scope,
-            sessions: sessions, onlineCharacters: positions, runs: TestParties.Runs(fixture.Scope), tower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), admissionRules: TestRequired.AdmissionRulesFrom(structures), participation: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), couples: new Dfo.Server.Application.World.CoupleDungeonRule(TestRequired.Absent<Dfo.Server.Application.Marriage.IMarriageRelations>()), materials: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonEntryMaterialsDomainService>());
+            sessions: sessions, onlineCharacters: positions, runs: TestParties.Runs(fixture.Scope), admissionRules: TestRequired.AdmissionRulesFrom(structures), couples: new Dfo.Server.Application.World.CoupleDungeonRule(TestRequired.Absent<Dfo.Server.Application.Marriage.IMarriageRelations>()), materials: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonEntryMaterialsDomainService>(), activityReading: Dfo.Server.Testing.TestRequired.ActivityReading(sessions));
         visits.Admission = admission;
         return (new(new Rules(), structures, visits, fixture.Services.GetRequiredService<ICharacterDomainService>(), admission, TimeProvider.System,
             fixture.Services.GetRequiredService<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>()), visits, quota);

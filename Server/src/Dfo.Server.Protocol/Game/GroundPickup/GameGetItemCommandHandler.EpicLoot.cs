@@ -32,7 +32,7 @@ internal sealed partial class GameGetItemCommandHandler
                     EpicLootOpeningStatus.Ineligible => (byte)0x01,
                     _ => throw new ArgumentOutOfRangeException(nameof(opening)),
                 };
-                await outbox.RegisterCmdAsync(actor.ConnectionId, new GetItemResponse(false, reason), token).ConfigureAwait(false);
+                await outbox.RegisterSessionCmdAsync(actor, new GetItemResponse(false, reason), token).ConfigureAwait(false);
                 break;
         }
         return true;
@@ -151,6 +151,6 @@ internal sealed partial class GameGetItemCommandHandler
         IGameNotiMessage message, CancellationToken token)
     {
         foreach (var member in recipients)
-            await outbox.RegisterNotiAsync(member.ConnectionId, message, token).ConfigureAwait(false);
+            await outbox.RegisterSessionNotiAsync(member, message, token).ConfigureAwait(false);
     }
 }

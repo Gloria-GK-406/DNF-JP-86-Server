@@ -69,7 +69,7 @@ public sealed class CareerChangeCodecTests
             NpcFavor = [new(2, 200, 3)],
         };
 
-        var frames = new SelectedCharacterStateMessageFactoryService().CreateValidated(result, FriendListRefresh.None);
+        var frames = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Validated(result, FriendListRefresh.None);
         var projection = Assert.Single(frames.OfType<CharacterManageInfoMessage>());
         Assert.Equal(history, projection.State);
         Assert.Collection(frames.Take(4),

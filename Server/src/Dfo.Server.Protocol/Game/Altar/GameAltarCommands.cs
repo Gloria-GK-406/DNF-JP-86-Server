@@ -35,7 +35,7 @@ public sealed record GameAltarDifficultyCommand(NetworkDispatchContext Dispatch,
 }
 
 internal sealed class GameAltarCommandHandler(IAltarDungeonDomainService altars, IDungeonRunQueryDomainService runs,
-    ISelectedSessionDomainService sessions, IDungeonRunProjectionDomainService registry,
+    ISelectedSessionDomainService sessions, DungeonRunDeliveryRegistry registry,
     IMonsterDeathDomainService deaths, IOnlineUserQueryDomainService onlineUsers,
     ICommandWorkUnits units, IGameCommandOutbox outbox, ICommandProjections projections,
     TimeProvider clock, ILogger<GameAltarCommandHandler> logger)
@@ -73,7 +73,7 @@ internal sealed class GameAltarCommandHandler(IAltarDungeonDomainService altars,
                 var death = new MonsterDeathNotification(change.Actor.Sequence, drops, reporter.WireUserId,
                     GroundDropInstance.ForKill(change.Run, change.Actor.Sequence), owners);
                 var targets = result.Participants.Where(x => sessions.IsInWorld(x.Session))
-                    .Select(x => new GameExplicitMessageTarget(x.Session.ConnectionId, KillFrames(x, death))).ToArray();
+                    .Select(x => GameExplicitMessageTarget.ForSession(x.Session, KillFrames(x, death))).ToArray();
                 await outbox.RegisterExplicitAsync(reporter.ConnectionId, new(
                     targets.FirstOrDefault(x => x.ConnectionId == reporter.ConnectionId)?.OrderedMessages ?? [],
                     targets.Where(x => x.ConnectionId != reporter.ConnectionId).ToArray()), ct).ConfigureAwait(false);

@@ -10,7 +10,8 @@ namespace Dfo.Server.Application.Tests.Sessions;
 
 public sealed class PvpLobbyEntryTests
 {
-    private static readonly ExpertStoreDomainService Stores = new(TestRequired.TransactionScope());
+    private static readonly ExpertStoreDomainService Stores = new(TestRequired.TransactionScope(),
+        new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
 
     /// <remarks>
     /// The distinction this pins is the one the Spec calls out: no lobby at all versus a
