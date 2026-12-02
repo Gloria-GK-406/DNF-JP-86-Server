@@ -120,22 +120,23 @@ internal sealed partial class GameSelectDungeonCommandHandler
             || semanticRecipients.Count != attachments.Members.Count
             || attachments.Members.Any(value => !semanticRecipients.Contains(value.Session.CharacterId)))
         {
-            RollbackEntry(runId, preparedRevision, participants);
+            await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
             await RefuseCurrentRequesterAsync(requesterConnection, requester, cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
 
-        foreach (var member in attachments.Members)
+        // Each run the members were still in is left once, before the new run's audience is registered. The
+        // snapshots of one run were all read in the same pass above and differ only in the member's own view,
+        // which no finish reads.
+        foreach (var leaving in attachments.Members
+            .Where(member => previousRuns[member.Session.CharacterId] is { } previous && previous.RunId != runId)
+            .GroupBy(member => previousRuns[member.Session.CharacterId]!.RunId))
         {
-            if (previousRuns[member.Session.CharacterId] is { } previous
-                && previous.RunId != runId)
-            {
-                if (departureSink.Find(previous.RunId).Contains(member.Session))
-                    await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, member.Session, previous,
-                        cancellationToken).ConfigureAwait(false);
-                departureSink.ParticipantDeparted(previous.RunId, member.Session.CharacterId);
-            }
+            var previous = previousRuns[leaving.First().Session.CharacterId]!;
+            await dungeonDepartures.DepartAsync(new(previous.RunId, DungeonDepartureReason.NewRun, previous,
+                    leaving.Select(member => new DungeonDepartingMember(member.Session.CharacterId, member.Session, true)).ToArray()),
+                cancellationToken).ConfigureAwait(false);
         }
 
         var requireRunMatch = entered.Change is not null;
@@ -144,7 +145,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
         if (observed.Status != CohortStatus.Current)
         {
             if (observed.Status == CohortStatus.InvalidGeneration)
-                RollbackEntry(runId, preparedRevision, participants);
+                await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
             await RefuseCurrentRequesterAsync(requesterConnection, requester, cancellationToken)
                 .ConfigureAwait(false);
             return;
@@ -246,7 +247,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
                     .ProgressAsync(cancellationToken).ConfigureAwait(false);
                 if (currentProgress is null)
                 {
-                    RollbackEntry(runId, preparedRevision, participants);
+                    await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
                     return;
                 }
                 if (lackedSelectionPrelude || visits.DefersSelectionState(currentProgress.Level, refreshed[receiver.Session.CharacterId].Character.TutorialCompleted))
@@ -320,7 +321,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
             if (observed.Status != CohortStatus.Current)
             {
                 if (observed.Status == CohortStatus.InvalidGeneration)
-                    RollbackEntry(runId, preparedRevision, participants);
+                    await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
                 await RefuseCurrentRequesterAsync(requesterConnection, requester, cancellationToken)
                     .ConfigureAwait(false);
                 return;
@@ -329,7 +330,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
         }
         catch
         {
-            RollbackEntry(runId, preparedRevision, participants);
+            await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
             throw;
         }
 
@@ -338,7 +339,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
         if (observed.Status != CohortStatus.Current)
         {
             if (observed.Status == CohortStatus.InvalidGeneration)
-                RollbackEntry(runId, preparedRevision, participants);
+                await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
             await RefuseCurrentRequesterAsync(requesterConnection, requester, cancellationToken)
                 .ConfigureAwait(false);
             return;
@@ -401,7 +402,7 @@ internal sealed partial class GameSelectDungeonCommandHandler
         }
         catch
         {
-            RollbackEntry(runId, preparedRevision, participants);
+            await RollbackEntryAsync(runId, preparedRevision, participants).ConfigureAwait(false);
             throw;
         }
 
@@ -511,7 +512,9 @@ internal sealed partial class GameSelectDungeonCommandHandler
             : new EntryAttachments([], 0);
     }
 
-    private void RollbackEntry(
+    // The abort is a compensation that must finish even for a cancelled command, as the direct abort itself does,
+    // so its departure is not handed the command's token.
+    private async ValueTask RollbackEntryAsync(
         DungeonRunId runId,
         long preparedRevision,
         IReadOnlyList<DungeonRunParticipant> participants)
@@ -519,10 +522,9 @@ internal sealed partial class GameSelectDungeonCommandHandler
         var recipients = participants.Select(value => value.CharacterId).ToArray();
         if (!runs.TryAbortEntry(runId, preparedRevision, recipients))
             return;
-        foreach (var participant in participants)
-        {
-            departureSink.ParticipantDeparted(runId, participant.CharacterId);
-        }
+        await dungeonDepartures.DepartAsync(new(runId, DungeonDepartureReason.EntryAbort, null,
+                participants.Select(participant => new DungeonDepartingMember(participant.CharacterId, null, true)).ToArray()),
+            CancellationToken.None).ConfigureAwait(false);
     }
 
     private async ValueTask IsolatePartialCohortAsync(

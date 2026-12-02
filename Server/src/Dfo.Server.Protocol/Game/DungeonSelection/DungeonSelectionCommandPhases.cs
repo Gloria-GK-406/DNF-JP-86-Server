@@ -96,21 +96,18 @@ internal sealed partial class GameDungeonSelectionCommandHandler
             return false;
 
         var currentRun = dungeonRuns.Find(session.CharacterId);
-        var attached = currentRun is not null
-            && (currentRun.Layout.Mode is DungeonRunMode.GuildDungeon { PartyBuffId: not null }
-                || currentRun.Layout.GiantDragonCardsAtEntry.Count > 0)
-            ? departureSink.Find(currentRun.RunId) : [];
+        // The frozen audience is read before the step, where the departure's sessions have always come from.
+        var frozen = currentRun is null ? [] : departureSink.Find(currentRun.RunId);
         IReadOnlyList<CharacterId> ended = currentRun is null ? [] : await workUnits.WriteAsync(execution, new("return-to-selection",
                 returning.Select(member => new SelectedSessionRecipient(member.Session,
                     member.Session == session ? context.Connection : null,
                     member.Session == session ? message.Metadata : null)).ToArray()),
                 (_, token) => exits.ReturnToSelectionAsync(session, currentRun, token), cancellationToken).ConfigureAwait(false);
-        foreach (var member in attached)
-            if (ended.Contains(member.CharacterId))
-                await CharacterBuffs.DungeonBuffProjection.ClearAsync(outbox, sessions, member, currentRun,
-                    cancellationToken).ConfigureAwait(false);
-        foreach (var character in ended)
-            departureSink.ParticipantDeparted(currentRun!.RunId, character);
+        if (ended.Count > 0)
+            await dungeonDepartures.DepartAsync(new(currentRun!.RunId, DungeonDepartureReason.ReturnToSelection, currentRun,
+                    ended.Select(character => new DungeonDepartingMember(character,
+                        frozen.FirstOrDefault(member => member.CharacterId == character), true)).ToArray()),
+                cancellationToken).ConfigureAwait(false);
         foreach (var member in returning)
         {
             if (ended.Contains(member.Session.CharacterId))

@@ -69,6 +69,7 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
     private readonly ICommandWorkUnits workUnits;
     private readonly IOnlineUserQueryDomainService onlineUsers;
     private readonly IDungeonRunProjectionDomainService departureSink;
+    private readonly IDungeonDepartureTrigger dungeonDepartures;
     private readonly IPartyService parties;
 
     private readonly ICommandConnectionClosures entryClosures;
@@ -97,7 +98,8 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
         IOutboundOrdering ordering,
         IDespairTowerDomainService despair,
         IDungeonEntryRoutingDomainService entries, Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid,
-        IWeaknessDomainService weakness)
+        IWeaknessDomainService weakness,
+        IDungeonDepartureTrigger dungeonDepartures)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.transit = transit; this.housing = housing; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; this.clock = clock; this.outbox = outbox; this.closures = closures; this.workUnits = units; this.onlineUsers = onlineUsers; this.departureSink = departureSink; this.parties = parties;
@@ -112,6 +114,7 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
         this.entries = entries;
         this.antonRaid = antonRaid;
         this.weakness = weakness;
+        this.dungeonDepartures = dungeonDepartures;
     }
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSelectDungeonCommand command, CancellationToken token)
     {

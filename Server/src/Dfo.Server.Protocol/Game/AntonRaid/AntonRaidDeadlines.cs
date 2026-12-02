@@ -33,7 +33,7 @@ internal sealed class AntonRaidDeadlineHandler(IAntonRaidDomainService raids, IC
     TimeProvider clock, ILogger<AntonRaidDeadlineHandler> logger,
     IDungeonRunDepartureDomainService runDeparture, IDungeonRunProjectionDomainService runProjection,
     DungeonTownReturnProjection townReturn,
-    Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService sessions)
+    Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService sessions, IDungeonDepartureTrigger runDepartures)
     : ICommandHandler<MaintainAntonRaidCommand, AntonRaidDeadlineScan>, ICommandHandler<AdvanceAntonRaidCommand, bool>,
       ICommandHandler<AdvanceAntonRaidCombatCommand, bool>, ICommandHandler<ReturnAntonRaidRunCommand, bool>,
       ICommandHandler<ExpireAntonRaidRejoinCommand, bool>, ICommandHandler<RestoreAntonRaidSquadsCommand, bool>,
@@ -132,13 +132,17 @@ internal sealed class AntonRaidDeadlineHandler(IAntonRaidDomainService raids, IC
         var session = departure.Session;
         if (departure.EnableClear && raids.PendingRunReturns().Contains(departure.Run.Value))
             return false;
-        if (runDeparture.Find(departure.Run)?.Layout.Mode is DungeonRunMode.AntonRaid)
+        var snapshot = runDeparture.Find(departure.Run);
+        var ended = false;
+        if (snapshot?.Layout.Mode is DungeonRunMode.AntonRaid)
         {
             IReadOnlyList<SelectedSessionIdentity> audience = sessions.IsInWorld(session) ? [session] : [];
-            await units.WriteAsync(context, new("anton-raid.member-departure", TimerRecipientCapture.Capture(audience, users)),
+            ended = await units.WriteAsync(context, new("anton-raid.member-departure", TimerRecipientCapture.Capture(audience, users)),
                 (_, _) => runDeparture.EndAsync(session.CharacterId, departure.Run), ct).ConfigureAwait(false);
         }
-        runProjection.ParticipantDeparted(departure.Run, session.CharacterId);
+        // Handed over even when no step ran or the run is already gone: the member still leaves its audience.
+        await runDepartures.DepartAsync(new(departure.Run, DungeonDepartureReason.AntonRaidMember, snapshot,
+            [new DungeonDepartingMember(session.CharacterId, session, ended)]), ct).ConfigureAwait(false);
         if (sessions.IsInWorld(session) && runDeparture.Find(session.CharacterId) is null)
         {
             if (departure.EnableClear)
