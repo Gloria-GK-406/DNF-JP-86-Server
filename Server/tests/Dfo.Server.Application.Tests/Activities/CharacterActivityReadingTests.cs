@@ -103,6 +103,26 @@ public sealed class CharacterActivityReadingTests
         Assert.Null(Reading(Current).Conflict(ActivityAdmission.TownItemAction, Current, participation));
     }
 
+    /// <summary>
+    /// Two readers answering the same kind is a program error even when the row does not name that kind: the admission
+    /// would ask only the first, so the answer would hang on the order the caller hands them in.
+    /// </summary>
+    [Fact]
+    public void A_narrow_caller_handing_in_overlapping_readers_is_a_program_error()
+    {
+        var store = new FakeReader(ExpertStoreOfSession | ExpertStoreOfCharacter, None);
+        var other = new FakeReader(ExpertStoreOfCharacter, ExpertStoreOfCharacter);
+
+        var refused = Assert.Throws<InvalidOperationException>(() =>
+            Reading(Current).Conflict(ActivityAdmission.ExpertMachineMaintenance, Current, store, other));
+        Assert.Contains(nameof(ExpertStoreOfCharacter), refused.Message);
+        Assert.Throws<InvalidOperationException>(() =>
+            Reading(Current).Conflict(ActivityAdmission.PrivateStoreOpening, Current, store, new FakeReader(Dungeon, None), new FakeReader(OrdinaryDungeon, None)));
+        Assert.Equal((0, 0), (store.Calls, other.Calls));
+
+        Assert.Null(Reading(Current).Conflict(ActivityAdmission.ExpertMachineMaintenance, Current, store, new FakeReader(Dungeon, OrdinaryDungeon)));
+    }
+
     [Fact]
     public void The_full_set_must_answer_every_kind_exactly_once()
     {

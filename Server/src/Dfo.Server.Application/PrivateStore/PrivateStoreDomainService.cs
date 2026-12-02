@@ -1,5 +1,6 @@
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Abstractions.Execution;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Auction;
 using Dfo.Server.Abstractions.Characters;
@@ -9,6 +10,7 @@ using Dfo.Server.Abstractions.PrivateStore;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Mail;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -28,6 +30,8 @@ namespace Dfo.Server.Application.PrivateStore;
 /// the A21 licence's 1% fee.
 /// Laying out goods and taking a stall down change custody and the stall together: the stall side is
 /// staged in the caller's transaction (<see cref="StallChanges"/>) and settles with the custody it goes with.
+/// Opening asks its admission through the expert store reader alone: the full activity set reads stalls back from here,
+/// and the duel seat and street assault owners it reads reach back here too (spec-005 RQ-008).
 /// </remarks>
 internal sealed class PrivateStoreDomainService(
     IPrivateStoreRuleService rules,
@@ -44,7 +48,8 @@ internal sealed class PrivateStoreDomainService(
     MailItemTransfers transfers,
     IDomainTransactionAccessor transactions,
     TimeProvider clock,
-    IExpertStoreDomainService expertStores) : IPrivateStoreDomainService, IPrivateStoreQueryDomainService
+    CharacterActivityReading activityReading,
+    ExpertStoreActivityReader expertStoreActivity) : IPrivateStoreDomainService, IPrivateStoreQueryDomainService
 {
     private const string LetterTitle = "个人商店";
 
@@ -74,7 +79,8 @@ internal sealed class PrivateStoreDomainService(
     {
         GameplayWriteAssertion.Writing(nameof(PrivateStoreDomainService) + "." + nameof(OpenAsync));
         if (!sessions.IsInWorld(owner)) throw Refuse(PrivateStoreRefusal.NotHere);
-        if (expertStores.HasOpenStore(owner)) throw Refuse(PrivateStoreRefusal.AlreadyOpen);
+        if (activityReading.Conflict(ActivityAdmission.PrivateStoreOpening, owner, expertStoreActivity) is not null)
+            throw Refuse(PrivateStoreRefusal.AlreadyOpen);
         if (townAreas.Find(owner.CharacterId) is not { } standing || standing.Area.TownId != spot.TownId
             || standing.Area.AreaId != spot.AreaId)
             throw Refuse(PrivateStoreRefusal.NotHere);
@@ -90,6 +96,7 @@ internal sealed class PrivateStoreDomainService(
             throw Refuse(PrivateStoreRefusal.NotPermitted);
         lock (gate)
         {
+            // The stall's own occupancy, which stays with the stall (spec-005 class c).
             if (stalls.TryGetValue(owner.CharacterId, out var existing) && sessions.IsInWorld(existing.Owner))
                 throw Refuse(PrivateStoreRefusal.AlreadyOpen);
             var stall = new Stall(owner, spot, doll, dollItem);

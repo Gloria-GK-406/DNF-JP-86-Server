@@ -1,12 +1,11 @@
 using Dfo.Server.Abstractions.Achievements;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
-using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Quests;
@@ -17,8 +16,8 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Characters;
 
 internal sealed class CareerChangeDomainService(
-    ISelectedSessionDomainService sessions, ITownAreaDomainService town, IDungeonParticipationDomainService dungeons,
-    IPvpRoomQueryDomainService pvp, IPlayerTradeDomainService trade, ICharacterTable characters,
+    ISelectedSessionDomainService sessions, ITownAreaDomainService town,
+    ICharacterActivityAdmission activityAdmission, ICharacterTable characters,
     ICharacterCareerChangeTable careers, ICharacterDomainService playable, CharacterSkillStateDomainService skills,
     CareerChangeRuleService rules, CareerChangeInventory inventory, CareerChangeQuests careerQuests, IEventService events,
     IDomainTransactionAccessor transactions) : ICareerChangeDomainService
@@ -35,10 +34,12 @@ internal sealed class CareerChangeDomainService(
         var history = standing.CareerChange;
         CareerChangeResult Refuse(CareerChangeStatus status) => new(status, history.PaidCount);
 
-        if (town.Find(session.CharacterId)?.Session != session || dungeons.Find(session.CharacterId) is not null
-            || pvp.FindSeated(session.CharacterId) is not null)
-            return Refuse(CareerChangeStatus.WrongPlace);
-        if (trade.Find(session) is { Accepted: true }) return Refuse(CareerChangeStatus.Trading);
+        if (town.Find(session.CharacterId)?.Session != session) return Refuse(CareerChangeStatus.WrongPlace);
+        switch (activityAdmission.Conflict(ActivityAdmission.CareerChange, session))
+        {
+            case CharacterActivity.TradeAccepted: return Refuse(CareerChangeStatus.Trading);
+            case not null: return Refuse(CareerChangeStatus.WrongPlace);
+        }
 
         var before = CharacterCareer.FromPacked(checked((byte)standing.Job), standing.GrowType);
         if (before.GrowType == 0) return Refuse(CareerChangeStatus.Unadvanced);

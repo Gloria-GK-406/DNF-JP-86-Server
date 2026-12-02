@@ -1,9 +1,11 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.ExpertJobs;
@@ -12,12 +14,19 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.ExpertJobs;
 
+/// <remarks>
+/// Asks the admission through the expert store reader rather than the full activity set: expert jobs reach this, quest
+/// settlement reaches them, and the full set would make it depend on every occupancy owner, including the towers, duel
+/// rooms and raids whose drop rules only the protocol composition supplies (spec-005 RQ-008; see
+/// <see cref="ExpertJobDomainService"/>).
+/// </remarks>
 internal sealed class DisjointerOperations(IExpertJobStateStore states, IExpertJobRuleService definitions,
     DisjointMachineRuleService machineRules, IEquipmentDomainService equipment,
     IPackageOpeningRuleService grants, IInventoryEffectPreflightDomainService preview, IApplyEffectsDomainService effects,
     IBusinessInventorySlotDomainService slots, ICharacterDomainService characters,
     IExpertStoreGameplayDomainService gameplay, IExpertStoreDomainService stores,
-    ISelectedSessionDomainService sessions, ITownAreaDomainService areas, TimeProvider clock)
+    ISelectedSessionDomainService sessions, ITownAreaDomainService areas, TimeProvider clock,
+    CharacterActivityReading activityReading, ExpertStoreActivityReader expertStoreActivity)
 {
     public IDisjointerDomainService Bind(CharacterId owner) => new Disjointer(this, owner);
 
@@ -100,7 +109,8 @@ internal sealed class DisjointerOperations(IExpertJobStateStore states, IExpertJ
     private async ValueTask<ExpertMachineMaintenanceResult> MaintainAsync(CharacterId owner, SelectedSessionIdentity session,
         bool upgrade, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
-        if (owner != session.CharacterId || !sessions.IsInWorld(session) || stores.HasOpenStore(session)
+        if (owner != session.CharacterId || !sessions.IsInWorld(session)
+            || activityReading.Conflict(ActivityAdmission.ExpertMachineMaintenance, session, expertStoreActivity) is not null
             || areas.Find(owner) is not { SharesTownPresence: true } standing || standing.Session != session
             || await states.ReadAsync(owner, ct).ConfigureAwait(false) is not { Type: ExpertJobType.Disjointer } state
             || await definitions.FindAsync(ExpertJobType.Disjointer, ct).ConfigureAwait(false) is not { DisjointMachine: { } machine } definition)

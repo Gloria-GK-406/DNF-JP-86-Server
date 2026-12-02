@@ -1,19 +1,24 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Pvp;
 
+/// <remarks>
+/// Asks the admission through the duel seat and trade readers alone: the full activity set reads pending invitations
+/// back from here (spec-005 RQ-008).
+/// </remarks>
 internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes probes, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, IPartyService parties,
-    IPvpRoomQueryDomainService rooms, IPlayerTradeDomainService trades,
+    CharacterActivityReading activityReading, DuelSeatActivityReader duelSeatActivity, TradeActivityReader tradeActivity,
     ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions)
     : IStreetAssaultInvitationDomainService
 {
@@ -25,6 +30,7 @@ internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes p
         CancellationToken ct)
     {
         GameplayWriteAssertion.Writing(nameof(StreetAssaultInvitationDomainService) + "." + nameof(InviteAsync));
+        // A pending invitation on either side is this owner's own occupancy (spec-005 class c).
         if (!Enabled || inviter.AccountId == invitee.AccountId || active.ContainsKey(inviter) || active.ContainsKey(invitee)
             || !CanInviteInTown(inviter, invitee) || await IsBlockedAsync(inviter, invitee, ct).ConfigureAwait(false))
             return false;
@@ -84,11 +90,13 @@ internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes p
         && EligibleTownMember(pending.Invitation.Inviter)?.VisitId == pending.InviterVisitId
         && EligibleTownMember(pending.Invitation.Invitee)?.VisitId == pending.InviteeVisitId;
 
+    // Inviting, accepting and the sweep that closes an invitation no longer usable all ask this, for either side.
     private TownAreaMember? EligibleTownMember(SelectedSessionIdentity session) =>
         sessions.IsInWorld(session)
         && towns.Find(session.CharacterId) is { SharesTownPresence: true, Area.Instance: 0, VisitId: > 0 } member
         && member.Session == session && parties.KeyOf(session.CharacterId).Kind != PartyKeyKind.Real
-        && !rooms.IsSeated(session.CharacterId) && trades.Find(session) is null ? member : null;
+        && activityReading.Conflict(ActivityAdmission.StreetAssaultInvitation, session, duelSeatActivity, tradeActivity) is null
+            ? member : null;
 
     private async ValueTask<bool> IsBlockedAsync(SelectedSessionIdentity inviter, SelectedSessionIdentity invitee,
         CancellationToken ct) =>

@@ -59,13 +59,24 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
     }
 
     /// <summary>The first kind of <paramref name="action"/>'s row the session holds, read through <paramref name="readers"/>; null when none.</summary>
-    /// <exception cref="InvalidOperationException">The row names a kind none of <paramref name="readers"/> answers.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The row names a kind none of <paramref name="readers"/> answers, or two of them answer the same kind.
+    /// </exception>
     internal CharacterActivity? Conflict(ActivityAdmission action, SelectedSessionIdentity session,
         params ReadOnlySpan<ICharacterActivityReader> readers)
     {
         var row = ActivityAdmissionTable.RowOf(action);
         var unread = row.Kinds;
-        foreach (var reader in readers) unread &= ~reader.Kinds;
+        var answered = CharacterActivity.None;
+        foreach (var reader in readers)
+        {
+            // A kind is asked of the first reader that answers it, so a second one would be ignored in silence, and
+            // which one answers would depend on the order the caller hands them in.
+            if ((answered & reader.Kinds) != CharacterActivity.None)
+                throw new InvalidOperationException($"{reader.GetType().Name} answers {answered & reader.Kinds}, which another reader handed in answers too.");
+            answered |= reader.Kinds;
+            unread &= ~reader.Kinds;
+        }
         // A narrow caller missing a reader would answer "no conflict" for the kind it cannot see.
         if (unread != CharacterActivity.None)
             throw new InvalidOperationException($"{action} conflicts with {unread}, which none of the readers handed in answers.");

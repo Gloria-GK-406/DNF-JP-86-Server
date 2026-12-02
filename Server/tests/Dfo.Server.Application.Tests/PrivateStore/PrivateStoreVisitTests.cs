@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.PrivateStore;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.PrivateStore;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Application.Transactions;
@@ -71,7 +72,8 @@ public sealed class PrivateStoreVisitTests
             });
             var transactions = new Accessor(this);
             Stores = new PrivateStoreDomainService(new PrivateStoreRuleService(), null!, premiums, sessions, towns,
-                null!, null!, null!, items, owners, mailbox, null!, transactions, TimeProvider.System, new ExpertStoreDomainService(transactions));
+                null!, null!, null!, items, owners, mailbox, null!, transactions, TimeProvider.System,
+                new CharacterActivityReading(sessions), new ExpertStoreActivityReader(new ExpertStoreDomainService(transactions)));
         }
 
         public SelectedSessionIdentity Join(SelectedSessionIdentity session)

@@ -10,6 +10,7 @@ using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Parties;
 using Dfo.Server.Application.PrivateStore;
 using Dfo.Server.Application.Pvp;
@@ -141,8 +142,9 @@ public sealed class OccupancyDepartureTests
         await using var world = await SessionDepartureHarness.CreateAsync();
         var (leaver, peer) = await PairAsync(world);
         var invitations = new StreetAssaultInvitationDomainService(Probes, TimeProvider.System, new StreetAssaultRuleService(),
-            world.Sessions, world.Locations, world.Parties, TestRequired.Absent<IPvpRoomQueryDomainService>(),
-            TestRequired.Absent<IPlayerTradeDomainService>(), TestRequired.Absent<ICharacterRelationQueryDomainService>(), world.Scope);
+            world.Sessions, world.Locations, world.Parties, new CharacterActivityReading(world.Sessions),
+            new DuelSeatActivityReader(TestRequired.Absent<IPvpRoomQueryDomainService>()),
+            new TradeActivityReader(TestRequired.Absent<IPlayerTradeDomainService>()), TestRequired.Absent<ICharacterRelationQueryDomainService>(), world.Scope);
         world.Occupancies.StreetAssaultInvitations = invitations;
         var (inviter, invitee) = leaverInvites ? (leaver, peer) : (peer, leaver);
         await world.RunAsync(async () =>
@@ -373,6 +375,7 @@ public sealed class OccupancyDepartureTests
         var premiums = TestRequired.Absent<IPremiumServiceDomainService>((method, _) =>
             method.Name == nameof(IPremiumServiceDomainService.For) ? premium : null);
         return new PrivateStoreDomainService(new PrivateStoreRuleService(), null!, premiums, world.Sessions, world.Locations,
-            null!, null!, null!, TestRequired.Absent<IItemDomainStore>(), null!, null!, null!, world.Scope, TimeProvider.System, world.Stores);
+            null!, null!, null!, TestRequired.Absent<IItemDomainStore>(), null!, null!, null!, world.Scope, TimeProvider.System,
+            new CharacterActivityReading(world.Sessions), new ExpertStoreActivityReader(world.Stores));
     }
 }
