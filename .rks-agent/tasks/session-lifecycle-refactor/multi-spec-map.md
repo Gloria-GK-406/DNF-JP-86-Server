@@ -59,4 +59,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 | 6 | `spec-006` | `attempts/spec-006-activity-sole-writer/TaskContract.md` | 活动状态唯一写方（方案 5b.1～5b.3） | SC-6, SC-9 | `attempts/spec-006-activity-sole-writer/spec-result.md`（completed） | seal `7842a6c4b` |
 | 7 | `spec-007` | `attempts/spec-007-ghost-session-discovery/TaskContract.md` | 幽灵发现与限流清理（方案阶段 6，6.1～6.3） | SC-8, SC-9 | `attempts/spec-007-ghost-session-discovery/spec-result.md`（completed） | seal `91efbac77` |
 | 8 | `spec-008` | `attempts/spec-008-docs-and-baseline-sync/TaskContract.md` | 文档与基线同步、偏离复查及阶段 7 收尾项（方案阶段 7） | SC-10 | `attempts/spec-008-docs-and-baseline-sync/spec-result.md`（completed） | seal `083360608` |
-| 9 | `spec-009` | `attempts/spec-009-root-review-remediation/TaskContract.md` | 根审核三项必改：结束代次活动不得写回、常规出站路径的幽灵投递、副本离场卡牌计时取消时点 | SC-3, SC-6, SC-8, SC-9, SC-10 | | |
+| 9 | `spec-009` | `attempts/spec-009-root-review-remediation/TaskContract.md` | 根审核三项必改：结束代次活动不得写回、常规出站路径的幽灵投递、副本离场卡牌计时取消时点 | SC-3, SC-6, SC-8, SC-9, SC-10 | `attempts/spec-009-root-review-remediation/spec-result.md`（completed） | seal `36d4ed301` |
