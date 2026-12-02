@@ -29,6 +29,19 @@
   - 拆分准备服务需要改变持久化数据结构，或带来持久化数据风险；
   - 帧槽位表无法表达现有首批帧的条件与顺序，需要改变方案目标结构。
 
+## Controller Selection
+
+- Controller: `sdd-standard`
+- Profile source: `single-spec-workflow` 共享 Profile `planned-delivery`，加 long-running 注意力控制（`compose_profile.py planned-delivery --controller sdd-standard --long-running`）
+- Rationale: 记录的失败路径要求一条有序依赖链：先写公开入口表征并核实半进入会话的断线善后，再建编排方与槽位表，然后分组迁移，接着施行 D9，最后收缩依赖。还要求先定下首批帧分界与 Application 交帧方式。这两个选择若到最终评审才发现选错，会波及全部入场步骤与约 24 个测试文件。Lite 没有 Plan，承载不了这条链，所以选 Standard。迁移面跨越多次上下文，所以加 long-running 的任务单元与目标检查。D9 改变的是失败路径；持久化方面只把发布前多个写单元合为一笔事务，失败时整体回滚，不涉及数据丢失、安全或不可逆外部变更。由失败注入测试与独立结果评审把关即可，不升级到 Governed。
+
 ## Execution Configuration
 
+Single Spec only. The composer must reproduce the stage order from this record.
+
+- Profile: `planned-delivery` with `sdd-standard`; long-running: `yes`（`attention_review: on-drift`）
+- Spec baseline: `38c1810e836e64919dc074843999d53e6fe4507a`
+- Gates: `spec: none`, `plan: none`, `implementation: auto`, `review: auto`, `verification: auto`（用户已授权到合并；重大偏差回到用户）
+- Bound methods: `spec: writing-specs`; `plan: writing-plans`; `implementation: executing-tasks, reviewing-work, test-driven-development`（表征测试先行，迁移步以表征测试把关）; `review: reviewing-work`（代码准则，新起独立评审者）; `verification: verification-before-completion`
+- Artifact path overrides: none
 - Parent controller: `../../multi-spec-map.md`
