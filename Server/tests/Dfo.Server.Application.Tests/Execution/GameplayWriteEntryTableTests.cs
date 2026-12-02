@@ -181,6 +181,7 @@ public sealed class GameplayWriteEntryTableTests
         // DungeonRunStore
         ["DungeonRunStore.Find(CharacterId)"] = R,
         ["DungeonRunStore.Find(DungeonRunId)"] = R,
+        ["DungeonRunStore.Moved(IReadOnlyList<CharacterId>)"] = W,
 
         // Dungeon run services (each also forwards the two store lookups)
         ["EntryService.Find(CharacterId)"] = R,
@@ -297,6 +298,8 @@ public sealed class GameplayWriteEntryTableTests
         ["PartyService.RemoveMember(CharacterId, CharacterId)"] = W,
         ["PartyService.RequestInvite(PartyCharacterSnapshot, PartyCharacterSnapshot, PartyInviteDisplayState)"] = W,
         ["PartyService.TransferLeadership(CharacterId, CharacterId)"] = W,
+        ["PartyService.Dfo.Server.Application.Parties.IPartyMembershipSource.Observe(IPartyMembershipObserver)"] =
+            Exempt(StartupRow, "attaches an observer while the container builds its singletons, before any party changes"),
 
         // PrivateStoreDomainService
         ["PrivateStoreDomainService.BuyAsync(SelectedSessionIdentity, CharacterId, Byte, Int32, CancellationToken)"] = W,

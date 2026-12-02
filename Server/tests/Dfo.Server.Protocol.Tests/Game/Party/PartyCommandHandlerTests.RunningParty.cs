@@ -168,10 +168,11 @@ public sealed partial class PartyCommandHandlerTests
 
         public static RunningPartyFixture Create()
         {
-            var parties = new PartyClientProjectionService(new PartyService(
+            var inner = new PartyService(
                 new FixedPartyMemberStatus(), new PartyModeRuleService(),
-                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService()), new PartyClientIdRegistry());
-            return new RunningPartyFixture(parties, TestParties.Runs(parties: parties));
+                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
+            var parties = new PartyClientProjectionService(inner, new PartyClientIdRegistry());
+            return new RunningPartyFixture(parties, TestParties.Runs(parties: parties, membership: inner));
         }
 
         public void FormParty()

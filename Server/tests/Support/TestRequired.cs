@@ -11,6 +11,7 @@ using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -180,7 +181,21 @@ internal static class TestRequired
         services.TryAddSingleton(NoSecretShops);
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ILostLandFeverRuleService>(new Dfo.Server.Application.World.LostLandFeverRuleService());
         services.TryAddSingleton(TimeProvider.System);
+        // The fixture's party service tells the run its moves when it is the real one; a stand-in moves nobody.
+        services.TryAddSingleton<Dfo.Server.Application.Parties.IPartyMembershipSource>(provider =>
+            provider.GetRequiredService<IPartyService>() as Dfo.Server.Application.Parties.IPartyMembershipSource ?? NoPartyMoves.Instance);
+        services.TryAddSingleton(provider => new Dfo.Server.Application.Activities.CharacterActivityStore(
+            provider.GetService<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>() ?? TransactionScope(),
+            provider.GetService<ISelectedSessionDomainService>() ?? Absent<ISelectedSessionDomainService>()));
         return services;
+    }
+
+    /// <summary>A party stand-in's moves: none, since its membership is the test's to keep still.</summary>
+    public sealed class NoPartyMoves : Dfo.Server.Application.Parties.IPartyMembershipSource
+    {
+        public static NoPartyMoves Instance { get; } = new();
+
+        public void Observe(Dfo.Server.Application.Parties.IPartyMembershipObserver observer) { }
     }
 
     /// <summary>No expiration rule: an item keeps the lifetime it arrives with, as when the rule was left out.</summary>

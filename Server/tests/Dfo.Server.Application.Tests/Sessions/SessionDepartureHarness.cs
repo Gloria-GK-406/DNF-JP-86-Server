@@ -112,8 +112,9 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
         Activities = new CharacterActivityStore(Scope, Sessions);
         // The protocol's projection over the party service, as the host registers it: it gives a cleared party
         // the client number its notifications carry.
-        Parties = new PartyClientProjectionService(TestParties.Create(Locations), new PartyClientIdRegistry());
-        Runs = TestParties.Runs(Scope, Parties);
+        var parties = TestParties.Create(Locations);
+        Parties = new PartyClientProjectionService(parties, new PartyClientIdRegistry());
+        Runs = TestParties.Runs(Scope, Parties, activities: Activities, membership: parties);
         Positions = new RecordingPositions(Scope);
         Projections = new ResolvingProjections(Xo.Network, Sessions);
         IllusionTower = TowerStandIn.Create<IIllusionTowerDomainService>(Scope,

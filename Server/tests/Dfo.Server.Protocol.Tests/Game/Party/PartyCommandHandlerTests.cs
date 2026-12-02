@@ -35,16 +35,17 @@ public sealed partial class PartyCommandHandlerTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var parties = new PartyClientProjectionService(new PartyService(
+            var inner = new PartyService(
                 new FixedPartyMemberStatus(), new PartyModeRuleService(),
-                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService()), new PartyClientIdRegistry());
+                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
+            var parties = new PartyClientProjectionService(inner, new PartyClientIdRegistry());
             var scope = new PartyDirectoryScope(11, 1, 1);
             var first = Character(Inviter) with { DirectoryScope = scope };
             var second = Character(Invitee) with { DirectoryScope = scope };
             Assert.True(parties.RequestInvite(first, second,
                 new PartyInviteDisplayState(0, 0, 0, 0)).Succeeded);
             Assert.True(parties.AcceptInvite(second, first).Succeeded);
-            var runs = TestParties.Runs(parties: parties);
+            var runs = TestParties.Runs(parties: parties, membership: inner);
             var layout = new DungeonLayout(
                 10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                 61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new MazeCell(0, 0)] = DungeonCellDefinition.Fixed(61000)});
@@ -75,16 +76,17 @@ public sealed partial class PartyCommandHandlerTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            var parties = new PartyClientProjectionService(new PartyService(
+            var inner = new PartyService(
                 new FixedPartyMemberStatus(), new PartyModeRuleService(),
-                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService()), new PartyClientIdRegistry());
+                TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
+            var parties = new PartyClientProjectionService(inner, new PartyClientIdRegistry());
             var scope = new PartyDirectoryScope(11, 1, 1);
             var leader = Character(Inviter) with { DirectoryScope = scope };
             var target = Character(Invitee) with { DirectoryScope = scope };
             Assert.True(parties.RequestInvite(leader, target,
                 new PartyInviteDisplayState(0, 0, 0, 0)).Succeeded);
             Assert.True(parties.AcceptInvite(target, leader).Succeeded);
-            var runs = TestParties.Runs(parties: parties);
+            var runs = TestParties.Runs(parties: parties, membership: inner);
             var layout = new DungeonLayout(
                 10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                 61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new MazeCell(0, 0)] = DungeonCellDefinition.Fixed(61000)});

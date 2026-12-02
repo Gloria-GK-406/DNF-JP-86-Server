@@ -25,6 +25,8 @@ internal static class PartiesRegistration
         services.TryAddSingleton<PartyService>();
         services.TryAddSingleton<IPartyService>(provider =>
             provider.GetRequiredService<PartyService>());
+        services.TryAddSingleton<IPartyMembershipSource>(provider =>
+            provider.GetRequiredService<PartyService>());
         services.AddSessionDepartureParticipant<PartyDepartureParticipant>();
         services.AddSessionDepartureParticipant<AuraPartyTeleportDepartureParticipant>();
         services.TryAddSingleton<IPartyLeaseService>(provider =>

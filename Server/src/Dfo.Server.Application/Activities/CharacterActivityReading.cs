@@ -39,6 +39,7 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
         CharacterActivity.Dungeon
         | CharacterActivity.IllusionTowerSeat
         | CharacterActivity.BossTowerSeat
+        | CharacterActivity.OrdinaryRun
         | CharacterActivity.DuelSeat
         | CharacterActivity.PracticeDuelSeat;
 

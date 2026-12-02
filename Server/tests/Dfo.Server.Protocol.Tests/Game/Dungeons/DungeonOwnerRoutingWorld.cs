@@ -58,10 +58,11 @@ internal sealed class DungeonOwnerRoutingWorld
     {
         Sessions = TestSessions.Directory(out state);
         // The protocol projection numbers the wire party, as party notifications require.
-        Parties = new PartyClientProjectionService(TestParties.Create(), new PartyClientIdRegistry());
-        Runs = TestParties.Runs(parties: Parties);
-        Floor = ProtocolAlgorithmFixture.Create<Dfo.Server.Application.World.GroundPickupDomainService>(Runs);
+        var parties = TestParties.Create();
+        Parties = new PartyClientProjectionService(parties, new PartyClientIdRegistry());
         Activities = new CharacterActivityStore(TestRequired.TransactionScope(), Sessions);
+        Runs = TestParties.Runs(parties: Parties, activities: Activities, membership: parties);
+        Floor = ProtocolAlgorithmFixture.Create<Dfo.Server.Application.World.GroundPickupDomainService>(Runs);
         Boss = new BossTowers(Sessions, Activities);
         Illusion = new IllusionTowers(Sessions, Activities);
         Participation = new DerivedDungeonParticipation(Boss, Illusion, Runs, Sessions) { Activities = Activities };

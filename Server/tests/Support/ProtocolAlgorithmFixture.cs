@@ -118,7 +118,8 @@ internal static class ProtocolAlgorithmFixture
     /// </summary>
     /// <remarks>
     /// An owner the test did not supply is the fixture's default, which a row only reads when it names it. The reading's
-    /// activity store is the one supplied, else the derived registry's, else a fresh one the derived registry then writes.
+    /// activity store is the one supplied, else the one a run service built by hand writes, else the
+    /// derived registry's, else a fresh one the derived registry then writes.
     /// </remarks>
     internal static Dfo.Server.Abstractions.Activities.IPartyAdmissionDomainService PartyAdmission(params object?[] values)
     {
@@ -127,6 +128,7 @@ internal static class ProtocolAlgorithmFixture
         var sessions = Owner<ISelectedSessionDomainService>();
         var participation = present.OfType<IDungeonParticipationDomainService>().LastOrDefault() ?? Participation(present);
         var activities = present.OfType<Dfo.Server.Application.Activities.CharacterActivityStore>().LastOrDefault()
+            ?? DungeonRunTestComposition.ActivitiesOf(present.OfType<IDungeonRunQueryDomainService>().LastOrDefault())
             ?? (participation as DerivedDungeonParticipation)?.Activities
             ?? new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), sessions);
         foreach (var mirror in present.Append(participation).OfType<IActivityStoreMirror>()) mirror.Activities ??= activities;

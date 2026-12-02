@@ -76,7 +76,7 @@ public sealed class CharacterActivityReadingTests
 
         // Three participation kinds, one owner: asked once. The street assault row names both trade kinds: asked once.
         var run = new FakeReader(OrdinaryRun, OrdinaryRun);
-        Assert.Equal(OrdinaryRun, Reading(Current).Conflict(ActivityAdmission.BossTowerEntry, Current, participation, run));
+        Assert.Equal(OrdinaryRun, Reading(Current, run).Conflict(ActivityAdmission.BossTowerEntry, Current, participation, run));
         Assert.Equal((1, 1), (participation.Calls, run.Calls));
         Assert.Equal(TradeAccepted, Reading(Current).Conflict(ActivityAdmission.StreetAssaultInvitation, Current,
             new FakeReader(DuelSeat | PracticeDuelSeat, None), trade));

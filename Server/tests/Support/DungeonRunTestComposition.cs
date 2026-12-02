@@ -1,5 +1,6 @@
 using Dfo.Server.Protocol.Game.DropMaterialization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Creatures;
@@ -121,10 +122,15 @@ namespace Dfo.Server.Testing
             ICreatureRuntimeDomainService creatures, IDungeonLifecycleDomainService lifecycle, TimeProvider clock,
             IDungeonRoomMechanismRuleService mechanismRules, IDungeonDeadlineWake deadlines,
             ISealedTreasureRuleService sealedTreasureRules, IDungeonParticipationDomainService participation,
-            IGiantDragonRuleService giantDragons, IDungeonSecretShopContentSource? secretShops)
+            IGiantDragonRuleService giantDragons, IDungeonSecretShopContentSource? secretShops,
+            Dfo.Server.Application.Activities.CharacterActivityStore activities,
+            Dfo.Server.Application.Parties.IPartyMembershipSource? membership = null)
         {
-            var store = new DungeonRunStore(parties, deadlines, participation, weakness, creatures,
-                new DungeonSecretShopRuleService(secretShops ?? TestRequired.NoSecretShops), giantDragons);
+            // A party stand-in that is no real party service, and wraps none, tells no moves.
+            var store = new DungeonRunStore(parties,
+                membership ?? parties as Dfo.Server.Application.Parties.IPartyMembershipSource ?? TestRequired.NoPartyMoves.Instance,
+                deadlines, participation, weakness, creatures,
+                new DungeonSecretShopRuleService(secretShops ?? TestRequired.NoSecretShops), giantDragons, activities);
             var services = new Dictionary<Type, object>
             {
                 [typeof(IDungeonRunQueryDomainService)] = store,
@@ -144,8 +150,16 @@ namespace Dfo.Server.Testing
                     mechanismRules),
                 [typeof(IDungeonRunDepartureDomainService)] = new DungeonRunStore.DepartureService(store, weakness, lifecycle),
             };
-            return Compose(type => services[type]);
+            var runs = Compose(type => services[type]);
+            ActivitiesOfRuns.AddOrUpdate(runs, activities);
+            return runs;
         }
 
+        private static readonly ConditionalWeakTable<IDungeonRunDomainService, Dfo.Server.Application.Activities.CharacterActivityStore>
+            ActivitiesOfRuns = new();
+
+        /// <summary>The activity store a run service from <see cref="Build"/> writes; null for any other.</summary>
+        public static Dfo.Server.Application.Activities.CharacterActivityStore? ActivitiesOf(object? runs) =>
+            runs is IDungeonRunDomainService built && ActivitiesOfRuns.TryGetValue(built, out var activities) ? activities : null;
     }
 }

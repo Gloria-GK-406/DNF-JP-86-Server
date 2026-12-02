@@ -1333,7 +1333,8 @@ public sealed partial class IllusionTowerDomainServiceTests
             s.AddSingleton<ITournamentDungeonContentSource, NoTournamentContent>();
             s.AddSingleton<IGoldSilverHornContentSource, SyntheticGoldSilverHornContent>();
             s.AddSingleton<IDungeonCellFactory, OrdinaryCells>();
-            s.AddDungeonRunsAs(p => TestParties.Runs(p.GetRequiredService<IDomainTransactionAccessor>(), p.GetService<IPartyService>()));
+            s.AddDungeonRunsAs(p => TestParties.Runs(p.GetRequiredService<IDomainTransactionAccessor>(), p.GetService<IPartyService>(),
+                activities: p.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>()));
             s.AddDungeonRunViews();
             configure?.Invoke(s);
         }, useArchive: useArchive);

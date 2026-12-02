@@ -194,7 +194,7 @@ public sealed class LostLandConsumableTests
                 global::Dfo.Server.Testing.TestParties.Runs(provider.GetRequiredService<IDomainTransactionAccessor>(),
                 parties: provider.GetRequiredService<Dfo.Server.Abstractions.Parties.IPartyService>(),
                 participation: provider.GetRequiredService<IDungeonParticipationDomainService>(),
-                clock: provider.GetRequiredService<TimeProvider>()));
+                clock: provider.GetRequiredService<TimeProvider>(), activities: provider.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>()));
         });
         if (inDungeon) TestGameplay.Run(fixture.Services, () =>
         {

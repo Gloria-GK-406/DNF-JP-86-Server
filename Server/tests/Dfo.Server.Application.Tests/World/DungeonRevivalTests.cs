@@ -96,7 +96,7 @@ public sealed class DungeonRevivalTests
         using var shop = new ShopFixture(services => services.AddDungeonRunsAs(provider =>
             TestParties.Runs(
                 provider.GetRequiredService<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>(),
-                provider.GetService<Dfo.Server.Abstractions.Parties.IPartyService>())));
+                provider.GetService<Dfo.Server.Abstractions.Parties.IPartyService>(), activities: provider.GetRequiredService<Dfo.Server.Application.Activities.CharacterActivityStore>())));
         await shop.Seed(1, 1, 10, 0);
         var runs = shop.Services.DungeonRuns();
         var layout = new DungeonLayout(144, 0, 1, 1, new(0, 0), new(0, 0), 61000, 1,
