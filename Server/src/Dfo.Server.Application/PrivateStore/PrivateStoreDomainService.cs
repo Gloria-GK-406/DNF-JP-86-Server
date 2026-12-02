@@ -30,8 +30,6 @@ namespace Dfo.Server.Application.PrivateStore;
 /// the A21 licence's 1% fee.
 /// Laying out goods and taking a stall down change custody and the stall together: the stall side is
 /// staged in the caller's transaction (<see cref="StallChanges"/>) and settles with the custody it goes with.
-/// Opening asks its admission through the expert store reader alone: the full activity set reads stalls back from here,
-/// and the duel seat and street assault owners it reads reach back here too (spec-005 RQ-008).
 /// </remarks>
 internal sealed class PrivateStoreDomainService(
     IPrivateStoreRuleService rules,
@@ -48,8 +46,7 @@ internal sealed class PrivateStoreDomainService(
     MailItemTransfers transfers,
     IDomainTransactionAccessor transactions,
     TimeProvider clock,
-    CharacterActivityReading activityReading,
-    ExpertStoreActivityReader expertStoreActivity,
+    ICharacterActivityAdmission activityAdmission,
     CharacterActivityStore activities) : IPrivateStoreDomainService, IPrivateStoreQueryDomainService
 {
     private const string LetterTitle = "个人商店";
@@ -80,7 +77,7 @@ internal sealed class PrivateStoreDomainService(
     {
         GameplayWriteAssertion.Writing(nameof(PrivateStoreDomainService) + "." + nameof(OpenAsync));
         if (!sessions.IsInWorld(owner)) throw Refuse(PrivateStoreRefusal.NotHere);
-        if (activityReading.Conflict(ActivityAdmission.PrivateStoreOpening, owner, expertStoreActivity) is not null)
+        if (activityAdmission.Conflict(ActivityAdmission.PrivateStoreOpening, owner) is not null)
             throw Refuse(PrivateStoreRefusal.AlreadyOpen);
         if (townAreas.Find(owner.CharacterId) is not { } standing || standing.Area.TownId != spot.TownId
             || standing.Area.AreaId != spot.AreaId)

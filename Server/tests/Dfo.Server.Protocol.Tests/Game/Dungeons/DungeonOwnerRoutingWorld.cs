@@ -65,7 +65,7 @@ internal sealed class DungeonOwnerRoutingWorld
         Floor = ProtocolAlgorithmFixture.Create<Dfo.Server.Application.World.GroundPickupDomainService>(Runs);
         Boss = new BossTowers(Sessions, Activities);
         Illusion = new IllusionTowers(Sessions, Activities);
-        Participation = new DerivedDungeonParticipation(Boss, Illusion, Runs, Sessions) { Activities = Activities };
+        Participation = new DerivedDungeonParticipation(Boss, Illusion, Runs, Sessions);
     }
 
     /// <summary>The activity store the towers and the registry stand-ins write, as the owners they stand in for would.</summary>
@@ -114,6 +114,7 @@ internal sealed class DungeonOwnerRoutingWorld
     {
         var run = Runs.Begin(session.CharacterId, Layout(), DungeonDifficulty.Normal);
         Registry.Register(run.RunId, [session]);
+        Seat(Activities, CharacterActivity.OrdinaryDungeon, [session], true);
         return session;
     }
 
@@ -123,6 +124,7 @@ internal sealed class DungeonOwnerRoutingWorld
             new DungeonRunParticipant(leader.AccountId, leader.CharacterId, 0, true),
             new DungeonRunParticipant(member.AccountId, member.CharacterId, 1, false)], Layout(), DungeonDifficulty.Normal);
         Registry.Register(run.RunId, [leader, member]);
+        Seat(Activities, CharacterActivity.OrdinaryDungeon, [leader, member], true);
     }
 
     /// <summary>The leader invites the member and the member accepts; slots follow that order.</summary>
@@ -189,7 +191,11 @@ internal sealed class DungeonOwnerRoutingWorld
 
     internal sealed record TowerAction(string Name, SelectedSessionIdentity Session, Guid RunId);
 
-    /// <summary>Writes a tower's seats as the tower would on entry and release, under each member's own session.</summary>
+    /// <summary>
+    /// Writes a place's activities as its owners would on entry and release, under each member's own session: a tower's
+    /// seat and its participation mode, an ordinary run's participation (the run store writes the run itself).
+    /// </summary>
+    /// <remarks>The occupancy registry here is derived and writes nothing, so its mode is written where the place is.</remarks>
     private static void Seat(CharacterActivityStore activities, CharacterActivity seat, IReadOnlyList<SelectedSessionIdentity> members, bool held) =>
         TestGameplay.Run(() =>
         {
@@ -209,7 +215,7 @@ internal sealed class DungeonOwnerRoutingWorld
         {
             runs.Add(new(Guid.NewGuid(), 3505, [.. members.Select((member, slot) => new TowerMember(member, (byte)slot, slot == 0, false))],
                 Room(), [], null, DateTimeOffset.UnixEpoch));
-            Seat(activities, CharacterActivity.BossTowerSeat, members, true);
+            Seat(activities, CharacterActivity.BossTowerSeat | CharacterActivity.BossTowerDungeon, members, true);
             return members[0];
         }
         /// <summary>The run seating this character under any session generation, as the occupancy registry sees it.</summary>
@@ -239,7 +245,7 @@ internal sealed class DungeonOwnerRoutingWorld
             Record(nameof(ReleaseForSelectionAsync), context);
             if (!ReleasesForSelection || Find(context.Session) is not { } run) return ValueTask.FromResult(new BossTowerActionResult(false, Find(context.Session)));
             runs.Remove(run);
-            Seat(activities, CharacterActivity.BossTowerSeat, [.. run.Members.Select(member => member.Session)], false);
+            Seat(activities, CharacterActivity.BossTowerSeat | CharacterActivity.BossTowerDungeon, [.. run.Members.Select(member => member.Session)], false);
             return ValueTask.FromResult(new BossTowerActionResult(true, run));
         }
         public IReadOnlyList<TowerActionContext> FindReturnsDue(DateTimeOffset now) => [];
@@ -267,7 +273,7 @@ internal sealed class DungeonOwnerRoutingWorld
         {
             runs.Add(new(Guid.NewGuid(), 11001, [.. members.Select((member, slot) => new TowerMember(member, (byte)slot, slot == 0, false))],
                 Room(), [], null, DateTimeOffset.UnixEpoch) { TotalLevels = 3 });
-            Seat(activities, CharacterActivity.IllusionTowerSeat, members, true);
+            Seat(activities, CharacterActivity.IllusionTowerSeat | CharacterActivity.IllusionTowerDungeon, members, true);
             return members[0];
         }
         /// <summary>The run seating this character under any session generation, as the occupancy registry sees it.</summary>

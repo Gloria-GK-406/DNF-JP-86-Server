@@ -142,9 +142,7 @@ public sealed partial class OccupancyDepartureTests
         await using var world = await SessionDepartureHarness.CreateAsync();
         var (leaver, peer) = await PairAsync(world);
         var invitations = new StreetAssaultInvitationDomainService(Probes, TimeProvider.System, new StreetAssaultRuleService(),
-            world.Sessions, world.Locations, world.Parties, new CharacterActivityReading(world.Sessions, world.Activities),
-            new DuelSeatActivityReader(TestRequired.Absent<IPvpRoomQueryDomainService>()),
-            new TradeActivityReader(TestRequired.Absent<IPlayerTradeDomainService>()), TestRequired.Absent<ICharacterRelationQueryDomainService>(), world.Scope,
+            world.Sessions, world.Locations, world.Parties, new CharacterActivityAdmission(new CharacterActivityReading(world.Sessions, world.Activities)), TestRequired.Absent<ICharacterRelationQueryDomainService>(), world.Scope,
             world.Activities);
         world.Occupancies.StreetAssaultInvitations = invitations;
         var (inviter, invitee) = leaverInvites ? (leaver, peer) : (peer, leaver);
@@ -378,6 +376,6 @@ public sealed partial class OccupancyDepartureTests
             method.Name == nameof(IPremiumServiceDomainService.For) ? premium : null);
         return new PrivateStoreDomainService(new PrivateStoreRuleService(), null!, premiums, world.Sessions, world.Locations,
             null!, null!, null!, TestRequired.Absent<IItemDomainStore>(), null!, null!, null!, world.Scope, TimeProvider.System,
-            new CharacterActivityReading(world.Sessions, world.Activities), new ExpertStoreActivityReader(world.Stores), world.Activities);
+            new CharacterActivityAdmission(new CharacterActivityReading(world.Sessions, world.Activities)), world.Activities);
     }
 }

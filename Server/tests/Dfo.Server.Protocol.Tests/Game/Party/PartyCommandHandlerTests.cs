@@ -97,6 +97,12 @@ public sealed partial class PartyCommandHandlerTests
                 DungeonRunId.New(), DateTimeOffset.UnixEpoch).Run;
             var deliveries = new DungeonRunDeliveryRegistry();
             deliveries.Register(run.RunId, [Inviter, Invitee]);
+            // The entry's members hold the ordinary participation its entry claims; the derived registry the handler is
+            // built over writes nothing, so it is written where the run is.
+            var activities = DungeonRunTestComposition.ActivitiesOf(runs)!;
+            foreach (var member in new[] { Inviter, Invitee })
+                activities.Hold(Dfo.Server.Abstractions.Activities.CharacterActivity.OrdinaryDungeon, member.CharacterId, member,
+                    Dfo.Server.Application.Activities.ActivityWrite.Immediate);
             var context = DomainCommandFixture.Context(
                 Guid.NewGuid(), typeof(object), typeof(object), FixtureUnitKind.Direct);
 

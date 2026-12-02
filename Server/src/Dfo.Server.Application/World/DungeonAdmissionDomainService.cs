@@ -20,8 +20,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     IEventService events, IDomainTransactionAccessor transactions,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService onlineCharacters,
     IDungeonRunQueryDomainService runs, CoupleDungeonRule couples, IDungeonAdmissionRuleService admissionRules,
-    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
-    IllusionTowerSeatActivityReader towerSeatActivity, OrdinaryRunActivityReader runActivity) : IDungeonAdmissionDomainService
+    CharacterActivityReading activityReading) : IDungeonAdmissionDomainService
 {
     public async ValueTask<DungeonAdmissionDecision> PrepareAsync(DungeonEntryContext context, DungeonAdmissionOptions options, CancellationToken ct)
     {
@@ -266,16 +265,14 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
 
     /// <summary>Whether a member is already held by a dungeon, the illusion tower, or, for a mirror entry, a run.</summary>
     /// <remarks>
-    /// The boss tower reaches this through its own entry, which is why only the readers of this check's rows are taken
-    /// (spec-005 RQ-008). Whether the Anton raid map change exempts the member's participation compares run identity and
-    /// stays with the caller (category b). An entry names its members by character, and one may have no current
-    /// selection (an entry built from identities, a member whose session is gone while its occupancy stays), so the rows
-    /// are asked by character (category d).
+    /// Whether the Anton raid map change exempts the member's participation compares run identity and stays with the
+    /// caller. An entry names its members by character, and one may have no current selection (an entry built from
+    /// identities, a member whose session is gone while its occupancy stays), so the rows are asked by character.
     /// </remarks>
     private bool AlreadyInDungeon(DungeonRunParticipant member, bool raidTransfer, bool mirror) =>
         activityReading.ConflictOfCharacter(raidTransfer ? ActivityAdmission.RaidTransferEntry : ActivityAdmission.DungeonEntry,
-            member.CharacterId, participationActivity, towerSeatActivity, runActivity) is not null
-        || mirror && activityReading.ConflictOfCharacter(ActivityAdmission.MirrorEntry, member.CharacterId, runActivity) is not null;
+            member.CharacterId) is not null
+        || mirror && activityReading.ConflictOfCharacter(ActivityAdmission.MirrorEntry, member.CharacterId) is not null;
 
     private IUsageQuotaDomainService Quotas => quotas;
     private async ValueTask<bool> HasOpeningQuestAsync(DungeonRunParticipant member, IReadOnlySet<int> openingQuests, CancellationToken ct)

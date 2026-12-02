@@ -25,7 +25,7 @@ internal sealed class CharacterItemUseDomainService(
     ConsumableCooldownDomainService cooldowns, TimeProvider clock,
     ITownAreaDomainService townAreas,
     IEntryPlacementRuleService placement,
-    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity) : ICharacterItemUseDomainService
+    CharacterActivityReading activityReading) : ICharacterItemUseDomainService
 {
     public ValueTask<ItemUsability> CanUseAsync(CharacterId character, int itemId, CancellationToken cancellationToken) =>
         CanUseAtAsync(character, itemId, clock.GetUtcNow(), cancellationToken);
@@ -70,8 +70,7 @@ internal sealed class CharacterItemUseDomainService(
     }
 
     // Item use names its character alone, which may have no current selection to ask about, so the row is asked by
-    // character (spec-005 category d). Only the participation reader is taken: the duel seat and street assault owners
-    // the full set reads reach back here (RQ-008).
+    // character.
     private bool InDungeon(CharacterId character) =>
-        activityReading.ConflictOfCharacter(ActivityAdmission.TownItemAction, character, participationActivity) is not null;
+        activityReading.ConflictOfCharacter(ActivityAdmission.TownItemAction, character) is not null;
 }

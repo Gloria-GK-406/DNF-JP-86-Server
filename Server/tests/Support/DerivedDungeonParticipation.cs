@@ -18,16 +18,6 @@ internal interface ICharacterTowerSeats
 }
 
 /// <summary>
-/// An owner stand-in that answers from what a test arranged rather than from writes of its own, so it writes the
-/// activity store with each answer it gives, as the owner it stands in for would have written it.
-/// </summary>
-internal interface IActivityStoreMirror
-{
-    /// <summary>The store the fixture's reading reads; none until the fixture attaches one.</summary>
-    CharacterActivityStore? Activities { get; set; }
-}
-
-/// <summary>
 /// The dungeon occupancy registry read off the dungeon services a fixture already holds, so the
 /// registry and the services can never disagree by setup mistake.
 /// </summary>
@@ -40,44 +30,23 @@ internal interface IActivityStoreMirror
 /// registration left after a party departure that has not yet ended the character's part.
 /// Registry writes belong to the services' own entry and exit, so they are refused here.
 /// <para>
-/// The registry it stands in for writes the activity store as it claims and releases; this one has no claims, so
-/// with <see cref="Activities"/> set it writes the store with each answer it gives, keeping the two equal.
+/// The registry it stands in for writes the activity store as it claims and releases; this one has no claims and writes
+/// nothing, so a test whose admission must see the participation writes the store where it arranges it.
 /// </para>
 /// </remarks>
 internal sealed class DerivedDungeonParticipation(
     IBossTowerDomainService bossTowers,
     IIllusionTowerDomainService illusionTowers,
     IDungeonRunDomainService runs,
-    ISelectedSessionDomainService? sessions = null) : IDungeonParticipationDomainService, IActivityStoreMirror
+    ISelectedSessionDomainService? sessions = null) : IDungeonParticipationDomainService
 {
     public Dictionary<CharacterId, DungeonParticipationOwner> Residual { get; } = [];
 
-    /// <summary>The activity store the registry it stands in for would write, if the fixture reads one.</summary>
-    public CharacterActivityStore? Activities { get; set; }
-
-    public DungeonParticipationOwner? Find(CharacterId character)
-    {
-        var owner = BossRunOf(character) is { } boss ? new(DungeonParticipationMode.BossTower, boss)
-            : IllusionRunOf(character) is { } illusion ? new(DungeonParticipationMode.IllusionTower, illusion)
-            : runs.Find(character) is { } ordinary ? new(DungeonParticipationMode.Ordinary, ordinary.RunId.Value)
-            : Residual.GetValueOrDefault(character);
-        if (Activities is { } activities) TestGameplay.Run(() => Write(activities, character, owner));
-        return owner;
-    }
-
-    private static void Write(CharacterActivityStore activities, CharacterId character, DungeonParticipationOwner? owner)
-    {
-        var held = owner?.Mode switch
-        {
-            DungeonParticipationMode.Ordinary => CharacterActivity.OrdinaryDungeon,
-            DungeonParticipationMode.IllusionTower => CharacterActivity.IllusionTowerDungeon,
-            DungeonParticipationMode.BossTower => CharacterActivity.BossTowerDungeon,
-            _ => CharacterActivity.None,
-        };
-        if ((CharacterActivity.Dungeon & ~held) is var released and not CharacterActivity.None)
-            activities.Drop(released, character, ActivityWrite.Immediate);
-        if (held != CharacterActivity.None) activities.Hold(held, character, null, ActivityWrite.Immediate);
-    }
+    public DungeonParticipationOwner? Find(CharacterId character) =>
+        BossRunOf(character) is { } boss ? new(DungeonParticipationMode.BossTower, boss)
+        : IllusionRunOf(character) is { } illusion ? new(DungeonParticipationMode.IllusionTower, illusion)
+        : runs.Find(character) is { } ordinary ? new(DungeonParticipationMode.Ordinary, ordinary.RunId.Value)
+        : Residual.GetValueOrDefault(character);
 
     public bool TryClaim(IReadOnlyList<CharacterId> characters, DungeonParticipationOwner owner) => throw new NotSupportedException();
     public void Release(CharacterId character, DungeonParticipationOwner expected) => throw new NotSupportedException();

@@ -10,7 +10,7 @@ internal sealed class SealedTreasureDomainService(ISealedTreasureRuleService rul
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
     IDungeonVisitDomainService visits,
     IEventManagementDomainService activities, TimeProvider clock,
-    CharacterActivityReading activityReading, OrdinaryRunActivityReader runActivity) : ISealedTreasureDomainService
+    CharacterActivityReading activityReading) : ISealedTreasureDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
 
@@ -26,9 +26,8 @@ internal sealed class SealedTreasureDomainService(ISealedTreasureRuleService rul
         catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message); }
         if (context.Participants.Count != definition.PartyLimit)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        // A member is named by character alone and may have no current selection, so the row is asked by character
-        // (spec-005 category d).
-        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId, runActivity) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         return await admission.ExecuteAsync(context, new() { RequireMinimumLevel = true }, async (receipt, token) =>
         {

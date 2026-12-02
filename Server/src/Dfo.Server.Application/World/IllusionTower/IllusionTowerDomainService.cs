@@ -24,8 +24,7 @@ internal sealed class IllusionTowerDomainService(
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IIllusionTowerRewardDomainService rewards, TowerInventoryDomainService towerInventory,
     IEventService events, IDungeonParticipationDomainService participation, IDungeonRunEntryDomainService ordinaryEntries,
-    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
-    OrdinaryRunActivityReader runActivity, CharacterActivityStore activityStore)
+    CharacterActivityReading activityReading, ICharacterActivityAdmission activityAdmission, CharacterActivityStore activityStore)
     : IIllusionTowerDomainService
 {
     private readonly object sync = new();
@@ -64,9 +63,9 @@ internal sealed class IllusionTowerDomainService(
     }
 
     // An ordinary entry names its members by character, and one may have no current selection to ask about, so the row
-    // is asked by character (spec-005 category d).
+    // is asked by character.
     private bool HoldsTowerParticipation(CharacterId character) =>
-        activityReading.ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, character, participationActivity) is not null;
+        activityReading.ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, character) is not null;
 
     public ValueTask<TowerEntryResult> EnterAsync(IReadOnlyList<TowerEntryMember> members,
         SelectedSessionIdentity leader, uint seed, CancellationToken token, int dungeonId)
@@ -86,9 +85,9 @@ internal sealed class IllusionTowerDomainService(
         {
             var member = candidate.Session;
             if (!sessions.IsInWorld(member)) return Refuse("NoSession");
-            // The tower's own seat and the ordinary entries this transaction has reserved stay the tower's (spec-005
-            // categories c and a); the member is in the world, so its session is the one to ask about.
-            if (activityReading.Conflict(ActivityAdmission.IllusionTowerEntry, member, participationActivity, runActivity) is not null
+            // The tower's own seat and the ordinary entries this transaction has reserved stay the tower's; the member
+            // is in the world, so its session is the one to ask about.
+            if (activityAdmission.Conflict(ActivityAdmission.IllusionTowerEntry, member) is not null
                 || IsInTower(member.CharacterId) || Pending.OrdinaryEntries.Contains(member.CharacterId)) return Refuse("AlreadyInDungeon");
             var progress = await characters.Get(member.CharacterId).ProgressAsync(token).ConfigureAwait(false);
             if (progress is null || progress.Level < definition.MinimumLevel) return Refuse("LevelTooLow", candidate.Slot);

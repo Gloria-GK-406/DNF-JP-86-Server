@@ -5,25 +5,20 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Marriage;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Marriage;
 
-/// <remarks>
-/// Takes only the run reader: the duel seat and street assault owners the full activity set reads reach back here
-/// (spec-005 RQ-008).
-/// </remarks>
 internal sealed class GrowthCapsules(CapsuleState state, IMarriageCapsuleRuleService capsules, IItemDeliveryDomainService delivery,
     IOnlineCharacterRuntimeDomainService onlineCharacters, HousingState housing, IEventService events,
-    CharacterActivityReading activityReading, OrdinaryRunActivityReader runActivity)
+    ICharacterActivityAdmission activityAdmission)
 {
     public async ValueTask<MarriageCapsuleResult> ExecuteAsync(SelectedSessionIdentity actor, MarriageRelation relation, MarriageCapsuleAction action, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
         footprint.DemandActive(actor);
         if (onlineCharacters.StandingOf(actor) is null
-            || activityReading.Conflict(ActivityAdmission.GrowthCapsule, actor, runActivity) is not null) return new(action == MarriageCapsuleAction.Make ? -6 : action == MarriageCapsuleAction.Give ? -7 : -8);
+            || activityAdmission.Conflict(ActivityAdmission.GrowthCapsule, actor) is not null) return new(action == MarriageCapsuleAction.Make ? -6 : action == MarriageCapsuleAction.Give ? -7 : -8);
         if (action == MarriageCapsuleAction.Take && (await housing.ReadAsync(relation.Id, ct).ConfigureAwait(false) is not { } room || !housing.IsInside(actor, room))) return new(-8);
         var rules = capsules.Rules(); var own = await state.ReadAsync(relation.Id, actor.CharacterId, ct).ConfigureAwait(false);
         var peer = relation.Proposer.CharacterId == actor.CharacterId ? relation.Recipient : relation.Proposer;

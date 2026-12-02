@@ -113,46 +113,23 @@ internal static class ProtocolAlgorithmFixture
             : Default(parameter.ParameterType));
 
     /// <summary>
-    /// The real party admission over the last collaborators of each kind in <paramref name="values"/>: the sessions,
-    /// duel rooms, raid, runs and occupancy registry a party command asked before it asked them through the admission.
+    /// The real party admission over the sessions and the activity store among <paramref name="values"/>, the last of
+    /// each kind.
     /// </summary>
     /// <remarks>
-    /// An owner the test did not supply is the fixture's default, which a row only reads when it names it. The reading's
-    /// activity store is the one supplied, else the one a run service built by hand writes, else the
-    /// derived registry's, else a fresh one the derived registry then writes.
+    /// The admission reads the store alone: the one supplied, else the one a run service built by hand writes, else a
+    /// fresh one nobody writes. A test whose party command must meet an occupancy writes that store where it arranges it.
     /// </remarks>
     internal static Dfo.Server.Abstractions.Activities.IPartyAdmissionDomainService PartyAdmission(params object?[] values)
     {
         var present = values.OfType<object>().ToList();
-        T Owner<T>() where T : class => present.OfType<T>().LastOrDefault() ?? Default<T>();
-        var sessions = Owner<ISelectedSessionDomainService>();
-        var participation = present.OfType<IDungeonParticipationDomainService>().LastOrDefault() ?? Participation(present);
+        var sessions = present.OfType<ISelectedSessionDomainService>().LastOrDefault() ?? Default<ISelectedSessionDomainService>();
         var activities = present.OfType<Dfo.Server.Application.Activities.CharacterActivityStore>().LastOrDefault()
             ?? DungeonRunTestComposition.ActivitiesOf(present.OfType<IDungeonRunQueryDomainService>().LastOrDefault())
-            ?? (participation as DerivedDungeonParticipation)?.Activities
             ?? new Dfo.Server.Application.Activities.CharacterActivityStore(TestRequired.TransactionScope(), sessions);
-        foreach (var mirror in present.Append(participation).OfType<IActivityStoreMirror>()) mirror.Activities ??= activities;
         return new Dfo.Server.Application.Activities.PartyAdmissionDomainService(
             new Dfo.Server.Application.Activities.CharacterActivityAdmission(
-                new Dfo.Server.Application.Activities.CharacterActivityReading(sessions, activities),
-                [
-                    new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(participation),
-                    new Dfo.Server.Application.Activities.IllusionTowerSeatActivityReader(
-                        Owner<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>()),
-                    new Dfo.Server.Application.Activities.BossTowerSeatActivityReader(
-                        Owner<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>()),
-                    new Dfo.Server.Application.Activities.OrdinaryRunActivityReader(Owner<IDungeonRunQueryDomainService>()),
-                    new Dfo.Server.Application.Activities.DuelSeatActivityReader(Owner<Dfo.Server.Abstractions.Pvp.IPvpRoomQueryDomainService>()),
-                    new Dfo.Server.Application.Activities.TradeActivityReader(Owner<Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService>()),
-                    new Dfo.Server.Application.Activities.StreetAssaultInvitationActivityReader(
-                        Owner<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()),
-                    new Dfo.Server.Application.Activities.StreetAssaultBattleActivityReader(
-                        Owner<Dfo.Server.Abstractions.Pvp.IStreetAssaultBattleDomainService>()),
-                    new Dfo.Server.Application.Activities.PrivateStallActivityReader(
-                        Owner<Dfo.Server.Abstractions.PrivateStore.IPrivateStoreQueryDomainService>()),
-                    new Dfo.Server.Application.Activities.ExpertStoreActivityReader(Owner<IExpertStoreDomainService>()),
-                    new Dfo.Server.Application.Activities.RaidRecruitmentActivityReader(Owner<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>()),
-                ]));
+                new Dfo.Server.Application.Activities.CharacterActivityReading(sessions, activities)));
     }
 
     // Departures go through the exit service; unless a test supplies one, it is built over the

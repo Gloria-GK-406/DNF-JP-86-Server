@@ -14,7 +14,7 @@ namespace Dfo.Server.Application.Tests.Sessions;
 
 /// <summary>
 /// An expert store is written to the activity store by its owner when it opens and when it closes, by both keys its
-/// reader asks: the exact owner session and the character, whichever session of it holds the store.
+/// judgements ask: the exact owner session and the character, whichever session of it holds the store.
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class ExpertStoreActivityTests
@@ -112,12 +112,14 @@ public sealed class ExpertStoreActivityTests
             Assert.NotNull(Stores.TryOpen(owner, new TownAreaKey(1, 1, 0), new(ExpertStoreKind.DisjointMachine, [], 0, 100, 200, 0)));
 
         /// <summary>
-        /// The owner's reader, read through the reading that checks it against the activity store, and the store by
-        /// character, both answer <paramref name="expected"/> for <paramref name="session"/>.
+        /// The owner's own queries by both keys, the reading and the store by character all answer
+        /// <paramref name="expected"/> for <paramref name="session"/>.
         /// </summary>
         public void AssertHeld(SelectedSessionIdentity session, CharacterActivity expected)
         {
-            Assert.Equal(expected, Reading.Read(session, Kinds, [new ExpertStoreActivityReader(Stores)]));
+            Assert.Equal(expected, (Stores.HasOpenStore(session) ? CharacterActivity.ExpertStoreOfSession : CharacterActivity.None)
+                | (Stores.HasOpenStore(session.CharacterId) ? CharacterActivity.ExpertStoreOfCharacter : CharacterActivity.None));
+            Assert.Equal(expected, Reading.Read(session, Kinds));
             Assert.Equal(expected & CharacterActivity.ExpertStoreOfCharacter,
                 Activities.ReadCharacter(session.CharacterId, CharacterActivity.ExpertStoreOfCharacter));
         }

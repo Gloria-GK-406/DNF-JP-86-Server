@@ -19,10 +19,8 @@ using Dfo.Server.Testing;
 namespace Dfo.Server.Protocol.Tests.Game.PvpRoom;
 
 /// <summary>A room owner whose answers a test scripts; it records which writes were asked for.</summary>
-internal sealed class ScriptedPvpRooms : IPvpRoomDomainService, IActivityStoreMirror
+internal sealed class ScriptedPvpRooms : IPvpRoomDomainService
 {
-    public CharacterActivityStore? Activities { get; set; }
-
     public List<string> Calls { get; } = [];
 
     /// <summary>The room <see cref="FindSeated"/> answers for its members.</summary>
@@ -40,23 +38,10 @@ internal sealed class ScriptedPvpRooms : IPvpRoomDomainService, IActivityStoreMi
     public IReadOnlyList<PvpRoomSnapshot> RoomsOn(int listenerPort) => Room is { } room ? [room] : [];
     public PvpRoomSnapshot? Find(PvpRoomId id) => Room?.Id == id ? Room : null;
     // As the owner's IsSeated is FindSeated answering a room, a character seated elsewhere is found in an unseen
-    // ordinary room; the party admission reads seats through FindSeated.
-    public PvpRoomSnapshot? FindSeated(CharacterId characterId)
-    {
-        var seated = Room?.SeatOf(characterId) is not null ? Room : AlsoSeated.Contains(characterId) ? Elsewhere : null;
-        if (Activities is { } activities) TestGameplay.Run(() => Write(activities, characterId, seated));
-        return seated;
-    }
-
-    private static void Write(CharacterActivityStore activities, CharacterId character, PvpRoomSnapshot? seated)
-    {
-        const CharacterActivity seats = CharacterActivity.DuelSeat | CharacterActivity.PracticeDuelSeat;
-        var held = seated is null ? CharacterActivity.None : seated.IsPractice ? seats : CharacterActivity.DuelSeat;
-        if ((seats & ~held) is var released and not CharacterActivity.None) activities.Drop(released, character, ActivityWrite.Immediate);
-        if (held != CharacterActivity.None)
-            activities.Hold(held, character, seated!.Members.FirstOrDefault(entry => entry.Member.CharacterId == character).Member?.Session,
-                ActivityWrite.Immediate);
-    }
+    // ordinary room. It writes no activity, so a test whose party admission must see a seat writes the store where it
+    // arranges the seat.
+    public PvpRoomSnapshot? FindSeated(CharacterId characterId) =>
+        Room?.SeatOf(characterId) is not null ? Room : AlsoSeated.Contains(characterId) ? Elsewhere : null;
     private static readonly PvpRoomSnapshot Elsewhere = PvpRooms.Room(0, PvpBattleMode.Team, 0);
     public bool IsSeated(CharacterId characterId) => FindSeated(characterId) is not null;
 

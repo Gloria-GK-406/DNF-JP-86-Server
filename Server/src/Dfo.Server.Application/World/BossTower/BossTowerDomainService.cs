@@ -32,8 +32,7 @@ internal sealed class BossTowerDomainService(
     IBossTowerRewardDomainService rewards,
     IEventService events, IDungeonParticipationDomainService participation,
     ILogger<BossTowerDomainService> logger, IDungeonRunEntryDomainService ordinaryEntries,
-    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
-    OrdinaryRunActivityReader runActivity, CharacterActivityStore activityStore)
+    ICharacterActivityAdmission activityAdmission, CharacterActivityStore activityStore)
     : IBossTowerDomainService
 {
     private readonly object sync = new();
@@ -87,10 +86,10 @@ internal sealed class BossTowerDomainService(
         foreach (var candidate in members)
         {
             if (!ValidSession(candidate.Session)) return Refuse("NoSession", candidate.Slot);
-            // The tower's own seat stays the tower's (spec-005 category c); the candidate is in the world, so its
-            // session is the one to ask about.
+            // The tower's own seat stays the tower's; the candidate is in the world, so its session is the one to ask
+            // about.
             if (IsInTower(candidate.Session.CharacterId)
-                || activityReading.Conflict(ActivityAdmission.BossTowerEntry, candidate.Session, participationActivity, runActivity) is not null)
+                || activityAdmission.Conflict(ActivityAdmission.BossTowerEntry, candidate.Session) is not null)
                 return Refuse("AlreadyInDungeon", candidate.Slot);
         }
         var participants = members.Select(x => new DungeonRunParticipant(x.Session.AccountId, x.Session.CharacterId,

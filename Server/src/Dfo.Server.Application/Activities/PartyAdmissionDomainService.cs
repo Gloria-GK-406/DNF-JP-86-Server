@@ -6,8 +6,8 @@ namespace Dfo.Server.Application.Activities;
 /// <summary>The party commands' activity admission (spec-005 Q1, Q3 to Q8), answered from the one admission table.</summary>
 /// <remarks>
 /// The sessions asked are the commands' own: the caller found by its connection, the other side and the online
-/// members found in the world. Each is its account's current selection, so the admission reads the same owners by
-/// the same character keys the commands read before.
+/// members found in the world. Each is its account's current selection, so the admission answers for the same
+/// characters the commands asked about before.
 /// </remarks>
 internal sealed class PartyAdmissionDomainService(ICharacterActivityAdmission admission) : IPartyAdmissionDomainService
 {

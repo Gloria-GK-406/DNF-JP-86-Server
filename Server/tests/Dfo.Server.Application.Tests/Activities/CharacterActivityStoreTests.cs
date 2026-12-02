@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.Tests.Activities;
 
 /// <summary>
 /// The activity store on its own: staged and immediate writes, the two keys, the stall's holder in the world, and a
-/// session's end; and the reading's check of a reader against it.
+/// session's end.
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class CharacterActivityStoreTests
@@ -216,20 +216,6 @@ public sealed class CharacterActivityStoreTests
         Assert.Throws<GameplayOffExecutorException>(() => world.Store.Hold(TradeAccepted, Current, ActivityWrite.Immediate));
         Assert.Throws<GameplayOffExecutorException>(() => world.Store.EndSession(Current));
         Assert.Equal(None, world.Store.Read(Current, All));
-    }
-
-    /// <summary>The reading's migration check: kinds outside the compared set are not looked at, a difference inside fails.</summary>
-    [Fact]
-    public void The_reading_fails_when_a_reader_and_the_store_disagree_on_a_compared_kind()
-    {
-        var seats = new DuelSeatActivityReader(TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IPvpRoomQueryDomainService>());
-
-        CharacterActivityReading.Agree(seats, Current, DuelSeat, DuelSeat | PracticeDuelSeat, DuelSeat);
-        CharacterActivityReading.Agree(seats, Current, None, DuelSeat, None);
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            CharacterActivityReading.Agree(seats, Current.CharacterId, DuelSeat | PracticeDuelSeat, DuelSeat | PracticeDuelSeat, DuelSeat));
-        Assert.Contains(nameof(DuelSeatActivityReader), error.Message);
-        Assert.Contains(nameof(PracticeDuelSeat), error.Message);
     }
 
     /// <summary>A store over a settable transaction and a session directory the case writes.</summary>

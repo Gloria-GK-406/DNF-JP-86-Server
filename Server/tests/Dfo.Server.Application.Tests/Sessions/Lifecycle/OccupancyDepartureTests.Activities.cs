@@ -307,9 +307,7 @@ public sealed partial class OccupancyDepartureTests
     private static StreetAssaultInvitationDomainService Invitations(SessionDepartureHarness world, TimeProvider clock,
         IPlayerTradeDomainService? trades = null) =>
         new(Probes, clock, new StreetAssaultRuleService(), world.Sessions, world.Locations, world.Parties,
-            new CharacterActivityReading(world.Sessions, world.Activities),
-            new DuelSeatActivityReader(TestRequired.Absent<IPvpRoomQueryDomainService>()),
-            new TradeActivityReader(trades ?? TestRequired.Absent<IPlayerTradeDomainService>()),
+            new CharacterActivityAdmission(new CharacterActivityReading(world.Sessions, world.Activities)),
             TestRequired.Absent<ICharacterRelationQueryDomainService>(), world.Scope, world.Activities);
 
     private static StreetAssaultBattleDomainService Battles(SessionDepartureHarness world, TimeProvider clock) =>

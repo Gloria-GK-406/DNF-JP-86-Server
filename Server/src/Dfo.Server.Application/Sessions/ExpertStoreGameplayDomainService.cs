@@ -4,23 +4,16 @@ using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.ExpertJobs;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Sessions;
 
-/// <remarks>
-/// Asks the admission through the readers of the owners it already depended on rather than the full activity set: the
-/// expert machines reach this, quest settlement reaches them, and the full set would make it depend on every occupancy
-/// owner, including the towers, duel rooms and raids whose drop rules only the protocol composition supplies
-/// (spec-005 RQ-008; see <see cref="ExpertJobs.ExpertJobDomainService"/>).
-/// </remarks>
 internal sealed class ExpertStoreGameplayDomainService(
     IExpertStoreDomainService stores, ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas,
     ExpertStorePlacementRuleService placementRules, IExpertJobQueryDomainService jobs, IExpertJobRuleService rules, IPartyService parties,
-    CharacterActivityReading activityReading, PrivateStallActivityReader privateStallActivity, ExpertStoreActivityReader expertStoreActivity,
+    ICharacterActivityAdmission activityAdmission,
     IOnlineCharacterRuntimeDomainService onlineCharacters) : IExpertStoreGameplayDomainService
 {
     public async ValueTask<ExpertStoreResult> OpenAsync(SelectedSessionIdentity owner, ExpertStorePlacement placement, CancellationToken ct)
@@ -30,7 +23,7 @@ internal sealed class ExpertStoreGameplayDomainService(
         var standing = Standing(owner);
         // A real party is a precondition, not an activity, and stays here.
         if (standing is null || standing.Area.TownId == 0 || parties.KeyOf(owner.CharacterId).Kind == PartyKeyKind.Real
-            || activityReading.Conflict(ActivityAdmission.ExpertStoreOpening, owner, privateStallActivity, expertStoreActivity) is not null)
+            || activityAdmission.Conflict(ActivityAdmission.ExpertStoreOpening, owner) is not null)
             return new(ExpertStoreRejection.InvalidState);
 
         if (await MachineAsync(owner, placement.Kind, ct).ConfigureAwait(false) is not { } machine

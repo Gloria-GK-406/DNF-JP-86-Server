@@ -116,7 +116,7 @@ public sealed class CharacterRepositoryProductsTests
         return new CharacterItemUseDomainService(characters, judgement,
             new ConsumableCooldownDomainService(new TestConsumableCooldownTable(), cooldowns, null!), TimeProvider.System,
             presence,
-            new StubEntryPlacementRuleService(), Dfo.Server.Testing.TestRequired.ActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(NobodyThere.Create<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>()));
+            new StubEntryPlacementRuleService(), Dfo.Server.Testing.TestRequired.ActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()));
     }
 
     /// <summary>A table holding a row for character 60 and for nobody else.</summary>

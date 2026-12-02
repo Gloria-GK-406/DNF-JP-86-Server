@@ -15,7 +15,7 @@ namespace Dfo.Server.Application.World;
 internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
     ICharacterDomainService characters, IEventManagementDomainService activities, IHerasQuotaDomainService quotas,
-    TimeProvider clock, CharacterActivityReading activityReading, OrdinaryRunActivityReader runActivity) : IHerasDungeonDomainService
+    TimeProvider clock, CharacterActivityReading activityReading) : IHerasDungeonDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
@@ -24,9 +24,8 @@ internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeo
             || context.PracticeMode != 0 || context.MirrorQuestId is not null || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var player = context.Participants[0];
-        // A member is named by character alone and may have no current selection, so the row is asked by character
-        // (spec-005 category d).
-        if (activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, player.CharacterId, runActivity) is not null)
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, player.CharacterId) is not null)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         if (!await activities.IsOpenAsync(rules.EventId, clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);

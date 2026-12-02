@@ -14,7 +14,7 @@ internal sealed class GoldSilverHornDomainService(IGoldSilverHornRuleService rul
     IDungeonVisitDomainService visits,
     IEventManagementDomainService activities, IUsageQuotaDomainService quotas,
     IDailyResetRuleService daily, TimeProvider clock,
-    CharacterActivityReading activityReading, OrdinaryRunActivityReader runActivity) : IGoldSilverHornDomainService
+    CharacterActivityReading activityReading) : IGoldSilverHornDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
     private DateOnly Period() => daily.PeriodDay(clock.GetUtcNow());
@@ -33,9 +33,8 @@ internal sealed class GoldSilverHornDomainService(IGoldSilverHornRuleService rul
             || context.MirrorQuestId is not null || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle
             || context.Participants.Count != 1)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        // A member is named by character alone and may have no current selection, so the row is asked by character
-        // (spec-005 category d).
-        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId, runActivity) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         if (!await activities.IsOpenAsync(rules.EventId, clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);

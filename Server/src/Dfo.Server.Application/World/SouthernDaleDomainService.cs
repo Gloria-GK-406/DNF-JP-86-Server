@@ -20,9 +20,7 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
     ISelectedSessionDomainService sessions,
     IEventService events,
     IDomainTransactionAccessor transactions, TimeProvider clock,
-    // Narrow (spec-005 RQ-008): the full admission would pull every activity owner into this service, which the
-    // online ticket refill resolves at world entry; the run reader wraps the run store it already asked.
-    CharacterActivityReading activityReading, OrdinaryRunActivityReader runActivity) : ISouthernDaleDomainService
+    CharacterActivityReading activityReading) : ISouthernDaleDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.SouthernDale;
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -39,9 +37,8 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
         catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message); }
         if (context.Participants.Count < 1 || context.Participants.Count > definition.PartyLimit)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        // A member is named by character alone and may have no current selection, so the row is asked by character
-        // (spec-005 category d).
-        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId, runActivity) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character.
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         return await admission.ExecuteAsync(context, new()
         {

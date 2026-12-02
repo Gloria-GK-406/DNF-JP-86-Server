@@ -7,7 +7,6 @@ using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
-using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.ExpertJobs;
 using Dfo.Server.Data.Inventory;
@@ -30,18 +29,13 @@ internal sealed class ExpertJobRuleService(IExpertJobDefinitionSource source) : 
     }
 }
 
-/// <remarks>
-/// Asks the admission through the readers of the owners it already depended on rather than the full activity set:
-/// quest settlement reaches expert jobs, and the full set would make it depend on every occupancy owner, including the
-/// towers, duel rooms and raids whose drop rules only the protocol composition supplies (spec-005 RQ-008).
-/// </remarks>
 internal sealed class ExpertJobDomainService(IExpertJobStateStore states, IExpertJobRuleService rules,
     ICharacterTable characterOwners, ICharacterDomainService characters, ICharacterQuestLogDomainService quests,
     ICharacterSkillStateDomainService skills, ICharacterBusinessInventoryDomainService bags, IApplyEffectsDomainService effects,
     ISelectedSessionDomainService sessions, IExpertStoreDomainService stores,
     IDomainTransactionAccessor transactions, TimeProvider clock, DisjointerOperations disjointer,
     ExpertJobProductionOperations production,
-    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity)
+    ICharacterActivityAdmission activityAdmission)
     : IExpertJobDomainService
 {
     public ICharacterExpertJob Get(CharacterId character) => new CharacterExpertJob(this, character);
@@ -78,7 +72,7 @@ internal sealed class ExpertJobDomainService(IExpertJobStateStore states, IExper
     {
         _ = transactions.Current ?? throw new InvalidOperationException("Expert job giveup requires a domain transaction.");
         var rejected = new ExpertJobGiveUpResult(ExpertJobGiveUpRejection.InvalidState);
-        if (!sessions.IsInWorld(session) || activityReading.Conflict(ActivityAdmission.ExpertJobGiveUp, session, participationActivity) is not null) return rejected;
+        if (!sessions.IsInWorld(session) || activityAdmission.Conflict(ActivityAdmission.ExpertJobGiveUp, session) is not null) return rejected;
         var current = await states.ReadAsync(session.CharacterId, ct).ConfigureAwait(false);
         if (await rules.FindAsync(current.Type, ct).ConfigureAwait(false) is not { } definition
             || current.GiveUpCount >= definition.GiveUpCosts.Count)

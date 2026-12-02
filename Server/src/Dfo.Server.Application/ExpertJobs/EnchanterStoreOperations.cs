@@ -6,7 +6,6 @@ using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.ExpertJobs;
@@ -15,19 +14,13 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.ExpertJobs;
 
-/// <remarks>
-/// Asks the admission through the expert store reader rather than the full activity set: expert jobs reach this, quest
-/// settlement reaches them, and the full set would make it depend on every occupancy owner, including the towers, duel
-/// rooms and raids whose drop rules only the protocol composition supplies (spec-005 RQ-008; see
-/// <see cref="ExpertJobDomainService"/>).
-/// </remarks>
 internal sealed class EnchanterStoreOperations(IExpertJobStateStore states, IExpertJobRuleService rules,
     IExpertStoreGameplayDomainService gameplay, IExpertStoreDomainService stores, ISelectedSessionDomainService sessions,
     ITownAreaDomainService areas, IBusinessInventorySlotDomainService slots, IEquipmentDomainService equipment,
     ExpertEnchantmentRuleService enchantmentRules, ICharacterDomainService characters, IInventoryEffectPreflightDomainService preflight,
     IApplyEffectsDomainService effects, ICharacterBusinessInventoryDomainService bags,
     IOpeningEffectPlanRuleService materials, TimeProvider clock,
-    CharacterActivityReading activityReading, ExpertStoreActivityReader expertStoreActivity)
+    ICharacterActivityAdmission activityAdmission)
 {
     public async ValueTask<EnchanterStoreUseResult> EnchantAsync(CharacterId owner, ExpertStoreVisit visit, int recipeId,
         BusinessSlot cardSlot, BusinessSlot targetSlot, IEffectFootprintRecorder footprint, CancellationToken ct)
@@ -118,7 +111,7 @@ internal sealed class EnchanterStoreOperations(IExpertJobStateStore states, IExp
         IEffectFootprintRecorder footprint, CancellationToken ct)
     {
         if (owner != session.CharacterId || !sessions.IsInWorld(session)
-            || activityReading.Conflict(ActivityAdmission.ExpertMachineMaintenance, session, expertStoreActivity) is not null
+            || activityAdmission.Conflict(ActivityAdmission.ExpertMachineMaintenance, session) is not null
             || areas.Find(owner) is not { SharesTownPresence: true } standing || standing.Session != session
             || await states.ReadAsync(owner, ct).ConfigureAwait(false) is not { Type: ExpertJobType.Enchanter } state
             || await rules.FindAsync(state.Type, ct).ConfigureAwait(false) is not { Enchantment: { } enchantment } definition)

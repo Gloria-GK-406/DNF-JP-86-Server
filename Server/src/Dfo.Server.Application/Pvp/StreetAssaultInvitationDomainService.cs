@@ -14,10 +14,6 @@ namespace Dfo.Server.Application.Pvp;
 
 /// <remarks>
 /// <para>
-/// Asks the admission through the duel seat and trade readers alone: the full activity set reads pending invitations
-/// back from here (spec-005 RQ-008).
-/// </para>
-/// <para>
 /// Both sides are busy with a pending invitation for as long as it is held here, usable or not: an invitation shows
 /// only once its transaction commits and goes when that of its close commits or when the sweep removes it, so each
 /// writes the activity store at once at that point.
@@ -25,7 +21,7 @@ namespace Dfo.Server.Application.Pvp;
 /// </remarks>
 internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes probes, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, IPartyService parties,
-    CharacterActivityReading activityReading, DuelSeatActivityReader duelSeatActivity, TradeActivityReader tradeActivity,
+    ICharacterActivityAdmission activityAdmission,
     ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions, CharacterActivityStore activities)
     : IStreetAssaultInvitationDomainService
 {
@@ -114,7 +110,7 @@ internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes p
         sessions.IsInWorld(session)
         && towns.Find(session.CharacterId) is { SharesTownPresence: true, Area.Instance: 0, VisitId: > 0 } member
         && member.Session == session && parties.KeyOf(session.CharacterId).Kind != PartyKeyKind.Real
-        && activityReading.Conflict(ActivityAdmission.StreetAssaultInvitation, session, duelSeatActivity, tradeActivity) is null
+        && activityAdmission.Conflict(ActivityAdmission.StreetAssaultInvitation, session) is null
             ? member : null;
 
     private async ValueTask<bool> IsBlockedAsync(SelectedSessionIdentity inviter, SelectedSessionIdentity invitee,

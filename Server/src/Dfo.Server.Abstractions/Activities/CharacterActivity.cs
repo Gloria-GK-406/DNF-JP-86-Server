@@ -6,9 +6,9 @@ namespace Dfo.Server.Abstractions.Activities;
 /// <remarks>
 /// <para>
 /// Kinds are cut no finer than today's judgements tell them apart: a kind some judgement asks on its own, or that
-/// two judgements read through different keys, is a kind of its own. Each kind is read from exactly one occupancy
-/// owner through that owner's existing query, named on the member with the key it takes; the reading lives in the
-/// Application's activity readers and nowhere else.
+/// two judgements read through different keys, is a kind of its own. Each kind mirrors exactly one occupancy owner's
+/// query, named on the member with the key it takes; that owner alone writes it to the Application's activity store
+/// as its own state moves, and the store alone answers it.
 /// </para>
 /// <para>
 /// A session that is not its account's current selection holds none of them. Being offline, the channel, the town

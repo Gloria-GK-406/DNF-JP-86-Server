@@ -33,11 +33,16 @@ internal class TowerPresenceProxy : DispatchProxy
     public void Register(Microsoft.Extensions.DependencyInjection.IServiceCollection services)
     {
         services.AddSingleton((IIllusionTowerDomainService)(object)this);
-        services.AddSingleton<IDungeonParticipationDomainService>(provider =>
+        // The seats are written into the store the composition reads, as soon as it is built: the admission reads the
+        // store alone, so nothing else need resolve the registry first.
+        services.AddSingleton(provider =>
         {
-            Members.Attach(provider.GetRequiredService<CharacterActivityStore>());
-            return new Participation(ActivatorUtilities.CreateInstance<Dfo.Server.Application.World.DungeonParticipationDomainService>(provider), this);
+            var activities = ActivatorUtilities.CreateInstance<CharacterActivityStore>(provider);
+            Members.Attach(activities);
+            return activities;
         });
+        services.AddSingleton<IDungeonParticipationDomainService>(provider =>
+            new Participation(ActivatorUtilities.CreateInstance<Dfo.Server.Application.World.DungeonParticipationDomainService>(provider), this));
     }
 
     /// <summary>The seated characters, mirrored into the store of the composition the tower is registered in.</summary>

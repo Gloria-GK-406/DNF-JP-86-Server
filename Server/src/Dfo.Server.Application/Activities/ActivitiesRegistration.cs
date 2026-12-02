@@ -11,31 +11,10 @@ internal static class ActivitiesRegistration
     {
         services.TryAddSingleton<CharacterActivityStore>();
         services.TryAddSingleton<CharacterActivityReading>();
-        // Each reader under its own type, for a judgement that may take only some of them (RQ-008), and in the set the
-        // full query and admission read whole.
-        services.AddReader<DungeonParticipationActivityReader>();
-        services.AddReader<IllusionTowerSeatActivityReader>();
-        services.AddReader<BossTowerSeatActivityReader>();
-        services.AddReader<OrdinaryRunActivityReader>();
-        services.AddReader<DuelSeatActivityReader>();
-        services.AddReader<TradeActivityReader>();
-        services.AddReader<StreetAssaultInvitationActivityReader>();
-        services.AddReader<StreetAssaultBattleActivityReader>();
-        services.AddReader<PrivateStallActivityReader>();
-        services.AddReader<ExpertStoreActivityReader>();
-        services.AddReader<RaidRecruitmentActivityReader>();
         services.TryAddSingleton<ICharacterActivityQuery, CharacterActivityQuery>();
         services.TryAddSingleton<ICharacterActivityAdmission, CharacterActivityAdmission>();
-        // The party commands' admission reads the seat, raid and run owners, which depend on the party service; no
-        // owner may take it.
+        // The party commands' admission is a service of its own: the party contract names no session.
         services.TryAddSingleton<IPartyAdmissionDomainService, PartyAdmissionDomainService>();
         return services;
-    }
-
-    private static void AddReader<TReader>(this IServiceCollection services) where TReader : class, ICharacterActivityReader
-    {
-        services.TryAddSingleton<TReader>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICharacterActivityReader, TReader>(
-            provider => provider.GetRequiredService<TReader>()));
     }
 }

@@ -10,10 +10,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Activities;
 
 /// <summary>Which kinds an entry is keyed by character, and which by its holding session.</summary>
-/// <remarks>
-/// The same split the readers make, except for <see cref="CharacterActivity.ExpertStoreOfCharacter"/>: its reader
-/// asks by session as well, but its owner keys it by character, and that is what an entry follows.
-/// </remarks>
+/// <remarks>Each kind is keyed as its owner keys it; an expert store is both, one kind for each key.</remarks>
 internal static class CharacterActivityKeys
 {
     /// <summary>Kinds keyed by character; an entry records the session holding it, or none.</summary>
