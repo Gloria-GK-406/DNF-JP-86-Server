@@ -53,3 +53,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 |---:|---|---|---|---|---|---|
 | 1 | `spec-001` | `attempts/spec-001-session-departure-lifecycle/TaskContract.md` | 会话离开表征测试与会话离开生命周期（方案阶段 0.1／0.2 顶替部分、1.1～1.7） | SC-1, SC-2, SC-9 | `attempts/spec-001-session-departure-lifecycle/spec-result.md`（completed） | seal `399f4f9b0` |
 | 2 | `spec-002` | `attempts/spec-002-dungeon-departure-lifecycle/TaskContract.md` | 副本离开表征测试与副本离开生命周期（方案 0.3、2.1～2.4） | SC-3 | `attempts/spec-002-dungeon-departure-lifecycle/spec-result.md`（completed） | seal `c4a25b09d` |
+| 3 | `spec-003` | `attempts/spec-003-session-entry-lifecycle/TaskContract.md` | 会话进入生命周期（方案 0.2 余项、3.1～3.6） | SC-4, SC-5, SC-9 | | |
