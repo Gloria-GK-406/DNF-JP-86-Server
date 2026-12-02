@@ -70,8 +70,11 @@ internal static class ActivityAdmissionTable
         { ActivityAdmission.StreetAssaultInvitation, new("P10", [DuelSeat, TradeUnaccepted, TradeAccepted]) },
         // ExpertJobDomainService, giving up.
         { ActivityAdmission.ExpertJobGiveUp, new("P19", [OrdinaryDungeon, IllusionTowerDungeon, BossTowerDungeon]) },
-        // ExpertJobProductionOperations; the store is asked by character.
-        { ActivityAdmission.ExpertJobProduction, new("P20", [ExpertStoreOfCharacter, OrdinaryDungeon, IllusionTowerDungeon, BossTowerDungeon]) },
+        // ExpertJobProductionOperations, for every production action (learning, crafting, extracting): only the
+        // participation. Learning refuses it with another code than crafting, so the store is a row of its own.
+        { ActivityAdmission.ExpertJobProduction, new("P20", [OrdinaryDungeon, IllusionTowerDungeon, BossTowerDungeon]) },
+        // The same operations' crafting and bead crafting, after the row above; the store is asked by character.
+        { ActivityAdmission.ExpertJobCraft, new("P20", [ExpertStoreOfCharacter]) },
         // EnchanterStoreOperations and DisjointerOperations; the store is asked by session.
         { ActivityAdmission.ExpertMachineMaintenance, new("P21", [ExpertStoreOfSession]) },
         // The seven town item actions (emancipation, avatar treatment, expansion, cargo transfer, avatar conversion,

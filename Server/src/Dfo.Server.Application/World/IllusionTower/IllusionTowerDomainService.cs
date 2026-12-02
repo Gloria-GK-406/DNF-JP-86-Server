@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
 using System.Collections.Immutable;
@@ -8,6 +9,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -21,7 +23,9 @@ internal sealed class IllusionTowerDomainService(
     IMaterialConsumptionDomainService materials, IMaterialConsumptionRuleService materialRules,
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IIllusionTowerRewardDomainService rewards, TowerInventoryDomainService towerInventory,
-    IEventService events, IDungeonParticipationDomainService participation, IDungeonRunEntryDomainService ordinaryEntries)
+    IEventService events, IDungeonParticipationDomainService participation, IDungeonRunEntryDomainService ordinaryEntries,
+    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
+    OrdinaryRunActivityReader runActivity)
     : IIllusionTowerDomainService
 {
     private readonly object sync = new();
@@ -53,10 +57,17 @@ internal sealed class IllusionTowerDomainService(
     public bool TryReserveOrdinaryEntry(IReadOnlyList<CharacterId> members)
     {
         GameplayWriteAssertion.Writing(nameof(IllusionTowerDomainService) + "." + nameof(TryReserveOrdinaryEntry));
-        if (members.Any(x => IsInTower(x) || participation.Find(x) is { Mode: not DungeonParticipationMode.Ordinary })) return false;
+        if (members.Any(x => IsInTower(x) || HoldsTowerParticipation(x))) return false;
         if (scope.Current is not null) Pending.OrdinaryEntries.UnionWith(members);
         return true;
     }
+
+    // An ordinary entry names its members by character. One with a current selection is asked through the admission
+    // table; one without has no session to ask about, so the participation is asked by character as before (spec-005
+    // category d).
+    private bool HoldsTowerParticipation(CharacterId character) => sessions.FindByCharacter(character) is { } current
+        ? activityReading.Conflict(ActivityAdmission.OrdinaryEntryReservation, current, participationActivity) is not null
+        : participation.Find(character) is { Mode: not DungeonParticipationMode.Ordinary };
 
     public ValueTask<TowerEntryResult> EnterAsync(IReadOnlyList<TowerEntryMember> members,
         SelectedSessionIdentity leader, uint seed, CancellationToken token, int dungeonId)
@@ -76,7 +87,10 @@ internal sealed class IllusionTowerDomainService(
         {
             var member = candidate.Session;
             if (!sessions.IsInWorld(member)) return Refuse("NoSession");
-            if (participation.Find(member.CharacterId) is not null || IsInTower(member.CharacterId) || ordinary.Find(member.CharacterId) is not null || Pending.OrdinaryEntries.Contains(member.CharacterId)) return Refuse("AlreadyInDungeon");
+            // The tower's own seat and the ordinary entries this transaction has reserved stay the tower's (spec-005
+            // categories c and a); the member is in the world, so its session is the one to ask about.
+            if (activityReading.Conflict(ActivityAdmission.IllusionTowerEntry, member, participationActivity, runActivity) is not null
+                || IsInTower(member.CharacterId) || Pending.OrdinaryEntries.Contains(member.CharacterId)) return Refuse("AlreadyInDungeon");
             var progress = await characters.Get(member.CharacterId).ProgressAsync(token).ConfigureAwait(false);
             if (progress is null || progress.Level < definition.MinimumLevel) return Refuse("LevelTooLow", candidate.Slot);
             var costs = new List<MaterialCost>();

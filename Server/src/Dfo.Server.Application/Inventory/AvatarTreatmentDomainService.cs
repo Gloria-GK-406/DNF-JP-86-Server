@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -8,7 +9,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class AvatarTreatmentDomainService(ISelectedSessionDomainService sessions,
-    ITownAreaDomainService towns, IDungeonParticipationDomainService participation, IBusinessInventorySlotDomainService slots,
+    ITownAreaDomainService towns, ICharacterActivityAdmission activityAdmission, IBusinessInventorySlotDomainService slots,
     AvatarTreatmentRuleService rules, IMaterialConsumptionDomainService materials, TimeProvider clock)
     : IAvatarTreatmentDomainService
 {
@@ -17,7 +18,7 @@ internal sealed class AvatarTreatmentDomainService(ISelectedSessionDomainService
     {
         footprint.DemandActive(session);
         if (!sessions.IsInWorld(session) || towns.Find(session.CharacterId)?.Session != session
-            || participation.Find(session.CharacterId) is not null
+            || activityAdmission.Conflict(ActivityAdmission.TownItemAction, session) is not null
             || input.Source.Space is not (BusinessInventorySpace.QuickSlot or BusinessInventorySpace.Consumable or BusinessInventorySpace.Material)
             || input.Target.Space != BusinessInventorySpace.Avatar)
             return new(AvatarTreatmentRejection.InvalidRequest);

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
 using System.Collections.Immutable;
@@ -12,6 +13,7 @@ using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Quests;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -29,7 +31,9 @@ internal sealed class BossTowerDomainService(
     IDungeonRunQueryDomainService ordinary, DomainTransactionScope scope, TimeProvider clock,
     IBossTowerRewardDomainService rewards,
     IEventService events, IDungeonParticipationDomainService participation,
-    ILogger<BossTowerDomainService> logger, IDungeonRunEntryDomainService ordinaryEntries)
+    ILogger<BossTowerDomainService> logger, IDungeonRunEntryDomainService ordinaryEntries,
+    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
+    OrdinaryRunActivityReader runActivity)
     : IBossTowerDomainService
 {
     private readonly object sync = new();
@@ -82,8 +86,11 @@ internal sealed class BossTowerDomainService(
         foreach (var candidate in members)
         {
             if (!ValidSession(candidate.Session)) return Refuse("NoSession", candidate.Slot);
-            if (IsInTower(candidate.Session.CharacterId) || ordinary.Find(candidate.Session.CharacterId) is not null
-                || participation.Find(candidate.Session.CharacterId) is not null) return Refuse("AlreadyInDungeon", candidate.Slot);
+            // The tower's own seat stays the tower's (spec-005 category c); the candidate is in the world, so its
+            // session is the one to ask about.
+            if (IsInTower(candidate.Session.CharacterId)
+                || activityReading.Conflict(ActivityAdmission.BossTowerEntry, candidate.Session, participationActivity, runActivity) is not null)
+                return Refuse("AlreadyInDungeon", candidate.Slot);
         }
         var participants = members.Select(x => new DungeonRunParticipant(x.Session.AccountId, x.Session.CharacterId,
             x.Slot, x.Session == leader)).ToImmutableArray();

@@ -33,7 +33,8 @@ public sealed class ActivityAdmissionTableTests
         [ActivityAdmission.CareerChange] = ("P9", [.. Participation, DuelSeat, TradeAccepted]),
         [ActivityAdmission.StreetAssaultInvitation] = ("P10", [DuelSeat, TradeUnaccepted, TradeAccepted]),
         [ActivityAdmission.ExpertJobGiveUp] = ("P19", Participation),
-        [ActivityAdmission.ExpertJobProduction] = ("P20", [ExpertStoreOfCharacter, .. Participation]),
+        [ActivityAdmission.ExpertJobProduction] = ("P20", Participation),
+        [ActivityAdmission.ExpertJobCraft] = ("P20", [ExpertStoreOfCharacter]),
         [ActivityAdmission.ExpertMachineMaintenance] = ("P21", [ExpertStoreOfSession]),
         [ActivityAdmission.TownItemAction] = ("P22", Participation),
         [ActivityAdmission.NpcShop] = ("P23", Participation),
@@ -105,8 +106,8 @@ public sealed class ActivityAdmissionTableTests
         Assert.Equal(BossTowerDungeon, ActivityAdmissionTable.FirstConflict(ActivityAdmission.CareerChange, TradeAccepted | BossTowerDungeon));
         // The boss tower asks the run before the participation a run always claims.
         Assert.Equal(OrdinaryRun, ActivityAdmissionTable.FirstConflict(ActivityAdmission.BossTowerEntry, OrdinaryDungeon | OrdinaryRun));
-        // Expert job production asks the store first.
-        Assert.Equal(ExpertStoreOfCharacter, ActivityAdmissionTable.FirstConflict(ActivityAdmission.ExpertJobProduction, OrdinaryDungeon | ExpertStoreOfCharacter));
+        // The guardian altar asks the run before the store.
+        Assert.Equal(OrdinaryRun, ActivityAdmissionTable.FirstConflict(ActivityAdmission.GuardianAltarOpening, ExpertStoreOfCharacter | OrdinaryRun));
     }
 
     [Fact]

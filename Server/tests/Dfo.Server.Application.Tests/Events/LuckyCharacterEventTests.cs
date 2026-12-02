@@ -24,8 +24,9 @@ public sealed class LuckyCharacterEventTests
             TestRequired.Absent<IChannelEntryDomainService>(), TestRequired.Absent<IOnlineCharacterRuntimeDomainService>(),
             TestRequired.Absent<ICharacterDomainService>(), TestRequired.Absent<ICharacterFatigueDomainService>(),
             TestRequired.Absent<IDungeonEntryIntentDomainService>(),
-            TestRequired.Absent<IDungeonParticipationDomainService>((method, _) =>
-                method.Name == nameof(IDungeonParticipationDomainService.Find) ? owner : null),
+            Support.TestActivities.Admission([new SelectedSessionIdentity(new(1), new(1), new("lucky-character"), 1, 1, 10011)],
+                TestRequired.Absent<IDungeonParticipationDomainService>((method, _) =>
+                    method.Name == nameof(IDungeonParticipationDomainService.Find) ? owner : null)),
             TestGameplayBenefits.LuckyRules, TimeProvider.System);
         var session = new SelectedSessionIdentity(new(1), new(1), new("lucky-character"), 1, 1, 10011);
 

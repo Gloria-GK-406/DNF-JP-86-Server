@@ -54,8 +54,40 @@ public sealed class CharacterActivityReadingTests
         Assert.Equal(PracticeDuelSeat, Reading(Current).Conflict(ActivityAdmission.StackableItemUse, Current, participation, seat, trade));
         Assert.Equal((0, 2, 0), (participation.Calls, seat.Calls, trade.Calls));
 
+        // The row's first kind is held, so nothing after it is asked.
         Assert.Equal(OrdinaryDungeon, Reading(Current).Conflict(ActivityAdmission.CareerChange, Current, participation, seat, trade));
-        Assert.Equal((1, 3, 1), (participation.Calls, seat.Calls, trade.Calls));
+        Assert.Equal((1, 2, 0), (participation.Calls, seat.Calls, trade.Calls));
+    }
+
+    /// <summary>
+    /// An admission asks in the row's order and stops at the first conflict, as the judgements it replaces did; an owner
+    /// answering several kinds of the row is asked once.
+    /// </summary>
+    [Fact]
+    public void An_admission_asks_in_row_order_and_no_reader_after_the_first_conflict()
+    {
+        var participation = new FakeReader(Dungeon, None);
+        var seat = new FakeReader(DuelSeat | PracticeDuelSeat, DuelSeat);
+        var trade = new FakeReader(TradeUnaccepted | TradeAccepted, TradeAccepted);
+
+        Assert.Equal(DuelSeat, Reading(Current).Conflict(ActivityAdmission.CareerChange, Current, trade, seat, participation));
+        Assert.Equal((1, 1, 0), (participation.Calls, seat.Calls, trade.Calls));
+
+        // Three participation kinds, one owner: asked once. The street assault row names both trade kinds: asked once.
+        var run = new FakeReader(OrdinaryRun, OrdinaryRun);
+        Assert.Equal(OrdinaryRun, Reading(Current).Conflict(ActivityAdmission.BossTowerEntry, Current, participation, run));
+        Assert.Equal((1, 1), (participation.Calls, run.Calls));
+        Assert.Equal(TradeAccepted, Reading(Current).Conflict(ActivityAdmission.StreetAssaultInvitation, Current,
+            new FakeReader(DuelSeat | PracticeDuelSeat, None), trade));
+        Assert.Equal(1, trade.Calls);
+
+        // Nothing held: every reader the row names is asked once, and nothing else.
+        var empty = new FakeReader(Dungeon, None);
+        var otherRun = new FakeReader(OrdinaryRun, None);
+        var store = new FakeReader(ExpertStoreOfSession | ExpertStoreOfCharacter, None);
+        var unasked = new FakeReader(DuelSeat | PracticeDuelSeat, DuelSeat);
+        Assert.Null(Reading(Current).Conflict(ActivityAdmission.GuardianAltarOpening, Current, empty, otherRun, store, unasked));
+        Assert.Equal((1, 1, 1, 0), (empty.Calls, otherRun.Calls, store.Calls, unasked.Calls));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
@@ -5,7 +6,7 @@ using Dfo.Server.Abstractions.ExpertJobs;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
-using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.ExpertJobs;
@@ -14,13 +15,20 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.ExpertJobs;
 
+/// <remarks>
+/// Asks the admission through the readers of the owners it already depended on rather than the full activity set:
+/// quest settlement reaches expert jobs, and the full set would make it depend on every occupancy owner, including the
+/// towers, duel rooms and raids whose drop rules only the protocol composition supplies (spec-005 RQ-008).
+/// </remarks>
 internal sealed class ExpertJobProductionOperations(IExpertJobStateStore states, IExpertJobRuleService rules, ExpertJobProductionRuleService productionRules,
-    ISelectedSessionDomainService sessions, IDungeonParticipationDomainService dungeons, IExpertStoreDomainService stores,
+    ISelectedSessionDomainService sessions,
     ICharacterSkillStateDomainService skills, ICharacterBusinessInventoryDomainService bags,
     IBusinessInventorySlotDomainService slots, IEquipmentDomainService equipment,
     IOpeningEffectPlanRuleService materials, IPackageOpeningRuleService rewards, IInventoryEffectPreflightDomainService preflight,
     IApplyEffectsDomainService effects, IDomainTransactionAccessor transactions,
-    ExpertEnchantmentRuleService enchantmentRules, EnchanterStoreOperations enchanterStores, TimeProvider clock)
+    ExpertEnchantmentRuleService enchantmentRules, EnchanterStoreOperations enchanterStores, TimeProvider clock,
+    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
+    ExpertStoreActivityReader storeActivity)
 {
     public IAlchemistDomainService BindAlchemist(CharacterId owner) => new Alchemist(this, owner);
     public IDollControllerDomainService BindDollController(CharacterId owner) => new DollController(this, owner);
@@ -67,7 +75,7 @@ internal sealed class ExpertJobProductionOperations(IExpertJobStateStore states,
         SelectedSessionIdentity actor, int recipeId, ushort attempts, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
         var context = Context(owner, actor, footprint);
-        if (context is null || attempts == 0 || stores.HasOpenStore(owner))
+        if (context is null || attempts == 0 || activityReading.Conflict(ActivityAdmission.ExpertJobCraft, actor, storeActivity) is not null)
             return new(ExpertJobProductionRejection.InvalidState);
         var state = await states.ReadAsync(owner, ct).ConfigureAwait(false);
         var definition = await rules.FindAsync(type, ct).ConfigureAwait(false);
@@ -112,7 +120,7 @@ internal sealed class ExpertJobProductionOperations(IExpertJobStateStore states,
         int recipeId, BusinessSlot card, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
         var context = Context(owner, actor, footprint);
-        if (context is null || stores.HasOpenStore(owner))
+        if (context is null || activityReading.Conflict(ActivityAdmission.ExpertJobCraft, actor, storeActivity) is not null)
             return new(ExpertJobProductionRejection.InvalidState);
         var state = await states.ReadAsync(owner, ct).ConfigureAwait(false);
         if (state.Type != ExpertJobType.Enchanter
@@ -200,7 +208,8 @@ internal sealed class ExpertJobProductionOperations(IExpertJobStateStore states,
     {
         if (transactions.Current is null)
             throw new InvalidOperationException("Expert job production requires a domain transaction.");
-        if (owner != actor.CharacterId || !sessions.IsInWorld(actor) || dungeons.Find(owner) is not null)
+        if (owner != actor.CharacterId || !sessions.IsInWorld(actor)
+            || activityReading.Conflict(ActivityAdmission.ExpertJobProduction, actor, participationActivity) is not null)
             return null;
         var context = new EffectExecutionContext(actor.AccountId, owner, clock.GetUtcNow(), footprint, actor);
         footprint.DemandEffects(context.Owner);

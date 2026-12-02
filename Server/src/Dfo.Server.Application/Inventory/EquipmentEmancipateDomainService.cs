@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -78,7 +78,7 @@ internal sealed class EquipmentEmancipateDomainService(
     IEquipmentEmancipateRuleService rules,
     IOpeningEffectPlanRuleService plans,
     IMaterialConsumptionDomainService materials,
-    IDungeonParticipationDomainService participation,
+    ICharacterActivityAdmission activityAdmission,
     TimeProvider clock) : IEquipmentEmancipateDomainService
 {
     // Requiem stones (10000204) are quest-bag items; colorless and elemental crystals live in the account bag.
@@ -101,7 +101,7 @@ internal sealed class EquipmentEmancipateDomainService(
             or BusinessInventorySpace.QuickSlot)
             return new(EquipmentEmancipateRejection.InUse);
         if (targetSlot.Space != BusinessInventorySpace.CarriedEquipment) return new(EquipmentEmancipateRejection.InvalidRequest);
-        if (participation.Find(session.CharacterId) is not null) return new(EquipmentEmancipateRejection.NotInTown);
+        if (activityAdmission.Conflict(ActivityAdmission.TownItemAction, session) is not null) return new(EquipmentEmancipateRejection.NotInTown);
         var at = clock.GetUtcNow();
 
         var ticketBound = slots.Find(session.CharacterId, ticketSlot);

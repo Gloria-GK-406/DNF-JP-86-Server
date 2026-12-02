@@ -1,8 +1,8 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
@@ -10,7 +10,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class TeleportConsumableDomainService(ISelectedSessionDomainService sessions,
-    IDungeonRunQueryDomainService runs, IOnlineCharacterRuntimeDomainService onlineCharacters,
+    ICharacterActivityAdmission activityAdmission, IOnlineCharacterRuntimeDomainService onlineCharacters,
     IBusinessInventorySlotDomainService slots, ICharacterItemUseDomainService itemUse,
     ITeleportConsumableRuleService rules, IItemUseRuleService judgement,
     IApplyEffectsDomainService effects, TimeProvider clock) : ITeleportConsumableDomainService
@@ -19,7 +19,7 @@ internal sealed class TeleportConsumableDomainService(ISelectedSessionDomainServ
         int expectedItemId, byte townId, ChannelEntryIdentity channel, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
-        if (!sessions.IsInWorld(session) || runs.Find(session.CharacterId) is not null
+        if (!sessions.IsInWorld(session) || activityAdmission.Conflict(ActivityAdmission.TeleportConsumable, session) is not null
             || onlineCharacters.StandingOf(session) is not { } member
             || onlineCharacters.PositionOf(session) is not { } standing)
             return new(ItemUsability.CharacterStateUnavailable);

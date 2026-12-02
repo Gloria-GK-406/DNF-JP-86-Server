@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
@@ -9,6 +10,7 @@ using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.IllusionTower;
 using Dfo.Server.Data.World;
+using Dfo.Server.Application.Activities;
 
 namespace Dfo.Server.Application.World;
 
@@ -18,7 +20,9 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     ICharacterQuestLogDomainService quests, IUsageQuotaDomainService quotas,
     IEventService events, IDomainTransactionAccessor transactions,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService onlineCharacters,
-    IDungeonRunQueryDomainService runs, CoupleDungeonRule couples, IDungeonAdmissionRuleService admissionRules, IDungeonParticipationDomainService participation) : IDungeonAdmissionDomainService
+    IDungeonRunQueryDomainService runs, CoupleDungeonRule couples, IDungeonAdmissionRuleService admissionRules, IDungeonParticipationDomainService participation,
+    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
+    IllusionTowerSeatActivityReader towerSeatActivity, OrdinaryRunActivityReader runActivity) : IDungeonAdmissionDomainService
 {
     public async ValueTask<DungeonAdmissionDecision> PrepareAsync(DungeonEntryContext context, DungeonAdmissionOptions options, CancellationToken ct)
     {
@@ -51,8 +55,7 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
         {
             var permittedRaidTransfer = context.IsRaidChannel && options.RaidTransferFrom is { } source
                 && runs.Find(member.CharacterId) is { Layout.Mode: DungeonRunMode.AntonRaid } current && current.RunId == source;
-            if (participation.Find(member.CharacterId) is not null && !permittedRaidTransfer || tower.IsInTower(member.CharacterId)
-                || options.MirrorCatalog is not null && runs.Find(member.CharacterId) is not null)
+            if (AlreadyInDungeon(member, permittedRaidTransfer, options.MirrorCatalog is not null))
                 return Refuse(DungeonEntryFailure.AlreadyInDungeon, member.Slot);
             SelectedSessionIdentity? selected = null;
             if (context.DungeonId == CoupleDungeonRule.DungeonId)
@@ -260,6 +263,25 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
             return result with { Entry = result.Entry with { InventoryChanges = payment.Receipt.InventoryChanges.Concat(result.Entry.InventoryChanges).ToArray() } };
         }
         catch { transactions.Current?.RequireRollback(); throw; }
+    }
+
+    /// <summary>Whether a member is already held by a dungeon, the illusion tower, or, for a mirror entry, a run.</summary>
+    /// <remarks>
+    /// The boss tower reaches this through its own entry, which is why only the readers of this check's rows are taken
+    /// (spec-005 RQ-008). Whether the Anton raid map change exempts the member's participation compares run identity and
+    /// stays with the caller (category b).
+    /// </remarks>
+    private bool AlreadyInDungeon(DungeonRunParticipant member, bool raidTransfer, bool mirror)
+    {
+        if (sessions.FindByCharacter(member.CharacterId) is { } current)
+            return activityReading.Conflict(raidTransfer ? ActivityAdmission.RaidTransferEntry : ActivityAdmission.DungeonEntry,
+                    current, participationActivity, towerSeatActivity, runActivity) is not null
+                || mirror && activityReading.Conflict(ActivityAdmission.MirrorEntry, current, runActivity) is not null;
+        // An entry names its members by character, and one may have no current selection to ask about (an entry built
+        // from identities, a member whose session is gone while its occupancy stays): its owners are asked by character,
+        // as the entry always did (spec-005 category d).
+        return participation.Find(member.CharacterId) is not null && !raidTransfer || tower.IsInTower(member.CharacterId)
+            || mirror && runs.Find(member.CharacterId) is not null;
     }
 
     private IUsageQuotaDomainService Quotas => quotas;

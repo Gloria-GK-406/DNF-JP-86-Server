@@ -45,8 +45,11 @@ public enum ActivityAdmission
     /// <summary>Giving up an expert job.</summary>
     ExpertJobGiveUp,
 
-    /// <summary>Producing with an expert job.</summary>
+    /// <summary>Producing with an expert job, whatever is produced.</summary>
     ExpertJobProduction,
+
+    /// <summary>Crafting with an expert job, which on top of <see cref="ExpertJobProduction"/> may not happen while a store is open.</summary>
+    ExpertJobCraft,
 
     /// <summary>Maintaining an expert machine.</summary>
     ExpertMachineMaintenance,

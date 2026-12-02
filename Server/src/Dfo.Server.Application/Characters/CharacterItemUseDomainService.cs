@@ -1,8 +1,10 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Application.Inventory;
 
@@ -23,7 +25,8 @@ internal sealed class CharacterItemUseDomainService(
     ConsumableCooldownDomainService cooldowns, TimeProvider clock,
     ITownAreaDomainService townAreas,
     IDungeonParticipationDomainService participation,
-    IEntryPlacementRuleService placement) : ICharacterItemUseDomainService
+    IEntryPlacementRuleService placement, ISelectedSessionDomainService sessions,
+    CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity) : ICharacterItemUseDomainService
 {
     public ValueTask<ItemUsability> CanUseAsync(CharacterId character, int itemId, CancellationToken cancellationToken) =>
         CanUseAtAsync(character, itemId, clock.GetUtcNow(), cancellationToken);
@@ -59,11 +62,19 @@ internal sealed class CharacterItemUseDomainService(
 
     public async ValueTask<ItemUsePlace?> PlaceAsync(CharacterId character, CancellationToken cancellationToken)
     {
-        if (participation.Find(character) is not null)
+        if (InDungeon(character))
             return ItemUsePlace.Dungeon;
         if (townAreas.Find(character) is not { } town)
             return null;
         return await placement.IsSeriaRoomAsync(town.Area, cancellationToken).ConfigureAwait(false)
             ? ItemUsePlace.SeriaRoom : ItemUsePlace.Village;
     }
+
+    // Item use names its character alone. A character with a current selection is asked through the admission table;
+    // one without has no session to ask about, so the participation is asked by character as before (spec-005
+    // category d). Only the participation reader is taken: the duel seat and street assault owners the full set reads
+    // reach back here (RQ-008).
+    private bool InDungeon(CharacterId character) => sessions.FindByCharacter(character) is { } current
+        ? activityReading.Conflict(ActivityAdmission.TownItemAction, current, participationActivity) is not null
+        : participation.Find(character) is not null;
 }

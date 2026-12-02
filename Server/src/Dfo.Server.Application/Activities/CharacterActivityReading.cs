@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.World;
@@ -18,7 +19,8 @@ namespace Dfo.Server.Application.Activities;
 /// </para>
 /// <para>
 /// Only readers whose kinds the caller wants are asked. Several owners enlist in a writable transaction when they are
-/// read in one (the participation, both towers, the duel rooms), so an admission asks no owner its row does not name.
+/// read in one (the participation, both towers, the duel rooms), so an admission asks no owner its row does not name,
+/// and none after the row's first conflict.
 /// </para>
 /// </remarks>
 internal sealed class CharacterActivityReading(ISelectedSessionDomainService sessions)
@@ -67,7 +69,31 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
         // A narrow caller missing a reader would answer "no conflict" for the kind it cannot see.
         if (unread != CharacterActivity.None)
             throw new InvalidOperationException($"{action} conflicts with {unread}, which none of the readers handed in answers.");
-        return row.FirstConflict(Read(session, row.Kinds, readers));
+        if (sessions.Find(session.AccountId) != session) return null;
+        // In the row's order, each owner asked once and none after the first conflict: the judgements this replaces
+        // stopped at their first hit, and an owner read inside a writable transaction may enlist in it. The answer is
+        // the row's first conflict either way.
+        var asked = CharacterActivity.None;
+        var held = CharacterActivity.None;
+        foreach (var kind in row.Conflicts)
+        {
+            if ((asked & kind) == CharacterActivity.None)
+            {
+                var reader = ReaderOf(kind, readers);
+                held |= reader.Read(session) & reader.Kinds;
+                asked |= reader.Kinds;
+            }
+            if ((held & kind) != CharacterActivity.None) return kind;
+        }
+        return null;
+    }
+
+    private static ICharacterActivityReader ReaderOf(CharacterActivity kind, ReadOnlySpan<ICharacterActivityReader> readers)
+    {
+        foreach (var reader in readers)
+            if ((reader.Kinds & kind) != CharacterActivity.None)
+                return reader;
+        throw new UnreachableException($"No reader answers {kind}.");
     }
 }
 
