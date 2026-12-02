@@ -136,6 +136,8 @@ public sealed partial class PartyCommandHandlerTests
                 method.Name == nameof(IAntonRaidDomainService.IsRecruitingMember)
                     ? Equals(arguments![0], raidMember)
                     : method.Name == nameof(IAntonRaidDomainService.IsPreparing) ? false : null);
+            fixture.Activities.Hold(Dfo.Server.Abstractions.Activities.CharacterActivity.RaidRecruitment, raidMember,
+                Dfo.Server.Application.Activities.ActivityWrite.Immediate);
 
             Assert.False(await fixture.SetPartyInfoAsync(raidMember));
             Assert.False(await fixture.RequestPeerAsync(Inviter, Invitee));
@@ -193,12 +195,15 @@ public sealed partial class PartyCommandHandlerTests
 
         public IAntonRaidDomainService RaidMembership { get; set; } = TestRequired.Absent<IAntonRaidDomainService>();
 
+        /// <summary>The activity store every admission here reads: the one the runs write.</summary>
+        public Dfo.Server.Application.Activities.CharacterActivityStore Activities => DungeonRunTestComposition.ActivitiesOf(Runs)!;
+
         public Task<bool> SetPartyInfoAsync(SelectedSessionIdentity session) =>
             new DirectBus<GameSetPartyInfoCommand>(new GameSetPartyInfoCommandHandler(sessions, town, Parties,
                     new TestCommandProjections(projection.Events), projection.Streams,
                     ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), RaidMembership, Refusals,
                     NullLogger<GameSetPartyInfoCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(),
-                    ProtocolAlgorithmFixture.PartyAdmission(sessions, RaidMembership)))
+                    ProtocolAlgorithmFixture.PartyAdmission(sessions, RaidMembership, Activities)))
                 .SendAsync(new GameSetPartyInfoCommand(Dispatch(session),
                     new SetPartyInfoRequest(GameMessageMetadata.Empty, Settings(), PartyTitle.Empty))).AsTask();
 

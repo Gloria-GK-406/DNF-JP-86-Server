@@ -36,7 +36,7 @@ namespace Dfo.Server.Application.Tests.Sessions.Lifecycle;
 /// expiry task or moves a clock: what is observed is what the disconnect or the return to selection did.
 /// </summary>
 [Trait("Category", "Unit")]
-public sealed class OccupancyDepartureTests
+public sealed partial class OccupancyDepartureTests
 {
     public enum Entry { Disconnect, ReturnToSelection }
 
@@ -144,7 +144,8 @@ public sealed class OccupancyDepartureTests
         var invitations = new StreetAssaultInvitationDomainService(Probes, TimeProvider.System, new StreetAssaultRuleService(),
             world.Sessions, world.Locations, world.Parties, new CharacterActivityReading(world.Sessions, world.Activities),
             new DuelSeatActivityReader(TestRequired.Absent<IPvpRoomQueryDomainService>()),
-            new TradeActivityReader(TestRequired.Absent<IPlayerTradeDomainService>()), TestRequired.Absent<ICharacterRelationQueryDomainService>(), world.Scope);
+            new TradeActivityReader(TestRequired.Absent<IPlayerTradeDomainService>()), TestRequired.Absent<ICharacterRelationQueryDomainService>(), world.Scope,
+            world.Activities);
         world.Occupancies.StreetAssaultInvitations = invitations;
         var (inviter, invitee) = leaverInvites ? (leaver, peer) : (peer, leaver);
         await world.RunAsync(async () =>
@@ -180,7 +181,7 @@ public sealed class OccupancyDepartureTests
         var (leaver, peer) = await PairAsync(world);
         var transit = ProtocolAlgorithmFixture.TownTransit(null, world.Sessions, world.Locations, world.Runtime);
         var battles = new StreetAssaultBattleDomainService(Probes, TimeProvider.System, new StreetAssaultRuleService(), world.Sessions,
-            world.Locations, transit, world.Scope, NullLogger<StreetAssaultBattleDomainService>.Instance);
+            world.Locations, transit, world.Scope, NullLogger<StreetAssaultBattleDomainService>.Instance, world.Activities);
         world.Occupancies.StreetAssaultBattles = battles;
         await world.RunAsync(async () =>
         {
@@ -336,7 +337,8 @@ public sealed class OccupancyDepartureTests
         Assert.IsType<NotificationAudience.TheseCharacters>(audience).CharacterIds;
 
     private static PlayerTradeDomainService Trades(SessionDepartureHarness world) =>
-        new(world.Sessions, world.Locations, world.Locations, TestRequired.Absent<ICharacterRelationQueryDomainService>(), null!, TimeProvider.System);
+        new(world.Sessions, world.Locations, world.Locations, TestRequired.Absent<ICharacterRelationQueryDomainService>(), null!, TimeProvider.System,
+            world.Activities);
 
     private static readonly StreetAssaultProbes Probes = new(Invitations: true, Battles: true);
 

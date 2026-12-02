@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Execution;
@@ -7,6 +8,7 @@ using Dfo.Server.Abstractions.Raids;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.Raids;
@@ -14,6 +16,11 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Raids;
 
+/// <remarks>
+/// A member's session is recruiting while it is the session the raid lists for that member and the member does not
+/// hold a place for a rejoin. The raid changes its members directly, so wherever it adds or removes one, holds a place
+/// or takes a returning session back, it writes the activity store at once for the sessions that changed.
+/// </remarks>
 internal sealed partial class AntonRaidDomainService(
     ISelectedSessionDomainService sessions,
     ITownAreaDomainService towns,
@@ -32,7 +39,8 @@ internal sealed partial class AntonRaidDomainService(
     IDungeonVisitDomainService visits,
     IDungeonStructureRuleService structures,
     IDungeonRunQueryDomainService dungeonRuns,
-    IEventService events) : IAntonRaidDomainService, IDomainEventSubscriber<DungeonParticipantLeft>
+    IEventService events,
+    CharacterActivityStore activities) : IAntonRaidDomainService, IDomainEventSubscriber<DungeonParticipantLeft>
 {
     private readonly Dictionary<uint, Recruitment> raids = [];
     private readonly Dictionary<CharacterId, Recruitment> memberships = [];
@@ -84,6 +92,7 @@ internal sealed partial class AntonRaidDomainService(
             leader with { Squad = 0 }, leases.Rent(Guid.NewGuid(), AntonRaidRuleService.SquadCount));
         raids.Add(raid.Number, raid);
         memberships.Add(leader.Session.CharacterId, raid);
+        Track([leader.Session]);
         return new(true, raid.Number, prior is null ? [Change(raid)] : [prior, Change(raid)], party.Notifications);
     }
 
@@ -132,6 +141,7 @@ internal sealed partial class AntonRaidDomainService(
 
         raid.Members.Add(approval.Applicant with { Squad = 0, DisconnectedAt = null, RejoinUntil = null });
         memberships.Add(approval.Applicant.Session.CharacterId, raid);
+        Track([approval.Applicant.Session]);
         InvalidateApprovals(approval.Applicant.Session);
         return new(true, raid.Number, [Change(raid)], party.Notifications);
     }
@@ -192,6 +202,7 @@ internal sealed partial class AntonRaidDomainService(
     private AntonRaidRecruitmentChange RemoveMember(Recruitment raid, SelectedSessionIdentity session)
     {
         var run = dungeonRuns?.Find(session.CharacterId)?.RunId;
+        SelectedSessionIdentity[] left = [session];
         memberships.Remove(session.CharacterId);
         raid.Members.RemoveAll(member => member.Session == session);
         raid.DeferredSquadMembers.Remove(session.CharacterId);
@@ -203,11 +214,13 @@ internal sealed partial class AntonRaidDomainService(
             }
             else
             {
+                left = [session, .. raid.Members.Select(member => member.Session)];
                 foreach (var member in raid.Members)
                     memberships.Remove(member.Session.CharacterId);
                 raid.Members.Clear();
             }
         }
+        Track(left);
         var canceled = raid.Stage == AntonRaidStage.Preparing;
         if (canceled)
             RestoreFromPreparation(raid);
@@ -238,6 +251,16 @@ internal sealed partial class AntonRaidDomainService(
     {
         if (!leases.Return(lease))
             throw new InvalidOperationException("An empty raid must own an empty party lease.");
+    }
+
+    /// <summary>Writes whether each of <paramref name="touched"/> is now a recruiting member.</summary>
+    private void Track(IEnumerable<SelectedSessionIdentity> touched)
+    {
+        foreach (var session in touched)
+        {
+            if (Of(session) is not null) activities.Hold(CharacterActivity.RaidRecruitment, session, ActivityWrite.Immediate);
+            else activities.Drop(CharacterActivity.RaidRecruitment, session, ActivityWrite.Immediate);
+        }
     }
 
     private void InvalidateApprovals(SelectedSessionIdentity session)

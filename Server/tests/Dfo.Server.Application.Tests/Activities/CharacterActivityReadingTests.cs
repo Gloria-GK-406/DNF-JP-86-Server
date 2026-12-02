@@ -78,7 +78,7 @@ public sealed class CharacterActivityReadingTests
         var run = new FakeReader(OrdinaryRun, OrdinaryRun);
         Assert.Equal(OrdinaryRun, Reading(Current, run).Conflict(ActivityAdmission.BossTowerEntry, Current, participation, run));
         Assert.Equal((1, 1), (participation.Calls, run.Calls));
-        Assert.Equal(TradeAccepted, Reading(Current).Conflict(ActivityAdmission.StreetAssaultInvitation, Current,
+        Assert.Equal(TradeAccepted, Reading(Current, trade).Conflict(ActivityAdmission.StreetAssaultInvitation, Current,
             new FakeReader(DuelSeat | PracticeDuelSeat, None), trade));
         Assert.Equal(1, trade.Calls);
 

@@ -41,7 +41,12 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
         | CharacterActivity.BossTowerSeat
         | CharacterActivity.OrdinaryRun
         | CharacterActivity.DuelSeat
-        | CharacterActivity.PracticeDuelSeat;
+        | CharacterActivity.PracticeDuelSeat
+        | CharacterActivity.TradeUnaccepted
+        | CharacterActivity.TradeAccepted
+        | CharacterActivity.StreetAssaultInvitation
+        | CharacterActivity.StreetAssaultBattle
+        | CharacterActivity.RaidRecruitment;
 
     /// <summary>Every single kind; a complete set of readers answers each exactly once.</summary>
     internal static readonly CharacterActivity All = Enum.GetValues<CharacterActivity>()

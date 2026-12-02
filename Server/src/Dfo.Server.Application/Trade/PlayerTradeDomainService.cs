@@ -1,9 +1,11 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -54,14 +56,20 @@ internal sealed class TradeSide
 
 /// <summary>Owns the transient negotiation. All mutations run on the gameplay executor.</summary>
 /// <remarks>
+/// <para>
 /// A trade is bound to the town visit both sides met on: a side that crosses into another area or leaves town ends it
 /// there and then (<see cref="ITownAreaChangeObserver"/>), so coming back to the same area later does not revive it,
 /// and a side whose session leaves closes it in the departure (<see cref="PlayerTradeDepartureParticipant"/>). What is
 /// left for the expiry task is the unanswered invitation's minute and closing what those ended.
+/// </para>
+/// <para>
+/// Each side of a trade is busy in it from the invitation until it is closed, an ended trade included until then, and
+/// the negotiation is changed directly; so opening, accepting and closing write the activity store at once.
+/// </para>
 /// </remarks>
-public sealed class PlayerTradeDomainService(
+internal sealed class PlayerTradeDomainService(
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, ISameChannelDomainService channels,
-    ICharacterRelationQueryDomainService relations, PlayerTradeAssets assets, TimeProvider clock)
+    ICharacterRelationQueryDomainService relations, PlayerTradeAssets assets, TimeProvider clock, CharacterActivityStore activities)
     : IPlayerTradeDomainService, ITownAreaChangeObserver
 {
     private readonly Dictionary<SelectedSessionIdentity, PlayerTradeSession> active = [];
@@ -80,6 +88,7 @@ public sealed class PlayerTradeDomainService(
         var trade = new PlayerTradeSession(actor, target, peer, clock.GetUtcNow().AddMinutes(1));
         active.Add(actor, trade);
         active.Add(target, trade);
+        Track(trade);
         return trade;
     }
 
@@ -92,6 +101,7 @@ public sealed class PlayerTradeDomainService(
         GameplayWriteAssertion.Writing(nameof(Accept));
         if (candidate is not PlayerTradeSession trade || trade.Accepted || !IsUsable(trade)) return false;
         trade.Accepted = true;
+        Track(trade);
         return true;
     }
 
@@ -183,7 +193,25 @@ public sealed class PlayerTradeDomainService(
         if (!ReferenceEquals(Find(trade.Inviter), trade)) return false;
         active.Remove(trade.Inviter);
         active.Remove(trade.Invitee);
+        Track(trade);
         return true;
+    }
+
+    /// <summary>Writes what each side of <paramref name="trade"/> now holds: the trade it finds, accepted or not, or none.</summary>
+    private void Track(IPlayerTradeSession trade)
+    {
+        foreach (var side in trade.Participants)
+        {
+            var held = Find(side) switch
+            {
+                null => CharacterActivity.None,
+                { Accepted: true } => CharacterActivity.TradeAccepted,
+                _ => CharacterActivity.TradeUnaccepted,
+            };
+            if (held != CharacterActivity.None) activities.Hold(held, side, ActivityWrite.Immediate);
+            var dropped = (CharacterActivity.TradeUnaccepted | CharacterActivity.TradeAccepted) & ~held;
+            activities.Drop(dropped, side, ActivityWrite.Immediate);
+        }
     }
 
     private bool CanEdit(PlayerTradeSession trade, SelectedSessionIdentity actor) =>

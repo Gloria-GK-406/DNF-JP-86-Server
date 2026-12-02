@@ -13,13 +13,20 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Pvp;
 
 /// <remarks>
+/// <para>
 /// Asks the admission through the duel seat and trade readers alone: the full activity set reads pending invitations
 /// back from here (spec-005 RQ-008).
+/// </para>
+/// <para>
+/// Both sides are busy with a pending invitation for as long as it is held here, usable or not: an invitation shows
+/// only once its transaction commits and goes when that of its close commits or when the sweep removes it, so each
+/// writes the activity store at once at that point.
+/// </para>
 /// </remarks>
 internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes probes, TimeProvider clock, StreetAssaultRuleService rules,
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, IPartyService parties,
     CharacterActivityReading activityReading, DuelSeatActivityReader duelSeatActivity, TradeActivityReader tradeActivity,
-    ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions)
+    ICharacterRelationQueryDomainService relations, IDomainTransactionAccessor transactions, CharacterActivityStore activities)
     : IStreetAssaultInvitationDomainService
 {
     private readonly Dictionary<SelectedSessionIdentity, PendingInvitation> active = [];
@@ -46,6 +53,7 @@ internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes p
         {
             active.Add(inviter, pending);
             active.Add(invitee, pending);
+            Track(invitation);
         });
         return true;
     }
@@ -81,6 +89,17 @@ internal sealed class StreetAssaultInvitationDomainService(StreetAssaultProbes p
     {
         active.Remove(invitation.Inviter);
         active.Remove(invitation.Invitee);
+        Track(invitation);
+    }
+
+    /// <summary>Writes whether each side of <paramref name="invitation"/> now finds a pending invitation.</summary>
+    private void Track(StreetAssaultInvitation invitation)
+    {
+        foreach (var side in (ReadOnlySpan<SelectedSessionIdentity>)[invitation.Inviter, invitation.Invitee])
+        {
+            if (active.ContainsKey(side)) activities.Hold(CharacterActivity.StreetAssaultInvitation, side, ActivityWrite.Immediate);
+            else activities.Drop(CharacterActivity.StreetAssaultInvitation, side, ActivityWrite.Immediate);
+        }
     }
 
     private bool CanInviteInTown(SelectedSessionIdentity inviter, SelectedSessionIdentity invitee) =>
