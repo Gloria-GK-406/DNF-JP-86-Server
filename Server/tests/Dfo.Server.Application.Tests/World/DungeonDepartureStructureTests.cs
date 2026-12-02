@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
@@ -47,6 +48,60 @@ public sealed class DungeonDepartureStructureTests
         var violations = Production.SelectMany(DepartureTypes).SelectMany(SessionDepartureStructureTests.Violations).ToArray();
 
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    /// <summary>
+    /// RQ-002: the three shared finishes are reached only through their participants, so no departure path can add
+    /// one beside the trigger. Removing a run's frozen audience and building a departure's buff clear are allowed
+    /// nowhere else; the card control may be taken only by the card producer, its participant, and the card and
+    /// settlement handlers that schedule or cancel presentation outside any departure.
+    /// </summary>
+    [Fact]
+    public void Only_the_participants_reach_the_shared_finishes()
+    {
+        var source = Path.Combine(Repository(), "Server", "src");
+        var violations = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories))
+        {
+            var path = Path.GetRelativePath(source, file).Replace('\\', '/');
+            if (path.Contains("/bin/", StringComparison.Ordinal) || path.Contains("/obj/", StringComparison.Ordinal))
+                continue;
+            var text = File.ReadAllText(file);
+            foreach (var (name, pattern, allowed) in Finishes)
+            {
+                if (!pattern.IsMatch(text)) continue;
+                seen.Add(name);
+                if (!allowed.Contains(path)) violations.Add($"{path} reaches {name} outside its participant");
+            }
+        }
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+        // The sweep must find each finish where it lives, or a renamed call would pass for a clean tree.
+        Assert.Equal(Finishes.Select(finish => finish.Name).Order(), seen.Order());
+    }
+
+    private static readonly (string Name, Regex Pattern, string[] Allowed)[] Finishes =
+    [
+        ("the delivery registry removal", new(@"\.RemoveParticipant\s*\(", RegexOptions.Compiled),
+            ["Dfo.Server.Protocol/Game/Dungeons/DungeonDeliveryDepartureParticipant.cs"]),
+        ("the departure buff clear", new(@"\bClearFrames\s*\(", RegexOptions.Compiled),
+            ["Dfo.Server.Protocol/Game/CharacterBuffs/DungeonBuffDepartureParticipant.cs",
+                "Dfo.Server.Protocol/Game/CharacterBuffs/DungeonBuffProjection.cs"]),
+        ("the card presentation control", new(@"\bIDungeonCardPresentationControl\b", RegexOptions.Compiled),
+            ["Dfo.Server.Abstractions/World/IDungeonCardPresentationControl.cs",
+                "Dfo.Server.Protocol/Game/CardReward/CardRewardRegistration.cs",
+                "Dfo.Server.Protocol/Game/CardReward/DungeonCardPresentationCoordinator.cs",
+                "Dfo.Server.Protocol/Game/CardReward/DungeonCardDepartureParticipant.cs",
+                "Dfo.Server.Protocol/Game/CardReward/GameCardCommandHandler.cs",
+                "Dfo.Server.Protocol/Game/DungeonClear/GameSetPlayResultCommandHandler.cs"]),
+    ];
+
+    private static string Repository()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (Directory.Exists(Path.Combine(directory.FullName, "Server", "src"))) return directory.FullName;
+        throw new DirectoryNotFoundException("The finish sweep requires the repository checkout.");
     }
 
     [Fact]

@@ -171,10 +171,16 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(string))]
     [InlineData(typeof(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator))]
     [InlineData(typeof(Dfo.Server.Abstractions.Sessions.Lifecycle.ISessionDepartureNoticeDelivery))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.Departure.DungeonDepartureCoordinator))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.Departure.IDungeonDepartureParticipant))]
+    [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.Dungeons.Departure.IDungeonDepartureParticipant>))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonDeliveryDepartureParticipant))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
     [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl))]
+    [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry))]
     [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>))]
     [InlineData(typeof(ICharacterDomainService))]
     [InlineData(typeof(IPartyService))]
