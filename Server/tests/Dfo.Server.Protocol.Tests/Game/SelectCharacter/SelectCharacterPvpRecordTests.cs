@@ -15,10 +15,11 @@ public sealed class SelectCharacterPvpRecordTests
     [Fact]
     public void The_record_follows_the_hotkeys_and_both_user_infos_and_nothing_else_moves()
     {
-        var batch = SelectedCharacterStateMessageFactory.Create(SelectCharacterPayloadTestData.CreateComplete(), FriendListRefresh.None);
+        var result = SelectCharacterPayloadTestData.CreateComplete();
+        var batch = EntryBatchComposition.Validated(result, FriendListRefresh.None);
         var record = new PvpRecordView(3, 0, 1500, 1000, 2000, 7, 4);
 
-        var entry = GameSelectCharacterCommandHandler.WithPvpRecord(batch, record);
+        var entry = EntryBatchComposition.Entry(result, FriendListRefresh.None, record, team: null);
 
         Assert.Equal(batch.Count + 1, entry.Count);
         var at = entry.Select((message, index) => (message, index)).Single(x => x.message is PvpRecordMessage).index;
@@ -27,6 +28,6 @@ public sealed class SelectCharacterPvpRecordTests
         Assert.True(entry.Take(at).OfType<ExtendedUserStateMessage>().Any());
         Assert.Equal(record, ((PvpRecordMessage)entry[at]).Record);
         Assert.Equal(51, PvpBattlePayloadCodec.Encode((PvpRecordMessage)entry[at]).Length);
-        Assert.Equal(batch.Cast<IGameServerMessage>(), entry.Where(message => message is not PvpRecordMessage));
+        Assert.Equal(batch, entry.Where(message => message is not PvpRecordMessage));
     }
 }

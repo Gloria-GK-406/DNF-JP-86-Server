@@ -54,13 +54,9 @@ public sealed class SelectionLifecycleProtocolCommandFlowTests
     public async Task Real_prepare_failure_compensates_the_new_selection_without_restoring_a_dead_session()
     {
         var cause = new IOException("selection preparation");
+        // The preparation's first step fails: its writes before the snapshot begin with the dungeon effects now.
         using var f = TeleportConsumableTests.Fixture(services =>
-        {
-            var original = services.Last(d => d.ServiceType == typeof(ISelectCharacterPreparationDomainService));
-            services.AddSingleton<ISelectCharacterPreparationDomainService>(p => new FailingPreparation(
-                (ISelectCharacterPreparationDomainService)(original.ImplementationInstance ?? original.ImplementationFactory?.Invoke(p)
-                    ?? ActivatorUtilities.CreateInstance(p, original.ImplementationType!)), cause));
-        });
+            services.AddSingleton<IDungeonEffectEntryRecoveryDomainService>(new FailingRecovery(cause)));
         await Return(f); f.Sender.Messages.Clear();
         var failure = await Record.ExceptionAsync(() => Select(f).AsTask());
         Assert.NotNull(failure); Assert.True(Contains(failure, cause));
@@ -85,10 +81,9 @@ public sealed class SelectionLifecycleProtocolCommandFlowTests
             ValueTask.FromResult<ChannelAdmissionRefusal?>(new(0xAC, "level gate"));
         public ValueTask<ChannelLoginEntry> ResolveLoginAsync(int port, CancellationToken ct) => throw new NotSupportedException();
     }
-    private sealed class FailingPreparation(ISelectCharacterPreparationDomainService actual, Exception cause) : ISelectCharacterPreparationDomainService
+    private sealed class FailingRecovery(Exception cause) : IDungeonEffectEntryRecoveryDomainService
     {
-        public ValueTask<ActiveCharacterState> PreflightAsync(AccountId account, ushort index, ChannelEntryIdentity channel, CancellationToken ct) => actual.PreflightAsync(account, index, channel, ct);
-        public ValueTask<SelectCharacterResult> PrepareAsync(ActiveCharacterState selected, AccountId account, ChannelEntryIdentity channel, CancellationToken ct) => ValueTask.FromException<SelectCharacterResult>(cause);
-        public ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(SelectedSessionIdentity session, SelectCharacterResult result, CancellationToken ct) => actual.PlaceAtSpawnAsync(session, result, ct);
+        public ValueTask<ActiveCharacterState?> RecoverAsync(AccountId account, ActiveCharacterState character, CancellationToken ct) =>
+            ValueTask.FromException<ActiveCharacterState?>(cause);
     }
 }

@@ -29,7 +29,7 @@ public sealed class SelectionWorkflowCurrencyTests
             var session = sessions.Selected(state, Account, Character, "Game:workflow");
             var housing = new RecordingHousing();
 
-            Assert.True(await Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler.InitializeHousingStageAsync(sessions, housing, session, default));
+            Assert.True(await Dfo.Server.Protocol.Game.MarriageHousing.HousingEntryParticipant.InitializeAsync(sessions, housing, session, default));
             Assert.Equal([Character], housing.Initialized);
         });
     }
@@ -44,7 +44,7 @@ public sealed class SelectionWorkflowCurrencyTests
             Assert.True(state.TryDisconnectConnection(session.ConnectionId));
             var housing = new RecordingHousing();
 
-            Assert.False(await Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler.InitializeHousingStageAsync(sessions, housing, session, default));
+            Assert.False(await Dfo.Server.Protocol.Game.MarriageHousing.HousingEntryParticipant.InitializeAsync(sessions, housing, session, default));
             Assert.Empty(housing.Initialized);
         });
     }

@@ -310,6 +310,7 @@ public sealed class ProtocolModule : IServerModule
         services.TryAddSingleton<ChannelProtocolKeyProvider>();
         services.AddSelectCharacterSlice();
         Dfo.Server.Protocol.Game.OnlineTicketRefill.OnlineTicketRefillProtocolRegistration.AddOnlineTicketRefillSlice(services);
+        Dfo.Server.Protocol.Game.EntryInventory.EntryInventoryRegistration.AddEntryInventorySlice(services);
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<Dfo.Server.Application.Commands.INetworkConnectionLifecycleHandler, OnlineUserConnectionObserver>());
         services.AddLoginSlice();

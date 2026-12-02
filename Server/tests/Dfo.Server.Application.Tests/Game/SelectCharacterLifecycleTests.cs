@@ -123,7 +123,7 @@ public sealed partial class SelectCharacterLifecycleTests
             // USER_POSITION, ahead of the invisibility flags, the clone title, the roster payload and
             // the honour level.
             Assert.Equal(
-                WithSupplementalStages(["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
+                WithSupplementalStages(["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
                     "plan-pvp", "x11", "quest", "pet", "premium"]),
                 fixture.Ledger);
             AssertSupplementalDelivery(fixture);
@@ -168,7 +168,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 fixture.Context, fixture.Command, CancellationToken.None);
 
             Assert.Equal(
-                WithSupplementalStages(["prepare", "position", "static", "message", "inventory", "delta", "pre", "active", "publish",
+                WithSupplementalStages(["prepare", "position", "inventory", "static", "message", "message", "delta", "pre", "active", "publish",
                     "plan-pvp", "x11", "quest", "pet", "premium"]),
                 fixture.Ledger);
             AssertSupplementalDelivery(fixture);
@@ -209,7 +209,7 @@ public sealed partial class SelectCharacterLifecycleTests
                     fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.Equal(
-                ["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
+                ["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
                     "plan-pvp", "x11", "cleanup", "close"],
                 fixture.Ledger);
             Assert.Null(fixture.Directory.Find(fixture.AccountId));
@@ -309,8 +309,13 @@ public sealed partial class SelectCharacterLifecycleTests
         Assert.True(await outbound.ClosedAsync(fixture.ConnectionId));
     }
 
+    /// <summary>
+    /// D9: the batch is registered once the one pre-publication transaction committed, so a batch frame that cannot
+    /// be registered fails the selection after the refill committed; the refill is not taken back. The next
+    /// selection refills again under its own per-period claim.
+    /// </summary>
     [Fact]
-    public async Task StaticFailure_DoesNotInvokeDailyRefillMutation()
+    public async Task StaticRegistrationFailure_FailsTheSelectionAfterTheRefillCommitted()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -319,16 +324,16 @@ public sealed partial class SelectCharacterLifecycleTests
             await Assert.ThrowsAsync<IOException>(async () =>
                 await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None));
 
-            Assert.Equal(["prepare", "position", "static", "cleanup", "close"], fixture.Ledger);
+            Assert.Equal(["prepare", "position", "inventory", "static", "cleanup", "close"], fixture.Ledger);
             Assert.Null(fixture.Directory.Find(fixture.AccountId));
-            Assert.Equal(0, fixture.Inventory.Claims);
+            Assert.Equal(1, fixture.Inventory.Claims);
 
             fixture.Sender.FailStatic = false;
             await fixture.Handler.HandleAsync(
                 fixture.Context,
                 fixture.Command,
                 CancellationToken.None);
-            Assert.Equal(1, fixture.Inventory.Claims);
+            Assert.Equal(2, fixture.Inventory.Claims);
         });
     }
 
@@ -556,7 +561,7 @@ public sealed partial class SelectCharacterLifecycleTests
                     fixture.Context, fixture.Command, CancellationToken.None));
 
             Assert.Equal(
-                ["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
+                ["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
                     "plan-pvp", "pvp", "cleanup", "close"],
                 fixture.Ledger);
             Assert.DoesNotContain("ready", fixture.Ledger);
@@ -576,7 +581,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 fixture.Context, fixture.Command, CancellationToken.None);
 
             Assert.Equal(
-                WithSupplementalStages(["prepare", "position", "static", "message", "inventory", "pre", "active", "publish",
+                WithSupplementalStages(["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "publish",
                     "plan-pvp", "pvp", "ready", "target", "x11", "quest", "pet", "premium"]),
                 fixture.Ledger);
             AssertSupplementalDelivery(fixture);
@@ -811,8 +816,6 @@ public sealed partial class SelectCharacterLifecycleTests
         public SelectCharacterHandler Handler { get; }
         public SelectCharacterRequest Command { get; }
 
-        /// <summary>The batch factory, which records the relation lists the command handed it.</summary>
-        public StubStateMessageFactory StateMessages { get; private init; } = null!;
 
         /// <summary>
         /// The connected user this fixture logs in. Which character an account is playing is read
@@ -931,7 +934,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 var townAreaProjection = global::Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<global::Dfo.Server.Protocol.Game.TownProjection.TownAreaProjectionDelivery>(new SessionPresenceDomainService(), directory, new EmptyCurrentViews(), notifications, partyProjection, gameSender ?? sender, new EveryTownMovement());
                 var preparation = refuseAdmission
                     ? null
-                    : new Preparation(result, ledger, failPreparation, mutations);
+                    : new Preparation(result, ledger, failPreparation);
                 var prepareHandler = new PrepareSelectedCharacterSessionStageHandler(
                     users,
                     refuseAdmission ? new RefusingPreparation(ledger) : preparation!,
@@ -953,12 +956,12 @@ public sealed partial class SelectCharacterLifecycleTests
                 // observed where it is handed over, as a unit's result was observed before.
                 questEntry.Observed = bus.Observe;
                 petEntry.Observed = bus.Observe;
-                var stateMessages = new StubStateMessageFactory();
+                var stateMessages = new StubEntryBody();
                 // The departure's notices go out the way the selection's own frames do, unless a case wires them elsewhere.
                 cleanup.Delivery = departureDelivery ?? SessionDepartureComposition.Delivery(
                     ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), new TestGameOutbox(gameSender ?? sender),
                     new TestProjections(notifications), new PartyProjectionStreamRegistry());
-                bus.Workflow = new LifecycleWorkflow(users, new TestEntryChannel(), stateMessages, directory,
+                bus.Workflow = new LifecycleWorkflow(users, new TestEntryChannel(), stateMessages, new Spawn(mutations), directory,
                     gameSender ?? sender, notifications, connectionCloser ?? closer, bus,
                     townAreaProjection, tau, ledger, ruins, relations, identities, ticketRefills);
                 var handler = new SelectCharacterHandler(bus);
@@ -967,7 +970,7 @@ public sealed partial class SelectCharacterLifecycleTests
                     accountId, connectionId, result, ledger, directory, active, closer,
                     users, cleanup, mutations, inventory, sender, notifications, sessionEntry,
                     preparation, bus, handler, command,
-                    registered.OnlineUserId, authenticated.Generation) { StateMessages = stateMessages };
+                    registered.OnlineUserId, authenticated.Generation);
             });
         }
     }
@@ -1054,8 +1057,10 @@ public sealed partial class SelectCharacterLifecycleTests
     private sealed class LifecycleWorkflow
     {
         private readonly GameSelectCharacterCommandHandler handler;
+        private readonly RecordingCommandBus stages;
         public LifecycleWorkflow(IOnlineUserQueryDomainService users, Dfo.Server.Abstractions.Channel.IChannelEntryDomainService channels,
-            ISelectedCharacterStateMessageFactory factory, ISelectedSessionDomainService sessions, IGameMessageSender sender,
+            Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody body, ISelectCharacterSpawnDomainService spawn,
+            ISelectedSessionDomainService sessions, IGameMessageSender sender,
             IEventService events, INetworkConnectionCloser closer, RecordingCommandBus stages,
             TownAreaProjectionDelivery town, ITauKingdomDomainService? tau,
             List<string> ledger, IDarkElfRuinsDomainService? ruins,
@@ -1063,8 +1068,35 @@ public sealed partial class SelectCharacterLifecycleTests
             ICharacterIdentityQueryDomainService? identities = null,
             IReadOnlyList<OnlineTicketRefillRegistration>? ticketRefills = null)
         {
+            this.stages = stages;
             var dependencies = stages.Dependencies.ToList();
             if (ruins is not null) dependencies.Add(ruins);
+            void Stage<T>(string name, Type stage) where T : class
+            {
+                var actual = dependencies.OfType<T>().First();
+                dependencies.RemoveAll(dependency => dependency is T);
+                dependencies.Add(ProtocolAlgorithmFixture.Decorate(actual, (method, _) =>
+                {
+                    if (method.Name == name) stages.DispatchedCommands.Add(stage);
+                    return (false, null);
+                }));
+            }
+            // The steps before publication share one unit now; each is still observed where it runs, at its domain call.
+            Stage<IExpiredCharacterItemCleanupDomainService>(nameof(IExpiredCharacterItemCleanupDomainService.CleanupAsync),
+                typeof(CleanupExpiredCharacterItemsStage));
+            Stage<ISelectCharacterPreparationDomainService>(nameof(ISelectCharacterPreparationDomainService.ReadSnapshotAsync),
+                typeof(PrepareSelectedCharacterStateStage));
+            var inventory = dependencies.OfType<ISelectCharacterEntryInventoryDomainService>().First();
+            dependencies.RemoveAll(dependency => dependency is ISelectCharacterEntryInventoryDomainService);
+            dependencies.Add(ProtocolAlgorithmFixture.Decorate(inventory, (method, args) =>
+            {
+                if (method.Name != nameof(ISelectCharacterEntryInventoryDomainService.ApplyDailyRefillAsync)) return (false, null);
+                stages.DispatchedCommands.Add(typeof(ApplySelectedCharacterDailyRefillStage));
+                // The refill hands its result to the entry; it is observed here, as the refill unit's result was.
+                var refill = inventory.ApplyDailyRefillAsync((SelectedSessionIdentity)args[0]!, (SelectCharacterResult)args[1]!,
+                    (CancellationToken)args[2]!);
+                return (true, Observed(refill));
+            }));
             var entry = dependencies.OfType<ISelectCharacterSessionEntryDomainService>().First();
             dependencies.Add(ProtocolAlgorithmFixture.Decorate(entry, (method, args) =>
             {
@@ -1095,12 +1127,15 @@ public sealed partial class SelectCharacterLifecycleTests
                 new("southern-dale.ticket-refill.online", 1, "RefillOnlineSouthernTicket", FixtureMethod<ISouthernDaleDomainService>(nameof(ISouthernDaleDomainService.RefillOnlineTicketAsync), ValueTask.FromResult(false))),
                 new("boss-tower.ticket-refill.online", 2, "RefillOnlineBossTowerTicket", FixtureMethod<IBossTowerTicketDomainService>(nameof(IBossTowerTicketDomainService.RefillOnlineTicketAsync), ValueTask.FromResult(false))),
             };
+            dependencies.AddRange(SelectionPreparationWrites.Absent());
             dependencies.AddRange(new object[]
             {
-                users, channels, factory, new TestGameOutbox(sender), new TestClosures(closer),
+                users, channels, body, spawn, new TestGameOutbox(sender), new TestClosures(closer),
                 new SelectionUnits(stages, tau is not null, refills.Select(refill => refill.SelectionWorkUnitName).ToHashSet()), new TestProjections(events),
-                FixtureMethod<IQuestHelperPuppetDomainService>(nameof(IQuestHelperPuppetDomainService.EnsureDailyAsync), ValueTask.FromResult(false)),
-                FixtureMethod<IMarriageHousingDomainService>(nameof(IMarriageHousingDomainService.InitializeAsync), ValueTask.CompletedTask),
+                StageMethod<IQuestHelperPuppetDomainService>(nameof(IQuestHelperPuppetDomainService.EnsureDailyAsync), ValueTask.FromResult(false),
+                    typeof(EnsureDailyContractPuppetsStage)),
+                StageMethod<IMarriageHousingDomainService>(nameof(IMarriageHousingDomainService.InitializeAsync), ValueTask.CompletedTask,
+                    typeof(InitializeHousingStage)),
                 refills,
                 FixtureMethod<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
                 FixtureMethod<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync), ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
@@ -1125,6 +1160,22 @@ public sealed partial class SelectCharacterLifecycleTests
         private static T FixtureMethod<T>(string name, object result) where T : class =>
             ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<T>(), (method, args) =>
                 method.Name == name ? (true, result) : (false, null));
+
+        /// <summary>The stand-in answering <paramref name="name"/>, which records <paramref name="stage"/> when it is asked.</summary>
+        private T StageMethod<T>(string name, object result, Type stage) where T : class =>
+            ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<T>(), (method, args) =>
+            {
+                if (method.Name != name) return (false, null);
+                stages.DispatchedCommands.Add(stage);
+                return (true, result);
+            });
+
+        private async ValueTask<EntryInventoryPreparation> Observed(ValueTask<EntryInventoryPreparation> refill)
+        {
+            var result = await refill;
+            stages.Observe(result);
+            return result;
+        }
     }
     private sealed class SelectionUnits(RecordingCommandBus stages, bool observeTau, IReadOnlySet<string> refillUnits) : ICommandWorkUnits
     {
@@ -1135,11 +1186,8 @@ public sealed partial class SelectCharacterLifecycleTests
             Type? stage = declaration.Name switch
             {
                 "PrepareSelectedCharacterSession" => typeof(PrepareSelectedCharacterSessionStage),
-                "CleanupExpiredCharacterItems" => typeof(CleanupExpiredCharacterItemsStage),
-                "EnsureDailyContractPuppets" => typeof(EnsureDailyContractPuppetsStage),
-                "InitializeHousing" => typeof(InitializeHousingStage),
-                "PrepareSelectedCharacterState" => typeof(PrepareSelectedCharacterStateStage),
-                "ApplySelectedCharacterDailyRefill" => typeof(ApplySelectedCharacterDailyRefillStage),
+                // Expired items through the daily refill: one unit, whose steps are observed at their domain calls.
+                "PrepareSelectedCharacterEntry" => null,
                 "RefillOnlineTauTicket" => observeTau ? typeof(RefillTauStage) : null,
                 "RefillOnlineSouthernTicket" or "RefillOnlineBossTowerTicket" or "RecoverDarkElfRuinsRewards" => null,
                 "SynchronizeSelectedCharacterQuests" => typeof(SynchronizeSelectedCharacterQuestsStage),
@@ -1159,7 +1207,7 @@ public sealed partial class SelectCharacterLifecycleTests
         public ValueTask<T> ReadOnlyAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
             Func<CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull
         {
-            Assert.Contains(declaration.Name, (string[])["PreflightSelectedCharacterSession", "ReadSelectedCharacterRelations", "ReadSelectedCharacterPvpRecord"]);
+            Assert.Contains(declaration.Name, (string[])["PreflightSelectedCharacterSession"]);
             return actual.ReadOnlyAsync(context, declaration, action, ct);
         }
         public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
@@ -1209,14 +1257,29 @@ public sealed partial class SelectCharacterLifecycleTests
             throw new InvalidOperationException("Rejected login must not load account settings.");
     }
 
-    private sealed class StubStateMessageFactory : ISelectedCharacterStateMessageFactory
+    /// <summary>
+    /// The entry body with its batch standing in as one state frame; the batch's checks and every frame after the batch
+    /// are the production body's. The frames features add to the batch are the production participants'.
+    /// </summary>
+    private sealed class StubEntryBody : Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody
     {
-        public FriendListRefresh? Relations { get; private set; }
+        private readonly SelectedCharacterEntryBody production = new();
 
-        public IReadOnlyList<IGameServerMessage> CreateValidated(SelectCharacterResult result, FriendListRefresh relations)
+        public ValueTask WriteAsync(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlot slot,
+            Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryState entry,
+            Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryFrames frames, CancellationToken cancellationToken)
         {
-            Relations = relations;
-            return [new StubStateMessage()];
+            if (slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchOpening)
+            {
+                SelectedCharacterEntryBody.ValidatePrePublication(entry);
+                return frames.RegisterAsync(new StubStateMessage(), cancellationToken);
+            }
+            return slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchBody
+                || slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchEvents
+                || slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchWallet
+                || slot == Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlots.BatchClosing
+                ? ValueTask.CompletedTask
+                : production.WriteAsync(slot, entry, frames, cancellationToken);
         }
 
         private sealed record StubStateMessage : IGameNotiMessage
@@ -1226,12 +1289,9 @@ public sealed partial class SelectCharacterLifecycleTests
     }
 
 
-    private sealed class Preparation(
-        SelectCharacterResult result, List<string> ledger, bool failPreparation,
-        ISelectedSessionPositionPersistence positions)
-        : ISelectCharacterPreparationDomainService
+    /// <summary>The real spawn service's own act: stamp the spawn, then store it when the channel keeps positions.</summary>
+    private sealed class Spawn(ISelectedSessionPositionPersistence positions) : ISelectCharacterSpawnDomainService
     {
-        /// <summary>The real service's own act: stamp the spawn, then store it when the channel keeps positions.</summary>
         public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
             SelectedSessionIdentity session, SelectCharacterResult prepared,
             CancellationToken cancellationToken)
@@ -1252,13 +1312,18 @@ public sealed partial class SelectCharacterLifecycleTests
 
             return placed;
         }
+    }
 
+    private sealed class Preparation(
+        SelectCharacterResult result, List<string> ledger, bool failPreparation)
+        : ISelectCharacterPreparationDomainService
+    {
         public int FullPreparationCalls { get; private set; }
         public ValueTask<ActiveCharacterState> PreflightAsync(
             AccountId accountId, ushort slotIndex, Dfo.Server.Data.Channel.ChannelEntryIdentity channel,
             CancellationToken cancellationToken)
         { ledger.Add("prepare"); return ValueTask.FromResult(result.Character); }
-        public ValueTask<SelectCharacterResult> PrepareAsync(
+        public ValueTask<SelectCharacterResult> ReadSnapshotAsync(
             ActiveCharacterState selected, AccountId accountId,
             Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken)
         {
@@ -1280,12 +1345,8 @@ public sealed partial class SelectCharacterLifecycleTests
                 new Dfo.Server.Data.Channel.ChannelAdmissionRefusedException(
                     channel, new Dfo.Server.Data.Channel.ChannelAdmissionRefusal(9, "restricted")));
         }
-        public ValueTask<SelectCharacterResult> PrepareAsync(ActiveCharacterState selected,
+        public ValueTask<SelectCharacterResult> ReadSnapshotAsync(ActiveCharacterState selected,
             AccountId accountId, Dfo.Server.Data.Channel.ChannelEntryIdentity channel,
-            CancellationToken cancellationToken) => throw new InvalidOperationException();
-
-        public ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
-            SelectedSessionIdentity session, SelectCharacterResult prepared,
             CancellationToken cancellationToken) => throw new InvalidOperationException();
     }
 
@@ -1613,6 +1674,9 @@ public sealed partial class SelectCharacterLifecycleTests
         /// <summary>State messages that reached the registration point.</summary>
         public int StateMessageCount { get; private set; }
 
+        /// <summary>Every CMD and NOTI that reached the registration point, in order.</summary>
+        public List<IGameServerMessage> Registered { get; } = [];
+
         public ValueTask SendCmdAsync(
             NetworkConnectionId connectionId, IGameCmdMessage message,
             CancellationToken cancellationToken) =>
@@ -1625,6 +1689,7 @@ public sealed partial class SelectCharacterLifecycleTests
 
         private async ValueTask SendClassifiedAsync(NetworkConnectionId target, IGameServerMessage message, Func<ValueTask> register)
         {
+            Registered.Add(message);
             var firstStatic = false;
             if (message.MessageType == ServerMessageType.GameStateSynchronization)
             {

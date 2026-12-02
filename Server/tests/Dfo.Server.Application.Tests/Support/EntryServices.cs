@@ -18,8 +18,8 @@ using Dfo.Server.Protocol.Game.SelectCharacter;
 namespace Dfo.Server.Application.Tests.Support;
 
 /// <summary>
-/// Builds a <see cref="SelectCharacterPreparationService"/> for tests, defaulting every
-/// collaborator a test is not interested in.
+/// Builds a <see cref="SelectCharacterPreparationService"/> for tests, and the entry writes that run before its snapshot,
+/// defaulting every collaborator a test is not interested in.
 /// </summary>
 /// <remarks>
 /// The handler intentionally exposes every participating domain. Funnelling test-only
@@ -28,7 +28,7 @@ namespace Dfo.Server.Application.Tests.Support;
 /// </remarks>
 internal static class EntryServices
 {
-    public static SelectCharacterPreparationService Create(
+    public static Entry Create(
         ICharacterRosterDomainService characters,
         ITestInventoryEntryServices inventory,
         ICharacterEntryStateDomainService characterEntries,
@@ -43,50 +43,77 @@ internal static class EntryServices
         IChannelEntryDomainService? channels = null,
         IEntryPlacementRuleService? placement = null,
         ISessionAdjacentEntryDomainService? sessionAdjacent = null,
-        ISelectedSessionPositionPersistence? positions = null,
-        TimeProvider? timeProvider = null) =>
-        new(characters,
+        TimeProvider? timeProvider = null)
+    {
+        var rules = new CharacterEntryPreparationRuleService(
+            skillPoints ?? new StubSkillPointDefinitionSource(),
+            expertContracts ?? new StubExpertContractDefinitionSource(),
+            creatureLifetimes ?? new StubCreatureEquipmentLifetimeSource(), logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.CharacterEntryPreparationRuleService>.Instance);
+        placement ??= new StubEntryPlacementRuleService();
+        timeProvider ??= TimeProvider.System;
+        var achievements = TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>();
+        var titles = TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>();
+        var preparation = new SelectCharacterPreparationService(characters,
             inventory,
-            TestRequired.Absent<IEquipmentLockDomainService>(
-                (method, _) => method.Name == "CompleteAtEntryAsync" ? ValueTask.CompletedTask : null),
             inventory,
             characterEntries,
             accountEntries,
             new Dfo.Server.Application.Characters.CharacterAppearanceRuleService(),
             new EquippedCreatureQuery(),
             worldContent ?? new StubWorldContentEntryRuleService(),
-            new CharacterEntryPreparationRuleService(
-                skillPoints ?? new StubSkillPointDefinitionSource(),
-                expertContracts ?? new StubExpertContractDefinitionSource(),
-                creatureLifetimes ?? new StubCreatureEquipmentLifetimeSource(), logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.CharacterEntryPreparationRuleService>.Instance),
-            skillInitializer is null ? [] : [skillInitializer],
-            dungeonEffects ?? new StubDungeonEffectRecoveryRepository(),
-            expertSkillReconciliation ?? new StubExpertSkillReconciliationRepository(),
+            rules,
+            skillInitializer is ICharacterSkillGroupReader reader ? [reader] : [],
             channels ?? new StubChannelEntryPolicy(),
-            placement ?? new StubEntryPlacementRuleService(),
+            placement,
             sessionAdjacent ?? new StubSessionAdjacentEntryDomainService(),
-            positions ?? new NoPositionPersistence(),
-            timeProvider ?? TimeProvider.System, events: TestRequired.Absent<Dfo.Server.Abstractions.Events.IEventPlayerProjectionDomainService>((_, _) => ValueTask.FromResult(Dfo.Server.Data.Events.EventPlayerSnapshot.Empty)), epicBook: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IEpicBookDomainService>(), achievements: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(), titles: TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>(), marriage: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService>(), weddingQuests: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(), capsules: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService>(), collections: TestRequired.Absent<Dfo.Server.Abstractions.Characters.ICollectionBoxDomainService>(), southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(), npcFavor: TestRequired.Absent<INpcFavorDomainService>(), strikerSelections: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IAccountStrikerSelectionDomainService>((method, args) => method.Name == nameof(Dfo.Server.Abstractions.Characters.IAccountStrikerSelectionDomainService.CompleteEntryAsync) ? ValueTask.FromResult((Dfo.Server.Data.Accounts.AccountEntryState)args![2]!) : null), mercenaries: TestRequired.Absent<IMercenaryExpeditionDomainService>(), storyBooks: TestRequired.NoStoryBooks, dailyChallenges: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService>());
-
-    /// <summary>Entry fixtures do not exercise position storage; the channel decides whether it runs.</summary>
-    private sealed class NoPositionPersistence : ISelectedSessionPositionPersistence
-    {
-        public ValueTask PersistAsync(
-            Dfo.Server.Data.Accounts.AccountId accountId,
-            Dfo.Server.Data.Characters.CharacterId characterId,
-            Dfo.Server.Data.Characters.CharacterPositionState position,
-            CancellationToken cancellationToken) => ValueTask.CompletedTask;
+            timeProvider, events: TestRequired.Absent<Dfo.Server.Abstractions.Events.IEventPlayerProjectionDomainService>((_, _) => ValueTask.FromResult(Dfo.Server.Data.Events.EventPlayerSnapshot.Empty)), epicBook: TestRequired.Absent<Dfo.Server.Abstractions.Inventory.IEpicBookDomainService>(), achievements: achievements, titles: titles, marriage: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService>(), weddingQuests: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), housing: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageHousingQueryDomainService>(), capsules: TestRequired.Absent<Dfo.Server.Abstractions.Marriage.IMarriageCapsuleQueryDomainService>(), collections: TestRequired.Absent<Dfo.Server.Abstractions.Characters.ICollectionBoxDomainService>(), southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(), crystalExchange: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(), npcFavor: TestRequired.Absent<INpcFavorDomainService>(), strikerSelections: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IAccountStrikerSelectionDomainService>((method, args) => method.Name == nameof(Dfo.Server.Abstractions.Characters.IAccountStrikerSelectionDomainService.CompleteEntryAsync) ? ValueTask.FromResult((Dfo.Server.Data.Accounts.AccountEntryState)args![2]!) : null), mercenaries: TestRequired.Absent<IMercenaryExpeditionDomainService>(), storyBooks: TestRequired.NoStoryBooks);
+        return new Entry(preparation,
+        [
+            new DungeonEffectEntryRecoveryDomainService(dungeonEffects ?? new StubDungeonEffectRecoveryRepository(), characters),
+            TestRequired.Absent<IEquipmentLockDomainService>(
+                (method, _) => method.Name == "CompleteAtEntryAsync" ? ValueTask.CompletedTask : null),
+            achievements,
+            titles,
+            TestRequired.Absent<Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService>(),
+            timeProvider,
+            new ExpertSkillEntryReconciliationDomainService(characterEntries, rules,
+                expertSkillReconciliation ?? new StubExpertSkillReconciliationRepository()),
+            new CharacterSkillGroupEntryDomainService(skillInitializer is null ? [] : [skillInitializer]),
+        ]);
     }
 
-    public static async ValueTask<SelectCharacterResult> EnterAsync(
-        this SelectCharacterPreparationService handler,
-        AccountId accountId,
-        ushort slotIndex,
-        ChannelEntryIdentity channel,
-        CancellationToken cancellationToken) =>
-        await handler.PrepareAsync(
-            await handler.PreflightAsync(accountId, slotIndex, channel, cancellationToken),
-            accountId, channel, cancellationToken);
+    /// <summary>The preparation service with the writes that run before its snapshot.</summary>
+    internal sealed class Entry(SelectCharacterPreparationService preparation, object[] writes)
+    {
+        public SelectCharacterPreparationService Preparation => preparation;
+
+        public ValueTask<ActiveCharacterState> PreflightAsync(AccountId accountId, ushort rosterIndex,
+            ChannelEntryIdentity channel, CancellationToken cancellationToken) =>
+            preparation.PreflightAsync(accountId, rosterIndex, channel, cancellationToken);
+
+        /// <summary>Preflight, then the writes before the snapshot in slot order, then the snapshot read.</summary>
+        public async ValueTask<SelectCharacterResult> EnterAsync(AccountId accountId, ushort slotIndex,
+            ChannelEntryIdentity channel, CancellationToken cancellationToken) =>
+            await EntryPreparationDriver.PrepareAsync(preparation, accountId,
+                await preparation.PreflightAsync(accountId, slotIndex, channel, cancellationToken), channel,
+                cancellationToken, writes);
+    }
+}
+
+/// <summary>The writes a selection makes before its snapshot, each answering that it changed nothing.</summary>
+/// <remarks>For a fixture whose preparation is a fixed answer, which made none of these writes either.</remarks>
+internal static class SelectionPreparationWrites
+{
+    public static object[] Absent() =>
+    [
+        TestRequired.Absent<IDungeonEffectEntryRecoveryDomainService>(),
+        TestRequired.Absent<IEquipmentLockDomainService>(),
+        TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>(),
+        TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>(),
+        TestRequired.Absent<Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService>(),
+        TestRequired.Absent<IExpertSkillEntryReconciliationDomainService>(),
+        TestRequired.Absent<ICharacterSkillGroupEntryDomainService>(),
+    ];
 }
 
 internal sealed class StubDungeonEffectRecoveryRepository : IDungeonPersistentEffectRecoveryRepository

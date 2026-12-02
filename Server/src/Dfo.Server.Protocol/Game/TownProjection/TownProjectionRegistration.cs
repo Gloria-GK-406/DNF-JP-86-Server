@@ -23,6 +23,7 @@ internal static class TownProjectionRegistration
     {
         services.TryAddSingleton<TownAreaProjectionDelivery>();
         services.AddSessionEntryParticipant<TownPresenceEntryParticipant>();
+        services.AddSessionEntryParticipant<SpawnPlacementEntryParticipant>();
         services.AddNotificationHandler<TownParticipantPublished, TownParticipantPublishedHandler>();
         services.AddNotificationHandler<TownPositionChanged, TownPositionChangedHandler>();
         services.AddNotificationHandler<TownAreaRosterReconciled, TownAreaRosterReconciledHandler>();

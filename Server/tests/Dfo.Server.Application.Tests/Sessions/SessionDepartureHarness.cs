@@ -47,6 +47,7 @@ using Dfo.Server.Protocol.Game.AccountRoster;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.ReturnToSelection;
 using Dfo.Server.Protocol.Game.SelectCharacter;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Tests.Outbox;
 using Dfo.Server.Testing;
@@ -363,9 +364,10 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
         var handler = ProtocolAlgorithmFixture.Create<GameSelectCharacterCommandHandler>(
         [
             Users, Sessions, Channels, Xo.Game, Projections, Xo.Closer, departure, Units, Scope,
-            new FixedPreparation(result, EntryLedger, options.DurableEntryWrites ? Positions : null),
+            new FixedPreparation(result, EntryLedger), new FixedSpawn(options.DurableEntryWrites ? Positions : null),
+            .. SelectionPreparationWrites.Absent(),
             new FixedEntryInventory(RecordWrite, options.RefillCommits, options.DurableEntryWrites ? Containers : null),
-            options.RealEntryBatch ? new SelectedCharacterStateMessageFactoryService() : new FixedEntryMessages(),
+            options.RealEntryBatch ? new SelectedCharacterEntryBody() : new FixedEntryBody(),
             RecordingSessionEntry(new SelectCharacterSessionEntryService(Sessions, new FixedCurrentViews(result), Locations,
                 Lobby, RoomsWithoutLobbyList(), Runtime, Creatures)),
             new RecordingQuests(RecordWrite, options.QuestChange), new RecordingPets(EntryLedger, options.PetRevival),
@@ -678,24 +680,30 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
 
     // ---- the selection's fixed stages -------------------------------------------------------------------------
 
-    /// <param name="spawns">
-    /// When given, the spawn is stored there inside the preparation's transaction, as the production preparation stores
-    /// it on a channel that keeps positions; otherwise it is only stamped.
-    /// </param>
-    private sealed class FixedPreparation(SelectCharacterResult result, List<string> ledger,
-        ISelectedSessionPositionPersistence? spawns = null) : ISelectCharacterPreparationDomainService
+    /// <remarks>
+    /// The writes the preparation made before its snapshot are participants of their own now; they stand absent here,
+    /// as the whole preparation stood fixed before, so the ledger's <c>prepare</c> still marks the one read.
+    /// </remarks>
+    private sealed class FixedPreparation(SelectCharacterResult result, List<string> ledger) : ISelectCharacterPreparationDomainService
     {
         public ValueTask<ActiveCharacterState> PreflightAsync(AccountId accountId, ushort rosterIndex,
             Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken) =>
             ValueTask.FromResult(result.Character);
 
-        public ValueTask<SelectCharacterResult> PrepareAsync(ActiveCharacterState selected, AccountId accountId,
+        public ValueTask<SelectCharacterResult> ReadSnapshotAsync(ActiveCharacterState selected, AccountId accountId,
             Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken)
         {
             ledger.Add("prepare");
             return ValueTask.FromResult(result);
         }
+    }
 
+    /// <param name="spawns">
+    /// When given, the spawn is stored there inside the entry's transaction, as the production spawn placement stores
+    /// it on a channel that keeps positions; otherwise it is only stamped.
+    /// </param>
+    private sealed class FixedSpawn(ISelectedSessionPositionPersistence? spawns) : ISelectCharacterSpawnDomainService
+    {
         /// <summary>Stamps the spawn, and stores it only when told to: most cases do not observe the arrival's own position.</summary>
         public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(SelectedSessionIdentity session, SelectCharacterResult prepared,
             CancellationToken cancellationToken)
@@ -747,10 +755,27 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
         }
     }
 
-    private sealed class FixedEntryMessages : ISelectedCharacterStateMessageFactory
+    /// <summary>
+    /// The entry body with its batch standing in as one frame the departure cases read past; the batch's checks and
+    /// every frame after the batch are the production body's.
+    /// </summary>
+    private sealed class FixedEntryBody : ISessionEntryBody
     {
-        public IReadOnlyList<IGameServerMessage> CreateValidated(SelectCharacterResult result, FriendListRefresh relations) =>
-            [new EntryState()];
+        private readonly SelectedCharacterEntryBody production = new();
+
+        public ValueTask WriteAsync(SessionEntrySlot slot, SessionEntryState entry, ISessionEntryFrames frames,
+            CancellationToken cancellationToken)
+        {
+            if (ReferenceEquals(slot, SessionEntrySlots.BatchOpening))
+            {
+                SelectedCharacterEntryBody.ValidatePrePublication(entry);
+                return frames.RegisterAsync(new EntryState(), cancellationToken);
+            }
+            return slot == SessionEntrySlots.BatchBody || slot == SessionEntrySlots.BatchEvents
+                || slot == SessionEntrySlots.BatchWallet || slot == SessionEntrySlots.BatchClosing
+                ? ValueTask.CompletedTask
+                : production.WriteAsync(slot, entry, frames, cancellationToken);
+        }
 
         private sealed record EntryState : IGameNotiMessage
         {

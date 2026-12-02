@@ -12,22 +12,36 @@ internal sealed class PvpSkillInitializer(
     ICharacterPvpSkillStateTable skillState,
     CharacterSkillFactsReader skillFacts,
     ICharacterEntryPreparationRuleService rules,
-    ICharacterSkillStateDomainService builds) : ICharacterSkillGroupInitializer
+    ICharacterSkillStateDomainService builds) : ICharacterSkillGroupInitializer, ICharacterSkillGroupReader
 {
     public SkillGroup Group => SkillGroup.Duel;
 
-    public async ValueTask<(IReadOnlyList<CharacterSkillPageState> Pages, int SkillTreeIndex)> PrepareAsync(
-        AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken)
-    {
-        var pages = await LoadOrInitializeAsync(accountId, character.Identity.CharacterId,
+    public ValueTask InitializeAsync(AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken) =>
+        SeedAsync(accountId, character.Identity.CharacterId,
             ct => rules.InitialDuelSkillPagesAsync(character.Identity.Job, character.Identity.GrowType,
                 character.Progression.Level, ct), cancellationToken);
+
+    public async ValueTask<(IReadOnlyList<CharacterSkillPageState> Pages, int SkillTreeIndex)> ReadAsync(
+        AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken)
+    {
+        var pages = await skillFacts.ReadDuelPagesAsync(character.Identity.CharacterId, cancellationToken)
+            .ConfigureAwait(false);
         var skillBuilds = await builds.BuildsAsync(character.Identity.CharacterId, cancellationToken, Group)
             .ConfigureAwait(false);
         return (pages, skillBuilds.SkillTreeIndex);
     }
 
+    /// <summary>The seeding and the read an entry runs in two slots, one after the other.</summary>
     internal async ValueTask<IReadOnlyList<CharacterSkillPageState>> LoadOrInitializeAsync(
+        AccountId accountId, CharacterId characterId,
+        Func<CancellationToken, ValueTask<IReadOnlyList<CharacterSkillPageState>>> createInitialPages,
+        CancellationToken cancellationToken)
+    {
+        await SeedAsync(accountId, characterId, createInitialPages, cancellationToken).ConfigureAwait(false);
+        return await skillFacts.ReadDuelPagesAsync(characterId, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask SeedAsync(
         AccountId accountId, CharacterId characterId,
         Func<CancellationToken, ValueTask<IReadOnlyList<CharacterSkillPageState>>> createInitialPages,
         CancellationToken cancellationToken)
@@ -49,6 +63,5 @@ internal sealed class PvpSkillInitializer(
 
             await skillState.MarkSkillsInitializedAsync(characterId, cancellationToken).ConfigureAwait(false);
         }
-        return await skillFacts.ReadDuelPagesAsync(characterId, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -27,11 +27,12 @@ public sealed partial class SelectCharacterLifecycleTests
 
             await fixture.Handler.HandleAsync(fixture.Context, fixture.Command, CancellationToken.None);
 
-            var handed = fixture.StateMessages.Relations!;
-            var friend = Assert.Single(handed.Friends.Entries);
+            var friends = Assert.Single(fixture.Sender.Registered.OfType<Dfo.Server.Protocol.Game.StateSynchronization.FriendListStateMessage>()).List;
+            var friend = Assert.Single(friends.Entries);
             Assert.Equal(("pal", (ushort)0, (byte)40, 3, (byte)1),
                 (Encoding.UTF8.GetString(friend.Name), friend.Channel, friend.Level, friend.Job, friend.GrowType));
-            Assert.Equal("foe", Encoding.UTF8.GetString(Assert.Single(handed.Blacklist.Entries).Name));
+            var blacklist = Assert.Single(fixture.Sender.Registered.OfType<Dfo.Server.Protocol.Game.StateSynchronization.BlacklistListStateMessage>()).List;
+            Assert.Equal("foe", Encoding.UTF8.GetString(Assert.Single(blacklist.Entries).Name));
             Assert.Equal([CharacterRelationKind.Friend, CharacterRelationKind.Blacklist], relations.Asked);
         });
     }

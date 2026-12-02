@@ -40,7 +40,7 @@ public sealed class SessionEntryStructureTests
     }
 
     /// <summary>
-    /// Every post-publication step of the selection is a production participant the sweep above reads, each
+    /// Every step of the selection after its fixed ones is a production participant the sweep above reads, each
     /// registered by its own slice through the protocol module, in the slot its work belongs to.
     /// </summary>
     [Fact]
@@ -48,6 +48,25 @@ public sealed class SessionEntryStructureTests
     {
         var expected = new Dictionary<string, SessionEntrySlot>
         {
+            ["Dfo.Server.Protocol.Game.StateSynchronization.ExpiredItemsEntryParticipant"] = SessionEntrySlots.ExpiredItems,
+            ["Dfo.Server.Protocol.Game.Mailbox.ContractPuppetsEntryParticipant"] = SessionEntrySlots.ContractPuppets,
+            ["Dfo.Server.Protocol.Game.MarriageHousing.HousingEntryParticipant"] = SessionEntrySlots.Housing,
+            ["Dfo.Server.Protocol.Game.Dungeons.DungeonEffectRecoveryEntryParticipant"] = SessionEntrySlots.DungeonEffectRecovery,
+            ["Dfo.Server.Protocol.Game.EquipmentLocks.EquipmentLockEntryParticipant"] = SessionEntrySlots.EquipmentLockCompletion,
+            ["Dfo.Server.Protocol.Game.Achievements.AchievementEntryParticipant"] = SessionEntrySlots.AchievementPreparation,
+            ["Dfo.Server.Protocol.Game.TitleBook.TitleBookEntryParticipant"] = SessionEntrySlots.TitlePreparation,
+            ["Dfo.Server.Protocol.Game.StateSynchronization.DailyChallengeEntryParticipant"] = SessionEntrySlots.DailyChallengePreparation,
+            ["Dfo.Server.Protocol.Game.LearnSkill.ExpertSkillEntryParticipant"] = SessionEntrySlots.ExpertSkillReconciliation,
+            ["Dfo.Server.Protocol.Game.LearnSkill.SkillGroupEntryParticipant"] = SessionEntrySlots.SkillGroupInitialization,
+            ["Dfo.Server.Protocol.Game.TownProjection.SpawnPlacementEntryParticipant"] = SessionEntrySlots.SpawnPlacement,
+            ["Dfo.Server.Protocol.Game.EntryInventory.ContainerLeaseEntryParticipant"] = SessionEntrySlots.ContainerLease,
+            ["Dfo.Server.Protocol.Game.GuildMemberInfo.GuildMemberInfoEntryParticipant"] = SessionEntrySlots.BatchAfterUserState,
+            ["Dfo.Server.Protocol.Game.CareerChange.CareerChangeEntryParticipant"] = SessionEntrySlots.BatchAfterGuildMember,
+            ["Dfo.Server.Protocol.Game.PvpBattle.PvpRecordEntryParticipant"] = SessionEntrySlots.BatchAfterHotkeys,
+            ["Dfo.Server.Protocol.Game.NpcFavor.NpcFavorEntryParticipant"] = SessionEntrySlots.BatchAfterTownReady,
+            ["Dfo.Server.Protocol.Game.UnitedFriend.FriendListEntryParticipant"] = SessionEntrySlots.BatchRelations,
+            ["Dfo.Server.Protocol.Game.CharacterBuffs.GuildAttributeBuffEntryParticipant"] = SessionEntrySlots.BatchTail,
+            ["Dfo.Server.Protocol.Game.EntryInventory.DailyRefillEntryParticipant"] = SessionEntrySlots.DailyRefill,
             ["Dfo.Server.Protocol.Game.DarkElfRuins.DarkElfRuinsEntryParticipant"] = SessionEntrySlots.Ruins,
             ["Dfo.Server.Protocol.Game.OnlineTicketRefill.OnlineTicketRefillEntryParticipant"] = SessionEntrySlots.TicketRefill,
             ["Dfo.Server.Protocol.Game.SaveHotkeys.HotkeyProfileEntryParticipant"] = SessionEntrySlots.Hotkeys,
@@ -91,9 +110,13 @@ public sealed class SessionEntryStructureTests
         var found = EntryTypes(typeof(SessionEntryStructureTests).Assembly).ToArray();
 
         Assert.Contains(typeof(Compliant), found);
+        Assert.Contains(typeof(CompliantBody), found);
+        Assert.Contains(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectedCharacterEntryBody),
+            Production.SelectMany(EntryTypes));
         Assert.Contains(typeof(SessionEntryCoordinatorTests.Participant), found);
         Assert.Contains(typeof(SessionEntryCoordinatorTests.Step), found);
         Assert.Empty(Violations(typeof(Compliant)));
+        Assert.Empty(Violations(typeof(CompliantBody)));
     }
 
     [Theory]
@@ -108,6 +131,7 @@ public sealed class SessionEntryStructureTests
     [InlineData(typeof(TakesTheFence))]
     [InlineData(typeof(InheritsTheScope))]
     [InlineData(typeof(StepTakesWorkUnits))]
+    [InlineData(typeof(BodyTakesTheOutbox))]
     public void A_participant_or_step_given_a_boundary_is_refused(Type counterexample)
     {
         Assert.Contains(counterexample, EntryTypes(typeof(SessionEntryStructureTests).Assembly));
@@ -199,9 +223,14 @@ public sealed class SessionEntryStructureTests
             Assert.Single(typeof(SessionEntryCoordinator).GetConstructors()).GetParameters().Select(parameter => parameter.ParameterType));
     }
 
+    /// <remarks>
+    /// The entry body is held to the same rules: it hands its frames to the coordinator like a participant, and one
+    /// holding an outbox could register them outside the stage's transaction.
+    /// </remarks>
     private static IEnumerable<Type> EntryTypes(Assembly assembly) =>
         Loadable(assembly).Where(type => type is { IsClass: true, IsAbstract: false }
-            && (typeof(ISessionEntryParticipant).IsAssignableFrom(type) || typeof(ISessionEntryStep).IsAssignableFrom(type)));
+            && (typeof(ISessionEntryParticipant).IsAssignableFrom(type) || typeof(ISessionEntryStep).IsAssignableFrom(type)
+                || typeof(ISessionEntryBody).IsAssignableFrom(type)));
 
     private static IReadOnlyList<string> Violations(Type type) =>
         [.. SessionDepartureStructureTests.Violations(type), .. FenceViolations(type)];
@@ -363,6 +392,20 @@ public sealed class SessionEntryStructureTests
         public string UnitName => units.ToString()!;
 
         public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+
+    private abstract class BodySample : ISessionEntryBody
+    {
+        public ValueTask WriteAsync(SessionEntrySlot slot, SessionEntryState entry, ISessionEntryFrames frames,
+            CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+
+    /// <summary>An entry body that only projects what it is handed, as the production one does.</summary>
+    private sealed class CompliantBody : BodySample;
+
+    private sealed class BodyTakesTheOutbox(IGameCommandOutbox outbox) : BodySample
+    {
+        public override string ToString() => outbox.ToString()!;
     }
 
     private static class SecondTable

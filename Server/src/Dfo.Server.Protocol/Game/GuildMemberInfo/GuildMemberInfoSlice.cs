@@ -1,6 +1,7 @@
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.GuildMemberInfo;
 
@@ -31,6 +32,9 @@ internal sealed class GuildMemberInfoEncoder : GameNotiMessageEncoder<GuildMembe
 
 internal static class GuildMemberInfoRegistration
 {
-    internal static void AddGuildMemberInfoSlice(this IServiceCollection services) =>
+    internal static void AddGuildMemberInfoSlice(this IServiceCollection services)
+    {
         services.AddGameNotiMessageEncoder<GuildMemberInfoMessage, GuildMemberInfoEncoder>();
+        services.AddSessionEntryParticipant<GuildMemberInfoEntryParticipant>();
+    }
 }

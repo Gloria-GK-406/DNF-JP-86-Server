@@ -468,13 +468,13 @@ public sealed class SelectCharacterPayloadCodecTests
                 },
             },
         };
-        var loginMessages = SelectedCharacterStateMessageFactory.Create(
+        var loginMessages = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(
             source, Dfo.Server.Protocol.Game.FriendListRefresh.None).ToList();
         var supportIndex = loginMessages.FindIndex(message => message is SupportCharacterStateMessage);
         Assert.Equal(0x00CD, loginMessages[supportIndex - 1].Type);
         Assert.Equal(populated, loginMessages[supportIndex].EncodeBody());
         Assert.Equal(0x00B1, loginMessages[supportIndex + 1].Type);
-        Assert.DoesNotContain(SelectedCharacterStateMessageFactory.Create(
+        Assert.DoesNotContain(Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(
             otherOwner, Dfo.Server.Protocol.Game.FriendListRefresh.None),
             message => message is SupportCharacterStateMessage);
     }
@@ -949,7 +949,7 @@ public sealed class SelectCharacterPayloadCodecTests
         }
         else
         {
-            var matches = SelectedCharacterStateMessageFactory.Create(result, Dfo.Server.Protocol.Game.FriendListRefresh.None)
+            var matches = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(result, Dfo.Server.Protocol.Game.FriendListRefresh.None)
                 .Where(value => value is IGameNotiMessage && value.Type == type)
                 .ToArray();
             if (occurrence < 0 || occurrence >= matches.Length)

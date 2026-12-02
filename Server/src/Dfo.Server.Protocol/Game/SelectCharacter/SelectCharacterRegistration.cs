@@ -17,7 +17,6 @@ internal static class SelectCharacterRegistration
     internal static IServiceCollection AddSelectCharacterSlice(this IServiceCollection services)
     {
         services.TryAddSingleton(SelectCharacterDeliveryOptions.Everything);
-        services.TryAddSingleton<ISelectedCharacterStateMessageFactory, SelectedCharacterStateMessageFactoryService>();
         services.TryAddSingleton<ISessionEntryBody, SelectedCharacterEntryBody>();
         services.TryAddSingleton<SessionEntryCoordinator>();
         services.AddGameCmdMessageDecoder<SelectCharacterMessageDecoder>(ClientMessageType.GameSelectCharacter);

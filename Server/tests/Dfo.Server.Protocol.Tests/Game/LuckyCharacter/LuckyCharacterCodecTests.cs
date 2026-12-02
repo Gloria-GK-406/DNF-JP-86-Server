@@ -47,8 +47,8 @@ public sealed class LuckyCharacterCodecTests
                 LuckyFatigueBurningEnabled = burning,
             },
         };
-        var baseline = SelectedCharacterStateMessageFactory.Create(seed, FriendListRefresh.None);
-        var entry = SelectedCharacterStateMessageFactory.Create(configured, FriendListRefresh.None);
+        var baseline = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(seed, FriendListRefresh.None);
+        var entry = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(configured, FriendListRefresh.None);
         Assert.Empty(baseline.OfType<LuckyCharacterListMessage>());
         var types = entry.Select(message => message.Type).ToArray();
         Assert.Equal(Array.IndexOf(types, (ushort)0x0013) - 1, Array.IndexOf(types, (ushort)0x0406));
@@ -71,7 +71,7 @@ public sealed class LuckyCharacterCodecTests
             },
             Events = Dfo.Server.Data.Events.EventPlayerSnapshot.Empty,
         };
-        var entry = SelectedCharacterStateMessageFactory.Create(seed, FriendListRefresh.None);
+        var entry = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(seed, FriendListRefresh.None);
 
         Assert.Equal(new byte[] { 0x2C, 0x01, 1 }, Assert.Single(entry.OfType<FatigueAccelerationStateMessage>()).EncodeBody());
     }

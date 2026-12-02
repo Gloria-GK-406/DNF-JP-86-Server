@@ -312,6 +312,137 @@ public sealed class CharacterEntryInventoryTests
         Assert.Equal((byte)2, Assert.Single(result.CharacterEntry.Skills.Pages[0].Skills).Level);
     }
 
+    /// <summary>
+    /// The writes the preparation made before its snapshot run as the selection's participants, through the production
+    /// coordinator, in the order they ran inside it, and each reads what the one before it left: the character the
+    /// dungeon effects read again is the one every later write and the snapshot see -- the achievements and daily
+    /// challenges at its level, the expert skill reconciliation over its skills and rules, the skill group seeded for
+    /// it -- and the snapshot reads the group's pages only after they were seeded.
+    /// </summary>
+    [Fact]
+    public async Task Writes_before_the_snapshot_run_in_order_and_each_reads_what_the_one_before_left()
+    {
+        var accountId = new AccountId(449);
+        var selected = Character(6030, 2);
+        var recovered = selected with { Progression = selected.Progression with { Level = 50 } };
+        var log = new List<string>();
+        var characters = ProtocolAlgorithmFixture.Decorate<ICharacterRosterDomainService>(new StubCharacterDomainService(selected),
+            (method, _) =>
+            {
+                if (method.Name != nameof(ICharacterRosterDomainService.LoadForSelectionAsync)) return (false, null);
+                log.Add("reload");
+                return (true, ValueTask.FromResult(recovered));
+            });
+        var skillPoints = new LoggedSkillPoints(log, new NormalSkillSource());
+        var groups = new LoggedPvpSkills(log);
+        var characterEntries = new LoggedCharacterEntries(log, EmptyCharacterEntry(selected.Identity.CharacterId));
+        var entry = EntryServices.Create(characters,
+            new StubInventoryEntryService(EmptyInventory(accountId, selected.Identity.CharacterId)),
+            characterEntries, new StubAccountEntryStateDomainService(EmptyAccountEntry(accountId)),
+            skillPoints: skillPoints, skillInitializer: groups, placement: new DuelAwarePlacement());
+        var rules = new CharacterEntryPreparationRuleService(skillPoints, new FixedExpertContracts(),
+            new StubCreatureEquipmentLifetimeSource(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CharacterEntryPreparationRuleService>.Instance);
+        var channel = StubChannelEntryPolicy.FreeDuelChannel;
+
+        var result = await EntryPreparationDriver.PrepareAsync(entry.Preparation, accountId,
+            await entry.PreflightAsync(accountId, 2, channel, CancellationToken.None), channel, CancellationToken.None,
+            new DungeonEffectEntryRecoveryDomainService(new RecoveringEffects(log), characters),
+            TestRequired.Absent<IEquipmentLockDomainService>((method, _) =>
+                Logged(log, method, nameof(IEquipmentLockDomainService.CompleteAtEntryAsync), "equipment-locks", ValueTask.CompletedTask)),
+            TestRequired.Absent<Dfo.Server.Abstractions.Achievements.IAchievementDomainService>((method, args) => method.Name switch
+            {
+                nameof(Dfo.Server.Abstractions.Achievements.IAchievementDomainService.PrepareAsync) =>
+                    Logged(log, method, method.Name, $"achievements:{args![1]}", ValueTask.CompletedTask),
+                nameof(Dfo.Server.Abstractions.Achievements.IAchievementDomainService.UnlockSatisfiedAchievementsAsync) =>
+                    Logged(log, method, method.Name, "unlock", ValueTask.FromResult<IReadOnlyList<int>>([])),
+                _ => null,
+            }),
+            TestRequired.Absent<Dfo.Server.Abstractions.Achievements.ITitleBookDomainService>((method, _) =>
+                Logged(log, method, nameof(Dfo.Server.Abstractions.Achievements.ITitleBookDomainService.PrepareAsync), "titles",
+                    ValueTask.CompletedTask)),
+            TestRequired.Absent<Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService>((method, args) =>
+                Logged(log, method, nameof(Dfo.Server.Abstractions.Quests.IDailyChallengeDomainService.PrepareAsync),
+                    $"daily:{args![1]}", ValueTask.FromResult(false))),
+            TimeProvider.System,
+            new ExpertSkillEntryReconciliationDomainService(characterEntries, rules, new LoggedReconciliation(log)),
+            new CharacterSkillGroupEntryDomainService([groups]));
+
+        Assert.Equal(
+            ["recover", "reload", "equipment-locks", "achievements:50", "unlock", "titles", "daily:50",
+                "entry", "skill-points:50", "reconcile", "seed:50"],
+            log.Take(11));
+        Assert.True(log.IndexOf("read-group") > log.IndexOf("seed:50"));
+        Assert.Contains("entry", log.Skip(11));
+        Assert.Same(recovered, result.Character);
+        Assert.Equal(1, result.CharacterEntry.Public.Extras.SkillTreeIndex);
+    }
+
+    private static object? Logged(List<string> log, System.Reflection.MethodInfo method, string name, string entry, object answer)
+    {
+        if (method.Name != name) return null;
+        log.Add(entry);
+        return answer;
+    }
+
+    private sealed class RecoveringEffects(List<string> log) : IDungeonPersistentEffectRecoveryRepository
+    {
+        public ValueTask<DungeonPersistentEffectRecoveryOutcome> RecoverAsync(
+            AccountId accountId, CharacterId characterId, CancellationToken cancellationToken)
+        {
+            log.Add("recover");
+            return ValueTask.FromResult(new DungeonPersistentEffectRecoveryOutcome(1, 0, 0, 0));
+        }
+    }
+
+    private sealed class LoggedSkillPoints(List<string> log, ISkillPointDefinitionSource inner) : ISkillPointDefinitionSource
+    {
+        public ValueTask<SkillPointDefinitionSet> GetAsync(byte job, byte packedGrowType, byte characterLevel,
+            IReadOnlyCollection<int> learnedSkillIds, CancellationToken cancellationToken)
+        {
+            log.Add($"skill-points:{characterLevel}");
+            return inner.GetAsync(job, packedGrowType, characterLevel, learnedSkillIds, cancellationToken);
+        }
+    }
+
+    private sealed class LoggedCharacterEntries(List<string> log, CharacterEntryState state) : ICharacterEntryStateDomainService
+    {
+        public ValueTask<CharacterEntryState> LoadAsync(AccountId accountId, CharacterId characterId, CancellationToken cancellationToken)
+        {
+            log.Add("entry");
+            return ValueTask.FromResult(state);
+        }
+    }
+
+    private sealed class LoggedReconciliation(List<string> log) : IExpertSkillContractReconciliationRepository
+    {
+        public ValueTask<bool> ReconcileAsync(AccountId accountId, CharacterId characterId, IReadOnlySet<int> premiumTypes,
+            IReadOnlyDictionary<int, SkillPointCostDefinition> definitions, IReadOnlyDictionary<int, byte> freeBaseline,
+            CancellationToken cancellationToken)
+        {
+            log.Add("reconcile");
+            return ValueTask.FromResult(false);
+        }
+    }
+
+    private sealed class LoggedPvpSkills(List<string> log) : ICharacterSkillGroupInitializer, ICharacterSkillGroupReader
+    {
+        public SkillGroup Group => SkillGroup.Duel;
+
+        public ValueTask InitializeAsync(AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken)
+        {
+            log.Add($"seed:{character.Progression.Level}");
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask<(IReadOnlyList<CharacterSkillPageState> Pages, int SkillTreeIndex)> ReadAsync(
+            AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken)
+        {
+            log.Add("read-group");
+            return ValueTask.FromResult<(IReadOnlyList<CharacterSkillPageState>, int)>(([], 1));
+        }
+    }
+
     [Fact]
     public async Task InitialDuelSkillPages_PreserveInitialOrderAndUseDarkKnightGroupAllocation()
     {
@@ -563,7 +694,7 @@ public sealed class CharacterEntryInventoryTests
     /// The spawn is written onto the character and stored, when the channel keeps positions.
     /// </summary>
     /// <remarks>
-    /// Driven against the real preparation service on purpose. The select-character lifecycle
+    /// Driven against the real spawn service on purpose. The select-character lifecycle
     /// tests drive a stand-in that carries its own copy of this act, so they would keep passing if
     /// the production one lost its channel check or stopped stamping the character.
     /// </remarks>
@@ -580,8 +711,7 @@ public sealed class CharacterEntryInventoryTests
             new StubCharacterDomainService(selected),
             new StubInventoryEntryService(EmptyInventory(accountId, selected.Identity.CharacterId)),
             new StubCharacterEntryStateDomainService(EmptyCharacterEntry(selected.Identity.CharacterId)),
-            new StubAccountEntryStateDomainService(EmptyAccountEntry(accountId)),
-            positions: positions);
+            new StubAccountEntryStateDomainService(EmptyAccountEntry(accountId)));
         var prepared = await entry.EnterAsync(
             accountId, 1, StubChannelEntryPolicy.GeneralChannel, CancellationToken.None);
         var session = SelectedSessionIdentity.Create(
@@ -598,7 +728,7 @@ public sealed class CharacterEntryInventoryTests
             },
         };
 
-        var placed = await entry.PlaceAtSpawnAsync(session, subject, CancellationToken.None);
+        var placed = await new SelectCharacterSpawnService(positions).PlaceAtSpawnAsync(session, subject, CancellationToken.None);
 
         var spawn = subject.World.Channel.Spawn;
         var expected = new CharacterPositionState(
@@ -870,12 +1000,16 @@ public sealed class CharacterEntryInventoryTests
                 }));
     }
 
+    /// <summary>Duel pages that were seeded before: seeding writes nothing, and the read answers them.</summary>
     private sealed class FixedPvpSkills(CharacterSkillsEntryState state)
-        : ICharacterSkillGroupInitializer
+        : ICharacterSkillGroupInitializer, ICharacterSkillGroupReader
     {
         public SkillGroup Group => SkillGroup.Duel;
 
-        public ValueTask<(IReadOnlyList<CharacterSkillPageState> Pages, int SkillTreeIndex)> PrepareAsync(
+        public ValueTask InitializeAsync(AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
+
+        public ValueTask<(IReadOnlyList<CharacterSkillPageState> Pages, int SkillTreeIndex)> ReadAsync(
             AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken) =>
             ValueTask.FromResult((state.Pages, 1));
     }

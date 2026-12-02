@@ -49,7 +49,6 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch)] = "仅已注册typed计划任务的固定分发，不传业务委托或world输入。",
             [typeof(ICommandConnectionLifecycle)] = "仅连接生命周期typed注册分发与原深度降级，不接受任意业务委托。",
             [typeof(ICommandSessionDeparture)] = "只执行已批准入口的固定精确会话离开，不授正常工作、通用恢复或事务。",
-            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.ISelectedCharacterStateMessageFactory)] = "既有纯协议帧工厂及完整预校验，不读写世界。",
             [typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions)] = "既有协议尾帧发送配置。",
             [typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions)] = "既有彩票实验协议开关，默认关闭。",
             [typeof(ICommandFailureAudit)] = "仅已声明审计能力的命令在声明单元失败后的一次固定审计；不恢复普通写入或登记。",
@@ -198,7 +197,6 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch))]
     [InlineData(typeof(Dfo.Server.Application.DomainEvents.ICommandDomainEventConsumption))]
     [InlineData(typeof(ICommandSessionDeparture))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.ISelectedCharacterStateMessageFactory))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
     [InlineData(typeof(ICommandFailureAudit))]

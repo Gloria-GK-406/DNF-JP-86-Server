@@ -7,6 +7,7 @@ using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.MarriageHousing;
 
@@ -15,6 +16,7 @@ internal static class MarriageHousingRegistration
 {
     internal static IServiceCollection AddMarriageHousingSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<HousingEntryParticipant>();
         services.AddProtocolCommandHandler<Dfo.Server.Protocol.Game.MarriageHousing.GameHousingCommand, bool, Dfo.Server.Protocol.Game.MarriageHousing.GameHousingCommandHandler>(
             new[] { CommandRegistrationExit.CommittedReplayCurrentStateBatch },
             new ProtocolCommandMessageBinding(ClientMessageType.GameMarriageHousing, typeof(Dfo.Server.Protocol.Game.MarriageHousing.HousingNetworkRequest)));

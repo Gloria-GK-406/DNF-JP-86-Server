@@ -10,7 +10,7 @@ internal static class SelectionInitializationTestDriver
     internal static Task InitializeAsync(IServiceProvider services, SelectedSessionIdentity session) => TestGameplay.RunAsync(async () =>
     {
         await using var unit = services.GetRequiredService<DomainTransactionScope>().Begin();
-        await Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler.InitializeHousingStageAsync(
+        await Dfo.Server.Protocol.Game.MarriageHousing.HousingEntryParticipant.InitializeAsync(
             services.GetRequiredService<ISelectedSessionDomainService>(),services.GetRequiredService<IMarriageHousingDomainService>(),session,default);
         await unit.CommitAsync(default);
     });

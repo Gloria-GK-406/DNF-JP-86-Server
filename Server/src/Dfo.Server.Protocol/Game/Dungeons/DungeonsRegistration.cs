@@ -5,6 +5,7 @@ using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.Dungeons.Departure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.Dungeons;
 
@@ -17,6 +18,7 @@ internal static class DungeonsRegistration
         services.TryAddSingleton<DungeonPartyRecipients>();
         services.TryAddSingleton<IDungeonDepartureTrigger, DungeonDepartureCoordinator>();
         services.AddDungeonDepartureParticipant<DungeonDeliveryDepartureParticipant>();
+        services.AddSessionEntryParticipant<DungeonEffectRecoveryEntryParticipant>();
         services.AddGameNotiMessageEncoder<HellPartyMonsterInfoNotification, HellPartyMonsterInfoEncoder>();
         services.AddGameNotiMessageEncoder<HellPartyInterestNotification, HellPartyInterestEncoder>();
         services.AddGameNotiMessageEncoder<AncientGateInterestNotification, AncientGateInterestEncoder>();

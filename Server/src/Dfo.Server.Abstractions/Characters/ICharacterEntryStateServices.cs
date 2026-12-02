@@ -42,12 +42,21 @@ public sealed record CharacterSkillStorageRecord(
     IReadOnlyList<(byte PageIndex, byte[] Body)> DarkKnightComboPages,
     IReadOnlyList<(byte SlotIndex, int ShieldItemId)> KnightShieldSlots);
 
-/// <summary>Prepares persistent pages for a skill group when its character enters.</summary>
+/// <summary>Seeds the persistent pages of a skill group the first time its character enters with it.</summary>
+/// <remarks>The write half of a skill group's entry; <see cref="ICharacterSkillGroupReader"/> reads what it left.</remarks>
 public interface ICharacterSkillGroupInitializer
 {
     SkillGroup Group { get; }
 
-    ValueTask<(IReadOnlyList<CharacterSkillPageState> Pages, int SkillTreeIndex)> PrepareAsync(
+    ValueTask InitializeAsync(AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken);
+}
+
+/// <summary>Reads the persistent pages of a skill group for the entry snapshot; writes nothing.</summary>
+public interface ICharacterSkillGroupReader
+{
+    SkillGroup Group { get; }
+
+    ValueTask<(IReadOnlyList<CharacterSkillPageState> Pages, int SkillTreeIndex)> ReadAsync(
         AccountId accountId, ActiveCharacterState character, CancellationToken cancellationToken);
 }
 

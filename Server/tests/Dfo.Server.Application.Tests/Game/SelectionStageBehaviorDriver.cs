@@ -80,21 +80,21 @@ internal sealed class PrepareSelectedCharacterSessionStageHandler(IOnlineUserQue
     public ValueTask<PreparedSelectedCharacterSession> HandleAsync(CommandExecutionContext context,PrepareSelectedCharacterSessionStage stage,CancellationToken ct) =>
         ProductionSelectionStages.Select(users:users,preparation:preparation,sessions:sessions,departure:departure).PrepareSessionAsync(context,stage.AccountId,stage.RosterIndex,stage.Channel,stage.ConnectionId,stage.ExpectedConnectionGeneration,ct);
 }
-internal sealed class CleanupExpiredCharacterItemsStageHandler(IExpiredCharacterItemCleanupDomainService expiredItems) : ISelectionStageHandler<CleanupExpiredCharacterItemsStage,bool>
+// These three stages run inside the one pre-publication transaction now (the expired items participant, the snapshot
+// read with the spawn and container participants around it, the daily refill participant); the lifecycle fixture only
+// reads the domain service each carries and hands it to the whole command.
+internal sealed class CleanupExpiredCharacterItemsStageHandler(IExpiredCharacterItemCleanupDomainService expiredItems)
 {
-    public ValueTask<bool> HandleAsync(CommandExecutionContext context,CleanupExpiredCharacterItemsStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(expiredItems:expiredItems).CleanupExpiredAsync(context,stage.Session,_=>{},ct);
+    public IExpiredCharacterItemCleanupDomainService ExpiredItems => expiredItems;
 }
 internal sealed class PrepareSelectedCharacterStateStageHandler(ISelectCharacterPreparationDomainService preparation,ISelectCharacterEntryInventoryDomainService inventory)
-    : ISelectionStageHandler<PrepareSelectedCharacterStateStage,SelectCharacterResult>
 {
-    public ValueTask<SelectCharacterResult> HandleAsync(CommandExecutionContext context,PrepareSelectedCharacterStateStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(preparation:preparation,inventory:inventory).PrepareStateAsync(context,stage.Session,stage.Selected,stage.Channel,ct);
+    public ISelectCharacterPreparationDomainService Preparation => preparation;
+    public ISelectCharacterEntryInventoryDomainService Inventory => inventory;
 }
-internal sealed class ApplySelectedCharacterDailyRefillStageHandler(ISelectCharacterEntryInventoryDomainService inventory) : ISelectionStageHandler<ApplySelectedCharacterDailyRefillStage,EntryInventoryPreparation>
+internal sealed class ApplySelectedCharacterDailyRefillStageHandler(ISelectCharacterEntryInventoryDomainService inventory)
 {
-    public ValueTask<EntryInventoryPreparation> HandleAsync(CommandExecutionContext context,ApplySelectedCharacterDailyRefillStage stage,CancellationToken ct) =>
-        ProductionSelectionStages.Select(inventory:inventory).DailyRefillAsync(context,stage.Session,stage.State,ct);
+    public ISelectCharacterEntryInventoryDomainService Inventory => inventory;
 }
 internal sealed class PublishSelectedCharacterSessionStageHandler(ISelectedSessionDomainService sessions,ISelectCharacterSessionEntryDomainService entry) : ISelectionStageHandler<PublishSelectedCharacterSessionStage,PublishedSelectedCharacterSession>
 {
@@ -142,13 +142,10 @@ internal static class ProductionSelectionStages
 {
     internal static GameSelectCharacterCommandHandler Select(IOnlineUserQueryDomainService? users=null,
         ISelectCharacterPreparationDomainService? preparation=null,ISelectedSessionDomainService? sessions=null,ICommandSessionDeparture? departure=null,
-        ISelectCharacterEntryInventoryDomainService? inventory=null,ISelectCharacterSessionEntryDomainService? entry=null,
-        IExpiredCharacterItemCleanupDomainService? expiredItems=null) =>
-        new(users!,null!,null!,sessions!,new UnusedOutbox(),null!,departure!,new InlineUnits(),preparation!,
-            inventory!,entry!,expiredItems!,null!,null!,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler>.Instance,SelectCharacterDeliveryOptions.Everything,TimeProvider.System,
-            relations: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(), identities: ProtocolAlgorithmFixture.Default<ICharacterIdentityQueryDomainService>(), pvpRecords: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService>(),
-            pvpTotalMatchTeams: ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchTeamDomainService>(),
+        ISelectCharacterSessionEntryDomainService? entry=null) =>
+        new(users!,null!,sessions!,new UnusedOutbox(),null!,departure!,new InlineUnits(),preparation!,
+            entry!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Protocol.Game.SelectCharacter.GameSelectCharacterCommandHandler>.Instance,SelectCharacterDeliveryOptions.Everything,
             representativeSwitch: new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService(),
             coordinator: null!, body: null!);
     internal static GameReturnToSelectionCommandHandler Return(IOnlineUserQueryDomainService users,ISelectedSessionDomainService sessions,

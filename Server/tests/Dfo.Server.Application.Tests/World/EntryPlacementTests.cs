@@ -44,6 +44,23 @@ public sealed class EntryPlacementTests
         Assert.Equal(1, historicalSpecialSave.Spawn.TownId);
     }
 
+    /// <summary>
+    /// The skill group a placement resolves is the channel's own, whatever the channel: a selection seeds the group's
+    /// pages from the channel before its snapshot and the snapshot reads them from the placement, and the two never part.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ChannelKinds))]
+    public async Task The_resolved_skill_group_is_the_channels_own(ChannelEntryKind kind)
+    {
+        var channel = new ChannelEntryIdentity(68, 10068, kind);
+
+        var result = await Placement().ResolveAsync(channel, 2, default);
+
+        Assert.Equal(channel.CharacterSkillGroup, result.SkillGroup);
+    }
+
+    public static TheoryData<ChannelEntryKind> ChannelKinds => [.. Enum.GetValues<ChannelEntryKind>()];
+
     [Fact]
     public async Task A_character_arrives_at_the_gate_of_the_town_they_were_last_in()
     {

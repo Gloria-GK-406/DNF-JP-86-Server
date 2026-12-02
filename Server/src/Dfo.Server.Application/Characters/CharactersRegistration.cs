@@ -116,6 +116,11 @@ internal static class CharactersRegistration
         services.TryAddSingleton<ICharacterExperienceInitializationDomainService, CharacterExperienceInitializationDomainService>();
         services.AddInternalCommandHandler<InitializeCharacterExperienceStorageCommand, CharacterExperienceScale, InitializeCharacterExperienceStorageCommandHandler>();
         services.TryAddSingleton<ISelectCharacterPreparationDomainService, SelectCharacterPreparationService>();
+        // What a selection writes around its snapshot, each asked for by the entry participant of its own slot.
+        services.TryAddSingleton<ISelectCharacterSpawnDomainService, SelectCharacterSpawnService>();
+        services.TryAddSingleton<IDungeonEffectEntryRecoveryDomainService, DungeonEffectEntryRecoveryDomainService>();
+        services.TryAddSingleton<IExpertSkillEntryReconciliationDomainService, ExpertSkillEntryReconciliationDomainService>();
+        services.TryAddSingleton<ICharacterSkillGroupEntryDomainService, CharacterSkillGroupEntryDomainService>();
         services.TryAddSingleton<ICharacterCurrentStateQueryDomainService, CharacterCurrentStateQueryDomainService>();
         // Thirty-three tables: the order they are read in, and everything that makes them one
         // character.

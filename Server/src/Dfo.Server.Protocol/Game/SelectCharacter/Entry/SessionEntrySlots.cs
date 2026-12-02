@@ -117,8 +117,8 @@ internal sealed class SessionEntrySlot
 /// <remarks>
 /// The order is the A21 entry sequence: the frames a client sees on its own connection come in slot order, with
 /// the entry body segments in their fixed places, so the relative order here may not change; names may. The batch
-/// slots exist because feature frames sit between body frames: guild member and job management information after
-/// the user state, the duel record and team after the hotkeys, NPC favour after town readiness, the friend and
+/// slots exist because feature frames sit between body frames: guild member information after the user state and job
+/// management information right behind it, the duel record and team after the hotkeys, NPC favour after town readiness, the friend and
 /// blacklist pair after the wallet, the guild attribute buff last. Order within a slot carries no meaning.
 /// <para>
 /// The table checks itself when the type is first used, so an inconsistent table fails the first selection's
@@ -154,6 +154,9 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot ContainerLease { get; } = new(nameof(ContainerLease), SessionEntryStage.AfterSnapshot);
     public static SessionEntrySlot BatchOpening { get; } = Body(nameof(BatchOpening), SessionEntryStage.AfterSnapshot);
     public static SessionEntrySlot BatchAfterUserState { get; } = new(nameof(BatchAfterUserState), SessionEntryStage.AfterSnapshot);
+
+    /// <summary>Job management information, right behind the guild rank the slot before it hands over.</summary>
+    public static SessionEntrySlot BatchAfterGuildMember { get; } = new(nameof(BatchAfterGuildMember), SessionEntryStage.AfterSnapshot);
     public static SessionEntrySlot BatchBody { get; } = Body(nameof(BatchBody), SessionEntryStage.AfterSnapshot);
     public static SessionEntrySlot BatchAfterHotkeys { get; } = new(nameof(BatchAfterHotkeys), SessionEntryStage.AfterSnapshot);
     public static SessionEntrySlot BatchEvents { get; } = Body(nameof(BatchEvents), SessionEntryStage.AfterSnapshot);
@@ -222,6 +225,7 @@ internal static class SessionEntrySlots
         ContainerLease,
         BatchOpening,
         BatchAfterUserState,
+        BatchAfterGuildMember,
         BatchBody,
         BatchAfterHotkeys,
         BatchEvents,

@@ -33,6 +33,7 @@ internal static class UnitedFriendRegistration
         // selection, the three cleanup deliveries, character deletion and the subscriptions below.
         services.AddNotificationHandler<FriendCameOnline, FriendCameOnlineHandler>();
         services.AddSessionEntryParticipant<RelationPresenceEntryParticipant>();
+        services.AddSessionEntryParticipant<FriendListEntryParticipant>();
         services.AddNotificationHandler<FriendWentOffline, FriendWentOfflineHandler>();
         services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Relations.FriendDepartureNotice, FriendDepartureNoticeProjection>();
         services.AddSessionDepartureNoticeProjection<Dfo.Server.Abstractions.Relations.RecentPartnerDepartureNotice, RecentPartnerDepartureNoticeProjection>();

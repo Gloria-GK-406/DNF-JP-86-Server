@@ -6,6 +6,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.LearnSkill;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.LearnSkill;
 
@@ -14,6 +15,8 @@ internal static class LearnSkillRegistration
 {
     internal static IServiceCollection AddLearnSkillSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<ExpertSkillEntryParticipant>();
+        services.AddSessionEntryParticipant<SkillGroupEntryParticipant>();
         services.AddGameCmdMessageDecoder<LearnSkillMessageDecoder>(ClientMessageType.GameLearnSkill);
         services.AddGameCmdMessageEncoder<LearnSkillResponse, LearnSkillResponseEncoder>();
         services.AddProtocolCommandHandler<GameChangeSkillSlotCommand, bool, GameChangeSkillSlotCommandHandler>(

@@ -34,6 +34,8 @@ internal static class StateSynchronizationRegistration
         services.AddSessionEntryParticipant<ItemUsageEntryParticipant>();
         services.AddSessionEntryParticipant<UsageQuotaEntryParticipant>();
         services.AddSessionEntryParticipant<LotteryCounterEntryParticipant>();
+        services.AddSessionEntryParticipant<ExpiredItemsEntryParticipant>();
+        services.AddSessionEntryParticipant<DailyChallengeEntryParticipant>();
         services.TryAddScoped<ClientAppearanceVisibilityProjection>();
         services.AddNotificationHandler<ClientAppearanceVisibilityRefresh, ClientAppearanceVisibilityProjection>();
         services.AddNotificationHandler<ExpiredItemsRefresh, ExpiredItemsRefreshHandler>();

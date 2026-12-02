@@ -52,7 +52,11 @@ internal static class PvpRegistration
         services.TryAddSingleton<IPvpTotalMatchRepresentativeSwitchDomainService, PvpTotalMatchRepresentativeSwitchDomainService>();
         services.TryAddSingleton<IPvpTotalMatchTeamDomainService, PvpTotalMatchTeamDomainService>();
         services.TryAddSingleton<IPvpTotalMatchCandidateQueryDomainService, PvpTotalMatchCandidateQueryDomainService>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICharacterSkillGroupInitializer, PvpSkillInitializer>());
+        services.TryAddSingleton<PvpSkillInitializer>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICharacterSkillGroupInitializer, PvpSkillInitializer>(
+            provider => provider.GetRequiredService<PvpSkillInitializer>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICharacterSkillGroupReader, PvpSkillInitializer>(
+            provider => provider.GetRequiredService<PvpSkillInitializer>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICharacterSkillGroupEditPolicy, PvpSkillEditPolicy>());
         // Published with no subscriber in the first phase; the fact is kept for whoever subscribes later.
         services.AddDomainEvent<PvpMatchSettled>("pvp.match-settled", 1);
