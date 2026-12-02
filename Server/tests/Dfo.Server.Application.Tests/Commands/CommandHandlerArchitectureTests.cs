@@ -65,6 +65,8 @@ public sealed class CommandHandlerArchitectureTests
                 "婚姻关系关闭提交后刷新指定角色的选中会话，复用城镇迁移和已有空态帧。",
             [typeof(Dfo.Server.Protocol.Game.DungeonTownReturnProjection)] =
                 "仅对指定会话执行已批准的返回城镇及其固定帧序，不选择副本或开启工作单元。",
+            [typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry)] =
+                "Protocol 自有的副本投影受众登记表：冻结 run 开始时的选中会话代次，供投递前比对当前会话；只登记、查找与移除受众，不读写世界、不开启事务。离场移除由离场参与者执行。",
             [typeof(Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection)] =
                 "登记已提交的街决斗入场、开战与回城投影，事务由命令持有。",
             [typeof(IPartyService)] =

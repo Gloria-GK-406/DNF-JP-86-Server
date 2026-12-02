@@ -50,7 +50,7 @@ public sealed class LostLandFeverTests
             var runs = fixture.Services.DungeonRuns();
             var run = fixture.InTransaction(() => Begin(runs));
             for (ushort actor = 1; actor <= 99; actor++) Death(runs, actor, fixture.Clock.GetUtcNow());
-            fixture.Services.GetRequiredService<IDungeonRunProjectionDomainService>().Register(run.RunId, [fixture.Session]);
+            fixture.Services.GetRequiredService<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>().Register(run.RunId, [fixture.Session]);
             if (!loading) runs.TryMarkParticipantReady(Character, run.RunId, run.RoomVersion);
             return run;
         });

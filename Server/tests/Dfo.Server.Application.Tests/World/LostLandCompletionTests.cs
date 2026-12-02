@@ -177,7 +177,7 @@ public sealed class LostLandCompletionTests
             layout, 0, new(layout.StartCell, 61000, 1,
                 [new DungeonCellActorState(1, new(3001, 1, 0) { IsHostile = true }, false, false, [], IsMonster: true)], []),
             DungeonRunId.New(), fixture.Clock.GetUtcNow()).Run);
-        fixture.Services.GetRequiredService<IDungeonRunProjectionDomainService>().Register(run.RunId, [fixture.Session]);
+        fixture.Services.GetRequiredService<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>().Register(run.RunId, [fixture.Session]);
         if (loaded) runs.TryMarkParticipantReady(fixture.Session.CharacterId, run.RunId, run.RoomVersion);
         return run;
     }

@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.Dungeons;
@@ -16,8 +15,6 @@ internal static class DungeonsRegistration
     {
         services.TryAddSingleton<DungeonRunDeliveryRegistry>();
         services.TryAddSingleton<DungeonPartyRecipients>();
-        services.TryAddSingleton<IDungeonRunProjectionDomainService>(provider =>
-            provider.GetRequiredService<DungeonRunDeliveryRegistry>());
         services.TryAddSingleton<IDungeonDepartureTrigger, DungeonDepartureCoordinator>();
         services.AddDungeonDepartureParticipant<DungeonDeliveryDepartureParticipant>();
         services.AddGameNotiMessageEncoder<HellPartyMonsterInfoNotification, HellPartyMonsterInfoEncoder>();

@@ -6,13 +6,14 @@ using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Altar;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 
 internal static class AltarTransitionProjection
 {
     internal static IReadOnlyList<SelectedSessionIdentity> Participants(IDungeonRunQueryDomainService runs,
-        ISelectedSessionDomainService sessions, IDungeonRunProjectionDomainService registry, DungeonRunId runId) =>
+        ISelectedSessionDomainService sessions, DungeonRunDeliveryRegistry registry, DungeonRunId runId) =>
         registry.Find(runId).Where(x => sessions.IsInWorld(x) && runs.Find(x.CharacterId)?.RunId == runId).ToArray();
 
     internal static async ValueTask ProjectAsync(ICommandProjections projections, AltarActionResult action,

@@ -16,7 +16,7 @@ internal sealed record CaptureLostLandFeverExpiriesCommand : ICommand<LostLandFe
 internal sealed record ExpireLostLandFeverCommand(LostLandFeverExpiry Expiry) : ICommand<bool>;
 
 internal sealed class LostLandFeverCommandHandler(IDungeonRunTimerDomainService runs,
-    IDungeonRunProjectionDomainService registry, ISelectedSessionDomainService sessions,
+    DungeonRunDeliveryRegistry registry, ISelectedSessionDomainService sessions,
     IOnlineUserQueryDomainService users, ICommandWorkUnits units, IGameCommandOutbox outbox,
     TimeProvider clock, ILogger<LostLandFeverCommandHandler> logger)
     : ICommandHandler<CaptureLostLandFeverExpiriesCommand, LostLandFeverSchedule>,

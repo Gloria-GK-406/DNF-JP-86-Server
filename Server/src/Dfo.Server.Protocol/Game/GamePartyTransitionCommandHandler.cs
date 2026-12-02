@@ -79,7 +79,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
 
     private readonly IDungeonRunDepartureDomainService runs;
     private readonly IDungeonExitDomainService exits;
-    private readonly IDungeonRunProjectionDomainService registry;
+    private readonly DungeonRunDeliveryRegistry registry;
     private readonly IDungeonDepartureTrigger dungeonDepartures;
     private readonly IDungeonEntryIntentDomainService entryIntents;
     private readonly IAltarDungeonDomainService altars;
@@ -89,7 +89,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
     private readonly AntonRaidSquadProjection raidSquads;
     public GamePartyTransitionCommandHandler(ISelectedSessionDomainService sessions,
         ISelectedCharacterCurrentViewDomainService currentViews, IOnlineCharacterRuntimeDomainService onlineCharacters,
-        IDungeonRunDepartureDomainService runs, IDungeonExitDomainService exits, IDungeonRunProjectionDomainService registry, IPartyService parties,
+        IDungeonRunDepartureDomainService runs, IDungeonExitDomainService exits, DungeonRunDeliveryRegistry registry, IPartyService parties,
         ITownAreaDomainService townAreas, ICommandProjections projections, IPartyProjectionStateDomainService projectionState,
         ICharacterStateProjectionDomainService currentState, ICharacterDomainService characters,
         ITownTransitDomainService transit, IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,

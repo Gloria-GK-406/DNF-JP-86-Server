@@ -237,7 +237,7 @@ internal static class ProtocolAlgorithmFixture
             (Dfo.Server.Abstractions.World.ITownAreaDomainService)Default(typeof(Dfo.Server.Abstractions.World.ITownAreaDomainService)));
         if (type == typeof(Dfo.Server.Abstractions.World.ITownAreaDomainService)) return new Dfo.Server.Application.World.OnlineCharacterLocationDomainService();
         if (type == typeof(ISelectedSessionDomainService)) return TestSessions.Directory();
-        if (type == typeof(Dfo.Server.Abstractions.Networking.IDungeonRunProjectionDomainService)) return new Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry();
+        if (type == typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry)) return new Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry();
         if (type == typeof(ISelectedCharacterCurrentViewDomainService)) return new NoCurrentView();
         if (type == typeof(Dfo.Server.Abstractions.World.ITownMovementDomainService)) return new EveryTown();
         // Every narrow dungeon run service is a view of the same empty run registry.

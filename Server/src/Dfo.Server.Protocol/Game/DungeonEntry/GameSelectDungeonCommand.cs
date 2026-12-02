@@ -42,6 +42,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Party;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game.DungeonEntry;
 public sealed record GameSelectDungeonCommand(NetworkDispatchContext Dispatch, SelectDungeonRequest Input) : IProtocolCommand<bool>
@@ -68,7 +69,7 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
     private readonly ICommandConnectionClosures closures;
     private readonly ICommandWorkUnits workUnits;
     private readonly IOnlineUserQueryDomainService onlineUsers;
-    private readonly IDungeonRunProjectionDomainService departureSink;
+    private readonly DungeonRunDeliveryRegistry departureSink;
     private readonly IDungeonDepartureTrigger dungeonDepartures;
     private readonly IPartyService parties;
 
@@ -86,7 +87,7 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
     public GameSelectDungeonCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         ITownAreaDomainService townAreas, IPartyService parties,
         IPartyProjectionStateDomainService projectionState, ICharacterStateProjectionDomainService currentState,
-        ICharacterDomainService characters, ITownTransitDomainService transit, IDungeonRunProjectionDomainService departureSink,
+        ICharacterDomainService characters, ITownTransitDomainService transit, DungeonRunDeliveryRegistry departureSink,
         ICommandProjections projections, IGameCommandOutbox outbox, ICommandWorkUnits units, ICommandConnectionClosures closures,
         IOnlineUserQueryDomainService onlineUsers, ILogger<GameSelectDungeonCommandHandler> logger,
         IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers, IMarriageHousingQueryDomainService housing, TimeProvider clock,

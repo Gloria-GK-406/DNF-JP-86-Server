@@ -673,7 +673,6 @@ public sealed class GameplayWriteEntryTableTests
 
         // DungeonRunDeliveryRegistry
         ["DungeonRunDeliveryRegistry.Find(DungeonRunId)"] = R,
-        ["DungeonRunDeliveryRegistry.ParticipantDeparted(DungeonRunId, CharacterId)"] = W,
         ["DungeonRunDeliveryRegistry.Register(DungeonRunId, IReadOnlyList<SelectedSessionIdentity>)"] = W,
         ["DungeonRunDeliveryRegistry.RemoveParticipant(DungeonRunId, CharacterId)"] = W,
 

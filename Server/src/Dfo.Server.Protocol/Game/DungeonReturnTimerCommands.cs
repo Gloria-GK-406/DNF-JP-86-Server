@@ -9,6 +9,7 @@ using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Tournament;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 public sealed record MaintainDungeonReturnsCommand : ICommand<ImmutableArray<ReturnDungeonRunCommand>>;
@@ -17,7 +18,7 @@ public sealed record ProjectDungeonReturnCommand(SelectedSessionIdentity Session
 internal sealed partial class TowerReturnCommandHandler
 {
     private readonly IDungeonRunTimerDomainService wipeRuns;
-    private readonly IDungeonRunProjectionDomainService wipeRegistry;
+    private readonly DungeonRunDeliveryRegistry wipeRegistry;
     private readonly IDungeonDepartureTrigger wipeDepartures;
     private readonly IAltarDungeonDomainService wipeAltars;
     private readonly ITournamentDungeonDomainService wipeTournaments;

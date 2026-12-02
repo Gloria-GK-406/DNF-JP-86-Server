@@ -33,7 +33,7 @@ internal static class DungeonSelectionTestDriver
         new(new Driver(new Handler(sessions,views,online,null!,parties,null!,null!,runs,registry,sender,town,entryIntents,null)));
     private sealed class Handler(ISelectedSessionDomainService sessions,ISelectedCharacterCurrentViewDomainService views,IOnlineCharacterRuntimeDomainService online,
         ITownAreaDomainService areas,IPartyService parties,ICharacterStateProjectionDomainService current,IDungeonVisitDomainService visits,IDungeonRunDomainService runs,
-        IDungeonRunProjectionDomainService registry,IGameMessageSender sender,TownAreaProjectionDelivery town,IDungeonEntryIntentDomainService? intents,IBossTowerDomainService? boss,IDarkElfRuinsDomainService? ruins=null)
+        DungeonRunDeliveryRegistry registry,IGameMessageSender sender,TownAreaProjectionDelivery town,IDungeonEntryIntentDomainService? intents,IBossTowerDomainService? boss,IDarkElfRuinsDomainService? ruins=null)
 
     {
         private readonly IBossTowerDomainService bossTowers = boss ?? (IBossTowerDomainService)ProtocolAlgorithmFixture.Default(typeof(IBossTowerDomainService));

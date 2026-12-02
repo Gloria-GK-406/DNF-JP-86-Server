@@ -50,7 +50,6 @@ public sealed class DungeonReturnFailureIsolationTests
             services.AddDungeonRunsAs(runs);
             services.AddDungeonRunViews();
             services.AddSingleton(registry);
-            services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService>(views);
             services.AddSingleton<IWeaknessDomainService>(new ReturnWeakness());
             services.AddSingleton<ITownMovementDomainService>(ProtocolAlgorithmFixture.Default<ITownMovementDomainService>());
@@ -144,7 +143,6 @@ public sealed class DungeonReturnFailureIsolationTests
             services.AddSingleton<ISelectedSessionDomainService>(sessions);
             services.AddDungeonRunsAs(tracedRuns);
             services.AddSingleton(registry);
-            services.AddSingleton<IDungeonRunProjectionDomainService>(registry);
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService>(views);
             services.AddSingleton<IWeaknessDomainService>(new ReturnWeakness());
             services.AddSingleton<ITownMovementDomainService>(ProtocolAlgorithmFixture.Default<ITownMovementDomainService>());

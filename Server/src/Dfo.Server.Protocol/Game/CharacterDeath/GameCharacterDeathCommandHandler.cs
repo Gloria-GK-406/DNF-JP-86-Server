@@ -61,12 +61,12 @@ internal sealed partial class GameCharacterDeathCommandHandler : ICommandHandler
     private readonly IOnlineUserQueryDomainService onlineUsers;
 
     private readonly IDungeonRunParticipantDomainService runs;
-    private readonly IDungeonRunProjectionDomainService registry;
+    private readonly DungeonRunDeliveryRegistry registry;
     private readonly ICommandConnectionClosures closures;
     private readonly IGuardianAltarDomainService guardian;
     private readonly Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid;
     public GameCharacterDeathCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunParticipantDomainService runs,
-        IDungeonRunProjectionDomainService registry, IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
+        DungeonRunDeliveryRegistry registry, IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
         IDungeonParticipationDomainService participation, ICharacterDomainService characters, IOnlineUserQueryDomainService onlineUsers, ICommandWorkUnits units,
         IGameCommandOutbox outbox, ICommandConnectionClosures closures, TimeProvider clock, ILogger<GameCharacterDeathCommandHandler> logger,
         IGuardianAltarDomainService guardian, Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid)

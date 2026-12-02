@@ -17,7 +17,7 @@ namespace Dfo.Server.Protocol.Game.CardReward;
 internal sealed partial class GameCardCommandHandler(
     ISelectedSessionDomainService selectedSessions, ISelectedCharacterCurrentViewDomainService currentViews,
     IDungeonRunCardDomainService runs, IDungeonRunTimerDomainService returns, ICardFlipDomainService flips, ICommandWorkUnits units, IGameCommandOutbox outbox,
-    IDungeonCardPresentationControl cardPresentation, IDungeonRunProjectionDomainService deliveries,
+    IDungeonCardPresentationControl cardPresentation, DungeonRunDeliveryRegistry deliveries,
     IPartyService parties, TimeProvider clock, ILogger<GameCardCommandHandler> logger)
     : ICommandHandler<GameScoreScrollStateCommand, bool>, ICommandHandler<GameCardSelectRightStateCommand, bool>,
       ICommandHandler<GameSelectCardCommand, bool>, ICommandHandler<DungeonCardLayoutCommand, bool>,

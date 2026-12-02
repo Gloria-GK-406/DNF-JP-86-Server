@@ -1,4 +1,3 @@
-using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
@@ -12,16 +11,6 @@ internal static class DungeonBuffProjection
         CancellationToken token) =>
         outbox.RegisterExplicitAsync(connection, new(
             [new CharacterBuffAdded(buffId, State1: 0), new CharacterDungeonBuffs([buffId])], []), token);
-
-    internal static ValueTask ClearAsync(IGameCommandOutbox outbox, ISelectedSessionDomainService sessions,
-        SelectedSessionIdentity session, DungeonRunState? run, CancellationToken token)
-    {
-        if (run is null || !sessions.IsInWorld(session)) return ValueTask.CompletedTask;
-        var frames = ClearFrames(run, session.CharacterId);
-        return frames.Count == 0
-            ? ValueTask.CompletedTask
-            : outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), token);
-    }
 
     /// <summary>What clears the dungeon buff the character carried in this run; empty when it carried none.</summary>
     /// <remarks>

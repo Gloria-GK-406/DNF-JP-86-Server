@@ -63,7 +63,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
     private readonly IPartyService parties;
 
     private readonly IDungeonRunQueryDomainService runs;
-    private readonly IDungeonRunProjectionDomainService registry;
+    private readonly DungeonRunDeliveryRegistry registry;
     private readonly IDungeonClearDomainService clearEvaluator;
     private readonly IMonsterDeathDomainService deaths;
     private readonly ICreatureRuntimeDomainService creatures;
@@ -72,7 +72,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
     private readonly IGuardianAltarDomainService guardian;
     private readonly Dfo.Server.Abstractions.Raids.IAntonRaidDomainService raids;
     public GameMonsterDeathCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunQueryDomainService runs,
-        IDungeonRunProjectionDomainService registry, IPartyService parties, IDungeonClearDomainService clearEvaluator,
+        DungeonRunDeliveryRegistry registry, IPartyService parties, IDungeonClearDomainService clearEvaluator,
         IMonsterDeathDomainService deaths, ICreatureRuntimeDomainService creatures, IQuestQueryDomainService quests,
         IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
         IDungeonParticipationDomainService participation,

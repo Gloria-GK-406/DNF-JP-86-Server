@@ -12,6 +12,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.Raids;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.AntonRaid;
@@ -31,7 +32,7 @@ internal sealed record AntonRaidDeadlineScan(DateTimeOffset? Next, IReadOnlyList
 internal sealed class AntonRaidDeadlineHandler(IAntonRaidDomainService raids, ICommandWorkUnits units,
     IOnlineUserQueryDomainService users, AntonRaidSquadProjection squads, ICommandProjections projections,
     TimeProvider clock, ILogger<AntonRaidDeadlineHandler> logger,
-    IDungeonRunDepartureDomainService runDeparture, IDungeonRunProjectionDomainService runProjection,
+    IDungeonRunDepartureDomainService runDeparture, DungeonRunDeliveryRegistry runProjection,
     DungeonTownReturnProjection townReturn,
     Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService sessions, IDungeonDepartureTrigger runDepartures)
     : ICommandHandler<MaintainAntonRaidCommand, AntonRaidDeadlineScan>, ICommandHandler<AdvanceAntonRaidCommand, bool>,

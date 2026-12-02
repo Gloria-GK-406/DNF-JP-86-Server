@@ -58,7 +58,7 @@ public sealed class GameFinishQuestCommandHandler(
     ITownAreaDomainService townAreas,
     IDungeonRunQueryDomainService dungeonRuns,
     IWeaknessDomainService weakness,
-    IDungeonRunProjectionDomainService runGenerations,
+    DungeonRunDeliveryRegistry runGenerations,
     Dfo.Server.Abstractions.Settlement.IQuestCompletionSettlementDomainService completion,
     IBusinessInventorySlotDomainService inventorySlots,
     IIllusionTowerDomainService towers,

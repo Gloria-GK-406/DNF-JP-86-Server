@@ -35,7 +35,7 @@ public sealed record GameAltarDifficultyCommand(NetworkDispatchContext Dispatch,
 }
 
 internal sealed class GameAltarCommandHandler(IAltarDungeonDomainService altars, IDungeonRunQueryDomainService runs,
-    ISelectedSessionDomainService sessions, IDungeonRunProjectionDomainService registry,
+    ISelectedSessionDomainService sessions, DungeonRunDeliveryRegistry registry,
     IMonsterDeathDomainService deaths, IOnlineUserQueryDomainService onlineUsers,
     ICommandWorkUnits units, IGameCommandOutbox outbox, ICommandProjections projections,
     TimeProvider clock, ILogger<GameAltarCommandHandler> logger)

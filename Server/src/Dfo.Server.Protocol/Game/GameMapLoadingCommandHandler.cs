@@ -69,7 +69,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
 
     private readonly IDungeonRunEntryDomainService runs;
     private readonly IDungeonVisitDomainService visits;
-    private readonly IDungeonRunProjectionDomainService registry;
+    private readonly DungeonRunDeliveryRegistry registry;
     private readonly ICharacterFatigueDomainService fatigue;
     private readonly IWeaknessDomainService weaknessState;
     private readonly ICommandConnectionClosures closures;
@@ -79,7 +79,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
     private readonly IGuildVolunteerDomainService volunteers;
     private readonly TimeProvider clock;
     public GameMapLoadingCommandHandler(ISelectedSessionDomainService sessions, IDungeonRunEntryDomainService runs,
-        IDungeonVisitDomainService visits, IDungeonRunProjectionDomainService registry, IPartyService parties,
+        IDungeonVisitDomainService visits, DungeonRunDeliveryRegistry registry, IPartyService parties,
         ICharacterFatigueDomainService fatigue, IWeaknessDomainService weaknessState,
         IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
         IDungeonParticipationDomainService participation, ICommandProjections projections, IGameCommandOutbox outbox, ICommandWorkUnits units,

@@ -95,7 +95,7 @@ public sealed partial class CardSettlementLifecycleTests
                 Assert.NotNull(current.ClearRewardCards.BlackDiamond);
                 Assert.Contains(actor, Dfo.Server.Protocol.Game.Dungeons.DungeonPartyRecipients.FindCurrent(
                     f.Services.GetRequiredService<Dfo.Server.Abstractions.Parties.IPartyService>(), f.Services.GetRequiredService<ISelectedSessionDomainService>(),
-                    runs, f.Services.GetRequiredService<IDungeonRunProjectionDomainService>(), actor, runId));
+                    runs, f.Services.GetRequiredService<Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry>(), actor, runId));
             }
         });
         f.Sender.Outbound.Clear();

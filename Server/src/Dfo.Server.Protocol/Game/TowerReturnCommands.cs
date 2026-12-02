@@ -41,6 +41,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.Party;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game;
@@ -103,7 +104,7 @@ internal sealed partial class TowerReturnCommandHandler :
         ICommandConnectionClosures closures, IBossTowerDepartureProjectionDomainService bossDepartures,
         IIllusionTowerDepartureProjectionDomainService illusionDepartures, TimeProvider clock,
         ILogger<TowerReturnCommandHandler> logger, IDungeonRunTimerDomainService wipeRuns,
-        IDungeonRunProjectionDomainService wipeRegistry, Dfo.Server.Abstractions.World.IDungeonDepartureTrigger departures,
+        DungeonRunDeliveryRegistry wipeRegistry, Dfo.Server.Abstractions.World.IDungeonDepartureTrigger departures,
         IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments,
         IOutboundOrdering ordering, IWeaknessDomainService weaknessState)
 

@@ -16,7 +16,7 @@ internal sealed record CaptureLostLandCompletionsCommand : ICommand<LostLandComp
 internal sealed record CompleteLostLandCommand(LostLandCompletion Completion) : ICommand<bool>;
 
 internal sealed class LostLandCompletionCommandHandler(IDungeonRunTimerDomainService runs,
-    IDungeonRunProjectionDomainService registry, ISelectedSessionDomainService sessions,
+    DungeonRunDeliveryRegistry registry, ISelectedSessionDomainService sessions,
     IOnlineUserQueryDomainService users, ICommandWorkUnits units, IGameCommandOutbox outbox,
     TimeProvider clock, ILogger<LostLandCompletionCommandHandler> logger)
     : ICommandHandler<CaptureLostLandCompletionsCommand, LostLandCompletionSchedule>,

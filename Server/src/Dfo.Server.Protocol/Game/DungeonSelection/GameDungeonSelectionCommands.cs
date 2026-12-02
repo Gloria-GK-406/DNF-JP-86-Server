@@ -89,7 +89,7 @@ internal sealed partial class GameDungeonSelectionCommandHandler :
     private readonly IOnlineUserQueryDomainService onlineUsers;
     private readonly IDungeonRunDepartureDomainService dungeonRuns;
     private readonly IDungeonExitDomainService exits;
-    private readonly IDungeonRunProjectionDomainService departureSink;
+    private readonly DungeonRunDeliveryRegistry departureSink;
     private readonly IDungeonDepartureTrigger dungeonDepartures;
     private readonly IPartyService parties;
     private const bool projectWeakness = true;
@@ -108,7 +108,7 @@ internal sealed partial class GameDungeonSelectionCommandHandler :
         IOnlineCharacterRuntimeDomainService onlineCharacters, ITownAreaDomainService townAreas, IPartyService parties,
         IPartyProjectionStateDomainService projectionState, ICharacterStateProjectionDomainService currentState,
         ICharacterDomainService characters, ITownTransitDomainService transit, IDungeonVisitDomainService visits,
-        IDungeonRunDepartureDomainService runs, IDungeonExitDomainService exits, IDungeonRunProjectionDomainService departureSink, ICommandProjections projections,
+        IDungeonRunDepartureDomainService runs, IDungeonExitDomainService exits, DungeonRunDeliveryRegistry departureSink, ICommandProjections projections,
         IGameCommandOutbox outbox, ICommandWorkUnits units, ICommandConnectionClosures closures, IOnlineUserQueryDomainService onlineUsers,
         ILogger<GameDungeonSelectionCommandHandler> logger, IDungeonEntryIntentDomainService entryIntents,
         IMarriageHousingQueryDomainService housing, IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers,
