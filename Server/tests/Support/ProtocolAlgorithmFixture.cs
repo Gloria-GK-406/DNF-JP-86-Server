@@ -102,6 +102,7 @@ internal static class ProtocolAlgorithmFixture
     private static object? Argument(ParameterInfo parameter, List<object> values) =>
         values.LastOrDefault(parameter.ParameterType.IsInstanceOfType) ?? (parameter.HasDefaultValue ? parameter.DefaultValue
             : parameter.ParameterType == typeof(IDungeonParticipationDomainService) ? Participation(values)
+            : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Activities.IPartyAdmissionDomainService) ? PartyAdmission([.. values])
             : parameter.ParameterType == typeof(ITownTransitDomainService) ? Transit(values)
             : parameter.ParameterType == typeof(IExpertStoreDomainService) ? Stores(values)
             : parameter.ParameterType == typeof(IDungeonExitDomainService) ? Exit(values.ToArray())
@@ -110,6 +111,39 @@ internal static class ProtocolAlgorithmFixture
                 ? TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService>((method, _) =>
                     method.Name == "ReadRosterAsync" ? ValueTask.FromResult(Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed) : null)
             : Default(parameter.ParameterType));
+
+    /// <summary>
+    /// The real party admission over the last collaborators of each kind in <paramref name="values"/>: the sessions,
+    /// duel rooms, raid, runs and occupancy registry a party command asked before it asked them through the admission.
+    /// </summary>
+    /// <remarks>An owner the test did not supply is the fixture's default, which a row only reads when it names it.</remarks>
+    internal static Dfo.Server.Abstractions.Activities.IPartyAdmissionDomainService PartyAdmission(params object?[] values)
+    {
+        var present = values.OfType<object>().ToList();
+        T Owner<T>() where T : class => present.OfType<T>().LastOrDefault() ?? Default<T>();
+        return new Dfo.Server.Application.Activities.PartyAdmissionDomainService(
+            new Dfo.Server.Application.Activities.CharacterActivityAdmission(
+                new Dfo.Server.Application.Activities.CharacterActivityReading(Owner<ISelectedSessionDomainService>()),
+                [
+                    new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(
+                        present.OfType<IDungeonParticipationDomainService>().LastOrDefault() ?? Participation(present)),
+                    new Dfo.Server.Application.Activities.IllusionTowerSeatActivityReader(
+                        Owner<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>()),
+                    new Dfo.Server.Application.Activities.BossTowerSeatActivityReader(
+                        Owner<Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService>()),
+                    new Dfo.Server.Application.Activities.OrdinaryRunActivityReader(Owner<IDungeonRunQueryDomainService>()),
+                    new Dfo.Server.Application.Activities.DuelSeatActivityReader(Owner<Dfo.Server.Abstractions.Pvp.IPvpRoomQueryDomainService>()),
+                    new Dfo.Server.Application.Activities.TradeActivityReader(Owner<Dfo.Server.Abstractions.Trade.IPlayerTradeDomainService>()),
+                    new Dfo.Server.Application.Activities.StreetAssaultInvitationActivityReader(
+                        Owner<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()),
+                    new Dfo.Server.Application.Activities.StreetAssaultBattleActivityReader(
+                        Owner<Dfo.Server.Abstractions.Pvp.IStreetAssaultBattleDomainService>()),
+                    new Dfo.Server.Application.Activities.PrivateStallActivityReader(
+                        Owner<Dfo.Server.Abstractions.PrivateStore.IPrivateStoreQueryDomainService>()),
+                    new Dfo.Server.Application.Activities.ExpertStoreActivityReader(Owner<IExpertStoreDomainService>()),
+                    new Dfo.Server.Application.Activities.RaidRecruitmentActivityReader(Owner<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>()),
+                ]));
+    }
 
     // Departures go through the exit service; unless a test supplies one, it is built over the
     // party and run departure doubles the test supplied.
@@ -378,6 +412,7 @@ internal static class ProtocolAlgorithmFixture
     }
     private sealed class NoWeakness : IWeaknessDomainService
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         public IWeakness For(Dfo.Server.Data.Characters.CharacterId character) => new Zero();
         public TimeSpan RecoveryInterval => TimeSpan.FromSeconds(1);
         public IReadOnlyList<Dfo.Server.Data.Characters.CharacterId> AdvanceRecovery() => throw new NotSupportedException();

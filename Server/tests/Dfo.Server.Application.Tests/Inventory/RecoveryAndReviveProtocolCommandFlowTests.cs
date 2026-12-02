@@ -255,6 +255,7 @@ public sealed class RecoveryAndReviveProtocolCommandFlowTests(ITestOutputHelper 
     { public ValueTask<TResult> HandleAsync(CommandExecutionContext c,TCommand command,CancellationToken ct)=>((ICommandHandler<TCommand,TResult>)actual).HandleAsync(c,command,ct); public void Dispose() { trace.BeforeScope?.Invoke(); throw trace.Fault; } }
     private sealed class ObserveWeakness(IWeaknessDomainService actual,IServiceProvider p,string mode,Trace trace):IWeaknessDomainService
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session)=>actual.RecoveryConflict(session);
         public IWeakness For(CharacterId id)=>new State(actual.For(id),p,mode,trace);
         public TimeSpan RecoveryInterval=>actual.RecoveryInterval;
         public IReadOnlyList<CharacterId> AdvanceRecovery()=>actual.AdvanceRecovery();

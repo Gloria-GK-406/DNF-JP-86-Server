@@ -228,6 +228,7 @@ public sealed class DungeonReturnFailureIsolationTests
     }
     private sealed class ReturnWeakness : IWeaknessDomainService, IWeakness
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         public IWeakness For(CharacterId id) => this;
         public byte Value => 37;
         public TimeSpan RecoveryInterval => TimeSpan.FromMinutes(1);

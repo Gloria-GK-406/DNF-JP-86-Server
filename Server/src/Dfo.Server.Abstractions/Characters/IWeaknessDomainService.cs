@@ -1,4 +1,6 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Characters;
 
@@ -19,6 +21,10 @@ public interface IWeaknessDomainService
     IReadOnlyList<CharacterId> AdvanceRecovery();
     ValueTask<IReadOnlyList<CharacterId>> RetryPendingWeakness(CancellationToken cancellationToken) =>
         ValueTask.FromResult<IReadOnlyList<CharacterId>>([]);
+
+    /// <summary>The activity that refuses recovering the session's weakness; null when none does.</summary>
+    /// <remarks>Any dungeon participation refuses it (spec-005 Q11).</remarks>
+    CharacterActivity? RecoveryConflict(SelectedSessionIdentity session);
 }
 
 public interface IWeaknessRuleService

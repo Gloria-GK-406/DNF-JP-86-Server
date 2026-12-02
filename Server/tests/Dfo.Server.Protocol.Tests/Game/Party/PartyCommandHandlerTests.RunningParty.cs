@@ -196,14 +196,15 @@ public sealed partial class PartyCommandHandlerTests
             new DirectBus<GameSetPartyInfoCommand>(new GameSetPartyInfoCommandHandler(sessions, town, Parties,
                     new TestCommandProjections(projection.Events), projection.Streams,
                     ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), RaidMembership, Refusals,
-                    NullLogger<GameSetPartyInfoCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>()))
+                    NullLogger<GameSetPartyInfoCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(),
+                    ProtocolAlgorithmFixture.PartyAdmission(sessions, RaidMembership)))
                 .SendAsync(new GameSetPartyInfoCommand(Dispatch(session),
                     new SetPartyInfoRequest(GameMessageMetadata.Empty, Settings(), PartyTitle.Empty))).AsTask();
 
         public async Task<bool> RequestPeerAsync(SelectedSessionIdentity from, SelectedSessionIdentity to) =>
             await new DirectBus<GameRequestPeerCommand>(new GameRequestPeerCommandHandler(sessions, town, Parties,
                     new FixedPartyMemberStatus(), new TestCommandProjections(projection.Events), projection.Streams,
-                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), Runs, RaidMembership, Refusals,
+                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ProtocolAlgorithmFixture.PartyAdmission(sessions, Runs, RaidMembership, new Dfo.Server.Protocol.Tests.Game.PvpRoom.ScriptedPvpRooms()), RaidMembership, Refusals,
                     new Dfo.Server.Protocol.Tests.Game.PvpRoom.ScriptedPvpRooms(),
                     ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Sessions.ISelectedCharacterCurrentViewDomainService>(),
                     ProtocolAlgorithmFixture.Default<Dfo.Server.Application.Commands.ICommandWorkUnits>(),
@@ -214,7 +215,7 @@ public sealed partial class PartyCommandHandlerTests
         public async Task<bool> ResponsePeerAsync(SelectedSessionIdentity from, SelectedSessionIdentity inviter) =>
             await new DirectBus<GameResponsePeerCommand>(new GameResponsePeerCommandHandler(sessions, town, Parties,
                     new TestCommandProjections(projection.Events), projection.Streams,
-                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), Runs, RaidMembership, Refusals,
+                    ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), ProtocolAlgorithmFixture.PartyAdmission(sessions, Runs, RaidMembership, PeerRoomStandIns.Rooms), RaidMembership, Refusals,
                     PeerRoomStandIns.Rooms, PeerRoomStandIns.Lobby, PeerRoomStandIns.Views, PeerRoomStandIns.Online,
                     PeerRoomStandIns.OnlineUsers, PeerRoomStandIns.Endpoints, PeerRoomStandIns.Weakness, PeerRoomStandIns.Units,
                     NullLogger<GameResponsePeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(),

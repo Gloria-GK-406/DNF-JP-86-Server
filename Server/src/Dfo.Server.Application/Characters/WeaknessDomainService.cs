@@ -1,15 +1,23 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Transactions;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Application.Characters;
 
+/// <remarks>
+/// The recovery admission takes only the participation reader: the full activity admission reads owners that depend
+/// on this service, the dungeon runs and the towers and rooms built over them (spec-005 RQ-008).
+/// </remarks>
 internal sealed class WeaknessDomainService(
     ICharacterDomainService characters, IWeaknessRuleService rules,
     ILogger<WeaknessDomainService> logger,
-    IDomainTransactionAccessor transactions) : IWeaknessDomainService
+    IDomainTransactionAccessor transactions,
+    CharacterActivityReading activities, DungeonParticipationActivityReader participation) : IWeaknessDomainService
 {
     private readonly ICharacterDomainService characterSource = characters;
     private readonly IWeaknessRuleService ruleSource = rules;
@@ -60,6 +68,9 @@ internal sealed class WeaknessDomainService(
     private sealed class PendingPenalty { public bool IsRecover { get; set; } = true; }
 
     public IWeakness For(CharacterId characterId) => new Weakness(this, characterId);
+
+    public CharacterActivity? RecoveryConflict(SelectedSessionIdentity session) =>
+        activities.Conflict(ActivityAdmission.StaminaRecovery, session, participation);
     public TimeSpan RecoveryInterval => ruleSource.RecoveryInterval;
 
     public IReadOnlyList<CharacterId> AdvanceRecovery()

@@ -25,6 +25,9 @@ internal static class ActivitiesRegistration
         services.AddReader<RaidRecruitmentActivityReader>();
         services.TryAddSingleton<ICharacterActivityQuery, CharacterActivityQuery>();
         services.TryAddSingleton<ICharacterActivityAdmission, CharacterActivityAdmission>();
+        // The party commands' admission reads the seat, raid and run owners, which depend on the party service; no
+        // owner may take it.
+        services.TryAddSingleton<IPartyAdmissionDomainService, PartyAdmissionDomainService>();
         return services;
     }
 

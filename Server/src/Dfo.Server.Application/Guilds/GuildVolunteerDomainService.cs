@@ -1,9 +1,11 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Guilds;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Guilds;
 
@@ -11,8 +13,11 @@ internal sealed class GuildVolunteerDomainService(
     IGuildDomainStore guilds, IGuildBenefitDomainService benefits, IGuildVolunteerStore volunteers,
     GuildVolunteerRuleService volunteerRules, ICharacterRosterDomainService rosters,
     StrikerCharacterProjection appearances, ICharacterDomainService characters, IDungeonRunQueryDomainService runs,
-    TimeProvider clock) : IGuildVolunteerDomainService
+    TimeProvider clock, ICharacterActivityAdmission admission) : IGuildVolunteerDomainService
 {
+    public CharacterActivity? ChangeConflict(SelectedSessionIdentity actor) =>
+        admission.Conflict(ActivityAdmission.GuildVolunteerChange, actor);
+
     public async ValueTask<GuildVolunteerPanel> ReadAsync(CharacterId viewer, CancellationToken ct)
     {
         if (await ActiveMembershipAsync(viewer, ct).ConfigureAwait(false) is not { } membership)

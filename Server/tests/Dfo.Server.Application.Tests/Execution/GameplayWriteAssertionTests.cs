@@ -500,7 +500,7 @@ public sealed class GameplayWriteAssertionTests
     public async Task WeaknessDomainService_refuses_a_write_through_its_handle_off_the_executor_and_reads_anywhere()
     {
         // The writes are on the private handle For returns; the classification table lists its members too.
-        var weakness = new WeaknessDomainService(null!, null!, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.WeaknessDomainService>.Instance, transactions: TestRequired.TransactionScope());
+        var weakness = new WeaknessDomainService(null!, null!, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.Characters.WeaknessDomainService>.Instance, transactions: TestRequired.TransactionScope(), activities: null!, participation: null!);
         var seen = ViolationCapture.Attach();
 
         Assert.Throws<GameplayOffExecutorException>(() => weakness.For(Character).Recover());

@@ -23,6 +23,7 @@ internal sealed class ScriptedPvpRooms : IPvpRoomDomainService
     /// <summary>The room <see cref="FindSeated"/> answers for its members.</summary>
     public PvpRoomSnapshot? Room { get; set; }
 
+    /// <summary>Characters seated in some room other than <see cref="Room"/>, which nothing else about it is asked.</summary>
     public HashSet<CharacterId> AlsoSeated { get; } = [];
 
     public PvpRoomOutcome Next { get; set; } = new PvpRoomOutcome.Refused(PvpRoomRefusal.NotSeated);
@@ -33,8 +34,12 @@ internal sealed class ScriptedPvpRooms : IPvpRoomDomainService
 
     public IReadOnlyList<PvpRoomSnapshot> RoomsOn(int listenerPort) => Room is { } room ? [room] : [];
     public PvpRoomSnapshot? Find(PvpRoomId id) => Room?.Id == id ? Room : null;
-    public PvpRoomSnapshot? FindSeated(CharacterId characterId) => Room?.SeatOf(characterId) is not null ? Room : null;
-    public bool IsSeated(CharacterId characterId) => FindSeated(characterId) is not null || AlsoSeated.Contains(characterId);
+    // As the owner's IsSeated is FindSeated answering a room, a character seated elsewhere is found in an unseen
+    // ordinary room; the party admission reads seats through FindSeated.
+    public PvpRoomSnapshot? FindSeated(CharacterId characterId) =>
+        Room?.SeatOf(characterId) is not null ? Room : AlsoSeated.Contains(characterId) ? Elsewhere : null;
+    private static readonly PvpRoomSnapshot Elsewhere = PvpRooms.Room(0, PvpBattleMode.Team, 0);
+    public bool IsSeated(CharacterId characterId) => FindSeated(characterId) is not null;
 
     private ValueTask<PvpRoomOutcome> Answer(string call)
     {

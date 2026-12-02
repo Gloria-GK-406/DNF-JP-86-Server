@@ -749,13 +749,13 @@ public sealed partial class PartyCommandHandlerTests
 
     private static RequestPeerHandler DriveRequestPeer(ISelectedSessionDomainService sessions,
         ITownAreaDomainService town, RecordingCommandBus commands, TestProjection projection, ILogger<RequestPeerHandler> _) =>
-        new(new DirectBus<GameRequestPeerCommand>(new GameRequestPeerCommandHandler(sessions,            town,commands.Domain,new FixedPartyMemberStatus(),new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(),TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),PeerRoomStandIns.Rooms,PeerRoomStandIns.Views,PeerRoomStandIns.Units,NullLogger<GameRequestPeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), TestRequired.Absent<IPlayerTradeDomainService>(), TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()), commands));
+        new(new DirectBus<GameRequestPeerCommand>(new GameRequestPeerCommandHandler(sessions,            town,commands.Domain,new FixedPartyMemberStatus(),new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(),ProtocolAlgorithmFixture.PartyAdmission(sessions, TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), PeerRoomStandIns.Rooms), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),PeerRoomStandIns.Rooms,PeerRoomStandIns.Views,PeerRoomStandIns.Units,NullLogger<GameRequestPeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), TestRequired.Absent<IPlayerTradeDomainService>(), TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>()), commands));
 
     private static ResponsePeerHandler DriveResponsePeer(ISelectedSessionDomainService sessions,
         ITownAreaDomainService town, RecordingCommandBus commands, TestProjection projection, ILogger<ResponsePeerHandler> _) =>
         new(new DirectBus<GameResponsePeerCommand>(new GameResponsePeerCommandHandler(sessions, town, commands.Domain,
             new TestCommandProjections(projection.Events), projection.Streams, ProtocolAlgorithmFixture.Default<IOutboundOrdering>(),
-            TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),
+            ProtocolAlgorithmFixture.PartyAdmission(sessions, TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), PeerRoomStandIns.Rooms), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),
             PeerRoomStandIns.Rooms, PeerRoomStandIns.Lobby, PeerRoomStandIns.Views, PeerRoomStandIns.Online,
             PeerRoomStandIns.OnlineUsers, PeerRoomStandIns.Endpoints, PeerRoomStandIns.Weakness, PeerRoomStandIns.Units,
             NullLogger<GameResponsePeerCommandHandler>.Instance,
@@ -766,7 +766,7 @@ public sealed partial class PartyCommandHandlerTests
 
     private static SetPartyInfoHandler DriveSetPartyInfo(ISelectedSessionDomainService sessions,
         ITownAreaDomainService town, RecordingCommandBus commands, TestProjection projection, ILogger<SetPartyInfoHandler> _) =>
-        new(new DirectBus<GameSetPartyInfoCommand>(new GameSetPartyInfoCommandHandler(sessions,            town,commands.Domain,new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),NullLogger<GameSetPartyInfoCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>()), commands));
+        new(new DirectBus<GameSetPartyInfoCommand>(new GameSetPartyInfoCommandHandler(sessions,            town,commands.Domain,new global::Dfo.Server.Testing.TestCommandProjections(projection.Events),projection.Streams,            ProtocolAlgorithmFixture.Default<IOutboundOrdering>(), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),NullLogger<GameSetPartyInfoCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(), ProtocolAlgorithmFixture.PartyAdmission(sessions, TestRequired.Absent<IAntonRaidDomainService>())), commands));
 
     private static CallPartyMemberRealtimeInfoHandler DriveCallPartyMemberRealtimeInfo(ISelectedSessionDomainService sessions,
         RecordingCommandBus commands, TestProjection projection, ILogger<CallPartyMemberRealtimeInfoHandler> _) =>

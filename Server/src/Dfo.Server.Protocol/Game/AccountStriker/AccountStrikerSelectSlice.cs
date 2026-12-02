@@ -45,7 +45,6 @@ public sealed record GameAccountStrikerSelectCommand(NetworkDispatchContext Disp
 
 internal sealed class GameAccountStrikerSelectCommandHandler(
     ISelectedSessionDomainService sessions,
-    IDungeonParticipationDomainService dungeons,
     IAccountStrikerSelectionDomainService striker,
     ICommandWorkUnits units,
     IGameCommandOutbox outbox,
@@ -61,7 +60,7 @@ internal sealed class GameAccountStrikerSelectCommandHandler(
         var connection = command.Dispatch.Connection;
         if (request.RosterPosition is not { } position
             || !sessions.TryGetInWorld(connection.ConnectionId, out var session)
-            || session.ListenerPort != connection.ListenerPort || dungeons.Find(session.CharacterId) is not null)
+            || session.ListenerPort != connection.ListenerPort || striker.SelectionConflict(session) is not null)
         {
             await outbox.RegisterBatchAsync(connection, [new AccountStrikerSelectRefusal()], ct).ConfigureAwait(false);
             return false;

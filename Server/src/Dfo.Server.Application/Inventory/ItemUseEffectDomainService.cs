@@ -25,6 +25,9 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
 {
     private enum UsePath { Ordinary, SharedEffect, LuckyStarAction, GuildExtensionAction }
 
+    public CharacterActivity? StackableUseConflict(SelectedSessionIdentity session) =>
+        activityAdmission.Conflict(ActivityAdmission.StackableItemUse, session);
+
     public async ValueTask<ItemUseApplication> UseAsync(SelectedSessionIdentity session, BusinessSlot source,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
     {

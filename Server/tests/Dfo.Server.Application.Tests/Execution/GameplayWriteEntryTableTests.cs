@@ -556,6 +556,7 @@ public sealed class GameplayWriteEntryTableTests
         // WeaknessDomainService (its handle's writes, on the private Weakness class, assert as Weakness.*)
         ["WeaknessDomainService.AdvanceRecovery()"] = W,
         ["WeaknessDomainService.For(CharacterId)"] = ReadNote("returns a handle, the private Weakness listed below; its write members assert"),
+        ["WeaknessDomainService.RecoveryConflict(SelectedSessionIdentity)"] = R,
         ["WeaknessDomainService.RetryPendingWeakness(CancellationToken)"] = W,
         ["WeaknessDomainService.get_RecoveryInterval()"] = R,
 

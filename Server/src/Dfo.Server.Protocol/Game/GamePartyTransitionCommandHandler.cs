@@ -21,6 +21,7 @@ using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.Hosting;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Execution;
@@ -87,6 +88,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
     private readonly IGuardianAltarDomainService guardian;
     private readonly IAntonRaidDomainService raids;
     private readonly AntonRaidSquadProjection raidSquads;
+    private readonly IPartyAdmissionDomainService admission;
     public GamePartyTransitionCommandHandler(ISelectedSessionDomainService sessions,
         ISelectedCharacterCurrentViewDomainService currentViews, IOnlineCharacterRuntimeDomainService onlineCharacters,
         IDungeonRunDepartureDomainService runs, IDungeonExitDomainService exits, DungeonRunDeliveryRegistry registry, IPartyService parties,
@@ -99,7 +101,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
         IDungeonEntryIntentDomainService entryIntents, IAltarDungeonDomainService altars,
         IWeaknessDomainService weakness, TimeProvider clock,
         ILogger<GamePartyTransitionCommandHandler> logger, IOutboundOrdering ordering, IGuardianAltarDomainService guardian,
-        IAntonRaidDomainService raids, AntonRaidSquadProjection raidSquads)
+        IAntonRaidDomainService raids, AntonRaidSquadProjection raidSquads, IPartyAdmissionDomainService admission)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.onlineCharacters = onlineCharacters; this.transit = transit; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.clock = clock; this.outbox = outbox; this.closures = closures; this.weaknessState = weakness; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties;
@@ -108,6 +110,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
         this.guardian = guardian;
         this.raids = raids;
         this.raidSquads = raidSquads;
+        this.admission = admission;
         Departures = new TowerPartyDeparture(this.sessions, this.onlineUsers, this.characters, this.clock, this.outbox,
             this.currentViews, this.currentState, this.onlineCharacters, workUnits, this.closures, closeTargets, this.logger,
             ReturnTownIsolatedAsync);

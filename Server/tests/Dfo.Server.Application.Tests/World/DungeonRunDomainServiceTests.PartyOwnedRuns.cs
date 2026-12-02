@@ -250,6 +250,7 @@ public sealed partial class DungeonRunDomainServiceTests
     /// <summary>Reads the watched views each time a departing character's recovery resumes or weakness is set.</summary>
     private sealed class ViewReadingWeakness : IWeaknessDomainService
     {
+        public Dfo.Server.Abstractions.Activities.CharacterActivity? RecoveryConflict(Dfo.Server.Data.World.SelectedSessionIdentity session) => null;
         private IDungeonRunDomainService? runs;
         private DungeonRunId runId;
         private CharacterId[] characters = [];
