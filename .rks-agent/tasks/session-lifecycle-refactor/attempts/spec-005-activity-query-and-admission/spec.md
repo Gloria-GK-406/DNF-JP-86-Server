@@ -66,7 +66,7 @@ state: ready
 | RQ-005 | Q1、Q3～Q8、Q11～Q15 中的占用判定移入 Application：有对应且已在同一时点被调用的领域服务时移入该服务，否则由 Activities 提供的准入入口回答；Protocol 只把领域结果映射成原回包。`PartyRunAdmission` 删除。Q2、Q9、Q10、Q12 的「须在 run 中」、Q16～Q19 不入表，理由在对照表中写明。 |
 | RQ-006 | 「在副本中」的各种拼法（P1、P2、P3、P4、P5、P25、P26、P27、P28、Q4，以及只问占位的 P9、P19、P20、P22、P24、Q8、Q11～Q14）全部经活动查询的占位、座位、run 种类回答；各拼法的差别写成准入表中不同的冲突集合，占位种类的唯一来源是 `IDungeonParticipationDomainService`。 |
 | RQ-007 | 判定方不再直接调用占用 owner 做占用判定，仅保留属于（a）～（d）类的直接调用，每处写明类别与理由；（d）只用于「判定对象是他人且只有角色标识」或「角色已断线而占用仍在」，当前会话自己的判定不归入（d）。owner 对自身占用的检查（如交易互斥、摆摊已开、决斗房入座、攻坚成员、塔本塔座位、街决斗 `active`）属（c），可保留也可改经表。 |
-| RQ-008 | 若某判定方注入完整活动查询会造成依赖环（判定方本身是占用 owner，或被某个 owner 依赖），它可改用 Activities 提供的、只含所需种类的窄查询；种类的读法与会话限定仍只写在 Activities 中一次。 |
+| RQ-008 | 若某判定方注入完整活动查询会造成依赖环（判定方本身是占用 owner，或被某个 owner 依赖），或会给判定方新增它原本没有的依赖、使既有的部分模块组合（如只组合 Application、Infrastructure、Persistence 的测试夹具）无法解析，它可改用 Activities 提供的、只含所需种类的窄查询；窄查询只包装判定方原本就依赖的 owner，种类的读法与会话限定仍只写在 Activities 中一次。 |
 | RQ-009 | 新增结构守护：Protocol 生产代码不得为准入直接注入或调用占用 owner；守护以具名许可清单区分分派／路由、投影内容、owner 自身流程与非冲突前提，未列入的新用法失败。`DungeonOwnerRoutingSourceTests` 的许可清单随迁移同步收紧。 |
 | RQ-010 | 可观察准入结果与 Spec baseline 一致：对每个判定点，被拒与否、拒绝码／失败原因、回包与日志以外的副作用不变。判定移入写单元带来的并发时序差异（如 `Document/PvpDuel.md` 记载的组队查决斗席窗口消失）可以接受，须在 spec-result 中列出。无法在不改结果的前提下统一之处保持现状并列出。 |
 | RQ-011 | spec-result 给出：准入表 ↔ P／Q 对照表（含不入表理由）；与原盘点的差异；保留直接调用清单及类别；11 处不对称的现状清单与锁定测试；表征测试对照表；测试改动逐条记录；行为差异与需实机确认事项。 |
@@ -80,7 +80,7 @@ state: ready
 | AC-003 | RQ-002 | 单元测试：每个活动种类各有命中与未命中；给定一个角色先后两个会话、新会话处于某活动时，以旧会话查询返回空集；查询类型没有可变实例字段（状态普查或反射断言）；魔塔座位的读取不登记观察（在可写事务内调用后，魔塔提交冲突校验与不调用时一致，或以源码断言只调用 `IsInTower`）。 |
 | AC-004 | RQ-003 | 单元测试：给定活动集合，查表返回该行排在最前的冲突；不在行内的活动不产生冲突。每行的来源 P／Q 注释与对照表一致。 |
 | AC-005 | RQ-004、RQ-005、RQ-006、RQ-007 | 在完成提交上检索 Application 与 Protocol 中占用 owner 的判定方法调用（`IsInTower(`、`HasOpenStore(`、`IsSeated(`、`FindSeated(`、`IsRecruitingMember(`、占位 `Find(`、run `Find(` 用于拒绝、`trades.Find(`、`privateStores.Find(`／`storeQuery.Find(`），每处都在 spec-result 的「迁移／保留／不入表」清单中有归类与类别；`PartyRunAdmission` 不存在。 |
-| AC-006 | RQ-008 | 生产组合通过 `DependencyGraphArchitectureTests`、`RequiredDependencyArchitectureTests`、`RegistrationArchitectureTests`；使用窄查询的判定方在 spec-result 中列出并说明依赖环。 |
+| AC-006 | RQ-008 | 生产组合通过 `DependencyGraphArchitectureTests`、`RequiredDependencyArchitectureTests`、`RegistrationArchitectureTests`；使用窄查询的判定方在 spec-result 中列出，并逐个说明理由（依赖环，或部分模块组合无法解析）。 |
 | AC-007 | RQ-009 | 结构测试在 `Category=Unit` 中通过，含：对当前代码通过；一个违规反例被拒绝；许可用例通过；扫描确实找到 Protocol 文件（防空扫断言）；许可清单多一项或少一项都报错（若清单按次数钉住）。 |
 | AC-008 | RQ-010 | 现有准入相关测试不改测试体即通过；断言旧内部结构的测试改指向并断言等价内容，逐条记录；只因构造依赖变化补传参数的调整逐条记录。 |
 | AC-009 | RQ-011 | spec-result 含所列各节。 |
