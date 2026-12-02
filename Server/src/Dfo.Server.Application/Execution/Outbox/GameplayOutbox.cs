@@ -63,7 +63,7 @@ public sealed class GameplayOutboxes
 
     private GameplayOutbox Create()
     {
-        var outbox = new GameplayOutbox(logger, bindings, mailbox);
+        var outbox = new GameplayOutbox(logger, bindings, sender is not null ? mailbox : null);
         // Every outbox is flushed exactly once, when its job ends and before the job's caller sees the
         // result (RQ-005): "completed" for a dispatcher means handed to the sender.
         GameplayJob.OnEnd("Flushing the gameplay outbox", end => Flush(outbox, end));
@@ -78,11 +78,8 @@ public sealed class GameplayOutboxes
     private Exception? Flush(GameplayOutbox outbox, GameplayJobEnd end)
     {
         var entries = outbox.Complete(end.Failed, end.Source);
-        if (outbox.ObservedGhosts != 0)
-        {
-            try { logger.LogDebug("Observed {Count} outbound entries for released sessions", outbox.ObservedGhosts); }
-            catch (Exception) { /* Observation cannot decide whether the sender receives an entry. */ }
-        }
+        if (outbox.HasGhosts)
+            mailbox!.Wake();
         if (entries.Count == 0)
             return null;
         if (sender is null)
@@ -196,7 +193,7 @@ public sealed class GameplayOutbox
     private readonly SelectedSessionBindings? bindings;
     private readonly GhostSessionMailbox? mailbox;
     private int recipients;
-    internal int ObservedGhosts { get; private set; }
+    internal bool HasGhosts { get; private set; }
 
     internal GameplayOutbox(ILogger logger, SelectedSessionBindings? bindings = null, GhostSessionMailbox? mailbox = null)
     {
@@ -324,8 +321,7 @@ public sealed class GameplayOutbox
                 continue;
             if (slot.Entry is { } entry)
             {
-                Observe(slot.Binding);
-                flushed.Add(Ordered(entry, slot.Group, sequences));
+                CompleteEntry(entry, slot.Binding, slot.Group, sequences, flushed);
             }
             else
             {
@@ -333,8 +329,7 @@ public sealed class GameplayOutbox
                 for (var index = 0; index < composedEntries.Count; index++)
                 {
                     var composed = composedEntries[index];
-                    Observe(composed.Binding);
-                    flushed.Add(Ordered(composed.Entry, slot.Group, sequences));
+                    CompleteEntry(composed.Entry, composed.Binding, slot.Group, sequences, flushed);
                 }
             }
         }
@@ -344,24 +339,42 @@ public sealed class GameplayOutbox
         return flushed;
     }
 
-    private void Observe(SelectedSessionBinding? binding)
+    private void CompleteEntry(OutboundEntry entry, SelectedSessionBinding? binding, GroupMark? mark,
+        Dictionary<OutboundOrderGroup, int> sequences, List<OutboundEntry> flushed)
     {
-        if (binding is { } target && !bindings!.IsCurrent(target))
-            ObservedGhosts++;
+        var order = entry.Order;
+        var delivery = entry.Delivery;
+        if (mark is { } group && !entry.IsClose)
+        {
+            if (order is not null)
+                throw new InvalidOperationException("An entry that carries its own order cannot join an ordered scope.");
+            var sequence = sequences.TryGetValue(group.Group, out var last) ? last + 1 : 1;
+            sequences[group.Group] = sequence;
+            order = new(group.Group, sequence);
+            // An explicit delivery's secondary targets always stay BestEffort.
+            if (delivery == OutboundDelivery.Required)
+                delivery = group.Delivery;
+        }
+
+        if (TryCollectGhost(binding))
+        {
+            if (delivery == OutboundDelivery.Required && order is { } missing)
+                missing.Group.RecordUndeliveredRequired(missing.Sequence);
+            return;
+        }
+
+        flushed.Add(mark is not null && order is { } orderedEntry ? entry.InGroup(orderedEntry, delivery) : entry);
     }
 
-    private static OutboundEntry Ordered(
-        OutboundEntry entry, GroupMark? mark, Dictionary<OutboundOrderGroup, int> sequences)
+    /// <summary>Only reads the frozen slot and writes into capacity reserved during registration.</summary>
+    internal bool TryCollectGhost(SelectedSessionBinding? binding)
     {
-        if (mark is not { } group || entry.IsClose)
-            return entry;
-        if (entry.Order is not null)
-            throw new InvalidOperationException("An entry that carries its own order cannot join an ordered scope.");
-        var sequence = sequences.TryGetValue(group.Group, out var last) ? last + 1 : 1;
-        sequences[group.Group] = sequence;
-        // A BestEffort entry stays BestEffort: an explicit delivery's secondary targets never break the group.
-        var delivery = entry.Delivery == OutboundDelivery.Required ? group.Delivery : OutboundDelivery.BestEffort;
-        return entry.InGroup(new OutboundOrder(group.Group, sequence), delivery);
+        if (mailbox is null || binding is not { } target || bindings!.IsCurrent(target))
+            return false;
+
+        mailbox.Add(target.Session);
+        HasGhosts = true;
+        return true;
     }
 
     private GroupMark? Mark(OutboundEntry entry)

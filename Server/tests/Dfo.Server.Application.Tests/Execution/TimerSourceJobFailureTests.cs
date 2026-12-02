@@ -39,6 +39,8 @@ public sealed class TimerSourceJobFailureTests
     /// </summary>
     private static readonly Dictionary<string, string> Exemptions = new(StringComparer.Ordinal)
     {
+        ["GhostSessionSweep"] =
+            "Polls no timer by itself; GhostSessionSweepTests drives signals, batching and a later successful run after a failed one.",
         ["DomainEventHostedService"] =
             "Event consumption, not a timer: a group whose CMD ends a job logs a Warning and backs off (DomainEventDispatcher.RunAsync, EndedAJob).",
     };

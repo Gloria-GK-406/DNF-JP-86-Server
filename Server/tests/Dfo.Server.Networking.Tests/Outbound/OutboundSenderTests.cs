@@ -77,6 +77,36 @@ public sealed class OutboundSenderTests
         Assert.Empty(observer.Failures);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_removed_group_member_preserves_predecessors_and_close(bool required)
+    {
+        var earlier = Context("earlier");
+        var successor = Context("successor");
+        var closing = Context("closing");
+        var past = transport.Add(earlier);
+        var following = transport.Add(successor);
+        var gone = transport.Add(closing);
+        var group = new OutboundOrderGroup("cross-connection");
+        if (required) group.RecordUndeliveredRequired(2);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        past.Gate = _ => release.Task;
+        await using var sender = Sender(transport, observer);
+        var last = Batch(successor, "later", OutboundDelivery.Required, new(group, 3));
+
+        sender.Submit([Batch(earlier, "earlier", OutboundDelivery.Required, new(group, 1)),
+            last, OutboundEntry.Close(closing)]);
+        await gone.Closed.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Empty(following.Sent);
+        release.SetResult();
+        await observer.WaitForAsync(3);
+
+        Assert.Equal(["earlier"], past.Sent);
+        Assert.Equal(required ? OutboundOutcome.Skipped : OutboundOutcome.Delivered, observer.OutcomeOf(last));
+        Assert.Equal(required ? [] : new[] { "later" }, following.Sent);
+    }
+
     [Fact]
     public async Task A_predecessor_slower_than_the_limit_is_closed_and_the_group_goes_on()
     {

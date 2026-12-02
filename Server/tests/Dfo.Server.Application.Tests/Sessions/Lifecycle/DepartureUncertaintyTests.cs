@@ -29,6 +29,7 @@ public sealed class DepartureUncertaintyTests
         {
             services.AddSingleton<IChannelEntryDomainService>(new StubChannelEntryPolicy());
             services.AddSingleton<INetworkConnectionCloser>(close);
+            GhostSessionTestFlow.UseLiveBindings(services);
             services.AddSingleton<Probe>();
             services.AddSingleton<ISessionDepartureParticipant>(provider => provider.GetRequiredService<Probe>());
         });
@@ -64,10 +65,12 @@ public sealed class DepartureUncertaintyTests
             Assert.False(probe.RunAvailable);
             AssertSelectionEnded();
 
-            await departure.DepartUngatedAsync(leaver with { }, notifyOwner: false);
-            Assert.Equal(1, probe.SettlementAttempts);
-            AssertSelectionEnded();
         });
+
+        await GhostSessionTestFlow.RegisterAndSweepAsync(services, fixture.Connection, leaver with { });
+        Assert.Equal(1, probe.SettlementAttempts);
+        AssertSelectionEnded();
+
 
         void AssertSelectionEnded()
         {

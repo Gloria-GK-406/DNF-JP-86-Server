@@ -24,6 +24,28 @@ public sealed class OutboundOrderGroup(string name)
         ? throw new ArgumentException("An ordered group needs a name.", nameof(name))
         : name;
 
+    private int firstUndelivered;
+
+    /// <summary>Records an entry discarded at the outbox before the sender could admit it.</summary>
+    public void RecordUndeliveredRequired(int sequence)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sequence);
+        while (true)
+        {
+            var previous = Volatile.Read(ref firstUndelivered);
+            if (previous != 0 && previous <= sequence)
+                return;
+            if (Interlocked.CompareExchange(ref firstUndelivered, sequence, previous) == previous)
+                return;
+        }
+    }
+
+    public bool IsAfterUndeliveredRequired(int sequence)
+    {
+        var first = Volatile.Read(ref firstUndelivered);
+        return first != 0 && sequence > first;
+    }
+
     public override string ToString() => Name;
 }
 

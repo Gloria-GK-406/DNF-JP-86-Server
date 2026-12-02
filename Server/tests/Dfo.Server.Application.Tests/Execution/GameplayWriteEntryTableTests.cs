@@ -1196,12 +1196,12 @@ public sealed class GameplayWriteEntryTableTests
         return calls;
     }
 
-    private static readonly IReadOnlyDictionary<short, OpCode> OpCodesByValue = typeof(OpCodes)
+    internal static readonly IReadOnlyDictionary<short, OpCode> OpCodesByValue = typeof(OpCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(field => (OpCode)field.GetValue(null)!)
         .ToDictionary(opCode => opCode.Value);
 
-    private static int OperandSize(OperandType type, byte[] il, int offset) => type switch
+    internal static int OperandSize(OperandType type, byte[] il, int offset) => type switch
     {
         OperandType.InlineNone => 0,
         OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,

@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Sessions.Lifecycle;
@@ -12,7 +14,7 @@ namespace Dfo.Server.Application.Tests.Execution.Outbox;
 public sealed class GhostSessionOutboxTests
 {
     [Fact]
-    public void Observation_preserves_registration_order_and_distinguishes_the_old_role_from_the_connection()
+    public void Completion_drops_the_old_role_and_preserves_new_role_reply_and_close()
     {
         TestGameplay.Run(() =>
         {
@@ -26,11 +28,15 @@ public sealed class GhostSessionOutboxTests
             var original = bindings.Freeze(connection, null)!.Value;
             var beforeSwitch = Batch(connection, 1);
             outbox.Register(beforeSwitch);
+            var rejected = new NetworkConnectionContext(new("rolled-back"), NetworkEndpointKind.Game, 10011);
+            var otherOld = SelectedSessionIdentity.Create(new(3), new(3), rejected.ConnectionId, 3, rejected.ListenerPort);
+            bindings.Bind(rejected, otherOld);
             using (var unit = outbox.BeginUnit())
             {
-                outbox.Register(Batch(connection, 2));
+                outbox.Register(Batch(rejected, 2));
                 unit.Rollback();
             }
+            bindings.Release(rejected, otherOld);
 
             bindings.Release(connection, old);
             bindings.Bind(connection, next);
@@ -50,11 +56,105 @@ public sealed class GhostSessionOutboxTests
             outbox.RequestClose(connection);
 
             var completed = outbox.Complete(failed: false, source: null);
-            Assert.Equal(new[] { beforeSwitch, resolved, explicitlyOld, reply }, completed.Take(4));
-            Assert.True(completed[4].IsClose);
-            Assert.Equal(2, outbox.ObservedGhosts);
-            Assert.Empty(mailbox.Take());
+            Assert.Equal(new[] { resolved, reply }, completed.Take(2));
+            Assert.True(completed[2].IsClose);
+            Assert.Equal([old], mailbox.Take());
         });
+    }
+
+    [Theory]
+    [InlineData(OutboundDelivery.Required)]
+    [InlineData(OutboundDelivery.BestEffort)]
+    public void A_missing_group_member_inherits_its_delivery_policy(OutboundDelivery candidate)
+    {
+        TestGameplay.Run(() =>
+        {
+            var bindings = new SelectedSessionBindings();
+            var mailbox = new GhostSessionMailbox();
+            var outbox = new GameplayOutbox(NullLogger<GameplayOutbox>.Instance, bindings, mailbox);
+            var first = new NetworkConnectionContext(new("first"), NetworkEndpointKind.Game, 10011);
+            var old = new NetworkConnectionContext(new("old"), NetworkEndpointKind.Game, 10011);
+            var next = new NetworkConnectionContext(new("next"), NetworkEndpointKind.Game, 10011);
+            var session = SelectedSessionIdentity.Create(new(1), new(1), old.ConnectionId, 1, old.ListenerPort);
+            bindings.Bind(old, session);
+            using (outbox.OpenGroup("cross-connection", OutboundDelivery.Required))
+            {
+                outbox.Register(Batch(first, 1));
+                outbox.Register(Batch(old, 2, candidate));
+                outbox.Register(Batch(next, 3));
+                outbox.RequestClose(old);
+            }
+            bindings.Release(old, session);
+
+            var entries = outbox.Complete(failed: false, source: null);
+            Assert.Equal([1, 3, 0], entries.Select(entry => entry.Order?.Sequence ?? 0));
+            var before = entries[0].Order!.Value;
+            Assert.False(before.Group.IsAfterUndeliveredRequired(before.Sequence));
+            Assert.Equal(candidate == OutboundDelivery.Required, before.Group.IsAfterUndeliveredRequired(3));
+            Assert.True(entries[2].IsClose);
+            Assert.Equal([session], mailbox.Take());
+        });
+    }
+
+    [Fact]
+    public void The_new_ghost_check_and_deduplication_do_not_allocate_at_completion()
+    {
+        TestGameplay.Run(() =>
+        {
+            var bindings = new SelectedSessionBindings();
+            var mailbox = new GhostSessionMailbox();
+            var outbox = new GameplayOutbox(NullLogger<GameplayOutbox>.Instance, bindings, mailbox);
+            var connection = new NetworkConnectionContext(new("retired"), NetworkEndpointKind.Game, 10011);
+            var session = SelectedSessionIdentity.Create(new(1), new(1), connection.ConnectionId, 1, connection.ListenerPort);
+            bindings.Bind(connection, session);
+            var frozen = bindings.Freeze(connection, session);
+            bindings.Release(connection, session);
+            mailbox.Reserve(1);
+            Assert.True(outbox.TryCollectGhost(frozen));
+            mailbox.Take();
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var index = 0; index < 32; index++)
+                _ = outbox.TryCollectGhost(frozen);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.Equal(0, allocated);
+            Assert.Equal([session], mailbox.Take());
+        });
+    }
+
+    [Fact]
+    public void Completion_checks_only_the_frozen_target_array_and_prepared_set()
+    {
+        var collect = Calls(typeof(GameplayOutbox), nameof(GameplayOutbox.TryCollectGhost));
+        Assert.Contains(collect, call => call.DeclaringType == typeof(SelectedSessionBindings) && call.Name == "IsCurrent");
+        Assert.Contains(collect, call => call.DeclaringType == typeof(GhostSessionMailbox) && call.Name == "Add");
+        Assert.All(collect, call => Assert.Contains(call.DeclaringType, new[]
+        {
+            typeof(SelectedSessionBinding?), typeof(SelectedSessionBinding), typeof(SelectedSessionBindings),
+            typeof(GhostSessionMailbox), typeof(GameplayOutbox),
+        }));
+        Assert.All(Calls(typeof(SelectedSessionBindings), nameof(SelectedSessionBindings.IsCurrent)),
+            call => Assert.Equal(typeof(SelectedSessionBinding), call.DeclaringType));
+        Assert.All(Calls(typeof(GhostSessionMailbox), nameof(GhostSessionMailbox.Add)),
+            call => Assert.Contains(call.DeclaringType, new[] { typeof(HashSet<SelectedSessionIdentity>), typeof(GameplayWriteAssertion) }));
+    }
+
+    private static IReadOnlyList<MethodBase> Calls(Type owner, string name)
+    {
+        var method = owner.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
+        var il = method.GetMethodBody()!.GetILAsByteArray()!;
+        var calls = new List<MethodBase>();
+        for (var offset = 0; offset < il.Length;)
+        {
+            var code = il[offset] == 0xFE ? (short)(0xFE00 | il[offset + 1]) : il[offset];
+            var operation = GameplayWriteEntryTableTests.OpCodesByValue[code];
+            offset += operation.Size;
+            if (operation.OperandType == OperandType.InlineMethod)
+                calls.Add(method.Module.ResolveMethod(BitConverter.ToInt32(il, offset))!);
+            offset += GameplayWriteEntryTableTests.OperandSize(operation.OperandType, il, offset);
+        }
+        return calls;
     }
 
     internal static OutboundEntry Batch(NetworkConnectionContext connection, byte marker,

@@ -16,11 +16,16 @@ namespace Dfo.Server.Application.Tests.Sessions.Lifecycle;
 
 public sealed class GhostIdentityIsolationTests
 {
-    [Fact]
-    public async Task Departure_with_an_old_identity_preserves_the_replacement_session_when_connection_id_repeats()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Departure_with_an_old_identity_preserves_the_replacement_session_when_connection_id_repeats(bool viaGhost)
     {
         using var fixture = new ShopFixture(services =>
-            services.AddSingleton<IChannelEntryDomainService>(new StubChannelEntryPolicy()));
+        {
+            services.AddSingleton<IChannelEntryDomainService>(new StubChannelEntryPolicy());
+            GhostSessionTestFlow.UseLiveBindings(services);
+        });
         var services = fixture.Services;
         var oldSession = fixture.Session;
         var replacementConnection = fixture.Connection with { };
@@ -33,7 +38,7 @@ public sealed class GhostIdentityIsolationTests
         Assert.NotEqual(position, stored);
         var activities = services.GetRequiredService<CharacterActivityStore>();
 
-        await TestGameplay.RunAsync(services, async () =>
+        var replacement = await TestGameplay.RunAsync(services, async () =>
         {
             Assert.True(runtime.EndExact(oldSession));
             Assert.True(selected.ReleaseExact(oldSession));
@@ -41,26 +46,33 @@ public sealed class GhostIdentityIsolationTests
 
             var user = registry.RegisterConnection(replacementConnection).OnlineUserId;
             registry.Authenticate(user, oldSession.AccountId);
-            var replacement = SelectedSessionIdentity.Create(oldSession.AccountId, oldSession.CharacterId,
+            var current = SelectedSessionIdentity.Create(oldSession.AccountId, oldSession.CharacterId,
                 replacementConnection.ConnectionId, registry.GetRequiredUser(user).Generation, replacementConnection.ListenerPort);
-            selected.Select(replacement);
-            selected.EnterWorld(replacement);
-            runtime.Begin(replacement, new(1, 1, 0), position, true, 100);
+            selected.Select(current);
+            selected.EnterWorld(current);
+            runtime.Begin(current, new(1, 1, 0), position, true, 100);
 
             Assert.NotSame(fixture.Connection, replacementConnection);
-            Assert.NotEqual(oldSession, replacement);
+            Assert.NotEqual(oldSession, current);
             Assert.False(selected.IsInWorld(oldSession));
-            activities.Hold(CharacterActivity.TradeUnaccepted, replacement, ActivityWrite.Immediate);
+            activities.Hold(CharacterActivity.TradeUnaccepted, current, ActivityWrite.Immediate);
 
-            var coordinator = services.GetRequiredService<SessionDepartureCoordinator>();
-            var departure = await coordinator.CaptureAsync(oldSession, notifyOwner: false);
-            using var footprint = new TestEffectFootprints.Lease(oldSession);
-            await coordinator.DepartAsync(departure, footprint, default);
-            Assert.True(selected.IsInWorld(replacement));
-            Assert.Equal(position, runtime.PositionOf(replacement));
-            Assert.Equal(CharacterActivity.TradeUnaccepted, activities.Read(replacement, CharacterActivity.TradeUnaccepted));
+            if (!viaGhost)
+            {
+                var coordinator = services.GetRequiredService<SessionDepartureCoordinator>();
+                var departure = await coordinator.CaptureAsync(oldSession, notifyOwner: false);
+                using var footprint = new TestEffectFootprints.Lease(oldSession);
+                await coordinator.DepartAsync(departure, footprint, default);
+            }
+            return current;
         });
 
+        if (viaGhost)
+            await GhostSessionTestFlow.RegisterAndSweepAsync(services, fixture.Connection, oldSession);
+
+        Assert.True(selected.IsInWorld(replacement));
+        Assert.Equal(position, runtime.PositionOf(replacement));
+        Assert.Equal(CharacterActivity.TradeUnaccepted, activities.Read(replacement, CharacterActivity.TradeUnaccepted));
         Assert.Equal(stored, await storage.ReadAsync(oldSession.AccountId, oldSession.CharacterId, default));
     }
 }

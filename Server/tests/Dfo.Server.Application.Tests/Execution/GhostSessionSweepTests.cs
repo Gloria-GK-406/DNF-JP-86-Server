@@ -71,6 +71,17 @@ public sealed class GhostSessionSweepTests
         Assert.Contains(first, trace.Seen);
         Assert.Contains(next, trace.Seen);
         Assert.Contains(host.Queue.Ran, job => job.CommandType == "lifecycle:SweepGhostSessions" && !job.Completed);
+
+        TestGameplay.Run(host.Services, () =>
+        {
+            mailbox.Reserve(1);
+            mailbox.Add(next);
+            mailbox.Wake();
+        });
+        await UntilAsync(() => host.Clock.ActiveTimers == 1);
+        host.Clock.Advance(TimeSpan.FromMinutes(3));
+        await UntilAsync(() => trace.Seen.Count == 3);
+        await UntilAsync(() => host.Queue.Ran.Any(job => job.CommandType == "lifecycle:SweepGhostSessions" && job.Completed));
     }
 
     private sealed class FirstDeliveryFails : ISessionDepartureNoticeDelivery
