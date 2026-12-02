@@ -75,7 +75,8 @@
   不要在编码器或 Commit 回调里调用它们。
 - 唯一 `u16` 房间号是 owner 分配的显示编号；身份是 `PvpRoomId`／`PvpMatchId`（Guid）。
 - 与组队互斥：在队不能建房／进房、在房不能邀请组队或被邀请组队。房间一侧的检查在写单元内；组队一侧
-  （`GameRequestPeerCommandHandler`、`GameResponsePeerCommandHandler` 的 type 0）读 `IsSeated` 发生在组队写入之外，
+  （`GameRequestPeerCommandHandler`、`GameResponsePeerCommandHandler` 的 type 0）经组队准入
+  `IPartyAdmissionDomainService.SeatConflict` 询问决斗席，发生在组队写入之外，
   两者之间理论上有一个极小窗口，单执行器串行下不可达，后续若并行化须收进同一写单元。
 - 个人战、组队战和擂台战的成员可在等待房切换自己的观战座位。观战占用房间座位，切换时清除准备。房主观战时仍可在参战者就绪后开局。分队、开战人数和战绩只看参战座位。
 - 观战成员随房收到开局、淘汰和结果。结算视图读取观战角色的现有段位，经验变化为零。观战者退出不判负，结果确认只释放该客户端暂缓的座位更新。房间回到等待时也给仍在座的观战者补发暂缓帧。参战者决定何时结算和回房。

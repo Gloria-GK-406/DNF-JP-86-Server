@@ -61,7 +61,7 @@ A21 在 `PREPARE_START_RAID` 中按编组走普通组队命令：单成员组发
 
 已编入小队的团员拿到借出容器的 key，不受虚拟队影响。未编队区的团员不在任何容器里，`PartyService` 把他们视为单人虚拟队：
 
-- **普通组队**：未编队团员可能互相邀请、被外人邀请或申请加入普通队。`PartyService` 只感知借出的容器，不感知团员名单。「团员不能自组普通队」是攻坚实例的规则，由上一节的分流交给攻坚实例裁决，做法与 [`PartyRunAdmission`](../Server/src/Dfo.Server.Protocol/Game/Party/PartyProtocolCommands.cs#L305) 一样放在协议命令里。
+- **普通组队**：未编队团员可能互相邀请、被外人邀请或申请加入普通队。`PartyService` 只感知借出的容器，不感知团员名单。「团员不能自组普通队」是攻坚实例的规则：组队命令经组队准入 [`IPartyAdmissionDomainService`](../Server/src/Dfo.Server.Abstractions/Activities/IPartyAdmissionDomainService.cs) 询问招募成员，再按上一节的分流交给攻坚实例裁决是否转入攻坚小队流程。
 - **单人下图**：未编队团员若能走到普通选图入口，会以虚拟队开一局。团本城镇内的入场是否放行由攻坚实例判定。
 - **入团前已在普通队**：入团时攻坚实例先让角色走普通离队流程退出原队，再登记为团员。退队失败则入团失败。
 

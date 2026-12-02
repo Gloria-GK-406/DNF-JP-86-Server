@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -18,7 +19,10 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
     IDailyRefillConfigurationDomainService refills, IDailyRefillDomainService refill,
     ISelectedSessionDomainService sessions,
     IEventService events,
-    IDomainTransactionAccessor transactions, TimeProvider clock, ICharacterActivityAdmission activityAdmission) : ISouthernDaleDomainService
+    IDomainTransactionAccessor transactions, TimeProvider clock,
+    // Narrow (spec-005 RQ-008): the full admission would pull every activity owner into this service, which the
+    // online ticket refill resolves at world entry; the run reader wraps the run store it already asked.
+    CharacterActivityReading activityReading, OrdinaryRunActivityReader runActivity) : ISouthernDaleDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.SouthernDale;
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -38,7 +42,7 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
         // A member named by character alone is asked through its current selection; one without a selection has no
         // session to ask about and is asked by character as before (spec-005 category d).
         if (context.Participants.Any(x => sessions.FindByCharacter(x.CharacterId) is { } current
-                ? activityAdmission.Conflict(ActivityAdmission.RunKindEntry, current) is not null
+                ? activityReading.Conflict(ActivityAdmission.RunKindEntry, current, runActivity) is not null
                 : runs.Find(x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         return await admission.ExecuteAsync(context, new()
