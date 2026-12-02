@@ -166,6 +166,7 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineStateRegistry.FindEndpoint(GameSessionIdentity)"] = R,
         ["OnlineStateRegistry.GetRequiredUser(OnlineUserId)"] = R,
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity)"] = R,
+        ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity, Boolean&)"] = R,
         ["OnlineStateRegistry.IsSelected(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.PrepareAuthentication(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.RegisterConnection(NetworkConnectionContext)"] = W,
