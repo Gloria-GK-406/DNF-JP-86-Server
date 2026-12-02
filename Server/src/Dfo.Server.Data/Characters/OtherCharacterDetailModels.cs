@@ -9,7 +9,7 @@ public enum CharacterDetailQueryFailure
     InvalidTarget,
     RequesterNotCurrent,
     TargetNotCurrent,
-    DifferentListener,
+    DifferentChannel,
     TargetRuntimeUnavailable,
 }
 

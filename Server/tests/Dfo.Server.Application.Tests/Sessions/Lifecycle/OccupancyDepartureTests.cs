@@ -334,7 +334,7 @@ public sealed class OccupancyDepartureTests
         Assert.IsType<NotificationAudience.TheseCharacters>(audience).CharacterIds;
 
     private static PlayerTradeDomainService Trades(SessionDepartureHarness world) =>
-        new(world.Sessions, world.Locations, TestRequired.Absent<ICharacterRelationQueryDomainService>(), null!, TimeProvider.System);
+        new(world.Sessions, world.Locations, world.Locations, TestRequired.Absent<ICharacterRelationQueryDomainService>(), null!, TimeProvider.System);
 
     private static readonly StreetAssaultProbes Probes = new(Invitations: true, Battles: true);
 

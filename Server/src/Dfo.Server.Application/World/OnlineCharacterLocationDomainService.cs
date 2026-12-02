@@ -16,12 +16,16 @@ namespace Dfo.Server.Application.World;
 /// everything else reads areas through <see cref="ITownAreaDomainService"/> and a character's own
 /// position through the runtime.
 /// <para>
+/// The record also keeps the channel the session entered on, so <see cref="AreOnSameChannel"/> answers for a
+/// session away from town too: leaving town clears the area, not the channel.
+/// </para>
+/// <para>
 /// Away from town -- choosing or running a dungeon -- a character stands in no area and is in no
 /// snapshot, but its record keeps where it left: the return lands it there and the session's
 /// teardown stores it.
 /// </para>
 /// </remarks>
-internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainService
+internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainService, ISameChannelDomainService
 {
     private readonly object sync = new();
     private readonly Dictionary<TownAreaKey, TownArea> areas = [];
@@ -52,7 +56,7 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
                     : before.Area == area
                         ? TownAreaMembershipChangeKind.Joined
                         : TownAreaMembershipChangeKind.Transferred;
-            return StandAs(previous, member, kind, crossingOnly: true);
+            return StandAs(previous, member, kind, crossingOnly: true, area.ChannelId);
         }
     }
 
@@ -108,7 +112,7 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
             var kind = current.Standing is { } before && before.Area != area
                 ? TownAreaMembershipChangeKind.Transferred
                 : TownAreaMembershipChangeKind.Joined;
-            return StandAs(current, member, kind, crossingOnly: true);
+            return StandAs(current, member, kind, crossingOnly: true, current.ChannelId);
         }
     }
 
@@ -134,7 +138,7 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
             if (Owned(session) is not { Standing: { } before } current
                 || before == (member with { VisitId = before.VisitId }))
                 return null;
-            return StandAs(current, member, TownAreaMembershipChangeKind.Transferred, crossingOnly: false);
+            return StandAs(current, member, TownAreaMembershipChangeKind.Transferred, crossingOnly: false, current.ChannelId);
         }
     }
 
@@ -185,6 +189,14 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
             return Owned(session)?.Standing;
     }
 
+    public bool AreOnSameChannel(SelectedSessionIdentity first, SelectedSessionIdentity second)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+        lock (sync)
+            return Owned(first) is { } a && Owned(second) is { } b && a.ChannelId == b.ChannelId;
+    }
+
     public TownAreaMember? Find(CharacterId characterId)
     {
         lock (sync)
@@ -227,10 +239,12 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
     /// <summary>
     /// Replaces the character's record with one standing as <paramref name="member"/>. A crossing
     /// names <see cref="TownAreaDepartureReason.AreaTransfer"/>; a re-placement in the same area
-    /// does too unless <paramref name="crossingOnly"/>.
+    /// does too unless <paramref name="crossingOnly"/>. <paramref name="channelId"/> is the session's
+    /// channel: the entered area's on a beginning, the record's own afterwards.
     /// </summary>
     private TownAreaMembershipChange StandAs(
-        Location? previous, TownAreaMember member, TownAreaMembershipChangeKind kind, bool crossingOnly)
+        Location? previous, TownAreaMember member, TownAreaMembershipChangeKind kind, bool crossingOnly,
+        int channelId)
     {
         var before = previous?.Standing;
         TownAreaMembershipChange change;
@@ -242,7 +256,8 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
 
         var visitId = before is not null && before.Session == member.Session && before.Area == member.Area
             && before.SharesTownPresence == member.SharesTownPresence ? before.VisitId : ++nextVisitId;
-        var next = new Location(member.Session, member.Position, member.Area, member.SharesTownPresence, visitId);
+        var next = new Location(member.Session, member.Position, member.Area, member.SharesTownPresence, visitId,
+            channelId);
 
         if (before is not null && before.Area == member.Area)
         {
@@ -297,13 +312,17 @@ internal sealed class OnlineCharacterLocationDomainService : ITownAreaDomainServ
         area.MembershipRevision,
         [.. area.Members.OrderBy(id => id.Value).Select(id => byCharacter[id].Standing!)]);
 
-    /// <summary>One played character's position; it stands in <see cref="Area"/>, or in none while away.</summary>
+    /// <summary>
+    /// One played character's position; it stands in <see cref="Area"/>, or in none while away.
+    /// <see cref="ChannelId"/> is the channel the session entered on and outlives <see cref="Area"/>.
+    /// </summary>
     private sealed record Location(
         SelectedSessionIdentity Session,
         CharacterPositionState Position,
         TownAreaKey? Area,
         bool SharesTownPresence,
-        long VisitId)
+        long VisitId,
+        int ChannelId)
     {
         public TownAreaMember? Standing =>
             Area is { } area ? new TownAreaMember(Session, area, Position, SharesTownPresence) { VisitId = VisitId } : null;

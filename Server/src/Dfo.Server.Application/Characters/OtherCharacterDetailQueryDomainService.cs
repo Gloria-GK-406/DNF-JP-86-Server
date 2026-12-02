@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -8,6 +9,7 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class OtherCharacterDetailQueryDomainService(
     ISelectedSessionDomainService sessions,
     ISelectedCharacterCurrentViewDomainService currentViews,
+    ISameChannelDomainService channels,
     TimeProvider clock) : IOtherCharacterDetailQueryDomainService
 {
     public async ValueTask<CharacterDetailQueryResult> QueryAsync(
@@ -25,8 +27,8 @@ internal sealed class OtherCharacterDetailQueryDomainService(
 
         if (!sessions.TryGetInWorld(targetWireUserId, out var target))
             return CharacterDetailQueryResult.Reject(CharacterDetailQueryFailure.TargetNotCurrent);
-        if (target.ListenerPort != requester.ListenerPort)
-            return CharacterDetailQueryResult.Reject(CharacterDetailQueryFailure.DifferentListener);
+        if (!channels.AreOnSameChannel(requester, target))
+            return CharacterDetailQueryResult.Reject(CharacterDetailQueryFailure.DifferentChannel);
 
         var targetState = await currentViews.TryLoadAsync(target, cancellationToken)
             .ConfigureAwait(false);

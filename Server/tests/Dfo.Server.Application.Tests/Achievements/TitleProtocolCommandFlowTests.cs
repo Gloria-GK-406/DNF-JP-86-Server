@@ -23,6 +23,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
 using Dfo.Server.Persistence.Database;
 using Dfo.Server.Protocol;
@@ -235,7 +236,9 @@ public sealed class TitleProtocolCommandFlowTests(ITestOutputHelper output)
         f.SetLevel(20);
         trace.Target = TestGameplay.Run(f.Services, () => { var registry = f.Services.GetRequiredService<Dfo.Server.Application.Users.OnlineStateRegistry>();
             var connection = new NetworkConnectionContext(new("task53-target"), NetworkEndpointKind.Game, 10011); var user = registry.RegisterConnection(connection);
-            registry.Authenticate(user.OnlineUserId, new(2)); var target = SelectedSessionIdentity.Create(new(2), new(3), connection.ConnectionId, registry.GetRequiredUser(user.OnlineUserId).Generation, 10011); registry.Select(target); registry.EnterWorld(target); return target; });
+            registry.Authenticate(user.OnlineUserId, new(2)); var target = SelectedSessionIdentity.Create(new(2), new(3), connection.ConnectionId, registry.GetRequiredUser(user.OnlineUserId).Generation, 10011); registry.Select(target); registry.EnterWorld(target);
+            // Entering the world also begins its position on the channel it entered, as for the requester.
+            f.Services.GetRequiredService<ITownAreaDomainService>().Enter(new TownAreaMember(target, new TownAreaKey(1, 0, 0), new CharacterPositionState(0, 0, 0, 0, 0), true)); return target; });
         f.Sql("INSERT INTO accounts(account_id,m_id) VALUES(2,'title-target'); INSERT INTO characters(character_id,account_id,name,job,level,slot_index) VALUES(3,2,'target',12,20,0)");
         await TestGameplay.RunAsync(f.Services, async () => {
             await using var tx = f.Services.GetRequiredService<DomainTransactionScope>().Begin(); var store = f.Services.GetRequiredService<IItemDomainStore>().SessionIn(tx.Transaction);

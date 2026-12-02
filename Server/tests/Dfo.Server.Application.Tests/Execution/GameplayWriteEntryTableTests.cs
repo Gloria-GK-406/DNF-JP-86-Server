@@ -411,6 +411,7 @@ public sealed class GameplayWriteEntryTableTests
         ["GuildNameOperationSessionDomainService.Cancel(SelectedSessionIdentity)"] = W,
 
         // OnlineCharacterLocationDomainService
+        ["OnlineCharacterLocationDomainService.AreOnSameChannel(SelectedSessionIdentity, SelectedSessionIdentity)"] = R,
         ["OnlineCharacterLocationDomainService.Arrive(SelectedSessionIdentity, TownAreaKey, CharacterPositionState, Boolean)"] = W,
         ["OnlineCharacterLocationDomainService.Begin(SelectedSessionIdentity, TownAreaKey, CharacterPositionState, Boolean)"] = W,
         ["OnlineCharacterLocationDomainService.Depart(SelectedSessionIdentity, TownAreaDepartureReason)"] = W,

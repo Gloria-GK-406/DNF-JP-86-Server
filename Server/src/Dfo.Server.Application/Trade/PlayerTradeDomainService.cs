@@ -60,7 +60,7 @@ internal sealed class TradeSide
 /// left for the expiry task is the unanswered invitation's minute and closing what those ended.
 /// </remarks>
 public sealed class PlayerTradeDomainService(
-    ISelectedSessionDomainService sessions, ITownAreaDomainService towns,
+    ISelectedSessionDomainService sessions, ITownAreaDomainService towns, ISameChannelDomainService channels,
     ICharacterRelationQueryDomainService relations, PlayerTradeAssets assets, TimeProvider clock)
     : IPlayerTradeDomainService, ITownAreaChangeObserver
 {
@@ -193,7 +193,7 @@ public sealed class PlayerTradeDomainService(
         left.AccountId != right.AccountId && sessions.IsInWorld(left) && sessions.IsInWorld(right)
         && towns.Find(left.CharacterId) is { } a && a.Session == left
         && towns.Find(right.CharacterId) is { } b && b.Session == right
-        && a.Area.ChannelId == b.Area.ChannelId;
+        && channels.AreOnSameChannel(left, right);
 
     private async ValueTask<bool> BlockedAsync(SelectedSessionIdentity left, SelectedSessionIdentity right, CancellationToken ct) =>
         await relations.ExistsAsync(left.CharacterId, right.CharacterId, CharacterRelationKind.Blacklist, ct).ConfigureAwait(false)

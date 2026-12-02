@@ -101,7 +101,7 @@ public sealed class OtherCharacterDetailFlowTests
         var notification = new OtherCharacterDetailRequested(
             new OtherCharacterDetailProjection(
                 requester, target, state, DateTimeOffset.UnixEpoch));
-        var handler = new OtherCharacterDetailRequestedHandler(sessions);
+        var handler = new OtherCharacterDetailRequestedHandler(sessions, OneChannel.Instance);
         var recipient = new NotificationRecipient(
             requester.CharacterId, requester.ConnectionId);
 
@@ -195,6 +195,7 @@ public sealed class OtherCharacterDetailFlowTests
             services.TryAddSingleton(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.World.ITownAreaDomainService>());
             services.AddEventDispatching();
             services.AddSingleton<ISelectedSessionDomainService>(Sessions);
+            services.AddSingleton<Dfo.Server.Abstractions.World.ISameChannelDomainService>(OneChannel.Instance);
             Query = new(CharacterDetailQueryResult.Success(Projection));
             services.AddSingleton<IOtherCharacterDetailQueryDomainService>(Query);
             services.AddSingleton<INetworkConnectionContexts>(new Connections(Dispatch(Requester).Connection, Dispatch(Target).Connection));
@@ -334,5 +335,13 @@ public sealed class OtherCharacterDetailFlowTests
 
         public SelectedSessionIdentity? FindByConnection(NetworkConnectionId connectionId) =>
             sessions.Values.SingleOrDefault(value => value.ConnectionId == connectionId);
+    }
+
+    /// <summary>Every session here plays on the one listener 10011, so all of them share its channel.</summary>
+    private sealed class OneChannel : Dfo.Server.Abstractions.World.ISameChannelDomainService
+    {
+        public static readonly OneChannel Instance = new();
+
+        public bool AreOnSameChannel(SelectedSessionIdentity first, SelectedSessionIdentity second) => true;
     }
 }

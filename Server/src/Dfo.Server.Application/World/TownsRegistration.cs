@@ -29,6 +29,8 @@ internal static class TownsRegistration
         services.TryAddSingleton<OnlineCharacterLocationDomainService>();
         services.TryAddSingleton<ITownAreaDomainService>(provider =>
             provider.GetRequiredService<OnlineCharacterLocationDomainService>());
+        services.TryAddSingleton<ISameChannelDomainService>(provider =>
+            provider.GetRequiredService<OnlineCharacterLocationDomainService>());
         services.AddSessionDepartureParticipant<TownPeerDepartureParticipant>();
         return services;
     }

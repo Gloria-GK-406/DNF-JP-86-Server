@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.Marriage;
 /// <summary>Read-only facts about the people in a marriage: sessions, town, level, pairing and gold.</summary>
 internal sealed class MarriageEligibility(ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService onlineCharacters,
     ICharacterDomainService characters, IMarriageProposalRuleService proposalRules, ICharacterInventoryEntryDomainService inventory,
-    IMarriageChurchRuleService churchRules)
+    IMarriageChurchRuleService churchRules, ISameChannelDomainService channels)
 {
     /// <remarks>The use cases reach the session only through here (<c>MarriageArchitectureTests</c>).</remarks>
     public bool IsCurrent(SelectedSessionIdentity session) => sessions.IsInWorld(session);
@@ -22,7 +22,7 @@ internal sealed class MarriageEligibility(ISelectedSessionDomainService sessions
         sessions.TryGetInWorld(character, out var session) ? session : null;
 
     public bool SameTown(SelectedSessionIdentity first, SelectedSessionIdentity second) =>
-        first.ListenerPort == second.ListenerPort && onlineCharacters.StandingOf(first) is { SharesTownPresence: true } a
+        channels.AreOnSameChannel(first, second) && onlineCharacters.StandingOf(first) is { SharesTownPresence: true } a
         && onlineCharacters.StandingOf(second) is { SharesTownPresence: true } b && a.Area == b.Area;
 
     public async ValueTask<bool> AtWeddingPriestAsync(SelectedSessionIdentity actor, CancellationToken ct) =>

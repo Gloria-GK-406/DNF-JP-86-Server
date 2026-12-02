@@ -20,6 +20,7 @@ internal sealed class MarriageTravelDomainService(
     ISelectedSessionDomainService sessions,
     IOnlineCharacterRuntimeDomainService runtime,
     IChannelEntryDomainService channels,
+    ISameChannelDomainService sameChannel,
     MarriageTravelRuleService rules,
     ICharacterQuestLogDomainService quests,
     IBusinessInventorySlotDomainService slots,
@@ -98,8 +99,8 @@ internal sealed class MarriageTravelDomainService(
         var partner = relation.Proposer.CharacterId == actor.CharacterId ? relation.Recipient : relation.Proposer;
         if (partner.CharacterId.Value != partnerId
             || !sessions.TryGetInWorld(partner.CharacterId, out var live) || live.AccountId != partner.AccountId
-            || live.ListenerPort != actor.ListenerPort || runtime.StandingOf(live) is not { SharesTownPresence: true } target
-            || origin.Area.ChannelId != target.Area.ChannelId
+            || !sameChannel.AreOnSameChannel(actor, live)
+            || runtime.StandingOf(live) is not { SharesTownPresence: true } target
             || !await rules.AllowsAreaPairAsync(origin.Area, target.Area, ct).ConfigureAwait(false))
             return null;
 
