@@ -4,7 +4,8 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 /// <remarks>Declared in execution order: the slot table may never step back to an earlier stage.</remarks>
 internal enum SessionEntryStage
 {
-    /// <summary>Before anything of the selection is changed or the session is selected; nothing is written.</summary>
+    /// <summary>Before anything of the selection is changed or the session is selected; nothing durable is written.</summary>
+    /// <remarks>A participant here may still settle in-memory state that only it owns, such as consuming a pending representative switch.</remarks>
     Admission,
 
     /// <summary>Inside the one pre-publication transaction, before the entry snapshot is read.</summary>
@@ -20,7 +21,7 @@ internal enum SessionEntryStage
 /// <summary>The boundary a post-publication slot's participants run in.</summary>
 /// <remarks>
 /// A pre-publication slot always shares the stage's one transaction and declares <see cref="None"/>; an admission
-/// slot writes nothing and declares <see cref="None"/> as well.
+/// slot writes nothing durable and declares <see cref="None"/> as well.
 /// </remarks>
 internal enum SessionEntryBoundary
 {
@@ -277,7 +278,7 @@ internal static class SessionEntrySlots
     /// <remarks>
     /// Stages never step back, so one pass per stage runs every slot of it. Only a post-publication slot may have a
     /// transaction of its own, because before publication everything shares the stage's one transaction and
-    /// admission writes nothing. Tolerating a failure means rolling back only that participant, which needs a
+    /// admission writes nothing durable. Tolerating a failure means rolling back only that participant, which needs a
     /// transaction of its own; a protected session is declared on such a transaction. The body is the entry's own
     /// projection and never has a transaction or a failure that the entry survives.
     /// </remarks>

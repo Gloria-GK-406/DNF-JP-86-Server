@@ -26,8 +26,8 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 /// the order of <see cref="SessionEntrySlots.Ordered"/>.
 /// </summary>
 /// <remarks>
-/// The coordinator owns every fixed step, every boundary and every registration; participants own neither (spec
-/// RQ-003, RQ-005). The fixed steps are authentication and the channel, admission, the read-only preflight, the
+/// The coordinator owns every fixed step, every boundary and every registration; participants own neither. The
+/// fixed steps are authentication and the channel, admission, the read-only preflight, the
 /// previous session's departure, selecting the new session, the pre-publication stage, publication, the
 /// post-publication stage and the closes (<see cref="EnterAsync"/>).
 /// <list type="bullet">
