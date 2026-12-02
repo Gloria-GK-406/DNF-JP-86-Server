@@ -39,11 +39,9 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
         catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message); }
         if (context.Participants.Count < 1 || context.Participants.Count > definition.PartyLimit)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        // A member named by character alone is asked through its current selection; one without a selection has no
-        // session to ask about and is asked by character as before (spec-005 category d).
-        if (context.Participants.Any(x => sessions.FindByCharacter(x.CharacterId) is { } current
-                ? activityReading.Conflict(ActivityAdmission.RunKindEntry, current, runActivity) is not null
-                : runs.Find(x.CharacterId) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character
+        // (spec-005 category d).
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId, runActivity) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         return await admission.ExecuteAsync(context, new()
         {

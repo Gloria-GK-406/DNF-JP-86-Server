@@ -24,8 +24,7 @@ internal sealed class CharacterItemUseDomainService(
     IItemUseRuleService judgement,
     ConsumableCooldownDomainService cooldowns, TimeProvider clock,
     ITownAreaDomainService townAreas,
-    IDungeonParticipationDomainService participation,
-    IEntryPlacementRuleService placement, ISelectedSessionDomainService sessions,
+    IEntryPlacementRuleService placement,
     CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity) : ICharacterItemUseDomainService
 {
     public ValueTask<ItemUsability> CanUseAsync(CharacterId character, int itemId, CancellationToken cancellationToken) =>
@@ -70,11 +69,9 @@ internal sealed class CharacterItemUseDomainService(
             ? ItemUsePlace.SeriaRoom : ItemUsePlace.Village;
     }
 
-    // Item use names its character alone. A character with a current selection is asked through the admission table;
-    // one without has no session to ask about, so the participation is asked by character as before (spec-005
-    // category d). Only the participation reader is taken: the duel seat and street assault owners the full set reads
-    // reach back here (RQ-008).
-    private bool InDungeon(CharacterId character) => sessions.FindByCharacter(character) is { } current
-        ? activityReading.Conflict(ActivityAdmission.TownItemAction, current, participationActivity) is not null
-        : participation.Find(character) is not null;
+    // Item use names its character alone, which may have no current selection to ask about, so the row is asked by
+    // character (spec-005 category d). Only the participation reader is taken: the duel seat and street assault owners
+    // the full set reads reach back here (RQ-008).
+    private bool InDungeon(CharacterId character) =>
+        activityReading.ConflictOfCharacter(ActivityAdmission.TownItemAction, character, participationActivity) is not null;
 }

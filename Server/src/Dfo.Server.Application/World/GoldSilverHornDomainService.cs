@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Activities;
@@ -12,9 +11,9 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class GoldSilverHornDomainService(IGoldSilverHornRuleService rules,
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
-    IDungeonVisitDomainService visits, IDungeonRunQueryDomainService runs,
+    IDungeonVisitDomainService visits,
     IEventManagementDomainService activities, IUsageQuotaDomainService quotas,
-    IDailyResetRuleService daily, TimeProvider clock, ISelectedSessionDomainService sessions,
+    IDailyResetRuleService daily, TimeProvider clock,
     CharacterActivityReading activityReading, OrdinaryRunActivityReader runActivity) : IGoldSilverHornDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -34,11 +33,9 @@ internal sealed class GoldSilverHornDomainService(IGoldSilverHornRuleService rul
             || context.MirrorQuestId is not null || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle
             || context.Participants.Count != 1)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        // A member named by character alone is asked through its current selection; one without a selection has no
-        // session to ask about and is asked by character as before (spec-005 category d).
-        if (context.Participants.Any(x => sessions.FindByCharacter(x.CharacterId) is { } current
-                ? activityReading.Conflict(ActivityAdmission.RunKindEntry, current, runActivity) is not null
-                : runs.Find(x.CharacterId) is not null))
+        // A member is named by character alone and may have no current selection, so the row is asked by character
+        // (spec-005 category d).
+        if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId, runActivity) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         if (!await activities.IsOpenAsync(rules.EventId, clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);

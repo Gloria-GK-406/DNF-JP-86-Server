@@ -64,11 +64,9 @@ internal sealed class TournamentDungeonDomainService(ITournamentDungeonRuleServi
             || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var player = context.Participants[0];
-        // A member named by character alone is asked through its current selection; one without a selection has no
-        // session to ask about and is asked by character as before (spec-005 category d).
-        if (sessions.FindByCharacter(player.CharacterId) is { } current
-                ? activityReading.Conflict(ActivityAdmission.RunKindEntry, current, runActivity) is not null
-                : dungeonRuns.Find(player.CharacterId) is not null)
+        // A member is named by character alone and may have no current selection, so the row is asked by character
+        // (spec-005 category d).
+        if (activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, player.CharacterId, runActivity) is not null)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
         var selected = context.Participants
             .Select(member => sessions.TryGetInWorld(member.CharacterId, out var inWorld) ? inWorld : null).ToArray();

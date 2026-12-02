@@ -841,7 +841,7 @@ public sealed class UseStackableHandlerTests : IAsyncLifetime
             new CharacterId(60), new NoCarriedGold(), new StoredCarryLimitOnly(), CharacterRow.At(RowLevel),
             new NoSkillPointLedger(), null!, null!, new Dfo.Server.Application.Tests.Support.TestExperienceRules(), null!, Dfo.Server.Testing.TestRequired.InitialHonor, null!, null!)),
             judgement, itemCooldowns, clock, TestGameplay.Run(() => PresentCharacters.StandingInTown(new CharacterId(60))),
-            NobodyThere.Create<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>(), new StubEntryPlacementRuleService(), Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>(), new Dfo.Server.Application.Activities.CharacterActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(NobodyThere.Create<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>()));
+            new StubEntryPlacementRuleService(), new Dfo.Server.Application.Activities.CharacterActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(NobodyThere.Create<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>()));
         var apply = new Dfo.Server.Application.Effects.ApplyEffectsDomainService([
             new Dfo.Server.Application.Effects.ConsumeFromContainerEffectHandler(slots, inventory.Lifecycle),
             new Dfo.Server.Application.Effects.StartItemCooldownEffectHandler(itemCooldowns),

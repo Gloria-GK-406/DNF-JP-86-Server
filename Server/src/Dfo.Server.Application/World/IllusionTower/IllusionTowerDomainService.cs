@@ -62,12 +62,10 @@ internal sealed class IllusionTowerDomainService(
         return true;
     }
 
-    // An ordinary entry names its members by character. One with a current selection is asked through the admission
-    // table; one without has no session to ask about, so the participation is asked by character as before (spec-005
-    // category d).
-    private bool HoldsTowerParticipation(CharacterId character) => sessions.FindByCharacter(character) is { } current
-        ? activityReading.Conflict(ActivityAdmission.OrdinaryEntryReservation, current, participationActivity) is not null
-        : participation.Find(character) is { Mode: not DungeonParticipationMode.Ordinary };
+    // An ordinary entry names its members by character, and one may have no current selection to ask about, so the row
+    // is asked by character (spec-005 category d).
+    private bool HoldsTowerParticipation(CharacterId character) =>
+        activityReading.ConflictOfCharacter(ActivityAdmission.OrdinaryEntryReservation, character, participationActivity) is not null;
 
     public ValueTask<TowerEntryResult> EnterAsync(IReadOnlyList<TowerEntryMember> members,
         SelectedSessionIdentity leader, uint seed, CancellationToken token, int dungeonId)

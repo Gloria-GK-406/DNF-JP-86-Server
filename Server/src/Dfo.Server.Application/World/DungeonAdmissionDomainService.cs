@@ -8,7 +8,6 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Abstractions.World.IllusionTower;
 using Dfo.Server.Data.World;
 using Dfo.Server.Application.Activities;
 
@@ -16,11 +15,11 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyDomainService difficulties, IDungeonDifficultyRuleService difficultyRules,
     ICharacterFatigueDomainService fatigue, IDungeonEntryMaterialsDomainService materials,
-    ICharacterDomainService characters, IIllusionTowerDomainService tower,
+    ICharacterDomainService characters,
     ICharacterQuestLogDomainService quests, IUsageQuotaDomainService quotas,
     IEventService events, IDomainTransactionAccessor transactions,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService onlineCharacters,
-    IDungeonRunQueryDomainService runs, CoupleDungeonRule couples, IDungeonAdmissionRuleService admissionRules, IDungeonParticipationDomainService participation,
+    IDungeonRunQueryDomainService runs, CoupleDungeonRule couples, IDungeonAdmissionRuleService admissionRules,
     CharacterActivityReading activityReading, DungeonParticipationActivityReader participationActivity,
     IllusionTowerSeatActivityReader towerSeatActivity, OrdinaryRunActivityReader runActivity) : IDungeonAdmissionDomainService
 {
@@ -269,20 +268,14 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
     /// <remarks>
     /// The boss tower reaches this through its own entry, which is why only the readers of this check's rows are taken
     /// (spec-005 RQ-008). Whether the Anton raid map change exempts the member's participation compares run identity and
-    /// stays with the caller (category b).
+    /// stays with the caller (category b). An entry names its members by character, and one may have no current
+    /// selection (an entry built from identities, a member whose session is gone while its occupancy stays), so the rows
+    /// are asked by character (category d).
     /// </remarks>
-    private bool AlreadyInDungeon(DungeonRunParticipant member, bool raidTransfer, bool mirror)
-    {
-        if (sessions.FindByCharacter(member.CharacterId) is { } current)
-            return activityReading.Conflict(raidTransfer ? ActivityAdmission.RaidTransferEntry : ActivityAdmission.DungeonEntry,
-                    current, participationActivity, towerSeatActivity, runActivity) is not null
-                || mirror && activityReading.Conflict(ActivityAdmission.MirrorEntry, current, runActivity) is not null;
-        // An entry names its members by character, and one may have no current selection to ask about (an entry built
-        // from identities, a member whose session is gone while its occupancy stays): its owners are asked by character,
-        // as the entry always did (spec-005 category d).
-        return participation.Find(member.CharacterId) is not null && !raidTransfer || tower.IsInTower(member.CharacterId)
-            || mirror && runs.Find(member.CharacterId) is not null;
-    }
+    private bool AlreadyInDungeon(DungeonRunParticipant member, bool raidTransfer, bool mirror) =>
+        activityReading.ConflictOfCharacter(raidTransfer ? ActivityAdmission.RaidTransferEntry : ActivityAdmission.DungeonEntry,
+            member.CharacterId, participationActivity, towerSeatActivity, runActivity) is not null
+        || mirror && activityReading.ConflictOfCharacter(ActivityAdmission.MirrorEntry, member.CharacterId, runActivity) is not null;
 
     private IUsageQuotaDomainService Quotas => quotas;
     private async ValueTask<bool> HasOpeningQuestAsync(DungeonRunParticipant member, IReadOnlySet<int> openingQuests, CancellationToken ct)

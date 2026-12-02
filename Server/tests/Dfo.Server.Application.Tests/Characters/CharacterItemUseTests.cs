@@ -168,6 +168,31 @@ public sealed class CharacterItemUseTests
         });
     }
 
+    /// <summary>
+    /// Whether the character is in a dungeon is asked by character: one whose account has no current selection while
+    /// its participation stays is still in the dungeon (spec-005 category d).
+    /// </summary>
+    [Fact]
+    public async Task A_character_without_a_current_selection_whose_participation_stays_is_still_in_the_dungeon()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var scope = TestRequired.TransactionScope();
+            var participation = new DungeonParticipationDomainService(scope);
+            await using (var claim = scope.Begin())
+            {
+                Assert.True(participation.TryClaim([Character], new(DungeonParticipationMode.Ordinary, Guid.NewGuid())));
+                await claim.CommitAsync(CancellationToken.None);
+            }
+            var clock = new AdvanceableTimeProvider(new DateTimeOffset(2026, 8, 18, 12, 0, 0, TimeSpan.Zero));
+            var usability = ItemUse(CharacterRow.At(level: 50), new ItemUseRuleService(new FakeItemUseRules((8474, ItemUseRules.UsableIn(ItemUsePlace.Village)))),
+                new OnlineCharacterRuntimeDomainService(clock, new OnlineCharacterLocationDomainService()),
+                PresentCharacters.StandingInTown(Character), participation, clock: clock);
+
+            Assert.Equal(ItemUsability.PlaceNotAllowed, await usability.CanUseAsync(8474, CancellationToken.None));
+        });
+    }
+
     [Fact]
     public async Task An_item_usable_in_a_village_is_allowed_in_town()
     {
@@ -581,7 +606,7 @@ public sealed class CharacterItemUseTests
             new CharacterDomainStub(id => new PlayingCharacter(id, new NoCarriedGold(), new StoredCarryLimitOnly(), row,
                 new NoSkillPointLedger(), null!, null!, new Dfo.Server.Application.Tests.Support.TestExperienceRules(), null!, Dfo.Server.Testing.TestRequired.InitialHonor, null!, null!)),
             judgement, new ConsumableCooldownDomainService(table ?? new(), runtime, null!), clock ?? TimeProvider.System,
-            town, seats ?? NobodyThere.Create<IDungeonParticipationDomainService>(), new StubEntryPlacementRuleService(), Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>(), new Dfo.Server.Application.Activities.CharacterActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(seats ?? NobodyThere.Create<IDungeonParticipationDomainService>())));
+            town, new StubEntryPlacementRuleService(), new Dfo.Server.Application.Activities.CharacterActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(seats ?? NobodyThere.Create<IDungeonParticipationDomainService>())));
 
     private static Usability Build(
         out Fixture fixture,

@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Activities;
@@ -26,12 +27,26 @@ internal interface ICharacterActivityReader
     CharacterActivity Read(SelectedSessionIdentity session);
 }
 
+/// <summary>A reader whose owner keys every kind it answers by character alone.</summary>
+/// <remarks>
+/// <see cref="Read(CharacterId)"/> holds the one owner call; reading a session reads its character through it, so a
+/// judgement asking by session and one asking by character see the same owner answer. Readers keyed by session, or by
+/// both, are not this: a character alone cannot ask them.
+/// </remarks>
+internal interface ICharacterKeyedActivityReader : ICharacterActivityReader
+{
+    /// <summary>The kinds among <see cref="ICharacterActivityReader.Kinds"/> the owner shows for this character.</summary>
+    CharacterActivity Read(CharacterId character);
+}
+
 /// <summary>The participation and its mode, by character.</summary>
-internal sealed class DungeonParticipationActivityReader(IDungeonParticipationDomainService participation) : ICharacterActivityReader
+internal sealed class DungeonParticipationActivityReader(IDungeonParticipationDomainService participation) : ICharacterKeyedActivityReader
 {
     public CharacterActivity Kinds => CharacterActivity.Dungeon;
 
-    public CharacterActivity Read(SelectedSessionIdentity session) => participation.Find(session.CharacterId)?.Mode switch
+    public CharacterActivity Read(SelectedSessionIdentity session) => Read(session.CharacterId);
+
+    public CharacterActivity Read(CharacterId character) => participation.Find(character)?.Mode switch
     {
         null => CharacterActivity.None,
         DungeonParticipationMode.Ordinary => CharacterActivity.OrdinaryDungeon,
@@ -42,12 +57,14 @@ internal sealed class DungeonParticipationActivityReader(IDungeonParticipationDo
 }
 
 /// <summary>An illusion tower seat, by character.</summary>
-internal sealed class IllusionTowerSeatActivityReader(IIllusionTowerDomainService tower) : ICharacterActivityReader
+internal sealed class IllusionTowerSeatActivityReader(IIllusionTowerDomainService tower) : ICharacterKeyedActivityReader
 {
     public CharacterActivity Kinds => CharacterActivity.IllusionTowerSeat;
 
-    public CharacterActivity Read(SelectedSessionIdentity session) =>
-        tower.IsInTower(session.CharacterId) ? CharacterActivity.IllusionTowerSeat : CharacterActivity.None;
+    public CharacterActivity Read(SelectedSessionIdentity session) => Read(session.CharacterId);
+
+    public CharacterActivity Read(CharacterId character) =>
+        tower.IsInTower(character) ? CharacterActivity.IllusionTowerSeat : CharacterActivity.None;
 }
 
 /// <summary>A boss tower seat, by character.</summary>
@@ -55,30 +72,36 @@ internal sealed class IllusionTowerSeatActivityReader(IIllusionTowerDomainServic
 /// Only <see cref="IBossTowerDomainService.IsInTower"/>: the tower's <c>Find(session)</c> records the session and
 /// observes its run inside a writable transaction, a check the tower then makes at commit that a read must not add.
 /// </remarks>
-internal sealed class BossTowerSeatActivityReader(IBossTowerDomainService tower) : ICharacterActivityReader
+internal sealed class BossTowerSeatActivityReader(IBossTowerDomainService tower) : ICharacterKeyedActivityReader
 {
     public CharacterActivity Kinds => CharacterActivity.BossTowerSeat;
 
-    public CharacterActivity Read(SelectedSessionIdentity session) =>
-        tower.IsInTower(session.CharacterId) ? CharacterActivity.BossTowerSeat : CharacterActivity.None;
+    public CharacterActivity Read(SelectedSessionIdentity session) => Read(session.CharacterId);
+
+    public CharacterActivity Read(CharacterId character) =>
+        tower.IsInTower(character) ? CharacterActivity.BossTowerSeat : CharacterActivity.None;
 }
 
 /// <summary>An ordinary dungeon run, by character through its party.</summary>
 /// <remarks>The run store does not stage: an entering run shows only once its entry transaction commits.</remarks>
-internal sealed class OrdinaryRunActivityReader(IDungeonRunQueryDomainService runs) : ICharacterActivityReader
+internal sealed class OrdinaryRunActivityReader(IDungeonRunQueryDomainService runs) : ICharacterKeyedActivityReader
 {
     public CharacterActivity Kinds => CharacterActivity.OrdinaryRun;
 
-    public CharacterActivity Read(SelectedSessionIdentity session) =>
-        runs.Find(session.CharacterId) is not null ? CharacterActivity.OrdinaryRun : CharacterActivity.None;
+    public CharacterActivity Read(SelectedSessionIdentity session) => Read(session.CharacterId);
+
+    public CharacterActivity Read(CharacterId character) =>
+        runs.Find(character) is not null ? CharacterActivity.OrdinaryRun : CharacterActivity.None;
 }
 
 /// <summary>A duel room seat, by character; a practice room seat is both kinds.</summary>
-internal sealed class DuelSeatActivityReader(IPvpRoomQueryDomainService rooms) : ICharacterActivityReader
+internal sealed class DuelSeatActivityReader(IPvpRoomQueryDomainService rooms) : ICharacterKeyedActivityReader
 {
     public CharacterActivity Kinds => CharacterActivity.DuelSeat | CharacterActivity.PracticeDuelSeat;
 
-    public CharacterActivity Read(SelectedSessionIdentity session) => rooms.FindSeated(session.CharacterId) switch
+    public CharacterActivity Read(SelectedSessionIdentity session) => Read(session.CharacterId);
+
+    public CharacterActivity Read(CharacterId character) => rooms.FindSeated(character) switch
     {
         null => CharacterActivity.None,
         { IsPractice: true } => CharacterActivity.DuelSeat | CharacterActivity.PracticeDuelSeat,
@@ -118,12 +141,14 @@ internal sealed class StreetAssaultBattleActivityReader(IStreetAssaultBattleDoma
 }
 
 /// <summary>A private stall, by character; the owner shows one only while the session that put it up is in the world.</summary>
-internal sealed class PrivateStallActivityReader(IPrivateStoreQueryDomainService stalls) : ICharacterActivityReader
+internal sealed class PrivateStallActivityReader(IPrivateStoreQueryDomainService stalls) : ICharacterKeyedActivityReader
 {
     public CharacterActivity Kinds => CharacterActivity.PrivateStall;
 
-    public CharacterActivity Read(SelectedSessionIdentity session) =>
-        stalls.Find(session.CharacterId) is not null ? CharacterActivity.PrivateStall : CharacterActivity.None;
+    public CharacterActivity Read(SelectedSessionIdentity session) => Read(session.CharacterId);
+
+    public CharacterActivity Read(CharacterId character) =>
+        stalls.Find(character) is not null ? CharacterActivity.PrivateStall : CharacterActivity.None;
 }
 
 /// <summary>An expert store, asked both by exact session and by character, as judgements ask it today.</summary>
