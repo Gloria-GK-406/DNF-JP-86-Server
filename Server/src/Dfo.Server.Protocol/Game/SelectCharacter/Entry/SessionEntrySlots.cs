@@ -69,6 +69,14 @@ internal enum SessionEntrySlotOwner
     EntryBody,
 }
 
+/// <summary>The shared projection capability available alongside the scoped frame channel.</summary>
+internal enum SessionEntryProjectionAccess
+{
+    None,
+    Outbox,
+    Projections,
+}
+
 /// <summary>A place in the selection entry order.</summary>
 /// <remarks>
 /// Compared by reference: a slot is known only when it is one of <see cref="SessionEntrySlots.Ordered"/>, and a
@@ -79,7 +87,8 @@ internal sealed class SessionEntrySlot
 {
     internal SessionEntrySlot(string name, SessionEntryStage stage, SessionEntryBoundary boundary = SessionEntryBoundary.None,
         SessionEntryProtection protection = SessionEntryProtection.None, bool tolerant = false,
-        SessionEntrySlotOwner owner = SessionEntrySlotOwner.Participant, string? unitName = null)
+        SessionEntrySlotOwner owner = SessionEntrySlotOwner.Participant, string? unitName = null,
+        SessionEntryProjectionAccess projectionAccess = SessionEntryProjectionAccess.None)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (unitName is not null && boundary != SessionEntryBoundary.Write)
@@ -89,6 +98,7 @@ internal sealed class SessionEntrySlot
         Boundary = boundary;
         Protection = protection;
         Tolerant = tolerant;
+        ProjectionAccess = projectionAccess;
         Owner = owner;
         UnitName = boundary == SessionEntryBoundary.Write ? unitName ?? name : null;
     }
@@ -102,12 +112,13 @@ internal sealed class SessionEntrySlot
     public SessionEntryProtection Protection { get; }
 
     /// <summary>
-    /// A participant's failure rolls back its own transaction and is logged, and the entry continues; otherwise a
-    /// failure ends the entry.
+    /// An ordinary participant failure rolls back only its own transaction. A boundary violation ends the entry.
     /// </summary>
     public bool Tolerant { get; }
 
     public SessionEntrySlotOwner Owner { get; }
+
+    public SessionEntryProjectionAccess ProjectionAccess { get; }
 
     /// <summary>
     /// The work unit name of a write slot's participants, the slot name where none was given; null for any other
@@ -186,11 +197,13 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot TicketRefill { get; } = new(nameof(TicketRefill), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Steps, SessionEntryProtection.Recipient);
     public static SessionEntrySlot Hotkeys { get; } = new(nameof(Hotkeys), SessionEntryStage.PostPublication);
-    public static SessionEntrySlot Town { get; } = new(nameof(Town), SessionEntryStage.PostPublication);
+    public static SessionEntrySlot Town { get; } = new(nameof(Town), SessionEntryStage.PostPublication,
+        projectionAccess: SessionEntryProjectionAccess.Projections);
     public static SessionEntrySlot AntonArrival { get; } = new(nameof(AntonArrival), SessionEntryStage.PostPublication);
     public static SessionEntrySlot RelationPresence { get; } = new(nameof(RelationPresence), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildPresence { get; } = new(nameof(GuildPresence), SessionEntryStage.PostPublication);
-    public static SessionEntrySlot PvpLobby { get; } = new(nameof(PvpLobby), SessionEntryStage.PostPublication);
+    public static SessionEntrySlot PvpLobby { get; } = new(nameof(PvpLobby), SessionEntryStage.PostPublication,
+        projectionAccess: SessionEntryProjectionAccess.Outbox);
     public static SessionEntrySlot TrailingEquipmentLock { get; } = Body(nameof(TrailingEquipmentLock), SessionEntryStage.PostPublication);
     public static SessionEntrySlot Quests { get; } = new(nameof(Quests), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Write, unitName: "SynchronizeSelectedCharacterQuests");
@@ -294,6 +307,10 @@ internal static class SessionEntrySlots
                 problems.Add($"{slot.Name} ({slot.Stage}) comes after {slots[index - 1].Name} ({slots[index - 1].Stage})");
             if (slot.Boundary != SessionEntryBoundary.None && slot.Stage != SessionEntryStage.PostPublication)
                 problems.Add($"{slot.Name} has a transaction of its own before publication");
+            if (slot.ProjectionAccess != SessionEntryProjectionAccess.None
+                && (slot.Stage != SessionEntryStage.PostPublication || slot.Boundary != SessionEntryBoundary.None
+                    || slot.Owner != SessionEntrySlotOwner.Participant))
+                problems.Add($"{slot.Name} gives shared projection access outside a post-publication participant without a transaction");
             if (slot.Tolerant && slot.Boundary == SessionEntryBoundary.None)
                 problems.Add($"{slot.Name} tolerates failures without a transaction of its own");
             if (slot.Protection != SessionEntryProtection.None && slot.Boundary == SessionEntryBoundary.None)

@@ -10,11 +10,11 @@ namespace Dfo.Server.Application.Execution.Outbox;
 /// <summary>
 /// The only <see cref="INetworkMessageSender"/>: it registers, it never touches the transport (RQ-030).
 /// Every message is encoded here, on the job, so an unencodable message still fails the call that sent
-/// it (TASK-23 ruling 1); the encoded batch then waits in the job's outbox until the job ends.
+/// it; the encoded batch then waits in the job's outbox until the job ends.
 /// </summary>
 /// <remarks>
 /// Order inside each call: find the connection, check the caller is a job (RQ-061, with its evidence),
-/// encode, register. The position check comes first (F-97, TASK-30 ruling 2) so that a call off the
+/// encode, register. The position check comes first so that a call off the
 /// executor is refused as the program error it is, with its evidence, whatever it sends. A connection
 /// that is no longer registered is not an error: the entry is dropped after the position check and the
 /// job goes on (F-83).

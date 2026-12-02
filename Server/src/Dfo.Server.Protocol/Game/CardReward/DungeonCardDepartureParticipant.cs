@@ -6,8 +6,8 @@ namespace Dfo.Server.Protocol.Game.CardReward;
 /// <summary>Cancels the pending card presentation of the members leaving a run.</summary>
 /// <remarks>
 /// Applies to <see cref="DungeonDepartureReason.PartyReturn"/>, <see cref="DungeonDepartureReason.GiveUp"/> and
-/// <see cref="DungeonDepartureReason.ReturnTimer"/>; the other paths cancel no card today (the spec's finish
-/// matrix). Every member, whether or not it ended, as those paths cancel today.
+/// <see cref="DungeonDepartureReason.ReturnTimer"/>. These paths cancel presentations for every
+/// member they hand over, including members whose run did not end.
 /// Needs no snapshot, and cancelling what is not scheduled does nothing.
 /// </remarks>
 internal sealed class DungeonCardDepartureParticipant(IDungeonCardPresentationControl cards) : IDungeonDepartureParticipant

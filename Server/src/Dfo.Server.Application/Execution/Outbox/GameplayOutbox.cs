@@ -90,7 +90,7 @@ public sealed class GameplayOutboxes
         }
 
         // Before the sender has them, so the close callback always finds its cause (RQ-050). The source close
-        // added for a failed CMD, and the fallback one below, are this CMD's too (TASK-29 ruling 6(a)).
+        // added for a failed CMD, and the fallback one below, are this CMD's too.
         var chain = GameplayJob.Current;
         foreach (var entry in entries)
         {

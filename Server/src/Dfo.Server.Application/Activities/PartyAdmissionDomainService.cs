@@ -3,7 +3,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Activities;
 
-/// <summary>The party commands' activity admission (rows Q1, Q3 to Q8), answered from the one admission table.</summary>
+/// <summary>The party commands' activity admission, answered from the shared admission table.</summary>
 /// <remarks>
 /// The sessions asked are the commands' own: the caller found by its connection, the other side and the online
 /// members found in the world. Each is its account's current selection, so the admission answers for the same

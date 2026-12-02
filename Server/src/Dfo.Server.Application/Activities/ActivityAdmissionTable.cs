@@ -8,10 +8,8 @@ namespace Dfo.Server.Application.Activities;
 /// <summary>Which activities each action conflicts with, and in what order; the one place this is written.</summary>
 /// <remarks>
 /// <para>
-/// Each row is today's judgement as the spec-005 admission recheck reads it, at baseline <c>846304195</c>: its
-/// <see cref="Row.Source"/> names the judgement points (P in Application, Q in Protocol) and the conflicts keep the
-/// order those points ask them in. Points that ask the same occupancy differently get different rows, so today's
-/// asymmetries stay asymmetries. Kinds with the same refusal keep their code order; their order cannot change an answer.
+/// Each row keeps the order in which its caller checks conflicts. Separate rows preserve differences between
+/// callers, including checks that project the same occupancy to different refusals.
 /// </para>
 /// <para>
 /// Not here: preconditions other owners answer (town standing, parties, channel, lobby readiness, the guardian altar's
@@ -44,7 +42,7 @@ internal static class ActivityAdmissionTable
         // DungeonAdmissionDomainService.PrepareAsync: the participation, then the illusion tower seat, per member.
         { ActivityAdmission.DungeonEntry, new("P1", [OrdinaryDungeon, IllusionTowerDungeon, BossTowerDungeon, IllusionTowerSeat]) },
         // The same point for a member the Anton raid map change exempts from its own participation. Whether it is exempt
-        // compares run identity and stays in P1.
+        // compares run identity and stays with dungeon admission.
         { ActivityAdmission.RaidTransferEntry, new("P1", [IllusionTowerSeat]) },
         // The same point's mirror branch, asked besides the entry row.
         { ActivityAdmission.MirrorEntry, new("P1", [OrdinaryRun]) },
@@ -54,7 +52,7 @@ internal static class ActivityAdmissionTable
         // IllusionTowerDomainService.TryReserveOrdinaryEntry: only the tower modes; an ordinary participation is replaced
         // by an ordinary entry. The illusion tower's own seat stays with the tower.
         { ActivityAdmission.OrdinaryEntryReservation, new("P3", [IllusionTowerDungeon, BossTowerDungeon]) },
-        // BossTowerDomainService.EnterAsync, per member, before it asks P1. The tower's own seat stays with the tower.
+        // BossTowerDomainService.EnterAsync, per member, before the common dungeon admission check. The tower's own seat stays with the tower.
         { ActivityAdmission.BossTowerEntry, new("P4", [OrdinaryRun, OrdinaryDungeon, IllusionTowerDungeon, BossTowerDungeon]) },
         // GuardianAltarDomainService.OpenAsync; the store is asked by character.
         { ActivityAdmission.GuardianAltarOpening, new("P5", [OrdinaryRun, OrdinaryDungeon, IllusionTowerDungeon, BossTowerDungeon, ExpertStoreOfCharacter]) },
@@ -88,7 +86,7 @@ internal static class ActivityAdmissionTable
         { ActivityAdmission.GrowthCapsule, new("P25", [OrdinaryRun]) },
         // TeleportConsumableDomainService: only the run.
         { ActivityAdmission.TeleportConsumable, new("P26", [OrdinaryRun]) },
-        // The run kind engines' check before their entry asks P1: only the run. The giant dragon's rechallenge exemption
+        // The run kind engines' check before the common dungeon admission check: only the run. The giant dragon's rechallenge exemption
         // compares run identity and stays with the engine.
         { ActivityAdmission.RunKindEntry, new("P27", [OrdinaryRun]) },
         // GuardianAltarDomainService inside its selection window: only the run.

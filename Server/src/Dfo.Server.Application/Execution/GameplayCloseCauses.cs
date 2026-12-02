@@ -14,7 +14,7 @@ namespace Dfo.Server.Application.Execution;
 /// <remarks>
 /// Kept per context instance, not per connection ID: a later connection with the same ID inherits nothing, and a
 /// close the sender never carries out leaves nothing behind once its context is collected. A close the transport
-/// makes while a recorded one is still waiting is taken as the recorded one (TASK-29 ruling 5, a known residue).
+/// makes while a recorded one is still waiting is taken as the recorded one.
 /// </remarks>
 internal sealed class GameplayCloseCauses
 {

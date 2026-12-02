@@ -33,8 +33,8 @@ internal interface IOutboundConnection
 /// TouchSocket 4.3.1 writes a session's sends into <c>BaseTransport.m_pipeSend</c> and returns after
 /// <c>PipeWriter.FlushAsync</c>; a separate loop (<c>TcpTransport.RunSend</c>) hands the buffer to the
 /// socket and only then calls <c>AdvanceTo</c>. Closing (<c>TcpTransport.CloseAsync</c> → <c>Close</c>:
-/// <c>Shutdown(Both)</c>, <c>Socket.Close(0)</c>) does not drain that pipe, which is how a close
-/// overtook frames that had been "sent" (TASK-01). With the default 64 KiB/32 KiB thresholds the
+/// <c>Shutdown(Both)</c>, <c>Socket.Close(0)</c>) does not drain that pipe, so a close can
+/// overtake frames already queued in the pipe. With the default 64 KiB/32 KiB thresholds the
 /// flush returns while bytes are still queued. A pause and resume threshold of 1 make every flush
 /// wait until the reader has advanced past all of it, i.e. until the socket accepted the bytes.
 /// Read from the IL of TouchSocket 4.3.1; pinned by the real-socket tests.

@@ -83,10 +83,28 @@ public sealed class SessionDepartureCoordinatorTests
 
         var error = await Assert.ThrowsAsync<SessionDepartureFailure>(() => world.RunAsync(coordinator));
 
-        var refused = Assert.IsType<InvalidOperationException>(Assert.Single(error.InnerExceptions));
-        Assert.Equal("A session departure participant cannot open a transaction.", refused.Message);
+        Assert.IsType<ParticipantTransactionFenceException>(Assert.Single(error.InnerExceptions));
         Assert.Equal(["position"], world.Store.Committed);
         Assert.Equal(["position"], Names(world.Delivered));
+    }
+
+    [Fact]
+    public async Task A_tolerated_departure_failure_still_counts_when_it_violates_the_transaction_fence()
+    {
+        var world = new Departures();
+        var failure = new Step(async _ => { await using var own = world.Scope.Begin(); })
+        {
+            OnFailed = (_, _) => false,
+        };
+        var coordinator = world.Coordinator(
+            new Participant(SessionDepartureSlots.GeneralRuntime, _ => ValueTask.FromResult<ISessionDepartureAction?>(failure)),
+            Step.In(SessionDepartureSlots.PositionPersistence, world.Write("position")));
+
+        var error = await Assert.ThrowsAsync<SessionDepartureFailure>(() => world.RunAsync(coordinator));
+
+        Assert.IsType<ParticipantTransactionFenceException>(Assert.Single(error.InnerExceptions));
+        Assert.Equal(["position"], world.Store.Committed);
+        Assert.Equal(["end", "release", "clear"], world.Log.Where(entry => entry is "end" or "release" or "clear"));
     }
 
     [Fact]
@@ -108,8 +126,7 @@ public sealed class SessionDepartureCoordinatorTests
 
         var error = await Assert.ThrowsAsync<SessionDepartureFailure>(() => world.RunAsync(world.Coordinator(opener, reader)));
 
-        Assert.Equal("A session departure participant cannot open a transaction.",
-            Assert.IsType<InvalidOperationException>(Assert.Single(error.InnerExceptions)).Message);
+        Assert.IsType<ParticipantTransactionFenceException>(Assert.Single(error.InnerExceptions));
         Assert.True(snapshotRead);
         Assert.Equal(["reader"], Names(world.Delivered));
     }
@@ -400,8 +417,8 @@ public sealed class SessionDepartureCoordinatorTests
             return ValueTask.CompletedTask;
         })));
 
-        Assert.Throws<InvalidOperationException>(() => kept!.Notify(new Notice("late")));
-        Assert.Throws<InvalidOperationException>(() => kept!.Then(new Step()));
+        Assert.Throws<ParticipantContextException>(() => kept!.Notify(new Notice("late")));
+        Assert.Throws<ParticipantContextException>(() => kept!.Then(new Step()));
     }
 
     [Fact]

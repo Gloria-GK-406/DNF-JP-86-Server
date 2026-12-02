@@ -179,7 +179,19 @@ public sealed class SessionEntryStructureTests
         Assert.Equal(declared.OrderBy(SessionEntrySlots.OrderOf), SessionEntrySlots.Ordered);
     }
 
+    [Fact]
+    public void Only_town_and_duel_lobby_have_their_respective_shared_projection_channels()
+    {
+        Assert.Equal(
+            [(SessionEntrySlots.Town, SessionEntryProjectionAccess.Projections),
+                (SessionEntrySlots.PvpLobby, SessionEntryProjectionAccess.Outbox)],
+            SessionEntrySlots.Ordered.Where(slot => slot.ProjectionAccess != SessionEntryProjectionAccess.None)
+                .Select(slot => (slot, slot.ProjectionAccess)));
+    }
+
     [Theory]
+    [InlineData("EarlyProjection gives shared projection access outside a post-publication participant without a transaction")]
+    [InlineData("WriteProjection gives shared projection access outside a post-publication participant without a transaction")]
     [InlineData("Late (BeforeSnapshot) comes after Published (PostPublication)")]
     [InlineData("Early has a transaction of its own before publication")]
     [InlineData("EarlySteps has a transaction of its own before publication")]
@@ -194,6 +206,11 @@ public sealed class SessionEntryStructureTests
 
     private static readonly Dictionary<string, SessionEntrySlot[]> InconsistentTables = new()
     {
+        ["EarlyProjection gives shared projection access outside a post-publication participant without a transaction"] =
+            [new("EarlyProjection", SessionEntryStage.AfterSnapshot, projectionAccess: SessionEntryProjectionAccess.Projections)],
+        ["WriteProjection gives shared projection access outside a post-publication participant without a transaction"] =
+            [new("WriteProjection", SessionEntryStage.PostPublication, SessionEntryBoundary.Write,
+                projectionAccess: SessionEntryProjectionAccess.Outbox)],
         ["Late (BeforeSnapshot) comes after Published (PostPublication)"] =
             [new("Published", SessionEntryStage.PostPublication), new("Late", SessionEntryStage.BeforeSnapshot)],
         ["Early has a transaction of its own before publication"] =

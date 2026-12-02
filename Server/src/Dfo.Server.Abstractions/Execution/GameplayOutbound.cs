@@ -139,7 +139,7 @@ public sealed class OutboundEntry
 }
 
 /// <summary>
-/// Encodes typed messages for one connection where they are registered, on the job (TASK-23 ruling 1):
+/// Encodes typed messages for one connection where they are registered, on the job:
 /// a message without an encoder, one for the other endpoint, or one its encoder refuses throws at the
 /// call that registers it, and nothing of the batch is registered.
 /// </summary>

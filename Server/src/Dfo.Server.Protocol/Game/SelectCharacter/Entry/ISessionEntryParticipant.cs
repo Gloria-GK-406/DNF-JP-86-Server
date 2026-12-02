@@ -76,12 +76,12 @@ internal interface ISessionEntryContext
     ISessionEntryFrames Frames { get; }
 
     /// <summary>
-    /// The outbox itself, only in a slot without a transaction, for protocol projection helpers that take one.
+    /// The outbox for the duel lobby projections, in the slot that declares this capability.
     /// </summary>
     /// <remarks>Registers at once, like <see cref="Frames"/> there, and refuses anything once the participant returned.</remarks>
     IGameCommandOutbox Outbox { get; }
 
-    /// <summary>The projections themselves, under the same terms as <see cref="Outbox"/>.</summary>
+    /// <summary>The projections for the town arrival and its exact-recipient retry, in the slot that declares this capability.</summary>
     ICommandProjections Projections { get; }
 
     /// <summary>Replaces the character the snapshot will be read from; only before the snapshot.</summary>

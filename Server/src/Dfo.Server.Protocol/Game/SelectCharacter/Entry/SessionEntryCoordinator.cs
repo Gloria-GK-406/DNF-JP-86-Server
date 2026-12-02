@@ -39,8 +39,8 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 /// order participants complete in.</item>
 /// <item>A failure ends the entry where it happened: the participants after it do not run. Only a tolerant slot's
 /// participant fails alone, rolled back, logged and without its frames.</item>
-/// <item>Once the new session is selected, a failure undoes nothing of the entry here (D9): what committed stays,
-/// the frames registered before it are delivered, the connection is closed and the failure is thrown. The
+/// <item>Once the new session is selected, earlier commits survive a failure. The frames registered
+/// before it are delivered, the connection is closed and the failure is thrown. The
 /// connection's disconnect departs the session as it stands, as it would any session whose connection is gone.</item>
 /// </list>
 /// Every participant call is fenced (<see cref="IParticipantTransactionFence"/>), so a participant cannot open a
@@ -189,7 +189,7 @@ internal sealed class SessionEntryCoordinator
                 }
             }
 
-            // D9: the selected session is neither departed nor released here, whatever stage failed. Closing the
+            // The selected session remains until its physical connection closes. Closing the
             // connection is what ends it: the disconnect departs it as it stands, and a refusal's frames go out first.
             if (entry.IsSelected) closes.Own();
         }
@@ -242,7 +242,7 @@ internal sealed class SessionEntryCoordinator
         }
         catch when (made is not null)
         {
-            // D9: the session this unit made stays selected; closing this connection departs it with the disconnect.
+            // The session this unit made stays selected until the disconnect departs it.
             // When the connection changed before a session was made, there is nothing of this selection to end, and
             // this connection stays open as it always has.
             closes.Own();
@@ -448,7 +448,8 @@ internal sealed class SessionEntryCoordinator
                     declined = context.Declined;
                 }
                 catch (Exception error) when (error is not OperationCanceledException
-                    && !TransactionOutcomeUncertainException.Contains(error))
+                    && !TransactionOutcomeUncertainException.Contains(error)
+                    && !ParticipantBoundaryException.Contains(error))
                 {
                     thrown = error;
                 }
@@ -459,6 +460,7 @@ internal sealed class SessionEntryCoordinator
             var failure = written is CommandWriteResult<bool>.CommitRolledBack rolledBack ? rolledBack.Cause : thrown ?? declined;
             if (failure is not null)
             {
+                if (ParticipantBoundaryException.Contains(failure)) ExceptionDispatchInfo.Throw(failure);
                 // A participant that declined has told the log why, in its own words; this only records that the entry
                 // carried on. A failure it did not handle is told here, or nowhere. The comparison is by reference to
                 // the object handed to RequireRollback above: a business rollback comes back as Returned, so failure is
@@ -668,7 +670,7 @@ internal sealed class SessionEntryCoordinator
         {
             get
             {
-                Demand(nameof(Outbox), mode == Mode.Registered);
+                Demand(nameof(Outbox), mode == Mode.Registered && slot.ProjectionAccess == SessionEntryProjectionAccess.Outbox);
                 return new GuardedOutbox(this, coordinator.outbox);
             }
         }
@@ -677,7 +679,7 @@ internal sealed class SessionEntryCoordinator
         {
             get
             {
-                Demand(nameof(Projections), mode == Mode.Registered);
+                Demand(nameof(Projections), mode == Mode.Registered && slot.ProjectionAccess == SessionEntryProjectionAccess.Projections);
                 return new GuardedProjections(this, coordinator.projections);
             }
         }
@@ -719,6 +721,7 @@ internal sealed class SessionEntryCoordinator
         {
             ArgumentNullException.ThrowIfNull(cause);
             Demand(nameof(Decline), mode == Mode.Write && slot.Tolerant);
+            if (ParticipantBoundaryException.Contains(cause)) ExceptionDispatchInfo.Throw(cause);
             Declined ??= cause;
         }
 
@@ -743,7 +746,7 @@ internal sealed class SessionEntryCoordinator
         public void DemandOpen()
         {
             if (closed)
-                throw new InvalidOperationException(
+                throw new ParticipantContextException(
                     $"The session entry participant in slot {slot.Name} has returned and can use its context no more.");
         }
 
@@ -757,7 +760,7 @@ internal sealed class SessionEntryCoordinator
         {
             DemandOpen();
             if (!available)
-                throw new InvalidOperationException(
+                throw new ParticipantContextException(
                     $"{member} is not available to a session entry participant in slot {slot.Name} " +
                     $"({slot.Stage}, {(mode == Mode.Write ? "own transaction" : mode.ToString())}{(slot.Tolerant ? ", tolerant" : string.Empty)}).");
         }

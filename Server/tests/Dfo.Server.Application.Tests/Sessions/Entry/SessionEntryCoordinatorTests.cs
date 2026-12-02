@@ -343,13 +343,13 @@ public sealed class SessionEntryCoordinatorTests
             {
                 world.Log.Add("town starts");
                 await context.Frames.NotifyAsync(new NotificationAudience.TheseSessions([context.Session]), new Notice("town"), token);
-                await context.Outbox.RegisterNotiAsync(context.Session.ConnectionId, new Noti("town newcomer"), token);
+                await context.Frames.RegisterAsync(new Noti("town newcomer"), token);
                 world.Log.Add("town ends");
             }),
             world.Participant(SessionEntrySlots.RelationPresence, async (context, token) =>
             {
                 world.Log.Add("relations start");
-                _ = await context.Projections.ProjectAsync(new NotificationAudience.TheseSessions([context.Session]), new Notice("friend online"), token);
+                await context.Frames.NotifyAsync(new NotificationAudience.TheseSessions([context.Session]), new Notice("friend online"), token);
                 world.Log.Add("relations end");
             }));
 
@@ -436,6 +436,60 @@ public sealed class SessionEntryCoordinatorTests
         Assert.DoesNotContain("noti attendance", world.Log);
         Assert.Contains("noti dungeon", world.Log);
         Assert.Single(world.Logger.Warnings);
+    }
+
+    [Theory]
+    [InlineData("transaction")]
+    [InlineData("outbox")]
+    [InlineData("wrapped projection")]
+    [InlineData("declined violation")]
+    public async Task A_boundary_violation_rolls_back_the_tolerant_step_and_ends_the_entry(string violation)
+    {
+        var world = new Entries();
+        var coordinator = world.Coordinator(
+            world.Participant(SessionEntrySlots.GuildAttendance, (context, cancellationToken) =>
+            {
+                context.Then(world.Step("RecordGuildAttendance", async (step, token) =>
+                {
+                    world.Store.Write("attendance");
+                    await step.Frames.RegisterAsync(new Noti("attendance"), token);
+                    switch (violation)
+                    {
+                        case "transaction":
+                            await using (world.Scope.Begin()) { }
+                            break;
+                        case "outbox":
+                            _ = step.Outbox;
+                            break;
+                        case "wrapped projection":
+                            try { _ = step.Projections; }
+                            catch (InvalidOperationException error) { throw new AggregateException(new IOException("other"), error); }
+                            break;
+                        case "declined violation":
+                            try { _ = step.Outbox; }
+                            catch (InvalidOperationException error) { step.Decline(error); }
+                            break;
+                        default:
+                            throw new ArgumentOutOfRangeException(nameof(violation));
+                    }
+                }));
+                return ValueTask.CompletedTask;
+            }),
+            world.Participant(SessionEntrySlots.GuildDungeon,
+                (context, token) => context.Frames.RegisterAsync(new Noti("dungeon"), token)));
+
+        var error = await Record.ExceptionAsync(() => world.RunPostPublicationAsync(coordinator));
+        Assert.NotNull(error);
+        if (violation == "transaction")
+            Assert.IsType<ParticipantTransactionFenceException>(error);
+        else if (violation == "wrapped projection")
+            Assert.IsType<ParticipantContextException>(Assert.IsType<AggregateException>(error).InnerExceptions[1]);
+        else
+            Assert.IsType<ParticipantContextException>(error);
+        Assert.Equal(["attendance"], world.Store.RolledBack);
+        Assert.DoesNotContain("noti attendance", world.Log);
+        Assert.DoesNotContain("noti dungeon", world.Log);
+        Assert.Empty(world.Logger.Warnings);
     }
 
     [Fact]
@@ -635,8 +689,8 @@ public sealed class SessionEntryCoordinatorTests
 
     /// <summary>
     /// What each kind of slot may use: the character only before the snapshot, the snapshot once read, the
-    /// publication only after it, frames from the selection on, the raw outbox and projections only without a
-    /// transaction, a refusal only before publication, a decline only where failures are tolerated, next steps only
+    /// publication only after it, frames from the selection on, shared projection access only as declared by a slot,
+    /// a refusal only before publication, a decline only where failures are tolerated, next steps only
     /// with a transaction of its own or where only steps are handed over, which may do nothing else.
     /// </summary>
     [Theory]
@@ -653,7 +707,11 @@ public sealed class SessionEntryCoordinatorTests
     [InlineData("steps",
         "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication DemandCurrent Then")]
     [InlineData("registered",
-        "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication Frames Outbox Projections Replace DemandCurrent")]
+        "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication Frames Replace DemandCurrent")]
+    [InlineData("town",
+        "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication Frames Projections Replace DemandCurrent")]
+    [InlineData("lobby",
+        "Connection Account RosterIndex Channel SendsTrailingFrames Session Snapshot Publication Frames Outbox Replace DemandCurrent")]
     public async Task Each_member_of_the_context_is_available_only_where_its_stage_and_slot_allow_it(string where, string expected)
     {
         var world = new Entries();
@@ -664,6 +722,8 @@ public sealed class SessionEntryCoordinatorTests
             "after snapshot" => SessionEntrySlots.SpawnPlacement,
             "write" => SessionEntrySlots.Quests,
             "tolerant" or "steps" => SessionEntrySlots.GuildAttendance,
+            "town" => SessionEntrySlots.Town,
+            "lobby" => SessionEntrySlots.PvpLobby,
             _ => SessionEntrySlots.Hotkeys,
         };
         string? seen = null;
@@ -764,7 +824,7 @@ public sealed class SessionEntryCoordinatorTests
         ISessionEntryContext? kept = null;
         ISessionEntryFrames? keptFrames = null;
         IGameCommandOutbox? keptOutbox = null;
-        var coordinator = world.Coordinator(world.Participant(SessionEntrySlots.Hotkeys, (context, _) =>
+        var coordinator = world.Coordinator(world.Participant(SessionEntrySlots.PvpLobby, (context, _) =>
         {
             kept = context;
             keptFrames = context.Frames;
@@ -774,9 +834,9 @@ public sealed class SessionEntryCoordinatorTests
 
         await world.RunPostPublicationAsync(coordinator);
 
-        Assert.Throws<InvalidOperationException>(() => kept!.Session);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => keptFrames!.RegisterAsync(new Noti("late"), default).AsTask());
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        Assert.Throws<ParticipantContextException>(() => kept!.Session);
+        await Assert.ThrowsAsync<ParticipantContextException>(() => keptFrames!.RegisterAsync(new Noti("late"), default).AsTask());
+        await Assert.ThrowsAsync<ParticipantContextException>(() =>
             keptOutbox!.RegisterNotiAsync(Entering.ConnectionId, new Noti("late"), default).AsTask());
         Assert.DoesNotContain("noti late", world.Log);
     }
@@ -801,11 +861,7 @@ public sealed class SessionEntryCoordinatorTests
         }));
 
         var run = where == "before snapshot" ? world.RunPrePublicationAsync(coordinator) : world.RunPostPublicationAsync(coordinator);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => run);
-
-        // The fence refuses first, inside a coordinator's transaction as well as outside one; the scope's message
-        // still names the departure, whose fence this is.
-        Assert.Equal("A session departure participant cannot open a transaction.", error.Message);
+        await Assert.ThrowsAsync<ParticipantTransactionFenceException>(() => run);
     }
 
     /// <summary>An instance standing for an entry value the mechanism only carries and never reads.</summary>

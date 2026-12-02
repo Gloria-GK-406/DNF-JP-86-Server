@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dfo.Server.Application.PrivateStore;
 
-/// <summary>Private store terms (#43, user decisions P1-P5).</summary>
+/// <summary>Private store terms (#43).</summary>
 /// <remarks>
 /// The licence stall holds 14 lines (A21 PVF item 16 "最多陈列 14 种"); a shop doll holds its own
 /// number (items 2600471-2600473, <c>[shop doll]</c> 0/1/2 → 1/2/3 lines). The fee is the licence
@@ -31,7 +31,7 @@ internal sealed class PrivateStoreRuleService : IPrivateStoreRuleService
 
     /// <remarks>
     /// The trade licence (premium 8, item 16; 70 IsPermissionPrivateStore reads premium 8) or the
-    /// auction coupon, whose PVF explanation includes the licence (user decision #43 P1).
+    /// auction coupon, whose PVF explanation includes the licence (see #43).
     /// </remarks>
     public bool Permits(IReadOnlyCollection<PremiumServiceType> activeServices) =>
         activeServices.Contains(PremiumServiceType.PrivateStoreLicense) || activeServices.Contains(PremiumServiceType.AuctionCoupon);

@@ -76,8 +76,8 @@
 - 唯一 `u16` 房间号是 owner 分配的显示编号；身份是 `PvpRoomId`／`PvpMatchId`（Guid）。
 - 与组队互斥：在队不能建房／进房、在房不能邀请组队或被邀请组队。房间一侧的检查在写单元内；组队一侧
   （`GameRequestPeerCommandHandler`、`GameResponsePeerCommandHandler` 的 type 0）经组队准入
-  `IPartyAdmissionDomainService.SeatConflict` 询问决斗席，发生在组队写入之外，
-  两者之间理论上有一个极小窗口，单执行器串行下不可达，后续若并行化须收进同一写单元。
+  `IPartyAdmissionDomainService.SeatConflict` 从 Activities 查询。请求与应答在组队写入前检查，
+  检查和写入同处一个执行器作业。若将来可并行执行，须把这个窗口收进同一写入边界。
 - 个人战、组队战和擂台战的成员可在等待房切换自己的观战座位。观战占用房间座位，切换时清除准备。房主观战时仍可在参战者就绪后开局。分队、开战人数和战绩只看参战座位。
 - 观战成员随房收到开局、淘汰和结果。结算视图读取观战角色的现有段位，经验变化为零。观战者退出不判负，结果确认只释放该客户端暂缓的座位更新。房间回到等待时也给仍在座的观战者补发暂缓帧。参战者决定何时结算和回房。
 
@@ -121,7 +121,7 @@
 
 ## 离场
 
-选中会话离开（断线、回选角、选角顶替旧会话）由离开参与者 `PvpRoomDepartureParticipant` 调 `DepartAsync`；心跳超时由截止调度触发。
+选中会话离开由参与者 `PvpRoomDepartureParticipant` 调 `DepartAsync`。心跳超时由截止调度触发。
 
 | 离场时阶段 | 结果 |
 |---|---|
@@ -130,7 +130,7 @@
 | AwaitRank／AwaitResult | 结果不变，只从确认等待中移除 |
 
 - 会话结束（断线／回选角／被替换）一律让出座位、不回城；心跳超时只记逃离，保留座位。
-- 三条入口相同，离场步骤由离开编排各自开事务提交，不加入调用方事务：离场一步先提交；若因此该结算，再单开一步结算，
+- [会话离开编排](GameplayExecution.md#会话生命周期)先提交离场，再在需要时单步结算。
   普通失败只记 Warning 交给调度器重试；结算结果不确定时仍把离场交出，最后报告失败。
 - 离场投影：已提交的离场总交给每个 `IPvpRoomDepartureSink`（逐个隔离，最后重抛原异常）。协议侧
   `PvpDepartureProjectionQueue` 入队并唤醒截止调度；调度每轮**先**认领离场投影，再看截止，保证离场帧先于同轮的截止／结算帧。
@@ -167,6 +167,8 @@
 ## 投影要点
 
 - 大厅受众是同监听端口 `IPvpLobbyDomainService.ReadyOn` 的全部就绪会话，房内成员也在其中。
+  `PvpLobbyDomainService` 留在 `Application/Sessions`，是按监听端口组织会话就绪的具名例外。
+  同频道号的其它端口有自己的大厅。
 - 座位 uid：占用座位写会话 uid，空座与关闭座位写 `0xFFFF`——客户端房间对象以 `0xFFFF` 判"无人"并据此计人数，写 0 会让每个房间显示
   8/8（Spec SA-2，b1 静态 High）。规则只在 `SupplementalSynchronizationCodec.PvpSeatUserId`，`0x0029` 与所有 `0x002B`（大厅增量、
   欠帧补发、销毁前空座）共用。

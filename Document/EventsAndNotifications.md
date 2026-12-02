@@ -36,16 +36,16 @@ LiveOnly 只处理本进程的新鲜事件：发送前提交一次消费决定�
 
 协议即时投影在 CMD 内按原阶段登记。领域动作完成及所属事务落定之后，CMD 将具名结果交给
 `ICommandProjections.ProjectAsync`，最后由作业发件箱统一交付；不在薄 handler 中再次调用总线或 sender。
-选角的 PVP 发布、精确清理等流程保自己的受众和顺序，不能为了统一写法移动事务点。
+选角的受众和顺序由其[固定槽位](ProtocolCommands.md#selectcharacter接受与状态同步)与投影定义。
 
-选中会话的离开由 `SessionDepartureCoordinator` 编排。各领域登记离开参与者（`ISessionDepartureParticipant`），
-按 `SessionDepartureSlots.Ordered` 的槽位顺序执行；持久槽的每一步由编排器单独开启并提交事务，离开不加入调用方事务。
-参与者只交出领域离开通知，协议切片按通知类型登记投影（`SessionDepartureNoticeProjection<T>`），
-`SessionDepartureNoticeDelivery` 在一个顺序组内按 `SessionDepartureNoticeSegments.Ordered` 交付：属主必达段 →
-专家商店访客 → 城镇同区 → 队伍 → 攻坚 → 对话 → 好友 → 最近队友 → 公会 → 通用段。外层保持 XO-5 / DR-10
-（属主段 Required，其后 BestEffort），队伍段继续使用原 XO-6 顺序、修订水位与采样受众。
-断线、回选、选角顶替旧会话三个入口都经 `ICommandSessionDeparture.DepartAsync` 进入同一编排与交付。
-某一步失败只损失该步的效果与通知，其余步骤照常执行并交付后以 `SessionDepartureFailure` 汇总报告；调用方的取消 token 只作用于交付。
+## 离开通知
+
+领域参与者交出类型化 `ISessionDepartureNotice`，并按[离开事务规则](GameplayExecution.md#会话生命周期)收集通知。
+协议切片通过 `SessionDepartureNoticeProjection<T>` 为通知类型登记投影及目标段。
+`SessionDepartureNoticeDelivery` 按 `SessionDepartureNoticeSegments.Ordered` 在同一顺序组登记。顺序为属主必达段 →
+专家商店访客 → 城镇同区 → 队伍 → 攻坚 → 对话 → 好友 → 最近队友 → 公会 → 通用段。
+属主段 Required，其余 BestEffort。队伍段仍以采样受众、修订水位和段内有序交付为准。
+调用方的取消 token 只作用于这段交付。
 
 ## 通知受众与处理器
 

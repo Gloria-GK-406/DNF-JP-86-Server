@@ -155,7 +155,7 @@ flowchart TB
 
 - 进房：`TownTransitDomainService.LeaveTown(..., reason: PvpRoom)` 移出城镇区域、保留落点（需在 `TownAreaDepartureReason` 加成员）。失败则进房整体回滚。
 - 退房/房间销毁：走现有回城入口，回到原落点；Protocol 再映射 USER_AREA、USER_STATE 0、AREA_USERS。
-- 互斥：在队不能建房/进房；在房不能接受组队邀请（组队入口检查 `IPvpRoomQueryDomainService.IsSeated`）。快速重连按会话替换走清理链。
+- 互斥：在队不能建房/进房；在房不能接受组队邀请。当前准入接口及检查时点见[决斗场的房间 owner 与事务](../../PvpDuel.md#房间-owner-与事务)。本段保留设计要求。
 
 ---
 

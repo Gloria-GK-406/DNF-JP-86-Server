@@ -22,6 +22,6 @@ public interface IAccountStrikerSelectionDomainService
         CancellationToken ct);
 
     /// <summary>The activity that refuses the session choosing its account striker; null when none does.</summary>
-    /// <remarks>Any dungeon participation refuses it (admission row Q14).</remarks>
+    /// <remarks>Any dungeon participation refuses it.</remarks>
     CharacterActivity? SelectionConflict(SelectedSessionIdentity session);
 }

@@ -31,6 +31,6 @@ public interface IInventorySortDomainService
         InventorySortOrder order, CancellationToken ct);
 
     /// <summary>The activity that refuses sorting a cargo for the session; null when none does.</summary>
-    /// <remarks>Any dungeon participation refuses it (admission row Q13); the carried spaces sort anywhere.</remarks>
+    /// <remarks>Any dungeon participation refuses it; the carried spaces sort anywhere.</remarks>
     CharacterActivity? CargoSortConflict(SelectedSessionIdentity session);
 }

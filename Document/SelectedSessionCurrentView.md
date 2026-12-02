@@ -24,11 +24,13 @@
 记录属于开始它的会话代数，其中位置与城镇区域成员是位置服务里的同一条记录；旧连接的迟到写入与清理不能改到或移除新连接的记录。
 这些短期运行态不复制整份 `SelectCharacterResult`。
 
-登录落点只在选角准备阶段通过 `IEntryPlacementRuleService.ResolveAsync` 计算。
+选角快照经 `IEntryPlacementRuleService.ResolveAsync` 取得登录落点。快照之后，出生点槽的
+`SpawnPlacementEntryParticipant` 经 `ISelectCharacterSpawnDomainService.PlaceAtSpawnAsync` 将落点写入组包值，
+在频道允许保留位置时写库。
 普通频道的上次城镇不存在、没有到达门或门坐标无法编码时，回退到配置的初始城镇到达门。
 初始城镇同样无有效到达门时仍报告配置错误；内容读取异常不被兜底吞掉。
 受限频道继续使用自身指定区域的临时落点，避免跨到不允许的城镇。
-落点由已有 `PlaceAtSpawnAsync` 和会话发布流程放置、持久化并投影，不增加额外位置同步。
+会话发布后在线视图从位置 owner 读取当前记录。
 
 在线查询只读运行期位置，不能因城镇缺登录到达门而中断选图。
 

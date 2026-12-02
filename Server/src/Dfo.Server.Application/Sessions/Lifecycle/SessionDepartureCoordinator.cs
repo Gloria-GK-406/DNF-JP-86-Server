@@ -195,7 +195,7 @@ internal sealed class SessionDepartureCoordinator
         {
             var affected = action.SettlementSessions ?? step.Affected;
             if (affected.Any(session => !step.Affected.Contains(session)))
-                throw new InvalidOperationException("A departure action cannot widen its participant's sampled sessions.");
+                throw new ParticipantContextException("A departure action cannot widen its participant's sampled sessions.");
             recipients = durable ? affected.Select(safety.CaptureForDeparture).ToArray() : [];
         }
         catch (Exception captureError)
@@ -231,7 +231,8 @@ internal sealed class SessionDepartureCoordinator
             }
 
             context.Close();
-            if (counts && completion != DomainTransactionCompletion.Uncertain) failures.Add(Counted(participant, error));
+            if (completion != DomainTransactionCompletion.Uncertain && (counts || ParticipantBoundaryException.Contains(error)))
+                failures.Add(Counted(participant, error));
         }
 
         notices.AddRange(context.Notices);
@@ -394,7 +395,7 @@ internal sealed class SessionDepartureCoordinator
 
         private void DemandOpen()
         {
-            if (closed) throw new InvalidOperationException("This departure step has ended and can hand over nothing more.");
+            if (closed) throw new ParticipantContextException("This departure step has ended and can hand over nothing more.");
         }
     }
 }

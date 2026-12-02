@@ -84,6 +84,16 @@
 
 新增一种局内限时：在 `DungeonDeadlineKind` 加成员，实现来源并用 `AddDungeonDeadlineSource<T>()` 登记，在状态所有者的提交处唤醒。
 
+## 副本离场
+
+领域离场用例落定状态后调用 `IDungeonDepartureTrigger.DepartAsync`，交出原因、离场前 run、成员及范围。
+十条触发路径覆盖组队回城、放弃、离队、回副本选择、定时返回、替换旧 run、入场中止、会话离开、
+安图恩成员离场和守护祭坛返回。领主之塔的定时回城复用定时返回路径。
+
+`DungeonDepartureCoordinator` 按 `DungeonDepartureSlots.Ordered` 运行协议切片登记的收尾参与者，
+例如投递成员清理、卡牌取消及 Buff 清除。各参与者根据原因和冻结受众决定适用范围。离场域写和原帧投影的边界由触发方
+决定。各参与者交出自己的帧，由协调者登记。失败后仍运行其它参与者，汇总后交调用方。新增跨入口收尾应按这里的槽位登记，并逐原因确认适用范围。
+
 ## 是否在副本中
 
 “这个角色是否在任何副本里”的唯一来源是 `IDungeonParticipationDomainService.Find`。普通副本与两座塔开局时都会在这里登记占用。

@@ -13,16 +13,15 @@ namespace Dfo.Server.Application.Transactions;
 /// character, so neither can be handed the transaction by injection. They ask this scope for it
 /// instead, which is what keeps the business code free of any transaction vocabulary.
 /// <para>
-/// A writable transaction opened on a job opens the job's outbox work unit with it (plan "组装点"); a
-/// read-only one and the read snapshot never commit, so they open none, and what is registered under
-/// them counts as outside a unit.
+/// A writable transaction opened on a job also opens an outbox work unit. Read-only transactions
+/// and the read snapshot register outside a unit because they cannot commit outbox entries.
 /// </para>
 /// </remarks>
 internal sealed class DomainTransactionScope(
     ILogger<DomainTransaction> logger, GameplayOutboxes outboxes) : IDomainTransactionAccessor, IParticipantTransactionFence
 {
     private readonly AsyncLocal<DomainTransaction?> ambient = new();
-    private readonly AsyncLocal<object?> participantsRunning = new();
+    private readonly AsyncLocal<object?> participantFence = new();
 
     /// <summary>
     /// The transaction of the use case running on this flow, if one is still open.
@@ -40,8 +39,8 @@ internal sealed class DomainTransactionScope(
 
     public DomainTransactionLease Begin(bool readOnly = false)
     {
-        if (this.participantsRunning.Value is not null)
-            throw new InvalidOperationException("A session departure participant cannot open a transaction.");
+        if (this.participantFence.Value is not null)
+            throw new ParticipantTransactionFenceException();
         if (!readOnly) GameplayWriteAssertion.Writing(nameof(DomainTransactionScope) + "." + nameof(Begin));
         if (this.ambient.Value is { IsSettled: false })
         {
@@ -65,9 +64,9 @@ internal sealed class DomainTransactionScope(
     /// </remarks>
     public IDisposable ForbidParticipantTransactions()
     {
-        var previous = this.participantsRunning.Value;
+        var previous = this.participantFence.Value;
         var mark = new ParticipantMark(this, previous);
-        this.participantsRunning.Value = mark;
+        this.participantFence.Value = mark;
         return mark;
     }
 
@@ -75,14 +74,14 @@ internal sealed class DomainTransactionScope(
     {
         public void Dispose()
         {
-            if (ReferenceEquals(scope.participantsRunning.Value, this)) scope.participantsRunning.Value = previous;
+            if (ReferenceEquals(scope.participantFence.Value, this)) scope.participantFence.Value = previous;
         }
     }
 
-    /// <summary><see cref="Begin"/> in write mode without the RQ-061 assertion, for the never-committed read snapshot.</summary>
+    /// <summary><see cref="Begin"/> in write mode without the gameplay write assertion, for the never-committed read snapshot.</summary>
     /// <remarks>
     /// Only <c>AmbientStoreAccess.ReadSnapshotAsync</c> may call it, and that never commits; both are pinned by
-    /// <c>GameplayWriteEntryTableTests</c> (TASK-18 ruling 3). Write mode is kept because item custody sessions
+    /// <c>GameplayWriteEntryTableTests</c>. Write mode is kept because item custody sessions
     /// enlist lifecycle participants a read-only transaction refuses.
     /// </remarks>
     internal DomainTransactionLease BeginSnapshot()

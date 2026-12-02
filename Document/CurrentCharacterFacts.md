@@ -66,9 +66,12 @@ PVF 表索引 84。数据库 `level` 仅为 SQL 兼容投影，启动时归一�
 
 **在线身份只有一条记录、一把锁。** “这个账号/角色/连接现在是哪个会话、走到哪一阶段”只在
 `OnlineStateRegistry` 回答：每个账号至多一条选中会话记录（`Selected` → `InWorld`，可带隔离标记），
-在线用户上的当前角色由这条记录投影出来，不另存。连接被撤销（协议拒绝、被顶替）时在线用户立即删除、
-选中会话记录保留，`StandingOf` 报告 `ConnectionRevoked`，直到拆除流程 `ReleaseExact`。不要再在旁边
-加平行的会话目录、活跃角色表或隔离集合。
+在线用户上的当前角色由这条记录投影出来。连接先撤销时，`StandingOf` 对仍未释放的选中身份报告
+`ConnectionRevoked`，直至精确拆除。选角顶替的时点见[会话生命周期](GameplayExecution.md#会话生命周期)。
+
+`OnlineStateRegistry` 为在线用户实例分配进程级单调代次。连接登记、认证和推进共同取号。即使连接 ID 复用，
+旧身份也无法等于新实例的会话。进入世界通过 `SelectedSessionBindings` 给物理连接设置绑定槽及独立槽代次。
+该槽只供出站快速判活与精确取消绑定，选中／在线业务判定仍查询在线身份。见[幽灵发现](GameplayExecution.md#幽灵发现与清理)。
 
 **「会话还有没有效」「那个角色在不在线」只问具名判定。**
 
@@ -91,10 +94,28 @@ PVF 表索引 84。数据库 `level` 仅为 SQL 兼容投影，启动时归一�
 
 **会话期间，角色归属以会话为准。** 角色属于哪个账号在建角时写定，没有任何路径改写；唯一会变的是删除。
 删角色入口在账号仍有选中会话时拒绝（`CharacterDeletionStatus.CharacterSelected`），按账号而非按连接判断：
-被顶替连接的会话要等它自己的断线清理才释放，这期间的删除也一并拒绝。因此已经通过 `IsInWorld` 或执行器
+有尚未释放的选中会话时删除一并拒绝。因此已经通过 `IsInWorld` 或执行器
 精确会话守卫的在线路径，直接信任会话里的账号与角色，不再按数据库重查归属。按角色查账号
 （`ICharacterTable.FindOwnerAsync` / `BelongsToAsync`）只留给没有会话可依的路径：离线投递、跨角色目标、
 GM、选角与入场，以及需要账号值本身（而非核对归属）的地方。
+
+## 活动准入与同频道
+
+`ICharacterActivityQuery` 查询一个选中会话的占用，`ICharacterActivityAdmission` 依 `ActivityAdmissionTable`
+检查冲突及其顺序。`IPartyAdmissionDomainService` 提供组队领域的准入问法。准入从 `CharacterActivityStore`
+读取，拒绝码及阶段前提仍由用例持有。需要无会话的按角色判定时，仅 Application 内的 `CharacterActivityReading`
+允许对全部冲突都按角色键表达的表项查询。这样可覆盖离线目标，又避免协议绕开精确会话的准入约束。
+
+存储条目以角色或精确会话为键并保留持有者。副本占位、塔座和决斗席的暂存写入随 owner 事务提交或回滚。普通 run、
+交易、街决斗、摆摊、专家商店和攻坚的可见性跟随各自 owner 生效点。每种活动只允许对应 owner 在状态变化处写；
+固定离开尾步按精确会话失效条目。玩法详情、房间和副本路由仍查询本领域。摆摊查询另校验持有会话仍在世界中。
+队伍变更后，`PartyService` 在释放队伍锁、返回调用方前通知观察者，`DungeonRunStore` 按当前队伍重算普通 run 占用。
+`ActivitySoleWriterTests` 守护依赖方向、唯一写方和离开尾步。
+
+`ISameChannelDomainService` 通过位置 owner 比较两个精确会话的频道号。位置记录在离开城镇期间仍保留频道，
+会话失配或缺位置时答否。两个监听端口配置同一频道号时，可属同一玩法频道。`PartyService.ValidateTownPair`
+仍按已有 `PartyDirectoryScope` 的频道、城镇、区域和实例判定组队兼容。决斗大厅按监听端口分组，详见[决斗场](PvpDuel.md#投影要点)。
+`SameChannelSourceTests` 守护 Application 的端口比较，Protocol 的称号与详情投递靠行为测试。
 
 ## 疲劳
 
