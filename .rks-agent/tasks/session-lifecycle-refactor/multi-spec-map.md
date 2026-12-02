@@ -42,7 +42,7 @@ workspace:
 | SC-8 | 幽灵发现与限流清理 | satisfied | spec-007 seal 91efbac77；spec-result.md（出站收口按绑定代次丢弃幽灵角色帧并投信箱，首批立即、之后约 3 分钟一批清理；控制器裁定：结果不明的离开结算隔离并断开、不重跑；在线用户代次改为进程级单调分配以消除连接 ID 复用导致的身份碰撞） | 无 | aligned |
 | SC-9 | 行为变更仅限所列各项 | satisfied | spec-001：摆摊离场关店、对方即时通知、顶替独立离开；spec-002：无有意变更，失败边角差异 7 项见其 spec-result；spec-003：选中后失败只断开、由断线离开善后，发布前写入合为一笔事务（补货失败连同回滚），批帧登记失败时补货不撤回；spec-004：仅两个监听端口配置相同频道号时，喊话／详情／称号簿／婚姻／公会传送改判为同频道（频道号 0 的会话在连接时即被拒绝，D-07 所述「频道号 0」分歧在现行代码中不发生）；spec-005：无有意变更，11 处不对称保持可观察结果；spec-006：无有意变更，D11 连带差异——离开步骤失败时同角色后继会话不再被残留占用拒绝；spec-007：发往幽灵的角色帧被丢弃并触发离开清理，离开结算结果不明时同事务在线会话被隔离并断开，在线用户代次进程级单调分配（对外不可见） | 无（spec-008 spec-result 汇总全部有意行为变更） | aligned |
 | SC-10 | 架构文档与基线同步、偏离复查 | satisfied | spec-008 seal 083360608；spec-result.md（11 份文档同步、12 处基线修正、diff 模式偏离复查 D-02/D-06/D-07 结构成因消除且无新增阻断偏离） | 无 | aligned |
-| SC-11 | 全部经一个 PR 合入并清理 | not_started | none | 根完成后 | aligned |
+| SC-11 | 全部经一个 PR 合入并清理 | in_progress | 根审核 approved、根验证通过 | 推送、PR、Codex 闭环、CI、合并、清理 | aligned |
 | SC-12 | 向用户报告注意事项 | not_started | none | 收尾 | aligned |
 
 ## Spec Attempts
@@ -60,3 +60,9 @@ Only the final row may have an empty `Git result`; that row is the active child.
 | 7 | `spec-007` | `attempts/spec-007-ghost-session-discovery/TaskContract.md` | 幽灵发现与限流清理（方案阶段 6，6.1～6.3） | SC-8, SC-9 | `attempts/spec-007-ghost-session-discovery/spec-result.md`（completed） | seal `91efbac77` |
 | 8 | `spec-008` | `attempts/spec-008-docs-and-baseline-sync/TaskContract.md` | 文档与基线同步、偏离复查及阶段 7 收尾项（方案阶段 7） | SC-10 | `attempts/spec-008-docs-and-baseline-sync/spec-result.md`（completed） | seal `083360608` |
 | 9 | `spec-009` | `attempts/spec-009-root-review-remediation/TaskContract.md` | 根审核三项必改：结束代次活动不得写回、常规出站路径的幽灵投递、副本离场卡牌计时取消时点 | SC-3, SC-6, SC-8, SC-9, SC-10 | `attempts/spec-009-root-review-remediation/spec-result.md`（completed） | seal `36d4ed301` |
+
+## Root Review and Verification
+
+- 根审核第 1 轮：`root-review.md`（changes_required，三项必改）→ 整改 spec-009（seal `36d4ed301`）→ 复查 `root-review-recheck.md`：**approved**，无新必改项。
+- 根验证：`root-verification.md`（c89e28834 上全量新鲜验证：Release 零警告、Unit 2,946 全绿、三项守护与基线一致、PVF 全量 78 失败 ⊂ 基线 82 + 已知时序用例、check.py 通过）；整改后的最终代码由 spec-009 在其候选上重新新鲜验证（Release 零警告、Unit 2,954 全绿、三项守护与基线一致、PVF 无新增失败、check.py 通过），seal 之后仅有任务记录变更。
+- 主干同步：`git fetch origin` 后 origin/main 仍为 7a9925f86，是本分支祖先，无需变基。
