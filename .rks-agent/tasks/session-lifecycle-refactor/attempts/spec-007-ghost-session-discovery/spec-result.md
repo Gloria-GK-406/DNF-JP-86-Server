@@ -1,27 +1,49 @@
 ---
 kind: rks-spec-result
-outcome: blocked
-terminal_stage: plan
+outcome: completed
+terminal_stage: verification
 ---
 
-# 幽灵发现与限流清理阻塞报告
+# 幽灵发现与限流清理交付结果
 
-本报告尚未封存，由根控制器裁定后续。基线为 `92f6ba0ea3de39e97f39ca5e557482257331bb05`，工作区处于 `task/session-lifecycle-refactor`。第一份规划提交尚未创建，生产与测试源码无差异。子目录保留已评审契约、路由与规划草稿。父控制器无需回滚产品提交。
+## 交付
 
-## 阻塞原因
+- 世界会话入场分配活性槽与绑定代次，离开固定尾步使旧绑定失效。角色帧登记冻结精确身份。仅有连接时就地解析当前世界会话，未解析到时沿连接级交付。连接关闭和明确的连接级回选回包也沿物理连接交付。
+- 观察阶段保留既有交付。启用后，事务筛选通过的角色帧在收口按数组代次判活。失配丢弃帧并去重提交旧身份，首批立即清理，后续批距上轮结束约三分钟。清理使用无来源 Lifecycle CMD 和断线离开编排，批内一项失败仍处理其余项。
+- 交易、街决斗邀请与对局、光环、守护祭坛、两塔、摆摊托管和决斗补结算都保留独立扫描。每项仍有到期、移动、缺少可发现帧或资产保护的职责。 [逐项盘点](tasks/TASK-05.md)
 
-阶段 6.2 依赖对精确旧身份自动重跑原离开编排。源码显示，幻影塔离开在 SQLite 已提交但资源收尾失败后，可留下含同一旧身份的塔快照。重新执行这一离开步骤可能再次给仍在线的队员发放金币、物品或经验。该路径触及根契约的持久化数据风险停点和 D9。
+## 有意行为变更
 
-1. 幻影塔 11001 可多人进入，且没有死亡塔专用快捷栏替换。两人对局中，B 已死亡但仍在线，A 是最后存活者。A 离开后剩余成员全死亡，塔进入 `Defeated`，对仍在世界的 B 执行奖励结算。奖励写入资产，结算状态和移除 A 都暂存在塔的内存参与者中。 [塔种类](../../../../../Server/src/Dfo.Server.Infrastructure/Content/PvfIllusionTowerContentSource.cs#L15) [多人入口](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerDomainService.cs#L77) [离开规则](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerDgn.cs#L131) [结算与暂存](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerDomainService.cs#L319) [奖励写入](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerRewardDomainService.cs#L74)
-2. SQLite 先于内存参与者提交。数据库提交后若资源释放报错，SQLite 抛 `PostDurableCleanupFailure`。事务跳过内存提交并回滚暂存，幻影塔旧快照仍含 A，已经落库的奖励仍在。离开编排记录该参与者的失败，尾步仍结束 A 的活动、运行态和精确选中身份。 [SQLite 边界](../../../../../Server/src/Dfo.Server.Persistence/Database/SqliteDatabaseParticipant.cs#L182) [事务顺序](../../../../../Server/src/Dfo.Server.Application/Transactions/DomainTransaction.cs#L192) [塔状态提交](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerDomainService.cs#L411) [离开尾步](../../../../../Server/src/Dfo.Server.Application/Sessions/Lifecycle/SessionDepartureCoordinator.cs#L230)
-3. 若后续出站发现 A，重跑会再次采样仍含 A 的塔快照。幻影塔 `Find` 只比对精确成员身份，`Match(leaving: true)` 允许该已离开身份，并以仍在线的 B 作为奖励对象。奖励流程直接加资产，未查验同一 run 已持久结算的凭据。安全的持久结果判定不能仅依赖旧身份或当前快照。 [重新采样](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerDepartureParticipant.cs#L20) [精确会员查找](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerDomainService.cs#L43) [离开资格](../../../../../Server/src/Dfo.Server.Application/World/IllusionTower/IllusionTowerDomainService.cs#L152)
+1. 新建在线用户、认证和推进共用进程级单调代次。首次取值取决于进程内已分配次数。身份结构和客户端协议维持原样。
+2. 丢弃失效角色帧。同一个有序组遇到必达缺口，后继帧按既有前序失败规则跳过。尽力缺口允许后继继续，关闭仍执行。
+3. 再次发现旧身份时，限流清理会重跑可安全执行的离开步骤。幻影塔确认回滚后重跑时，已释放身份持有的旧临时容器跳过替换，避免写入当前角色容器。
+4. 离开事务结果不明时，精确会话被隔离，仍在线的同次结算对象也会断开。两塔撤出对应 run 的可结算运行态，固定尾步继续。决斗即时离开结算停止重跑，原有按对局 ID 去重的到期补结算继续可用。
 
-## 证据与边界
+## 既有测试调整
 
-- 基线 Release 构建成功，0 警告、0 错误。`python3 -B Tool/ProjectReferences/check.py` 通过，覆盖 13 个生产项目、32 条直接引用。
-- 现有 SQLite 故障注入测试 `TransactionUncertaintyTests.RealFacetCleanupFailureAfterDurableCommitIsTyped` 单跑通过，实测在抛上述错误后新连接仍能读到已提交行。幻影塔二次发奖是组合源码推演，尚未执行完整的两人塔故障注入。 [故障注入与读回](../../../../../Server/tests/Dfo.Server.Persistence.Tests/Database/TransactionUncertaintyTests.cs#L42)
-- PVF 全量基线已完成，测试退出码 1。9 个工程共 13,737 例，13,647 通过、77 失败、13 未执行。三项非 Unit 守护各有一个失败，分别为写入口分类、可变状态普查和原始物品期限来源。完整日志及具名结果在 `/tmp/dnf-spec007.TsWstn/baseline-tests.log` 和同目录 `baseline-trx/`。候选版本未产生，Unit、守护与 PVF 回归对照及 A21 实机仍未完成交付验收。
+| 位置 | 调整 |
+|---|---|
+| `OnlineUserServiceTests` | 初始代次由固定 1 改为正数，认证由固定加 1 改为代次已变化。归属、状态、按连接读回断言继续执行。 |
+| `OnlineIdentityTests` | 入场与释放各由固定加 1 改为代次已变化。角色归属、在线状态和释放断言继续执行。 |
+| `OtherCharacterDetailQueryDomainServiceTests` | 投影目标由代次等于 2 改为精确等于本次入场身份，并与旧身份区分。 |
+| `TestSessions`、`TownPresencePublicationTests`、`TownAreaProjectionDeliveryTests`、`TownProjectionHandlerTests` | 夹具改用真正认证与入场产生的身份；投影受众与顺序断言保留。 |
+| `BuyItemCodecTests`、`NpcShopGainProjectionTests`、`DarkElfRuinsCodecTests`、`DeleteItemCodecTests`、`DisjointItemCodecTests`、`MonsterDeathHandlerTests`、`SharedEffectProjectionTests` | 设置改用已认证的精确身份或据此构造请求。编码、顺序及投影断言保留。 |
+| `XoDelivery`、`NotificationWorld` | 为已有测试接通真实发件箱所需的会话槽与精确连接。既有测试体和断言保留。 |
+| `BossTowerFrameIntegrationTests`、`OutboundSenderTests` | 前者只补私有 stub 接口。后者增加有序组必达、尽力缺口测试。既有 Networking 线级测试体保持。 |
 
-## 恢复前需裁定
+## 验证
 
-根控制器需确认持久结果不明的参与者如何交给恢复流程。可评估先以已确认回滚或纯运行态为自动重跑边界，记录结果不明的参与者并留给原 owner 核对，或先交付塔结算的持久幂等凭据再启用完整离开重跑。前一方案改变阶段 6.2 无条件重跑及残留清理的验收范围，后一方案涉及本子项范围外的资产结算设计。
+子合同第 4 版与最终候选均通过独立评审。新鲜验证涵盖结果不明的受控故障、真实幻影塔确认回滚、两条复用连接 ID 隔离路径、正常出站及同组 PVF 基线。 [合同复审](task-contract-review.md) [结果评审](reviews/change-review.md) [完成验证](verification/completion-evidence.md)
+
+## A21 实机待确认与剩余风险
+
+- A21 待确认同一连接回选换角、顶替重登和两塔故障后队员断开及可重新登录。服务端测试已覆盖相应的身份、发送与关闭边界。
+- 幽灵发现依赖可进入出站收口的角色帧。无后续帧的残留仍依现有独立来源处理。结果不明标记保留至进程退出，批处理和隔离状态不做跨进程恢复。
+- 幻影塔提交后收尾故障按裁定使用受控参与者证明共同路径，真塔运行时的奖励证据来自确认回滚一例。 [控制器取证口径](controller-ruling.md)
+
+## 仓库结果
+
+- 分支 `task/session-lifecycle-refactor`。子项基线 `92f6ba0ea3de39e97f39ca5e557482257331bb05`。
+- 检查点 `99ccc9660` 初始规划、`cad28d4d9` 修订规划、`ed3acf8ca` 代次、`72e550acd` 事务隔离、`c053ea2ad` 观察、`bd969ab25` 丢弃和清理、`fd3403ce0` 扫描盘点、`188e54086` 与 `193d3c3fd` 两处测试夹具修正。
+- 修改覆盖在线身份、离开生命周期、两塔及决斗、Application 出站和通知、Networking 有序交付、Protocol 角色投影与对应测试。
+- 本结果留在共享任务分支，根控制器继续阶段 7。裁定 2 的原文由控制器保留在共享工作区，签审后的第 4 版合同记录了其实施与取证要求。无需子项或父项回滚。
