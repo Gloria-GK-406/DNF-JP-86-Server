@@ -1,11 +1,11 @@
 # 路由决策
 
 - TaskContract: `.rks-agent/tasks/session-lifecycle-refactor/attempts/spec-007-ghost-session-discovery/TaskContract.md`
-- Contract revision: `3`（[独立复审通过](task-contract-review.md)）
+- Contract revision: `4`（[独立复审通过](task-contract-review.md)）
 
 ## SDD Readiness
 
-根控制器已限定 D12 与方案阶段 6.1～6.3，根授权覆盖此结果。子合同写定角色目标冻结、数组判活、去重限流和复用离开生命周期的验收，并用同连接换角、混合有序组和两种离开事务失败核验。根控制器裁定的持久安全边界已纳入合同 revision 3。前序生命周期与活动存储已封存。精确目标如何传过仅携带连接的登记入口、如何给清理 CMD 配置既有离开权限、哪些扫描分支已有等价触发，由后续 Spec 与 Plan 根据当前代码确定。
+根控制器已限定 D12 与方案阶段 6.1～6.3，根授权覆盖此结果。子合同写定角色目标冻结、数组判活、去重限流和复用离开生命周期的验收，并用同连接换角、混合有序组和两种离开事务失败核验。合同 revision 4 纳入进程级代次隔离和结果不明的可替代取证。前序生命周期与活动存储已封存。精确目标如何传过仅携带连接的登记入口、如何给清理 CMD 配置既有离开权限、哪些扫描分支已有等价触发，由后续 Spec 与 Plan 根据当前代码确定。
 
 ## Structural Selection
 
