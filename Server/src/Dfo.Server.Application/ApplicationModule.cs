@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Pvp;
 using Dfo.Server.Application.ExpertJobs;
 using Dfo.Server.Application.UsageQuotas;
@@ -138,6 +139,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddPvp(configuration);
         services.AddAuthentication(configuration);
         services.AddParties();
+        services.AddActivities();
         services.TryAddSingleton<AntonRaidRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             Dfo.Server.Abstractions.Events.IEventInfoEntryDomainService, AntonRaidEventInfoDomainService>());

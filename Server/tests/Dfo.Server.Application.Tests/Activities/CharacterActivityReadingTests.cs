@@ -1,0 +1,234 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Dfo.Server.Abstractions.Activities;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.Trade;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Abstractions.World.BossTower;
+using Dfo.Server.Application.Activities;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
+using Microsoft.Extensions.DependencyInjection;
+using static Dfo.Server.Abstractions.Activities.CharacterActivity;
+
+namespace Dfo.Server.Application.Tests.Activities;
+
+/// <summary>
+/// spec-005 AC-003 and RQ-008, without a world: the current-session restriction, a narrow caller's reader check, which
+/// owners an admission asks, that the readers answer every kind once, that nothing here holds state, and that the boss
+/// tower seat is read through <c>IsInTower</c> alone.
+/// </summary>
+[Trait("Category", "Unit")]
+public sealed class CharacterActivityReadingTests
+{
+    private static readonly SelectedSessionIdentity Current = SelectedSessionIdentity.Create(new(1), new(1), new("activity-1"), 2, 10011);
+    private static readonly SelectedSessionIdentity Older = Current with { ConnectionGeneration = 1 };
+
+    [Fact]
+    public void A_session_that_is_not_its_accounts_current_selection_holds_nothing_and_no_owner_is_asked()
+    {
+        var seat = new FakeReader(DuelSeat, DuelSeat);
+        var reading = Reading(Current);
+
+        Assert.Equal(None, reading.Read(Older, CharacterActivityReading.All, [seat]));
+        Assert.Null(reading.Conflict(ActivityAdmission.PartyDuelSeat, Older, seat));
+        Assert.Equal(0, seat.Calls);
+        Assert.Equal(None, Reading(null).Read(Current, CharacterActivityReading.All, [seat]));
+
+        Assert.Equal(DuelSeat, reading.Read(Current, CharacterActivityReading.All, [seat]));
+        Assert.Equal(DuelSeat, reading.Conflict(ActivityAdmission.PartyDuelSeat, Current, seat));
+    }
+
+    [Fact]
+    public void Only_the_readers_of_wanted_kinds_are_asked_and_only_wanted_kinds_are_answered()
+    {
+        var participation = new FakeReader(Dungeon, OrdinaryDungeon);
+        var seat = new FakeReader(DuelSeat | PracticeDuelSeat, DuelSeat | PracticeDuelSeat);
+        var trade = new FakeReader(TradeUnaccepted | TradeAccepted, TradeAccepted);
+
+        Assert.Equal(PracticeDuelSeat, Reading(Current).Read(Current, PracticeDuelSeat, [participation, seat, trade]));
+        Assert.Equal((0, 1, 0), (participation.Calls, seat.Calls, trade.Calls));
+
+        // An admission asks only the owners its row names: the stackable row names the practice seat alone.
+        Assert.Equal(PracticeDuelSeat, Reading(Current).Conflict(ActivityAdmission.StackableItemUse, Current, participation, seat, trade));
+        Assert.Equal((0, 2, 0), (participation.Calls, seat.Calls, trade.Calls));
+
+        Assert.Equal(OrdinaryDungeon, Reading(Current).Conflict(ActivityAdmission.CareerChange, Current, participation, seat, trade));
+        Assert.Equal((1, 3, 1), (participation.Calls, seat.Calls, trade.Calls));
+    }
+
+    [Fact]
+    public void A_narrow_caller_without_a_reader_for_a_kind_of_its_row_is_a_program_error()
+    {
+        var participation = new FakeReader(Dungeon, None);
+
+        var refused = Assert.Throws<InvalidOperationException>(() =>
+            Reading(Current).Conflict(ActivityAdmission.DungeonEntry, Current, participation));
+
+        Assert.Contains(nameof(IllusionTowerSeat), refused.Message);
+        Assert.Equal(0, participation.Calls);
+        Assert.Null(Reading(Current).Conflict(ActivityAdmission.TownItemAction, Current, participation));
+    }
+
+    [Fact]
+    public void The_full_set_must_answer_every_kind_exactly_once()
+    {
+        Assert.Throws<InvalidOperationException>(() => CharacterActivityReading.Complete([new FakeReader(CharacterActivityReading.All & ~RaidRecruitment, None)]));
+        Assert.Throws<InvalidOperationException>(() => CharacterActivityReading.Complete(
+            [new FakeReader(CharacterActivityReading.All, None), new FakeReader(OrdinaryRun, None)]));
+        Assert.Single(CharacterActivityReading.Complete([new FakeReader(CharacterActivityReading.All, None)]));
+    }
+
+    /// <summary>The readers the domain registers answer every kind once; the full query would refuse to build otherwise.</summary>
+    [Fact]
+    public void The_registered_readers_answer_every_kind_once()
+    {
+        var readers = ReaderTypes();
+
+        Assert.Equal(11, readers.Length);
+        // Kinds is a constant of the type, so an instance without its owner can say it.
+        var complete = CharacterActivityReading.Complete(readers.Select(type => (ICharacterActivityReader)RuntimeHelpers.GetUninitializedObject(type)));
+        Assert.Equal(readers.Length, complete.Length);
+        Assert.Equal(16, Enum.GetValues<CharacterActivity>().Count(kind => kind != None && ((int)kind & ((int)kind - 1)) == 0));
+    }
+
+    /// <summary>
+    /// Nothing in the activity domain keeps state: every field holds an owner, a reader set, the reading or a constant
+    /// table, and every field but a captured constructor parameter is readonly.
+    /// </summary>
+    /// <remarks>
+    /// The compiler leaves a captured primary-constructor parameter writable; <see cref="Execution.GameplayStateCensusTests"/>
+    /// reads the IL for a store to one, which this does not repeat.
+    /// </remarks>
+    [Fact]
+    public void No_activity_type_holds_mutable_state()
+    {
+        var types = typeof(CharacterActivityReading).Assembly.GetTypes()
+            .Where(type => type.Namespace == typeof(CharacterActivityReading).Namespace && !type.IsInterface
+                && !type.IsDefined(typeof(CompilerGeneratedAttribute), false)).ToArray();
+        Assert.Contains(typeof(CharacterActivityQuery), types);
+        Assert.Contains(typeof(CharacterActivityAdmission), types);
+
+        var fields = types.SelectMany(type => type.GetFields(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(field => !field.IsLiteral).Select(field => (type, field))).ToArray();
+        Assert.NotEmpty(fields);
+        Assert.All(fields, entry =>
+        {
+            var (type, field) = entry;
+            var captured = field.Name.StartsWith('<') && field.Name.EndsWith(">P", StringComparison.Ordinal);
+            Assert.True(field.IsInitOnly || captured, $"{type.Name}.{field.Name} is writable");
+            var held = field.FieldType;
+            Assert.True(held.IsInterface || held.IsValueType || held == typeof(string) || held == typeof(CharacterActivityReading)
+                || held.Namespace?.StartsWith("System.Collections.Frozen", StringComparison.Ordinal) == true,
+                $"{type.Name}.{field.Name} holds {held.Name}");
+        });
+    }
+
+    /// <summary>
+    /// AC-003: the boss tower seat is read through <c>IsInTower</c> and nothing else; the tower's <c>Find(session)</c> would
+    /// enlist the session and its run into a writable transaction's commit check.
+    /// </summary>
+    [Fact]
+    public void The_boss_tower_seat_is_read_through_is_in_tower_alone()
+    {
+        var calls = new List<string>();
+        var tower = Recording.Of<IBossTowerDomainService>((method, args) =>
+        {
+            calls.Add(method.Name);
+            return method.Name == nameof(IBossTowerDomainService.IsInTower)
+                ? Equals(args[0], Current.CharacterId)
+                : throw new InvalidOperationException($"The boss tower seat reader called {method.Name}.");
+        });
+
+        Assert.Equal(BossTowerSeat, new BossTowerSeatActivityReader(tower).Read(Current));
+        Assert.Equal(None, new BossTowerSeatActivityReader(tower).Read(Current with { CharacterId = new(9) }));
+        Assert.Equal([nameof(IBossTowerDomainService.IsInTower), nameof(IBossTowerDomainService.IsInTower)], calls);
+    }
+
+    [Theory]
+    [InlineData(null, None)]
+    [InlineData(DungeonParticipationMode.Ordinary, OrdinaryDungeon)]
+    [InlineData(DungeonParticipationMode.IllusionTower, IllusionTowerDungeon)]
+    [InlineData(DungeonParticipationMode.BossTower, BossTowerDungeon)]
+    public void The_participation_reader_answers_the_mode(DungeonParticipationMode? mode, CharacterActivity expected)
+    {
+        var participation = Recording.Of<IDungeonParticipationDomainService>((method, args) =>
+            method.Name == nameof(IDungeonParticipationDomainService.Find) && Equals(args[0], Current.CharacterId) && mode is { } held
+                ? new DungeonParticipationOwner(held, Guid.NewGuid())
+                : null);
+
+        Assert.Equal(expected, new DungeonParticipationActivityReader(participation).Read(Current));
+    }
+
+    [Theory]
+    [InlineData(false, false, None)]
+    [InlineData(true, false, TradeUnaccepted)]
+    [InlineData(true, true, TradeAccepted)]
+    public void The_trade_reader_splits_by_acceptance(bool trading, bool accepted, CharacterActivity expected)
+    {
+        var trade = Recording.Of<IPlayerTradeSession>((method, _) =>
+            method.Name == "get_" + nameof(IPlayerTradeSession.Accepted) ? accepted : throw new NotSupportedException(method.Name));
+        var trades = Recording.Of<IPlayerTradeDomainService>((method, args) =>
+            method.Name == nameof(IPlayerTradeDomainService.Find) && Equals(args[0], Current) && trading ? trade : null);
+
+        Assert.Equal(expected, new TradeActivityReader(trades).Read(Current));
+    }
+
+    [Theory]
+    [InlineData(false, false, None)]
+    [InlineData(false, true, ExpertStoreOfCharacter)]
+    [InlineData(true, true, ExpertStoreOfSession | ExpertStoreOfCharacter)]
+    public void The_expert_store_reader_asks_both_keys(bool bySession, bool byCharacter, CharacterActivity expected)
+    {
+        var stores = Recording.Of<IExpertStoreDomainService>((method, args) => (method.Name, args[0]) switch
+        {
+            (nameof(IExpertStoreDomainService.HasOpenStore), SelectedSessionIdentity session) => session == Current && bySession,
+            (nameof(IExpertStoreDomainService.HasOpenStore), CharacterId character) => character == Current.CharacterId && byCharacter,
+            _ => throw new NotSupportedException(method.Name),
+        });
+
+        Assert.Equal(expected, new ExpertStoreActivityReader(stores).Read(Current));
+    }
+
+    private static Type[] ReaderTypes()
+    {
+        var services = new ServiceCollection().AddActivities();
+        return services.Select(descriptor => descriptor.ServiceType)
+            .Where(type => type.IsClass && typeof(ICharacterActivityReader).IsAssignableFrom(type)).Distinct().ToArray();
+    }
+
+    private static CharacterActivityReading Reading(SelectedSessionIdentity? current) =>
+        new(Recording.Of<ISelectedSessionDomainService>((method, args) =>
+            method.Name == nameof(ISelectedSessionDomainService.Find) && args[0] is AccountId account
+                ? current is not null && current.AccountId == account ? current : null
+                : throw new NotSupportedException(method.Name)));
+
+    private sealed class FakeReader(CharacterActivity kinds, CharacterActivity held) : ICharacterActivityReader
+    {
+        public int Calls { get; private set; }
+
+        public CharacterActivity Kinds => kinds;
+
+        public CharacterActivity Read(SelectedSessionIdentity session)
+        {
+            Calls++;
+            return held;
+        }
+    }
+
+    /// <summary>An owner stand-in that answers each call through a handler, so a test sees exactly what is asked.</summary>
+    public class Recording : DispatchProxy
+    {
+        private Func<MethodInfo, object?[], object?> handler = (method, _) => throw new NotSupportedException(method.Name);
+
+        public static T Of<T>(Func<MethodInfo, object?[], object?> handler) where T : class
+        {
+            var proxy = Create<T, Recording>();
+            ((Recording)(object)proxy).handler = handler;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => handler(targetMethod!, args ?? []);
+    }
+}
