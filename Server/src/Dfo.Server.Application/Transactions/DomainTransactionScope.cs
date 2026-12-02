@@ -19,7 +19,7 @@ namespace Dfo.Server.Application.Transactions;
 /// </para>
 /// </remarks>
 internal sealed class DomainTransactionScope(
-    ILogger<DomainTransaction> logger, GameplayOutboxes outboxes) : IDomainTransactionAccessor
+    ILogger<DomainTransaction> logger, GameplayOutboxes outboxes) : IDomainTransactionAccessor, IParticipantTransactionFence
 {
     private readonly AsyncLocal<DomainTransaction?> ambient = new();
     private readonly AsyncLocal<object?> participantsRunning = new();
@@ -56,13 +56,14 @@ internal sealed class DomainTransactionScope(
 
     /// <summary>Refuses <see cref="Begin"/> on this flow until the returned mark is disposed.</summary>
     /// <remarks>
-    /// Held by the session departure coordinator around every participant call, so that the only boundaries a
-    /// departure has are the ones the coordinator opens and settles itself: a participant that opened its own
-    /// would commit or roll back outside the step it is counted in. The mark is set and cleared synchronously in
-    /// the coordinator's own frame, so it flows into the participant's awaits and never back out to the caller.
-    /// <see cref="BeginSnapshot"/> stays open: sampling reads through the never-committed snapshot.
+    /// Held by the session departure coordinator, and by the session entry coordinator through
+    /// <see cref="IParticipantTransactionFence"/>, around every participant call, so that the only boundaries a
+    /// departure or an entry has are the ones its coordinator opens and settles itself: a participant that opened
+    /// its own would commit or roll back outside the step it is counted in. The mark is set and cleared
+    /// synchronously in the coordinator's own frame, so it flows into the participant's awaits and never back out
+    /// to the caller. <see cref="BeginSnapshot"/> stays open: sampling reads through the never-committed snapshot.
     /// </remarks>
-    internal IDisposable ForbidParticipantTransactions()
+    public IDisposable ForbidParticipantTransactions()
     {
         var previous = this.participantsRunning.Value;
         var mark = new ParticipantMark(this, previous);

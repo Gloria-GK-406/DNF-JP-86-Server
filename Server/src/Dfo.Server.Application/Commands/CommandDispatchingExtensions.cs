@@ -28,6 +28,8 @@ public static class CommandDispatchingExtensions
         services.TryAddSingleton<DomainTransactionScope>();
         services.TryAddSingleton<IDomainTransactionAccessor>(
             provider => provider.GetRequiredService<DomainTransactionScope>());
+        services.TryAddSingleton<IParticipantTransactionFence>(
+            provider => provider.GetRequiredService<DomainTransactionScope>());
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, CommandHandlerRegistryValidationService>());
         return services;

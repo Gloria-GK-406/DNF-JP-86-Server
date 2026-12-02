@@ -1,0 +1,328 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.OnlineUsers;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Tests.Sessions.Lifecycle;
+using Dfo.Server.Application.Transactions;
+using Dfo.Server.Protocol;
+using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
+using Microsoft.Extensions.Logging;
+
+namespace Dfo.Server.Application.Tests.Sessions.Entry;
+
+/// <summary>
+/// RQ-003 / RQ-005 structure (AC-003, AC-005): entry participants and their next steps are given no boundary, the
+/// slot order is defined once and is consistent, and the coordinator depends on no feature.
+/// </summary>
+/// <remarks>
+/// The boundary list and the reachability rule are the session departure's
+/// (<see cref="SessionDepartureStructureTests"/>), plus the fence through which the entry coordinator keeps its
+/// participants from opening a transaction: a participant holding it could lift the fence it runs under.
+/// </remarks>
+[Trait("Category", "Unit")]
+public sealed class SessionEntryStructureTests
+{
+    private static readonly Assembly[] Production = [typeof(ProtocolModule).Assembly, typeof(DomainTransactionScope).Assembly];
+
+    /// <remarks>
+    /// <see cref="The_sweep_finds_the_tests_own_participants_and_steps"/> keeps the query honest: an empty sweep cannot
+    /// pass for a clean one.
+    /// </remarks>
+    [Fact]
+    public void Participants_and_their_steps_hold_no_transaction_work_unit_outbox_or_fence()
+    {
+        var violations = Production.SelectMany(EntryTypes).SelectMany(Violations).ToArray();
+
+        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void The_sweep_finds_the_tests_own_participants_and_steps()
+    {
+        var found = EntryTypes(typeof(SessionEntryStructureTests).Assembly).ToArray();
+
+        Assert.Contains(typeof(Compliant), found);
+        Assert.Contains(typeof(SessionEntryCoordinatorTests.Participant), found);
+        Assert.Contains(typeof(SessionEntryCoordinatorTests.Step), found);
+        Assert.Empty(Violations(typeof(Compliant)));
+    }
+
+    [Theory]
+    [InlineData(typeof(TakesWorkUnits))]
+    [InlineData(typeof(HoldsTheScope))]
+    [InlineData(typeof(TakesTheAccessor))]
+    [InlineData(typeof(TakesOutboxes))]
+    [InlineData(typeof(TakesMessageOutbox))]
+    [InlineData(typeof(TakesProjections))]
+    [InlineData(typeof(TakesOrdering))]
+    [InlineData(typeof(TakesLazyOutboxes))]
+    [InlineData(typeof(TakesTheFence))]
+    [InlineData(typeof(InheritsTheScope))]
+    [InlineData(typeof(StepTakesWorkUnits))]
+    public void A_participant_or_step_given_a_boundary_is_refused(Type counterexample)
+    {
+        Assert.Contains(counterexample, EntryTypes(typeof(SessionEntryStructureTests).Assembly));
+        Assert.NotEmpty(Violations(counterexample));
+    }
+
+    /// <summary>
+    /// The slot order lives only in <see cref="SessionEntrySlots"/>: no other type holds a slot statically, and no
+    /// other code creates one.
+    /// </summary>
+    [Fact]
+    public void The_slot_order_is_defined_in_one_place()
+    {
+        var violations = Production.SelectMany(Loadable).SelectMany(TableViolations).ToArray();
+
+        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
+        // The creation sweep must see the table itself create the slots, or a reader that found nothing would pass.
+        Assert.Contains(typeof(SessionEntrySlots), Production.SelectMany(Loadable).Where(CreatesSlots));
+    }
+
+    [Fact]
+    public void A_second_table_is_refused()
+    {
+        Assert.Equal(
+            [$"{nameof(SecondTable)}.{nameof(SecondTable.Slot)} holds an entry slot outside {nameof(SessionEntrySlots)}",
+                $"{nameof(SecondTable)}.{nameof(SecondTable.Ordered)} holds an entry slot outside {nameof(SessionEntrySlots)}",
+                $"{nameof(SecondTable)} creates an entry slot outside {nameof(SessionEntrySlots)}"],
+            TableViolations(typeof(SecondTable)));
+        Assert.Equal([$"{nameof(SlotMaker)} creates an entry slot outside {nameof(SessionEntrySlots)}"], TableViolations(typeof(SlotMaker)));
+    }
+
+    [Fact]
+    public void The_slot_table_is_consistent_and_ordered_by_stage()
+    {
+        Assert.Empty(SessionEntrySlots.Inconsistencies(SessionEntrySlots.Ordered));
+        Assert.Equal(SessionEntrySlots.Ordered.OrderBy(slot => slot.Stage), SessionEntrySlots.Ordered);
+        // Every static slot of the table is listed in its order, so none is known yet never run.
+        var declared = typeof(SessionEntrySlots).GetProperties(BindingFlags.Static | BindingFlags.Public)
+            .Where(property => property.PropertyType == typeof(SessionEntrySlot))
+            .Select(property => (SessionEntrySlot)property.GetValue(null)!);
+        Assert.Equal(declared.OrderBy(SessionEntrySlots.OrderOf), SessionEntrySlots.Ordered);
+    }
+
+    [Theory]
+    [InlineData("Late (BeforeSnapshot) comes after Published (PostPublication)")]
+    [InlineData("Early has a transaction of its own before publication")]
+    [InlineData("Lenient tolerates failures without a transaction of its own")]
+    [InlineData("Guarded protects a session without a transaction of its own")]
+    [InlineData("Body places the entry body with a boundary, a tolerance or before the snapshot")]
+    [InlineData("Twice is listed twice")]
+    public void An_inconsistent_table_is_named(string expected)
+    {
+        Assert.Contains(expected, SessionEntrySlots.Inconsistencies(InconsistentTables[expected]));
+    }
+
+    private static readonly Dictionary<string, SessionEntrySlot[]> InconsistentTables = new()
+    {
+        ["Late (BeforeSnapshot) comes after Published (PostPublication)"] =
+            [new("Published", SessionEntryStage.PostPublication), new("Late", SessionEntryStage.BeforeSnapshot)],
+        ["Early has a transaction of its own before publication"] =
+            [new("Early", SessionEntryStage.AfterSnapshot, SessionEntryBoundary.Write)],
+        ["Lenient tolerates failures without a transaction of its own"] =
+            [new("Lenient", SessionEntryStage.PostPublication, tolerant: true)],
+        ["Guarded protects a session without a transaction of its own"] =
+            [new("Guarded", SessionEntryStage.PostPublication, protection: SessionEntryProtection.Session)],
+        ["Body places the entry body with a boundary, a tolerance or before the snapshot"] =
+            [new("Body", SessionEntryStage.PostPublication, SessionEntryBoundary.Write, tolerant: true, owner: SessionEntrySlotOwner.EntryBody)],
+        ["Twice is listed twice"] =
+            [new("Twice", SessionEntryStage.PostPublication), new("Twice", SessionEntryStage.PostPublication)],
+    };
+
+    /// <summary>
+    /// The coordinator knows no feature: a new entry step changes registrations and, at most, the slot table, never
+    /// its constructor. TASK-07 replaces this list with the final mechanism list.
+    /// </summary>
+    [Fact]
+    public void The_coordinator_depends_on_no_feature()
+    {
+        Assert.Equal(
+            [typeof(IEnumerable<ISessionEntryParticipant>), typeof(ICommandWorkUnits), typeof(IParticipantTransactionFence),
+                typeof(IOnlineUserQueryDomainService), typeof(ISelectedSessionDomainService), typeof(IGameCommandOutbox),
+                typeof(ICommandProjections), typeof(ILogger<SessionEntryCoordinator>)],
+            Assert.Single(typeof(SessionEntryCoordinator).GetConstructors()).GetParameters().Select(parameter => parameter.ParameterType));
+    }
+
+    private static IEnumerable<Type> EntryTypes(Assembly assembly) =>
+        Loadable(assembly).Where(type => type is { IsClass: true, IsAbstract: false }
+            && (typeof(ISessionEntryParticipant).IsAssignableFrom(type) || typeof(ISessionEntryStep).IsAssignableFrom(type)));
+
+    private static IReadOnlyList<string> Violations(Type type) =>
+        [.. SessionDepartureStructureTests.Violations(type), .. FenceViolations(type)];
+
+    /// <summary>The fence, held as a constructor parameter or a field up the class chain, as the departure rule reads.</summary>
+    private static IEnumerable<string> FenceViolations(Type type)
+    {
+        foreach (var constructor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            foreach (var parameter in constructor.GetParameters())
+                if (Carries(parameter.ParameterType, typeof(IParticipantTransactionFence)))
+                    yield return $"{type.Name}({parameter.ParameterType.Name} {parameter.Name}) reaches {nameof(IParticipantTransactionFence)}";
+        for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
+            foreach (var field in current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                if (Carries(field.FieldType, typeof(IParticipantTransactionFence)))
+                    yield return $"{type.Name}.{field.Name} ({current.Name}) reaches {nameof(IParticipantTransactionFence)}";
+    }
+
+    private static IReadOnlyList<string> TableViolations(Type type)
+    {
+        for (var owner = type; owner is not null; owner = owner.DeclaringType)
+            if (owner == typeof(SessionEntrySlots)) return [];
+        var violations = new List<string>();
+        const BindingFlags statics = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        // A closure class caches lambdas that merely read a slot; it holds none. What it creates still counts below.
+        var generated = type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute));
+        var members = generated ? [] : type.GetFields(statics).Where(field => !field.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)))
+            .Select(field => (field.Name, Type: field.FieldType))
+            .Concat(type.GetProperties(statics).Select(property => (property.Name, Type: property.PropertyType)));
+        foreach (var (name, memberType) in members)
+            if (Carries(memberType, typeof(SessionEntrySlot)))
+                violations.Add($"{type.Name}.{name} holds an entry slot outside {nameof(SessionEntrySlots)}");
+        if (CreatesSlots(type))
+            violations.Add($"{type.Name} creates an entry slot outside {nameof(SessionEntrySlots)}");
+        return violations;
+    }
+
+    /// <summary>Whether any method or constructor of <paramref name="type"/> runs <c>newobj</c> on a slot constructor.</summary>
+    /// <remarks>
+    /// Reads the IL for the <c>newobj</c> opcode and resolves its operand. A byte that only looks like the opcode
+    /// resolves to nothing or to another constructor, so it cannot be mistaken for a slot being made. Nested types,
+    /// such as compiler-generated closures, are read as part of the type that declares them.
+    /// </remarks>
+    private static bool CreatesSlots(Type type)
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
+            | BindingFlags.DeclaredOnly;
+        IEnumerable<MethodBase> bodies = [.. type.GetMethods(all), .. type.GetConstructors(all)];
+        if (bodies.Any(Creates)) return true;
+        return type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Any(CreatesSlots);
+
+        static bool Creates(MethodBase method)
+        {
+            byte[]? il;
+            try { il = method.GetMethodBody()?.GetILAsByteArray(); }
+            catch (Exception error) when (error is InvalidOperationException or BadImageFormatException) { return false; }
+            if (il is null) return false;
+            for (var index = 0; index + 4 < il.Length; index++)
+            {
+                if (il[index] != OpCodes.Newobj.Value) continue;
+                try
+                {
+                    var target = method.Module.ResolveMethod(BitConverter.ToInt32(il, index + 1),
+                        method.DeclaringType?.IsGenericType == true ? method.DeclaringType.GetGenericArguments() : null,
+                        method.IsGenericMethod ? method.GetGenericArguments() : null);
+                    if (target is ConstructorInfo && target.DeclaringType == typeof(SessionEntrySlot)) return true;
+                }
+                catch (Exception error) when (error is ArgumentException or BadImageFormatException or MissingMemberException
+                    or TypeLoadException)
+                {
+                }
+            }
+
+            return false;
+        }
+    }
+
+    private static bool Carries(Type type, Type item) =>
+        item.IsAssignableFrom(type) || (type.HasElementType && Carries(type.GetElementType()!, item))
+        || (type.IsGenericType && type.GetGenericArguments().Any(argument => Carries(argument, item)));
+
+    private static IEnumerable<Type> Loadable(Assembly assembly)
+    {
+        try { return assembly.GetTypes(); }
+        catch (ReflectionTypeLoadException partial) { return partial.Types.OfType<Type>(); }
+    }
+
+    // ---- samples --------------------------------------------------------------------------------------------------
+
+    private abstract class Sample : ISessionEntryParticipant
+    {
+        public SessionEntrySlot Slot => SessionEntrySlots.Hotkeys;
+
+        public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+
+    /// <summary>A participant reaching the world only through a domain service, as every participant should.</summary>
+    private sealed class Compliant(ISelectedSessionDomainService sessions) : Sample
+    {
+        public override string ToString() => sessions.ToString()!;
+    }
+
+    private sealed class TakesWorkUnits(ICommandWorkUnits units) : Sample
+    {
+        public override string ToString() => units.ToString()!;
+    }
+
+    private sealed class HoldsTheScope : Sample
+    {
+        private readonly DomainTransactionScope? scope = null;
+
+        public override string ToString() => scope?.ToString() ?? string.Empty;
+    }
+
+    private sealed class TakesTheAccessor(Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor accessor) : Sample
+    {
+        public override string ToString() => accessor.ToString()!;
+    }
+
+    private sealed class TakesOutboxes(IEnumerable<IGameCommandOutbox> outboxes) : Sample
+    {
+        public override string ToString() => outboxes.ToString()!;
+    }
+
+    private sealed class TakesMessageOutbox(Dfo.Server.Abstractions.Networking.ICommandMessageOutbox outbox) : Sample
+    {
+        public override string ToString() => outbox.ToString()!;
+    }
+
+    private sealed class TakesProjections(ICommandProjections projections) : Sample
+    {
+        public override string ToString() => projections.ToString()!;
+    }
+
+    private sealed class TakesOrdering(Dfo.Server.Abstractions.Execution.IOutboundOrdering ordering) : Sample
+    {
+        public override string ToString() => ordering.ToString()!;
+    }
+
+    private sealed class TakesLazyOutboxes(Lazy<Dfo.Server.Application.Execution.Outbox.GameplayOutboxes> outboxes) : Sample
+    {
+        public override string ToString() => outboxes.ToString()!;
+    }
+
+    private sealed class TakesTheFence(IParticipantTransactionFence fence) : Sample
+    {
+        public override string ToString() => fence.ToString()!;
+    }
+
+    private abstract class ScopedBase(DomainTransactionScope scope) : Sample
+    {
+        public override string ToString() => scope.ToString()!;
+    }
+
+    /// <summary>Holds the boundary in a base class and only passes it on itself.</summary>
+    private sealed class InheritsTheScope(DomainTransactionScope scope) : ScopedBase(scope);
+
+    private sealed class StepTakesWorkUnits(ICommandWorkUnits units) : ISessionEntryStep
+    {
+        public string UnitName => units.ToString()!;
+
+        public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+
+    private static class SecondTable
+    {
+        public static SessionEntrySlot Slot { get; } = new("Stray", SessionEntryStage.PostPublication);
+
+        public static IReadOnlyList<SessionEntrySlot> Ordered { get; } = [Slot];
+    }
+
+    /// <summary>Makes a slot without holding one statically, which the coordinator would refuse only at run time.</summary>
+    private sealed class SlotMaker : Sample
+    {
+        public SessionEntrySlot Make() => new("Made", SessionEntryStage.PostPublication);
+    }
+}
