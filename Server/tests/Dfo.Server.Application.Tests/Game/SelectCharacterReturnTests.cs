@@ -50,7 +50,7 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.NotNull(stores.TryOpen(selected, new(11, 1, 2),
                 new(ExpertStoreKind.DisjointMachine, [], 0, 0, 0, 0)));
             var runs = TestParties.Runs();
-            var departure = new RecordingDungeonDeparture();
+            var departure = new RecordingDungeonDepartures();
             var memberSession = SelectedSessionIdentity.Create(
                 new AccountId(43), new CharacterId(502), new NetworkConnectionId("Game:return-member"), 1, 10011);
             f.Directory.Select(memberSession);
@@ -72,7 +72,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 Stores = stores,
                 Positions = [f.Mutations],
                 Runs = runs,
-                RunSinks = [departure],
+                RunDepartures = departure,
                 Relations = new TestCharacterRelations(),
                 Identities = new TestCharacterRelations(),
             }, new NoDelivery()));
@@ -89,7 +89,7 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.False(stores.HasOpenStore(selected.CharacterId));
             Assert.Null(runs.Find(selected.CharacterId));
             Assert.Equal(started.RunId, runs.Find(memberSession.CharacterId)!.RunId);
-            Assert.Equal([(started.RunId, selected.CharacterId)], departure.Calls);
+            Assert.Equal([(started.RunId, selected.CharacterId)], Departed(departure));
             Assert.Equal(f.Result.Character.Position, f.Mutations.PersistedPosition);
             var returned = f.Users.GetRequired(f.OnlineUserId);
             Assert.Equal(f.AccountId, returned.AccountId);
@@ -104,7 +104,7 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.Null(runs.Find(memberSession.CharacterId));
             Assert.Equal(
                 [(started.RunId, selected.CharacterId), (started.RunId, memberSession.CharacterId)],
-                departure.Calls);
+                Departed(departure));
         });
     }
 
@@ -184,11 +184,17 @@ public sealed partial class SelectCharacterLifecycleTests
             ValueTask.CompletedTask;
     }
 
-    private sealed class RecordingDungeonDeparture : IDungeonRunParticipantDepartureSink
-    {
-        public List<(DungeonRunId RunId, CharacterId CharacterId)> Calls { get; } = [];
-
-        public void ParticipantDeparted(DungeonRunId runId, CharacterId characterId) =>
-            Calls.Add((runId, characterId));
-    }
+    /// <summary>Each departure handed over, as the run and the one ended character a session departure names.</summary>
+    private static (DungeonRunId RunId, CharacterId CharacterId)[] Departed(RecordingDungeonDepartures departures) =>
+    [
+        .. departures.Departures.Select(departure =>
+        {
+            Assert.Equal(DungeonDepartureReason.SessionDeparture, departure.Reason);
+            Assert.Equal(departure.Run, departure.Snapshot?.RunId);
+            var member = Assert.Single(departure.Members);
+            Assert.True(member.Ended);
+            Assert.Equal(member.Character, member.Session?.CharacterId);
+            return (departure.Run, member.Character);
+        }),
+    ];
 }

@@ -284,8 +284,8 @@ public sealed class SessionGenerationOwnershipTests
                     10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                     61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new(0, 0)] = DungeonCellDefinition.Fixed(61000)}),
                 difficulty: 0);
-            var departure = new RecordingDepartureSink();
-            var service = Cleanup(directory, presence, stores, runs: runs, departures: [departure]);
+            var departure = new RecordingDungeonDepartures();
+            var service = Cleanup(directory, presence, stores, runs: runs, departures: departure);
 
             var delivery = (await service.DepartUngatedAsync(stale, notifyOwner: true)).Notices;
 
@@ -296,7 +296,7 @@ public sealed class SessionGenerationOwnershipTests
             Assert.Equal(replacement, presence.Find(replacement.CharacterId)!.Session);
             Assert.Same(store, stores.FindOwned(replacement));
             Assert.Equal(replacementRun.RunId, runs.Find(replacement.CharacterId)!.RunId);
-            Assert.Empty(departure.Calls);
+            Assert.Empty(departure.Departures);
         });
     }
 
@@ -372,7 +372,7 @@ public sealed class SessionGenerationOwnershipTests
         IChannelEntryDomainService? channels = null,
         RecordingPositionPersistence? persistence = null,
         IDungeonRunDomainService? runs = null,
-        IEnumerable<IDungeonRunParticipantDepartureSink>? departures = null,
+        IDungeonDepartureTrigger? departures = null,
         DomainTransactionScope? scope = null,
         ICreatureRuntimeDomainService? creatures = null)
     {
@@ -389,7 +389,7 @@ public sealed class SessionGenerationOwnershipTests
             Positions = [persistence ?? new RecordingPositionPersistence()],
             Channels = channels ?? new StubChannelEntryPolicy(),
             Runs = runs ?? TestParties.Runs(),
-            RunSinks = [.. departures ?? []],
+            RunDepartures = departures ?? new RecordingDungeonDepartures(),
             Creatures = creatures ?? TestRequired.Absent<ICreatureRuntimeDomainService>(),
             Relations = new TestCharacterRelations(),
             Identities = new TestCharacterRelations(),
@@ -535,13 +535,5 @@ public sealed class SessionGenerationOwnershipTests
             Transactions.Add(scope.Current);
             return ValueTask.CompletedTask;
         }
-    }
-
-    private sealed class RecordingDepartureSink : IDungeonRunParticipantDepartureSink
-    {
-        public List<(DungeonRunId RunId, CharacterId CharacterId)> Calls { get; } = [];
-
-        public void ParticipantDeparted(DungeonRunId runId, CharacterId characterId) =>
-            Calls.Add((runId, characterId));
     }
 }

@@ -331,13 +331,14 @@ public sealed class SessionDepartureParticipantTests
     // ---- dungeon run -------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task A_raid_run_departure_queues_the_member_ends_its_part_then_tells_the_sinks_and_the_raid()
+    public async Task A_raid_run_departure_queues_the_member_ends_its_part_then_triggers_its_departure_and_tells_the_raid()
     {
         var run = new Run(raid: true);
 
         await run.World.RunAsync(run.World.Coordinator(run.Participant()));
 
-        Assert.Equal(["queue", "end", "sink", "complete"], run.Log);
+        Assert.Equal(["queue", "end", "depart", "complete"], run.Log);
+        run.AssertDeparted();
     }
 
     /// <summary>A queue that fails does not keep the run from ending; the failure stands.</summary>
@@ -349,7 +350,8 @@ public sealed class SessionDepartureParticipantTests
         var failure = await Assert.ThrowsAsync<SessionDepartureFailure>(() => run.World.RunAsync(run.World.Coordinator(run.Participant())));
 
         Assert.Same(run.QueueFails, Assert.Single(failure.InnerExceptions));
-        Assert.Equal(["end", "sink", "complete"], run.Log);
+        Assert.Equal(["end", "depart", "complete"], run.Log);
+        run.AssertDeparted();
     }
 
     [Fact]
@@ -360,6 +362,7 @@ public sealed class SessionDepartureParticipantTests
         await run.World.RunAsync(run.World.Coordinator(run.Participant()));
 
         Assert.Equal(["end"], run.Log);
+        Assert.Empty(run.Departures.Departures);
     }
 
     [Fact]
@@ -376,6 +379,7 @@ public sealed class SessionDepartureParticipantTests
 
         public Run(bool raid)
         {
+            Departures = new(_ => Log.Add("depart"));
             var layout = new DungeonLayout(32, 0, 1, 1, new(0, 0), new(0, 0), 4403, 42, new Dictionary<MazeCell, DungeonCellDefinition>());
             if (raid) layout = layout with { Mode = new DungeonRunMode.AntonRaid(new AntonRaidEntryIdentity(Guid.NewGuid(), 1, 0, 1, 0)) };
             state = new DungeonRunState(layout, new(0, 0), 4403, new HashSet<MazeCell>(), DateTimeOffset.UnixEpoch, RunId: DungeonRunId.New(),
@@ -385,6 +389,8 @@ public sealed class SessionDepartureParticipantTests
         public Departures World { get; } = new();
 
         public List<string> Log { get; } = [];
+
+        public RecordingDungeonDepartures Departures { get; }
 
         public Exception? QueueFails { get; init; }
 
@@ -401,7 +407,7 @@ public sealed class SessionDepartureParticipantTests
                 nameof(IDungeonRunDepartureDomainService.EndAsync) => Logged("end", ValueTask.FromResult(Ends)),
                 _ => null,
             }),
-            [new RunSink(Log)],
+            Departures,
             TestRequired.Absent<IAntonRaidDomainService>((method, _) => method.Name switch
             {
                 nameof(IAntonRaidDomainService.QueueMemberDeparture) => QueueFails is { } failure ? throw failure : Logged("queue", new object()),
@@ -409,16 +415,21 @@ public sealed class SessionDepartureParticipantTests
                 _ => null,
             }));
 
+        /// <summary>The one departure handed over names the sampled run and the leaver, whose part of it ended.</summary>
+        public void AssertDeparted()
+        {
+            var departure = Assert.Single(Departures.Departures);
+            Assert.Equal(state.RunId, departure.Run);
+            Assert.Equal(DungeonDepartureReason.SessionDeparture, departure.Reason);
+            Assert.Same(state, departure.Snapshot);
+            Assert.Equal(new DungeonDepartingMember(Leaver.CharacterId, Leaver, Ended: true), Assert.Single(departure.Members));
+        }
+
         private T Logged<T>(string entry, T result)
         {
             Log.Add(entry);
             return result;
         }
-    }
-
-    private sealed class RunSink(List<string> log) : IDungeonRunParticipantDepartureSink
-    {
-        public void ParticipantDeparted(DungeonRunId runId, CharacterId characterId) => log.Add("sink");
     }
 
     // ---- friends and guild -------------------------------------------------------------------------------------------

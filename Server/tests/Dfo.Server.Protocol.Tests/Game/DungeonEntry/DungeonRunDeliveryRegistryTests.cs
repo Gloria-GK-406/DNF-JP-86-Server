@@ -53,7 +53,7 @@ public sealed class DungeonRunDeliveryRegistryTests
     }
 
     [Fact]
-    public void Participant_departure_sink_removes_only_the_named_run_participant()
+    public void Removing_a_participant_removes_only_the_named_run_participant()
     {
         TestGameplay.Run(() =>
         {
@@ -63,8 +63,7 @@ public sealed class DungeonRunDeliveryRegistryTests
             var member = Session(2, "member", 21);
             registry.Register(runId, [leader, member]);
 
-            ((IDungeonRunParticipantDepartureSink)registry)
-                .ParticipantDeparted(runId, leader.CharacterId);
+            registry.RemoveParticipant(runId, leader.CharacterId);
 
             Assert.Equal([member], registry.Find(runId));
         });

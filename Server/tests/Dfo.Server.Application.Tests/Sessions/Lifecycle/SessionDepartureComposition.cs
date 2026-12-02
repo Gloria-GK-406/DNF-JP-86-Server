@@ -72,7 +72,7 @@ internal sealed class SessionDepartureDomain
     public IReadOnlyList<ISelectedSessionPositionPersistence> Positions { get; init; } = [];
     public IChannelEntryDomainService Channels { get; init; } = new StubChannelEntryPolicy();
     public IDungeonRunDepartureDomainService Runs { get; init; } = TestRequired.Absent<IDungeonRunDepartureDomainService>();
-    public IReadOnlyList<IDungeonRunParticipantDepartureSink> RunSinks { get; init; } = [];
+    public IDungeonDepartureTrigger RunDepartures { get; init; } = new RecordingDungeonDepartures();
     public ICreatureRuntimeDomainService Creatures { get; init; } = TestRequired.Absent<ICreatureRuntimeDomainService>();
     public IIllusionTowerDomainService IllusionTower { get; init; } = TestRequired.Absent<IIllusionTowerDomainService>();
     public IReadOnlyList<IIllusionTowerDepartureSink> IllusionTowerSinks { get; init; } = [];
@@ -111,7 +111,7 @@ internal static class SessionDepartureComposition
         new IllusionTowerDepartureParticipant(domain.IllusionTower, domain.IllusionTowerSinks),
         new BossTowerDepartureParticipant(domain.BossTower, domain.BossTowerSinks),
         new PartyDepartureParticipant(domain.Parties, domain.Sessions, domain.TownAreas),
-        new DungeonRunDepartureParticipant(domain.Sessions, domain.Runs, domain.RunSinks, domain.Raids),
+        new DungeonRunDepartureParticipant(domain.Sessions, domain.Runs, domain.RunDepartures, domain.Raids),
         new ExpertStoreDepartureParticipant(domain.Stores, domain.TownAreas, domain.Sessions),
         new MarriageHousingDepartureParticipant(domain.Housing),
         new PvpLobbyDepartureParticipant(domain.Lobby),
@@ -213,6 +213,23 @@ internal sealed class RecordingNoticeDelivery : ISessionDepartureNoticeDelivery
     public ValueTask DeliverAsync(IReadOnlyList<ISessionDepartureNotice> notices, CancellationToken cancellationToken)
     {
         Delivered.Add(notices);
+        return ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>Keeps every dungeon departure it is handed, in order, and finishes none of them.</summary>
+/// <remarks>
+/// Stands in for the protocol's departure finishes where a case reads only what the session departure hands over;
+/// <paramref name="departed"/> lets a case place the hand-over among its other effects.
+/// </remarks>
+internal sealed class RecordingDungeonDepartures(Action<DungeonDeparture>? departed = null) : IDungeonDepartureTrigger
+{
+    public List<DungeonDeparture> Departures { get; } = [];
+
+    public ValueTask DepartAsync(DungeonDeparture departure, CancellationToken cancellationToken)
+    {
+        Departures.Add(departure);
+        departed?.Invoke(departure);
         return ValueTask.CompletedTask;
     }
 }

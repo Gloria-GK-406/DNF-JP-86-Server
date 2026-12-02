@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Sessions.Lifecycle;
-using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -16,14 +15,14 @@ namespace Dfo.Server.Application.World;
 /// </para>
 /// <para>
 /// An Anton raid run first queues the member's departure with the raid, outside the step that ends the run: a queue
-/// that fails does not keep the run from ending. Once the run has ended for the character, its sinks and the raid
-/// are told in a step of their own.
+/// that fails does not keep the run from ending. Once the run has ended for the character, a step of its own hands
+/// the departure to the dungeon departure trigger, with the run as it was sampled, and then completes the raid's.
 /// </para>
 /// </remarks>
 internal sealed class DungeonRunDepartureParticipant(
     ISelectedSessionDomainService sessions,
     IDungeonRunDepartureDomainService dungeonRuns,
-    IEnumerable<IDungeonRunParticipantDepartureSink> sinks,
+    IDungeonDepartureTrigger departures,
     IAntonRaidDomainService raids) : ISessionDepartureParticipant
 {
     public SessionDepartureSlot Slot => SessionDepartureSlots.DungeonRun;
@@ -35,7 +34,7 @@ internal sealed class DungeonRunDepartureParticipant(
         if (sessions.StandingOf(session) is null || dungeonRuns.Find(session.CharacterId) is not { } run)
             return ValueTask.FromResult<ISessionDepartureAction?>(null);
         var raidRun = run.Layout.Mode is DungeonRunMode.AntonRaid ? new AntonRaidMemberDeparture(run.RunId, session) : null;
-        var end = new End(dungeonRuns, new Departed(sinks, raids, session.CharacterId, run.RunId, raidRun));
+        var end = new End(dungeonRuns, new Departed(departures, raids, session, run, raidRun));
         return ValueTask.FromResult<ISessionDepartureAction?>(raidRun is null ? end : new QueueRaidDeparture(raids, raidRun, end));
     }
 
@@ -60,27 +59,31 @@ internal sealed class DungeonRunDepartureParticipant(
     {
         public async ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
         {
-            if (await dungeonRuns.EndAsync(departed.Character, departed.Run).ConfigureAwait(false))
+            if (await dungeonRuns.EndAsync(departed.Session.CharacterId, departed.Run.RunId).ConfigureAwait(false))
                 context.Then(departed);
         }
     }
 
-    private sealed class Departed(IEnumerable<IDungeonRunParticipantDepartureSink> sinks, IAntonRaidDomainService raids,
-        CharacterId character, DungeonRunId run, AntonRaidMemberDeparture? raidRun) : ISessionDepartureAction
+    private sealed class Departed(IDungeonDepartureTrigger departures, IAntonRaidDomainService raids,
+        SelectedSessionIdentity session, DungeonRunState run, AntonRaidMemberDeparture? raidRun) : ISessionDepartureAction
     {
-        public CharacterId Character => character;
+        public SelectedSessionIdentity Session => session;
 
-        public DungeonRunId Run => run;
+        public DungeonRunState Run => run;
 
-        public ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
+        public async ValueTask DepartAsync(ISessionDepartureContext context, CancellationToken cancellationToken)
         {
-            // Each is told whatever the others did; the raid too.
+            // The departure finishes and the raid are each told whatever the other did.
             var failures = new List<Exception>();
-            foreach (var sink in sinks)
+            try
             {
-                try { sink.ParticipantDeparted(run, character); }
-                catch (Exception error) { failures.Add(error); }
+                // Not cancellable: the run has already ended for the character, so its finishes are owed regardless.
+                await departures.DepartAsync(
+                    new(run.RunId, DungeonDepartureReason.SessionDeparture, run,
+                        [new(session.CharacterId, session, Ended: true)]),
+                    CancellationToken.None).ConfigureAwait(false);
             }
+            catch (Exception error) { failures.Add(error); }
 
             if (raidRun is not null)
             {
@@ -89,7 +92,6 @@ internal sealed class DungeonRunDepartureParticipant(
             }
 
             SessionDepartureSinks.Throw(failures);
-            return ValueTask.CompletedTask;
         }
     }
 }
