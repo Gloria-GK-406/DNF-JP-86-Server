@@ -65,13 +65,9 @@ public sealed partial class DungeonAdmissionCharacterizationTests
         });
     }
 
-    /// <summary>
-    /// P20, A3: the expert store is asked by character, so a store recorded under another session of the same
-    /// character refuses as well. <see cref="IExpertStoreDomainService.TryOpen"/> does not check the session, which
-    /// is how a store held by a session other than the acting one is set up here.
-    /// </summary>
+    /// <summary>P20 uses the character key for current holds. An old store leaves the recipe check reachable.</summary>
     [Fact]
-    public async Task P20_an_expert_store_held_under_another_session_of_the_character_still_refuses_crafting()
+    public async Task P20_an_expert_store_held_under_an_old_session_does_not_refuse_crafting()
     {
         using var f = ExpertFixture();
         await TestGameplay.RunAsync(f.Services, async () =>
@@ -81,7 +77,7 @@ public sealed partial class DungeonAdmissionCharacterizationTests
             Assert.NotNull(stores.TryOpen(other, Area, Placement));
             Assert.False(stores.HasOpenStore(f.Session));
 
-            Assert.Equal(ExpertJobProductionRejection.InvalidState, await Craft(f));
+            Assert.Equal(ExpertJobProductionRejection.InvalidRecipe, await Craft(f));
         });
     }
 

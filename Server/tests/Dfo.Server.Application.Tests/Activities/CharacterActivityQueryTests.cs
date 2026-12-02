@@ -115,9 +115,9 @@ public sealed class CharacterActivityQueryTests
         Assert.Equal((PrivateStall, None), (Of(world, owner), Of(world, visitor)));
     }
 
-    /// <summary>A store opened by the session is both kinds; one held under another session of the character is only the character's.</summary>
+    /// <summary>Only the current selection's store can count under either activity key.</summary>
     [Fact]
-    public async Task An_expert_store_is_asked_by_session_and_by_character()
+    public async Task A_current_expert_store_answers_both_keys_and_an_old_store_answers_neither()
     {
         using var world = new TownWorld();
         var (opening, holding) = (world.Join(), world.Join());
@@ -127,7 +127,7 @@ public sealed class CharacterActivityQueryTests
         world.HoldExpertStore(TownWorld.AnotherSessionOf(holding));
 
         Assert.Equal(ExpertStoreOfSession | ExpertStoreOfCharacter, Of(world, opening));
-        Assert.Equal(ExpertStoreOfCharacter, Of(world, holding));
+        Assert.Equal(None, Of(world, holding));
     }
 
     [Fact]

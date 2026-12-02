@@ -91,22 +91,20 @@ public sealed class DungeonRunKindAdmissionCharacterizationTests
         Assert.Null(await Open(f));
     }
 
-    /// <summary>
-    /// P5, A3: the expert store is asked by character, so a store recorded under another session of the same character
-    /// refuses as well. <see cref="IExpertStoreDomainService.TryOpen"/> does not check the session, which is how such a
-    /// store is set up here.
-    /// </summary>
+    /// <summary>P5 asks the character key and only a current store can refuse opening the altar.</summary>
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task P5_an_expert_store_of_the_character_refuses_opening_the_guardian_altar(bool underAnotherSession)
+    public async Task P5_only_a_current_expert_store_refuses_opening_the_guardian_altar(bool underAnotherSession)
     {
         await using var f = await GuardianFixture();
         var owner = underAnotherSession ? f.Session with { ConnectionGeneration = f.Session.ConnectionGeneration + 1 } : f.Session;
         TestGameplay.Run(f.Services, () => Assert.NotNull(f.Services.GetRequiredService<IExpertStoreDomainService>().TryOpen(owner,
             new TownAreaKey(1, 0, 0), new(ExpertStoreKind.DisjointMachine, [], 0, 100, 200, 0))));
 
-        Assert.Null(await Open(f));
+        var progress = await Open(f);
+        if (underAnotherSession) Assert.NotNull(progress);
+        else Assert.Null(progress);
     }
 
     /// <summary>P5, A4: the private store (stall) is not asked; a character with a stall open still opens the altar.</summary>

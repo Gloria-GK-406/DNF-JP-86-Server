@@ -275,9 +275,8 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         lock (sync)
         {
             var selection = FindExact(session);
-            var inWorld = selection is not null && InWorld(selection);
-            missing = !inWorld && (selection is null || IsRevoked(selection));
-            return inWorld;
+            missing = selection is null;
+            return selection is not null && InWorld(selection);
         }
     }
 

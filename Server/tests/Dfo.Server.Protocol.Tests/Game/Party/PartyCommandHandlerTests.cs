@@ -86,7 +86,10 @@ public sealed partial class PartyCommandHandlerTests
             Assert.True(parties.RequestInvite(leader, target,
                 new PartyInviteDisplayState(0, 0, 0, 0)).Succeeded);
             Assert.True(parties.AcceptInvite(target, leader).Succeeded);
-            var runs = TestParties.Runs(parties: parties, membership: inner);
+            var sessions = new SessionDirectory(Inviter, Invitee);
+            var transactions = TestRequired.TransactionScope();
+            var runs = TestParties.Runs(transactions, parties: parties, membership: inner,
+                activities: new(transactions, sessions));
             var layout = new DungeonLayout(
                 10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
                 61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new MazeCell(0, 0)] = DungeonCellDefinition.Fixed(61000)});
@@ -108,7 +111,7 @@ public sealed partial class PartyCommandHandlerTests
 
             var sender = new RecordingSender();
             var result = await PartyMutationTestDriver.Bus(PartyMutationTestDriver.Handler(
-                new SessionDirectory(Inviter, Invitee), parties, Presence, Notifications.Events,
+                sessions, parties, Presence, Notifications.Events,
                 sender: sender, runs: runs, deliveries: deliveries))
                 .SendAsync(new GameRemovePartyMemberCommand(Dispatch(Inviter), new(GameMessageMetadata.Empty, 1)));
 

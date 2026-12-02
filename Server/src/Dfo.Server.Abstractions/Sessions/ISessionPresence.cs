@@ -68,12 +68,12 @@ public interface ISelectedSessionDomainService
     /// </summary>
     bool IsInWorld(SelectedSessionIdentity session);
 
-    /// <summary>Checks exact world presence and reports whether the selection or its connection is gone.</summary>
-    /// <remarks>A selection still entering the world is not missing.</remarks>
+    /// <summary>Checks exact world presence and reports whether the session has ceased to be the current selection.</summary>
+    /// <remarks>The current selection can be absent from the world while it enters or departs.</remarks>
     bool IsInWorld(SelectedSessionIdentity session, out bool missing)
     {
         var inWorld = IsInWorld(session);
-        missing = !inWorld && !IsSelected(session);
+        missing = !inWorld && Find(session.AccountId) != session;
         return inWorld;
     }
 
