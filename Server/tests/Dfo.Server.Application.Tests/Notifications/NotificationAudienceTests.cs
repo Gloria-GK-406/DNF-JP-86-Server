@@ -1,6 +1,7 @@
 using System.Reflection;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Data.Accounts;
@@ -9,6 +10,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dfo.Server.Application.Tests.Notifications;
 
@@ -112,7 +114,7 @@ public sealed class NotificationAudienceTests
             presence.Admit(new SessionPresence(Standing, 10011, 1, 2, true, standing));
             presence.Admit(new SessionPresence(Watching, 10012, 1, 2, true, watching));
 
-            var recipients = new NotificationAudienceResolver(sessions, presence).Resolve(
+            var recipients = new NotificationAudienceResolver(sessions, presence, new(NullLogger<GameplayOutbox>.Instance)).Resolve(
                 new NotificationAudience.Scoped(
                     new TownAreaFilter(11, 1, 2)));
 
@@ -137,7 +139,7 @@ public sealed class NotificationAudienceTests
                 ConnectionGeneration = 2,
             });
 
-            var recipients = new NotificationAudienceResolver(sessions, presence).Resolve(
+            var recipients = new NotificationAudienceResolver(sessions, presence, new(NullLogger<GameplayOutbox>.Instance)).Resolve(
                 new NotificationAudience.Scoped(new TownAreaFilter()));
 
             Assert.Empty(recipients);
@@ -281,5 +283,5 @@ public sealed class NotificationAudienceTests
             sessions, state, new AccountId(characterId.Value), characterId, connection, listenerPort);
 
     private static NotificationAudienceResolver Resolver(SelectedSessionDomainService sessions) =>
-        new(sessions, new SessionPresenceDomainService());
+        new(sessions, new SessionPresenceDomainService(), new(NullLogger<GameplayOutbox>.Instance));
 }

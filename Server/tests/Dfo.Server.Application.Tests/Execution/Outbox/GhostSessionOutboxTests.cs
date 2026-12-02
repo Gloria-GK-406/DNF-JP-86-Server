@@ -62,6 +62,37 @@ public sealed class GhostSessionOutboxTests
         });
     }
 
+    [Fact]
+    public Task A_missing_exact_target_survives_only_committed_registration_and_is_collected_once() =>
+        TestGameplay.RunAsync(async () =>
+        {
+            var mailbox = new GhostSessionMailbox();
+            var outbox = new GameplayOutbox(NullLogger<GameplayOutbox>.Instance, new SelectedSessionBindings(), mailbox);
+            var old = SelectedSessionIdentity.Create(new(1), new(1), new("retired"), 1, 10011);
+            var rolledBack = old with { ConnectionGeneration = 2 };
+            var uncertain = old with { ConnectionGeneration = 3 };
+            using (var unit = outbox.BeginUnit())
+            {
+                outbox.RegisterMissingSession(rolledBack);
+                unit.Rollback();
+            }
+            using (var unit = outbox.BeginUnit())
+            {
+                outbox.RegisterMissingSession(uncertain);
+                unit.MarkUncertain();
+            }
+            using (var unit = outbox.BeginUnit())
+            {
+                outbox.RegisterMissingSession(old);
+                await unit.CommitAsync(default);
+            }
+            outbox.RegisterMissingSession(old);
+
+            Assert.Empty(mailbox.Take());
+            Assert.Empty(outbox.Complete(failed: false, source: null));
+            Assert.Equal([old], mailbox.Take());
+        });
+
     [Theory]
     [InlineData(OutboundDelivery.Required)]
     [InlineData(OutboundDelivery.BestEffort)]

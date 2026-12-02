@@ -170,11 +170,16 @@ public sealed class DungeonDepartureParticipantTests
         world.Cards.Schedule(ended, run.RunId);
         world.Cards.Schedule(staying, run.RunId);
 
-        await world.Trigger().DepartAsync(new(run.RunId, reason, null,
+        var trigger = world.Trigger();
+        trigger.BeforeWrite(new(run.RunId, reason, null,
+            [new(ended, null, Ended: false), new(staying, null, Ended: false)]));
+        var cancelsBeforeWrite = reason is DungeonDepartureReason.PartyReturn or DungeonDepartureReason.GiveUp;
+        Assert.Equal(cancelsBeforeWrite ? [(ended, run.RunId), (staying, run.RunId)] : [], world.Cards.Cancelled);
+
+        await trigger.DepartAsync(new(run.RunId, reason, null,
             [new(ended, null, Ended: true), new(staying, null, Ended: false)]), default);
 
-        var applies = reason is DungeonDepartureReason.PartyReturn or DungeonDepartureReason.GiveUp
-            or DungeonDepartureReason.ReturnTimer;
+        var applies = cancelsBeforeWrite || reason == DungeonDepartureReason.ReturnTimer;
         Assert.Equal(applies ? [(ended, run.RunId), (staying, run.RunId)] : [], world.Cards.Cancelled);
     }
 
@@ -192,8 +197,11 @@ public sealed class DungeonDepartureParticipantTests
         world.Freeze(run.RunId, initiator);
         world.Cards.Schedule(initiator.CharacterId, run.RunId);
 
-        await world.Trigger().DepartAsync(new(run.RunId, DungeonDepartureReason.PartyReturn, run,
-            [new(initiator.CharacterId, initiator, Ended: false)]), default);
+        var trigger = world.Trigger();
+        var departure = new DungeonDeparture(run.RunId, DungeonDepartureReason.PartyReturn, run,
+            [new(initiator.CharacterId, initiator, Ended: false)]);
+        trigger.BeforeWrite(departure);
+        await trigger.DepartAsync(departure, default);
 
         Assert.Empty(world.Outbox.Sent);
         Assert.Equal([initiator], world.Registry.Find(run.RunId));
@@ -294,6 +302,8 @@ internal sealed class DungeonDepartureWorld
 
     private sealed class InJob(IDungeonDepartureTrigger trigger) : IDungeonDepartureTrigger
     {
+        public void BeforeWrite(DungeonDeparture departure) => TestGameplay.Run(() => trigger.BeforeWrite(departure));
+
         public ValueTask DepartAsync(DungeonDeparture departure, CancellationToken cancellationToken) =>
             new(TestGameplay.RunAsync(() => trigger.DepartAsync(departure, cancellationToken).AsTask()));
     }

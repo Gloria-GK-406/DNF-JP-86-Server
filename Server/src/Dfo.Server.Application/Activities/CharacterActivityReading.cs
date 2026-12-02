@@ -17,7 +17,7 @@ namespace Dfo.Server.Application.Activities;
 /// </para>
 /// <para>
 /// A judgement that holds a character and no session answers through <see cref="ConflictOfCharacter"/> instead, over
-/// the same table and order; it is the only admission without the restriction.
+/// the same table and order. The store applies the same holder validity rule to both keys.
 /// </para>
 /// </remarks>
 internal sealed class CharacterActivityReading(ISelectedSessionDomainService sessions, CharacterActivityStore store)
@@ -30,8 +30,7 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
     /// <summary>The kinds among <paramref name="wanted"/> the session holds.</summary>
     internal CharacterActivity Read(SelectedSessionIdentity session, CharacterActivity wanted)
     {
-        // Entries keyed by character cannot tell one generation of the character from the next; the session acting is
-        // the account's current selection, and an older one holds nothing.
+        // An old request cannot see the activities of its replacement, including character-keyed entries.
         if (sessions.Find(session.AccountId) != session) return CharacterActivity.None;
         return store.Read(session, wanted) & wanted;
     }
@@ -49,9 +48,8 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
     /// <para>
     /// For a judgement that names its members by character alone: a dungeon entry's members, an ordinary entry's
     /// reservation, an item use's place, a run kind engine's entry. It has no session to name, and the judgements this
-    /// replaces asked their owners by character whether or not the character had a current selection, so nothing here
-    /// restricts to one: an entry is matched by character whoever holds it. An entry ends with the session holding it,
-    /// so after that session leaves only an entry no session holds still refuses the character.
+    /// replaces asked their owners by character even when offline. An entry held by no session can still refuse
+    /// the character. A session-held entry counts while its holder is the current selection.
     /// </para>
     /// <para>
     /// Kept apart from <see cref="Conflict"/> so that the restriction stays the only answer wherever a session is the

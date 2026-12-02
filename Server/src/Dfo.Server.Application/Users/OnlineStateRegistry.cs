@@ -266,10 +266,19 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         lock (sync) return FindExact(session) is { } selection && !IsRevoked(selection);
     }
 
-    public bool IsInWorld(SelectedSessionIdentity session)
+    public bool IsInWorld(SelectedSessionIdentity session) =>
+        IsInWorld(session, out _);
+
+    public bool IsInWorld(SelectedSessionIdentity session, out bool missing)
     {
         ArgumentNullException.ThrowIfNull(session);
-        lock (sync) return FindExact(session) is { } selection && InWorld(selection);
+        lock (sync)
+        {
+            var selection = FindExact(session);
+            var inWorld = selection is not null && InWorld(selection);
+            missing = !inWorld && (selection is null || IsRevoked(selection));
+            return inWorld;
+        }
     }
 
     public bool TryGetInWorld(CharacterId characterId, [NotNullWhen(true)] out SelectedSessionIdentity? session) =>

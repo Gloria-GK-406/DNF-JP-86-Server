@@ -77,8 +77,8 @@ Networking 不认识单个协议；传输等待本条处理完成后才读该连
 |---|---|
 | 选中会话进入 | 选角 CMD 交给 Protocol 的 `SessionEntryCoordinator`，由切片登记的进入参与者和固定入场段组成。见[选角扩展](ProtocolCommands.md#selectcharacter接受与状态同步)。 |
 | 选中会话离开 | `ICommandSessionDeparture` 交给 Application 的 `SessionDepartureCoordinator`，由领域参与者交出事实，协议切片提供投影。见[生命周期事务](GameplayExecution.md#会话生命周期)和[离开通知](EventsAndNotifications.md#离开通知)。 |
-| 副本离场 | 既有离场用例提交领域变化后交给 `IDungeonDepartureTrigger`，Protocol 按槽位完成共享收尾。见[副本离场](DungeonRunKinds.md#副本离场)。 |
-| 幽灵发现 | 作业发件箱收口按连接冻结的会话绑定判活，Application 信箱合批并提交内部清理 CMD。见[幽灵发现](GameplayExecution.md#幽灵发现与清理)。 |
+| 副本离场 | 既有离场用例经 `IDungeonDepartureTrigger` 触发，Protocol 按阶段和槽位完成共享收尾。见[副本离场](DungeonRunKinds.md#副本离场)。 |
+| 幽灵发现 | 作业发件箱收口归集失配的精确会话，Application 信箱合批并提交内部清理 CMD。见[幽灵发现](GameplayExecution.md#幽灵发现与清理)。 |
 
 ## 领域与规则
 

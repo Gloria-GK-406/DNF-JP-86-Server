@@ -52,7 +52,7 @@ public enum DungeonDepartureReason
 public sealed record DungeonDepartingMember(CharacterId Character, SelectedSessionIdentity? Session, bool Ended);
 
 /// <summary>A departure from one dungeon run, as its path hands it over.</summary>
-/// <param name="Snapshot">The run as the path held it when the domain departure settled; null when it had none.</param>
+/// <param name="Snapshot">The run sampled by the path for this phase, if available.</param>
 public sealed record DungeonDeparture(
     DungeonRunId Run,
     DungeonDepartureReason Reason,
@@ -66,6 +66,10 @@ public sealed record DungeonDeparture(
 /// </remarks>
 public interface IDungeonDepartureTrigger
 {
+    /// <summary>Runs presentation work that must take effect before the departure write unit opens.</summary>
+    /// <remarks>Only runtime effects belong here. They stay applied even if the departure write rolls back.</remarks>
+    void BeforeWrite(DungeonDeparture departure);
+
     /// <summary>Runs every finish that applies to <paramref name="departure"/>.</summary>
     /// <remarks>
     /// Called only after the domain departure has committed, or after an abort that needs no transaction has

@@ -14,6 +14,7 @@ using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Pvp;
 using Dfo.Server.Application.Tests.Inventory;
+using Dfo.Server.Application.Tests.World;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Data.Accounts;
@@ -62,7 +63,7 @@ internal sealed class TownAdmissionCharacterizationWorld : IDisposable
     private readonly ShopFixture shop;
     private int lastId = 10;
 
-    public TownAdmissionCharacterizationWorld() => shop = new ShopFixture(services =>
+    public TownAdmissionCharacterizationWorld(Action<IServiceCollection>? configure = null) => shop = new ShopFixture(services =>
     {
         services.AddSingleton<ITownDefinitionSource, RaidTownMap>();
         services.AddSingleton<IExpertJobDefinitionSource, Machines>();
@@ -70,6 +71,7 @@ internal sealed class TownAdmissionCharacterizationWorld : IDisposable
         services.AddSingleton(new StreetAssaultProbes(Invitations: true, Battles: true));
         services.RemoveAll<IChannelEntryDomainService>();
         services.AddSingleton<IChannelEntryDomainService, DuelListener>();
+        configure?.Invoke(services);
     });
 
     public IServiceProvider Services => shop.Services;
@@ -97,7 +99,29 @@ internal sealed class TownAdmissionCharacterizationWorld : IDisposable
                 VALUES({id},{(byte)job},{(job == ExpertJobType.Disjointer ? 1 : 0)},{(job == ExpertJobType.Disjointer ? 1 : 0)},{(job == ExpertJobType.Enchanter ? 1 : 0)});
             INSERT INTO account_premiums(account_id,premium_type,end_time) VALUES({id},{(int)PremiumServiceType.PrivateStoreLicense},5000000000);
             """);
-        var connection = new NetworkConnectionContext(new($"town-admission-{id}"), NetworkEndpointKind.Game, port);
+        return Connect(id, port, $"town-admission-{id}");
+    }
+
+    internal SelectedSessionIdentity Reconnect(SelectedSessionIdentity old) =>
+        Connect(old.CharacterId.Value, GeneralPort, $"town-admission-reconnected-{old.CharacterId.Value}");
+
+    internal NetworkConnectionContext RemoveConnection(SelectedSessionIdentity session)
+    {
+        Assert.True(shop.Sender.Outbound.Connections.TryGet(session.ConnectionId, out var connection));
+        shop.Sender.Outbound.Connections.AddOnFirstSight = false;
+        shop.Sender.Outbound.Connections.Remove(session.ConnectionId);
+        return Assert.IsType<NetworkConnectionContext>(connection);
+    }
+
+    internal ValueTask WireAsync(SelectedSessionIdentity from, ushort type, byte[] body)
+    {
+        Assert.True(shop.Sender.Outbound.Connections.TryGet(from.ConnectionId, out var connection));
+        return DungeonExitLifecycleTests.WireOn(shop, Assert.IsType<NetworkConnectionContext>(connection), type, body);
+    }
+
+    private SelectedSessionIdentity Connect(int id, int port, string name)
+    {
+        var connection = new NetworkConnectionContext(new(name), NetworkEndpointKind.Game, port);
         shop.Sender.Outbound.Connections.Add(connection);
         return TestGameplay.Run(Services, () =>
         {

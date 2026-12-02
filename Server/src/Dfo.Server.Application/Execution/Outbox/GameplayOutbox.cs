@@ -222,6 +222,15 @@ public sealed class GameplayOutbox
         slots.Add(new Slot(entry.IsClose ? null : open, entry, null, entry.IsClose ? null : Mark(entry), target));
     }
 
+    /// <summary>Preserves a dropped exact target through the same unit filter as its outbound entry.</summary>
+    internal void RegisterMissingSession(SelectedSessionIdentity session)
+    {
+        if (mailbox is null || pendingSelfSettlement is not null) return;
+        EnsureWritable();
+        mailbox.Reserve(++recipients);
+        slots.Add(new Slot(open, null, null, null, SelectedSessionBinding.Missing(session)));
+    }
+
     private SelectedSessionBinding? Snapshot(OutboundEntry entry, SelectedSessionIdentity? exact)
     {
         if (entry.IsClose || bindings?.Freeze(entry.Connection, exact) is not { } target)
@@ -323,14 +332,18 @@ public sealed class GameplayOutbox
             {
                 CompleteEntry(entry, slot.Binding, slot.Group, sequences, flushed);
             }
-            else
+            else if (slot.Composition is { } composition)
             {
-                var composedEntries = slot.Composition!.ComposedEntries;
+                var composedEntries = composition.ComposedEntries;
                 for (var index = 0; index < composedEntries.Count; index++)
                 {
                     var composed = composedEntries[index];
                     CompleteEntry(composed.Entry, composed.Binding, slot.Group, sequences, flushed);
                 }
+            }
+            else
+            {
+                TryCollectGhost(slot.Binding);
             }
         }
 

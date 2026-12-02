@@ -51,8 +51,9 @@ internal enum ActivityWrite
 /// what has taken effect.
 /// </para>
 /// <para>
-/// Reads answer what entries match and nothing about which selection is current; that restriction is the reading's.
-/// A private stall counts only while its holding session is in the world, as its owner shows it.
+/// An entry held by a session counts only while that precise selection is current. This also keeps a retained
+/// room or run from putting an ended holder back when it updates its members. A private stall additionally
+/// requires its holder to be in the world.
 /// </para>
 /// </remarks>
 internal sealed class CharacterActivityStore(IDomainTransactionAccessor transactions, ISelectedSessionDomainService sessions)
@@ -73,7 +74,7 @@ internal sealed class CharacterActivityStore(IDomainTransactionAccessor transact
         GameplayWriteAssertion.Writing(nameof(CharacterActivityStore) + "." + nameof(Hold));
         Demand(kinds, CharacterActivityKeys.ByCharacter);
         holder ??= sessions.FindByCharacter(character);
-        WriteCharacter(kinds, character, new(true, holder), write);
+        if (IsCurrent(holder)) WriteCharacter(kinds, character, new(true, holder), write);
     }
 
     /// <summary>Removes <paramref name="character"/>'s entries of <paramref name="kinds"/>, whoever holds them.</summary>
@@ -94,7 +95,7 @@ internal sealed class CharacterActivityStore(IDomainTransactionAccessor transact
         GameplayWriteAssertion.Writing(nameof(CharacterActivityStore) + "." + nameof(Hold));
         ArgumentNullException.ThrowIfNull(holder);
         Demand(kinds, CharacterActivityKeys.BySession);
-        WriteSession(kinds, holder, true, write);
+        if (IsCurrent(holder)) WriteSession(kinds, holder, true, write);
     }
 
     /// <summary>Removes exactly <paramref name="holder"/>'s entries of <paramref name="kinds"/>.</summary>
@@ -111,8 +112,7 @@ internal sealed class CharacterActivityStore(IDomainTransactionAccessor transact
     /// <summary>Removes, at once, every entry <paramref name="holder"/> holds, of every kind.</summary>
     /// <remarks>
     /// The end of a departure, which runs in no transaction, so staged entries are left to their own transactions.
-    /// An entry another session holds, an older or newer generation of the same character included, stays; so does
-    /// an entry no session holds, which only its owner removes.
+    /// Entries held by other sessions and entries held by no session stay for their owners to remove.
     /// </remarks>
     internal void EndSession(SelectedSessionIdentity holder)
     {
@@ -130,52 +130,58 @@ internal sealed class CharacterActivityStore(IDomainTransactionAccessor transact
         }
     }
 
-    /// <summary>The kinds among <paramref name="wanted"/> that <paramref name="session"/> holds.</summary>
-    /// <remarks>
-    /// A kind keyed by session matches only an entry this exact session holds; one keyed by character matches the
-    /// session's character's entry, whoever holds it.
-    /// </remarks>
+    /// <summary>Answers session-keyed entries for this selection and character-keyed entries for its character.</summary>
     internal CharacterActivity Read(SelectedSessionIdentity session, CharacterActivity wanted)
     {
         ArgumentNullException.ThrowIfNull(session);
         var changes = Staging();
-        var held = CharacterActivity.None;
-        SelectedSessionIdentity? stall = null;
+        var exact = (wanted & CharacterActivityKeys.BySession) != CharacterActivity.None && IsCurrent(session);
+        CharacterActivity held;
+        SelectedSessionIdentity? stall;
         lock (gate)
         {
-            foreach (var kind in Kinds(wanted & CharacterActivityKeys.BySession))
-                if (changes?.FindSession(kind, session) ?? holders[Index(kind)].Contains(session))
-                    held |= kind;
-            foreach (var kind in Kinds(wanted & CharacterActivityKeys.ByCharacter))
-                if (FindCharacter(changes, kind, session.CharacterId) is { Held: true } entry)
-                {
-                    if (kind == CharacterActivity.PrivateStall) stall = entry.Holder;
-                    else held |= kind;
-                }
+            (held, stall) = ReadCharacterEntries(session.CharacterId, wanted & CharacterActivityKeys.ByCharacter, changes);
+            if (exact)
+            {
+                foreach (var kind in Kinds(wanted & CharacterActivityKeys.BySession))
+                    if (changes?.FindSession(kind, session) ?? holders[Index(kind)].Contains(session))
+                        held |= kind;
+            }
         }
         return held | Stall(wanted, stall);
     }
 
-    /// <summary>The kinds among <paramref name="wanted"/> that <paramref name="character"/> holds, whoever holds them.</summary>
+    /// <summary>Answers character-keyed entries, including those with no session holder.</summary>
     /// <exception cref="ArgumentException"><paramref name="wanted"/> names a kind keyed by session, which a character cannot answer.</exception>
     internal CharacterActivity ReadCharacter(CharacterId character, CharacterActivity wanted)
     {
         if ((wanted & CharacterActivityKeys.BySession) != CharacterActivity.None)
             throw new ArgumentException($"{wanted & CharacterActivityKeys.BySession} is keyed by session and cannot be read for a character.", nameof(wanted));
         var changes = Staging();
-        var held = CharacterActivity.None;
-        SelectedSessionIdentity? stall = null;
+        CharacterActivity held;
+        SelectedSessionIdentity? stall;
         lock (gate)
-        {
-            foreach (var kind in Kinds(wanted & CharacterActivityKeys.ByCharacter))
-                if (FindCharacter(changes, kind, character) is { Held: true } entry)
-                {
-                    if (kind == CharacterActivity.PrivateStall) stall = entry.Holder;
-                    else held |= kind;
-                }
-        }
+            (held, stall) = ReadCharacterEntries(character, wanted, changes);
         return held | Stall(wanted, stall);
     }
+
+    private (CharacterActivity Held, SelectedSessionIdentity? Stall) ReadCharacterEntries(
+        CharacterId character, CharacterActivity wanted, Changes? changes)
+    {
+        var held = CharacterActivity.None;
+        SelectedSessionIdentity? stall = null;
+        foreach (var kind in Kinds(wanted))
+        {
+            if (FindCharacter(changes, kind, character) is not { Held: true } entry)
+                continue;
+            if (kind == CharacterActivity.PrivateStall) stall = entry.Holder;
+            else held |= kind;
+        }
+        return (held, stall);
+    }
+
+    private bool IsCurrent(SelectedSessionIdentity? holder) =>
+        holder is null || sessions.Find(holder.AccountId) == holder;
 
     /// <summary>A stall counts only while the session that holds it is in the world; asked outside the store's lock.</summary>
     private CharacterActivity Stall(CharacterActivity wanted, SelectedSessionIdentity? holder) =>
@@ -185,8 +191,11 @@ internal sealed class CharacterActivityStore(IDomainTransactionAccessor transact
 
     private CharacterEntry? FindCharacter(Changes? changes, CharacterActivity kind, CharacterId character)
     {
-        if (changes?.FindCharacter(kind, character) is { } change) return change;
-        return characters[Index(kind)].TryGetValue(character, out var holder) ? new CharacterEntry(true, holder) : null;
+        if (changes?.FindCharacter(kind, character) is { } change && IsCurrent(change.Holder))
+            return change;
+        return characters[Index(kind)].TryGetValue(character, out var holder) && IsCurrent(holder)
+            ? new CharacterEntry(true, holder)
+            : null;
     }
 
     /// <summary>This transaction's staged entries; never enlists.</summary>
@@ -304,8 +313,12 @@ internal sealed class CharacterActivityStore(IDomainTransactionAccessor transact
         {
             lock (owner.gate)
             {
-                foreach (var ((kind, character), entry) in characters) owner.ApplyCharacter(kind, character, entry);
-                foreach (var ((kind, holder), held) in holders) owner.ApplySession(kind, holder, held);
+                foreach (var ((kind, character), entry) in characters)
+                    if (owner.IsCurrent(entry.Holder))
+                        owner.ApplyCharacter(kind, character, entry);
+                foreach (var ((kind, holder), held) in holders)
+                    if (!held || owner.IsCurrent(holder))
+                        owner.ApplySession(kind, holder, held);
             }
             return ValueTask.CompletedTask;
         }

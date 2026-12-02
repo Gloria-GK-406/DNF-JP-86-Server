@@ -6,7 +6,11 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Sessions.Lifecycle;
 
 /// <summary>A role recipient's identity and its binding at the instant an outbound entry was registered.</summary>
-internal readonly record struct SelectedSessionBinding(SelectedSessionIdentity Session, int Slot, long Generation);
+internal readonly record struct SelectedSessionBinding(SelectedSessionIdentity Session, int Slot, long Generation)
+{
+    // Slot zero never binds, so this remains invalid at completion without consulting a directory.
+    public static SelectedSessionBinding Missing(SelectedSessionIdentity session) => new(session, 0, -1);
+}
 
 /// <summary>The executor-owned world bindings. Registration resolves targets here, while completion reads the array.</summary>
 internal sealed class SelectedSessionBindings
@@ -56,8 +60,7 @@ internal sealed class SelectedSessionBindings
             && ReferenceEquals(connection, retired.Connection))
             return retired.Binding;
 
-        // Slot zero never binds. An explicit, retired role remains a role recipient even without a live slot.
-        return exact is null ? null : new(exact, 0, -1);
+        return exact is null ? null : SelectedSessionBinding.Missing(exact);
     }
 
     public bool IsCurrent(SelectedSessionBinding binding) => generations[binding.Slot] == binding.Generation;

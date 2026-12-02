@@ -5,24 +5,29 @@ namespace Dfo.Server.Protocol.Game.CardReward;
 
 /// <summary>Cancels the pending card presentation of the members leaving a run.</summary>
 /// <remarks>
-/// Applies to <see cref="DungeonDepartureReason.PartyReturn"/>, <see cref="DungeonDepartureReason.GiveUp"/> and
-/// <see cref="DungeonDepartureReason.ReturnTimer"/>. These paths cancel presentations for every
-/// member they hand over, including members whose run did not end.
-/// Needs no snapshot, and cancelling what is not scheduled does nothing.
+/// Party return and give-up cancel before the write so a failed departure cannot leave an automatic award pending.
+/// The return timer cancels after the run ends.
 /// </remarks>
 internal sealed class DungeonCardDepartureParticipant(IDungeonCardPresentationControl cards) : IDungeonDepartureParticipant
 {
     public DungeonDepartureSlot Slot => DungeonDepartureSlots.General;
 
+    public void BeforeWrite(DungeonDeparture departure)
+    {
+        if (departure.Reason is DungeonDepartureReason.PartyReturn or DungeonDepartureReason.GiveUp)
+            Cancel(departure);
+    }
+
     public ValueTask DepartAsync(DungeonDeparture departure, IDungeonDepartureContext context, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(departure);
-        if (departure.Reason is not (DungeonDepartureReason.PartyReturn or DungeonDepartureReason.GiveUp
-            or DungeonDepartureReason.ReturnTimer))
-            return ValueTask.CompletedTask;
+        if (departure.Reason == DungeonDepartureReason.ReturnTimer)
+            Cancel(departure);
+        return ValueTask.CompletedTask;
+    }
 
+    private void Cancel(DungeonDeparture departure)
+    {
         foreach (var member in departure.Members)
             cards.Cancel(member.Character, departure.Run);
-        return ValueTask.CompletedTask;
     }
 }

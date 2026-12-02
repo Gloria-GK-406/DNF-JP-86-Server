@@ -38,6 +38,13 @@ internal sealed class DungeonDepartureCoordinator : IDungeonDepartureTrigger
         this.logger = logger;
     }
 
+    public void BeforeWrite(DungeonDeparture departure)
+    {
+        ArgumentNullException.ThrowIfNull(departure);
+        foreach (var participant in participants)
+            participant.BeforeWrite(departure);
+    }
+
     public async ValueTask DepartAsync(DungeonDeparture departure, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(departure);

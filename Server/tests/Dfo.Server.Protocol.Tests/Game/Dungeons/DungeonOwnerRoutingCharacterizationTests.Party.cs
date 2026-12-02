@@ -227,10 +227,10 @@ public sealed partial class DungeonOwnerRoutingCharacterizationTests
             Assert.Empty(world.Units.Names);
             if (type == 0x000E)
             {
-                // Removal asks only the occupancy registry (#241), which still names the seated
-                // character: it is refused and the party stays whole.
-                Assert.IsType<RemovePartyMemberRefusal>(Assert.Single(world.Outbox.To(leader)));
-                Assert.Equal(2, world.PartyOf(leader).Members.Length);
+                // The stale run still owns a participation, but it cannot refuse for the replacement session.
+                Assert.DoesNotContain(world.PartyOf(leader).Members, value => value.CharacterId == member.CharacterId);
+                Assert.Empty(world.Outbox.Frames);
+                Assert.NotEmpty(world.Projections.Projected);
                 return;
             }
             Assert.Empty(world.Outbox.Frames);

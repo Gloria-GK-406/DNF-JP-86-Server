@@ -247,6 +247,8 @@ internal sealed partial class GamePartyTransitionCommandHandler :
 
             if (currentRun is not null)
             {
+                dungeonDepartures.BeforeWrite(new(currentRun.RunId, DungeonDepartureReason.PartyReturn, currentRun,
+                    [.. returning.Select(member => new DungeonDepartingMember(member.Session.CharacterId, member.Session, false))]));
                 var ended = await workUnits.WriteAsync(execution, new("end-dungeon-run",
                     ProtectedParticipants(returning.Select(member => member.Session).ToArray(), session)),
                     (_, token) => exits.EndWholeRunAsync(currentRun.RunId, token), cancellationToken).ConfigureAwait(false);
@@ -405,6 +407,8 @@ internal sealed partial class GamePartyTransitionCommandHandler :
             await SettleAltarExitAsync(execution, session, currentRun.RunId, true, cancellationToken).ConfigureAwait(false);
         if (currentRun is not null)
         {
+            dungeonDepartures.BeforeWrite(new(currentRun.RunId, DungeonDepartureReason.GiveUp, currentRun,
+                [new DungeonDepartingMember(session.CharacterId, session, false)]));
             var gaveUp = await workUnits.WriteAsync(execution, new("give-up-dungeon-run", [CaptureParticipant(session)]),
                 (_, token) => exits.GiveUpAsync(session.CharacterId, currentRun.RunId, token), cancellationToken).ConfigureAwait(false);
             var partyResult = gaveUp.Party;

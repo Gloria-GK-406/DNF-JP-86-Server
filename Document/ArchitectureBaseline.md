@@ -55,9 +55,9 @@ Identity in parent baseline: none
 | C14 | `GameServer` | 游戏组件装配与就绪 | L5 | 就绪状态 | — | confirmed | `Architecture.md` |
 | C15 | `Host` | 唯一组合根 | L6 | 配置 | `ServerComposition` | confirmed | `Architecture.md` |
 | C16 | 会话生命周期 | Protocol 进入协调与 Application 离开协调，按槽位显式登记 | L4/L2 | 生命周期阶段、参与和边界 | `SessionEntryCoordinator`、`SessionDepartureCoordinator`、`ICommandSessionDeparture` | confirmed | [会话生命周期](GameplayExecution.md#会话生命周期) |
-| C17 | 副本离场生命周期 | 领域离场落定后由 Protocol 执行共享收尾 | L4 | 适用原因、投影及收尾顺序 | `IDungeonDepartureTrigger`、`IDungeonDepartureParticipant` | confirmed | [副本离场](DungeonRunKinds.md#副本离场) |
+| C17 | 副本离场生命周期 | 由 Protocol 按写前与写后阶段执行共享收尾 | L4 | 适用原因、投影及收尾顺序 | `IDungeonDepartureTrigger`、`IDungeonDepartureParticipant` | confirmed | [副本离场](DungeonRunKinds.md#副本离场) |
 | C18 | `Application/Activities` 角色活动 | 存储回答占用，表回答具体动作的跨领域冲突 | L2 | 活动占用及准入表 | `ICharacterActivityQuery`、`ICharacterActivityAdmission`、`IPartyAdmissionDomainService` | confirmed | [活动准入](CurrentCharacterFacts.md#活动准入与同频道) |
-| C19 | 会话绑定、幽灵信箱与生产者 | 角色出站冻结目标、收口判活、合批离开 | L2 | 绑定槽代次、待清理精确会话 | `SelectedSessionBindings`、`GhostSessionMailbox`、`GhostSessionSweep` | confirmed | [幽灵发现](GameplayExecution.md#幽灵发现与清理) |
+| C19 | 会话绑定、幽灵信箱与生产者 | 角色出站冻结或保留已失配的精确目标、收口判活、合批离开 | L2 | 绑定槽代次、待清理精确会话 | `SelectedSessionBindings`、`GhostSessionMailbox`、`GhostSessionSweep` | confirmed | [幽灵发现](GameplayExecution.md#幽灵发现与清理) |
 
 ### 信息权威
 
@@ -66,7 +66,7 @@ Identity in parent baseline: none
 | 当前选中、已进入世界及在线身份 | `OnlineStateRegistry`（C4） | [会话有效性](CurrentCharacterFacts.md#在线身份与会话有效性) | confirmed |
 | 当前坐标、区域、是否同玩法频道 | `OnlineCharacterLocationDomainService`（C4） | [活动准入与同频道](CurrentCharacterFacts.md#活动准入与同频道) | confirmed |
 | 副本占位及具体 run | `IDungeonParticipationDomainService` 管占位，其余具体状态由 run 或塔 owner 回答（C4） | [是否在副本中](DungeonRunKinds.md#是否在副本中) | confirmed |
-| 跨领域准入的活动占用 | C18。各领域 owner 只写自己的占用，会话结束使该代占用失效 | `CharacterActivityStore`、`ActivitySoleWriterTests` | confirmed |
+| 跨领域准入的活动占用 | C18。各领域 owner 只写自己的占用，失效代次不能重新登记或回答准入 | `CharacterActivityStore`、`ActivitySoleWriterTests` | confirmed |
 | 生命周期参与关系 | C16／C17 的槽位表及所属切片／领域的注册 | `SessionEntrySlots`、`SessionDepartureSlots`、`DungeonDepartureSlots` | confirmed |
 | 出站的精确会话活性 | C19 的连接绑定槽与代次 | `GameplayOutbox`、`GhostSessionOutboxTests` | confirmed |
 
@@ -110,7 +110,7 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 | CMD → 客户端 | 发件箱登记 → 发送端 | `IGameCommandOutbox`、`ICommandProjections` | confirmed |
 | 切片 → 切片 | 共享上提到 endpoint 层或领域服务。现存直引按 D1／D6 复核 | [切片边界](ProtocolCommands.md#切片边界) | confirmed |
 | 领域离开 → Protocol | 类型化领域通知，由协议切片登记投影 | [离开通知](EventsAndNotifications.md#离开通知) | confirmed |
-| 副本领域离开 → Protocol | 提交后的离场事实经触发契约交给协议收尾 | `IDungeonDepartureTrigger` | confirmed |
+| 副本领域离开 → Protocol | 拟离场成员及提交后的离场事实分别经触发契约交给协议参与者 | `IDungeonDepartureTrigger` | confirmed |
 | 队伍成员变化 → 普通 run 占用 | 队伍同步通知观察者，run owner 更新自己的索引条目 | `IPartyMembershipSource`、`IPartyMembershipObserver` | confirmed |
 
 ## Unclear Identities and Unstructured Zones

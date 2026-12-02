@@ -63,28 +63,22 @@ public sealed class ExpertStoreActivityTests
         });
     }
 
-    /// <summary>
-    /// A store recorded under another session of the character (<see cref="ExpertStoreDomainService.TryOpen"/> does not
-    /// check the session) holds the character, not the current selection.
-    /// </summary>
     [Fact]
-    public void A_store_held_under_another_session_of_the_character_holds_it_by_character_alone()
+    public void A_store_still_recorded_under_an_old_session_does_not_answer_admission()
     {
         var world = new World();
-        var other = Owner with { ConnectionGeneration = Owner.ConnectionGeneration + 1 };
+        var old = Owner with { ConnectionGeneration = Owner.ConnectionGeneration + 1 };
         TestGameplay.Run(() =>
         {
-            world.Open(other);
-            world.AssertHeld(Owner, CharacterActivity.ExpertStoreOfCharacter);
-            Assert.Equal(Kinds, world.Activities.Read(other, Kinds));
+            world.Open(old);
+            Assert.True(world.Stores.HasOpenStore(old));
+            Assert.True(world.Stores.HasOpenStore(old.CharacterId));
+            Assert.Equal(CharacterActivity.None, world.Reading.Read(Owner, Kinds));
+            Assert.Equal(CharacterActivity.None, world.Activities.ReadCharacter(Owner.CharacterId, CharacterActivity.ExpertStoreOfCharacter));
 
-            // Closing as the current selection finds no store of its own and leaves the other session's.
             Assert.Null(world.Stores.CloseOwned(Owner));
-            world.AssertHeld(Owner, CharacterActivity.ExpertStoreOfCharacter);
-
-            Assert.NotNull(world.Stores.CloseOwned(other));
+            Assert.NotNull(world.Stores.CloseOwned(old));
             world.AssertHeld(Owner, CharacterActivity.None);
-            Assert.Equal(CharacterActivity.None, world.Activities.Read(other, Kinds));
         });
     }
 

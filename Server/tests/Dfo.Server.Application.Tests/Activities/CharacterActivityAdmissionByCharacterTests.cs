@@ -103,14 +103,10 @@ public sealed class CharacterActivityAdmissionByCharacterTests
         });
     }
 
-    /// <summary>
-    /// The reading over a session directory that fails any question, so none is asked; its store holds
-    /// <paramref name="held"/> for <see cref="Current"/>'s character, as the owners would write it.
-    /// </summary>
+    /// <summary>Holds <paramref name="held"/> under the current selection; the admission only names its character.</summary>
     private static CharacterActivityReading Reading(CharacterActivity held)
     {
-        var sessions = Recording.Of<ISelectedSessionDomainService>((method, _) =>
-            throw new InvalidOperationException($"An admission by character asked the session directory {method.Name}."));
+        var sessions = Sessions(Current);
         var store = new CharacterActivityStore(TestRequired.TransactionScope(), sessions);
         if (held != None) TestGameplay.Run(() => store.Hold(held, Current.CharacterId, Current, ActivityWrite.Immediate));
         return new(sessions, store);

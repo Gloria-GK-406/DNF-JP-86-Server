@@ -235,6 +235,8 @@ internal sealed class RecordingNoticeDelivery : ISessionDepartureNoticeDelivery
 /// </remarks>
 internal sealed class RecordingDungeonDepartures(Action<DungeonDeparture>? departed = null) : IDungeonDepartureTrigger
 {
+    public void BeforeWrite(DungeonDeparture departure) { }
+
     public List<DungeonDeparture> Departures { get; } = [];
 
     public ValueTask DepartAsync(DungeonDeparture departure, CancellationToken cancellationToken)

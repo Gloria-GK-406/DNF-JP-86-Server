@@ -47,8 +47,12 @@ public sealed partial class PrivateStoreVisitTests
 
         public World()
         {
-            var sessions = TestRequired.Absent<ISelectedSessionDomainService>((method, args) =>
-                method.Name == nameof(ISelectedSessionDomainService.IsInWorld) ? InWorld.Contains((SelectedSessionIdentity)args![0]!) : null);
+            var sessions = TestRequired.Absent<ISelectedSessionDomainService>((method, args) => method.Name switch
+            {
+                nameof(ISelectedSessionDomainService.IsInWorld) => InWorld.Contains((SelectedSessionIdentity)args![0]!),
+                nameof(ISelectedSessionDomainService.Find) => InWorld.FirstOrDefault(session => session.AccountId == (AccountId)args![0]!),
+                _ => null,
+            });
             var towns = TestRequired.Absent<ITownAreaDomainService>((method, args) =>
                 method.Name == nameof(ITownAreaDomainService.Find) && args![0] is CharacterId character
                     ? InWorld.Where(session => session.CharacterId == character)

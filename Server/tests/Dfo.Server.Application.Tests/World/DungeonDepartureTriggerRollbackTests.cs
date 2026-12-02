@@ -10,7 +10,7 @@ namespace Dfo.Server.Application.Tests.World;
 
 /// <summary>
 /// A departure path hands its departure to <see cref="IDungeonDepartureTrigger"/> only after its domain unit
-/// returned: when the unit throws (and rolls back), no finish runs. Pinned for L1 (EPLP leave, whole-run end) and
+/// returned: when the unit throws (and rolls back), no post-write finish runs. Pinned for L1 (EPLP leave, whole-run end) and
 /// L4 (ordinary return timer) through the production container, with the trigger replaced by a recorder. Each
 /// path also has a control in which the unit succeeds, so an unwired recorder cannot pass the rollback test.
 /// </summary>
@@ -128,6 +128,8 @@ public sealed class DungeonDepartureTriggerRollbackTests
 
     private sealed class RecordingTrigger : IDungeonDepartureTrigger
     {
+        public void BeforeWrite(DungeonDeparture departure) { }
+
         public List<DungeonDeparture> Calls { get; } = [];
 
         public ValueTask DepartAsync(DungeonDeparture departure, CancellationToken cancellationToken)

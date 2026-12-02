@@ -11,7 +11,7 @@ namespace Dfo.Server.Application.Tests.Sessions.Lifecycle;
 /// <summary>
 /// However a session leaves -- its connection closing, a return to selection, or a selection that replaces it on the
 /// same or another connection -- the activity store no longer answers anything that session held, asked by session or
-/// by character, while what another generation of the same character holds, and what anyone else holds, stays.
+/// by character, while the other current sessions' activities stay.
 /// </summary>
 /// <remarks>
 /// The entries are written to the store directly, so no owner's release is what lets go of them; a step that fails
@@ -30,7 +30,7 @@ public sealed class ActivityDepartureTests
     [InlineData(Entry.ReturnToSelection)]
     [InlineData(Entry.SameConnectionSwitch)]
     [InlineData(Entry.CrossConnectionDisplacement)]
-    public async Task Leaving_ends_what_the_session_held_and_nothing_another_generation_or_anyone_else_holds(Entry entry)
+    public async Task Leaving_ends_what_the_session_held_and_preserves_activities_of_other_current_sessions(Entry entry)
     {
         await using var world = await SessionDepartureHarness.CreateAsync();
         SelectedSessionIdentity leaver = null!, peer = null!;
@@ -39,28 +39,22 @@ public sealed class ActivityDepartureTests
             leaver = world.Enter(SelectingAccount, PreviousCharacter, "Game:leaver", world.Area);
             peer = world.Enter(11, "Game:peer", world.Area);
         });
-        // A later generation of the leaving character, which this departure is not about.
-        var successor = leaver with { ConnectionGeneration = leaver.ConnectionGeneration + 1 };
         await world.RunAsync(() =>
         {
             world.Activities.Hold(TradeAccepted | RaidRecruitment | ExpertStoreOfSession, leaver, ActivityWrite.Immediate);
             world.Activities.Hold(OrdinaryDungeon | DuelSeat | PracticeDuelSeat, leaver.CharacterId, leaver, ActivityWrite.Immediate);
-            world.Activities.Hold(IllusionTowerSeat, leaver.CharacterId, successor, ActivityWrite.Immediate);
-            world.Activities.Hold(StreetAssaultBattle, successor, ActivityWrite.Immediate);
             world.Activities.Hold(TradeAccepted, peer, ActivityWrite.Immediate);
             world.Activities.Hold(BossTowerSeat, peer.CharacterId, peer, ActivityWrite.Immediate);
         });
         var all = CharacterActivityReading.All;
-        Assert.Equal(TradeAccepted | RaidRecruitment | ExpertStoreOfSession | OrdinaryDungeon | DuelSeat | PracticeDuelSeat
-            | IllusionTowerSeat, world.Activities.Read(leaver, all));
+        Assert.Equal(TradeAccepted | RaidRecruitment | ExpertStoreOfSession | OrdinaryDungeon | DuelSeat | PracticeDuelSeat,
+            world.Activities.Read(leaver, all));
 
         await LeaveAsync(world, leaver, entry);
 
         Assert.False(world.Sessions.IsInWorld(leaver));
-        // By session: only the character's entry another generation holds; by character: the same.
-        Assert.Equal(IllusionTowerSeat, world.Activities.Read(leaver, all));
-        Assert.Equal(IllusionTowerSeat, world.Activities.ReadCharacter(leaver.CharacterId, CharacterActivityKeys.ByCharacter));
-        Assert.Equal(IllusionTowerSeat | StreetAssaultBattle, world.Activities.Read(successor, all));
+        Assert.Equal(None, world.Activities.Read(leaver, all));
+        Assert.Equal(None, world.Activities.ReadCharacter(leaver.CharacterId, CharacterActivityKeys.ByCharacter));
         Assert.Equal(TradeAccepted | BossTowerSeat, world.Activities.Read(peer, all));
         Assert.Equal(BossTowerSeat, world.Activities.ReadCharacter(peer.CharacterId, CharacterActivityKeys.ByCharacter));
         if (entry is Entry.SameConnectionSwitch or Entry.CrossConnectionDisplacement)

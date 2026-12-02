@@ -349,6 +349,7 @@ public sealed class SessionDepartureCoordinatorTests
             world.Activities.Hold(CharacterActivity.TradeAccepted | CharacterActivity.RaidRecruitment, Leaver, ActivityWrite.Immediate);
             world.Activities.Hold(CharacterActivity.OrdinaryDungeon | CharacterActivity.DuelSeat, Leaver.CharacterId, Leaver,
                 ActivityWrite.Immediate);
+            world.SelectedLeaver = successor;
             world.Activities.Hold(CharacterActivity.IllusionTowerSeat, Leaver.CharacterId, successor, ActivityWrite.Immediate);
             world.Activities.Hold(CharacterActivity.StreetAssaultBattle, successor, ActivityWrite.Immediate);
             world.Activities.Hold(CharacterActivity.TradeUnaccepted, Peer, ActivityWrite.Immediate);
@@ -479,6 +480,8 @@ public sealed class SessionDepartureCoordinatorTests
 
         public SelectedSessionIdentity? Successor { get; init; }
 
+        public SelectedSessionIdentity SelectedLeaver { get; set; } = Leaver;
+
         public bool EndFails { get; init; }
 
         public Exception? DeliveryFails { get; init; }
@@ -486,9 +489,11 @@ public sealed class SessionDepartureCoordinatorTests
         public Departures()
         {
             Store = new Store(Scope);
-            Sessions = TestRequired.Absent<ISelectedSessionDomainService>((method, _) => method.Name switch
+            Sessions = TestRequired.Absent<ISelectedSessionDomainService>((method, args) => method.Name switch
             {
                 nameof(ISelectedSessionDomainService.ReleaseExact) => Logged<object?>("release", true),
+                nameof(ISelectedSessionDomainService.Find) when Equals(args![0], Leaver.AccountId) => SelectedLeaver,
+                nameof(ISelectedSessionDomainService.Find) when Equals(args![0], Peer.AccountId) => Peer,
                 nameof(ISelectedSessionDomainService.FindByCharacter) => Successor,
                 _ => null,
             });

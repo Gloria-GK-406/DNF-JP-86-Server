@@ -70,12 +70,8 @@ public sealed class CharacterActivityReadingTests
         Assert.Null(unselected.Conflict(ActivityAdmission.PartyDuelSeat, Current));
     }
 
-    /// <summary>
-    /// A kind keyed by session is held only by the exact session that holds it: an older generation's trade is not the
-    /// current one's, while a kind keyed by character is the character's whoever holds it.
-    /// </summary>
     [Fact]
-    public void A_kind_keyed_by_session_answers_only_its_exact_holder()
+    public void Neither_key_accepts_a_write_from_a_noncurrent_holder()
     {
         var (reading, store) = Reading(Current);
         TestGameplay.Run(() =>
@@ -84,10 +80,8 @@ public sealed class CharacterActivityReadingTests
             store.Hold(DuelSeat, Current.CharacterId, Older, ActivityWrite.Immediate);
         });
 
-        Assert.Equal(DuelSeat, reading.Read(Current, CharacterActivityReading.All));
-        Assert.Equal(TradeAccepted, store.Read(Older, TradeAccepted));
-
-        TestGameplay.Run(() => store.Drop(DuelSeat, Current.CharacterId, ActivityWrite.Immediate));
+        Assert.Equal(None, reading.Read(Current, CharacterActivityReading.All));
+        Assert.Equal(None, store.Read(Older, TradeAccepted));
         Assert.Null(reading.Conflict(ActivityAdmission.StreetAssaultInvitation, Current));
         TestGameplay.Run(() => store.Hold(TradeAccepted, Current, ActivityWrite.Immediate));
         Assert.Equal(TradeAccepted, reading.Conflict(ActivityAdmission.StreetAssaultInvitation, Current));

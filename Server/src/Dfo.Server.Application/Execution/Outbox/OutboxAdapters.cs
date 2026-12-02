@@ -69,7 +69,7 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryFind(connectionId, out var connection))
         {
-            _ = Dropped(connectionId);
+            Dropped(connectionId, exact);
             return ValueTask.FromResult(false);
         }
         var outbox = outboxes.Current;
@@ -112,7 +112,7 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
         }
 
         if (encoder is null)
-        { _ = Dropped(expectedConnection.ConnectionId); return ValueTask.FromResult(false); }
+        { Dropped(expectedConnection.ConnectionId); return ValueTask.FromResult(false); }
         var outbox = outboxes.Current;
         byte[] frames;
         try { frames = EncodeBatch(expectedConnection, batch, attempt); }
@@ -153,7 +153,7 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
             }
             else
             {
-                _ = Dropped(requiredDirectConnectionId);
+                Dropped(requiredDirectConnectionId, delivery.DirectIsConnectionLevel ? null : delivery.DirectSession);
             }
         }
 
@@ -163,7 +163,7 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
                 continue;
             if (!TryFind(target.ConnectionId, out var connection))
             {
-                _ = Dropped(target.ConnectionId);
+                Dropped(target.ConnectionId, target.Session);
                 continue;
             }
 
@@ -242,14 +242,15 @@ internal sealed class OutboxNetworkMessageSender : INetworkMessageSender, IComma
         return false;
     }
 
-    private ValueTask Dropped(NetworkConnectionId connectionId)
+    private void Dropped(NetworkConnectionId connectionId, SelectedSessionIdentity? session = null)
     {
         // Still a registration point: off the executor this is the program error it always is.
-        _ = outboxes.Current;
+        var outbox = outboxes.Current;
+        if (contexts is not null && session is not null)
+            outbox.RegisterMissingSession(session);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Outbound messages for {ConnectionId} were dropped: the connection is no longer registered",
                 connectionId);
-        return ValueTask.CompletedTask;
     }
 
     private static void ValidateExplicitDelivery(ExplicitMessageDelivery delivery)

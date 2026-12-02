@@ -72,7 +72,10 @@ public sealed class DungeonDepartureCoordinatorTests
         world.Freeze(run.RunId, session);
         world.Cards.Schedule(session.CharacterId, run.RunId);
 
-        await world.Trigger().DepartAsync(new(run.RunId, DungeonDepartureReason.GiveUp, null,
+        var trigger = world.Trigger();
+        trigger.BeforeWrite(new(run.RunId, DungeonDepartureReason.GiveUp, null,
+            [new(session.CharacterId, session, Ended: false)]));
+        await trigger.DepartAsync(new(run.RunId, DungeonDepartureReason.GiveUp, null,
             [new(session.CharacterId, session, Ended: true)]), default);
 
         Assert.Empty(world.Outbox.Sent);

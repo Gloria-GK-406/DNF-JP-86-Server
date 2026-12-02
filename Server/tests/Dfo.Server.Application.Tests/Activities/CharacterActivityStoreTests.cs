@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 using Dfo.Server.Testing;
@@ -122,6 +123,7 @@ public sealed class CharacterActivityStoreTests
     public void A_kind_keyed_by_session_answers_only_its_exact_holder() => TestGameplay.Run(() =>
     {
         var world = new World();
+        world.Selected[Older.CharacterId] = Older;
 
         world.Store.Hold(TradeUnaccepted | StreetAssaultInvitation | ExpertStoreOfSession | RaidRecruitment, Older, ActivityWrite.Immediate);
 
@@ -131,10 +133,11 @@ public sealed class CharacterActivityStoreTests
     });
 
     [Fact]
-    public void A_kind_keyed_by_character_answers_any_session_of_the_character_and_the_character() => TestGameplay.Run(() =>
+    public void A_kind_keyed_by_character_answers_by_character_while_its_holder_is_current() => TestGameplay.Run(() =>
     {
         var world = new World();
 
+        world.Selected[Older.CharacterId] = Older;
         world.Store.Hold(BossTowerDungeon | BossTowerSeat | ExpertStoreOfCharacter, Older.CharacterId, Older, ActivityWrite.Immediate);
 
         Assert.Equal(BossTowerDungeon | BossTowerSeat | ExpertStoreOfCharacter, world.Store.Read(Current, All));
@@ -142,13 +145,17 @@ public sealed class CharacterActivityStoreTests
         Assert.Equal(BossTowerSeat, world.Store.ReadCharacter(Current.CharacterId, BossTowerSeat | OrdinaryRun));
         Assert.Equal(None, world.Store.Read(Other, All));
         Assert.Equal(None, world.Store.ReadCharacter(Other.CharacterId, CharacterActivityKeys.ByCharacter));
+
+        world.Selected[Current.CharacterId] = Current;
+        Assert.Equal(None, world.Store.Read(Current, All));
+        Assert.Equal(None, world.Store.ReadCharacter(Current.CharacterId, CharacterActivityKeys.ByCharacter));
     });
 
     [Fact]
     public void Without_a_holder_an_entry_is_held_by_the_characters_current_selection_if_any() => TestGameplay.Run(() =>
     {
         var world = new World();
-        world.Selected[Current.CharacterId] = Current;
+        world.Selected.Remove(Other.CharacterId);
 
         world.Store.Hold(OrdinaryDungeon, Current.CharacterId, null, ActivityWrite.Immediate);
         world.Store.Hold(OrdinaryDungeon, Other.CharacterId, null, ActivityWrite.Immediate);
@@ -182,31 +189,34 @@ public sealed class CharacterActivityStoreTests
     });
 
     [Fact]
-    public Task Ending_a_session_removes_every_entry_it_holds_and_nothing_else() => TestGameplay.RunAsync(async () =>
-    {
-        var world = new World();
-        world.Store.Hold(TradeAccepted | RaidRecruitment, Current, ActivityWrite.Immediate);
-        world.Store.Hold(TradeUnaccepted, Older, ActivityWrite.Immediate);
-        world.Store.Hold(OrdinaryDungeon | DuelSeat, Current.CharacterId, Current, ActivityWrite.Immediate);
-        world.Store.Hold(IllusionTowerSeat, Current.CharacterId, Older, ActivityWrite.Immediate);
-        world.Store.Hold(OrdinaryRun, Current.CharacterId, null, ActivityWrite.Immediate);
-        world.Store.Hold(StreetAssaultBattle, Other, ActivityWrite.Immediate);
-        world.Store.Hold(BossTowerSeat, Other.CharacterId, Other, ActivityWrite.Immediate);
+    public Task Ending_a_session_preserves_other_holders_and_a_staged_write_cannot_revive_the_ended_holder() =>
+        TestGameplay.RunAsync(async () =>
+        {
+            var world = new World();
+            world.Selected.Remove(Current.CharacterId);
+            world.Store.Hold(OrdinaryRun, Current.CharacterId, null, ActivityWrite.Immediate);
+            world.Selected[Current.CharacterId] = Current;
+            world.Store.Hold(TradeAccepted | RaidRecruitment, Current, ActivityWrite.Immediate);
+            world.Store.Hold(OrdinaryDungeon | DuelSeat, Current.CharacterId, Current, ActivityWrite.Immediate);
+            world.Store.Hold(StreetAssaultBattle, Other, ActivityWrite.Immediate);
+            world.Store.Hold(BossTowerSeat, Other.CharacterId, Other, ActivityWrite.Immediate);
 
-        // A departure runs in no transaction; one still open elsewhere keeps what it staged.
-        var open = world.Begin();
-        world.Store.Hold(StreetAssaultInvitation, Current, ActivityWrite.Staged);
-        world.Accessor.Current = null;
-        world.Store.EndSession(Current);
+            var open = world.Begin();
+            world.Store.Hold(StreetAssaultInvitation, Current, ActivityWrite.Staged);
+            world.Store.Hold(IllusionTowerSeat, Current.CharacterId, Current, ActivityWrite.Staged);
+            world.Accessor.Current = null;
+            world.Store.EndSession(Current);
+            Assert.Equal(OrdinaryRun, world.Store.Read(Current, All));
 
-        Assert.Equal(IllusionTowerSeat | OrdinaryRun, world.Store.Read(Current, All));
-        Assert.Equal(TradeUnaccepted | IllusionTowerSeat | OrdinaryRun, world.Store.Read(Older, All));
-        Assert.Equal(StreetAssaultBattle | BossTowerSeat, world.Store.Read(Other, All));
-        world.Accessor.Current = open;
-        await open.CommitAsync(default);
-        world.Accessor.Current = null;
-        Assert.Equal(StreetAssaultInvitation | IllusionTowerSeat | OrdinaryRun, world.Store.Read(Current, All));
-    });
+            world.Selected[Current.CharacterId] = Older;
+            world.Store.Hold(IllusionTowerSeat, Older.CharacterId, Older, ActivityWrite.Immediate);
+            world.Accessor.Current = open;
+            Assert.Equal(IllusionTowerSeat | OrdinaryRun, world.Store.Read(Older, All));
+            await open.CommitAsync(default);
+            world.Accessor.Current = null;
+            Assert.Equal(IllusionTowerSeat | OrdinaryRun, world.Store.Read(Older, All));
+            Assert.Equal(StreetAssaultBattle | BossTowerSeat, world.Store.Read(Other, All));
+        });
 
     [Fact]
     public void A_write_off_the_executor_is_refused()
@@ -225,13 +235,18 @@ public sealed class CharacterActivityStoreTests
             (method, args) => method.Name switch
             {
                 nameof(ISelectedSessionDomainService.FindByCharacter) => Selected.GetValueOrDefault((CharacterId)args[0]!),
+                nameof(ISelectedSessionDomainService.Find) => Selected.Values.SingleOrDefault(session => session.AccountId == (AccountId)args[0]!),
                 nameof(ISelectedSessionDomainService.IsInWorld) => InWorld.Contains((SelectedSessionIdentity)args[0]!),
                 _ => throw new NotSupportedException(method.Name),
             }));
 
         public Accessor Accessor { get; } = new();
 
-        public Dictionary<CharacterId, SelectedSessionIdentity> Selected { get; } = [];
+        public Dictionary<CharacterId, SelectedSessionIdentity> Selected { get; } = new()
+        {
+            [Current.CharacterId] = Current,
+            [Other.CharacterId] = Other,
+        };
 
         public HashSet<SelectedSessionIdentity> InWorld { get; } = [];
 
