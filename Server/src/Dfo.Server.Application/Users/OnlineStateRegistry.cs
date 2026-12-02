@@ -177,10 +177,10 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
                 && value.Connection.ConnectionId == session.ConnectionId
                 && value.Generation == session.ConnectionGeneration)
                 ?? throw new InvalidOperationException("Selected connection generation is no longer current.");
-            selection.EnterWorld(owner.Id);
             // Entering advances the online user's generation, while the session keeps the
             // generation it was selected under.
             owner.Advance();
+            selection.EnterWorld(owner.Id);
         }
     }
 
@@ -385,6 +385,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
     {
         private NetworkConnectionId? preparedConnectionId;
         private long preparedGeneration;
+        private long authenticatedGeneration;
 
         public bool CommitCanFail => false;
 
@@ -415,6 +416,8 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
                         "Game login authentication target is unavailable.");
                 }
 
+                // Exhaustion must fail preparation, before the transaction's durable commit.
+                this.authenticatedGeneration = OnlineUser.NextGeneration();
                 this.preparedConnectionId = user.Connection.ConnectionId;
                 this.preparedGeneration = user.Generation;
             }
@@ -436,7 +439,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
                     && owner.byConnection.TryGetValue(connectionId, out var connectedId)
                     && connectedId == onlineUserId)
                 {
-                    user.Authenticate(accountId);
+                    user.PublishAuthentication(accountId, this.authenticatedGeneration);
                 }
             }
 
@@ -447,6 +450,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         {
             this.preparedConnectionId = null;
             this.preparedGeneration = 0;
+            this.authenticatedGeneration = 0;
             return ValueTask.CompletedTask;
         }
     }
@@ -487,7 +491,22 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         /// <summary>Connected or authenticated; whether a character is active is read off the selection.</summary>
         public OnlineUserState State { get; private set; } = OnlineUserState.Connected;
 
-        public long Generation { get; private set; } = 1;
+        private static long lastGeneration;
+
+        public long Generation { get; private set; } = NextGeneration();
+
+        // The transport may reuse a connection ID. Give every new allocation a process-wide value
+        // so a retained selected identity cannot match the same character on a successor connection.
+        internal static long NextGeneration()
+        {
+            while (true)
+            {
+                var previous = Volatile.Read(ref lastGeneration);
+                var next = checked(previous + 1);
+                if (Interlocked.CompareExchange(ref lastGeneration, next, previous) == previous)
+                    return next;
+            }
+        }
 
         public void Authenticate(AccountId accountId)
         {
@@ -502,12 +521,17 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
                 return;
             }
 
+            PublishAuthentication(accountId, NextGeneration());
+        }
+
+        public void PublishAuthentication(AccountId accountId, long generation)
+        {
+            Generation = generation;
             AccountId = accountId;
             State = OnlineUserState.Authenticated;
-            Generation++;
         }
 
         /// <summary>A character entered or left the world through this user.</summary>
-        public void Advance() => Generation = checked(Generation + 1);
+        public void Advance() => Generation = NextGeneration();
     }
 }

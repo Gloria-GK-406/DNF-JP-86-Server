@@ -286,7 +286,7 @@ public sealed class UserServiceTests
             Assert.Equal(registered, snapshot);
             Assert.Equal(OnlineUserState.Connected, snapshot.State);
             Assert.Null(snapshot.AccountId);
-            Assert.Equal(1, snapshot.Generation);
+            Assert.True(snapshot.Generation > 0);
             Assert.True(service.TryGetByConnection(connection.ConnectionId, out var byConnection));
             Assert.Equal(snapshot, byConnection);
         });
@@ -309,7 +309,7 @@ public sealed class UserServiceTests
 
             Assert.Equal(OnlineUserState.Authenticated, authenticated.State);
             Assert.Equal(new AccountId(42), authenticated.AccountId);
-            Assert.Equal(registered.Generation + 1, authenticated.Generation);
+            Assert.NotEqual(registered.Generation, authenticated.Generation);
         });
     }
 

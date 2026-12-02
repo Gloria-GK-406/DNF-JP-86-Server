@@ -87,7 +87,7 @@ public sealed class OnlineIdentityTests
             identity.Sessions.EnterWorld(session);
 
             var after = identity.Online.GetRequired(online.OnlineUserId);
-            Assert.Equal(online.Generation + 1, after.Generation);
+            Assert.NotEqual(online.Generation, after.Generation);
             Assert.Equal(Character, after.CurrentCharacterId);
             Assert.Equal(OnlineUserState.CharacterActive, after.State);
             Assert.True(identity.Sessions.IsInWorld(session));
@@ -136,7 +136,7 @@ public sealed class OnlineIdentityTests
 
             var after = identity.Online.GetRequired(online.OnlineUserId);
             Assert.Null(identity.Sessions.Find(Account));
-            Assert.Equal(bound.Generation + 1, after.Generation);
+            Assert.NotEqual(bound.Generation, after.Generation);
             Assert.Null(after.CurrentCharacterId);
             Assert.Equal(OnlineUserState.Authenticated, after.State);
             Assert.Null(identity.Sessions.StandingOf(session));

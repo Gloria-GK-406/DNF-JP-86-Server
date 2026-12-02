@@ -121,11 +121,11 @@ public sealed class OtherCharacterDetailQueryDomainServiceTests
             Assert.Equal(CharacterDetailQueryFailure.RequesterNotCurrent, staleRequester.Failure);
 
             var currentRequester = fixture.Sessions.Find(new AccountId(101))!;
-            _ = fixture.Admit(202, 2, "target-new", 10011, publishRuntime: true);
+            var currentTarget = fixture.Admit(202, 2, "target-new", 10011, publishRuntime: true);
             var staleTargetId = await fixture.Details.QueryAsync(currentRequester, target.WireUserId, CancellationToken.None);
 
             Assert.True(staleTargetId.Succeeded);
-            Assert.Equal(2, staleTargetId.Projection!.Target.ConnectionGeneration);
+            Assert.Equal(currentTarget, staleTargetId.Projection!.Target);
             Assert.NotEqual(target, staleTargetId.Projection.Target);
         });
     }
