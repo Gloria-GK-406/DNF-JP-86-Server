@@ -293,7 +293,10 @@ internal static class ProtocolAlgorithmFixture
         if (type == typeof(Dfo.Server.Abstractions.Inventory.IEpicBookDomainService)) return new NoEpicPieces();
         if (type == typeof(IWeaknessDomainService)) return new NoWeakness();
         if (type == typeof(ICommandWorkUnits)) return new Units();
-        // A fence of its own: a test that wants participants fenced off its own transactions supplies its scope.
+        // A fence of its own, which only fences what is begun through this fresh scope. Unless a test supplies the
+        // scope its work units and participants' transactions run on as the fence, the coordinator's fence blocks
+        // nothing: a participant opening a transaction elsewhere passes unnoticed here. The structure tests keep
+        // participants from reaching a boundary at all; a test about the fence itself supplies its scope.
         if (type == typeof(IParticipantTransactionFence)) return TestRequired.TransactionScope();
         if (type == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))
             return new Dfo.Server.Protocol.Game.SelectCharacter.SelectedCharacterEntryBody();

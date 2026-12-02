@@ -81,13 +81,15 @@ internal sealed class SessionEntrySlot
         SessionEntrySlotOwner owner = SessionEntrySlotOwner.Participant, string? unitName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (unitName is not null && boundary != SessionEntryBoundary.Write)
+            throw new ArgumentException($"Slot {name} opens no unit of its own to name.", nameof(unitName));
         Name = name;
         Stage = stage;
         Boundary = boundary;
         Protection = protection;
         Tolerant = tolerant;
         Owner = owner;
-        UnitName = unitName ?? name;
+        UnitName = boundary == SessionEntryBoundary.Write ? unitName ?? name : null;
     }
 
     public string Name { get; }
@@ -106,9 +108,11 @@ internal sealed class SessionEntrySlot
 
     public SessionEntrySlotOwner Owner { get; }
 
-    /// <summary>The work unit name of a write slot's participants; the slot name where none was given.</summary>
-    /// <remarks>A <see cref="SessionEntryBoundary.Steps"/> slot opens no unit of its own; each step names its unit.</remarks>
-    public string UnitName { get; }
+    /// <summary>
+    /// The work unit name of a write slot's participants, the slot name where none was given; null for any other
+    /// slot, which opens no unit of its own (a steps slot's steps each name theirs).
+    /// </summary>
+    public string? UnitName { get; }
 
     public override string ToString() => Name;
 }

@@ -400,9 +400,11 @@ public sealed class SessionEntryCoordinatorTests
             "begin GuildDailyContribution", "commit GuildDailyContribution", "noti contribution",
             "noti dungeon",
         ], world.Log.Where(entry => !entry.Contains(" body ", StringComparison.Ordinal)));
-        var warning = Assert.Single(world.Logger.Warnings);
-        Assert.Same(cause, warning.Error);
-        Assert.Contains(nameof(SessionEntrySlots.GuildAttendance), warning.Message, StringComparison.Ordinal);
+        // The participant that declined has logged its own warning; the coordinator only records that the entry went on.
+        Assert.Empty(world.Logger.Warnings);
+        var continued = Assert.Single(world.Logger.Debugs);
+        Assert.Same(cause, continued.Error);
+        Assert.Contains(nameof(SessionEntrySlots.GuildAttendance), continued.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -1042,6 +1044,8 @@ public sealed class SessionEntryCoordinatorTests
     {
         public List<(Exception? Error, string Message)> Warnings { get; } = [];
 
+        public List<(Exception? Error, string Message)> Debugs { get; } = [];
+
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -1050,6 +1054,7 @@ public sealed class SessionEntryCoordinatorTests
             Func<TState, Exception?, string> formatter)
         {
             if (logLevel == LogLevel.Warning) Warnings.Add((exception, formatter(state, exception)));
+            if (logLevel == LogLevel.Debug) Debugs.Add((exception, formatter(state, exception)));
         }
     }
 }

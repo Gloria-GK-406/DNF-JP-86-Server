@@ -225,6 +225,31 @@ public sealed partial class SelectCharacterLifecycleTests
     }
 
     /// <summary>
+    /// The publication step itself failing (D9, RQ-009 a): the session has entered the world and stays so, nothing
+    /// after publication runs, nothing is departed here, and only this connection is closed for the disconnect to
+    /// depart it.
+    /// </summary>
+    [Fact]
+    public async Task PublicationFailure_LeavesTheSessionInTheWorldForTheDisconnectAndClosesOnlyItsConnection()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            var fixture = await Fixture.CreateAsync(failPublication: true);
+
+            await Assert.ThrowsAsync<IOException>(async () =>
+                await fixture.Handler.HandleAsync(
+                    fixture.Context, fixture.Command, CancellationToken.None));
+
+            Assert.Equal(["prepare", "position", "inventory", "static", "message", "message", "pre", "active", "close"],
+                fixture.Ledger);
+            var attempt = Assert.IsType<SelectedSessionIdentity>(fixture.Directory.Find(fixture.AccountId));
+            Assert.True(fixture.Directory.IsInWorld(attempt));
+            Assert.Empty(fixture.Cleanup.Calls);
+            Assert.Equal([fixture.ConnectionId], fixture.Closer.Closed);
+        });
+    }
+
+    /// <summary>
     /// DR-1, the kept workflow branch (TASK-24 R1): the trailing locks cannot be registered for the requester (their
     /// encoding fails at the registration point, where the transitional double threw). The connection is closed after
     /// the entries already registered, as before the outbox; the attempt is not compensated (D9, RQ-009 a) and stays
@@ -892,7 +917,8 @@ public sealed partial class SelectCharacterLifecycleTests
             Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService? relations = null,
             ICharacterIdentityQueryDomainService? identities = null,
             IReadOnlyList<OnlineTicketRefillRegistration>? ticketRefills = null,
-            int mood = 0)
+            int mood = 0,
+            bool failPublication = false)
         {
             return await TestGameplay.RunAsync(async () =>
             {
@@ -964,7 +990,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 var inventory = new InventoryPreparation(result, ledger, refillCommits);
                 var sender = new RecordingSender(
                     ledger, failTrailingLocks, failPvp, failPvpTarget, failStatic, blockStatic);
-                var sessionEntry = new SessionEntry(ledger, planPvp);
+                var sessionEntry = new SessionEntry(ledger, planPvp, failPublication);
                 var notifications = new RecordingNotifications(ledger, failFirstTownPublication);
                 var questEntry = new QuestEntry(ledger, changeQuest, failQuest);
                 var petEntry = new PetEntry(ledger, revivePet);
@@ -973,23 +999,10 @@ public sealed partial class SelectCharacterLifecycleTests
                 var preparation = refuseAdmission
                     ? null
                     : new Preparation(result, ledger, failPreparation);
-                var prepareHandler = new PrepareSelectedCharacterSessionStageHandler(
-                    users,
-                    refuseAdmission ? new RefusingPreparation(ledger) : preparation!,
-                    directory,
-                    cleanup);
                 var bus = new RecordingCommandBus(
-                    prepareHandler,
-                    new CleanupExpiredCharacterItemsStageHandler(
-                        new StubExpiredCleanup(refuseExpiredCleanup, failExpiredCleanup)),
-                    new PrepareSelectedCharacterStateStageHandler(
-                        refuseAdmission ? new RefusingPreparation(ledger) : preparation!, inventory),
-                    new ApplySelectedCharacterDailyRefillStageHandler(inventory),
-                    new PublishSelectedCharacterSessionStageHandler(active, sessionEntry),
-                    new MarkSelectedCharacterPvpReadyStageHandler(sessionEntry),
-                    new SynchronizeSelectedCharacterQuestsStageHandler(questEntry),
-                    new ReviveSelectedCharacterPetStageHandler(petEntry),
-                    new CompensateSelectedCharacterSessionStageHandler(cleanup, directory));
+                    refuseAdmission ? new RefusingPreparation(ledger) : preparation!,
+                    new StubExpiredCleanup(refuseExpiredCleanup, failExpiredCleanup),
+                    inventory, active, sessionEntry, questEntry, petEntry, cleanup);
                 // The quest and pet participants replace the entry snapshot themselves; what they replaced it with is
                 // observed where it is handed over, as a unit's result was observed before.
                 questEntry.Observed = bus.Observe;
@@ -1028,16 +1041,19 @@ public sealed partial class SelectCharacterLifecycleTests
             ValueTask.FromResult(true);
     }
 
+    /// <summary>The services the whole command is built from, and what it was observed doing.</summary>
+    /// <remarks>
+    /// The dependencies keep the order the fixture always resolved them in: a later supply of the same type wins.
+    /// </remarks>
     private sealed class RecordingCommandBus(
-        PrepareSelectedCharacterSessionStageHandler prepare,
-        CleanupExpiredCharacterItemsStageHandler cleanupExpired,
-        PrepareSelectedCharacterStateStageHandler prepareState,
-        ApplySelectedCharacterDailyRefillStageHandler refill,
-        PublishSelectedCharacterSessionStageHandler publish,
-        MarkSelectedCharacterPvpReadyStageHandler markPvpReady,
-        SynchronizeSelectedCharacterQuestsStageHandler quests,
-        ReviveSelectedCharacterPetStageHandler pet,
-        CompensateSelectedCharacterSessionStageHandler compensate) : ICommandBus
+        ISelectCharacterPreparationDomainService preparation,
+        IExpiredCharacterItemCleanupDomainService expiredItems,
+        ISelectCharacterEntryInventoryDomainService inventory,
+        ISelectedSessionDomainService sessions,
+        ISelectCharacterSessionEntryDomainService sessionEntry,
+        ISelectCharacterQuestEntryDomainService quests,
+        ISelectCharacterPetEntryDomainService pets,
+        ICommandSessionDeparture departure) : ICommandBus
     {
         public ValueTask<TInternal> SendInternalAsync<TInternal>(ICommand<TInternal> command, InternalCommandOrigin origin, CancellationToken ct = default) where TInternal : notnull =>
             ValueTask.FromException<TInternal>(new NotSupportedException("This protocol-only test double does not accept internal commands."));
@@ -1058,16 +1074,7 @@ public sealed partial class SelectCharacterLifecycleTests
         }
         public object[] Dependencies =>
         [
-            ProtocolAlgorithmFixture.Field<ISelectCharacterPreparationDomainService>(prepare),
-            ProtocolAlgorithmFixture.Field<IExpiredCharacterItemCleanupDomainService>(cleanupExpired),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterEntryInventoryDomainService>(prepareState),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterEntryInventoryDomainService>(refill),
-            ProtocolAlgorithmFixture.Field<ISelectedSessionDomainService>(publish),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterSessionEntryDomainService>(publish),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterSessionEntryDomainService>(markPvpReady),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterQuestEntryDomainService>(quests),
-            ProtocolAlgorithmFixture.Field<ISelectCharacterPetEntryDomainService>(pet),
-            ProtocolAlgorithmFixture.Field<ICommandSessionDeparture>(compensate),
+            preparation, expiredItems, inventory, sessions, sessionEntry, quests, pets, departure,
         ];
         public void Observe(object result)
         {
@@ -1142,14 +1149,6 @@ public sealed partial class SelectCharacterLifecycleTests
                     stages.DispatchedCommands.Add(typeof(PublishSelectedCharacterSessionStage));
                 if (method.Name == nameof(ISelectCharacterSessionEntryDomainService.PlanPvpPublication))
                     stages.DispatchedCommands.Add(typeof(MarkSelectedCharacterPvpReadyStage));
-                return (false, null);
-            }));
-            var departure = dependencies.OfType<ICommandSessionDeparture>().Single();
-            dependencies.Remove(departure);
-            dependencies.Add(ProtocolAlgorithmFixture.Decorate(departure, (method, args) =>
-            {
-                if (method.Name == nameof(ICommandSessionDeparture.DepartAsync))
-                    stages.DispatchedCommands.Add(typeof(CompensateSelectedCharacterSessionStage));
                 return (false, null);
             }));
             var areas = ProtocolAlgorithmFixture.Field<ITownAreaDomainService>(town);
@@ -1432,7 +1431,7 @@ public sealed partial class SelectCharacterLifecycleTests
     }
 
     private sealed class SessionEntry(
-        List<string> ledger, bool planPvp)
+        List<string> ledger, bool planPvp, bool failPublication = false)
         : ISelectCharacterSessionEntryDomainService
     {
         public ValueTask<TownParticipantPublicationPlan?> PlanTownPublicationAsync(
@@ -1492,6 +1491,7 @@ public sealed partial class SelectCharacterLifecycleTests
 
         public void Publish(SelectedSessionIdentity session, SelectCharacterResult result)
         {
+            if (failPublication) throw new IOException("publication failed");
             RuntimeResult = result;
             ledger.Add("publish");
         }

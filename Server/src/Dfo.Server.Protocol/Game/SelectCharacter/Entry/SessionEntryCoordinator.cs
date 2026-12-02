@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
@@ -50,7 +52,7 @@ internal sealed class SessionEntryCoordinator
     /// <summary>The unit name of the one pre-publication transaction.</summary>
     internal const string PrePublicationUnitName = "PrepareSelectedCharacterEntry";
 
-    private readonly Dictionary<SessionEntrySlot, ISessionEntryParticipant[]> participants;
+    private readonly FrozenDictionary<SessionEntrySlot, ImmutableArray<ISessionEntryParticipant>> participants;
     private readonly ICommandWorkUnits units;
     private readonly IParticipantTransactionFence transactions;
     private readonly IOnlineUserQueryDomainService users;
@@ -98,7 +100,7 @@ internal sealed class SessionEntryCoordinator
 
         // GroupBy keeps the registration order within a slot, though nothing may depend on it.
         this.participants = listed.GroupBy(participant => participant.Slot)
-            .ToDictionary(group => group.Key, group => group.ToArray());
+            .ToFrozenDictionary(group => group.Key, group => group.ToImmutableArray());
         this.units = units;
         this.transactions = transactions;
         this.users = users;
@@ -386,7 +388,7 @@ internal sealed class SessionEntryCoordinator
                             entry, cancellationToken).ConfigureAwait(false);
                         break;
                     case SessionEntryBoundary.Write:
-                        await WriteAsync(execution, entry, slot, participant.GetType().Name, slot.UnitName, participant.EnterAsync,
+                        await WriteAsync(execution, entry, slot, participant.GetType().Name, slot.UnitName!, participant.EnterAsync,
                             cancellationToken).ConfigureAwait(false);
                         break;
                     case SessionEntryBoundary.Steps:
@@ -437,6 +439,7 @@ internal sealed class SessionEntryCoordinator
         if (slot.Tolerant)
         {
             Exception? declined = null;
+            Exception? thrown = null;
             var written = await units.WriteResultAsync(execution, declaration, async (unit, token) =>
             {
                 try
@@ -447,16 +450,20 @@ internal sealed class SessionEntryCoordinator
                 catch (Exception error) when (error is not OperationCanceledException
                     && !TransactionOutcomeUncertainException.Contains(error))
                 {
-                    declined = error;
+                    thrown = error;
                 }
 
-                if (declined is not null) unit.RequireRollback(declined);
+                if ((thrown ?? declined) is { } cause) unit.RequireRollback(cause);
                 return true;
             }, cancellationToken).ConfigureAwait(false);
-            var failure = written is CommandWriteResult<bool>.CommitRolledBack rolledBack ? rolledBack.Cause : declined;
+            var failure = written is CommandWriteResult<bool>.CommitRolledBack rolledBack ? rolledBack.Cause : thrown ?? declined;
             if (failure is not null)
             {
-                logger.LogWarning(failure,
+                // A participant that declined has told the log why, in its own words; this only records that the entry
+                // carried on. A failure it did not handle is told here, or nowhere. The comparison is by reference to
+                // the object handed to RequireRollback above: a business rollback comes back as Returned, so failure is
+                // that object itself, while CommitRolledBack carries only a failed commit's own cause, never it.
+                logger.Log(ReferenceEquals(failure, declined) ? LogLevel.Debug : LogLevel.Warning, failure,
                     "Session entry participant {Participant} in slot {Slot} failed for character {Character}; its work was rolled back and the entry continues",
                     name, slot.Name, entry.Session.CharacterId.Value);
                 return false;
@@ -538,7 +545,7 @@ internal sealed class SessionEntryCoordinator
             throw new InvalidOperationException("Selected session is no longer current.");
     }
 
-    private ISessionEntryParticipant[] ParticipantsOf(SessionEntrySlot slot) =>
+    private ImmutableArray<ISessionEntryParticipant> ParticipantsOf(SessionEntrySlot slot) =>
         participants.TryGetValue(slot, out var listed) ? listed : [];
 
     private static IEnumerable<SessionEntrySlot> Slots(SessionEntryStage stage) =>

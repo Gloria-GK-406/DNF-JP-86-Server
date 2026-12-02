@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,11 +14,11 @@ namespace Dfo.Server.Protocol.Game.OnlineTicketRefill;
 /// </remarks>
 internal sealed class OnlineTicketRefillEntryParticipant : ISessionEntryParticipant
 {
-    private readonly OnlineTicketRefillRegistration[] refills;
+    private readonly ImmutableArray<OnlineTicketRefillRegistration> refills;
 
     public OnlineTicketRefillEntryParticipant(IEnumerable<OnlineTicketRefillRegistration> refills)
     {
-        this.refills = refills.OrderBy(refill => refill.SelectionOrder).ToArray();
+        this.refills = refills.OrderBy(refill => refill.SelectionOrder).ToImmutableArray();
         if (this.refills.Select(refill => refill.SelectionOrder).Distinct().Count() != this.refills.Length)
             throw new InvalidOperationException("Selected-character ticket refill orders must be unique.");
     }

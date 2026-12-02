@@ -38,9 +38,7 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Abstractions.World.IDungeonCardPresentationControl)] = "仅原翻牌生产者的固定两阶段与精确取消，不提供world或任意调度能力。",
             [typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger)] = "仅在域离场单元返回后交出副本离开事实，由协议参与者执行既有登记表移除、Buff 清除与翻牌取消；不提供事务、发件箱或任意调度。",
             [typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator)] =
-                "选角进入编排方：按唯一槽位表执行已登记的进入参与者，并持有其事务边界与帧登记；不认识具体功能，不派发其它CMD。",
-            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody)] =
-                "选角入场本体帧：只从入场快照投影本体段交给编排方登记，不读写世界、不开启事务。",
+                "选角进入编排方：执行选角固定步骤，并按唯一槽位表执行已登记进入参与者的固定入场阶段，持有其事务边界与帧登记；不授CMD事务、发件箱或任意调度，不认识具体功能，不派发其它CMD。",
             [typeof(TimeProvider)] =
                 "环境时钟。它不是这个游戏知道的任何东西，注入它是为了让时间在测试里可控。",
             [typeof(Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink)] = "仅Joust首次成功在独立当前态读取后登记Inventory与Joust快照；不嵌套派发或授raw。",
@@ -49,8 +47,6 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch)] = "仅已注册typed计划任务的固定分发，不传业务委托或world输入。",
             [typeof(ICommandConnectionLifecycle)] = "仅连接生命周期typed注册分发与原深度降级，不接受任意业务委托。",
             [typeof(ICommandSessionDeparture)] = "只执行已批准入口的固定精确会话离开，不授正常工作、通用恢复或事务。",
-            [typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions)] = "既有协议尾帧发送配置。",
-            [typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions)] = "既有彩票实验协议开关，默认关闭。",
             [typeof(ICommandFailureAudit)] = "仅已声明审计能力的命令在声明单元失败后的一次固定审计；不恢复普通写入或登记。",
             [typeof(ICommandWorkUnits)] = "当前CMD的显式事务边界，不派发其它CMD。",
             [typeof(Dfo.Server.Abstractions.Networking.ICommandMessageOutbox)] = "只登记当前CMD的消息，不等待传输。",
@@ -179,6 +175,12 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant))]
     [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryParticipant>))]
+    // What only the entry coordinator holds is no command's to take: the body, the trailing-frame switch, the
+    // participant fence, and the lottery experiment switch only its participant reads.
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions))]
+    [InlineData(typeof(Dfo.Server.Application.Transactions.IParticipantTransactionFence))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
@@ -186,7 +188,6 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))]
     [InlineData(typeof(ICharacterDomainService))]
     [InlineData(typeof(IPartyService))]
     [InlineData(typeof(Dfo.Server.Abstractions.Inventory.IItemDomainStore))]
@@ -197,8 +198,6 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Application.Scheduling.ICommandScheduledTaskDispatch))]
     [InlineData(typeof(Dfo.Server.Application.DomainEvents.ICommandDomainEventConsumption))]
     [InlineData(typeof(ICommandSessionDeparture))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions))]
-    [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
     [InlineData(typeof(ICommandFailureAudit))]
     [InlineData(typeof(ICommandWorkUnits))]
     [InlineData(typeof(Dfo.Server.Abstractions.Networking.ICommandMessageOutbox))]

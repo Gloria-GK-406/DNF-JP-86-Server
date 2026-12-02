@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
@@ -8,7 +9,7 @@ namespace Dfo.Server.Protocol.Game.StateSynchronization;
 /// <remarks>Only when the frames after the completion marker are sent; the family order is the entry's frame order.</remarks>
 internal sealed class UsageQuotaEntryParticipant : ISessionEntryParticipant
 {
-    private static readonly UsageQuotaFamily[] Families =
+    private static readonly ImmutableArray<UsageQuotaFamily> Families =
     [
         UsageQuotaFamily.DimensionDungeon,
         UsageQuotaFamily.MirrorDungeon,

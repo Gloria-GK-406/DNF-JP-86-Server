@@ -212,10 +212,15 @@ public sealed class SessionEntryStructureTests
 
     /// <summary>
     /// The coordinator knows no feature: a new entry step changes registrations and, at most, the slot table, never
-    /// its constructor. Besides the participants and the stage mechanism it holds the fixed steps' own: the channel,
-    /// the departure, the closes, the preflight and snapshot read, publication, the entry body and the trailing-frame
-    /// switch. TASK-07 replaces this list with the final mechanism list.
+    /// its constructor. This is its whole mechanism: the participants; the stage mechanism (work units, the participant
+    /// fence, the outbox, the projections, the log); and what the fixed steps use themselves: authentication and the
+    /// connection's generation, the session directory, the channel, the previous session's departure, the closes, the
+    /// preflight and snapshot read, publication, the entry body and the trailing-frame switch.
     /// </summary>
+    /// <remarks>
+    /// The list pins the mechanism exactly; <see cref="The_coordinator_takes_no_feature_type"/> says why none of it is a
+    /// feature's, so a change to the list is checked for more than its length.
+    /// </remarks>
     [Fact]
     public void The_coordinator_depends_on_no_feature()
     {
@@ -230,6 +235,140 @@ public sealed class SessionEntryStructureTests
                 typeof(ILogger<SessionEntryCoordinator>)],
             Assert.Single(typeof(SessionEntryCoordinator).GetConstructors()).GetParameters().Select(parameter => parameter.ParameterType));
     }
+
+    /// <summary>
+    /// No constructor parameter of the coordinator belongs to a feature: outside the selection slice and the command
+    /// and transaction mechanism, the coordinator takes only what a named table lists with its reason
+    /// (<see cref="FeatureTypes"/>).
+    /// </summary>
+    [Fact]
+    public void The_coordinator_takes_no_feature_type()
+    {
+        var parameters = Assert.Single(typeof(SessionEntryCoordinator).GetConstructors()).GetParameters()
+            .Select(parameter => parameter.ParameterType).ToArray();
+        var violations = FeatureTypes(parameters).ToArray();
+
+        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
+        // The tables are closed both ways: each entry is a parameter today, a shared entry is one a participant takes
+        // too, and a fixed step's own seam is one no participant takes.
+        var participantTypes = ParticipantDependencies();
+        Assert.All(SharedWithParticipants.Keys.Concat(FixedStepSeams.Keys), type => Assert.Contains(type, parameters));
+        Assert.All(SharedWithParticipants.Keys, type => Assert.Contains(type, participantTypes));
+        Assert.All(FixedStepSeams.Keys, type => Assert.DoesNotContain(type, participantTypes));
+        Assert.Empty(SharedWithParticipants.Keys.Intersect(FixedStepSeams.Keys));
+    }
+
+    /// <summary>Each way a feature could reach the coordinator's constructor is named.</summary>
+    [Theory]
+    // Only the achievement participant takes it: the feature's own service.
+    [InlineData(typeof(Dfo.Server.Abstractions.Achievements.IAchievementDomainService))]
+    // A feature's service no participant takes: refused because no table lists it.
+    [InlineData(typeof(Dfo.Server.Abstractions.Auction.IAuctionHouseDomainService))]
+    // A registration collection, which is what the selection command took before the ticket refills were a participant.
+    [InlineData(typeof(IEnumerable<Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration>))]
+    [InlineData(typeof(Dfo.Server.Abstractions.Inventory.OnlineTicketRefillRegistration))]
+    // Another protocol slice's projection and switch, and a feature type in the game protocol's root namespace.
+    [InlineData(typeof(Dfo.Server.Protocol.Game.PvpTotalMatchTeam.PvpTotalMatchCandidateProjection))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.DespairClearRewardEncoder))]
+    // A participant itself rather than through the registered set.
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectedCharacterEntryBody))]
+    // An application service that is no command mechanism.
+    [InlineData(typeof(Dfo.Server.Application.Sessions.Lifecycle.SessionDepartureCoordinator))]
+    public void A_feature_type_given_to_the_coordinator_is_named(Type feature) =>
+        Assert.NotEmpty(FeatureTypes([feature]));
+
+    [Fact]
+    public void Only_a_write_slot_names_a_unit()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new SessionEntrySlot("Named", SessionEntryStage.PostPublication, SessionEntryBoundary.Steps, unitName: "Unit"));
+        Assert.Null(SessionEntrySlots.TicketRefill.UnitName);
+        Assert.Equal("ReviveSelectedCharacterPet", SessionEntrySlots.Pet.UnitName);
+    }
+
+    private const string SelectionSlice = "Dfo.Server.Protocol.Game.SelectCharacter";
+
+    /// <summary>
+    /// What the coordinator's fixed steps and some participants both take, each for its own use: the overlap that
+    /// does not make the type a feature's.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<Type, string> SharedWithParticipants = new Dictionary<Type, string>
+    {
+        [typeof(ISelectedSessionDomainService)] =
+            "the session directory: the fixed steps select, publish and check the session current; participants read it",
+        [typeof(IOnlineUserQueryDomainService)] =
+            "authentication and the connection's generation are fixed steps; the hotkey participant reads the online user",
+        [typeof(Dfo.Server.Abstractions.Channel.IChannelEntryDomainService)] =
+            "the channel is resolved and admitted in the fixed steps; the friend list reads other channels through it",
+        [typeof(ISelectCharacterSessionEntryDomainService)] =
+            "publication is a fixed step; the duel lobby participant plans the duel publication and marks the session ready",
+    };
+
+    /// <summary>
+    /// The seams only the coordinator's own fixed steps and stage mechanism use, outside the selection slice and the
+    /// command and transaction mechanism namespaces.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<Type, string> FixedStepSeams = new Dictionary<Type, string>
+    {
+        [typeof(IGameCommandOutbox)] =
+            "the stage mechanism registers participants' frames and the refusal frames on it; a participant gets a guarded view",
+        [typeof(ICommandProjections)] =
+            "the stage mechanism projects participants' notices on it; a participant gets a guarded view",
+        [typeof(Dfo.Server.Abstractions.Networking.ICommandConnectionClosures)] =
+            "the closes: the displaced connection and, once the entry failed past selection, this one",
+        [typeof(Dfo.Server.Abstractions.Characters.ISelectCharacterPreparationDomainService)] =
+            "the read-only preflight and snapshot read",
+    };
+
+    /// <summary>
+    /// Why each of <paramref name="parameters"/> would be a feature's. The selection slice
+    /// (<c>Dfo.Server.Protocol.Game.SelectCharacter</c> and below) and the application's command and transaction
+    /// mechanism are the coordinator's own; any other type passes only when <see cref="SharedWithParticipants"/> or
+    /// <see cref="FixedStepSeams"/> names it. Refused as well: a registered collection of anything but the participants,
+    /// a participant, step or body itself, and a dependency a production participant takes that is not listed as
+    /// shared.
+    /// </summary>
+    private static IEnumerable<string> FeatureTypes(IEnumerable<Type> parameters)
+    {
+        var participantTypes = ParticipantDependencies();
+        foreach (var parameter in parameters)
+        {
+            var type = parameter;
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            {
+                type = type.GetGenericArguments()[0];
+                if (type != typeof(ISessionEntryParticipant))
+                    yield return $"{Format(parameter)} is a registered collection, not the participants";
+            }
+
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILogger<>)) continue;
+            var named = SharedWithParticipants.ContainsKey(type) || FixedStepSeams.ContainsKey(type);
+            var own = type.Assembly == typeof(ProtocolModule).Assembly
+                ? type.Namespace == SelectionSlice || type.Namespace?.StartsWith(SelectionSlice + ".", StringComparison.Ordinal) == true
+                : type.Assembly == typeof(DomainTransactionScope).Assembly
+                    && (type.Namespace == typeof(ICommandWorkUnits).Namespace || type.Namespace == typeof(DomainTransactionScope).Namespace);
+            if (!own && !named)
+                yield return $"{Format(parameter)} ({type.Namespace}) is neither the selection's own nor a named seam";
+            if (EntryTypes(type.Assembly).Contains(type))
+                yield return $"{Format(parameter)} is an entry participant, step or body itself";
+            if (participantTypes.Contains(type) && !SharedWithParticipants.ContainsKey(type))
+                yield return $"{Format(parameter)} is what a production entry participant takes for its feature";
+        }
+    }
+
+    /// <summary>Every constructor parameter type of the production participants and their steps, collections unwrapped.</summary>
+    private static IReadOnlySet<Type> ParticipantDependencies() =>
+        Production.SelectMany(EntryTypes)
+            .Where(type => !typeof(ISessionEntryBody).IsAssignableFrom(type))
+            .SelectMany(type => type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            .SelectMany(constructor => constructor.GetParameters())
+            .Select(parameter => parameter.ParameterType is { IsGenericType: true } generic
+                && generic.GetGenericTypeDefinition() == typeof(IEnumerable<>) ? generic.GetGenericArguments()[0] : parameter.ParameterType)
+            .ToHashSet();
+
+    private static string Format(Type type) =>
+        type.IsGenericType ? $"{type.Name[..type.Name.IndexOf('`')]}<{string.Join(", ", type.GetGenericArguments().Select(Format))}>" : type.Name;
 
     /// <remarks>
     /// The entry body is held to the same rules: it hands its frames to the coordinator like a participant, and one
