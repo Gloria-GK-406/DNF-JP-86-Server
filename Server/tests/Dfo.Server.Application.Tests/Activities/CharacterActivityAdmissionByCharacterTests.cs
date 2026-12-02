@@ -168,11 +168,11 @@ public sealed class CharacterActivityAdmissionByCharacterTests
 
     /// <summary>The reading over a session directory; with no argument, one that fails any question, so none is asked.</summary>
     private static CharacterActivityReading Reading() =>
-        new(Recording.Of<ISelectedSessionDomainService>((method, _) =>
+        TestRequired.ActivityReading(Recording.Of<ISelectedSessionDomainService>((method, _) =>
             throw new InvalidOperationException($"An admission by character asked the session directory {method.Name}.")));
 
     private static CharacterActivityReading Reading(SelectedSessionIdentity? selected) =>
-        new(Recording.Of<ISelectedSessionDomainService>((method, args) =>
+        TestRequired.ActivityReading(Recording.Of<ISelectedSessionDomainService>((method, args) =>
             method.Name == nameof(ISelectedSessionDomainService.Find) && args[0] is AccountId account
                 ? selected is not null && selected.AccountId == account ? selected : null
                 : throw new NotSupportedException(method.Name)));

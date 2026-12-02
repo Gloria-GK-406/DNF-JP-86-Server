@@ -21,6 +21,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
 using Dfo.Server.Data.World;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Chat;
 using Dfo.Server.Application.Commands;
@@ -67,6 +68,15 @@ internal sealed class SessionDepartureDomain
     public required ICharacterContainerDomainService Containers { get; init; }
     public required ITownAreaDomainService TownAreas { get; init; }
     public required IPartyService Parties { get; init; }
+
+    /// <summary>The activity store whose entries the departure's fixed end removes; one over this world's scope and sessions unless supplied.</summary>
+    public CharacterActivityStore Activities
+    {
+        get => activities ??= new(Scope, Sessions);
+        init => activities = value;
+    }
+
+    private CharacterActivityStore? activities;
     public IExpertStoreDomainService Stores { get; init; } = TestRequired.Absent<IExpertStoreDomainService>();
     public IPvpLobbyDomainService Lobby { get; init; } = new PvpLobbyDomainService();
     public IReadOnlyList<ISelectedSessionPositionPersistence> Positions { get; init; } = [];
@@ -138,7 +148,7 @@ internal static class SessionDepartureComposition
         SessionDepartureDeliveries.Delivery(ordering, supplied);
 
     public static SessionDepartureCoordinator Coordinator(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
-        new(Participants(domain), domain.Scope, domain.Sessions, domain.Runtime, domain.Containers, delivery,
+        new(Participants(domain), domain.Scope, domain.Sessions, domain.Runtime, domain.Containers, domain.Activities, delivery,
             NullLogger<SessionDepartureCoordinator>.Instance);
 
     public static ICommandSessionDeparture Command(SessionDepartureDomain domain, ISessionDepartureNoticeDelivery delivery) =>
@@ -179,6 +189,7 @@ internal static class SessionDepartureComposition
         Containers = world.Containers,
         TownAreas = world.Locations,
         Parties = world.Parties,
+        Activities = world.Activities,
         Stores = world.Stores,
         Lobby = world.Lobby,
         Positions = [world.Positions],

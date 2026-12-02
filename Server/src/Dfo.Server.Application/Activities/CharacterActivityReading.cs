@@ -28,8 +28,15 @@ namespace Dfo.Server.Application.Activities;
 /// same table, readers and order; it is the only admission without the restriction.
 /// </para>
 /// </remarks>
-internal sealed class CharacterActivityReading(ISelectedSessionDomainService sessions)
+internal sealed class CharacterActivityReading(ISelectedSessionDomainService sessions, CharacterActivityStore store)
 {
+    /// <summary>The kinds whose owners already write the activity store; each reader's answer for them is checked against it.</summary>
+    /// <remarks>
+    /// A migration check, removed together with the readers once the store answers alone: it grows as each owner
+    /// starts writing, and until then a disagreement fails the read that found it.
+    /// </remarks>
+    internal static readonly CharacterActivity Compared = CharacterActivity.None;
+
     /// <summary>Every single kind; a complete set of readers answers each exactly once.</summary>
     internal static readonly CharacterActivity All = Enum.GetValues<CharacterActivity>()
         .Where(kind => kind != CharacterActivity.None && ((int)kind & ((int)kind - 1)) == 0)
@@ -59,7 +66,7 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
         var held = CharacterActivity.None;
         foreach (var reader in readers)
             if ((reader.Kinds & wanted) != CharacterActivity.None)
-                held |= reader.Read(session);
+                held |= Checked(reader, session, reader.Read(session), static (store, session, kinds) => store.Read(session, kinds));
         return held & wanted;
     }
 
@@ -72,7 +79,8 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
     {
         var row = RowFor(action, readers);
         if (sessions.Find(session.AccountId) != session) return null;
-        return FirstConflict(row, readers, session, static (reader, session) => reader.Read(session));
+        return FirstConflict(row, readers, session, static (reader, session) => reader.Read(session),
+            static (store, session, kinds) => store.Read(session, kinds));
     }
 
     /// <summary>
@@ -104,7 +112,8 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
             if (reader is not ICharacterKeyedActivityReader)
                 throw new InvalidOperationException($"{reader.GetType().Name} does not read by character, so {action} cannot be answered for a character alone.");
         var row = RowFor(action, readers);
-        return FirstConflict(row, readers, character, static (reader, character) => ((ICharacterKeyedActivityReader)reader).Read(character));
+        return FirstConflict(row, readers, character, static (reader, character) => ((ICharacterKeyedActivityReader)reader).Read(character),
+            static (store, character, kinds) => store.ReadCharacter(character, kinds));
     }
 
     /// <summary>The row of <paramref name="action"/>, once <paramref name="readers"/> are checked to answer it.</summary>
@@ -129,8 +138,9 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
     }
 
     /// <summary>The row's first conflict, each reader read with <paramref name="key"/> through <paramref name="read"/>.</summary>
-    private static CharacterActivity? FirstConflict<TKey>(ActivityAdmissionTable.Row row, ReadOnlySpan<ICharacterActivityReader> readers,
-        TKey key, Func<ICharacterActivityReader, TKey, CharacterActivity> read)
+    private CharacterActivity? FirstConflict<TKey>(ActivityAdmissionTable.Row row, ReadOnlySpan<ICharacterActivityReader> readers,
+        TKey key, Func<ICharacterActivityReader, TKey, CharacterActivity> read,
+        Func<CharacterActivityStore, TKey, CharacterActivity, CharacterActivity> stored)
     {
         // In the row's order, each owner asked once and none after the first conflict: the judgements this replaces
         // stopped at their first hit, and an owner read inside a writable transaction may enlist in it. The answer is
@@ -142,12 +152,32 @@ internal sealed class CharacterActivityReading(ISelectedSessionDomainService ses
             if ((asked & kind) == CharacterActivity.None)
             {
                 var reader = ReaderOf(kind, readers);
-                held |= read(reader, key) & reader.Kinds;
+                held |= Checked(reader, key, read(reader, key), stored) & reader.Kinds;
                 asked |= reader.Kinds;
             }
             if ((held & kind) != CharacterActivity.None) return kind;
         }
         return null;
+    }
+
+    /// <summary><paramref name="answered"/>, once its <see cref="Compared"/> kinds are checked against the store.</summary>
+    private CharacterActivity Checked<TKey>(ICharacterActivityReader reader, TKey key, CharacterActivity answered,
+        Func<CharacterActivityStore, TKey, CharacterActivity, CharacterActivity> stored)
+    {
+        var compared = reader.Kinds & Compared;
+        if (compared != CharacterActivity.None) Agree(reader, key, compared, answered, stored(store, key, compared));
+        return answered;
+    }
+
+    /// <summary>Fails when the reader and the store answer <paramref name="compared"/> differently for <paramref name="key"/>.</summary>
+    /// <exception cref="InvalidOperationException">They disagree on some kind of <paramref name="compared"/>.</exception>
+    internal static void Agree<TKey>(ICharacterActivityReader reader, TKey key, CharacterActivity compared,
+        CharacterActivity answered, CharacterActivity stored)
+    {
+        if ((answered & compared) == (stored & compared)) return;
+        throw new InvalidOperationException(
+            $"Activity store disagrees with {reader.GetType().Name} on {compared} for {key}: the reader answers {answered & compared}, " +
+            $"the store {stored & compared}.");
     }
 
     private static ICharacterActivityReader ReaderOf(CharacterActivity kind, ReadOnlySpan<ICharacterActivityReader> readers)

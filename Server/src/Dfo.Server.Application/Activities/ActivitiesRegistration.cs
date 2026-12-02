@@ -9,6 +9,7 @@ internal static class ActivitiesRegistration
 {
     internal static IServiceCollection AddActivities(this IServiceCollection services)
     {
+        services.TryAddSingleton<CharacterActivityStore>();
         services.TryAddSingleton<CharacterActivityReading>();
         // Each reader under its own type, for a judgement that may take only some of them (RQ-008), and in the set the
         // full query and admission read whole.

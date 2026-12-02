@@ -97,6 +97,7 @@ public sealed class GameplayWriteEntryTableTests
         typeof(Dfo.Server.Application.PrivateStore.PrivateStoreDomainService),
         typeof(OnlineCharacterLocationDomainService),
         typeof(DungeonParticipationDomainService),
+        typeof(Dfo.Server.Application.Activities.CharacterActivityStore),
         typeof(DungeonCardPresentationCoordinator),
         typeof(BossTowerDomainService),
         typeof(IllusionTowerDomainService),
@@ -430,6 +431,14 @@ public sealed class GameplayWriteEntryTableTests
         ["DungeonParticipationDomainService.Release(CharacterId, DungeonParticipationOwner)"] = W,
         ["DungeonParticipationDomainService.ReleaseCommitted(CharacterId, DungeonParticipationOwner)"] = W,
         ["DungeonParticipationDomainService.TryClaim(IReadOnlyList<CharacterId>, DungeonParticipationOwner)"] = W,
+        // CharacterActivityStore
+        ["CharacterActivityStore.Drop(CharacterActivity, CharacterId, ActivityWrite)"] = W,
+        ["CharacterActivityStore.Drop(CharacterActivity, SelectedSessionIdentity, ActivityWrite)"] = W,
+        ["CharacterActivityStore.EndSession(SelectedSessionIdentity)"] = W,
+        ["CharacterActivityStore.Hold(CharacterActivity, CharacterId, SelectedSessionIdentity, ActivityWrite)"] = W,
+        ["CharacterActivityStore.Hold(CharacterActivity, SelectedSessionIdentity, ActivityWrite)"] = W,
+        ["CharacterActivityStore.Read(SelectedSessionIdentity, CharacterActivity)"] = ReadNote("reads this transaction's staged entries without enlisting"),
+        ["CharacterActivityStore.ReadCharacter(CharacterId, CharacterActivity)"] = ReadNote("reads this transaction's staged entries without enlisting"),
 
         // DungeonCardPresentationCoordinator
         ["DungeonCardPresentationCoordinator.Cancel(CharacterId, DungeonRunId)"] = W,

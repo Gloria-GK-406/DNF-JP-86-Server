@@ -24,7 +24,7 @@ internal static class TestActivities
     /// <summary>The admission for which exactly <paramref name="current"/> are their accounts' current selections.</summary>
     public static ICharacterActivityAdmission Admission(IReadOnlyList<SelectedSessionIdentity> current,
         IDungeonParticipationDomainService? participation = null) =>
-        new CharacterActivityAdmission(new CharacterActivityReading(TestRequired.Absent<ISelectedSessionDomainService>((method, args) =>
+        new CharacterActivityAdmission(TestRequired.ActivityReading(TestRequired.Absent<ISelectedSessionDomainService>((method, args) =>
                 method.Name == nameof(ISelectedSessionDomainService.Find) && args?[0] is Data.Accounts.AccountId account
                     ? current.FirstOrDefault(session => session.AccountId == account)
                     : null)),

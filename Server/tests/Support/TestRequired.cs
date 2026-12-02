@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Quests;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Accounts;
@@ -56,6 +57,10 @@ internal static class TestRequired
     /// <summary>A transaction scope outside any job: no ambient outbox, so a write opens no outbox unit.</summary>
     public static DomainTransactionScope TransactionScope() =>
         new(NullLogger<DomainTransaction>.Instance, Outboxes());
+
+    /// <summary>The activity reading over <paramref name="sessions"/>, with an activity store of its own that no owner writes.</summary>
+    public static Dfo.Server.Application.Activities.CharacterActivityReading ActivityReading(ISelectedSessionDomainService sessions) =>
+        new(sessions, new Dfo.Server.Application.Activities.CharacterActivityStore(TransactionScope(), sessions));
 
     /// <summary>Outboxes with no current job.</summary>
     public static GameplayOutboxes Outboxes() => new(NullLogger<GameplayOutbox>.Instance);

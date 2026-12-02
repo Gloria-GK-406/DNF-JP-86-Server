@@ -1,9 +1,11 @@
+using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Abstractions.Transactions;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Sessions.Lifecycle;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Inventory;
@@ -314,6 +316,42 @@ public sealed class SessionDepartureCoordinatorTests
         Assert.Equal(["party"], Names(world.Delivered));
     }
 
+    /// <summary>
+    /// The fixed end removes every activity the leaving session holds, whatever its steps did, and nothing another
+    /// session holds: a later generation of the character, or someone else.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_end_removes_the_leavers_activities_alone_even_when_steps_and_the_rest_of_the_end_fail(bool failing)
+    {
+        var world = new Departures { EndFails = failing };
+        var successor = Leaver with { ConnectionGeneration = 2 };
+        TestGameplay.Run(() =>
+        {
+            world.Activities.Hold(CharacterActivity.TradeAccepted | CharacterActivity.RaidRecruitment, Leaver, ActivityWrite.Immediate);
+            world.Activities.Hold(CharacterActivity.OrdinaryDungeon | CharacterActivity.DuelSeat, Leaver.CharacterId, Leaver,
+                ActivityWrite.Immediate);
+            world.Activities.Hold(CharacterActivity.IllusionTowerSeat, Leaver.CharacterId, successor, ActivityWrite.Immediate);
+            world.Activities.Hold(CharacterActivity.StreetAssaultBattle, successor, ActivityWrite.Immediate);
+            world.Activities.Hold(CharacterActivity.TradeUnaccepted, Peer, ActivityWrite.Immediate);
+            world.Activities.Hold(CharacterActivity.OrdinaryRun, Peer.CharacterId, Peer, ActivityWrite.Immediate);
+        });
+        // A step that fails keeps its owner's occupancy; the store forgets the session all the same.
+        var coordinator = world.Coordinator(failing
+            ? [Step.In(SessionDepartureSlots.GeneralDurable, world.Write("general"), _ => throw new IOException("general"))]
+            : [Step.In(SessionDepartureSlots.Party, world.Notify("party"))]);
+
+        if (failing) Assert.Equal(2, (await Assert.ThrowsAsync<SessionDepartureFailure>(() => world.RunAsync(coordinator))).InnerExceptions.Count);
+        else await world.RunAsync(coordinator);
+
+        var everything = CharacterActivityReading.All;
+        Assert.Equal(CharacterActivity.IllusionTowerSeat, world.Activities.Read(Leaver, everything));
+        Assert.Equal(CharacterActivity.IllusionTowerSeat, world.Activities.ReadCharacter(Leaver.CharacterId, CharacterActivityKeys.ByCharacter));
+        Assert.Equal(CharacterActivity.IllusionTowerSeat | CharacterActivity.StreetAssaultBattle, world.Activities.Read(successor, everything));
+        Assert.Equal(CharacterActivity.TradeUnaccepted | CharacterActivity.OrdinaryRun, world.Activities.Read(Peer, everything));
+    }
+
     [Fact]
     public async Task A_delivery_failure_propagates_alone_or_joins_the_step_failures()
     {
@@ -428,16 +466,25 @@ public sealed class SessionDepartureCoordinatorTests
 
         public Exception? DeliveryFails { get; init; }
 
-        public Departures() => Store = new Store(Scope);
+        public Departures()
+        {
+            Store = new Store(Scope);
+            Sessions = TestRequired.Absent<ISelectedSessionDomainService>((method, _) => method.Name switch
+            {
+                nameof(ISelectedSessionDomainService.ReleaseExact) => Logged<object?>("release", true),
+                nameof(ISelectedSessionDomainService.FindByCharacter) => Successor,
+                _ => null,
+            });
+            Activities = new CharacterActivityStore(Scope, Sessions);
+        }
+
+        public ISelectedSessionDomainService Sessions { get; }
+
+        /// <summary>The store whose entries the fixed end removes; nothing in it unless a case writes it.</summary>
+        public CharacterActivityStore Activities { get; }
 
         public SessionDepartureCoordinator Coordinator(params ISessionDepartureParticipant[] participants) =>
-            new(participants, Scope,
-                TestRequired.Absent<ISelectedSessionDomainService>((method, _) => method.Name switch
-                {
-                    nameof(ISelectedSessionDomainService.ReleaseExact) => Logged<object?>("release", true),
-                    nameof(ISelectedSessionDomainService.FindByCharacter) => Successor,
-                    _ => null,
-                }),
+            new(participants, Scope, Sessions,
                 TestRequired.Absent<IOnlineCharacterRuntimeDomainService>((method, _) =>
                 {
                     if (method.Name != nameof(IOnlineCharacterRuntimeDomainService.EndExact)) return null;
@@ -446,6 +493,7 @@ public sealed class SessionDepartureCoordinatorTests
                 }),
                 TestRequired.Absent<ICharacterContainerDomainService>((method, _) =>
                     method.Name == nameof(ICharacterContainerDomainService.Clear) ? Logged<object?>("clear", new object()) : null),
+                Activities,
                 this,
                 NullLogger<SessionDepartureCoordinator>.Instance);
 

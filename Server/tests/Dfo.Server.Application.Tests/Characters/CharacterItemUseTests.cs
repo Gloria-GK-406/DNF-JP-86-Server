@@ -606,7 +606,7 @@ public sealed class CharacterItemUseTests
             new CharacterDomainStub(id => new PlayingCharacter(id, new NoCarriedGold(), new StoredCarryLimitOnly(), row,
                 new NoSkillPointLedger(), null!, null!, new Dfo.Server.Application.Tests.Support.TestExperienceRules(), null!, Dfo.Server.Testing.TestRequired.InitialHonor, null!, null!)),
             judgement, new ConsumableCooldownDomainService(table ?? new(), runtime, null!), clock ?? TimeProvider.System,
-            town, new StubEntryPlacementRuleService(), new Dfo.Server.Application.Activities.CharacterActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(seats ?? NobodyThere.Create<IDungeonParticipationDomainService>())));
+            town, new StubEntryPlacementRuleService(), Dfo.Server.Testing.TestRequired.ActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(seats ?? NobodyThere.Create<IDungeonParticipationDomainService>())));
 
     private static Usability Build(
         out Fixture fixture,

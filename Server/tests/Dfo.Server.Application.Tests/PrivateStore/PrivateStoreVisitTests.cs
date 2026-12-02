@@ -73,7 +73,7 @@ public sealed class PrivateStoreVisitTests
             var transactions = new Accessor(this);
             Stores = new PrivateStoreDomainService(new PrivateStoreRuleService(), null!, premiums, sessions, towns,
                 null!, null!, null!, items, owners, mailbox, null!, transactions, TimeProvider.System,
-                new CharacterActivityReading(sessions), new ExpertStoreActivityReader(new ExpertStoreDomainService(transactions)));
+                new CharacterActivityReading(sessions, new CharacterActivityStore(transactions, sessions)), new ExpertStoreActivityReader(new ExpertStoreDomainService(transactions)));
         }
 
         public SelectedSessionIdentity Join(SelectedSessionIdentity session)

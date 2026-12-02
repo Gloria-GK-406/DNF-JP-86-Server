@@ -9,6 +9,7 @@ using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
+using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using static Dfo.Server.Abstractions.Activities.CharacterActivity;
 
@@ -146,19 +147,21 @@ public sealed class CharacterActivityReadingTests
     }
 
     /// <summary>
-    /// Nothing in the activity domain keeps state: every field holds an owner, a reader set, the reading or a constant
-    /// table, and every field but a captured constructor parameter is readonly.
+    /// Nothing in the activity domain keeps state but the activity store: every other field holds an owner, a reader
+    /// set, the reading, the store or a constant table, and every field but a captured constructor parameter is readonly.
     /// </summary>
     /// <remarks>
     /// The compiler leaves a captured primary-constructor parameter writable; <see cref="Execution.GameplayStateCensusTests"/>
-    /// reads the IL for a store to one, which this does not repeat.
+    /// reads the IL for a store to one, which this does not repeat. The store's own state is a gameplay write entry,
+    /// held by <see cref="Execution.GameplayWriteEntryTableTests"/> instead.
     /// </remarks>
     [Fact]
     public void No_activity_type_holds_mutable_state()
     {
         var types = typeof(CharacterActivityReading).Assembly.GetTypes()
-            .Where(type => type.Namespace == typeof(CharacterActivityReading).Namespace && !type.IsInterface
-                && !type.IsDefined(typeof(CompilerGeneratedAttribute), false)).ToArray();
+            .Where(type => type.Namespace == typeof(CharacterActivityReading).Namespace && !type.IsInterface && !type.IsEnum
+                && !type.IsDefined(typeof(CompilerGeneratedAttribute), false)
+                && type != typeof(CharacterActivityStore) && type.DeclaringType != typeof(CharacterActivityStore)).ToArray();
         Assert.Contains(typeof(CharacterActivityQuery), types);
         Assert.Contains(typeof(CharacterActivityAdmission), types);
 
@@ -172,6 +175,7 @@ public sealed class CharacterActivityReadingTests
             Assert.True(field.IsInitOnly || captured, $"{type.Name}.{field.Name} is writable");
             var held = field.FieldType;
             Assert.True(held.IsInterface || held.IsValueType || held == typeof(string) || held == typeof(CharacterActivityReading)
+                || held == typeof(CharacterActivityStore)
                 || held.Namespace?.StartsWith("System.Collections.Frozen", StringComparison.Ordinal) == true,
                 $"{type.Name}.{field.Name} holds {held.Name}");
         });
@@ -251,7 +255,7 @@ public sealed class CharacterActivityReadingTests
     }
 
     private static CharacterActivityReading Reading(SelectedSessionIdentity? current) =>
-        new(Recording.Of<ISelectedSessionDomainService>((method, args) =>
+        TestRequired.ActivityReading(Recording.Of<ISelectedSessionDomainService>((method, args) =>
             method.Name == nameof(ISelectedSessionDomainService.Find) && args[0] is AccountId account
                 ? current is not null && current.AccountId == account ? current : null
                 : throw new NotSupportedException(method.Name)));

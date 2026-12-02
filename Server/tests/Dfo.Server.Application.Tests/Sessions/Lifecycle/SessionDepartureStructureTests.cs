@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Sessions.Lifecycle;
 using Dfo.Server.Abstractions.Transactions;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Sessions.Lifecycle;
@@ -109,7 +110,7 @@ public sealed class SessionDepartureStructureTests
     {
         Assert.Equal(
             [typeof(IEnumerable<ISessionDepartureParticipant>), typeof(DomainTransactionScope), typeof(ISelectedSessionDomainService),
-                typeof(IOnlineCharacterRuntimeDomainService), typeof(ICharacterContainerDomainService),
+                typeof(IOnlineCharacterRuntimeDomainService), typeof(ICharacterContainerDomainService), typeof(CharacterActivityStore),
                 typeof(ISessionDepartureNoticeDelivery), typeof(ILogger<SessionDepartureCoordinator>)],
             Parameters(typeof(SessionDepartureCoordinator)));
         Assert.Equal(

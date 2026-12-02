@@ -164,7 +164,7 @@ public sealed class CharacterIdentityTests
             new ConsumableCooldownDomainService(new TestConsumableCooldownTable(),
                 new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService()), null!), TimeProvider.System,
             PresentCharacters.StandingInTown(Who),
-            new StubEntryPlacementRuleService(), new Dfo.Server.Application.Activities.CharacterActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(NobodyThere.Create<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>()));
+            new StubEntryPlacementRuleService(), Dfo.Server.Testing.TestRequired.ActivityReading(Dfo.Server.Testing.TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>()), new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(NobodyThere.Create<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>()));
 
     /// <summary>One character's row, whose identity can be moved between questions.</summary>
     /// <remarks>

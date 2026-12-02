@@ -660,6 +660,7 @@ public sealed class UserServiceTests
         return new CommandSessionDeparture(new SessionDepartureCoordinator(participants, scope, sessions,
             new OnlineCharacterRuntimeDomainService(TimeProvider.System, new OnlineCharacterLocationDomainService()),
             new Dfo.Server.Application.Inventory.CharacterContainerDomainService(scope),
+            new Dfo.Server.Application.Activities.CharacterActivityStore(scope, sessions),
             delivery ?? SessionDepartureComposition.Recording(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDepartureCoordinator>.Instance));
     }

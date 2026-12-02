@@ -19,6 +19,7 @@ using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Chat;
 using Dfo.Server.Application.Commands;
@@ -108,6 +109,7 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
         Runtime = new OnlineCharacterRuntimeDomainService(TimeProvider.System, Locations);
         Stores = new ExpertStoreDomainService(Scope);
         Containers = new CharacterContainerDomainService(Scope);
+        Activities = new CharacterActivityStore(Scope, Sessions);
         // The protocol's projection over the party service, as the host registers it: it gives a cleared party
         // the client number its notifications carry.
         Parties = new PartyClientProjectionService(TestParties.Create(Locations), new PartyClientIdRegistry());
@@ -141,6 +143,7 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
     public ExpertStoreDomainService Stores { get; }
     public PvpLobbyDomainService Lobby { get; } = new();
     public CharacterContainerDomainService Containers { get; }
+    public CharacterActivityStore Activities { get; }
     public IPartyService Parties { get; }
     public IDungeonRunDomainService Runs { get; }
     public ChatConversationDomainService Conversations { get; } = new();

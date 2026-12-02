@@ -123,7 +123,7 @@ internal static class ProtocolAlgorithmFixture
         T Owner<T>() where T : class => present.OfType<T>().LastOrDefault() ?? Default<T>();
         return new Dfo.Server.Application.Activities.PartyAdmissionDomainService(
             new Dfo.Server.Application.Activities.CharacterActivityAdmission(
-                new Dfo.Server.Application.Activities.CharacterActivityReading(Owner<ISelectedSessionDomainService>()),
+                Dfo.Server.Testing.TestRequired.ActivityReading(Owner<ISelectedSessionDomainService>()),
                 [
                     new Dfo.Server.Application.Activities.DungeonParticipationActivityReader(
                         present.OfType<IDungeonParticipationDomainService>().LastOrDefault() ?? Participation(present)),

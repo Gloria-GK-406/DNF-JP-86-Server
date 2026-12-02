@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Sessions.Lifecycle;
+using Dfo.Server.Application.Activities;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
@@ -72,6 +73,7 @@ internal sealed class SessionDepartureCoordinator
     private readonly ISelectedSessionDomainService sessions;
     private readonly IOnlineCharacterRuntimeDomainService runtime;
     private readonly ICharacterContainerDomainService containers;
+    private readonly CharacterActivityStore activities;
     private readonly ISessionDepartureNoticeDelivery delivery;
     private readonly ILogger<SessionDepartureCoordinator> logger;
 
@@ -81,6 +83,7 @@ internal sealed class SessionDepartureCoordinator
         ISelectedSessionDomainService sessions,
         IOnlineCharacterRuntimeDomainService runtime,
         ICharacterContainerDomainService containers,
+        CharacterActivityStore activities,
         ISessionDepartureNoticeDelivery delivery,
         ILogger<SessionDepartureCoordinator> logger)
     {
@@ -99,6 +102,7 @@ internal sealed class SessionDepartureCoordinator
         this.sessions = sessions;
         this.runtime = runtime;
         this.containers = containers;
+        this.activities = activities;
         this.delivery = delivery;
         this.logger = logger;
     }
@@ -226,6 +230,10 @@ internal sealed class SessionDepartureCoordinator
     /// <summary>The fixed end of every departure; each part is tried whatever the others did.</summary>
     private void End(SelectedSessionIdentity session, List<Exception> failures)
     {
+        // The session's activities go whatever its steps did: an owner whose step failed may still hold an occupancy,
+        // and a later session of the character must not be refused for it. Entries are matched by the exact session,
+        // so this needs nothing below to have run, and like every part it is tried whatever the others do.
+        Run(() => activities.EndSession(session));
         // Runtime state and the selection go only if this exact session still owns them: a successor keeps its own.
         Run(() => runtime.EndExact(session));
         Run(() => sessions.ReleaseExact(session));
