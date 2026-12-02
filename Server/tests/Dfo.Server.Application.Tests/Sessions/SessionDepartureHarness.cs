@@ -73,7 +73,7 @@ namespace Dfo.Server.Application.Tests.Sessions;
 /// the cases.
 /// </para>
 /// </remarks>
-internal sealed class SessionDepartureHarness : IAsyncDisposable
+internal sealed partial class SessionDepartureHarness : IAsyncDisposable
 {
     /// <summary>The account whose selections the selection entry makes.</summary>
     public static readonly AccountId SelectingAccount = new(501);
@@ -326,8 +326,12 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
     /// fixed answers; the session entry, the town it publishes into and the relations it announces to are real.
     /// With <paramref name="failSelection"/>, the directory selects the new session but reports that another one was
     /// selected meanwhile, which fails the unit that selects it after any previous session has already left.
+    /// <paramref name="entry"/> turns on the entry's conditional branches (<see cref="SessionEntryOptions"/>); without
+    /// it the selection is the plain one on the general channel. Every domain write the stand-ins answer is recorded,
+    /// in call order, in <see cref="EntryLedger"/>.
     /// </remarks>
-    public Task SelectAsync(NetworkConnectionContext connection, bool failSelection = false) => RunAsync(async () =>
+    public Task SelectAsync(NetworkConnectionContext connection, bool failSelection = false,
+        SessionEntryOptions? entry = null) => RunAsync(async () =>
     {
         var departure = ComposeDeparture();
         ISelectedSessionDomainService sessions = failSelection
@@ -336,19 +340,29 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
                     ? (true, Sessions.Select((SelectedSessionIdentity)args[0]!) ?? (SelectedSessionIdentity)args[0]!)
                     : (false, null))
             : Sessions;
+        var options = entry ?? SessionEntryOptions.Plain;
+        var result = Shape(Result, options);
         var handler = ProtocolAlgorithmFixture.Create<GameSelectCharacterCommandHandler>(
+        [
             Users, Sessions, Channels, Xo.Game, Projections, Xo.Closer, departure, Units,
-            new FixedPreparation(Result), new FixedEntryInventory(), new FixedEntryMessages(),
-            new SelectCharacterSessionEntryService(Sessions, new FixedCurrentViews(Result), Locations, Lobby, PvpRooms,
-                Runtime, Creatures),
-            new NoQuestChange(), new NoPetRevival(), new NoExpiredItems(),
-            Answering<IQuestHelperPuppetDomainService>(nameof(IQuestHelperPuppetDomainService.EnsureDailyAsync), ValueTask.FromResult(false)),
-            Answering<IMarriageHousingDomainService>(nameof(IMarriageHousingDomainService.InitializeAsync), ValueTask.CompletedTask),
+            new FixedPreparation(result, EntryLedger), new FixedEntryInventory(EntryLedger, options.RefillCommits),
+            options.RealEntryBatch ? new SelectedCharacterStateMessageFactoryService() : new FixedEntryMessages(),
+            RecordingSessionEntry(new SelectCharacterSessionEntryService(Sessions, new FixedCurrentViews(result), Locations,
+                Lobby, RoomsWithoutLobbyList(), Runtime, Creatures)),
+            new RecordingQuests(EntryLedger, options.QuestChange), new RecordingPets(EntryLedger, options.PetRevival),
+            new NoExpiredItems(EntryLedger),
+            Recording<IQuestHelperPuppetDomainService>(nameof(IQuestHelperPuppetDomainService.EnsureDailyAsync), "puppets",
+                ValueTask.FromResult(false)),
+            Recording<IMarriageHousingDomainService>(nameof(IMarriageHousingDomainService.InitializeAsync), "housing",
+                ValueTask.CompletedTask),
             Answering<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync),
                 ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
-            Answering<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
+            Recording<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), "hotkeys", true),
             Parties, ProjectionState, Locations, Runtime, Relations, PvpRooms, Guilds,
-            SelectCharacterDeliveryOptions.Everything, sessions);
+            .. EntryStandIns(options),
+            options.TailFrames ? SelectCharacterDeliveryOptions.Everything : SelectCharacterDeliveryOptions.ReferenceSequence,
+            sessions,
+        ]);
         var input = new SelectCharacterRequest(GameMessageMetadata.Empty, RosterIndex);
         var dispatch = new NetworkDispatchContext(connection);
         await HandleAsync(dispatch, input, typeof(GameSelectCharacterCommand), handler.GetType(), async context =>
@@ -645,15 +659,18 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
 
     // ---- the selection's fixed stages -------------------------------------------------------------------------
 
-    private sealed class FixedPreparation(SelectCharacterResult result) : ISelectCharacterPreparationDomainService
+    private sealed class FixedPreparation(SelectCharacterResult result, List<string> ledger) : ISelectCharacterPreparationDomainService
     {
         public ValueTask<ActiveCharacterState> PreflightAsync(AccountId accountId, ushort rosterIndex,
             Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken) =>
             ValueTask.FromResult(result.Character);
 
         public ValueTask<SelectCharacterResult> PrepareAsync(ActiveCharacterState selected, AccountId accountId,
-            Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(result);
+            Dfo.Server.Data.Channel.ChannelEntryIdentity channel, CancellationToken cancellationToken)
+        {
+            ledger.Add("prepare");
+            return ValueTask.FromResult(result);
+        }
 
         /// <summary>Stamps the spawn without storing it: the arrival's own position is not what these cases observe.</summary>
         public ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(SelectedSessionIdentity session, SelectCharacterResult prepared,
@@ -670,14 +687,18 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
         }
     }
 
-    private sealed class FixedEntryInventory : ISelectCharacterEntryInventoryDomainService
+    /// <summary>The daily refill, which tops the character up by <see cref="RefillCommit"/> when told to.</summary>
+    private sealed class FixedEntryInventory(List<string> ledger, bool commits) : ISelectCharacterEntryInventoryDomainService
     {
         public ValueTask<SelectCharacterResult> PrepareLeaseAsync(SelectedSessionIdentity session, SelectCharacterResult result,
             CancellationToken cancellationToken) => ValueTask.FromResult(result);
 
         public ValueTask<EntryInventoryPreparation> ApplyDailyRefillAsync(SelectedSessionIdentity session,
-            SelectCharacterResult result, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new EntryInventoryPreparation(result, []));
+            SelectCharacterResult result, CancellationToken cancellationToken)
+        {
+            ledger.Add("refill");
+            return ValueTask.FromResult(new EntryInventoryPreparation(result, commits ? [RefillCommit] : []));
+        }
     }
 
     private sealed class FixedEntryMessages : ISelectedCharacterStateMessageFactory
@@ -698,23 +719,14 @@ internal sealed class SessionDepartureHarness : IAsyncDisposable
             ValueTask.FromResult<SelectCharacterResult?>(result);
     }
 
-    private sealed class NoQuestChange : ISelectCharacterQuestEntryDomainService
-    {
-        public ValueTask<SelectCharacterQuestSynchronization?> SynchronizeAsync(SelectedSessionIdentity session,
-            SelectCharacterResult result, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<SelectCharacterQuestSynchronization?>(null);
-    }
-
-    private sealed class NoPetRevival : ISelectCharacterPetEntryDomainService
-    {
-        public ValueTask<SelectCharacterPetRevival?> ReviveAsync(SelectedSessionIdentity session, SelectCharacterResult result,
-            CancellationToken cancellationToken) => ValueTask.FromResult<SelectCharacterPetRevival?>(null);
-    }
-
-    private sealed class NoExpiredItems : IExpiredCharacterItemCleanupDomainService
+    private sealed class NoExpiredItems(List<string> ledger) : IExpiredCharacterItemCleanupDomainService
     {
         public ValueTask<ExpiredItemCleanupResult> CleanupAsync(AccountId accountId, CharacterId characterId,
-            CancellationToken cancellationToken) => ValueTask.FromResult(new ExpiredItemCleanupResult(true, []));
+            CancellationToken cancellationToken)
+        {
+            ledger.Add("expired-items");
+            return ValueTask.FromResult(new ExpiredItemCleanupResult(true, []));
+        }
     }
 }
 
