@@ -188,6 +188,8 @@ internal sealed partial class DungeonRunStore
                 }
                 if (aggregate.Layout.Mode.Kind == DungeonRunKind.HalloweenTrain && aggregate.ModeState is null)
                     aggregate.ModeState = new DungeonRunModeState.HalloweenTrain(this.clock.GetUtcNow());
+                if (aggregate.Layout.Mode is DungeonRunMode.YundyRun && aggregate.ModeState is null)
+                    aggregate.ModeState = new DungeonRunModeState.YundyRun(this.clock.GetUtcNow());
                 aggregate.EntryRevision++;
                 // Starts the limit, or lets a completion that was waiting for a ready participant come due.
                 if (aggregate.Layout.Mode is DungeonRunMode.LostLand) this.deadlines.Wake(DungeonDeadlineKind.LostLandCompletion);
@@ -291,6 +293,8 @@ internal sealed partial class DungeonRunStore
 
             if (this.store.RunOf(characterId) is not { } aggregate)
                 return Refused("NoRun", null);
+            if (aggregate.Layout.Mode is DungeonRunMode.YundyRun)
+                return Refused("YundyRunSingleTrack", aggregate);
             if (aggregate.LostLandExploration?.HasExpired(this.clock.GetUtcNow()) == true)
                 return Refused("LostLandEnded", aggregate);
             if (aggregate.Layout.Mode is DungeonRunMode.MoroLaboratory laboratory

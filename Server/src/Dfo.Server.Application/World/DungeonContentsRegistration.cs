@@ -150,6 +150,15 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<ILostLandDungeonDomainService, LostLandDungeonDomainService>();
         services.TryAddSingleton<ILostLandConsumableRuleService, LostLandConsumableRuleService>();
         services.TryAddSingleton<ILostLandConsumableDomainService, LostLandConsumableDomainService>();
+        var yundy = configuration.GetSection("YundyRun");
+        services.AddManagedEvent<YundyRunEvent>();
+        services.TryAddSingleton(new YundyRunOptions(yundy.GetValue<bool>("Enabled"),
+            Math.Clamp(yundy.GetValue("DailyEntries", 3), 1, 20),
+            new(Math.Clamp(yundy.GetValue("LimitSeconds", 60), 10, 300),
+                Math.Clamp(yundy.GetValue("MaxPickups", 240), 1, 999),
+                Math.Clamp(yundy.GetValue("FinishBonus", 50), 0, 200), yundy.GetValue<bool>("GrantRewards"))));
+        services.TryAddSingleton<IYundyRunDomainService, YundyRunDomainService>();
+        services.TryAddSingleton<YundyRunTownRuleService>();
         services.TryAddSingleton<IHerasDungeonDomainService, HerasDungeonDomainService>();
         services.TryAddSingleton<IHerasQuotaDomainService, HerasQuotaDomainService>();
         services.TryAddSingleton<IGiantDragonRuleService, GiantDragonRuleService>();

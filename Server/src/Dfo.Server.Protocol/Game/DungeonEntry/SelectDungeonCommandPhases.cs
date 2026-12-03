@@ -23,8 +23,38 @@ using Dfo.Server.Protocol.Game.TownProjection;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.DungeonEntry;
-internal sealed partial class GameSelectDungeonCommandHandler
+internal sealed partial class DungeonEntryCoordinator
 {
+    internal async ValueTask<bool> EnterYundyRunFromTownAsync(CommandExecutionContext execution, NetworkDispatchContext dispatch,
+        GameMessageMetadata metadata, CancellationToken ct)
+    {
+        var connection = dispatch.Connection.ConnectionId;
+        if (GameRequestFreshness.IsStale(metadata) || sessions.FindByConnection(connection) is not { } session)
+            return false;
+        var roster = parties.FindParty(new PartyCharacterSnapshot(session.AccountId, session.CharacterId, session.WireUserId, null));
+        if (roster.Members.Length != 1 || townAreas.Find(session.CharacterId)?.Session != session
+            || !sessions.IsInWorld(session) || await antonRaid.IsRaidChannelAsync(session, ct).ConfigureAwait(false))
+        {
+            await YundyRunEntryNoticeAsync(connection, "请在普通频道城镇单人参加。", ct).ConfigureAwait(false);
+            return false;
+        }
+        if (await currentViews.TryLoadAsync(session, ct).ConfigureAwait(false) is not { } runtime)
+            return false;
+
+        var facts = DungeonEntryFacts.None with
+        {
+            Intent = DungeonEntryIntent.Directed(YundyRun.DungeonId),
+            Difficulty = YundyRun.Difficulty,
+        };
+        await EnterOrdinaryAsync(execution, connection, session, runtime, roster,
+            new(metadata, YundyRun.DungeonId, YundyRun.Difficulty, 0, 0), facts, false, ct, directFromTown: true).ConfigureAwait(false);
+        return true;
+    }
+
+    private ValueTask YundyRunEntryNoticeAsync(NetworkConnectionId connection, string text, CancellationToken ct) =>
+        outbox.RegisterExplicitAsync(connection,
+            new GameExplicitMessageDelivery([new GameServerNoticeMessage($"勇士酷跑：{text}", GameServerNoticeModes.ChatLine)], []), ct);
+
     internal async ValueTask SelectDungeonAsync(
         CommandExecutionContext execution,
         NetworkDispatchContext context,

@@ -36,7 +36,7 @@ internal static class DungeonEntryRouteDriver
         var input = new SelectDungeonRequest(GameMessageMetadata.Empty,dungeon,0,0,0);
         var request = new CommandRequestContext.ProtocolNonEffect(dispatch,input,new ProtocolFrameMetadata.Game(input.Metadata),()=>true);
         var context = DomainCommandFixture.Context(Guid.NewGuid(),typeof(GameSelectDungeonCommand),typeof(GameSelectDungeonCommandHandler)) with { Request=request };
-        var handler = ActivatorUtilities.CreateInstance<GameSelectDungeonCommandHandler>(services);
+        var handler = new GameSelectDungeonCommandHandler(ActivatorUtilities.CreateInstance<DungeonEntryCoordinator>(services));
         var result = await handler.HandleAsync(context,new(dispatch,input),token);
         await request.DrainOperationsAsync(); request.Close();
         return result;
@@ -54,7 +54,8 @@ internal static class DungeonEntryRouteDriver
             p.GetService<IBattleshipGraciaDomainService>() ?? ProtocolAlgorithmFixture.Default<IBattleshipGraciaDomainService>(),
             p.GetService<IThreeKingdomsDungeonDomainService>() ?? ProtocolAlgorithmFixture.Default<IThreeKingdomsDungeonDomainService>(),
             ProtocolAlgorithmFixture.Default<IGothicPartyDungeonDomainService>(),
-            p.GetService<IKronosDungeonDomainService>() ?? ProtocolAlgorithmFixture.Default<IKronosDungeonDomainService>());
+            p.GetService<IKronosDungeonDomainService>() ?? ProtocolAlgorithmFixture.Default<IKronosDungeonDomainService>(),
+            p.GetService<IYundyRunDomainService>() ?? ProtocolAlgorithmFixture.Default<IYundyRunDomainService>());
         internal ValueTask<DungeonEntryAttempt> Enter(DungeonEntryContext entry, CancellationToken token) => router.EnterAsync(entry, token);
     }
 

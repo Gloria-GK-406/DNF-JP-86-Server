@@ -85,7 +85,7 @@ public sealed record DungeonRunCapabilities(
             EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false, PresentsEmptyClearCards = true,
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.MoroLaboratory,
         },
-        DungeonRunKind.HalloweenTrain => OrdinaryRun with
+        DungeonRunKind.HalloweenTrain or DungeonRunKind.YundyRun => OrdinaryRun with
         {
             EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false,
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, Revival = DungeonRevivalPolicy.Forbidden,

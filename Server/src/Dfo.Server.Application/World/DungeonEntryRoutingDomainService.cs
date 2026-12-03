@@ -28,7 +28,8 @@ public sealed class DungeonEntryRoutingDomainService(
     IHellDungeonEntryDomainService hell, IDarkElfRuinsDomainService ruins,
     IAntonRaidDomainService raids, IGuildDungeonDomainService guildDungeons,
     IBeanstalkDungeonDomainService beanstalk, IBattleshipGraciaDomainService carrier,
-    IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty, IKronosDungeonDomainService kronos) : IDungeonEntryRoutingDomainService
+    IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty, IKronosDungeonDomainService kronos,
+    IYundyRunDomainService yundyRun) : IDungeonEntryRoutingDomainService
 {
     public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct) =>
         entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
@@ -43,6 +44,7 @@ public sealed class DungeonEntryRoutingDomainService(
         : beanstalk.Supports(entry.DungeonId) ? beanstalk.EnterAsync(entry, ct)
         : entry.DungeonId == GothicPartyRuleService.DungeonId ? gothicParty.EnterAsync(entry, ct)
         : kronos.Supports(entry.DungeonId) ? kronos.EnterAsync(entry, ct)
+        : entry.DungeonId == YundyRun.DungeonId ? yundyRun.EnterAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)
         : lostLand.Supports(entry.DungeonId) ? lostLand.EnterAsync(entry, ct)
         : guardian.Supports(entry.DungeonId) ? guardian.EnterAsync(entry, ct)

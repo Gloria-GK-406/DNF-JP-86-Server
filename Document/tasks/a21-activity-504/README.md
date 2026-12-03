@@ -1,8 +1,34 @@
-# A21 勇士酷跑（#504）
+# A21 勇士酷跑首版（#504）
 
-[#504](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/504) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 37 项。远端 `main` 核对基线为 `6352d39b21a419f3f3a3a1788d1590beac0ec2b0`。活动地图、规则资源、结果构包及国服兑换已对上。日服 A21 原生入口可达性、局次与发奖待取证，Issue 保持开放。
+[#504](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/504) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 37 项。首版使用当前 A21 的 DGN6001 赛道，支持从城镇进场、提交进度、结算、回城和兑换碎片。取证以 main `6352d39b2` 为基线，运行代码已变基到 `8ff5bf416`，待用户实机。
 
-## A21 玩家路径与证据
+## 候选规则与配置
+
+2016 年韩服官方实录与同期玩家实录记录了赛丽亚房间入口、自动前进和二段跳。韩服实录记载每日三次。国服同期玩家记录了三次入场、自动前进、拾取、碰撞与商店。首版选择 DGN6001 的单人玩法，末次上报的 `50` 来自 A21 静态。奖励与入口是本服候选配置，地区和期次验收仍以 A21 实机为准。[韩服官方实录](https://www.youtube.com/watch?v=u3Xg9VL9Obs) · [韩服同期玩家实录](https://goldloadreplay.tistory.com/204) · [国服同期玩家实录](https://jingyan.baidu.com/article/4d58d5410ee1ee9dd4e9c09f.html)
+
+| 环节 | 本地候选 |
+| --- | --- |
+| NPC 与进场 | 托管活动 2504 开放时，在赛丽亚房间动态摆放川师兄 20203。本服候选坐标为 (570, 270)。普通频道城镇单人用附近聊天发送 `!yundyrun`。最低 Lv17，使用 PVF 难度值 1，从 80000–80004 抽一张专用起图。每账号每日默认 3 次，进场成功记次。 |
+| 赛道 | 加载完成时开始服务器计时。自动跑、跳跃、碰撞、三点生命及画面由客户端原有地图与 EVT 驱动。服务端接收原生 `0x04B4` 分段并累计，保留该局状态。 |
+| 结算 | 末次 `0x04B4` 表示本局结果。拾取奖励取上报数量、已接收分段加最终余量和配置上限三者的最小值。末次字段 `50` 用作候选完赛标记，加载至少 5 秒后可得完赛奖励。默认 60 秒结果窗口，加 15 秒等待结尾动画和传输。超出窗口及主动退出均无奖励。服务端按局只结算一次，回城沿用 `0x002A`。 |
+| 奖励与兑换 | 奖励开启时，策划书碎片 `490003423` 经统一物品投递服务写入背包，装不下的部分寄邮件保留 15 天。活动开放期间可在赛丽亚房间通过川师兄的商店 101214 兑换，或在该房间输入 `!yundyrun exchange N`。1–5 对应货号 490003401–490003405，扣除 150、20、30、10、5 枚碎片，并遵守现有账号购买日限。 |
+
+`YundyRun:Enabled` 和 `YundyRun:GrantRewards` 默认关闭。部署启用后，由 GM 活动 2504 的有效期和开关控制 NPC、入场及兑换。2504 是本服管理编号。可配置 `DailyEntries`（默认 3，范围 1–20）、`LimitSeconds`（默认 60，范围 10–300）、`MaxPickups`（默认 240，范围 1–999）、`FinishBonus`（默认 50，范围 0–200）。已开跑的局使用入场时固定的发奖参数。账号次数使用 `event_consumed_runs`，与入场一起提交。物品、剩余奖励邮件和结果状态在同一工作单元提交，提交后通知客户端刷新背包。[结果上报](../../../protocol/game/client-to-server/0x04B4.md#504-勇士酷跑结果上报) · [NPC 显隐](../../../protocol/game/server-to-client/NOTI-0x027F.md#勇士酷跑川师兄504)
+
+## 实机步骤
+
+1. 用本机 `isolated-labs/a21-504/Client-504/DfoLauncherLocal.exe` 登录隔离账号 `1123`，选 86 级角色 `1123`。隔离入口端口 50480，GM 端口 50481。账号口令在工作树的 `artifacts/a21-activity-504/live/test-login.md`。
+2. 在暗黑城赛丽亚房间核对川师兄。保持角色在原地，从 GM 活动页停用、再启用 2504，核对消失及重新出现后的数量。点击川师兄检查普通商店，并记录原生酷跑菜单点击结果和 trace。
+3. 单人用附近聊天发送 `!yundyrun` 入场。记录赛道 HUD、自动前进、二段跳、碰撞与疲劳。跑至终点后核对结果提示、背包碎片及回城。满包时在邮件里领取溢出的碎片。
+4. 回赛丽亚房间兑换最便宜一档，核对扣 5 枚、获得货号 490003405，重登后检查资产。原生商店交互若需要复测，可用 `!yundyrun exchange 5` 确认同一交易路径。剩余次数可测碰撞耗尽或主动回城。
+
+## 自动验证
+
+本轮在 dev 与 release PVF 上的隔离 TCP 核对赛丽亚房间原地启停、切区重显、关闭或离区时拒绝兑换。跑通进场、结算、背包刷新、重放防重、满包溢出邮件、回城及商店下单。日次数、跨日、低等级、主动退出和超时同样有回归。地下城入口协议回归 151 项通过，托管活动录制、类型清单和 Host 架构共 40 项通过。普通赛丽亚商店的 PVF 样本断言在未修改的主线同样失败。
+
+实机隔离库从 schema 55 升到 73，保留角色与账号的 235 个资产槽位。启动器登录网关验证通过，隔离服在 1123 的选角响应后投影川师兄，活动已开启且 1123 未消费酷跑入场次数。本次通过 TCP 核对这些帧，客户端画面与实际操作待用户验证。
+
+## A21 内容与原生证据
 
 | 环节 | 已确认 | 待确认 |
 | --- | --- | --- |
@@ -18,17 +44,4 @@ dev PVF `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`、rel
 
 - **70Reference。** `Research/1995chen-dnf@504b4a37` 的 `other/等级补丁/70/df_game_r`（`CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7`）检索 `Yundy`、`RacingDungeon`、`race event`、`marathon` 和运行相关符号。只定位 `RacingDungeon.cpp` 及其静态初始化入口（VA `0x0826E8FC`），未发现本活动的入场、结果或领奖处理。台服 `Script.20130704.pvf` 用旧格式读取器核对，`dungeon.lst` 将 DGN3055 指向 `Event/Race/DNFRider.dgn`，无 YundyRun 注册。A21 PVF 的 `dungeon/event/race/` 还保存 DNFRider 和 KingsRuins 文件，但两者未出现在当前 `dungeon.lst`。这是 `race` 与 DGN6001 两套资源的可复核差异。
 - **上游参照。** ServerS4A21 `5ea893b6056426d3e0167963d229a2a7efb7376c` 及 `Research/third-party-s4a21-v3.3/decompiled/DfoServer` 的两个协议枚举版本都有 Yundy 专用名字。按 `YUNDY_EVENT`、`YUNDY_DUNGEON_INCOUNT`、`YUNDY_RUN_GIVE_REWARD_UNIV`、DGN/资源名和 `RACING_DUNGEON` 检索协议分发、Game 领域与结算，Yundy 专用项仅见枚举。两者的 `RacingDungeonCurrentEnterCount` 与分组条目出现在角色初始化快照或日常挑战构包，没有找到关联 DGN6001 的业务链。协议方向和客户端登记的差异见 [结果上报](../../../protocol/game/client-to-server/0x04B4.md#504-勇士酷跑结果上报)与[余次候选](../../../protocol/game/server-to-client/NOTI-0x049A.md#504-勇士酷跑余次候选)。
-- **CurrentImplementation。** `DungeonEntryRoutingDomainService` 无 DGN6001 专用分支，Game 没有接入 `0x04B4`。基础覆盖是 DGN 内容读取、专用商店数据的通用兑换能力以及通用离场。未找到已合入或候选的 #504 PR。[#98](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/98) 的本地提交 `f8bdc0e45` 记录通用竞速与海战候选，DGN6001 继续由 #504 单列。[#546](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/546) 的本地提交 `cbcb23cab` 调查 `0x0268`／`0x0225` 的通关用时榜及 DGN3524 候选，未关联 DGN6001。两项均开放，现有交付均为文档，没有已确认须集成到 #504 的实现。
-
-## 实施边界
-
-入口与可核验结算确定后，由酷跑玩法域持有一次运行的状态。若原生入口进入现有副本引擎，在入场路由选择专用 `DungeonRunMode`，由这局持有开始、进度与终态；若实际独立于选图和副本运行，再按原生房间生命周期决定归属。以服务器确认的局次与已接收分段决定是否接受结果，先确认消息字段及是否存在服务端独立进度来源。次数作用域明确后复用准入和次数机制；结算和发放在同一工作单元内保持一次性，实际投递渠道确认后复用物品交付服务。兑换继续走 NPC 商店的材料与限购规则。活动启用使用既有托管活动边界，入口的激活条件由样本确定。
-
-本轮交付内容回归及协议取证。入场、分段结算和发奖均依赖尚未得到的原生行为证据。新增 `YundyRun_shop_resolves_fragment_costs_and_account_limits`，核对 NPC 20203 对应商店、材料费用及账号日限；`ADungeonDeclaringNoExperienceGetsNone` 核对 DGN6001 的零经验配置。两个测试在 dev 与 release PVF 上分别通过。扩大的 dev 商店测试在无本任务改动的基线上已有 `The_two_sampled_npcs_resolve_their_actual_shop_pages` 的赛丽亚货单断言失败。排除该项后，相关内容测试 9 项通过。协议 `check-acceptance.py` 的 4 项既有诊断与基线逐字一致，新增的相对链接及锚点已核对。
-
-## 下一次实机取样
-
-1. 按用户安排启用隔离 A21 trace 客户端和测试服务。记录客户端及 PVF 哈希、频道、账号/角色、服务器活动配置、实际入口的 NPC/按钮。准备 Lv16 与 Lv17 及以上角色，并预留第二个同账号角色用于判断次数作用域。若当前没有可开启的入口，先取得可运行的活动期次、原始启用样本或明确授权的恢复配置。采集可见入口即可作为首轮目标。
-2. 从选角开始双向录原始帧，在 NPC 可见后点击入口。对照普通状态、资格不足、合格入场三个场景，记录 DGN ID、起图、入场请求和回执。关注 `0x000F`、NOTI `0x049A`，也要保留两者之外实际发生的帧。记录入场前后疲劳和次数。
-3. 分别走到终点、耗尽生命、等待超时及主动回城。给首次拾取、第一次分段、结束界面和回城打时标，对齐 `0x04B4` 各字段、`0x002A`、界面计分、实际物品交付。若该配置会发邮件，采集附件、数量和领取帧；存档样本时记录是否有未领取状态。
-4. 在同账号另一角色进场，测余次共享、拒绝行为和重登。查完成与主动提前退出的资产差异，并在隔离服验证重复结果只结算一次。最后从实际活动 NPC 兑换一项物品，核对货号、材料扣减、回执及重登库存。
+- **CurrentImplementation。** `DungeonEntryRoutingDomainService` 无 DGN6001 专用分支，Game 没有接入 `0x04B4`。该主线基线已覆盖 DGN 内容读取、商店数据解析及通用离场。未找到已合入或候选的 #504 PR。[#98](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/98) 的本地提交 `f8bdc0e45` 记录通用竞速与海战候选，DGN6001 继续由 #504 单列。[#546](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/546) 的本地提交 `cbcb23cab` 调查 `0x0268`／`0x0225` 的通关用时榜及 DGN3524 候选，未关联 DGN6001。两项均开放，现有交付均为文档，没有已确认须集成到 #504 的实现。

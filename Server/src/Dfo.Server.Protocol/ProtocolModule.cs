@@ -94,6 +94,7 @@ using Dfo.Server.Protocol.Game.CreateCharacter;
 using Dfo.Server.Protocol.Game.DeleteCharacter;
 using Dfo.Server.Protocol.Game.DeleteItem;
 using Dfo.Server.Protocol.Game.DungeonEntry;
+using Dfo.Server.Protocol.Game.YundyRunActivity;
 using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.FinishLoading;
 using Dfo.Server.Protocol.Game.MoveItemSpace;
@@ -400,6 +401,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddDungeonSelectionSlice();
         services.AddDungeonEntrySlice();
         Dfo.Server.Protocol.Game.HerasTrial.HerasTrapRegistration.AddHerasTrapSlice(services);
+        services.AddYundyRunSlice();
         services.AddFinishLoadingSlice();
         services.AddIllusionTowerStageSlice();
         services.AddTutorialLevelUpSlice();

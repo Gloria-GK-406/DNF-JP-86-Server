@@ -66,6 +66,8 @@ public sealed class CommandHandlerArchitectureTests
                 "仅为已确定的回城受众组装城镇帧与固定托管活动锚点，不开启事务、不登记帧。",
             [typeof(Dfo.Server.Protocol.Game.DungeonTownReturnProjection)] =
                 "仅对指定会话执行已批准的返回城镇及其固定帧序，不选择副本或开启工作单元。",
+            [typeof(Dfo.Server.Protocol.Game.DungeonEntry.DungeonEntryCoordinator)] =
+                "选图与城镇酷跑入口共用的固定入场阶段，在调用者的 CMD 中执行，不派发其它 CMD。",
             [typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry)] =
                 "Protocol 自有的副本投影受众登记表：冻结 run 开始时的选中会话代次，供投递前比对当前会话；只登记、查找与移除受众，不读写世界、不开启事务。离场移除由离场参与者执行。",
             [typeof(Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection)] =

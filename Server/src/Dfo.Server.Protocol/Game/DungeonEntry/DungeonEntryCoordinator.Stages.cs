@@ -47,7 +47,7 @@ namespace Dfo.Server.Protocol.Game.DungeonEntry;
 
 using Dfo.Server.Protocol.Game.Party;
 
-internal sealed partial class GameSelectDungeonCommandHandler
+internal sealed partial class DungeonEntryCoordinator
 {
     private SelectedSessionRecipient CaptureParticipant(SelectedSessionIdentity session) =>
         GameParticipantCapture.Capture(onlineUsers, session);

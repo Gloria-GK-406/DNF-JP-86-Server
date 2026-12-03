@@ -147,6 +147,9 @@ internal sealed class DungeonStructureRuleService(IDungeonDefinitionSource dunge
             throw ConfigurationFailure(layout.DungeonId, layout.MazeIndex,
                 $"start cell ({startCell.X},{startCell.Y}) has no compatible map");
         layout = layout with { StartRoomMapId = mapId };
+        // The five YundyRun start maps are alternate tracks for one locally played run.
+        if (layout.Mode is DungeonRunMode.YundyRun)
+            return layout;
         if (layout.Mode is DungeonRunMode.LostLand)
         {
             // Exploration uses explicit MAPs and nonlocal transitions. Its unbound PVF boss

@@ -70,9 +70,9 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / ContentStatic / CurrentImplementation（候选）**。活动 2311 开对局，2312 开合成。出厂关闭，开放时沿 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md#三国英豪入口的动态-npc-参照) 投影 NPC 20137。[CMD 0x04BC](game/client-to-server/0x04BC.md#a21-三国英豪对局与领奖) 处理对局和领取，[CMD 0x04BD](game/client-to-server/0x04BD.md#a21-三国英豪专用合成) 处理两素材合成，[NOTI 0x0499](game/server-to-client/NOTI-0x0499.md#a21-三国英豪奖励状态) 传送账号计数。服务端隔离 TCP 已核对对局、库存扣发、邮件及重放边界。A21 菜单显示、奖励窗和效果待实机。[首版规则与验证](../Document/tasks/a21-activity-528/README.md)
 
-## 勇士酷跑 DGN6001（#504，A21 静态）
+## 勇士酷跑 DGN6001（#504，首版候选）
 
-**ClientStatic / ContentStatic**。`runninggameevent.evt` 绑定 DGN6001。已确认 [CMD `0x04B4`](game/client-to-server/0x04B4.md#504-勇士酷跑结果上报) 三个 13 字节分支，结果路径随后发送通用 `0x002A`。活动入口可达性、[次数投影](game/server-to-client/NOTI-0x049A.md#504-勇士酷跑余次候选)和发奖仍待实帧，主线尚无专用玩法接线。[活动证据及验收](../Document/tasks/a21-activity-504/README.md)
+**ClientStatic / ContentStatic**。`runninggameevent.evt` 绑定 DGN6001。[CMD `0x04B4`](game/client-to-server/0x04B4.md#504-勇士酷跑结果上报) 三个分支均为 13 字节，结果路径随后发送通用 `0x002A`。**CurrentImplementation（本地候选）**。托管活动控制 [川师兄显隐](game/server-to-client/NOTI-0x027F.md#勇士酷跑川师兄504)与交易准入，附近聊天提供进场。隔离 TCP 覆盖赛道、单次入包、满包转邮件、商店购买及账号日限。客户端原生入口、显隐、跑道表现和[余次投影](game/server-to-client/NOTI-0x049A.md#504-勇士酷跑余次候选)待实机。[候选配置及验收步骤](../Document/tasks/a21-activity-504/README.md)
 
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 

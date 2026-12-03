@@ -14,7 +14,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
     HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
-    HotDealRuleService hotDeal) : IActivityTownNpcDomainService
+    HotDealRuleService hotDeal, YundyRunOptions yundy, YundyRunTownRuleService yundyTown) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -66,6 +66,9 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.GrowthSupportEnabled && Matches<GrowthSupportEvent>(guide)
             && await growthSupport.CanPlaceGuideAsync(ct).ConfigureAwait(false))
             displays.Add(new(guide, await events.IsOpenAsync<GrowthSupportEvent>(now, ct).ConfigureAwait(false)));
+        if (yundy.Enabled && (changedEventId is null || changedEventId == YundyRunEvent.Definition.EventId)
+            && await yundyTown.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } cecil)
+            displays.Add(new(cecil, await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

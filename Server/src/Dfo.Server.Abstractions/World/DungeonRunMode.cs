@@ -48,6 +48,8 @@ public enum DungeonRunKind : byte
     ThreeKingdoms,
     GothicParty,
     Kronos,
+
+    YundyRun,
 }
 
 /// <summary>
@@ -88,7 +90,7 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
-                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos => throw new ArgumentException(
+                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -138,6 +140,11 @@ public abstract record DungeonRunMode
     public sealed record Kronos(ItemDeliveryGrant Reward) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.Kronos;
+    }
+
+    public sealed record YundyRun(YundyRunRules Rules) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.YundyRun;
     }
 
     public sealed record Hell(HellEntryPlan Plan) : DungeonRunMode
@@ -238,6 +245,8 @@ public abstract record DungeonRunModeState
         public int ExperienceBonusAt(DateTimeOffset at) =>
             BuffExpiresAt is { } expires && at < expires ? ExperienceBonusPercent : 0;
     }
+
+    public sealed record YundyRun(DateTimeOffset StartedAt, int ReportedPickups = 0, bool Settled = false) : DungeonRunModeState;
 
     /// <summary>The epic piece shop outcome once the Hell room has settled.</summary>
     public sealed record Hell(bool EpicPieceShopSpawned) : DungeonRunModeState;

@@ -362,6 +362,7 @@ public enum ClientMessageType
     // Committing to a dungeon and asking to be put in its first room.
     // See Game/DungeonEntry.
     GameSelectDungeon = 0x0001_0010,
+    GameYundyRunReport = 0x0001_04B4,
 
     // The gate at the end of the loading bar. See Game/FinishLoading.
     GameFinishLoading = 0x0001_0025,

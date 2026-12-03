@@ -23,6 +23,7 @@ internal static class DungeonEntryRegistration
         services.AddGameNotiMessageEncoder<StartMapNotification, StartMapEncoder>();
         services.AddGameNotiMessageEncoder<SupportTagNotification, SupportTagEncoder>();
         services.AddGameCmdMessageEncoder<SelectDungeonRefusal, SelectDungeonRefusalEncoder>();
+        services.AddScoped<DungeonEntryCoordinator>();
         services.AddProtocolCommandHandler<GameSelectDungeonCommand, bool, GameSelectDungeonCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameSelectDungeon, typeof(SelectDungeonRequest)),
             new ProtocolCommandMessageBinding(ClientMessageType.GameMirrorDungeonEntry, typeof(SelectDungeonRequest)));

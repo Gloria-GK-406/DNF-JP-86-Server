@@ -40,7 +40,7 @@ using Dfo.Server.Protocol.Game.BossTowerMap;
 using Dfo.Server.Protocol.Game.BossTowerReward;
 using Dfo.Server.Protocol.Game.BossTowerContinue;
 namespace Dfo.Server.Protocol.Game.DungeonEntry;
-internal sealed partial class GameSelectDungeonCommandHandler
+internal sealed partial class DungeonEntryCoordinator
 {
     internal async ValueTask<bool> EnterIllusionAsync(
         CommandExecutionContext execution,
