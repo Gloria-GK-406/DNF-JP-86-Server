@@ -1,0 +1,47 @@
+[initial-parameter-events-off]
+consume-fatigue=True
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1
+
+[fatigue-enabled-before-start]
+consume-fatigue=True
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1
+
+[fatigue-at-start]
+consume-fatigue=False
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1
+
+[fatigue-at-expiry]
+consume-fatigue=True
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1
+
+[drop-off-with-rates]
+consume-fatigue=False
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1
+
+[both-open-partial-drop-rates]
+consume-fatigue=False
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=3
+
+[drop-open-mixed-rates]
+consume-fatigue=False
+dimension.equipment=1 dimension.material=11 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=5 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=2 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=100
+
+[drop-open-uniform-rates]
+consume-fatigue=False
+dimension.equipment=4 dimension.material=4 hell.epic_piece=4 hell.equipment=4 independent.apc=4 independent.monster=4 lostland.boss=4 lostland.regular=4 monster.declared=4 monster.equipment=4 monster.extra=4 monster.gold=4 monster.stackable=4 object.random.gold=4 object.random.item=4 object.specific=4 world=4
+
+[drop-open-empty-rates]
+consume-fatigue=False
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1
+
+[drop-open-explicit-default]
+consume-fatigue=False
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1
+
+[fatigue-disabled-drop-open]
+consume-fatigue=True
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=20
+
+[both-disabled-after-active]
+consume-fatigue=True
+dimension.equipment=1 dimension.material=1 hell.epic_piece=1 hell.equipment=1 independent.apc=1 independent.monster=1 lostland.boss=1 lostland.regular=1 monster.declared=1 monster.equipment=1 monster.extra=1 monster.gold=1 monster.stackable=1 object.random.gold=1 object.random.item=1 object.specific=1 world=1

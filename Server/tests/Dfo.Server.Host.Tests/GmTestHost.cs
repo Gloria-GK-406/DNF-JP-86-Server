@@ -109,6 +109,12 @@ internal sealed class GmTestHost(IHost host, HttpClient client, string directory
     }
     internal async Task<string> CsrfAsync() => (await Client.GetFromJsonAsync<JsonElement>("/api/gm/v1/auth/csrf")).GetProperty("token").GetString()!;
     internal Task<HttpResponseMessage> LoginAsync(string csrf, string loginName = "operator", string password = Password) => PostAsync("/api/gm/v1/auth/login", csrf, new { loginName, password });
+    internal async Task<string> SignInAsync(string name = "operator")
+    {
+        using var response = await LoginAsync(await CsrfAsync(), name);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await CsrfAsync();
+    }
     internal Task<HttpResponseMessage> PostAsync(string path, string? csrf, object? payload = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(payload ?? new { }) };
