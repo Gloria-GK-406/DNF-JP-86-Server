@@ -43,6 +43,8 @@ public sealed class ActivityAdmissionTableTests
         [ActivityAdmission.TeleportConsumable] = ("P26", [OrdinaryRun]),
         [ActivityAdmission.RunKindEntry] = ("P27", [OrdinaryRun]),
         [ActivityAdmission.GuardianAltarProgress] = ("P28", [OrdinaryRun]),
+        [ActivityAdmission.AdventurerTraining] = ("P29", [OrdinaryRun, .. Participation,
+            DuelSeat, StreetAssaultBattle, TradeAccepted, PrivateStall, ExpertStoreOfSession]),
         [ActivityAdmission.PartyDuelSeat] = ("Q1, Q5", [DuelSeat]),
         [ActivityAdmission.PartyRaidRecruitment] = ("Q3, Q5, Q6, Q7", [RaidRecruitment]),
         [ActivityAdmission.PartyRun] = ("Q4, Q5", [OrdinaryRun]),

@@ -101,6 +101,9 @@ public enum ActivityAdmission
 
     /// <summary>Using a stackable item.</summary>
     StackableItemUse,
+
+    /// <summary>Playing the adventurer training activity from a public town area.</summary>
+    AdventurerTraining,
 }
 
 /// <summary>Answers whether an action conflicts with what a selected session is doing.</summary>
