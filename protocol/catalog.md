@@ -183,6 +183,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / ContentStatic**。卡西 `20208` 的可见活动键为 `2380`，A21 原生菜单打开 `0x038B`。[CMD 0x04F2](game/client-to-server/0x04F2.md#a21-原生开始) 携带难度，[CMD 0x04F3](game/client-to-server/0x04F3.md#a21-本地积分与结束上报) 上报过程或结束及阶段分、总分，[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#宝石争夺战活动键-2380) 投影次数，[NOTI 0x04BF](game/server-to-client/NOTI-0x04BF.md#a21-宝石与硬币结果提示) 提示宝石和硬币数。**CurrentImplementation（任务分支）** 已接活动启停、首登日券邮件、推荐地下城掉碎片、[背包合成](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)、扣券、积分结算与奖品邮件。**ClientVerified（隔离服，可玩性）** 用户确认可以游玩。碎片掉落及合成待实机。 [三方证据、候选规则和实机步骤](../Document/tasks/a21-activity-515/verification.md)
 
+### 泰拉碎片通关竞速排行（#546）
+
+**ClientStatic / ContentStatic。** 活动排行窗口 `0x207` 的模式 0 发送[空查询 CMD 0x0268](game/client-to-server/0x0268.md#a21-活动排行窗口与空查询)，[NOTI 0x0225](game/server-to-client/NOTI-0x0225.md#a21-计数记录与窗口消费) 将两段计数记录交给该页。DGN3524 是优先取证地图，日服的实际入口与成绩归属、结算和刷新仍缺证据。主线尚无专用接线。[证据与采样](../Document/tasks/a21-activity-546/evidence.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)
