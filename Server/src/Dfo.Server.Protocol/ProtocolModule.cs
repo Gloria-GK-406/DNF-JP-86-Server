@@ -186,6 +186,7 @@ using Dfo.Server.Protocol.Game.DungeonSelection;
 using Dfo.Server.Protocol.Game.Exit;
 using Dfo.Server.Protocol.Game.ReturnToSelection;
 using Dfo.Server.Protocol.Game.HiddenCharacterInfo;
+using Dfo.Server.Protocol.Game.SeaChase;
 using Dfo.Server.Protocol.Game.HonorLevel;
 using Dfo.Server.Protocol.Game.GrowthCapsule;
 using Dfo.Server.Protocol.Game.InitialConnection;
@@ -471,6 +472,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddLevelUpTicketSlice();
         services.AddAuraSkinSlotSlice();
         services.AddHiddenCharacterInfoSlice();
+        services.AddSeaChaseSlice();
         services.AddScriptVersionSlice();
         services.AddScriptSlice();
         services.AddConnectSlice();

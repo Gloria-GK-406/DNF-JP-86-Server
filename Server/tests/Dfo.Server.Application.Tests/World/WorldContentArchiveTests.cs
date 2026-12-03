@@ -25,6 +25,26 @@ namespace Dfo.Server.Application.Tests.World;
 /// </remarks>
 public sealed class WorldContentArchiveTests
 {
+    [SkippableTheory]
+    [InlineData(2006, 17073, 17074, 17079, 17080, 17083)]
+    [InlineData(8002, 36298, 36299, 36304, 36305, 36306)]
+    public async Task Sea_chase_layout_retains_the_declared_branch_maps_and_clear_targets(
+        int dungeonId, int startMap, int failureMap, int successMap, int bossMap, int hiddenMap)
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var content = ContentArchive.CreateContentProvider();
+        var structures = new DungeonStructureRuleService(content.GetRequiredService<IDungeonDefinitionSource>(),
+            content.GetRequiredService<IDungeonMapDefinitionSource>(), TestRequired.NoQuests);
+        var layout = Assert.IsType<DungeonLayout>(await structures.ResolveAsync(dungeonId, DungeonEntryFacts.None, 42, default));
+
+        Assert.Equal(startMap, layout.StartRoomMapId);
+        Assert.Equal(failureMap, Assert.Single(layout.Cells[new MazeCell(1, 0)].MapCandidates));
+        Assert.Equal(successMap, Assert.Single(layout.Cells[new MazeCell(6, 0)].MapCandidates));
+        Assert.Equal(bossMap, Assert.Single(layout.Cells[layout.BossCell].BossMapCandidates));
+        Assert.Equal(new[] { bossMap, hiddenMap }, Assert.Single(layout.ClearConditions,
+            condition => condition.Kind == DungeonClearConditionKind.ClearMap).Targets);
+    }
+
     [Theory]
     [InlineData(49999, false)]
     [InlineData(50000, true)]

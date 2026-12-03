@@ -403,6 +403,7 @@ public enum ClientMessageType
 
     // Walking through a door into an adjoining room. See Game/DungeonEntry.
     GameMoveMap = 0x0001_002D,
+    GameSeaChaseResult = 0x0001_026D,
 
     // The client reporting a room actor dead. See Game/MonsterDeath.
     GameMonsterDeath = 0x0001_0027,
