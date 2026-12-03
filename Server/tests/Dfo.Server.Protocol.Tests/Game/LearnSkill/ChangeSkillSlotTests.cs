@@ -18,15 +18,21 @@ public sealed class ChangeSkillSlotTests
         Assert.Equal((byte)0,result.Page); Assert.Equal((byte)5,result.First); Assert.Equal((byte)0,result.Second);
     }
     [Fact]
-    public void Corrupt_and_truncated_request_cannot_mutate_slots()
+    public void Swap_uses_the_three_client_coordinates_without_validating_the_suffix()
     {
-        var bytes=Convert.FromHexString("000500FFFFFFFFD74132E1");
-        var decoder=new ChangeSkillSlotDecoder();
-        for(var i=0;i<bytes.Length;i++)
+        var decoder = new ChangeSkillSlotDecoder();
+        foreach (var body in new byte[][] { [7, 255, 204], [7, 255, 204, 0, 0, 0, 0, 0, 0, 0, 0] })
         {
-            var bad=bytes.ToArray();bad[i]^=1;
-            Assert.Throws<InvalidDataException>(()=>decoder.Decode(GameMessageMetadata.Empty,bad));
-            Assert.Throws<InvalidDataException>(()=>decoder.Decode(GameMessageMetadata.Empty,bytes.AsSpan(0,i)));
+            var request = Assert.IsType<ChangeSkillSlotRequest>(decoder.Decode(GameMessageMetadata.Empty, body));
+            Assert.Equal((7, 255, 204), ((int)request.Page, (int)request.First, (int)request.Second));
         }
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Truncated_coordinates_cannot_be_read(int length) =>
+        Assert.Throws<InvalidDataException>(() =>
+            new ChangeSkillSlotDecoder().Decode(GameMessageMetadata.Empty, new byte[length]));
 }

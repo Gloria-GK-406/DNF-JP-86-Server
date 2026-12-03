@@ -191,8 +191,8 @@ internal sealed class GamePvpBattleCommandHandler(
 
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GamePvpTimeOutCommand command, CancellationToken ct) =>
         RunAsync(execution, command.Dispatch, command.Input.Metadata, "PVP_TIME_OUT",
-            command.Input.WellFormed ? null : $"body is {command.Input.Values.Length} bytes, not {PvpBattlePayloadCodec.TimeOutLength}",
-            (actor, token) => rooms.ReportTimeoutAsync(actor, command.Input.Values, token), ct);
+            command.Input.WellFormed ? null : $"body is {command.Input.BodyLength} bytes, not {PvpBattlePayloadCodec.TimeOutLength}",
+            (actor, token) => rooms.ReportTimeoutAsync(actor, command.Input.SeatValues, token), ct);
 
     /// <summary>The ranking block is the client's own; only its arrival counts (design-r1 §5).</summary>
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GamePvpRankResponseCommand command, CancellationToken ct) =>

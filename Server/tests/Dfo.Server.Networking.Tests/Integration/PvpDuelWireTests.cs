@@ -292,6 +292,8 @@ public sealed class PvpDuelWireTests
         await FenceAllAsync(ct, first, second);
         foreach (var (client, settlement) in new[] { (first, firstSettlement), (second, secondSettlement) })
         {
+            if (!After(client, settlement).Any(frame => frame.Is(0, 0x002F)))
+                await client.ReadUntilAsync(frame => frame.Is(0, 0x002F), ct);
             var frames = After(client, settlement).Where(frame => frame.IsNoti && frame.Type is 0x0030 or 0x002F).ToArray();
             Assert.Equal(new[] { 0x0030, 0x002F }, frames.Select(frame => (int)frame.Type));
             Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(frames[0].Body[26..]));
@@ -333,6 +335,98 @@ public sealed class PvpDuelWireTests
         Assert.False(rooms.IsSeated(new CharacterId(second.WireUserId)));
         Assert.Equal(1L, await ScalarAsync(server, "SELECT COUNT(*) FROM pvp_matches", ct));
         Assert.Equal(2L, await ScalarAsync(server, "SELECT COUNT(*) FROM pvp_match_rating_results", ct));
+    }
+
+    [PvfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Ordinary_duel_time_up_uses_the_native_deadline_and_compares_the_active_seats(bool tied)
+    {
+        using var timeout = new CancellationTokenSource(Budget);
+        var ct = timeout.Token;
+        var clock = new RelayTestClock();
+        await using var server = await StartAsync(ranked: false, ct, clock);
+        using var first = await server.EnterWorldAsync("time-a", "time1", "TimeOne", ct);
+        using var second = await server.EnterWorldAsync("time-b", "time2", "TimeTwo", ct);
+        var join = Convert.FromHexString("0100000000FFFFFFFFFFFFFFFF00");
+        await first.SendAsync(0x0209, join, ct);
+        await first.FenceAsync(ct);
+        await second.SendAsync(0x0209, join, ct);
+        var versus = await first.ReadUntilAsync(frame => frame.Is(0, 0x01F9), ct);
+        var roomNumber = versus.Body[1..5].ToArray();
+        await first.SendAsync(0x023B, roomNumber, ct);
+        await second.SendAsync(0x023B, roomNumber, ct);
+        await FenceAllAsync(ct, first, second);
+        await first.SendAsync(0x012A, [], ct);
+        await second.SendAsync(0x012A, [], ct);
+        await FenceAllAsync(ct, first, second);
+        var room = Room(server, first);
+        var firstSeat = room.Members.Single(entry => entry.Member.Session.WireUserId == first.WireUserId).Seat;
+        var secondSeat = room.Members.Single(entry => entry.Member.Session.WireUserId == second.WireUserId).Seat;
+        await first.SendAsync(0x012B, LinkReport(secondSeat), ct);
+        await second.SendAsync(0x012B, LinkReport(firstSeat), ct);
+        await first.ReadUntilAsync(frame => frame.Is(0, 0x002D), ct);
+        var match = Room(server, first).Match!;
+        Assert.Equal(match.StartedAt.AddMilliseconds(244640), match.MatchedIndividualTimeUpAt);
+        Assert.Equal(match.StartedAt.AddMilliseconds(274640), match.PhaseDeadline);
+
+        // Unoccupied slots do not participate, even if they have the greatest reported value.
+        var body = Enumerable.Repeat((byte)0xFF, 32).ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(firstSeat * 4), 100);
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(secondSeat * 4), tied ? 100u : 800u);
+
+        for (var elapsedSeconds = 0; elapsedSeconds < 210; elapsedSeconds += 10)
+        {
+            clock.Advance(10, server);
+            await HeartbeatAsync();
+        }
+        Assert.Equal(PvpRoomPhase.Fighting, Room(server, first).Phase);
+        await second.SendAsync(0x0038, body, ct);
+        await second.FenceAsync(ct);
+        Assert.Equal(PvpRoomPhase.Fighting, Room(server, first).Phase);
+
+        clock.Advance(20, server);
+        await HeartbeatAsync();
+        clock.Advance(TimeSpan.FromMilliseconds(14639), server);
+        await second.SendAsync(0x0038, body, ct);
+        await second.FenceAsync(ct);
+        Assert.Equal(PvpRoomPhase.Fighting, Room(server, first).Phase);
+        clock.Advance(TimeSpan.FromMilliseconds(1), server);
+
+        if (!tied)
+        {
+            await first.SendAsync(0x0038, body, ct);
+            await first.FenceAsync(ct);
+            Assert.Equal(PvpRoomPhase.Fighting, Room(server, first).Phase);
+        }
+        await second.SendAsync(0x0038, body, ct);
+        await FenceAllAsync(ct, second, first);
+        Assert.Equal(PvpRoomPhase.AwaitRank, Room(server, first).Phase);
+        var terminal = Room(server, first).Match!.Terminal;
+        Assert.Equal(tied ? PvpMatchOutcomeKind.Draw : PvpMatchOutcomeKind.Decided, terminal!.Kind);
+        Assert.Equal(tied ? null : (byte?)firstSeat, terminal.Winner);
+        await second.SendAsync(0x0038, body, ct);
+        await second.SendAsync(0x003A, [], ct);
+        await first.SendAsync(0x003A, [], ct);
+        await FenceAllAsync(ct, first, second);
+        foreach (var client in new[] { first, second })
+        {
+            var result = client.Frames.LastOrDefault(frame => frame.Is(0, 0x002F))
+                ?? await client.ReadUntilAsync(frame => frame.Is(0, 0x002F), ct);
+            Assert.Equal(tied ? byte.MaxValue : (byte)firstSeat, result.Body[0]);
+        }
+        Assert.Equal(1L, await ScalarAsync(server, "SELECT COUNT(*) FROM pvp_matches", ct));
+        Assert.Equal(2L, await ScalarAsync(server, "SELECT COUNT(*) FROM pvp_match_rating_results", ct));
+
+        static byte[] LinkReport(int opponent) =>
+            [8, .. Enumerable.Range(0, 8).SelectMany(seat => new byte[] { (byte)seat, seat == opponent ? (byte)1 : (byte)0 })];
+
+        async Task HeartbeatAsync()
+        {
+            await first.SendAsync(0x006E, [], ct);
+            await second.SendAsync(0x006E, [], ct);
+            await FenceAllAsync(ct, first, second);
+        }
     }
 
     [PvfFact]
@@ -2015,13 +2109,15 @@ public sealed class PvpDuelWireTests
 
     private sealed class RelayTestClock(int dayOffset = 0) : TimeProvider
     {
-        private int seconds;
+        private long ticks;
 
-        public override DateTimeOffset GetUtcNow() => CharacterizationHost.Now.AddDays(dayOffset).AddSeconds(Volatile.Read(ref seconds));
+        public override DateTimeOffset GetUtcNow() => CharacterizationHost.Now.AddDays(dayOffset).AddTicks(Volatile.Read(ref ticks));
 
-        public void Advance(int elapsed, CharacterizationHost server)
+        public void Advance(int seconds, CharacterizationHost server) => Advance(TimeSpan.FromSeconds(seconds), server);
+
+        public void Advance(TimeSpan elapsed, CharacterizationHost server)
         {
-            Interlocked.Add(ref seconds, elapsed);
+            Interlocked.Add(ref ticks, elapsed.Ticks);
             server.Services.GetRequiredService<IPvpDeadlineWake>().Wake();
         }
     }

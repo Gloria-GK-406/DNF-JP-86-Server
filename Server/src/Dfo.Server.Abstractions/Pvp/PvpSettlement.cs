@@ -66,7 +66,8 @@ public sealed record PvpGradeCatalog(
     byte MaximumGrade,
     TimeSpan NormalBattleTime,
     TimeSpan RelayBattleTime,
-    TimeSpan? TournamentRelayBattleTime = null);
+    TimeSpan? TournamentRelayBattleTime = null,
+    TimeSpan? TournamentNormalBattleTime = null);
 
 public interface IPvpGradeDefinitionSource { PvpGradeCatalog Load(); }
 
@@ -95,6 +96,9 @@ public interface IPvpSettlementRuleService
 
     /// <summary>How long a battle of this mode runs before the client reports a time-out.</summary>
     TimeSpan BattleTimeLimit(PvpBattleMode mode);
+
+    /// <summary>The A21 tournament-normal clock used by ordinary matchmaking.</summary>
+    TimeSpan MatchedIndividualTimeLimit { get; }
 
     /// <summary>The game day a battle started at belongs to; daily counts are kept per game day.</summary>
     DateOnly GameDayOf(DateTimeOffset startedAt);

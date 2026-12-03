@@ -23,7 +23,8 @@ internal sealed class PvpRelayBattleRules(TimeSpan firstTurnDelay, TimeSpan repl
 
     // The A21 relay client handles time-up by reporting an elimination.
     public override (PvpMatchTerminal? End, PvpRoomRefusal Refusal) ReportTimeout(
-        PvpMatch match, DateTimeOffset now, IPvpSettlementRuleService battles, TimeSpan lead) =>
+        PvpMatch match, int reporterIndex, ImmutableArray<uint> seatValues, DateTimeOffset now,
+        IPvpSettlementRuleService battles, TimeSpan lead) =>
         (null, PvpRoomRefusal.UnsupportedMode);
 
     public override DateTimeOffset Deadline(PvpMatch match) => Round(match).TurnDue ?? match.PhaseDeadline;

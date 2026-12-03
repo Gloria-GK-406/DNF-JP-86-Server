@@ -125,6 +125,10 @@
 本服实现按角色记录普通副本共同通关、查询近期队友和投影频道状态。用户确认双人通关后名单符合预期，隔离库保存双向历史。原服历史规则与 S2C 帧序待取证。
 [任务契约与验收步骤](../Document/tasks/a21-followup-60/TaskContract.md)
 
+### 决斗赛季奖励和定级完成（#83，待原生线证）
+
+**ClientStatic**。上季资格走 [NOTI `0x0260`](game/server-to-client/NOTI-0x0260.md)，NPC 按钮发 [CMD `0x02A4`](game/client-to-server/0x02A4.md)，同号应答置已领状态或提示失败。[NOTI `0x0261`](game/server-to-client/NOTI-0x0261.md) 打开定级完成或结果奖励窗口。[NOTI `0x041D`](game/server-to-client/NOTI-0x041D.md) 消费定长 4 字节并显示固定领取提示。**CurrentImplementation / ClientVerified（基础转正）**。主线按赛季配置读写 RP/GP，普通第 20 场转正已有实机记录。日服季末 NPC 投放、资格快照和领取范围，以及定级窗口线序和奖励到账仍待取证。 [任务与采样步骤](../Document/tasks/a21-followup-83/TaskContract.md)
+
 ## 2026-11-29 NPC 晶体赠礼（#420，实机验收通过）
 
 [CMD 0x032A](game/client-to-server/0x032A.md) 已接入晶体赠礼。同一事务扣晶体、保存角色好感及次数，提交后依次回成功和 [NOTI 0x000E](game/server-to-client/NOTI-0x000E.md) 库存更新。A21 实机已确认赛丽亚赠礼加点、跨档名字变色及第一阶段台词与表情。PvE 选角以 [NOTI 0x02E7](game/server-to-client/NOTI-0x02E7.md) 恢复好感与次数，用户已验收重登后的名字颜色、专属台词和赠礼上限提示。 [验收记录](../Document/tasks/a21-issue-420/user-test.md)
@@ -365,7 +369,7 @@ A21 原生离会通知固定显示「您已退出公会」。本项目向被踢�
 
 ## 2026-11-23 CH50 决斗技能编辑
 
-A21 在环境 24 发出第 0 页的 [加点 CMD001D](game/client-to-server/0x001D.md#2026-11-23-ch50-决斗加点) 和 [换槽 CMD001C](game/client-to-server/0x001C.md#2026-11-23-ch50-决斗换槽)。取证构建均回 `00 03`。现实现让该环境的决斗大厅和等待房走决斗组的技能与点数规则，开战和结算阶段拒绝编辑。成功应答、显示与重登待 A21 复验。
+A21 在环境 24 发出第 0 页的 [加点 CMD001D](game/client-to-server/0x001D.md#2026-11-23-ch50-决斗加点) 和 [换槽 CMD001C](game/client-to-server/0x001C.md#2026-11-23-ch50-决斗换槽)。取证构建均回 `00 03`。现实现让该环境的决斗大厅和等待房走决斗组的技能与点数规则，加点仍受开战和结算阶段限制。换槽按 [当前受理规则](game/client-to-server/0x001C.md#2026-12-03-换槽受理规则) 直接更新相应技能组，CH60 拖放已实机复验。
 
 2026-11-25，A21 在 CH60（环境 8）提交第 2 套决斗技能学习，记录到旧服拒绝。修正版按自动匹配决斗类型放行当前决斗技能页的加点，A21 实机已确认成功。[CH60 加点 CMD001D](game/client-to-server/0x001D.md#2026-11-25-ch60-决斗加点)
 
@@ -467,7 +471,7 @@ A21 handler 的 27 个子类型、布局与简中文案见 [NOTI-0x0056](game/se
 | `0x01` | `0x006E` `0x0039` | 空体，非空拒收 | 命令与投影测试；待实机 | [0x0039](game/client-to-server/0x0039.md) |
 | `0x01` | `0x012A` `0x012B` | 仍解码，只记日志（SA-1） | 命令测试；实测普通房间不发 | [0x012A](game/client-to-server/0x012A.md)、[0x012B](game/client-to-server/0x012B.md) |
 | `0x01` | `0x0037` | 只收 5 字节，死者须为发送者 | 解码与命令测试；三方布局冲突待抓包 | [0x0037](game/client-to-server/0x0037.md) |
-| `0x01` | `0x0038` | 只收 32 字节，一期判平 | 解码测试；待实机 | [0x0038](game/client-to-server/0x0038.md) |
+| `0x01` | `0x0038` | 8 个座位 `u32`。CH60 1vs1 到点比较两席累计值，较小者胜 | ClientStatic / ClientVerified；CH60 到点判胜及判平 | [0x0038](game/client-to-server/0x0038.md#ch60-普通匹配-1vs1-到点) |
 | `0x01` | `0x003A` | 长度不校验，作确认 | 命令测试；待实机 | [0x003A](game/client-to-server/0x003A.md) |
 | `0x00` NOTI | `0x002E` `0x0031` | `PvpDeathMessage`、`PvpRankRequestMessage` | 字节与帧序测试；待实机 | [NOTI-0x002E](game/server-to-client/NOTI-0x002E.md) |
 | `0x00` NOTI | `0x002F` `0x0030` | `EndPvpMessage`（26+19n）、`PvpRecordMessage`（51） | 字节基线测试；待实机 | [NOTI-0x002F](game/server-to-client/NOTI-0x002F.md) |
@@ -2287,7 +2291,7 @@ CMD001B mode1双倍显示/发奖、CMD0040购买后036F slot1刷新、每日累�
 
 ### 2026-09-24 技能槽位调整
 
-`CMD 0x001C CHANGE_SKILLSLOT` 已接入：11B 实帧、校验、活动技能配置内事务交换、持久化和提交后 ACK。见[协议记录](game/client-to-server/0x001C.md)。状态：2026-09-24 用户确认四种拖放及重选角色后的布局持久化全部通过，普通 PVE 操作标记 ClientVerified。
+`CMD 0x001C CHANGE_SKILLSLOT` 读取页与两槽，在选中角色的技能组中事务交换，提交后 ACK。2026-09-24 用户确认普通 PVE 四种拖放及重选后布局持久化。2026-12-03 更新受理条件后，用户确认 CH60 拖放通过。见 [协议记录](game/client-to-server/0x001C.md#2026-12-03-换槽受理规则)。
 
 ### 2026-09-24 无色消耗与空槽投影验收
 

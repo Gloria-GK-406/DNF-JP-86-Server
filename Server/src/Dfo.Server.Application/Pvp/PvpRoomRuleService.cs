@@ -12,7 +12,7 @@ internal sealed class PvpRoomRuleService : IPvpRoomRuleService
         this.maps = maps;
         // The A21 countdown and KO animation must finish before candidates and relay fighters are assigned.
         TotalMatch = new PvpTotalMatchBattleRules(openingDelay: TimeSpan.FromSeconds(2),
-            selectionWindow: TimeSpan.FromSeconds(6), roundIntro: TimeSpan.FromMilliseconds(2700 + 4640),
+            selectionWindow: TimeSpan.FromSeconds(6), roundIntro: TimeSpan.FromMilliseconds(2700) + OpeningCountdown,
             knockoutWindow: TimeSpan.FromSeconds(3));
         modes = new Dictionary<PvpBattleMode, IPvpBattleModeRules>
         {
@@ -20,7 +20,7 @@ internal sealed class PvpRoomRuleService : IPvpRoomRuleService
             [PvpBattleMode.Team] = new PvpTeamBattleRules(),
             [PvpBattleMode.Relay] = new PvpRelayBattleRules(firstTurnDelay: TimeSpan.FromSeconds(7),
                 replacementDelay: TimeSpan.FromSeconds(3), clientBattleTime: TimeSpan.FromMinutes(3),
-                clientRoundCountdown: TimeSpan.FromMilliseconds(4640)),
+                clientRoundCountdown: OpeningCountdown),
             [PvpBattleMode.TotalMatch] = TotalMatch,
         };
     }
@@ -40,6 +40,7 @@ internal sealed class PvpRoomRuleService : IPvpRoomRuleService
 
     public bool AcceptsPassword(System.Collections.Immutable.ImmutableArray<byte> password) =>
         PvpRoomRules.AcceptsPassword(password.IsDefault ? 0 : password.Length);
+    public TimeSpan OpeningCountdown => PvpRoomRules.OpeningCountdown;
     public TimeSpan FightOverrun => PvpRoomRules.FightOverrun;
     public TimeSpan HeartbeatTimeout => PvpRoomRules.HeartbeatTimeout;
     public TimeSpan MatchAdmissionTimeout => TimeSpan.FromSeconds(90);

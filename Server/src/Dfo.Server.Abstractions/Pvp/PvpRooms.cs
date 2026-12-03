@@ -122,6 +122,9 @@ public sealed record PvpMatch(
     DateTimeOffset PhaseDeadline,
     PvpMatchModeState? ModeState = null)
 {
+    /// <summary>The earliest time an A21 matched 1v1 can report time-up, including its opening countdown.</summary>
+    public DateTimeOffset? MatchedIndividualTimeUpAt { get; init; }
+
     /// <summary>The battle's result, frozen when it ended; null while it runs.</summary>
     public PvpMatchTerminal? Terminal { get; init; }
 
@@ -244,11 +247,13 @@ public enum PvpRoomRefusal
     NotFighter,
     /// <summary>The fighter reporting its death is already dead.</summary>
     NotAlive,
-    /// <summary>A time-out reported before the battle's time limit, less the allowed lead, had passed.</summary>
+    /// <summary>A time-out reported before the earliest time allowed by the battle mode.</summary>
     TooEarly,
     AlreadyReported,
     /// <summary>The server is stopping: no battle starts any more.</summary>
     ShuttingDown,
+    /// <summary>A time-up report does not match the active seats or the native sender selection.</summary>
+    InvalidTimeoutReport,
 }
 
 public enum PvpRoomChangeKind
@@ -483,12 +488,12 @@ public interface IPvpRoomDomainService : IPvpRoomQueryDomainService
         SelectedSessionIdentity session, CharacterId? killer, CancellationToken cancellationToken);
 
     /// <summary>
-    /// A fighter reports that an ordinary battle ran out of time. The first report once the time limit is close
-    /// enough ends the battle in a draw. Relay turns time out through the client's death reports.
+    /// A fighter reports that an ordinary battle ran out of time. The battle mode determines when the report
+    /// is allowed and how it ends the battle. Relay turns time out through the client's death reports.
     /// </summary>
-    /// <param name="clientValues">What the client sent with it; only logged.</param>
+    /// <param name="seatValues">The eight per-seat time-up values reported by the client.</param>
     ValueTask<PvpRoomOutcome> ReportTimeoutAsync(
-        SelectedSessionIdentity session, ImmutableArray<byte> clientValues, CancellationToken cancellationToken);
+        SelectedSessionIdentity session, ImmutableArray<uint> seatValues, CancellationToken cancellationToken);
 
     /// <summary>A fighter saw the ranking; once nobody is left to see it, the change asks for settlement.</summary>
     ValueTask<PvpRoomOutcome> AcknowledgeRankAsync(SelectedSessionIdentity session, CancellationToken cancellationToken);

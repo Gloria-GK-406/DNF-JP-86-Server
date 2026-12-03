@@ -26,7 +26,6 @@ public interface ICharacterSkillRuleService
     ICharacterSkillRule? Get(byte job, int skillId);
     IReadOnlyList<ICharacterSkillRule> GetAll(byte job);
     bool IsHotkeySlot(int slot);
-    bool IsSkillSwapSlot(int slot);
     bool IsValidCommandSequence(IReadOnlyList<byte> keys);
     bool CanEditDarkKnightCombos(byte job);
     bool AreDarkKnightComboChangesValid(

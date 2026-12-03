@@ -47,11 +47,14 @@ internal sealed class PvfPvpGradeDefinitionSource(PvfArchiveProvider provider) :
             grades[grade] = new((byte)grade, thresholds[grade], thresholds[grade + 1], points[row + 1], points[row + 2]);
         }
 
-        var tournamentRelay = root.TryRead(PvfField.Int32("[pvp relay battle time for tournament]", optional: true, minimum: 1),
-            out var milliseconds) ? TimeSpan.FromMilliseconds(milliseconds) : (TimeSpan?)null;
         return new(Array.AsReadOnly(grades), maximum, BattleTime(root, "[pvp normal battle time]"),
-            BattleTime(root, "[pvp relay battle time]"), tournamentRelay);
+            BattleTime(root, "[pvp relay battle time]"), OptionalBattleTime(root, "[pvp relay battle time for tournament]"),
+            OptionalBattleTime(root, "[pvp normal battle time for tournament]"));
     }
+
+    private static TimeSpan? OptionalBattleTime(PvfDocument root, string name) =>
+        root.TryRead(PvfField.Int32(name, optional: true, minimum: 1), out var milliseconds)
+            ? TimeSpan.FromMilliseconds(milliseconds) : null;
 
     private static TimeSpan BattleTime(PvfDocument root, string name) =>
         TimeSpan.FromMilliseconds(root.Read(PvfField.Int32(name, minimum: 1)));

@@ -86,16 +86,16 @@ internal sealed class ScriptedPvpRooms : IPvpRoomDomainService
     public CharacterId? LastKiller { get; private set; }
 
     /// <summary>What the last time-out report carried.</summary>
-    public ImmutableArray<byte> LastTimeOut { get; private set; }
+    public ImmutableArray<uint> LastTimeOut { get; private set; }
 
     public ValueTask<PvpRoomOutcome> ReportDeathAsync(SelectedSessionIdentity session, CharacterId? killer, CancellationToken cancellationToken)
     {
         LastKiller = killer;
         return Answer(nameof(ReportDeathAsync));
     }
-    public ValueTask<PvpRoomOutcome> ReportTimeoutAsync(SelectedSessionIdentity session, ImmutableArray<byte> clientValues, CancellationToken cancellationToken)
+    public ValueTask<PvpRoomOutcome> ReportTimeoutAsync(SelectedSessionIdentity session, ImmutableArray<uint> seatValues, CancellationToken cancellationToken)
     {
-        LastTimeOut = clientValues;
+        LastTimeOut = seatValues;
         return Answer(nameof(ReportTimeoutAsync));
     }
     public ValueTask<PvpRoomOutcome> AcknowledgeRankAsync(SelectedSessionIdentity session, CancellationToken cancellationToken) => Answer(nameof(AcknowledgeRankAsync));

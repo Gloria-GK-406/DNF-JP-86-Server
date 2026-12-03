@@ -55,13 +55,12 @@ internal sealed class DarkKnightComboEditDomainService(
             return new(false);
         if (moves.Count == 0)
             return new(true);
+        if (page.Skills.Any(skill => skill.Slot < 0))
+            throw new InvalidOperationException("A Dark Knight extension reset encountered a temporary skill slot.");
 
         var build = skillStore.Get(session.CharacterId, SkillGroup.Pve, new SkillBuildId(pageIndex));
         foreach (var (from, to) in moves)
-        {
-            if (!await build.SwapSlotsAsync(from, to, ct).ConfigureAwait(false))
-                throw new InvalidOperationException("A Dark Knight extension slot changed during its transaction.");
-        }
+            await build.SwapSlotsAsync(from, to, ct).ConfigureAwait(false);
 
         var updatedPage = page with
         {

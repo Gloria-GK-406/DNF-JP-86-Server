@@ -306,7 +306,6 @@ public sealed class RemainingSkillPointTests
         public ICharacterSkillRule? Get(byte job, int skillId) => throw new NotSupportedException();
         public IReadOnlyList<ICharacterSkillRule> GetAll(byte job) => throw new NotSupportedException();
         public bool IsHotkeySlot(int slot) => throw new NotSupportedException();
-        public bool IsSkillSwapSlot(int slot) => throw new NotSupportedException();
         public bool IsValidCommandSequence(IReadOnlyList<byte> keys) => throw new NotSupportedException();
         public bool CanEditDarkKnightCombos(byte job) => throw new NotSupportedException();
         public bool AreDarkKnightComboChangesValid(

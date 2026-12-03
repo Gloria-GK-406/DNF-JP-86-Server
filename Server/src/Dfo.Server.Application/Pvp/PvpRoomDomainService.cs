@@ -327,10 +327,11 @@ internal sealed partial class PvpRoomDomainService(
 
     private ValueTask<PvpRoomOutcome> StartMatch(
         Changes pending, Room room, PvpRoomSnapshot snapshot, (int Seat, PvpSeat.Taken Member)[] members,
-        DateTimeOffset startedAt, DateTimeOffset phaseDeadline, PvpMatchModeState? modeState)
+        DateTimeOffset startedAt, DateTimeOffset phaseDeadline, PvpMatchModeState? modeState,
+        DateTimeOffset? matchedIndividualTimeUpAt = null)
     {
         var match = PvpMatchId.New();
-        // Room starts and matched admission share the same battle clock once all fighters may play.
+        // Room starts and matched admission begin tracking heartbeat from the same point.
         return Changed(pending, room, snapshot with
         {
             Phase = PvpRoomPhase.Fighting,
@@ -341,7 +342,7 @@ internal sealed partial class PvpRoomDomainService(
                 rules.StartMap(snapshot.MapIndex, match.Value.GetHashCode()),
                 startedAt,
                 phaseDeadline,
-                modeState),
+                modeState) { MatchedIndividualTimeUpAt = matchedIndividualTimeUpAt },
         }, PvpRoomChangeKind.MatchStarted);
     }
 
@@ -510,17 +511,17 @@ internal sealed partial class PvpRoomDomainService(
     }
 
     public ValueTask<PvpRoomOutcome> ReportTimeoutAsync(
-        SelectedSessionIdentity session, ImmutableArray<byte> clientValues, CancellationToken cancellationToken)
+        SelectedSessionIdentity session, ImmutableArray<uint> seatValues, CancellationToken cancellationToken)
     {
         GameplayWriteAssertion.Writing(nameof(PvpRoomDomainService) + "." + nameof(ReportTimeoutAsync));
         ArgumentNullException.ThrowIfNull(session);
-        return Battle(Pending, session, PvpRoomPhase.Fighting, nameof(ReportTimeoutAsync), (pending, room, match, _) =>
+        return Battle(Pending, session, PvpRoomPhase.Fighting, nameof(ReportTimeoutAsync), (pending, room, match, reporter) =>
         {
             var mode = rules.BattleMode(room.Snapshot.Mode);
-            var (end, refusal) = mode.ReportTimeout(match, Now, battles, rules.TimeoutReportLead);
+            var (end, refusal) = mode.ReportTimeout(match, reporter, seatValues, Now, battles, rules.TimeoutReportLead);
             if (end is null) return Ignore(nameof(ReportTimeoutAsync), session, refusal);
-            logger.LogInformation("Duel battle {Match} timed out on character {Character}'s report {Values}; drawn",
-                match.Id.Value, session.CharacterId.Value, clientValues.IsDefault ? "" : Convert.ToHexString(clientValues.AsSpan()));
+            logger.LogInformation("Duel battle {Match} timed out on character {Character}'s report {Values}; outcome={Outcome} winner={Winner}",
+                match.Id.Value, session.CharacterId.Value, seatValues.IsDefault ? "" : string.Join(",", seatValues), end.Kind, end.Winner);
             return Stage(pending, room, Conclude(room.Snapshot, end), PvpRoomChangeKind.TimedOut);
         });
     }

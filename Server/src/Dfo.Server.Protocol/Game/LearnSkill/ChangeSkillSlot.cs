@@ -16,11 +16,9 @@ public sealed record ChangeSkillSlotRequest(GameMessageMetadata Metadata, byte P
 internal sealed class ChangeSkillSlotDecoder : IGameMessageDecoder
 {
     public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
-        body.Length == 11 && body[0] <= 1 && body[1] <= 203 && body[2] <= 203
-            && LearnSkillMessageDecoder.HasValidChecksum(body[..7], body[7..])
+        body.Length >= 3
             ? new ChangeSkillSlotRequest(metadata, body[0], body[1], body[2])
-            : throw new InvalidDataException("A21 skill slot change requires an 11-byte body and valid page/slots.");
-    // Bytes 3..6 remain opaque; bytes 7..10 use the A21 body checksum (verified against the captured frame).
+            : throw new InvalidDataException("A21 skill slot change is missing its page and slot coordinates.");
 }
 public sealed record ChangeSkillSlotResponse(bool Success, byte Page, byte First, byte Second) : IGameCmdMessage
 {

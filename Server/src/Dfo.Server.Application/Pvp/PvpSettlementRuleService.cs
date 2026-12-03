@@ -88,5 +88,14 @@ internal sealed class PvpSettlementRuleService(IPvpGradeDefinitionSource grades,
         PvpBattleMode.TotalMatch => grades.Load().TournamentRelayBattleTime ?? TimeSpan.FromMinutes(3),
     };
 
+    public TimeSpan MatchedIndividualTimeLimit
+    {
+        get
+        {
+            var catalog = grades.Load();
+            return catalog.TournamentNormalBattleTime ?? catalog.NormalBattleTime;
+        }
+    }
+
     public DateOnly GameDayOf(DateTimeOffset startedAt) => days.PeriodDay(startedAt);
 }
