@@ -8,6 +8,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "four-day-challenge",
+    "hasParameters": false
+  },
+  {
     "typeKey": "gold-silver-horn-entrance",
     "hasParameters": false
   },

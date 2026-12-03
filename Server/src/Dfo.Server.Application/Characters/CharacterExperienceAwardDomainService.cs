@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
@@ -9,7 +10,8 @@ namespace Dfo.Server.Application.Characters;
 
 internal sealed class CharacterExperienceAwardDomainService(ICharacterDomainService characters,
     IExperienceCalculationDomainService calculation, IExperienceRuleService rules, IApplyEffectsDomainService effects,
-    IDomainTransactionAccessor transactions) : ICharacterExperienceAwardDomainService
+    IDomainTransactionAccessor transactions, IDungeonRunQueryDomainService runs, IFourDayChallengeDomainService fourDayChallenge)
+    : ICharacterExperienceAwardDomainService
 {
     public async ValueTask<ExperienceAward?> AwardAsync(ExperienceCalculationContext source, DateTimeOffset at,
         SelectedSessionIdentity? session, IEffectFootprintRecorder footprint, CancellationToken ct)
@@ -28,6 +30,10 @@ internal sealed class CharacterExperienceAwardDomainService(ICharacterDomainServ
         var decision = rules.DecideAward(before, reward);
         var result = await effects.ApplyAsync(new(source.Occasion.Account, id, at, footprint, session),
             [new CharacterExperienceEffect(decision)], ct).ConfigureAwait(false);
-        return result.Changes<CharacterExperienceChange>().Single().Award;
+        var award = result.Changes<CharacterExperienceChange>().Single().Award;
+        if (source.Occasion is { Event: ExperienceEvent.MonsterKill or ExperienceEvent.DungeonClear, RunId: { } runId }
+            && runs.Find(id) is { Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } } run && run.RunId == runId)
+            await fourDayChallenge.RecordExperienceAsync(source.Occasion.Account, award.Gained, at, ct).ConfigureAwait(false);
+        return award;
     }
 }

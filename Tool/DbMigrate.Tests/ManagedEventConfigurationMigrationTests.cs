@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dfo.Server.Persistence.Schema;
 using Microsoft.Data.Sqlite;
 
 namespace DbMigrate.Tests;
@@ -45,14 +46,14 @@ public sealed class ManagedEventConfigurationMigrationTests
             seed.ExecuteNonQuery();
 
             var refusal = Assert.Throws<InvalidOperationException>(() => Unversioned.Open(path));
-            Assert.Contains("schema version 62 and this server needs 63", refusal.Message);
+            Assert.Contains($"schema version 62 and this server needs {CharacterDatabaseSchema.Version}", refusal.Message);
             var unaffected = UnaffectedRows(connection, beforeUpgrade: true);
 
             var result = Migrator.Migrate(path);
             backup = result.Backup;
-            Assert.Equal((62L, 63L), (result.From, result.To));
+            Assert.Equal((62L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
             Assert.True(File.Exists(backup));
-            Assert.Equal(63L, Rows(connection, "PRAGMA user_version").Single()[0]);
+            Assert.Equal((long)CharacterDatabaseSchema.Version, Rows(connection, "PRAGMA user_version").Single()[0]);
             Assert.Empty(Rows(connection, "SELECT * FROM event_configuration"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_activation_state"));
             Assert.Equal(new[] { "event_id", "revision", "input", "parameters", "state" },

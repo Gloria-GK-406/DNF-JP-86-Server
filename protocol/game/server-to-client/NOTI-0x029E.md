@@ -69,7 +69,7 @@ BodyLength = 未知（字段集合已知不完整）
 | 14 | `+0x20` | 旧疲劳档位的进度基数。`0x0073D070` 按 EVT 疲劳档位比较，`0x0073D2E0` 叠加本地增量，跨档时触发 CMD `0x02CF` 的状态请求。 |
 | 18 | `+0x24` | 旧疲劳档位已领位图。`0x0073D4A0` 先校验疲劳门槛，再以 `tier−1` 取位。 |
 
-可复核边界见 [#543 调查和取证步骤](../../../Document/tasks/a21-activity-543/README.md)。活动静态状态与国服素材已关联。现有正式样本中尚未定位本号的 `WireCaptured` 或 `ClientVerified`；本仓主线也未接该通知。
+**CurrentImplementation**。#543 首版写 19 字节，投影本轮选择、当前进度和当期已领奖位。开放期间首字节为 0，时间字段为当前投影时刻，两个旧疲劳字段为 0。经过隔离 Host 回归。现有正式样本中尚未定位原服 `WireCaptured` 或 `ClientVerified`。见 [首版与实机步骤](../../../Document/tasks/a21-activity-543/README.md#首版服务端规则)。
 
 ## 待实机补全
 

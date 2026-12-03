@@ -212,6 +212,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddJoustSlice();
         services.AddManagedEventsSlice();
         services.AddWeeklyAttendanceSlice();
+        Game.FourDayChallenge.FourDayChallengeRegistration.AddFourDayChallengeSlice(services);
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();
