@@ -108,6 +108,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
 
+### 赛丽亚房间活动装饰（#519）
+
+**ClientStatic。** 圣诞 [CMD `0x01D4`](game/client-to-server/0x01D4.md) 与 [NOTI `0x0196`](game/server-to-client/NOTI-0x0196.md) 同步八槽。周年 [CMD `0x0201`](game/client-to-server/0x0201.md) 请求只写一个道具索引，成功回执及 [NOTI `0x01C4`](game/server-to-client/NOTI-0x01C4.md) 另管单一动画进度。**CurrentImplementation。** 主线尚无专用接线。当前 A21 活动开启、自然发料、结束与重登需原生会话验证。 [三方证据与取证步骤](../Document/tasks/a21-activity-519/README.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)
