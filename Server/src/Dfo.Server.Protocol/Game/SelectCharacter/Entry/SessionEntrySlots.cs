@@ -219,7 +219,6 @@ internal static class SessionEntrySlots
         SessionEntryBoundary.Steps, tolerant: true);
     public static SessionEntrySlot GuildContribution { get; } = new(nameof(GuildContribution), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Steps, tolerant: true);
-    public static SessionEntrySlot GrowthCapsule { get; } = new(nameof(GrowthCapsule), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildDungeon { get; } = new(nameof(GuildDungeon), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildVolunteer { get; } = new(nameof(GuildVolunteer), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Steps, SessionEntryProtection.Session);
@@ -274,7 +273,6 @@ internal static class SessionEntrySlots
         LotteryExperiment,
         GuildAttendance,
         GuildContribution,
-        GrowthCapsule,
         GuildDungeon,
         GuildVolunteer,
     ]);

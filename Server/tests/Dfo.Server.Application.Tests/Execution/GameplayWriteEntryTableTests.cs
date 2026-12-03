@@ -581,6 +581,7 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineCharacterRuntimeDomainService.StartTownDisguise(SelectedSessionIdentity, TownDisguiseAppearance, DateTimeOffset)"] = W,
         ["OnlineCharacterRuntimeDomainService.StartCooldown(SelectedSessionIdentity, ItemCooldownKey, TimeSpan)"] = W,
         ["OnlineCharacterRuntimeDomainService.StepTo(SelectedSessionIdentity, Int16, Int16, Byte)"] = W,
+        ["OnlineCharacterRuntimeDomainService.TryConfirmInitialTownPosition(SelectedSessionIdentity)"] = W,
 
         // ClientSettingsDomainService
         ["ClientSettingsDomainService.ActivateHotkeyProfile(ClientSettingsOrigin, Byte)"] = W,

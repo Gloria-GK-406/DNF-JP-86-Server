@@ -9,7 +9,6 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game;
-using Dfo.Server.Protocol.Game.MonsterDeath;
 using Dfo.Server.Protocol.Game.SessionDeparture;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Tests.Outbox;
@@ -106,7 +105,7 @@ public sealed class SessionEntryCharacterizationTests
         "TrailingEquipmentLockSnapshotMessage", "AcceptedQuestProgressMessage", "PetRevivalStateMessage",
         "WeaknessProjectionNotification", "PremiumServiceStateMessage", "ItemUsageCountMessage", .. Quotas,
         "SaoCurrentFloorNotification", "LotteryCounterStateMessage", "GuildInfoPanel", "InventoryDeltaMessage",
-        "ExperienceNotification", "GuildDungeonInfoMessage", "GuildVolunteerNotice", "GuildVolunteerNotice",
+        "GuildDungeonInfoMessage", "GuildVolunteerNotice", "GuildVolunteerNotice",
     ];
 
     /// <summary>The domain writes, in the order the entry makes them, for a guild member with three ticket refills.</summary>
@@ -118,7 +117,7 @@ public sealed class SessionEntryCharacterizationTests
     ];
 
     /// <summary>
-    /// The ledger labels that are domain writes. Reads (ruins selection, SAO, guild panel, guild dungeon, growth capsule,
+    /// The ledger labels that are domain writes. Reads (ruins selection, SAO, guild panel, guild dungeon,
     /// volunteers, duel lobby reads) are left out: their timing is pinned only through the frames they produce.
     /// </summary>
     private static readonly HashSet<string> WriteLabels =
@@ -132,7 +131,7 @@ public sealed class SessionEntryCharacterizationTests
 
     /// <summary>
     /// RQ-001 (2): every conditional part of the selected character's own sequence on the general channel -- guild member,
-    /// quest change, pet revival, refill delta, roster refresh with mood, ruins selection, SAO, growth capsule, lottery.
+    /// quest change, pet revival, refill delta, roster refresh with mood, ruins selection, SAO, lottery.
     /// </summary>
     [Fact]
     public async Task A_full_entry_sends_the_selected_character_every_frame_in_the_reference_order()
@@ -154,8 +153,7 @@ public sealed class SessionEntryCharacterizationTests
             (refill.ContainerType, Assert.Single(refill.Items).SlotIndex, Assert.Single(refill.Items).Core.ItemId));
         Assert.Equal(77, Assert.Single(Assert.Single(frames.OfType<AcceptedQuestProgressMessage>()).Quests).QuestId);
         Assert.Equal(88, Assert.Single(frames.OfType<PetRevivalStateMessage>()).State.CreatureKey);
-        Assert.Equal(1234u, Assert.Single(frames.OfType<ExperienceNotification>()).GrowthCapsuleExperience);
-        var contribution = Assert.IsType<InventoryDeltaMessage>(frames[^5]);
+        var contribution = Assert.IsType<InventoryDeltaMessage>(frames[^4]);
         Assert.Equal((InventoryContainerType.Main, 65, 1001),
             (contribution.ContainerType, Assert.Single(contribution.Items).SlotIndex, Assert.Single(contribution.Items).Core.ItemId));
 
@@ -226,9 +224,9 @@ public sealed class SessionEntryCharacterizationTests
             [
                 "peer:TownParticipantPublished", "self:AntonRaidSessionArrived",
                 "friend:FriendCameOnline", "recent:RecentPartnerPresenceChanged", "mate:GuildMemberPresenceChanged",
-                .. FeatureTail.Take(FeatureTail.Length - 6).Select(label => $"self:{label}"),
+                .. FeatureTail.TakeWhile(label => label != "GuildInfoPanel").Select(label => $"self:{label}"),
                 "self:GuildInfoPanel", "mate:GuildInfoPanel",
-                "self:InventoryDeltaMessage", "self:ExperienceNotification", "self:GuildDungeonInfoMessage",
+                "self:InventoryDeltaMessage", "self:GuildDungeonInfoMessage",
                 "self:GuildVolunteerNotice", "self:GuildVolunteerNotice",
             ],
             timeline.Skip(first));
@@ -480,7 +478,6 @@ public sealed class SessionEntryCharacterizationTests
         Mood = 3,
         RuinsSelection = true,
         SaoProgress = true,
-        GrowthCapsule = true,
         LotteryCounter = true,
         TotalMatchRepresentative = true,
         TicketRefills = ["Tau", "Southern", "BossTower"],

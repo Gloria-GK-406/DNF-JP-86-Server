@@ -35,7 +35,14 @@ internal static class TownMovementTestDriver
     private static GameTownMovementCommandHandler CreateHandler(ISelectedSessionDomainService sessions,ISelectedCharacterCurrentViewDomainService views,
         IOnlineCharacterRuntimeDomainService online,ITownAreaDomainService areas,IChannelEntryDomainService channels,
         ITownMovementDomainService towns,ICharacterLocationDomainService persistence,ProjectionInput input)
-        => new(sessions,views,online,areas,channels,towns,persistence,new Units(),            new global::Dfo.Server.Testing.TestCommandProjections(input.Events),new Outbox(input.Sender),ProtocolAlgorithmFixture.Default<IPartyService>(),new PartyProjectionStreamRegistry(),NullLogger<GameTownMovementCommandHandler>.Instance,marriage: ProtocolAlgorithmFixture.Default<IMarriageQueryDomainService>(),housing: ProtocolAlgorithmFixture.Default<IMarriageHousingQueryDomainService>(),transit: ProtocolAlgorithmFixture.TownTransit(null, sessions, areas, online, towns));
+        => new(sessions, views, online, areas, channels, towns, persistence, new Units(),
+            new TestCommandProjections(input.Events), new Outbox(input.Sender), ProtocolAlgorithmFixture.Default<IPartyService>(),
+            new PartyProjectionStreamRegistry(), NullLogger<GameTownMovementCommandHandler>.Instance,
+            ProtocolAlgorithmFixture.Default<IMarriageQueryDomainService>(), ProtocolAlgorithmFixture.Default<IMarriageHousingQueryDomainService>(),
+            ProtocolAlgorithmFixture.TownTransit(null, sessions, areas, online, towns),
+            TestRequired.Absent<ITownEntryReadinessDomainService>((_, _) => false),
+            ProtocolAlgorithmFixture.Default<ICharacterDomainService>(),
+            TestRequired.EmptyGrowthCapsule, TestRequired.InitialHonor);
     private sealed class Driver(GameTownMovementCommandHandler handler):ICommandBus
     {
         public ValueTask<TInternal> SendInternalAsync<TInternal>(ICommand<TInternal> command, InternalCommandOrigin origin, CancellationToken ct = default) where TInternal : notnull =>
