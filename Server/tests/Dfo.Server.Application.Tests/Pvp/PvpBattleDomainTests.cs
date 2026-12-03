@@ -121,7 +121,7 @@ public sealed class PvpBattleDomainTests
 
         f.Clock.Now = secondTurn.AddMinutes(2);
         foreach (var fighter in fighters) await f.Commit(rooms => rooms.HeartbeatAsync(fighter, default));
-        Refused(await f.Commit(rooms => rooms.ReportTimeoutAsync(fighters[0], [.. new byte[32]], default)), PvpRoomRefusal.UnsupportedMode);
+        Refused(await f.Commit(rooms => rooms.ReportTimeoutAsync(fighters[0], [.. new uint[8]], default)), PvpRoomRefusal.UnsupportedMode);
         var ended = Changed(await f.Commit(rooms => rooms.ReportDeathAsync(fighters[3], null, default)));
         Assert.Equal(PvpMatchOutcomeKind.Decided, ended.Concluded!.Terminal.Kind);
         Assert.Equal((byte)PvpTeam.First, ended.Concluded.Terminal.Winner);

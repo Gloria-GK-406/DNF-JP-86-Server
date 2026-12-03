@@ -19,7 +19,8 @@ public interface IPvpBattleModeRules
     PvpMatch RecordDeath(PvpMatch match, int index, int? killerIndex, DateTimeOffset now);
     (PvpMatchModeState? State, PvpRoomRefusal Refusal) RequestNextTurn(PvpMatch match, PvpFighter fighter);
     (PvpMatchTerminal? End, PvpRoomRefusal Refusal) ReportTimeout(
-        PvpMatch match, DateTimeOffset now, IPvpSettlementRuleService battles, TimeSpan lead);
+        PvpMatch match, int reporterIndex, ImmutableArray<uint> seatValues, DateTimeOffset now,
+        IPvpSettlementRuleService battles, TimeSpan lead);
     DateTimeOffset Deadline(PvpMatch match);
     PvpMatch? AdvanceTurn(PvpMatch match, DateTimeOffset now, IPvpSettlementRuleService battles, TimeSpan overrun);
     PvpMatch AfterNonterminalChange(PvpMatch match, DateTimeOffset now);

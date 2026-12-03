@@ -471,7 +471,7 @@ A21 handler 的 27 个子类型、布局与简中文案见 [NOTI-0x0056](game/se
 | `0x01` | `0x006E` `0x0039` | 空体，非空拒收 | 命令与投影测试；待实机 | [0x0039](game/client-to-server/0x0039.md) |
 | `0x01` | `0x012A` `0x012B` | 仍解码，只记日志（SA-1） | 命令测试；实测普通房间不发 | [0x012A](game/client-to-server/0x012A.md)、[0x012B](game/client-to-server/0x012B.md) |
 | `0x01` | `0x0037` | 只收 5 字节，死者须为发送者 | 解码与命令测试；三方布局冲突待抓包 | [0x0037](game/client-to-server/0x0037.md) |
-| `0x01` | `0x0038` | 只收 32 字节，一期判平 | 解码测试；待实机 | [0x0038](game/client-to-server/0x0038.md) |
+| `0x01` | `0x0038` | 8 个座位 `u32`。CH60 1vs1 到点比较两席累计值，较小者胜 | ClientStatic / CurrentImplementation；CH60 到点待实机 | [0x0038](game/client-to-server/0x0038.md#ch60-普通匹配-1vs1-到点) |
 | `0x01` | `0x003A` | 长度不校验，作确认 | 命令测试；待实机 | [0x003A](game/client-to-server/0x003A.md) |
 | `0x00` NOTI | `0x002E` `0x0031` | `PvpDeathMessage`、`PvpRankRequestMessage` | 字节与帧序测试；待实机 | [NOTI-0x002E](game/server-to-client/NOTI-0x002E.md) |
 | `0x00` NOTI | `0x002F` `0x0030` | `EndPvpMessage`（26+19n）、`PvpRecordMessage`（51） | 字节基线测试；待实机 | [NOTI-0x002F](game/server-to-client/NOTI-0x002F.md) |

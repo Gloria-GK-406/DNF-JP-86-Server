@@ -16,7 +16,7 @@ namespace Dfo.Server.Protocol.Game.PvpBattle;
 internal static class PvpBattlePayloadCodec
 {
     public const int DeathLength = 5;
-    public const int TimeOutLength = 32;
+    public const int TimeOutLength = PvpRoomSnapshot.SeatCount * sizeof(uint);
     public const int RecordLength = 51;
     public const byte Nobody = 0xFF;
 
@@ -40,8 +40,15 @@ internal static class PvpBattlePayloadCodec
                 body[4], true, body.Length)
             : new(metadata, 0, 0, 0, false, body.Length);
 
-    public static PvpTimeOutRequest DecodeTimeOut(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
-        new(metadata, [.. body], body.Length == TimeOutLength);
+    public static PvpTimeOutRequest DecodeTimeOut(GameMessageMetadata metadata, ReadOnlySpan<byte> body)
+    {
+        if (body.Length != TimeOutLength)
+            return new(metadata, [], body.Length);
+        var values = ImmutableArray.CreateBuilder<uint>(PvpRoomSnapshot.SeatCount);
+        for (var offset = 0; offset < body.Length; offset += sizeof(uint))
+            values.Add(BinaryPrimitives.ReadUInt32LittleEndian(body[offset..]));
+        return new(metadata, values.MoveToImmutable(), body.Length);
+    }
 
     public static byte[] Encode(PvpDeathMessage message) =>
         [checked((byte)message.VictimSeat), message.KillerSeat is { } killer ? checked((byte)killer) : Nobody];

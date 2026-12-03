@@ -5,6 +5,9 @@ namespace Dfo.Server.Application.Pvp;
 /// <summary>Rules shared by duel rooms irrespective of their battle mode.</summary>
 internal static class PvpRoomRules
 {
+    /// <summary>A21 opening countdown before the battle clock begins.</summary>
+    public static readonly TimeSpan OpeningCountdown = TimeSpan.FromMilliseconds(4640);
+
     /// <summary>Spec phase table: a fight still running this long past its time limit ends in a draw.</summary>
     public static readonly TimeSpan FightOverrun = TimeSpan.FromSeconds(30);
 

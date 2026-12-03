@@ -685,7 +685,7 @@ public sealed class GameplayWriteEntryTableTests
         ["PvpRoomDomainService.IsSeated(CharacterId)"] = ReadNote(ConditionalEnlist),
         ["PvpRoomDomainService.PendingConclusions()"] = ReadNote(ConditionalEnlist),
         ["PvpRoomDomainService.ReportDeathAsync(SelectedSessionIdentity, CharacterId?, CancellationToken)"] = W,
-        ["PvpRoomDomainService.ReportTimeoutAsync(SelectedSessionIdentity, ImmutableArray<Byte>, CancellationToken)"] = W,
+        ["PvpRoomDomainService.ReportTimeoutAsync(SelectedSessionIdentity, ImmutableArray<UInt32>, CancellationToken)"] = W,
         ["PvpRoomDomainService.RoomsOn(Int32)"] = R,
         ["PvpRoomDomainService.SetMapAsync(SelectedSessionIdentity, Int32, CancellationToken)"] = W,
         ["PvpRoomDomainService.SetModeAsync(SelectedSessionIdentity, PvpBattleMode, CancellationToken)"] = W,

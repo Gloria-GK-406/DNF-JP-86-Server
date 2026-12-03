@@ -72,12 +72,13 @@ public sealed class PvpBattleCommandTests
     });
 
     [Fact]
-    public Task The_time_out_values_reach_the_room_as_they_are() => Run(async world =>
+    public Task The_time_out_seat_values_reach_the_room() => Run(async world =>
     {
         world.Rooms.Next = new PvpRoomOutcome.Refused(PvpRoomRefusal.TooEarly);
         var values = Enumerable.Range(1, 32).Select(x => (byte)x).ToArray();
         await SendAsync(world, world.A, "timeout", values);
-        Assert.Equal(values, world.Rooms.LastTimeOut.ToArray());
+        Assert.Equal(new uint[] { 0x04030201, 0x08070605, 0x0C0B0A09, 0x100F0E0D,
+            0x14131211, 0x18171615, 0x1C1B1A19, 0x201F1E1D }, world.Rooms.LastTimeOut.ToArray());
     });
 
     [Theory]

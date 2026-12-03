@@ -215,7 +215,7 @@ internal static class PvpRoomRefusalCode
             or PvpRoomRefusal.InviteExpired => NotNow,
         // Battle reports are not room commands; should one reach here it is the generic "not now".
         PvpRoomRefusal.WrongPhase or PvpRoomRefusal.NotFighter or PvpRoomRefusal.NotAlive or PvpRoomRefusal.TooEarly
-            or PvpRoomRefusal.AlreadyReported => NotNow,
+            or PvpRoomRefusal.InvalidTimeoutReport or PvpRoomRefusal.AlreadyReported => NotNow,
         // The owner's start while the server stops: upstream has no such state; 19, the room is not startable now.
         PvpRoomRefusal.ShuttingDown => NotNow,
         _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, "Not a duel room refusal."),

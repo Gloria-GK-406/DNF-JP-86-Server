@@ -99,7 +99,8 @@ internal sealed class PvpTotalMatchBattleRules(TimeSpan openingDelay, TimeSpan s
 
     // A21 resolves time-up locally and sends the regular death report for the eliminated actors.
     public override (PvpMatchTerminal? End, PvpRoomRefusal Refusal) ReportTimeout(
-        PvpMatch match, DateTimeOffset now, IPvpSettlementRuleService battles, TimeSpan lead) =>
+        PvpMatch match, int reporterIndex, ImmutableArray<uint> seatValues, DateTimeOffset now,
+        IPvpSettlementRuleService battles, TimeSpan lead) =>
         (null, PvpRoomRefusal.UnsupportedMode);
 
     public override PvpMatch? AdvanceTurn(

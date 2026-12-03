@@ -40,7 +40,10 @@ public sealed class PvpBattleCodecTests
         var body = Enumerable.Range(0, length).Select(x => (byte)x).ToArray();
         var timeOut = PvpBattlePayloadCodec.DecodeTimeOut(Meta, body);
         Assert.Equal(wellFormed, timeOut.WellFormed);
-        Assert.Equal(body, timeOut.Values.ToArray());
+        Assert.Equal(length, timeOut.BodyLength);
+        uint[] expected = wellFormed ? [0x03020100, 0x07060504, 0x0B0A0908, 0x0F0E0D0C,
+            0x13121110, 0x17161514, 0x1B1A1918, 0x1F1E1D1C] : [];
+        Assert.Equal(expected, timeOut.SeatValues.ToArray());
     }
 
     [Fact]

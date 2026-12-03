@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Pvp;
 
 namespace Dfo.Server.Application.Pvp;
@@ -71,7 +72,8 @@ internal abstract class PvpBattleModeRules(PvpBattleMode mode) : IPvpBattleModeR
         (null, PvpRoomRefusal.UnsupportedMode);
 
     public virtual (PvpMatchTerminal? End, PvpRoomRefusal Refusal) ReportTimeout(
-        PvpMatch match, DateTimeOffset now, IPvpSettlementRuleService battles, TimeSpan lead)
+        PvpMatch match, int reporterIndex, ImmutableArray<uint> seatValues, DateTimeOffset now,
+        IPvpSettlementRuleService battles, TimeSpan lead)
     {
         if (now - match.StartedAt < battles.BattleTimeLimit(mode) - lead)
             return (null, PvpRoomRefusal.TooEarly);
@@ -108,6 +110,33 @@ internal abstract class PvpBattleModeRules(PvpBattleMode mode) : IPvpBattleModeR
     private static PvpMatchTerminal Draw(DateTimeOffset now) => new(PvpMatchOutcomeKind.Draw, null, now);
 }
 
-internal sealed class PvpIndividualBattleRules() : PvpBattleModeRules(PvpBattleMode.Individual);
+internal sealed class PvpIndividualBattleRules() : PvpBattleModeRules(PvpBattleMode.Individual)
+{
+    public override (PvpMatchTerminal? End, PvpRoomRefusal Refusal) ReportTimeout(
+        PvpMatch match, int reporterIndex, ImmutableArray<uint> seatValues, DateTimeOffset now,
+        IPvpSettlementRuleService battles, TimeSpan lead)
+    {
+        if (match.MatchedIndividualTimeUpAt is not { } timeUpAt)
+            return base.ReportTimeout(match, reporterIndex, seatValues, now, battles, lead);
+        if (now < timeUpAt)
+            return (null, PvpRoomRefusal.TooEarly);
+        if (seatValues.IsDefault || seatValues.Length != PvpRoomSnapshot.SeatCount || match.Fighters.Length != 2)
+            return (null, PvpRoomRefusal.InvalidTimeoutReport);
+
+        var reporter = match.Fighters[reporterIndex];
+        var opponent = match.Fighters[1 - reporterIndex];
+        if (!reporter.Alive || !opponent.Alive || opponent.Departed)
+            return (null, PvpRoomRefusal.InvalidTimeoutReport);
+
+        // A21 chooses the active seat with the largest time-up value to send CMD 0x0038.
+        var reportedLoss = seatValues[reporter.Seat];
+        var opposingLoss = seatValues[opponent.Seat];
+        if (reportedLoss < opposingLoss)
+            return (null, PvpRoomRefusal.InvalidTimeoutReport);
+        return (reportedLoss == opposingLoss
+            ? new(PvpMatchOutcomeKind.Draw, null, now)
+            : new(PvpMatchOutcomeKind.Decided, (byte)opponent.Seat, now), default);
+    }
+}
 
 internal sealed class PvpTeamBattleRules() : PvpBattleModeRules(PvpBattleMode.Team);

@@ -47,8 +47,9 @@ public sealed record DiePvpCharacterRequest(
 
 /// <summary>CMD <c>0x0038</c> <c>PVP_TIME_OUT</c>: 32 bytes (eight <c>i32</c>), handed to the room as they are.</summary>
 /// <param name="WellFormed">False for any length other than 32 (Spec RQ-075).</param>
-public sealed record PvpTimeOutRequest(GameMessageMetadata Metadata, ImmutableArray<byte> Values, bool WellFormed) : IClientNetworkMessage
+public sealed record PvpTimeOutRequest(GameMessageMetadata Metadata, ImmutableArray<uint> SeatValues, int BodyLength) : IClientNetworkMessage
 {
+    public bool WellFormed => BodyLength == PvpBattlePayloadCodec.TimeOutLength;
     public ClientMessageType MessageType => ClientMessageType.GamePvpTimeOut;
 }
 
