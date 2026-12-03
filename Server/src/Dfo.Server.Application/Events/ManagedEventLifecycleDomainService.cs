@@ -14,10 +14,10 @@ internal sealed class ManagedEventLifecycleDomainService(ManagedEventConfigurati
     public async ValueTask<bool> ReconcileAsync(int eventId, DateTimeOffset now, CancellationToken ct, bool notifyClients = true)
     {
         if (transactions.Current is null || transactions.Current.IsReadOnly)
-            throw new InvalidOperationException("Activity reconciliation requires a writable command transaction.");
-        var activity = configurations.Find(eventId) ?? throw new KeyNotFoundException($"Managed event {eventId} is not registered.");
-        var configuration = await configurations.ReadAsync(activity.Definition, ct).ConfigureAwait(false);
-        var active = await configurations.IsOpenAsync(activity, configuration, now, ct).ConfigureAwait(false);
+            throw new InvalidOperationException("Managed event reconciliation requires a writable command transaction.");
+        var managedEvent = configurations.Find(eventId) ?? throw new KeyNotFoundException($"Managed event {eventId} is not registered.");
+        var configuration = await configurations.ReadAsync(managedEvent.Definition, ct).ConfigureAwait(false);
+        var active = await configurations.IsOpenAsync(managedEvent, configuration, now, ct).ConfigureAwait(false);
         var previous = await store.ReadAsync(eventId, ct).ConfigureAwait(false);
         if (previous is not null && previous.Active == active && previous.ConfigurationRevision == configuration.Revision)
             return false;

@@ -1,8 +1,7 @@
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
 
-namespace Dfo.Server.Abstractions.Events;
+namespace Dfo.Server.Abstractions.Characters;
 
 public interface ILuckyCharacterEventQuery
 {

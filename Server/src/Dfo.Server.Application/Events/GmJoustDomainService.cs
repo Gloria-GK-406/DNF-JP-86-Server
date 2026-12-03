@@ -8,27 +8,21 @@ namespace Dfo.Server.Application.Events;
 internal sealed class GmJoustDomainService(IGmAccessDomainService access,IJoustDomainService joust,
     IGmAuditDomainService audit,TimeProvider clock) : IGmJoustDomainService
 {
-    private async ValueTask<GmIdentity> Authorize(string secret,CancellationToken ct)
-    {
-        var actor=await access.IdentifyAsync(secret,ct) ?? throw new GmMailException(GmMailRefusal.Unauthorized,"会话已失效。");
-        if(!actor.Permissions.HasFlag(GmPermission.All))throw new GmMailException(GmMailRefusal.Forbidden,"仅全权限管理员可管理活动。");
-        return actor;
-    }
     public async ValueTask<JoustSettings> SettingsAsync(string secret,CancellationToken ct)
-    {await Authorize(secret,ct);return await joust.SettingsAsync(ct);}
+    {await GmManagedEventAccess.AuthorizeAsync(access, secret, ct);return await joust.SettingsAsync(ct);}
     public async ValueTask<JoustSettings> SaveAsync(string secret,JoustSettingsChange change,CancellationToken ct)
     {
-        var actor=await Authorize(secret,ct);var now=clock.GetUtcNow();
+        var actor=await GmManagedEventAccess.AuthorizeAsync(access, secret, ct);var now=clock.GetUtcNow();
         var result=await joust.SaveSettingsAsync(change,actor.LoginName,now,ct);
         await audit.AppendAsync(new(Guid.NewGuid().ToString("N"),now,"ChangeJoustParameters",actor.Id,actor.LoginName,
             "骑士马战玩法参数","Succeeded",$"版本 {result.Revision}"),ct);
         return result;
     }
     public async ValueTask<JoustCurrentRound> CurrentRoundAsync(string secret,CancellationToken ct)
-    {await Authorize(secret,ct);return await joust.GetCurrentRoundAsync(clock.GetUtcNow(),ct);}
+    {await GmManagedEventAccess.AuthorizeAsync(access, secret, ct);return await joust.GetCurrentRoundAsync(clock.GetUtcNow(),ct);}
     public async ValueTask<JoustCurrentRound> SetChampionAsync(string secret,JoustChampionChange change,CancellationToken ct)
     {
-        var actor=await Authorize(secret,ct);var result=await joust.SetCurrentChampionAsync(change,actor.LoginName,clock.GetUtcNow(),ct);
+        var actor=await GmManagedEventAccess.AuthorizeAsync(access, secret, ct);var result=await joust.SetCurrentChampionAsync(change,actor.LoginName,clock.GetUtcNow(),ct);
         var knight=result.Knights.SingleOrDefault(k=>k.Index==change.KnightIndex);
         await audit.AppendAsync(new(Guid.NewGuid().ToString("N"),result.ServerTime,"SetJoustChampion",actor.Id,actor.LoginName,
             $"马战场次 {result.RoundId}","Succeeded",$"版本 {result.Revision}；"+(knight is null?"取消内定":$"指定 {knight.Name}（{knight.Index}）")),ct);

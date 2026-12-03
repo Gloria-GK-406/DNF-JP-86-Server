@@ -83,8 +83,7 @@ NOTI033F 的 `01192C4A/53/5C/65` 读取四个 u32。`01193227..0119326F` 对第�
 00 00 00 00  01 00 00 00  07 10 00 00  00 00 00 00
 ```
 
-CurrentImplementation：探查服原来仅注册 EVENT_INFO 的 2226；现有
-`EventPlayerSnapshotProjection` 没有 4103 的调度项。只登记活动 2226 不会触发上述专有分支。
+探查服注册过 EVENT_INFO 的 2226。当前服务端的定时副本由各活动声明贡献，经 [EventPlayerProjectionDomainService](../../Server/src/Dfo.Server.Application/Events/EventPlayerProjectionDomainService.cs) 汇总。4103 没有已登记的调度项，只有 EVENT_INFO 2226 也不会触发上述专有分支。
 探查代理现可在选角 EVENT_INFO 后明确标记注入这一条 033F，也支持手工开关作差分。
 该注入不是原版服务端实帧；用户已确认气球出现、点击有反应，并成功进入正式副本。
 没有接入天幕授权或 EPLP 解释。实机证据的范围见下一节。

@@ -24,16 +24,16 @@ internal static class EventsRegistration
         services.TryAddSingleton<IManagedEventLifecycleDomainService, ManagedEventLifecycleDomainService>();
         services.AddInternalCommandHandler<InitializeManagedEventsCommand, bool, InitializeManagedEventsCommandHandler>();
         services.AddScoped<ManagedEventLifecycleTask>();
-        services.AddScheduledTask(new("activity.reconciliation", new IntervalTaskSchedule(TimeSpan.FromMinutes(1)), typeof(ManagedEventLifecycleTask))
+        services.AddScheduledTask(new("managed-event.reconciliation", new IntervalTaskSchedule(TimeSpan.FromMinutes(1)), typeof(ManagedEventLifecycleTask))
         { MissedRun = ScheduledTaskMissedRunPolicy.RunOnce });
 
-        services.AddDomainEvent<ManagedEventActivationChanged>("activity.activation-changed", 1);
-        services.AddDomainSubscriber<ManagedEventActivationChanged, EventsActivationNotificationSubscriber>(
-            "activity.activation-refresh", DomainEventDeliveryPolicy.LiveOnly,
+        services.AddDomainEvent<ManagedEventActivationChanged>("managed-event.activation-changed", 1);
+        services.AddDomainSubscriber<ManagedEventActivationChanged, ManagedEventActivationNotificationSubscriber>(
+            "managed-event.activation-refresh", DomainEventDeliveryPolicy.LiveOnly,
             fact => fact.EventId.ToString(CultureInfo.InvariantCulture));
-        services.AddDomainEvent<ManagedEventConfigurationChanged>("activity.configuration-changed", 1);
-        services.AddDomainSubscriber<ManagedEventConfigurationChanged, EventsConfigurationNotificationSubscriber>(
-            "activity.refresh", DomainEventDeliveryPolicy.LiveOnly,
+        services.AddDomainEvent<ManagedEventConfigurationChanged>("managed-event.configuration-changed", 1);
+        services.AddDomainSubscriber<ManagedEventConfigurationChanged, ManagedEventConfigurationNotificationSubscriber>(
+            "managed-event.refresh", DomainEventDeliveryPolicy.LiveOnly,
             fact => fact.EventId.ToString(CultureInfo.InvariantCulture));
         return services;
     }

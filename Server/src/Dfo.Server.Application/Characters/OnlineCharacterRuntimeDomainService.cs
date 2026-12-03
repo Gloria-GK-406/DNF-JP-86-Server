@@ -25,8 +25,7 @@ namespace Dfo.Server.Application.Characters;
 /// </remarks>
 internal sealed class OnlineCharacterRuntimeDomainService(
     TimeProvider clock, OnlineCharacterLocationDomainService locations)
-    : IOnlineCharacterRuntimeDomainService, ITownEntryReadinessDomainService, ITownDisguiseDomainService,
-      Dfo.Server.Abstractions.Events.ILuckyCharacterBurning
+    : IOnlineCharacterRuntimeDomainService, ITownEntryReadinessDomainService, ITownDisguiseDomainService, ILuckyCharacterBurning
 {
     private readonly ConcurrentDictionary<CharacterId, Entry> entries = new();
 

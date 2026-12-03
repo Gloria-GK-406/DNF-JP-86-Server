@@ -39,12 +39,12 @@ public static class GmAdministrationCommandRegistration
         services.AddInternalCommandHandler<ReadGmDailyRefillItemCommand, HttpRouteReply, GmDailyRefillCommandHandler>();
 
         services.AddInternalCommandHandler<QueryGmEventsCommand, HttpRouteReply, GmEventsCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
-        services.AddInternalCommandHandler<QueryGmWeeklyAttendanceSettingsCommand, HttpRouteReply, GmEventsCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
+        services.AddInternalCommandHandler<QueryGmWeeklyAttendanceSettingsCommand, HttpRouteReply, GmWeeklyAttendanceCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
         services.AddInternalCommandHandler<ChangeGmEventsCommand, HttpRouteReply, GmEventsCommandHandler>();
-        services.AddInternalCommandHandler<QueryGmJoustSettingsCommand, HttpRouteReply, GmEventsCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
-        services.AddInternalCommandHandler<QueryGmJoustCurrentRoundCommand, HttpRouteReply, GmEventsCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
-        services.AddInternalCommandHandler<ChangeGmJoustSettingsCommand, HttpRouteReply, GmEventsCommandHandler>();
-        services.AddInternalCommandHandler<ChangeGmJoustChampionCommand, HttpRouteReply, GmEventsCommandHandler>();
+        services.AddInternalCommandHandler<QueryGmJoustSettingsCommand, HttpRouteReply, GmJoustCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
+        services.AddInternalCommandHandler<QueryGmJoustCurrentRoundCommand, HttpRouteReply, GmJoustCommandHandler>(ReadOnlyActionCancellationCapability.ConfirmedRollbackRead);
+        services.AddInternalCommandHandler<ChangeGmJoustSettingsCommand, HttpRouteReply, GmJoustCommandHandler>();
+        services.AddInternalCommandHandler<ChangeGmJoustChampionCommand, HttpRouteReply, GmJoustCommandHandler>();
         return services;
     }
 }

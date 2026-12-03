@@ -37,6 +37,23 @@ dotnet run --project Server/src/Dfo.Server.Host -c Release --no-build -- --GmWeb
 
 旧地址 `/gm/characters`、`/gm/mail`、`/gm/wallet` 自动跳转到新页面。待确认发放的请求编号与冻结内容仍按管理员保存在 sessionStorage，刷新或换页不丢失、不自动重发；配置类页面遇到版本冲突或结果未确认时锁定写入，重新读取后才能继续。
 
+### 托管活动
+
+活动列表使用 `/api/gm/v1/events`，列表项的 `type` 是后端声明的类型键。
+`Web/gm-admin/src/events/activityViews.ts` 按键登记专属标签、参数编辑器和设置页面。
+没有专属页面登记时使用通用展示与编辑，包含有效期、配置、启停及修订号冲突提示。
+列表项的 `supportsNewSeason` 控制“新建期次”菜单，入口类活动的值为 false。
+
+新增服务端声明后，从仓库根更新前端类型清单并检查差异：
+
+```sh
+UPDATE_MANAGED_EVENT_TYPES=1 dotnet test Server/tests/Dfo.Server.Host.Tests -c Release --filter FullyQualifiedName~ManagedEventTypeManifestTests
+```
+
+将生成的 `Web/gm-admin/src/events/managed-event-types.json` 与改动一起提交。有专属参数的类型必须登记编辑器。
+运行 `cd Web/gm-admin && npm test -- --run` 验证登记、通用页面及类型键分支约束。
+服务端接入见 [托管活动开发指南](ManagedEvents.md)。
+
 ### 登录与玩家界面
 
 页面启动时先读 `/api/player/v1/auth/status` 与玩家会话：玩家会话有效就进玩家界面（同一浏览器同时有管理员会话时也是玩家优先，玩家退出后若管理员会话仍有效直接回管理台），否则进管理台或登录页。玩家后台开启时登录页有"玩家 / 管理员"切换，默认玩家；关闭（或状态读不到）时只有管理员登录。

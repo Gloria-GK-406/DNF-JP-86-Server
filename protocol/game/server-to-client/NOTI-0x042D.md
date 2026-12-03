@@ -77,4 +77,4 @@ BodyLength = 未知（字段集合已知不完整）
 
 其它字节均0；关闭/未开始/过期/规则不可用时整450B为0。当前格序号沿用上游 ResolveCurrentEventWeekNo，不等于下一奖品序号；下一次奖品为累计次数+1。原生脚本路径是 `event/chn_event/chn_totalattendance.evt`，条件4/44为进度目标，44不是等级。首例只开放普通周签到和累计4/8/11奖励，额外签到/补签语义尚未闭合。
 
-CurrentImplementation：WeeklyAttendanceStateMessage / EventPayloadCodec.Attendance；真实SQLite和隔离消息派发验证长度、奖励、重复请求及关闭清空。待实机核对真实窗口数值、按钮与周格。
+CurrentImplementation：[WeeklyAttendanceStateMessage](../../../Server/src/Dfo.Server.Protocol/Game/WeeklyAttendance/WeeklyAttendanceSlice.cs) 负责编码，[WeeklyAttendanceClientParticipant](../../../Server/src/Dfo.Server.Protocol/Game/WeeklyAttendance/WeeklyAttendanceClientParticipant.cs) 在选角及在线刷新时贡献日历后状态帧。真实SQLite和隔离消息派发验证长度、奖励、重复请求及关闭清空。待实机核对真实窗口数值、按钮与周格。

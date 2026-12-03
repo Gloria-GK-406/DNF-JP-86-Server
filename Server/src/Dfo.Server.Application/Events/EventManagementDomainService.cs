@@ -14,10 +14,10 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
     public async ValueTask<ManagedEventList> ListAsync(DateTimeOffset now, CancellationToken ct)
     {
         var entries = new List<ManagedEventEntry>();
-        foreach (var activity in events)
+        foreach (var managedEvent in events)
         {
-            var description = await configurations.DescribeAsync(activity, now, ct);
-            var applied = await lifecycle.AppliedAsync(activity.Definition.EventId, ct);
+            var description = await configurations.DescribeAsync(managedEvent, now, ct);
+            var applied = await lifecycle.AppliedAsync(managedEvent.Definition.EventId, ct);
             entries.Add(description with
             {
                 AppliedActive = applied?.Active,
@@ -31,11 +31,11 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
     public async ValueTask<bool> IsOpenAsync<TDeclaration>(DateTimeOffset now, CancellationToken ct)
         where TDeclaration : class, IManagedEventDeclaration
     {
-        var activity = configurations.Find(TDeclaration.Definition.EventId);
-        if (activity?.DeclarationType != typeof(TDeclaration))
+        var managedEvent = configurations.Find(TDeclaration.Definition.EventId);
+        if (managedEvent?.DeclarationType != typeof(TDeclaration))
             throw new InvalidOperationException($"Managed event declaration {typeof(TDeclaration).FullName} is not registered.");
 
-        return await configurations.IsOpenAsync(activity, await configurations.ReadAsync(activity.Definition, ct), now, ct);
+        return await configurations.IsOpenAsync(managedEvent, await configurations.ReadAsync(managedEvent.Definition, ct), now, ct);
     }
 
     public async ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account, DateTimeOffset now, CancellationToken ct) =>
@@ -56,7 +56,7 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
         Func<TTarget, bool, TState> project)
     {
         var contributions = events
-            .Select(activity => (activity.Definition.EventId, Rows: activity.Definition.ScheduledTargets is { } targets
+            .Select(managedEvent => (managedEvent.Definition.EventId, Rows: managedEvent.Definition.ScheduledTargets is { } targets
                 ? selectRows(targets) : null))
             .OrderBy(contribution => contribution.Rows?.Order);
         var states = new List<TState>();
@@ -76,13 +76,13 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
         var open = new HashSet<int>();
         var entries = new List<EventInfo>();
         if (account.Value > 0)
-            foreach (var activity in events)
+            foreach (var managedEvent in events)
             {
-                if (activity.Information is null && activity.Definition.ScheduledTargets is null) continue;
-                var configuration = await configurations.ReadAsync(activity.Definition, ct);
-                if (!await configurations.IsOpenAsync(activity, configuration, now, ct)) continue;
-                open.Add(activity.Definition.EventId);
-                if (activity.Information is { } info) entries.AddRange(info.ProjectInfo(configuration));
+                if (managedEvent.Information is null && managedEvent.Definition.ScheduledTargets is null) continue;
+                var configuration = await configurations.ReadAsync(managedEvent.Definition, ct);
+                if (!await configurations.IsOpenAsync(managedEvent, configuration, now, ct)) continue;
+                open.Add(managedEvent.Definition.EventId);
+                if (managedEvent.Information is { } info) entries.AddRange(info.ProjectInfo(configuration));
             }
         foreach (var provider in infoEntries)
             entries.AddRange(await provider.GetEventInfoEntriesAsync(account, now, ct));
@@ -102,8 +102,8 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
 
     public async ValueTask<ManagedEventList> ChangeAsync(EventChange change, string actor, DateTimeOffset now, CancellationToken ct)
     {
-        var activity = configurations.Find(change.EventId) ?? throw new ArgumentException("活动未注册。");
-        await configurations.ChangeAsync(activity, change, actor, now, ct);
+        var managedEvent = configurations.Find(change.EventId) ?? throw new ArgumentException("活动未注册。");
+        await configurations.ChangeAsync(managedEvent, change, actor, now, ct);
         // GM already records ManagedEventConfigurationChanged in this transaction.
         await lifecycle.ReconcileAsync(change.EventId, now, ct, notifyClients: false);
         return await ListAsync(now, ct);

@@ -4,7 +4,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Abstractions.Events;
 
-/// <summary>Declared without loading content or opening the activity store, so registration can validate it during host build.</summary>
+/// <summary>Declared without loading content or opening the managed event store, so registration can validate it during host build.</summary>
 public interface IManagedEventDeclaration
 {
     static abstract ManagedEventDefinition Definition { get; }
@@ -27,7 +27,7 @@ public interface IManagedEventParameters
     JsonElement? DescribeParameters(EventConfiguration configuration);
 }
 
-/// <summary>The activation check can supply activity-owned state for the pending enable.</summary>
+/// <summary>The activation check can supply event-owned state for the pending enable.</summary>
 public sealed record ManagedEventAvailability(string? UnavailableReason, JsonElement? StateToFreeze = null);
 
 public interface IManagedEventActivationCheck
@@ -43,7 +43,7 @@ public interface IManagedEventConfigurationConstraint
 
 public interface IManagedEventInfoContribution
 {
-    /// <summary>The activity is open and the configuration has a complete period.</summary>
+    /// <summary>The managed event is open and the configuration has a complete period.</summary>
     EventInfo[] ProjectInfo(EventConfiguration configuration);
 }
 

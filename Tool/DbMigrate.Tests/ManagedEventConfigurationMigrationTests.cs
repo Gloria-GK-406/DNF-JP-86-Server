@@ -6,7 +6,7 @@ namespace DbMigrate.Tests;
 public sealed class ManagedEventConfigurationMigrationTests
 {
     [Fact]
-    public void Version_sixty_two_replaces_only_activity_configuration_and_clears_applied_state()
+    public void Version_sixty_two_resets_managed_events_and_cleans_only_their_legacy_refreshes()
     {
         var path = Unversioned.NewPath("events-v62");
         string? backup = null;
@@ -32,13 +32,21 @@ public sealed class ManagedEventConfigurationMigrationTests
                 INSERT INTO event_consumed_runs VALUES(2208,'previous',7,'run-a'),(2208,'previous',7,'run-b');
                 CREATE TABLE extension_table(value BLOB);
                 INSERT INTO extension_table VALUES(X'FF00'),(NULL);
+                PRAGMA foreign_keys=ON;
+                INSERT INTO domain_events(event_id,batch_id,occurred_at,origin_instance_id,event_type,schema_version,payload_json) VALUES
+                    ('old-config','batch',100,'instance','activity.configuration-changed',1,'{"eventId":7}'),
+                    ('old-active','batch',100,'instance','activity.activation-changed',1,'{"eventId":7}'),
+                    ('other','batch',100,'instance','other.changed',1,'{}');
+                INSERT INTO domain_event_deliveries(event_id,subscriber_id,state,next_attempt_at) VALUES
+                    ('old-config','activity.refresh',0,100),('old-active','activity.activation-refresh',1,100),
+                    ('old-active','another-subscriber',2,100),('other','subscriber',0,100);
                 PRAGMA user_version=62;
                 """;
             seed.ExecuteNonQuery();
 
             var refusal = Assert.Throws<InvalidOperationException>(() => Unversioned.Open(path));
             Assert.Contains("schema version 62 and this server needs 63", refusal.Message);
-            var unaffected = UnaffectedRows(connection);
+            var unaffected = UnaffectedRows(connection, beforeUpgrade: true);
 
             var result = Migrator.Migrate(path);
             backup = result.Backup;
@@ -51,7 +59,10 @@ public sealed class ManagedEventConfigurationMigrationTests
                 Rows(connection, "PRAGMA table_info(event_configuration)").Select(column => column[1]));
             Assert.Equal(new[] { "event_id", "active", "configuration_revision", "applied_at" },
                 Rows(connection, "PRAGMA table_info(event_activation_state)").Select(column => column[1]));
+            Assert.Equal("other", Assert.Single(Rows(connection, "SELECT event_id FROM domain_events"))[0]);
+            Assert.Equal("other", Assert.Single(Rows(connection, "SELECT event_id FROM domain_event_deliveries"))[0]);
             Assert.Equal(unaffected, UnaffectedRows(connection));
+            Assert.Empty(Rows(connection, "PRAGMA foreign_key_check"));
             Assert.Equal("ok", Rows(connection, "PRAGMA integrity_check").Single()[0]);
             _ = Unversioned.Open(path);
         }
@@ -63,7 +74,7 @@ public sealed class ManagedEventConfigurationMigrationTests
         }
     }
 
-    private static string[] UnaffectedRows(SqliteConnection connection)
+    private static string[] UnaffectedRows(SqliteConnection connection, bool beforeUpgrade = false)
     {
         var schema = Rows(connection, """
             SELECT type,name,tbl_name,sql FROM sqlite_schema
@@ -75,7 +86,9 @@ public sealed class ManagedEventConfigurationMigrationTests
         {
             var name = (string)table[1]!;
             var quoted = "\"" + name.Replace("\"", "\"\"") + "\"";
-            snapshot.Add(JsonSerializer.Serialize(Rows(connection, $"SELECT * FROM {quoted}")
+            var filter = beforeUpgrade && name is "domain_events" or "domain_event_deliveries"
+                ? " WHERE event_id NOT IN ('old-config','old-active')" : "";
+            snapshot.Add(JsonSerializer.Serialize(Rows(connection, $"SELECT * FROM {quoted}{filter}")
                 .Select(row => JsonSerializer.Serialize(row)).Order(StringComparer.Ordinal)));
         }
         return [.. snapshot];

@@ -6,7 +6,7 @@ using Dfo.Server.Data.Networking;
 namespace Dfo.Server.Protocol.Game.ManagedEvents;
 
 internal sealed class EventsChangedHandler(ISelectedSessionDomainService sessions, IEventPlayerProjectionDomainService projection,
-    ManagedEventClientProjection activities) : INotificationHandler<EventsChanged>
+    ManagedEventClientProjection clientFrames) : INotificationHandler<EventsChanged>
 {
     public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient, EventsChanged notice,
         CancellationToken cancellationToken)
@@ -16,7 +16,7 @@ internal sealed class EventsChangedHandler(ISelectedSessionDomainService session
             return [];
 
         var (at, state) = await projection.ReadNowAsync(session.AccountId, cancellationToken).ConfigureAwait(false);
-        var frames = await activities.ComposeAsync(new ManagedEventClientContext.Refresh(session, at, notice.Reason), cancellationToken)
+        var frames = await clientFrames.ComposeAsync(new ManagedEventClientContext.Refresh(session, at, notice.Reason), cancellationToken)
             .ConfigureAwait(false);
         return sessions.IsInWorld(session)
             ? [.. ManagedEventClientProjection.EventBlock(state, frames.At(ManagedEventClientAnchor.RefreshAfterInformation),

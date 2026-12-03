@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
@@ -71,7 +72,7 @@ public sealed class LuckyCharacterCodecTests
         Assert.Equal(new byte[] { 0x2C, 0x01, 1 }, Assert.Single(entry.OfType<FatigueAccelerationStateMessage>()).EncodeBody());
     }
 
-    private static ManagedEventClientProjection LuckyClients(LuckyCharacterClientState state) =>
+    private static ManagedEventClientProjection LuckyClients(LuckyCharacterPlayerState state) =>
         ProtocolAlgorithmFixture.ManagedEventClients(services =>
         {
             services.AddLuckyCharacterSlice();

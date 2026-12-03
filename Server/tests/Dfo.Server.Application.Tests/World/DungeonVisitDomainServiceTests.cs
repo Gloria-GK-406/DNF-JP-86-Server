@@ -35,11 +35,11 @@ public sealed class DungeonVisitDomainServiceTests
         {
             await using var fixture = new LearningFixture(configure: services =>
             {
-                services.AddSingleton(TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterEventQuery>(
-                    (_, _) => ValueTask.FromResult(new Dfo.Server.Data.Events.LuckyCharacterPeriod(7, [12]))));
-                services.AddSingleton(TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterBurning>(
+                services.AddSingleton(TestRequired.Absent<ILuckyCharacterEventQuery>(
+                    (_, _) => ValueTask.FromResult(new LuckyCharacterPeriod(7, [12]))));
+                services.AddSingleton(TestRequired.Absent<ILuckyCharacterBurning>(
                     (_, _) => true));
-                services.AddSingleton(TestRequired.Absent<Dfo.Server.Abstractions.Events.IFatigueBurningDungeonContentSource>(
+                services.AddSingleton(TestRequired.Absent<Dfo.Server.Abstractions.Characters.IFatigueBurningDungeonContentSource>(
                     (_, _) => prohibited ? new HashSet<int> { TwoRoomLayout.DungeonId } : new HashSet<int>()));
             });
             await fixture.SeedAsync();

@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Characters;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Abstractions.World;

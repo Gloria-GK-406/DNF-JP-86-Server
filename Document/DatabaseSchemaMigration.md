@@ -96,8 +96,10 @@ dotnet run --project Tool/DbMigrate -- <数据库路径>
 - 版本 59 → 60 新增 `account_main_hud_settings`，按账号保存一份 164 字节 HUD 显隐表。新表为空，已有通用设置保留。
 - 版本 60 → 61 新增角色每日挑战周期和进度事件去重表。迁移保留原有角色、挑战和资产数据。首次生成当天挑战时替换角色可用的 A21 五组旧条目。
 - 版本 61 → 62 为 `character_relations` 增加可空的 `dungeon_id`，由近期同玩关系保存最近共同通关的地下城。好友、黑名单及原时间字段保持原值，新列初始化为 NULL。
-- 版本 62 → 63（`ManagedEventConfigurationUpgrade.cs`）只清空活动配置 `event_configuration` 与活动已应用状态 `event_activation_state`。
-  活动配置按通用字段、活动参数与内部状态分别保存。周签到进度、通关去重及其他表数据原样保留。1.0.0 起不保留旧活动配置。
+- 版本 62 → 63（`ManagedEventConfigurationUpgrade.cs`）重建活动配置 `event_configuration` 并清空 `event_activation_state`。
+  旧 `activity.configuration-changed`、`activity.activation-changed` 依赖已重置的配置，先删除它们在
+  `domain_event_deliveries` 中的投递记录，再删除对应 `domain_events` 行。其他领域事件和投递记录、周签到进度及通关去重原样保留。
+  调度运行时间只存于进程内，任务注册改名无需迁移。
 - 迁移工具不认识的表和列原样保留。
 
 ## 早期公会分支数据库

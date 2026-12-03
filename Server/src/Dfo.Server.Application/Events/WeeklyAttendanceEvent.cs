@@ -4,7 +4,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class WeeklyAttendanceEvent(IEventPersistence store, IWeeklyAttendanceRuleService rules)
+internal sealed class WeeklyAttendanceEvent(IWeeklyAttendancePersistence store, IWeeklyAttendanceRuleService rules)
     : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck,
       IManagedEventConfigurationConstraint
 {

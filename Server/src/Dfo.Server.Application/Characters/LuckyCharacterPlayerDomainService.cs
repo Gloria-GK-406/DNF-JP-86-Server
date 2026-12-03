@@ -1,13 +1,11 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.World;
-using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
-namespace Dfo.Server.Application.Events;
+namespace Dfo.Server.Application.Characters;
 
 internal sealed class LuckyCharacterPlayerDomainService(
     ILuckyCharacterEventQuery events, ILuckyCharacterBurning burning, IChannelEntryDomainService channels,
@@ -23,8 +21,8 @@ internal sealed class LuckyCharacterPlayerDomainService(
         return channel.IsPvp ? period with { Jobs = [] } : period;
     }
 
-    public async ValueTask<LuckyCharacterClientState> ReadClientStateAsync(SelectedSessionIdentity session, DateTimeOffset at,
-        LuckyCharacterClientSubject? snapshotSubject, CancellationToken ct)
+    public async ValueTask<LuckyCharacterPlayerState> ReadPlayerStateAsync(SelectedSessionIdentity session, DateTimeOffset at,
+        LuckyCharacterPlayerSubject? snapshotSubject, CancellationToken ct)
     {
         var period = await events.ReadAtAsync(at, ct).ConfigureAwait(false);
         if (period.Revision == 0) return new(period, null);

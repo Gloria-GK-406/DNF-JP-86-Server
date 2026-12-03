@@ -60,7 +60,7 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
     public DateTimeOffset Now { get => clock.Now; set => clock.Now = value; }
 
     public static async Task<ManagedEventBaselineHost> StartAsync(bool joustAvailable = true, bool raidChannel = true,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null, string? additionalType = null)
     {
         var directory = GmTestHost.NewDirectory();
         var clock = new ScenarioClock();
@@ -94,7 +94,8 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
                 });
             var fixture = new ManagedEventBaselineHost(directory, host, clock, capture!, attendanceContent);
             var registered = (await fixture.Management.ListAsync(At, default)).Entries;
-            Assert.Equal(ManagedEvents.All.Order(StringComparer.Ordinal),
+            var expectedTypes = additionalType is null ? ManagedEvents.All : [.. ManagedEvents.All, additionalType];
+            Assert.Equal(expectedTypes.Order(StringComparer.Ordinal),
                 registered.Select(e => e.Type).Order(StringComparer.Ordinal));
             fixture.ids = registered.ToDictionary(e => e.Type, e => e.EventId, StringComparer.Ordinal);
             return fixture;

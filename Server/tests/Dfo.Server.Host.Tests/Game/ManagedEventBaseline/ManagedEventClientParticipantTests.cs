@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Transactions;
 using System.Collections.Concurrent;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.World;
@@ -48,6 +49,25 @@ public sealed class ManagedEventClientParticipantTests
         await server.SeedPlayerAsync();
 
         await Assert.ThrowsAsync<ParticipantTransactionFenceException>(() => server.EntryAsync());
+    }
+
+    [Fact]
+    public async Task Select_character_rejects_an_entry_participant_transaction_before_publication()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+            services.AddManagedEventClientParticipant<OpensTransactionParticipant>(
+                new ManagedEventClientPlacement(ManagedEventClientAnchor.EntryBeforeSkills, 90));
+        });
+        await server.SeedPlayerAsync();
+
+        var failure = await Assert.ThrowsAsync<TransactionOutcomeUncertainException>(server.SelectCharacterAsync);
+        Assert.IsType<ParticipantTransactionFenceException>(failure.InnerException);
+
+        Assert.False(server.PlayerIsInWorld);
+        Assert.Equal(server.PlayerConnection, Assert.Single(server.CloseRequests));
+        Assert.Empty(server.SelectedFrames);
     }
 
     [Fact]
@@ -127,7 +147,7 @@ public sealed class ManagedEventClientParticipantTests
             context =>
             {
                 var refresh = Assert.IsType<ManagedEventClientContext.Refresh>(context);
-                Assert.Equal(SouthernDaleEntranceEvent.ActivityId,
+                Assert.Equal(SouthernDaleEntranceEvent.Definition.EventId,
                     Assert.IsType<EventRefreshReason.ConfigurationChanged>(refresh.Reason).EventId);
             },
             context => Assert.IsType<ManagedEventClientContext.TownReturn>(context));

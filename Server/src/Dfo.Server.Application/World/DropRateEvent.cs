@@ -8,8 +8,7 @@ namespace Dfo.Server.Application.World;
 // Identity 7 is the drop ratio slot of the 70 server (CItemDropRatioEvent); A21 is only known to list it.
 internal sealed class DropRateEvent : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters
 {
-    internal const int ActivityId = 7;
-    public static ManagedEventDefinition Definition { get; } = new(ActivityId, "drop-rate",
+    public static ManagedEventDefinition Definition { get; } = new(7, "drop-rate",
         new(0, "initial", false, "爆率提升", "爆率提升", "活动期间地面掉落的抽取次数增加。", "", "", null, null),
         SupportsNewSeason: false);
 

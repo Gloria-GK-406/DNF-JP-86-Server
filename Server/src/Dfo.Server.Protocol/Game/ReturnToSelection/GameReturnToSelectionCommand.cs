@@ -64,7 +64,7 @@ internal sealed class GameReturnToSelectionCommandHandler(IOnlineUserQueryDomain
     ICommandWorkUnits units, ICommandSessionDeparture departure, IGameCommandOutbox outbox,
     ICommandConnectionClosures closures,
     IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch,
-    Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService luckyCharacters,
+    ILuckyCharacterPlayerDomainService luckyCharacters,
     ICharacterRenameDomainService rename, TimeProvider clock)
     : ICommandHandler<GameReturnToSelectionCommand, bool>,
       ICommandHandler<GameActivateCharacterRenameCardCommand, CharacterRenameCardStatus>

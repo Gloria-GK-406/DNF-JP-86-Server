@@ -101,6 +101,8 @@ GM、选角与入场，以及需要账号值本身（而非核对归属）的地
 
 ## 活动准入与同频道
 
+本节的活动是会话参与玩法时的运行态占用。GM 配置的运营功能见 [托管活动](ManagedEvents.md)。
+
 `ICharacterActivityQuery` 查询一个选中会话的占用，`ICharacterActivityAdmission` 依 `ActivityAdmissionTable`
 检查冲突及其顺序。`IPartyAdmissionDomainService` 提供组队领域的准入问法。准入从 `CharacterActivityStore`
 读取，拒绝码及阶段前提仍由用例持有。需要无会话的按角色判定时，仅 Application 内的 `CharacterActivityReading`

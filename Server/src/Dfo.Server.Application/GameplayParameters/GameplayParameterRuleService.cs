@@ -10,8 +10,8 @@ namespace Dfo.Server.Application.GameplayParameters;
 /// <summary>Interprets parameter sources inside the neutral query component.</summary>
 internal sealed class GameplayParameterRuleService(IEventPeriodRuleService periods)
 {
-    public int FatigueSourceId => UnlimitedFatigueEvent.ActivityId;
-    public int DropSourceId => DropRateEvent.ActivityId;
+    public int FatigueSourceId => UnlimitedFatigueEvent.Definition.EventId;
+    public int DropSourceId => DropRateEvent.Definition.EventId;
 
     public bool ShouldConsume(EventConfiguration? configuration, DateTimeOffset at) =>
         !periods.IsActive(configuration, at);

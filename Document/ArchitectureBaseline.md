@@ -58,6 +58,7 @@ Identity in parent baseline: none
 | C17 | 副本离场生命周期 | 由 Protocol 按写前与写后阶段执行共享收尾 | L4 | 适用原因、投影及收尾顺序 | `IDungeonDepartureTrigger`、`IDungeonDepartureParticipant` | confirmed | [副本离场](DungeonRunKinds.md#副本离场) |
 | C18 | `Application/Activities` 角色活动 | 存储回答占用，表回答具体动作的跨领域冲突 | L2 | 活动占用及准入表 | `ICharacterActivityQuery`、`ICharacterActivityAdmission`、`IPartyAdmissionDomainService` | confirmed | [活动准入](CurrentCharacterFacts.md#活动准入与同频道) |
 | C19 | 会话绑定、幽灵信箱与生产者 | 角色出站冻结或保留已失配的精确目标、收口判活、合批离开 | L2 | 绑定槽代次、待清理精确会话 | `SelectedSessionBindings`、`GhostSessionMailbox`、`GhostSessionSweep` | confirmed | [幽灵发现](GameplayExecution.md#幽灵发现与清理) |
+| C20 | 托管活动 | 领域声明经公共管理与投影汇合，按类型键向 GM 暴露能力 | L2（领域管理），L4（协议投影） | 活动身份、通用配置、有效期和投影贡献 | `IManagedEventDeclaration`、`IEventManagementDomainService`、`IEventPeriodRuleService`、`IEventPlayerProjectionDomainService` | confirmed | [托管活动](ManagedEvents.md) |
 
 ### 信息权威
 
@@ -69,6 +70,7 @@ Identity in parent baseline: none
 | 跨领域准入的活动占用 | C18。各领域 owner 只写自己的占用，失效代次不能重新登记或回答准入 | `CharacterActivityStore`、`ActivitySoleWriterTests` | confirmed |
 | 生命周期参与关系 | C16／C17 的槽位表及所属切片／领域的注册 | `SessionEntrySlots`、`SessionDepartureSlots`、`DungeonDepartureSlots` | confirmed |
 | 出站的精确会话活性 | C19 的连接绑定槽与代次 | `GameplayOutbox`、`GhostSessionOutboxTests` | confirmed |
+| 托管活动身份、开关与有效期 | C20。身份与默认值由各声明提供，当前配置由 `event_configuration` 持有，有效期由 `IEventPeriodRuleService` 解释 | [通用变更与开放](ManagedEvents.md#通用变更与开放) | confirmed |
 
 Change-frequency hubs（决策 D2：频繁改动即失衡信号，全部纳入审查）:
 
@@ -76,6 +78,7 @@ Change-frequency hubs（决策 D2：频繁改动即失衡信号，全部纳入�
 - C7 建表 `CharacterDatabaseSchema.cs` 等 `Schema/`（约 39 次）
 - C11 组合模块 `ProtocolModule.cs`、`ApplicationModule.cs`、`InfrastructureModule.cs` 及注册文件（约 72 次）
 - C12、C16 的选角入口、入场固定协议段和会话生命周期槽位表
+- C20 的活动扩展分布在各领域声明、协议切片参与者和 GM 页面登记。通用活动管理、入场组帧、刷新处理及 GM 通用页面只消费登记，添加活动无需继续改动这些集中接入点。
 
 Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 
@@ -148,3 +151,4 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 | 2026-12-02 | D10 C16／C17 以槽位编排，参与者可单边登记。进入分发布前后并按槽容忍健康回滚，离开独立结算。事务后才登记所属投影，重登重新执行进入流程 | 用户 | decided | C16、C17、Trunks |
 | 2026-12-02 | D11 C18 只管占用，由各领域唯一写入。条目保留精确持有者并随该会话失效。在线和频道由各自 owner 回答，准入差异由动作表保留 | 用户 | decided | Authorities |
 | 2026-12-02 | D12 C19 在作业收口判活、限流提交内部清理命令。在线用户代次在进程内统一分配，连接 ID 复用不混同精确会话。没有出站触发的残留依靠已有清理与精确占用保护 | 用户 | decided | C3、C8、C16、C19 |
+| 2026-12-03 | D13 C20 托管活动按自注册组织：框架统一身份、通用配置、有效期、对账与通知；活动经声明、所属领域一处登记、协议参与者与 GM 页面登记提供可变部分；1.0.0 起不保留旧活动配置 | 用户 | accepted recommendation | C20、Authorities |

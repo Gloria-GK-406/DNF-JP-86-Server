@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Characters;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Benefits;

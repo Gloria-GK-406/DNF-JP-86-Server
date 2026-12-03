@@ -25,7 +25,7 @@ internal sealed partial class ManagedEventBaselineHost
         outbound.Clear();
         using var response = await host.PostAsync("/api/gm/v1/events", csrf, change);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        Assert.Equal(1, await Get<DomainEventDispatcher>().DrainOnceAsync("activity.refresh"));
+        Assert.Equal(1, await Get<DomainEventDispatcher>().DrainOnceAsync("managed-event.refresh"));
         return RefreshFrames();
     }
 
@@ -35,7 +35,7 @@ internal sealed partial class ManagedEventBaselineHost
         outbound.Clear();
         Assert.True(await WriteAsync(() => Get<IManagedEventLifecycleDomainService>()
             .ReconcileAsync(ids[activity], Now, default)));
-        Assert.Equal(1, await Get<DomainEventDispatcher>().DrainOnceAsync("activity.activation-refresh"));
+        Assert.Equal(1, await Get<DomainEventDispatcher>().DrainOnceAsync("managed-event.activation-refresh"));
         return RefreshFrames();
     }
 

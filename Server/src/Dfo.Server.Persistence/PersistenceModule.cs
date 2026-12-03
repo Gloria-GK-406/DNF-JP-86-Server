@@ -44,7 +44,11 @@ public sealed class PersistenceModule : IServerModule
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IEventPersistence, Dfo.Server.Persistence.Events.SqliteEventPersistence>();
+        services.TryAddSingleton<Dfo.Server.Persistence.Events.SqliteEventPersistence>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IEventPersistence>(provider =>
+            provider.GetRequiredService<Dfo.Server.Persistence.Events.SqliteEventPersistence>());
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IWeeklyAttendancePersistence>(provider =>
+            provider.GetRequiredService<Dfo.Server.Persistence.Events.SqliteEventPersistence>());
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IManagedEventActivationPersistence, Dfo.Server.Persistence.Events.SqliteManagedEventActivationPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.DomainEvents.IDomainEventPersistence,
             Dfo.Server.Persistence.DomainEvents.SqliteDomainEventPersistence>();

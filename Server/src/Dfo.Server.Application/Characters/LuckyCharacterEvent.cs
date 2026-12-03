@@ -8,8 +8,6 @@ namespace Dfo.Server.Application.Characters;
 
 public sealed class LuckyCharacterEvent : IManagedEventDeclaration, IManagedEventParameters
 {
-    // Server management identity. The client activation list carries career rows only.
-    public const int ActivityId = 10976;
     private static readonly ImmutableArray<int> Jobs = [.. Enumerable.Range(0, 14)];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -17,7 +15,8 @@ public sealed class LuckyCharacterEvent : IManagedEventDeclaration, IManagedEven
     };
     private const string InvalidSettings = "请选择全职业或有效的幸运职业名单。";
 
-    public static ManagedEventDefinition Definition { get; } = new(ActivityId, "lucky-character",
+    // Server management identity. The client activation list carries career rows only.
+    public static ManagedEventDefinition Definition { get; } = new(10976, "lucky-character",
         new(0, "initial", false, "幸运角色", "幸运角色", "指定职业在有效期内获得幸运角色福利。", "", "", null, null)
         {
             Parameters = JsonSerializer.SerializeToElement(new LuckyCharacterSettings(AllJobs: true, Jobs: []), Json),

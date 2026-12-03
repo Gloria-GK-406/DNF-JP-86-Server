@@ -26,7 +26,7 @@ public sealed class GameAccountRosterCommandHandler(
     ICharacterRosterDomainService characters,
     IAccountHonorDomainService honor,
     IPvpTotalMatchRepresentativeSwitchDomainService representativeSwitch,
-    Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService luckyCharacters,
+    ILuckyCharacterPlayerDomainService luckyCharacters,
     IGameCommandOutbox outbox) : ICommandHandler<GameAccountRosterCommand, AccountCharacterRoster>
 {
     public async ValueTask<AccountCharacterRoster> HandleAsync(CommandExecutionContext context,

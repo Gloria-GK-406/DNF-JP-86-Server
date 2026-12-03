@@ -8,7 +8,7 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Mail;
 namespace Dfo.Server.Application.Events;
 
-internal sealed class WeeklyAttendanceDomainService(IEventPersistence store,IWeeklyAttendanceRuleService rules,
+internal sealed class WeeklyAttendanceDomainService(IEventPersistence store, IWeeklyAttendancePersistence progress, IWeeklyAttendanceRuleService rules,
     IItemDeliveryDomainService delivery, IEventPeriodRuleService periods) : IWeeklyAttendanceDomainService
 {
     private static int EventId => WeeklyAttendanceEvent.Definition.EventId;
@@ -30,7 +30,7 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store,IWee
     {
         var c=await Configuration(ct); var (d,_) = await rules.DefinitionAsync(c.State, ct);
         if (!periods.IsActive(c, now) || d is null || account.Value<=0) return WeeklyAttendanceState.Empty;
-        var p=await store.ProgressAsync(EventId,c.SeasonId,account,rules.WeekStart(now),ct);
+        var p=await progress.ProgressAsync(EventId,c.SeasonId,account,rules.WeekStart(now),ct);
         return new(true,p.Count,p.Clears,Math.Min(Math.Max(1,p.Count),d.TotalWeeks),!p.Claimed && p.Clears>=d.RequiredClears && p.Count<d.TotalWeeks,p.ClaimedAttendance);
     }
     public async ValueTask<bool> RecordClearAsync(AccountId account,Guid runId,int dungeonId,int level,DateTimeOffset now,CancellationToken ct)
@@ -39,7 +39,7 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store,IWee
         var c=await Configuration(ct);
         if (runId==Guid.Empty || account.Value<=0 || !periods.IsActive(c, now) || (await rules.DefinitionAsync(c.State, ct)).Definition is null
             || !await rules.RecommendedAsync(dungeonId,level,ct)) return false;
-        return await store.CountClearAsync(EventId,c.SeasonId,account,rules.WeekStart(now),runId,ct);
+        return await progress.CountClearAsync(EventId,c.SeasonId,account,rules.WeekStart(now),runId,ct);
     }
     public async ValueTask<AttendanceClaimResult> ClaimAsync(AccountId account,CharacterId recipient,DateTimeOffset now,CancellationToken ct)
     {
@@ -47,7 +47,7 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store,IWee
         var state=await StateAsync(account,now,ct);
         if (!state.CanClaim) return new(false,state);
         var c=await Configuration(ct); var d=(await rules.DefinitionAsync(c.State, ct)).Definition!;
-        if (!await store.MarkClaimedAsync(EventId,c.SeasonId,account,rules.WeekStart(now),d.RequiredClears,d.TotalWeeks,ct))
+        if (!await progress.MarkClaimedAsync(EventId,c.SeasonId,account,rules.WeekStart(now),d.RequiredClears,d.TotalWeeks,ct))
             return new(false,await StateAsync(account,now,ct));
         var no=state.AttendanceCount+1;
         var rewards=d.WeeklyRewards.Where(r=>r.AttendanceNo==no).Concat(d.CumulativeRewards.Where(r=>r.AttendanceNo==no));

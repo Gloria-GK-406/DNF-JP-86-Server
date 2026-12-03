@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;

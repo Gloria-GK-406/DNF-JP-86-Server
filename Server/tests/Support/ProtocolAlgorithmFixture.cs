@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Protocol.Game.ManagedEvents;
@@ -130,9 +131,9 @@ internal static class ProtocolAlgorithmFixture
             : parameter.ParameterType == typeof(IExpertStoreDomainService) ? Stores(values)
             : parameter.ParameterType == typeof(IDungeonExitDomainService) ? Exit(values.ToArray())
             : parameter.ParameterType == typeof(IEntryPlacementRuleService) ? Placement(values)
-            : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService)
-                ? TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService>((method, _) =>
-                    method.Name == "ReadRosterAsync" ? ValueTask.FromResult(Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed) : null)
+            : parameter.ParameterType == typeof(ILuckyCharacterPlayerDomainService)
+                ? TestRequired.Absent<ILuckyCharacterPlayerDomainService>((method, _) =>
+                    method.Name == "ReadRosterAsync" ? ValueTask.FromResult(LuckyCharacterPeriod.Closed) : null)
             : Default(parameter.ParameterType));
 
     /// <summary>

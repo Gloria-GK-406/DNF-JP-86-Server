@@ -12,7 +12,8 @@ internal sealed class SouthernDaleClientParticipant(ICharacterDomainService char
         CancellationToken cancellationToken)
     {
         if (context is not ManagedEventClientContext.Refresh
-            { Reason: EventRefreshReason.ActivityChanged { EventId: SouthernDaleEntranceEvent.ActivityId } })
+            { Reason: EventRefreshReason.ManagedEventChanged change }
+            || change.EventId != SouthernDaleEntranceEvent.Definition.EventId)
             return [];
 
         var frame = await SouthernDaleQuestOffers.ReadAsync(characters, quests, context.Session, cancellationToken).ConfigureAwait(false);

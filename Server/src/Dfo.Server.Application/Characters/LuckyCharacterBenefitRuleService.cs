@@ -2,10 +2,10 @@ using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.World;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Characters;
 
 internal sealed class LuckyCharacterBenefitRuleService(IFatigueBurningDungeonContentSource restrictions)
 {

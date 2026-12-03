@@ -94,7 +94,7 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
         if(!periods.IsActive(c, now))return null;
         var s=await Schedule(ct);var start=rules.CurrentStart(s.Schedule,now);
         // Enabling or restarting inside a round joins its scheduled timeline; do not reset its start.
-        // The period check already bounds participation by the activity's effective period.
+        // The period check already bounds participation by the managed event's effective period.
         if(start is null || start>=c.EndsAt)return null;
         var id=start.Value.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
         if(await store.RoundAsync(id,ct) is {} saved)return saved;

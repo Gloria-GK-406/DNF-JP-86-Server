@@ -5,7 +5,7 @@ using Dfo.Server.Data.Accounts;
 using Dfo.Server.Persistence.Database;
 namespace Dfo.Server.Persistence.Events;
 
-internal sealed class SqliteEventPersistence(SqliteDatabase database) : IEventPersistence
+internal sealed class SqliteEventPersistence(SqliteDatabase database) : IEventPersistence, IWeeklyAttendancePersistence
 {
     public async ValueTask AcquireWriteAsync(CancellationToken ct) =>
         _ = await database.ExecuteAsync("UPDATE event_configuration SET revision=revision WHERE 0;", _ => { }, ct);

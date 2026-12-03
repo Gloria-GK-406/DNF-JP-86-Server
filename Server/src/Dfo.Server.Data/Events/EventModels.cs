@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Collections.Immutable;
 namespace Dfo.Server.Data.Events;
 
 public sealed record AttendanceReward(int AttendanceNo, int ItemId, int Count);
@@ -16,11 +15,6 @@ public sealed record EventConfiguration([property: JsonIgnore] long Revision, st
 
     [JsonIgnore]
     public JsonElement? State { get; init; }
-}
-public sealed record LuckyCharacterPeriod(long Revision, ImmutableArray<int> Jobs)
-{
-    public static LuckyCharacterPeriod Closed { get; } = new(0, []);
-    public bool Includes(int job) => Jobs.Contains(job);
 }
 public sealed record ManagedEventEntry(int EventId, string Type, long Revision, string SeasonId, bool Enabled, string Status,
     string Title, string ShortName, string Description, string StartNotice, string EndNotice,
