@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Modal } from 'antd';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from './api';
-import type { EventEntry, EventList } from './EventsView';
+import type { EventEntry, EventList } from './events/eventModels';
 import type { WeeklyAttendanceSettingsData } from './events/WeeklyAttendanceSettings';
 import { clickWhenIdle, renderApp } from './test-utils';
 
@@ -21,7 +21,7 @@ const config = { title: '累计周签到', shortName: '周签到', description: 
 afterEach(() => Modal.destroyAll());
 beforeEach(() => {
   data = { entries: [{ eventId: 2208, type: 'weekly-attendance', revision: 8, seasonId: 'season-one', enabled: false, status: 'disabled', ...config,
-    available: true, unavailableReason: null, updatedAt: null, updatedBy: null }] };
+    available: true, unavailableReason: null, updatedAt: null, updatedBy: null, supportsNewSeason: true }] };
   settings = { eventId: 2208, revision: 8, seasonId: 'season-one', sourcePath: 'event/chn_event/chn_totalattendance.evt', available: true,
     unavailableReason: null, requiredClears: 4, totalWeeks: 12, weeklyRewards: [{ attendanceNo: 1, itemId: 90001, itemName: '力量药剂', count: 2 }],
     cumulativeRewards: [{ attendanceNo: 4, itemId: 90004, itemName: '累计签到礼盒', count: 1 }] };
@@ -49,7 +49,7 @@ beforeEach(() => {
 
 it('无限疲劳当前效果与通知协调状态分别展示', async () => {
   data.entries[0] = { ...data.entries[0], eventId: 1, type: 'unlimited-fatigue', title: '无限疲劳值', shortName: '免疲劳',
-    enabled: true, status: 'active', appliedActive: false, appliedRevision: 7 };
+    enabled: true, status: 'active', supportsNewSeason: false, appliedActive: false, appliedRevision: 7 };
   open();
   expect(await screen.findByText('通知状态待协调')).toBeTruthy();
   expect(screen.getByText('已暂停扣除疲劳')).toBeTruthy();
@@ -62,7 +62,7 @@ it('无限疲劳当前效果与通知协调状态分别展示', async () => {
 });
 
 it('爆率活动在配置中提交全部入口倍率', async () => {
-  data.entries[0] = { ...data.entries[0], eventId: 7, type: 'drop-rate', title: '爆率提升', shortName: '爆率', parameters: { world: 5 },
+  data.entries[0] = { ...data.entries[0], eventId: 7, type: 'drop-rate', title: '爆率提升', shortName: '爆率', supportsNewSeason: false, parameters: { world: 5 },
     startsAt: '2030-01-01T00:00:00+00:00', endsAt: '2030-01-02T00:00:00+00:00' };
   open();
   expect(await screen.findByText('通知状态待协调')).toBeTruthy();
@@ -78,7 +78,7 @@ it('爆率活动在配置中提交全部入口倍率', async () => {
 });
 
 it('幸运角色读取职业名单并提交活动参数', async () => {
-  data.entries[0] = { ...data.entries[0], eventId: 10976, type: 'lucky-character', title: '幸运角色', shortName: '幸运',
+  data.entries[0] = { ...data.entries[0], eventId: 10976, type: 'lucky-character', title: '幸运角色', shortName: '幸运', supportsNewSeason: false,
     parameters: { allJobs: false, jobs: [1] }, startsAt: '2030-01-01T00:00:00+00:00', endsAt: '2030-01-02T00:00:00+00:00' };
   open();
   fireEvent.click(await screen.findByRole('button', { name: '通用配置' }));
@@ -119,10 +119,31 @@ it('缺失名称保留ID并标明未找到，名称作为文本显示且不产�
   expect(within(dialog).getByRole('cell', { name: /<b>签到礼盒<\/b>（\s*90004/ })).toBeTruthy();
   expect(mocked.mock.calls.some(([path]) => /item|catalog/.test(path) && path !== 'items/icon-pack')).toBe(false);
 });
-it('未知活动类型只显示通用管理，不借用周签到界面', async () => {
-  data.entries[0].type = 'future-event';
-  open(); expect(await screen.findByText(/future-event/)).toBeTruthy(); expect(screen.getByRole('button', { name: '通用配置' })).toBeTruthy();
+it.each(['guardian-altar-entrance', 'future-event', 'constructor'])('未登记类型 %s 使用通用页面和通用请求', async type => {
+  data.entries[0].type = type;
+  open();
+  expect(await screen.findByText(type, { exact: false })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '设置活动' })).toBeNull();
+  const dialog = within(await edit());
+  for (const label of ['活动标题', '活动短名', '活动说明', '开始公告', '结束公告', /开始时间/, /结束时间/]) {
+    expect(dialog.getByLabelText(label)).toBeTruthy();
+  }
+  expect(dialog.queryByRole('spinbutton')).toBeNull();
+  expect(dialog.queryByLabelText('幸运职业')).toBeNull();
+  fireEvent.click(dialog.getByRole('button', { name: '保存配置' }));
+  await waitFor(() => expect(writes()).toEqual([['events', { eventId: 2208, expectedRevision: 8, action: 'configure', ...config }]]));
+});
+it('新建期次入口使用每条活动的服务端能力', async () => {
+  data.entries[0].supportsNewSeason = false;
+  data.entries.push({ ...data.entries[0], eventId: 3000, type: 'future-event', title: '待登记活动', supportsNewSeason: true });
+  open();
+  const registered = within(await screen.findByRole('row', { name: /累计周签到.*season-one/ }));
+  const future = within(screen.getByRole('row', { name: /待登记活动/ }));
+  expect(registered.queryByRole('button', { name: '更多' })).toBeNull();
+  fireEvent.click(future.getByRole('button', { name: '更多' }));
+  fireEvent.click(await screen.findByText('新建期次'));
+  const editor = within(await screen.findByRole('dialog'));
+  expect((editor.getByLabelText('活动标题') as HTMLInputElement).value).toBe('待登记活动');
 });
 it('马战设置独立分派，停用明确保留已有投注的结算责任', async () => {
   data.entries[0].type = 'joust'; data.entries[0].title = '骑士马战大竞猜'; data.entries[0].enabled = true;

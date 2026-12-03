@@ -4,7 +4,8 @@ import { ArrowRightOutlined, CheckOutlined, DownOutlined, EditOutlined, Exclamat
 import type { AuditPage, AuditRecord, Overview } from './api';
 import { useNav } from './AdminApp';
 import { actionLabels, auditTarget, outcomeLabels } from './AuditView';
-import { EventTimeline, type EventList } from './EventsView';
+import { EventTimeline } from './EventsView';
+import type { EventList } from './events/eventModels';
 import { bjClock, bjTime, nf } from './format';
 import { useGrants } from './pending';
 import { useGmRead } from './useGmRead';

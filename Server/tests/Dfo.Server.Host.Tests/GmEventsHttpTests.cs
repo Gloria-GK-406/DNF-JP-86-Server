@@ -8,6 +8,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Administration;
 using Dfo.Server.Data.Accounts;
@@ -223,7 +224,18 @@ public sealed class GmEventsHttpTests
     {
         await using var host = await GmTestHost.StartAsync();
         await GmCeraHttpTests.Login(host);
-        Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync("/api/gm/v1/events")).StatusCode);
+        using var response = await host.Client.GetAsync(Url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var entries = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("entries")
+            .EnumerateArray().ToDictionary(entry => entry.GetProperty("type").GetString()!, StringComparer.Ordinal);
+        var declarations = host.Services.GetServices<RegisteredManagedEvent>().ToArray();
+        Assert.Equal(declarations.Length, entries.Count);
+        foreach (var activity in declarations)
+        {
+            Assert.Equal(activity.Definition.SupportsNewSeason,
+                entries[activity.Definition.TypeKey].GetProperty("supportsNewSeason").GetBoolean());
+        }
     }
     [Fact]
     public async Task Unicode_calendar_text_is_saved_and_projected_without_GBK_restrictions()

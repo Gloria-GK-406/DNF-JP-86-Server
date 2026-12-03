@@ -1,0 +1,58 @@
+[
+  {
+    "typeKey": "boss-tower-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "drop-rate",
+    "hasParameters": true
+  },
+  {
+    "typeKey": "gold-silver-horn-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "guardian-altar-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "guild-red-packet-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "heras-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "joust",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "lucky-character",
+    "hasParameters": true
+  },
+  {
+    "typeKey": "sao-tower-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "sealed-treasure-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "southern-dale-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "tau-kingdom-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "unlimited-fatigue",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "weekly-attendance",
+    "hasParameters": false
+  }
+]

@@ -30,7 +30,10 @@ internal sealed class ManagedEventConfigurationDomainService(IEnumerable<Registe
         return new(activity.Definition.EventId, activity.Definition.TypeKey, c.Revision, c.SeasonId, c.Enabled,
             status, c.Title, c.ShortName, c.Description, c.StartNotice, c.EndNotice, c.StartsAt, c.EndsAt,
             unavailable is null, unavailable, c.UpdatedAt, c.UpdatedBy)
-        { Parameters = activity.Parameters?.DescribeParameters(c) };
+        {
+            SupportsNewSeason = activity.Definition.SupportsNewSeason,
+            Parameters = activity.Parameters?.DescribeParameters(c),
+        };
     }
 
     public async ValueTask<bool> IsOpenAsync(RegisteredManagedEvent activity, EventConfiguration configuration,

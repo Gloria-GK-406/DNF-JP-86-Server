@@ -27,6 +27,7 @@ public sealed record ManagedEventEntry(int EventId, string Type, long Revision, 
     DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, bool Available, string? UnavailableReason,
     DateTimeOffset? UpdatedAt, string? UpdatedBy)
 {
+    public bool SupportsNewSeason { get; init; }
     public bool? AppliedActive { get; init; }
     public long? AppliedRevision { get; init; }
     public DateTimeOffset? AppliedAt { get; init; }
