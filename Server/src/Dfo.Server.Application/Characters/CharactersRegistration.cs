@@ -1,3 +1,5 @@
+using Dfo.Server.Application.Events;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Mail;
 using Dfo.Server.Abstractions.Authentication;
 using Dfo.Server.Abstractions.Networking;
@@ -29,6 +31,12 @@ internal static class CharactersRegistration
 {
     internal static IServiceCollection AddCharacters(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddManagedEvent<UnlimitedFatigueEvent>();
+        services.AddManagedEvent<LuckyCharacterEvent>();
+        services.TryAddSingleton<ILuckyCharacterEventQuery, LuckyCharacterEventQuery>();
+        services.TryAddSingleton<LuckyCharacterBenefitRuleService>();
+        services.TryAddSingleton<ILuckyCharacterPlayerDomainService, LuckyCharacterPlayerDomainService>();
+
         services.TryAddSingleton<ICharacterVisibleSessionDomainService, CharacterVisibleSessionDomainService>();
         services.TryAddSingleton<ICharacterStatRuleService, CharacterStatRuleService>();
         services.TryAddSingleton<CharacterSkillRuleService>();

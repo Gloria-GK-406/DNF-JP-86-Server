@@ -1,0 +1,58 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using Dfo.Server.Data.Events;
+
+namespace Dfo.Server.Abstractions.Events;
+
+/// <summary>Declared without loading content or opening the activity store, so registration can validate it during host build.</summary>
+public interface IManagedEventDeclaration
+{
+    static abstract ManagedEventDefinition Definition { get; }
+}
+
+public sealed record ManagedEventDefinition(int EventId, string TypeKey, EventConfiguration InitialConfiguration,
+    bool SupportsNewSeason)
+{
+    public ManagedEventScheduledTargets? ScheduledTargets { get; init; }
+
+    public EventInfo DetailedInfo(EventConfiguration configuration, string linkKey) =>
+        new(EventId, configuration.Title, configuration.ShortName, configuration.Description,
+            configuration.StartNotice, configuration.EndNotice, configuration.StartsAt!.Value,
+            configuration.EndsAt!.Value, linkKey);
+}
+
+public interface IManagedEventParameters
+{
+    JsonElement ConfigureParameters(JsonElement? submitted);
+    JsonElement? DescribeParameters(EventConfiguration configuration);
+}
+
+/// <summary>The activation check can supply activity-owned state for the pending enable.</summary>
+public sealed record ManagedEventAvailability(string? UnavailableReason, JsonElement? StateToFreeze = null);
+
+public interface IManagedEventActivationCheck
+{
+    ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration, bool prepareState, CancellationToken ct);
+}
+
+public interface IManagedEventConfigurationConstraint
+{
+    ValueTask ValidatePeriodChangeAsync(EventConfiguration current, DateTimeOffset startsAt, DateTimeOffset endsAt,
+        CancellationToken ct);
+}
+
+public interface IManagedEventInfoContribution
+{
+    /// <summary>The activity is open and the configuration has a complete period.</summary>
+    EventInfo[] ProjectInfo(EventConfiguration configuration);
+}
+
+public sealed record ManagedEventScheduledTargets
+{
+    public ManagedEventScheduledRows<int>? Dungeons { get; init; }
+    public ManagedEventScheduledRows<(int Category, int ContentId)>? Activities { get; init; }
+    public ManagedEventScheduledRows<int>? Quests { get; init; }
+}
+
+/// <summary>A contribution's position among rows of the same frame kind. Preserve the declared order within Targets.</summary>
+public sealed record ManagedEventScheduledRows<T>(int Order, ImmutableArray<T> Targets);

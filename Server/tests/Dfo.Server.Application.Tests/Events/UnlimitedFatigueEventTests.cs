@@ -29,7 +29,7 @@ public sealed class UnlimitedFatigueEventTests
             s.AddSingleton<TimeProvider>(clock);
             s.AddSingleton(observed);
             Observe(s, observed);
-            s.AddSingleton<IManagedEventDomainService>(new LaterActivity());
+            s.AddManagedEvent<LaterActivity>();
         });
         await TestGameplay.RunAsync(async () =>
         {
@@ -56,16 +56,12 @@ public sealed class UnlimitedFatigueEventTests
             new(GameplayCallSource.Timer, GameplayCallChain.NewRoot(GameplayCallSource.Timer), "timer:unlimited-fatigue-test"), default);
     }
 
-    private sealed class LaterActivity : IManagedEventDomainService
+    private sealed class LaterActivity : IManagedEventDeclaration
     {
         internal const int Id = 1_999_999;
-        public int EventId => Id;
-        public ValueTask<bool> IsActiveAsync(DateTimeOffset now, CancellationToken ct) => ValueTask.FromResult(true);
-        public ValueTask<ManagedEventEntry> DescribeAsync(DateTimeOffset now, CancellationToken ct) => ValueTask.FromResult(
-            new ManagedEventEntry(Id, "probe", 1, "initial", true, "active", "probe", "probe", "", "", "",
-                null, null, true, null, null, null));
-        public ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct) => ValueTask.FromResult<EventInfo[]>([]);
-        public ValueTask ChangeAsync(EventChange change, string actor, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public static ManagedEventDefinition Definition { get; } = new(Id, "probe",
+            new(0, "initial", true, "probe", "probe", "", "", "", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(100)),
+            SupportsNewSeason: false);
     }
 
     [Fact]
@@ -207,11 +203,11 @@ public sealed class UnlimitedFatigueEventTests
             observed.Changes.Clear();
             Assert.False(await Reconcile(f, now.AddHours(3)));
             Assert.Empty(observed.Changes);
-            var owner = Assert.Single(f.Services.GetServices<IManagedEventDomainService>(), e => e.EventId == ActivityId);
-            var listed = Assert.Single(await owner.GetEventInfoEntriesAsync(new(1), now.AddMinutes(90), default));
+            var events = f.Services.GetRequiredService<IEventManagementDomainService>();
+            var listed = Assert.Single(await events.GetEventInfoListAsync(new(1), now.AddMinutes(90), default), e => e.EventId == ActivityId);
             Assert.Equal(1, listed.EventId);
             Assert.True(listed.HasDetail);
-            Assert.Empty(await owner.GetEventInfoEntriesAsync(new(1), now.AddHours(3), default));
+            Assert.DoesNotContain(await events.GetEventInfoListAsync(new(1), now.AddHours(3), default), e => e.EventId == ActivityId);
         });
     }
 

@@ -54,3 +54,37 @@
 | weekly-attendance | change-period-after-progress（297） | revision=4 | revision=2 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
 | weekly-attendance | disable（298） | revision=5 | revision=3 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
 | weekly-attendance | new-period（299） | revision=6 | revision=4 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+
+## 通用配置变更归入框架后的拒绝文案
+
+以下逐行相对 TASK-02 的录制。结果、修订号、启用、状态及期次变化一致。
+
+| 活动或回放段 | 步骤 | 改造前 | 改造后 | 理由 |
+|---|---|---|---|---|
+| unlimited-fatigue | unknown（18） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| unlimited-fatigue | new-period（20） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| drop-rate | unknown（38） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| drop-rate | new-period（43） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| lucky-character | unknown（61） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| lucky-character | new-period（67） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| sao-tower-entrance | unknown（107） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| sao-tower-entrance | new-period（109） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| southern-dale-entrance | unknown（128） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| southern-dale-entrance | new-period（130） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| sealed-treasure-entrance | unknown（149） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| sealed-treasure-entrance | new-period（151） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| gold-silver-horn-entrance | unknown（170） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| gold-silver-horn-entrance | new-period（172） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| boss-tower-entrance | unknown（191） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| boss-tower-entrance | new-period（193） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| guardian-altar-entrance | unknown（212） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| guardian-altar-entrance | new-period（214） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| tau-kingdom-entrance | unknown（233） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| tau-kingdom-entrance | new-period（235） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| heras-entrance | unknown（254） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| heras-entrance | new-period（256） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| guild-red-packet-entrance | unknown（275） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未知操作 |
+| guild-red-packet-entrance | new-period（277） | 入口活动仅支持配置与启停。 | 未知活动操作。 | 框架统一拒绝未声明的新建期次操作 |
+| weekly-attendance | title-with-unpaired-surrogate（290） | 活动展示文案包含无效的 Unicode 字符。 (Parameter 'text') | 活动文案包含无效字符。 | 五个展示字段统一由框架校验 UTF-8，沿用统一文案 |
+| joust-pvf-unavailable | enable（302） | 请先配置活动有效期并确认 PVF 可用。 | 活动规则不可用：fixture PVF unavailable | 框架统一报告启用检查失败并保留 PVF 检查给出的原因 |
+| validation-joust | enable-before-first-configure（358） | 请先配置活动有效期并确认 PVF 可用。 | 请先配置活动有效期。 | 框架统一报告缺失有效期，当前 PVF 规则可用 |

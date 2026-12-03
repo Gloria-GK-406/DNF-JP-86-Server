@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -23,7 +22,6 @@ public interface IHerasRuleService
     bool Supports(int dungeonId);
     int EventId { get; }
     int DailyEntries { get; }
-    EventConfiguration InitialActivity { get; }
     ValueTask<HerasDefinition> DefinitionAsync(CancellationToken ct);
 }
 public interface IHerasDungeonDomainService

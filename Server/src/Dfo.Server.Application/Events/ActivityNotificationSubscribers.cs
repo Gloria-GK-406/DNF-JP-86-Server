@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
@@ -13,7 +14,7 @@ internal sealed class EventsActivationNotificationSubscriber(IEventService event
             new EventsChanged
             {
                 RefreshQuestOffers = message.Payload.EventId == Dfo.Server.Application.World.SouthernDaleRuleService.ActivityId,
-                RefreshLuckyCharacters = message.Payload.EventId == LuckyCharacterEventDomainService.ActivityId,
+                RefreshLuckyCharacters = message.Payload.EventId == LuckyCharacterEvent.ActivityId,
             }, ct);
 }
 
@@ -42,6 +43,6 @@ internal sealed class EventsConfigurationNotificationSubscriber(IEventService ev
             new EventsChanged
             {
                 RefreshQuestOffers = message.Payload.EventId == Dfo.Server.Application.World.SouthernDaleRuleService.ActivityId,
-                RefreshLuckyCharacters = message.Payload.EventId == LuckyCharacterEventDomainService.ActivityId,
+                RefreshLuckyCharacters = message.Payload.EventId == LuckyCharacterEvent.ActivityId,
             }, cancellationToken);
 }

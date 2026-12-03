@@ -97,7 +97,9 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.Auction.AuctionRegistration.AddAuction(services, configuration);
         Dfo.Server.Application.PrivateStore.PrivateStoreRegistration.AddPrivateStore(services);
         Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
-        services.AddEvents(configuration);
+        services.AddEvents();
+        services.AddJoust();
+        services.AddWeeklyAttendance();
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

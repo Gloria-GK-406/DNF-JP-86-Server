@@ -628,7 +628,7 @@ public sealed class JoustIntegrationTests
             var definition=(await f.Services.GetRequiredService<IJoustRuleService>().DefinitionAsync(default)).Definition!;
             Assert.All(definition.Materials.Concat([definition.Reward,definition.BettingReward]),i=>
             {Assert.False(string.IsNullOrEmpty(i.ItemName));Assert.Equal(0,i.GrantTemplate!.ExpireTime);});
-            Assert.Same(f.Joust,f.Services.GetServices<IManagedEventDomainService>().Single(e=>e.EventId==2365));
+            Assert.Same(f.Joust,f.Services.GetRequiredService<IJoustProjectionDomainService>());
             Assert.Contains(await f.Services.GetRequiredService<IEventManagementDomainService>().GetEventInfoListAsync(new(1),f.Now,default),e=>e.EventId==2365);
             await f.Seed(121,490002916,20);await f.Seed(122,490002916,30);await f.Seed(123,490700609,80);
             var state=await f.GetState();var knight=state.Knights[0].Knight.Index;
@@ -1103,7 +1103,7 @@ public sealed class JoustIntegrationTests
         public string Path=>System.IO.Path.Combine(directory,"joust.db");
         public DateTimeOffset Now {get=>clock.Now;set=>clock.Now=value;}
         public IServiceProvider Services=>provider;public IJoustDomainService Joust=>provider.GetRequiredService<IJoustDomainService>();
-        public IManagedEventDomainService Managed=>provider.GetServices<IManagedEventDomainService>().Single(e=>e.EventId==2365);
+        public IEventManagementDomainService Managed=>provider.GetRequiredService<IEventManagementDomainService>();
         public SelectedSessionIdentity Session {get;}
         public NetworkConnectionContext Connection {get;}
         public ShopSender Sender {get;}

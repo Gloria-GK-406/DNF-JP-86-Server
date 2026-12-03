@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World.IllusionTower;
-using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Abstractions.World.BossTower;
 
@@ -26,7 +25,6 @@ public interface IBossTowerRuleService : IOnlineRefilledTicketRule
     TimeSpan ResultTimeout { get; }
     bool CanTrade(int npcId, int shopId);
     bool IsNextStageTarget(int currentStage, byte targetX, byte targetY);
-    EventConfiguration InitialActivity { get; }
     ValueTask<BossTowerDefinition> DefinitionAsync(CancellationToken ct);
     ValueTask<BossTowerRoomSeed> CreateRoomAsync(int stage, uint seed, CancellationToken ct);
 }

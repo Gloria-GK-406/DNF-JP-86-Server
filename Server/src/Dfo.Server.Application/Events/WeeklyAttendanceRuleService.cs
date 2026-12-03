@@ -4,19 +4,13 @@ using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
-using System.Text;
+using System.Text.Json;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class WeeklyAttendanceRuleService(IWeeklyAttendanceDefinitionSource source, IItemPlacementRuleService items,
     IDungeonDefinitionSource dungeons, IDailyResetRuleService reset, IItemCatalogSource itemNames) : IWeeklyAttendanceRuleService
 {
-    private static readonly Encoding CalendarEncoding=new UTF8Encoding(false,true);
-    public void ValidateCalendarText(string text)
-    {
-        try { _=CalendarEncoding.GetByteCount(text); }
-        catch (EncoderFallbackException e) { throw new ArgumentException("活动展示文案包含无效的 Unicode 字符。",nameof(text),e); }
-    }
-    public async ValueTask<(WeeklyAttendanceDefinition? Definition,string? Error)> DefinitionAsync(CancellationToken ct)
+    public async ValueTask<(WeeklyAttendanceDefinition? Definition,string? Error)> DefinitionAsync(JsonElement? frozenRules, CancellationToken ct)
     {
         try
         {
@@ -32,6 +26,8 @@ internal sealed class WeeklyAttendanceRuleService(IWeeklyAttendanceDefinitionSou
                     || placement is null || placement.WorldClass != ItemWorldClass.Interchangeable)
                     throw new InvalidDataException($"签到奖励 {reward.ItemId} 不是可投递的堆叠物品。");
             }
+            if (frozenRules is { } saved && saved.GetRawText() != JsonSerializer.Serialize(d))
+                return (null, "本期次的 PVF 规则已改变，请恢复原规则或显式创建新期次。");
             return (d,null);
         }
         catch (Exception e) when (e is not OperationCanceledException) { return (null,e.Message); }

@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
@@ -16,9 +15,6 @@ internal sealed class SealedTreasureRuleService(IDungeonDefinitionSource content
 
     public bool Supports(int dungeonId) => dungeonId == DungeonId;
     public int EventId => ActivityId;
-    public EventConfiguration InitialActivity => new(0, "permanent", true, "封印的藏宝地", "封印的藏宝地",
-        "单人探索封印，击败对应元素精灵打开通路；入场优先消耗免费导航人偶。", "", "", DateTimeOffset.UnixEpoch,
-        new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8)));
 
     public async ValueTask<DungeonDefinition> DefinitionAsync(CancellationToken ct)
     {

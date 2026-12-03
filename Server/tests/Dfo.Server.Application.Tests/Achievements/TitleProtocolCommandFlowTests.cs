@@ -341,8 +341,7 @@ public sealed class TitleProtocolCommandFlowTests(ITestOutputHelper output)
         public ValueTask<int?> MinimumLevelAsync(int id, CancellationToken ct) => ValueTask.FromResult<int?>(1);
         public ValueTask<AchievementCharacterFacts> ReadAsync(CharacterId id, CancellationToken ct) => ValueTask.FromResult(new AchievementCharacterFacts(20, new HashSet<int>()));
         public ValueTask<AchievementCharacterFacts> ReadForUnlockAsync(CharacterId id, IReadOnlyList<AchievementDefinition> pending, CancellationToken ct) => ReadAsync(id, ct);
-        public void ValidateCalendarText(string text) { }
-        public ValueTask<(WeeklyAttendanceDefinition? Definition, string? Error)> DefinitionAsync(CancellationToken ct) => ValueTask.FromResult<(WeeklyAttendanceDefinition?, string?)>((new("controlled", 1, 1, 12, [new(1, 2000, 3)], []), null));
+        public ValueTask<(WeeklyAttendanceDefinition? Definition, string? Error)> DefinitionAsync(System.Text.Json.JsonElement? frozenRules, CancellationToken ct) => ValueTask.FromResult<(WeeklyAttendanceDefinition?, string?)>((new("controlled", 1, 1, 12, [new(1, 2000, 3)], []), null));
         public ValueTask<string?> ItemNameAsync(int id, CancellationToken ct) => ValueTask.FromResult<string?>("reward");
         public ValueTask<bool> RecommendedAsync(int dungeon, int level, CancellationToken ct) => ValueTask.FromResult(true);
         public DateTimeOffset WeekStart(DateTimeOffset now) => new(2026, 9, 7, 0, 0, 0, TimeSpan.Zero);

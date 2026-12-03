@@ -15,9 +15,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [drop-rate]
 configure | ok | revision=1 | enabled=False | status=disabled | period=same | -
@@ -35,12 +35,12 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 invalid-rate-key | rejected | revision=2 | enabled=True | status=active | period=same | 掉落倍率无效：unknown=3。
 rate-too-low | rejected | revision=2 | enabled=True | status=active | period=same | 掉落倍率无效：world=0。
 rate-too-high | rejected | revision=2 | enabled=True | status=active | period=same | 掉落倍率无效：world=101。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [lucky-character]
 configure | ok | revision=1 | enabled=False | status=disabled | period=same | -
@@ -58,13 +58,13 @@ unrelated-drop-rates | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 job-out-of-range | rejected | revision=2 | enabled=True | status=active | period=same | 请选择全职业或有效的幸运职业名单。
 duplicate-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 请选择全职业或有效的幸运职业名单。
 all-jobs-with-list | rejected | revision=2 | enabled=True | status=active | period=same | 请选择全职业或有效的幸运职业名单。
 selected-jobs-without-list | rejected | revision=2 | enabled=True | status=active | period=same | 请选择全职业或有效的幸运职业名单。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [joust]
 configure | ok | revision=1 | enabled=False | status=disabled | period=same | -
@@ -104,9 +104,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [southern-dale-entrance]
 configure | ok | revision=1 | enabled=True | status=active | period=same | -
@@ -125,9 +125,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [sealed-treasure-entrance]
 configure | ok | revision=1 | enabled=True | status=active | period=same | -
@@ -146,9 +146,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [gold-silver-horn-entrance]
 configure | ok | revision=1 | enabled=True | status=active | period=same | -
@@ -167,9 +167,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [boss-tower-entrance]
 configure | ok | revision=1 | enabled=True | status=active | period=same | -
@@ -188,9 +188,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [guardian-altar-entrance]
 configure | ok | revision=1 | enabled=True | status=active | period=same | -
@@ -209,9 +209,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [tau-kingdom-entrance]
 configure | ok | revision=1 | enabled=True | status=active | period=same | -
@@ -230,9 +230,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [heras-entrance]
 configure | ok | revision=1 | enabled=True | status=active | period=same | -
@@ -251,9 +251,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [guild-red-packet-entrance]
 configure | ok | revision=1 | enabled=False | status=disabled | period=same | -
@@ -272,9 +272,9 @@ unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | pe
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
 enable-with-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
-unknown | rejected | revision=2 | enabled=True | status=active | period=same | 入口活动仅支持配置与启停。
+unknown | rejected | revision=2 | enabled=True | status=active | period=same | 未知活动操作。
 disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
-new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 入口活动仅支持配置与启停。
+new-period | rejected | revision=3 | enabled=False | status=disabled | period=same | 未知活动操作。
 
 [weekly-attendance]
 configure | ok | revision=1 | enabled=False | status=disabled | period=same | -
@@ -287,7 +287,7 @@ period-before-wire-range | rejected | revision=2 | enabled=True | status=active 
 period-after-wire-range | rejected | revision=2 | enabled=True | status=active | period=same | 活动有效期必须为完整且递增的时间范围。
 title-too-long | rejected | revision=2 | enabled=True | status=active | period=same | 活动展示字段缺失或长度无效。
 title-with-nul | rejected | revision=2 | enabled=True | status=active | period=same | 活动展示字段缺失或长度无效。
-title-with-unpaired-surrogate | rejected | revision=2 | enabled=True | status=active | period=same | 活动展示文案包含无效的 Unicode 字符。 (Parameter 'text')
+title-with-unpaired-surrogate | rejected | revision=2 | enabled=True | status=active | period=same | 活动文案包含无效字符。
 unrelated-drop-rates | rejected | revision=2 | enabled=True | status=active | period=same | 该活动不支持专属参数。
 unrelated-lucky-jobs | rejected | revision=2 | enabled=True | status=active | period=same | 该活动不支持专属参数。
 enable-with-config-fields | rejected | revision=2 | enabled=True | status=active | period=same | 启停操作不能携带配置字段。
@@ -299,7 +299,7 @@ disable | ok | revision=3 | enabled=False | status=disabled | period=same | -
 new-period | ok | revision=4 | enabled=False | status=disabled | period=changed | -
 
 [joust-pvf-unavailable]
-enable | rejected | revision=1 | enabled=False | status=unavailable | period=same | 请先配置活动有效期并确认 PVF 可用。
+enable | rejected | revision=1 | enabled=False | status=unavailable | period=same | 活动规则不可用：fixture PVF unavailable
 
 [validation-unlimited-fatigue]
 enable-before-first-configure | rejected | revision=0 | enabled=False | status=disabled | period=same | 请先配置活动有效期。
@@ -355,7 +355,7 @@ end-notice-at-limit | ok | revision=6 | enabled=False | status=disabled | period
 configure-without-required-parameter | rejected | revision=6 | enabled=False | status=disabled | period=same | 请选择全职业或有效的幸运职业名单。
 
 [validation-joust]
-enable-before-first-configure | rejected | revision=0 | enabled=False | status=disabled | period=same | 请先配置活动有效期并确认 PVF 可用。
+enable-before-first-configure | rejected | revision=0 | enabled=False | status=disabled | period=same | 请先配置活动有效期。
 configure | ok | revision=1 | enabled=False | status=disabled | period=same | -
 short-name-too-long | rejected | revision=1 | enabled=False | status=disabled | period=same | 活动展示字段缺失或长度无效。
 description-too-long | rejected | revision=1 | enabled=False | status=disabled | period=same | 活动展示字段缺失或长度无效。

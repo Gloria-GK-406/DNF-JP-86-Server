@@ -1,37 +1,86 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Events;
+
 namespace Dfo.Server.Application.Events;
 
-internal sealed class EventManagementDomainService(IEnumerable<IManagedEventDomainService> registered,
+internal sealed class EventManagementDomainService(ManagedEventConfigurationDomainService configurations,
     IManagedEventLifecycleDomainService lifecycle, IEnumerable<IEventInfoEntryDomainService> infoEntries) : IEventManagementDomainService
 {
-    private readonly IManagedEventDomainService[] events = Registered(registered);
-    private static IManagedEventDomainService[] Registered(IEnumerable<IManagedEventDomainService> all)
-    {
-        var result = all.OrderBy(e => e.EventId).ToArray();
-        if (result.GroupBy(e => e.EventId).Any(g => g.Count()>1)) throw new InvalidOperationException("Duplicate registered event identity.");
-        return result;
-    }
-    public async ValueTask<ManagedEventList> ListAsync(DateTimeOffset now,CancellationToken ct)
+    private readonly ImmutableArray<RegisteredManagedEvent> events =
+        configurations.All.OrderBy(e => e.Definition.EventId).ToImmutableArray();
+
+    public async ValueTask<ManagedEventList> ListAsync(DateTimeOffset now, CancellationToken ct)
     {
         var entries = new List<ManagedEventEntry>();
-        foreach (var e in events)
+        foreach (var activity in events)
         {
-            var description = await e.DescribeAsync(now, ct);
-            var applied = await lifecycle.AppliedAsync(e.EventId, ct);
-            entries.Add(description with { AppliedActive = applied?.Active, AppliedRevision = applied?.ConfigurationRevision,
-                AppliedAt = applied?.AppliedAt });
+            var description = await configurations.DescribeAsync(activity, now, ct);
+            var applied = await lifecycle.AppliedAsync(activity.Definition.EventId, ct);
+            entries.Add(description with
+            {
+                AppliedActive = applied?.Active,
+                AppliedRevision = applied?.ConfigurationRevision,
+                AppliedAt = applied?.AppliedAt,
+            });
         }
         return new([..entries]);
     }
+
     public async ValueTask<bool> IsOpenAsync(int eventId, DateTimeOffset now, CancellationToken ct) =>
-        events.SingleOrDefault(e => e.EventId == eventId) is { } owner && await owner.IsActiveAsync(now, ct);
-    public async ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account,DateTimeOffset now,CancellationToken ct)
+        configurations.Find(eventId) is { } activity
+        && await configurations.IsOpenAsync(activity, await configurations.ReadAsync(activity.Definition, ct), now, ct);
+
+    public async ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account, DateTimeOffset now, CancellationToken ct) =>
+        (await ReadContributionsAsync(account, now, ct)).Information;
+
+    internal async ValueTask<PlayerEventContributions> ReadPlayerContributionsAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
+        var (information, open) = await ReadContributionsAsync(account, now, ct);
+        return new(information,
+            ProjectScheduledRows(open, targets => targets.Dungeons, (id, isOpen) => new ScheduledDungeonState(id, isOpen)),
+            ProjectScheduledRows(open, targets => targets.Activities,
+                (target, isOpen) => new ScheduledActivityState(target.Category, target.ContentId, isOpen)),
+            ProjectScheduledRows(open, targets => targets.Quests, (id, isOpen) => new ScheduledQuestState(id, isOpen)));
+    }
+
+    private TState[] ProjectScheduledRows<TTarget, TState>(HashSet<int> open,
+        Func<ManagedEventScheduledTargets, ManagedEventScheduledRows<TTarget>?> selectRows,
+        Func<TTarget, bool, TState> project)
+    {
+        var contributions = events
+            .Select(activity => (activity.Definition.EventId, Rows: activity.Definition.ScheduledTargets is { } targets
+                ? selectRows(targets) : null))
+            .OrderBy(contribution => contribution.Rows?.Order);
+        var states = new List<TState>();
+        foreach (var (eventId, rows) in contributions)
+        {
+            if (rows is null) continue;
+            var isOpen = open.Contains(eventId);
+            foreach (var target in rows.Targets)
+                states.Add(project(target, isOpen));
+        }
+        return [..states];
+    }
+
+    private async ValueTask<(EventInfo[] Information, HashSet<int> Open)> ReadContributionsAsync(
+        AccountId account, DateTimeOffset now, CancellationToken ct)
+    {
+        var open = new HashSet<int>();
         var entries = new List<EventInfo>();
-        foreach (var provider in events.Concat(infoEntries))
-            entries.AddRange(await provider.GetEventInfoEntriesAsync(account, now, ct).ConfigureAwait(false));
+        if (account.Value > 0)
+            foreach (var activity in events)
+            {
+                if (activity.Information is null && activity.Definition.ScheduledTargets is null) continue;
+                var configuration = await configurations.ReadAsync(activity.Definition, ct);
+                if (!await configurations.IsOpenAsync(activity, configuration, now, ct)) continue;
+                open.Add(activity.Definition.EventId);
+                if (activity.Information is { } info) entries.AddRange(info.ProjectInfo(configuration));
+            }
+        foreach (var provider in infoEntries)
+            entries.AddRange(await provider.GetEventInfoEntriesAsync(account, now, ct));
+
         var unique = new Dictionary<int, EventInfo>();
         foreach (var entry in entries)
         {
@@ -42,14 +91,18 @@ internal sealed class EventManagementDomainService(IEnumerable<IManagedEventDoma
                 && previous.StartNotice == entry.StartNotice && previous.EndNotice == entry.EndNotice) continue;
             throw new InvalidDataException($"Conflicting event information for identity {entry.EventId}.");
         }
-        return [..unique.Values];
+        return ([..unique.Values], open);
     }
-    public async ValueTask<ManagedEventList> ChangeAsync(EventChange change,string actor,DateTimeOffset now,CancellationToken ct)
+
+    public async ValueTask<ManagedEventList> ChangeAsync(EventChange change, string actor, DateTimeOffset now, CancellationToken ct)
     {
-        var e = events.SingleOrDefault(e => e.EventId==change.EventId) ?? throw new ArgumentException("活动未注册。");
-        await e.ChangeAsync(change,actor,now,ct);
+        var activity = configurations.Find(change.EventId) ?? throw new ArgumentException("活动未注册。");
+        await configurations.ChangeAsync(activity, change, actor, now, ct);
         // GM already records ManagedEventConfigurationChanged in this transaction.
-        await lifecycle.ReconcileAsync(e.EventId, now, ct, notifyClients: false);
-        return await ListAsync(now,ct);
+        await lifecycle.ReconcileAsync(change.EventId, now, ct, notifyClients: false);
+        return await ListAsync(now, ct);
     }
 }
+
+internal sealed record PlayerEventContributions(EventInfo[] Information, ScheduledDungeonState[] Dungeons,
+    ScheduledActivityState[] Activities, ScheduledQuestState[] Quests);

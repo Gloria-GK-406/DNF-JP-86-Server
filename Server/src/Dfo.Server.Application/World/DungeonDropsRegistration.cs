@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Administration;
 using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Data.Accounts;
@@ -28,6 +29,8 @@ internal static class DungeonDropsRegistration
 {
     internal static IServiceCollection AddDungeonDrops(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddManagedEvent<DropRateEvent>();
+
         services.TryAddSingleton<IObjectDropRuleService, ObjectDropRuleService>();
 
         // The compensation seam and its first-phase implementation, which never compensates. It is

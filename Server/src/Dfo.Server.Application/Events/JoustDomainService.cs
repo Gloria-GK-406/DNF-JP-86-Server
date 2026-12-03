@@ -1,4 +1,3 @@
-using System.Text;
 using System.Security.Cryptography;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
@@ -20,18 +19,13 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
     ICharacterDomainService characters, IBusinessInventorySlotDomainService slots,
     ICharacterBusinessInventoryDomainService inventory, IMaterialConsumptionDomainService materials,
     IItemDeliveryDomainService delivery, ICharacterTable owners, IDomainTransactionAccessor transactions,TimeProvider clock,
-    ILogger<JoustDomainService> logger)
-    : IJoustDomainService, IJoustProjectionDomainService, IManagedEventDomainService
+    ILogger<JoustDomainService> logger, IEventPeriodRuleService periods)
+    : IJoustDomainService, IJoustProjectionDomainService
 {
-    public int EventId => 2365;
-    private static EventConfiguration Initial => new(0,"initial",false,"骑士马战大竞猜","骑士马战","","","",null,null);
-    private ValueTask<EventConfiguration?> Configuration(CancellationToken ct) => events.ConfigurationAsync(EventId,ct);
-    private static bool Active(EventConfiguration c,DateTimeOffset now)=>c.Enabled && c.StartsAt<=now && c.EndsAt>now;
-    public async ValueTask<bool> IsActiveAsync(DateTimeOffset now,CancellationToken ct)
-    {
-        var c=await Configuration(ct) ?? Initial;var (d,_)=await rules.DefinitionAsync(ct);
-        return d is not null && Active(c,now);
-    }
+    private static int EventId => JoustEvent.Definition.EventId;
+    private async ValueTask<EventConfiguration> Configuration(CancellationToken ct) =>
+        await events.ConfigurationAsync(EventId, ct) ?? JoustEvent.Definition.InitialConfiguration;
+
     private async ValueTask Write(CancellationToken ct)
     {
         if (transactions.Current is null || transactions.Current.IsReadOnly) throw new InvalidOperationException("马战写入和推进必须在命令事务内执行。");
@@ -65,8 +59,8 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
     }
     public async ValueTask<JoustCurrentRound> GetCurrentRoundAsync(DateTimeOffset now,CancellationToken ct)
     {
-        var round=await store.CurrentRoundAsync(now,ct);var c=await Configuration(ct) ?? Initial;
-        var state=await Project(round,new(0),Active(c,now) && round?.SeasonId==c.SeasonId,now,ct);
+        var round=await store.CurrentRoundAsync(now,ct);var c=await Configuration(ct);
+        var state=await Project(round,new(0),periods.IsActive(c, now) && round?.SeasonId==c.SeasonId,now,ct);
         var deadline=round?.StartsAt.AddMinutes(round.Schedule.Schedule.BettingMinutes+round.Schedule.Schedule.LockMinutes);
         return new(state.RoundId,state.RoundNo,round?.AdminRevision ?? 0,state.Active,state.Phase.ToString(),now,state.StartsAt,state.EndsAt,
             state.NextTransitionAt,deadline,state.Active && state.Phase is (JoustPhase.Betting or JoustPhase.Locked) && round is {Settled:false},
@@ -81,69 +75,26 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
         var round=await store.CurrentRoundAsync(now,ct);
         if(round is null || round.RoundId!=change.RoundId || round.AdminRevision!=change.ExpectedRevision)
             throw new InitializationConflictException();
-        var c=await Configuration(ct) ?? Initial;
+        var c=await Configuration(ct);
         var phase=rules.Phase(round,now).Phase;
-        if(!Active(c,now) || round.SeasonId!=c.SeasonId || round.Settled || phase is not (JoustPhase.Betting or JoustPhase.Locked))
+        if(!periods.IsActive(c, now) || round.SeasonId!=c.SeasonId || round.Settled || phase is not (JoustPhase.Betting or JoustPhase.Locked))
             throw new ArgumentException("仅在投注或封盘阶段、第一轮战斗开始前可指定或取消本场冠军。");
         if(phase==JoustPhase.Locked)round=rules.FreezeOdds(round,await store.BetsAsync(round.RoundId,ct));
         var updated=rules.SetChampion(round,change.KnightIndex) with{AdminRevision=checked(round.AdminRevision+1),
             ChampionUpdatedAt=now,ChampionUpdatedBy=actor};
         var writeTime=clock.GetUtcNow();
-        if(!Active(c,writeTime) || rules.Phase(round,writeTime).Phase is not (JoustPhase.Betting or JoustPhase.Locked))
+        if(!periods.IsActive(c, writeTime) || rules.Phase(round,writeTime).Phase is not (JoustPhase.Betting or JoustPhase.Locked))
             throw new ArgumentException("比赛已经开始，请重新读取当前场次。");
         await store.SaveRoundAsync(updated,ct);return await GetCurrentRoundAsync(now,ct);
-    }
-    public async ValueTask<ManagedEventEntry> DescribeAsync(DateTimeOffset now,CancellationToken ct)
-    {
-        var c=await Configuration(ct) ?? Initial;var (d,error)=await rules.DefinitionAsync(ct);
-        var status=d is null?"unavailable":!c.Enabled?"disabled":c.StartsAt>now?"scheduled":c.EndsAt<=now?"expired":"active";
-        return new(EventId,"joust",c.Revision,c.SeasonId,c.Enabled,status,c.Title,c.ShortName,c.Description,c.StartNotice,c.EndNotice,
-            c.StartsAt,c.EndsAt,d is not null,error,c.UpdatedAt,c.UpdatedBy);
-    }
-    public async ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account,DateTimeOffset now,CancellationToken ct)
-    {
-        var c=await Configuration(ct) ?? Initial;
-        if(account.Value<=0 || !Active(c,now) || (await rules.DefinitionAsync(ct)).Definition is null)return [];
-        return [new(EventId,c.Title,c.ShortName,c.Description,c.StartNotice,c.EndNotice,c.StartsAt!.Value,c.EndsAt!.Value,"joust event/0/0")];
-    }
-    public async ValueTask ChangeAsync(EventChange change,string actor,DateTimeOffset now,CancellationToken ct)
-    {
-        await Write(ct);var c=await Configuration(ct) ?? Initial;
-        if(change.ExpectedRevision!=c.Revision)throw new InitializationConflictException();
-        if(change.Action is "configure" or "new-season")
-        {
-            if(change.Parameters is not null)throw new ArgumentException("该活动不支持专属参数。");
-            string Text(string? value,int min,int max)
-            {
-                if(value is null || value.Trim().Length<min || value.Trim().Length>max || value.Contains('\0'))throw new ArgumentException("活动展示字段缺失或长度无效。");
-                try { _=new UTF8Encoding(false,true).GetByteCount(value); }catch(EncoderFallbackException e){throw new ArgumentException("活动文案包含无效字符。",e);}
-                return value.Trim();
-            }
-            if(change.StartsAt is not {} start || change.EndsAt is not {} end || start>=end || start.ToUnixTimeSeconds()<0 || end.ToUnixTimeSeconds()>uint.MaxValue)
-                throw new ArgumentException("活动有效期必须为完整且递增的时间范围。");
-            c=c with{Title=Text(change.Title,1,80),ShortName=Text(change.ShortName,1,40),Description=Text(change.Description,0,1000),
-                StartNotice=Text(change.StartNotice,0,200),EndNotice=Text(change.EndNotice,0,200),StartsAt=start,EndsAt=end};
-            if(change.Action=="new-season")c=c with{SeasonId=Guid.NewGuid().ToString("N"),Enabled=false};
-        }
-        else if(change.Action is "enable" or "disable")
-        {
-            if(change.Title is not null || change.ShortName is not null || change.Description is not null || change.StartNotice is not null
-                || change.EndNotice is not null || change.StartsAt is not null || change.EndsAt is not null || change.Parameters is not null)throw new ArgumentException("启停操作不能携带配置字段。");
-            if(change.Action=="enable" && (c.StartsAt is null || c.EndsAt is null || (await rules.DefinitionAsync(ct)).Definition is null))
-                throw new ArgumentException("请先配置活动有效期并确认 PVF 可用。");
-            c=c with{Enabled=change.Action=="enable"};
-        }
-        else throw new ArgumentException("未知活动操作。");
-        if(!await events.SaveAsync(EventId,change.ExpectedRevision,c with{Revision=c.Revision+1,UpdatedAt=now,UpdatedBy=actor},ct))throw new InitializationConflictException();
     }
     private async ValueTask<JoustRound?> EnsureCurrentRoundAsync(EventConfiguration c,DateTimeOffset now,CancellationToken ct)
     {
         var existing=await store.CurrentRoundAsync(now,ct);
         if(existing is not null)return existing;
-        if(!Active(c,now))return null;
+        if(!periods.IsActive(c, now))return null;
         var s=await Schedule(ct);var start=rules.CurrentStart(s.Schedule,now);
         // Enabling or restarting inside a round joins its scheduled timeline; do not reset its start.
-        // Active(c, now) already bounds participation by the activity's effective period.
+        // The period check already bounds participation by the activity's effective period.
         if(start is null || start>=c.EndsAt)return null;
         var id=start.Value.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
         if(await store.RoundAsync(id,ct) is {} saved)return saved;
@@ -167,7 +118,7 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
         await Write(ct);var completed=new List<JoustState>();
         // A restart inside Result can create the current scheduled round. Include it in
         // this same settlement pass so the next tick cannot announce a recovered result.
-        var c=await Configuration(ct) ?? Initial;
+        var c=await Configuration(ct);
         // Legacy completed rounds receive a persistent result index in chronological
         // order during startup recovery; queries never perform this backfill.
         foreach(var saved in await store.UnrecordedResultsAsync(ct))
@@ -221,7 +172,7 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
         return new(completed.Count){CompletedRounds=[..completed]};
     }
     public async ValueTask<bool> NeedsAdvanceAsync(DateTimeOffset now,CancellationToken ct)=>
-        Active(await Configuration(ct) ?? Initial,now) || await store.HasUnsettledAsync(ct)
+        periods.IsActive(await Configuration(ct), now) || await store.HasUnsettledAsync(ct)
             || await store.HasUnrecordedStatisticsAsync(ct) || await store.HasUnrecordedResultsAsync(ct);
     private async ValueTask<JoustState> Project(JoustRound? r,CharacterId character,bool active,DateTimeOffset now,CancellationToken ct)
     {
@@ -237,8 +188,8 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
     }
     public async ValueTask<JoustState> GetStateAsync(CharacterId character,DateTimeOffset now,CancellationToken ct)
     {
-        var c=await Configuration(ct) ?? Initial;var r=await store.CurrentRoundAsync(now,ct);
-        return await Project(r,character,Active(c,now) && r?.SeasonId==c.SeasonId,now,ct);
+        var c=await Configuration(ct);var r=await store.CurrentRoundAsync(now,ct);
+        return await Project(r,character,periods.IsActive(c, now) && r?.SeasonId==c.SeasonId,now,ct);
     }
     public ValueTask<JoustState> ReadAsync(CharacterId character,DateTimeOffset now,CancellationToken ct) => GetStateAsync(character,now,ct);
     public async ValueTask<JoustBetResult> BetAsync(SelectedSessionIdentity session,string requestId,int knightIndex,BusinessSlot preferredSlot,int amount,DateTimeOffset now,CancellationToken ct)
@@ -249,10 +200,10 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
         if(prior is not null)
         {
             var old=await store.RoundAsync(prior.RoundId,ct);
-            var c=await Configuration(ct) ?? Initial;
+            var c=await Configuration(ct);
             if(prior.KnightIndex!=knightIndex || prior.Amount!=amount || prior.PreferredSlot!=preferredSlot)
                 return new(false,"RequestConflict",false,await Project(old,session.CharacterId,false,now,ct),[]);
-            return new(true,null,true,await Project(old,session.CharacterId,Active(c,now) && old?.SeasonId==c.SeasonId && old.EndsAt>now,now,ct),[]);
+            return new(true,null,true,await Project(old,session.CharacterId,periods.IsActive(c, now) && old?.SeasonId==c.SeasonId && old.EndsAt>now,now,ct),[]);
         }
         var state=await GetStateAsync(session.CharacterId,now,ct);
         JoustBetResult Refuse(string reason)=>new(false,reason,false,state,[]);

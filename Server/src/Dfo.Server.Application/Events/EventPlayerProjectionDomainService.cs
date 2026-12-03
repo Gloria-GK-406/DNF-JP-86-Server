@@ -6,7 +6,7 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
-internal sealed class EventPlayerProjectionDomainService(IEventManagementDomainService events,IWeeklyAttendanceDomainService attendance,
+internal sealed class EventPlayerProjectionDomainService(EventManagementDomainService events,IWeeklyAttendanceDomainService attendance,
     IJoustProjectionDomainService joust, TimeProvider clock, ILuckyCharacterEventQuery luckyCharacters,
     ILuckyCharacterBurning burning, ICharacterDomainService characters, IChannelEntryDomainService channels)
     : IEventPlayerProjectionDomainService
@@ -32,7 +32,7 @@ internal sealed class EventPlayerProjectionDomainService(IEventManagementDomainS
     private async ValueTask<EventPlayerSnapshot> BuildAsync(AccountId account, CharacterId character, int job,
         bool pvp, DateTimeOffset at, LuckyCharacterPeriod lucky, CancellationToken ct)
     {
-        var information = await events.GetEventInfoListAsync(account, at, ct).ConfigureAwait(false);
+        var contributions = await events.ReadPlayerContributionsAsync(account, at, ct).ConfigureAwait(false);
         bool? burningEnabled = null;
         if (pvp)
             lucky = lucky with { Jobs = [] };
@@ -40,12 +40,15 @@ internal sealed class EventPlayerProjectionDomainService(IEventManagementDomainS
         {
             burningEnabled = lucky.Includes(job) && burning.IsEnabled(character, lucky.Revision);
         }
-        return EventPlayerSnapshotProjection.WithScheduledDungeons(new(information,
+        return new(contributions.Information,
             await attendance.StateAsync(account, at, ct).ConfigureAwait(false),
             await joust.ReadAsync(character, at, ct).ConfigureAwait(false))
         {
             LuckyCharacters = lucky,
             LuckyFatigueBurningEnabled = burningEnabled,
-        });
+            ScheduledDungeons = contributions.Dungeons,
+            ScheduledActivities = contributions.Activities,
+            ScheduledQuests = contributions.Quests,
+        };
     }
 }

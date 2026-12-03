@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
@@ -22,6 +23,14 @@ internal static class DungeonContentsRegistration
 {
     internal static IServiceCollection AddDungeonContents(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddManagedEvent<SouthernDaleEntranceEvent>();
+        services.AddManagedEvent<TauKingdomEntranceEvent>();
+        services.AddManagedEvent<HerasEntranceEvent>();
+        services.AddManagedEvent<SealedTreasureEntranceEvent>();
+        services.AddManagedEvent<GoldSilverHornEntranceEvent>();
+        services.AddManagedEvent<BossTowerEntranceEvent>();
+        services.AddManagedEvent<SaoTowerEntranceEvent>();
+
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();
         services.TryAddSingleton<IHerasRuleService, HerasRuleService>();

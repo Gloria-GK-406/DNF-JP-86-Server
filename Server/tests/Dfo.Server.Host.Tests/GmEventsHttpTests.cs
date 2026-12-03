@@ -238,8 +238,12 @@ public sealed class GmEventsHttpTests
         Assert.Equal(change.StartNotice,entry.StartNotice);Assert.Equal(change.EndNotice,entry.EndNotice);
         Assert.Equal(change.Title,info.Title);Assert.Equal(change.ShortName,info.ShortName);Assert.Equal(change.Description,info.Description);
         Assert.Equal(change.StartNotice,info.StartNotice);Assert.Equal(change.EndNotice,info.EndNotice);
-        var rules=host.Services.GetRequiredService<IWeeklyAttendanceRuleService>();
-        foreach(var malformed in new[]{ "\uD800", "\uDC00" })Assert.Throws<ArgumentException>(()=>rules.ValidateCalendarText(malformed));
+        var management = host.Services.GetRequiredService<IEventManagementDomainService>();
+        foreach (var malformed in new[] { "\uD800", "\uDC00" })
+            await Assert.ThrowsAsync<ArgumentException>(() => TestGameplay.RunAsync(host.Services,
+                () => TestUseCase.RunAsync(host.Services, () => management.ChangeAsync(
+                    change with { Title = malformed, ExpectedRevision = entry.Revision }, "test", DateTimeOffset.UtcNow, default))));
+        Assert.Equal(entry.Revision, (await Get(host)).Revision);
     }
     [Fact]
     public async Task Permissions_csrf_strict_input_revision_and_audit_failure_protect_configuration()
@@ -265,7 +269,7 @@ public sealed class GmEventsHttpTests
         await using(var host=await GmTestHost.StartAsync(directory:directory,configureServices:s=>Content(s)))
         {
             await GmPlayerDirectoryHttpTests.SeedAsync(host);var csrf=await Enable(host);season=(await Get(host)).SeasonId;
-            Assert.Same(host.Services.GetRequiredService<IWeeklyAttendanceDomainService>(),Assert.Single(host.Services.GetServices<IManagedEventDomainService>(),e=>e.EventId==2208));
+            Assert.Equal(2208, (await host.Services.GetRequiredService<IWeeklyAttendanceDomainService>().SettingsAsync(default)).EventId);
             var events=host.Services.GetRequiredService<IEventManagementDomainService>();Assert.Single(await events.GetEventInfoListAsync(new(1),DateTimeOffset.UtcNow,default), e=>e.EventId==2208);
             var start=DateTimeOffset.Parse("2026-01-01T00:00:00Z");var end=DateTimeOffset.Parse("2028-01-01T00:00:00Z");
             Assert.DoesNotContain(await events.GetEventInfoListAsync(new(1),start.AddTicks(-1),default),e=>e.EventId==2208);Assert.Single(await events.GetEventInfoListAsync(new(1),start,default),e=>e.EventId==2208);

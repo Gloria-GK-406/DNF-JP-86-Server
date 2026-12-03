@@ -1,7 +1,8 @@
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events;
+using Dfo.Server.Application.Characters;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.GameplayParameters;
@@ -9,8 +10,8 @@ namespace Dfo.Server.Application.GameplayParameters;
 /// <summary>Interprets parameter sources inside the neutral query component.</summary>
 internal sealed class GameplayParameterRuleService(IEventPeriodRuleService periods)
 {
-    public int FatigueSourceId => UnlimitedFatigueEventDomainService.ActivityId;
-    public int DropSourceId => DropRateEventDomainService.ActivityId;
+    public int FatigueSourceId => UnlimitedFatigueEvent.ActivityId;
+    public int DropSourceId => DropRateEvent.ActivityId;
 
     public bool ShouldConsume(EventConfiguration? configuration, DateTimeOffset at) =>
         !periods.IsActive(configuration, at);
