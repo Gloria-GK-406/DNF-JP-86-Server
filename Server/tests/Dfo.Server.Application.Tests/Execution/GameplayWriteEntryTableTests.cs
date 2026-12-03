@@ -161,6 +161,7 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineStateRegistry.Authenticate(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.EnterWorld(SelectedSessionIdentity)"] = W,
         ["OnlineStateRegistry.Fence(SelectedSessionIdentity)"] = W,
+        ["OnlineStateRegistry.WorldInterval(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.Find(AccountId)"] = R,
         ["OnlineStateRegistry.FindByCharacter(CharacterId)"] = R,
         ["OnlineStateRegistry.FindByConnection(NetworkConnectionId)"] = R,

@@ -26,6 +26,9 @@ internal sealed class SelectedSessionDomainService(OnlineStateRegistry state)
     public IReadOnlyList<SelectedSessionIdentity> Snapshot() => state.SnapshotSelections();
     public long? WorldEntryTimestamp(SelectedSessionIdentity session) => state.WorldEntryTimestamp(session);
 
+    internal (DateTimeOffset Start, DateTimeOffset? End)? WorldInterval(SelectedSessionIdentity session) =>
+        state.WorldInterval(session);
+
     public SelectedSessionIdentity? Select(SelectedSessionIdentity session) => state.Select(session);
 
     public void EnterWorld(SelectedSessionIdentity session) => state.EnterWorld(session);

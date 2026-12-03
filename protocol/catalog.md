@@ -2658,8 +2658,14 @@ CurrentImplementation + 自动测试，待实机。
 
 `ClientStatic` / `ContentStatic` / `CurrentImplementation`。活动 2334 以 [NOTI 0x006C extra 行](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 配置 DGN4122 和咻咻药剂，使用 [CMD 0x0019](game/client-to-server/0x0019.md#勇士与魔豆材料合成534) 合药、[CMD 0x04C5](game/client-to-server/0x04C5.md#a21-魔豆藤培育534) 培育、[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-魔豆藤阶段534) 同步阶段，成熟后走现有选图和副本流程。奖励由本地规则和 PVF 商店承接。A21 背包右键魔豆藤叶实收 [CMD 0x0204 动作 0x83](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)，接入同一配方，成功显示待实机复验。见 [首版规则及实机步骤](../Document/tasks/a21-activity-534/README.md)。
 ## 原生网吧在线点数（#503，静态取证）
+## 原生网吧在线点数（#503，候选实机待验）
 
-[CMD 0x0279](game/client-to-server/0x0279.md#a21-静态复核) 确认活动 228 的查询、四个日内档和五个周期档构包点。[NOTI 0x0232](game/server-to-client/NOTI-0x0232.md#a21-静态复核) 确认累计值和档位状态的客户端消费。现行 PVF 只列四个周期档，JP A21 的正常入口、资格、第五个构包点可达性和奖励交付仍待实机。`ClientStatic` 与 `ContentStatic`，主线无活动实现或 `ClientVerified`。[三方证据与验收步骤](../Document/tasks/a21-activity-503/README.md)
+| 消息族 | Type | 候选接线 | 记录 |
+|---|---|---|---|
+| `0x01` | `0x0279` | 活动 228 状态查询及已配置日内／周期档领奖 | [CMD 0x0279](game/client-to-server/0x0279.md) |
+| `0x00` NOTI | `0x0232` | 活动 228 累计、状态及档位掩码 | [NOTI 0x0232](game/server-to-client/NOTI-0x0232.md) |
+
+现行 PVF 只列四个周期档，候选拒绝第五个周期请求。`ClientStatic`、`ContentStatic`、`CurrentImplementation` 与隔离回归。JP A21 正常入口、资格及实际窗口显示仍待实机。[玩法规则与验收步骤](../Document/tasks/a21-activity-503/README.md)
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 

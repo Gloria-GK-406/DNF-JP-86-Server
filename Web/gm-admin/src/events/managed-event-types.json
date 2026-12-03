@@ -124,6 +124,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "pcroom-time-point",
+    "hasParameters": false
+  },
+  {
     "typeKey": "phantom-anvil",
     "hasParameters": false
   },

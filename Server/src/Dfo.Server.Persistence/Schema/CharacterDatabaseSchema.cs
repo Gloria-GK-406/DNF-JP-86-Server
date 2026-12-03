@@ -21,6 +21,19 @@ internal static class CharacterDatabaseSchema
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
     public const int Version = 91;
 
+    internal const string PcRoomTimePointDeclaration = """
+        CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
+            season_id TEXT NOT NULL,
+            account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+            day_start INTEGER NOT NULL,
+            online_ms INTEGER NOT NULL DEFAULT 0 CHECK(online_ms >= 0),
+            credited_until INTEGER NOT NULL DEFAULT 0,
+            claimed INTEGER NOT NULL DEFAULT 0 CHECK(claimed BETWEEN 0 AND 15),
+            CHECK (day_start <> -1 OR (online_ms = 0 AND credited_until = 0)),
+            PRIMARY KEY(season_id, account_id, day_start)
+        );
+        """;
+
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
             account_id INTEGER PRIMARY KEY REFERENCES accounts(account_id) ON DELETE CASCADE,
@@ -117,7 +130,7 @@ internal static class CharacterDatabaseSchema
 
     private static readonly string[] Tables = (TableDeclarations + "\n" + PvpTotalMatchTeamsDeclaration + "\n"
         + PvpMatchRatingResultsDeclaration + "\n" + PvpTotalMatchRatingResultsDeclaration + "\n" + PvpDailyMissionsDeclaration
-        + "\n" + PvpDailyMissionMetricsDeclaration + "\n" + PvpColosseumDeclaration)
+        + "\n" + PvpDailyMissionMetricsDeclaration + "\n" + PvpColosseumDeclaration + "\n" + PcRoomTimePointDeclaration)
         .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static readonly string[] Indexes = (IndexDeclarations + "\n" + PvpMatchRatingResultsIndexDeclaration + "\n"

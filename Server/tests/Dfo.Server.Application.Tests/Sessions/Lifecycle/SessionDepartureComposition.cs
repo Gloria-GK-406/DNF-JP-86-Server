@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Creatures;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Execution;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
@@ -26,6 +27,7 @@ using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Chat;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Creatures;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Guilds;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Marriage;
@@ -111,6 +113,7 @@ internal sealed class SessionDepartureDomain
         new(new(false, 0), TestRequired.Absent<ICraneMinigameDefinitionSource>(), TestRequired.Absent<IItemPlacementRuleService>()),
         Sessions, Runtime, TestRequired.Absent<ICharacterDomainService>(), TestRequired.Absent<IMaterialConsumptionDomainService>(),
         TestRequired.Absent<IItemDeliveryDomainService>(), Scope, TimeProvider.System);
+    public IPcRoomTimePointDomainService PcRoomTimePoint { get; init; } = TestRequired.Absent<IPcRoomTimePointDomainService>();
 }
 
 /// <summary>Where the production participant set is assembled for tests; also the departure's projections.</summary>
@@ -146,6 +149,7 @@ internal static class SessionDepartureComposition
         new AuraPartyTeleportDepartureParticipant(domain.AuraTeleports, domain.TownAreas),
         new PrivateStoreDepartureParticipant(domain.PrivateStores, domain.PrivateStoreQuery),
         new CraneMinigameDepartureParticipant(domain.Crane),
+        new PcRoomTimePointDeparture(domain.PcRoomTimePoint, TimeProvider.System),
     ];
 
     /// <summary>Every production projection, over what <paramref name="supplied"/> holds.</summary>

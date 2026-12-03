@@ -192,6 +192,7 @@ public enum ClientMessageType
     GameDrawLuckyPick = 0x0001_0255,
     GameRefreshLuckyPickChance = 0x0001_0256,
     GameDailyAttendance = 0x0001_04E9,
+    GamePcRoomTimePoint = 0x0001_0279,
     GameSaveGameOption1 = 0x0001_00C5,
     GameMainHudInfo = 0x0001_034E,
     GameChangeCharacterMood = 0x0001_00FE,

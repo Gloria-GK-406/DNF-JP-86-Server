@@ -192,7 +192,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
             // generation it was selected under.
             owner.Advance();
             bindings.Bind(owner.Connection, selection.Session);
-            selection.EnterWorld(owner.Id, owner.Connection, clock.GetTimestamp());
+            selection.EnterWorld(owner.Id, owner.Connection, clock.GetTimestamp(), clock.GetUtcNow());
         }
     }
 
@@ -203,9 +203,16 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         lock (sync)
         {
             if (FindExact(session) is not { } selection) return false;
-            selection.Fence();
+            selection.Fence(clock.GetUtcNow());
             return true;
         }
+    }
+
+    internal (DateTimeOffset Start, DateTimeOffset? End)? WorldInterval(SelectedSessionIdentity session)
+    {
+        lock (sync)
+            return FindExact(session) is { WorldStartedAt: { } start } selection
+                ? (start, selection.WorldEndedAt) : null;
     }
 
     public bool ReleaseExact(SelectedSessionIdentity session)
@@ -505,15 +512,23 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         public NetworkConnectionContext? Connection { get; private set; }
         public long WorldEntryTimestamp { get; private set; }
 
-        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection, long timestamp)
+        public DateTimeOffset? WorldStartedAt { get; private set; }
+        public DateTimeOffset? WorldEndedAt { get; private set; }
+
+        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection, long timestamp, DateTimeOffset now)
         {
             Phase = SelectedSessionPhase.InWorld;
             Owner = owner;
             Connection = connection;
             WorldEntryTimestamp = timestamp;
+            WorldStartedAt = now;
         }
 
-        public void Fence() => Fenced = true;
+        public void Fence(DateTimeOffset now)
+        {
+            Fenced = true;
+            WorldEndedAt ??= now;
+        }
     }
 
     private sealed class OnlineUser(OnlineUserId id, NetworkConnectionContext connection)
