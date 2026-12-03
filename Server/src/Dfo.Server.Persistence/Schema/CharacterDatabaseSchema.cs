@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 88;
+    public const int Version = 89;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -168,6 +168,7 @@ internal static class CharacterDatabaseSchema
     {
         Apply(connection, transaction, Tables);
         DeclareEventConfiguration(connection, transaction);
+        DeclareRecommendedClears(connection, transaction);
         DeclareFourDayChallenge(connection, transaction);
         DeclareBeanstalk(connection, transaction);
         DeclareCardGameProgress(connection, transaction);
@@ -377,6 +378,20 @@ internal static class CharacterDatabaseSchema
             """,
             "CREATE INDEX IF NOT EXISTS ix_terra_race_rank ON terra_race_best(season, elapsed_ms, cleared_at, character_id)",
         ]);
+
+    internal static void DeclareRecommendedClears(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_recommended_clear_runs(
+                season_id TEXT NOT NULL,
+                character_id INTEGER NOT NULL REFERENCES characters(character_id) ON DELETE CASCADE,
+                day INTEGER NOT NULL,
+                run_id TEXT NOT NULL,
+                PRIMARY KEY(character_id, run_id)
+            );
+            CREATE INDEX IF NOT EXISTS ix_event_recommended_clear_period
+                ON event_recommended_clear_runs(season_id, character_id, day);
+            """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
         Apply(connection, transaction,

@@ -2,6 +2,8 @@
 
 [Issue #530](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/530) 位于 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 19 项。远端 `main` 和工作树基线均为 `6352d39b21a419f3f3a3a1788d1590beac0ec2b0`。Issue 开放，无评论、阻塞依赖和对应交付 PR。已合入的 [#139](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/139) 提供活动框架。
 
+本文是原生条件活动的证据记录。当前本地候选通过日历说明和邮箱提供玩家路径，规则与演练见[首版说明](README.md)。
+
 ## A21 原生客户端与内容
 
 **ClientStatic / Confirmed。** 条件活动窗口编号 `0xD5`。RVA `0x020D4A54–0x020D4A65` 用窗口事件类型索引已领取状态，传入单档显示逻辑。该逻辑在 `0x020D4391–0x020D439B` 把类型 `6` 映射到 DSTR `21834`（通关指定次数的适正地下城）。点击领奖会在 `0x020D19E5–0x020D19F5` 把窗口类型和所选档位传给构包器。旧活动列表中的 `condition event window` 链接见下表，当前日服列表中的可达性仍待实测。
@@ -33,7 +35,7 @@
 
 **CurrentImplementation。** 主线 [`DungeonRecommendation`](../../../Server/src/Dfo.Server.Application/World/DungeonRecommendation.cs) 是普通推荐范围判定，结算按现行模块发布每日挑战、周签到、幸运星和公会贡献。`ProtocolModule` 与协议注册表中尚无此活动的 `CMD 0x0103` 及 `NOTI 0x00EA/0x010C/0x02CD/0x0310` 实现。同号的 [职业变更 CMD](../../../protocol/game/client-to-server/0x0310.md) 已有独立实现。没有发现 #530 的旧候选分支。#91 下已合入的托管活动框架能够承接后续专用声明，周签到和每日签到均无须作为前置合入。
 
-取得同一期证据后，在活动领域登记真实运营 ID 和期次，使用 [托管活动](../../ManagedEvents.md) 现有入场和刷新投影。活动规则读取确认过的 PVF、排除条件和计数作用域。按已提交清图事件与副本实例去重，使用升级前角色等级。把达成和已领档位归于活动，由领奖命令在同一玩法事务内验证档次、投递奖励并保存领取状态。根据原始帧接入专用进度投影与拒绝。当前交付收录可复核的协议和内容证据，运营身份、通关规则和奖表的同一期绑定仍待取证。
+原生条件窗口若在后续期次接入，仍须按同一期样本确认运营 ID、开启、达成和拒绝投影。本地首版的期次、资格判定、结算去重与邮件领取见[首版说明](README.md)。
 
 ## 用户接手取证和验收
 

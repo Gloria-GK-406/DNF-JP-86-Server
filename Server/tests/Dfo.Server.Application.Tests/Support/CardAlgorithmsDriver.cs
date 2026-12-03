@@ -43,7 +43,8 @@ internal class ClearExperienceAlgorithmDriver(ICharacterDomainService grant,ICha
     : ICommandHandler<ClearExperienceAlgorithmInput, ClearExperienceResult>
 {
     private readonly DungeonClearSettlementDomainService settlements = ProtocolAlgorithmFixture.Create<DungeonClearSettlementDomainService>(
-        grant, award, runs, difficulties, clock, attendance, quests, despair, luckyStars);
+        grant, award, runs, difficulties, clock, attendance, quests, despair, luckyStars,
+        TestRequired.Absent<Dfo.Server.Abstractions.Events.IRecommendedClearDomainService>((_, _) => ValueTask.CompletedTask));
     public ValueTask<ClearExperienceResult> HandleAsync(CommandExecutionContext c,ClearExperienceAlgorithmInput q,CancellationToken ct)
     {
         if(DomainCommandFixture.Kind(c)!=FixtureUnitKind.Transactional)throw new InvalidOperationException("Awarding experience requires a transaction.");

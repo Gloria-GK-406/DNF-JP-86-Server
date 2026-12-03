@@ -124,6 +124,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "recommended-clear",
+    "hasParameters": false
+  },
+  {
     "typeKey": "round-table-dungeons",
     "hasParameters": false
   },

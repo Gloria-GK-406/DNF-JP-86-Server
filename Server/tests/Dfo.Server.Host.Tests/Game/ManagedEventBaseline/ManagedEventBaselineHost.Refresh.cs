@@ -89,7 +89,7 @@ internal sealed partial class ManagedEventBaselineHost
         Assert.True(await Get<ICommandBus>().SendAsync(new GameSetPlayResultCommand(new(Connection), request)));
     }
 
-    private async Task<DungeonRunState> PrepareSettlingRunAsync(byte basisLevel = 86, int dungeonId = 1, bool practice = false, bool consumesFatigue = false)
+    private async Task<DungeonRunState> PrepareSettlingRunAsync(byte basisLevel = 86, int dungeonId = 1, bool practice = false, bool consumesFatigue = false, bool cleared = true)
     {
         var cell = new MazeCell(0, 0);
         const int mapId = 100;
@@ -99,6 +99,7 @@ internal sealed partial class ManagedEventBaselineHost
         var run = await WriteAsync(() => ValueTask.FromResult(Get<IDungeonRunEntryDomainService>()
             .PreparePartyEntry([new(Session.AccountId, Session.CharacterId, 0, true)], layout,
                 DungeonDifficulty.Normal, DungeonCellSeed.CompleteEmpty(cell, mapId), DungeonRunId.New(), Now).Run));
+        if (!cleared) return run;
         TestGameplay.Run(Services, () =>
         {
             Assert.NotNull(Get<IDungeonRunSettlementDomainService>().TryOpenClear(
