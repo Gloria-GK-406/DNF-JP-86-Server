@@ -61,12 +61,13 @@ public sealed class BossTowerFrameIntegrationTests
             using var client = new TcpClient();
             await client.ConnectAsync(IPAddress.Loopback, gamePort, timeout.Token);
             var stream = client.GetStream();
-            _ = await ReadFrame(stream, timeout.Token);
+            // The greeting is queued by the connected job after registering its online user.
+            var greeting = await ReadFrame(stream, timeout.Token);
+            Assert.Equal(0, greeting[0]);
+            Assert.Equal(0x0001, BinaryPrimitives.ReadUInt16LittleEndian(greeting.AsSpan(1)));
             var game = host.Services.GetRequiredService<IGameTcpService>();
-            while (!game.GetClients().Any()) await Task.Delay(10, timeout.Token);
-            var connection = new NetworkConnectionId($"Game:{Assert.IsAssignableFrom<TouchSocketSessionClient>(game.GetClients().Single()).Id}");
+            var connection = new NetworkConnectionId($"Game:{Assert.IsAssignableFrom<TouchSocketSessionClient>(Assert.Single(game.GetClients())).Id}");
             var online = host.Services.GetRequiredService<IOnlineUserQueryDomainService>();
-            while (!online.TryGetByConnection(connection, out _)) await Task.Delay(10, timeout.Token);
             var commands = host.Services.GetRequiredService<ICommandBus>();
             await TestCredentials.RegisterAsync(host.Services, "bosswire", "test password", timeout.Token);
             var issued = await TestCredentials.LoginAsync(host.Services, "bosswire", "test password", timeout.Token);

@@ -848,6 +848,7 @@ public sealed class SchemaVersionTests
     /// difference. This is what holds the two to the same thing.
     /// </remarks>
     [Fact]
+    [Trait("Category", "Unit")]
     public void A_migrated_database_has_exactly_the_shape_the_server_builds()
     {
         var fresh = Unversioned.NewPath("fresh");
@@ -885,6 +886,7 @@ public sealed class SchemaVersionTests
     }
 
     [Theory]
+    [Trait("Category", "Unit")]
     [InlineData(0)]
     [InlineData(CharacterDatabaseSchema.Version + 1)]
     public void The_server_refuses_a_database_in_another_version(int version)
@@ -906,6 +908,7 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    [Trait("Category", "Unit")]
     public void The_database_is_backed_up_before_anything_changes_and_a_current_one_is_left_alone()
     {
         var path = Unversioned.NewPath("backup");

@@ -94,6 +94,7 @@ public sealed partial class ItemDeliveryTests
     }
 
     [Theory]
+    [Trait("Category", "Unit")]
     [InlineData(8, 7)]
     [InlineData(10, 1)]
     public async Task Inventory_only_refuses_partial_or_full_overflow_without_mail_and_rolls_back_payment(int held, int reward)
@@ -185,7 +186,8 @@ public sealed partial class ItemDeliveryTests
     }
 
     [Fact]
-    public async Task Mail_failure_rolls_back_partial_inventory_and_source_payment_even_if_caught()
+    [Trait("Category", "Unit")]
+    public async Task Failed_overflow_delivery_rolls_back_payment_and_items_then_retry_delivers_once()
     {
         await TestGameplay.RunAsync(async () =>
         {
@@ -193,13 +195,33 @@ public sealed partial class ItemDeliveryTests
             await f.Seed(121, 9001, 8, 3);
             await FillQuick(f);
             f.Sql("CREATE TRIGGER reject_reward_mail BEFORE INSERT ON mailbox_messages BEGIN SELECT RAISE(ABORT,'test mail failure'); END;");
+            var character = f.Services.GetRequiredService<ICharacterDomainService>().Get(new(1));
+            ItemDeliveryGrant[] grants = [new(9001, 7)];
             await using (var tx = Scope(f).Begin())
             {
-                await f.Services.GetRequiredService<ICharacterDomainService>().Get(new(1)).TrySpendGoldAsync(100, default);
-                await Assert.ThrowsAsync<SqliteException>(() => Delivery(f).DeliverAsync(new(1), new(1), [new(9001, 7)], "回滚奖励", default, ItemDeliveryMode.InventoryThenMail).AsTask());
+                await character.TrySpendGoldAsync(100, default);
+                var error = await Assert.ThrowsAsync<SqliteException>(() => Delivery(f).DeliverAsync(
+                    new(1), new(1), grants, "回滚奖励", default, ItemDeliveryMode.InventoryThenMail).AsTask());
+                Assert.Contains("test mail failure", error.Message);
+                Assert.Equal(DomainTransactionCompletion.ConfirmedRollback, tx.Completion);
             }
             Assert.Equal(8, f.Count(9001)); Assert.Equal(100000, f.Gold);
             Assert.Empty(await Mail(f).InboxAsync(new(1)));
+
+            f.Sql("DROP TRIGGER reject_reward_mail;");
+            await using (var tx = Scope(f).Begin())
+            {
+                await character.TrySpendGoldAsync(100, default);
+                var delivered = await Delivery(f).DeliverAsync(
+                    new(1), new(1), grants, "回滚奖励", default, ItemDeliveryMode.InventoryThenMail);
+                Assert.Equal(2, Assert.Single(delivered.Inventory).Count);
+                Assert.Equal(5, delivered.MailedCount);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(99900, f.Gold);
+            Assert.Equal(10, f.Count(9001));
+            Assert.Equal(new MailAsset.Stackable(9001, 5),
+                Assert.Single(Assert.Single(await Mail(f).InboxAsync(new(1))).Attachments).Asset);
         });
     }
 

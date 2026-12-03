@@ -19,6 +19,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.ExpertJobs;
 using Dfo.Server.Protocol.Game.Party;
+using Dfo.Server.Protocol.Game.StreetAssault;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 namespace Dfo.Server.Testing;
@@ -281,6 +282,10 @@ internal static class ProtocolAlgorithmFixture
             return TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService>();
         if (type == typeof(Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection))
             return Create<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>();
+        if (type == typeof(StreetAssaultBattleProjection))
+            return Create<StreetAssaultBattleProjection>(
+                new StreetAssaultResultNotices(TimeProvider.System),
+                Create<StreetAssaultTownFlags>(new StreetAssaultTownFlagProbes(false, false)));
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpTotalMatchRepresentativeSwitchDomainService))
             return new Dfo.Server.Application.Pvp.PvpTotalMatchRepresentativeSwitchDomainService();
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpDailyMissionQueryDomainService))

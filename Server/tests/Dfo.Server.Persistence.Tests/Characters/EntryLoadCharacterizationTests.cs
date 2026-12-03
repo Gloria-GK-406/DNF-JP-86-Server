@@ -137,7 +137,7 @@ public sealed class EntryLoadCharacterizationTests
             INSERT INTO character_achievement_complete VALUES(22,0,500,1,2,3,4);
             INSERT INTO character_collectbox_slots VALUES(22,3,0,700);
             INSERT INTO character_expert_job(character_id,giveup_count,disjoint_machine_grade,disjoint_machine_endurance,enchanter_endurance,expert_job_type,expert_job_exp)
-                VALUES(22,1,3,4,5,109,1009);
+                VALUES(22,1,3,4,5,3,1009);
             INSERT INTO character_expert_job_recipes VALUES(22,70);
             INSERT INTO mailbox_messages(message_id,sender_character_id,sender_name,
                 receiver_character_id,title,body,mail_type,source_protocol,expire_at,created_at)
@@ -235,7 +235,7 @@ public sealed class EntryLoadCharacterizationTests
         Profile.Condition.TrailingByte = 128
         Profile.Settings.UserStateBits = 1011
         Profile.Pvp.Results = []
-        Profile.ExpertJob.Type = 109
+        Profile.ExpertJob.Type = 3
         Profile.ExpertJob.Experience = 1009
         Profile.DerivedStats.HpMaximum = 1023
         Profile.DerivedStats.MpMaximum = 1024
@@ -369,7 +369,7 @@ public sealed class EntryLoadCharacterizationTests
         Features.CollectionSlots[0].Item1 = 3
         Features.CollectionSlots[0].Item2 = 0
         Features.CollectionSlots[0].Item3 = 700
-        Features.ExpertJob.Item1 = 109
+        Features.ExpertJob.Item1 = 3
         Features.ExpertJob.Item2 = 1
         Features.ExpertJob.Item3 = 3
         Features.ExpertJob.Item4 = 4
@@ -410,5 +410,6 @@ public sealed class EntryLoadCharacterizationTests
         Features.PvpMissions[0].Item1 = 0
         Features.PvpMissions[0].Item2 = 900
         Features.PvpMissions[0].Item3 = 12
+        Features.ExpertProtocol = null
         """;
 }

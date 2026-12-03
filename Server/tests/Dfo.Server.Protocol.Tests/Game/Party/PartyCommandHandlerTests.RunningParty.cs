@@ -155,12 +155,13 @@ public sealed partial class PartyCommandHandlerTests
             10000, 0, 1, 1, new MazeCell(0, 0), new MazeCell(0, 0),
             61000, 1, new Dictionary<MazeCell, DungeonCellDefinition> { [new MazeCell(0, 0)] = DungeonCellDefinition.Fixed(61000) });
 
-        private readonly SessionDirectory sessions = new(Inviter, Invitee, Outsider);
+        private readonly SessionDirectory sessions;
         private readonly FixedPresence town = new(Inviter, Invitee, Outsider);
         private readonly TestProjection projection = new(new NoopNotificationBus());
 
-        private RunningPartyFixture(PartyClientProjectionService parties, IDungeonRunDomainService runs)
+        private RunningPartyFixture(SessionDirectory sessions, PartyClientProjectionService parties, IDungeonRunDomainService runs)
         {
+            this.sessions = sessions;
             Parties = parties;
             Runs = runs;
         }
@@ -174,7 +175,11 @@ public sealed partial class PartyCommandHandlerTests
                 new FixedPartyMemberStatus(), new PartyModeRuleService(),
                 TimeProvider.System, new NoPartyEndpoints(), new Dfo.Server.Application.World.OnlineCharacterLocationDomainService());
             var parties = new PartyClientProjectionService(inner, new PartyClientIdRegistry());
-            return new RunningPartyFixture(parties, TestParties.Runs(parties: parties, membership: inner));
+            var sessions = new SessionDirectory(Inviter, Invitee, Outsider);
+            var transactions = TestRequired.TransactionScope();
+            var activities = new Dfo.Server.Application.Activities.CharacterActivityStore(transactions, sessions);
+            return new RunningPartyFixture(sessions,
+                parties, TestParties.Runs(transactions, parties, activities: activities, membership: inner));
         }
 
         public void FormParty()

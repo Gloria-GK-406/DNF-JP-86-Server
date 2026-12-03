@@ -77,6 +77,7 @@ public sealed class MirrorDungeonEntryTests
     [InlineData("position")]
     [InlineData("member-quest")]
     [InlineData("quota")]
+    [InlineData("quota-before-reset")]
     [InlineData("late-session")]
     public async Task Refused_mirror_entry_does_not_create_a_run_or_reserve_daily_entry(string boundary)
     {
@@ -90,7 +91,7 @@ public sealed class MirrorDungeonEntryTests
             if (boundary == "intent") context = context with { Facts = context.Facts with { Intent = DungeonEntryIntent.Directed(32) } };
             await using var transaction = fixture.Scope.Begin();
             var result = await service.EnterAsync(context, default);
-            Assert.Equal(boundary == "quota" ? DungeonEntryFailure.DailyEntryLimitReached
+            Assert.Equal(boundary is "quota" or "quota-before-reset" ? DungeonEntryFailure.DailyEntryLimitReached
                 : DungeonEntryFailure.MissingPrerequisite, result.Failure);
             Assert.Null(result.Entry);
             Assert.Equal(0, visits.Calls);
@@ -202,8 +203,14 @@ public sealed class MirrorDungeonEntryTests
         positions.Begin(other, new(21, boundary == "position" ? (byte)1 : (byte)2, 865, 208, 0), 100);
         var visits = new Visits();
         var quota = new Quota(fixture);
-        if (boundary == "quota")
-            fixture.Sql($"INSERT INTO character_mirror_daily(character_id,day,entries,clears,daily_reward_claimed) VALUES(72,'{DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).DateTime):yyyy-MM-dd}',10,0,0);");
+        var beforeReset = boundary == "quota-before-reset";
+        var reset = new DateTimeOffset(2026, 1, 2, 6, 0, 0, TimeSpan.FromHours(8));
+        var clock = new EntryClock(beforeReset ? reset.AddSeconds(-1) : reset);
+        if (boundary is "quota" or "quota-before-reset")
+        {
+            var period = beforeReset ? "2026-01-01" : "2026-01-02";
+            fixture.Sql($"INSERT INTO character_mirror_daily(character_id,day,entries,clears,daily_reward_claimed) VALUES(72,'{period}',10,0,0);");
+        }
         var structures = new Structures(boundary == "late-session" ? () => sessions.Select(other with { ConnectionGeneration = other.ConnectionGeneration + 1 }) : null);
         var admission = new DungeonAdmissionDomainService(fixture.Services.GetRequiredService<ICharacterDungeonDifficultyDomainService>(), new DungeonDifficultyRuleService(TestRequired.NoDungeonAdmissions),
             fixture.Services.GetRequiredService<ICharacterFatigueDomainService>(), characters: fixture.Services.GetRequiredService<ICharacterDomainService>(),
@@ -212,8 +219,13 @@ public sealed class MirrorDungeonEntryTests
             events: fixture.Services.GetRequiredService<Dfo.Server.Abstractions.DomainEvents.IEventService>(), transactions: fixture.Scope,
             sessions: sessions, onlineCharacters: positions, runs: TestParties.Runs(fixture.Scope), admissionRules: TestRequired.AdmissionRulesFrom(structures), couples: new Dfo.Server.Application.World.CoupleDungeonRule(TestRequired.Absent<Dfo.Server.Application.Marriage.IMarriageRelations>()), materials: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonEntryMaterialsDomainService>(), activityReading: Dfo.Server.Testing.TestRequired.ActivityReading(sessions));
         visits.Admission = admission;
-        return (new(new Rules(), structures, visits, fixture.Services.GetRequiredService<ICharacterDomainService>(), admission, TimeProvider.System,
+        return (new(new Rules(), structures, visits, fixture.Services.GetRequiredService<ICharacterDomainService>(), admission, clock,
             fixture.Services.GetRequiredService<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>()), visits, quota);
+    }
+
+    private sealed class EntryClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
     }
 
     private sealed class Rules : IMirrorDungeonRuleService

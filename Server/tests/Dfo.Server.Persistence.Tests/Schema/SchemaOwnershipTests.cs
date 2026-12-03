@@ -2,6 +2,8 @@ using Dfo.Server.Testing;
 using System.Text;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Persistence.Database;
+using Dfo.Server.Persistence.Schema;
+using Dfo.Server.Persistence.Tests.Support;
 using Microsoft.Data.Sqlite;
 
 namespace Dfo.Server.Persistence.Tests.Schema;
@@ -49,7 +51,7 @@ public sealed class SchemaOwnershipTests
 
         // Counted rather than sampled: naming a handful of tables would stay green while forty of
         // the declarations went missing.
-        Assert.Equal(159, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(173, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Contains("guilds(", shape, StringComparison.Ordinal);
         Assert.Contains("character_consumable_cooldowns(character_id:INTEGER,cooldown_key:INTEGER,expires_at_utc_ticks:INTEGER,is_shared:INTEGER,item_id:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("guild_members(", shape, StringComparison.Ordinal);
@@ -156,6 +158,63 @@ public sealed class SchemaOwnershipTests
             {
                 // A file the runtime still holds is left for the temp directory to reap.
             }
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task Opening_an_old_database_requires_migration_and_preserves_existing_relations()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"dfo-schema-v61-{Guid.NewGuid():N}.db");
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = path }.ToString();
+        try
+        {
+            var transactions = TestRequired.TransactionScope();
+            _ = new SqliteDatabase(path, transactions);
+            await using (var connection = new SqliteConnection(connectionString))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    ALTER TABLE character_relations DROP COLUMN dungeon_id;
+                    INSERT INTO characters(character_id,account_id,name) VALUES(1,1,'owner'),(2,2,'friend');
+                    INSERT INTO character_relations(owner_id,target_id,kind,created_at) VALUES(1,2,1,1234);
+                    PRAGMA user_version=61;
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var refusal = Assert.Throws<InvalidOperationException>(() => new SqliteDatabase(path, transactions));
+            Assert.Contains("DbMigrate", refusal.Message);
+            await using (var old = new SqliteConnection(connectionString))
+            {
+                await old.OpenAsync();
+                await using var command = old.CreateCommand();
+                command.CommandText = "PRAGMA user_version";
+                Assert.Equal(61L, await command.ExecuteScalarAsync());
+            }
+
+            HandWrittenShape.Adopt(path);
+            var database = new SqliteDatabase(path, transactions);
+            Assert.Equal((2L, 1L, 1234L), await database.ReadAsync(async (command, ct) =>
+            {
+                command.CommandText = "SELECT target_id,kind,created_at,dungeon_id FROM character_relations WHERE owner_id=1";
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                Assert.True(await reader.ReadAsync(ct));
+                Assert.True(reader.IsDBNull(3));
+                return (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2));
+            }, default));
+            Assert.Equal((long)CharacterDatabaseSchema.Version, await database.ReadAsync(async (command, ct) =>
+            {
+                command.CommandText = "PRAGMA user_version";
+                return (long)(await command.ExecuteScalarAsync(ct))!;
+            }, default));
+        }
+        finally
+        {
+            using var pool = new SqliteConnection(connectionString);
+            SqliteConnection.ClearPool(pool);
+            File.Delete(path);
         }
     }
 

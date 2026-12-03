@@ -24,9 +24,9 @@ public sealed class CharacterBodyShapeTests
     [
         "account_id", "area_id", "area_state", "aura_skin_slot", "bonus_sp", "bonus_tp",
         "character_id", "clone_title_item_id", "created_at", "delete_flag", "direction",
-        "ex_equip_slot_stat", "exp", "grow_type", "guild_level", "guild_power_war", "job",
+        "ex_equip_slot_stat", "exp", "grow_type", "guild_level", "guild_power_war", "highest_level", "job",
         "last_inn_town_id", "level", "name", "name_bytes", "name_tag_expire_time",
-        "name_tag_item_id", "pos_x", "pos_y", "active_skill_build", "slot_index", "town_id",
+        "name_tag_item_id", "paid_career_changes", "pos_x", "pos_y", "active_skill_build", "slot_index", "town_id",
         "tutorial_completed", "user_state",
     ];
 

@@ -103,6 +103,9 @@ internal sealed record SessionEntryOptions
     /// </summary>
     public bool DurableEntryWrites { get; init; }
 
+    public ISelectCharacterSpawnDomainService? Spawn { get; init; }
+    public ISelectCharacterEntryInventoryDomainService? Inventory { get; init; }
+
     /// <summary>
     /// The domain write recorded under this label (<c>puppets</c>, <c>housing</c>, <c>refill</c>, <c>ruins-recover</c>,
     /// <c>ticket:NAME</c> or <c>quest</c>) is made and then fails with <see cref="InjectedEntryFailure"/>.

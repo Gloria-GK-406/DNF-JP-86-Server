@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -34,6 +35,7 @@ public sealed class PostCommitFailureWireTests(Xunit.Abstractions.ITestOutputHel
     [PvfFact]
     public async Task A_monster_death_failing_after_its_commit_fences_and_closes_every_participant()
     {
+        const int dungeonId = 144;
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var fault = new DeathEncodingFault();
         var fences = new ConcurrentQueue<SelectedSessionIdentity>();
@@ -56,9 +58,16 @@ public sealed class PostCommitFailureWireTests(Xunit.Abstractions.ITestOutputHel
         var (leader, member) = await TwoPlayersInTownAsync(server, timeout.Token);
         using var _ = leader;
         using var __ = member;
+        var admissions = server.Services.GetRequiredService<IDungeonAdmissionRuleService>();
+        var definition = Assert.IsType<DungeonAdmissionDefinition>(await admissions.GetAsync(dungeonId, timeout.Token));
+        var openingQuests = await admissions.OrdinaryOpeningQuestsAsync(definition, timeout.Token);
+        if (openingQuests.Count > 0)
+            await server.ExecuteSqlAsync(
+                $"INSERT INTO character_active_quests(character_id,slot,quest_id) SELECT character_id,20,{openingQuests.Min()} FROM characters",
+                timeout.Token);
         await FormPartyAsync(leader, member, timeout.Token);
         await OpenDungeonListAsync(leader, member, timeout.Token);
-        await EnterDungeonAsync(leader, member, 144, frame => frame.Is(0x00, 0x001D), timeout.Token);
+        await EnterDungeonAsync(leader, member, dungeonId, frame => frame.Is(0x00, 0x001D), timeout.Token);
         foreach (var client in new[] { leader, member })
         {
             await client.SendAsync(0x0025, new byte[8], timeout.Token);
