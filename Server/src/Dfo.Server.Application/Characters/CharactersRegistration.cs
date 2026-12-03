@@ -90,6 +90,8 @@ internal static class CharactersRegistration
         services.TryAddSingleton<OnlineCharacterRuntimeDomainService>();
         services.TryAddSingleton<IOnlineCharacterRuntimeDomainService>(provider =>
             provider.GetRequiredService<OnlineCharacterRuntimeDomainService>());
+        services.TryAddSingleton<ITownEntryReadinessDomainService>(provider =>
+            provider.GetRequiredService<OnlineCharacterRuntimeDomainService>());
         services.TryAddSingleton<ITownDisguiseDomainService>(provider =>
             provider.GetRequiredService<OnlineCharacterRuntimeDomainService>());
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.ILuckyCharacterBurning>(provider =>

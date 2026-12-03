@@ -25,7 +25,8 @@ namespace Dfo.Server.Application.Characters;
 /// </remarks>
 internal sealed class OnlineCharacterRuntimeDomainService(
     TimeProvider clock, OnlineCharacterLocationDomainService locations)
-    : IOnlineCharacterRuntimeDomainService, ITownDisguiseDomainService, Dfo.Server.Abstractions.Events.ILuckyCharacterBurning
+    : IOnlineCharacterRuntimeDomainService, ITownEntryReadinessDomainService, ITownDisguiseDomainService,
+      Dfo.Server.Abstractions.Events.ILuckyCharacterBurning
 {
     private readonly ConcurrentDictionary<CharacterId, Entry> entries = new();
 
@@ -92,6 +93,14 @@ internal sealed class OnlineCharacterRuntimeDomainService(
         if (locations.StandingOf(session) is not { } standing)
             return null;
         return locations.Step(session, standing.Position with { X = x, Y = y, Direction = direction });
+    }
+
+    public bool TryConfirmInitialTownPosition(SelectedSessionIdentity session)
+    {
+        GameplayWriteAssertion.Writing(nameof(OnlineCharacterRuntimeDomainService) + "." + nameof(TryConfirmInitialTownPosition));
+        return TryChange(session, entry => entry.InitialTownPositionConfirmed
+            ? null
+            : entry with { InitialTownPositionConfirmed = true }) is not null;
     }
 
     public TownAreaMembershipChange? LeaveTown(SelectedSessionIdentity session, TownAreaDepartureReason reason)
@@ -217,6 +226,7 @@ internal sealed class OnlineCharacterRuntimeDomainService(
         ImmutableDictionary<ItemCooldownKey, long> Cooldowns,
         SpiritPotionStatus? Potion)
     {
+        public bool InitialTownPositionConfirmed { get; init; }
         public long? BurningRevision { get; init; }
         public TownDisguise? Disguise { get; init; }
         public bool Equals(Entry? other) => ReferenceEquals(this, other);

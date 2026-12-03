@@ -38,7 +38,13 @@ public sealed class GrowthCapsuleWireTests
 
         await host.ExecuteSqlAsync($"UPDATE accounts SET growth_capsule_exp={Threshold - 1}, honor_exp=12345;", ct);
         await first.SelectCharacterAsync(ct);
-        Assert.Equal(Threshold - 1, Gauge(Assert.Single(first.Frames, frame => frame.Is(0, 0x0025))));
+        Assert.DoesNotContain(first.Frames, frame => frame.Is(0, 0x0025));
+        await AssertTownEntryGaugeAsync(first, Threshold - 1, scale.ExperienceForLevel(86), ct);
+
+        var beforeRepeat = first.Frames.Count();
+        await ReportTownPositionAsync(first, ct);
+        Assert.Contains(first.Frames.Skip(beforeRepeat), frame => frame.Is(0, 0x0016));
+        Assert.DoesNotContain(first.Frames.Skip(beforeRepeat), frame => frame.Is(0, 0x0025));
 
         Assert.Equal(new ushort[] { Claim, 0x0025 }, await ClaimAsync(first, ct));
         Assert.Equal(new byte[] { 0, 0x16 }, first.Frames.Last(frame => frame.Is(1, Claim)).Body.ToArray());
@@ -67,8 +73,10 @@ public sealed class GrowthCapsuleWireTests
 
         await first.SendAsync(0x0007, [], ct);
         await first.FenceAsync(ct);
+        var beforeSwitch = first.Frames.Count();
         await first.SelectCharacterAsync(ct, rosterIndex: 1);
-        Assert.Equal(0u, Gauge(first.Frames.Last(frame => frame.Is(0, 0x0025))));
+        Assert.DoesNotContain(first.Frames.Skip(beforeSwitch), frame => frame.Is(0, 0x0025));
+        await AssertTownEntryGaugeAsync(first, 0, scale.ExperienceForLevel(86), ct);
         Assert.Equal(0, CapsuleCount(host, "CapsuleTwo"));
         Assert.Equal(Scalar(host, "SELECT character_id FROM characters WHERE name='CapsuleTwo';"), first.WireUserId);
 
@@ -89,7 +97,8 @@ public sealed class GrowthCapsuleWireTests
         using var second = await host.ConnectAsync("growth capsule relog", ct);
         await second.LoginAsync(relogMember, relogTicket, ct);
         await second.SelectCharacterAsync(ct);
-        Assert.Equal(Threshold, Gauge(second.Frames.Last(frame => frame.Is(0, 0x0025))));
+        Assert.DoesNotContain(second.Frames, frame => frame.Is(0, 0x0025));
+        await AssertTownEntryGaugeAsync(second, Threshold, scale.ExperienceForLevel(86), ct);
         Assert.Equal(new ushort[] { Claim, 0x000E, 0x0025 }, await ClaimAsync(second, ct));
         Assert.Equal(2, CapsuleCount(host, "CapsuleOne"));
         Assert.Equal(packedCount, CapsuleCount(host, "CapsuleTwo"));
@@ -101,12 +110,31 @@ public sealed class GrowthCapsuleWireTests
         var beforeSelect = second.Frames.Count();
         await second.SelectCharacterAsync(ct, rosterIndex: 2);
         Assert.Equal(Scalar(host, "SELECT character_id FROM characters WHERE name='CapsuleBelow';"), second.WireUserId);
+        await ReportTownPositionAsync(second, ct);
         Assert.DoesNotContain(second.Frames.Skip(beforeSelect), frame => frame.Is(0, 0x0025));
         Assert.Equal(new ushort[] { Claim, 0x0025 }, await ClaimAsync(second, ct));
         Assert.Equal(new byte[] { 0, 0 }, second.Frames.Last(frame => frame.Is(1, Claim)).Body.ToArray());
         Assert.Equal(0u, Gauge(second.Frames.Last(frame => frame.Is(0, 0x0025))));
         Assert.Equal(0, CapsuleCount(host, "CapsuleBelow"));
         Assert.Equal(Threshold, Scalar(host, "SELECT growth_capsule_exp FROM accounts;"));
+    }
+
+    private static async Task AssertTownEntryGaugeAsync(WireClient player, uint gauge, uint experience, CancellationToken ct)
+    {
+        var seen = player.Frames.Count();
+        await ReportTownPositionAsync(player, ct);
+        var update = player.Frames.Skip(seen).Where(frame => frame.Is(0, 0x0016) || frame.Is(0, 0x0025)).ToArray();
+        Assert.Equal(new ushort[] { 0x0016, 0x0025 }, update.Select(frame => frame.Type));
+        Assert.Equal(gauge, Gauge(update[1]));
+        Assert.Equal(experience, BinaryPrimitives.ReadUInt32LittleEndian(update[1].Body[1..]));
+    }
+
+    private static async Task ReportTownPositionAsync(WireClient player, CancellationToken ct)
+    {
+        // The first A21 report carries the spawn position even if the character has not started walking.
+        var position = player.Frames.Last(frame => frame.Is(0, 0x0016));
+        await player.SendAsync(0x0023, position.Body[2..].ToArray(), ct);
+        await player.FenceAsync(ct);
     }
 
     private static async Task FillRewardSlotsAsync(CharacterizationHost host, CancellationToken ct)

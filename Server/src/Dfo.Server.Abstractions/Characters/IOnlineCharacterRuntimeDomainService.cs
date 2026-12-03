@@ -7,6 +7,12 @@ namespace Dfo.Server.Abstractions.Characters;
 
 public sealed record SpiritPotionStatus(double Rate, DateTimeOffset ExpiresAt);
 
+public interface ITownEntryReadinessDomainService
+{
+    /// <summary>Records the first accepted town position report of this selected session.</summary>
+    bool TryConfirmInitialTownPosition(SelectedSessionIdentity session);
+}
+
 /// <summary>
 /// What a character being played is like right now: where it is, its vitals, the cooldowns it is
 /// waiting on and the spirit potion it is under.

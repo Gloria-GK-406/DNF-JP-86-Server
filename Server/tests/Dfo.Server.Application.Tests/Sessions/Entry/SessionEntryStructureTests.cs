@@ -85,7 +85,6 @@ public sealed class SessionEntryStructureTests
             ["Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterEntryParticipant"] = SessionEntrySlots.LotteryExperiment,
             ["Dfo.Server.Protocol.Game.GuildAttendance.GuildAttendanceEntryParticipant"] = SessionEntrySlots.GuildAttendance,
             ["Dfo.Server.Protocol.Game.GuildAttendance.GuildContributionEntryParticipant"] = SessionEntrySlots.GuildContribution,
-            ["Dfo.Server.Protocol.Game.GrowthCapsule.GrowthCapsuleEntryParticipant"] = SessionEntrySlots.GrowthCapsule,
             ["Dfo.Server.Protocol.Game.GuildDungeon.GuildDungeonEntryParticipant"] = SessionEntrySlots.GuildDungeon,
             ["Dfo.Server.Protocol.Game.GuildVolunteers.GuildVolunteerEntryParticipant"] = SessionEntrySlots.GuildVolunteer,
         };

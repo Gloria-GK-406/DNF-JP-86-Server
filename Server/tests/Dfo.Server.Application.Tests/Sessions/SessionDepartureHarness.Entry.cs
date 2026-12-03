@@ -64,9 +64,6 @@ internal sealed record SessionEntryOptions
     /// <summary>The SAO tower has a current floor to report.</summary>
     public bool SaoProgress { get; init; }
 
-    /// <summary>The account has a growth capsule gauge.</summary>
-    public bool GrowthCapsule { get; init; }
-
     /// <summary>The lottery counter experiment is enabled.</summary>
     public bool LotteryCounter { get; init; }
 
@@ -260,8 +257,6 @@ internal sealed partial class SessionDepartureHarness
             Ruins(options.RuinsSelection),
             Recording<ISaoTowerDomainService>(nameof(ISaoTowerDomainService.ReadStatusAsync), "sao",
                 ValueTask.FromResult(options.SaoProgress ? new SaoTowerProgress("S1", 2, 7, 1) : null)),
-            Recording<IExperienceCapsuleDomainService>(nameof(IExperienceCapsuleDomainService.ReadAsync), "growth-capsule",
-                ValueTask.FromResult<uint?>(options.GrowthCapsule ? 1234u : null)),
             options.TicketRefills.Select((name, order) => new OnlineTicketRefillRegistration($"{name}.ticket-refill.online",
                 order, $"RefillOnline{name}Ticket", Recording<IOnlineTicketRefillDomainService>(
                     nameof(IOnlineTicketRefillDomainService.RefillOnlineTicketAsync), $"ticket:{name}",

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
@@ -73,6 +74,10 @@ internal sealed partial class GameTownMovementCommandHandler :
     private readonly ICharacterLocationDomainService persistence;
     private readonly IMarriageQueryDomainService marriage;
     private readonly ITownTransitDomainService transit;
+    private readonly ITownEntryReadinessDomainService townReadiness;
+    private readonly ICharacterDomainService characters;
+    private readonly IExperienceCapsuleDomainService growthCapsules;
+    private readonly IAccountHonorDomainService honor;
     private readonly ICommandWorkUnits units;
     private readonly IGameCommandOutbox outbox;
     public GameTownMovementCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
@@ -81,10 +86,17 @@ internal sealed partial class GameTownMovementCommandHandler :
         ICommandProjections projections, IGameCommandOutbox outbox, IPartyService parties,
         IPartyProjectionStateDomainService projectionState, ILogger<GameTownMovementCommandHandler> logger,
         IMarriageQueryDomainService marriage, IMarriageHousingQueryDomainService housing,
-        ITownTransitDomainService transit)
+        ITownTransitDomainService transit, ITownEntryReadinessDomainService townReadiness,
+        ICharacterDomainService characters, IExperienceCapsuleDomainService growthCapsules,
+        IAccountHonorDomainService honor)
 
     {
-        this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.onlineCharacters = onlineCharacters; this.towns = towns; this.housing = housing; this.parties = parties; this.channels = channels; this.persistence = persistence; this.units = units; this.outbox = outbox; this.marriage = marriage; this.transit = transit; }
+        this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.onlineCharacters = onlineCharacters; this.towns = towns; this.housing = housing; this.parties = parties; this.channels = channels; this.persistence = persistence; this.units = units; this.outbox = outbox; this.marriage = marriage; this.transit = transit;
+        this.townReadiness = townReadiness;
+        this.characters = characters;
+        this.growthCapsules = growthCapsules;
+        this.honor = honor;
+    }
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetUserAreaCommand command, CancellationToken cancellationToken) =>
         AreaAsync(execution, command.Dispatch, command.Input, cancellationToken);
     private async ValueTask<bool> AreaAsync(CommandExecutionContext execution, NetworkDispatchContext context, SetUserAreaRequest message, CancellationToken cancellationToken)
@@ -243,6 +255,26 @@ internal sealed partial class GameTownMovementCommandHandler :
         var input = command.Input;
         var previous = onlineCharacters.StandingOf(session);
         var movement = previous is null ? null : onlineCharacters.StepTo(session, input.X, input.Y, input.Direction);
-        return await TownMovementProjection.TownProjectMoveAsync(sessions, townAreas, projections, outbox, command.Dispatch.Connection.ConnectionId, session, previous, movement, input.X, input.Y, input.Direction, input.Trailer, token).ConfigureAwait(false);
+        var accepted = await TownMovementProjection.TownProjectMoveAsync(sessions, townAreas, projections, outbox,
+            command.Dispatch.Connection.ConnectionId, session, previous, movement, input.X, input.Y, input.Direction,
+            input.Trailer, token).ConfigureAwait(false);
+        // The first position report comes after the A21 client has built the town and its own character.
+        // An EXP notification during selection can be interpreted as an experience change by that client.
+        if (accepted && sessions.IsInWorld(session) && townReadiness.TryConfirmInitialTownPosition(session))
+            await SendInitialGrowthCapsuleAsync(session, token).ConfigureAwait(false);
+        return accepted;
+    }
+
+    private async ValueTask SendInitialGrowthCapsuleAsync(SelectedSessionIdentity session, CancellationToken token)
+    {
+        var character = characters.Get(session.CharacterId);
+        if (await character.ProgressAsync(token).ConfigureAwait(false) is not { } progress
+            || await growthCapsules.ReadAsync(session.AccountId, progress.Level, token).ConfigureAwait(false) is not { } gauge
+            || await character.RemainingSkillPointsAsync(token).ConfigureAwait(false) is not { } points)
+            return;
+
+        var standing = await honor.ReadAsync(session.AccountId, token).ConfigureAwait(false);
+        await outbox.RegisterSessionNotiAsync(session, new ExperienceNotification(progress.Level, progress.Experience,
+            points, standing, ExperienceBonusLines.None, GrowthCapsuleExperience: gauge), token).ConfigureAwait(false);
     }
 }

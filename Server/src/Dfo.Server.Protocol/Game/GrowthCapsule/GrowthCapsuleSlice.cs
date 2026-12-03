@@ -12,7 +12,6 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.MonsterDeath;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.GrowthCapsule;
 
@@ -134,7 +133,6 @@ internal static class GrowthCapsuleRegistration
 {
     public static void AddGrowthCapsuleSlice(this IServiceCollection services)
     {
-        services.AddSessionEntryParticipant<GrowthCapsuleEntryParticipant>();
         services.AddGameCmdMessageDecoder<GrowthCapsuleDecoder>(ClientMessageType.GameGrowthCapsuleClaim);
         services.AddGameCmdMessageEncoder<GrowthCapsuleResponse, GrowthCapsuleEncoder>();
         services.AddProtocolCommandHandler<GameGrowthCapsuleCommand, bool, GameGrowthCapsuleCommandHandler>(
