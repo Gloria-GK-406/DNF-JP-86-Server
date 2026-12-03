@@ -22,6 +22,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.GuildAttendance;
 using Dfo.Server.Protocol.Game.HugePumpkin;
 using Dfo.Server.Protocol.Game.DungeonEntry;
+using Dfo.Server.Protocol.Game.FatigueReward;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
@@ -63,6 +64,7 @@ internal sealed partial class GameSendChatCommandHandler(
     ICommandWorkUnits units,
     ICommandProjections projections,
     IGameCommandOutbox outbox,
+    FatigueRewardPlayerAction fatigueReward,
     IGuildContributionDomainService contributions,
     ILuckyBalloonDomainService balloons,
     IHugePumpkinDomainService pumpkin,
@@ -190,6 +192,9 @@ internal sealed partial class GameSendChatCommandHandler(
             && await slotChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
             return true;
 
+        if (!isItemLink && route.Kind == ChatKind.Area
+            && await fatigueReward.TryHandleChatAsync(execution, recipient, request.Text, ct).ConfigureAwait(false))
+            return true;
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {

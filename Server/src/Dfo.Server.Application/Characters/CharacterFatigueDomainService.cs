@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Transactions;
@@ -10,7 +11,7 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class CharacterFatigueDomainService(ICharacterTable characters,
     IPremiumServiceDomainService premiums, IServerConfigService settings, ICharacterFatigueTable table,
     IDailyResetRuleService days, TimeProvider clock, IDomainTransactionAccessor transactions,
-    IFatigueConsumptionQuery consumption, HotTimeProgressService hotTime) : ICharacterFatigueDomainService
+    IFatigueConsumptionQuery consumption, HotTimeProgressService hotTime, IEventService events) : ICharacterFatigueDomainService
 {
     public async ValueTask<bool> CanEnterDungeonAsync(CharacterId id, CancellationToken ct) =>
         !await consumption.ShouldConsumeAsync(ct).ConfigureAwait(false) || (await BalanceOfAsync(id, ct).ConfigureAwait(false)).Remaining > 0;
@@ -72,5 +73,7 @@ internal sealed class CharacterFatigueDomainService(ICharacterTable characters,
             restore ? current.ConsumedToday : checked(current.ConsumedToday + actual), now);
         if (await table.TryWriteAsync(id, old, updated, token).ConfigureAwait(false) != 1)
             throw new InvalidOperationException("Fatigue changed concurrently.");
+        if (!restore && actual > 0)
+            await events.DirectAsync(new CharacterFatigueSpent(id, now, actual), token).ConfigureAwait(false);
     }
 }

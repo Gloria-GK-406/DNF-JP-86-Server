@@ -40,6 +40,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "fatigue-reward",
+    "hasParameters": true
+  },
+  {
     "typeKey": "fishing",
     "hasParameters": false
   },

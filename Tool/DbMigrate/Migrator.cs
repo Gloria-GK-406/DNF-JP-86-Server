@@ -118,6 +118,7 @@ public static class Migrator
             [91] = CompleteActivitySchema,
             [92] = connection => CharacterDatabaseSchema.DeclareFishing(connection),
             [93] = connection => CharacterDatabaseSchema.DeclareFishingNative(connection),
+            [94] = connection => CharacterDatabaseSchema.DeclareFatigueRewards(connection),
         };
 
     private static void CompleteActivitySchema(SqliteConnection connection)

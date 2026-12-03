@@ -1,8 +1,14 @@
 # 协议清单
 
-## 消耗疲劳累计领奖（#523，A21 静态复核）
+## 消耗疲劳累计领奖（#523，首版候选）
 
-**ClientStatic** 确认 [CMD `0x0281`](game/client-to-server/0x0281.md#a21-原生领取请求与应答) 原生确认回调发送空体，成功回执刷新原生窗口 `0xE4`。[NOTI `0x0239`](game/server-to-client/NOTI-0x0239.md#a21-累计进度与领取状态) 读取 `u32 + u8`，参与进度与领取按钮判定。与客户端绑定的是 `event/fatigueusereward.evt`。活动发布条件、原服领取与结算实帧待取证，主线尚未接入。[任务证据与验收](../Document/tasks/a21-activity-523/README.md)
+**ClientStatic** 确认确认回调发送空体，成功回执刷新活动窗，通知读取 `u32 + u8`。**CurrentImplementation（任务分支）** 使用 `event/fatigueusereward.evt` 对应的默认参数，接入进度与领取，支持通过普通聊天兜底及 GM 配置。原服线序和 A21 窗口可达性待实机。 [任务证据与验收](../Document/tasks/a21-activity-523/README.md)
+
+| 族 | Type | 服务端注册 | 协议页 |
+| --- | --- | --- | --- |
+| `0x01` | `0x0281` | `ClaimFatigueRewardDecoder` | [领取请求](game/client-to-server/0x0281.md) |
+| `0x01` CMD | `0x0281` | `ClaimFatigueRewardResponse` | [领取应答](game/client-to-server/0x0281.md#a21-原生领取请求与应答) |
+| `0x00` NOTI | `0x0239` | `FatigueRewardProgressMessage` | [进度和领取状态](game/server-to-client/NOTI-0x0239.md#a21-累计进度与领取状态) |
 
 ## 2026-12-04 抓娃娃（#93，候选待实机）
 

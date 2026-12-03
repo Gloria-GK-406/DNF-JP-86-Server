@@ -12,6 +12,8 @@ CMD	MainHudInfoResponse	0x034E	Game/MainHudInfoResponse.cs	wire type uses Server
 CMD	EquipmentSynthesizerResponse	0x0145	Game/EquipmentSynthesizer/EquipmentSynthesizerSlice.cs	wire type uses ServerMessageType.GameEquipmentSynthesizer
 CMD	GrowthCapsuleResponse	0x025B	Game/GrowthCapsule/GrowthCapsuleSlice.cs	wire type uses ServerMessageType.GameGrowthCapsuleClaim
 CMD	GrowthEquipmentAcknowledgement	0x03E1	Game/GrowthEquipment/GrowthEquipmentSlice.cs	wire type is returned by the acknowledgement record and encoded by the shared CMD state encoder
+CMD	ClaimFatigueRewardResponse	0x0281	Game/FatigueReward/FatigueRewardSlice.cs	wire type uses ServerMessageType.GameClaimFatigueReward
+NOTI	FatigueRewardProgressMessage	0x0239	Game/FatigueReward/FatigueRewardSlice.cs	fatigue reward participant supplies the generic synchronization encoder identity
 CMD	SpouseLocationReply	0x03FB	Game/MarriageTravel/MarriageTravelSlice.cs	wire type uses ServerMessageType.GameCheckMoveToPartner
 CMD	SeriaDecorationResponse	0x0201	Game/SeriaDecoration/SeriaDecorationSlice.cs	wire type uses ServerMessageType.GameSeriaDecoration
 CMD	CraneStartResponse	0x01E6	Game/CraneStart/CraneStartSlice.cs	wire type uses ServerMessageType.GameCraneStart
