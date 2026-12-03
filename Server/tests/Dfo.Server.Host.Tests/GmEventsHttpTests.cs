@@ -20,6 +20,9 @@ using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
 using Dfo.Server.Testing;
 using Dfo.Server.Infrastructure.Content;
+using Dfo.Pvf;
+using Dfo.Pvf.Schema;
+using Dfo.Server.Data.Mail;
 using System.Buffers.Binary;
 namespace Dfo.Server.Host.Tests;
 public sealed class GmEventsHttpTests
@@ -339,25 +342,83 @@ public sealed class GmEventsHttpTests
         clock.Advance(TimeSpan.FromDays(800));await GmCeraHttpTests.Login(host);Assert.Equal("expired",(await Get(host)).Status);Assert.False(await bus.SendAsync(new Act(new(1),Claim:true)));
     }
     [PvfFact]
-    public async Task Actual_A21_archive_uses_client_script_reward_order_and_delivers_declared_first_reward()
+    public async Task Actual_A21_archive_delivers_declared_weekly_and_cumulative_rewards_across_week_resets()
     {
-        var path=new PvfContentOptions().ResolveArchivePath()!;
-        await using var host=await GmTestHost.StartAsync(realContent:true,configuration:new Dictionary<string,string?> { ["Pvf:ArchivePath"]=path },configureServices:s=>
-        { ConfigureDungeons(s);s.AddFixtureCommand<Act,bool,ActHandler>(FixtureUnitKind.Transactional); });
-        await GmPlayerDirectoryHttpTests.SeedAsync(host);await Enable(host);
-        var entry=(await host.Client.GetFromJsonAsync<WeeklyAttendanceSettings>(Url+"/weekly-attendance/settings"))!;
-        Assert.True(entry.Available,entry.UnavailableReason);Assert.Equal("event/chn_event/chn_totalattendance.evt",entry.SourcePath);Assert.Equal(4,entry.RequiredClears);
-        Assert.Equal(new[]{490003187,490003188,490003189,490003196,490003190,490003191,490003192,490003197,490003193,490003194,490003195,490003198},entry.WeeklyRewards.Select(r=>r.ItemId));
-        Assert.Equal(new[]{4,8,11},entry.CumulativeRewards.Select(r=>r.AttendanceNo));
-        var names=host.Services.GetRequiredService<IItemCatalogSource>();
-        foreach(var reward in entry.WeeklyRewards.Concat(entry.CumulativeRewards))
+        const string script = "event/chn_event/chn_totalattendance.evt";
+        const int requiredClears = 4;
+        var path = new PvfContentOptions().ResolveArchivePath()!;
+        using var archive = PvfArchive.Open(path);
+        var weekly = ReadAttendanceRewards(archive, script, "[attendance week]");
+        var cumulative = ReadAttendanceRewards(archive, script, "[total attendance week]");
+        Assert.Equal(Enumerable.Range(1, 12), weekly.Select(reward => reward.AttendanceNo));
+        Assert.Equal(new[] { 4, 8, 11 }, cumulative.Select(reward => reward.AttendanceNo));
+
+        var clock = new GmTestClock();
+        await using var host = await GmTestHost.StartAsync(realContent: true, clock: clock,
+            configuration: new Dictionary<string, string?> { ["Pvf:ArchivePath"] = path }, configureServices: services =>
+            {
+                ConfigureDungeons(services);
+                services.AddFixtureCommand<Act, bool, ActHandler>(FixtureUnitKind.Transactional);
+            });
+        await GmPlayerDirectoryHttpTests.SeedAsync(host);
+        await Enable(host);
+        var entry = (await host.Client.GetFromJsonAsync<WeeklyAttendanceSettings>(Url + "/weekly-attendance/settings"))!;
+        Assert.True(entry.Available, entry.UnavailableReason);
+        Assert.Equal(script, entry.SourcePath);
+        Assert.Equal(requiredClears, entry.RequiredClears);
+        Assert.Equal(weekly.Length, entry.TotalWeeks);
+        Assert.Equal(weekly, entry.WeeklyRewards.Select(r => new AttendanceReward(r.AttendanceNo, r.ItemId, r.Count)));
+        Assert.Equal(cumulative, entry.CumulativeRewards.Select(r => new AttendanceReward(r.AttendanceNo, r.ItemId, r.Count)));
+        var names = host.Services.GetRequiredService<IItemCatalogSource>();
+        foreach (var reward in entry.WeeklyRewards.Concat(entry.CumulativeRewards))
         {
             Assert.False(string.IsNullOrWhiteSpace(reward.ItemName));
-            Assert.Equal((await names.FindAsync(reward.ItemId,default))!.Name,reward.ItemName);
+            Assert.Equal((await names.FindAsync(reward.ItemId, default))!.Name, reward.ItemName);
         }
-        await Clears(host);Assert.True(await DomainCommandFixture.Bus(host.Services).SendAsync(new Act(new(1),Claim:true)));
-        var mail=Assert.Single(await TestUseCase.Mailbox(host.Services).InboxAsync(new(1)));
-        Assert.Equal(490003187,Assert.IsType<Dfo.Server.Data.Mail.MailAsset.Stackable>(Assert.Single(mail.Attachments).Asset).ItemId);
+
+        // The HTTP client's cookie expiry uses wall time. Move the test clock after all GM calls.
+        clock.Advance(DateTimeOffset.Parse("2026-10-05T05:59:59+08:00") - clock.GetUtcNow());
+        AccountId account = new(1);
+        var claim = new Act(account, Claim: true);
+        var bus = DomainCommandFixture.Bus(host.Services);
+        var attendance = host.Services.GetRequiredService<IWeeklyAttendanceDomainService>();
+        var mailbox = TestUseCase.Mailbox(host.Services);
+        long lastMailId = 0;
+        foreach (var reward in weekly)
+        {
+            var before = await attendance.StateAsync(account, clock.GetUtcNow(), default);
+            Assert.Equal(reward.AttendanceNo - 1, before.AttendanceCount);
+            Assert.Equal(0, before.RecommendedClears);
+            Assert.False(before.CanClaim);
+            await Clears(host, requiredClears - 1);
+            Assert.False(await bus.SendAsync(claim));
+            await Clears(host, 1);
+            var ready = await attendance.StateAsync(account, clock.GetUtcNow(), default);
+            Assert.Equal(requiredClears, ready.RecommendedClears);
+            Assert.True(ready.CanClaim);
+
+            Assert.True(await bus.SendAsync(claim));
+            Assert.False(await bus.SendAsync(claim));
+            var mail = Assert.Single(await mailbox.InboxAsync(new(1)), message => message.Id > lastMailId);
+            lastMailId = mail.Id;
+            var expected = cumulative.Where(r => r.AttendanceNo == reward.AttendanceNo).Prepend(reward)
+                .Select(r => new MailAsset.Stackable(r.ItemId, r.Count));
+            Assert.Equal(expected, mail.Attachments.Select(a => Assert.IsType<MailAsset.Stackable>(a.Asset)));
+
+            // Start the second signup exactly at the Monday reset, then advance by full weeks.
+            clock.Advance(reward.AttendanceNo == 1 ? TimeSpan.FromSeconds(1) : TimeSpan.FromDays(7));
+        }
+        await Clears(host);
+        Assert.False(await bus.SendAsync(claim));
+        Assert.DoesNotContain(await mailbox.InboxAsync(new(1)), message => message.Id > lastMailId);
+    }
+
+    private static AttendanceReward[] ReadAttendanceRewards(PvfArchive archive, string script, string tag)
+    {
+        var sections = PvfDocument.Open(archive, script).Sections;
+        var values = sections.Where(section => section.Name == tag)
+            .SelectMany(section => PvfField.Int32List(tag).Decode(archive, section.Values, script));
+        return values.Chunk(3).Select(row => new AttendanceReward(row[0], row[1], row[2])).ToArray();
     }
     /// <summary>
     /// What the host's real registration adapter registered, read where the outbox hands it to the sender (TASK-25);
