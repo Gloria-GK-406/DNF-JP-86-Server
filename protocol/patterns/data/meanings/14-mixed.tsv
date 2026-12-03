@@ -112,9 +112,9 @@ NOTI	0x0381	2	距最大有效期的剩余秒数；无有效期配置写 0，已�
 NOTI	0x0381	6	状态标志：配置了有效期写 0，未配置写 1	Confirmed	上游 Network/Builders/Init/CollectionBoxBodyBuilder.cs:73,81,86 设置 statusFlags，:95 body[6] = statusFlags
 NOTI	0x0381	7	已收集道具条目数量 itemCount	Confirmed	上游 Network/Builders/Init/CollectionBoxBodyBuilder.cs:90,96 body[7] = (byte)itemCount
 NOTI	0x0381	8	第 1 个已收集道具的 item id（其后每项 4B）	Confirmed	上游 Network/Builders/Init/CollectionBoxBodyBuilder.cs:97-98 循环写 body 偏移 8 + i*4 为 savedSlots[i].ItemId
-CMD	0x01E6	0	娃娃机 id machineId	Confirmed	上游 Network/Handlers/CraneMiniGameHandler.cs:37 BitConverter.ToUInt16(body, 0)，:31 校验 body 长度恰为 2
-CMD	0x01E7	0	展示槽位 displaySlot	Confirmed	上游 Network/Handlers/CraneMiniGameHandler.cs:77 BitConverter.ToUInt16(body, 0)，:71 校验 body 长度恰为 6
-CMD	0x01E7	2	请求抓取的 item id（requestedItemId，服务端与本次开启的展示列表比对）	Confirmed	上游 Network/Handlers/CraneMiniGameHandler.cs:78 BitConverter.ToInt32(body, 2)，:80-84 交给 TryResolveSelection 校验
+CMD	0x01E6	0	当前抓取材料所在的主背包槽位	Confirmed	A21 RVA 0x00F8B5A1、0x00F8B6A0 均取 0x012EF580 的返回值，后者匹配物品模板 ID 并返回背包下标
+CMD	0x01E7	0	所选奖池条目的索引	High	A21 在 0x00FEA321 写所选条目索引，70 的 isPickSuccess 及上游 TryResolveSelection 均用索引定位奖品定义并复核物品 ID
+CMD	0x01E7	2	本次选中的物品模板 ID	High	A21 在 0x00FEA331 写条目的第二字段，70 的 isPickSuccess 与上游 TryResolveSelection 均和奖品模板 ID 比对
 CMD	0x0021	0	服务端不解析的前导 2B；QuestManager.StripEcho 丢弃后才开始解析任务字段	High	上游 Game/Quests/QuestManager.cs:98-104 StripEcho 从 body+2 起复制，:202 SET_TRIGGER 路径先调用 StripEcho
 CMD	0x0021	2	任务 id questId	High	上游 Game/Quests/QuestService.cs:133 对去头 body 取 BitConverter.ToUInt16(body, 0)；Game/Quests/DailyChallengeService.cs:34 同一位置同样解析
 CMD	0x0021	4	触发类型 triggerType	High	上游 Game/Quests/QuestService.cs:134 对去头 body 取 body[2]；Game/Quests/DailyChallengeService.cs:38 同一位置同样解析

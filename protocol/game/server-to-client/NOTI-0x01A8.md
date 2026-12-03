@@ -91,3 +91,11 @@ BodyLength = 未知（字段集合已知不完整）
 <!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
 
 <!-- rks:a12:end -->
+
+## A21 娃娃机兑换材料档位
+
+**ClientStatic / Confirmed**。`0x00F8B760–0x00F8B78A` 在上下文有效时调用 `ReadU8` 一次，把该字节传给 `0x00F8B6E0`。后者用它索引每项 8 字节的表，检查边界后拷贝两个 32 位值，再刷新已存在的窗口 `0x89`。与 dev `etc/craneminigameitem.etc` 的 `[need material]` 对照，零基材料档位语义为 **High**。静态镜像身份见 [CMD `0x01E6`](../client-to-server/0x01E6.md#a21-开局与应答)。
+
+**WireCaptured / Confirmed（入场）**。A21 参照服入场的第 107 帧为 `00`，body 1 字节。只有入场值 0，兑换界面与非零档位尚无验收样本。 [参照入场原始字节](../../patterns/data/traces/a21-reference-entry-bytes-20260825.md#L117)
+
+**CurrentImplementation**。现行主线选角时以 `PcRoomPlayTimeStateMessage` 从账号关系状态写出同一个 `0x01A8`。A21 接收用途如上。接入抓娃娃时须查清现有写入者与真实的兑换档位来源，再确定唯一投影。静态声明与 70 的版本差异见 [#93 取证与验收](../../../Document/tasks/a21-activity-93/evidence-and-acceptance.md)。

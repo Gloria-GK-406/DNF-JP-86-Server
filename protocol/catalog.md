@@ -1,5 +1,8 @@
 # 协议清单
 
+## 2026-12-03 抓娃娃（#93，原生玩法待取证）
+
+**ClientStatic**。A21 [CMD `0x01E6`](game/client-to-server/0x01E6.md#a21-开局与应答) 从背包定位抓取材料，成功应答读取六个展示条目值。[CMD `0x01E7`](game/client-to-server/0x01E7.md#a21-抓取结果) 接收结果后推进窗口状态。**WireCaptured（入场）**。[NOTI `0x01A8`](game/server-to-client/NOTI-0x01A8.md#a21-娃娃机兑换材料档位) 有 1 字节、值 0 的 A21 样本。**CurrentImplementation**。主线选角发送同号单字节，未注册抓娃娃开局与抓取命令。正常抓取、动画、兑换扣料和发奖待采。 [流程、三方证据与验收](../Document/tasks/a21-activity-93/evidence-and-acceptance.md)
 ## 限时特卖（#540，本地候选）
 
 **ClientStatic / ContentStatic。** A21 [CMD 0x049A](game/client-to-server/0x049A.md#540-限时特卖) 操作 `1` 查询、`2` 购买。活动日历 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#限时特卖-540) 的 `hot deal event window/0/0` 链接打开交易页，购买按钮检查活动身份 `2290`。[NOTI 0x0474](game/server-to-client/NOTI-0x0474.md#540-限时特卖) 播放活动浮条。**CurrentImplementation / ClientVerified（两条购买路径）。** 1123 已确认聊天购买和原生购买成功，隔离库确认扣除材料及礼盒入邮箱。公告和应答均已修正为商品 ID 和数量，修正后的客户端图标待回看。[规则和接线](../Document/tasks/a21-activity-540/README.md)
