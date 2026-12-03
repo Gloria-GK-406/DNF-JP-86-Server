@@ -69,7 +69,7 @@ BodyLength = 未知（字段集合已知不完整）
 |---:|---:|---|
 | 0x004 | u32 | 累计已签到次数 |
 | 0x198 | 20B | 已签到的1基周序号，剩余0 |
-| 0x1B0 | u32 | 当前业务周推荐通关次数 |
+| 0x1B0 | u32 | 当前业务周推荐通关次数，服务端按 PVF 目标封顶 |
 | 0x1B8 | u32 | bonus状态，首例保留0 |
 | 0x1BC | u32 | 当前格序号：min(duration,max(1,累计次数)) |
 | 0x1C0 | u8 | 普通签到按钮达标状态 |
@@ -78,3 +78,7 @@ BodyLength = 未知（字段集合已知不完整）
 其它字节均0；关闭/未开始/过期/规则不可用时整450B为0。当前格序号沿用上游 ResolveCurrentEventWeekNo，不等于下一奖品序号；下一次奖品为累计次数+1。原生脚本路径是 `event/chn_event/chn_totalattendance.evt`，条件4/44为进度目标，44不是等级。首例只开放普通周签到和累计4/8/11奖励，额外签到/补签语义尚未闭合。
 
 CurrentImplementation：[WeeklyAttendanceStateMessage](../../../Server/src/Dfo.Server.Protocol/Game/WeeklyAttendance/WeeklyAttendanceSlice.cs) 负责编码，[WeeklyAttendanceClientParticipant](../../../Server/src/Dfo.Server.Protocol/Game/WeeklyAttendance/WeeklyAttendanceClientParticipant.cs) 在选角及在线刷新时贡献日历后状态帧。真实SQLite和隔离消息派发验证长度、奖励、重复请求及关闭清空。待实机核对真实窗口数值、按钮与周格。
+
+2026-12-03 `CurrentImplementation`。#499 采用 ServerS4A21 的展示上限，将当周推荐计数封顶于活动 PVF 目标。
+用真实 PVF 和 Game TCP 驱动推荐副本结算、签到、邮件领取及跨周重登，验证第五次成功结算后状态仍为 4，
+新周入场时计数为 0 并保留之前的已签次数。参见[本地演练](../../../Document/tasks/a21-activity-499/README.md#本地验证)。

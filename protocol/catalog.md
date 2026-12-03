@@ -2542,7 +2542,7 @@ CMD [0012](game/client-to-server/0x0012.md)增加operation=3特效消费；晶�
 
 | 族 | Type | 本服映射 | 证据边界 | 记录 |
 |---|---|---|---|---|
-| NOTI | 0x042D | WeeklyAttendanceStateMessage | ClientStatic 450B及偏移；CurrentImplementation 状态刷新，未ClientVerified | [042D](game/server-to-client/NOTI-0x042D.md) |
+| NOTI | 0x042D | WeeklyAttendanceStateMessage | ClientStatic 450B及偏移；CurrentImplementation 状态刷新及推荐次数封顶，未ClientVerified | [042D](game/server-to-client/NOTI-0x042D.md) |
 | CMD | 0x0441 | WeeklyAttendanceRequest / WeeklyAttendanceResponse | ClientStatic 请求14B opaque / 响应4B；CurrentImplementation 原子奖励，未ClientVerified | [0441](game/client-to-server/0x0441.md) |
 | CMD | 0x0447 | AvatarCompoundPlusRequest / AvatarCompoundPlusResponse | WireCaptured 两种请求145B；两种成功及 10007246 通用拒绝 ClientVerified | [0447](game/client-to-server/0x0447.md) |
 

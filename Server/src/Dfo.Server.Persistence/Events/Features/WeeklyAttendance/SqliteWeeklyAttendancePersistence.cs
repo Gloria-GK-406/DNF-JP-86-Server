@@ -18,14 +18,19 @@ internal sealed class SqliteWeeklyAttendancePersistence(SqliteDatabase database,
         var claims = rows.Where(r => r.Attendance > 0).Select(r => r.Attendance).ToArray();
         return new(claims.Length, current?.Clears ?? 0, current?.Attendance > 0, claims);
     }
-    public async ValueTask<bool> CountClearAsync(int id, string season, AccountId account, DateTimeOffset week, Guid run, CancellationToken ct)
+    public async ValueTask<bool> CountClearAsync(int id, string season, AccountId account, DateTimeOffset week, Guid run,
+        int target, CancellationToken ct)
     {
         if (!await events.TryRecordConsumedRunAsync(id, season, account, run, ct)) return false;
-        await database.ExecuteAsync("""
+        return await database.ExecuteAsync("""
         INSERT INTO event_attendance_week(event_id,season_id,account_id,week_start,clears,attendance_no) VALUES(@id,@season,@account,@week,1,0)
-        ON CONFLICT(event_id,season_id,account_id,week_start) DO UPDATE SET clears=MIN(clears+1,2147483647);
-        """, p => { Bind(p,id,season,account); p.AddWithValue("@week",week.ToUnixTimeSeconds()); }, ct);
-        return true;
+        ON CONFLICT(event_id,season_id,account_id,week_start) DO UPDATE SET clears=clears+1 WHERE clears<@target;
+        """, p =>
+        {
+            Bind(p, id, season, account);
+            p.AddWithValue("@week", week.ToUnixTimeSeconds());
+            p.AddWithValue("@target", target);
+        }, ct) == 1;
     }
     public async ValueTask<bool> MarkClaimedAsync(int id, string season, AccountId account, DateTimeOffset week, int required, int maximum, CancellationToken ct) =>
         await database.ExecuteAsync("""

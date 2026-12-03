@@ -31,15 +31,21 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store, IWe
         var c=await Configuration(ct); var (d,_) = await rules.DefinitionAsync(c.State, ct);
         if (!periods.IsActive(c, now) || d is null || account.Value<=0) return WeeklyAttendanceState.Empty;
         var p=await progress.ProgressAsync(EventId,c.SeasonId,account,rules.WeekStart(now),ct);
-        return new(true,p.Count,p.Clears,Math.Min(Math.Max(1,p.Count),d.TotalWeeks),!p.Claimed && p.Clears>=d.RequiredClears && p.Count<d.TotalWeeks,p.ClaimedAttendance);
+        var clears = Math.Min(p.Clears, d.RequiredClears);
+        return new(true, p.Count, clears, Math.Min(Math.Max(1, p.Count), d.TotalWeeks),
+            !p.Claimed && clears == d.RequiredClears && p.Count < d.TotalWeeks, p.ClaimedAttendance);
     }
     public async ValueTask<bool> RecordClearAsync(AccountId account,Guid runId,int dungeonId,int level,DateTimeOffset now,CancellationToken ct)
     {
         await store.AcquireWriteAsync(ct);
-        var c=await Configuration(ct);
-        if (runId==Guid.Empty || account.Value<=0 || !periods.IsActive(c, now) || (await rules.DefinitionAsync(c.State, ct)).Definition is null
-            || !await rules.RecommendedAsync(dungeonId,level,ct)) return false;
-        return await progress.CountClearAsync(EventId,c.SeasonId,account,rules.WeekStart(now),runId,ct);
+        var configuration = await Configuration(ct);
+        if (runId == Guid.Empty || account.Value <= 0 || !periods.IsActive(configuration, now)
+            || (await rules.DefinitionAsync(configuration.State, ct)).Definition is not { } definition
+            || !await rules.RecommendedAsync(dungeonId, level, ct))
+            return false;
+
+        return await progress.CountClearAsync(EventId, configuration.SeasonId, account, rules.WeekStart(now),
+            runId, definition.RequiredClears, ct);
     }
     public async ValueTask<AttendanceClaimResult> ClaimAsync(AccountId account,CharacterId recipient,DateTimeOffset now,CancellationToken ct)
     {
