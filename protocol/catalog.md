@@ -1221,7 +1221,7 @@ CMD002C新增秘药提交后效果；NOTI0042新增成长契约type84购买/续�
 | 协议 | 本轮证据与边界 | 记录 |
 |---|---|---|
 | NOTI `0x0025` EXP | ClientStatic复核83+8n布局、十项基础扣减；九个常用加成行沿用既有ClientVerified探针；变量列表键空间未定名 | [即时通知](game/server-to-client/NOTI-0x0025.md) |
-| CMD `0x025B` 与 NOTI `0x0025` | 现代账号成长胶囊领取和同步。A21 静态确认空请求、业务结果和共享进度字段。实机确认领取、满包拒绝与腾格后重试。初始同步移到首次城镇坐标回包后，TCP 帧序已覆盖，登录表现待复测 | [领取](game/client-to-server/0x025B.md) · [同步](game/server-to-client/NOTI-0x0025.md#a21-账号成长胶囊经验) |
+| CMD `0x025B` 与 NOTI `0x0025` | 现代账号成长胶囊领取和同步。A21 静态确认空请求、业务结果和共享进度字段。实机确认领取、满包拒绝与腾格后重试。初始同步移到首次城镇坐标回包后，TCP 帧序和 A21 登录表现已验证 | [领取](game/client-to-server/0x025B.md) · [登录同步](patterns/world-entry.md#a21-进城同步成长胶囊) |
 | NOTI `0x0023` CLEAR_DUNGEON_REWARD | 23固定槽的存储/求和与J/K明细标签完成静态对照；新增经验与历史摘要分离；领主+362单例已验收，新增非零加成行尚未实测 | [结算通知](game/server-to-client/NOTI-0x0023.md) |
 
 汇总、保留未知项及下一步接入边界见 [A21经验加成字段映射](../Document/A21经验加成字段映射-20260928.md)。
