@@ -6,9 +6,7 @@ namespace Dfo.Server.Application.World.BossTower;
 internal sealed class BossTowerRuleService(IBossTowerContentSource content) : IBossTowerRuleService
 {
     internal const int DungeonId = 3505;
-    internal const int ActivityId = 2329;
     public bool Supports(int dungeonId) => dungeonId == DungeonId;
-    public int EventId => ActivityId;
     public int TicketItemId => 2749110;
     public int PartyLimit => 4;
     public TimeSpan LoadingTimeout => TimeSpan.FromSeconds(120);

@@ -52,7 +52,6 @@ internal static class DeterministicTowers
     private sealed class BossRooms(IBossTowerRuleService inner) : IBossTowerRuleService
     {
         public bool Supports(int dungeonId) => inner.Supports(dungeonId);
-        public int EventId => inner.EventId;
         public int TicketItemId => inner.TicketItemId;
         public int PartyLimit => inner.PartyLimit;
         public TimeSpan LoadingTimeout => inner.LoadingTimeout;

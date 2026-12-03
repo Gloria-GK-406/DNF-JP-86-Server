@@ -80,7 +80,6 @@ public sealed class EventInformationIdentityTests
         var list = await service.GetEventInfoListAsync(new(1), At, default);
 
         Assert.Empty((await service.ListAsync(At, default)).Entries);
-        Assert.False(await service.IsOpenAsync(181, At, default));
 
         if (raidChannelEnabled)
         {
@@ -116,11 +115,11 @@ public sealed class EventInformationIdentityTests
             new EventPeriodRuleService(), TestRequired.TransactionScope()), new UnusedLifecycle(), standalone);
 
     private static RegisteredManagedEvent Owner(int id, EventInfo contribution) =>
-        new(new(id, $"owner-{id}", new(0, "initial", true, "Owner", "Owner", "", "", "", At, contribution.EndsAt), false),
+        new(typeof(Information), new(id, $"owner-{id}", new(0, "initial", true, "Owner", "Owner", "", "", "", At, contribution.EndsAt), false),
             new Information(contribution));
 
     private static RegisteredManagedEvent Scheduled(int id, ManagedEventScheduledTargets targets) =>
-        new(new(id, $"scheduled-{id}", new(0, "initial", true, "Scheduled", "Scheduled", "", "", "", At, At.AddDays(1)),
+        new(typeof(object), new(id, $"scheduled-{id}", new(0, "initial", true, "Scheduled", "Scheduled", "", "", "", At, At.AddDays(1)),
             SupportsNewSeason: false) { ScheduledTargets = targets }, new object());
 
     private sealed class Information(EventInfo contribution) : IManagedEventInfoContribution

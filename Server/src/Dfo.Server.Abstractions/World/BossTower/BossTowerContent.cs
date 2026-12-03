@@ -19,7 +19,6 @@ public interface IBossTowerContentSource
 public interface IBossTowerRuleService : IOnlineRefilledTicketRule
 {
     bool Supports(int dungeonId);
-    int EventId { get; }
     int PartyLimit { get; }
     TimeSpan LoadingTimeout { get; }
     TimeSpan ResultTimeout { get; }

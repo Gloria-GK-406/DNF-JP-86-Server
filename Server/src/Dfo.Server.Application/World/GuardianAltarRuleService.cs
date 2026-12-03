@@ -6,8 +6,6 @@ namespace Dfo.Server.Application.World;
 internal sealed class GuardianAltarRuleService(IGuardianAltarContentSource content) : IGuardianAltarRuleService
 {
     public GuardianAltarCatalog Catalog => content.Catalog;
-    internal const int ActivityId = 119;
-    public int EventId => ActivityId;
     public byte MinimumLevel => 50;
     public bool Supports(int dungeonId) => dungeonId is >= 3511 and <= 3523;
     public GuardianAltarProgress Initial(DateOnly period)

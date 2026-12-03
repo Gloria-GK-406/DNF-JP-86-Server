@@ -40,7 +40,7 @@ internal static class ManagedEventRegistration
 
         services.AddSingleton(new DeclarationRegistration(definition));
         services.AddSingleton<T>();
-        services.AddSingleton(sp => new RegisteredManagedEvent(definition, sp.GetRequiredService<T>()));
+        services.AddSingleton(sp => new RegisteredManagedEvent(typeof(T), definition, sp.GetRequiredService<T>()));
         return services;
     }
 
@@ -63,8 +63,9 @@ internal static class ManagedEventRegistration
     private sealed record DeclarationRegistration(ManagedEventDefinition Definition);
 }
 
-internal sealed class RegisteredManagedEvent(ManagedEventDefinition definition, object behavior)
+internal sealed class RegisteredManagedEvent(Type declarationType, ManagedEventDefinition definition, object behavior)
 {
+    public Type DeclarationType { get; } = declarationType;
     public ManagedEventDefinition Definition { get; } = definition;
     public IManagedEventParameters? Parameters { get; } = behavior as IManagedEventParameters;
     public IManagedEventActivationCheck? Activation { get; } = behavior as IManagedEventActivationCheck;

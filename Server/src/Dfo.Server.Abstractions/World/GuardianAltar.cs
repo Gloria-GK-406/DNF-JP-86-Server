@@ -40,7 +40,6 @@ public sealed record GuardianAltarAdmission(GuardianAltarStage Stage, GuardianAl
 public interface IGuardianAltarRuleService
 {
     GuardianAltarCatalog Catalog { get; }
-    int EventId { get; }
     bool Supports(int dungeonId);
     byte MinimumLevel { get; }
     GuardianAltarProgress Initial(DateOnly period);

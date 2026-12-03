@@ -8,9 +8,7 @@ internal sealed class GoldSilverHornRuleService(IDungeonDefinitionSource content
 {
     public const int Dungeon = 4123;
     public int DungeonId => Dungeon;
-    internal const int ActivityId = 2332;
     public bool Supports(int dungeonId) => dungeonId == Dungeon;
-    public int EventId => ActivityId;
     public int MaximumEntries => settings.Load() is { DungeonId: Dungeon, DailyEntries: > 0 and <= ushort.MaxValue } value
         ? value.DailyEntries : throw new InvalidDataException("Gold/silver horn configuration does not describe the current dungeon.");
 

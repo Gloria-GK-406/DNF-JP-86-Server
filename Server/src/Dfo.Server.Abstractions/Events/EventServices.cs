@@ -12,8 +12,9 @@ public interface IEventInfoEntryDomainService
 public interface IEventManagementDomainService
 {
     ValueTask<ManagedEventList> ListAsync(DateTimeOffset now, CancellationToken ct);
-    /// <summary>Whether the registered activity is open now; an unregistered identity is never open.</summary>
-    ValueTask<bool> IsOpenAsync(int eventId, DateTimeOffset now, CancellationToken ct);
+    /// <summary>Whether the declared managed event is open now; a declaration type that was never registered throws instead of reading as closed.</summary>
+    ValueTask<bool> IsOpenAsync<TDeclaration>(DateTimeOffset now, CancellationToken ct)
+        where TDeclaration : class, IManagedEventDeclaration;
     ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
     ValueTask<ManagedEventList> ChangeAsync(EventChange change, string actor, DateTimeOffset now, CancellationToken ct);
 }

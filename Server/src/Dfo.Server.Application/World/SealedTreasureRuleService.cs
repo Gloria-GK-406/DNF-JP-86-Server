@@ -6,7 +6,6 @@ namespace Dfo.Server.Application.World;
 internal sealed class SealedTreasureRuleService(IDungeonDefinitionSource content) : ISealedTreasureRuleService
 {
     internal const int DungeonId = 3557;
-    internal const int ActivityId = 2331;
     private static readonly MazeCell Center = new(2, 2);
     // ContentStatic pairs; these are named requirements, not native PARTY SYMBOL bit encoding.
     private static readonly (int Monster, int Stone, MazeCell Road)[] Seals = [
@@ -14,7 +13,6 @@ internal sealed class SealedTreasureRuleService(IDungeonDefinitionSource content
         (110350, 54293, new(3, 2)), (110351, 54294, new(2, 1))];
 
     public bool Supports(int dungeonId) => dungeonId == DungeonId;
-    public int EventId => ActivityId;
 
     public async ValueTask<DungeonDefinition> DefinitionAsync(CancellationToken ct)
     {

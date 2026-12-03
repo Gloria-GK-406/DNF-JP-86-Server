@@ -16,7 +16,6 @@ public interface IGoldSilverHornRuleService
 {
     int DungeonId { get; }
     bool Supports(int dungeonId);
-    int EventId { get; }
     int MaximumEntries { get; }
     ValueTask<DungeonDefinition> DefinitionAsync(CancellationToken ct);
 }

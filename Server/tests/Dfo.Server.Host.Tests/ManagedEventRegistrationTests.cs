@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Host.Tests;
 
@@ -16,6 +17,19 @@ public sealed class ManagedEventRegistrationTests
         Assert.Contains("Duplicate managed event ID 7", error.Message);
         Assert.Contains("'drop-rate'", error.Message);
         Assert.Contains("'fixture-id-conflict'", error.Message);
+    }
+
+    [Fact]
+    public async Task An_unregistered_declaration_cannot_query_a_registered_event_with_the_same_ID()
+    {
+        using var host = ProductionComposition.Build();
+        var events = host.Provider.GetRequiredService<IEventManagementDomainService>();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await events.IsOpenAsync<DuplicateId>(DateTimeOffset.UnixEpoch, default));
+
+        Assert.Contains(nameof(DuplicateId), error.Message);
+        Assert.Contains("not registered", error.Message);
     }
 
     [Fact]

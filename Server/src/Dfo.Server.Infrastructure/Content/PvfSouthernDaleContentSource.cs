@@ -9,7 +9,7 @@ namespace Dfo.Server.Infrastructure.Content;
 internal sealed class PvfSouthernDaleContentSource(PvfArchiveProvider provider, IDungeonDefinitionSource dungeons)
     : ISouthernDaleContentSource
 {
-    public async ValueTask<SouthernDaleDefinition> ReadAsync(CancellationToken ct)
+    public async ValueTask<SouthernDaleDefinition> ReadAsync(int expectedScheduleEventId, CancellationToken ct)
     {
         var dungeon = await dungeons.GetAsync(100, ct).ConfigureAwait(false)
             ?? throw new InvalidDataException("Missing Southern Dale dungeon.");
@@ -25,7 +25,7 @@ internal sealed class PvfSouthernDaleContentSource(PvfArchiveProvider provider, 
         if (party.Count != 1 || party[0] is < 1 or > 4 || dungeon.ConsumesFatigue || dungeon.OffersPaidCard
             || !Read("[prohibit practice]").SequenceEqual([1])
             || Read("[no giveup panalty]").Count != 0
-            || !Read("[schedule]").SequenceEqual([2330])
+            || !Read("[schedule]").SequenceEqual([expectedScheduleEventId])
             || dungeon.RequiredItems.Count != 1 || dungeon.RequiredItems[0] != new DungeonRequiredItem(2680738, 1, true))
             throw new InvalidDataException("Unsupported Southern Dale admission declaration.");
         var rewards = Read("[clear reward item]");

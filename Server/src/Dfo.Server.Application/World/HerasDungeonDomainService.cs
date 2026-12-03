@@ -27,7 +27,7 @@ internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeo
         // A member is named by character alone and may have no current selection, so the row is asked by character.
         if (activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, player.CharacterId) is not null)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
-        if (!await activities.IsOpenAsync(rules.EventId, clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await activities.IsOpenAsync<HerasEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         HerasDefinition definition;
         try { definition = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

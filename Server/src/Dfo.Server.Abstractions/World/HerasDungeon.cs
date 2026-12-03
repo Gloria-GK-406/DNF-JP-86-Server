@@ -15,12 +15,11 @@ public sealed record HerasQuotaSnapshot(int DungeonId, DateOnly Period, int Maxi
     public int Granted => Bonus?.UsedCount ?? 0;
     public int Remaining => Math.Max(0, checked(Maximum + Granted - Used));
 }
-public interface IHerasContentSource { ValueTask<HerasDefinition> ReadAsync(CancellationToken ct); }
+public interface IHerasContentSource { ValueTask<HerasDefinition> ReadAsync(int expectedScheduleEventId, CancellationToken ct); }
 public interface IHerasRuleService
 {
     int DungeonId { get; }
     bool Supports(int dungeonId);
-    int EventId { get; }
     int DailyEntries { get; }
     ValueTask<HerasDefinition> DefinitionAsync(CancellationToken ct);
 }

@@ -11,11 +11,10 @@ namespace Dfo.Server.Abstractions.World;
 public sealed record SouthernDaleDefinition(DungeonDefinition Dungeon, int PartyLimit,
     IReadOnlyList<ItemDeliveryGrant> ClearRewards);
 public interface ISouthernDaleContentSource
-{ ValueTask<SouthernDaleDefinition> ReadAsync(CancellationToken ct); }
+{ ValueTask<SouthernDaleDefinition> ReadAsync(int expectedScheduleEventId, CancellationToken ct); }
 public interface ISouthernDaleRuleService : IOnlineRefilledTicketRule
 {
     bool Supports(int dungeonId);
-    int EventId { get; }
     string ActivityLink { get; }
     ValueTask<SouthernDaleDefinition> DefinitionAsync(CancellationToken ct);
 }

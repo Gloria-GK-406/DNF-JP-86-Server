@@ -28,9 +28,15 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
         return new([..entries]);
     }
 
-    public async ValueTask<bool> IsOpenAsync(int eventId, DateTimeOffset now, CancellationToken ct) =>
-        configurations.Find(eventId) is { } activity
-        && await configurations.IsOpenAsync(activity, await configurations.ReadAsync(activity.Definition, ct), now, ct);
+    public async ValueTask<bool> IsOpenAsync<TDeclaration>(DateTimeOffset now, CancellationToken ct)
+        where TDeclaration : class, IManagedEventDeclaration
+    {
+        var activity = configurations.Find(TDeclaration.Definition.EventId);
+        if (activity?.DeclarationType != typeof(TDeclaration))
+            throw new InvalidOperationException($"Managed event declaration {typeof(TDeclaration).FullName} is not registered.");
+
+        return await configurations.IsOpenAsync(activity, await configurations.ReadAsync(activity.Definition, ct), now, ct);
+    }
 
     public async ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account, DateTimeOffset now, CancellationToken ct) =>
         (await ReadContributionsAsync(account, now, ct)).Information;

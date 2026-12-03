@@ -428,7 +428,7 @@ public sealed partial class BossTowerDomainServiceTests
         public bool CanTrade(int npcId, int shopId) => npcId == 1010 && shopId == 1118;
         public bool IsNextStageTarget(int currentStage, byte targetX, byte targetY) =>
             new BossTowerRuleService(null!).IsNextStageTarget(currentStage, targetX, targetY);
-        public int EventId => 2329; public int TicketItemId => 2749110; public int PartyLimit => 4;
+        public int TicketItemId => 2749110; public int PartyLimit => 4;
         public bool Supports(int dgn) => dgn == 3505;
         public int[] Probabilities { get; set; } = [0, 0, 100];
         public bool HasNpc { get; set; } = true;

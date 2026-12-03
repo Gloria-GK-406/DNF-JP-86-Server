@@ -36,7 +36,7 @@ internal sealed class GoldSilverHornDomainService(IGoldSilverHornRuleService rul
         // A member is named by character alone and may have no current selection, so the row is asked by character.
         if (context.Participants.Any(x => activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, x.CharacterId) is not null))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
-        if (!await activities.IsOpenAsync(rules.EventId, clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await activities.IsOpenAsync<GoldSilverHornEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         DungeonLayout? layout;
         int maximum;

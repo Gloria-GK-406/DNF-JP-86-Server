@@ -79,7 +79,7 @@ public sealed class SouthernDaleTests
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         await using var f = await Fixture();
-        var definition = await f.Services.GetRequiredService<ISouthernDaleContentSource>().ReadAsync(default);
+        var definition = await f.Services.GetRequiredService<ISouthernDaleRuleService>().DefinitionAsync(default);
         Assert.Equal(27, definition.Dungeon.MinimumRequiredLevel);
         Assert.Equal(4, definition.PartyLimit);
         Assert.Equal(2680739, Assert.Single(definition.ClearRewards).ItemId);
