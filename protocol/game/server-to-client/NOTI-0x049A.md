@@ -58,6 +58,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 **CurrentImplementation**。已获取主线 `8cdeef153` 未接。选角 02C1、一般配额 0227 已有独立投影，0432 写另一角色状态。ServerS4A21 与第三方同版只见枚举，归档未定位本号实帧。
 
+## #504 勇士酷跑余次候选
+
+**ClientStatic / ContentStatic**。账号次数配置含 DGN6001，已确认 `runninggameevent.evt` 的 `[enter dungeon index]` 同为 6001。普通 WDM 中未找到 DGN6001，两个专用 NPC 的入口通过 `[enter yundy run]` 声明。配置成员身份还不足以证明该菜单消费 `0x049A` 的余额。等待有入口的选角、点击和跨次样本。
+
+**Upstream / Unknown**。ServerS4A21 `5ea893b60` 和第三方 v3.3 另列 NOTI `0x04A2` `YUNDY_DUNGEON_INCOUNT`，当前 A21 的 NOTI 注册普查无该项。相同数字的 [CMD `0x04A2`](../client-to-server/0x04A2.md) 用于图像资源优化。依实际方向和样本确定次数投影，玩家路径见 [#504](../../../Document/tasks/a21-activity-504/README.md)。
+
 ## 待实机补全
 
 - [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）
