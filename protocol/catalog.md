@@ -121,6 +121,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 现有普通建角支持配置起始等级，隔离实机对照为 70 级。专用活动的账号准入、角色重选关联、
 建成状态与资产仍待同版实帧对账。 [探索记录](../Document/tasks/a21-activity-525/README.md)
 
+### 角色／职业成长支援（#531）
+
+**ClientStatic / Content**。[CMD 0x0474](game/client-to-server/0x0474.md#胶囊宝宝许愿候选531) 有胶囊碎片校验和支援反馈，[NOTI 0x045F](game/server-to-client/NOTI-0x045F.md#全民成长窗口数据531) 控制全民成长窗口及 [CMD 0x0477](game/client-to-server/0x0477.md#全民成长窗口操作531) 操作。两条专题缺本版开放期、资格及结算的线证。**CurrentImplementation** 已在 [经验道具共用路径](game/client-to-server/0x001E.md#胶囊经验道具的角色模式限制531)落实 PVF 地狱模式禁用声明。[版本对照与实机步骤](../Document/tasks/a21-activity-531/README.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)

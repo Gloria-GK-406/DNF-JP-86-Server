@@ -20,6 +20,8 @@ internal sealed class PvfExperienceItemDefinitionSource(
             PvfField.Int32("[minimum level]", optional: true);
         internal static readonly PvfField<int> MaximumLevel =
             PvfField.Int32("[maximum level]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<string>> ImpossibleContents =
+            PvfField.Strings("[impossible contents]", optional: true);
     }
 
     private const string StackableListPath = "stackable/stackable.lst";
@@ -100,7 +102,9 @@ internal sealed class PvfExperienceItemDefinitionSource(
             var maximum = document.TryRead(Fields.MaximumLevel, out var declaredMaximum)
                 ? declaredMaximum : int.MaxValue;
             readable &= minimum >= 0 && maximum >= minimum;
-            return new(kind.Value, value, minimum, maximum, readable);
+            var blockedInHardcore = document.TryRead(Fields.ImpossibleContents, out var restrictions)
+                && restrictions.Contains("hardcore mode", StringComparer.OrdinalIgnoreCase);
+            return new(kind.Value, value, minimum, maximum, readable) { BlockedInHardcore = blockedInHardcore };
         }
         catch (InvalidDataException)
         {

@@ -15,10 +15,11 @@ internal sealed class ExperienceItemRuleService(
 
     public ExperienceItemDecision Decide(
         ExperienceItemDefinition definition,
-        CharacterProgressionState progress)
+        CharacterProgressionState progress,
+        bool hardcore)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        if (!definition.IsReadable || progress.Level == 0)
+        if (!definition.IsReadable || progress.Level == 0 || (hardcore && definition.BlockedInHardcore))
             return new(ItemUsability.NotAUsableItem, 0, null);
         if (progress.Level < definition.MinimumLevel)
             return new(ItemUsability.LevelTooLow, 0, null);

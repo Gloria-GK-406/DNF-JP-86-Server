@@ -61,6 +61,8 @@ public sealed class PvfExperienceItemDefinitionSourceTests
             .Tag("[stackable type]").Quoted("[etc]").Int(0)
             .Tag("[increase status type]").Quoted("[expPercentUp]").Int(150)
             .Tag("[/increase status type]")
+            .Tag("[impossible contents]").Quoted("hardcore mode")
+            .Tag("[/impossible contents]")
             .End();
         var path = Path.Combine(Path.GetTempPath(), $"experience-items-{Guid.NewGuid():N}.pvf");
         try
@@ -77,7 +79,7 @@ public sealed class PvfExperienceItemDefinitionSourceTests
             Assert.False(broken.IsReadable);
             Assert.Null(await source.GetAsync(779, default));
             Assert.Equal(new(ExperienceItemGrantKind.PercentOfCurrentLevel, 150, 1,
-                int.MaxValue, true), await source.GetAsync(780, default));
+                int.MaxValue, true) { BlockedInHardcore = true }, await source.GetAsync(780, default));
         }
         finally
         {

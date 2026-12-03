@@ -63,6 +63,7 @@ public sealed class IncreaseStatusIntegrationTests
         Skip.If(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PVF_ARCHIVE_PATH")), "PVF_ARCHIVE_PATH is not available.");
         using var fixture = new CeraShopFixture(useArchive: true);
         fixture.Host.SetLevel(20);
+        fixture.Host.Sql("INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0)");
         await fixture.Host.Seed(5, item, 1);
         var before = fixture.Host.Scalar("SELECT exp FROM characters WHERE character_id=1");
         var gain = fixedGain > 0 ? fixedGain : checked((int)((fixture.Host.ExperienceForLevel(21) - fixture.Host.ExperienceForLevel(20)) / 100));
