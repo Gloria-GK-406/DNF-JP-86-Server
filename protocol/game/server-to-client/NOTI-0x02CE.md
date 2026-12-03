@@ -64,10 +64,12 @@ BodyLength = 未知（字段集合已知不完整）
 
 ServerS4A21 只见枚举。跨世界实际寄件能力待独立取证。同号 [CMD `0x02CE`](../client-to-server/0x02CE.md) 属于另一活动。
 
+**ClientVerified**。2026-12-03 用户确认本服名单显示符合预期，删除另一角色后只显示剩余角色。[实机记录](../../../Document/tasks/a21-issue-44-mail-recipient-roster/user-test.md)
+
 ## 待实机补全
 
 - [ ] 用原生往返样本核对组号、`entryValue`、姓名字节与正文总长。
-- [ ] [A21 客户端验收](../../../Document/tasks/a21-issue-44-mail-recipient-roster/user-test.md) 覆盖展开、选择、重开和本服显示。
+- [ ] A21 客户端单独记录填名、重复展开与重开行为。
 
 ## 逆向工作日志
 

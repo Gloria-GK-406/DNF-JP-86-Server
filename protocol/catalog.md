@@ -1833,7 +1833,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0308` | `PrepareCycleDungeonEntryDecoder` | 仅证明 decoder 已注册 | [0x0308](game/client-to-server/0x0308.md) |
 | `0x01` | `0x0310` | `PaidCareerChangeDecoder` | 仅证明 decoder 已注册 | [0x0310](game/client-to-server/0x0310.md) |
 | `0x01` | `0x0313` | `EpicCraftDecoder` | 仅证明 decoder 已注册 | [0x0313](game/client-to-server/0x0313.md) |
-| `0x01` | `0x0314` | `MailRecipientRosterDecoder` | 空体，帧头偏移 11 为区服组，待 A21 实机 | [0x0314](game/client-to-server/0x0314.md) |
+| `0x01` | `0x0314` | `MailRecipientRosterDecoder` | 空体，帧头偏移 11 为区服组，本服名单显示已实机 | [0x0314](game/client-to-server/0x0314.md) |
 | `0x01` | `0x0323` | `UserChannelDecoder` | 仅证明 decoder 已注册 | [0x0323](game/client-to-server/0x0323.md) |
 | `0x01` | `0x032C` | `RuinsPlayResultDecoder` | 仅证明 decoder 已注册 | [0x032C](game/client-to-server/0x032C.md) |
 | `0x01` | `0x032D` | `RuinsRewardDecoder` | 仅证明 decoder 已注册 | [0x032D](game/client-to-server/0x032D.md) |
@@ -2192,7 +2192,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0286` | `DailyChallengeStateMessage` | 仅证明 encoder 可产生该 identity | [0x0286](game/server-to-client/NOTI-0x0286.md) |
 | `0x00` NOTI | `0x0289` | `HonorLevelInfoNotice`、`HonorProgressStateMessage` | 仅证明 encoder 可产生该 identity | [0x0289](game/server-to-client/NOTI-0x0289.md) |
 | `0x00` NOTI | `0x02A7` | `HellPartyMonsterInfoNotification` | 仅证明 encoder 可产生该 identity | [0x02A7](game/server-to-client/NOTI-0x02A7.md) |
-| `0x00` NOTI | `0x02CE` | `MailRecipientRosterNotice` | 本服账号角色名单，TCP 验证通过，待 A21 实机 | [0x02CE](game/server-to-client/NOTI-0x02CE.md) |
+| `0x00` NOTI | `0x02CE` | `MailRecipientRosterNotice` | 本服名单显示和软删除后更新已实机 | [0x02CE](game/server-to-client/NOTI-0x02CE.md) |
 | `0x00` NOTI | `0x02D5` | `DailyScheduleStateMessage` | 仅证明 encoder 可产生该 identity | [0x02D5](game/server-to-client/NOTI-0x02D5.md) |
 | `0x00` NOTI | `0x02F7` | `RuinsLicenseNotification` | 仅证明 encoder 可产生该 identity | [0x02F7](game/server-to-client/NOTI-0x02F7.md) |
 | `0x00` NOTI | `0x02F8` | `RuinsByteNotification` | 仅证明 encoder 可产生该 identity | [0x02F8](game/server-to-client/NOTI-0x02F8.md) |
@@ -2295,9 +2295,9 @@ CMD001B mode1双倍显示/发奖、CMD0040购买后036F slot1刷新、每日累�
 
 [CMD 0x01C0](game/client-to-server/0x01C0.md) 接入角色设置 blob 保存，NOTI 0187 登录回放。实现及自动化验证完成，待实机验收；内部逐字段语义解析由 [#129](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/129) 跟踪。
 
-## 2026-11-30 写信「我的角色」（#44，待 A21 实机）
+## 2026-12-03 写信「我的角色」（#44，本服名单已实机）
 
-[CMD 0x0314](game/client-to-server/0x0314.md) 查询当前入场角色所属账号的本服存活角色，[NOTI 0x02CE](game/server-to-client/NOTI-0x02CE.md) 仅回请求连接。A21 静态确认空请求体、帧头区服组及通知读取形状。隔离 TCP 验证本服与其他组、名单范围和普通收件人查询。展开、展现、选中及原生往返待[用户验收](../Document/tasks/a21-issue-44-mail-recipient-roster/user-test.md)。邮资、退信和跨世界寄件独立跟踪。
+[CMD 0x0314](game/client-to-server/0x0314.md) 查询当前入场角色所属账号的本服存活角色，[NOTI 0x02CE](game/server-to-client/NOTI-0x02CE.md) 仅回请求连接。A21 静态确认空请求体、帧头区服组及通知读取形状。隔离 TCP 验证本服与其他组、名单范围和普通收件人查询。用户确认本服名单显示及删除后重新查看的结果。填名和原生往返逐字段抓包待补。邮资、退信和跨世界寄件独立跟踪。[实机记录](../Document/tasks/a21-issue-44-mail-recipient-roster/user-test.md)
 
 ## 2026-09-25 邮箱基础闭环补充
 
