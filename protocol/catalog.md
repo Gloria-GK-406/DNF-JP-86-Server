@@ -2549,15 +2549,24 @@ CMD [0012](game/client-to-server/0x0012.md)增加operation=3特效消费；晶�
 | CMD | 0x0441 | WeeklyAttendanceRequest / WeeklyAttendanceResponse | ClientStatic 请求14B opaque / 响应4B；CurrentImplementation 原子奖励，未ClientVerified | [0441](game/client-to-server/0x0441.md) |
 | CMD | 0x0447 | AvatarCompoundPlusRequest / AvatarCompoundPlusResponse | WireCaptured 两种请求145B；两种成功及 10007246 通用拒绝 ClientVerified | [0447](game/client-to-server/0x0447.md) |
 
-### 日签到版本对应（#544）
+### 随时出席活动 2370（#544）
 
 **ClientStatic**。国服「随时出席」活动 2370 的 `0x01FD` 窗口由
 [NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-随时出席活动-2370) 推进，
 累计奖励请求为 [CMD 0x04E9](game/client-to-server/0x04E9.md#a21-随时出席累计领奖)。
 旧 [NOTI 0x03A4](game/server-to-client/NOTI-0x03A4.md#a21-签到窗口) 和
 [CMD 0x03C2](game/client-to-server/0x03C2.md#a21-签到窗口) 共用另一窗口 `0x01B1`。
-两套窗口均待采正常入口及收发包。现行日服适用范围和补签规则仍为 **Unknown**。
+**CurrentImplementation / WireTest**。2370 独立启用，推荐图达标自动发日奖，累计档通过
+`0x04E9` 领取。 [活动扩展行](game/server-to-client/NOTI-0x006C.md#随时出席活动扩展行)
+提供当日目标，`0x049D` 投影账号累计天数和领取情况。正常进城的原生图标、领奖实帧及显示均待实机。
+日服旧日签与补签规则仍为 **Unknown**。
 见 [活动版本与验收路径](../Document/tasks/a21-activity-544/README.md)。
+
+| 协议族 | Type | 本服映射 | 证据 | 记录 |
+|---|---|---|---|---|
+| `0x01` | `0x04E9` | `DailyAttendanceClaimDecoder` | ClientStatic 14B，CurrentImplementation | [请求](game/client-to-server/0x04E9.md) |
+| `0x01` CMD | `0x04E9` | `DailyAttendanceClaimResponse` | CurrentImplementation 空 ACK | [回执](game/client-to-server/0x04E9.md) |
+| `0x00` NOTI | `0x049D` | `DailyAttendanceStateMessage` | ClientStatic 短形，CurrentImplementation 2370 状态 | [状态](game/server-to-client/NOTI-0x049D.md) |
 
 ## 2026-10-10 配额职责与镜像次数同步
 

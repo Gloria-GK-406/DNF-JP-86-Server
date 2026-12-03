@@ -193,6 +193,7 @@ internal static class CharacterDatabaseSchema
         DeclareAdventurerTraining(connection, transaction);
         DeclareLuckyPickDraws(connection, transaction);
         DeclareLuckyPickDay(connection, transaction);
+        DeclareDailyAttendance(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -542,6 +543,30 @@ internal static class CharacterDatabaseSchema
                 PRIMARY KEY(account_id,season_id,game_day)
             );
             """]);
+    internal static void DeclareDailyAttendance(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            [
+                """
+                CREATE TABLE IF NOT EXISTS event_attendance_day(
+                    event_id INTEGER NOT NULL,
+                    season_id TEXT NOT NULL,
+                    account_id INTEGER NOT NULL,
+                    business_day INTEGER NOT NULL,
+                    clears INTEGER NOT NULL,
+                    attended INTEGER NOT NULL CHECK(attended IN (0, 1)),
+                    PRIMARY KEY(event_id, season_id, account_id, business_day)
+                );
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS event_attendance_stage(
+                    event_id INTEGER NOT NULL,
+                    season_id TEXT NOT NULL,
+                    account_id INTEGER NOT NULL,
+                    stage INTEGER NOT NULL CHECK(stage BETWEEN 0 AND 2),
+                    PRIMARY KEY(event_id, season_id, account_id, stage)
+                );
+                """,
+            ]);
 
     internal static void DeclareMarriageDivorce(SqliteConnection connection, SqliteTransaction? transaction = null)
     {

@@ -87,7 +87,9 @@ BodyLength = 未知（字段集合已知不完整）
 仍为 **Unknown**，不可据其推导日切、奖位或补签规则。正常领取入口见
 [CMD 0x04E9](../client-to-server/0x04E9.md#a21-随时出席累计领奖)。
 
-该分支尚无 `WireCaptured` 或 `ClientVerified` 样本。
+**CurrentImplementation / WireTest**。`DailyAttendanceStateMessage` 在选角、回城、真实结算后的活动刷新
+和领奖后发 37B 短形。关闭活动时相关刷新清空前五个状态值，`0x006C` 移除活动条目和扩展行。
+尚无 `WireCaptured` 或 `ClientVerified` 样本。
 参见 [#544 实机取证步骤](../../../Document/tasks/a21-activity-544/user-test.md)。
 
 ## A21 公共封装与浮潜分支

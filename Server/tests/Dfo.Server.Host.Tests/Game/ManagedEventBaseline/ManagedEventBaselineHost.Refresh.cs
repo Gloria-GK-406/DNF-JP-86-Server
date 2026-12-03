@@ -100,6 +100,7 @@ internal sealed partial class ManagedEventBaselineHost
             .PreparePartyEntry([new(Session.AccountId, Session.CharacterId, 0, true)], layout,
                 DungeonDifficulty.Normal, DungeonCellSeed.CompleteEmpty(cell, mapId), DungeonRunId.New(), Now).Run));
         if (!cleared) return run;
+
         TestGameplay.Run(Services, () =>
         {
             Assert.NotNull(Get<IDungeonRunSettlementDomainService>().TryOpenClear(
@@ -108,6 +109,8 @@ internal sealed partial class ManagedEventBaselineHost
             Assert.NotNull(Get<IDungeonRunCardDomainService>().FixClearRewardCards(Session.CharacterId, run.RunId,
                 new(ClearRewardCardKind.Free, slots, 0), new(ClearRewardCardKind.Paid, slots, 0), paidFlipCost: null));
         });
+        return run;
+    }
 
         return run;
     }

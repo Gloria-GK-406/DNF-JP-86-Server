@@ -122,6 +122,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddSlotMachine(configuration);
         services.AddAdventurerTraining(configuration);
         services.AddLuckyPick(configuration);
+        services.AddDailyAttendance();
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

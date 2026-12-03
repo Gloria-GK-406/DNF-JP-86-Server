@@ -28,6 +28,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "daily-attendance",
+    "hasParameters": false
+  },
+  {
     "typeKey": "daily-boss-tower",
     "hasParameters": false
   },

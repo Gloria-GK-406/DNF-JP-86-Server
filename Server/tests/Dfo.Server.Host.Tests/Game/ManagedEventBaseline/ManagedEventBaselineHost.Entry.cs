@@ -69,7 +69,7 @@ internal sealed partial class ManagedEventBaselineHost
         };
     }
 
-    private static bool IsEntryEventFrame(ushort type) => type is 0x006C or 0x042D or 0x033F
+    private static bool IsEntryEventFrame(ushort type) => type is 0x006C or 0x042D or 0x049D or 0x033F
         or 0x04B8 or 0x04B9 or 0x04BA or 0x04BB or 0x0013 or 0x0015 or 0x01EB or GameProtocol.LuckyCharacterListType;
 
     // Character-only fixture data for the entry factory and the refresh's skill frame.

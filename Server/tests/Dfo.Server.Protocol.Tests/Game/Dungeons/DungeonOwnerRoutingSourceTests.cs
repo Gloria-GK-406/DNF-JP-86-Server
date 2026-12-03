@@ -117,6 +117,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "a replay cannot spend gold or consume a newer epic piece offer"),
         new(Rule.Stale, "Game/HerasTrial/HerasTrapSlice.cs", "HandleAsync", 1,
             "0x0408 cannot arm a later visit using a replayed trap request"),
+        new(Rule.Stale, "Game/DailyAttendance/DailyAttendanceSlice.cs", "HandleAsync", 1,
+            "0x04E9 drops a replay before it can consume the next available attendance stage"),
         new(Rule.Stale, "Game/RepairItem/GameRepairItemCommand.cs", "HandleAsync", 1,
             "0x0017 coupon repair: rejects stale consumable requests in town or dungeon without routing by dungeon owner"),
         new(Rule.Stale, "Game/ReturnToSelection/GameReturnToSelectionCommand.cs",

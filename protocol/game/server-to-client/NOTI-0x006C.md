@@ -183,6 +183,15 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 [规则与验收](../../../Document/tasks/a21-activity-531/README.md#可玩首版)
 
 
+## 随时出席活动扩展行
+
+**ClientStatic / Confirmed**。活动扩展表的 RVA `0x010177A3–0x010177B0` 读活动 ID `u16`
+和该行首个 `u32`。RVA `0x010180C8–0x010180FE` 识别 2370，将首参数传给窗口 `0x01FD` 的更新方法。
+
+**CurrentImplementation / WireTest**。启用 2370 后增加一条扩展行，首参数为推荐图目标 2，其余 11 个
+参数写 0，遵循 ServerS4A21 的 2370 扩展行结构。日历条目保留空 linkKey，原生窗口可见性待实机。
+[活动规则及取证步骤](../../../Document/tasks/a21-activity-544/user-test.md)
+
 ## 2026-10-14 SAO入口活动补证
 
 **ClientStatic / Confirmed**：A21选图添加函数VA02736B90，在DGN info+44C标记为1时要求
