@@ -252,6 +252,11 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 **ClientStatic / CurrentImplementation。** [CMD 0x01B2](game/client-to-server/0x01B2.md) 的池塘分支区分手动和自动，复用同号历史道具回执。[CMD 0x04B0](game/client-to-server/0x04B0.md) 与 [NOTI 0x048A](game/server-to-client/NOTI-0x048A.md) 接入在线制饵窗口。[NOTI 0x03FD](game/server-to-client/NOTI-0x03FD.md) 有护符状态静态证据。旧 [NOTI 0x0019](game/server-to-client/NOTI-0x0019.md) 在 A21 为裸返回。未启用原生时可配置区域聊天候选 [CMD 0x0011](game/client-to-server/0x0011.md#钓鱼候选95)。
 
 **ClientVerified（用户实测）。** A21 池塘可完成钓鱼，隔离库确认扣饵、易拉罐入库及前两档制饵记录。逐竿鱼种和协议原帧待补。[原生验收](../Document/tasks/a21-activity-95/native-ui.md)
+### A21 宾果（#96，静态取证）
+
+**ClientStatic / Confirmed**。已复核 [NOTI 0x01C5 快照](game/server-to-client/NOTI-0x01C5.md#a21-棋盘快照) 的 103 字节接受分支、[NOTI 0x01C6 标记刷新](game/server-to-client/NOTI-0x01C6.md#a21-标记刷新) 及 [NOTI 0x030F 开盒结果](game/server-to-client/NOTI-0x030F.md#a21-开盒结果消费者)。另确认 [领奖 0x0202](game/client-to-server/0x0202.md#a21-领奖回调)、[猜数 0x0203](game/client-to-server/0x0203.md#a21-猜数回调)、[重置 0x02AB](game/client-to-server/0x02AB.md#a21-重置回调)、[标记 0x034F](game/client-to-server/0x034F.md#a21-标记请求回调) 和 [印章 0x0410](game/client-to-server/0x0410.md#a21-印章回调) 的客户端回调。
+
+**CurrentImplementation**。主线未接入。**Unknown**。日服适用期次、启用条件及双向线证待补。 [三方证据与验收路径](../Document/tasks/a21-activity-96/README.md)
 
 ### 小羊牧场（#508）
 
