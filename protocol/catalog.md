@@ -221,6 +221,11 @@ CurrentImplementation。在线时长奖励入账后通过 `AccountWalletChanged`
 | `0x01` CMD | `0x0268` | 活动排行窗模式 0 的空查询 | [请求](game/client-to-server/0x0268.md) |
 | `0x00` NOTI | `0x0225` | 排行两段候选记录 | [榜单](game/server-to-client/NOTI-0x0225.md) |
 | `0x00` NOTI | `0x0222` | 活动启停时的入口提示状态 | [入口](game/server-to-client/NOTI-0x0222.md) |
+### 准点在线奖励（#513，中国区 HUD 静态定位）
+
+**ClientStatic。** [NOTI `0x0329`](game/server-to-client/NOTI-0x0329.md#a21-中国区准点活动-hud) 进入中国区准点活动 HUD，
+受当前活动树中 ID 79 控制。已确认三个字段的客户端调试名和提示分支。JP86 主线尚无该活动的投影或发奖接线。
+原生日服入口、触发时刻、在线资格、领取及落账仍待线证。[任务证据及取证步骤](../Document/tasks/a21-activity-513/README.md)
 
 ### 冒险家养成小游戏（#502）
 
