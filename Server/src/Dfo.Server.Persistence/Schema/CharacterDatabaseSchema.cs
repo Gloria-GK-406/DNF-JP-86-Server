@@ -207,6 +207,7 @@ internal static class CharacterDatabaseSchema
         DeclareLuckyPickDraws(connection, transaction);
         DeclareLuckyPickDay(connection, transaction);
         DeclareDailyAttendance(connection, transaction);
+        DeclareOnTimeRewardOccurrences(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -581,6 +582,14 @@ internal static class CharacterDatabaseSchema
                 );
                 """,
             ]);
+    internal static void DeclareOnTimeRewardOccurrences(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS on_time_reward_occurrences(
+                scheduled_at INTEGER PRIMARY KEY,
+                recipient_count INTEGER NOT NULL CHECK(recipient_count >= 0)
+            );
+            """]);
 
     internal static void DeclareMarriageDivorce(SqliteConnection connection, SqliteTransaction? transaction = null)
     {

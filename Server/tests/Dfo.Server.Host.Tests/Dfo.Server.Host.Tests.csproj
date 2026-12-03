@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Compile Include="../Dfo.Server.Application.Tests/Support/CardAlgorithmsDriver.cs" Link="Support/CardAlgorithmsDriver.cs" />
+    <Compile Include="../Dfo.Server.Application.Tests/Scheduling/SchedulerClock.cs" Link="Support/SchedulerClock.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
 
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

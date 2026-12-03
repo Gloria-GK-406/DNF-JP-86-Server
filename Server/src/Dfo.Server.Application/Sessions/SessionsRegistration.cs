@@ -21,6 +21,7 @@ internal static class SessionsRegistration
         services.TryAddSingleton<ISelectedSessionDomainService>(sp => sp.GetRequiredService<SelectedSessionDomainService>());
         services.TryAddSingleton<ISelectedSessionSnapshotQuery>(sp => sp.GetRequiredService<SelectedSessionDomainService>());
         services.TryAddSingleton<ISelectedSessionWorldEntryQuery>(sp => sp.GetRequiredService<SelectedSessionDomainService>());
+        services.TryAddSingleton<IInWorldSessionSnapshotQuery>(sp => sp.GetRequiredService<SelectedSessionDomainService>());
         services.TryAddSingleton<ISelectedCharacterCurrentViewDomainService, SelectedCharacterCurrentViewDomainService>();
         services.TryAddSingleton<IExpertStoreDomainService, ExpertStoreDomainService>();
         services.TryAddSingleton<ExpertStorePlacementRuleService>();

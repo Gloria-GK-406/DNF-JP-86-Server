@@ -126,6 +126,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddLuckyPick(configuration);
         services.AddDailyAttendance();
         services.AddPcRoomTimePoint();
+        services.AddOnTimeReward(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

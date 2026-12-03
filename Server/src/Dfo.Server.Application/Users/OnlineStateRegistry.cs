@@ -261,6 +261,13 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         lock (sync) return selections.Values.Select(value => value.Session).ToArray();
     }
 
+    public IReadOnlyList<SelectedSessionIdentity> SnapshotInWorldEnteredBy(DateTimeOffset cutoff)
+    {
+        lock (sync)
+            return selections.Values.Where(value => !value.Fenced && value.WorldStartedAt <= cutoff && InWorld(value))
+                .Select(value => value.Session).ToArray();
+    }
+
     public SelectedSessionStanding? StandingOf(SelectedSessionIdentity session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -502,7 +509,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
     {
         public SelectedSessionIdentity Session { get; } = session;
 
-        public SelectedSessionPhase Phase { get; private set; } = SelectedSessionPhase.Selected;
+        public SelectedSessionPhase Phase => WorldStartedAt.HasValue ? SelectedSessionPhase.InWorld : SelectedSessionPhase.Selected;
 
         /// <summary>The online user the session entered the world through.</summary>
         public OnlineUserId? Owner { get; private set; }
@@ -517,7 +524,6 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
 
         public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection, long timestamp, DateTimeOffset now)
         {
-            Phase = SelectedSessionPhase.InWorld;
             Owner = owner;
             Connection = connection;
             WorldEntryTimestamp = timestamp;

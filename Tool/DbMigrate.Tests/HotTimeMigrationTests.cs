@@ -1,3 +1,4 @@
+using Dfo.Server.Persistence.Schema;
 using Microsoft.Data.Sqlite;
 
 namespace DbMigrate.Tests;
@@ -28,7 +29,7 @@ public sealed class HotTimeMigrationTests
             command.ExecuteNonQuery();
 
             var result = Migrator.Migrate(path, backup: false);
-            Assert.Equal((63L, 64L), (result.From, result.To));
+            Assert.Equal((63L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
             command.CommandText = "SELECT count(*) FROM hot_time_progress;";
             Assert.Equal(0L, command.ExecuteScalar());
             command.CommandText = "SELECT used, consumed_today, updated_at FROM character_fatigue WHERE character_id=71;";
