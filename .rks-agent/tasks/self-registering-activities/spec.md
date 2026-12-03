@@ -2,7 +2,7 @@
 kind: rks-spec
 contract:
   path: ./TaskContract.md
-  revision: 2
+  revision: 4
 state: ready
 ---
 
@@ -47,7 +47,7 @@ state: ready
 | RQ-013 | `Tool/DbMigrate` 新增从 v62 升级到新版本的一步：清空活动配置与活动已应用状态，并完成存储结构变化；不改动其余表与数据。迁移后服务端正常启动，所有托管活动处于初始配置，可在 GM 重新配置。 |
 | RQ-014 | `Events` 领域内的类型、文件、注册名与通知名使用托管活动（managed event）的概念，不再与 `Application/Activities`（角色活动占用）混用 activity 命名；比武生命周期事件不与托管活动配置事件放在以 activity 命名的文件中。持久化的领域事件名若改名，须与结构版本变化一致处理。 |
 | RQ-015 | 文档：`Document/ArchitectureBaseline.md` 登记托管活动组件及其公开接口与信息权威；`Document/Architecture.md`、`Document/EventsAndNotifications.md`、`Document/DatabaseSchemaMigration.md` 反映新结构；新增托管活动开发指南（新增一个活动需要提供什么、在哪里登记、入场与刷新参与者、前端页面、测试），并登记到 `AGENTS.md` 阅读表；文档区分“托管活动”与“角色活动占用”。 |
-| RQ-016 | 准备用户实机测试：在当前主干实际数据库的一致备份副本上运行迁移，以功能分支构建启动测试服务，提供编号测试流程，并附 RQ-004 的收紧差异清单。 |
+| RQ-016 | 在玩家数据库的一致备份副本上运行迁移，以功能分支构建启动测试服务，提供编号测试流程与 RQ-004 的收紧差异清单，并验证 GM Web 与服务端运行正常；A21 客户端界面表现不在本任务验收范围。 |
 
 ## Acceptance Criteria
 
@@ -66,21 +66,21 @@ state: ready
 | AC-011 | RQ-013 | 迁移工具测试：对含活动配置、活动已应用状态及其他数据的 v62 库迁移后，版本号为新版本，活动配置与已应用状态为空，其余表的行内容不变；新服务端可启动，GM 列表中所有活动为初始配置。 |
 | AC-012 | RQ-014 | 源码检查：`Events` 领域（Abstractions／Application／Persistence 中的 Events 目录与其注册）不再以 activity 命名托管活动的类型、文件、注册名与通知名；比武生命周期事件位于比武或托管活动之外的恰当文件。 |
 | AC-013 | RQ-015 | 文档检查：所列文档已更新且互相引用一致；开发指南按其步骤足以新增一个活动（与 AC-001 的假活动步骤一致）；`AGENTS.md` 阅读表含该指南入口。 |
-| AC-014 | RQ-016 | 测试服务基于功能分支构建与迁移后的备份副本启动；向用户提供分支／提交、运行版本、连接方式、数据库路径、编号测试流程与收紧差异清单；用户按流程测试并明确反馈通过，结果记录在 `Document/tasks/self-registering-activities/`。 |
+| AC-014 | RQ-016 | 测试服务基于功能分支构建与迁移后的备份副本启动；向用户提供分支／提交、运行版本、连接方式、数据库路径、编号测试流程与收紧差异清单；按流程经 GM HTTP 与真实 HTTP／TCP 协议验证 GM Web 与服务端行为（客户端界面表现除外），结果记录在 `Document/tasks/self-registering-activities/` 并经用户确认。 |
 | AC-015 | 全部 | 解决方案 Release 构建通过；服务端全部测试与 GM 前端测试通过；与基线相比无新增跳过。 |
 
 ## Success Evidence
 
 - EV-001（AC-005、AC-004、AC-007）：在 Spec 基线 `f451ab65d` 上先建立帧对照、GM 操作回放与有效参数的基线记录，再开始改造；改造后同一测试比对。基线记录作为测试资产保存在仓库测试目录中。
 - EV-002（AC-001、AC-003、AC-006、AC-009、AC-012）：对应自动测试与架构测试的输出；AC-001 的测试改动集合由 diff 查看。
-- EV-003（AC-010、AC-011）：服务端打开数据库与迁移工具的自动测试；另对当前主干实际数据库的备份副本执行一次迁移并比对其余表的行数与内容摘要。
-- EV-004（AC-014）：用户反馈与 `Document/tasks/self-registering-activities/` 中的测试记录。
+- EV-003（AC-010、AC-011）：服务端打开数据库与迁移工具的自动测试；另对用户指定的玩家数据库（#36 验收库 `players-36.db`，迁移前为 v62）的一致备份副本执行一次迁移并比对其余表的行数与内容摘要。
+- EV-004（AC-014）：测试服务环境中的协议级与 GM HTTP 测试记录（`Document/tasks/self-registering-activities/`）及用户确认。
 - EV-005（AC-015）：基线与最终的构建、测试日志及跳过清单比较。
 
 ## Constraints
 
 - Application 不认识协议字节布局；参与者与组帧在 Protocol，活动的判定与数据在 Application。注册随领域在各自 `*Registration.cs` 显式登记，不用程序集扫描。
-- 自动测试使用隔离数据库。用户测试只使用实际数据库的一致备份副本；停止现有服务或迁移实际库需另行取得用户确认。
+- 自动测试使用隔离数据库。测试服务只使用用户指定的玩家数据库（#36 验收库 `players-36.db`，迁移前为 v62）的一致备份副本；停止既有实例或写原库需另行取得用户确认。
 
 ## Assumptions
 
