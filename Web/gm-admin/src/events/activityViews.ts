@@ -35,6 +35,7 @@ function appliedNotice(entry: EventEntry) {
 
 export const activityViews: Readonly<Record<string, ActivityView>> = {
   'recommended-clear': { label: '适正地下城通关活动' },
+  'pair-puzzle': { label: '翻牌配对' },
   'phoenix-weapon': {
     label: '凤凰武器活动',
     parameters: { Editor: PhoenixWeaponParameters, initialValue: initialPhoenixWeapon },

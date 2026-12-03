@@ -139,3 +139,5 @@ NOTI	StreetAssaultWaitingMessage	0x01BD	Game/Party/StreetAssaultInvitationSlice.
 NOTI	SequentialDungeonInfoMessage	0x025B	Game/SequentialDungeonInfo/SequentialDungeonInfoSlice.cs	message identity is GameSequentialDungeonInfo
 CMD	CardGameReply	0x04BC	Game/CardGame/CardGameMessages.cs	message identity is GameCardGame
 CMD	CardGameCompoundReply	0x04BD	Game/CardGame/CardGameMessages.cs	message identity is GameCardGameCompound
+CMD	PairPuzzleReply	0x0436	Game/PairPuzzle/PairPuzzleSlice.cs	choice reply uses ServerMessageType.GamePairPuzzleChoiceReply
+CMD	PairPuzzleReply	0x0437	Game/PairPuzzle/PairPuzzleSlice.cs	redeem reply uses ServerMessageType.GamePairPuzzleRedeemReply

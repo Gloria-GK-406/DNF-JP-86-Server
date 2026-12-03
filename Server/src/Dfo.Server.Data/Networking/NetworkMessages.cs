@@ -166,6 +166,8 @@ public enum ClientMessageType
     GameJewelryBattleStart = 0x0001_04F2,
     GameJewelryBattleCheck = 0x0001_04F3,
     GameWeeklyAttendance = 0x0001_0441,
+    GamePairPuzzleChoice = 0x0001_0436,
+    GamePairPuzzleRedeem = 0x0001_0437,
     GameDailyBossTowerTicketClaim = 0x0001_04AE,
     GameFourDaySelect = 0x0001_02CE,
     GameFourDayReward = 0x0001_02CF,
@@ -541,6 +543,8 @@ public enum ClientMessageType
 
 public enum ServerMessageType
 {
+    GamePairPuzzleChoiceReply = 0x0001_0436,
+    GamePairPuzzleRedeemReply = 0x0001_0437,
     GameGrowthCapsuleWish = 0x0001_0474,
     GameHugePumpkinInfo = 0x0001_0498,
     GameHugePumpkinHit = 0x0001_0499,

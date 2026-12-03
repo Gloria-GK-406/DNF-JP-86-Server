@@ -15,9 +15,9 @@
 
 **ClientStatic**。A21 [CMD `0x01E6`](game/client-to-server/0x01E6.md#a21-开局与应答) 从背包定位抓取材料，成功应答读取六个展示条目值。[CMD `0x01E7`](game/client-to-server/0x01E7.md#a21-抓取结果) 接收结果后推进窗口状态。**WireCaptured（入场）**。[NOTI `0x01A8`](game/server-to-client/NOTI-0x01A8.md#a21-娃娃机兑换材料档位) 有 1 字节、值 0 的 A21 样本。**CurrentImplementation（候选）**。开局和抓取分别接入 `CraneStartDecoder`／`CraneStartEncoder` 与 `CranePickupDecoder`／`CranePickupEncoder`。启用后按槽位扣币、匹配当局奖池、以邮件发放命中奖品，兑换档位与商店报价共用。原生动画、兑换界面和邮件提示待实机。 [流程、三方证据与验收](../Document/tasks/a21-activity-93/evidence-and-acceptance.md)
 
-## A21 拼块放置与翻牌配对（#516，静态取证）
+## A21 拼块放置与翻牌配对（#516，翻牌首版待实机）
 
-**ClientStatic**。活动 `229` 的物品窗口走 [CMD 0x02EE](game/client-to-server/0x02EE.md#516-拼块放置入口与提交) 和 [NOTI 0x02C1](game/server-to-client/NOTI-0x02C1.md#516-拼块板序与进度)。活动 `2200` 的翻牌窗口走 [NOTI 0x0420](game/server-to-client/NOTI-0x0420.md#516-翻牌配对盘面)、[CMD 0x0436](game/client-to-server/0x0436.md#516-翻牌选择) 和 [CMD 0x0437](game/client-to-server/0x0437.md#516-配对奖励按钮)。[NOTI 0x0393](game/server-to-client/NOTI-0x0393.md#516-独立拼图状态候选) 归属待定。主线尚无这两组拼图的服务端注册及玩法闭环，等待启用、正常操作和结算原始样本。 [内容缺口与取证](../Document/tasks/a21-activity-516/README.md)
+**CurrentImplementation（候选）**。活动 `2200` 在启用期发布活动条目与 [NOTI 0x0420](game/server-to-client/NOTI-0x0420.md#516-翻牌配对盘面)，按 [CMD 0x0436](game/client-to-server/0x0436.md#516-翻牌选择) 结算配对，按 [CMD 0x0437](game/client-to-server/0x0437.md#516-配对奖励按钮) 扣点和寄信。隔离宿主通过，窗口及字段表现待 A21 实机。**ClientStatic**。活动 `229` 的物品窗口对应 [CMD 0x02EE](game/client-to-server/0x02EE.md#516-拼块放置入口与提交) 和 [NOTI 0x02C1](game/server-to-client/NOTI-0x02C1.md#516-拼块板序与进度)，未接入。[NOTI 0x0393](game/server-to-client/NOTI-0x0393.md#516-独立拼图状态候选) 归属待定。 [候选规则与取证](../Document/tasks/a21-activity-516/README.md)
 
 ## 限时特卖（#540，本地候选）
 
@@ -2125,6 +2125,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0404` | `CapsuleMakeDecoder` | 仅证明 decoder 已注册 | [0x0404](game/client-to-server/0x0404.md) |
 | `0x01` | `0x0405` | `CapsuleGiveDecoder` | 仅证明 decoder 已注册 | [0x0405](game/client-to-server/0x0405.md) |
 | `0x01` | `0x0406` | `CapsuleTakeDecoder` | 仅证明 decoder 已注册 | [0x0406](game/client-to-server/0x0406.md) |
+| `0x01` | `0x0436` | `PairPuzzleChoiceDecoder` | 首版候选，隔离派发验证 | [0x0436](game/client-to-server/0x0436.md) |
+| `0x01` | `0x0437` | `PairPuzzleRedeemDecoder` | 首版候选，隔离派发验证 | [0x0437](game/client-to-server/0x0437.md) |
 | `0x01` | `0x0441` | `WeeklyAttendanceDecoder` | 仅证明 decoder 已注册 | [0x0441](game/client-to-server/0x0441.md) |
 | `0x01` | `0x0447` | `AvatarCompoundPlusDecoder` | 仅证明 decoder 已注册 | [0x0447](game/client-to-server/0x0447.md) |
 | `0x01` | `0x0450` | `MagicBoxBatchOpeningDecoder` | 仅证明 decoder 已注册 | [0x0450](game/client-to-server/0x0450.md) |
@@ -2314,6 +2316,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0404` | `CapsuleAck` | 仅证明 encoder 可产生该 identity | [0x0404](game/client-to-server/0x0404.md) |
 | `0x01` CMD | `0x0405` | `CapsuleAck` | 仅证明 encoder 可产生该 identity | [0x0405](game/client-to-server/0x0405.md) |
 | `0x01` CMD | `0x0406` | `CapsuleAck` | 仅证明 encoder 可产生该 identity | [0x0406](game/client-to-server/0x0406.md) |
+| `0x01` CMD | `0x0436` | `PairPuzzleReply` | 首版候选，成功与错配的自动编码验证 | [0x0436](game/client-to-server/0x0436.md) |
+| `0x01` CMD | `0x0437` | `PairPuzzleReply` | 首版候选，兑换结果的自动编码验证 | [0x0437](game/client-to-server/0x0437.md) |
 | `0x01` CMD | `0x0441` | `WeeklyAttendanceResponse` | 仅证明 encoder 可产生该 identity | [0x0441](game/client-to-server/0x0441.md) |
 | `0x01` CMD | `0x0447` | `AvatarCompoundPlusResponse` | 仅证明 encoder 可产生该 identity | [0x0447](game/client-to-server/0x0447.md) |
 | `0x01` CMD | `0x0450` | `MagicBoxBatchOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x0450](game/client-to-server/0x0450.md) |
@@ -2493,6 +2497,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x03EA` | `SaoClearRewardNotification` | 仅证明 encoder 可产生该 identity | [0x03EA](game/server-to-client/NOTI-0x03EA.md) |
 | `0x00` NOTI | `0x03EB` | `CollectionBoxContentsMessage` | 仅证明 encoder 可产生该 identity | [0x03EB](game/server-to-client/NOTI-0x03EB.md) |
 | `0x00` NOTI | `0x0406` | `LuckyCharacterListMessage` | CurrentImplementation，幸运角色切片与选角／刷新／回城参与者 | [0x0406](game/server-to-client/NOTI-0x0406.md) |
+| `0x00` NOTI | `0x0420` | `PairPuzzleStateMessage` | 首版候选，活动刷新自动验证 | [0x0420](game/server-to-client/NOTI-0x0420.md) |
 | `0x00` NOTI | `0x042B` | `GoldSilverHornQuotaMessage` | 仅证明 encoder 可产生该 identity | [0x042B](game/server-to-client/NOTI-0x042B.md) |
 | `0x00` NOTI | `0x042D` | `WeeklyAttendanceStateMessage` | CurrentImplementation，周签到切片在日历后贡献状态 | [0x042D](game/server-to-client/NOTI-0x042D.md) |
 | `0x00` NOTI | `0x0465` | `EpicBookStateMessage` | 仅证明 encoder 可产生该 identity | [0x0465](game/server-to-client/NOTI-0x0465.md) |

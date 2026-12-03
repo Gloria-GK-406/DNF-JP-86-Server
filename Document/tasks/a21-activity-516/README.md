@@ -2,6 +2,17 @@
 
 [Issue #516](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/516) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 30 项。检查基线为远端 `main@6352d39b21a419f3f3a3a1788d1590beac0ec2b0`。议题开放、无评论、无正式阻塞依赖。按名称、协议符号与议题关联查阅本地 refs、远端分支和 PR 后，未找到可集成的本仓拼图交付。前序 #499 的 `15928c28d` 是周签到测试与文档，拼图能使用的活动机制已在主线。
 
+## 首版玩家流程
+
+首版选用国服翻牌配对 `2200`。2016 年同期报道能确认活动存在，2017 年后续版本报道描述了机会和牌面日更、点数跨日保留。规则候选另参考 v3.3 的服务端实现。日服 Nexon 公告的拼块放置是独立玩法，保留在下文取证。 [2016 年同期报道](https://dnf.17173.com/content/02292016/150742555_all.shtml) · [2017 年玩法说明](https://dnf.52pk.com/xinwen/6989502.shtml) · [日服拼块活动公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=7803)
+
+1. GM 在「翻牌配对」配置有效期并启用。默认关闭，启用前从现行 PVF 检查盘面、适用等级和两档奖励是否可投递。活动日历发布 `2200`，选角、活动刷新及回城发送原生 `0x0420` 状态。使用 A21 内置活动入口，当前日历条目没有额外的窗口链接键。
+2. 17–86 级角色从零机会开始。普通非练习适正地下城结算，每个账号同一趟加 1 次，每日最多 20 次。适正判定复用服务端的地下城等级规则。机会与盘面按游戏日刷新，盘面按活动开始所在游戏日顺推，满 14 日循环。账号同一期次内保留点数。
+3. 城镇中一次选两个不同且未配对的格子，配对成功或错配均消耗一次。成功保留这对牌并加 10 点，重复选同一格、选已配对格和没有机会时拒绝。完成当日八对之后等次日换盘。账号下角色共享状态，资格按当前角色判定。
+4. 选 30 或 150 点奖励可兑换当前 PVF 表中的 `490000684` 或 `490000685`。兑换在同一事务内扣相应点数，并向操作角色的邮箱寄送一件箱子。点数不足时拒绝。余额仍足时可继续按档兑换，重传的过期帧不重复处理。
+
+上述给次、上限、每对点数、状态归属、换板和兑换政策是本服首版候选。GM 可设期次、有效期及启停。盘面和档位奖品由候选服务端所用 PVF 提供，启用时冻结校验，内容变动需要显式新期开启。当前 A21 窗口可达、字段表现和发奖均待实机。 [本地演练与实机步骤](user-test.md)
+
 ## A21 原生路径与内容
 
 静态复核使用 `ClientEvidence/dumps/dnf-dump-20260922-194214-883-23144/DNF-memory-rva.bin`，SHA-256 `aaae24216e0e260afa528445775e767d104f658fd68fdad21ec7bb601b9c8a3d`，镜像基址 `0x00400000`。客户端身份见 [A21 普查锚点](../../../protocol/patterns/data/probes/a21-census-anchors.md)。`PvfProbe` 只读核对 `content:0.3.3-dev.1`（`a97132dda0970b3e0ce7c3de8052acf0be2664f52e26c819b1d8cb6d427cfcd2`）和 `content:upstream-ref`（`8fa275a3fc91b482d66a2dcd744acf3d309ba95eadc23bbbb0c209e9c2dedfd7`）。两档都保留以下两组资源。
@@ -22,17 +33,12 @@
 
 - **70Reference**。`Research/1995chen-dnf@504b4a3721dea6eb151d3fd536549ba3edbcdeeb` 的 `build`、`deploy`、`doc`、`other`、`plugin` 下已跟踪文本，以 `puzzle|jigsaw|拼图|パズル` 检索未定位相应处理。另查 `other/等级补丁/70/df_game_r`（SHA-256 `cf45f4e8514c3bf560dd322c146f8441249f6c28246ec8566dcf9ebc4e1b2eb7`）的 349389 个静态符号、3305 个动态符号及 `.rodata`、`.data.rel.ro` 可打印字符串，未找到 `puzzle|jigsaw` 命中。这个范围内无法确认 70 的独立入口、存档或奖励行为。
 - **上游参照**。`ServerS4A21@5ea893b6056426d3e0167963d229a2a7efb7376c` 的 `Server/DfoServer/Network/Core/PacketTypes*.cs` 登记协议名称。检索其已跟踪源码、`Docs` 和全仓同名文本，实际命中集中在枚举，未找到拼块放置或配对运行路径。旧 `86JP@25e6f0af600b32e550a9126fff5758b602f42ce4` 也仅命中相关枚举，且编号不同。独立的第三方 `Research/third-party-s4a21-v3.3/decompiled/DfoServer` 有配对重建。入口是 `GameProtocolHandler` → `InventoryHandler.HandleNativeMiniGame` → `NativeMiniGameService.TryPair/TryPairReward`，`NativeMiniGameRuntime.BuildPair` 组 `NOTI 0x0420`，服务把状态存到 MySQL 的角色、活动、期次记录。它能提供候选组包、配对及邮件流程，无法确认原生给次、点数或归属。拼块 `229` 未找到该分支可复用的处理。
-- **CurrentImplementation**。主线有 [托管活动与投影](../../ManagedEvents.md)、[活动列表](../../../protocol/game/server-to-client/NOTI-0x006C.md)、[周签到适正判定](../../../Server/src/Dfo.Server.Application/Events/Features/WeeklyAttendance/WeeklyAttendanceRuleService.cs)、[邮件领域](../../../Server/src/Dfo.Server.Application/Mail/MailboxDomainService.cs) 和 [NPC 商店目录](../../../Server/src/Dfo.Server.Infrastructure/Content/PvfNpcShopDefinitionSource.cs)。现有商店解析会核对 `.shp` 内 NPC，故已观察到的 `3047 → 124 → 3044` 无法走通。未找到拼图的活动登记、专用收发注册、进度持久化或结算。同号 `CMD 0x02C1`、`CMD 0x0393`、`NOTI 0x02EE` 分属其他玩法。
+- **CurrentImplementation**。首版沿用 [托管活动与投影](../../ManagedEvents.md)、[活动列表](../../../protocol/game/server-to-client/NOTI-0x006C.md)、[适正判定](../../../Server/src/Dfo.Server.Application/World/DungeonRecommendation.cs) 与 [邮件领域](../../../Server/src/Dfo.Server.Application/Mail/MailboxDomainService.cs)。翻牌的期次和账号进度由专属 SQLite 表保存，已结算通关沿用活动去重表。拼块活动的 [商店目录](../../../Server/src/Dfo.Server.Infrastructure/Content/PvfNpcShopDefinitionSource.cs) 对 `.shp` 内 NPC 有一致性检查，`3047 → 124 → 3044` 无法走通。同号 `CMD 0x02C1`、`CMD 0x0393`、`NOTI 0x02EE` 分属其他玩法。
 - **WireCaptured / ClientVerified**。检索 `ClientEvidence/traces`、`protocol/patterns/data/traces` 和议题历史，未找到能同时核对包族、操作和客户端表现的拼图实帧或验收记录。
-
-## 实施边界
-
-本轮可独立交付的差额是 A21 字段、原生分流和内容断点。拼块放置缺已登记的板奖励、可达的兑换店与真实掉落来源。翻牌配对缺机会来源、进度归属、奖励规则及入口实帧，第三方默认参数无法解决这些缺口。两个活动均保留待取证，暂不登记运行时活动或发奖。补证后将 `229` 和 `2200` 分别接到托管活动声明及专用协议切片。进度由各玩法按证实的归属和期次持久化。玩法命令在现有事务内处理放置／配对、扣除和进度提交，使用邮件或经证实的既有发奖路径，并登记提交后的投影。适正通关作为取证确认后的来源事件，完成或领奖仍由各自的专用操作驱动。
-
-[下一轮取证与验收](user-test.md)
 
 ## 本地验证
 
 - `dotnet build Tool/PvfProbe/PvfProbe.csproj --no-restore --nologo` 通过。两份 PVF 的独立断言均通过，覆盖 10 板各 30 格、随机箱的等权拼块池、11 个未登记奖励、`3047 → 124 → 3044` 的索引冲突，以及 14 套翻牌盘面和两档奖励。
-- 专项 Markdown 链接与锚点检查、六份协议机器区的基线比对、`git diff --check` 均通过。全库协议对账在本次文档和基线 catalog 上都报告相同的 833 项错误，其中包括无法从 Protocol 项目扫描解析 Data 项目的 `ClientMessageType` 值。检查器自测通过。
-- 本轮交付针对静态证据。玩法运行、实际落库与实机验收待完成。
+- 隔离宿主通过 GM 配置、原生状态投影、真实结算命令、两个翻牌协议的解码和派发、错配、重传、重连、跨日、扣点与单封奖励邮件。现行真实 PVF 通过两档奖励的启用检查。旧活动基线和 v63→v64 迁移测试通过。
+- 服务端 Unit 3005 项通过，GM 前端 202 项测试及构建通过。全库协议对账器仍无法解析 Data 项目的 `ClientMessageType` 值，翻牌两个解码器的注册与实际派发由隔离宿主验证。
+- 拼块放置 `229` 的专用提交、板完成与兑换尚未接入。首版的真实 A21 玩家操作见 [实机用例](user-test.md)。

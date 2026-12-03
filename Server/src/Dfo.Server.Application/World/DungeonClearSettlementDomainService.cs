@@ -26,6 +26,7 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterExperienceAwardDomainService experience,
     ICharacterDungeonDifficultyDomainService difficulties,
     IWeeklyAttendanceDomainService attendance,
+    IPairPuzzleDomainService pairPuzzle,
     IFourDayChallengeDomainService fourDayChallenge,
     ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin,
@@ -188,6 +189,7 @@ internal sealed class DungeonClearSettlementDomainService(
         var changed = award is not null && runId != Guid.Empty
             && await attendance.RecordClearAsync(accountId,runId,dungeonId,settlementLevel,now,cancellationToken);
         var fourDayChanged = false;
+        var pairPuzzleChanged = false;
         ItemDeliveryReceipt? contribution = null;
         ItemDeliveryReceipt? pumpkinAxe = null;
         ItemDeliveryReceipt? farmCotton = null;
@@ -211,6 +213,8 @@ internal sealed class DungeonClearSettlementDomainService(
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
             {
                     fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
+                    pairPuzzleChanged = await pairPuzzle.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
+                        .ConfigureAwait(false);
                     await luckyBalloon.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
                         .ConfigureAwait(false);
                     await snorkeling.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
@@ -277,6 +281,7 @@ internal sealed class DungeonClearSettlementDomainService(
             FourDayChallengeChanged = fourDayChanged,
             CaptureAntonie = capture,
             GrowthEquipmentChanged = growthEquipmentChanged,
+            PairPuzzleChanged = pairPuzzleChanged,
         };
     }
 }

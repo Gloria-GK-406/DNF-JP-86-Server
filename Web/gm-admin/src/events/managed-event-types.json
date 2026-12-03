@@ -140,6 +140,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "pair-puzzle",
+    "hasParameters": false
+  },
+  {
     "typeKey": "pcroom-time-point",
     "hasParameters": false
   },
