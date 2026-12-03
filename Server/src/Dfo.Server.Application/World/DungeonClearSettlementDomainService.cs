@@ -32,6 +32,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IPhoenixWeaponDomainService phoenixWeapon,
     IMahjongDomainService mahjong,
     IDailyAttendanceDomainService dailyAttendance,
+    IBingoDomainService bingo,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -224,6 +225,8 @@ internal sealed class DungeonClearSettlementDomainService(
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
                 await mahjong.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken).ConfigureAwait(false);
 
+            await bingo.RecordClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
+                .ConfigureAwait(false);
             if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
                     Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }
                 && completed.ClearParticipants.Length > 1

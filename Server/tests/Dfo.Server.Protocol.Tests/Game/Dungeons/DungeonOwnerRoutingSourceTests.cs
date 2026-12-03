@@ -64,6 +64,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
     private static readonly IReadOnlyList<Site> Allowed =
     [
         new(Rule.Stale, "Game/GameRequestFreshness.cs", "IsStale", 1, "the one definition of a stale frame"),
+        new(Rule.Stale, "Game/SendChat/BingoChat.cs", "TryHandleAsync", 1,
+            "the bingo text entry cannot spend a new cube on a replayed area-chat frame"),
         new(Rule.Stale, "Game/Party/PeerStreetAssaultCommands.cs", "InviteToStreetAssaultAsync", 1,
             "0x000A type 4 cannot reopen a street assault invitation from a stale frame"),
         new(Rule.Stale, "Game/Party/PeerStreetAssaultCommands.cs", "RespondToStreetAssaultAsync", 1,

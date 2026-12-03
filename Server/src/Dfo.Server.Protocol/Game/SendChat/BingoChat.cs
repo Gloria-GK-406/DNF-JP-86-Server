@@ -1,0 +1,62 @@
+using System.Globalization;
+using System.Text;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Data.Events;
+
+namespace Dfo.Server.Protocol.Game.SendChat;
+
+/// <summary>Private text entry for the bingo candidate through the existing area-chat route.</summary>
+internal sealed class BingoChat(IBingoDomainService bingo, ICommandWorkUnits units, IGameCommandOutbox outbox)
+{
+    public async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
+        SendChatRequest request, CancellationToken ct)
+    {
+        var text = Encoding.ASCII.GetString(request.Text).Trim();
+        const string prefix = "!bingo";
+        if (!text.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+            && !text.StartsWith(prefix + " ", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (GameRequestFreshness.IsStale(request.Metadata)) return true;
+
+        var args = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var number = 0;
+        var action = BingoAction.Help;
+        if (args.Length == 1) action = BingoAction.Show;
+        else if (args.Length == 3 && int.TryParse(args[2], NumberStyles.None, CultureInfo.InvariantCulture, out number))
+            action = args[1].ToLowerInvariant() switch { "open" => BingoAction.Open, "claim" => BingoAction.Claim, _ => BingoAction.Help };
+
+        var result = await units.WriteAsync(execution, new("BingoChat", [recipient]),
+            (_, token) => bingo.PlayAsync(recipient.Session, action, number, token), ct).ConfigureAwait(false);
+        var line = new ChatLineMessage(request.Mode, recipient.Session.WireUserId, Encoding.ASCII.GetBytes(Format(result)));
+        await outbox.RegisterExplicitAsync(recipient.Session.ConnectionId, new([line], []), ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private const string Instructions = "!bingo open <1-5> | !bingo claim <1-8>";
+
+    private static string Format(BingoResult result)
+    {
+        var action = result.Status switch
+        {
+            BingoStatus.Closed => "Event closed.",
+            BingoStatus.Opened => $"Marked {result.Number}.",
+            BingoStatus.NoCube => "No cube. Clear a recommended dungeon.",
+            BingoStatus.EmptyBand => "That band has no unmarked cells.",
+            BingoStatus.Claimed => "Reward sent to your mailbox.",
+            BingoStatus.NotEarned => "That stage is not earned yet.",
+            BingoStatus.AlreadyClaimed => "That stage was already claimed.",
+            BingoStatus.Help => Instructions,
+            _ => "",
+        };
+        if (result.View is not { } view) return $"[Bingo] {action}";
+
+        var progress = view.Progress;
+        var cells = progress.Board.Select((value, index) => (progress.Marks & (1 << index)) == 0 ? $"{value}" : $"{value}*");
+        var board = string.Join(" / ", cells.Chunk(3).Select(row => string.Join(" ", row)));
+        var claimed = string.Join(",", Enumerable.Range(1, 8).Where(stage => (progress.ClaimedStages & (1 << (stage - 1))) != 0));
+        var status = $"{board} | cubes {progress.Cubes} | daily {progress.Earned}/{view.DailyLimit} | lines {view.Lines}/8 | claimed {claimed} | {view.GoldPerLine} gold/stage";
+        return string.IsNullOrEmpty(action) ? $"[Bingo] {status} | {Instructions}" : $"[Bingo] {action} {status}";
+    }
+}

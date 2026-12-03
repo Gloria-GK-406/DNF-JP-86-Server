@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 96;
+    public const int Version = 97;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -212,6 +212,7 @@ internal static class CharacterDatabaseSchema
         DeclareLuckyPickDay(connection, transaction);
         DeclareDailyAttendance(connection, transaction);
         DeclareOnTimeRewardOccurrences(connection, transaction);
+        DeclareBingoProgress(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -776,6 +777,27 @@ internal static class CharacterDatabaseSchema
                 multiplier REAL NOT NULL CHECK (multiplier > 0)
             );
             CREATE INDEX IF NOT EXISTS idx_mercenary_expeditions_account ON character_mercenary_expeditions(account_id);
+            """,
+        ]);
+    }
+
+    internal static void DeclareBingoProgress(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS event_bingo_progress (
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                week_day INTEGER NOT NULL,
+                board BLOB NOT NULL CHECK(length(board)=9),
+                marks INTEGER NOT NULL CHECK(marks BETWEEN 0 AND 511),
+                claimed_stages INTEGER NOT NULL CHECK(claimed_stages BETWEEN 0 AND 255),
+                game_day INTEGER NOT NULL,
+                earned INTEGER NOT NULL CHECK(earned BETWEEN 0 AND 30),
+                cubes INTEGER NOT NULL CHECK(cubes BETWEEN 0 AND earned),
+                PRIMARY KEY (account_id, season_id, week_day)
+            );
             """,
         ]);
     }

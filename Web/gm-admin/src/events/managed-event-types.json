@@ -12,6 +12,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "bingo",
+    "hasParameters": true
+  },
+  {
     "typeKey": "boss-tower-entrance",
     "hasParameters": false
   },
