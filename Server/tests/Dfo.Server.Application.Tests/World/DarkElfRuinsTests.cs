@@ -91,6 +91,22 @@ public sealed class DarkElfRuinsTests
                     Assert.True(guardian.BlocksClear);
                     Assert.Equal(85, guardian.Actor.Level);
                     Assert.False(new DungeonCellState(cell, map, 0, seed.FirstActorSequence, seed.Actors, []).IsCleared);
+                    if (!found)
+                    {
+                        var runs = f.Services.DungeonRuns();
+                        await using (var tx = f.Scope.Begin())
+                        {
+                            runs.PreparePartyEntry([new(new(1), Character, 0, true)],
+                                layout with { StartCell = cell, StartRoomMapId = map }, DungeonDifficulty.Tier2,
+                                seed, DungeonRunId.New(), clock.Now);
+                            await tx.CommitAsync(default);
+                        }
+                        var death = Assert.IsType<DungeonActorDeathClaim>(runs.TryClaimActorDeath(Character, guardian.Sequence));
+                        var committed = Assert.IsType<DungeonRunState>(runs.CommitActorDeath(death));
+                        Assert.True(committed.CurrentCellState.FindActor(guardian.Sequence)!.IsDead);
+                        Assert.Contains(committed.Kills, kill => kill.MonsterCode == guardian.Actor.Code);
+                        Assert.Null(runs.TryClaimActorDeath(Character, guardian.Sequence));
+                    }
                     found = true;
                 }
             Assert.True(found);
