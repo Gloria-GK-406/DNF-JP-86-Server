@@ -50,7 +50,7 @@ internal sealed class EquipmentGrowthRuleService(IEquipmentEmancipateDefinitionS
             or DungeonRunKind.GiantDragon or DungeonRunKind.SouthernDale or DungeonRunKind.TauKingdom
             or DungeonRunKind.SealedTreasure or DungeonRunKind.Heras or DungeonRunKind.GoldSilverHorn
             or DungeonRunKind.Couple or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins or DungeonRunKind.AntonRaid or DungeonRunKind.MoroLaboratory
-            or DungeonRunKind.GuildDungeon or DungeonRunKind.RoundTable or DungeonRunKind.Beanstalk or DungeonRunKind.BattleshipGracia or DungeonRunKind.ThreeKingdoms or DungeonRunKind.Kronos => true,
+            or DungeonRunKind.GuildDungeon or DungeonRunKind.RoundTable or DungeonRunKind.Beanstalk or DungeonRunKind.BattleshipGracia or DungeonRunKind.ThreeKingdoms or DungeonRunKind.Kronos or DungeonRunKind.TreasureCity => true,
     };
 }
 

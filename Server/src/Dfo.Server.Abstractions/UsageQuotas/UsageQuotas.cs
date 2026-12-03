@@ -7,7 +7,7 @@ using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Abstractions.UsageQuotas;
 
-public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms, DailyBossTower, GothicParty, EpicRoad }
+public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms, DailyBossTower, GothicParty, EpicRoad, TreasureCity }
 
 /// <summary>Storage identity, independent of limits and reset rules owned by each domain.</summary>
 public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnly? Day = null)
@@ -39,6 +39,7 @@ public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnl
     public static UsageQuotaKey DailyBossTower(string counter, DateOnly period) => new(UsageQuotaFamily.DailyBossTower, counter, period);
     public static UsageQuotaKey ReviveCoin(DateOnly period) => new(UsageQuotaFamily.ReviveCoin, "claim", period);
     public static UsageQuotaKey GoldSilverHorn(DateOnly period) => new(UsageQuotaFamily.GoldSilverHorn, "entries", period);
+    public static UsageQuotaKey TreasureCity(string counter, DateOnly period) => new(UsageQuotaFamily.TreasureCity, counter, period);
     public static UsageQuotaKey Heras(string counter, DateOnly period) => new(UsageQuotaFamily.HerasDungeon, counter, period);
     public static UsageQuotaKey Tournament(int dungeonId, DateOnly period) => new(UsageQuotaFamily.TournamentDungeon, dungeonId.ToString(System.Globalization.CultureInfo.InvariantCulture), period);
     public static UsageQuotaKey Altar(int dungeonId, DateOnly period) => new(UsageQuotaFamily.AltarDungeon, dungeonId.ToString(System.Globalization.CultureInfo.InvariantCulture), period);
@@ -109,6 +110,7 @@ public sealed record TournamentEntryRecorded(CharacterId CharacterId, int Dungeo
 public sealed record HerasQuotaRecorded(CharacterId CharacterId, DateOnly Period, string Counter, UsageQuotaValue? Expected, int Value) : IDomainEvent;
 
 public sealed record GoldSilverHornEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;
+public sealed record TreasureCityQuotaRecorded(CharacterId CharacterId, UsageQuotaKey Key, UsageQuotaValue? Expected, int Used) : IDomainEvent;
 public sealed record ReviveCoinClaimRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected) : IDomainEvent;
 public sealed record GiantDragonCrystalExchangeRecorded(CharacterId CharacterId, DateTimeOffset Period, UsageQuotaValue? Expected) : IDomainEvent;
 public sealed record MoroLaboratoryEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;

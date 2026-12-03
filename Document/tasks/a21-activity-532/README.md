@@ -2,7 +2,7 @@
 
 [Issue #532](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/532) · [排期 #547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547)
 
-主线已能按 PVF 每日补券，并以普通入场路径加载 DGN4107。本轮修复禁练习标记在这条路径失效的问题。客户端正常入口、活动期间补发和独立次数、专属房间及发奖仍待取证，Issue 保持开放。
+主线已能按 PVF 每日补券，并以普通入场路径加载 DGN4107。本地候选增加专属入场、计次、推荐图补券、房内交易与清场奖励。Issue 保持开放，A21 首版待实机。见 [首版规则](candidate.md) 和 [实机演练](user-test.md)。
 
 ## 主线与前置项
 
@@ -31,13 +31,13 @@
 - **70Reference**。查 `1995chen-dnf` `504b4a3721de` 和其中 `other/等级补丁/70/df_game_r`（SHA-256 `CF45F4E8…B2EB7`）。ELF 字符串有 `[required item]`、`[clear reward item]`，通用 `CUser::EventDungeonClearReward` VA `08689576` 会按道具数量尝试插入或更新背包并发送库存更新。资源名及活动怪标签未命中该二进制的字面量。配套关系未证的台服 2013-07-04 PVF `7D136C6A…CFCF`，由研究目录旧格式读取器校验目录 CRC 后检索 321,277 个文件及两个列表，未找到专属路径、4107 注册或两个模板。现有证据仅支持通用物品结算类比。
 - **上游参照**。`ServerS4A21` `5ea893b60564` 的服务端 PVF 与 upstream-ref 客户端 PVF 保留 DGN 文件和两个物品，世界图 14 与 `dungeon.lst` 均未注册 4107。检查上游 `Game/Dungeon`、`Data/Pvf`、`Network` 及第三方 v3.3 反编译的副本与 PVF 路径，未见 4107 专门入口、发券、计次或发奖。上游 `DungeonEntryCostService`、`DungeonEntryAdmissionApplicationService` 可对照通用入场物品成本。v3.3 有 `EventMonsterRandomMap`、`EventMonsterPositions` 成员和通用 `EventMonsterConditionCoordinator`，尚未找到绑定财宝之城及商店房的调用链。
 
-## 主线覆盖与本轮改动
+## 主线与前轮修复
 
 - **CurrentImplementation**。选角日补由 `DailyRefillEntryParticipant` 经 `SelectCharacterEntryInventoryDomainService` 执行。默认游戏日 06:00（UTC+8），每角色在游戏日内首次处理有效日补，按背包与待领数量补至 1。持券跨日不超发，也未见 4107 专属清券、通关补券或入场次数服务。
 - **CurrentImplementation**。普通路由经 `DungeonVisitDomainService` 使用共享准入与副本事务。真实 PVF 下等级、单人、固定难度及票数检查、正常入场扣一张和失败回滚已有覆盖。原主线会在进入共享准入前把练习标记归入 `DungeonEntryFacts.IsPractice`，而检查只读重新组装时为零的 `PracticeMode`。本轮让原准入规则同时识别两种入口提供的练习事实，仍在库存检查和消费之前拒绝。
-- **Unknown**。主线普通 run 只覆盖通用战斗与结算，未见 4107 专属房间选择、商人交易生命周期或 `10004697` 发奖钩子。取到 A21 样本后，可沿专属入场路由冻结房间计划，按已证规则复用准入、游戏日计数和库存事务。房间商人绑定本局、本房和在场角色，奖励按该局权威完成触发并与库存写入一起提交。奖品交付方式、计数阈值、关闭与跨日规则以样本为准。
+- **CurrentImplementation（主线基线）**。普通 run 只覆盖通用战斗与结算，缺少 4107 专属房间交易生命周期及 `10004697` 发奖钩子。当前候选的取舍见 [首版规则](candidate.md)。
 
-## 验证
+## 主线基线与前轮验证
 
 - .NET 10.0.302 Release。dev PVF 定向应用回归 115 项通过，release PVF 上 4107 和共享练习规则 4 项通过，协议选图、入场、循环副本回归 151 项通过，以上均无失败或跳过。
 - 扩大至 `WorldContentArchiveTests` 的 dev 回归为 143 通过、1 失败。`Clearing_a_quest_removes_it_from_the_offered_set` 在候选和原始主线均为期望 42、实际 30。原主线还复现 4107 的练习请求未返回拒绝，候选通过对应测试。

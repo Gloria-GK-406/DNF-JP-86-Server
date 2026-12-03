@@ -44,7 +44,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
     ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
     IRecommendedClearDomainService recommendedClear, ILuckyPickDomainService luckyPick, IFarmDomainService farm,
-    ISeriaCommissionDomainService seriaCommission) : IDungeonClearSettlementDomainService
+    ISeriaCommissionDomainService seriaCommission, ITreasureCityDomainService treasureCity) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -262,6 +262,10 @@ internal sealed class DungeonClearSettlementDomainService(
         if (runId != Guid.Empty && runs.Find(characterId) is { Layout.IsPractice: false, ClearedAt: { } clearedAt } run
             && run.RunId.Value == runId && run.ClearOpen && run.Layout.DungeonId == dungeonId)
         {
+            if (run.ClearParticipants.FirstOrDefault(member => member.CharacterId == characterId
+                && member.AccountId == accountId) is { } participant)
+                await treasureCity.RecordRecommendedClearAsync(run, participant, settlementLevel, clearedAt, cancellationToken)
+                    .ConfigureAwait(false);
             if (run.Layout.Mode.Kind == DungeonRunKind.Ordinary)
                 await beanstalk.AwardLeavesAsync(accountId, characterId, run, settlementLevel, now, cancellationToken)
                     .ConfigureAwait(false);

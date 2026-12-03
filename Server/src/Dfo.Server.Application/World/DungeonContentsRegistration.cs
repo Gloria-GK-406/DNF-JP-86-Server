@@ -199,6 +199,18 @@ internal static class DungeonContentsRegistration
         services.AddDomainEvent<DailyBossTowerTicketProgressChanged>("daily-boss-tower.ticket-progress-changed", 1);
         services.AddOnlineTicketRefill<IBossTowerTicketDomainService, IBossTowerRuleService>("boss-tower.ticket-refill.online", 2, "RefillOnlineBossTowerTicket");
         services.TryAddSingleton<IGoldSilverHornDomainService, GoldSilverHornDomainService>();
+        var treasureCity = new TreasureCityOptions(configuration.GetValue("TreasureCity:Enabled", true),
+            configuration.GetValue("TreasureCity:DailyEntries", 4),
+            configuration.GetSection("TreasureCity:TicketMilestones").Get<int[]>() ?? [3, 6, 9]);
+        if (treasureCity.DailyEntries is < 1 or > 100
+            || treasureCity.TicketMilestones.Any(value => value is < 1 or > 1000)
+            || !treasureCity.TicketMilestones.SequenceEqual(treasureCity.TicketMilestones.Distinct().Order()))
+            throw new InvalidDataException("Treasure City requires a positive daily cap and ascending unique ticket milestones.");
+        services.TryAddSingleton(treasureCity);
+        services.TryAddSingleton<TreasureCityRuleService>();
+        services.TryAddSingleton<ITreasureCityDomainService, TreasureCityDomainService>();
+        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<ITreasureCityDomainService>());
+        services.AddDomainEvent<TreasureCityInventoryChanged>("treasure-city.inventory-changed", 1);
         services.TryAddSingleton<ISealedTreasureDomainService, SealedTreasureDomainService>();
         services.TryAddSingleton<ISouthernDaleDomainService, SouthernDaleDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<ISouthernDaleDomainService>());

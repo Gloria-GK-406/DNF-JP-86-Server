@@ -52,7 +52,9 @@ internal sealed class NpcShopDomainService(
         footprint.DemandActive(session);
         if (!sessions.IsInWorld(session))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.NoSession);
-        // Which shop applies is the boss tower's dispatch; outside it, the admission table answers.
+        if (TreasureCityRuleService.IsRoomMerchant(npcId))
+            return await PurchaseTreasureCityAsync(session, itemId, rawCount, shopId, npcId, now, footprint,
+                cancellationToken).ConfigureAwait(false);
         var inBossTower = bossTower.Find(session) is not null;
         if (inBossTower ? !bossTower.CanShop(session, npcId, shopId)
             : activityAdmission.Conflict(ActivityAdmission.NpcShop, session) is not null
@@ -97,6 +99,31 @@ internal sealed class NpcShopDomainService(
 
         return await ExecutePurchaseAsync(session, character, npcId, quote, now, footprint, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private async ValueTask<NpcShopPurchaseResult> PurchaseTreasureCityAsync(SelectedSessionIdentity session, int itemId,
+        int rawCount, int shopId, int npcId, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        if (dungeonRuns.Find(session.CharacterId) is not
+                { Layout.Mode: DungeonRunMode.TreasureCity mode, ModeState: DungeonRunModeState.TreasureCity state } run
+            || !run.ReadyParticipants.Contains(session.CharacterId) || run.DeadParticipants.Contains(session.CharacterId)
+            || !mode.Merchants.TryGetValue(run.CurrentRoomMapId, out var merchant)
+            || merchant.ShopId != shopId || (merchant.NpcId != npcId && merchant.CatalogNpcId != npcId))
+            return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
+        if (rawCount != 1 || state.PurchasedItems.Contains(itemId))
+            return NpcShopPurchaseResult.Refused(NpcShopRejection.PurchaseLimitReached);
+
+        var character = characters.Get(session.CharacterId);
+        var identity = await character.IdentityAsync(ct).ConfigureAwait(false);
+        if (identity is null) return NpcShopPurchaseResult.Refused(NpcShopRejection.NoSession);
+        var priced = await rules.QuoteAsync(merchant.CatalogNpcId, shopId, identity.Job, itemId, rawCount, ct,
+            activeVariant: merchant.ShopId).ConfigureAwait(false);
+        if (priced.Quote is not { } quote) return NpcShopPurchaseResult.Refused(priced.Rejection);
+        var purchase = await ExecutePurchaseAsync(session, character, merchant.NpcId, quote, now, footprint, ct).ConfigureAwait(false);
+        if (purchase.Receipt is not null
+            && !dungeonRuns.TryStageTreasureCityPurchase(session.CharacterId, run.RunId, run.RoomVersion, itemId))
+            throw new NpcShopPurchaseRejectedException(NpcShopRejection.ShopUnavailable);
+        return purchase;
     }
 
     public async ValueTask<SecretShopPurchaseResult> PurchaseSecretAsync(

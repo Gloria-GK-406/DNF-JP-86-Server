@@ -40,6 +40,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Pvp.IPvpColosseumRuleSource, PvfPvpColosseumRuleSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Pvp.IPvpMapDefinitionSource, PvfPvpMapDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ISouthernDaleContentSource, PvfSouthernDaleContentSource>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.World.ITreasureCityContentSource, PvfTreasureCityContentSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.World.IDarkElfRuinsContentSource, PvfDarkElfRuinsContentSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ITauKingdomContentSource, PvfTauKingdomContentSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Marriage.IMarriageProposalContentSource, PvfMarriageProposalContentSource>();

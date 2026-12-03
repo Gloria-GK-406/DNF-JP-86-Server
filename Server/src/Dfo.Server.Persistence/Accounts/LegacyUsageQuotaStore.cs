@@ -43,6 +43,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             case UsageQuotaFamily.BattleshipGracia:
             case UsageQuotaFamily.ThreeKingdoms:
             case UsageQuotaFamily.DailyBossTower:
+            case UsageQuotaFamily.TreasureCity:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -116,6 +117,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             case UsageQuotaFamily.BattleshipGracia:
             case UsageQuotaFamily.ThreeKingdoms:
             case UsageQuotaFamily.DailyBossTower:
+            case UsageQuotaFamily.TreasureCity:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -190,6 +192,9 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
         : key.Family == UsageQuotaFamily.GothicParty
         ? key.Name == "entries" ? "gothic-party.3706.entries:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid Gothic Party quota key.")
+        : key.Family == UsageQuotaFamily.TreasureCity
+        ? key.Name is "entries" or "recommended-clears" ? "treasure-city." + key.Name + ":" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : throw new InvalidDataException("Invalid Treasure City quota key.")
         : key.Family == UsageQuotaFamily.LostLand
         ? key.Name == "entries" ? "lost-land.4000.entries:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid LostLand quota key.")
