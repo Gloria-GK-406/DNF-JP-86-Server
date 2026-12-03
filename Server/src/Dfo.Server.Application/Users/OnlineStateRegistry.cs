@@ -29,7 +29,7 @@ namespace Dfo.Server.Application.Users;
 /// not a disagreement between stores: <see cref="StandingOf"/> reports it.
 /// </para>
 /// </remarks>
-internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transactions, SelectedSessionBindings bindings)
+internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transactions, SelectedSessionBindings bindings, TimeProvider clock)
 {
     private static long lastGeneration;
     private readonly object sync = new();
@@ -38,7 +38,10 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
     private readonly Dictionary<AccountId, Selection> selections = [];
     private readonly Dictionary<GameSessionIdentity, SessionEndpoint> endpoints = [];
 
-    internal OnlineStateRegistry(IDomainTransactionAccessor transactions) : this(transactions, new()) { }
+    internal OnlineStateRegistry(IDomainTransactionAccessor transactions) : this(transactions, new(), TimeProvider.System) { }
+
+    internal OnlineStateRegistry(IDomainTransactionAccessor transactions, SelectedSessionBindings bindings)
+        : this(transactions, bindings, TimeProvider.System) { }
 
     public void PrepareAuthentication(OnlineUserId onlineUserId, AccountId accountId)
     {
@@ -189,7 +192,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
             // generation it was selected under.
             owner.Advance();
             bindings.Bind(owner.Connection, selection.Session);
-            selection.EnterWorld(owner.Id, owner.Connection);
+            selection.EnterWorld(owner.Id, owner.Connection, clock.GetTimestamp());
         }
     }
 
@@ -268,6 +271,15 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
 
     public bool IsInWorld(SelectedSessionIdentity session) =>
         IsInWorld(session, out _);
+
+    public long? WorldEntryTimestamp(SelectedSessionIdentity session)
+    {
+        lock (sync)
+        {
+            var selection = FindExact(session);
+            return selection is not null && InWorld(selection) ? selection.WorldEntryTimestamp : null;
+        }
+    }
 
     public bool IsInWorld(SelectedSessionIdentity session, out bool missing)
     {
@@ -491,12 +503,14 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         public bool Fenced { get; private set; }
 
         public NetworkConnectionContext? Connection { get; private set; }
+        public long WorldEntryTimestamp { get; private set; }
 
-        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection)
+        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection, long timestamp)
         {
             Phase = SelectedSessionPhase.InWorld;
             Owner = owner;
             Connection = connection;
+            WorldEntryTimestamp = timestamp;
         }
 
         public void Fence() => Fenced = true;

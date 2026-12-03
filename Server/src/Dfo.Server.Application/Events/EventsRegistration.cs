@@ -14,6 +14,7 @@ internal static class EventsRegistration
 {
     internal static IServiceCollection AddEvents(this IServiceCollection services)
     {
+        services.AddOnlineTimeReward();
         services.TryAddSingleton<IEventPeriodRuleService, EventPeriodRuleService>();
         services.TryAddSingleton<ManagedEventConfigurationDomainService>();
         services.TryAddSingleton<EventManagementDomainService>();

@@ -10,6 +10,7 @@ using Dfo.Server.Protocol.Game.Mahjong;
 using Dfo.Server.Protocol.Game.SlotMachine;
 using Dfo.Server.Protocol.Game.AdventurerTraining;
 using Dfo.Server.Protocol.Game.LuckyPick;
+using Dfo.Server.Protocol.Game.OnlineTimeReward;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
@@ -279,6 +280,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddStateSynchronizationSlice(configuration);
         services.AddSessionDeparture();
         services.AddCeraShopPurchaseSlice();
+        services.AddOnlineTimeRewardSlice();
         services.AddCeraShopRecipientSlice();
         services.AddAltarSlice();
         services.AddGuardianAltarSlice();

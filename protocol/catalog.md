@@ -87,6 +87,9 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x01` | `0x04D5` | `GuessNumberDecoder` / `GameGuessNumberCommandHandler` | 隔离 TCP | [提交与领奖](game/client-to-server/0x04D5.md) |
 | `0x01` CMD | `0x04D5` | `GuessNumberReply` | 隔离 TCP | [回执](game/client-to-server/0x04D5.md) |
 | `0x00` NOTI | `0x049D` | `GuessNumberStateMessage` | 隔离 TCP | [状态](game/server-to-client/NOTI-0x049D.md) |
+## 泡点发奖投影 #321
+
+CurrentImplementation。在线时长奖励入账后通过 `AccountWalletChanged` 先发 [NOTI 0x0035](game/server-to-client/NOTI-0x0035.md)，可追加 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md) mode 0。泡点的双帧抓包及 A21 交互待实机验收。[流程与验收](../Document/tasks/a21-activity-321/README.md)。
 
 ## 适正地下城通关条件活动（#530）
 

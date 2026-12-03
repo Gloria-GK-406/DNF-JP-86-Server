@@ -126,6 +126,7 @@ public sealed class GameplayWriteEntryTableTests
         typeof(DungeonEntryIntentDomainService),
         typeof(Dfo.Server.Application.Events.JoustMaintenanceDomainService),
         typeof(Dfo.Server.Application.Sessions.SelectedSessionRefreshDomainService),
+        typeof(Dfo.Server.Application.Events.OnlineTimeRewardDomainService),
         typeof(Dfo.Server.Application.World.RoomMechanismMaintenanceDomainService),
         typeof(SelectedSessionSafety),
         typeof(EffectOperationLedger),
@@ -168,6 +169,7 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineStateRegistry.GetRequiredUser(OnlineUserId)"] = R,
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity, Boolean&)"] = R,
+        ["OnlineStateRegistry.WorldEntryTimestamp(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.IsSelected(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.PrepareAuthentication(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.RegisterConnection(NetworkConnectionContext)"] = W,
@@ -345,6 +347,11 @@ public sealed class GameplayWriteEntryTableTests
         ["PrivateStoreDomainService.Visiting(SelectedSessionIdentity)"] = R,
         ["PrivateStoreDomainService.VisitorsOf(SelectedSessionIdentity)"] = R,
         ["PrivateStoreDomainService.Withdraw(SelectedSessionIdentity)"] = W,
+
+        // OnlineTimeRewardDomainService
+        ["OnlineTimeRewardDomainService.AccrueAsync(SelectedSessionIdentity, CancellationToken)"] = W,
+        ["OnlineTimeRewardDomainService.IsDue(SelectedSessionIdentity)"] = R,
+        ["OnlineTimeRewardDomainService.Retain(IReadOnlyCollection<SelectedSessionIdentity>)"] = W,
 
         // ChatConversationDomainService
         ["ChatConversationDomainService.EndAllOf(SelectedSessionIdentity)"] = W,
