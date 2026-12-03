@@ -205,6 +205,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x00` NOTI | `0x0225` | 排行两段候选记录 | [榜单](game/server-to-client/NOTI-0x0225.md) |
 | `0x00` NOTI | `0x0222` | 活动启停时的入口提示状态 | [入口](game/server-to-client/NOTI-0x0222.md) |
 
+### 冒险家养成小游戏（#502）
+
+**ClientStatic / ContentStatic。** A21 客户端使用活动 ID 284，dev 和 upstream PVF 均有活动镇 29、NPC 3093/3094 及休假副本 6005。请求为 [创建 0x0352](game/client-to-server/0x0352.md) 的单 DSTR、[养成 0x0353](game/client-to-server/0x0353.md) 的两个 `u8`、[重置 0x0354](game/client-to-server/0x0354.md) 与 [访客 0x0356](game/client-to-server/0x0356.md) 的零正文，以及 [休假 0x0355](game/client-to-server/0x0355.md) 的两阶段 13 B 上报。[全量 0x0315](game/server-to-client/NOTI-0x0315.md) 消费姓名和结局记录，[升级 0x0316](game/server-to-client/NOTI-0x0316.md) 消费 28 B。主线无活动专属接线。日服当前可用入口、奖励货币、结算和重登待原生采样。[三方对照与接手步骤](../Document/tasks/a21-activity-502/README.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)

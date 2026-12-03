@@ -124,3 +124,9 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 ## 老虎机（#522）
 
 **ContentStatic / CurrentImplementation。** dev PVF 的 NPC `20188` 声明显隐活动 `184`、动作 `[slot machine event chn] 1048` 和商店 `1232`。启用 `SlotMachine:EnableTownNpc` 后，服务器将候选点位 `(100,245)` 投影到 PVF 标记为 `[gate]` 的赛丽亚房间。任一地图变体已有静态点位时跳过动态投影。隔离 TCP 在暗黑城 `2:0` 核对在线启用先撤下再显示、停用只撤下。位置、客户端渲染及原生菜单待 A21 验收。 [实机步骤](../../../Document/tasks/a21-activity-522/README.md#1123-隔离服复测)
+
+## A21 活动 NPC 与养成入口（#502）
+
+**ClientStatic / Confirmed**。两份 A21 镜像的 handler 均在 RVA `0x004A2967` 消费一个 `u8`，将其与 2 比较，随后在 `0x004A2987` 调用 DSTR helper `0x0234FCB0`，再处理动态 NPC 定义。
+
+**第三方参照**。S4A21 商业端 v3.3 的 `AdventurerMakerEntrance` 对 NPC `3093` 写入地图/NPC 脚本，使用 `1/2` 作显示／隐藏，通过 `KronosNpcBodyBuilder` 投影到本号。两份 PVF 均有该 NPC 与活动镇 `29`。NPC 投影在日服 A21 的启停与进出房间线序、状态字节、坐标及和通用 [NOTI 0x006C](NOTI-0x006C.md) 活动表的关系仍待原生样本。[入口和验证](../../../Document/tasks/a21-activity-502/README.md)

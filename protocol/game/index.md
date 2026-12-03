@@ -676,11 +676,11 @@
 | `0x034E` | `MAIN_HUD_INFO` | 布局已闭合 | `164` | [0x034E.md](client-to-server/0x034E.md) |
 | `0x034F` | `REQ_BINGO_MARK` | 布局已闭合 | `1` | [0x034F.md](client-to-server/0x034F.md) |
 | `0x0351` | `SEASON_SERVER_USER_INFO` | 结构未知 | `—` | [0x0351.md](client-to-server/0x0351.md) |
-| `0x0352` | `ADVENTURER_MAKER_CREATE` | 布局部分可得 | `—` | [0x0352.md](client-to-server/0x0352.md) |
+| `0x0352` | `ADVENTURER_MAKER_CREATE` | ClientStatic（命名 DSTR） | `4 + nameBytes` | [0x0352.md](client-to-server/0x0352.md) |
 | `0x0353` | `ADVENTURER_MAKER_GROW_REQUEST` | 布局已闭合 | `2` | [0x0353.md](client-to-server/0x0353.md) |
-| `0x0354` | `ADVENTURER_MAKER_INITIALIZE` | 结构未知 | `—` | [0x0354.md](client-to-server/0x0354.md) |
-| `0x0355` | `ADVENTURER_MAKER_GROW_REST` | 布局部分可得 | `≥ 13` | [0x0355.md](client-to-server/0x0355.md) |
-| `0x0356` | `ADVENTURER_MAKER_APPEAR_NPC` | 结构未知 | `—` | [0x0356.md](client-to-server/0x0356.md) |
+| `0x0354` | `ADVENTURER_MAKER_INITIALIZE` | ClientStatic（养成重置，尾跳收尾） | `0` | [0x0354.md](client-to-server/0x0354.md) |
+| `0x0355` | `ADVENTURER_MAKER_GROW_REST` | ClientStatic（两个阶段） | `13` | [0x0355.md](client-to-server/0x0355.md) |
+| `0x0356` | `ADVENTURER_MAKER_APPEAR_NPC` | ClientStatic（养成访客，尾跳收尾） | `0` | [0x0356.md](client-to-server/0x0356.md) |
 | `0x0357` | `OPEN_AURA_SKIN_SLOT` | 布局已闭合 | `4` | [0x0357.md](client-to-server/0x0357.md) |
 | `0x0358` | `COMPOUND_FLAG` | 布局已闭合 | `38` | [0x0358.md](client-to-server/0x0358.md) |
 | `0x0359` | `SEASON_CHARAC_INFO` | 布局已闭合 | `60` | [0x0359.md](client-to-server/0x0359.md) |
@@ -1527,8 +1527,8 @@ NOTI 是单向推送通道，客户端从不发送。其 body 没有 CMD 的两�
 | `0x0312` | `CREATE_CHARAC_FIRST_LOGIN` | 结构未知 | `—` | [NOTI-0x0312.md](server-to-client/NOTI-0x0312.md) |
 | `0x0313` | `SEASON_CHARAC_INFO` | 布局已闭合 | `60` | [NOTI-0x0313.md](server-to-client/NOTI-0x0313.md) |
 | `0x0314` | `ALEADY_RAID_REWARD` | 结构未知 | `—` | [NOTI-0x0314.md](server-to-client/NOTI-0x0314.md) |
-| `0x0315` | `ADVENTURER_MAKER_USER_DATA` | 布局部分可得 | `≥ 21 + n×2` | [NOTI-0x0315.md](server-to-client/NOTI-0x0315.md) |
-| `0x0316` | `ADVENTURER_MAKER_LEVEL_UP` | 布局部分可得 | `≥ 6 + n×2` | [NOTI-0x0316.md](server-to-client/NOTI-0x0316.md) |
+| `0x0315` | `ADVENTURER_MAKER_USER_DATA` | ClientStatic（姓名与结局行） | `46 + nameBytes + Σ(5 + endingNameBytes)` | [NOTI-0x0315.md](server-to-client/NOTI-0x0315.md) |
+| `0x0316` | `ADVENTURER_MAKER_LEVEL_UP` | ClientStatic（固定 11 个好感槽） | `28` | [NOTI-0x0316.md](server-to-client/NOTI-0x0316.md) |
 | `0x0319` | `ANTON_AWAKENING_MODE_REWARD` | 布局部分可得 | `≥ 4 + n×15` | [NOTI-0x0319.md](server-to-client/NOTI-0x0319.md) |
 | `0x031A` | `PVP_TOTAL_MATCH_CHARACTER_INFO` | 布局部分可得 | `≥ 4` | [NOTI-0x031A.md](server-to-client/NOTI-0x031A.md) |
 | `0x031B` | `PVP_TOTAL_MATCH_TEAM_INFO` | 布局部分可得 | `≥ 3` | [NOTI-0x031B.md](server-to-client/NOTI-0x031B.md) |
