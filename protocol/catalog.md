@@ -10,6 +10,10 @@
 
 **ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与国服主题 EVT 有对应静态入口。**CurrentImplementation / ClientVerified**。2015 面板由 `NOTI 0x045F` 投影角色和进度，原生 NPC 发起武器兑换。1123 已确认面板显示及终极镇魂礼盒兑换。普通聊天、邮件、装备更新和 `0x00A0` 开盒复用既有能力。[规则及实机记录](../Document/tasks/a21-activity-542/README.md)
 
+## 2026-12-03 成长装备专题活动（#536，静态取证）
+
+**ClientStatic。** [CMD 0x03E1](game/client-to-server/0x03E1.md#2026-12-03-成长装备活动动作) 在 18B 请求的偏移 14 写入动作 0、1、2。[NOTI 0x03E3](game/server-to-client/NOTI-0x03E3.md#2026-12-03-状态读取与活动入口) 读取 24B 并更新活动状态及已打开的窗口。已定位原生信息按钮和活动开关。**CurrentImplementation** 主线暂无专用注册。发奖模板、状态字段、重登与期末行为待原生差分，见 [PVF 对照及采样步骤](../Document/tasks/a21-activity-536/README.md)。
+
 ## 幸运气球（#514，待实机）
 
 **ClientStatic / CurrentImplementation（本地首版）。** 活动 2356 用 [NOTI 0x006C 日历附加参数](game/server-to-client/NOTI-0x006C.md#幸运气球-2356-附加参数) 初始化，
