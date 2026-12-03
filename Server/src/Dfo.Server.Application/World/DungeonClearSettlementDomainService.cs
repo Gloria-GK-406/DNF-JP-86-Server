@@ -30,6 +30,7 @@ internal sealed class DungeonClearSettlementDomainService(
     ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin,
     IPhoenixWeaponDomainService phoenixWeapon,
+    IMahjongDomainService mahjong,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -203,6 +204,8 @@ internal sealed class DungeonClearSettlementDomainService(
                     await snorkeling.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
                         .ConfigureAwait(false);
             }
+            if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
+                await mahjong.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken).ConfigureAwait(false);
 
             if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
                     Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }

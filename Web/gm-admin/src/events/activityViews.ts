@@ -8,6 +8,7 @@ import { LuckyBalloonParameters, initialLuckyBalloon } from './LuckyBalloonParam
 import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } from './GrowthSupportParameters';
 import { initialPhoenixWeapon, PhoenixWeaponParameters } from './PhoenixWeaponParameters';
 import { SnorkelingParameters, initialSnorkelingPhase } from './SnorkelingParameters';
+import { MahjongParameters, initialMahjong } from './MahjongParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
 import { GuessNumberParameters, initialGuessNumber } from './GuessNumberParameters';
 
@@ -59,6 +60,7 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
     parameters: { Editor: SnorkelingParameters, initialValue: initialSnorkelingPhase },
     configureNotice: '选择与当前客户端及服务端 PVF 一致的期次。换期保留账号累计次数和浮潜设备等级。',
   },
+  mahjong: { label: '麻将挑战', parameters: { Editor: MahjongParameters, initialValue: initialMahjong } },
   joust: {
     label: '骑士马战大竞猜',
     Settings: JoustSettings,

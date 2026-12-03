@@ -6,6 +6,32 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_eighty_two_adds_empty_mahjong_storage_without_resetting_events()
+    {
+        var path = Unversioned.NewPath("mahjong-v82");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_mahjong_day;
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,7,'{}');
+                INSERT INTO event_consumed_runs VALUES(2208,'season',3,'run');
+                PRAGMA user_version=82;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((79L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_mahjong_day"));
+            Assert.Equal(7, Scalar(path, "SELECT revision FROM event_configuration WHERE event_id=2208"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_consumed_runs WHERE event_id=2208"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_eight_preserves_rewards_and_allows_claiming_permanence_first()
     {
         var path = Unversioned.NewPath("growth-equipment-v78");

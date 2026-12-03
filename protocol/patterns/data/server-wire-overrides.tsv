@@ -1,5 +1,8 @@
 family	symbol	type	source	reason
 CMD	HalloweenTrainResultAck	0x04EB	Game/HalloweenTrain/HalloweenTrainSlice.cs	wire type uses ServerMessageType.GameHalloweenTrainResultAck
+CMD	MahjongResponse	0x0456	Game/Mahjong/MahjongMessages.cs	response uses the request type for the start action
+CMD	MahjongResponse	0x0457	Game/Mahjong/MahjongMessages.cs	response uses the request type for the draw action
+CMD	MahjongResponse	0x0458	Game/Mahjong/MahjongMessages.cs	response uses the request type for the discard action
 CMD	MainHudInfoResponse	0x034E	Game/MainHudInfoResponse.cs	wire type uses ServerMessageType.GameMainHudInfo
 CMD	EquipmentSynthesizerResponse	0x0145	Game/EquipmentSynthesizer/EquipmentSynthesizerSlice.cs	wire type uses ServerMessageType.GameEquipmentSynthesizer
 CMD	GrowthCapsuleResponse	0x025B	Game/GrowthCapsule/GrowthCapsuleSlice.cs	wire type uses ServerMessageType.GameGrowthCapsuleClaim

@@ -100,6 +100,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "mahjong",
+    "hasParameters": true
+  },
+  {
     "typeKey": "moro-laboratory",
     "hasParameters": false
   },

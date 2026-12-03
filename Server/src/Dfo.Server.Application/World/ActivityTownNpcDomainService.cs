@@ -17,7 +17,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
     HotDealRuleService hotDeal, YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
     PhantomAnvilRuleService phantomAnvil,
-    GuessNumberRuleService guessNumber) : IActivityTownNpcDomainService
+    GuessNumberRuleService guessNumber,
+    IMahjongDomainService mahjong) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -78,6 +79,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.GuessNumberEnabled && (changedEventId is null || changedEventId == GuessNumberEvent.Definition.EventId)
             && await guessNumber.ReadGuidePlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } robot)
             displays.Add(new(robot, await events.IsOpenAsync<GuessNumberEvent>(now, ct).ConfigureAwait(false)));
+        if (await mahjong.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } table)
+            displays.Add(table);
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

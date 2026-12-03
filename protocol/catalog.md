@@ -162,7 +162,20 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 **ContentStatic / ClientStatic。** 候选入口为暗黑城活动区 `2/2` 的凯丽（NPC 17）。客户端菜单动作可进入 [CMD `0x0241` 建房](game/client-to-server/0x0241.md)。房主 [CMD `0x024E`](game/client-to-server/0x024E.md) 启动动画后，计时回调走 `0x0050` 提交。**CurrentImplementation（任务分支）** 接入房间发现、观战、[观众捐赠](game/client-to-server/0x0245.md)、开始、取消、结果和关房。捐赠原子转给房主，开关默认关闭。普通账号原生菜单、窗口表现与同代资产规则待实机。[候选规则与实机步骤](../Document/tasks/a21-activity-452/user-test.md)
 ### 麻将活动（#535，原生窗口及牌局字段静态确认）
 
-**ClientStatic。** 窗口 `0x01E2` 使用国服麻将专用 XUI。[开局 CMD `0x0456`](game/client-to-server/0x0456.md)、[摸牌 CMD `0x0457`](game/client-to-server/0x0457.md)、[弃牌 CMD `0x0458`](game/client-to-server/0x0458.md) 已定位请求有效字节和响应读取路径。[计次 NOTI `0x0445`](game/server-to-client/NOTI-0x0445.md) 与[牌局 NOTI `0x0446`](game/server-to-client/NOTI-0x0446.md) 已定位端内用途及牌局结果分支。现行主线尚未接入，活动启用、结算及发奖待同版样本。[PVF 对照和取证步骤](../Document/tasks/a21-activity-535/README.md)
+### 麻将活动（#535，候选已接线，待 A21 实机）
+
+**ClientStatic / CurrentImplementation。** A21 窗口 `0x01E2` 使用国服麻将专用 XUI。候选在托管活动开放期间承接三条请求及应答，并投影机会和牌局。隔离宿主覆盖四回合结算和邮件去重。[候选玩法、证据和演练](../Document/tasks/a21-activity-535/README.md)
+
+| 族 | Type | 路径 |
+|---|---|---|
+| `0x01` | `0x0456` | [开局与晋级请求](game/client-to-server/0x0456.md) |
+| `0x01` | `0x0457` | [摸牌请求](game/client-to-server/0x0457.md) |
+| `0x01` | `0x0458` | [弃牌请求](game/client-to-server/0x0458.md) |
+| `0x01` CMD | `0x0456` | [开局与晋级应答](game/client-to-server/0x0456.md) |
+| `0x01` CMD | `0x0457` | [摸牌应答](game/client-to-server/0x0457.md) |
+| `0x01` CMD | `0x0458` | [弃牌应答](game/client-to-server/0x0458.md) |
+| `0x00` NOTI | `0x0445` | [计次](game/server-to-client/NOTI-0x0445.md) |
+| `0x00` NOTI | `0x0446` | [牌局](game/server-to-client/NOTI-0x0446.md) |
 
 ### 三人竞速、追逐与海战取证（#98，暂不实现）
 

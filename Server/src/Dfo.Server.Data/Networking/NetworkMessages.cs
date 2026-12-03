@@ -175,6 +175,7 @@ public enum ClientMessageType
     GameGrowthEquipment = 0x0001_03E1,
     GameSnorkeling = 0x0001_04DF,
     GameGuessNumber = 0x0001_04D5,
+    GameMahjongStart = 0x0001_0456,
     GameSaveGameOption1 = 0x0001_00C5,
     GameMainHudInfo = 0x0001_034E,
     GameChangeCharacterMood = 0x0001_00FE,

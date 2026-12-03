@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 82;
+    public const int Version = 83;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -186,6 +186,7 @@ internal static class CharacterDatabaseSchema
         DeclarePhantomAnvilProgress(connection, transaction);
         DeclareSnorkelingAccounts(connection, transaction);
         DeclareGuessNumber(connection, transaction);
+        DeclareMahjong(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -427,6 +428,18 @@ internal static class CharacterDatabaseSchema
                 claim_key TEXT NOT NULL,
                 value INTEGER NOT NULL CHECK(value > 0),
                 PRIMARY KEY(account_id, season, claim_key)
+            );
+            """]);
+
+    internal static void DeclareMahjong(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_mahjong_day(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                day_start INTEGER NOT NULL,
+                state TEXT NOT NULL,
+                PRIMARY KEY(season_id,account_id,day_start)
             );
             """]);
 
