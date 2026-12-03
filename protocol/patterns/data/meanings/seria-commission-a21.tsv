@@ -1,0 +1,5 @@
+family	type	offset	meaning	confidence	source
+CMD	0x016C	0	客户端检查原因：0 为到期，1 为期限内达标	Confirmed	ClientStatic RVA 0x01F1C8AD、0x01F1C8BD → 0x00C7EE8A
+NOTI	0x0139	0	委托剩余秒数	Confirmed	ClientStatic RVA 0x020A991A → 0x020A9930，0x01F1C887–0x01F1C8AB
+NOTI	0x0139	4	已通关次数	Confirmed	ClientStatic RVA 0x020A9925 → 0x020A9945，0x00F95E7D–0x00F95E8D
+NOTI	0x0114	0	答谢礼提示分支，值 0 或 2 弹窗	Confirmed	ClientStatic RVA 0x020A98CA–0x020A98F8

@@ -102,6 +102,9 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x01` | `0x04D5` | `GuessNumberDecoder` / `GameGuessNumberCommandHandler` | 隔离 TCP | [提交与领奖](game/client-to-server/0x04D5.md) |
 | `0x01` CMD | `0x04D5` | `GuessNumberReply` | 隔离 TCP | [回执](game/client-to-server/0x04D5.md) |
 | `0x00` NOTI | `0x049D` | `GuessNumberStateMessage` | 隔离 TCP | [状态](game/server-to-client/NOTI-0x049D.md) |
+## 赛丽亚特殊委托（#537，日服启用待证）
+
+**ClientStatic / ContentStatic**。A21 [NOTI 0x0139](game/server-to-client/NOTI-0x0139.md) 以剩余秒数和已通关次数打开委托说明。[CMD 0x016C](game/client-to-server/0x016C.md) 在城镇更新时报告到期或期限内达标并消费同号结果。[NOTI 0x0114](game/server-to-client/NOTI-0x0114.md) 单独提示答谢礼。主线无活动接线，原生日服资格、有效地图和两阶段邮件待取证。[70 对照与验收步骤](../Document/tasks/a21-activity-537/evidence-and-acceptance.md)
 
 ## 适正地下城通关条件活动（#530）
 

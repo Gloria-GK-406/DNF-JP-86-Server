@@ -5,6 +5,9 @@ C2S	CMD	0x0355	ClientStatic（两个阶段）	`13`
 C2S	CMD	0x0356	ClientStatic（养成访客，尾跳收尾）	`0`
 S2C	NOTI	0x0315	ClientStatic（姓名与结局行）	`46 + nameBytes + Σ(5 + endingNameBytes)`
 S2C	NOTI	0x0316	ClientStatic（固定 11 个好感槽）	`28`
+C2S	CMD	0x016C	ClientStatic（委托检查，待原帧）	`1`
+S2C	NOTI	0x0139	ClientStatic（委托状态，待原帧）	消费 `5`
+S2C	NOTI	0x0114	ClientStatic（答谢礼提醒，待原帧）	消费 `1`
 C2S	CMD	0x03BA	ClientStatic / CurrentImplementation / ClientVerified（A21 操作）	`15`
 S2C	NOTI	0x0331	ClientStatic；零条目 WireCaptured	`1 + n×4`
 S2C	NOTI	0x039B	ClientStatic / CurrentImplementation / ClientVerified（A21 操作）	`1`
