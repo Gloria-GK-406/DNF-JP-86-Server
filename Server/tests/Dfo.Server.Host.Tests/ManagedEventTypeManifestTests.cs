@@ -23,7 +23,8 @@ public sealed class ManagedEventTypeManifestTests
             })
             .ToArray();
         Assert.NotEmpty(registrations);
-        var expected = JsonSerializer.Serialize(registrations, new JsonSerializerOptions { WriteIndented = true }) + "\n";
+        var expected = JsonSerializer.Serialize(registrations, new JsonSerializerOptions { WriteIndented = true })
+            .ReplaceLineEndings("\n") + "\n";
 
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Server", "86JP.Server.slnx")))

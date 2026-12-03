@@ -4,11 +4,13 @@ using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Initialization;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Rental;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Scheduling;
@@ -18,8 +20,10 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
+using Dfo.Server.GameServer;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -69,7 +73,14 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
         GmTestHost? host = null;
         try
         {
-            host = await GmTestHost.StartAsync(directory: directory, clock: clock, configuration: Channels(raidChannel),
+            // An existing path takes precedence over the environment. Any archive read indicates
+            // missing fixture content and must fail without opening a developer's archive.
+            var archive = Path.Combine(directory, "unused.pvf");
+            await File.WriteAllBytesAsync(archive, []);
+            var configuration = Channels(raidChannel);
+            configuration["Pvf:ArchivePath"] = archive;
+            host = await GmTestHost.StartAsync(directory: directory, clock: clock, configuration: configuration,
+                realContent: false,
                 configureServices: services =>
                 {
                     services.AddSingleton<IWeeklyAttendanceDefinitionSource>(attendanceContent);
@@ -83,6 +94,9 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
                     services.AddSingleton<IExperienceCalculationDomainService, ClearExperience>();
                     services.AddSingleton<IGuildRedPacketRuleSource, NoGuildContributions>();
                     services.AddSingleton(new ChannelListenerOptions(raidChannel ? [TownPort, DuelPort, RaidPort] : [TownPort, DuelPort], false));
+                    // Archive prewarm is outside this fixture. Run the activity initialization below.
+                    services.Remove(services.Single(item => item.ServiceType == typeof(IHostedService)
+                        && item.ImplementationType == typeof(GameServerStartupService)));
                     // The test advances the clock and drains the real subscribers at explicit boundaries.
                     foreach (var item in services.Where(item => item.ServiceType == typeof(IHostedService)
                         && (item.ImplementationType == typeof(DomainEventHostedService)
@@ -93,6 +107,9 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
                     configureServices?.Invoke(services);
                 });
             var fixture = new ManagedEventBaselineHost(directory, host, clock, capture!, attendanceContent);
+            await fixture.Get<ICommandBus>().SendInternalAsync(new InitializeManagedEventsCommand(),
+                new(GameplayCallSource.StartupRecovery, GameplayCallChain.NewRoot(GameplayCallSource.StartupRecovery),
+                    "test:managed-event-baseline"), default);
             var registered = (await fixture.Management.ListAsync(At, default)).Entries;
             fixture.ids = registered.ToDictionary(e => e.Type, e => e.EventId, StringComparer.Ordinal);
             var missing = ManagedEvents.RecordedTypes.Except(fixture.ids.Keys, StringComparer.Ordinal).ToArray();
@@ -109,8 +126,7 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
         }
         catch
         {
-            if (host is not null) await host.DisposeAsync();
-            Directory.Delete(directory, recursive: true);
+            await ReleaseAsync(host, directory);
             throw;
         }
     }
@@ -256,9 +272,30 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (session is { } current) GmTestPlayers.Cleanup(host, current);
-        await host.DisposeAsync();
-        Directory.Delete(directory, recursive: true);
+        try
+        {
+            if (session is { } current) GmTestPlayers.Cleanup(host, current);
+        }
+        finally
+        {
+            await ReleaseAsync(host, directory);
+        }
+    }
+
+    private static async Task ReleaseAsync(GmTestHost? host, string directory)
+    {
+        if (host is not null) await host.DisposeAsync();
+
+        // Read-only transactions use a separate pool for the same database.
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = Path.Combine(directory, "test.db") };
+        using var readWrite = new SqliteConnection(connectionString.ToString());
+        SqliteConnection.ClearPool(readWrite);
+        connectionString.Mode = SqliteOpenMode.ReadOnly;
+        using var readOnly = new SqliteConnection(connectionString.ToString());
+        SqliteConnection.ClearPool(readOnly);
+
+        try { await TestDirectory.DeleteAsync(directory); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     private sealed class ScenarioClock : TimeProvider
@@ -272,7 +309,7 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
         public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref utcTicks), TimeSpan.Zero);
     }
 
-    private static IReadOnlyDictionary<string, string?> Channels(bool raidChannel)
+    private static Dictionary<string, string?> Channels(bool raidChannel)
     {
         var channels = new Dictionary<string, string?>
         {
