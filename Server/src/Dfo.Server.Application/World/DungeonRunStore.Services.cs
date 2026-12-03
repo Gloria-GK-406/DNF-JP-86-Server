@@ -60,8 +60,9 @@ internal sealed partial class DungeonRunStore
         private readonly IDungeonDeadlineWake deadlines;
         private readonly IGiantDragonRuleService giantDragons;
         private readonly ILostLandFeverRuleService lostLandFever;
+        private readonly EpicPieceShopRuleService epicPieceShop;
 
-        public CombatService(DungeonRunStore store, ILogger<CombatService> logger, IDomainTransactionAccessor transactions, TimeProvider clock, IDungeonRoomMechanismRuleService mechanismRules, ISealedTreasureRuleService sealedTreasureRules, IDungeonDeadlineWake deadlines, IGiantDragonRuleService giantDragons, ILostLandFeverRuleService lostLandFever)
+        public CombatService(DungeonRunStore store, ILogger<CombatService> logger, IDomainTransactionAccessor transactions, TimeProvider clock, IDungeonRoomMechanismRuleService mechanismRules, ISealedTreasureRuleService sealedTreasureRules, IDungeonDeadlineWake deadlines, IGiantDragonRuleService giantDragons, ILostLandFeverRuleService lostLandFever, EpicPieceShopRuleService epicPieceShop)
         {
             this.store = store;
             this.logger = logger;
@@ -72,6 +73,7 @@ internal sealed partial class DungeonRunStore
             this.deadlines = deadlines;
             this.giantDragons = giantDragons;
             this.lostLandFever = lostLandFever;
+            this.epicPieceShop = epicPieceShop;
         }
 
         public DungeonRunState? Find(CharacterId characterId) => this.store.Find(characterId);

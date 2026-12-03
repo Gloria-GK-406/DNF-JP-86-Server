@@ -139,7 +139,7 @@ namespace Dfo.Server.Testing
                     clock, mechanismRules, sealedTreasureRules, deadlines, new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits)),
                 [typeof(IDungeonRunCombatDomainService)] = new DungeonRunStore.CombatService(store,
                     NullLogger<DungeonRunStore.CombatService>.Instance, transactions, clock, mechanismRules, sealedTreasureRules,
-                    deadlines, giantDragons, new LostLandFeverRuleService()),
+                    deadlines, giantDragons, new LostLandFeverRuleService(), TestRequired.DisabledEpicPieceShop),
                 [typeof(IDungeonRunParticipantDomainService)] = new DungeonRunStore.ParticipantService(store, transactions),
                 [typeof(IDungeonRunGroundDropDomainService)] = new DungeonRunStore.GroundDropService(store, transactions, clock,
                     sealedTreasureRules),

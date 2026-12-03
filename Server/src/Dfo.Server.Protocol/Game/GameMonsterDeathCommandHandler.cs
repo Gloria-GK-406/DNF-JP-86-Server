@@ -44,6 +44,7 @@ using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.MonsterDeath;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.EpicPieceShop;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<GameMonsterDeathCommand, bool>
@@ -200,7 +201,8 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
                         ? [.. Frames(x, death, change.AutoKilledActorSequences, settled.Tournament, labelProbe, change.LostLandFeverPercent),
                             new DungeonEntranceConditionPassedNotification()]
                         : Frames(x, death, change.AutoKilledActorSequences,
-                            settled.Tournament, labelProbe, change.LostLandFeverPercent))).ToArray();
+                            settled.Tournament, labelProbe, change.LostLandFeverPercent,
+                            change.EpicPieceShopAppeared && change.Run.ReadyParticipants.Contains(x.Session.CharacterId)))).ToArray();
             await DeliverAsync(reporter, targets, ct).ConfigureAwait(false);
             // The native LostLand summary collects announced drops before GET_ITEM. Keep the
             // announced identities so a summary can be reconciled with pickup logs independently.
@@ -232,13 +234,13 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
     }
 
     private ValueTask DeliverAsync(SelectedSessionIdentity reporter, IReadOnlyList<GameExplicitMessageTarget> targets, CancellationToken ct) =>
-        outbox.RegisterExplicitAsync(reporter.ConnectionId, new GameExplicitMessageDelivery(
+        outbox.RegisterSessionExplicitAsync(reporter, new GameExplicitMessageDelivery(
             targets.FirstOrDefault(x => x.ConnectionId == reporter.ConnectionId)?.OrderedMessages ?? [],
             targets.Where(x => x.ConnectionId != reporter.ConnectionId).ToArray()), ct);
 
     private IReadOnlyList<IGameServerMessage> Frames(MonsterDeathParticipantResult participant,
         MonsterDeathNotification death, IReadOnlyList<ushort> autoKilled, TournamentActionResult? tournament = null,
-        bool labelProbe = false, byte? feverPercent = null)
+        bool labelProbe = false, byte? feverPercent = null, bool epicPieceShopAppeared = false)
     {
         var award = participant.Effects.Award;
         var total = award?.NotificationTotal ?? participant.Progress.Experience;
@@ -253,6 +255,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
         if (participant.AvailableQuests is { } quests) frames.Add(new AvailableQuestListMessage(participant.Progress.Level, quests));
         if (tournament is not null)
             frames.AddRange(TournamentFrames(tournament));
+        if (epicPieceShopAppeared) frames.Add(new EpicPieceShopAppearance());
         return frames;
     }
 

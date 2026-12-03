@@ -101,6 +101,11 @@
 隔离探针经 A21 实机确认，远古选图的狮子图标受建队状态影响，显式单人队伍收到非零关注度后可看到档位，重新选图收到 0 后恢复「无」。[关注度对照结果](../Document/tasks/a21-issue-73/acceptance.md#古代之门注视度隔离探针)
 
 **ClientVerified / WireCaptured。** 普通与魂·王的遗迹的带门局均已实测，通关时 `0023` 关注度为 0，再次挑战回到无门版。魂巴斯顿的 PVF 独立装备掉落和拾取已经确认。[带门局与装备拾取](../Document/tasks/a21-issue-73/acceptance.md#正式接入与自动验证)
+### 史诗碎片加百利（#36，单人主动深渊已实测）
+
+日服 Act17 公告确认深渊队伍通关后概率出现、确认目标后本次地下城锁定、每次遇见只成交一次。ClientStatic 确认 [NOTI 0x02E8](game/server-to-client/NOTI-0x02E8.md) 重置交易状态并控制生成，[NOTI 0x02E9](game/server-to-client/NOTI-0x02E9.md) 投影候选，[CMD 0x032E](game/client-to-server/0x032E.md)、[0x032F](game/client-to-server/0x032F.md)、[0x0330](game/client-to-server/0x0330.md) 分别选目标、付费换料与成交。JP86 已接入触发、报价、换料和成交。默认出场率 3% 可配置。A21 已在隔离采样服验证黄金石流程，并在正式实现的隔离服验证单人主动深渊出场、付费换料和修罗之戮成交。正式实机使用 100% 出场配置。回房、组队、原版概率和候选规则仍待取证。 [任务契约与实机步骤](../Document/tasks/epic-piece-exchange-36/TaskContract.md)
+
+2026-12-02 隔离采样服用固定出场、目标及候选，A21 实机确认单人商人交互、碎片成交和付费换料。原服规则仍待取证。 [请求、回包与扣账记录](../Document/tasks/epic-piece-exchange-36/Playtest.md)
 
 ### 2026-11-30 组队候补（#403，撤出当前范围）
 

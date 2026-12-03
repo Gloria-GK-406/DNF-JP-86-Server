@@ -147,6 +147,14 @@ internal sealed partial class DungeonRunStore
                     if (aggregate.LostLandFever?.ActiveUntil != previousFever?.ActiveUntil) this.deadlines.Wake(DungeonDeadlineKind.LostLandFever);
                 }
                 cell.SuppressEnemies(autoKilled);
+                var epicPieceShopAppeared = false;
+                if (aggregate.ModeState is null
+                    && aggregate.Layout.Mode is DungeonRunMode.Hell hell && hell.Plan.Cell == claim.Actor.Cell
+                    && cell.IsCleared && cell.HellPartyDefeated)
+                {
+                    epicPieceShopAppeared = this.epicPieceShop.RollAppearance();
+                    aggregate.ModeState = new DungeonRunModeState.Hell(epicPieceShopAppeared);
+                }
                 if (cell.IsCleared)
                     cell.Mechanisms = cell.Mechanisms.Select(state => this.mechanismRules.Complete(state,
                         claim.OccurredAt ?? this.clock.GetUtcNow())).ToArray();
@@ -168,6 +176,7 @@ internal sealed partial class DungeonRunStore
                         .Select(participant => participant.CharacterId)])
                 {
                     AutoKilledActorSequences = autoKilled,
+                    EpicPieceShopAppeared = epicPieceShopAppeared,
                     LostLandFeverPercent = aggregate.LostLandFever != previousFever
                         ? aggregate.LostLandFever?.Percent : null,
                 };

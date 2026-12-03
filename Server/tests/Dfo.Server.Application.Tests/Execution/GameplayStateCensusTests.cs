@@ -178,6 +178,8 @@ public sealed class GameplayStateCensusTests(ITestOutputHelper output)
             "a dungeon run service: it writes the runs the DungeonRunStore owns, under the store's lock, and keeps only its dependencies",
         [typeof(DungeonRunStore.SettlementService)] =
             "a dungeon run service: it writes the runs the DungeonRunStore owns, under the store's lock, and keeps only its dependencies",
+        [typeof(DungeonRunStore.EpicPieceShopService)] =
+            "records committed epic piece offers on the dungeon run participant and keeps only its dependencies",
         [typeof(DungeonRunStore.CardService)] =
             "a dungeon run service: it writes the runs the DungeonRunStore owns, under the store's lock, and keeps only its dependencies",
         [typeof(DungeonRunStore.TimerService)] =

@@ -175,4 +175,7 @@ public abstract record DungeonRunModeState
     public sealed record LostLand(LostLandFeverState Fever, LostLandExplorationState? Exploration = null) : DungeonRunModeState;
 
     public sealed record GiantDragon(int ClearCardId) : DungeonRunModeState;
+
+    /// <summary>The epic piece shop outcome once the Hell room has settled.</summary>
+    public sealed record Hell(bool EpicPieceShopSpawned) : DungeonRunModeState;
 }

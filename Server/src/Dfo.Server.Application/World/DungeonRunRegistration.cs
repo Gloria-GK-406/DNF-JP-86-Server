@@ -13,6 +13,7 @@ internal static class DungeonRunRegistration
     {
         services.TryAddSingleton<DungeonRunStore>();
         services.TryAddSingleton<DungeonSecretShopRuleService>();
+        services.TryAddSingleton<IEpicPieceShopRunDomainService, DungeonRunStore.EpicPieceShopService>();
         services.TryAddSingleton<ILuckyDungeonEntryBenefits, LuckyDungeonEntryBenefits>();
         services.TryAddSingleton<DungeonFatigueCosts>();
         services.TryAddSingleton<DungeonFatigueRuleService>();
