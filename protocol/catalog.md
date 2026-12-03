@@ -2405,7 +2405,7 @@ CurrentImplementation + 自动测试，待实机。
 
 ## 四天一挑战（#543，跨区活动候选）
 
-`ClientStatic` / `ContentStatic`。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#四天一挑战入口与周期) 的活动 220 对应城镇信息按钮 `0x5B` 和窗口 `0x1F3`，窗口按起始日历时间展示四天一轮。[CMD `0x02CE`](game/client-to-server/0x02CE.md) 选挑战，[CMD `0x02CF`](game/client-to-server/0x02CF.md) 走状态请求、普通／累计领奖和旧疲劳档位，[NOTI `0x029E`](game/server-to-client/NOTI-0x029E.md) 消费 19 字节状态。主线尚未接活动。日服合法期次、资格、结算恢复及原生双向帧仍待取证。见 [#543 调查和取证步骤](../Document/tasks/a21-activity-543/README.md)。
+`ClientStatic` / `ContentStatic`。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#四天一挑战入口与周期) 的活动 220 对应城镇信息按钮 `0x5B` 和窗口 `0x1F3`，窗口按起始日历时间展示四天一轮。[CMD `0x02CE`](game/client-to-server/0x02CE.md) 选挑战，[CMD `0x02CF`](game/client-to-server/0x02CF.md) 走状态请求、普通／累计领奖和旧疲劳档位，[NOTI `0x029E`](game/server-to-client/NOTI-0x029E.md) 消费 19 字节状态。国服官网与开发 PVF 对照确认推荐地下城通关和获得经验两类挑战。主线尚未接活动。日服合法期次、资格、结算恢复及原生双向帧仍待取证。见 [#543 调查和取证步骤](../Document/tasks/a21-activity-543/README.md)。
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 
