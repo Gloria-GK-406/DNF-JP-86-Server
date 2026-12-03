@@ -49,5 +49,7 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
+**ClientStatic / Confirmed**。完整 A21 b1 镜像 SHA-256 `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8`。开局处理器 `0x00F0BF60` 在 `0x00F0BF74` 直接调用一次 `ReadU8`，随后在 `0x00F0BF88` 把该值交给 `0x00F0ABD0`。已证读取下界 1B。包尾与字段含义待实机。见 [#97](../../../Document/tasks/a21-activity-97/README.md)。
+
 本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
 并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。

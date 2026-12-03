@@ -163,6 +163,8 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 [逐号分类与 GitHub 功能任务](../Document/tasks/a21-protocol-backlog/README.md) 按方向、族与类型保留本轮初筛的 1,437 个身份。来源包含 ClientStatic、原有线证、同版参照与主线源码对账。本文的注册覆盖与各实际玩家操作的进度分别判读。
 
+**#97 大富翁／骰子（ClientStatic，待入口取证）**。Blue Marble 房间的 [CMD 0x01F0](game/client-to-server/0x01F0.md#blue-marble-动作字节) 写动作码和一字节参数，[NOTI 0x01B1](game/server-to-client/NOTI-0x01B1.md) 可见 1B 开局读取。签到棋盘的 [CMD 0x0276](game/client-to-server/0x0276.md#a21-查询请求与成功应答) 空体查询和 [CMD 0x0277](game/client-to-server/0x0277.md#a21-投骰成功应答) 单字节投骰的成功应答分别读取 16B 和 8B 业务载荷。两条路径均未接入主线，缺原生入口和实帧。[活动范围、版本证据与接手步骤](../Document/tasks/a21-activity-97/README.md)
+
 初始待取证队列的 392 个身份已逐条完成静态复核。各项复核结论及剩余证据见[待取证条目静态复核](../Document/tasks/a21-protocol-backlog/README.md#待取证条目静态复核)。
 
 本轮对账补齐攻坚的四个动态 CMD 应答，校正了普通组队副本重入、称号变更、装备租赁和收集箱的部分旧号语义。每项分类和适用边界可在[对应批次](../Document/tasks/a21-protocol-backlog/README.md#批次索引)中查到。 [待办功能](../Document/tasks/a21-protocol-backlog/function-backlog.md)
