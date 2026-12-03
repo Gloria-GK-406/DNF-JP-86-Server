@@ -138,6 +138,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / Content / CurrentImplementation。** [CMD 0x0474](game/client-to-server/0x0474.md#原生许愿接线) 读取胶囊碎片的背包位置，按开发 PVF 门槛升级或邮寄袖珍罐，胶囊爸爸的兑换继续走通用 NPC 商店。A21 已确认广场 NPC 在线显隐，原生菜单和结果画面待测。[NOTI 0x045F](game/server-to-client/NOTI-0x045F.md#全民成长窗口数据531) 与 [CMD 0x0477](game/client-to-server/0x0477.md#全民成长窗口操作531) 仍缺本版预约窗口的双向线证，等级达成奖励通过 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md) 公布并走原邮箱。 [版本对照与实机步骤](../Document/tasks/a21-activity-531/README.md)
 
+### 公开强化及观众捐赠（#452，原生建房和资金规则待取证）
+
+**ContentStatic / ClientStatic。** 候选入口为暗黑城活动区 `2/2` 的凯丽（NPC 17）。客户端菜单动作可进入 [CMD `0x0241` 建房](game/client-to-server/0x0241.md)。房主 [CMD `0x024E`](game/client-to-server/0x024E.md) 启动动画后，计时回调走 `0x0050` 提交。两份参照端分别以房主背包和房间余额承接[观众捐赠](game/client-to-server/0x0245.md)，现行 A21 尚缺资产差分。主线未接房间与捐赠。[证据和实机取证步骤](../Document/tasks/a21-activity-452/README.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)
