@@ -86,6 +86,27 @@ public sealed class CeraShopRuleTests
         Assert.Equal(CeraShopRejection.InvalidChoice, bad.Rejection);
     }
 
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData(120002, 0, CeraShopRejection.None)]
+    [InlineData(120000, 0, CeraShopRejection.UnsupportedProduct)]
+    [InlineData(120000, -8, CeraShopRejection.UnsupportedProduct)]
+    public async Task Only_a_permanent_avatar_can_be_sent_as_a_gift(int product, int daysFromEpoch,
+        CeraShopRejection expected)
+    {
+        var rules = new CeraShopTestContent().Rules();
+        var input = CeraShopTestContent.Input(CeraShopTestContent.Entry(product, 1)) with
+        {
+            Header1 = 1,
+            GiftRecipientName = "receiver"u8.ToArray(),
+        };
+
+        var result = await rules.QuoteAsync(input, 85, DateTimeOffset.UnixEpoch.AddDays(daysFromEpoch), default);
+
+        Assert.Equal(expected, result.Rejection);
+        Assert.Equal(expected == CeraShopRejection.None, result.Quote is not null);
+    }
+
     [Fact]
     public async Task Creature_and_artifact_use_distinct_pet_bands_and_creation_facts()
     {

@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Application.Dispatching;
+using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Accounts;
@@ -15,7 +16,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Dfo.Server.Testing;
-using Dfo.Server.Protocol.Tests.Support;
 
 namespace Dfo.Server.Protocol.Tests.Game.LevelUpTicket;
 
@@ -86,10 +86,19 @@ public sealed class LevelUpTicketCodecTests
         {
             var sender = new Sender();
             var request = (LevelUpTicketRequest)new LevelUpTicketDecoder().Decode(GameMessageMetadata.Empty, Convert.FromHexString(body));
-            await SkillGrowthDirectDriver.Handle("LevelUpTicket","LevelUpTicket",
-                [null,null,null,null,sender,null,null,null,null,SkillGrowthDirectDriver.Logger,null],
-                [null,null,null,null,null,null,new SkillGrowthDirectDriver.Outbox(sender),null,null,TestRequired.InitialHonor,null,null,SkillGrowthDirectDriver.Logger,null],
-                NetworkDispatchContext.Unknown,request);
+            var handler = ProtocolAlgorithmFixture.Create<GameLevelUpTicketCommandHandler>(sender);
+            var command = new GameLevelUpTicketCommand(NetworkDispatchContext.Unknown, request);
+            var protocolRequest = new CommandRequestContext.ProtocolNonEffect(command.Dispatch, request, command.Frame, () => true);
+            var context = DomainCommandFixture.Context(Guid.NewGuid(), command.GetType(), handler.GetType()) with
+            {
+                Request = protocolRequest
+            };
+            try { Assert.True(await handler.HandleAsync(context, command, default)); }
+            finally
+            {
+                await protocolRequest.DrainOperationsAsync();
+                protocolRequest.Close();
+            }
             Assert.Equal(new LevelUpTicketResponse(request.SourceSlot, 1), Assert.Single(sender.Sent));
         });
     }

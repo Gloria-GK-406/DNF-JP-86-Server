@@ -14,12 +14,14 @@ using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Persistence.Database;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.EntryInventory;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Dfo.Server.Application.Tests.Commands.ProtocolCommandExecutionTests;
@@ -70,6 +72,95 @@ public sealed class PrePublicationStageTests
         Assert.DoesNotContain(world.Xo.Messages(connection.ConnectionId), message => message is CharacterEntryAcceptedMessage
             or CurrentUserStateMessage or FriendListStateMessage or CharacterPositionStateMessage);
         Assert.True(world.Xo.CloseRegistered(connection.ConnectionId));
+    }
+
+    [Fact]
+    public async Task A_refill_sql_failure_rolls_back_the_stored_spawn_and_closes_the_exact_connection()
+    {
+        await using var world = await SessionDepartureHarness.CreateAsync();
+        var path = Path.Combine(Path.GetTempPath(), $"dfo-entry-refill-{Guid.NewGuid():N}.db");
+        try
+        {
+            var database = new SqliteDatabase(path, world.Scope);
+            await using (var connection = new SqliteConnection(database.ConnectionString))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    INSERT INTO accounts(account_id,m_id) VALUES(501,'entry-refill');
+                    INSERT INTO characters(character_id,account_id,name,town_id) VALUES(501,501,'entry',1);
+                    INSERT INTO character_stats(character_id,carried_gold) VALUES(501,100);
+                    CREATE TRIGGER fail_refill BEFORE UPDATE OF carried_gold ON character_stats
+                    WHEN (SELECT town_id FROM characters WHERE character_id=NEW.character_id)=8
+                    BEGIN SELECT RAISE(ABORT,'refill after spawn'); END;
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var next = TestGameplay.Run(world.Xo.Services, () => world.Connect("Game:sqlite-entry", SelectingAccount));
+            var error = await Assert.ThrowsAsync<SqliteException>(() => world.SelectAsync(next, entry: new SessionEntryOptions
+            {
+                RealEntryBatch = true,
+                Spawn = TestRequired.Absent<ISelectCharacterSpawnDomainService>((method, args) =>
+                    method.Name == nameof(ISelectCharacterSpawnDomainService.PlaceAtSpawnAsync)
+                        ? StoreSpawn((SelectCharacterResult)args![1]!, (CancellationToken)args[2]!) : null),
+                Inventory = TestRequired.Absent<ISelectCharacterEntryInventoryDomainService>((method, args) =>
+                    method.Name switch
+                    {
+                        nameof(ISelectCharacterEntryInventoryDomainService.PrepareLeaseAsync) =>
+                            ValueTask.FromResult((SelectCharacterResult)args![1]!),
+                        nameof(ISelectCharacterEntryInventoryDomainService.ApplyDailyRefillAsync) =>
+                            Refill((SelectCharacterResult)args![1]!, (CancellationToken)args[2]!),
+                        _ => null,
+                    }),
+            }));
+            Assert.Contains("refill after spawn", error.Message);
+            await world.Xo.SettledAsync();
+
+            Assert.Equal((1L, 100L), await database.ReadAsync(async (command, ct) =>
+            {
+                command.CommandText = """
+                    SELECT town_id,carried_gold FROM characters JOIN character_stats USING(character_id)
+                    WHERE character_id=501
+                    """;
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                Assert.True(await reader.ReadAsync(ct));
+                return (reader.GetInt64(0), reader.GetInt64(1));
+            }, default));
+            Assert.DoesNotContain(world.Xo.Messages(next.ConnectionId), message => message is CharacterEntryAcceptedMessage
+                or CurrentUserStateMessage or CharacterPositionStateMessage);
+            Assert.Same(next, Assert.Single(world.Xo.Recorder.Entries, entry => entry.IsClose).Connection);
+            Assert.False(world.Sessions.IsInWorld(Assert.IsType<SelectedSessionIdentity>(world.Sessions.Find(SelectingAccount))));
+            await world.DisconnectAsync(next);
+            await world.Xo.SettledAsync();
+            Assert.Null(world.Sessions.Find(SelectingAccount));
+
+            async ValueTask<SelectCharacterResult> StoreSpawn(SelectCharacterResult result, CancellationToken ct)
+            {
+                await database.WriteAsync(async (command, token) =>
+                {
+                    command.CommandText = "UPDATE characters SET town_id=8 WHERE character_id=501";
+                    Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
+                }, ct);
+                return result;
+            }
+
+            async ValueTask<EntryInventoryPreparation> Refill(SelectCharacterResult result, CancellationToken ct)
+            {
+                await database.WriteAsync(async (command, token) =>
+                {
+                    command.CommandText = "UPDATE character_stats SET carried_gold=200 WHERE character_id=501";
+                    await command.ExecuteNonQueryAsync(token);
+                }, ct);
+                return new(result, []);
+            }
+        }
+        finally
+        {
+            using var pool = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ToString());
+            SqliteConnection.ClearPool(pool);
+            File.Delete(path);
+        }
     }
 
     /// <summary>

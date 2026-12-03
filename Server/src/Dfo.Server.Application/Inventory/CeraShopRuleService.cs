@@ -120,7 +120,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                     product.BuyOnlyCera ? CeraShopPaymentMode.CeraOnly : product.BuyOnlyCeraPoint
                         ? CeraShopPaymentMode.PointsOnly : CeraShopPaymentMode.Ordinary));
             }
-            if (gift && grants.Any(grant => grant.Item.Kind == CeraShopItemKind.Avatar && grant.ExpireDate > 0
+            if (gift && grants.Any(grant => grant.Item.Kind == CeraShopItemKind.Avatar && !ItemLifetime.At(grant.ExpireDate).IsPermanent
                 || grant.Placement.Destination.Space is BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot))
                 throw Refuse(CeraShopRejection.UnsupportedProduct, "Cart contains items that cannot be delivered as gifts.");
             return new(CeraShopRejection.None, new(products.ToImmutable(), charges.ToImmutable(), grants.ToImmutable())

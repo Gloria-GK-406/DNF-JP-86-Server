@@ -368,9 +368,9 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
         var handler = ProtocolAlgorithmFixture.Create<GameSelectCharacterCommandHandler>(
         [
             Users, Sessions, Channels, Xo.Game, Projections, Xo.Closer, departure, Units, Scope,
-            new FixedPreparation(result, EntryLedger), new FixedSpawn(options.DurableEntryWrites ? Positions : null),
+            new FixedPreparation(result, EntryLedger), options.Spawn ?? new FixedSpawn(options.DurableEntryWrites ? Positions : null),
             .. SelectionPreparationWrites.Absent(),
-            new FixedEntryInventory(RecordWrite, options.RefillCommits, options.DurableEntryWrites ? Containers : null),
+            options.Inventory ?? new FixedEntryInventory(RecordWrite, options.RefillCommits, options.DurableEntryWrites ? Containers : null),
             options.RealEntryBatch ? new SelectedCharacterEntryBody() : new FixedEntryBody(),
             RecordingSessionEntry(new SelectCharacterSessionEntryService(Sessions, new FixedCurrentViews(result), Locations,
                 Lobby, RoomsWithoutLobbyList(), Runtime, Creatures)),

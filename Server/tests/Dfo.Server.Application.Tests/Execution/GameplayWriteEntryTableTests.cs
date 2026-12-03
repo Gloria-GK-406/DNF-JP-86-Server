@@ -53,7 +53,7 @@ public sealed class GameplayWriteEntryTableTests
 {
     internal enum Kind { Read, Write, Exempt }
 
-    internal sealed record Entry(Kind Kind, string? Row = null, string? Reason = null);
+    internal sealed record Entry(Kind Kind, string? Row = null, string? Reason = null, string? AssertionName = null);
 
     private static Entry W => new(Kind.Write);
 
@@ -199,6 +199,8 @@ public sealed class GameplayWriteEntryTableTests
         // Dungeon run services (each also forwards the two store lookups)
         ["EntryService.Find(CharacterId)"] = R,
         ["EntryService.Find(DungeonRunId)"] = R,
+        ["EntryService.WithGiantDragonCards(IReadOnlyList<DungeonRunParticipant>, DungeonLayout)"] = R,
+        ["EntryService.StageGiantDragonCardExpiry(IReadOnlyList<CharacterId>)"] = W,
         ["CombatService.Find(CharacterId)"] = R,
         ["CombatService.Find(DungeonRunId)"] = R,
         ["ParticipantService.Find(CharacterId)"] = R,
@@ -311,6 +313,16 @@ public sealed class GameplayWriteEntryTableTests
         ["PartyService.RemoveMember(CharacterId, CharacterId)"] = W,
         ["PartyService.RequestInvite(PartyCharacterSnapshot, PartyCharacterSnapshot, PartyInviteDisplayState)"] = W,
         ["PartyService.TransferLeadership(CharacterId, CharacterId)"] = W,
+        ["PartyService.Dfo.Server.Abstractions.Parties.IPartyAncientGateInterestDomainService.Add(PartyKey, Decimal)"] =
+            new(Kind.Write, AssertionName: "PartyService.AddAncientGateInterest"),
+        ["PartyService.Dfo.Server.Abstractions.Parties.IPartyAncientGateInterestDomainService.Read(PartyKey)"] = R,
+        ["PartyService.Dfo.Server.Abstractions.Parties.IPartyAncientGateInterestDomainService.Reset(PartyKey)"] =
+            new(Kind.Write, AssertionName: "PartyService.ResetAncientGateInterest"),
+        ["PartyService.Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService.Add(PartyKey, Decimal)"] =
+            new(Kind.Write, AssertionName: "PartyService.AddHellInterest"),
+        ["PartyService.Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService.Read(PartyKey)"] = R,
+        ["PartyService.Dfo.Server.Abstractions.Parties.IPartyHellInterestDomainService.Reset(PartyKey)"] =
+            new(Kind.Write, AssertionName: "PartyService.ResetHellInterest"),
         ["PartyService.Dfo.Server.Application.Parties.IPartyMembershipSource.Observe(IPartyMembershipObserver)"] =
             Exempt(StartupRow, "attaches an observer while the container builds its singletons, before any party changes"),
 
@@ -999,7 +1011,7 @@ public sealed class GameplayWriteEntryTableTests
                     violations.Add(key + ": not classified");
                     continue;
                 }
-                var own = TypeName(method.DeclaringType ?? type) + "." + MemberName(method);
+                var own = entry.AssertionName ?? TypeName(method.DeclaringType ?? type) + "." + MemberName(method);
                 if (entry.Kind == Kind.Write)
                 {
                     if (calls.Count == 0) violations.Add(key + ": write member does not assert");

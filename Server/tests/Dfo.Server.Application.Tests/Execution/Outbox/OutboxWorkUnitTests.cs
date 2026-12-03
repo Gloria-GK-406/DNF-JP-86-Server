@@ -5,6 +5,8 @@ using Dfo.Server.Application.Execution;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Persistence.Database;
+using Microsoft.Data.Sqlite;
 
 namespace Dfo.Server.Application.Tests.Execution.Outbox;
 
@@ -54,6 +56,69 @@ public sealed class OutboxWorkUnitTests : IAsyncDisposable
 
         Assert.Equal(["first"], sender.Flushed());
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task A_real_commit_failure_discards_its_prepared_frame_and_retry_publishes_once()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"dfo-outbox-{Guid.NewGuid():N}.db");
+        try
+        {
+            var database = new SqliteDatabase(path, scope);
+            await using (var connection = new SqliteConnection(database.ConnectionString))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE test_delivery(id INTEGER PRIMARY KEY,
+                        account_id INTEGER REFERENCES accounts(account_id) DEFERRABLE INITIALLY DEFERRED);
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            await RunAsync(async ct =>
+            {
+                await using var unit = scope.Begin();
+                await database.WriteAsync(async (command, token) =>
+                {
+                    command.CommandText = "INSERT INTO test_delivery VALUES(1, 1)";
+                    Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
+                }, ct);
+                outboxes.Current.Register(Batch("discard"));
+                var error = await Assert.ThrowsAsync<SqliteException>(() => unit.CommitAsync(ct).AsTask());
+                Assert.Equal(787, error.SqliteExtendedErrorCode);
+            });
+            Assert.Equal(0, await CountAsync(database));
+            Assert.Empty(sender.Flushed());
+
+            await RunAsync(async ct =>
+            {
+                await using var unit = scope.Begin();
+                await database.WriteAsync(async (command, token) =>
+                {
+                    command.CommandText = "INSERT INTO accounts(account_id,m_id) VALUES(1,'retry'); INSERT INTO test_delivery VALUES(1, 1);";
+                    await command.ExecuteNonQueryAsync(token);
+                }, ct);
+                outboxes.Current.Register(Batch("commit"));
+                await unit.CommitAsync(ct);
+            });
+            Assert.Equal(1, await CountAsync(database));
+            Assert.Equal(["commit"], sender.Flushed());
+        }
+        finally
+        {
+            using var pool = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ToString());
+            SqliteConnection.ClearPool(pool);
+            File.Delete(path);
+        }
+    }
+
+    private static ValueTask<long> CountAsync(SqliteDatabase database) =>
+        database.ReadAsync(async (command, ct) =>
+        {
+            command.CommandText = "SELECT COUNT(*) FROM test_delivery";
+            return (long)(await command.ExecuteScalarAsync(ct))!;
+        }, default);
 
     [Fact]
     public async Task A_composition_in_the_unit_sees_the_committed_state_and_not_a_later_stage()

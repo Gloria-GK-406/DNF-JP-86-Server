@@ -36,8 +36,9 @@ Networking__Enabled=true dotnet Dfo.Server.Host.dll
 # 与 PR 相同的服务端 Unit 分类（含架构／结构守护）；完整 CI 还包含 GM 前端与报告判据
 dotnet test Server/86JP.Server.slnx --filter 'Category=Unit'
 
-# 本地完整服务端测试；需按环境提供 PVF
-dotnet test Server/86JP.Server.slnx --logger 'console;verbosity=detailed' > /tmp/dnf-server-tests.log 2>&1
+# 本地完整服务端测试
+PVF_ARCHIVE_PATH=/path/to/Script.pvf dotnet test Server/86JP.Server.slnx -c Release \
+  --logger 'trx;LogFilePrefix=full' --logger 'console;verbosity=detailed' > /tmp/dnf-server-tests.log 2>&1
 ```
 
 上面的日志重定向适用于 POSIX shell；其他平台选择可写的日志路径并保留完整 stdout/stderr。
@@ -45,6 +46,40 @@ dotnet test Server/86JP.Server.slnx --logger 'console;verbosity=detailed' > /tmp
 全量测试必须保存完整输出、失败用例、异常、栈与最终退出状态，不能用过滤后的摘要替代失败身份。
 修改玩法状态的测试经 `Server/tests/Support/TestGameplay.cs` 进入执行器，不能绕运行期保护。
 测试选择依据实际行为与风险，类名命中不等于覆盖；检查拒绝点时也检查所有能制造该状态的写入方。
+
+### Unit 覆盖率
+
+先运行完整 Unit。Coverlet 插桩会向被检查的方法注入计数调用，采集时单独排除 IL 调用白名单守护。
+完整 Unit 中的该守护仍需在无插桩时通过。普通测试与插桩采集应顺序运行，避免共享同一套正在被插桩的程序集。
+
+```bash
+env -u PVF_ARCHIVE_PATH dotnet test Server/86JP.Server.slnx -c Release --no-build --filter 'Category=Unit'
+il_guard=Dfo.Server.Application.Tests.Execution.Outbox.GhostSessionOutboxTests.Completion_checks_only_the_frozen_target_array_and_prepared_set
+env -u PVF_ARCHIVE_PATH dotnet test Server/86JP.Server.slnx -c Release --no-build \
+  --filter "Category=Unit&FullyQualifiedName!=$il_guard" --collect 'XPlat Code Coverage' \
+  --results-directory /tmp/dnf-unit-coverage
+```
+
+需要与现有覆盖率基线对比时，给采集命令加上 `--settings <配置文件>`，配置如下。
+
+```xml
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura,opencover</Format>
+          <DeterministicReport>false</DeterministicReport>
+          <UseSourceLink>false</UseSourceLink>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
+```
+
+对比使用 OpenCover 的 `Server/src/` 序列点和分支点。跨测试项目对同一个源码行只计一次，
+同一个分支按文件、行号、方法、IL 偏移和路径编号合并。任一项目命中即计为命中。
 
 ## 失败归因
 
@@ -100,11 +135,13 @@ PVF 中缺 `[minimum level]` 的装备，导致结算抛错，这仍是生产健
 三样都对上，就是档案没有这处布局修复，代码与用例无需改动；换带修复的 PVF 复跑应通过。
 `Tool/PvfMirrorLayoutPatch`（Odesa.dgn）同属此类，但现有用例覆盖不到它改的那个迷宫。
 
-10-27 的巨龙恢复版（SHA-256 前缀 `01F1BE68`）派生自客户端 PVF，两处布局修复都没有；10-19 的服务端 PVF
-（前缀 `C5CCE534`）有布局修复但早于巨龙恢复，会让 `GiantDragonDungeonTests` 报
-`Giant dragon dungeon or native entrance is missing/incompatible`。2026-11-11 在巨龙恢复版上重放了两处布局修复，
-得到合并档案（前缀 `A443F87B`），并替换了各 A21 自建服客户端目录的 `Script.pvf`（`DNFClient-A21-upstream`
-与 `DNFClient-OneKey` 未动）。带它运行 Protocol.Tests 与 Application.Tests 均 0 失败、0 跳过。
+本地全量测试基线为 SHA-256 前缀 `DF748896` 的服务端 `Script.pvf`。可用
+`shasum -a 256 "$PVF_ARCHIVE_PATH"`（Windows 用 `Get-FileHash`）核对档案。用 `Tool/PvfProbe`
+读取 `dungeon/Village/CartelArad/Odesa.dgn` 时，其第五个迷宫的 `[map specification]` 应无
+`(3,0,11105)`、`(1,1,11101)`、`(1,2,11106)`、`(2,3,11108)`、`(6,3,11112)` 五项绑定。
+该档案含 3536–3540 的副本条目，但 `town/town.lst` 没有城镇 100，`quest/quest.lst` 也未列出
+20720、20722、20727、20728。巨龙恢复版验收需由 `GiantDragonDungeonTests` 读到城镇 100 的第 2 区入口
+（世界地图 98），并验证任务、入场券和实际房间。
 
 ### 进程与 socket 超时
 

@@ -127,4 +127,5 @@ dotnet run --project Tool/DbMigrate -- <数据库路径>
 - 发布打包（`Tool/Release/release.py package`）把迁移工具自包含发布到包内 `tools/DbMigrate`，并在归档前用它迁移一个无版本号的旧库做冒烟：检查版本号、数据保留、备份文件，以及重复运行不改动。
 
 - 迁移相关用例在 `Tool/DbMigrate.Tests`，已加入 `Server/86JP.Server.slnx`，随解决方案构建和测试。
+- `Category=Unit` 包含迁移后结构与新建库对照、版本拒绝、备份与重复执行，以及 Persistence 打开迁移前后数据库时保留已有关系的检查。均用独立临时 SQLite 文件，无需 PVF。
 - 服务端测试中手写精简表结构的用例，通过 `Support/HandWrittenShape.Adopt` 调用迁移工具把库带到当前版本后再打开。
