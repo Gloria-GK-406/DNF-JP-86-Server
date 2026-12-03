@@ -20,6 +20,10 @@ internal sealed class TestInfrastructure(IHost inner, string directory) : IHost
         using var poolKey = new SqliteConnection(new SqliteConnectionStringBuilder
             { DataSource = Path.Combine(directory, "test.db") }.ToString());
         SqliteConnection.ClearPool(poolKey);
+        // Read-only command work units use a separate SQLite connection pool for the same file.
+        using var readOnlyPoolKey = new SqliteConnection(new SqliteConnectionStringBuilder(poolKey.ConnectionString)
+            { Mode = SqliteOpenMode.ReadOnly }.ToString());
+        SqliteConnection.ClearPool(readOnlyPoolKey);
         Directory.Delete(directory, recursive: true);
     }
 

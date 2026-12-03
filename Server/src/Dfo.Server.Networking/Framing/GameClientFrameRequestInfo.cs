@@ -24,12 +24,7 @@ public sealed class GameClientFrameRequestInfo : IFixedHeaderRequestInfo
 
     public uint Checksum { get; private set; }
 
-    /// <summary>The eleventh byte, which every observed inbound frame leaves at zero.</summary>
-    /// <remarks>
-    /// It is named for what it is rather than for what it might be. Across the 190 inbound frames
-    /// of the known-good session it never held anything but zero, so nothing here can say what it
-    /// carries -- only that the counter is not it.
-    /// </remarks>
+    /// <summary>Raw byte at offset 11, separate from the sequence counter.</summary>
     public byte Reserved { get; private set; }
 
     /// <summary>The per-connection frame counter, starting at zero and rising by one.</summary>

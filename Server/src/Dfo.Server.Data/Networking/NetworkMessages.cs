@@ -58,6 +58,7 @@ public enum ClientMessageType
     GameMailboxAction = 0x0001_0086,
     GameMailboxOpen = 0x0001_0060,
     GameMailboxQuery = 0x0001_0144,
+    GameMailRecipientRoster = 0x0001_0314,
     GamePremiumServiceUsageReport = 0x0001_036F,
     GameMagicBoxBatchOpening = 0x0001_0450,
     GameMagicBoxSingleOpening = 0x0001_00D0,
@@ -552,6 +553,7 @@ public enum ServerMessageType
     GameMailboxOpen = 0x0001_0060,
     GameMailboxQuery = 0x0001_0144,
     GameMailboxAlarm = 0x0000_0063,
+    GameMailRecipientRoster = 0x0000_02CE,
     GameMagicBoxBatchOpening = 0x0001_0450,
     GameMagicBoxSingleOpening = 0x0001_00D0,
     GameVendingMachine = 0x0001_00D7,
@@ -1044,6 +1046,9 @@ public sealed record GameMessageMetadata(
     uint Checksum,
     ushort Sequence)
 {
+    /// <summary>Raw A21 header byte at offset 11. Its meaning depends on the message type.</summary>
+    public byte Reserved { get; init; }
+
     /// <summary>Server-observed ordinal of every inbound Game frame on this connection.
     /// Set at the transport boundary, including frames without registered decoders.</summary>
     public long? InboundOrdinal { get; init; }
