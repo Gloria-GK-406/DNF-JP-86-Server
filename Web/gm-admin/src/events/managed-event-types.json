@@ -140,6 +140,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "slot-machine",
+    "hasParameters": false
+  },
+  {
     "typeKey": "southern-dale-entrance",
     "hasParameters": false
   },

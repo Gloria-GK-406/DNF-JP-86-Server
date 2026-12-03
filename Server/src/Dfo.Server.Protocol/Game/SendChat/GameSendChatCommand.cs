@@ -71,6 +71,7 @@ internal sealed partial class GameSendChatCommandHandler(
     DungeonEntryCoordinator dungeonEntry,
     IYundyRunDomainService yundyRun,
     IPhantomAnvilDomainService anvil,
+    ISlotMachineDomainService slotMachine,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -79,6 +80,7 @@ internal sealed partial class GameSendChatCommandHandler(
     private readonly GuildDailyContributionDelivery guildDailyContribution = new(contributions, units, sessions, outbox, clock, logger);
     private readonly PhoenixWeaponChatEntry phoenixWeapon = new(phoenixWeapons, units, outbox, clock);
     private readonly PhantomAnvilChat phantomAnvil = new(anvil, units, outbox, clock);
+    private readonly SlotMachineChat slotChat = new(slotMachine, units, outbox);
 
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
     {
@@ -161,6 +163,10 @@ internal sealed partial class GameSendChatCommandHandler(
             await phantomAnvil.HandleAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
             return true;
         }
+        if (!isItemLink && route.Kind == ChatKind.Area
+            && await slotChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
+            return true;
+
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {

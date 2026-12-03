@@ -120,6 +120,16 @@ def relative(path: pathlib.Path, root: pathlib.Path) -> str:
     return path.relative_to(root).as_posix()
 
 
+def game_cmd_types(catalog: str) -> dict[str, int]:
+    """Mirror GameWireKey for explicit hexadecimal members of the client catalog."""
+    enum = re.search(r"\benum\s+ClientMessageType\s*\{([^}]*)}", catalog, re.S)
+    if enum is None:
+        return {}
+    members = re.findall(r"^\s*([A-Za-z_]\w*)\s*=\s*(0[xX][\dA-Fa-f_]+)\s*,?", enum.group(1), re.M)
+    values = {name: int(literal.replace("_", ""), 16) for name, literal in members}
+    return {f"ClientMessageType.{name}": value & 0xFFFF for name, value in values.items() if value >> 16 == 1}
+
+
 def inbound_registrations(
     sources: dict[pathlib.Path, str], source_root: pathlib.Path, constants: dict[str, int]
 ) -> tuple[list[Registration], list[str]]:
@@ -536,14 +546,23 @@ def self_test() -> int:
             return 1
         activity_sources = {
             source: (
-                "services.AddGameCmdMessageDecoder<Game.Events.EventDecoder>(0x0441);\n"
+                "services.AddGameCmdMessageDecoder<Game.Events.EventDecoder>(ClientMessageType.GameSampleEvent);\n"
                 "services.AddGameCmdMessageEncoder<Game.Events.EventResponse, Game.Events.EventEncoder>();\n"
                 "services.AddGameNotiMessageEncoder<Game.Events.EventState, GameNotiStateSynchronizationEncoder<Game.Events.EventState>>();\n"
                 "public class EventEncoder { object Encode() => OnePayload(0x0441, null); }\n"
                 "public sealed record EventState { internal override ushort Type => 0x042D; }\n"
             )
         }
-        activity_inbound, activity_errors = inbound_registrations(activity_sources, source_root, {})
+        activity_types = game_cmd_types(
+            "public enum ClientMessageType {\n"
+            "GameSampleEvent = 0x0001_0441,\n"
+            "ChannelSample = 0x0000_0441,\n"
+            "}\npublic enum ServerMessageType { GameSampleEvent = 0x0001_7777 }"
+        )
+        if activity_types != {"ClientMessageType.GameSampleEvent": 0x0441}:
+            print("self-test failed: game CMD catalog members were not isolated")
+            return 1
+        activity_inbound, activity_errors = inbound_registrations(activity_sources, source_root, activity_types)
         activity_symbols, symbol_errors = registration_symbols(activity_sources, source_root)
         activity_outbound, outbound_errors = outbound_registrations(activity_sources, source_root, {}, {})
         if (activity_errors or symbol_errors or outbound_errors
@@ -674,6 +693,8 @@ def main() -> int:
     protocol_root = repo_root / "protocol"
     sources = load_sources(source_root)
     constants = resolve_constants(sources)
+    message_catalog = source_root.parent / "Dfo.Server.Data" / "Networking" / "NetworkMessages.cs"
+    constants.update(game_cmd_types(message_catalog.read_text(encoding="utf-8")))
     inbound, failures = inbound_registrations(sources, source_root, constants)
     outbound_symbols, symbol_failures = registration_symbols(sources, source_root)
     failures.extend(symbol_failures)

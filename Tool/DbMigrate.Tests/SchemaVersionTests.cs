@@ -6,6 +6,32 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_eighty_five_adds_empty_slot_machine_progress_and_preserves_accounts_and_periods()
+    {
+        var path = Unversioned.NewPath("slot-machine-v85");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_slot_machine_day;
+                PRAGMA user_version=85;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,2,'{}');
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((85L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_slot_machine_day"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM accounts WHERE account_id=7 AND m_id='kept'"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_configuration WHERE event_id=2208 AND revision=2"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_eighty_four_adds_empty_terra_standings_and_preserves_character_assets()
     {
         var path = Unversioned.NewPath("terra-race-v84");

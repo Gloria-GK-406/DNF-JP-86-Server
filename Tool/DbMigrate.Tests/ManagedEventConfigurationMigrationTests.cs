@@ -110,6 +110,7 @@ public sealed class ManagedEventConfigurationMigrationTests
             Assert.Empty(Rows(connection, "SELECT * FROM event_snorkeling_accounts"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_guess_number"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_jewelry_battle"));
+            Assert.Empty(Rows(connection, "SELECT * FROM event_slot_machine_day"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_configuration"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_activation_state"));
             Assert.Equal(new[] { "event_id", "revision", "input", "parameters", "state" },
@@ -205,7 +206,7 @@ public sealed class ManagedEventConfigurationMigrationTests
     {
         var schema = Rows(connection, """
             SELECT type,name,tbl_name,sql FROM sqlite_schema
-            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon','event_growth_equipment','event_snorkeling_accounts','event_guess_number','event_mahjong_day','event_jewelry_battle')
+            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon','event_growth_equipment','event_snorkeling_accounts','event_guess_number','event_mahjong_day','event_jewelry_battle','event_slot_machine_day')
             ORDER BY type,name
             """);
         var snapshot = schema.Select(row => JsonSerializer.Serialize(row)).ToList();

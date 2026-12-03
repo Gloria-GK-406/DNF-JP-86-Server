@@ -1,0 +1,83 @@
+using Dfo.Server.Abstractions.Activities;
+using Dfo.Server.Abstractions.Channel;
+using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Channel;
+using Dfo.Server.Data.Events;
+using Dfo.Server.Data.World;
+
+namespace Dfo.Server.Application.Events;
+
+internal sealed class SlotMachineDomainService(IEventPersistence events, IEventManagementDomainService management,
+    ISlotMachinePersistence store, IDailyResetRuleService reset, TimeProvider clock, ILotteryRandomSource random,
+    IItemDeliveryDomainService delivery, ISelectedSessionDomainService sessions, IChannelEntryDomainService channels,
+    ICharacterActivityAdmission admission) : ISlotMachineDomainService
+{
+    public async ValueTask<SlotMachineView?> ReadAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
+    {
+        if (account.Value <= 0 || await ActiveAsync(at, ct).ConfigureAwait(false) is not { } active) return null;
+        var day = reset.PeriodDay(at);
+        var state = await store.ReadAsync(account, active.Configuration.SeasonId, day, ct).ConfigureAwait(false);
+        return View(active.Rules.RoundsOn(day), state);
+    }
+
+    public async ValueTask<SlotMachineResult> PlayAsync(SelectedSessionIdentity session, SlotMachineAction action, CancellationToken ct)
+    {
+        if (!sessions.IsInWorld(session)) return new(SlotMachineStatus.UnavailableHere);
+        var channel = await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false);
+        if (channel.Kind != ChannelEntryKind.General || admission.Conflict(ActivityAdmission.TownItemAction, session) is not null)
+            return new(SlotMachineStatus.UnavailableHere);
+
+        if (action == SlotMachineAction.Status)
+            return await ReadAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false) is { } status
+                ? new(SlotMachineStatus.Open, status) : new(SlotMachineStatus.Closed);
+
+        // Serialize both account progress and period changes before choosing the current game day.
+        await events.AcquireWriteAsync(ct).ConfigureAwait(false);
+        var at = clock.GetUtcNow();
+        if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { } active) return new(SlotMachineStatus.Closed);
+
+        var account = session.AccountId;
+        var season = active.Configuration.SeasonId;
+        var day = reset.PeriodDay(at);
+        var limit = active.Rules.RoundsOn(day);
+        var state = await store.ReadAsync(account, season, day, ct).ConfigureAwait(false) ?? new(0, null);
+        var view = View(limit, state);
+        if (action == SlotMachineAction.Start)
+        {
+            if (state.Pending is not null) return new(SlotMachineStatus.Ready, view);
+            if (view.Remaining == 0) return new(SlotMachineStatus.NoRounds, view);
+            state = state with { Pending = active.Rules.Spin(random) };
+            await store.SaveAsync(account, season, day, state, ct).ConfigureAwait(false);
+            return new(SlotMachineStatus.Ready, View(limit, state));
+        }
+
+        if (action != SlotMachineAction.Stop || state.Pending is not { } reels)
+            return new(SlotMachineStatus.NoPendingRound, view);
+
+        var payout = active.Rules.Payout(reels);
+        var ordinal = state.Settled + 1;
+        var key = FormattableString.Invariant($"slot-machine:{season}:{account.Value}:{day.DayNumber}:{ordinal}");
+        await delivery.DeliverAsync(account, session.CharacterId, [new(payout.ItemId, payout.Count)],
+            active.Configuration.Title, ct, ItemDeliveryMode.MailOnly, new(null, key)).ConfigureAwait(false);
+
+        state = new(ordinal, null);
+        await store.SaveAsync(account, season, day, state, ct).ConfigureAwait(false);
+        return new(SlotMachineStatus.Settled, View(limit, state), payout);
+    }
+
+    private async ValueTask<(EventConfiguration Configuration, SlotMachineRules Rules)?> ActiveAsync(
+        DateTimeOffset at, CancellationToken ct)
+    {
+        if (!await management.IsOpenAsync<SlotMachineEvent>(at, ct).ConfigureAwait(false)) return null;
+        var configuration = await events.ConfigurationAsync(SlotMachineEvent.Definition.EventId, ct).ConfigureAwait(false);
+        return configuration is not null && SlotMachineEvent.FrozenRules(configuration) is { IsValid: true } rules
+            ? (configuration, rules) : null;
+    }
+
+    private static SlotMachineView View(int limit, SlotMachineDay? state) =>
+        new(limit, state?.Settled ?? 0, state?.Pending is not null);
+}

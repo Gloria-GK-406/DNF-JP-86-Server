@@ -180,7 +180,15 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 **ClientStatic / ContentStatic。** [CMD `0x0215`](game/client-to-server/0x0215.md) 在客户端状态门后发空正文。[NOTI `0x01D7`](game/server-to-client/NOTI-0x01D7.md) 显示失败提示，[`0x01D8`](game/server-to-client/NOTI-0x01D8.md)、[`0x01D9`](game/server-to-client/NOTI-0x01D9.md)、[`0x01DA`](game/server-to-client/NOTI-0x01DA.md) 的消费路径已复核。当前 PVF 保留国服三人竞速配置，旧赛道未进入正常副本登记。A21 日服入口、加入上行、开赛投影、过线同步及发奖仍缺原生样本。[版本对照与取证路径](../Document/tasks/a21-activity-98/README.md)
 ### 老虎机活动（#522，待日服 A21 入口与结算取证）
 
-**ClientStatic / ContentStatic**。[CMD `0x02A9`](game/client-to-server/0x02A9.md#a21-活动门控与启动回执) 受活动 `184` 控制，与 [CMD `0x02AA`](game/client-to-server/0x02AA.md#a21-转动请求与结果载荷) 均发空正文，执行成功消费计数及两组记录。[CMD `0x02CD`](game/client-to-server/0x02CD.md#a21-奖品列表调用) 取奖品列表记录中的 `u16`，[NOTI `0x03F6`](game/server-to-client/NOTI-0x03F6.md#a21-活动状态投影) 投影三个状态值，[NOTI `0x03F7`](game/server-to-client/NOTI-0x03F7.md#a21-追加机会提示) 触发追加提示。双档案可定位国服 NPC `20188` 及两代奖池。主线缺专用接线，日服期次绑定及发奖恢复待原生样本。 [三方证据与验收](../Document/tasks/a21-activity-522/README.md)
+**ClientStatic / ContentStatic / CurrentImplementation（任务分支）**。活动 `184` 通过通用 `0x006C` 宣告。空正文启动和执行由同一服务处理，普通频道城镇聊天 `!slot` 可直接操作同一轮次。奖项写邮箱，日额度按账号恢复。原生入口及字段显示待实机。列表请求 [CMD `0x02CD`](game/client-to-server/0x02CD.md#a21-奖品列表调用) 和追加机会 [NOTI `0x03F7`](game/server-to-client/NOTI-0x03F7.md#a21-追加机会提示) 保留静态证据。 [候选规则与验收](../Document/tasks/a21-activity-522/README.md)
+
+| 族 | Type | 任务分支接线 | 证据 |
+| --- | --- | --- | --- |
+| `0x01` | `0x02A9` | `SlotMachineDecoder` | [开局](game/client-to-server/0x02A9.md) |
+| `0x01` CMD | `0x02A9` | `SlotMachineResponse` | [开局应答](game/client-to-server/0x02A9.md) |
+| `0x01` | `0x02AA` | `SlotMachineDecoder` | [执行](game/client-to-server/0x02AA.md) |
+| `0x01` CMD | `0x02AA` | `SlotMachineResponse` | [执行应答](game/client-to-server/0x02AA.md) |
+| `0x00` NOTI | `0x03F6` | `SlotMachineStateMessage` | [次数](game/server-to-client/NOTI-0x03F6.md) |
 
 ### 宝石争夺战（#515）
 

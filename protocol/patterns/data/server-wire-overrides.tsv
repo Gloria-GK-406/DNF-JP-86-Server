@@ -3,6 +3,9 @@ CMD	HalloweenTrainResultAck	0x04EB	Game/HalloweenTrain/HalloweenTrainSlice.cs	wi
 CMD	MahjongResponse	0x0456	Game/Mahjong/MahjongMessages.cs	response uses the request type for the start action
 CMD	MahjongResponse	0x0457	Game/Mahjong/MahjongMessages.cs	response uses the request type for the draw action
 CMD	MahjongResponse	0x0458	Game/Mahjong/MahjongMessages.cs	response uses the request type for the discard action
+CMD	SlotMachineResponse	0x02A9	Game/SlotMachine/SlotMachineSlice.cs	paired response selects the start identity by action
+CMD	SlotMachineResponse	0x02AA	Game/SlotMachine/SlotMachineSlice.cs	paired response selects the execute identity by action
+NOTI	SlotMachineStateMessage	0x03F6	Game/SlotMachine/SlotMachineSlice.cs	state synchronization projects the slot machine snapshot
 CMD	MainHudInfoResponse	0x034E	Game/MainHudInfoResponse.cs	wire type uses ServerMessageType.GameMainHudInfo
 CMD	EquipmentSynthesizerResponse	0x0145	Game/EquipmentSynthesizer/EquipmentSynthesizerSlice.cs	wire type uses ServerMessageType.GameEquipmentSynthesizer
 CMD	GrowthCapsuleResponse	0x025B	Game/GrowthCapsule/GrowthCapsuleSlice.cs	wire type uses ServerMessageType.GameGrowthCapsuleClaim
