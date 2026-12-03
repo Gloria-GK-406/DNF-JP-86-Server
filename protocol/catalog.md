@@ -2549,6 +2549,16 @@ CMD [0012](game/client-to-server/0x0012.md)增加operation=3特效消费；晶�
 | CMD | 0x0441 | WeeklyAttendanceRequest / WeeklyAttendanceResponse | ClientStatic 请求14B opaque / 响应4B；CurrentImplementation 原子奖励，未ClientVerified | [0441](game/client-to-server/0x0441.md) |
 | CMD | 0x0447 | AvatarCompoundPlusRequest / AvatarCompoundPlusResponse | WireCaptured 两种请求145B；两种成功及 10007246 通用拒绝 ClientVerified | [0447](game/client-to-server/0x0447.md) |
 
+### 日签到版本对应（#544）
+
+**ClientStatic**。国服「随时出席」活动 2370 的 `0x01FD` 窗口由
+[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-随时出席活动-2370) 推进，
+累计奖励请求为 [CMD 0x04E9](game/client-to-server/0x04E9.md#a21-随时出席累计领奖)。
+旧 [NOTI 0x03A4](game/server-to-client/NOTI-0x03A4.md#a21-签到窗口) 和
+[CMD 0x03C2](game/client-to-server/0x03C2.md#a21-签到窗口) 共用另一窗口 `0x01B1`。
+两套窗口均待采正常入口及收发包。现行日服适用范围和补签规则仍为 **Unknown**。
+见 [活动版本与验收路径](../Document/tasks/a21-activity-544/README.md)。
+
 ## 2026-10-10 配额职责与镜像次数同步
 
 [NOTI0279](game/server-to-client/NOTI-0x0279.md)为两个u32快照，第二字段Confirmed为已入场数，第一字段Unknown且保守写0。补入统一配额投影，保持加载仅NOTI001E；本次实机待验收，未标ClientVerified。[021E](game/server-to-client/NOTI-0x021E.md)和[CMD036F](game/server-to-client/CMD-0x036F.md)复用原编码，由提交后变化投影读取当前次数。消耗品、权益、镜像计数经直接事件进入中央服务，同一业务事务更新，异步订阅不再承担扣次。[职责与验收](../Document/tasks/usage-quota-direct-events-20261010/spec.md)。
