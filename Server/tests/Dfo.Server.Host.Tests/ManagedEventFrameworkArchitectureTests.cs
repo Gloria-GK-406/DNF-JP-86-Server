@@ -12,6 +12,27 @@ namespace Dfo.Server.Host.Tests;
 [Trait("Category", "Unit")]
 public sealed class ManagedEventFrameworkArchitectureTests
 {
+    private const string FeatureDirectory = "Features";
+
+    private static readonly string[] FrameworkDirectories =
+    [
+        "Dfo.Server.Abstractions/Events",
+        "Dfo.Server.Application/Events",
+        "Dfo.Server.Data/Events",
+        "Dfo.Server.Persistence/Events",
+        "Dfo.Server.GmWeb/ManagedEvents",
+        "Dfo.Server.Protocol/Game/ManagedEvents",
+    ];
+
+    // These entry points belong to their calling slices and participate in the same dependency check.
+    private static readonly string[] ProjectionEntryPoints =
+    [
+        "Dfo.Server.Protocol/Game/SelectCharacter/SelectedCharacterEntryBody.cs",
+        "Dfo.Server.Protocol/Game/SelectCharacter/SelectedCharacterStateMessageFactory.cs",
+        "Dfo.Server.Protocol/Game/TownProjection/TownReturnProjection.cs",
+        "Dfo.Server.Protocol/Game/DungeonTownReturnProjection.cs",
+    ];
+
     [Fact]
     public void Shared_framework_does_not_route_by_concrete_event()
     {
@@ -20,50 +41,62 @@ public sealed class ManagedEventFrameworkArchitectureTests
         Assert.NotEmpty(registrations);
         var participants = host.Provider.GetServices<ManagedEventClientRegistration>().Select(x => x.ParticipantType).ToArray();
         Assert.NotEmpty(participants);
+
+        var source = SourceRoot();
+        var directories = FrameworkDirectories.Select(directory => Path.GetFullPath(directory, source)).ToArray();
         var concreteTypes = registrations.Select(x => x.DeclarationType.Name)
             .Concat(participants.SelectMany(participant => participant.Assembly.GetTypes()
                 .Where(type => type.Namespace == participant.Namespace).Select(type => type.Name)))
-            .Concat(["GmJoustDomainService", "IGmJoustDomainService", "IWeeklyAttendanceDomainService",
-                "IWeeklyAttendancePersistence", "AttendanceProgress", "WeeklyAttendanceSettings",
-                "QueryGmJoustSettingsCommand", "QueryGmJoustCurrentRoundCommand", "ChangeGmJoustSettingsCommand",
-                "ChangeGmJoustChampionCommand", "QueryGmWeeklyAttendanceSettingsCommand"])
+            .Concat(directories.Select(directory => Path.Combine(directory, FeatureDirectory))
+                .Where(Directory.Exists)
+                .SelectMany(directory => Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+                .SelectMany(file => Parse(File.ReadAllText(file)).DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
+                    .Where(type => type.Parent is BaseNamespaceDeclarationSyntax or CompilationUnitSyntax)
+                    .Select(type => type.Identifier.ValueText)))
             .ToHashSet(StringComparer.Ordinal);
         var typeKeys = registrations.Select(x => x.Definition.TypeKey).ToHashSet(StringComparer.Ordinal);
         var ids = registrations.Select(x => x.Definition.EventId).ToHashSet();
 
-        var files = new[]
-        {
-            "Dfo.Server.Abstractions/Events/EventServices.cs",
-            "Dfo.Server.Abstractions/Events/GmEvents.cs",
-            "Dfo.Server.Abstractions/Events/ManagedEventDeclaration.cs",
-            "Dfo.Server.Abstractions/Events/ManagedEventDomainEvents.cs",
-            "Dfo.Server.Abstractions/Events/ManagedEventLifecycle.cs",
-            "Dfo.Server.Application/Events/EventsRegistration.cs",
-            "Dfo.Server.Application/Events/ManagedEventRegistration.cs",
-            "Dfo.Server.Application/Events/ManagedEventConfigurationDomainService.cs",
-            "Dfo.Server.Application/Events/ManagedEventLifecycleDomainService.cs",
-            "Dfo.Server.Application/Events/ManagedEventLifecycleTask.cs",
-            "Dfo.Server.Application/Events/ManagedEventNotificationSubscribers.cs",
-            "Dfo.Server.Application/Events/EventPeriodRuleService.cs",
-            "Dfo.Server.Application/Events/EventManagementDomainService.cs",
-            "Dfo.Server.Application/Events/EventPlayerProjectionDomainService.cs",
-            "Dfo.Server.Application/Events/GmEventsDomainService.cs",
-            "Dfo.Server.Application/Events/GmManagedEventAccess.cs",
-            "Dfo.Server.Application/Administration/GmEventsCommands.cs",
-            "Dfo.Server.GmWeb/GmEventsEndpoints.cs",
-            "Dfo.Server.Protocol/Game/SelectCharacter/SelectedCharacterEntryBody.cs",
-            "Dfo.Server.Protocol/Game/SelectCharacter/SelectedCharacterStateMessageFactory.cs",
-            "Dfo.Server.Protocol/Game/TownProjection/TownReturnProjection.cs",
-            "Dfo.Server.Protocol/Game/DungeonTownReturnProjection.cs",
-        };
-        var source = SourceRoot();
-        var shared = files.Select(file => Path.Combine(source, file)).Concat(
-            Directory.EnumerateFiles(Path.Combine(source, "Dfo.Server.Protocol/Game/ManagedEvents"), "*.cs", SearchOption.AllDirectories));
-        var violations = shared.SelectMany(file => ConcreteEventReferences(Parse(File.ReadAllText(file)), concreteTypes, typeKeys, ids)
-            .Select(token => Location(source, file, token.GetLocation(), token.Text))).ToArray();
+        var shared = directories.SelectMany(FrameworkFiles)
+            .Concat(ProjectionEntryPoints.Select(file => Path.GetFullPath(file, source))).ToArray();
+        Assert.Contains(Path.GetFullPath("Dfo.Server.Abstractions/Events/IEventPeriodRuleService.cs", source), shared);
+        Assert.Contains(Path.GetFullPath("Dfo.Server.Persistence/Events/SqliteManagedEventActivationPersistence.cs", source), shared);
+        var violations = FrameworkViolations(source, shared, concreteTypes, typeKeys, ids);
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
         Assert.Empty(ExtraNotificationProperties(typeof(EventsChanged)));
     }
+
+    [Fact]
+    public void A_new_framework_file_cannot_reference_a_concrete_event()
+    {
+        var source = Directory.CreateTempSubdirectory();
+        try
+        {
+            var framework = source.CreateSubdirectory("Events");
+            var shared = framework.CreateSubdirectory("Queries");
+            var owned = framework.CreateSubdirectory(Path.Combine(FeatureDirectory, "WeeklyAttendance"));
+            const string reference = "class NewQuery { int EventId => WeeklyAttendanceEvent.Definition.EventId; }";
+            File.WriteAllText(Path.Combine(shared.FullName, "NewQuery.cs"), reference);
+            File.WriteAllText(Path.Combine(owned.FullName, "OwnedQuery.cs"), reference);
+
+            var violations = FrameworkViolations(source.FullName, FrameworkFiles(framework.FullName),
+                ["WeeklyAttendanceEvent"], [], []);
+            Assert.Equal([$"{Path.Combine("Events", "Queries", "NewQuery.cs")}:1: WeeklyAttendanceEvent"], violations);
+        }
+        finally
+        {
+            source.Delete(recursive: true);
+        }
+    }
+
+    private static IEnumerable<string> FrameworkFiles(string directory) =>
+        Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+            .Where(file => Path.GetRelativePath(directory, file).Split(Path.DirectorySeparatorChar)[0] != FeatureDirectory);
+
+    private static string[] FrameworkViolations(string source, IEnumerable<string> files, HashSet<string> concreteTypes,
+        HashSet<string> typeKeys, HashSet<int> ids) =>
+        files.SelectMany(file => ConcreteEventReferences(Parse(File.ReadAllText(file)), concreteTypes, typeKeys, ids)
+            .Select(token => Location(source, file, token.GetLocation(), token.Text))).ToArray();
 
     [Fact]
     public void Concrete_declaration_frame_keys_and_IDs_are_rejected_even_when_aliased_or_written_in_hex()
@@ -167,7 +200,7 @@ public sealed class ManagedEventFrameworkArchitectureTests
                         or "ReadConfigurationAsync" or "ReconcileAsync" or "AppliedAsync" or "ConfigurationAsync",
                     ObjectCreationExpressionSyntax create => create.Type.GetLastToken().ValueText is "EventChange" or "EventInfo"
                         or "ManagedEventEntry" or "ManagedEventDefinition" or "ManagedEventActivationChanged"
-                        or "ManagedEventConfigurationChanged" or "ConfigurationChanged" or "ActivationChanged",
+                        or "ManagedEventConfigurationChanged" or "ConfigurationChanged" or "ActivationChanged" or "EventSignal",
                     _ => false,
                 };
             }

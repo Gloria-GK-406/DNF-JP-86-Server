@@ -29,7 +29,7 @@ namespace Dfo.Server.Protocol.Game.TownProjection;
 /// after the town projection.
 /// </para>
 /// </remarks>
-internal sealed class TownReturnProjection(ManagedEventClientProjection activities)
+internal sealed class TownReturnProjection(ManagedEventClientProjection managedEvents)
 {
     /// <summary>The user's state byte for standing in a town, which is where this puts them.</summary>
     internal const byte StandingInTown = 0x00;
@@ -50,7 +50,7 @@ internal sealed class TownReturnProjection(ManagedEventClientProjection activiti
         var townFrames = ownState ? frames : [.. frames.Skip(1)];
         if (result.Events is null) return townFrames;
 
-        var activityFrames = await activities.ComposeAsync(
+        var activityFrames = await managedEvents.ComposeAsync(
             new ManagedEventClientContext.TownReturn(session, result, ownState), cancellationToken).ConfigureAwait(false);
         return [.. townFrames, .. activityFrames.At(ManagedEventClientAnchor.AfterTownReturn)];
     }

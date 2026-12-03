@@ -11,7 +11,7 @@ public sealed partial class ManagedEventBaselineTests
         await server.ConfigureAllClosedAsync();
         var frames = new List<string>();
 
-        foreach (var activity in ManagedEvents.All)
+        foreach (var activity in ManagedEvents.RecordedTypes)
         {
             await server.SetAsync(activity, EventOperation.Enable);
             Add(frames, $"gm-configure-{activity}", await server.ConfigureAsGmAsync(activity, ManagedEventBaselineHost.Edit(activity)));
@@ -33,7 +33,7 @@ public sealed partial class ManagedEventBaselineTests
 
         Add(frames, "gm-configure-all-off",
             await server.ConfigureAsGmAsync(ManagedEvents.Southern, ManagedEventBaselineHost.Edit(ManagedEvents.Southern)));
-        foreach (var activity in ManagedEvents.All)
+        foreach (var activity in ManagedEvents.RecordedTypes)
             await server.SetAsync(activity, EventOperation.Enable);
         Add(frames, "gm-configure-all-open",
             await server.ConfigureAsGmAsync(ManagedEvents.Southern, ManagedEventBaselineHost.Edit(ManagedEvents.Southern)));

@@ -5,6 +5,11 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Abstractions.Events;
 
+public interface IGmWeeklyAttendanceDomainService
+{
+    ValueTask<WeeklyAttendanceSettings> SettingsAsync(string secret, CancellationToken ct);
+}
+
 public interface IWeeklyAttendanceDomainService
 {
     ValueTask<WeeklyAttendanceSettings> SettingsAsync(CancellationToken ct);

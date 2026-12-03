@@ -12,7 +12,7 @@ public sealed partial class ManagedEventBaselineTests
         Add(frames, "initial-defaults", await server.EntryAsync());
         await server.ConfigureAllClosedAsync();
 
-        foreach (var activity in ManagedEvents.All)
+        foreach (var activity in ManagedEvents.RecordedTypes)
         {
             await server.SetAsync(activity, EventOperation.Enable);
             Add(frames, $"only-{activity}-open", await server.EntryAsync());
@@ -20,7 +20,7 @@ public sealed partial class ManagedEventBaselineTests
         }
 
         Add(frames, "configured-all-off", await server.EntryAsync());
-        foreach (var activity in ManagedEvents.All)
+        foreach (var activity in ManagedEvents.RecordedTypes)
             await server.SetAsync(activity, EventOperation.Enable);
         Add(frames, "all-open", await server.EntryAsync());
 
@@ -69,7 +69,19 @@ public sealed partial class ManagedEventBaselineTests
         {
             if (!File.Exists(Path.Combine(directory.FullName, "Dfo.Server.Host.Tests.csproj"))) continue;
             var path = Path.Combine(directory.FullName, "Game", "ManagedEventBaseline", name);
-            Assert.Equal(File.ReadAllLines(path), recording);
+            if (Environment.GetEnvironmentVariable(ManagedEvents.UpdateVariable) == "1")
+                File.WriteAllText(path, string.Join('\n', recording) + "\n");
+
+            var update = $"From the repository root, run: {ManagedEvents.RegenerateCommand}. Review the recording diff.";
+            Assert.True(File.Exists(path), $"Managed event recording {name} is missing. {update}");
+            try
+            {
+                Assert.Equal(File.ReadAllLines(path), recording);
+            }
+            catch (Xunit.Sdk.EqualException error)
+            {
+                Assert.Fail($"Managed event recording {name} differs. {update}\n{error.Message}");
+            }
             return;
         }
         throw new DirectoryNotFoundException("The activity baseline tests require the Dfo.Server.Host.Tests source directory.");

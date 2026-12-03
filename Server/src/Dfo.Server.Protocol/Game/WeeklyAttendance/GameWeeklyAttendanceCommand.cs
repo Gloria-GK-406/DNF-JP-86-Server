@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
@@ -23,7 +24,8 @@ public sealed class GameWeeklyAttendanceCommandHandler(ISelectedSessionDomainSer
         var result = await units.WriteAsync(execution, new("ClaimWeeklyAttendance", [new(session, command.Dispatch.Connection, command.Input.Metadata)]),
             (_, token) => attendance.ClaimAsync(session.AccountId, session.CharacterId, clock.GetUtcNow(), token), ct).ConfigureAwait(false);
         await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new AttendanceCompleted(session, result.Succeeded), ct).ConfigureAwait(false);
-        await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new EventsChanged(new EventRefreshReason.AttendanceClaim()), ct).ConfigureAwait(false);
+        var refresh = new EventRefreshReason.EventSignal(WeeklyAttendanceEvent.Definition.EventId, WeeklyAttendanceEvent.ClaimRefreshKind);
+        await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new EventsChanged(refresh), ct).ConfigureAwait(false);
         return result.Succeeded;
     }
 }

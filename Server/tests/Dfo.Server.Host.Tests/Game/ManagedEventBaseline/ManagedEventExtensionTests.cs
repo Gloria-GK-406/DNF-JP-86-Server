@@ -32,7 +32,7 @@ public sealed class ManagedEventExtensionTests
             services.AddManagedEventClientParticipant<SampleParticipant>(
                 new(ManagedEventClientAnchor.EntryAfterInformation, 5),
                 new(ManagedEventClientAnchor.RefreshAfterInformation, 5));
-        }, additionalType: definition.TypeKey);
+        });
 
         var initial = Entry(await server.ListAsGmAsync());
         Assert.Equal(definition.TypeKey, initial.Type);

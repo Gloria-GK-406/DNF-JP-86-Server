@@ -85,7 +85,7 @@ GM 配置事务提交 `ManagedEventConfigurationChanged`（`managed-event.config
 
 `managed-event.refresh` 和 `managed-event.activation-refresh` 是仅当前实例投递的订阅者。
 各自向精确在线会话投影 `EventsChanged`，通过 `EventRefreshReason.ConfigurationChanged` 或 `ActivationChanged`
-携带活动 ID。通关和签到领取分别使用 `DungeonClear` 和 `AttendanceClaim`。通用处理器读取一次活动投影并调用活动
+携带活动 ID。通关使用全局原因 `DungeonClear`。签到领取等活动专属触发使用 `EventSignal`，携带活动 ID 和由活动解释的种类。通用处理器读取一次活动投影并调用活动
 注册的参与者，参与者自行解释原因及会话；比武轮次等专用状态广播由玩法处理。
 
 ## 消费边界

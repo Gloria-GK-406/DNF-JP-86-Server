@@ -9,7 +9,12 @@ internal static class ManagedEvents
     public const string Southern = "southern-dale-entrance";
     public const string Attendance = "weekly-attendance";
 
-    public static IReadOnlyList<string> All { get; } =
+    public const string UpdateVariable = "UPDATE_MANAGED_EVENT_BASELINE";
+    public const string RegenerateCommand = UpdateVariable + "=1 dotnet test Server/tests/Dfo.Server.Host.Tests -c Release"
+        + " --filter 'FullyQualifiedName~ManagedEventBaselineTests'";
+
+    // This order belongs to the recordings and stays independent of the production registry.
+    public static IReadOnlyList<string> RecordedTypes { get; } =
     [
         Fatigue, Drop, Lucky, Joust, "sao-tower-entrance", Southern, "sealed-treasure-entrance",
         "gold-silver-horn-entrance", "boss-tower-entrance", "guardian-altar-entrance",

@@ -88,3 +88,7 @@
 | weekly-attendance | title-with-unpaired-surrogate（290） | 活动展示文案包含无效的 Unicode 字符。 (Parameter 'text') | 活动文案包含无效字符。 | 五个展示字段统一由框架校验 UTF-8，沿用统一文案 |
 | joust-pvf-unavailable | enable（302） | 请先配置活动有效期并确认 PVF 可用。 | 活动规则不可用：fixture PVF unavailable | 框架统一报告启用检查失败并保留 PVF 检查给出的原因 |
 | validation-joust | enable-before-first-configure（358） | 请先配置活动有效期并确认 PVF 可用。 | 请先配置活动有效期。 | 框架统一报告缺失有效期，当前 PVF 规则可用 |
+
+## GM 页面变化
+
+入口类活动的操作菜单不再显示“新建期次”。仅声明支持新建期次的活动显示该操作。

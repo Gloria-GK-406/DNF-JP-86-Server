@@ -17,7 +17,7 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter;
 /// before anything of it is registered. The batch goes out whatever the delivery options say; the supplement, the
 /// trailing equipment lock and the premium service state only when the frames after the completion marker are sent.
 /// </remarks>
-internal sealed class SelectedCharacterEntryBody(ManagedEventClientProjection activities) : ISessionEntryBody
+internal sealed class SelectedCharacterEntryBody(ManagedEventClientProjection managedEvents) : ISessionEntryBody
 {
     private readonly ConditionalWeakTable<SessionEntryState, CachedBatch> batches = new();
 
@@ -95,7 +95,7 @@ internal sealed class SelectedCharacterEntryBody(ManagedEventClientProjection ac
         SelectedSessionIdentity session, CancellationToken cancellationToken)
     {
         var activityFrames = snapshot.Events is null ? ManagedEventClientFrames.Empty
-            : await activities.ComposeAsync(new ManagedEventClientContext.Entry(session, snapshot), cancellationToken).ConfigureAwait(false);
+            : await managedEvents.ComposeAsync(new ManagedEventClientContext.Entry(session, snapshot), cancellationToken).ConfigureAwait(false);
         return SelectedCharacterStateMessageFactory.Create(snapshot, activityFrames);
     }
 

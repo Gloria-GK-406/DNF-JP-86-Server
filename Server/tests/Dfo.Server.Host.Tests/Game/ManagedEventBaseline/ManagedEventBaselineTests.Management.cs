@@ -10,7 +10,7 @@ public sealed partial class ManagedEventBaselineTests
         await using var server = await ManagedEventBaselineHost.StartAsync();
         await server.SeedPlayerAsync();
         var recording = new List<string>();
-        foreach (var activity in ManagedEvents.All)
+        foreach (var activity in ManagedEvents.RecordedTypes)
         {
             var edit = ManagedEventBaselineHost.Edit(activity);
             var lines = new List<string>();
@@ -90,7 +90,7 @@ public sealed partial class ManagedEventBaselineTests
     {
         // Use a fresh host so initial enable and accepted boundary edits retain their real revision history.
         await using var server = await ManagedEventBaselineHost.StartAsync();
-        foreach (var activity in ManagedEvents.All)
+        foreach (var activity in ManagedEvents.RecordedTypes)
         {
             var edit = ManagedEventBaselineHost.Edit(activity);
             var lines = new List<string>();

@@ -60,7 +60,7 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
     public DateTimeOffset Now { get => clock.Now; set => clock.Now = value; }
 
     public static async Task<ManagedEventBaselineHost> StartAsync(bool joustAvailable = true, bool raidChannel = true,
-        Action<IServiceCollection>? configureServices = null, string? additionalType = null)
+        Action<IServiceCollection>? configureServices = null)
     {
         var directory = GmTestHost.NewDirectory();
         var clock = new ScenarioClock();
@@ -94,10 +94,17 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
                 });
             var fixture = new ManagedEventBaselineHost(directory, host, clock, capture!, attendanceContent);
             var registered = (await fixture.Management.ListAsync(At, default)).Entries;
-            var expectedTypes = additionalType is null ? ManagedEvents.All : [.. ManagedEvents.All, additionalType];
-            Assert.Equal(expectedTypes.Order(StringComparer.Ordinal),
-                registered.Select(e => e.Type).Order(StringComparer.Ordinal));
             fixture.ids = registered.ToDictionary(e => e.Type, e => e.EventId, StringComparer.Ordinal);
+            var missing = ManagedEvents.RecordedTypes.Except(fixture.ids.Keys, StringComparer.Ordinal).ToArray();
+            Assert.True(missing.Length == 0,
+                $"Recorded managed events are no longer registered: {string.Join(", ", missing)}. "
+                + $"Update the affected recording scenarios before regenerating: {ManagedEvents.RegenerateCommand}");
+            var outsideRecording = registered.Where(entry => !ManagedEvents.RecordedTypes.Contains(entry.Type, StringComparer.Ordinal)
+                && (entry.Enabled || entry.Revision != 0)).Select(entry => entry.Type).ToArray();
+            Assert.True(outsideRecording.Length == 0,
+                $"Managed events outside the recording must remain factory-off (disabled, revision zero): {string.Join(", ", outsideRecording)}. "
+                + "Keep the initial configuration disabled or explicitly extend the recording scenarios for the intentional default change. "
+                + $"Then regenerate and review the diff: {ManagedEvents.RegenerateCommand}");
             return fixture;
         }
         catch
@@ -194,7 +201,7 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
 
     public async Task ConfigureAllClosedAsync()
     {
-        foreach (var activity in ManagedEvents.All)
+        foreach (var activity in ManagedEvents.RecordedTypes)
         {
             await SetAsync(activity, EventOperation.Configure, Edit(activity));
             await SetAsync(activity, EventOperation.Disable);
