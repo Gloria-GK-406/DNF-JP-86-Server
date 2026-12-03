@@ -40,6 +40,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "dice-board",
+    "hasParameters": true
+  },
+  {
     "typeKey": "drop-rate",
     "hasParameters": true
   },

@@ -1604,6 +1604,33 @@ public sealed class SchemaVersionTests
 
     [Fact]
     [Trait("Category", "Unit")]
+    public void The_dice_board_upgrade_adds_empty_progress_and_keeps_existing_accounts()
+    {
+        var path = Unversioned.NewPath("dice-board-v100");
+        try
+        {
+            Unversioned.CreateUnstamped(path);
+            Execute(path, """
+                DROP TABLE event_dice_board;
+                INSERT INTO accounts(account_id, m_id) VALUES(7, 'kept');
+                PRAGMA user_version=100;
+                """);
+
+            var result = Migrator.Migrate(path, backup: false);
+            Assert.Equal((100L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
+            Assert.Equal(1L, Scalar(path, "SELECT COUNT(*) FROM accounts WHERE account_id=7 AND m_id='kept'"));
+            Assert.Equal(0L, Scalar(path, "SELECT COUNT(*) FROM event_dice_board"));
+            _ = Unversioned.Open(path);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
     public void The_database_is_backed_up_before_anything_changes_and_a_current_one_is_left_alone()
     {
         var path = Unversioned.NewPath("backup");

@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 100;
+    public const int Version = 101;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -181,6 +181,7 @@ internal static class CharacterDatabaseSchema
     {
         Apply(connection, transaction, Tables);
         DeclareEventConfiguration(connection, transaction);
+        DeclareDiceBoard(connection, transaction);
         DeclareFishing(connection, transaction);
         DeclareFishingNative(connection, transaction);
         DeclareFatigueRewards(connection, transaction);
@@ -923,6 +924,25 @@ internal static class CharacterDatabaseSchema
                 plots BLOB NOT NULL CHECK(length(plots)=8),
                 day INTEGER NOT NULL,
                 feed_claims INTEGER NOT NULL CHECK(feed_claims BETWEEN 0 AND 18),
+                PRIMARY KEY (account_id, season_id)
+            );
+            """,
+        ]);
+    }
+
+    internal static void DeclareDiceBoard(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction, [
+            """
+            CREATE TABLE IF NOT EXISTS event_dice_board (
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                game_day INTEGER NOT NULL CHECK(game_day >= 0),
+                position INTEGER NOT NULL CHECK(position BETWEEN 0 AND 27),
+                laps INTEGER NOT NULL CHECK(laps >= 0),
+                used_rolls INTEGER NOT NULL CHECK(used_rolls BETWEEN 0 AND 8),
+                turn INTEGER NOT NULL CHECK(turn >= 0),
+                bonus_session TEXT,
                 PRIMARY KEY (account_id, season_id)
             );
             """,
