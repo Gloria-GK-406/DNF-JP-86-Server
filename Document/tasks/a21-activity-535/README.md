@@ -1,0 +1,60 @@
+# A21 麻将活动取证与验收
+
+适用 [#535](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/535)，[总单 #547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 33 项。远端 Issue 为 OPEN，评论为空，GitHub 的阻塞依赖为空，时间线仅有标签及总单引用。工作树 `task/a21-activity-535` 起点与远端 `main` 同为 `6352d39b21a419f3f3a3a1788d1590beac0ec2b0`。查阅 Issue 时间线、PR 搜索、本地与远端分支名及服务端源码历史，未定位到已有麻将玩法交付或应复用的前序提交。
+
+## 三方证据
+
+| 来源与版本 | 已核实 | 适用边界 |
+|---|---|---|
+| A21 ClientStatic，ClientEvidence 镜像 `dnf-dump-20260922-194214-883-23144/DNF-memory-rva.bin`，SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`，镜像基址 `0x00400000` | `VA 0x0140D9E7 → 0x008A4610 → 0x008A44E0` 注册麻将协议。其初始化在 `VA 0x008A45AA–0x008A45B6` 解码路径并加载 `Event/chn_event/chn_MahjongEvent.evt`。加载器 `VA 0x02A30B70` 读取最低等级、最大参加数、最大回合、通关数和完成组数。专用窗口路径及开局、摸牌、弃牌、局态见下文协议链接。 | 确认 A21 保留国服 2015 的客户端代码和窗口。正常点击入口、活动开启来源和服务端结算未实机验证。 |
+| 70Reference，`Research/1995chen-dnf/other/等级补丁/70/df_game_r`，SHA-256 `CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7` | ELF `.symtab` 的 349,389 个符号名和镜像 ASCII 搜索均无 `mahjong`、`mah-jong`、`majak` 命中。台服 2013-07-04 PVF 用其 legacy 归档读取器复查，321,277 个文件路径中无 `mahjong`。 | 这两份 70 样本未提供可用的麻将规则、状态或发奖参照。 |
+| 上游 ServerS4A21 `5ea893b6056426d3e0167963d229a2a7efb7376c` | `Server/DfoServer/Network/Core/PacketTypesA21.cs` 与 `PacketTypes.cs` 含三条 CMD、两条 NOTI 的枚举。对 `Server/`、`Docs/`、`Tool/` 检索名称、协议号、NPC 和奖励 ID，仅定位到枚举，无对应 handler、规则或数据库状态。另查旧单体 `86JP@25e6f0af600b32e550a9126fff5758b602f42ce4`，也只见旧号枚举。 | 上游服务端的随附 PVF 与其参照客户端均保留国服麻将素材。旧号不能用于 A21，旧 `0x03FB` 在 A21 已用于婚房配偶定位相关路径。 |
+| CurrentImplementation，本仓主线 | 协议普查和待取证批次有麻将条目，生产注册、活动声明、牌局服务和专项测试均未命中。通用 NPC 商店内容源按 `npc/npc.lst` 找定义，找不到 NPC 即返回空。 | 兑换表可走通用商店，但当前 dev 内容不能由该入口解析 NPC。 |
+| WireCaptured / ClientVerified | 按五个协议号和麻将相关文件名检索仓内样本、协议 traces、客户端证据索引及共享取证目录，未找到相应动作的线样本或验收。 | 本轮为离线取证。 |
+
+国服 2015 体验服的同期试玩记录描述暗黑城麻将桌、适正副本累计机会和凭证兑换，只用于交叉定位。日服官方在 **2018-03-28** 公布的麻将活动走通知图标，玩家和 NPC 比牌并各自打掉 10 张，奖品为点棒。日服这期规则与本镜像载入的四回合国服玩法不同，不能用于推定 A21 的日服启用记录。[国服 2015 同期试玩](https://www.qianzhan.com/game/detail/382/150309-0fa5f47d.html) · [日服 2018 官方公告](https://jp.nexon.com/news/132851)
+
+## PVF 入口及玩家流程
+
+以 ClientStore dev 挂载 `content:0.3.3-dev.1` 为本任务内容基线。档案 SHA-256 为 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`。上游参照客户端 `content:upstream-ref` 的档案为 `8FA275A3FC91B482D66A2DCD744ACF3D309BA95EADC23BBBB0C209E9C2DEDFD7`，上游服务端随附档案为 `E0F24B1C7F33E6DF1CD82CFA4A709A2CDF4EF9D44BB30BF21277760C34CFB3F4`。
+
+1. **入口与期次。** dev 的 `town/underfoot.twn` 第 2 区、`town/underfoot2.twn` 第 1 区均引用 `map/town/underfoot/underfoot_event.map`，该地图的 `[NPC]` 段含 `20066`。dev 保留该 NPC 文件及 `[event open] 2248 50 40`、`[open event popupwindow] 0` 和商店 `1236`，但 `npc/npc.lst` 没有登记 `20066`。另抽查正式档案 `content:0.3.5`，目录与地图表现相同。上游参照客户端有目录登记，活动广场地图的 `[NPC]` 段缺该项。两份档案中 `underfoot_dt_or_icewall2.map` 的同值位于 `[day specific attacked monster info]`，不能作为 NPC 入口依据。`2248` 目前只确认是 NPC 声明中的参数，当前启用投影、期次和该 NPC 点击到窗口 `0x01E2` 的实际行为待验。
+2. **资格与机会。** `event/chn_event/chn_mahjongevent.evt` 写有最低等级 17、最大参加数 5、通关计数 3、最大回合 4。A21 的开局按钮另检查角色至少 20 级且机会数大于 0。优先验 20 级以上角色，在能开局后对照 17 至 19 级。国服历史报道提及每日 06:00 重置、公共频道参加及关闭窗口按失败处理，这些只作为取样变体。账号或角色归属、何时消耗、是否有初始次数，以及具体副本与周期间隔仍待验证。[国服 2015 公测活动汇总](https://dnf.17173.com/content/2015-03-12/20150312101815665_all.shtml)
+3. **牌局推进。** A21 具备首次开局、发牌、摸牌、选牌弃牌、牌局投影、继续下一回合与败局表现。PVF 按回合配置完成组数 `3 / 3 / 3 / 4`、`[exchange]` 值 `15 / 10 / 8 / 5`，以及 NPC 和玩家牌面行。仍需同版证据确认牌面行选择算法、组的具体判法、摸弃何时消耗额度、判定顺序、回合结束和整局终止时的线序。币种相同的历史玩法说明不能确定这些细节。
+4. **发奖和兑换。** PVF 的四个回合奖励档指向账号绑定物品 `10004875`，数量分别为 1 至 4。商店 `1236` 的七个条目均以该物品为 `[need material]` 兑换成本。国服同期报道为邮件投递，需要抓到中途失败和四回合完成各自的邮件结果，确认累计、发放时点、收件角色、重复发奖与重登表现。
+
+[开局 CMD 0x0456](../../../protocol/game/client-to-server/0x0456.md) · [摸牌 CMD 0x0457](../../../protocol/game/client-to-server/0x0457.md) · [弃牌 CMD 0x0458](../../../protocol/game/client-to-server/0x0458.md) · [机会 NOTI 0x0445](../../../protocol/game/server-to-client/NOTI-0x0445.md) · [牌局 NOTI 0x0446](../../../protocol/game/server-to-client/NOTI-0x0446.md)
+
+## 实施边界
+
+先恢复配套内容中的 NPC 目录与选定地图引用，并验证由正常期次和指定频道开放入口。用已确认的协议读取路径做捕获对照。最低等级、次数归属与消耗、互斥操作、回合判定与结算为同一玩家流程的必要条件。当前证据可以查明内容断点和客户端字段，无法选定一条可交付的牌局推进和发奖规则，因此本分支交付协议证据及验证路径。
+
+若同版线证确认规则，在活动域登记期次、开放和内容版本，专属规则服务经 PVF 内容源读取规则和牌表。通关部分沿用既有结算事实和适正副本判定，以已结算副本 run ID 去重。资格与次数由单一活动进度存储维护，账号或角色键、日界线以线证为准。开局、出牌、推进及结算都在活动域验证当前回合和状态。三个 CMD 复用现有协议切片及玩法执行器，读写事务中登记属于精确会话的结果和通知，提交后投递。奖品用现有 `IItemDeliveryDomainService`，以活动期次与牌局的结算身份保证重发、并发和重登只结算一次。商店继续使用 `INpcShopDomainService` 及现有材料扣除。托管活动的客户端投影只承载已确认的入口标志、计数及状态。
+
+## 下次实机取证顺序
+
+1. 在获准的时段准备隔离服务、临时库与 ClientStore trace 客户端，记录客户端、两端 PVF 哈希和服务端版本。优先使用能提供这一期真实规则的同版环境。若只有当前主线或未接麻将的 ServerS4A21，先取入口失败或 NPC 可见性的对照，不据此推断结算规则。需要恢复候选 PVF 时，仅在隔离候选版本中验证 dev 的 NPC 目录差额和正确地图绑定。
+2. 用 20 级以上无历史进度角色登录普通频道，分别记录活动未开和开启入城。去暗黑城活动广场点击 NPC `20066`，保存 NPC 显隐、活动启用帧、`0445` 及专用窗口是否出现。如果找不到正常窗口，本轮停在入口核验。尝试 17 至 19 级角色确认等级提示和按钮。
+3. 从零进度打三次被同版服务判为适正的普通地下城，记每次结果和 `0445` 的两个字节。加一次非适正对照，核对首次机会、五次边界、同账号切换角色与跨日刷新。开局前后保留 `0456`、`0445` 和首个 `0446`，判断何时扣一次及第二个计数字段用途。
+4. 同一局按原生按钮完成摸牌、弃牌和下一回合。每个动作记下 CMD 及同号应答、`0446`、选中的牌值、界面和动画先后。对照同值牌、重复点击、没有可摸牌状态、没有下一回合状态及窗口关闭。正常退出重登，核对次数和活动中的局是否恢复。
+5. 分别采中途失败、主动关闭和完整四回合成功。核对末轮终止、收件箱邮件数与凭证数量，领一次后重登确认无重发，最后从同一 NPC 商店兑换并核对材料扣除。先用这两类结果确定结算行为，再按同一流程验候选实现。
+
+## 本地复核
+
+- `dotnet build Tool/PvfProbe/PvfProbe.csproj --nologo -v quiet` 通过，使用只读探针比对上述档案。
+- 真实 dev PVF 下运行 `dotnet test Server/tests/Dfo.Pvf.Tests/Dfo.Pvf.Tests.csproj -c Release`，83 项通过。覆盖 PVF 读取基线。
+- 独立断言核对 dev 与 upstream 的规则头、NPC 索引、地图 `[NPC]` 段、事件声明及商店编号。7 份 Markdown 的新增本地链接可达，5 个协议页的机器区与基线相同。
+- 协议对账脚本自测通过。全仓对账报 833 项，替换为基线 catalog 后输出逐字节相同。首批错误来自扫描范围限于 `Dfo.Server.Protocol`，未解析在 `Dfo.Server.Data` 定义的入站消息键。
+- 可复核内容的探针命令如下。切换 `PVF_ARCHIVE_PATH` 后同样可核上游参照。
+
+```powershell
+$env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+$probe = 'Tool/PvfProbe/bin/Debug/net10.0/PvfProbe.dll'
+dotnet $probe lst npc/npc.lst 20066
+dotnet $probe dump npc/chn_mahjong.npc
+dotnet $probe dump event/chn_event/chn_mahjongevent.evt 24
+dotnet $probe dump map/town/underfoot/underfoot_event.map 12000 |
+    Select-String '(?<!\d)20066(?!\d)' -Context 1,1
+dotnet $probe lst itemshop/itemshop.lst 1236
+dotnet $probe lst stackable/stackable.lst 10004875
+```
