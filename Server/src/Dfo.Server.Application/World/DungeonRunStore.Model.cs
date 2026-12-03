@@ -75,10 +75,10 @@ internal sealed partial class DungeonRunStore
 
         public DungeonRunId RunId { get; }
         public PartyKey PartyKey { get; }
-        public bool? EpicPieceShopSpawned { get; set; }
 
-        public bool HasEpicPieceShop => EpicPieceShopSpawned == true
+        public bool HasEpicPieceShop => ModeState is DungeonRunModeState.Hell { EpicPieceShopSpawned: true }
             && Layout.Mode is DungeonRunMode.Hell hell && hell.Plan.Cell == CurrentCell;
+
         /// <summary>The run's members: its party's current members who entered it, with the party's slots and leader.</summary>
         public ImmutableArray<DungeonRunParticipant> Participants
         {

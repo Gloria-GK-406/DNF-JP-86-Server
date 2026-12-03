@@ -107,7 +107,11 @@ public sealed class EpicPieceShopTests
     public void Appearance_requires_an_enabled_completed_hell_room(int chance, bool hell, bool appears)
     {
         using var fixture = Fixture(chance);
-        Assert.Equal(appears, Begin(fixture, hell).EpicPieceShopAppeared);
+        var change = Begin(fixture, hell);
+
+        Assert.Equal(appears, change.EpicPieceShopAppeared);
+        Assert.Equal(appears, change.Run.EpicPieceShopAvailable);
+        Assert.Equal(hell ? new DungeonRunModeState.Hell(appears) : null, change.Run.ModeState);
     }
 
     [Fact]
@@ -194,6 +198,7 @@ public sealed class EpicPieceShopTests
             var run = fixture.InTransaction(() => runs.PreparePartyEntry(
                 [new(fixture.Session.AccountId, character, 0, true)], layout,
                 DungeonDifficulty.Normal, seed, DungeonRunId.New(), fixture.Clock.GetUtcNow())).Run;
+            Assert.Null(run.ModeState);
             Assert.NotNull(runs.TryMarkParticipantReady(character, run.RunId, run.RoomVersion));
             var claim = Assert.IsType<DungeonActorDeathClaim>(runs.TryClaimActorDeath(character, 1));
             var change = Assert.IsType<DungeonActorDeathChange>(runs.CommitActorDeathChange(claim));

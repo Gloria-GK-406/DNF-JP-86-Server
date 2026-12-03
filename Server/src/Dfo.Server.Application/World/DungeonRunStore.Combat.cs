@@ -148,12 +148,12 @@ internal sealed partial class DungeonRunStore
                 }
                 cell.SuppressEnemies(autoKilled);
                 var epicPieceShopAppeared = false;
-                if (aggregate.EpicPieceShopSpawned is null
+                if (aggregate.ModeState is null
                     && aggregate.Layout.Mode is DungeonRunMode.Hell hell && hell.Plan.Cell == claim.Actor.Cell
                     && cell.IsCleared && cell.HellPartyDefeated)
                 {
                     epicPieceShopAppeared = this.epicPieceShop.RollAppearance();
-                    aggregate.EpicPieceShopSpawned = epicPieceShopAppeared;
+                    aggregate.ModeState = new DungeonRunModeState.Hell(epicPieceShopAppeared);
                 }
                 if (cell.IsCleared)
                     cell.Mechanisms = cell.Mechanisms.Select(state => this.mechanismRules.Complete(state,
