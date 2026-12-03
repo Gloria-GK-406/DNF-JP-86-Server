@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 89;
+    public const int Version = 90;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -191,6 +191,7 @@ internal static class CharacterDatabaseSchema
         DeclareJewelryBattle(connection, transaction);
         DeclareSlotMachineDays(connection, transaction);
         DeclareAdventurerTraining(connection, transaction);
+        DeclareLuckyPickDraws(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -494,6 +495,23 @@ internal static class CharacterDatabaseSchema
                 day_start INTEGER NOT NULL,
                 state TEXT NOT NULL,
                 PRIMARY KEY(season_id,account_id,day_start)
+            );
+            """]);
+
+    internal static void DeclareLuckyPickDraws(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_lucky_pick_draws(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                week_start INTEGER NOT NULL,
+                cell_key INTEGER NOT NULL CHECK(cell_key BETWEEN 0 AND 99),
+                item_id INTEGER NOT NULL CHECK(item_id > 0),
+                game_day INTEGER NOT NULL CHECK(game_day BETWEEN week_start AND week_start + 6),
+                ordinal INTEGER NOT NULL CHECK(ordinal BETWEEN 1 AND 100),
+                misses_after INTEGER NOT NULL CHECK(misses_after BETWEEN 0 AND 69),
+                PRIMARY KEY(season_id, account_id, week_start, cell_key),
+                UNIQUE(season_id, account_id, week_start, ordinal)
             );
             """]);
 

@@ -8,7 +8,7 @@ namespace Dfo.Server.Application.World;
 
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
     bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled, bool GrowthSupportEnabled = false,
-    bool GuessNumberEnabled = false, bool TerraRaceEnabled = false, bool SlotMachineEnabled = false);
+    bool GuessNumberEnabled = false, bool TerraRaceEnabled = false, bool SlotMachineEnabled = false, bool LuckyPickEnabled = false);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
@@ -20,7 +20,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     GuessNumberRuleService guessNumber,
     IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle,
     TerraRaceTownRuleService terraRaceTown, SlotMachineTownNpcRuleService slotMachine,
-    AdventurerTrainingTownNpcRuleService adventurerTraining) : IActivityTownNpcDomainService
+    AdventurerTrainingTownNpcRuleService adventurerTraining, LuckyPickTownNpcRuleService luckyPick) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -96,6 +96,9 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             && await configurations.ConfigurationAsync(AdventurerTrainingEvent.Definition.EventId, ct).ConfigureAwait(false) is not null
             && await adventurerTraining.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } house)
             displays.Add(new(house, await events.IsOpenAsync<AdventurerTrainingEvent>(now, ct).ConfigureAwait(false)));
+        if (options.LuckyPickEnabled && (changedEventId is null || changedEventId == LuckyPickEvent.Definition.EventId)
+            && await luckyPick.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } pickNpc)
+            displays.Add(new(pickNpc, await events.IsOpenAsync<LuckyPickEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>
