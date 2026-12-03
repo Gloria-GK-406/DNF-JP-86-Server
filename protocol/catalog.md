@@ -1,8 +1,8 @@
 # 协议清单
 
-## 2026-12-03 A21 三国英豪卡牌活动（#528）
+## A21 三国英豪卡牌活动（#528，首版待实机）
 
-**ClientStatic / ContentStatic**。原生入口分别检查活动 2311（对局）与 2312（合成）。两份 PVF 均保留 NPC 20137 和专用卡组。已复核 [CMD 0x04BC 对局与领取](game/client-to-server/0x04BC.md#a21-三国英豪对局与领奖)、[CMD 0x04BD 两个素材槽及成功结果](game/client-to-server/0x04BD.md#a21-三国英豪专用合成)、[NOTI 0x0499 奖励状态](game/server-to-client/NOTI-0x0499.md#a21-三国英豪奖励状态) 与 [NOTI 0x027F 动态 NPC](game/server-to-client/NOTI-0x027F.md#三国英豪入口的动态-npc-参照)。现无活动生产接线或实机样本。材料投放、平局胜场、混品级合成及首次进度同步的证据边界见 [#528 调查与验收](../Document/tasks/a21-activity-528/README.md)。
+**ClientStatic / ContentStatic / CurrentImplementation（候选）**。活动 2311 开对局，2312 开合成。出厂关闭，开放时沿 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md#三国英豪入口的动态-npc-参照) 投影 NPC 20137。[CMD 0x04BC](game/client-to-server/0x04BC.md#a21-三国英豪对局与领奖) 处理对局和领取，[CMD 0x04BD](game/client-to-server/0x04BD.md#a21-三国英豪专用合成) 处理两素材合成，[NOTI 0x0499](game/server-to-client/NOTI-0x0499.md#a21-三国英豪奖励状态) 传送账号计数。服务端隔离 TCP 已核对对局、库存扣发、邮件及重放边界。A21 菜单显示、奖励窗和效果待实机。[首版规则与验证](../Document/tasks/a21-activity-528/README.md)
 
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 
@@ -1898,6 +1898,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0447` | `AvatarCompoundPlusDecoder` | 仅证明 decoder 已注册 | [0x0447](game/client-to-server/0x0447.md) |
 | `0x01` | `0x0450` | `MagicBoxBatchOpeningDecoder` | 仅证明 decoder 已注册 | [0x0450](game/client-to-server/0x0450.md) |
 | `0x01` | `0x045C` | `FrameLagPerDungeonDecoder` | 仅证明 decoder 已注册 | [0x045C](game/client-to-server/0x045C.md) |
+| `0x01` | `0x04BC` | `CardGameDecoder` | CurrentImplementation，活动对局和领取 | [0x04BC](game/client-to-server/0x04BC.md) |
+| `0x01` | `0x04BD` | `CardGameCompoundDecoder` | CurrentImplementation，活动卡合成 | [0x04BD](game/client-to-server/0x04BD.md) |
 | `0x01` | `0x04D7` | `LogConnectProcessDecoder` | 仅证明 decoder 已注册 | [0x04D7](game/client-to-server/0x04D7.md) |
 | `0x01` | `0x04DD` | `ConnectionCheckMessageDecoder` | 仅证明 decoder 已注册 | [0x04DD](game/client-to-server/0x04DD.md) |
 | `0x01` | `0x04E6` | `JoustQueryDecoder` | 仅证明 decoder 已注册 | [0x04E6](game/client-to-server/0x04E6.md) |
@@ -2081,6 +2083,8 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0441` | `WeeklyAttendanceResponse` | 仅证明 encoder 可产生该 identity | [0x0441](game/client-to-server/0x0441.md) |
 | `0x01` CMD | `0x0447` | `AvatarCompoundPlusResponse` | 仅证明 encoder 可产生该 identity | [0x0447](game/client-to-server/0x0447.md) |
 | `0x01` CMD | `0x0450` | `MagicBoxBatchOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x0450](game/client-to-server/0x0450.md) |
+| `0x01` CMD | `0x04BC` | `CardGameReply` | CurrentImplementation，对局和领取消费结果 | [0x04BC](game/client-to-server/0x04BC.md) |
+| `0x01` CMD | `0x04BD` | `CardGameCompoundReply` | CurrentImplementation，合成结果 | [0x04BD](game/client-to-server/0x04BD.md) |
 | `0x01` CMD | `0x04DD` | `ConnectionCheckResponse` | 仅证明 encoder 可产生该 identity | [0x04DD](game/client-to-server/0x04DD.md) |
 | `0x01` CMD | `0x04E6` | `JoustResponse` | 仅证明 encoder 可产生该 identity | [0x04E6](game/client-to-server/0x04E6.md) |
 | `0x01` CMD | `0x04E7` | `JoustResponse` | 仅证明 encoder 可产生该 identity | [0x04E7](game/client-to-server/0x04E7.md) |
@@ -2202,6 +2206,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0264` | `DungeonFeverGaugeMessage` | 仅证明 encoder 可产生该 identity | [0x0264](game/server-to-client/NOTI-0x0264.md) |
 | `0x00` NOTI | `0x0278` | `MirrorDungeonMissionNotification` | 仅证明 encoder 可产生该 identity | [0x0278](game/server-to-client/NOTI-0x0278.md) |
 | `0x00` NOTI | `0x0279` | `MirrorDungeonQuotaMessage` | 仅证明 encoder 可产生该 identity | [0x0279](game/server-to-client/NOTI-0x0279.md) |
+| `0x00` NOTI | `0x027F` | `CardGameNpcMessage` | CurrentImplementation，活动 NPC 投影 | [0x027F](game/server-to-client/NOTI-0x027F.md) |
 | `0x00` NOTI | `0x0286` | `DailyChallengeStateMessage` | 仅证明 encoder 可产生该 identity | [0x0286](game/server-to-client/NOTI-0x0286.md) |
 | `0x00` NOTI | `0x0289` | `HonorLevelInfoNotice`、`HonorProgressStateMessage` | 仅证明 encoder 可产生该 identity | [0x0289](game/server-to-client/NOTI-0x0289.md) |
 | `0x00` NOTI | `0x02A7` | `HellPartyMonsterInfoNotification` | 仅证明 encoder 可产生该 identity | [0x02A7](game/server-to-client/NOTI-0x02A7.md) |
@@ -2257,6 +2262,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x042D` | `WeeklyAttendanceStateMessage` | CurrentImplementation，周签到切片在日历后贡献状态 | [0x042D](game/server-to-client/NOTI-0x042D.md) |
 | `0x00` NOTI | `0x0465` | `EpicBookStateMessage` | 仅证明 encoder 可产生该 identity | [0x0465](game/server-to-client/NOTI-0x0465.md) |
 | `0x00` NOTI | `0x0466` | `CharacterManageInfoMessage` | 仅证明 encoder 可产生该 identity | [0x0466](game/server-to-client/NOTI-0x0466.md) |
+| `0x00` NOTI | `0x0499` | `CardGameStatusMessage` | CurrentImplementation，活动进度和领取状态 | [0x0499](game/server-to-client/NOTI-0x0499.md) |
 | `0x00` NOTI | `0x04B8` | `JoustStateMessage` | CurrentImplementation，比武入场及生命周期状态 | [0x04B8](game/server-to-client/NOTI-0x04B8.md) |
 | `0x00` NOTI | `0x04B9` | `JoustInfoMessage` | CurrentImplementation，比武资料及入场／刷新快照 | [0x04B9](game/server-to-client/NOTI-0x04B9.md) |
 | `0x00` NOTI | `0x04BA` | `JoustBetsMessage` | CurrentImplementation，比武投注及入场／刷新快照 | [0x04BA](game/server-to-client/NOTI-0x04BA.md) |

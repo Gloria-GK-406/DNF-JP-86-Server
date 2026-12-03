@@ -111,6 +111,7 @@ using Dfo.Server.Protocol.Game.DisjointItem;
 using Dfo.Server.Protocol.Game.ReinforceItem;
 using Dfo.Server.Protocol.Game.EnchantByBead;
 using Dfo.Server.Protocol.Game.MonsterCardCompound;
+using Dfo.Server.Protocol.Game.CardGame;
 using Dfo.Server.Protocol.Game.MonsterCardUpgrade;
 using Dfo.Server.Protocol.Game.GoldLimitUpgrade;
 using Dfo.Server.Protocol.Game.MagicSeal;
@@ -302,6 +303,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddEnchantByBeadSlice();
         services.AddMonsterCardUpgradeSlice();
         services.AddMonsterCardCompoundSlice();
+        services.AddCardGameSlice();
         services.AddGoldLimitUpgradeSlice();
         services.AddMagicSealSlice();
         services.AddOutworldSlice();

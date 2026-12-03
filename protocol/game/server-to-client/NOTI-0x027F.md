@@ -53,7 +53,9 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ClientStatic / Confirmed**。RVA `0x004A2967` 先读一字节模式，`0x004A296C–0x004A2987` 比较模式 2 并读取一段脚本文本，随后将文本交给解析路径（`0x004A2A22`）。这是动态 NPC 投影的客户端入口。
 
-**UpstreamReference**。第三方 v3.3 的 `KronosNpcBodyBuilder.BuildAll` 在 2311 或 2312 开放时为指定房间投影 NPC `20137`。其编码为 `u8` 模式（1 显示、2 移除）加长度前缀的 ASCII 脚本文本。开关变化时 `NativeActivityScheduleNotifier` 更新活动表并重新投影。当前 JP86 主线尚无这个动态 NPC 发送链，#528 尚无原生出现、菜单切换和移除实帧。见 [#528 玩家路径](../../../Document/tasks/a21-activity-528/README.md#a21-玩家路径与证据)。
+**UpstreamReference**。第三方 v3.3 的 `KronosNpcBodyBuilder.BuildAll` 在 2311 或 2312 开放时为指定房间投影 NPC `20137`。其编码为 `u8` 模式（1 显示、2 移除）加 `u32` 长度前缀的 ASCII 脚本文本。开关变化时 `NativeActivityScheduleNotifier` 更新活动表并重新投影。
+
+**CurrentImplementation**。首版沿托管活动日历和城镇投影下发 NPC 20137。任一功能开放则发显示模式，两者均关闭且已配置时发移除模式。GM 开关及下发正文有自动验证，原生出现、菜单切换和移除仍待实机。见 [#528 实机步骤](../../../Document/tasks/a21-activity-528/user-test.md)。
 
 ## 待实机补全
 

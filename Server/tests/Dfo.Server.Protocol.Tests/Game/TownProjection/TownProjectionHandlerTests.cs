@@ -276,6 +276,13 @@ public sealed class TownProjectionHandlerTests
                 notifications.Published.Where(item => item.Notification is not (PrivateStoreArrival or ExpertStoreArrival)),
                 item =>
                 {
+                    Assert.Equal([identity], Assert.IsType<NotificationAudience.TheseSessions>(item.Audience).Sessions);
+                    var arrival = Assert.IsType<TownAreaEntered>(item.Notification);
+                    Assert.Equal(identity, arrival.Session);
+                    Assert.Equal(new TownAreaKey(10, CrossedTownId, CrossedAreaId), arrival.Area);
+                },
+                item =>
+                {
                     Assert.Equal(
                         [oldPeer.CharacterId],
                         Assert.IsType<NotificationAudience.TheseSessions>(item.Audience).Sessions
@@ -325,6 +332,7 @@ public sealed class TownProjectionHandlerTests
             Assert.Equal(
                 [
                     "town-direct",
+                    "notify:TownAreaEntered",
                     // The newcomer's own town frames are out before it hears of the stalls there.
                     "notify:PrivateStoreArrival",
                     "notify:ExpertStoreArrival",

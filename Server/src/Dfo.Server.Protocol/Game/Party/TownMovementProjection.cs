@@ -135,6 +135,8 @@ internal static class TownMovementProjection
             cancellationToken).ConfigureAwait(false);
         if (changedArea)
         {
+            _ = await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new TownAreaEntered(session, own.Area), cancellationToken).ConfigureAwait(false);
             _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]),
                 new PrivateStoreArrival(session), cancellationToken).ConfigureAwait(false);
             await ExpertStoreProjection.ArrivedAsync(projections, session, cancellationToken).ConfigureAwait(false);

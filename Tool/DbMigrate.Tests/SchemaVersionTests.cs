@@ -6,6 +6,32 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_sixty_four_adds_card_progress_and_preserves_existing_activity_configuration()
+    {
+        var path = Unversioned.NewPath("card-game-v63");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_card_game;
+                PRAGMA user_version=63;
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,3,'existing');
+                INSERT INTO event_attendance_week VALUES(2208,'existing',1,123,8,1);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((63L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_card_game"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_configuration WHERE event_id=2208 AND revision=3 AND input='existing'"));
+            Assert.Equal(8, Scalar(path, "SELECT clears FROM event_attendance_week WHERE event_id=2208"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_sixty_adds_daily_challenge_ledgers_and_preserves_existing_entries()
     {
         var path = Unversioned.NewPath("daily-challenges-v60");

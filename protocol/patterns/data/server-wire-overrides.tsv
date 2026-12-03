@@ -121,3 +121,5 @@ NOTI	StreetAssaultTownHealth	0x0088	Game/StreetAssault/StreetAssaultTownFlags.cs
 NOTI	StreetAssaultClosed	0x0089	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultClosed
 NOTI	StreetAssaultInvitationMessage	0x01BC	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultInvitation
 NOTI	StreetAssaultWaitingMessage	0x01BD	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultWaiting
+CMD	CardGameReply	0x04BC	Game/CardGame/CardGameMessages.cs	message identity is GameCardGame
+CMD	CardGameCompoundReply	0x04BD	Game/CardGame/CardGameMessages.cs	message identity is GameCardGameCompound

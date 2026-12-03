@@ -4,6 +4,14 @@
     "hasParameters": false
   },
   {
+    "typeKey": "card-game",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "card-game-compound",
+    "hasParameters": false
+  },
+  {
     "typeKey": "drop-rate",
     "hasParameters": true
   },
