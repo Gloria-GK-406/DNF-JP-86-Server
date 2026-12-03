@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
@@ -86,7 +87,7 @@ public sealed class GameplayParameterBoundaryTests
                 {
                     await events.ChangeAsync(new(id, 0, "configure", "测试", "测试", "", "", "",
                         clock.Now.AddMinutes(-1), clock.Now.AddMinutes(1),
-                        id == 7 ? new Dictionary<string, int> { ["world"] = 3 } : null), "test", clock.Now, default);
+                        id == 7 ? JsonSerializer.SerializeToElement(new Dictionary<string, int> { ["world"] = 3 }) : null), "test", clock.Now, default);
                     await events.ChangeAsync(new(id, 1, "enable"), "test", clock.Now, default);
                 }
                 Assert.False(await fatigue.ShouldConsumeAsync(default));
@@ -157,7 +158,7 @@ public sealed class GameplayParameterBoundaryTests
         await using var tx = f.Scope.Begin();
         var events = f.Services.GetRequiredService<IEventManagementDomainService>();
         await events.ChangeAsync(new(id, 0, "configure", "测试活动", "测试", "", "", "", start, end,
-            multipliers), "test", now, default);
+            multipliers is null ? null : JsonSerializer.SerializeToElement(multipliers)), "test", now, default);
         await events.ChangeAsync(new(id, 1, "enable"), "test", now, default);
         await tx.CommitAsync(default);
     }

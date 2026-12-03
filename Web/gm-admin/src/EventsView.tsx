@@ -16,12 +16,11 @@ export type EventEntry = { eventId: number; type: string; revision: number; seas
   status: 'active' | 'disabled' | 'scheduled' | 'expired' | 'unavailable'; title: string; shortName: string;
   description: string; startNotice: string; endNotice: string; startsAt: string | null; endsAt: string | null;
   available: boolean; unavailableReason: string | null; updatedAt: string | null; updatedBy: string | null;
-  appliedActive?: boolean | null; appliedRevision?: number | null; appliedAt?: string | null; drawMultipliers?: DrawMultipliers | null;
-  luckyCharacter?: LuckyCharacterSettings | null };
+  appliedActive?: boolean | null; appliedRevision?: number | null; appliedAt?: string | null; parameters?: unknown };
 export type EventList = { entries: EventEntry[] };
 type Access = { onExpired: () => void; onDenied: () => void };
 type Configuration = Pick<EventEntry, 'title' | 'shortName' | 'description' | 'startNotice' | 'endNotice'> & {
-  startsAt: string; endsAt: string; drawMultipliers?: DrawMultipliers; luckyCharacter?: LuckyCharacterSettings };
+  startsAt: string; endsAt: string; parameters?: DrawMultipliers | LuckyCharacterSettings };
 type Action = 'configure' | 'enable' | 'disable' | 'new-season';
 const statuses: Record<EventEntry['status'], [string, PillKind]> = { active: ['生效中', 'ok'], disabled: ['已停用', 'attn'], scheduled: ['未开始', 'idle'], expired: ['已结束', 'idle'], unavailable: ['规则不可用', 'crit'] };
 const successes = { configure: '活动配置已保存，当前期次进度保留。', enable: '活动已启用，按配置时间生效。',
@@ -141,8 +140,10 @@ function EventEditor({ entry, action, busy, uncertain, onClose, onReload, onSave
   const { modal } = App.useApp(); const noti = useNotiBar();
   const [form, setForm] = useState(() => ({ title: entry.title, shortName: entry.shortName, description: entry.description, startNotice: entry.startNotice,
     endNotice: entry.endNotice, startsAt: inputTime(entry.startsAt), endsAt: inputTime(entry.endsAt) }));
-  const [multipliers, setMultipliers] = useState<DrawMultipliers>(() => Object.fromEntries(dropEntryKeys.map(key => [key, entry.drawMultipliers?.[key] ?? 1])));
-  const [lucky, setLucky] = useState<LuckyCharacterSettings>(entry.luckyCharacter ?? { allJobs: true, jobs: [] });
+  const rates = entry.type === 'drop-rate' ? entry.parameters as DrawMultipliers | null | undefined : null;
+  const luckySettings = entry.type === 'lucky-character' ? entry.parameters as LuckyCharacterSettings | null | undefined : null;
+  const [multipliers, setMultipliers] = useState<DrawMultipliers>(() => Object.fromEntries(dropEntryKeys.map(key => [key, rates?.[key] ?? 1])));
+  const [lucky, setLucky] = useState<LuckyCharacterSettings>(luckySettings ?? { allJobs: true, jobs: [] });
   const [allAt, setAllAt] = useState<number | null>(2);
   const [dirty, setDirty] = useState(false); const [touched, setTouched] = useState(false); const confirming = useRef(false);
   const set = (patch: Partial<typeof form>) => { setForm(old => ({ ...old, ...patch })); setDirty(true); };
@@ -166,10 +167,10 @@ function EventEditor({ entry, action, busy, uncertain, onClose, onReload, onSave
     if (!valid(startsAt) || !valid(endsAt) || endsAt <= startsAt) { noti.error('请填写有效的起止时间，结束时间须晚于开始时间。'); return; }
     const configuration: Configuration = { title: form.title.trim(), shortName: form.shortName.trim(), description: form.description.trim(),
       startNotice: form.startNotice.trim(), endNotice: form.endNotice.trim(), startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
-    if (entry.type === 'drop-rate') configuration.drawMultipliers = multipliers;
+    if (entry.type === 'drop-rate') configuration.parameters = multipliers;
     if (entry.type === 'lucky-character') {
       if (!lucky.allJobs && lucky.jobs.length === 0) { noti.error('请选择至少一个幸运职业。'); return; }
-      configuration.luckyCharacter = { allJobs: lucky.allJobs, jobs: lucky.allJobs ? [] : lucky.jobs };
+      configuration.parameters = { allJobs: lucky.allJobs, jobs: lucky.allJobs ? [] : lucky.jobs };
     }
     if (action === 'configure') { await onSave(configuration); return; }
     confirming.current = true;

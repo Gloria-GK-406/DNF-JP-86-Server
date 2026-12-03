@@ -1,6 +1,7 @@
-using Dfo.Server.Abstractions.DomainEvents;
+using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.GameplayParameters;
 using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Events;
@@ -16,15 +17,14 @@ internal sealed class DropRateEventDomainService(IEventPersistence store, IEvent
     protected override EventInfo[] Project(EventConfiguration configuration)
     {
         var info = Detailed(configuration, "");
-        if (Rate(configuration.DrawMultipliers) is not { } rate) return [info];
+        if (Rate(DropDrawMultiplierParameters.Read(configuration.Parameters)) is not { } rate) return [info];
         return [info with { Title = $"{rate}爆率活动", ShortName = $"{rate}爆率", Description = $"爆率{rate}。{info.Description}" }];
     }
 
     /// <summary>How the multipliers read to players; null when nothing is raised.</summary>
-    private static string? Rate(IReadOnlyDictionary<string, int>? configured)
+    private static string? Rate(DropDrawMultipliers configured)
     {
-        var values = DropDrawEntries.All.Select(entry =>
-            configured?.GetValueOrDefault(DropDrawEntries.KeyOf(entry), DropDrawMultipliers.Minimum) ?? DropDrawMultipliers.Minimum).ToArray();
+        var values = DropDrawEntries.All.Select(configured.For).ToArray();
         var highest = values.Max();
         if (highest == DropDrawMultipliers.Minimum) return null;
         return values.All(value => value == highest) ? $"{highest}倍" : $"最高{highest}倍";
@@ -32,10 +32,9 @@ internal sealed class DropRateEventDomainService(IEventPersistence store, IEvent
 
     protected override EventConfiguration Configure(EventConfiguration c, EventChange change)
     {
-        if (change.DrawMultipliers is not { } values) throw new ArgumentException("请配置掉落倍率。");
-        foreach (var (key, multiplier) in values)
-            if (!DropDrawEntries.TryParse(key, out _) || !DropDrawMultipliers.IsValid(multiplier))
-                throw new ArgumentException($"掉落倍率无效：{key}={multiplier}。");
-        return c with { DrawMultipliers = values };
+        if (change.Parameters is not { } parameters) throw new ArgumentException("请配置掉落倍率。");
+        var values = DropDrawMultiplierParameters.Parse(parameters);
+        return c with { Parameters = JsonSerializer.SerializeToElement(
+            values.ToDictionary(pair => DropDrawEntries.KeyOf(pair.Key), pair => pair.Value)) };
     }
 }

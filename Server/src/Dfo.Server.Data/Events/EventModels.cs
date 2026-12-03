@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Collections.Immutable;
 namespace Dfo.Server.Data.Events;
@@ -6,11 +7,16 @@ public sealed record AttendanceReward(int AttendanceNo, int ItemId, int Count);
 public sealed record AttendanceRewardView(int AttendanceNo, int ItemId, string? ItemName, int Count);
 public sealed record WeeklyAttendanceDefinition(string SourcePath, int RequiredClears, int BonusClears, int TotalWeeks,
     AttendanceReward[] WeeklyRewards, AttendanceReward[] CumulativeRewards);
-public sealed record EventConfiguration(long Revision, string SeasonId, bool Enabled, string Title, string ShortName,
+public sealed record EventConfiguration([property: JsonIgnore] long Revision, string SeasonId, bool Enabled, string Title, string ShortName,
     string Description, string StartNotice, string EndNotice, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt,
-    DateTimeOffset? UpdatedAt = null, string? UpdatedBy = null, string? RuleDefinition = null,
-    IReadOnlyDictionary<string, int>? DrawMultipliers = null, LuckyCharacterSettings? LuckyCharacter = null);
-public sealed record LuckyCharacterSettings(bool AllJobs, IReadOnlyList<int> Jobs);
+    DateTimeOffset? UpdatedAt = null, string? UpdatedBy = null)
+{
+    [JsonIgnore]
+    public JsonElement? Parameters { get; init; }
+
+    [JsonIgnore]
+    public JsonElement? State { get; init; }
+}
 public sealed record LuckyCharacterPeriod(long Revision, ImmutableArray<int> Jobs)
 {
     public static LuckyCharacterPeriod Closed { get; } = new(0, []);
@@ -24,8 +30,7 @@ public sealed record ManagedEventEntry(int EventId, string Type, long Revision, 
     public bool? AppliedActive { get; init; }
     public long? AppliedRevision { get; init; }
     public DateTimeOffset? AppliedAt { get; init; }
-    public IReadOnlyDictionary<string, int>? DrawMultipliers { get; init; }
-    public LuckyCharacterSettings? LuckyCharacter { get; init; }
+    public JsonElement? Parameters { get; init; }
 }
 public sealed record ManagedEventList(ManagedEventEntry[] Entries);
 public sealed record WeeklyAttendanceSettings(int EventId, long Revision, string SeasonId, string SourcePath,
@@ -34,7 +39,7 @@ public sealed record WeeklyAttendanceSettings(int EventId, long Revision, string
 public sealed record EventChange([property: JsonRequired] int EventId, [property: JsonRequired] long ExpectedRevision,
     [property: JsonRequired] string Action, string? Title = null, string? ShortName = null, string? Description = null,
     string? StartNotice = null, string? EndNotice = null, DateTimeOffset? StartsAt = null, DateTimeOffset? EndsAt = null,
-    IReadOnlyDictionary<string, int>? DrawMultipliers = null, LuckyCharacterSettings? LuckyCharacter = null);
+    JsonElement? Parameters = null);
 public sealed record EventInfo(int EventId, string Title, string ShortName, string Description, string StartNotice,
     string EndNotice, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string LinkKey)
 {

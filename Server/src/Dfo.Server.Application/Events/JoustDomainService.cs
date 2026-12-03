@@ -112,6 +112,7 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
         if(change.ExpectedRevision!=c.Revision)throw new InitializationConflictException();
         if(change.Action is "configure" or "new-season")
         {
+            if(change.Parameters is not null)throw new ArgumentException("该活动不支持专属参数。");
             string Text(string? value,int min,int max)
             {
                 if(value is null || value.Trim().Length<min || value.Trim().Length>max || value.Contains('\0'))throw new ArgumentException("活动展示字段缺失或长度无效。");
@@ -127,7 +128,7 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
         else if(change.Action is "enable" or "disable")
         {
             if(change.Title is not null || change.ShortName is not null || change.Description is not null || change.StartNotice is not null
-                || change.EndNotice is not null || change.StartsAt is not null || change.EndsAt is not null)throw new ArgumentException("启停操作不能携带配置字段。");
+                || change.EndNotice is not null || change.StartsAt is not null || change.EndsAt is not null || change.Parameters is not null)throw new ArgumentException("启停操作不能携带配置字段。");
             if(change.Action=="enable" && (c.StartsAt is null || c.EndsAt is null || (await rules.DefinitionAsync(ct)).Definition is null))
                 throw new ArgumentException("请先配置活动有效期并确认 PVF 可用。");
             c=c with{Enabled=change.Action=="enable"};

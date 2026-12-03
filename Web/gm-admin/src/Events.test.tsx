@@ -62,7 +62,7 @@ it('无限疲劳当前效果与通知协调状态分别展示', async () => {
 });
 
 it('爆率活动在配置中提交全部入口倍率', async () => {
-  data.entries[0] = { ...data.entries[0], eventId: 7, type: 'drop-rate', title: '爆率提升', shortName: '爆率', drawMultipliers: { world: 5 },
+  data.entries[0] = { ...data.entries[0], eventId: 7, type: 'drop-rate', title: '爆率提升', shortName: '爆率', parameters: { world: 5 },
     startsAt: '2030-01-01T00:00:00+00:00', endsAt: '2030-01-02T00:00:00+00:00' };
   open();
   expect(await screen.findByText('通知状态待协调')).toBeTruthy();
@@ -72,9 +72,21 @@ it('爆率活动在配置中提交全部入口倍率', async () => {
   fireEvent.click(screen.getByRole('button', { name: '全部设为此倍率' }));
   fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
   await waitFor(() => expect(writes()).toHaveLength(1));
-  const body = writes()[0][1] as { drawMultipliers: Record<string, number> };
-  expect(Object.keys(body.drawMultipliers)).toHaveLength(17);
-  expect(body.drawMultipliers.world).toBe(2);
+  const body = writes()[0][1] as { parameters: Record<string, number> };
+  expect(Object.keys(body.parameters)).toHaveLength(17);
+  expect(body.parameters.world).toBe(2);
+});
+
+it('幸运角色读取职业名单并提交活动参数', async () => {
+  data.entries[0] = { ...data.entries[0], eventId: 10976, type: 'lucky-character', title: '幸运角色', shortName: '幸运',
+    parameters: { allJobs: false, jobs: [1] }, startsAt: '2030-01-01T00:00:00+00:00', endsAt: '2030-01-02T00:00:00+00:00' };
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: '通用配置' }));
+  const allJobs = await screen.findByRole<HTMLInputElement>('checkbox', { name: '全职业' });
+  expect(allJobs.checked).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  expect(writes()[0][1]).toMatchObject({ parameters: { allJobs: false, jobs: [1] } });
 });
 
 it('活动列表和通用配置仅展示公共信息，不读取或展示专属规则', async () => {

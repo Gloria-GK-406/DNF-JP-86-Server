@@ -20,7 +20,7 @@ internal abstract class EntranceEventDomainService(IEventPersistence store, IEve
     protected abstract EventInfo[] Project(EventConfiguration c);
     /// <summary>Takes the activity's own parameters from a configure change; an entrance has none.</summary>
     protected virtual EventConfiguration Configure(EventConfiguration c, EventChange change) =>
-        change.DrawMultipliers is null ? c : throw new ArgumentException("该活动不支持掉落倍率。");
+        change.Parameters is null ? c : throw new ArgumentException("该活动不支持专属参数。");
 
     /// <summary>The ordinary detailed entry with this entrance's detail link.</summary>
     protected EventInfo Detailed(EventConfiguration c, string link) => new(EventId, c.Title, c.ShortName, c.Description,
@@ -36,7 +36,7 @@ internal abstract class EntranceEventDomainService(IEventPersistence store, IEve
         var status = !c.Enabled ? "disabled" : c.StartsAt > now ? "scheduled" : c.EndsAt <= now ? "expired" : "active";
         return new(EventId, Key, c.Revision, c.SeasonId, c.Enabled, status, c.Title, c.ShortName,
             c.Description, c.StartNotice, c.EndNotice, c.StartsAt, c.EndsAt, true, null, c.UpdatedAt, c.UpdatedBy)
-        { DrawMultipliers = c.DrawMultipliers, LuckyCharacter = c.LuckyCharacter };
+        { Parameters = c.Parameters };
     }
 
     public async ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
@@ -64,7 +64,7 @@ internal abstract class EntranceEventDomainService(IEventPersistence store, IEve
         {
             if (change.Title is not null || change.ShortName is not null || change.Description is not null
                 || change.StartNotice is not null || change.EndNotice is not null || change.StartsAt is not null || change.EndsAt is not null
-                || change.DrawMultipliers is not null || change.LuckyCharacter is not null)
+                || change.Parameters is not null)
                 throw new ArgumentException("启停操作不能携带配置字段。");
             if (change.Action == "enable" && (c.StartsAt is null || c.EndsAt is null))
                 throw new ArgumentException("请先配置活动有效期。");

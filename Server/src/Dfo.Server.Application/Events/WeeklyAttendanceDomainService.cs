@@ -21,7 +21,7 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store,IWee
     private async ValueTask<(WeeklyAttendanceDefinition? Definition,string? Error)> Definition(EventConfiguration c,CancellationToken ct)
     {
         var result=await rules.DefinitionAsync(ct);
-        if (result.Definition is { } d && c.RuleDefinition is { } saved && saved!=JsonSerializer.Serialize(d))
+        if (result.Definition is { } d && c.State is { } saved && saved.GetRawText()!=JsonSerializer.Serialize(d))
             return (null,"本期次的 PVF 规则已改变，请恢复原规则或显式创建新期次。");
         return result;
     }
@@ -61,6 +61,7 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store,IWee
         if (change.ExpectedRevision!=c.Revision) throw new InitializationConflictException();
         if (change.Action is "configure" or "new-season")
         {
+            if (change.Parameters is not null) throw new ArgumentException("该活动不支持专属参数。");
             string Text(string? value,int min,int max)
             {
                 if (value is null || value.Trim().Length < min || value.Trim().Length > max || value.Contains('\0')) throw new ArgumentException("活动展示字段缺失或长度无效。");
@@ -72,18 +73,18 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store,IWee
                 throw new ArgumentException("已有玩家进度的期次不能改变时间范围，请显式创建新期次。");
             c = c with { Title=Text(change.Title,1,80),ShortName=Text(change.ShortName,1,40),Description=Text(change.Description,0,1000),
                 StartNotice=Text(change.StartNotice,0,200),EndNotice=Text(change.EndNotice,0,200),StartsAt=start,EndsAt=end };
-            if (change.Action=="new-season") c=c with { SeasonId=Guid.NewGuid().ToString("N"),Enabled=false,RuleDefinition=null };
+            if (change.Action=="new-season") c=c with { SeasonId=Guid.NewGuid().ToString("N"),Enabled=false,State=null };
         }
         else if (change.Action is "enable" or "disable")
         {
             if (change.Title is not null || change.ShortName is not null || change.Description is not null || change.StartNotice is not null
-                || change.EndNotice is not null || change.StartsAt is not null || change.EndsAt is not null) throw new ArgumentException("启停操作不能携带配置字段。");
+                || change.EndNotice is not null || change.StartsAt is not null || change.EndsAt is not null || change.Parameters is not null) throw new ArgumentException("启停操作不能携带配置字段。");
             if (change.Action=="enable")
             {
                 var (d,error)=await Definition(c,ct);
                 if (d is null) throw new ArgumentException($"活动规则不可用：{error}");
                 if (c.StartsAt is null || c.EndsAt is null) throw new ArgumentException("请先配置活动有效期。");
-                c=c with { RuleDefinition=JsonSerializer.Serialize(d) };
+                c=c with { State=JsonSerializer.SerializeToElement(d) };
             }
             c=c with { Enabled=change.Action=="enable" };
         }

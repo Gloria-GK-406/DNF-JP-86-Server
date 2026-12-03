@@ -8,6 +8,8 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
+using System.Text.Json;
+
 namespace Dfo.Server.Application.Tests.Events;
 
 public sealed class DropRateEventTests
@@ -71,7 +73,7 @@ public sealed class DropRateEventTests
                 await Configure(f, 0, now, now.AddHours(-1), now.AddHours(1), new Dictionary<string, int> { [key] = multiplier }));
             var entry = await Describe(f, now);
             Assert.Equal(0, entry.Revision);
-            Assert.Null(entry.DrawMultipliers);
+            Assert.Null(entry.Parameters);
         });
 
     [Theory]
@@ -83,7 +85,7 @@ public sealed class DropRateEventTests
             await using var f = CreateFixture();
             var now = DateTimeOffset.UtcNow;
             await Configure(f, 0, now, now.AddHours(-1), now.AddHours(1), new Dictionary<string, int> { ["world"] = multiplier });
-            Assert.Equal(multiplier, (await Describe(f, now)).DrawMultipliers!["world"]);
+            Assert.Equal(multiplier, (await Describe(f, now)).Parameters!.Value.GetProperty("world").GetInt32());
         });
 
     [Fact]
@@ -95,7 +97,7 @@ public sealed class DropRateEventTests
             await Assert.ThrowsAsync<ArgumentException>(async () => await Configure(f, 0, now, now.AddHours(-1), now.AddHours(1), null));
             await using var tx = f.Scope.Begin();
             await Assert.ThrowsAsync<ArgumentException>(async () => await f.Services.GetRequiredService<IEventManagementDomainService>()
-                .ChangeAsync(new(UnlimitedFatigueEventDomainService.ActivityId, 0, "configure", "t", "s", "", "", "", now, now.AddHours(1), Configured), "test", now, default));
+                .ChangeAsync(new(UnlimitedFatigueEventDomainService.ActivityId, 0, "configure", "t", "s", "", "", "", now, now.AddHours(1), JsonSerializer.SerializeToElement(Configured)), "test", now, default));
         });
 
     [Fact]
@@ -159,7 +161,7 @@ public sealed class DropRateEventTests
         if (f.Services.GetRequiredService<TimeProvider>() is Clock clock) clock.Now = now;
         await using var tx = f.Scope.Begin();
         await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(ActivityId, revision, "configure",
-            "爆率", "爆率", "测试", "", "", start, end, multipliers), "test", now, default);
+            "爆率", "爆率", "测试", "", "", start, end, multipliers is null ? null : JsonSerializer.SerializeToElement(multipliers)), "test", now, default);
         await tx.CommitAsync(default);
     }
 

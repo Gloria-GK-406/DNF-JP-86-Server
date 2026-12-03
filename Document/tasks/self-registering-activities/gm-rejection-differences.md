@@ -1,0 +1,56 @@
+# GM 活动回放差异
+
+表中步骤括号内为 `management.replay.txt` 的行号。比武与周签到各有两步从静默忽略并保存改为拒绝，每次少保存一次，同一回放段的后续修订号按此前少保存的次数递减。表内逐行列出变化的字段。启用、状态和期次变化字段逐行一致。
+
+| 活动 | 步骤 | 改造前 | 改造后 | 理由 |
+|---|---|---|---|---|
+| unlimited-fatigue | unrelated-drop-rates（13） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| unlimited-fatigue | unrelated-lucky-jobs（14） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| unlimited-fatigue | enable-with-lucky-jobs（17） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| drop-rate | unrelated-lucky-jobs（34） | 该活动不支持幸运职业设置。 | 掉落倍率必须为键到整数的对象。 | 爆率按倍率对象校验参数 |
+| drop-rate | enable-with-lucky-jobs（37） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| lucky-character | unrelated-drop-rates（57） | 该活动不支持掉落倍率。 | 请选择全职业或有效的幸运职业名单。 | 幸运角色按职业设置校验参数 |
+| joust | unrelated-drop-rates（81） | ok，revision=3，- | rejected，revision=2，该活动不支持专属参数。 | 此前静默忽略倍率并保存，本次拒绝并取消该次保存 |
+| joust | unrelated-lucky-jobs（82） | revision=3，该活动不支持幸运职业设置。 | revision=2，该活动不支持专属参数。 | 无参数活动统一拒绝专属参数。修订号偏移来自 `unrelated-drop-rates` |
+| joust | enable-with-config-fields（83） | revision=3 | revision=2 | 修订号偏移来自 `unrelated-drop-rates` |
+| joust | enable-with-drop-rates（84） | ok，revision=4，- | rejected，revision=2，启停操作不能携带配置字段。 | 此前静默忽略倍率并保存，本次拒绝并取消该次保存。同时继承 `unrelated-drop-rates` 的修订号偏移 |
+| joust | enable-with-lucky-jobs（85） | revision=4，该活动不支持幸运职业设置。 | revision=2，启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段。修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| joust | unknown（86） | revision=4 | revision=2 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| joust | disable（87） | revision=5 | revision=3 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| joust | new-period（88） | revision=6 | revision=4 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| sao-tower-entrance | unrelated-drop-rates（102） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| sao-tower-entrance | unrelated-lucky-jobs（103） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| sao-tower-entrance | enable-with-lucky-jobs（106） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| southern-dale-entrance | unrelated-drop-rates（123） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| southern-dale-entrance | unrelated-lucky-jobs（124） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| southern-dale-entrance | enable-with-lucky-jobs（127） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| sealed-treasure-entrance | unrelated-drop-rates（144） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| sealed-treasure-entrance | unrelated-lucky-jobs（145） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| sealed-treasure-entrance | enable-with-lucky-jobs（148） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| gold-silver-horn-entrance | unrelated-drop-rates（165） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| gold-silver-horn-entrance | unrelated-lucky-jobs（166） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| gold-silver-horn-entrance | enable-with-lucky-jobs（169） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| boss-tower-entrance | unrelated-drop-rates（186） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| boss-tower-entrance | unrelated-lucky-jobs（187） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| boss-tower-entrance | enable-with-lucky-jobs（190） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| guardian-altar-entrance | unrelated-drop-rates（207） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| guardian-altar-entrance | unrelated-lucky-jobs（208） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| guardian-altar-entrance | enable-with-lucky-jobs（211） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| tau-kingdom-entrance | unrelated-drop-rates（228） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| tau-kingdom-entrance | unrelated-lucky-jobs（229） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| tau-kingdom-entrance | enable-with-lucky-jobs（232） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| heras-entrance | unrelated-drop-rates（249） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| heras-entrance | unrelated-lucky-jobs（250） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| heras-entrance | enable-with-lucky-jobs（253） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| guild-red-packet-entrance | unrelated-drop-rates（270） | 该活动不支持掉落倍率。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| guild-red-packet-entrance | unrelated-lucky-jobs（271） | 该活动不支持幸运职业设置。 | 该活动不支持专属参数。 | 无参数活动统一拒绝专属参数 |
+| guild-red-packet-entrance | enable-with-lucky-jobs（274） | 该活动不支持幸运职业设置。 | 启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段 |
+| weekly-attendance | unrelated-drop-rates（291） | ok，revision=3，- | rejected，revision=2，该活动不支持专属参数。 | 此前静默忽略倍率并保存，本次拒绝并取消该次保存 |
+| weekly-attendance | unrelated-lucky-jobs（292） | revision=3，该活动不支持幸运职业设置。 | revision=2，该活动不支持专属参数。 | 无参数活动统一拒绝专属参数。修订号偏移来自 `unrelated-drop-rates` |
+| weekly-attendance | enable-with-config-fields（293） | revision=3 | revision=2 | 修订号偏移来自 `unrelated-drop-rates` |
+| weekly-attendance | enable-with-drop-rates（294） | ok，revision=4，- | rejected，revision=2，启停操作不能携带配置字段。 | 此前静默忽略倍率并保存，本次拒绝并取消该次保存。同时继承 `unrelated-drop-rates` 的修订号偏移 |
+| weekly-attendance | enable-with-lucky-jobs（295） | revision=4，该活动不支持幸运职业设置。 | revision=2，启停操作不能携带配置字段。 | 启停统一拒绝携带配置字段。修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| weekly-attendance | unknown（296） | revision=4 | revision=2 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| weekly-attendance | change-period-after-progress（297） | revision=4 | revision=2 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| weekly-attendance | disable（298） | revision=5 | revision=3 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |
+| weekly-attendance | new-period（299） | revision=6 | revision=4 | 修订号偏移来自 `unrelated-drop-rates`、`enable-with-drop-rates` |

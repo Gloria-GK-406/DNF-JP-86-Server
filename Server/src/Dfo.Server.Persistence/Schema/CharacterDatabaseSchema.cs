@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 62;
+    public const int Version = 63;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -167,6 +167,7 @@ internal static class CharacterDatabaseSchema
     internal static void DeclareTables(SqliteConnection connection, SqliteTransaction? transaction)
     {
         Apply(connection, transaction, Tables);
+        DeclareEventConfiguration(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -201,6 +202,18 @@ internal static class CharacterDatabaseSchema
         Apply(connection, transaction,
             ["CREATE TRIGGER IF NOT EXISTS equipment_rental_item_deleted AFTER DELETE ON items BEGIN DELETE FROM equipment_rental_instances WHERE item_uid=OLD.item_uid; END"]);
     }
+
+    internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_configuration(
+                event_id INTEGER PRIMARY KEY,
+                revision INTEGER NOT NULL,
+                input TEXT NOT NULL,
+                parameters TEXT,
+                state TEXT
+            );
+            """]);
 
     internal static void DeclareMarriageDivorce(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
@@ -1119,7 +1132,6 @@ internal static class CharacterDatabaseSchema
         CREATE INDEX IF NOT EXISTS ix_auction_trades_item ON auction_trades(market,item_id,settled_at);
         CREATE TABLE IF NOT EXISTS private_store_custody(owner_id INTEGER NOT NULL,display_slot INTEGER NOT NULL CHECK(display_slot BETWEEN 0 AND 13),unit_price INTEGER NOT NULL CHECK(unit_price>0),kind TEXT NOT NULL CHECK(kind IN('equipment','stackable')),item_uid INTEGER NOT NULL DEFAULT 0,item_id INTEGER NOT NULL,item_count INTEGER NOT NULL CHECK(item_count>0),item_core BLOB,PRIMARY KEY(owner_id,display_slot),CHECK(kind='stackable' OR (item_uid>0 AND item_count=1)),CHECK(kind='equipment' OR (item_uid=0 AND item_core IS NOT NULL)));
         CREATE UNIQUE INDEX IF NOT EXISTS ux_private_store_custody_equipment ON private_store_custody(item_uid) WHERE kind='equipment';
-        CREATE TABLE IF NOT EXISTS event_configuration(event_id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,input TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS event_activation_state(event_id INTEGER PRIMARY KEY,active INTEGER NOT NULL CHECK(active IN(0,1)),configuration_revision INTEGER NOT NULL,applied_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS event_joust_schedule(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,input TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS event_joust_round(round_id TEXT PRIMARY KEY,starts_at INTEGER NOT NULL,ends_at INTEGER NOT NULL,settled INTEGER NOT NULL,input TEXT NOT NULL);

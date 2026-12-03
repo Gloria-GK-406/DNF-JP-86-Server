@@ -756,7 +756,7 @@ public sealed class SchemaVersionTests
                 """);
 
             var migrated = Migrator.Migrate(path, backup: false);
-            Assert.Equal((61L, 62L), (migrated.From, migrated.To));
+            Assert.Equal((61L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
             Assert.Equal(2, Scalar(path, "SELECT COUNT(*) FROM character_relations WHERE dungeon_id IS NULL"));
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM character_relations WHERE kind=1 AND created_at=1800000000"));
             Execute(path, "INSERT INTO character_relations(owner_id,target_id,kind,created_at,dungeon_id) VALUES(71,72,3,1800000002,144);");

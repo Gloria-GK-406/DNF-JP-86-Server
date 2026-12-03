@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
@@ -54,7 +55,7 @@ public sealed class LuckyCharacterEventTests
             var end = begin.AddHours(2);
             Assert.Equal(LuckyCharacterPeriod.Closed, await query.ReadAtAsync(now, default));
 
-            await Change(fixture, Configure(begin, end, new(false, [12, 0])), now);
+            await Change(fixture, Configure(begin, end, false, 12, 0), now);
             Assert.Empty((await query.ReadAtAsync(begin, default)).Jobs);
             await Change(fixture, new(LuckyCharacterEventDomainService.ActivityId, 1, "enable"), now);
 
@@ -79,15 +80,15 @@ public sealed class LuckyCharacterEventTests
             await using var fixture = new LearningFixture();
             var now = DateTimeOffset.UtcNow;
             await Assert.ThrowsAsync<ArgumentException>(() =>
-                Change(fixture, Configure(now, now.AddHours(1), new(allJobs, [first, second])), now));
+                Change(fixture, Configure(now, now.AddHours(1), allJobs, first, second), now));
             var query = fixture.Services.GetRequiredService<ILuckyCharacterEventQuery>();
             Assert.Equal(LuckyCharacterPeriod.Closed, await query.ReadAtAsync(now, default));
         });
 
     private static EventChange Configure(DateTimeOffset begin, DateTimeOffset end,
-        LuckyCharacterSettings settings) =>
+        bool allJobs, params int[] jobs) =>
         new(LuckyCharacterEventDomainService.ActivityId, 0, "configure", "Lucky character", "Lucky", "", "", "",
-            begin, end, LuckyCharacter: settings);
+            begin, end, JsonSerializer.SerializeToElement(new { allJobs, jobs }));
 
     private static async Task Change(LearningFixture fixture, EventChange change, DateTimeOffset now)
     {

@@ -3,6 +3,7 @@ using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Data.Inventory;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Mail;
@@ -29,14 +30,14 @@ public sealed class GmEventsHttpTests
         var csrf = await GmCeraHttpTests.Login(host);
         var now = DateTimeOffset.UtcNow;
         using (var refused = await host.PostAsync(Url, csrf, new EventChange(7, 0, "configure", "爆率", "爆率", "", "", "",
-            now.AddHours(-1), now.AddHours(1), new Dictionary<string, int> { ["world"] = 101 }))) Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            now.AddHours(-1), now.AddHours(1), JsonSerializer.SerializeToElement(new Dictionary<string, int> { ["world"] = 101 })))) Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         using (var configured = await host.PostAsync(Url, csrf, new EventChange(7, 0, "configure", "爆率", "爆率", "", "", "",
-            now.AddHours(-1), now.AddHours(1), new Dictionary<string, int> { ["world"] = 20 }))) Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
+            now.AddHours(-1), now.AddHours(1), JsonSerializer.SerializeToElement(new Dictionary<string, int> { ["world"] = 20 })))) Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
         using (var enabled = await host.PostAsync(Url, csrf, new EventChange(7, 1, "enable")))
         {
             Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
             var entry = Assert.Single((await enabled.Content.ReadFromJsonAsync<ManagedEventList>())!.Entries, e => e.EventId == 7);
-            Assert.Equal(20, entry.DrawMultipliers!["world"]);
+            Assert.Equal(20, entry.Parameters!.Value.GetProperty("world").GetInt32());
             Assert.True(entry.AppliedActive);
         }
         var current = host.Services.GetRequiredService<Dfo.Server.Abstractions.World.IDropDrawMultiplierDomainService>();
@@ -44,6 +45,37 @@ public sealed class GmEventsHttpTests
         using (var disabled = await host.PostAsync(Url, csrf, new EventChange(7, 2, "disable")))
             Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
         Assert.Equal(1, (await current.CurrentAsync(default)).For(Dfo.Server.Abstractions.World.DropDrawEntry.World));
+    }
+
+    [Fact]
+    public async Task Lucky_jobs_round_trip_and_the_attendance_snapshot_stays_internal()
+    {
+        await using var host = await GmTestHost.StartAsync(configureServices: s => Content(s));
+        var csrf = await GmCeraHttpTests.Login(host);
+        var now = DateTimeOffset.UtcNow;
+        var configure = new EventChange(10976, 0, "configure", "幸运角色", "幸运", "", "", "",
+            now.AddHours(-1), now.AddHours(1), JsonSerializer.SerializeToElement(new { allJobs = false, jobs = new[] { 12, 0 } }));
+        using (var response = await host.PostAsync(Url, csrf, configure))
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        await Change(host, csrf, Configure(0));
+        using (var injected = await host.PostAsync(Url, csrf,
+            new { eventId = 2208, expectedRevision = 1, action = "enable", state = new { requiredClears = 1 } }))
+            Assert.Equal(HttpStatusCode.BadRequest, injected.StatusCode);
+        await Change(host, csrf, new(2208, 1, "enable"));
+
+        var entries = (await host.Client.GetFromJsonAsync<JsonElement>(Url)).GetProperty("entries").EnumerateArray().ToArray();
+        var lucky = Assert.Single(entries, entry => entry.GetProperty("eventId").GetInt32() == 10976);
+        var settings = lucky.GetProperty("parameters");
+        Assert.False(settings.GetProperty("allJobs").GetBoolean());
+        Assert.Equal(new[] { 0, 12 }, settings.GetProperty("jobs").Deserialize<int[]>());
+        Assert.False(lucky.TryGetProperty("luckyCharacter", out _));
+
+        var attendance = Assert.Single(entries, entry => entry.GetProperty("eventId").GetInt32() == 2208);
+        Assert.False(attendance.TryGetProperty("state", out _));
+        Assert.False(attendance.TryGetProperty("ruleDefinition", out _));
+        var stored = await host.ReadAsync("SELECT state FROM event_configuration WHERE event_id=2208 AND parameters IS NULL AND state IS NOT NULL");
+        Assert.Single(stored);
     }
 
     [Fact]

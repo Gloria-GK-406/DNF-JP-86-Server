@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text.Json;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
@@ -148,11 +149,14 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
             EventOperation.Unknown => "unknown",
             _ => throw new ArgumentOutOfRangeException(nameof(operation)),
         };
-        var rates = extra as EventParameter.DropRates ?? edit?.Parameter as EventParameter.DropRates;
-        var jobs = extra as EventParameter.LuckyJobs ?? edit?.Parameter as EventParameter.LuckyJobs;
+        JsonElement? parameters = (extra ?? edit?.Parameter) switch
+        {
+            EventParameter.DropRates rates => JsonSerializer.SerializeToElement(rates.Values),
+            EventParameter.LuckyJobs jobs => JsonSerializer.SerializeToElement(new { allJobs = jobs.AllJobs, jobs = jobs.Jobs }),
+            _ => null,
+        };
         return new(ids[activity], revision, action, edit?.Title, edit?.ShortName, edit?.Description,
-            edit?.StartNotice, edit?.EndNotice, edit?.Start, edit?.End,
-            rates?.Values, jobs is null ? null : new(jobs.AllJobs, jobs.Jobs));
+            edit?.StartNotice, edit?.EndNotice, edit?.Start, edit?.End, parameters);
     }
 
     public async Task<EventOutcome> ApplyAsync(string activity, EventOperation operation, EventEdit? edit = null,

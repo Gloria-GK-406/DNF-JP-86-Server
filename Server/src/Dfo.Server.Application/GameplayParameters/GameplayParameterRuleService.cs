@@ -25,18 +25,8 @@ internal sealed class GameplayParameterRuleService(IEventPeriodRuleService perio
                     Math.Min(DropDrawMultipliers.Maximum, result * effect.Multipliers.For(entry))))),
         };
 
-    public DropDrawMultipliers Multipliers(EventConfiguration? configuration, DateTimeOffset at)
-    {
-        if (!periods.IsActive(configuration, at)) return DropDrawMultipliers.Default;
-        var values = new Dictionary<DropDrawEntry, int>();
-        foreach (var entry in DropDrawEntries.All)
-        {
-            var multiplier = configuration!.DrawMultipliers?.GetValueOrDefault(
-                DropDrawEntries.KeyOf(entry), DropDrawMultipliers.Minimum) ?? DropDrawMultipliers.Minimum;
-            if (!DropDrawMultipliers.IsValid(multiplier))
-                throw new InvalidDataException($"Invalid configured draw multiplier for {entry}: {multiplier}.");
-            values.Add(entry, multiplier);
-        }
-        return new(values);
-    }
+    public DropDrawMultipliers Multipliers(EventConfiguration? configuration, DateTimeOffset at) =>
+        periods.IsActive(configuration, at)
+            ? DropDrawMultiplierParameters.Read(configuration!.Parameters)
+            : DropDrawMultipliers.Default;
 }
