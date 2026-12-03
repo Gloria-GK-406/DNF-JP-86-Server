@@ -236,9 +236,11 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientVerified / ClientStatic（2026-12-09）**。1123 从活动镇进入 6005 并完成一次零分结算。局内 HUD 取客户端累计分；阶段 2 的第二个整数是该累计分，不是耗时。鱼碰到后消失但未涨分仍待取分值回调样本。[捕鱼计分排查](../Document/tasks/a21-activity-502/README.md#度假捕鱼的局内计分)
 
-### 钓鱼（#95，原生入口及结算待取证）
+### 钓鱼（#95，聊天候选待实机）
 
 **ClientStatic。** [CMD 0x01B2](game/client-to-server/0x01B2.md) 的小池塘分支区分手动和自动，复用同号历史道具回执。[NOTI 0x03FD](game/server-to-client/NOTI-0x03FD.md) 更新窗口护符状态。[CMD 0x04B0](game/client-to-server/0x04B0.md) 和 [NOTI 0x048A](game/server-to-client/NOTI-0x048A.md) 更新另一鱼饵活动窗口。[NOTI 0x0019](game/server-to-client/NOTI-0x0019.md) 在 A21 为裸返回。主线尚无专用钓鱼接线、归档实帧或实机确认。[版本证据、实现边界及验收流程](../Document/tasks/a21-activity-95/README.md)
+
+**CurrentImplementation。** 任务分支通过 [CMD 0x0011](game/client-to-server/0x0011.md#钓鱼候选95) 区域聊天接入领饵、抛竿、收竿及兑换，使用既有系统聊天和背包投影。原生池塘交互仍待实机取证。
 
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 

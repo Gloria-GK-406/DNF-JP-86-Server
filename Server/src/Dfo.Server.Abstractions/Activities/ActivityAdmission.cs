@@ -102,6 +102,9 @@ public enum ActivityAdmission
     /// <summary>Using a stackable item.</summary>
     StackableItemUse,
 
+    /// <summary>Taking part in town fishing or exchanging its catches.</summary>
+    Fishing,
+
     /// <summary>Playing the adventurer training activity from a public town area.</summary>
     AdventurerTraining,
 }

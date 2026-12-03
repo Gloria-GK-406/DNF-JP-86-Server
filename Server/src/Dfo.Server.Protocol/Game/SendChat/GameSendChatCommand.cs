@@ -72,6 +72,7 @@ internal sealed partial class GameSendChatCommandHandler(
     IYundyRunDomainService yundyRun,
     IPhantomAnvilDomainService anvil,
     ISlotMachineDomainService slotMachine,
+    IFishingDomainService fishing,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -133,6 +134,28 @@ internal sealed partial class GameSendChatCommandHandler(
         }
 
         var recipient = new SelectedSessionRecipient(speaker, connection, request.Metadata);
+        if (!isItemLink && route.Kind == ChatKind.Area && FishingChat.TryParse(request.Text) is { } fishingInput)
+        {
+            if (GameRequestFreshness.IsStale(request.Metadata)) return false;
+            var result = await units.WriteAsync(execution, new("Fishing", [recipient]), async (unit, token) =>
+            {
+                try
+                {
+                    return await fishing.PlayAsync(speaker, fishingInput.Action, fishingInput.Tier, clock.GetUtcNow(), token)
+                        .ConfigureAwait(false);
+                }
+                catch (ContainerAdditionException ex) when (ex.Reason == ContainerAdditionFailure.NoRoom)
+                {
+                    unit.RequireRollback();
+                    return new FishingResult("背包空间不足，未扣除鱼饵或鱼获。");
+                }
+            }, ct).ConfigureAwait(false);
+            if (sessions.IsInWorld(speaker))
+                await outbox.RegisterExplicitAsync(connection.ConnectionId,
+                    new(FishingChat.Replies(result, fishingInput.Action, clock.GetUtcNow()), []), ct)
+                    .ConfigureAwait(false);
+            return true;
+        }
         if (route.Kind == ChatKind.PublicUpgrade)
         {
             if (publicUpgrade.Find(speaker) is not { } room || request.Aux != room.Id || !publicUpgrade.IsHere(room.Host)

@@ -48,6 +48,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "fishing",
+    "hasParameters": false
+  },
+  {
     "typeKey": "gold-silver-horn-entrance",
     "hasParameters": false
   },
