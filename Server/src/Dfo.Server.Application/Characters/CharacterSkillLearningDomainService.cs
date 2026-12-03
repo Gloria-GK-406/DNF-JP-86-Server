@@ -1,6 +1,8 @@
+using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.OnlineUsers;
+using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
@@ -12,6 +14,8 @@ namespace Dfo.Server.Application.Characters;
 internal sealed class CharacterSkillLearningDomainService(
     ISelectedSessionDomainService sessions,
     ISelectedCharacterCurrentViewDomainService currentViews,
+    IChannelEntryDomainService channels,
+    ICharacterSkillTable skills,
     IOnlineCharacterRuntimeDomainService onlineCharacters,
     ICharacterSkillStateDomainService state,
     ICharacterSkillDomainStoreService skillStore,
@@ -21,16 +25,10 @@ internal sealed class CharacterSkillLearningDomainService(
     public async ValueTask<bool> SwapSlotsAsync(SelectedSessionIdentity session, int pageIndex, int first, int second, CancellationToken ct)
     {
         if (transactions.Current is null) throw new InvalidOperationException("Skill slot changes require a transaction.");
-        if (pageIndex < 0 || !sessions.IsInWorld(session)) return false;
-        var view = await currentViews.TryLoadAsync(session, ct).ConfigureAwait(false);
-        if (view is null) return false;
-        var group = view.World.Channel.SkillGroup;
-        var build = new SkillBuildId(pageIndex);
-        if (await RefuseEditAsync(session, group, build, CharacterSkillGroupEditOperation.SwapSlots, ct)
-            .ConfigureAwait(false) != CharacterSkillLearningRejection.None)
-            return false;
-        return await skillStore.Get(session.CharacterId, group, build)
-            .SwapSlotsAsync(first, second, ct).ConfigureAwait(false);
+        var channel = await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false);
+        await skills.SwapSlotsAsync(session.CharacterId, pageIndex, first, second, ct, channel.CharacterSkillGroup)
+            .ConfigureAwait(false);
+        return true;
     }
 
     public ValueTask<int?> SwitchAsync(SelectedSessionIdentity session, int expectedCurrent, int target, CancellationToken ct) =>

@@ -11,6 +11,7 @@ public sealed class SkillSlotTests
     [InlineData(0,3)] // move to an empty hotbar position
     [InlineData(150,0)] // drag from tree into hotbar
     [InlineData(198,203)] // extended hotbar
+    [InlineData(7,255)] // full client coordinate width
     public async Task Empty_slot_move_survives_reload_without_losing_skill_or_command(int from,int to)
     {
         await TestGameplay.RunAsync(async () =>
@@ -57,21 +58,23 @@ public sealed class SkillSlotTests
     }
 
     [Theory]
-    [InlineData(1,7,0)]
-    [InlineData(0,7,204)]
-    [InlineData(0,7,-1)]
-    [InlineData(0,0,1)]
-    public async Task Invalid_or_inactive_request_does_not_change_learning(int page,int a,int b)
+    [InlineData(1, 15, 0, 0)]
+    [InlineData(0, 0, 1, 15)]
+    [InlineData(2, 7, 0, 15)]
+    public async Task Swap_accepts_inactive_pages_and_empty_coordinates(int page, int first, int second, int pageOneSlot)
     {
         await TestGameplay.RunAsync(async () =>
         {
             await using var f=new LearningFixture(); await f.SeedAsync();
             await using(var tx=f.Scope.Begin())
             {
-                Assert.False(await f.Services.GetRequiredService<ICharacterSkillLearningDomainService>().SwapSlotsAsync(f.Session,page,a,b,default));
+                Assert.True(await f.Services.GetRequiredService<ICharacterSkillLearningDomainService>()
+                    .SwapSlotsAsync(f.Session, page, first, second, default));
                 await tx.CommitAsync(default);
             }
             Assert.Equal(7,f.Scalar("SELECT slot FROM character_skills WHERE character_id=71 AND page_index=0"));
+            Assert.Equal(pageOneSlot, f.Scalar("SELECT slot FROM character_skills WHERE character_id=71 AND page_index=1"));
+            Assert.Equal(2, f.Scalar("SELECT COUNT(*) FROM character_skills WHERE character_id=71"));
         });
     }
 }

@@ -19,7 +19,8 @@ internal sealed class SqliteCharacterSkillTable(SqliteDatabase database) : IChar
         CancellationToken ct, SkillGroup group = SkillGroup.Pve)
     {
         if (first == second) return;
-        if (first is < 0 or > 203 || second is < 0 or > 203) throw new ArgumentOutOfRangeException(nameof(first));
+        if ((uint)first > byte.MaxValue) throw new ArgumentOutOfRangeException(nameof(first));
+        if ((uint)second > byte.MaxValue) throw new ArgumentOutOfRangeException(nameof(second));
         // A temporary out-of-wire slot avoids the immediate SQLite unique-key check.
         await Move(first, -1);
         await Move(second, first);

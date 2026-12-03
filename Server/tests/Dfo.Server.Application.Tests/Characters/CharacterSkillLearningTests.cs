@@ -455,9 +455,9 @@ public sealed class CharacterSkillLearningTests
         var result = await fixture.LearnAsync([new(1, 0, 1)], page: 1);
         Assert.Equal(CharacterSkillLearningRejection.None, result.Rejection);
         Assert.Equal(2, Assert.Single(result.Receipt!.Skills).Level);
-        Assert.False(await fixture.SwapAsync(page: 1, first: 2, second: 4));
+        Assert.True(await fixture.SwapAsync(page: 0, first: 2, second: 4));
         Assert.Null(await fixture.ToggleAsync());
-        Assert.Equal(1, fixture.Scalar("SELECT level FROM character_skills WHERE character_id=71 AND mode='pvp' AND page_index=0 AND skill_id=1"));
+        Assert.Equal(1, fixture.Scalar("SELECT level FROM character_skills WHERE character_id=71 AND mode='pvp' AND page_index=0 AND skill_id=1 AND slot=4"));
         Assert.Equal(2, fixture.Scalar("SELECT level FROM character_skills WHERE character_id=71 AND mode='pvp' AND page_index=1 AND skill_id=1"));
         Assert.Equal(1, fixture.Scalar("SELECT level FROM character_skills WHERE character_id=71 AND mode='pve' AND page_index=1 AND skill_id=1"));
     }
@@ -496,7 +496,7 @@ public sealed class CharacterSkillLearningTests
     [InlineData(PvpRoomPhase.Fighting)]
     [InlineData(PvpRoomPhase.AwaitRank)]
     [InlineData(PvpRoomPhase.AwaitResult)]
-    public async Task Duel_skill_edits_are_rejected_after_the_room_starts(PvpRoomPhase phase)
+    public async Task Slot_swap_is_allowed_when_other_duel_skill_edits_are_rejected(PvpRoomPhase phase)
     {
         PvpRoomSnapshot? room = null;
         await using var fixture = new LearningFixture(skillGroup: SkillGroup.Duel, configure: services =>
@@ -516,11 +516,11 @@ public sealed class CharacterSkillLearningTests
 
         Assert.Equal(CharacterSkillLearningRejection.UnsupportedScenario,
             (await fixture.LearnAsync([new(1, 0, 1)])).Rejection);
-        Assert.False(await fixture.SwapAsync(page: 0, first: 2, second: 4));
+        Assert.True(await fixture.SwapAsync(page: 0, first: 2, second: 4));
         Assert.Null(await fixture.ToggleAsync());
         Assert.Equal(1, fixture.Scalar("""
             SELECT COUNT(*) FROM character_skills
-            WHERE character_id=71 AND mode='pvp' AND page_index=0 AND skill_id=1 AND slot=2 AND level=1
+            WHERE character_id=71 AND mode='pvp' AND page_index=0 AND skill_id=1 AND slot=4 AND level=1
             """));
     }
 

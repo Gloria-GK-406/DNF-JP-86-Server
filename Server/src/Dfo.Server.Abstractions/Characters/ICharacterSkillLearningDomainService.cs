@@ -29,7 +29,6 @@ public interface ICharacterSkillGroupEditPolicy
 public enum CharacterSkillGroupEditOperation
 {
     Learn,
-    SwapSlots,
     SwitchBuild,
     CustomizeCommands,
 }
