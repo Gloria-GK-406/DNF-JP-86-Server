@@ -202,7 +202,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
             settlementCommitted = true;
             if (paid.AttendanceChanged)
                 await eventNotices.ProjectAsync(new Dfo.Server.Abstractions.Notifications.NotificationAudience.TheseSessions([session]),
-                    new Dfo.Server.Abstractions.Events.EventsChanged(),cancellationToken);
+                    new Dfo.Server.Abstractions.Events.EventsChanged(new Dfo.Server.Abstractions.Events.EventRefreshReason.DungeonClear()),cancellationToken);
             var level = currentProgress.Level;
             var total = currentProgress.Experience;
             var gauge = award?.GrowthCapsuleExperience

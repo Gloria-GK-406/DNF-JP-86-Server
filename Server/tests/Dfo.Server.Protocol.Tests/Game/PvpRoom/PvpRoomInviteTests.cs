@@ -193,7 +193,7 @@ public sealed class PvpRoomInviteTests
                     DefaultAnswers.Create<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>(), Outbox, Rooms, rooms.Lobby, rooms.Views, DefaultAnswers.Create<IOnlineCharacterRuntimeDomainService>(),
                     ProtocolAlgorithmFixture.NoOnline(), DefaultAnswers.Create<IGameSessionEndpointDomainService>(),
                     ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
-                    NullLogger<GameResponsePeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(),
+                    ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.TownProjection.TownReturnProjection>(), NullLogger<GameResponsePeerCommandHandler>.Instance, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(),
                     ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchCandidateQueryDomainService>(), TimeProvider.System, DefaultAnswers.Create<IPlayerTradeDomainService>(), DefaultAnswers.Create<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>(),
                     DefaultAnswers.Create<Dfo.Server.Abstractions.Pvp.IStreetAssaultBattleDomainService>(),
                     ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection>()),

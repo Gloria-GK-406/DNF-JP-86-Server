@@ -28,7 +28,8 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     public GuardianAltarProgressView DescribeProgress(GuardianAltarProgress value) => rules.DescribeProgress(value);
     public GuardianAltarSpawnView DescribeSpawn(GuardianAltarSpawn spawn) => rules.DescribeSpawn(spawn);
     private async ValueTask<bool> IsOpenAsync(SelectedSessionIdentity session, CancellationToken ct) =>
-        (await events.GetEventInfoListAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false)).Any(x => x.EventId == rules.EventId);
+        session.AccountId.Value > 0
+        && await events.IsOpenAsync<GuardianAltarEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false);
     private DateOnly Period() => DateOnly.FromDateTime(daily.PeriodStart(clock.GetUtcNow()).ToOffset(TimeSpan.FromHours(8)).DateTime);
     private static void Writing(string method) => GameplayWriteAssertion.Writing(nameof(GuardianAltarDomainService) + "." + method);
     public async ValueTask<GuardianAltarProgress> ReadProgressAsync(CharacterId character, CancellationToken ct) =>

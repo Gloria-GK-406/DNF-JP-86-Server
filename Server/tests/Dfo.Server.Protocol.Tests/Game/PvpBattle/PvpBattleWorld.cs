@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.TownProjection;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
@@ -66,6 +67,8 @@ internal sealed class PvpBattleWorld
 
     public IReadOnlyList<IGameServerMessage> For(SelectedSessionIdentity session) => Timeline.For(session);
 
+    private static TownReturnProjection TownReturn() => ProtocolAlgorithmFixture.Default<TownReturnProjection>();
+
     public GamePvpBattleCommandHandler Battle() => new(Sessions, Rooms, DefaultAnswers.Create<IPvpMatchmakingDomainService>(),
         Settlement, Records, Deferrals, Lobby, Views,
         DefaultAnswers.Create<IOnlineCharacterRuntimeDomainService>(), ProtocolAlgorithmFixture.NoOnline(),
@@ -73,7 +76,7 @@ internal sealed class PvpBattleWorld
         ProtocolAlgorithmFixture.Default<IPartyService>(), ProtocolAlgorithmFixture.Default<IPartyProjectionStateDomainService>(),
         ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
         Projections ?? Timeline, Timeline, ProtocolAlgorithmFixture.Default<IPvpDailyMissionQueryDomainService>(),
-        ProtocolAlgorithmFixture.Default<IPvpColosseumDomainService>(), NullLogger<GamePvpBattleCommandHandler>.Instance);
+        ProtocolAlgorithmFixture.Default<IPvpColosseumDomainService>(), TownReturn(), NullLogger<GamePvpBattleCommandHandler>.Instance);
 
     public PvpBattleDeadlineCommandHandler Deadlines() => new(Rooms, Settlement, Records, Departures, Deferrals, Sessions, Lobby, Views,
         DefaultAnswers.Create<IOnlineCharacterRuntimeDomainService>(), ProtocolAlgorithmFixture.NoOnline(),
@@ -81,14 +84,14 @@ internal sealed class PvpBattleWorld
         ProtocolAlgorithmFixture.Default<IPartyService>(), ProtocolAlgorithmFixture.Default<IPartyProjectionStateDomainService>(),
         ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
         Projections ?? Timeline, Timeline, TimeProvider.System, ProtocolAlgorithmFixture.Default<IPvpDailyMissionQueryDomainService>(),
-        ProtocolAlgorithmFixture.Default<IPvpColosseumDomainService>(), NullLogger<PvpBattleDeadlineCommandHandler>.Instance);
+        ProtocolAlgorithmFixture.Default<IPvpColosseumDomainService>(), TownReturn(), NullLogger<PvpBattleDeadlineCommandHandler>.Instance);
 
     public GamePvpRoomCommandHandler Room() => new(Sessions, Rooms, Lobby, Views,
         DefaultAnswers.Create<IOnlineCharacterRuntimeDomainService>(), ProtocolAlgorithmFixture.NoOnline(),
         DefaultAnswers.Create<IGameSessionEndpointDomainService>(), ProtocolAlgorithmFixture.Default<ITownAreaDomainService>(),
         ProtocolAlgorithmFixture.Default<IPartyService>(), ProtocolAlgorithmFixture.Default<IPartyProjectionStateDomainService>(),
         ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
-        Projections ?? Timeline, Timeline, Deferrals, NullLogger<GamePvpRoomCommandHandler>.Instance,
+        Projections ?? Timeline, Timeline, Deferrals, TownReturn(), NullLogger<GamePvpRoomCommandHandler>.Instance,
         ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchCandidateQueryDomainService>(), TimeProvider.System);
 
     public async Task<bool> SendAsync<TCommand>(object handler, TCommand command) where TCommand : class, IProtocolCommand<bool>

@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
-using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Networking.Tests.Characterization;
@@ -53,7 +52,6 @@ internal static class DeterministicTowers
     private sealed class BossRooms(IBossTowerRuleService inner) : IBossTowerRuleService
     {
         public bool Supports(int dungeonId) => inner.Supports(dungeonId);
-        public int EventId => inner.EventId;
         public int TicketItemId => inner.TicketItemId;
         public int PartyLimit => inner.PartyLimit;
         public TimeSpan LoadingTimeout => inner.LoadingTimeout;
@@ -61,7 +59,6 @@ internal static class DeterministicTowers
         public bool CanTrade(int npcId, int shopId) => inner.CanTrade(npcId, shopId);
         public bool IsNextStageTarget(int currentStage, byte targetX, byte targetY) =>
             inner.IsNextStageTarget(currentStage, targetX, targetY);
-        public EventConfiguration InitialActivity => inner.InitialActivity;
         public ValueTask<BossTowerDefinition> DefinitionAsync(CancellationToken ct) => inner.DefinitionAsync(ct);
         public ValueTask<BossTowerRoomSeed> CreateRoomAsync(int stage, uint seed, CancellationToken ct) =>
             inner.CreateRoomAsync(stage, RoomSeed, ct);

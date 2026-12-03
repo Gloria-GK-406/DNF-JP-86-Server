@@ -14,7 +14,7 @@ internal sealed class DungeonTownReturnProjection(ISelectedSessionDomainService 
     IDungeonRunQueryDomainService runs, ISelectedCharacterCurrentViewDomainService views,
     IOnlineCharacterRuntimeDomainService onlineCharacters, ITownTransitDomainService transit,
     ITownAreaDomainService towns, IGameCommandOutbox outbox, IWeaknessDomainService weakness,
-    ICommandProjections projections, IPartyService parties, IPartyProjectionStateDomainService partyProjection)
+    ICommandProjections projections, IPartyService parties, IPartyProjectionStateDomainService partyProjection, TownReturnProjection townReturn)
 {
     internal async ValueTask<bool> ReturnAsync(SelectedSessionIdentity session, CancellationToken ct, bool replayExistingTown = false)
     {
@@ -29,7 +29,7 @@ internal sealed class DungeonTownReturnProjection(ISelectedSessionDomainService 
                 return false;
             var admission = new TownAreaAdmission(new(session, view, standing.Position),
                 new(TownAreaMembershipChangeKind.Unchanged, session.CharacterId, null, area), null);
-            var delivery = await TownArrivalProjection.TownCaptureDeliveriesAsync(sessions, towns, views, [admission], ct)
+            var delivery = await TownArrivalProjection.TownCaptureDeliveriesAsync(sessions, towns, views, townReturn, [admission], ct)
                 .ConfigureAwait(false);
             await TownArrivalProjection.TownProjectOwnersAsync(sessions, outbox, weakness, true, delivery, ct).ConfigureAwait(false);
             return delivery.Count != 0;
@@ -42,7 +42,7 @@ internal sealed class DungeonTownReturnProjection(ISelectedSessionDomainService 
         var admitted = await transit.ReturnToTownAsync(requests, ct).ConfigureAwait(false);
         var projected = await TownArrivalProjection.ProjectAsync(sessions, towns, views, outbox, weakness, true, projections,
             new PartyTownProjectionDelivery(parties, towns, sessions, projections, partyProjection),
-            TownArrivalProjection.TownAdmissions(entries, requests, admitted), ct).ConfigureAwait(false);
+            townReturn, TownArrivalProjection.TownAdmissions(entries, requests, admitted), ct).ConfigureAwait(false);
         return projected != 0;
     }
 }

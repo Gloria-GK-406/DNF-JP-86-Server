@@ -62,6 +62,8 @@ public sealed class CommandHandlerArchitectureTests
                 "仅读取当前收件人并登记攻坚结算和奖励资产帧，不发放奖励或开启事务。",
             [typeof(Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection)] =
                 "婚姻关系关闭提交后刷新指定角色的选中会话，复用城镇迁移和已有空态帧。",
+            [typeof(Dfo.Server.Protocol.Game.TownProjection.TownReturnProjection)] =
+                "仅为已确定的回城受众组装城镇帧与固定托管活动锚点，不开启事务、不登记帧。",
             [typeof(Dfo.Server.Protocol.Game.DungeonTownReturnProjection)] =
                 "仅对指定会话执行已批准的返回城镇及其固定帧序，不选择副本或开启工作单元。",
             [typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry)] =

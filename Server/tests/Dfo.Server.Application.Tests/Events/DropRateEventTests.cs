@@ -2,17 +2,20 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.DomainEvents;
-using Dfo.Server.Application.Events;
+using Dfo.Server.Application.Characters;
+using Dfo.Server.Application.World;
 using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
+using System.Text.Json;
+
 namespace Dfo.Server.Application.Tests.Events;
 
 public sealed class DropRateEventTests
 {
-    private const int ActivityId = DropRateEventDomainService.ActivityId;
+    private static int EventId => DropRateEvent.Definition.EventId;
     private static readonly IReadOnlyDictionary<string, int> Configured = new Dictionary<string, int>
     {
         ["monster.equipment"] = 20,
@@ -71,7 +74,7 @@ public sealed class DropRateEventTests
                 await Configure(f, 0, now, now.AddHours(-1), now.AddHours(1), new Dictionary<string, int> { [key] = multiplier }));
             var entry = await Describe(f, now);
             Assert.Equal(0, entry.Revision);
-            Assert.Null(entry.DrawMultipliers);
+            Assert.Null(entry.Parameters);
         });
 
     [Theory]
@@ -83,7 +86,7 @@ public sealed class DropRateEventTests
             await using var f = CreateFixture();
             var now = DateTimeOffset.UtcNow;
             await Configure(f, 0, now, now.AddHours(-1), now.AddHours(1), new Dictionary<string, int> { ["world"] = multiplier });
-            Assert.Equal(multiplier, (await Describe(f, now)).DrawMultipliers!["world"]);
+            Assert.Equal(multiplier, (await Describe(f, now)).Parameters!.Value.GetProperty("world").GetInt32());
         });
 
     [Fact]
@@ -95,7 +98,7 @@ public sealed class DropRateEventTests
             await Assert.ThrowsAsync<ArgumentException>(async () => await Configure(f, 0, now, now.AddHours(-1), now.AddHours(1), null));
             await using var tx = f.Scope.Begin();
             await Assert.ThrowsAsync<ArgumentException>(async () => await f.Services.GetRequiredService<IEventManagementDomainService>()
-                .ChangeAsync(new(UnlimitedFatigueEventDomainService.ActivityId, 0, "configure", "t", "s", "", "", "", now, now.AddHours(1), Configured), "test", now, default));
+                .ChangeAsync(new(UnlimitedFatigueEvent.Definition.EventId, 0, "configure", "t", "s", "", "", "", now, now.AddHours(1), JsonSerializer.SerializeToElement(Configured)), "test", now, default));
         });
 
     [Fact]
@@ -128,21 +131,21 @@ public sealed class DropRateEventTests
             var now = DateTimeOffset.UtcNow;
             await Configure(f, 0, now, now.AddHours(1), now.AddHours(2), Configured);
             await Change(f, 1, "enable", now);
-            var owner = Assert.Single(f.Services.GetServices<IManagedEventDomainService>(), e => e.EventId == ActivityId);
-            Assert.Empty(await owner.GetEventInfoEntriesAsync(new(1), now, default));
-            var listed = Assert.Single(await owner.GetEventInfoEntriesAsync(new(1), now.AddMinutes(90), default));
-            Assert.Equal(ActivityId, listed.EventId);
+            var events = f.Services.GetRequiredService<IEventManagementDomainService>();
+            Assert.DoesNotContain(await events.GetEventInfoListAsync(new(1), now, default), e => e.EventId == EventId);
+            var listed = Assert.Single(await events.GetEventInfoListAsync(new(1), now.AddMinutes(90), default), e => e.EventId == EventId);
+            Assert.Equal(EventId, listed.EventId);
             Assert.True(listed.HasDetail);
             Assert.Equal("最高20倍爆率活动", listed.Title);
             Assert.Equal("爆率最高20倍。测试", listed.Description);
 
             await Configure(f, 2, now, now.AddHours(-1), now.AddHours(1), DropDrawEntries.All.ToDictionary(DropDrawEntries.KeyOf, _ => 3));
-            var uniform = Assert.Single(await owner.GetEventInfoEntriesAsync(new(1), now, default));
+            var uniform = Assert.Single(await events.GetEventInfoListAsync(new(1), now, default), e => e.EventId == EventId);
             Assert.Equal("3倍爆率活动", uniform.Title);
             Assert.Equal("爆率3倍。测试", uniform.Description);
 
             await Configure(f, 3, now, now.AddHours(-1), now.AddHours(1), new Dictionary<string, int>());
-            var plain = Assert.Single(await owner.GetEventInfoEntriesAsync(new(1), now, default));
+            var plain = Assert.Single(await events.GetEventInfoListAsync(new(1), now, default), e => e.EventId == EventId);
             Assert.Equal("爆率", plain.Title);
             Assert.Equal("测试", plain.Description);
         });
@@ -158,8 +161,8 @@ public sealed class DropRateEventTests
     {
         if (f.Services.GetRequiredService<TimeProvider>() is Clock clock) clock.Now = now;
         await using var tx = f.Scope.Begin();
-        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(ActivityId, revision, "configure",
-            "爆率", "爆率", "测试", "", "", start, end, multipliers), "test", now, default);
+        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(EventId, revision, "configure",
+            "爆率", "爆率", "测试", "", "", start, end, multipliers is null ? null : JsonSerializer.SerializeToElement(multipliers)), "test", now, default);
         await tx.CommitAsync(default);
     }
 
@@ -167,7 +170,7 @@ public sealed class DropRateEventTests
     {
         if (f.Services.GetRequiredService<TimeProvider>() is Clock clock) clock.Now = now;
         await using var tx = f.Scope.Begin();
-        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(ActivityId, revision, action), "test", now, default);
+        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(EventId, revision, action), "test", now, default);
         await tx.CommitAsync(default);
     }
 
@@ -175,7 +178,7 @@ public sealed class DropRateEventTests
     {
         if (f.Services.GetRequiredService<TimeProvider>() is Clock clock) clock.Now = now;
         await using var tx = f.Scope.Begin();
-        var result = await f.Services.GetRequiredService<IManagedEventLifecycleDomainService>().ReconcileAsync(ActivityId, now, default);
+        var result = await f.Services.GetRequiredService<IManagedEventLifecycleDomainService>().ReconcileAsync(EventId, now, default);
         await tx.CommitAsync(default);
         return result;
     }
@@ -184,7 +187,8 @@ public sealed class DropRateEventTests
         (await f.Services.GetRequiredService<IDropDrawMultiplierDomainService>().CurrentAsync(default)).For(entry);
 
     private static async Task<ManagedEventEntry> Describe(LearningFixture f, DateTimeOffset now) =>
-        await Assert.Single(f.Services.GetServices<IManagedEventDomainService>(), e => e.EventId == ActivityId).DescribeAsync(now, default);
+        Assert.Single((await f.Services.GetRequiredService<IEventManagementDomainService>().ListAsync(now, default)).Entries,
+            e => e.EventId == EventId);
 
     private sealed class Clock : TimeProvider
     {

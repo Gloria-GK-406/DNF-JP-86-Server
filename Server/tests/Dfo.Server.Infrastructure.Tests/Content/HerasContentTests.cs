@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Application.World;
 using Dfo.Server.Infrastructure.Content;
 
 namespace Dfo.Server.Infrastructure.Tests.Content;
@@ -10,7 +11,8 @@ public sealed class HerasContentTests
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         using var provider = ContentArchive.CreateProvider();
-        var heras = await new PvfHerasContentSource(provider, new PvfDungeonDefinitionSource(provider)).ReadAsync(default);
+        var heras = await new PvfHerasContentSource(provider, new PvfDungeonDefinitionSource(provider))
+            .ReadAsync(HerasEntranceEvent.Definition.EventId, default);
         Assert.Equal(3, heras.DailyEntries);
         Assert.Equal(9, Assert.Single(heras.Dungeon.Mazes).Cells.Count);
         var coupon = await new PvfStackableActionDefinitionSource(provider).GetAsync(490002847, default);

@@ -83,7 +83,7 @@ public sealed class EntryBatchSegmentationTests
         PvpRecordView record, PvpTotalMatchTeamView? team)
     {
         // The factory: its frames in order, the friend list and blacklist right before the position.
-        var batch = SelectedCharacterStateMessageFactory.Create(result);
+        var batch = EntryBatchComposition.Compose(result);
         List<GameStateSynchronizationMessage> factory =
         [
             .. batch.Opening, .. batch.Body, .. batch.Events, .. batch.Wallet,

@@ -20,7 +20,7 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
     IGameSessionEndpointDomainService endpoints, ITownAreaDomainService towns, IPartyService parties,
     IPartyProjectionStateDomainService partyState, IWeaknessDomainService weakness,
     ICommandProjections projections, IGameCommandOutbox outbox, StreetAssaultResultNotices results,
-    StreetAssaultTownFlags flags,
+    StreetAssaultTownFlags flags, TownReturnProjection townReturn,
     ILogger<StreetAssaultBattleProjection> logger)
 {
     internal async ValueTask EnteredAsync(StreetAssaultBattleEntry entry, CancellationToken ct)
@@ -88,7 +88,7 @@ internal sealed class StreetAssaultBattleProjection(ISelectedSessionDomainServic
 
         if (admissions.Count > 0)
             await TownArrivalProjection.ProjectAsync(sessions, towns, views, outbox, weakness, false, projections,
-                new PartyTownProjectionDelivery(parties, towns, sessions, projections, partyState), admissions, ct)
+                new PartyTownProjectionDelivery(parties, towns, sessions, projections, partyState), townReturn, admissions, ct)
                 .ConfigureAwait(false);
 
         foreach (var admitted in finish.Returns)

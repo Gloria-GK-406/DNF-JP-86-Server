@@ -39,7 +39,7 @@ public sealed class SouthernDaleTests
                 if (!southern) await activities.ChangeAsync(new(2330, 0, "disable"), "test", DateTimeOffset.UtcNow, default);
                 await tx.CommitAsync(default);
             }
-            var state = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadNowAsync(f.Session, default);
+            var state = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
             Assert.Equal(tau || southern ? 1 : 0, state.Information.Count(x => x.EventId == 69));
             Assert.Equal(tau, state.Information.Any(x => x.EventId == 2215));
             Assert.Equal(southern, state.Information.Any(x => x.EventId == 2330));
@@ -67,7 +67,7 @@ public sealed class SouthernDaleTests
                     clock.Now.AddDays(start), clock.Now.AddDays(end)), "test", clock.Now, default);
                 await tx.CommitAsync(default);
             }
-            var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadNowAsync(f.Session, default);
+            var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
             Assert.DoesNotContain(snapshot.Information, x => x.EventId is 69 or 2330);
             Assert.False(Assert.Single(snapshot.ScheduledDungeons, x => x.DungeonId == 100).Open);
             Assert.False(Assert.Single(snapshot.ScheduledQuests, x => x.QuestId == 20549).Open);
@@ -79,7 +79,7 @@ public sealed class SouthernDaleTests
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         await using var f = await Fixture();
-        var definition = await f.Services.GetRequiredService<ISouthernDaleContentSource>().ReadAsync(default);
+        var definition = await f.Services.GetRequiredService<ISouthernDaleRuleService>().DefinitionAsync(default);
         Assert.Equal(27, definition.Dungeon.MinimumRequiredLevel);
         Assert.Equal(4, definition.PartyLimit);
         Assert.Equal(2680739, Assert.Single(definition.ClearRewards).ItemId);

@@ -19,8 +19,8 @@ internal sealed class SaoTowerDomainService(ISaoTowerRuleService rules, ISaoTowe
     public async ValueTask<SaoTowerProgress?> ReadStatusAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (!await activities.IsOpenAsync(rules.EventId, now, ct).ConfigureAwait(false)) return null;
-        var activity = (await activities.ListAsync(now, ct).ConfigureAwait(false)).Entries.Single(x => x.EventId == rules.EventId);
+        if (!await activities.IsOpenAsync<SaoTowerEntranceEvent>(now, ct).ConfigureAwait(false)) return null;
+        var activity = (await activities.ListAsync(now, ct).ConfigureAwait(false)).Entries.Single(x => x.EventId == SaoTowerEntranceEvent.Definition.EventId);
         return await store.ReadAsync(activity.SeasonId, ct).ConfigureAwait(false);
     }
 

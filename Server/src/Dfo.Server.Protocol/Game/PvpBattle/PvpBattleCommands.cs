@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.TownProjection;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
@@ -101,6 +102,7 @@ internal sealed class GamePvpBattleCommandHandler(
     IGameCommandOutbox outbox,
     IPvpDailyMissionQueryDomainService dailyMissions,
     IPvpColosseumDomainService colosseum,
+    TownReturnProjection townReturn,
     ILogger<GamePvpBattleCommandHandler> logger)
     : ICommandHandler<GameCompleteLoadPvpCommand, bool>,
         ICommandHandler<GameConnectP2pPvpCommand, bool>,
@@ -259,7 +261,7 @@ internal sealed class GamePvpBattleCommandHandler(
     }
 
     private PvpBattleProjector Projector() => new(new PvpRoomProjector(sessions, lobby, currentViews, online, onlineUsers, endpoints,
-        townAreas, parties, projectionState, weakness, projections, outbox, logger, deferrals, dailyMissions: new PvpDailyMissionProjection(dailyMissions, outbox, colosseum)), logger);
+        townAreas, parties, projectionState, weakness, projections, outbox, logger, townReturn, deferrals, dailyMissions: new PvpDailyMissionProjection(dailyMissions, outbox, colosseum)), logger);
 }
 
 /// <summary>Reads the records a settlement's <c>0x0030</c> frames show, after the settlement committed.</summary>

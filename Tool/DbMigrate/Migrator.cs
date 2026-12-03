@@ -77,6 +77,7 @@ public static class Migrator
             [59] = connection => CharacterDatabaseSchema.DeclareMainHudSettings(connection),
             [60] = connection => CharacterDatabaseSchema.DeclareDailyChallengePeriods(connection),
             [61] = AddRecentPartnerDungeon,
+            [62] = ManagedEventConfigurationUpgrade.Apply,
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

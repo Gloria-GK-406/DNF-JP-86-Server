@@ -769,7 +769,7 @@ public sealed partial class PartyCommandHandlerTests
             ProtocolAlgorithmFixture.PartyAdmission(sessions, TestParties.Runs(), TestRequired.Absent<IAntonRaidDomainService>(), PeerRoomStandIns.Rooms), TestRequired.Absent<IAntonRaidDomainService>(), new RecordingCommandOutbox(),
             PeerRoomStandIns.Rooms, PeerRoomStandIns.Lobby, PeerRoomStandIns.Views, PeerRoomStandIns.Online,
             PeerRoomStandIns.OnlineUsers, PeerRoomStandIns.Endpoints, PeerRoomStandIns.Weakness, PeerRoomStandIns.Units,
-            NullLogger<GameResponsePeerCommandHandler>.Instance,
+            ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.TownProjection.TownReturnProjection>(), NullLogger<GameResponsePeerCommandHandler>.Instance,
             ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.AntonRaid.AntonRaidSquadProjection>(),
             ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchCandidateQueryDomainService>(), TimeProvider.System, TestRequired.Absent<IPlayerTradeDomainService>(), TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IStreetAssaultInvitationDomainService>(),
             TestRequired.Absent<Dfo.Server.Abstractions.Pvp.IStreetAssaultBattleDomainService>(),

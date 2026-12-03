@@ -26,8 +26,12 @@ public sealed class SelectCharacterProductionStateTests
 {
     private static Dfo.Server.Abstractions.Events.IEventPlayerProjectionDomainService EmptyEvents() =>
         TestRequired.Absent<Dfo.Server.Abstractions.Events.IEventPlayerProjectionDomainService>(
-            (_, _) => ValueTask.FromResult(Dfo.Server.Application.Events.EventPlayerSnapshotProjection.WithScheduledDungeons(
-                Dfo.Server.Data.Events.EventPlayerSnapshot.Empty)));
+            (_, _) => ValueTask.FromResult(Dfo.Server.Data.Events.EventPlayerSnapshot.Empty with
+            {
+                ScheduledDungeons = [new(100, false), new(3700, false), new(3900, false), new(3557, false), new(4123, false), new(3505, false)],
+                ScheduledActivities = [new(4, 10, false)],
+                ScheduledQuests = [new(20549, false)],
+            }));
 
     [Theory]
     [InlineData(false)]

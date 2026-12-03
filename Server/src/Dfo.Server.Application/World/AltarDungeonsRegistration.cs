@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Administration;
 using Dfo.Server.Abstractions.Authentication;
 using Dfo.Server.Data.Authentication;
@@ -21,6 +22,8 @@ internal static class AltarDungeonsRegistration
 {
     internal static IServiceCollection AddAltarDungeons(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddManagedEvent<GuardianAltarEntranceEvent>();
+
         services.TryAddSingleton(AltarPolicyFrom(configuration));
         services.TryAddSingleton<IAltarDungeonRuleService, AltarDungeonRuleService>();
         services.TryAddSingleton<IGuardianAltarRuleService, GuardianAltarRuleService>();

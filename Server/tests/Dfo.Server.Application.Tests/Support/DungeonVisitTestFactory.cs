@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Testing;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
@@ -38,8 +39,8 @@ internal static class DungeonVisitTestFactory
 
     internal sealed class NoLuckyCharacters : ILuckyDungeonEntryBenefits
     {
-        public ValueTask<(IReadOnlyList<DungeonRunParticipant>, Dfo.Server.Data.Events.LuckyCharacterPeriod)> CaptureAsync(
+        public ValueTask<(IReadOnlyList<DungeonRunParticipant>, LuckyCharacterPeriod)> CaptureAsync(
             IReadOnlyList<DungeonRunParticipant> participants, DungeonLayout layout, DateTimeOffset now, CancellationToken ct) =>
-            ValueTask.FromResult((participants, Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed));
+            ValueTask.FromResult((participants, LuckyCharacterPeriod.Closed));
     }
 }

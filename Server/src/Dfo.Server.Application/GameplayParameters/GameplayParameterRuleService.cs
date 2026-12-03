@@ -1,7 +1,8 @@
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events;
+using Dfo.Server.Application.Characters;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.GameplayParameters;
@@ -9,8 +10,8 @@ namespace Dfo.Server.Application.GameplayParameters;
 /// <summary>Interprets parameter sources inside the neutral query component.</summary>
 internal sealed class GameplayParameterRuleService(IEventPeriodRuleService periods)
 {
-    public int FatigueSourceId => UnlimitedFatigueEventDomainService.ActivityId;
-    public int DropSourceId => DropRateEventDomainService.ActivityId;
+    public int FatigueSourceId => UnlimitedFatigueEvent.Definition.EventId;
+    public int DropSourceId => DropRateEvent.Definition.EventId;
 
     public bool ShouldConsume(EventConfiguration? configuration, DateTimeOffset at) =>
         !periods.IsActive(configuration, at);
@@ -25,18 +26,8 @@ internal sealed class GameplayParameterRuleService(IEventPeriodRuleService perio
                     Math.Min(DropDrawMultipliers.Maximum, result * effect.Multipliers.For(entry))))),
         };
 
-    public DropDrawMultipliers Multipliers(EventConfiguration? configuration, DateTimeOffset at)
-    {
-        if (!periods.IsActive(configuration, at)) return DropDrawMultipliers.Default;
-        var values = new Dictionary<DropDrawEntry, int>();
-        foreach (var entry in DropDrawEntries.All)
-        {
-            var multiplier = configuration!.DrawMultipliers?.GetValueOrDefault(
-                DropDrawEntries.KeyOf(entry), DropDrawMultipliers.Minimum) ?? DropDrawMultipliers.Minimum;
-            if (!DropDrawMultipliers.IsValid(multiplier))
-                throw new InvalidDataException($"Invalid configured draw multiplier for {entry}: {multiplier}.");
-            values.Add(entry, multiplier);
-        }
-        return new(values);
-    }
+    public DropDrawMultipliers Multipliers(EventConfiguration? configuration, DateTimeOffset at) =>
+        periods.IsActive(configuration, at)
+            ? DropDrawMultiplierParameters.Read(configuration!.Parameters)
+            : DropDrawMultipliers.Default;
 }

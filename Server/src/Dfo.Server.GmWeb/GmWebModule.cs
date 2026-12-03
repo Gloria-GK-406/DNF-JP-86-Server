@@ -67,6 +67,8 @@ public sealed class GmWebModule(IConfiguration configuration) : IHttpApiFeature
         GmInitializationEndpoints.Map(group);
         GmDailyRefillEndpoints.Map(group);
         GmEventsEndpoints.Map(group);
+        GmWeeklyAttendanceEndpoints.Map(group);
+        GmJoustEndpoints.Map(group);
         GmServerInfoEndpoints.Map(group, options);
         GmItemEndpoints.Map(group);
         GmPlayerPortalEndpoints.Map(group);

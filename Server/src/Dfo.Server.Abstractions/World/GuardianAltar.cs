@@ -40,8 +40,6 @@ public sealed record GuardianAltarAdmission(GuardianAltarStage Stage, GuardianAl
 public interface IGuardianAltarRuleService
 {
     GuardianAltarCatalog Catalog { get; }
-    int EventId { get; }
-    Dfo.Server.Data.Events.EventConfiguration InitialActivity { get; }
     bool Supports(int dungeonId);
     byte MinimumLevel { get; }
     GuardianAltarProgress Initial(DateOnly period);

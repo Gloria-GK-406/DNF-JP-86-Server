@@ -1,3 +1,6 @@
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Quests;
+using Dfo.Server.Data.World;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
@@ -27,8 +30,7 @@ internal sealed class SouthernDailyRefillNotificationSubscriber(IEventService ev
             new SouthernInventoryRefresh(message.Payload.Slots, message.OccurredAt, true), ct).ConfigureAwait(false);
 }
 internal sealed class SouthernInventoryRefreshHandler(ISelectedSessionDomainService sessions,
-    ICharacterInventoryEntryDomainService inventories, IAccountInventoryEntryDomainService accounts, Dfo.Server.Abstractions.Characters.ICharacterDomainService characters,
-    Dfo.Server.Abstractions.Quests.IQuestQueryDomainService quests) : INotificationHandler<SouthernInventoryRefresh>
+    ICharacterInventoryEntryDomainService inventories, IAccountInventoryEntryDomainService accounts, ICharacterDomainService characters, IQuestQueryDomainService quests) : INotificationHandler<SouthernInventoryRefresh>
 {
     public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient, SouthernInventoryRefresh notification, CancellationToken ct)
     {
@@ -44,12 +46,19 @@ internal sealed class SouthernInventoryRefreshHandler(ISelectedSessionDomainServ
                     inventory.Containers.Single(x => x.ContainerType == space), inventory, account, notification.At)));
         }
         if (notification.RefreshQuestOffers)
-        {
-            var progress = await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false)
-                ?? throw new InvalidDataException("Character progression is unavailable.");
-            messages.Add(new AvailableQuestListMessage(progress.Level,
-                await quests.ReadAvailableAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false)));
-        }
+            messages.Add(await SouthernDaleQuestOffers.ReadAsync(characters, quests, session, ct).ConfigureAwait(false));
         return sessions.IsInWorld(session) ? messages : [];
+    }
+}
+
+internal static class SouthernDaleQuestOffers
+{
+    public static async ValueTask<AvailableQuestListMessage> ReadAsync(ICharacterDomainService characters,
+        IQuestQueryDomainService quests, SelectedSessionIdentity session, CancellationToken ct)
+    {
+        var progress = await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false)
+            ?? throw new InvalidDataException("Character progression is unavailable.");
+        var offers = await quests.ReadAvailableAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
+        return new AvailableQuestListMessage(progress.Level, offers);
     }
 }

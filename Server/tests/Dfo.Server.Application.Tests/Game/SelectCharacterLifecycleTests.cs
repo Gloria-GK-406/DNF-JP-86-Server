@@ -1300,7 +1300,7 @@ public sealed partial class SelectCharacterLifecycleTests
     /// </summary>
     private sealed class StubEntryBody : Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody
     {
-        private readonly SelectedCharacterEntryBody production = new();
+        private readonly SelectedCharacterEntryBody production = ProtocolAlgorithmFixture.EntryBody();
 
         public ValueTask WriteAsync(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntrySlot slot,
             Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryState entry,

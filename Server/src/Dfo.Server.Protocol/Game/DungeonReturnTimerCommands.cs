@@ -35,7 +35,7 @@ internal sealed partial class TowerReturnCommandHandler
     {
         var session = command.Session;
         var projection = new DungeonTownReturnProjection(sessions, wipeRuns, currentViews, onlineCharacters,
-            transit, townAreas, outbox, weaknessState, projections, parties, projectionState);
+            transit, townAreas, outbox, weaknessState, projections, parties, projectionState, townReturn);
         if (!await projection.ReturnAsync(session, token).ConfigureAwait(false))
             return false;
         logger.LogInformation("Dungeon returned character={CharacterId} run={RunId} reason={Reason}",

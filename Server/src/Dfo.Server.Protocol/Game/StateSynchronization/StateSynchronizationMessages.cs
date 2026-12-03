@@ -210,12 +210,6 @@ internal sealed record PartyBaselineMessage : GameStateSynchronizationMessage, I
     internal override byte[] EncodeBody() => new byte[2];
 }
 
-internal sealed record ServerEventBaselineMessage : GameStateSynchronizationMessage, IGameNotiMessage
-{
-    internal override ushort Type => 0x006C;
-    internal override byte[] EncodeBody() => new byte[3];
-}
-
 internal sealed record DungeonPermissionStateMessage(
     IReadOnlyList<CharacterDungeonProgressState> Dungeons) : GameStateSynchronizationMessage, IGameNotiMessage
 {
@@ -590,7 +584,6 @@ internal static class StateSynchronizationEncoderRegistration
         AddNoti<DungeonFeverGaugeMessage>(services);
         AddNoti<DimensionDungeonQuotaMessage>(services);
         AddNoti<PartyBaselineMessage>(services);
-        AddNoti<ServerEventBaselineMessage>(services);
         AddNoti<DungeonPermissionStateMessage>(services);
         AddNoti<CharacterOptionStateMessage>(services);
         AddNoti<SecondaryNoticeStateMessage>(services);

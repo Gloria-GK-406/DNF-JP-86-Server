@@ -6,11 +6,6 @@ namespace Dfo.Server.Application.World;
 internal sealed class GuardianAltarRuleService(IGuardianAltarContentSource content) : IGuardianAltarRuleService
 {
     public GuardianAltarCatalog Catalog => content.Catalog;
-    internal const int ActivityId = 119;
-    public int EventId => ActivityId;
-    public Dfo.Server.Data.Events.EventConfiguration InitialActivity => new(0, "permanent", true, "守护者祭坛", "守护者祭坛",
-        "50级以上单人挑战守护者祭坛，每日补充3次免费挑战，不消耗疲劳。", "", "", DateTimeOffset.UnixEpoch,
-        new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8)));
     public byte MinimumLevel => 50;
     public bool Supports(int dungeonId) => dungeonId is >= 3511 and <= 3523;
     public GuardianAltarProgress Initial(DateOnly period)

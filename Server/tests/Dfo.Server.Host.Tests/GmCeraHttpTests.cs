@@ -25,12 +25,8 @@ public sealed class GmCeraHttpTests
 {
     internal static Task SeedAsync(GmTestHost host) => host.ExecuteAsync("INSERT INTO accounts(account_id,m_id,cera,token_cera,happy_token_cera,honor_exp) VALUES(1,'zero-role',10,20,30,77),(2,'second',100,200,300,88);");
     internal static object Payload(Guid id, int[]? accounts = null, string currency = "Cera", int amount = 50, string reason = "测试补偿") => new { requestId = id, accountIds = accounts ?? [1], currency, amount, reason };
-    internal static async Task<string> Login(GmTestHost host, string name = "operator")
-    {
-        using var response = await host.LoginAsync(await host.CsrfAsync(), name);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return await host.CsrfAsync();
-    }
+    internal static Task<string> Login(GmTestHost host, string name = "operator") =>
+        host.SignInAsync(name);
 
     [Fact]
     public async Task GrantOnlyAdministratorCreditsAccountWithoutCharacterAndReplaysOnce()

@@ -145,7 +145,7 @@ A21 主表：u16 entryCount；每项 u16 eventId、u32 未知值、开始/结束
 
 当前实现由注册活动实例投影日历，2208 detail 的 flagA=0/flagB=5 来自上游 seed，含义尚未闭合；第三字符串和 tail 为空。linkKey `total attendance check event/0/0` 满足原生解析语法，静态映射到窗口0x1E1，但可点击效果仍须实机确认。配置有效期、启停和内容有效性同时控制日历与玩法。
 
-CurrentImplementation：`Server/src/Dfo.Server.Protocol/Game/WeeklyAttendance/WeeklyAttendanceSlice.cs` 的 EventInformationMessage；选角、有效通关、签到和 GM 配置后经统一通知刷新。自动编码/隔离HTTP与消息派发证明服务端闭环，不能替代真实窗口验收。
+CurrentImplementation：活动声明的条目由 [EventManagementDomainService](../../../Server/src/Dfo.Server.Application/Events/EventManagementDomainService.cs) 汇集，[EventInformationMessage](../../../Server/src/Dfo.Server.Protocol/Game/ManagedEvents/ManagedEventMessages.cs) 编码。选角入场组帧与 [EventsChangedHandler](../../../Server/src/Dfo.Server.Protocol/Game/ManagedEvents/EventsChangedHandler.cs) 共用 EVENT_INFO 段，有效通关、签到、配置及到点启停经活动刷新更新。自动编码/隔离HTTP与消息派发证明服务端闭环，不能替代真实窗口验收。
 
 
 ## 2026-10-14 SAO入口活动补证

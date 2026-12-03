@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using System.Reflection;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Notifications;
@@ -33,9 +34,12 @@ public sealed class NotificationHandlerArchitectureTests
     /// <summary>
     /// Types that are not domain services and are still allowed, each with the reason.
     /// </summary>
-    private static readonly IReadOnlyDictionary<Type, string> Exempt = new Dictionary<Type, string>
-    {
-    };
+    private static readonly IReadOnlyDictionary<(Type Handler, Type Dependency), string> Exempt =
+        new Dictionary<(Type Handler, Type Dependency), string>
+        {
+            [(typeof(EventsChangedHandler), typeof(ManagedEventClientProjection))] =
+                "Composes only the registered managed event refresh frames for the exact recipient.",
+        };
 
     private static readonly Assembly Abstractions = typeof(ICharacterDomainService).Assembly;
 
@@ -58,7 +62,7 @@ public sealed class NotificationHandlerArchitectureTests
             .SelectMany(handler => handler.GetConstructors()
                 .SelectMany(constructor => constructor.GetParameters())
                 .Select(parameter => (Handler: handler, Parameter: parameter)))
-            .Where(candidate => !IsPermitted(candidate.Parameter.ParameterType))
+            .Where(candidate => !IsPermitted(candidate.Parameter.ParameterType, candidate.Handler))
             .Select(candidate =>
                 $"{candidate.Handler.Name}({candidate.Parameter.ParameterType.Name} "
                     + $"{candidate.Parameter.Name})")
@@ -84,6 +88,7 @@ public sealed class NotificationHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Abstractions.Sessions.ISelectedSessionSnapshotQuery))]
     [InlineData(typeof(Dfo.Server.Application.Commands.ICommandBus))]
     [InlineData(typeof(string))]
+    [InlineData(typeof(TimeProvider))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
@@ -106,10 +111,6 @@ public sealed class NotificationHandlerArchitectureTests
     private interface ILocallyDeclaredDomainService;
 
     /// <summary>Every exemption states why it is one.</summary>
-    /// <remarks>
-    /// Empty today, and the case stays: the moment somebody adds one, this is what asks them to
-    /// say why.
-    /// </remarks>
     [Fact]
     public void EveryExemptionCarriesItsReason() =>
         Assert.All(Exempt, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Value)));
@@ -195,7 +196,8 @@ public sealed class NotificationHandlerArchitectureTests
                 contract.IsGenericType
                 && contract.GetGenericTypeDefinition() == typeof(INotificationHandler<>)));
 
-    private static bool IsPermitted(Type type) => Exempt.ContainsKey(type) || IsDomainService(type);
+    private static bool IsPermitted(Type type, Type? handler = null) =>
+        IsDomainService(type) || handler is not null && Exempt.ContainsKey((handler, type));
 
     /// <summary>
     /// A domain service is an interface the seam layer publishes whose name says so.
@@ -205,7 +207,7 @@ public sealed class NotificationHandlerArchitectureTests
     /// inside <c>Application</c> or <c>Protocol</c> claim to be a seam by naming itself one, and
     /// the assembly alone would admit every table gateway the seam layer also declares.
     /// </remarks>
-    private static bool IsDomainService(Type type) =>
+    internal static bool IsDomainService(Type type) =>
         type.IsInterface
         && type.Assembly == Abstractions
         && type.Name.EndsWith("DomainService", StringComparison.Ordinal);

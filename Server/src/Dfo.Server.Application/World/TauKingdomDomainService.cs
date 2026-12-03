@@ -24,7 +24,7 @@ internal sealed class TauKingdomDomainService(ITauKingdomRuleService rules,
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (context.Facts.Difficulty != DungeonDifficulty.Normal)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
-        if (!await activities.IsOpenAsync(rules.EventId, clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await activities.IsOpenAsync<TauKingdomEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         TauKingdomDefinition definition;
         try { definition = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

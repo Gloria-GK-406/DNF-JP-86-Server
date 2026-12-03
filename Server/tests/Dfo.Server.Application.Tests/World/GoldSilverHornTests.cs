@@ -21,7 +21,7 @@ public sealed class GoldSilverHornTests
     {
         await using var f = new LearningFixture();
         await f.SeedAsync();
-        var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadNowAsync(f.Session, default);
+        var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
         Assert.True(Assert.Single(snapshot.ScheduledDungeons, x => x.DungeonId == 4123).Open);
     }
 
@@ -123,7 +123,7 @@ public sealed class GoldSilverHornTests
                 Assert.Equal(DungeonEntryFailure.OutsideOpeningHours, (await domain.EnterAsync(Entry(), default)).Failure);
                 await tx.CommitAsync(default);
             }
-            var closed = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadNowAsync(f.Session, default);
+            var closed = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
             Assert.False(Assert.Single(closed.ScheduledDungeons, x => x.DungeonId == 4123).Open);
             Assert.True(Assert.Single(closed.ScheduledDungeons, x => x.DungeonId == 3557).Open);
         });

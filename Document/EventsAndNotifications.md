@@ -75,15 +75,20 @@ LiveOnly 只处理本进程的新鲜事件：发送前提交一次消费决定�
 - **通知类型必须在 `ProtocolModule` 里注册处理器**，且该程序集要 `AddNotificationCatalog`。
   漏注册会在**开始接受连接之前**让服务器起不来（宿主先实例化 hosted service 再启动）。
 
-## 消费边界
+## 托管活动通知
 
-托管活动的 `ManagedEventActivationChanged` 表达通知协调观察到的启停与配置修订号，由生命周期服务在可写事务内对账。
-协调记录与待投递通知一起提交；GM 配置事务沿用配置变化刷新，避免重复广播。`AppliedActive/Revision/At` 只标识协调进度，
-不能作为玩法效果是否生效的真源。疲劳和掉落仅查询中立参数组件，组件内按配置及查询时刻计算有效值；
-通知失败不会维持旧效果，GM 页面分别展示当前效果和通知协调状态。
-分钟任务处理时间边界，每活动独立事务；启动恢复命令必须在开放监听前完成，不依赖后台 `RunOnce` 的排队时序。
-重复目标不重新发布，活动中改配置则重新应用；停机跨过整个活动期不补历史启停。细节见
-[无限疲劳活动](tasks/unlimited-fatigue/implementation.md)。
+GM 配置事务提交 `ManagedEventConfigurationChanged`（`managed-event.configuration-changed`），
+时间边界由 `managed-event.reconciliation` 分活动在写事务内对账，提交协调记录及需要的
+`ManagedEventActivationChanged`（`managed-event.activation-changed`）。启动恢复在开放监听前完成。
+重复的协调目标不发布，停机跨过整期的活动不补历史启停。`AppliedActive/Revision/At` 只标识协调进度。
+当前玩法效果按查询时刻求值，见 [托管活动](ManagedEvents.md)。
+
+`managed-event.refresh` 和 `managed-event.activation-refresh` 是仅当前实例投递的订阅者。
+各自向精确在线会话投影 `EventsChanged`，通过 `EventRefreshReason.ConfigurationChanged` 或 `ActivationChanged`
+携带活动 ID。通关使用全局原因 `DungeonClear`。签到领取等活动专属触发使用 `EventSignal`，携带活动 ID 和由活动解释的种类。通用处理器读取一次活动投影并调用活动
+注册的参与者，参与者自行解释原因及会话；比武轮次等专用状态广播由玩法处理。
+
+## 消费边界
 
 - 人群通知用于 PvP 大厅公示、会话清理以及队伍城镇投影等路径；
   `PartyTownProjectionDelivery` 使用 `TheseSessions` 指定精确会话。

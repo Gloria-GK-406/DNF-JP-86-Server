@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Events;
@@ -93,10 +94,10 @@ public sealed class JoustQueryHandlerTests
         var state=new JoustState(true,DateTimeOffset.UnixEpoch,phase,"round",null,null,null,
             [],[1,2,3,4,1,3,1],0,1000,17);
         var session=SelectedSessionIdentity.Create(new(1),new(1),new("joust-test"),1,10010);
-        var handler=new Dfo.Server.Protocol.Game.WeeklyAttendance.EventsChangedHandler(new Sessions(session),new EventProjection(state), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Quests.IQuestQueryDomainService>(), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Characters.ICharacterCurrentStateQueryDomainService>(), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>());
+        var handler = RefreshHandler(session, state);
         for(var i=0;i<2;i++)
         {
-            var messages=await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(),default);
+            var messages=await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(new EventRefreshReason.DungeonClear()),default);
             Assert.DoesNotContain(messages,m=>m is JoustStateMessage or JoustResultsMessage);
             Assert.Single(messages.OfType<JoustBetsMessage>());
             Assert.Single(messages.OfType<JoustInfoMessage>());
@@ -110,22 +111,30 @@ public sealed class JoustQueryHandlerTests
     {
         var state = new JoustState(false,DateTimeOffset.UnixEpoch,JoustPhase.Betting,"round",null,null,null,[],[],0,0,0);
         var session = SelectedSessionIdentity.Create(new(1),new(1),new("schedule-test"),1,10010);
-        var handler = new Dfo.Server.Protocol.Game.WeeklyAttendance.EventsChangedHandler(new Sessions(session),
-            new EventProjection(state,[new(3700,open)]), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Characters.ICharacterDomainService>(), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Quests.IQuestQueryDomainService>(), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Characters.ICharacterCurrentStateQueryDomainService>(), Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.World.IDungeonParticipationDomainService>());
-        var messages = await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(),default);
-        var schedule = Assert.Single(messages.OfType<Dfo.Server.Protocol.Game.WeeklyAttendance.ScheduledDungeonStateMessage>());
+        var handler = RefreshHandler(session, state, [new(3700, open)]);
+        var messages = await handler.ComposeAsync(new(new(1),session.ConnectionId),new EventsChanged(new EventRefreshReason.DungeonClear()),default);
+        var schedule = Assert.Single(messages.OfType<ScheduledDungeonStateMessage>());
         Assert.Equal((ushort)0x033F,schedule.Type);
         Assert.Equal(new byte[] { 0,0,0,0,value,0,0,0,0x74,0x0E,0,0,0,0,0,0 },schedule.EncodeBody());
     }
-    private sealed class EventProjection(JoustState state,Dfo.Server.Data.Events.ScheduledDungeonState[]? scheduled=null):IEventPlayerProjectionDomainService
+    private static EventsChangedHandler RefreshHandler(SelectedSessionIdentity session, JoustState state,
+        ScheduledDungeonState[]? scheduled = null)
     {
-        public ValueTask<Dfo.Server.Data.Events.EventPlayerSnapshot> ReadAtAsync(Dfo.Server.Data.Accounts.AccountId account,
-            Dfo.Server.Data.Characters.CharacterId character, int job, bool pvp, DateTimeOffset at, CancellationToken ct) =>
-            throw new NotSupportedException();
+        var activities = ProtocolAlgorithmFixture.ManagedEventClients(services =>
+        {
+            services.AddJoustSlice();
+            services.AddSingleton(TestRequired.Absent<IJoustProjectionDomainService>((_, _) => ValueTask.FromResult(state)));
+        });
+        return new EventsChangedHandler(new Sessions(session), new EventProjection(scheduled ?? []), activities);
+    }
 
-        public ValueTask<Dfo.Server.Data.Events.EventPlayerSnapshot> ReadNowAsync(SelectedSessionIdentity session,CancellationToken ct)
-            =>ValueTask.FromResult(new Dfo.Server.Data.Events.EventPlayerSnapshot([],Dfo.Server.Data.Events.WeeklyAttendanceState.Empty,state)
-                { ScheduledDungeons = scheduled ?? [] });
+    private sealed class EventProjection(ScheduledDungeonState[] scheduled) : IEventPlayerProjectionDomainService
+    {
+        public ValueTask<EventPlayerSnapshot> ReadAtAsync(AccountId account, DateTimeOffset at, CancellationToken ct) =>
+            ValueTask.FromResult(new EventPlayerSnapshot([]) { ScheduledDungeons = scheduled });
+
+        public async ValueTask<(DateTimeOffset At, EventPlayerSnapshot Snapshot)> ReadNowAsync(AccountId account, CancellationToken ct) =>
+            (DateTimeOffset.UnixEpoch, await ReadAtAsync(account, DateTimeOffset.UnixEpoch, ct));
     }
 
     private static async Task<IReadOnlyList<IGameServerMessage>[]> QueryTwice(JoustState state,

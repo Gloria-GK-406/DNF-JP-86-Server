@@ -55,6 +55,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
 {
     private readonly ISelectedSessionDomainService sessions;
     private readonly ITownAreaDomainService townAreas;
+    private readonly TownReturnProjection townReturn;
     private readonly ICommandProjections projections;
     private readonly IPartyProjectionStateDomainService projectionState;
     private readonly ILogger logger;
@@ -101,7 +102,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
         IDungeonEntryIntentDomainService entryIntents, IAltarDungeonDomainService altars,
         IWeaknessDomainService weakness, TimeProvider clock,
         ILogger<GamePartyTransitionCommandHandler> logger, IOutboundOrdering ordering, IGuardianAltarDomainService guardian,
-        IAntonRaidDomainService raids, AntonRaidSquadProjection raidSquads, IPartyAdmissionDomainService admission)
+        IAntonRaidDomainService raids, AntonRaidSquadProjection raidSquads, IPartyAdmissionDomainService admission, TownReturnProjection townReturn)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.onlineCharacters = onlineCharacters; this.transit = transit; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.clock = clock; this.outbox = outbox; this.closures = closures; this.weaknessState = weakness; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties;
@@ -111,6 +112,7 @@ internal sealed partial class GamePartyTransitionCommandHandler :
         this.raids = raids;
         this.raidSquads = raidSquads;
         this.admission = admission;
+        this.townReturn = townReturn;
         Departures = new TowerPartyDeparture(this.sessions, this.onlineUsers, this.characters, this.clock, this.outbox,
             this.currentViews, this.currentState, this.onlineCharacters, workUnits, this.closures, closeTargets, this.logger,
             ReturnTownIsolatedAsync);

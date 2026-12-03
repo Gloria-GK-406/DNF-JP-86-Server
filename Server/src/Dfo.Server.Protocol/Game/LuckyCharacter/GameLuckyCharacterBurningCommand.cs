@@ -1,3 +1,5 @@
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Sessions;
@@ -91,6 +93,9 @@ internal static class LuckyCharacterRegistration
 {
     internal static void AddLuckyCharacterSlice(this IServiceCollection services)
     {
+        services.AddManagedEventClientParticipant<LuckyCharacterClientParticipant>(
+            new(ManagedEventClientAnchor.EntryBeforeSkills, 10), new(ManagedEventClientAnchor.EntryFatigueAcceleration, 10),
+            new(ManagedEventClientAnchor.RefreshTail, 20), new(ManagedEventClientAnchor.AfterTownReturn, 10));
         const ClientMessageType type = ClientMessageType.GameLuckyCharacterBurning;
         services.AddGameCmdMessageDecoder<LuckyCharacterBurningDecoder>(type);
         services.AddGameCmdMessageEncoder<LuckyCharacterBurningResponse, LuckyCharacterBurningEncoder>();

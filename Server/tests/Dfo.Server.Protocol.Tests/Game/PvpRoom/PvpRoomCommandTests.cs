@@ -433,7 +433,8 @@ public sealed class PvpRoomCommandTests
             ProtocolAlgorithmFixture.Default<IPartyService>(), ProtocolAlgorithmFixture.Default<IPartyProjectionStateDomainService>(),
             ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), ProtocolAlgorithmFixture.Default<ICommandWorkUnits>(),
             (Dfo.Server.Abstractions.DomainEvents.ICommandProjections?)Timeline ?? Projections, (IGameCommandOutbox?)Timeline ?? Outbox,
-            Deferrals, NullLogger<GamePvpRoomCommandHandler>.Instance,
+            Deferrals, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.TownProjection.TownReturnProjection>(),
+            NullLogger<GamePvpRoomCommandHandler>.Instance,
             ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Pvp.IPvpTotalMatchCandidateQueryDomainService>(), TimeProvider.System);
 
         public async Task<bool> SendAsync<TCommand>(TCommand command) where TCommand : class, IProtocolCommand<bool>

@@ -16,7 +16,7 @@ internal sealed class InitializeManagedEventsCommandHandler(IManagedEventLifecyc
     {
         var now = clock.GetUtcNow();
         foreach (var id in lifecycle.EventIds)
-            await units.WriteAsync(context, new("activity.startup-reconciliation", []),
+            await units.WriteAsync(context, new("managed-event.startup-reconciliation", []),
                 (_, token) => lifecycle.ReconcileAsync(id, now, token, notifyClients: false), ct).ConfigureAwait(false);
         return true;
     }
@@ -32,7 +32,7 @@ internal sealed class ManagedEventLifecycleTask(IManagedEventLifecycleDomainServ
         foreach (var id in lifecycle.EventIds)
         {
             Exception? actionFailure = null;
-            var result = await units.WriteResultAsync(execution, new("activity.scheduled-reconciliation", []), async (unit, token) =>
+            var result = await units.WriteResultAsync(execution, new("managed-event.scheduled-reconciliation", []), async (unit, token) =>
             {
                 try { return await lifecycle.ReconcileAsync(id, now, token).ConfigureAwait(false); }
                 catch (Exception error) when (error is not OperationCanceledException
@@ -47,6 +47,6 @@ internal sealed class ManagedEventLifecycleTask(IManagedEventLifecycleDomainServ
             var failure = result is CommandWriteResult<bool>.CommitRolledBack rolledBack ? rolledBack.Cause : actionFailure;
             if (failure is not null) failures.Add(failure);
         }
-        return ScheduledTaskBusinessResult.Handled(execution, "Activity reconciliation failed for some activities.", failures);
+        return ScheduledTaskBusinessResult.Handled(execution, "Managed event reconciliation failed for some events.", failures);
     }
 }

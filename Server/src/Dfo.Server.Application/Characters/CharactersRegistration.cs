@@ -1,3 +1,5 @@
+using Dfo.Server.Application.Events;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Mail;
 using Dfo.Server.Abstractions.Authentication;
 using Dfo.Server.Abstractions.Networking;
@@ -29,6 +31,12 @@ internal static class CharactersRegistration
 {
     internal static IServiceCollection AddCharacters(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddManagedEvent<UnlimitedFatigueEvent>();
+        services.AddManagedEvent<LuckyCharacterEvent>();
+        services.TryAddSingleton<ILuckyCharacterEventQuery, LuckyCharacterEventQuery>();
+        services.TryAddSingleton<LuckyCharacterBenefitRuleService>();
+        services.TryAddSingleton<ILuckyCharacterPlayerDomainService, LuckyCharacterPlayerDomainService>();
+
         services.TryAddSingleton<ICharacterVisibleSessionDomainService, CharacterVisibleSessionDomainService>();
         services.TryAddSingleton<ICharacterStatRuleService, CharacterStatRuleService>();
         services.TryAddSingleton<CharacterSkillRuleService>();
@@ -94,7 +102,7 @@ internal static class CharactersRegistration
             provider.GetRequiredService<OnlineCharacterRuntimeDomainService>());
         services.TryAddSingleton<ITownDisguiseDomainService>(provider =>
             provider.GetRequiredService<OnlineCharacterRuntimeDomainService>());
-        services.TryAddSingleton<Dfo.Server.Abstractions.Events.ILuckyCharacterBurning>(provider =>
+        services.TryAddSingleton<ILuckyCharacterBurning>(provider =>
             provider.GetRequiredService<OnlineCharacterRuntimeDomainService>());
         // A character's keys and options, asked by identifier. The entry load is the only other
         // reader of those two tables and it is left alone: it builds its frames from rows it has

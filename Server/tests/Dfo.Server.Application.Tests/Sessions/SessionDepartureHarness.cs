@@ -371,7 +371,7 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
             new FixedPreparation(result, EntryLedger), options.Spawn ?? new FixedSpawn(options.DurableEntryWrites ? Positions : null),
             .. SelectionPreparationWrites.Absent(),
             options.Inventory ?? new FixedEntryInventory(RecordWrite, options.RefillCommits, options.DurableEntryWrites ? Containers : null),
-            options.RealEntryBatch ? new SelectedCharacterEntryBody() : new FixedEntryBody(),
+            options.RealEntryBatch ? ProtocolAlgorithmFixture.EntryBody() : new FixedEntryBody(),
             RecordingSessionEntry(new SelectCharacterSessionEntryService(Sessions, new FixedCurrentViews(result), Locations,
                 Lobby, RoomsWithoutLobbyList(), Runtime, Creatures)),
             new RecordingQuests(RecordWrite, options.QuestChange), new RecordingPets(EntryLedger, options.PetRevival),
@@ -765,7 +765,7 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
     /// </summary>
     private sealed class FixedEntryBody : ISessionEntryBody
     {
-        private readonly SelectedCharacterEntryBody production = new();
+        private readonly SelectedCharacterEntryBody production = ProtocolAlgorithmFixture.EntryBody();
 
         public ValueTask WriteAsync(SessionEntrySlot slot, SessionEntryState entry, ISessionEntryFrames frames,
             CancellationToken cancellationToken)

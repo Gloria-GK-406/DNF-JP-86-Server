@@ -24,14 +24,14 @@ public sealed class SealedTreasureTests
             await using var f = new LearningFixture(); await f.SeedAsync();
             var activities = f.Services.GetRequiredService<IEventManagementDomainService>();
             var projections = f.Services.GetRequiredService<IEventPlayerProjectionDomainService>();
-            var open = await projections.ReadNowAsync(f.Session, default);
+            var open = await projections.ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
             Assert.True(Assert.Single(open.ScheduledDungeons, x => x.DungeonId == 3557).Open);
             await using (var tx = f.Scope.Begin())
             {
                 await activities.ChangeAsync(new(2331, 0, "disable"), "test", DateTimeOffset.UtcNow, default);
                 await tx.CommitAsync(default);
             }
-            var closed = await projections.ReadNowAsync(f.Session, default);
+            var closed = await projections.ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
             Assert.False(Assert.Single(closed.ScheduledDungeons, x => x.DungeonId == 3557).Open);
             Assert.True(Assert.Single(closed.ScheduledDungeons, x => x.DungeonId == 100).Open);
             Assert.True(Assert.Single(closed.ScheduledDungeons, x => x.DungeonId == 3700).Open);

@@ -33,7 +33,7 @@ internal sealed class ProductionComposition : IDisposable
             .Distinct().ToArray();
     }
 
-    public static ProductionComposition Build()
+    public static ProductionComposition Build(Action<IServiceCollection>? configure = null)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"required-dependencies-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -46,18 +46,30 @@ internal sealed class ProductionComposition : IDisposable
             "--GmWeb:Enabled=true", "--GmWeb:ListenUrl=http://127.0.0.1:41832/",
         ], out _);
         IServiceCollection? captured = null;
-        var host = Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
-            .UseEnvironment(Environments.Production)
-            .UseContentRoot(AppContext.BaseDirectory)
-            .ConfigureAppConfiguration((_, sources) =>
-            {
-                sources.Sources.Clear();
-                sources.AddConfiguration(configuration);
-            })
-            .Compose(configuration)
-            .ConfigureServices(services => captured = services)
-            .Build();
-        return new(directory, host, captured!);
+        try
+        {
+            var host = Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
+                .UseEnvironment(Environments.Production)
+                .UseContentRoot(AppContext.BaseDirectory)
+                .ConfigureAppConfiguration((_, sources) =>
+                {
+                    sources.Sources.Clear();
+                    sources.AddConfiguration(configuration);
+                })
+                .Compose(configuration)
+                .ConfigureServices(services =>
+                {
+                    configure?.Invoke(services);
+                    captured = services;
+                })
+                .Build();
+            return new(directory, host, captured!);
+        }
+        catch
+        {
+            Directory.Delete(directory, recursive: true);
+            throw;
+        }
     }
 
     public void Dispose()

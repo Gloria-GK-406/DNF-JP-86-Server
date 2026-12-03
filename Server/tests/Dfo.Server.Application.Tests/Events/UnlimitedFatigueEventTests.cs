@@ -17,7 +17,7 @@ namespace Dfo.Server.Application.Tests.Events;
 
 public sealed class UnlimitedFatigueEventTests
 {
-    private const int ActivityId = 1;
+    private const int EventId = 1;
 
     [Fact]
     public async Task Scheduled_failure_rolls_back_one_activity_continues_the_scan_and_retries_on_the_next_run()
@@ -29,7 +29,7 @@ public sealed class UnlimitedFatigueEventTests
             s.AddSingleton<TimeProvider>(clock);
             s.AddSingleton(observed);
             Observe(s, observed);
-            s.AddSingleton<IManagedEventDomainService>(new LaterActivity());
+            s.AddManagedEvent<LaterActivity>();
         });
         await TestGameplay.RunAsync(async () =>
         {
@@ -40,7 +40,7 @@ public sealed class UnlimitedFatigueEventTests
         await Assert.ThrowsAsync<AggregateException>(async () => await Scheduled(f, clock.Now));
         Assert.True(await Suspended(f));
         var lifecycle = f.Services.GetRequiredService<IManagedEventLifecycleDomainService>();
-        Assert.False((await lifecycle.AppliedAsync(ActivityId, default))!.Active);
+        Assert.False((await lifecycle.AppliedAsync(EventId, default))!.Active);
         Assert.True((await lifecycle.AppliedAsync(LaterActivity.Id, default))!.Active);
         observed.FailActivation = false;
         await Scheduled(f, clock.Now);
@@ -52,20 +52,16 @@ public sealed class UnlimitedFatigueEventTests
         var state = new ScheduledTaskRunState();
         state.Reset(now);
         await f.Services.GetRequiredService<ICommandBus>().SendInternalAsync(
-            new ScheduledGameplayTaskCommand("activity.reconciliation", state, 1),
+            new ScheduledGameplayTaskCommand("managed-event.reconciliation", state, 1),
             new(GameplayCallSource.Timer, GameplayCallChain.NewRoot(GameplayCallSource.Timer), "timer:unlimited-fatigue-test"), default);
     }
 
-    private sealed class LaterActivity : IManagedEventDomainService
+    private sealed class LaterActivity : IManagedEventDeclaration
     {
         internal const int Id = 1_999_999;
-        public int EventId => Id;
-        public ValueTask<bool> IsActiveAsync(DateTimeOffset now, CancellationToken ct) => ValueTask.FromResult(true);
-        public ValueTask<ManagedEventEntry> DescribeAsync(DateTimeOffset now, CancellationToken ct) => ValueTask.FromResult(
-            new ManagedEventEntry(Id, "probe", 1, "initial", true, "active", "probe", "probe", "", "", "",
-                null, null, true, null, null, null));
-        public ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct) => ValueTask.FromResult<EventInfo[]>([]);
-        public ValueTask ChangeAsync(EventChange change, string actor, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public static ManagedEventDefinition Definition { get; } = new(Id, "probe",
+            new(0, "initial", true, "probe", "probe", "", "", "", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(100)),
+            SupportsNewSeason: false);
     }
 
     [Fact]
@@ -122,7 +118,7 @@ public sealed class UnlimitedFatigueEventTests
             Assert.Single(observed.Changes);
             await using (var tx = f.Scope.Begin())
             {
-                await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(ActivityId, 2, "configure",
+                await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(EventId, 2, "configure",
                     "无限疲劳", "免疲劳", "调整排期", "", "", start, end.AddHours(1)), "test", start, default);
                 await tx.CommitAsync(default);
             }
@@ -135,7 +131,7 @@ public sealed class UnlimitedFatigueEventTests
             Assert.Equal(3, observed.Changes.Last().ConfigurationRevision);
             Assert.False(await Reconcile(f, end.AddHours(1)));
             var entry = Assert.Single((await f.Services.GetRequiredService<IEventManagementDomainService>()
-                .ListAsync(end.AddHours(1), default)).Entries, e => e.EventId == ActivityId);
+                .ListAsync(end.AddHours(1), default)).Entries, e => e.EventId == EventId);
             Assert.Equal(entry.Revision, entry.AppliedRevision);
             Assert.False(entry.AppliedActive);
         });
@@ -157,7 +153,7 @@ public sealed class UnlimitedFatigueEventTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => Change(f, 1, "enable", now));
             Assert.False(await Suspended(f));
             var events = f.Services.GetRequiredService<IEventManagementDomainService>();
-            var unchanged = Assert.Single((await events.ListAsync(now, default)).Entries, e => e.EventId == ActivityId);
+            var unchanged = Assert.Single((await events.ListAsync(now, default)).Entries, e => e.EventId == EventId);
             Assert.Equal(1, unchanged.Revision);
             Assert.False(unchanged.Enabled);
             Assert.False(unchanged.AppliedActive);
@@ -207,11 +203,11 @@ public sealed class UnlimitedFatigueEventTests
             observed.Changes.Clear();
             Assert.False(await Reconcile(f, now.AddHours(3)));
             Assert.Empty(observed.Changes);
-            var owner = Assert.Single(f.Services.GetServices<IManagedEventDomainService>(), e => e.EventId == ActivityId);
-            var listed = Assert.Single(await owner.GetEventInfoEntriesAsync(new(1), now.AddMinutes(90), default));
+            var events = f.Services.GetRequiredService<IEventManagementDomainService>();
+            var listed = Assert.Single(await events.GetEventInfoListAsync(new(1), now.AddMinutes(90), default), e => e.EventId == EventId);
             Assert.Equal(1, listed.EventId);
             Assert.True(listed.HasDetail);
-            Assert.Empty(await owner.GetEventInfoEntriesAsync(new(1), now.AddHours(3), default));
+            Assert.DoesNotContain(await events.GetEventInfoListAsync(new(1), now.AddHours(3), default), e => e.EventId == EventId);
         });
     }
 
@@ -225,7 +221,7 @@ public sealed class UnlimitedFatigueEventTests
     {
         if (f.Services.GetRequiredService<TimeProvider>() is Clock clock) clock.Now = now;
         await using var tx = f.Scope.Begin();
-        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(ActivityId, 0, "configure",
+        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(EventId, 0, "configure",
             "无限疲劳", "免疲劳", "测试", "", "", start, end), "test", now, default);
         await tx.CommitAsync(default);
     }
@@ -234,7 +230,7 @@ public sealed class UnlimitedFatigueEventTests
     {
         if (f.Services.GetRequiredService<TimeProvider>() is Clock clock) clock.Now = now;
         await using var tx = f.Scope.Begin();
-        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(ActivityId, revision, action), "test", now, default);
+        await f.Services.GetRequiredService<IEventManagementDomainService>().ChangeAsync(new(EventId, revision, action), "test", now, default);
         await tx.CommitAsync(default);
     }
 
@@ -242,7 +238,7 @@ public sealed class UnlimitedFatigueEventTests
     {
         if (f.Services.GetRequiredService<TimeProvider>() is Clock clock) clock.Now = now;
         await using var tx = f.Scope.Begin();
-        var result = await f.Services.GetRequiredService<IManagedEventLifecycleDomainService>().ReconcileAsync(ActivityId, now, default);
+        var result = await f.Services.GetRequiredService<IManagedEventLifecycleDomainService>().ReconcileAsync(EventId, now, default);
         await tx.CommitAsync(default);
         return result;
     }
@@ -269,11 +265,11 @@ public sealed class UnlimitedFatigueEventTests
     private static void Observe(IServiceCollection services, Observed observed) =>
         ActivationStoreProbe.Install(services, (id, state) =>
         {
-            if (id == ActivityId && state.Active && observed.FailActivation)
+            if (id == EventId && state.Active && observed.FailActivation)
                 throw new InvalidOperationException("Injected coordination failure.");
         }, (id, state) =>
         {
-            if (id == ActivityId) observed.Changes.Add(new(id, state.Active, state.ConfigurationRevision, state.AppliedAt));
+            if (id == EventId) observed.Changes.Add(new(id, state.Active, state.ConfigurationRevision, state.AppliedAt));
         });
 
     [Fact]
@@ -289,9 +285,9 @@ public sealed class UnlimitedFatigueEventTests
             await using (var tx = f.Scope.Begin())
             {
                 await fatigue.SpendAsync(f.Session.CharacterId, 7, default);
-                await events.ChangeAsync(new(ActivityId, 0, "configure", "无限疲劳", "免疲劳", "测试", "", "",
+                await events.ChangeAsync(new(EventId, 0, "configure", "无限疲劳", "免疲劳", "测试", "", "",
                     now.AddHours(-1), now.AddHours(1)), "test", now, default);
-                await events.ChangeAsync(new(ActivityId, 1, "enable"), "test", now, default);
+                await events.ChangeAsync(new(EventId, 1, "enable"), "test", now, default);
                 await tx.CommitAsync(default);
             }
             var before = await fatigue.BalanceOfAsync(f.Session.CharacterId, default);
@@ -304,7 +300,7 @@ public sealed class UnlimitedFatigueEventTests
             Assert.Equal(before, await fatigue.BalanceOfAsync(f.Session.CharacterId, default));
             await using (var tx = f.Scope.Begin())
             {
-                await events.ChangeAsync(new(ActivityId, 2, "disable"), "test", now, default);
+                await events.ChangeAsync(new(EventId, 2, "disable"), "test", now, default);
                 await fatigue.SpendAsync(f.Session.CharacterId, 1, default);
                 await tx.CommitAsync(default);
             }

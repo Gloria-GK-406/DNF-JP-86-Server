@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Abstractions.World;
 
@@ -17,9 +16,7 @@ public interface IGoldSilverHornRuleService
 {
     int DungeonId { get; }
     bool Supports(int dungeonId);
-    int EventId { get; }
     int MaximumEntries { get; }
-    EventConfiguration InitialActivity { get; }
     ValueTask<DungeonDefinition> DefinitionAsync(CancellationToken ct);
 }
 public interface IGoldSilverHornDomainService

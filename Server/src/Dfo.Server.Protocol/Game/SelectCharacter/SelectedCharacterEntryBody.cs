@@ -1,32 +1,43 @@
+using System.Runtime.CompilerServices;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 
 namespace Dfo.Server.Protocol.Game.SelectCharacter;
 
 /// <summary>The selected character's own entry frames at the body slots of <see cref="SessionEntrySlots"/>.</summary>
 /// <remarks>
-/// Each segment is projected from the entry snapshot as the slot finds it. The entry batch reads it before the daily
-/// refill replaced it and the supplement after; the premium service state reads it after the quest synchronization
+/// The entry batch is composed from the snapshot before the daily refill. The supplement reads the refilled
+/// snapshot and the premium service state reads it after the quest synchronization
 /// and pet revival replaced it, while the trailing equipment lock reads it before them. Every frame is encoded when it
 /// is handed over, inside the pre-publication transaction, so a frame that cannot be encoded rolls the entry back
 /// before anything of it is registered. The batch goes out whatever the delivery options say; the supplement, the
 /// trailing equipment lock and the premium service state only when the frames after the completion marker are sent.
 /// </remarks>
-internal sealed class SelectedCharacterEntryBody : ISessionEntryBody
+internal sealed class SelectedCharacterEntryBody(ManagedEventClientProjection managedEvents) : ISessionEntryBody
 {
+    private readonly ConditionalWeakTable<SessionEntryState, CachedBatch> batches = new();
+
     public async ValueTask WriteAsync(SessionEntrySlot slot, SessionEntryState entry, ISessionEntryFrames frames,
         CancellationToken cancellationToken)
     {
-        if (BatchSegment(slot) is not null)
+        if (BatchSegment(slot) is { } segment)
         {
-            // Validated once here, before the refill and before anything is registered, so a malformed set still
-            // fails while the whole entry can roll back rather than halfway through what was already sent.
             if (ReferenceEquals(slot, SessionEntrySlots.BatchOpening)) ValidatePrePublication(entry);
-            foreach (var message in BatchFrames(slot, entry.Snapshot)!)
+            var snapshot = entry.Snapshot;
+            if (!batches.TryGetValue(entry, out var cached) || !ReferenceEquals(cached.Snapshot, snapshot))
+            {
+                var batch = await ComposeBatchAsync(snapshot, entry.Session, cancellationToken).ConfigureAwait(false);
+                cached = new CachedBatch(snapshot, batch);
+                batches.AddOrUpdate(entry, cached);
+            }
+
+            foreach (var message in ValidateBatchSegment(segment(cached.Batch)))
                 await frames.RegisterAsync(message, cancellationToken).ConfigureAwait(false);
+            if (ReferenceEquals(slot, SessionEntrySlots.BatchClosing)) batches.Remove(entry);
             return;
         }
 
@@ -80,17 +91,20 @@ internal sealed class SelectedCharacterEntryBody : ISessionEntryBody
         Validate([new TrailingEquipmentLockSnapshotMessage(snapshot.CharacterInventory, snapshot.AccountInventory)]);
     }
 
-    /// <summary>
-    /// The batch segment <paramref name="slot"/> hands over for <paramref name="snapshot"/>, each frame encoded once;
-    /// null for a slot outside the batch.
-    /// </summary>
-    internal static IReadOnlyList<GameStateSynchronizationMessage>? BatchFrames(SessionEntrySlot slot, SelectCharacterResult snapshot)
+    internal async ValueTask<SelectedCharacterEntryBatch> ComposeBatchAsync(SelectCharacterResult snapshot,
+        SelectedSessionIdentity session, CancellationToken cancellationToken)
     {
-        if (BatchSegment(slot) is not { } segment) return null;
-        var frames = segment(SelectedCharacterStateMessageFactory.Create(snapshot));
-        foreach (var message in frames)
-            _ = message.EncodeBody();
-        return frames;
+        var activityFrames = snapshot.Events is null ? ManagedEventClientFrames.Empty
+            : await managedEvents.ComposeAsync(new ManagedEventClientContext.Entry(session, snapshot), cancellationToken).ConfigureAwait(false);
+        return SelectedCharacterStateMessageFactory.Create(snapshot, activityFrames);
+    }
+
+    internal static IReadOnlyList<GameStateSynchronizationMessage> ValidateBatchSegment(
+        IReadOnlyList<GameStateSynchronizationMessage> messages)
+    {
+        // Kept entry frames are registered after commit, so validate their bodies before handing them over.
+        foreach (var message in messages) _ = message.EncodeBody();
+        return messages;
     }
 
     /// <summary>The batch segment a body slot hands over; null for a body slot outside the batch.</summary>
@@ -102,6 +116,8 @@ internal sealed class SelectedCharacterEntryBody : ISessionEntryBody
         : ReferenceEquals(slot, SessionEntrySlots.BatchWallet) ? batch => batch.Wallet
         : ReferenceEquals(slot, SessionEntrySlots.BatchClosing) ? batch => batch.Closing
         : null;
+
+    private sealed record CachedBatch(SelectCharacterResult Snapshot, SelectedCharacterEntryBatch Batch);
 
     private static IReadOnlyList<IGameServerMessage> PrePublicationMessages(
         SelectedSessionIdentity session, SelectCharacterResult result, bool refreshRoster)

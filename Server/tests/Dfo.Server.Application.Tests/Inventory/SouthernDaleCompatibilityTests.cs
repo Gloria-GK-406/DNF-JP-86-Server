@@ -233,7 +233,7 @@ public sealed class SouthernDaleCompatibilityTests
                     await tx.CommitAsync(default);
                 }
             });
-            await services.GetRequiredService<Dfo.Server.Application.DomainEvents.DomainEventDispatcher>().DrainOnceAsync("activity.refresh");
+            await services.GetRequiredService<Dfo.Server.Application.DomainEvents.DomainEventDispatcher>().DrainOnceAsync("managed-event.refresh");
             Assert.Equal(open, OffersSouthern(fixture));
             var state = Assert.Single(fixture.Host.Sender.Messages.Select(fixture.Encode), x =>
                 System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(x.AsSpan(1)) == 0x033F

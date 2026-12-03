@@ -16,7 +16,7 @@ handler 将字段重排成 `{contentId,state,category,opaque}`，经 `01192D21 -
 
 `ClientStatic / High`：同版只读 RVA dump（SHA-256 `6BD2746DA3858E6F29B3E2D386AF4938056269BAD6C9FFF9455E133E7D953507`）中，`011C2670` 验证类别 0..4 后写入对应容器。`011C2530` 查询类别0；`011C2550` 查询类别1，其调用者 `00E4F660` 在首参数为1时要求指定内容状态等于1。任务相关调用点 `00E58D98`、`02371D6C` 传入记录 `+C0` 标志与 `+0` ID；`+C0` 的PVF字段写入来源仍未完全闭合，不将类别1的任务映射写成Confirmed。
 
-`ClientStatic` 证据文件：`ClientEvidence/dumps/dnf-dump-20260906-224825-165-31384/DNF-memory-rva.bin`（工作区只读）；`ClientStatic` 与 `CurrentImplementation` 分开：本服现为南部发送类别0/DGN100、类别1/任务20549，状态随南部受管活动2330启停，在选角与在线活动刷新中共用投影，关闭时显式发送0。PVF的 `etc/chn_schedule.etc` 声明地下城100与任务20549，DGN100与任务定义均带schedule2330。2330仅作为本服配置身份，不据此断言原服EVENT_INFO身份。
+`ClientStatic` 证据文件：`ClientEvidence/dumps/dnf-dump-20260906-224825-165-31384/DNF-memory-rva.bin`（工作区只读）；`ClientStatic` 与 `CurrentImplementation` 分开：本服由 [SouthernDaleEntranceEvent](../../../Server/src/Dfo.Server.Application/World/SouthernDaleEntranceEvent.cs) 声明类别 0／DGN100 和类别 1／任务 20549，状态随托管活动 2330 启停，在选角与在线活动刷新中共用投影，关闭时显式发送0。PVF的 `etc/chn_schedule.etc` 声明地下城100与任务20549，DGN100与任务定义均带schedule2330。2330仅作为本服配置身份，不据此断言原服EVENT_INFO身份。
 
 本轮没有新增原服抓包或原生UI实测；仍需验证山麓入口、任务显示与关闭后消失，不升级为WireCaptured/ClientVerified。
 
@@ -78,7 +78,7 @@ ClientStatic / High：同版20260922 A21 dump SHA-256 `AAAE24216E0E260AFA5284457
 
 选图`0271D854→011C2160→011C3030`识别调度内容，`0271D886→011C2530→011C2190`要求同contentId状态1或2，缺项/0过滤；后置`02736B90`也检查，已开放调度路径绕过69/75隐藏拒绝。建议用类别0、状态1、contentId3505、opaque0；正文`0000000001000000B10D000000000000`。2329仅是本服拟接入的活动配置身份，不能代替3505，也不需机械追加69/75或改PVF入口。
 
-调查基线：当时未注册2329活动、未投影3505，用户确认入口不可见。CurrentImplementation：现已接入BossTowerEntranceEventDomainService受管2329默认常驻、EventPlayerSnapshotProjection输出3505开放/关闭，同一033F路径用于选角和在线更新；关闭服务端准入同步拒绝。实际显示与点击仍待用户验证。[完整补证及设计](../../../Document/LordTower-Design-20261019.md)。
+调查基线：当时未注册2329活动、未投影3505，用户确认入口不可见。CurrentImplementation：[BossTowerEntranceEvent](../../../Server/src/Dfo.Server.Application/World/BossTower/BossTowerEntranceEvent.cs) 声明常驻活动 2329 和副本 3505。[EventPlayerProjectionDomainService](../../../Server/src/Dfo.Server.Application/Events/EventPlayerProjectionDomainService.cs) 投影开放或关闭状态，[ManagedEventMessages](../../../Server/src/Dfo.Server.Protocol/Game/ManagedEvents/ManagedEventMessages.cs) 负责选角和在线更新使用的 033F 编码。关闭时服务端准入同步拒绝。实际显示与点击仍待用户验证。[完整补证及设计](../../../Document/LordTower-Design-20261019.md)。
 
 ## 守护者祭坛通用调度
 
@@ -98,7 +98,7 @@ ClientStatic / High，2026-10-27，A21镜像SHA256
 客户端还有本地化feature flag影响显示分支；当前玩家已确认祭坛入口／大厅可用，
 但未逐项差分开关显隐或全部本地化分支。不能用类别0／DGN3511替代这个通用调度身份，不能把70的活动119自动当作A21必发依赖。
 
-CurrentImplementation：受管活动119默认常驻；选角及在线活动变化均通过ScheduledActivityStateMessage投影4／10，0392准入读取同一活动状态。入口／大厅已有有限ClientVerified，具体范围见[祭坛验收](../../../Document/tasks/guardian-altar/acceptance.md)；没有新增本通知的完整WireCaptured，不把成功入场当作四字段逐项差分。
+CurrentImplementation：[GuardianAltarEntranceEvent](../../../Server/src/Dfo.Server.Application/World/GuardianAltarEntranceEvent.cs) 声明常驻活动 119 及调度项 4／10。选角及在线活动变化均由 [ScheduledActivityStateMessage](../../../Server/src/Dfo.Server.Protocol/Game/ManagedEvents/ManagedEventMessages.cs) 编码，0392 准入读取同一活动开放状态。入口／大厅已有有限ClientVerified，具体范围见[祭坛验收](../../../Document/tasks/guardian-altar/acceptance.md)；没有新增本通知的完整WireCaptured，不把成功入场当作四字段逐项差分。
 输入身份、只读地图扫描和原始反汇编见[任务证据](../../../Document/tasks/guardian-altar/README.md)。
 
 本通知尚未归档原版服务端完整样本；有限行为观察和明确标记的注入分别见各玩法段落。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，

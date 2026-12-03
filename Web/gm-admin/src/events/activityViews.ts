@@ -1,10 +1,66 @@
 import type { ComponentType } from 'react';
 import { WeeklyAttendanceSettings, type ActivitySettingsProps } from './WeeklyAttendanceSettings';
 import { JoustSettings } from './JoustSettings';
+import { DropRateParameters, initialDropRates } from './DropRateParameters';
+import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter } from './LuckyCharacterParameters';
+import type { EventEntry, ParameterEditorProps } from './eventModels';
 
-type ActivityView = { label: string; Settings: ComponentType<ActivitySettingsProps> };
-const views: Record<string, ActivityView> = {
-  'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
-  joust: { label: '骑士马战大竞猜', Settings: JoustSettings },
+type ActivityView = {
+  label: string;
+  parameters?: {
+    Editor: ComponentType<ParameterEditorProps>;
+    initialValue: (parameters: unknown) => unknown;
+    prepare?: (value: unknown) => { value: unknown } | { error: string };
+  };
+  Settings?: ComponentType<ActivitySettingsProps>;
+  statusDetails?: (entry: EventEntry) => string[];
+  toggleNotice?: { enable: string; disable: string };
+  configureNotice?: string;
 };
-export function activityView(type: string): ActivityView | undefined { return views[type]; }
+
+function appliedNotice(entry: EventEntry) {
+  return entry.appliedRevision === entry.revision && entry.appliedActive === (entry.status === 'active')
+    ? '通知状态已协调' : '通知状态待协调';
+}
+
+export const activityViews: Readonly<Record<string, ActivityView>> = {
+  'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
+  joust: {
+    label: '骑士马战大竞猜',
+    Settings: JoustSettings,
+    toggleNotice: {
+      enable: '活动仅在配置的有效期内允许下注；已有投注和奖励记录保留，不会重复发奖。',
+      disable: '停用后禁止新下注；已有投注的轮次仍会继续结算并发放奖励。',
+    },
+    configureNotice: '保存配置保留已有轮次和投注；有效期控制新参与，已有投注仍会结算。活动启停请使用列表中的独立操作。',
+  },
+  'unlimited-fatigue': {
+    label: '无限疲劳',
+    statusDetails: entry => [entry.status === 'active' ? '已暂停扣除疲劳' : '正常扣除疲劳', appliedNotice(entry)],
+    toggleNotice: {
+      enable: '有效期内暂停扣除疲劳，零疲劳角色也可进入地下城；不会补满余额。',
+      disable: '停用后，后续进图、换房及竞技地下城每轮恢复扣除疲劳，现有余额保留。',
+    },
+  },
+  'drop-rate': {
+    label: '爆率提升',
+    parameters: { Editor: DropRateParameters, initialValue: initialDropRates },
+    statusDetails: entry => [entry.status === 'active' ? '使用配置倍率' : '倍率为 1', appliedNotice(entry)],
+    toggleNotice: {
+      enable: '有效期内按配置的倍率增加地面掉落的抽取次数，结束后恢复 1 倍。',
+      disable: '停用后，配置的入口恢复 1 倍；已生成的房间和掉落不变。',
+    },
+  },
+  'lucky-character': {
+    label: '幸运角色',
+    parameters: { Editor: LuckyCharacterParameters, initialValue: initialLuckyCharacter, prepare: prepareLuckyCharacter },
+    toggleNotice: {
+      enable: '有效期内为所选职业开启幸运角色福利。',
+      disable: '停用后，新进副本和之后提交的任务取消幸运收益；进行中的副本按入场资格结算。',
+    },
+  },
+};
+
+export function activityView(type: string): ActivityView | undefined {
+  return Object.hasOwn(activityViews, type) ? activityViews[type] : undefined;
+}

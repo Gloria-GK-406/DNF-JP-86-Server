@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -15,8 +14,6 @@ public interface ITauKingdomContentSource
 public interface ITauKingdomRuleService : IOnlineRefilledTicketRule
 {
     bool Supports(int dungeonId);
-    int EventId { get; }
-    EventConfiguration InitialActivity { get; }
     string ActivityLink { get; }
     ValueTask<TauKingdomDefinition> DefinitionAsync(CancellationToken ct);
 }

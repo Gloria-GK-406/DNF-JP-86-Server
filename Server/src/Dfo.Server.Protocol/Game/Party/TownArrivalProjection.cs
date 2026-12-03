@@ -76,9 +76,9 @@ internal static class TownArrivalProjection
         ISelectedCharacterCurrentViewDomainService currentViews, IGameCommandOutbox outbox,
         IWeaknessDomainService weaknessState, bool projectWeakness, ICommandProjections projections,
         IPartyTownProjectionDelivery partyTown,
-        List<TownAreaAdmission> admissions, CancellationToken token, bool ownState = true)
+        TownReturnProjection townReturn, List<TownAreaAdmission> admissions, CancellationToken token, bool ownState = true)
     {
-        var deliveries = await TownCaptureDeliveriesAsync(sessions, townAreas, currentViews, admissions, token, ownState).ConfigureAwait(false);
+        var deliveries = await TownCaptureDeliveriesAsync(sessions, townAreas, currentViews, townReturn, admissions, token, ownState).ConfigureAwait(false);
         await TownProjectOwnersAsync(sessions, outbox, weaknessState, projectWeakness, deliveries, token).ConfigureAwait(false);
         foreach (var admission in admissions)
             if (admission.Change.ClosedExpertStore is { } closure)
@@ -94,7 +94,7 @@ internal static class TownArrivalProjection
         return deliveries.Count;
     }
 
-    internal static async ValueTask<List<TownReturnDelivery>> TownCaptureDeliveriesAsync(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas, ISelectedCharacterCurrentViewDomainService currentViews, List<TownAreaAdmission> admissions, CancellationToken cancellationToken, bool ownState = true)
+    internal static async ValueTask<List<TownReturnDelivery>> TownCaptureDeliveriesAsync(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas, ISelectedCharacterCurrentViewDomainService currentViews, TownReturnProjection townReturn, List<TownAreaAdmission> admissions, CancellationToken cancellationToken, bool ownState = true)
     {
         var deliveries = new List<TownReturnDelivery>();
         foreach (var admission in admissions)
@@ -110,12 +110,13 @@ internal static class TownArrivalProjection
                 admission,
                 current!,
                 peers,
-                TownReturnProjection.Frames(
+                await townReturn.FramesAsync(
                     admission.Entry.Session,
                     admission.Entry.Runtime,
                     own.Position,
+                    cancellationToken,
                     peers.Select(candidate => candidate.Participant).ToArray(),
-                    ownState)));
+                    ownState).ConfigureAwait(false)));
         }
 
         return deliveries;

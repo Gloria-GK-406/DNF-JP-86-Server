@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Content;

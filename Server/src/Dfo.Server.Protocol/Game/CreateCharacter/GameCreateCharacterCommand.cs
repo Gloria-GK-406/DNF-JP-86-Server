@@ -21,7 +21,7 @@ public sealed class GameCreateCharacterCommandHandler(
     IOnlineUserQueryDomainService onlineUsers,
     ICharacterRosterDomainService characters,
     IGameCommandOutbox outbox,
-    Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService luckyCharacters,
+    ILuckyCharacterPlayerDomainService luckyCharacters,
     ICommandWorkUnits workUnits,
     ILogger<GameCreateCharacterCommandHandler> logger) : ICommandHandler<GameCreateCharacterCommand, CharacterCreationResult>
 {

@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Abstractions.World;
 
@@ -12,8 +11,6 @@ public interface ISealedTreasureDomainService
 public interface ISealedTreasureRuleService
 {
     bool Supports(int dungeonId);
-    int EventId { get; }
-    EventConfiguration InitialActivity { get; }
     ValueTask<DungeonDefinition> DefinitionAsync(CancellationToken ct);
     bool AllowsTraversal(int dungeonId, IEnumerable<int> killedMonsters, MazeCell from, MazeCell target);
     bool AllowsObjectDestruction(int dungeonId, IEnumerable<int> killedMonsters, int objectCode);

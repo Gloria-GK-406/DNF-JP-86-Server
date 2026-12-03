@@ -1,3 +1,5 @@
+using Dfo.Server.Data.World;
+using Dfo.Server.Testing;
 using Dfo.Server.Abstractions.Pvp;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Protocol.Game;
@@ -28,9 +30,9 @@ internal static class EntryBatchComposition
     /// The snapshot's own frames with the friend list and blacklist at their place, none of them encoded -- what the
     /// factory once produced from a snapshot and the relations.
     /// </summary>
-    public static IReadOnlyList<GameStateSynchronizationMessage> Body(SelectCharacterResult result, FriendListRefresh relations)
+    public static IReadOnlyList<GameStateSynchronizationMessage> Body(SelectCharacterResult result, FriendListRefresh relations, SelectedCharacterEntryBody? body = null)
     {
-        var batch = SelectedCharacterStateMessageFactory.Create(result);
+        var batch = Compose(result, body);
         return [.. Join(slot => SelectedCharacterEntryBody.BatchSegment(slot)!(batch), slot => slot == SessionEntrySlots.BatchRelations
             ? FriendListEntryParticipant.Frames(relations) : null).Cast<GameStateSynchronizationMessage>()];
     }
@@ -46,7 +48,7 @@ internal static class EntryBatchComposition
     /// <param name="record">The duel record, left out when null.</param>
     public static IReadOnlyList<IGameServerMessage> Entry(SelectCharacterResult result, FriendListRefresh relations,
         PvpRecordView? record, PvpTotalMatchTeamView? team) =>
-        Join(slot => SelectedCharacterEntryBody.BatchFrames(slot, result)!, slot =>
+        JoinValidated(Compose(result), slot =>
             slot == SessionEntrySlots.BatchAfterUserState ? GuildMemberInfoEntryParticipant.Frames(result)
             : slot == SessionEntrySlots.BatchAfterGuildMember ? CareerChangeEntryParticipant.Frames(result)
             : slot == SessionEntrySlots.BatchAfterHotkeys ? record is null ? [] : PvpRecordEntryParticipant.Frames(record, team)
@@ -54,6 +56,16 @@ internal static class EntryBatchComposition
             : slot == SessionEntrySlots.BatchRelations ? FriendListEntryParticipant.ValidatedFrames(relations)
             : slot == SessionEntrySlots.BatchTail ? GuildAttributeBuffEntryParticipant.Frames(result)
             : throw new InvalidOperationException($"Batch slot {slot.Name} has no participant here; add it."));
+
+    internal static SelectedCharacterEntryBatch Compose(SelectCharacterResult result, SelectedCharacterEntryBody? body = null)
+    {
+        var session = SelectedSessionIdentity.Create(result.Account.AccountId, result.Character.Identity.CharacterId, new("entry-test"), 1, 10011);
+        return (body ?? ProtocolAlgorithmFixture.EntryBody()).ComposeBatchAsync(result, session, default).GetAwaiter().GetResult();
+    }
+
+    private static IReadOnlyList<IGameServerMessage> JoinValidated(SelectedCharacterEntryBatch batch,
+        Func<SessionEntrySlot, IReadOnlyList<IGameServerMessage>?> feature) =>
+        Join(slot => SelectedCharacterEntryBody.ValidateBatchSegment(SelectedCharacterEntryBody.BatchSegment(slot)!(batch)), feature);
 
     /// <summary>The batch slots in table order: a body slot's segment, then each feature slot's frames, null leaving it out.</summary>
     private static IReadOnlyList<IGameServerMessage> Join(

@@ -53,7 +53,7 @@ BodyLength = 未知（字段集合已知不完整）
 
 当前载荷3B：u16原生轮号+i8状态。ClientStatic确认state1..4有直接公告副作用，不能当作任意资料快照。CurrentImplementation仅在选角入场初始化及后台实际生命周期事件发送；查询、下注资料刷新、重放和通用活动配置刷新不发送。0x80静默扩展和0190_JoustStateSync已移除，不需要马战状态补丁。
 
-本服映射：0关闭、1投注、3封盘、4比赛、2结果；state5按既有BB计数组推进场景，原服发送时点Unknown，本服不发送5。2026-10-08 CurrentImplementation：开场/结束由马战维护服务在生命周期命令提交后直接通过NotificationBus投递；DomainEventBus及其转发订阅者已移除。启动恢复不补播历史通知。入场初始化允许一次原生公告。
+本服映射：0关闭、1投注、3封盘、4比赛、2结果；state5按既有BB计数组推进场景，原服发送时点Unknown，本服不发送5。CurrentImplementation：马战维护服务在生命周期命令提交后直接发布 `JoustLifecycleChanged`，由专用订阅者投影状态。启动恢复不补播历史通知。入场初始化允许一次原生公告。
 
 ClientVerified（行为级）：用户确认登录出现一次开启通知、内部操作不再公告。没有本次完整实帧，不能据此证明所有原生state时序。下面高位插件、登录不发状态等记录属于已废弃方案，保留用于解释被推翻原因。见 [收口](../../../Document/closeout-0.2.2-20261006.md)。
 
@@ -85,7 +85,7 @@ EXE SHA256 `1F8244D3F7309BBE2FDE4299E1863A894F6B28D5707BF01732980585B20B00DD`；
 
 reader `000D2690` ReadBytes3；consumer `000FCBD0`：0→scene0，1→scene1并refresh，2→scene2，3未见UI变化，4→scene13prepare，5走scene5/8/11。当前服务器选择 Inactive0/Betting1/Locked3/比赛4/Result2 属ServerPolicy，不能视为客户端真实阶段枚举。
 
-实现：`Server/src/Dfo.Server.Protocol/Game/Joust/JoustSlice.cs`。固定布局测试和真实dispatcher测试属于CurrentImplementation；无本次抓包，无ClientVerified。2026-10-06 当前实现：轮号改为赛果成功入库时分配的全局累计序号；时间仅为场次字段，查询读取保存的结果。进行中场次使用下一候选序号作原生同步标记，不提前写入历史。详见 [期号与时间 ID](../../../Document/tasks/event-joust/knight-statistics-result.md#期号与时间-id2026-10-06)。详见[准备证据](../../../Document/tasks/event-joust/protocol-preparation.md)和[实机清单](../../../Document/tasks/event-joust/Human-Test-List.md)。
+实现：[JoustSlice](../../../Server/src/Dfo.Server.Protocol/Game/Joust/JoustSlice.cs) 编码。入场由 [JoustClientParticipant](../../../Server/src/Dfo.Server.Protocol/Game/Joust/JoustClientParticipant.cs) 提供。实际轮次或阶段迁移经 [JoustLifecycleNotificationSubscriber](../../../Server/src/Dfo.Server.Application/Events/Features/Joust/JoustLifecycleNotificationSubscriber.cs) 投影。固定布局测试和真实dispatcher测试属于CurrentImplementation；无本次抓包，无ClientVerified。2026-10-06 当前实现：轮号改为赛果成功入库时分配的全局累计序号；时间仅为场次字段，查询读取保存的结果。进行中场次使用下一候选序号作原生同步标记，不提前写入历史。详见 [期号与时间 ID](../../../Document/tasks/event-joust/knight-statistics-result.md#期号与时间-id2026-10-06)。详见[准备证据](../../../Document/tasks/event-joust/protocol-preparation.md)和[实机清单](../../../Document/tasks/event-joust/Human-Test-List.md)。
 
 阶段映射首版沿Reference：Closed0/Betting1/StopBetting3/Racing4/ResultReview2；静态scene切换仅支持消费链，不能证明业务语义。04BBStage0..3推动对应比赛动画。State5备用路径保持Unknown，本实现不发送5。
 

@@ -2120,7 +2120,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0069` | `CreatureListMessage`、`CreatureListUpdateMessage` | 仅证明 encoder 可产生该 identity | [0x0069](game/server-to-client/NOTI-0x0069.md) |
 | `0x00` NOTI | `0x006A` | `CreatureEvolutionNotification` | 仅证明 encoder 可产生该 identity | [0x006A](game/server-to-client/NOTI-0x006A.md) |
 | `0x00` NOTI | `0x006B` | `CreatureRevivalNotification`、`PetRevivalStateMessage` | 仅证明 encoder 可产生该 identity | [0x006B](game/server-to-client/NOTI-0x006B.md) |
-| `0x00` NOTI | `0x006C` | `EventInformationMessage`、`ServerEventBaselineMessage` | 仅证明 encoder 可产生该 identity | [0x006C](game/server-to-client/NOTI-0x006C.md) |
+| `0x00` NOTI | `0x006C` | `EventInformationMessage`、`ServerEventBaselineMessage` | CurrentImplementation，ManagedEvents 汇总注册活动的日历条目 | [0x006C](game/server-to-client/NOTI-0x006C.md) |
 | `0x00` NOTI | `0x0073` | `RuinsBossNotification` | 仅证明 encoder 可产生该 identity | [0x0073](game/server-to-client/NOTI-0x0073.md) |
 | `0x00` NOTI | `0x0077` | `PetWelcomeStateMessage` | 仅证明 encoder 可产生该 identity | [0x0077](game/server-to-client/NOTI-0x0077.md) |
 | `0x00` NOTI | `0x007C` | `EntryMarkerMessage` | 仅证明 encoder 可产生该 identity | [0x007C](game/server-to-client/NOTI-0x007C.md) |
@@ -2210,7 +2210,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0334` | `BossTowerMapNotification` | 仅证明 encoder 可产生该 identity | [0x0334](game/server-to-client/NOTI-0x0334.md) |
 | `0x00` NOTI | `0x0335` | `BossTowerRewardNotification` | 仅证明 encoder 可产生该 identity | [0x0335](game/server-to-client/NOTI-0x0335.md) |
 | `0x00` NOTI | `0x0336` | `BossTowerContinueNotification` | 仅证明 encoder 可产生该 identity | [0x0336](game/server-to-client/NOTI-0x0336.md) |
-| `0x00` NOTI | `0x033F` | `ScheduledActivityStateMessage`、`ScheduledDungeonStateMessage`、`ScheduledQuestStateMessage` | 仅证明 encoder 可产生该 identity | [0x033F](game/server-to-client/NOTI-0x033F.md) |
+| `0x00` NOTI | `0x033F` | `ScheduledActivityStateMessage`、`ScheduledDungeonStateMessage`、`ScheduledQuestStateMessage` | CurrentImplementation，ManagedEvents 编码声明贡献的定时开放状态 | [0x033F](game/server-to-client/NOTI-0x033F.md) |
 | `0x00` NOTI | `0x0344` | `PurchaseRestrictionCompatibilityMessage` | 仅证明 encoder 可产生该 identity | [0x0344](game/server-to-client/NOTI-0x0344.md) |
 | `0x00` NOTI | `0x0353` | `LotteryCounterStateMessage` | 仅证明 encoder 可产生该 identity | [0x0353](game/server-to-client/NOTI-0x0353.md) |
 | `0x00` NOTI | `0x035B` | `GuardianAltarStageInfoMessage` | 仅证明 encoder 可产生该 identity | [0x035B](game/server-to-client/NOTI-0x035B.md) |
@@ -2244,15 +2244,15 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x03E9` | `SaoCurrentFloorNotification` | 仅证明 encoder 可产生该 identity | [0x03E9](game/server-to-client/NOTI-0x03E9.md) |
 | `0x00` NOTI | `0x03EA` | `SaoClearRewardNotification` | 仅证明 encoder 可产生该 identity | [0x03EA](game/server-to-client/NOTI-0x03EA.md) |
 | `0x00` NOTI | `0x03EB` | `CollectionBoxContentsMessage` | 仅证明 encoder 可产生该 identity | [0x03EB](game/server-to-client/NOTI-0x03EB.md) |
-| `0x00` NOTI | `0x0406` | `LuckyCharacterListMessage` | 仅证明 encoder 可产生该 identity | [0x0406](game/server-to-client/NOTI-0x0406.md) |
+| `0x00` NOTI | `0x0406` | `LuckyCharacterListMessage` | CurrentImplementation，幸运角色切片与选角／刷新／回城参与者 | [0x0406](game/server-to-client/NOTI-0x0406.md) |
 | `0x00` NOTI | `0x042B` | `GoldSilverHornQuotaMessage` | 仅证明 encoder 可产生该 identity | [0x042B](game/server-to-client/NOTI-0x042B.md) |
-| `0x00` NOTI | `0x042D` | `WeeklyAttendanceStateMessage` | 仅证明 encoder 可产生该 identity | [0x042D](game/server-to-client/NOTI-0x042D.md) |
+| `0x00` NOTI | `0x042D` | `WeeklyAttendanceStateMessage` | CurrentImplementation，周签到切片在日历后贡献状态 | [0x042D](game/server-to-client/NOTI-0x042D.md) |
 | `0x00` NOTI | `0x0465` | `EpicBookStateMessage` | 仅证明 encoder 可产生该 identity | [0x0465](game/server-to-client/NOTI-0x0465.md) |
 | `0x00` NOTI | `0x0466` | `CharacterManageInfoMessage` | 仅证明 encoder 可产生该 identity | [0x0466](game/server-to-client/NOTI-0x0466.md) |
-| `0x00` NOTI | `0x04B8` | `JoustStateMessage` | 仅证明 encoder 可产生该 identity | [0x04B8](game/server-to-client/NOTI-0x04B8.md) |
-| `0x00` NOTI | `0x04B9` | `JoustInfoMessage` | 仅证明 encoder 可产生该 identity | [0x04B9](game/server-to-client/NOTI-0x04B9.md) |
-| `0x00` NOTI | `0x04BA` | `JoustBetsMessage` | 仅证明 encoder 可产生该 identity | [0x04BA](game/server-to-client/NOTI-0x04BA.md) |
-| `0x00` NOTI | `0x04BB` | `JoustResultsMessage` | 仅证明 encoder 可产生该 identity | [0x04BB](game/server-to-client/NOTI-0x04BB.md) |
+| `0x00` NOTI | `0x04B8` | `JoustStateMessage` | CurrentImplementation，比武入场及生命周期状态 | [0x04B8](game/server-to-client/NOTI-0x04B8.md) |
+| `0x00` NOTI | `0x04B9` | `JoustInfoMessage` | CurrentImplementation，比武资料及入场／刷新快照 | [0x04B9](game/server-to-client/NOTI-0x04B9.md) |
+| `0x00` NOTI | `0x04BA` | `JoustBetsMessage` | CurrentImplementation，比武投注及入场／刷新快照 | [0x04BA](game/server-to-client/NOTI-0x04BA.md) |
+| `0x00` NOTI | `0x04BB` | `JoustResultsMessage` | CurrentImplementation，比武生命周期赛果 | [0x04BB](game/server-to-client/NOTI-0x04BB.md) |
 
 <!-- rks:server-coverage:end -->
 

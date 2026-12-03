@@ -70,6 +70,7 @@ internal sealed partial class TowerReturnCommandHandler :
 {
     private readonly ISelectedSessionDomainService sessions;
     private readonly ITownAreaDomainService townAreas;
+    private readonly TownReturnProjection townReturn;
     private readonly ICommandProjections projections;
     private readonly IPartyProjectionStateDomainService projectionState;
     private readonly ILogger logger;
@@ -106,11 +107,12 @@ internal sealed partial class TowerReturnCommandHandler :
         ILogger<TowerReturnCommandHandler> logger, IDungeonRunTimerDomainService wipeRuns,
         DungeonRunDeliveryRegistry wipeRegistry, Dfo.Server.Abstractions.World.IDungeonDepartureTrigger departures,
         IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments,
-        IOutboundOrdering ordering, IWeaknessDomainService weaknessState)
+        IOutboundOrdering ordering, IWeaknessDomainService weaknessState, TownReturnProjection townReturn)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.onlineCharacters = onlineCharacters; this.transit = transit; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.clock = clock; this.outbox = outbox; this.closures = closures; this.weaknessState = weaknessState; this.workUnits = units; this.onlineUsers = onlineUsers; this.parties = parties; this.ordering = ordering; this.bossDepartures = bossDepartures; this.illusionDepartures = illusionDepartures; this.wipeRuns = wipeRuns; this.wipeRegistry = wipeRegistry;
       this.wipeDepartures = departures; this.wipeAltars = altars; this.wipeTournaments = tournaments;
+        this.townReturn = townReturn;
         Departures = new TowerPartyDeparture(this.sessions, this.onlineUsers, this.characters, this.clock, this.outbox,
             this.currentViews, this.currentState, this.onlineCharacters, workUnits, this.closures, closeTargets, this.logger,
             ReturnTownIsolatedAsync);

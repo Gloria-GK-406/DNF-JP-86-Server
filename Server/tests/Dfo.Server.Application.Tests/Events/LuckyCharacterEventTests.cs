@@ -1,7 +1,10 @@
+using Dfo.Server.Data.Characters;
+using System.Text.Json;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.Tests.World;
@@ -54,9 +57,9 @@ public sealed class LuckyCharacterEventTests
             var end = begin.AddHours(2);
             Assert.Equal(LuckyCharacterPeriod.Closed, await query.ReadAtAsync(now, default));
 
-            await Change(fixture, Configure(begin, end, new(false, [12, 0])), now);
+            await Change(fixture, Configure(begin, end, false, 12, 0), now);
             Assert.Empty((await query.ReadAtAsync(begin, default)).Jobs);
-            await Change(fixture, new(LuckyCharacterEventDomainService.ActivityId, 1, "enable"), now);
+            await Change(fixture, new(LuckyCharacterEvent.Definition.EventId, 1, "enable"), now);
 
             Assert.Empty((await query.ReadAtAsync(begin.AddTicks(-1), default)).Jobs);
             var open = await query.ReadAtAsync(begin, default);
@@ -65,7 +68,7 @@ public sealed class LuckyCharacterEventTests
             Assert.True(open.Includes(12));
             Assert.False(open.Includes(11));
             Assert.Empty((await query.ReadAtAsync(end, default)).Jobs);
-            await Change(fixture, new(LuckyCharacterEventDomainService.ActivityId, 2, "disable"), begin);
+            await Change(fixture, new(LuckyCharacterEvent.Definition.EventId, 2, "disable"), begin);
             Assert.Empty((await query.ReadAtAsync(begin, default)).Jobs);
         });
 
@@ -79,15 +82,15 @@ public sealed class LuckyCharacterEventTests
             await using var fixture = new LearningFixture();
             var now = DateTimeOffset.UtcNow;
             await Assert.ThrowsAsync<ArgumentException>(() =>
-                Change(fixture, Configure(now, now.AddHours(1), new(allJobs, [first, second])), now));
+                Change(fixture, Configure(now, now.AddHours(1), allJobs, first, second), now));
             var query = fixture.Services.GetRequiredService<ILuckyCharacterEventQuery>();
             Assert.Equal(LuckyCharacterPeriod.Closed, await query.ReadAtAsync(now, default));
         });
 
     private static EventChange Configure(DateTimeOffset begin, DateTimeOffset end,
-        LuckyCharacterSettings settings) =>
-        new(LuckyCharacterEventDomainService.ActivityId, 0, "configure", "Lucky character", "Lucky", "", "", "",
-            begin, end, LuckyCharacter: settings);
+        bool allJobs, params int[] jobs) =>
+        new(LuckyCharacterEvent.Definition.EventId, 0, "configure", "Lucky character", "Lucky", "", "", "",
+            begin, end, JsonSerializer.SerializeToElement(new { allJobs, jobs }));
 
     private static async Task Change(LearningFixture fixture, EventChange change, DateTimeOffset now)
     {

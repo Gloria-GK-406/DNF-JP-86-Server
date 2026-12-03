@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Application.Scheduling;
@@ -12,6 +13,8 @@ internal static class GuildRegistration
 {
     public static void AddGuilds(this IServiceCollection services)
     {
+        services.AddManagedEvent<GuildRedPacketEntranceEvent>();
+
         services.TryAddSingleton<GuildDungeonRuleService>();
         services.TryAddSingleton<GuildRedPacketRuleService>();
         services.TryAddSingleton<GuildEconomyRuleService>();

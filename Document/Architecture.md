@@ -130,11 +130,18 @@ PVF 内容源、游戏规则配置、以及表达归档或游戏语义的常量�
 CMD 编排多个领域能力，但不接管领域规则；领域服务不认识具体协议的字节布局。
 需要同时看到具体消息与领域结果的逻辑归 Protocol。
 
+## 托管活动
+
+`Application/Events` 的公共管理、有效期与生命周期消费各领域登记的活动声明。专项能力随玩法 owner，
+客户端专属帧由各 Protocol 切片登记参与者。GM 公共 HTTP 汇总声明能力并按活动 ID 处理变更，页面按类型键选择专属视图。专项 HTTP 由玩法登记。
+接入位置与事务要求见 [托管活动开发指南](ManagedEvents.md)。
+
 ## 有效玩法参数
 
 疲劳与掉落业务经中立的 `IFatigueConsumptionQuery` / `IDropDrawMultiplierDomainService` 取得类型化有效值，
-不依赖活动接口、编号、排期或配置 DTO。`GameplayParametersDomainService` 在组件内部读取配置事实，
-由规则服务解释参数来源并复用活动有效期规则；不保存派生效果、不接收启停写入，不依赖活动管理或通知协调链。
+不依赖活动接口、编号、排期或配置 DTO。`GameplayParameters` 组件从活动声明确定参数来源，
+内部读取配置事实并复用有效期规则。疲劳读口由 `GameplayParametersDomainService` 实现，
+掉落读口由 `DropDrawMultiplierDomainService` 聚合已激活的倍率贡献。两者均按查询时刻求值。
 同一生成或扣除批次显式传递一次查询的不可变结果。通知协调水位只用于通知，不能成为有效参数的真源。
 
 ## 接口类别与代码形状
@@ -153,6 +160,10 @@ CMD 编排多个领域能力，但不接管领域规则；领域服务不认识�
 | `*DefinitionSource` / `*ContentSource` / `*Catalog` | 内容源 | 读归档，确定性、可缓存。**只被规则服务注入** |
 | `*Policy` | 策略 | 规则服务的一种，回答"允不允许"；频道规则由领域服务内部调用 |
 | `*Query` / `*Reader` | 只读投影/查询 | 只读，不改世界状态 |
+| `*Declaration`（托管活动） | 定义活动身份、初始配置及通用能力 | 在宿主登记时读取静态定义 |
+| `*Parameters`、`*InfoContribution`（托管活动） | 专属参数及日历贡献 | 用提交值或当前配置生成参数和展示值 |
+| `*ActivationCheck`（托管活动） | 可用性检查 | 调用所属规则，可在启用时提供冻结状态 |
+| `*ConfigurationConstraint`（托管活动） | 领域配置约束 | 可在通用配置事务内读世界状态，拒绝不合法的变更 |
 | `*Participant`（生命周期登记） | 编排者的一段能力 | 按槽位获得最小上下文。生命周期参与者与领域事务参与者分别登记。 |
 | `*Coordinator`（生命周期） | 生命周期编排 | 统一决定槽位顺序、事务边界和失败处理。上表所列编排者各自拥有对应主线。 |
 | `*Decoder` / `*Encoder` / `*Sender` / `*Dispatcher` / `*Handler` / `*Observer` / `*Closer` | 传输与协议 | 各自后缀已表明 |

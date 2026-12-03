@@ -2,8 +2,8 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Protocol.Game.GoldLimitUpgrade;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
-using Dfo.Server.Protocol.Game.LuckyCharacter;
 
 namespace Dfo.Server.Protocol.Game.SelectCharacter;
 
@@ -31,7 +31,7 @@ internal sealed record SelectedCharacterEntryBatch(
 
 internal static class SelectedCharacterStateMessageFactory
 {
-    public static SelectedCharacterEntryBatch Create(SelectCharacterResult result)
+    public static SelectedCharacterEntryBatch Create(SelectCharacterResult result, ManagedEventClientFrames activityFrames)
     {
         ArgumentNullException.ThrowIfNull(result);
         var opening = new List<GameStateSynchronizationMessage>(2)
@@ -68,8 +68,7 @@ internal static class SelectedCharacterStateMessageFactory
         if (result.Character.Identity.Job == KnightShieldDeck.Job
             && result.CharacterEntry.Skills.KnightShieldDeck is { } knightDeck)
             messages.Add(new KnightShieldDeckMessage(knightDeck));
-        if (result.Events?.LuckyCharacters is { Revision: > 0 } lucky)
-            messages.Add(new LuckyCharacterListMessage(lucky));
+        messages.AddRange(activityFrames.At(ManagedEventClientAnchor.EntryBeforeSkills));
         messages.Add(new SkillStateMessage(result.CharacterEntry.Skills));
         if (result.Character.Identity.Job == 9
             && result.CharacterEntry.Skills.DarkKnightCombos is { } combos)
@@ -90,16 +89,9 @@ internal static class SelectedCharacterStateMessageFactory
         var body = messages;
 
         messages = new List<GameStateSynchronizationMessage>(40);
-        if (result.Events is { } events)
-        {
-            messages.Add(new Dfo.Server.Protocol.Game.WeeklyAttendance.EventInformationMessage(events.Information));
-            messages.Add(new Dfo.Server.Protocol.Game.WeeklyAttendance.WeeklyAttendanceStateMessage(events.Attendance));
-            messages.AddRange(events.ScheduledDungeons.Select(x => new Dfo.Server.Protocol.Game.WeeklyAttendance.ScheduledDungeonStateMessage(x)));
-            messages.AddRange(events.ScheduledActivities.Select(x => new Dfo.Server.Protocol.Game.WeeklyAttendance.ScheduledActivityStateMessage(x)));
-            messages.AddRange(events.ScheduledQuests.Select(x => new Dfo.Server.Protocol.Game.WeeklyAttendance.ScheduledQuestStateMessage(x)));
-            if (events.Joust is { } joust) messages.AddRange(Dfo.Server.Protocol.Game.Joust.JoustPayloadCodec.Initialization(joust));
-        }
-        else messages.Add(new ServerEventBaselineMessage());
+        messages.AddRange(ManagedEventClientProjection.EventBlock(result.Events,
+            activityFrames.At(ManagedEventClientAnchor.EntryAfterInformation),
+            activityFrames.At(ManagedEventClientAnchor.EntryAfterSchedules)));
         messages.Add(new CharacterOptionStateMessage(result.CharacterEntry.Settings.OptionBitmap));
         messages.Add(new SecondaryNoticeStateMessage(result.CharacterEntry.Settings.SeenNotices));
         messages.Add(new SkillPointSlotStateMessage(result.CharacterEntry.Skills.SkillPointSlots));
@@ -145,9 +137,8 @@ internal static class SelectedCharacterStateMessageFactory
         messages.Add(new ChampionBreakStateMessage(result.CharacterEntry.Progression));
         messages.Add(new IpGnoLimitStateMessage());
         messages.Add(new GoldLimitStateMessage(result.CharacterEntry.Progression.GoldLimitUpgradeLevel));
-        messages.Add(result.Events?.LuckyFatigueBurningEnabled is { } burning
-            ? FatigueAccelerationStateMessage.FromBurning(burning)
-            : new FatigueAccelerationStateMessage(result.CharacterEntry.Progression.FatigueAccelerationValue,
+        messages.Add(activityFrames.FatigueAccelerationOverride()
+            ?? new FatigueAccelerationStateMessage(result.CharacterEntry.Progression.FatigueAccelerationValue,
                 result.CharacterEntry.Progression.FatigueAccelerationState));
         messages.Add(new MailboxStateMessage(result.CharacterEntry.Features.Mailbox));
         messages.Add(new PvpMissionStateMessage(result.CharacterEntry.Features.PvpMissions));

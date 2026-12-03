@@ -82,7 +82,7 @@ public sealed class LockRemovalSourceTests(ITestOutputHelper output)
         new Dictionary<string, (int Count, string Reason)>(StringComparer.Ordinal)
     {
         ["Dfo.Server.Application/Execution/TypedGameplayTimerSource.cs"] = (1, "accepted F-07 scan/session rounds serialize only off the executor; no world-state gate"),
-        ["Dfo.Server.Application/Events/JoustRuleService.cs"] = (1, "rule initialization (appendix F keep); stays"),
+        ["Dfo.Server.Application/Events/Features/Joust/JoustRuleService.cs"] = (1, "rule initialization (appendix F keep); stays"),
         ["Dfo.Server.Application/Characters/CharacterStatRuleService.cs"] = (1, "rule initialization (appendix F keep); stays"),
         ["Dfo.Server.Application/Authentication/PasswordComputationLimiter.cs"] = (2, "password hashing limit off the executor (RQ-007); stays"),
         ["Dfo.Server.Infrastructure/Content/PvfItemCatalogSource.cs"] = (1, "PVF content initialization (appendix F keep); stays"),
@@ -225,11 +225,11 @@ public sealed class LockRemovalSourceTests(ITestOutputHelper output)
     public void A_listed_file_without_a_semaphore_is_a_stale_entry()
     {
         var files = Listed();
-        files["Dfo.Server.Application/Events/JoustRuleService.cs"] = "class JoustRuleService { }";
+        files["Dfo.Server.Application/Events/Features/Joust/JoustRuleService.cs"] = "class JoustRuleService { }";
 
         var violation = Assert.Single(SemaphoreViolations(files));
 
-        Assert.Contains("Dfo.Server.Application/Events/JoustRuleService.cs", violation, StringComparison.Ordinal);
+        Assert.Contains("Dfo.Server.Application/Events/Features/Joust/JoustRuleService.cs", violation, StringComparison.Ordinal);
         Assert.Contains("stale", violation, StringComparison.Ordinal);
     }
 
@@ -237,11 +237,11 @@ public sealed class LockRemovalSourceTests(ITestOutputHelper output)
     public void A_listed_file_with_one_more_semaphore_than_pinned_is_named()
     {
         var files = Listed();
-        files["Dfo.Server.Application/Events/JoustRuleService.cs"] += "\nprivate readonly SemaphoreSlim second = new(1, 1);";
+        files["Dfo.Server.Application/Events/Features/Joust/JoustRuleService.cs"] += "\nprivate readonly SemaphoreSlim second = new(1, 1);";
 
         var violation = Assert.Single(SemaphoreViolations(files));
 
-        Assert.Contains("Dfo.Server.Application/Events/JoustRuleService.cs", violation, StringComparison.Ordinal);
+        Assert.Contains("Dfo.Server.Application/Events/Features/Joust/JoustRuleService.cs", violation, StringComparison.Ordinal);
         Assert.Contains("pinned 1", violation, StringComparison.Ordinal);
     }
 

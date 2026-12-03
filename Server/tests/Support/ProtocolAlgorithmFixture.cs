@@ -1,3 +1,10 @@
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Data.Events;
+using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.WeeklyAttendance;
+using Dfo.Server.Protocol.Game.SelectCharacter;
+using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.World;
 using System.Reflection;
@@ -28,6 +35,22 @@ namespace Dfo.Server.Testing;
 // explicitly, so an added production dependency cannot silently turn into a no-op in this fixture.
 internal static class ProtocolAlgorithmFixture
 {
+    internal static SelectedCharacterEntryBody EntryBody(Action<IServiceCollection>? configure = null) =>
+        new(ManagedEventClients(configure));
+
+    internal static ManagedEventClientProjection ManagedEventClients(Action<IServiceCollection>? configure = null)
+    {
+        var services = new ServiceCollection();
+        services.AddManagedEventsSlice();
+        services.AddSingleton<IParticipantTransactionFence>(TestRequired.TransactionScope());
+        services.AddWeeklyAttendanceSlice();
+        services.AddSingleton(TestRequired.Absent<IWeeklyAttendanceDomainService>((_, _) =>
+            ValueTask.FromResult(WeeklyAttendanceState.Empty)));
+        configure?.Invoke(services);
+        using var provider = services.BuildServiceProvider();
+        return provider.GetRequiredService<ManagedEventClientProjection>();
+    }
+
     internal static T Create<T>(params object?[] supplied) where T : class
     {
         var values = Complete(supplied).ToList();
@@ -108,9 +131,9 @@ internal static class ProtocolAlgorithmFixture
             : parameter.ParameterType == typeof(IExpertStoreDomainService) ? Stores(values)
             : parameter.ParameterType == typeof(IDungeonExitDomainService) ? Exit(values.ToArray())
             : parameter.ParameterType == typeof(IEntryPlacementRuleService) ? Placement(values)
-            : parameter.ParameterType == typeof(Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService)
-                ? TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyCharacterPlayerDomainService>((method, _) =>
-                    method.Name == "ReadRosterAsync" ? ValueTask.FromResult(Dfo.Server.Data.Events.LuckyCharacterPeriod.Closed) : null)
+            : parameter.ParameterType == typeof(ILuckyCharacterPlayerDomainService)
+                ? TestRequired.Absent<ILuckyCharacterPlayerDomainService>((method, _) =>
+                    method.Name == "ReadRosterAsync" ? ValueTask.FromResult(LuckyCharacterPeriod.Closed) : null)
             : Default(parameter.ParameterType));
 
     /// <summary>
@@ -314,6 +337,8 @@ internal static class ProtocolAlgorithmFixture
         // A registered-collection dependency (hooks keyed by kind and the like) defaults to none registered.
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)) return Array.CreateInstance(type.GetGenericArguments()[0], 0);
         if (type == typeof(IOutboundOrdering)) return new Ordering();
+        if (type == typeof(Dfo.Server.Protocol.Game.TownProjection.TownReturnProjection))
+            return new Dfo.Server.Protocol.Game.TownProjection.TownReturnProjection(new ManagedEventClientProjection([], TestRequired.TransactionScope()));
         if (type == typeof(IPartyProjectionStateDomainService)) return new PartyProjectionStreamRegistry();
         if (type == typeof(Dfo.Server.Abstractions.World.IDungeonEntryIntentDomainService)) return new Dfo.Server.Application.World.DungeonEntryIntentDomainService(NoSaoFloors.Create());
         if (type == typeof(IEpicLootDomainService))
@@ -330,7 +355,7 @@ internal static class ProtocolAlgorithmFixture
         // participants from reaching a boundary at all; a test about the fence itself supplies its scope.
         if (type == typeof(IParticipantTransactionFence)) return TestRequired.TransactionScope();
         if (type == typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.ISessionEntryBody))
-            return new Dfo.Server.Protocol.Game.SelectCharacter.SelectedCharacterEntryBody();
+            return EntryBody();
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpRecordDomainService)) return new UntouchedPvpRecord();
         if (type == typeof(Dfo.Server.Abstractions.Pvp.IPvpTotalMatchTeamDomainService)) return new NoPvpTotalMatchTeam();
         if (type == typeof(ILogger)) return NullLogger.Instance;

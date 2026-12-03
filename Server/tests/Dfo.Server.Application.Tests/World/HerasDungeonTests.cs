@@ -21,7 +21,7 @@ public sealed class HerasDungeonTests
         await f.SeedAsync();
         var events = f.Services.GetRequiredService<IEventManagementDomainService>();
         Assert.Contains(await events.GetEventInfoListAsync(new(1), DateTimeOffset.UtcNow, default), x => x.EventId == 2367);
-        var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadNowAsync(f.Session, default);
+        var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
         Assert.True(Assert.Single(snapshot.ScheduledDungeons, x => x.DungeonId == 3900).Open);
     }
 
@@ -150,7 +150,7 @@ public sealed class HerasDungeonTests
                 await tx.CommitAsync(default);
             }
         });
-        var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadNowAsync(f.Session, default);
+        var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
         Assert.False(Assert.Single(snapshot.ScheduledDungeons, x => x.DungeonId == 3900).Open);
         Assert.DoesNotContain(snapshot.Information, x => x.EventId == 2367);
         Assert.Equal(DungeonEntryFailure.OutsideOpeningHours, (await DungeonEntryRouteDriver.EnterAsync(f.Services, Entry())).Failure);
