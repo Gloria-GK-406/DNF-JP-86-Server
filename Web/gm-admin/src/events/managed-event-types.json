@@ -88,6 +88,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "hot-time",
+    "hasParameters": true
+  },
+  {
     "typeKey": "huge-pumpkin",
     "hasParameters": false
   },

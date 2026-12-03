@@ -215,6 +215,7 @@ internal static class CharacterDatabaseSchema
         DeclareMercenaryExpeditions(connection, transaction);
         DeclareDailyChallengePeriods(connection, transaction);
         DeclareTerraRaceStandings(connection, transaction);
+        DeclareHotTimeProgress(connection, transaction);
         DeclareCharacterRenames(connection, transaction);
         DeclareMarriageDivorce(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
@@ -745,6 +746,22 @@ internal static class CharacterDatabaseSchema
             );
             """,
         ]);
+    }
+
+    internal static void DeclareHotTimeProgress(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS hot_time_progress(
+                character_id INTEGER PRIMARY KEY REFERENCES characters(character_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                game_day INTEGER NOT NULL,
+                consumed INTEGER NOT NULL CHECK(consumed BETWEEN 1 AND 65536),
+                has_attribute_progress INTEGER NOT NULL CHECK(has_attribute_progress IN (0,1))
+            );
+            """;
+        command.ExecuteNonQuery();
     }
 
     internal static void DeclareDailyChallengePeriods(SqliteConnection connection, SqliteTransaction? transaction = null)

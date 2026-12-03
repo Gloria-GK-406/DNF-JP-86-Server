@@ -96,9 +96,10 @@ CurrentImplementation。在线时长奖励入账后通过 `AccountWalletChanged`
 **ClientStatic**。原生条件窗口 `0xD5` 使用类型 `6`、[CMD `0x0103`](game/client-to-server/0x0103.md) 逐档领奖和 [NOTI `0x00EA`](game/server-to-client/NOTI-0x00EA.md) 同步达成及已领档位。另有 [计数 `0x010C`](game/server-to-client/NOTI-0x010C.md)、[动态排除 `0x0274`](game/server-to-client/NOTI-0x0274.md)、[活动信息 `0x02CD`](game/server-to-client/NOTI-0x02CD.md)、[信号 `0x0310`](game/server-to-client/NOTI-0x0310.md)。[原生证据](../Document/tasks/a21-activity-530/evidence-and-acceptance.md)
 
 **CurrentImplementation（本地候选）**。使用活动日历 [NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md)、邮箱提醒 [NOTI `0x0063`](game/server-to-client/NOTI-0x0063.md) 以及现有 [开邮箱 CMD `0x0060`](game/client-to-server/0x0060.md) 和 [取件 CMD `0x005F`](game/client-to-server/0x005F.md) 提供发奖和实际领取。原生条件活动专用协议待实机补证。 [首版规则与实机步骤](../Document/tasks/a21-activity-530/README.md)
-## #509 分段热时与活动 Buff（缺原生开启样本）
 
-**ClientStatic。** JP A21 身份普查未发现上游枚举所列 NOTI `0x045E`、`0x046B`、`0x0491` 和 CMD `0x0489` 的相应构包或注册。现有经验分项已有显示证据，活动开关、阶段、Buff 与疲劳恢复线序仍待同版取证。[协议记录](patterns/a21-hot-time.md) · [三方证据与验收](../Document/tasks/a21-activity-509/README.md)
+## #509 分段热时与活动 Buff（候选待实机）
+
+**ClientStatic / CurrentImplementation（任务分支）。** JP A21 身份普查未发现上游枚举所列热时专用收发。候选通过普通进图和首次换房结算疲劳阶段，复用日历、疲劳余额、通关经验和通用 Buff。原生入口及候选属性效果待实机。[协议记录](patterns/a21-hot-time.md) · [三方证据与验收](../Document/tasks/a21-activity-509/README.md)
 
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 

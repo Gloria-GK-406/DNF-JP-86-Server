@@ -4,6 +4,7 @@ using Dfo.Server.Application.ExpertJobs;
 using Dfo.Server.Application.UsageQuotas;
 using Dfo.Server.Application.Marriage;
 using Dfo.Server.Application.Events;
+using Dfo.Server.Application.Events.Features.HotTime;
 using Dfo.Server.Application.Rental;
 using Dfo.Server.Application.Administration;
 using Dfo.Server.Application.PlayerPortal;
@@ -101,6 +102,7 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
         services.AddEvents();
         Events.Features.HotDeal.HotDealRegistration.AddHotDeal(services, configuration);
+        services.AddHotTime();
         services.AddJoust();
         services.AddSeriaDecoration();
         services.AddWeeklyAttendance();

@@ -1,5 +1,7 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
@@ -15,6 +17,69 @@ namespace Dfo.Server.Application.Tests.World;
 
 public sealed class DungeonEntryMaterialTests
 {
+    [Fact]
+    public async Task Ordinary_entry_and_first_room_visits_advance_hot_time_once()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            await using var fixture = Fixture();
+            await fixture.SeedAsync();
+            var member = Party[0];
+            await SeedMember(fixture, member.CharacterId);
+            var events = fixture.Services.GetRequiredService<IEventManagementDomainService>();
+            var hotTime = fixture.Services.GetRequiredService<IHotTimePlayerDomainService>();
+            var now = DateTimeOffset.UtcNow;
+            var settings = System.Text.Json.JsonSerializer.SerializeToElement(new
+            {
+                limit = 390,
+                stages = Enumerable.Range(1, 5).Select(threshold => new
+                { threshold, experiencePercent = threshold * 20, restore = threshold == 2 ? 1 : 0 }),
+            });
+            var first = new MazeCell(0, 0);
+            var second = new MazeCell(1, 0);
+            var (visits, runs) = Service(fixture, layout: Layout with
+            {
+                Width = 2, BossCell = second,
+                Cells = new Dictionary<MazeCell, DungeonCellDefinition>
+                {
+                    [first] = DungeonCellDefinition.Fixed(800),
+                    [second] = DungeonCellDefinition.Fixed(801),
+                },
+            });
+            await using (var tx = fixture.Scope.Begin())
+            {
+                await events.ChangeAsync(new(509, 0, "configure", "热时", "热时", "", "", "",
+                    now.AddHours(-1), now.AddHours(1), settings), "test", now, default);
+                await events.ChangeAsync(new(509, 1, "enable"), "test", now, default);
+                var entered = await visits.TryEnterPartyAsync([member], 1500, DungeonEntryFacts.None, default);
+                Assert.NotNull(entered.Entry);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(1, (await hotTime.ReadAsync(member.CharacterId, now, default)).Stage);
+            var starting = Assert.IsType<DungeonRunState>(runs.Find(member.CharacterId));
+            Assert.NotNull(runs.TryMarkParticipantReady(member.CharacterId, starting.RunId, starting.RoomVersion));
+            await using (var tx = fixture.Scope.Begin())
+            {
+                Assert.NotNull((await visits.TryMoveAsync(member.CharacterId, starting, second, default)).Visit);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(2, (await hotTime.ReadAsync(member.CharacterId, now, default)).Stage);
+            var state = Assert.IsType<DungeonRunState>(runs.Find(member.CharacterId));
+            var balance = await Fatigue(fixture).BalanceOfAsync(member.CharacterId, default);
+            Assert.Equal(1, balance.Used);
+            Assert.Equal(2, balance.ConsumedToday);
+            Assert.NotNull(runs.TryMarkParticipantReady(member.CharacterId, state.RunId, state.RoomVersion));
+            await using (var tx = fixture.Scope.Begin())
+            {
+                Assert.Null((await visits.TryMoveAsync(member.CharacterId, starting, second, default)).Visit);
+                Assert.False((await visits.TryMoveAsync(member.CharacterId, state, first, default)).Visit!.FirstEntry);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(balance, await Fatigue(fixture).BalanceOfAsync(member.CharacterId, default));
+            Assert.Equal(2, (await hotTime.ReadAsync(member.CharacterId, now, default)).Stage);
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -54,10 +119,11 @@ public sealed class DungeonEntryMaterialTests
         services.AddSingleton<ICharacterStatDefinitionSource>(new Dfo.Server.Application.Tests.Support.TestCharacterContent());
     });
     private static ICharacterFatigueDomainService Fatigue(LearningFixture f) => f.Services.GetRequiredService<ICharacterFatigueDomainService>();
-    private static (DungeonVisitDomainService Visits, IDungeonRunDomainService Runs) Service(LearningFixture f, bool throwCell = false)
+    private static (DungeonVisitDomainService Visits, IDungeonRunDomainService Runs) Service(LearningFixture f, bool throwCell = false,
+        DungeonLayout? layout = null)
     {
         var runs = TestParties.Runs(f.Scope);
-        return (Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.Create(new Structures(), runs, new Selection(), new Cells(throwCell),
+        return (Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.Create(new Structures(layout: layout), runs, new Selection(), new Cells(throwCell),
             f.Services.GetRequiredService<ICharacterDungeonDifficultyDomainService>(), new DungeonDifficultyRuleService(TestRequired.NoDungeonAdmissions), Fatigue(f),
             materials: f.Services.GetRequiredService<IDungeonEntryMaterialsDomainService>(),
             characters: f.Services.GetRequiredService<ICharacterDomainService>(), transactions: f.Scope), runs);
@@ -484,12 +550,13 @@ public sealed class DungeonEntryMaterialTests
     }
 
     private sealed class Structures(IReadOnlyList<DungeonRequiredItem>? requirements = null,
-        IReadOnlyList<DungeonRequiredItem>? eventRequirements = null) : IDungeonStructureRuleService
+        IReadOnlyList<DungeonRequiredItem>? eventRequirements = null, DungeonLayout? layout = null) : IDungeonStructureRuleService
     {
         public ValueTask<DungeonDefinition?> GetDefinitionAsync(int id, CancellationToken token) =>
             ValueTask.FromResult<DungeonDefinition?>(new(id, "test", 85, true, []) {
                 RequiredItems = requirements ?? Requirements, EventRequiredItems = eventRequirements ?? [] });
-        public ValueTask<DungeonLayout?> ResolveAsync(int id, DungeonEntryFacts facts, int seed, CancellationToken token) => ValueTask.FromResult<DungeonLayout?>(Layout);
+        public ValueTask<DungeonLayout?> ResolveAsync(int id, DungeonEntryFacts facts, int seed, CancellationToken token) =>
+            ValueTask.FromResult<DungeonLayout?>(layout ?? Layout);
         public ValueTask<DungeonMapSelection> SelectMapAsync(DungeonLayout layout, MazeCell? from, MazeCell target, CancellationToken token) => ValueTask.FromResult(DungeonMapSelection.Selected(800));
     }
     private sealed class Selection : IDungeonSelectionRuleService

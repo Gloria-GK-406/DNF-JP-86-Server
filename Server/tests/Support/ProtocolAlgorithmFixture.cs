@@ -1,6 +1,7 @@
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
@@ -312,6 +313,10 @@ internal static class ProtocolAlgorithmFixture
     internal static IOnlineUserQueryDomainService QueryFor(ISelectedSessionDomainService sessions, Func<NetworkConnectionId, NetworkConnectionContext>? physical = null) => new Users(sessions, physical);
     internal static object Default(Type type)
     {
+        if (type == typeof(IHotTimePlayerDomainService))
+            return TestRequired.Absent<IHotTimePlayerDomainService>((method, _) =>
+                method.Name == nameof(IHotTimePlayerDomainService.ReadBuffAsync)
+                    ? ValueTask.FromResult(default(HotTimeBuffState)) : null);
         if (type == typeof(Dfo.Server.Abstractions.Accounts.IAccountHonorDomainService)) return TestRequired.InitialHonor;
         if (type == typeof(Dfo.Server.Abstractions.Characters.IExperienceCapsuleDomainService)) return TestRequired.EmptyGrowthCapsule;
         if (type == typeof(IGrowthEquipmentDomainService))

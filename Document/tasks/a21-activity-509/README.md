@@ -1,6 +1,44 @@
 # #509 分段热时与活动 Buff
 
-日服在 Act21 上线当天公布了按消耗疲劳分段生效的周末活动。现行 A21 PVF 同时保留 CHN 分段脚本，两者尚无可核对的启用或协议映射。主线没有该活动的玩家流程，#509 保持开放，下一步需要已启用活动的同版 JP A21 样本。 [#509](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/509) · [Act21 更新](https://arad.nexon.co.jp/news/update_view.aspx?no=7822) · [日服当期活动](https://arad.nexon.co.jp/news/notice_view.aspx?no=7798)
+候选在 GM 托管活动启用后，经普通地下城入场、首次换房、疲劳结算和通关结算运行。默认期内五段数值沿用 Act21 上线当天的日服公告。原生热时专用界面待实机取证。 [#509](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/509) · [Act21 更新](https://arad.nexon.co.jp/news/update_view.aspx?no=7822) · [日服当期活动](https://arad.nexon.co.jp/news/notice_view.aspx?no=7798)
+
+## GM 配置与已接线的候选
+
+| 阶段 | 本期当日实扣疲劳 | 通关基础经验加成 | 四维 | 技能等级 | 技能冷却 | 一次性疲劳恢复 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 9 | 20% | +25 | 0 | 0 | 0 |
+| 2 | 25 | 50% | +50 | 0 | 0 | 0 |
+| 3 | 65 | 75% | +75 | +1 | −15% | 0 |
+| 4 | 121 | 100% | +100 | +1 | −30% | 44 |
+| 5 | 211 | 100% | +100 | +2 | −30% | 112 |
+
+- GM「活动」中的「疲劳燃烧」出厂停用。配置起止时间、五段递增阈值、通关经验百分比、每段恢复量和累计上限（默认 390），再启用。窗口包含开始时间，截止时立即失去服务端待遇，在线客户端由活动对账刷新。第一次启用冻结期次配置，停用后可按原配置恢复。下一次运营窗口或参数变化使用「新建期次」。本服的每一期是单个窗口，周末和节假日排期由 GM 配置。
+- 按角色、期次和服务器疲劳日界累计窗口内成功实扣。练习、专属副本、免扣和重复进同一房间不计。恢复不降低累计值，也不会囤到超过角色疲劳上限。跨多个阶段时分别结算本次跨到的恢复，阶段进度与疲劳写入同一 SQLite 事务。390 仍处于有效区间，超过后保留已入账的恢复并结束待遇。本期停用期间停计，重开恢复相同疲劳日的进度。换角独立，重登、换线和重启读取同一角色的持久记录。默认业务日界为北京时间 06:00。
+- 通关时按当前有效阶段计算，加成独立于经验药等来源。击杀及任务没有本活动经验。结算复用 `NOTI 0x0023` 疲劳燃烧栏，恢复余额复用 `NOTI 0x0024`，活动日历复用 `NOTI 0x006C`。疲劳恢复直接入账，无领取按钮。
+- 四维、技能等级和冷却由 A21 的通用角色 Buff 消费。使用热时 PVF 的客户端可以在 GM 勾选「启用属性 Buff」，普通副本内依据当前阶段替换 29051–29055 的其中一项，回城、跨日、停用或结束撤掉。原 PVF 客户端使用默认的服务端经验和恢复路径。通用帧和候选内容的客户端表现待 A21 实机确认。 [协议记录](../../../protocol/patterns/a21-hot-time.md)
+
+## 隔离实机演练
+
+1. 用独立 Host 配置、空闲端口和测试数据库启动本分支。数据库结构为 v64，若使用已有的隔离 v63 快照，先离线运行 `dotnet run --project Tool/DbMigrate -- <隔离数据库>`，再启动。准备两个角色，其中一个选择会正常消耗疲劳的普通地下城。
+2. 完整验证属性时，从 dev 源档案生成专用 PVF。输出路径用全新临时目录，之后由 ClientStore 将结果登记为测试内容，生成独立 trace 客户端。复用相同补丁版 PVF 作为隔离 Host 的内容。先确认方案客户端已使用该版本，再勾选属性 Buff。
+
+   ```powershell
+   dotnet run --project Tool/PvfHotTimePatch -- <源Script.pvf> <新目录中的Script.pvf>
+   ```
+
+   在 ClientStore 目录从生成补丁时所用的 dev 内容派生，补丁和登录器版本取当期 dev 通道的值。以下示例使用独立通道 `lab-509` 和独立客户端，地址填该隔离 Host 的启动器接口。PowerShell 中将尖括号占位符替换为实际值后再执行。
+
+   ```powershell
+   python -m clientstore derive content 0.3.3-dev.1 <新内容版本> --override "Script.pvf=<新PVF绝对路径>" --note "热时五段实机"
+   python -m clientstore channel set lab-509 --content <新内容版本> --patch <dev补丁版本> --launcher-local <dev登录器版本>
+   python -m clientstore client new Client-509 --channel lab-509 --profile trace --server <启动器接口URL>
+   python -m clientstore client verify Client-509
+   ```
+
+3. GM 配一个短窗口并启用。先用阈值 `1,2,3,4,8`、恢复 `0,0,0,2,4`、上限 `12` 快速演练，经验保持默认。窗口外对照疲劳、四维和结算。窗口内进入普通图，再首次进入几个房间。确认属性阶段随扣点更新，第四、第五段各回一次疲劳，重走已访问房间无额外恢复。按相同难度和评级通关，对照燃烧 EXP 和到账。普通原 PVF 的演练可直接查看疲劳和 EXP。
+4. 回城观察属性撤掉，重进、断线重登或换线后进入普通图，检查恢复到同一阶段。用第二角色确认累计独立。用练习或免扣作对照。到达上限仍有效，超 1 点后回到基线。
+5. 让角色留在副本，分别跨日界和窗口截止，等待一次活动刷新（最长约一分钟），核对 Buff 撤掉和之后的结算不再计热时加成。可另测手动停用、恢复同一期及新建期次。最终新建窗口使用默认阈值复验 44／112，预先保证有足够的疲劳（基础上限 156 加第四段 44 后仍需额外 11 点才能到达第五段）。
+6. 留存 `0x0024`、`0x0023`、`0x01E8`、`0x01E9` 的原始帧，配对属性面板、冷却和余额观察。客户端是否把五段作为原生热时显示、属性及冷却的实际适用范围、进出房时点和节假日原生排程仍需验证。
 
 ## 日服 A21 当期的玩家流程
 
@@ -31,25 +69,21 @@
 
 **UpstreamReference。** 本地 `ServerS4A21@5ea893b6056426d3e0167963d229a2a7efb7376c` 及第三方 v3.3 反编译源码按 `BURNING_TIME_BUFF`、`RENEWAL_HOT_TIME_EVENT`、`HOT_TIME_DATE_UI_EVENT_UNIV`、`chn_burningtimebuff` 检索。相关 C# 命中仅为协议枚举，未定位对应配置、启用、消费者、阶段或发放逻辑。上游 `DungeonProgressNotificationProjector` 会把经验药增量传入 `ExpNotificationBuilder` 的 `fatigueBuffBonusExp` 参数，属于上游对显示槽的用法。上游没有可用于验证 #509 的已知通路。[经验来源对账](../../outputs/experience-client-mapping-20260928/source-audit.md)
 
-## 主线与后续接线
+## 主线与参照分支
 
 **CurrentImplementation。** 本轮核对远端 `main@6352d39b21a419f3f3a3a1788d1590beac0ec2b0`，与任务基线一致。活动框架现有 GM 启停、期次、有效期和入场／在线刷新投影。无限疲劳、掉率、幸运角色及后者使用的疲劳加速各有独立规则。经验模型有 `FatigueBuff` 明细槽，但无按本活动期次和阶段计算该收益的来源。当前找不到 #509 的活动登记、阶段状态、属性投影、疲劳恢复或验收。 [托管活动](../../ManagedEvents.md) · [经验模型](../../../Server/src/Dfo.Server.Abstractions/World/ExperienceBreakdown.cs) · [疲劳扣点和加速](../../../Server/src/Dfo.Server.Application/World/DungeonFatigueCosts.cs)
 
 #509 的 GitHub 阻塞依赖列表为空，时间线关联总单 #547，父范围 #100 已合入的 PR #139 是周签到子项。检查 #509 关联、Git refs 及热时命名，未找到专用候选或已合入 PR。前序 #503 在核网吧资格与点数，现有 `task/online-time-reward-321@8ef4d3cb4` 发在线点券／代币，均无本活动可合入的专用交付。 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) · [#100 交付记录](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/100#issuecomment-6022150192) · [#503](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/503) · [#321](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/321)
 
-待确认入口、资格、阶段权威和收益后，排期沿用托管活动声明。世界服务的疲劳扣点成功后才推进实际消耗计数，阶段与一次性恢复随同一领域事务结算，经验由现有经验计算入口按已证来源入账。阶段计算、去重键和重登恢复策略取决于样本确认的角色或账号归属以及重置周期。按实际启动、阶段和结束线序选择入场、在线刷新或回城投影。在证据补齐前仅归档调查，本轮没有生产行为改动。
+## 验证记录
 
-## 下次取证与验收
+- Release 解决方案构建成功，0 警告、0 错误。全量 `Category=Unit` 通过 3,005 项，普通副本准入、换房及疲劳／经验专项通过 42 项。
+- 隔离宿主覆盖 GM 参数校验、预定开始、五级推进、同一阈值并发、回滚后重试、重登、通关 `0x0023`、通用 Buff 启停、窗口结束、跨日和新建期次。真实的首次普通换房推进计数，重访和旧房间状态重复提交保留原账本。
+- DbMigrate 通过 88 项，v63 临时库迁移后疲劳账本保持一致。GM Web 通过 202 项测试，生产构建成功。
+- 从 dev PVF 生成隔离测试档，原档 SHA-256 保持一致。读回五条属性 Buff 的 ID、四维、技能等级和冷却均与表一致，补丁档 SHA-256 为 `C30520DC464C7DE1DBB4860159E391A618C87BE15A986F777CE0A317EDAE06DF`。
 
-1. 优先找 2016-12-07 日服这期活动的归档双向帧，或能实际开启同一期规则的 JP A21 参照环境。先记录客户端／PVF 哈希、活动 ID 或开启配置、时区和频道。当前 ServerS4A21 与主线均未找到该开启路径，单纯连接两者不能用于验收原生开启。
-2. 选择正常消耗疲劳的角色和地下城，记录窗口外的疲劳、属性、技能及结算经验。窗口内分别观察已在线和新选角的角色。从选角开始保留下行族、类型、长度、时间戳和所有上行。记录入口来自自动提示、活动菜单或其他位置。出现可点控件时，单独采点击前后的帧。
-3. 从低于第一阈值推进到相等及超过，逐次记录扣点事件、Buff 图标／属性及通关经验。通过相同地下城、难度和结算评级做对照。跨第四、五段时另记恢复前后疲劳，重发或重登后检查是否二次恢复。若出现物品、邮件或领取控件，另采领取、重领及实际入账结果。
-4. 在阶段生效时分别测试换房、回城、重进、重登，以及条件允许时的换角、换线。跨 390、跨日界和跨运营截止分别采样，核对状态是否撤销和下期如何重建。补一组无资格条件和一组经验药叠加，用以区分入口资格、经验源与属性应用。
-5. 以有无 Buff 的字段差分定位真实下行；若专用号仍未出现，也比较通用 `EVENT_INFO`、`0x0024`、通关 `0x0023`、`0x0025` 和角色属性帧。保留未裁剪原始日志及配套观察，回填 [协议记录](../../../protocol/patterns/a21-hot-time.md) 后再实现。
-
-## 本轮可复核检查
+## 静态取证复现
 
 - 构建 `Tool/PvfProbe/PvfProbe.csproj` 成功，0 警告、0 错误。用 `PVF_ARCHIVE_PATH` 指向三份档案，分别运行 `dotnet Tool/PvfProbe/bin/Debug/net10.0/PvfProbe.dll tokens event/chn_event/chn_burningtimebuff.evt 65`。三份的 62 个 token 完全一致。
 - 从只读归档转储运行 `protocol/patterns/data/census-identity.py`，将 `DNF_A21_DUMP_PATH` 指向[协议记录](../../../protocol/patterns/a21-hot-time.md)所列镜像，输出写入临时目录。按方向、族和编号的 5 个阴性身份、5 个正对照全部通过。
-- 新增的本地 Markdown 链接和同步检查器的 `--self-test` 通过。全量 `check-server-documentation-sync.py --repo-root .` 用主线原 catalog 及本次 catalog 复跑，两者退出码均为 1，输出逐字一致，共 833 条诊断。首条涉及 `ClientMessageType.GameAccountStrikerSelect`，该枚举定义位于检查器源码扫描范围 `Dfo.Server.Protocol` 之外的 `Dfo.Server.Data`。
-- 工作树 `task/a21-activity-509` 只写报告及协议证据。验证使用独立构建目录和临时普查输出，无运行时测试或玩家数据操作。
+- 调查提交 `81470211e` 的 Markdown 链接和同步检查器自测通过。调查时的全量同步检查在原 catalog 与调查版 catalog 上报同样的 833 条诊断。首条涉及 `ClientMessageType.GameAccountStrikerSelect`，该枚举定义位于检查器源码扫描范围 `Dfo.Server.Protocol` 之外的 `Dfo.Server.Data`。

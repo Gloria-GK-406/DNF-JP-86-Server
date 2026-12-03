@@ -3,13 +3,14 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Transactions;
+using Dfo.Server.Application.Events.Features.HotTime;
 using Dfo.Server.Data.Characters;
 namespace Dfo.Server.Application.Characters;
 
 internal sealed class CharacterFatigueDomainService(ICharacterTable characters,
     IPremiumServiceDomainService premiums, IServerConfigService settings, ICharacterFatigueTable table,
     IDailyResetRuleService days, TimeProvider clock, IDomainTransactionAccessor transactions,
-    IFatigueConsumptionQuery consumption) : ICharacterFatigueDomainService
+    IFatigueConsumptionQuery consumption, HotTimeProgressService hotTime) : ICharacterFatigueDomainService
 {
     public async ValueTask<bool> CanEnterDungeonAsync(CharacterId id, CancellationToken ct) =>
         !await consumption.ShouldConsumeAsync(ct).ConfigureAwait(false) || (await BalanceOfAsync(id, ct).ConfigureAwait(false)).Remaining > 0;
@@ -47,23 +48,27 @@ internal sealed class CharacterFatigueDomainService(ICharacterTable characters,
                 throw new InvalidOperationException("Fatigue consumption changed after preparing a required charge.");
             return;
         }
+        var now = clock.GetUtcNow();
         foreach (var charge in charges)
-            await ChangeAsync(charge.Character, charge.Points, false, token, charge.RequireFullCharge).ConfigureAwait(false);
+            await ChangeAsync(charge.Character, charge.Points, false, now, token, charge.RequireFullCharge,
+                charge.CountsForHotTime).ConfigureAwait(false);
     }
-    public ValueTask RefundAsync(CharacterId id, ushort points, CancellationToken token) => ChangeAsync(id, points, true, token);
-    private async ValueTask ChangeAsync(CharacterId id, ushort points, bool restore, CancellationToken token,
-        bool requireFullCharge = false)
+    public ValueTask RefundAsync(CharacterId id, ushort points, CancellationToken token) =>
+        ChangeAsync(id, points, true, clock.GetUtcNow(), token);
+    private async ValueTask ChangeAsync(CharacterId id, ushort points, bool restore, DateTimeOffset now, CancellationToken token,
+        bool requireFullCharge = false, bool countsForHotTime = false)
     {
         if (transactions.Current is null || transactions.Current.IsReadOnly) throw new InvalidOperationException("Fatigue changes require a writable transaction.");
         var total = await TotalAsync(id, token).ConfigureAwait(false);
         var old = await table.ReadAsync(id, token).ConfigureAwait(false);
-        var now = clock.GetUtcNow();
         var current = Current(old, now);
         var used = Math.Min(total, current.Used);
         var actual = restore ? Math.Min(used, points) : Math.Min(total - used, points);
         if (requireFullCharge && actual != points)
             throw new InvalidOperationException("Fatigue balance no longer covers the prepared charge.");
-        var updated = new CharacterFatigueRow(restore ? used - actual : used + actual,
+        var recharge = countsForHotTime
+            ? await hotTime.AdvanceAsync(id, actual, now, token).ConfigureAwait(false) : 0;
+        var updated = new CharacterFatigueRow(restore ? used - actual : Math.Max(0, used + actual - recharge),
             restore ? current.ConsumedToday : checked(current.ConsumedToday + actual), now);
         if (await table.TryWriteAsync(id, old, updated, token).ConfigureAwait(false) != 1)
             throw new InvalidOperationException("Fatigue changed concurrently.");

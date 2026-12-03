@@ -10,7 +10,10 @@ public readonly record struct CharacterFatigueBalance(ushort Total, ushort Used)
     public ushort Remaining => Used >= Total ? (ushort)0 : (ushort)(Total - Used);
 }
 
-public readonly record struct CharacterFatigueCharge(CharacterId Character, ushort Points, bool RequireFullCharge = false);
+public readonly record struct CharacterFatigueCharge(CharacterId Character, ushort Points, bool RequireFullCharge = false)
+{
+    public bool CountsForHotTime { get; init; }
+}
 
 public sealed record FatigueCostMultiplier(decimal Factor, bool RequireFullCharge = false) : IGameplayBenefitEffect;
 

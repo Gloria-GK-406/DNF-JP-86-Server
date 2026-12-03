@@ -4,7 +4,7 @@ namespace Dfo.Server.Protocol.Game;
 
 internal abstract record GameStateSynchronizationMessage : IGameServerMessage
 {
-    public ServerMessageType MessageType => ServerMessageType.GameStateSynchronization;
+    public virtual ServerMessageType MessageType => ServerMessageType.GameStateSynchronization;
     internal abstract ushort Type { get; }
     internal abstract byte[] EncodeBody();
 }
