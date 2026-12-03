@@ -45,12 +45,21 @@ public sealed class PvfDarkElfRuinsContentSourceTests
         var dungeons = new PvfDungeonDefinitionSource(provider);
         var rules = new DarkElfRuinsRuleService(content, dungeons);
         var layouts = new DungeonStructureRuleService(dungeons, new PvfDungeonMapDefinitionSource(provider), TestRequired.NoQuests);
+        const int ruinsTicket = 490002384;
+        var usesRuinsTicket = false;
         foreach (var entry in content.Load().Dungeons)
         {
             var openDay = content.Load().OpenDungeons.First(x => x.Value.Contains(entry.DungeonId)).Key;
             var rule = await rules.EntryAsync(entry.DungeonId, (DayOfWeek)openDay, default);
             Assert.True(rule.Open);
-            Assert.Equal(new DungeonRequiredItem(3033, 10 << (entry.License - 1), true), Assert.Single(rule.Dungeon.RequiredItems));
+            // The current JP86 archive charges a dedicated ticket. Older archive fixtures charge cubes by tier.
+            var cost = Assert.Single(rule.Dungeon.RequiredItems);
+            Assert.Contains(cost, new DungeonRequiredItem[]
+            {
+                new(ruinsTicket, 1, true),
+                new(3033, 10 << (entry.License - 1), true),
+            });
+            usesRuinsTicket |= cost.ItemId == ruinsTicket;
             foreach (var maze in entry.OrdinaryMazes.Concat(entry.GuardianMazes))
             {
                 var facts = DungeonEntryFacts.None with { Difficulty = (DungeonDifficulty)rule.Difficulty, RequiredMazeIndex = maze };
@@ -74,6 +83,16 @@ public sealed class PvfDarkElfRuinsContentSourceTests
                     Assert.Empty(layout.Warps); Assert.Empty(layout.RandomObjects);
                 }
             }
+        }
+
+        if (usesRuinsTicket)
+        {
+            var refillSource = new PvfEntryLifecycleContentSource(provider);
+            var refill = Assert.Single(await refillSource.GetDailyRefillRulesAsync(
+                new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.FromHours(8)), default),
+                rule => rule.ItemId == ruinsTicket);
+            Assert.Equal(2, refill.Quantity);
+            Assert.Equal(DailyRefillMode.RefillToTarget, refill.Mode);
         }
     }
 }

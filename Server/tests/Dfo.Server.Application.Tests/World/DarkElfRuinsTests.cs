@@ -12,7 +12,6 @@ using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Abstractions.Parties;
-using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.Networking;
 
 namespace Dfo.Server.Application.Tests.World;
@@ -69,7 +68,10 @@ public sealed class DarkElfRuinsTests
             var entry = await rules.EntryAsync(5008, DayOfWeek.Monday, default);
             var maze = rules.ChooseMaze(entry, [new(License: 3, MonthlyEntries: 24)], 1);
             Assert.True(maze.Guardian);
-            Assert.False(rules.ChooseMaze(entry, [new(License: 3, MonthlyEntries: 24, Guardians: 2)], 1).Guardian);
+            Assert.False(rules.ChooseMaze(entry,
+                [new(License: 3, MonthlyEntries: 24), new(License: 3, MonthlyEntries: 24, Guardians: 2)], 1).Guardian);
+            Assert.False(rules.ChooseMaze(entry,
+                [new(License: 3, MonthlyEntries: 24), new(License: 3, MonthlyEntries: 0)], 1).Guardian);
             var layout = await f.Services.GetRequiredService<IDungeonStructureRuleService>().ResolveAsync(5008,
                 DungeonEntryFacts.None with { RequiredMazeIndex = maze.Index, Difficulty = DungeonDifficulty.Tier2 }, 1, default);
             layout = rules.PrepareLayout(layout!, 85, new(new(2026, 10, 26), true, 3));
@@ -143,6 +145,7 @@ public sealed class DarkElfRuinsTests
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         await using var f = await Fixture(new Clock { Now = new(2026, 10, 26, 10, 0, 0, TimeSpan.FromHours(8)) });
         var peer = f.EnterWorld(2, 72, "ruins-member");
+        RegisterMainInventory(f, peer.CharacterId);
         f.Sql("INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(71,2656,1),(72,2656,1)");
         await TestGameplay.RunAsync(f.Services, async () =>
         {
@@ -150,27 +153,30 @@ public sealed class DarkElfRuinsTests
             var router = f.Services.GetRequiredService<IDungeonEntryRoutingDomainService>();
             var runs = f.Services.DungeonRuns();
             var parties = f.Services.GetRequiredService<IPartyService>();
-            PartyCharacterSnapshot Member(SelectedSessionIdentity session) => new(session.AccountId, session.CharacterId,
-                session.WireUserId, new(1, 0, 0));
-            Assert.True(parties.RequestInvite(Member(f.Session), Member(peer), new(0, 0, 0, 0)).Succeeded);
-            Assert.True(parties.AcceptInvite(Member(peer), Member(f.Session)).Succeeded);
             var entry = Entry() with { Participants = [new(new(1), Character, 0, true), new(new(2), new(72), 1, false)] };
+            TestParties.Form(parties, entry.Participants);
+            var cost = await EntryCost(f, entry.DungeonId);
             await using (var tx = f.Scope.Begin())
             {
-                Assert.Equal(DungeonEntryFailure.MissingRequiredItem, (await router.EnterAsync(entry, default)).Failure);
+                var result = await router.EnterAsync(entry, default);
+                Assert.Equal(DungeonEntryFailure.MissingRequiredItem, result.Failure);
+                Assert.Equal((byte)1, result.BlockedSlot);
                 await tx.CommitAsync(default);
             }
-            Assert.Equal(1000, await Cubes(f));
+            Assert.Equal(cost.Count * 2, await EntryBalance(f, f.Session, cost.ItemId));
+            Assert.Equal(0, await EntryBalance(f, peer, cost.ItemId));
             Assert.Null(runs.Find(Character)); Assert.Null(runs.Find(new CharacterId(72)));
             Assert.Equal(2, (await domain.SelectionAsync(Character, default)).Remaining);
             Assert.Equal(2, (await domain.SelectionAsync(new(72), default)).Remaining);
             await using (var tx = f.Scope.Begin())
             {
-                await f.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(new(72), 3033, 1000, default);
-                Assert.NotNull((await router.EnterAsync(entry, default)).Entry);
+                await f.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(peer.CharacterId, cost.ItemId, cost.Count, default);
+                var result = await router.EnterAsync(entry, default);
+                Assert.True(result.Entry is not null, result.ToString());
                 await tx.CommitAsync(default);
             }
-            Assert.Equal(990, await Cubes(f));
+            Assert.Equal(cost.Count, await EntryBalance(f, f.Session, cost.ItemId));
+            Assert.Equal(0, await EntryBalance(f, peer, cost.ItemId));
             Assert.IsType<DungeonRunMode.DarkElfRuins>(runs.Find(Character)!.Layout.Mode);
             Assert.Equal(runs.Find(Character)!.RunId, runs.Find(new CharacterId(72))!.RunId);
             Assert.Equal(1, (await domain.SelectionAsync(Character, default)).Remaining);
@@ -183,7 +189,7 @@ public sealed class DarkElfRuinsTests
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         var clock = new Clock { Now = new(2026, 11, 1, 5, 59, 0, TimeSpan.FromHours(8)) };
-        await using var f = await Fixture(clock);
+        await using var f = await Fixture(clock, dungeonId: 5008);
         f.Sql("INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(71,2656,1)");
         await TestGameplay.RunAsync(f.Services, async () =>
         {
@@ -212,6 +218,119 @@ public sealed class DarkElfRuinsTests
     }
 
     [SkippableFact]
+    public async Task Guardian_clear_across_month_end_settles_each_member_and_recovers_only_the_unclaimed_reward()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        var clock = new Clock { Now = new(2027, 2, 1, 5, 59, 0, TimeSpan.FromHours(8)) };
+        await using var f = await Fixture(clock, dungeonId: 5018);
+        var peer = f.EnterWorld(2, 72, "ruins-month-member");
+        RegisterMainInventory(f, peer.CharacterId);
+        var runId = DungeonRunId.New();
+        var gameDay = new DateOnly(2027, 1, 31);
+        var january = new DarkElfRuinsProgress(3, 7, gameDay, 2, new(2027, 1, 1), 25, 2, 1);
+        await TestGameplay.RunAsync(f.Services, async () =>
+        {
+            var roster = new DungeonRunParticipant[]
+            {
+                new(f.Session.AccountId, Character, 0, true),
+                new(peer.AccountId, peer.CharacterId, 1, false),
+            };
+            TestParties.Form(f.Services.GetRequiredService<IPartyService>(), roster);
+            var runs = f.Services.DungeonRuns();
+            var domain = f.Services.GetRequiredService<IDarkElfRuinsDomainService>();
+            var store = f.Services.GetRequiredService<IDarkElfRuinsDomainStore>();
+            var start = new MazeCell(0, 0);
+            var boss = new MazeCell(1, 0);
+            var layout = new DungeonLayout(5018, 1, 2, 1, start, boss, 53009, 1,
+                new Dictionary<MazeCell, DungeonCellDefinition>
+                {
+                    [start] = DungeonCellDefinition.Fixed(53009),
+                    [boss] = DungeonCellDefinition.Fixed(53010),
+                })
+            {
+                Mode = new DungeonRunMode.DarkElfRuins(new(gameDay, true, 3)),
+                ExperienceWeight = 0,
+                ConsumesFatigue = false,
+            };
+            DungeonRunState run;
+            await using (var tx = f.Scope.Begin())
+            {
+                Assert.True(await store.CompareExchangeAsync(Character, new(), january, default));
+                Assert.True(await store.CompareExchangeAsync(peer.CharacterId, new(), january with { Clears = 2 }, default));
+                run = runs.PreparePartyEntry(roster, layout, DungeonDifficulty.Tier2,
+                    new(start, 53009, 1, [new(1, new(61379, 85, 0), false, false, [])], []), runId, clock.Now).Run;
+                await tx.CommitAsync(default);
+            }
+            var guardianDeath = Assert.IsType<DungeonActorDeathClaim>(runs.TryClaimActorDeath(Character, 1));
+            Assert.NotNull(runs.CommitActorDeath(guardianDeath));
+            run = Assert.IsType<DungeonRunState>(runs.TryMove(Character, runId, run.RoomVersion, boss,
+                new(boss, 53010, 2, [new(2, new(56349, 85, 3), false, false, [])], [])));
+            Assert.Equal(boss, runs.Find(peer.CharacterId)!.CurrentCell);
+            Assert.Equal(0, (await domain.SelectionAsync(Character, default)).Remaining);
+            clock.Now = clock.Now.AddMinutes(1);
+            Assert.Equal(2, (await domain.SelectionAsync(Character, default)).Remaining);
+            Assert.Equal((byte)DayOfWeek.Monday, (await domain.SelectionAsync(peer.CharacterId, default)).DayIndex);
+
+            var request = new MonsterDeathSettlementRequest(f.Session, [f.Session, peer], runId, run.RoomVersion, 2);
+            var deaths = f.Services.GetRequiredService<IMonsterDeathDomainService>();
+            await using (var tx = f.Scope.Begin())
+            {
+                var result = await TestEffectFootprints.Run(request.Participants, cap => deaths.SettleAsync(request, cap, default));
+                Assert.Equal(2, result.Participants.Count);
+                await tx.CommitAsync(default);
+            }
+            Assert.NotNull(runs.TryOpenClear(Character, runId, run.RoomVersion));
+            var rules = f.Services.GetRequiredService<IDarkElfRuinsRuleService>();
+            var entry = await rules.EntryAsync(5018, gameDay.DayOfWeek, default);
+            Assert.False((await rules.EntryAsync(5018, DayOfWeek.Monday, default)).Open);
+            foreach (var session in request.Participants)
+            {
+                var reward = Assert.IsType<DarkElfRuinsReward>(await store.RewardAsync(session.CharacterId, runId.Value, default));
+                Assert.True(reward.GuardianDefeated);
+                Assert.Equal(entry.DailyReward with { Count = entry.DailyReward.Count * 2 }, reward.Daily);
+            }
+            Assert.Equal(january with { License = 4, Clears = 0, Revision = 2 }, await store.ReadAsync(Character, default));
+            Assert.Equal(january with { Clears = 3, Revision = 2 }, await store.ReadAsync(peer.CharacterId, default));
+
+            await using (var tx = f.Scope.Begin())
+            {
+                Assert.Equal(1, (await domain.ResultAsync(f.Session, default))!.PresentationStage);
+                Assert.Equal(2, (await domain.ResultAsync(f.Session, default))!.PresentationStage);
+                Assert.False(await domain.ClaimAsync(peer, default));
+                Assert.True(await domain.ClaimAsync(f.Session, default));
+                Assert.True(await domain.ClaimAsync(f.Session, default));
+                Assert.Equal(2, (await runs.EndRunAsync(runId)).Count);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(entry.DailyReward.Count * 2, await Count(f, entry.DailyReward.ItemId));
+            Assert.Equal(0, await Count(f, entry.DailyReward.ItemId, peer.CharacterId));
+        });
+
+        await using var restarted = new LearningFixture(existing: f.Path, configure: services =>
+        {
+            services.AddSingleton(new PvfContentOptions { ArchivePath = ContentArchive.Path });
+            services.AddSingleton<TimeProvider>(clock);
+        });
+        var reconnected = restarted.EnterWorld(2, 72, "ruins-month-rejoin");
+        RegisterMainInventory(restarted, reconnected.CharacterId);
+        await TestGameplay.RunAsync(restarted.Services, async () =>
+        {
+            var store = restarted.Services.GetRequiredService<IDarkElfRuinsDomainStore>();
+            var domain = restarted.Services.GetRequiredService<IDarkElfRuinsDomainService>();
+            var peerReward = (await store.RewardAsync(reconnected.CharacterId, runId.Value, default))!;
+            Assert.False(peerReward.Claimed);
+            await using (var tx = restarted.Scope.Begin())
+            {
+                await domain.RecoverRewardsAsync(reconnected, default);
+                await domain.RecoverRewardsAsync(reconnected, default);
+                await tx.CommitAsync(default);
+            }
+            Assert.Empty(await store.PendingRewardsAsync(reconnected.CharacterId, default));
+            Assert.Equal(peerReward.Daily.Count, await Count(restarted, peerReward.Daily.ItemId, reconnected.CharacterId));
+        });
+    }
+
+    [SkippableFact]
     public async Task Entry_cost_and_daily_limit_are_atomic_persistent_and_reset_at_six()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
@@ -221,6 +340,7 @@ public sealed class DarkElfRuinsTests
         {
             var domain = f.Services.GetRequiredService<IDarkElfRuinsDomainService>();
             var runs = f.Services.DungeonRuns();
+            var cost = await EntryCost(f, Entry().DungeonId);
             await using (var tx = f.Scope.Begin())
                 Assert.Equal(DungeonEntryFailure.MissingPrerequisite, (await domain.EnterAsync(Entry(), default)).Failure);
             f.Sql("INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(71,2656,1)");
@@ -230,7 +350,7 @@ public sealed class DarkElfRuinsTests
                 Assert.True(attempt.Entry is not null, attempt.ToString());
             }
             Assert.Null(runs.Find(Character));
-            Assert.Equal(1000, await Cubes(f));
+            Assert.Equal(cost.Count * 2, await EntryBalance(f, f.Session, cost.ItemId));
             Assert.Equal(2, (await domain.SelectionAsync(Character, default)).Remaining);
             await using (var tx = f.Scope.Begin())
             {
@@ -253,7 +373,7 @@ public sealed class DarkElfRuinsTests
                 Assert.True(await runs.EndAsync(Character, runs.Find(Character)!.RunId));
                 await leave.CommitAsync(default);
             }
-            Assert.Equal(980, await Cubes(f));
+            Assert.Equal(0, await EntryBalance(f, f.Session, cost.ItemId));
             await using (var tx = f.Scope.Begin())
                 Assert.Equal(DungeonEntryFailure.DailyEntryLimitReached, (await domain.EnterAsync(Entry(), default)).Failure);
             Assert.Equal(0, (await domain.SelectionAsync(Character, default)).Remaining);
@@ -271,15 +391,16 @@ public sealed class DarkElfRuinsTests
     }
 
     [SkippableTheory]
-    [InlineData(2, 0, 20)]
-    [InlineData(2, 4, 20)]
-    [InlineData(3, 0, 40)]
-    [InlineData(4, 0, 80)]
-    public async Task Licensed_star_selects_effective_difficulty_even_when_client_keeps_another_ordinary_tier(int license, byte requested, int cost)
+    [InlineData(2, 0)]
+    [InlineData(2, 4)]
+    [InlineData(3, 0)]
+    [InlineData(4, 0)]
+    public async Task Licensed_star_selects_effective_difficulty_even_when_client_keeps_another_ordinary_tier(int license, byte requested)
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         var clock = new Clock { Now = new(2026, 10, 26, 23, 0, 0, TimeSpan.FromHours(8)) };
-        await using var f = await Fixture(clock);
+        var dungeonId = 5005 + license;
+        await using var f = await Fixture(clock, dungeonId);
         f.Sql("INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(71,2656,1)");
         await TestGameplay.RunAsync(f.Services, async () =>
         {
@@ -293,14 +414,15 @@ public sealed class DarkElfRuinsTests
             }
             await using (var tx = f.Scope.Begin())
             {
-                var attempt = await domain.EnterAsync(Entry(5005 + license, (DungeonDifficulty)requested), default);
+                var attempt = await domain.EnterAsync(Entry(dungeonId, (DungeonDifficulty)requested), default);
                 Assert.True(attempt.Entry is not null, attempt.ToString());
                 var run = attempt.Entry!.Visits[Character].Run;
                 Assert.Equal((DungeonDifficulty)(license - 1), run.Difficulty);
                 Assert.Equal(license, Assert.IsType<DungeonRunMode.DarkElfRuins>(run.Layout.Mode).Plan.License);
                 await tx.CommitAsync(default);
             }
-            Assert.Equal(1000 - cost, await Cubes(f));
+            var cost = await EntryCost(f, dungeonId);
+            Assert.Equal(cost.Count, await EntryBalance(f, f.Session, cost.ItemId));
             Assert.Equal(1, (await domain.SelectionAsync(Character, default)).Remaining);
         });
     }
@@ -328,7 +450,8 @@ public sealed class DarkElfRuinsTests
                     await tx.CommitAsync(default);
                 }
             Assert.Equal(exhausted, await store.ReadAsync(Character, default));
-            Assert.Equal(1000, await Cubes(f));
+            var cost = await EntryCost(f, Entry().DungeonId);
+            Assert.Equal(cost.Count * 2, await EntryBalance(f, f.Session, cost.ItemId));
             Assert.Null(f.Services.DungeonRuns().Find(Character));
         });
     }
@@ -393,17 +516,26 @@ public sealed class DarkElfRuinsTests
         });
     }
 
-    private static async Task<int> Count(LearningFixture f, int item) =>
-        (await f.Services.GetRequiredService<ICharacterContainerDomainService>().GetContainer(Character, InventoryContainerType.Main)
+    private static async Task<int> Count(LearningFixture f, int item, CharacterId? character = null) =>
+        (await f.Services.GetRequiredService<ICharacterContainerDomainService>().GetContainer(character ?? Character, InventoryContainerType.Main)
             .GetAllAsync(default)).Where(x => x.ItemId == item).Sum(x => x.Count);
 
-    private static async Task<int> Cubes(LearningFixture f) =>
-        (await f.Services.GetRequiredService<ICharacterBusinessInventoryDomainService>()
-            .GetPersistentStore(new(InventoryOwnerType.Account, 1), BusinessInventoryStoreKind.Item)
-            .GetContainer(BusinessInventorySpace.SharedMaterial).GetAllAsync(default))
-            .Where(x => x.ItemId == 3033).Sum(x => x.Count);
+    private static async Task<DungeonRequiredItem> EntryCost(LearningFixture f, int dungeonId)
+    {
+        var definitions = f.Services.GetRequiredService<IDungeonDefinitionSource>();
+        return Assert.Single((await definitions.GetAsync(dungeonId, default))!.RequiredItems);
+    }
 
-    private static async Task<LearningFixture> Fixture(Clock clock)
+    private static async Task<int> EntryBalance(LearningFixture f, SelectedSessionIdentity session, int itemId)
+    {
+        var inventory = f.Services.GetRequiredService<ICharacterBusinessInventoryDomainService>();
+        var carried = await inventory.FindCarriedItemsAsync(session.CharacterId, itemId, default) ?? [];
+        var shared = await inventory.GetPersistentStore(new(InventoryOwnerType.Account, session.AccountId.Value),
+            BusinessInventoryStoreKind.Item).GetContainer(BusinessInventorySpace.SharedMaterial).GetAllAsync(default);
+        return carried.Sum(item => item.Count) + shared.Where(item => item.ItemId == itemId).Sum(item => item.Count);
+    }
+
+    private static async Task<LearningFixture> Fixture(Clock clock, int dungeonId = 5006)
     {
         var f = new LearningFixture(useArchive: true, configure: s =>
         {
@@ -411,11 +543,7 @@ public sealed class DarkElfRuinsTests
             s.AddSingleton<TimeProvider>(clock);
         });
         await f.SeedAsync();
-        var containers = f.Services.GetRequiredService<ICharacterContainerDomainService>();
-        TestGameplay.Run(f.Services, () => containers.Register(Character, new PersistentItemContainer(
-            ContainerId.ForCharacter(Character, InventoryContainerType.Main), new(InventoryContainerType.Main, 0),
-            f.Services.GetRequiredService<IItemDomainStore>(), f.Scope,
-            f.Services.GetRequiredService<IItemPlacementRuleService>(), f.Services.GetRequiredService<IItemSlotRuleService>())));
+        RegisterMainInventory(f, Character);
         f.Services.GetRequiredService<IIndependentDropRuleService>().Initialize();
         f.Services.GetRequiredService<IExtraDropRuleService>().Initialize();
         f.Services.GetRequiredService<IMonsterDeclaredDropRuleService>().Initialize();
@@ -423,10 +551,20 @@ public sealed class DarkElfRuinsTests
         await TestGameplay.RunAsync(f.Services, async () =>
         {
             await using var tx = f.Scope.Begin();
-            await f.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(Character, 3033, 1000, default);
+            var cost = await EntryCost(f, dungeonId);
+            await f.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(Character, cost.ItemId, cost.Count * 2, default);
             await tx.CommitAsync(default);
         });
         return f;
+    }
+
+    private static void RegisterMainInventory(LearningFixture f, CharacterId character)
+    {
+        var containers = f.Services.GetRequiredService<ICharacterContainerDomainService>();
+        TestGameplay.Run(f.Services, () => containers.Register(character, new PersistentItemContainer(
+            ContainerId.ForCharacter(character, InventoryContainerType.Main), new(InventoryContainerType.Main, 0),
+            f.Services.GetRequiredService<IItemDomainStore>(), f.Scope,
+            f.Services.GetRequiredService<IItemPlacementRuleService>(), f.Services.GetRequiredService<IItemSlotRuleService>())));
     }
     private sealed class Clock : TimeProvider
     {
