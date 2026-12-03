@@ -6,3 +6,8 @@ internal sealed record SeaChaseResultReport(GameMessageMetadata Metadata, uint P
 {
     public ClientMessageType MessageType => ClientMessageType.GameSeaChaseResult;
 }
+
+internal sealed record SeaChaseResultAccepted : IGameCmdMessage
+{
+    public ServerMessageType MessageType => ServerMessageType.GameSeaChaseResult;
+}

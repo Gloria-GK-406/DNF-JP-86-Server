@@ -234,7 +234,7 @@ internal sealed class DungeonClearSettlementDomainService(
                 .ConfigureAwait(false);
             await seriaCommission.RecordClearAsync(accountId, characterId, completed, now, cancellationToken).ConfigureAwait(false);
             if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
-                    Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }
+                    Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.SeaChase } }
                 && completed.ClearParticipants.Length > 1
                 && completed.ClearParticipants.Any(member => member.CharacterId == characterId && member.AccountId == accountId))
                 await relations.RecordRecentPartnersAsync([.. completed.ClearParticipants.Select(member => member.CharacterId)],

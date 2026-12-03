@@ -198,7 +198,7 @@ internal sealed partial class DungeonEntryCoordinator
             }
 
             // Keep the projection in party slot order ahead of the map load.
-            var ordinaryNonPractice = layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && message.PracticeMode == 0;
+            var ordinaryNonPractice = layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase) && message.PracticeMode == 0;
             var entryWeakness = ordinaryNonPractice && orderedAttachments.Length > 1
                 ? orderedAttachments.ToDictionary(
                     member => member.Session.CharacterId, member => weakness.For(member.Session.CharacterId).Value)

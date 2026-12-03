@@ -96,7 +96,8 @@ internal sealed partial class DungeonRunStore
         private static bool IsPartyWiped(DungeonRunAggregate aggregate)
         {
             var members = aggregate.Participants;
-            return !aggregate.Cells[aggregate.CurrentCell].ClearOpen
+            return !aggregate.Layout.IsSeaChaseOpening(aggregate.CurrentCell)
+                && !aggregate.Cells[aggregate.CurrentCell].ClearOpen
                 && members.Length > 0
                 && members.All(member => !aggregate.ProgressFor(member.CharacterId).IsSettled
                     && aggregate.DeadParticipants.Contains(member.CharacterId));

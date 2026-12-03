@@ -114,7 +114,11 @@ public sealed record MazeDefinition(
     public IReadOnlyList<DungeonClearCondition> ClearConditions { get; init; } = [];
 
     public ImmutableArray<DungeonObjectSpawn> InitialObjectSpawns { get; init; } = [];
+    public SeaChasePlan? SeaChase { get; init; }
 }
+
+public sealed record SeaChasePlan(MazeCell FailureCell, MazeCell SuccessCell, ImmutableArray<int> SuccessBuffs,
+    bool ReviveOnLanding);
 
 [Flags]
 public enum DungeonPathDirection : byte

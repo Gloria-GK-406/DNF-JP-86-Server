@@ -28,7 +28,7 @@ internal sealed class GuildMonthlyContributionDomainService(
     public async ValueTask RecordClearAsync(CharacterId character, DungeonRunState run, int level, CancellationToken ct)
     {
         if (!run.ClearOpen || run.RunId.Value == Guid.Empty || !run.Layout.ConsumesFatigue
-            || run.Layout.Mode.Kind is not (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate)
+            || run.Layout.Mode.Kind is not (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase)
             || run.ClearParticipants.FirstOrDefault(participant => participant.CharacterId == character) is not { } participant
             || rules.ReadMonthlyContribution() is not { } rule
             || await guilds.FindMembershipAsync(character, ct).ConfigureAwait(false) is not { } member

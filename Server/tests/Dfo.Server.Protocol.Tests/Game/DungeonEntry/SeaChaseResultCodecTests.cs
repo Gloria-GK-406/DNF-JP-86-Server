@@ -10,7 +10,7 @@ namespace Dfo.Server.Protocol.Tests.Game.DungeonEntry;
 public sealed class SeaChaseResultCodecTests
 {
     [Fact]
-    public void Sea_chase_results_reach_the_observation_route_on_the_native_cmd_key()
+    public void Sea_chase_results_reach_the_gameplay_command_on_the_native_key()
     {
         var services = new ServiceCollection();
         new ProtocolModule().ConfigureServices(services, new ConfigurationBuilder().Build());
@@ -27,8 +27,8 @@ public sealed class SeaChaseResultCodecTests
             Assert.Same(metadata, message.Metadata);
             var route = Assert.Single(provider.GetServices<MessageHandlerRegistration>(),
                 candidate => candidate.MessageType == message.MessageType);
-            Assert.Equal(MessageHandlerRouteKind.Telemetry, route.Route);
-            Assert.True(route.IsTelemetry);
+            Assert.Equal(MessageHandlerRouteKind.ProtocolCommand, route.Route);
+            Assert.Equal(typeof(GameSeaChaseResultCommand), route.ProtocolCommandType);
         }
 
         var raw = Assert.IsType<SeaChaseResultReport>(decoder.Decode(metadata, [1, 2, 3, 4]));

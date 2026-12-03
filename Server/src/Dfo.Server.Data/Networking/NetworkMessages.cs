@@ -1001,6 +1001,7 @@ public enum ServerMessageType
     // See Game/FinishLoading.
     GameFinishLoading = 0x0001_0025,
     GameLoadingComplete = 0x0000_001E,
+    GameSeaChaseResult = 0x0001_026D,
 
     // Acknowledges a tutorial flag change and carries what the step gave.
     // See Game/TaggedIdReport.

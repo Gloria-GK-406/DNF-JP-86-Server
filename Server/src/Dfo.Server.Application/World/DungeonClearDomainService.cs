@@ -60,7 +60,7 @@ public sealed class DungeonClearDomainService(
         var activeParticipant = run.Participant
             ?? throw new InvalidOperationException("An active run view requires one participant.");
         Dictionary<CharacterId, long>? memberships = null;
-        if (run.Layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && run.Layout.ConsumesFatigue)
+        if (run.Layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase) && run.Layout.ConsumesFatigue)
         {
             memberships = new(run.Participants.Count);
             foreach (var participant in run.Participants)

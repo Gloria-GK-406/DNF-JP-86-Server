@@ -31,6 +31,10 @@ internal sealed class TransactionalDungeonVisitDomainService(DungeonVisitDomainS
         Execute(() => inner.EnterGrantedPartyAsync(members, layout, facts, receipt, token), token);
     public ValueTask<DungeonRoomVisit?> MoveByLostLandItemAsync(CharacterId id, DungeonRunState current, MazeCell target, CancellationToken token) =>
         Execute(() => inner.MoveByLostLandItemAsync(id, current, target, token), token);
+
+    public ValueTask<DungeonMoveAttempt> FinishSeaChaseAsync(CharacterId id, DungeonRunState current,
+        uint participantCount, CancellationToken token) =>
+        Execute(() => inner.FinishSeaChaseAsync(id, current, participantCount, token), token);
     public ValueTask<DungeonRoomVisit?> MoveAsync(CharacterId id, DungeonRunState current, MazeCell target, CancellationToken token) =>
         Execute(() => inner.MoveAsync(id, current, target, token), token);
 }

@@ -17,6 +17,7 @@ internal sealed class DungeonRevivalDomainService(ISelectedSessionDomainService 
     {
         if (!sessions.IsInWorld(payer)) return new(false);
         var activeRun = runs.Find(target);
+        if (activeRun?.Layout.IsSeaChaseOpening(activeRun.CurrentCell) == true) return new(false);
         var policy = activeRun?.Layout.Mode.Capabilities.Revival ?? DungeonRevivalPolicy.Ordinary;
         var permitted = policy switch
         {

@@ -70,7 +70,7 @@ public sealed record DungeonRunCapabilities(
     {
         DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.Dimension or DungeonRunKind.GiantDragon
             or DungeonRunKind.SouthernDale or DungeonRunKind.TauKingdom or DungeonRunKind.SealedTreasure
-            or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple => OrdinaryRun,
+            or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple or DungeonRunKind.SeaChase => OrdinaryRun,
         DungeonRunKind.Beanstalk => OrdinaryRun with
         {
             DrawsClearCards = false, UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,

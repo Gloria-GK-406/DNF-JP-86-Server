@@ -79,6 +79,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
         new(Rule.Stale, "Game/StreetAssault/StreetAssaultBattleCommands.cs", "HandleAsync", 1,
             "street assault reports cannot advance a battle from a stale frame"),
         .. Routes.Select(route => new Site(Rule.Stale, route.Path, route.Member, 1, route.Commands + ": dropped at the route entry", Route: true)),
+        new(Rule.Stale, MapLoading, "HandleAsync(CommandExecutionContext, GameSeaChaseResultCommand, CancellationToken)", 1,
+            "0x026D rejects stale reports before resolving the Sea Chase run"),
         new(Rule.Stale, "Game/AccountStriker/GameAccountStrikerSkillInfoCommand.cs", "HandleAsync", 1,
             "0x01E5 drops stale requests before resolving the current roster"),
         new(Rule.Stale, "Game/AccountStriker/AccountStrikerSelectSlice.cs", "HandleAsync", 1,

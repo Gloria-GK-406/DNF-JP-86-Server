@@ -35,7 +35,8 @@ internal sealed class DungeonStructureRuleService(IDungeonDefinitionSource dunge
         if (from is { } previous && !layout.CanTraverse(previous, target))
             return DungeonMapSelection.Refused(DungeonMapSelectionFailure.Disconnected);
 
-        var entrance = from is { } source && (layout.Mode as DungeonRunMode.LostLand)?.Plan.IsDeclaredWarp(source, target) != true
+        var entrance = from is { } source && !layout.IsSeaChaseOpening(source)
+            && (layout.Mode as DungeonRunMode.LostLand)?.Plan.IsDeclaredWarp(source, target) != true
             ? DungeonLayout.EntranceFrom(source, target) : DungeonPathDirection.None;
         // The frozen hell replacement still has to satisfy this cell's actual door layout.
         // It never falls back to ordinary resources when its own metadata is unavailable.
@@ -132,7 +133,8 @@ internal sealed class DungeonStructureRuleService(IDungeonDefinitionSource dunge
             purpose, definition.ConsumesFatigue) { NamedMonsterCodes = definition.NamedMonsterCodes, NoGiveupPenalty = definition.NoGiveupPenalty,
                 EntryOnlyFatigue = definition.EntryOnlyFatigue, ChampionRates = definition.ChampionRates,
                 ClearConditions = maze.ClearConditions, IgnoresDefaultClear = definition.IgnoresDefaultClear,
-                BossRoomEntrance = definition.BossRoomEntrance, RandomObjects = maze.InitialObjectSpawns };
+                BossRoomEntrance = definition.BossRoomEntrance, RandomObjects = maze.InitialObjectSpawns,
+                Mode = maze.SeaChase is { } chase ? new DungeonRunMode.SeaChase(chase) : DungeonRunMode.Ordinary };
     }
 
     public async ValueTask<DungeonLayout> PrepareLayoutAsync(DungeonLayout layout, CancellationToken cancellationToken)

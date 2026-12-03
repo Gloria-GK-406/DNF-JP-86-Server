@@ -45,7 +45,7 @@ internal sealed class EquipmentGrowthRuleService(IEquipmentEmancipateDefinitionS
     private static bool GrowsIn(DungeonRunKind kind) => kind switch
     {
         DungeonRunKind.Sao or DungeonRunKind.HalloweenTrain or DungeonRunKind.GothicParty or DungeonRunKind.YundyRun or DungeonRunKind.TerraRace or DungeonRunKind.AdventurerVacation or DungeonRunKind.EpicRoad => false,
-        DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror
+        DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase or DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror
             or DungeonRunKind.Despair or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
             or DungeonRunKind.GiantDragon or DungeonRunKind.SouthernDale or DungeonRunKind.TauKingdom
             or DungeonRunKind.SealedTreasure or DungeonRunKind.Heras or DungeonRunKind.GoldSilverHorn

@@ -11,7 +11,7 @@ internal sealed class DungeonSecretShopRuleService(IDungeonSecretShopContentSour
 
     public (int NpcId, DungeonSecretShopPool? Pool) Choose(DungeonLayout layout, int entryCount, Func<int, int> next)
     {
-        if (layout.Mode.Kind is not (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate))
+        if (layout.Mode.Kind is not (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase))
             return (Delilah, null);
 
         var catalog = content.Read();
