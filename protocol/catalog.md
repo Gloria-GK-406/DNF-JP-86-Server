@@ -2429,6 +2429,10 @@ CMD001B mode1双倍显示/发奖、CMD0040购买后036F slot1刷新、每日累�
 
 [CMD 0x0314](game/client-to-server/0x0314.md) 查询当前入场角色所属账号的本服存活角色，[NOTI 0x02CE](game/server-to-client/NOTI-0x02CE.md) 仅回请求连接。A21 静态确认空请求体、帧头区服组及通知读取形状。隔离 TCP 验证本服与其他组、名单范围和普通收件人查询。用户确认本服名单显示及删除后重新查看的结果。填名和原生往返逐字段抓包待补。邮资、退信和跨世界寄件独立跟踪。[实机记录](../Document/tasks/a21-issue-44-mail-recipient-roster/user-test.md)
 
+## A21 浮潜活动（#510，已定位客户端静态路径）
+
+活动身份 `2361` 控制城镇 HUD，原生窗口发送 [CMD `0x04DF`](game/client-to-server/0x04DF.md) 查询和潜水动作。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#a21-浮潜活动入口510) 传入身份和活动扩展数据，[NOTI `0x049D`](game/server-to-client/NOTI-0x049D.md) 投影进度。主线尚无浮潜命令、状态通知及结算接入，当前 A21 双向抓包与实机验收待补。[活动取证与验收路径](../Document/tasks/a21-activity-510/README.md)
+
 ## 2026-09-25 邮箱基础闭环补充
 
 005E/013B发送、0144收件人查询、0060打开、005F逐附件领取、0086已读与幂等删除已接入；NOTI0061用于登录/打开投影，0063用于在线提醒。用户已验收文字、装备、材料、金币与混合附件正常收发领取；不将未测试拒绝提示、非ASCII姓名、时装/宠物、保存/退回升级ClientVerified。逐消息人工区和 `Document/tasks/mailbox-protocol/verification/closeout-20260925.md` 提供证据边界。
