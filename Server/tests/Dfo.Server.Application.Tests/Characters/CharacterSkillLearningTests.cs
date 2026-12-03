@@ -383,7 +383,7 @@ public sealed class CharacterSkillLearningTests
             var result = await TestEffectFootprints.Run(fixture.Session,
                 footprint => duel.LearnAsync(fixture.Session, [new(6, 0, 1)], footprint, default));
             Assert.Equal(CharacterSkillLearningRejection.None, result.Rejection);
-            Assert.True(await duel.SwapSlotsAsync(2, 4, default));
+            await duel.SwapSlotsAsync(2, 4, default);
             await transaction.CommitAsync(default);
         });
         var after = Assert.IsType<CharacterSkillPagePoints>(await duel.GetPointsAsync(default));

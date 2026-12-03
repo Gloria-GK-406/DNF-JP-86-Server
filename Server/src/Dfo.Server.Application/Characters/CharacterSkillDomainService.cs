@@ -60,22 +60,11 @@ internal sealed class CharacterSkillDomainService(
         return new(total, ledger.For(build), ledger.MissingSkillIds);
     }
 
-    public async ValueTask<bool> SwapSlotsAsync(int first, int second, CancellationToken ct)
+    public ValueTask SwapSlotsAsync(int first, int second, CancellationToken ct)
     {
         if (transactions.Current is null)
             throw new InvalidOperationException("Skill slot changes require a transaction.");
-        if (!rules.IsSkillSwapSlot(first) || !rules.IsSkillSwapSlot(second)
-            || !await factsReader.CanEditAsync(characterId, group, build, ct).ConfigureAwait(false))
-            return false;
-
-        var rows = await skills.ReadLevelsAsync(characterId, ct, group).ConfigureAwait(false);
-        var pageRows = rows.Where(row => row.PageIndex == build.Value);
-        if (pageRows.Any(row => row.Slot < 0)
-            || !pageRows.Any(row => row.Slot == first || row.Slot == second))
-            return false;
-
-        await skills.SwapSlotsAsync(characterId, build.Value, first, second, ct, group).ConfigureAwait(false);
-        return true;
+        return skills.SwapSlotsAsync(characterId, build.Value, first, second, ct, group);
     }
 
     internal static bool IsValidLearningRequest(IReadOnlyList<CharacterSkillLearningChange> changes) =>

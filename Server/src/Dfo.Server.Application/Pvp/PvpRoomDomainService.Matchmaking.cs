@@ -187,7 +187,7 @@ internal sealed partial class PvpRoomDomainService
         if (snapshot.Mode == PvpBattleMode.Individual)
         {
             // Environment 8 selects the tournament-normal clock.
-            var timeUp = startedAt + PvpRoomRules.OpeningCountdown + battles.MatchedIndividualTimeLimit;
+            var timeUp = startedAt + rules.OpeningCountdown + battles.MatchedIndividualTimeLimit;
             return StartMatch(pending, room, snapshot, members, startedAt, timeUp + rules.FightOverrun, null, timeUp);
         }
 

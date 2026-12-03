@@ -2,7 +2,6 @@ using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.OnlineUsers;
-using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
@@ -15,7 +14,6 @@ internal sealed class CharacterSkillLearningDomainService(
     ISelectedSessionDomainService sessions,
     ISelectedCharacterCurrentViewDomainService currentViews,
     IChannelEntryDomainService channels,
-    ICharacterSkillTable skills,
     IOnlineCharacterRuntimeDomainService onlineCharacters,
     ICharacterSkillStateDomainService state,
     ICharacterSkillDomainStoreService skillStore,
@@ -24,9 +22,9 @@ internal sealed class CharacterSkillLearningDomainService(
 {
     public async ValueTask<bool> SwapSlotsAsync(SelectedSessionIdentity session, int pageIndex, int first, int second, CancellationToken ct)
     {
-        if (transactions.Current is null) throw new InvalidOperationException("Skill slot changes require a transaction.");
         var channel = await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false);
-        await skills.SwapSlotsAsync(session.CharacterId, pageIndex, first, second, ct, channel.CharacterSkillGroup)
+        await skillStore.Get(session.CharacterId, channel.CharacterSkillGroup, new SkillBuildId(pageIndex))
+            .SwapSlotsAsync(first, second, ct)
             .ConfigureAwait(false);
         return true;
     }

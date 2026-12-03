@@ -29,6 +29,9 @@ public interface IPvpRoomRuleService
     /// <summary>Whether a room may be locked with this password.</summary>
     bool AcceptsPassword(System.Collections.Immutable.ImmutableArray<byte> password);
 
+    /// <summary>The A21 countdown before the battle timer starts.</summary>
+    TimeSpan OpeningCountdown { get; }
+
     /// <summary>How long past the battle's time limit a fight may run before the server ends it in a draw.</summary>
     TimeSpan FightOverrun { get; }
 

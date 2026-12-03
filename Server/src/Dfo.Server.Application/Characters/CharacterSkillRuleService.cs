@@ -45,8 +45,6 @@ internal sealed class CharacterSkillRuleService(ISkillRuleDefinitionSource sourc
         slot is >= 0 and < SkillHotkeySlots.FirstRowEnd
             or >= SkillHotkeySlots.SecondRowStart and < SkillHotkeySlots.SecondRowEnd;
 
-    public bool IsSkillSwapSlot(int slot) => slot is >= 0 and < SkillHotkeySlots.SecondRowEnd;
-
     public bool IsValidCommandSequence(IReadOnlyList<byte> keys)
     {
         if (keys.Count == 0)
