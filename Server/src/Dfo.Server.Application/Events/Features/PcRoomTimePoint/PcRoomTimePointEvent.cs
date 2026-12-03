@@ -18,13 +18,25 @@ internal sealed class PcRoomTimePointEligibility(IServerConfigService configurat
     public bool IsEligible(AccountId account) => account.Value > 0 && eligible.Contains(account.Value);
 }
 
-internal sealed class PcRoomTimePointEvent(IPcRoomTimePointDefinitionSource source, IItemPlacementRuleService items,
-    IPcRoomTimePointPersistence progress)
+internal sealed class PcRoomTimePointEvent(PcRoomTimePointRuleService rules, IPcRoomTimePointPersistence progress)
     : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventConfigurationConstraint
 {
     public static ManagedEventDefinition Definition { get; } = new(228, "pcroom-time-point",
         new(0, "initial", false, "网吧在线点数", "网吧在线", "在线达标后在活动窗口领取。", "", "", null, null), true);
 
+    public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
+        bool prepareState, CancellationToken ct) => rules.CheckAvailabilityAsync(configuration, prepareState, ct);
+
+    public async ValueTask ValidatePeriodChangeAsync(EventConfiguration current, DateTimeOffset startsAt, DateTimeOffset endsAt,
+        CancellationToken ct)
+    {
+        if ((current.StartsAt != startsAt || current.EndsAt != endsAt) && await progress.HasProgressAsync(current.SeasonId, ct))
+            throw new ArgumentException("本期已有玩家进度。改期请新建期次。");
+    }
+}
+
+internal sealed class PcRoomTimePointRuleService(IPcRoomTimePointDefinitionSource source, IItemPlacementRuleService items)
+{
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct)
     {
@@ -59,12 +71,5 @@ internal sealed class PcRoomTimePointEvent(IPcRoomTimePointDefinitionSource sour
                 throw new InvalidDataException("活动档位阈值或奖励无效。");
             previous = reward.Required;
         }
-    }
-
-    public async ValueTask ValidatePeriodChangeAsync(EventConfiguration current, DateTimeOffset startsAt, DateTimeOffset endsAt,
-        CancellationToken ct)
-    {
-        if ((current.StartsAt != startsAt || current.EndsAt != endsAt) && await progress.HasProgressAsync(current.SeasonId, ct))
-            throw new ArgumentException("本期已有玩家进度。改期请新建期次。");
     }
 }

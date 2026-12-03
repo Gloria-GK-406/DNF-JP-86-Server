@@ -171,7 +171,7 @@ public sealed class DailyAttendanceTests
         Assert.Equal(new[] { 3, 4, 5 }, Enumerable.Range(0, 3).Select(_ => reader.ReadInt32()).ToArray());
     }
 
-    private sealed class FixtureRewards : IDailyAttendanceDefinitionSource
+    internal sealed class FixtureRewards : IDailyAttendanceDefinitionSource
     {
         public ValueTask<DailyAttendanceDefinition> ReadAsync(CancellationToken ct) =>
             ValueTask.FromResult(new DailyAttendanceDefinition(

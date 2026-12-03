@@ -5,6 +5,55 @@ namespace DbMigrate.Tests;
 
 public sealed class SchemaVersionTests
 {
+    [Theory]
+    [InlineData(63, "")]
+    [InlineData(64, "daily")]
+    [InlineData(64, "pcroom")]
+    [InlineData(64, "hot-time")]
+    [InlineData(64, "on-time")]
+    public void Activity_candidate_databases_upgrade_without_losing_progress(int version, string activity)
+    {
+        var path = Unversioned.NewPath("combined-activities");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            (string Activity, string Table, string Values, string CheckedColumn, int Expected)[] ledgers =
+            [
+                ("daily", "event_attendance_day", "2370,'daily',7,100,2,1", "attended", 1),
+                ("daily", "event_attendance_stage", "2370,'daily',7,1", "stage", 1),
+                ("pcroom", "event_pcroom_timepoint", "'pcroom',7,100,80000,2,3", "claimed", 3),
+                ("hot-time", "hot_time_progress", "71,'hot-time',100,121,1", "consumed", 121),
+                ("on-time", "on_time_reward_occurrences", "123456,4", "recipient_count", 4),
+            ];
+            Execute(path, """
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'kept');
+                INSERT INTO event_configuration VALUES(2208,4,'{"SeasonId":"weekly"}',NULL,'{}');
+                INSERT INTO event_attendance_week VALUES(2208,'weekly',7,100,4,1);
+                INSERT INTO character_fatigue VALUES(71,25,40,123456);
+                """);
+            foreach (var ledger in ledgers)
+                Execute(path, ledger.Activity == activity
+                    ? $"INSERT INTO {ledger.Table} VALUES ({ledger.Values});"
+                    : $"DROP TABLE {ledger.Table};");
+            Execute(path, $"PRAGMA user_version={version};");
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal(((long)version, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(4, Scalar(path, "SELECT revision FROM event_configuration WHERE event_id=2208"));
+            Assert.Equal(1, Scalar(path, "SELECT attendance_no FROM event_attendance_week WHERE account_id=7"));
+            Assert.Equal(25, Scalar(path, "SELECT used FROM character_fatigue WHERE character_id=71"));
+            foreach (var ledger in ledgers)
+                Assert.Equal(ledger.Activity == activity ? ledger.Expected : 0,
+                    Scalar(path, $"SELECT COALESCE(SUM({ledger.CheckedColumn}), 0) FROM {ledger.Table}"));
+            _ = Unversioned.Open(path);
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
     [Fact]
     public void Version_eighty_seven_adds_adventurer_training_without_resetting_activities()
     {

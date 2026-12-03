@@ -11,7 +11,7 @@ namespace Dfo.Server.Application.Events;
 
 internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEventPeriodRuleService periods,
     IPcRoomTimePointEligibility eligibility, IPcRoomTimePointPersistence store, IDailyResetRuleService reset,
-    PcRoomTimePointEvent declaration, IItemDeliveryDomainService delivery, SelectedSessionDomainService sessions)
+    PcRoomTimePointRuleService rules, IItemDeliveryDomainService delivery, SelectedSessionDomainService sessions)
     : IPcRoomTimePointDomainService, IEventInfoEntryDomainService
 {
     public async ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct) =>
@@ -70,7 +70,7 @@ internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEv
         if (!eligibility.IsEligible(account)) return null;
         var configuration = await events.ConfigurationAsync(PcRoomTimePointEvent.Definition.EventId, ct);
         if (configuration?.State is not { } frozen || !periods.IsActive(configuration, now)
-            || (await declaration.CheckAvailabilityAsync(configuration, prepareState: false, ct)).UnavailableReason is not null)
+            || (await rules.CheckAvailabilityAsync(configuration, prepareState: false, ct)).UnavailableReason is not null)
             return null;
         return new(configuration, frozen.Deserialize<PcRoomTimePointDefinition>()!);
     }

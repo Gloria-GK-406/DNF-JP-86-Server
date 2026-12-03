@@ -24,6 +24,27 @@ public sealed class PcRoomTimePointFlowTests
     private const string Activity = "pcroom-time-point";
 
     [Fact]
+    public async Task Enabled_attendance_and_pc_room_states_follow_the_same_calendar_in_order()
+    {
+        await using var server = await StartAsync(eligible: true);
+        await server.SeedPlayerAsync();
+        await EnableAsync(server);
+        foreach (var attendance in new[] { ManagedEvents.Attendance, "daily-attendance" })
+        {
+            await server.SetAsync(attendance, EventOperation.Configure, ManagedEventBaselineHost.Edit(attendance));
+            await server.SetAsync(attendance, EventOperation.Enable);
+        }
+
+        await server.SelectCharacterAsync();
+
+        Assert.True(server.HasPcRoomCalendar());
+        var opcodes = server.SelectedFrames.Where(frame => frame[0] == 0)
+            .Select(frame => BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)))
+            .Where(type => type is 0x006C or 0x042D or 0x049D or 0x0232);
+        Assert.Equal<ushort>([0x006C, 0x042D, 0x049D, 0x0232], opcodes);
+    }
+
+    [Fact]
     public async Task Active_activity_keeps_restricted_players_out_of_the_calendar_and_rewards()
     {
         await using var server = await StartAsync(eligible: false);
@@ -123,6 +144,7 @@ public sealed class PcRoomTimePointFlowTests
         {
             ManagedEventBaselineHost.RegisterIsolatedSelection(services);
             services.AddSingleton<IPcRoomTimePointDefinitionSource, Content>();
+            services.AddSingleton<IDailyAttendanceDefinitionSource, DailyAttendanceTests.FixtureRewards>();
             services.AddSingleton<IItemUseRuleDefinitionSource, NoItemUseRules>();
             services.AddSingleton<ITownDefinitionSource, NoTownContent>();
             if (eligible) services.AddSingleton<IPcRoomTimePointEligibility, TestEligibility>();
