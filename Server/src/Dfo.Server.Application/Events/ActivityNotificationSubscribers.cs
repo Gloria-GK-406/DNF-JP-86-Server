@@ -1,5 +1,3 @@
-using Dfo.Server.Application.Characters;
-using Dfo.Server.Application.World;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
@@ -12,11 +10,7 @@ internal sealed class EventsActivationNotificationSubscriber(IEventService event
 {
     public async ValueTask HandleAsync(DomainEventEnvelope<ManagedEventActivationChanged> message, CancellationToken ct) =>
         await events.ProjectAsync(new NotificationAudience.TheseSessions(online.Snapshot()),
-            new EventsChanged
-            {
-                RefreshQuestOffers = message.Payload.EventId == SouthernDaleEntranceEvent.Definition.EventId,
-                RefreshLuckyCharacters = message.Payload.EventId == LuckyCharacterEvent.ActivityId,
-            }, ct);
+            new EventsChanged(new EventRefreshReason.ActivationChanged(message.Payload.EventId)), ct);
 }
 
 internal sealed class JoustLifecycleNotificationSubscriber(IEventService events, ISelectedSessionSnapshotQuery online)
@@ -41,9 +35,5 @@ internal sealed class EventsConfigurationNotificationSubscriber(IEventService ev
 {
     public async ValueTask HandleAsync(DomainEventEnvelope<ManagedEventConfigurationChanged> message, CancellationToken cancellationToken) =>
         await events.ProjectAsync(new NotificationAudience.TheseSessions(online.Snapshot()),
-            new EventsChanged
-            {
-                RefreshQuestOffers = message.Payload.EventId == SouthernDaleEntranceEvent.Definition.EventId,
-                RefreshLuckyCharacters = message.Payload.EventId == LuckyCharacterEvent.ActivityId,
-            }, cancellationToken);
+            new EventsChanged(new EventRefreshReason.ConfigurationChanged(message.Payload.EventId)), cancellationToken);
 }

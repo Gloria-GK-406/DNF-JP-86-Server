@@ -51,15 +51,12 @@ public sealed record WeeklyAttendanceState(bool Active, int AttendanceCount, int
 {
     public static WeeklyAttendanceState Empty { get; } = new(false, 0, 0, 0, false, []);
 }
-public sealed record EventPlayerSnapshot(EventInfo[] Information, WeeklyAttendanceState Attendance, JoustState? Joust = null)
+public sealed record EventPlayerSnapshot(EventInfo[] Information)
 {
-    public LuckyCharacterPeriod LuckyCharacters { get; init; } = LuckyCharacterPeriod.Closed;
-    /// <summary>Null when the lucky-character event does not supply a burning status for this character.</summary>
-    public bool? LuckyFatigueBurningEnabled { get; init; }
     public ScheduledDungeonState[] ScheduledDungeons { get; init; } = [];
     public ScheduledQuestState[] ScheduledQuests { get; init; } = [];
     public ScheduledActivityState[] ScheduledActivities { get; init; } = [];
-    public static EventPlayerSnapshot Empty { get; } = new([], WeeklyAttendanceState.Empty);
+    public static EventPlayerSnapshot Empty { get; } = new([]);
 }
 public sealed record ScheduledDungeonState(int DungeonId, bool Open);
 public sealed record ScheduledActivityState(int Category, int ContentId, bool Open);

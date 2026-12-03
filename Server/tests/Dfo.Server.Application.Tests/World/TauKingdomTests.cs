@@ -95,7 +95,7 @@ public sealed class TauKingdomTests
             Assert.DoesNotContain((await events.ListAsync(at, default)).Entries, x => x.EventId == 69);
             Assert.Empty(await events.GetEventInfoListAsync(new(0), at, default));
             var projection = f.Services.GetRequiredService<IEventPlayerProjectionDomainService>();
-            Assert.True(Assert.Single((await projection.ReadNowAsync(f.Session, default)).ScheduledDungeons, x => x.DungeonId == 3700).Open);
+            Assert.True(Assert.Single((await projection.ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default)).ScheduledDungeons, x => x.DungeonId == 3700).Open);
             await using (var tx = f.Scope.Begin())
             {
                 await events.ChangeAsync(new(2215, 0, "disable"), "test", at, default);
@@ -103,7 +103,7 @@ public sealed class TauKingdomTests
             }
             Assert.DoesNotContain(await events.GetEventInfoListAsync(new(1), at, default), x => x.EventId == 2215);
             Assert.Single(await events.GetEventInfoListAsync(new(1), at, default), x => x.EventId == 69);
-            Assert.False(Assert.Single((await projection.ReadNowAsync(f.Session, default)).ScheduledDungeons, x => x.DungeonId == 3700).Open);
+            Assert.False(Assert.Single((await projection.ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default)).ScheduledDungeons, x => x.DungeonId == 3700).Open);
             await using (var tx = f.Scope.Begin())
             {
                 await events.ChangeAsync(new(2215, 1, "enable"), "test", at, default);
@@ -132,7 +132,7 @@ public sealed class TauKingdomTests
             }
             Assert.DoesNotContain(await events.GetEventInfoListAsync(new(1), at, default), x => x.EventId == 2215);
             Assert.Single(await events.GetEventInfoListAsync(new(1), at, default), x => x.EventId == 69);
-            var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadNowAsync(f.Session, default);
+            var snapshot = await f.Services.GetRequiredService<IEventPlayerProjectionDomainService>().ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
             Assert.False(Assert.Single(snapshot.ScheduledDungeons, x => x.DungeonId == 3700).Open);
         });
     }

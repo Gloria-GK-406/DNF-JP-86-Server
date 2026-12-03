@@ -343,6 +343,7 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
     IPvpRoomDomainService rooms, IPvpLobbyDomainService lobby, ISelectedCharacterCurrentViewDomainService currentViews,
     IOnlineCharacterRuntimeDomainService online, IOnlineUserQueryDomainService onlineUsers,
     IGameSessionEndpointDomainService endpoints, IWeaknessDomainService weakness, ICommandWorkUnits units,
+    TownReturnProjection townReturn,
     ILogger<GameResponsePeerCommandHandler> logger, AntonRaidSquadProjection raidSquads,
     IPvpTotalMatchCandidateQueryDomainService totalMatchCandidates,
     TimeProvider clock, IPlayerTradeDomainService trades, IStreetAssaultInvitationDomainService streetAssault,
@@ -494,7 +495,7 @@ internal sealed partial class GameResponsePeerCommandHandler(ISelectedSessionDom
                 logger.LogInformation("RESPONSE_PEER type 2 invitee={Invitee} inviter={Inviter} room={Room}: entered",
                     invitee.WireUserId, message.InviterWireUserId, changed.After?.Number);
                 await new PvpRoomProjector(sessions, lobby, currentViews, online, onlineUsers, endpoints, townAreas, parties,
-                    projectionState, weakness, projections, outbox, logger, totalMatchCandidates: new PvpTotalMatchCandidateProjection(rooms, totalMatchCandidates, outbox, clock))
+                    projectionState, weakness, projections, outbox, logger, townReturn, totalMatchCandidates: new PvpTotalMatchCandidateProjection(rooms, totalMatchCandidates, outbox, clock))
                     .ProjectAsync(changed, cancellationToken).ConfigureAwait(false);
                 return true;
             default:

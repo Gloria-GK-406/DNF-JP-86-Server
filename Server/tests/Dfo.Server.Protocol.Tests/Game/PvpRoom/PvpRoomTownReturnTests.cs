@@ -68,13 +68,14 @@ public sealed class PvpRoomTownReturnTests
 
     /// <summary>The dungeon return keeps its own USER_STATE 0 first: the option is the duel room's alone.</summary>
     [Fact]
-    public void Only_the_duel_room_return_drops_the_own_state()
+    public async Task Only_the_duel_room_return_drops_the_own_state()
     {
         var session = PvpRooms.Session(1);
         var view = InTown(session);
         var position = new CharacterPositionState(3, 6, 100, 200, 1);
-        var dungeon = TownReturnProjection.Frames(session, view, position);
-        var duel = TownReturnProjection.Frames(session, view, position, ownState: false);
+        var projection = Dfo.Server.Testing.ProtocolAlgorithmFixture.Default<TownReturnProjection>();
+        var dungeon = await projection.FramesAsync(session, view, position, default);
+        var duel = await projection.FramesAsync(session, view, position, default, ownState: false);
         Assert.IsType<UserStateNotification>(dungeon[0]);
         Assert.Equal(dungeon.Skip(1).Select(x => x.GetType()), duel.Select(x => x.GetType()));
         Assert.IsType<UserAreaNotification>(duel[0]);

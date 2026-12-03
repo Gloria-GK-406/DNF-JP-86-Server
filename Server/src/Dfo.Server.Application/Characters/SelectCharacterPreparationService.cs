@@ -177,8 +177,7 @@ public sealed class SelectCharacterPreparationService(
                 adjacent),
             roster,
             rosterEntry,
-            await events.ReadAtAsync(accountId, character.Identity.CharacterId, character.Identity.Job,
-                channelPolicy.SkillGroup == SkillGroup.Duel, preparedAt, cancellationToken).ConfigureAwait(false),
+            await events.ReadAtAsync(accountId, preparedAt, cancellationToken).ConfigureAwait(false),
             await epicBook.GetBalancesAsync(accountId, cancellationToken).ConfigureAwait(false),
             await marriage.SnapshotAsync(accountId, character.Identity.CharacterId, cancellationToken).ConfigureAwait(false));
 

@@ -3,7 +3,7 @@ using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.DungeonSelection;
-using Dfo.Server.Protocol.Game.LuckyCharacter;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 
 namespace Dfo.Server.Protocol.Game.TownProjection;
@@ -24,12 +24,12 @@ namespace Dfo.Server.Protocol.Game.TownProjection;
 /// spawn would carry them across town for pressing a button.
 /// </para>
 /// <para>
-/// Where they are standing is passed in rather than taken off the session's snapshot of the
-/// character. This is a projection: it has no dependencies and looks nothing up, so the two
-/// handlers that send it ask the service that owns the position and hand the answer over.
+/// Callers supply the current position from the service that owns it. Managed event
+/// participants use the exact session and current character snapshot to add their frames
+/// after the town projection.
 /// </para>
 /// </remarks>
-internal static class TownReturnProjection
+internal sealed class TownReturnProjection(ManagedEventClientProjection activities)
 {
     /// <summary>The user's state byte for standing in a town, which is where this puts them.</summary>
     internal const byte StandingInTown = 0x00;
@@ -38,20 +38,21 @@ internal static class TownReturnProjection
     /// Whether the frames open with the character's own USER_STATE 0. A dungeon return does; leaving a duel room does
     /// not (upstream <c>PublishTownReturnAsync</c>: USER_AREA, then the area roster), its state 0 going to the lobby.
     /// </param>
-    public static IReadOnlyList<IGameServerMessage> Frames(
+    public async ValueTask<IReadOnlyList<IGameServerMessage>> FramesAsync(
         SelectedSessionIdentity session,
         SelectCharacterResult result,
         CharacterPositionState position,
+        CancellationToken cancellationToken,
         IReadOnlyList<TownParticipantEntryState>? visiblePeers = null,
         bool ownState = true)
     {
         var frames = FramesWithState(session, result, position, visiblePeers);
-        if (!ownState)
-            return [.. frames.Skip(1)];
-        if (result.Events is not { LuckyFatigueBurningEnabled: { } burning } events)
-            return frames;
-        return [.. frames, new LuckyCharacterListMessage(events.LuckyCharacters),
-            new SkillStateMessage(result.CharacterEntry.Skills), FatigueAccelerationStateMessage.FromBurning(burning)];
+        var townFrames = ownState ? frames : [.. frames.Skip(1)];
+        if (result.Events is null) return townFrames;
+
+        var activityFrames = await activities.ComposeAsync(
+            new ManagedEventClientContext.TownReturn(session, result, ownState), cancellationToken).ConfigureAwait(false);
+        return [.. townFrames, .. activityFrames.At(ManagedEventClientAnchor.AfterTownReturn)];
     }
 
     private static IReadOnlyList<IGameServerMessage> FramesWithState(

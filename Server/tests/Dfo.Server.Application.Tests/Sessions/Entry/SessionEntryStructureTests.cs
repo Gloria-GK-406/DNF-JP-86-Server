@@ -395,7 +395,7 @@ public sealed class SessionEntryStructureTests
             && (typeof(ISessionEntryParticipant).IsAssignableFrom(type) || typeof(ISessionEntryStep).IsAssignableFrom(type)
                 || typeof(ISessionEntryBody).IsAssignableFrom(type)));
 
-    private static IReadOnlyList<string> Violations(Type type) =>
+    internal static IReadOnlyList<string> Violations(Type type) =>
         [.. SessionDepartureStructureTests.Violations(type), .. FenceViolations(type)];
 
     /// <summary>The fence, held as a constructor parameter or a field up the class chain, as the departure rule reads.</summary>

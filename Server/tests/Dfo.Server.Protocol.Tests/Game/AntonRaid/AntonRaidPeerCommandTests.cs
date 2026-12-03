@@ -67,7 +67,7 @@ public sealed class AntonRaidPeerCommandTests
         var outbox = TestRequired.Absent<IGameCommandOutbox>();
         var returnProjection = new DungeonTownReturnProjection(sessions, TestRequired.Absent<IDungeonRunQueryDomainService>(),
             views, runtime, TestRequired.Absent<ITownTransitDomainService>(), town, outbox, TestRequired.Absent<IWeaknessDomainService>(),
-            projections, parties, partyProjection);
+            projections, parties, partyProjection, ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.TownProjection.TownReturnProjection>());
         var rewards = new AntonRaidRewardProjection(TestRequired.Absent<IAntonRaidRewardSettlementDomainService>(),
             raids, sessions, views, outbox, TimeProvider.System);
         var handler = ProtocolAlgorithmFixture.Create<GameAntonRaidCommandHandler>(sessions, raids, channels, views, workUnits,

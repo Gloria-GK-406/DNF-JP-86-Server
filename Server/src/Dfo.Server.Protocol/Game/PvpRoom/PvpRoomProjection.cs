@@ -120,6 +120,7 @@ internal sealed class PvpRoomProjector(
     ICommandProjections projections,
     IGameCommandOutbox outbox,
     ILogger logger,
+    TownReturnProjection townReturn,
     IPvpResultScreenDeferralDomainService? deferrals = null,
     PvpTotalMatchCandidateProjection? totalMatchCandidates = null,
     PvpDailyMissionProjection? dailyMissions = null)
@@ -455,7 +456,7 @@ internal sealed class PvpRoomProjector(
         }
         if (admissions.Count > 0)
             _ = await TownArrivalProjection.ProjectAsync(sessions, townAreas, currentViews, outbox, weakness, false, projections,
-                new PartyTownProjectionDelivery(parties, townAreas, sessions, projections, projectionState), admissions,
+                new PartyTownProjectionDelivery(parties, townAreas, sessions, projections, projectionState), townReturn, admissions,
                 cancellationToken, ownState: false).ConfigureAwait(false);
     }
 

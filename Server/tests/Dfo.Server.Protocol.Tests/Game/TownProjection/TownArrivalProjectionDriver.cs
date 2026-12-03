@@ -29,6 +29,7 @@ internal sealed class TownArrivalProjectionDriver(params object?[] services)
             ProtocolAlgorithmFixture.Default<IWeaknessDomainService>(), false,
             ProtocolAlgorithmFixture.Field<ICommandProjections>(delivery),
             ProtocolAlgorithmFixture.Field<IPartyTownProjectionDelivery>(delivery),
+            ProtocolAlgorithmFixture.Default<TownReturnProjection>(),
             TownArrivalProjection.TownAdmissions(entries, requests, admitted), token).ConfigureAwait(false);
     }
 }

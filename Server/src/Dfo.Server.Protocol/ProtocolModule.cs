@@ -1,5 +1,6 @@
 using Dfo.Server.Protocol.Game.ExpertJobs;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
 using Dfo.Server.Protocol.Game.MarriageProposal;
@@ -209,6 +210,7 @@ public sealed class ProtocolModule : IServerModule
 
         services.AddEventDispatching();
         services.AddJoustSlice();
+        services.AddManagedEventsSlice();
         services.AddWeeklyAttendanceSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();

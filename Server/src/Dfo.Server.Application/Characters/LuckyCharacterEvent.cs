@@ -6,10 +6,10 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Characters;
 
-internal sealed class LuckyCharacterEvent : IManagedEventDeclaration, IManagedEventParameters
+public sealed class LuckyCharacterEvent : IManagedEventDeclaration, IManagedEventParameters
 {
     // Server management identity. The client activation list carries career rows only.
-    internal const int ActivityId = 10976;
+    public const int ActivityId = 10976;
     private static readonly ImmutableArray<int> Jobs = [.. Enumerable.Range(0, 14)];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

@@ -11,6 +11,8 @@ using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.SelectCharacter;
+using Dfo.Server.Protocol.Game.TownProjection;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Testing;
 
@@ -21,27 +23,48 @@ internal sealed partial class ManagedEventBaselineHost
     public async Task<IReadOnlyList<string>> EntryAsync(bool duel = false, bool withoutSnapshot = false)
     {
         var port = duel ? DuelPort : TownPort;
-        var result = await TestGameplay.RunAsync(Services, async () =>
+        var session = SelectedSessionIdentity.Create(new(1), new(1), new("entry-baseline"), 1, port);
+        var batch = await TestGameplay.RunAsync(Services, async () =>
         {
-            var channel = await Get<IChannelEntryDomainService>().ResolveAsync(port, default);
-            Assert.Equal(duel, channel.IsPvp);
-            var offers = await Get<IQuestQueryDomainService>().ReadAvailableAsync(new(1), new(1), default);
-            var seed = CharacterContent.Entry(new(1), new(1), Now, channel, offers);
-            return withoutSnapshot ? seed : seed with
-            {
-                Events = await Get<IEventPlayerProjectionDomainService>().ReadAtAsync(new(1), new(1), Job,
-                    channel.IsPvp, Now, default),
-            };
+            var result = await ReadEntryAsync(port, withoutSnapshot);
+            Assert.Equal(duel, result.World.Channel.SkillGroup == SkillGroup.Duel);
+            return await ((SelectedCharacterEntryBody)Get<ISessionEntryBody>()).ComposeBatchAsync(result, session, default);
         });
-
-        var batch = SelectedCharacterStateMessageFactory.Create(result);
-        GameStateSynchronizationMessage[] frames = [.. batch.Opening, .. batch.Body, .. batch.Events, .. batch.Wallet, .. batch.Closing];
+        var frames = SessionEntrySlots.Ordered.Select(SelectedCharacterEntryBody.BatchSegment)
+            .Where(segment => segment is not null)
+            .SelectMany(segment => segment!(batch)).ToArray();
         return
         [
             $"batch-frames={frames.Length}",
             .. frames.SelectMany((message, position) => IsEntryEventFrame(message.Type)
                 ? Encode(message).Select(frame => FrameLine(position, frame)) : []),
         ];
+    }
+
+    public async Task<IReadOnlyList<string>> TownReturnAsync(bool withoutSnapshot = false)
+    {
+        var frames = await TestGameplay.RunAsync(Services, async () =>
+        {
+            var result = await ReadEntryAsync(Session.ListenerPort, withoutSnapshot);
+            return await Get<TownReturnProjection>().FramesAsync(Session, result, result.Character.Position, default);
+        });
+        return
+        [
+            $"batch-frames={frames.Count}",
+            .. frames.SelectMany((message, position) => Encode(message).Select(frame => FrameLine(position, frame))),
+        ];
+    }
+
+    private async ValueTask<SelectCharacterResult> ReadEntryAsync(int port, bool withoutSnapshot)
+    {
+        var at = Now;
+        var channel = await Get<IChannelEntryDomainService>().ResolveAsync(port, default);
+        var offers = await Get<IQuestQueryDomainService>().ReadAvailableAsync(new(1), new(1), default);
+        var seed = CharacterContent.Entry(new(1), new(1), at, channel, offers);
+        return withoutSnapshot ? seed : seed with
+        {
+            Events = await Get<IEventPlayerProjectionDomainService>().ReadAtAsync(new(1), at, default),
+        };
     }
 
     private static bool IsEntryEventFrame(ushort type) => type is 0x006C or 0x042D or 0x033F

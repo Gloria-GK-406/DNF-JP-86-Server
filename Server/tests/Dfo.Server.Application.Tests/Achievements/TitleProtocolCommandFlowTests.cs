@@ -1,3 +1,5 @@
+using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.WeeklyAttendance;
 using System.Buffers.Binary;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -222,6 +224,9 @@ public sealed class TitleProtocolCommandFlowTests(ITestOutputHelper output)
             s.AddSingleton<ITitleBookDefinitionSource>(content); s.AddSingleton<IAchievementDefinitionSource>(content);
             s.AddSingleton<IItemPlacementDefinitionSource>(content); s.AddSingleton<IEquipmentSlotDefinitionSource>(content); s.AddSingleton<IEquipmentRequirementDefinitionSource>(content);
             s.AddSingleton<IAchievementCharacterFactsDomainService>(content); s.AddSingleton<IWeeklyAttendanceRuleService>(content); s.AddSingleton<IEventPlayerProjectionDomainService, EventView>();
+            s.AddSingleton(p => new ManagedEventClientProjection(p.GetServices<RegisteredManagedEventClientParticipant>()
+                .Where(registration => registration.Participant is WeeklyAttendanceClientParticipant),
+                p.GetRequiredService<IParticipantTransactionFence>()));
             if (delivery is not null) s.AddSingleton<IOutboundSender>(delivery.Recorder);
             s.AddSingleton(p => new GameplayOutboxes(p.GetRequiredService<IOutboundSender>(), p.GetRequiredService<GameplayCloseCauses>(), p.GetRequiredService<ILogger<GameplayOutbox>>()));
             if (protocol < 5) DomainProbe.Add<ITitleBookDomainService>(s, trace, Methods[protocol]);
@@ -325,13 +330,13 @@ public sealed class TitleProtocolCommandFlowTests(ITestOutputHelper output)
         public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext c, CommandWorkUnitDeclaration d, Func<CommandWorkUnit, CancellationToken, ValueTask<T>> a, CancellationToken ct = default) where T : notnull { trace.Units.Add((false, d)); return actual.WriteResultAsync(c, d, a, ct); }
         public async ValueTask<T> ReadOnlyAsync<T>(CommandExecutionContext c, CommandWorkUnitDeclaration d, Func<CancellationToken, ValueTask<T>> a, CancellationToken ct = default) where T : notnull { trace.Units.Add((true, d)); var result = await actual.ReadOnlyAsync(c, d, a, ct); trace.AfterUnit?.Invoke(); return result; }
     }
-    private sealed class EventView(IWeeklyAttendanceDomainService attendance, TimeProvider clock) : IEventPlayerProjectionDomainService
+    private sealed class EventView(TimeProvider clock) : IEventPlayerProjectionDomainService
     {
-        public ValueTask<EventPlayerSnapshot> ReadNowAsync(SelectedSessionIdentity session, CancellationToken ct) =>
-            ReadAtAsync(session.AccountId, session.CharacterId, 0, false, clock.GetUtcNow(), ct);
+        public ValueTask<EventPlayerSnapshot> ReadAtAsync(AccountId account, DateTimeOffset at, CancellationToken ct) =>
+            ValueTask.FromResult(EventPlayerSnapshot.Empty);
 
-        public async ValueTask<EventPlayerSnapshot> ReadAtAsync(AccountId account, CharacterId character, int job,
-            bool pvp, DateTimeOffset at, CancellationToken ct) => new([], await attendance.StateAsync(account, at, ct));
+        public ValueTask<(DateTimeOffset At, EventPlayerSnapshot Snapshot)> ReadNowAsync(AccountId account, CancellationToken ct) =>
+            ValueTask.FromResult((clock.GetUtcNow(), EventPlayerSnapshot.Empty));
     }
     private sealed class Content : ITitleBookDefinitionSource, IAchievementDefinitionSource, IItemPlacementDefinitionSource, IEquipmentSlotDefinitionSource, IEquipmentRequirementDefinitionSource, IAchievementCharacterFactsDomainService, IWeeklyAttendanceRuleService {
         IReadOnlyList<TitleBookCategoryDefinition> ITitleBookDefinitionSource.Load() => Enumerable.Range(0, 5).Select(c => new TitleBookCategoryDefinition(c, 20, c == 4 ? [new(4, 10, 0, -1, [26596, 26628])] : [])).ToArray();

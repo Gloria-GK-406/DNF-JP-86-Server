@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Networking;
@@ -80,6 +81,7 @@ internal sealed class GamePvpRoomCommandHandler(
     ICommandProjections projections,
     IGameCommandOutbox outbox,
     IPvpResultScreenDeferralDomainService deferrals,
+    TownReturnProjection townReturn,
     ILogger<GamePvpRoomCommandHandler> logger,
     IPvpTotalMatchCandidateQueryDomainService totalMatchCandidates,
     TimeProvider clock)
@@ -220,7 +222,7 @@ internal sealed class GamePvpRoomCommandHandler(
     }
 
     private PvpRoomProjector Projector() => new(sessions, lobby, currentViews, online, onlineUsers, endpoints, townAreas, parties,
-        projectionState, weakness, projections, outbox, logger, deferrals,
+        projectionState, weakness, projections, outbox, logger, townReturn, deferrals,
         new PvpTotalMatchCandidateProjection(rooms, totalMatchCandidates, outbox, clock));
 }
 

@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Joust;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
@@ -15,6 +16,7 @@ internal static class JoustRegistration
 {
     internal static IServiceCollection AddJoustSlice(this IServiceCollection services)
     {
+        services.AddManagedEventClientParticipant<JoustClientParticipant>(new(ManagedEventClientAnchor.EntryAfterSchedules, 10), new(ManagedEventClientAnchor.RefreshAfterSchedules, 10));
 
         services.RegisterProtocolMessageHandler<JoustQueryHandler, JoustQueryRequest, GameJoustQueryCommand>(ClientMessageType.GameJoustInfo);
         services.AddProtocolCommandHandler<GameJoustQueryCommand, bool, GameJoustQueryCommandHandler>(

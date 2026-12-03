@@ -7,8 +7,15 @@ public interface IGmEventsDomainService
     ValueTask<WeeklyAttendanceSettings> WeeklyAttendanceSettingsAsync(string secret,CancellationToken ct);
     ValueTask<ManagedEventList> ChangeAsync(string secret,EventChange change,CancellationToken ct);
 }
-public sealed record EventsChanged : INotification<EventsChanged>
+public sealed record EventsChanged(EventRefreshReason Reason) : INotification<EventsChanged>;
+
+public abstract record EventRefreshReason
 {
-    public bool RefreshQuestOffers { get; init; }
-    public bool RefreshLuckyCharacters { get; init; }
+    private EventRefreshReason() { }
+
+    public abstract record ActivityChanged(int EventId) : EventRefreshReason;
+    public sealed record ConfigurationChanged(int EventId) : ActivityChanged(EventId);
+    public sealed record ActivationChanged(int EventId) : ActivityChanged(EventId);
+    public sealed record DungeonClear : EventRefreshReason;
+    public sealed record AttendanceClaim : EventRefreshReason;
 }

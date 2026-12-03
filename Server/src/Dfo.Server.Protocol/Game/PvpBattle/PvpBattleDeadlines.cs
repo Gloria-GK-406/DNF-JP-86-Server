@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.TownProjection;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
@@ -47,7 +48,7 @@ public sealed record PvpRoomAdvance(PvpRoomOutcome.Changed? Room, PvpSettlementO
 /// The duel deadline, departure and shutdown commands. Each one is a single domain step in one write unit; what the
 /// fighters see of it is projected through <see cref="PvpBattleProjector"/> after the unit returns.
 /// </summary>
-public sealed class PvpBattleDeadlineCommandHandler(
+internal sealed class PvpBattleDeadlineCommandHandler(
     IPvpRoomDomainService rooms,
     IPvpSettlementDomainService settlements,
     IPvpRecordDomainService records,
@@ -69,6 +70,7 @@ public sealed class PvpBattleDeadlineCommandHandler(
     TimeProvider clock,
     IPvpDailyMissionQueryDomainService dailyMissions,
     IPvpColosseumDomainService colosseum,
+    TownReturnProjection townReturn,
     ILogger<PvpBattleDeadlineCommandHandler> logger)
     : ICommandHandler<ScanPvpDeadlinesCommand, PvpDeadlineScan>,
         ICommandHandler<AdvancePvpRoomCommand, bool>,
@@ -172,7 +174,7 @@ public sealed class PvpBattleDeadlineCommandHandler(
     }
 
     private PvpBattleProjector Projector() => new(new PvpRoomProjector(sessions, lobby, currentViews, online, onlineUsers, endpoints,
-        townAreas, parties, projectionState, weakness, projections, outbox, logger, deferrals, dailyMissions: new PvpDailyMissionProjection(dailyMissions, outbox, colosseum)), logger);
+        townAreas, parties, projectionState, weakness, projections, outbox, logger, townReturn, deferrals, dailyMissions: new PvpDailyMissionProjection(dailyMissions, outbox, colosseum)), logger);
 }
 
 /// <summary>

@@ -59,7 +59,8 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
     private NetworkConnectionContext Connection => user!.Connection;
     public DateTimeOffset Now { get => clock.Now; set => clock.Now = value; }
 
-    public static async Task<ManagedEventBaselineHost> StartAsync(bool joustAvailable = true, bool raidChannel = true)
+    public static async Task<ManagedEventBaselineHost> StartAsync(bool joustAvailable = true, bool raidChannel = true,
+        Action<IServiceCollection>? configureServices = null)
     {
         var directory = GmTestHost.NewDirectory();
         var clock = new ScenarioClock();
@@ -89,6 +90,7 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
                             || item.ImplementationFactory?.Method.DeclaringType?.GenericTypeArguments.Contains(typeof(JoustMaintenanceService)) == true)).ToArray())
                         services.Remove(item);
                     capture = RecordedOutbound.AddTo(services);
+                    configureServices?.Invoke(services);
                 });
             var fixture = new ManagedEventBaselineHost(directory, host, clock, capture!, attendanceContent);
             var registered = (await fixture.Management.ListAsync(At, default)).Entries;

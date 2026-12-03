@@ -1,3 +1,10 @@
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Events;
+using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using System.Buffers.Binary;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
@@ -13,20 +20,13 @@ namespace Dfo.Server.Protocol.Tests.Game.LuckyCharacter;
 public sealed class LuckyCharacterCodecTests
 {
     [Fact]
-    public void Returning_to_town_reprojects_the_current_period_after_town_state()
+    public async Task Returning_to_town_reprojects_the_current_period_after_town_state()
     {
-        var seed = SelectCharacterPayloadTestData.CreateComplete();
+        var seed = SelectCharacterPayloadTestData.CreateComplete() with { Events = EventPlayerSnapshot.Empty };
         var session = Dfo.Server.Data.World.SelectedSessionIdentity.Create(seed.Account.AccountId,
             seed.Character.Identity.CharacterId, new("lucky-town-test"), 1, 10010);
-        var stopped = seed with
-        {
-            Events = Dfo.Server.Data.Events.EventPlayerSnapshot.Empty with
-            {
-                LuckyCharacters = new(3, []),
-                LuckyFatigueBurningEnabled = false,
-            },
-        };
-        var frames = TownReturnProjection.Frames(session, stopped, seed.Character.Position);
+        var projection = new TownReturnProjection(LuckyClients(new(new(3, []), false)));
+        var frames = await projection.FramesAsync(session, seed, seed.Character.Position, default);
         Assert.Equal(new byte[4], Assert.IsType<LuckyCharacterListMessage>(frames[^3]).EncodeBody());
         Assert.IsType<SkillStateMessage>(frames[^2]);
         Assert.Equal(new byte[3], Assert.IsType<FatigueAccelerationStateMessage>(frames[^1]).EncodeBody());
@@ -39,16 +39,10 @@ public sealed class LuckyCharacterCodecTests
     public void Entry_projects_the_list_before_skill_recalculation_and_fatigue_state(bool lucky, bool burning, byte state)
     {
         var seed = SelectCharacterPayloadTestData.CreateComplete();
-        var configured = seed with
-        {
-            Events = Dfo.Server.Data.Events.EventPlayerSnapshot.Empty with
-            {
-                LuckyCharacters = new(2, lucky ? [seed.Character.Identity.Job] : []),
-                LuckyFatigueBurningEnabled = burning,
-            },
-        };
-        var baseline = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(seed, FriendListRefresh.None);
-        var entry = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(configured, FriendListRefresh.None);
+        var configured = seed with { Events = EventPlayerSnapshot.Empty };
+        var body = new SelectedCharacterEntryBody(LuckyClients(new(new(2, lucky ? [seed.Character.Identity.Job] : []), burning)));
+        var baseline = EntryBatchComposition.Body(seed, FriendListRefresh.None, body);
+        var entry = EntryBatchComposition.Body(configured, FriendListRefresh.None, body);
         Assert.Empty(baseline.OfType<LuckyCharacterListMessage>());
         var types = entry.Select(message => message.Type).ToArray();
         Assert.Equal(Array.IndexOf(types, (ushort)0x0013) - 1, Array.IndexOf(types, (ushort)0x0406));
@@ -71,10 +65,20 @@ public sealed class LuckyCharacterCodecTests
             },
             Events = Dfo.Server.Data.Events.EventPlayerSnapshot.Empty,
         };
-        var entry = Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(seed, FriendListRefresh.None);
+        var body = new SelectedCharacterEntryBody(LuckyClients(new(LuckyCharacterPeriod.Closed, null)));
+        var entry = EntryBatchComposition.Body(seed, FriendListRefresh.None, body);
 
         Assert.Equal(new byte[] { 0x2C, 0x01, 1 }, Assert.Single(entry.OfType<FatigueAccelerationStateMessage>()).EncodeBody());
     }
+
+    private static ManagedEventClientProjection LuckyClients(LuckyCharacterClientState state) =>
+        ProtocolAlgorithmFixture.ManagedEventClients(services =>
+        {
+            services.AddLuckyCharacterSlice();
+            services.AddSingleton(TestRequired.Absent<ILuckyCharacterPlayerDomainService>((_, _) => ValueTask.FromResult(state)));
+            services.AddSingleton(TestRequired.Absent<ICharacterCurrentStateQueryDomainService>());
+            services.AddSingleton(TestRequired.Absent<IDungeonParticipationDomainService>());
+        });
 
     [Theory]
     [InlineData(0)]

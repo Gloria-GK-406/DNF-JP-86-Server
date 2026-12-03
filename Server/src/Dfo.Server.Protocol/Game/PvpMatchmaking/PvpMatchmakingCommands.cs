@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Networking;
@@ -60,6 +61,7 @@ internal sealed class GamePvpMatchmakingCommandHandler(
     ICommandWorkUnits units,
     ICommandProjections projections,
     IGameCommandOutbox outbox,
+    TownReturnProjection townReturn,
     ILogger<GamePvpMatchmakingCommandHandler> logger)
     : ICommandHandler<GameJoinPvpMatchmakingCommand, bool>,
       ICommandHandler<GameCancelPvpMatchmakingCommand, bool>,
@@ -145,7 +147,7 @@ internal sealed class GamePvpMatchmakingCommandHandler(
     }
 
     private PvpRoomProjector Projector() => new(sessions, lobby, currentViews, online, onlineUsers, endpoints, townAreas,
-        parties, projectionState, weakness, projections, outbox, logger);
+        parties, projectionState, weakness, projections, outbox, logger, townReturn);
 }
 
 public sealed class JoinPvpMatchmakingHandler(ICommandBus commands) : ClientMessageHandler<JoinPvpMatchmakingRequest>,

@@ -1,3 +1,5 @@
+using Dfo.Server.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
@@ -115,8 +117,13 @@ public sealed class JoustProtocolTests
     [InlineData(JoustPhase.Result)]
     public void Entry_initializes_native_state_once_without_replaying_results(JoustPhase phase)
     {
-        var result=SelectCharacterPayloadTestData.CreateComplete() with{Events=new([],WeeklyAttendanceState.Empty,State(phase))};
-        var messages=Dfo.Server.Protocol.Tests.Game.SelectCharacter.EntryBatchComposition.Body(result, Dfo.Server.Protocol.Game.FriendListRefresh.None);Assert.Empty(messages.OfType<JoustResultsMessage>());Assert.Single(messages.OfType<JoustInfoMessage>());Assert.Single(messages.OfType<JoustBetsMessage>());
+        var result = SelectCharacterPayloadTestData.CreateComplete() with { Events = EventPlayerSnapshot.Empty };
+        var body = ProtocolAlgorithmFixture.EntryBody(services =>
+        {
+            services.AddJoustSlice();
+            services.AddSingleton(TestRequired.Absent<IJoustProjectionDomainService>((_, _) => ValueTask.FromResult(State(phase))));
+        });
+        var messages = EntryBatchComposition.Body(result, Dfo.Server.Protocol.Game.FriendListRefresh.None, body);Assert.Empty(messages.OfType<JoustResultsMessage>());Assert.Single(messages.OfType<JoustInfoMessage>());Assert.Single(messages.OfType<JoustBetsMessage>());
         var snapshot=Assert.Single(messages.OfType<JoustStateMessage>());
         Assert.Equal(new byte[]{7,0,JoustPayloadCodec.NativeState(State(phase))},snapshot.EncodeBody());
         Assert.True(messages.ToList().IndexOf(snapshot)<messages.ToList().IndexOf(Assert.Single(messages.OfType<JoustInfoMessage>())));

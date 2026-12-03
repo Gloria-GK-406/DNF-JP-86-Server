@@ -23,6 +23,24 @@ internal sealed class LuckyCharacterPlayerDomainService(
         return channel.IsPvp ? period with { Jobs = [] } : period;
     }
 
+    public async ValueTask<LuckyCharacterClientState> ReadClientStateAsync(SelectedSessionIdentity session, DateTimeOffset at,
+        LuckyCharacterClientSubject? snapshotSubject, CancellationToken ct)
+    {
+        var period = await events.ReadAtAsync(at, ct).ConfigureAwait(false);
+        if (period.Revision == 0) return new(period, null);
+
+        var subject = snapshotSubject;
+        if (subject is null)
+        {
+            var identity = await characters.Get(session.CharacterId).IdentityAsync(ct).ConfigureAwait(false);
+            var channel = await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false);
+            subject = new(identity?.Job ?? -1, channel.IsPvp);
+        }
+        if (subject.Value.IsPvp) return new(period with { Jobs = [] }, null);
+
+        return new(period, period.Includes(subject.Value.Job) && burning.IsEnabled(session.CharacterId, period.Revision));
+    }
+
     public async ValueTask<LuckyCharacterBurningResult> SetBurningAsync(
         SelectedSessionIdentity session, bool enabled, CancellationToken ct)
     {

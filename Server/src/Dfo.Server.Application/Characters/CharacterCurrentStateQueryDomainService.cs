@@ -128,8 +128,7 @@ internal sealed class CharacterCurrentStateQueryDomainService(
             new GameWorldEntryState(readAt, content, channelPolicy, contentSubject),
             new CharacterSessionEntryState(session.AccountId, session.CharacterId, adjacentState),
             roster, rosterEntry,
-            await events.ReadAtAsync(session.AccountId, session.CharacterId, character.Identity.Job,
-                channel.IsPvp, readAt, cancellationToken).ConfigureAwait(false),
+            await events.ReadAtAsync(session.AccountId, readAt, cancellationToken).ConfigureAwait(false),
             await epicBook.GetBalancesAsync(session.AccountId, cancellationToken).ConfigureAwait(false))
         { CollectionBoxes = await collections.ReadAsync(session.CharacterId, cancellationToken).ConfigureAwait(false) };
     }

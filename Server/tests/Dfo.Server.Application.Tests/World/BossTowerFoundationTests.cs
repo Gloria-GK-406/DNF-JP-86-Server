@@ -21,7 +21,7 @@ public sealed class BossTowerFoundationTests
             await using var f = new LearningFixture();
             await f.SeedAsync();
             var projection = f.Services.GetRequiredService<IEventPlayerProjectionDomainService>();
-            Assert.True(Assert.Single((await projection.ReadNowAsync(f.Session, default)).ScheduledDungeons,
+            Assert.True(Assert.Single((await projection.ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default)).ScheduledDungeons,
                 x => x.DungeonId == 3505).Open);
             await using (var tx = f.Scope.Begin())
             {
@@ -29,7 +29,7 @@ public sealed class BossTowerFoundationTests
                     new(2329, 0, "disable"), "test", DateTimeOffset.UtcNow, default);
                 await tx.CommitAsync(default);
             }
-            Assert.False(Assert.Single((await projection.ReadNowAsync(f.Session, default)).ScheduledDungeons,
+            Assert.False(Assert.Single((await projection.ReadAtAsync(f.Session.AccountId, f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default)).ScheduledDungeons,
                 x => x.DungeonId == 3505).Open);
         });
     }

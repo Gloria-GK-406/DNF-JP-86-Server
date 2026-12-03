@@ -22,6 +22,7 @@ internal static class TownProjectionRegistration
     internal static IServiceCollection AddTownProjectionSlice(this IServiceCollection services)
     {
         services.TryAddSingleton<TownAreaProjectionDelivery>();
+        services.TryAddSingleton<TownReturnProjection>();
         services.AddSessionEntryParticipant<TownPresenceEntryParticipant>();
         services.AddSessionEntryParticipant<SpawnPlacementEntryParticipant>();
         services.AddNotificationHandler<TownParticipantPublished, TownParticipantPublishedHandler>();

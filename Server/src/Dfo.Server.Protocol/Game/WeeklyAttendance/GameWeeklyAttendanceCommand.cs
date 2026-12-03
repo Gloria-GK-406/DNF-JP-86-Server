@@ -23,7 +23,7 @@ public sealed class GameWeeklyAttendanceCommandHandler(ISelectedSessionDomainSer
         var result = await units.WriteAsync(execution, new("ClaimWeeklyAttendance", [new(session, command.Dispatch.Connection, command.Input.Metadata)]),
             (_, token) => attendance.ClaimAsync(session.AccountId, session.CharacterId, clock.GetUtcNow(), token), ct).ConfigureAwait(false);
         await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new AttendanceCompleted(session, result.Succeeded), ct).ConfigureAwait(false);
-        await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new EventsChanged(), ct).ConfigureAwait(false);
+        await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), new EventsChanged(new EventRefreshReason.AttendanceClaim()), ct).ConfigureAwait(false);
         return result.Succeeded;
     }
 }
