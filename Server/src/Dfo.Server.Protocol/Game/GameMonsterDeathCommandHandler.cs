@@ -234,7 +234,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
     }
 
     private ValueTask DeliverAsync(SelectedSessionIdentity reporter, IReadOnlyList<GameExplicitMessageTarget> targets, CancellationToken ct) =>
-        outbox.RegisterExplicitAsync(reporter.ConnectionId, new GameExplicitMessageDelivery(
+        outbox.RegisterSessionExplicitAsync(reporter, new GameExplicitMessageDelivery(
             targets.FirstOrDefault(x => x.ConnectionId == reporter.ConnectionId)?.OrderedMessages ?? [],
             targets.Where(x => x.ConnectionId != reporter.ConnectionId).ToArray()), ct);
 

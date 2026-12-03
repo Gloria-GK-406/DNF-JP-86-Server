@@ -32,11 +32,13 @@ internal sealed class GameEpicPieceShopCommandHandler(ISelectedSessionDomainServ
         if (GameRequestFreshness.IsStale(request.Metadata)) return false;
 
         var connection = command.Dispatch.Connection;
-        var result = request.IsValid && sessions.TryGetInWorld(connection.ConnectionId, out var actor)
+        if (!sessions.TryGetInWorld(connection.ConnectionId, out var actor)) return false;
+
+        var result = request.IsValid
             ? await units.WriteAsync(context, new("epic-piece-shop", [new(actor, connection, request.Metadata)]),
                 (_, token) => shop.HandleAsync(actor, request.Action, request.TargetPieceId, token), ct).ConfigureAwait(false)
             : EpicPieceShopResult.Refused;
-        await outbox.RegisterExplicitAsync(connection.ConnectionId, new(Frames(request.Action, result), []), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionExplicitAsync(actor, new(Frames(request.Action, result), []), ct).ConfigureAwait(false);
         return result.Succeeded;
     }
 

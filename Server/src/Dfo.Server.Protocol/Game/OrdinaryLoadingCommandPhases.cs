@@ -74,7 +74,7 @@ internal sealed partial class GameMapLoadingCommandHandler
         // The direct response belongs to this frozen generation too; it follows the validation above.
         await outbox.RegisterExplicitAsync(connectionId, new([new LoadingCompleteNotification()], []), cancellationToken).ConfigureAwait(false);
         if (firstReadyInRoom && current!.EpicPieceShopAvailable)
-            await outbox.RegisterNotiAsync(connectionId, new EpicPieceShopAppearance(), cancellationToken).ConfigureAwait(false);
+            await outbox.RegisterSessionNotiAsync(session, new EpicPieceShopAppearance(), cancellationToken).ConfigureAwait(false);
         // A repeated FINISH_LOADING or a later room must not restart the exploration clock.
         if (firstLoad && current!.Layout.Mode is DungeonRunMode.LostLand { Plan: var exploration })
             await outbox.RegisterNotiAsync(connectionId,
