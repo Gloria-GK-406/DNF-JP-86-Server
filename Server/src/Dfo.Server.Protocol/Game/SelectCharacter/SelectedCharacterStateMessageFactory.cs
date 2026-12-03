@@ -31,7 +31,7 @@ internal sealed record SelectedCharacterEntryBatch(
 
 internal static class SelectedCharacterStateMessageFactory
 {
-    public static SelectedCharacterEntryBatch Create(SelectCharacterResult result, ManagedEventClientFrames activityFrames)
+    public static SelectedCharacterEntryBatch Create(SelectCharacterResult result, ManagedEventClientFrames activityFrames, byte? craneExchangeIndex)
     {
         ArgumentNullException.ThrowIfNull(result);
         var opening = new List<GameStateSynchronizationMessage>(activityFrames.At(ManagedEventClientAnchor.EntryBeforeCharacter)
@@ -148,7 +148,8 @@ internal static class SelectedCharacterStateMessageFactory
             .OrderBy(value => value.SlotIndex).ToArray();
         RequireAtLeast(schedules, 3, "daily schedules");
         messages.AddRange(schedules.Take(3).Select(value => new DailyScheduleStateMessage(value)));
-        messages.Add(new PcRoomPlayTimeStateMessage(result.Account.Relations.PcRoomPlayTimeState));
+        // The A21 handler uses this entry byte to select the crane exchange material pair.
+        messages.Add(new PcRoomPlayTimeStateMessage(craneExchangeIndex ?? result.Account.Relations.PcRoomPlayTimeState));
         messages.Add(new PartyBaselineMessage());
         messages.Add(new PurchaseRestrictionCompatibilityMessage(result.Account.Relations.Unknown730Entries));
         messages.Add(new EntryMarkerMessage());

@@ -1,5 +1,6 @@
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
@@ -36,7 +37,7 @@ namespace Dfo.Server.Testing;
 internal static class ProtocolAlgorithmFixture
 {
     internal static SelectedCharacterEntryBody EntryBody(Action<IServiceCollection>? configure = null) =>
-        new(ManagedEventClients(configure));
+        new(ManagedEventClients(configure), TestRequired.Absent<ICraneExchangeRuleService>((_, _) => null));
 
     internal static ManagedEventClientProjection ManagedEventClients(Action<IServiceCollection>? configure = null)
     {

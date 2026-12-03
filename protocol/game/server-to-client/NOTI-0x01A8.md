@@ -98,4 +98,4 @@ BodyLength = 未知（字段集合已知不完整）
 
 **WireCaptured / Confirmed（入场）**。A21 参照服入场的第 107 帧为 `00`，body 1 字节。只有入场值 0，兑换界面与非零档位尚无验收样本。 [参照入场原始字节](../../patterns/data/traces/a21-reference-entry-bytes-20260825.md#L117)
 
-**CurrentImplementation**。现行主线选角时以 `PcRoomPlayTimeStateMessage` 从账号关系状态写出同一个 `0x01A8`。A21 接收用途如上。接入抓娃娃时须查清现有写入者与真实的兑换档位来源，再确定唯一投影。静态声明与 70 的版本差异见 [#93 取证与验收](../../../Document/tasks/a21-activity-93/evidence-and-acceptance.md)。
+**CurrentImplementation（候选）**。选角保留同一条 `0x01A8`，沿用历史代码中的 `PcRoomPlayTimeStateMessage` 编码。抓娃娃启用时写入服务端商店采用的材料档位，关闭时使用基线账号关系字节。静态声明、档位配置和实机路径见 [#93 取证与验收](../../../Document/tasks/a21-activity-93/evidence-and-acceptance.md)。

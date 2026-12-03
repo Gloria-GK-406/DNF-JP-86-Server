@@ -41,7 +41,8 @@ internal sealed class NpcShopDomainService(
     ISnorkelingDomainService snorkeling,
     IAdventurerTrainingDomainService training,
     IGuessNumberDomainService guessNumber,
-    IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle) : INpcShopDomainService
+    IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle,
+    ICraneExchangeRuleService crane) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -70,6 +71,9 @@ internal sealed class NpcShopDomainService(
             || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await mahjong.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
+        if (npcId == CraneMinigameLocation.NpcId && shopId == CraneMinigameLocation.ShopId && crane.Exchange() is not null
+            && (onlineCharacters.StandingOf(session) is not { } standing || !CraneMinigameLocation.Allows(standing.Area)))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))

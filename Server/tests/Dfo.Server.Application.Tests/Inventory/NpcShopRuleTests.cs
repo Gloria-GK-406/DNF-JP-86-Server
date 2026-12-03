@@ -129,7 +129,8 @@ internal sealed class NpcShopTestContent : INpcShopDefinitionSource, IItemPlacem
     };
 
     public NpcShopRuleService Rules() => new(this,
-        new ItemPlacementRuleService(this, new NoWearables()), new ItemArrivalRuleService(), new DailyRefillRuleService(new Scheduling.OnlineExpiredItemScheduleTests.SixOClock(), []), new PermanentExpiration(), TimeProvider.System);
+        new ItemPlacementRuleService(this, new NoWearables()), new ItemArrivalRuleService(), new DailyRefillRuleService(new Scheduling.OnlineExpiredItemScheduleTests.SixOClock(), []), new PermanentExpiration(), TimeProvider.System,
+        Dfo.Server.Testing.TestRequired.Absent<ICraneExchangeRuleService>((_, _) => null));
 
     private sealed class PermanentExpiration : IItemExpirationRuleService
     {

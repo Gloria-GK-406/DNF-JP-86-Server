@@ -111,6 +111,8 @@ using Dfo.Server.Protocol.Game.MagicBoxSingleOpening;
 using Dfo.Server.Protocol.Game.PackageOpening;
 using Dfo.Server.Protocol.Game.LotteryOpening;
 using Dfo.Server.Protocol.Game.VendingMachine;
+using Dfo.Server.Protocol.Game.CraneStart;
+using Dfo.Server.Protocol.Game.CranePickup;
 using Dfo.Server.Protocol.Game.AntonRaid;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.AvatarPackageOpening;
@@ -430,6 +432,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddMagicBoxBatchOpeningSlice();
         services.AddMagicBoxSingleOpeningSlice();
         services.AddVendingMachineSlice();
+        services.AddCraneStartSlice();
+        services.AddCranePickupSlice();
         services.AddLotteryOpeningSlice();
         services.AddCompoundItemSlice();
         services.AddEquipmentCompoundSlice();
