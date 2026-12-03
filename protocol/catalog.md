@@ -1,5 +1,9 @@
 # 协议清单
 
+## 2026-12-03 A21 三国英豪卡牌活动（#528）
+
+**ClientStatic / ContentStatic**。原生入口分别检查活动 2311（对局）与 2312（合成）。两份 PVF 均保留 NPC 20137 和专用卡组。已复核 [CMD 0x04BC 对局与领取](game/client-to-server/0x04BC.md#a21-三国英豪对局与领奖)、[CMD 0x04BD 两个素材槽及成功结果](game/client-to-server/0x04BD.md#a21-三国英豪专用合成)、[NOTI 0x0499 奖励状态](game/server-to-client/NOTI-0x0499.md#a21-三国英豪奖励状态) 与 [NOTI 0x027F 动态 NPC](game/server-to-client/NOTI-0x027F.md#三国英豪入口的动态-npc-参照)。现无活动生产接线或实机样本。材料投放、平局胜场、混品级合成及首次进度同步的证据边界见 [#528 调查与验收](../Document/tasks/a21-activity-528/README.md)。
+
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 
 **WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)。普通 `0x0040` 两笔付款和账号限购已对账。用户确认 [0x0040 赠礼](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 成功，`635020` 扣款 2,640 点券，收件人从邮箱领取永久装扮。**CurrentImplementation** 固定回已收数 `0`，服务端不实施月度额度。**ClientStatic** 已复核 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)，现行活动货单和赠礼双向原始帧待取证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
