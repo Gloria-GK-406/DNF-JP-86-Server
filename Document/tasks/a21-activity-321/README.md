@@ -4,9 +4,11 @@
 
 [Issue #321](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/321) 要求部署配置、在世界内按会话计时、自动发点券／代币、余额封顶跳过、钱包刷新及可选提示。父级是 [#100](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/100)，GitHub 未登记阻塞依赖。周签到、网吧在线点数 [#503](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/503)、准点在线奖励 [#513](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/513) 各自独立。
 
-远端 `main` 基线 `ef6fb00eb5c9bdb12d72bd25681f64585493bb08` 已有精确会话、定时作业、账号钱包和通知投影。泡点候选来自 [草稿 PR #323](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/323) 的 `task/online-time-reward-321`，提交 `8ef4d3cb499eb459f0d0b0b72cb6812fc348ad9b`。草稿仍开放，正文明确记录待 A21 用户验收。候选提交未进入该主线。
+本地工作树基线 `ef6fb00eb` 已有精确会话、定时作业、账号钱包和通知投影。泡点候选来自 [草稿 PR #323](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/323) 的 `task/online-time-reward-321`，提交 `8ef4d3cb4`。草稿仍开放，正文明确记录待 A21 用户验收。复核远端 `main` 至 `6352d39b2`，仍无泡点实现。
 
 ## 三方证据
+
+日服 2015 年 GW Honey Time 提供每日与整期累计，达标后在界面领取邮件道具。2016 年 12 月一期明确从接入游戏开始计时，以账号累计并支持换角延续。两期公告均附界面图。检索日服公告、同期报道和游玩记录，未找到 #321 这种逐会话固定周期自动加点券的日服记录。本候选采用 70 插件的周期发币思路和 Issue 规定的固定额度。[2015 年官方公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=6106) · [2016 年官方公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=7800)
 
 | 来源 | 观察与边界 |
 | --- | --- |
@@ -25,6 +27,8 @@
 
 配置位于 `OnlineTimeReward`。默认关闭，周期默认 5 分钟，可设 1–1,440 分钟。点券和代币每周期分别可设 0–1,000,000，开启时至少一项为正数。提示默认开启。上限沿用账号钱包的 `int.MaxValue`，发放会溢出的币种整笔跳过。
 
+玩家进城或进入副本后保持在线即可。1 分钟巡检在到期后才尝试发奖，正常负载下可比配置周期晚至约 1 分钟。可在商城核对余额。出现暂时性事务失败时由调度重试，已经提交的周期保持一次入账。
+
 ## 自动验证
 
 ```yaml
@@ -35,6 +39,14 @@ decision: manual_required
 - `dotnet build Server/86JP.Server.slnx` 通过，0 警告、0 错误。 `dotnet test Server/86JP.Server.slnx --no-build --filter 'Category=Unit'` 通过，3,020 项。
 - `OnlineTimeRewardTests` 的 12 项覆盖入场计时、选人不计时、重登、回滚、停顿、余额上限和配置。隔离 SQLite 用例经注册的定时 CMD 核对实际账号余额与发奖事件，重复调度未重复入账。
 - `OnlineTimeRewardProtocolTests` 的 5 项覆盖真实出站队列中的钱包与可选提示顺序、旧会话不投给替换会话，以及提示所列币种。A21 实机界面和该活动原始线样本仍需按下方步骤核实。
+- `OnlineTimeRewardTcpTests` 通过，耗时 2 分 23 秒。独立 Host 使用回环端口、临时 SQLite 和只读 dev PVF。账号经正常登录、建角、选角进入世界，真实调度连续两次发送 `0x0035 → 0x01F7 mode 0`。数据库余额为 20 点券、60 代币，停在选人界面的账号两类余额均为 0。这是 WireTest，客户端显示仍待下方的实机验收。
+
+在仓库根目录复跑隔离 TCP 演练时，指定 dev PVF 并预留约 2–3 分钟。
+
+```powershell
+$env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+dotnet test Server/tests/Dfo.Server.Host.Tests/Dfo.Server.Host.Tests.csproj --filter 'FullyQualifiedName~OnlineTimeRewardTcpTests'
+```
 
 ## A21 交接步骤
 

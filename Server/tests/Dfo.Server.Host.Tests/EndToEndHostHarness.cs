@@ -50,7 +50,8 @@ internal sealed partial class EndToEndHostHarness : IAsyncDisposable
         this.timeout = timeout;
     }
 
-    public static async Task<EndToEndHostHarness> StartAsync(string? databaseSnapshot = null)
+    public static async Task<EndToEndHostHarness> StartAsync(string? databaseSnapshot = null,
+        IReadOnlyDictionary<string, string>? configuration = null, TimeSpan? patience = null)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"dfo-auth-e2e-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -72,9 +73,10 @@ internal sealed partial class EndToEndHostHarness : IAsyncDisposable
             secondGameListenerPort,
             saintHornListenerPort,
             token,
-            output);
+            output,
+            configuration);
         var http = GateProbe.Client(new Uri($"http://127.0.0.1:{httpPort}"), token);
-        var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var timeout = new CancellationTokenSource(patience ?? TimeSpan.FromSeconds(45));
         var routes = new Dictionary<AdvertisedEndpoint, IPEndPoint>
         {
             [new(ChannelHost, AdvertisedChannelPort)] =
@@ -494,7 +496,8 @@ internal sealed partial class EndToEndHostHarness : IAsyncDisposable
         int secondGameListenerPort,
         int saintHornListenerPort,
         string gateToken,
-        StringBuilder output)
+        StringBuilder output,
+        IReadOnlyDictionary<string, string>? configuration)
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {
@@ -504,6 +507,9 @@ internal sealed partial class EndToEndHostHarness : IAsyncDisposable
             UseShellExecute = false,
         };
         startInfo.ArgumentList.Add(typeof(Program).Assembly.Location);
+        if (configuration is not null)
+            foreach (var (key, value) in configuration)
+                startInfo.Environment[key] = value;
         startInfo.Environment["LauncherAuth__Enabled"] = "true";
         startInfo.Environment["LauncherAuth__ListenUrl"] = $"http://127.0.0.1:{httpPort}";
         startInfo.Environment["LauncherAuth__PublicChannel__Host"] = ChannelHost;
