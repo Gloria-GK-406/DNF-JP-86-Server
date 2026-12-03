@@ -71,6 +71,13 @@ internal sealed partial class ManagedEventBaselineHost
 
     public async Task<IReadOnlyList<string>> SettleClearAsync()
     {
+        await SendClearResultAsync();
+        // Play result, reward, experience and difficulty unlock belong to clear settlement itself.
+        return RefreshFrames(exclude: frame => frame[0] == 0 && Opcode(frame) is 0x0022 or 0x0023 or 0x0025 or 0x0005);
+    }
+
+    internal async Task SendClearResultAsync()
+    {
         var cell = new MazeCell(0, 0);
         const int mapId = 100;
         var layout = new DungeonLayout(1, 0, 1, 1, cell, cell, mapId, 86,
@@ -91,8 +98,6 @@ internal sealed partial class ManagedEventBaselineHost
         outbound.Clear();
         var request = new SetPlayResultRequest(new(1, 0x002E, 0, 1), ClientRankPoint: 80);
         Assert.True(await Get<ICommandBus>().SendAsync(new GameSetPlayResultCommand(new(Connection), request)));
-        // Play result, reward, experience and difficulty unlock belong to clear settlement itself.
-        return RefreshFrames(exclude: frame => frame[0] == 0 && Opcode(frame) is 0x0022 or 0x0023 or 0x0025 or 0x0005);
     }
 
     private sealed class NoGuildContributions : IGuildRedPacketRuleSource

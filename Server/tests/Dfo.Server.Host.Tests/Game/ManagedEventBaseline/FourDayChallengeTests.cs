@@ -97,6 +97,35 @@ public sealed class FourDayChallengeTests
     }
 
     [Fact]
+    public async Task Ordinary_clear_experience_at_level_cap_unlocks_the_shared_reward()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+            services.AddSingleton<IFourDayChallengeDefinitionSource, FixtureRewards>();
+        });
+        await server.SeedPlayerAsync();
+        var start = server.Now;
+        using var configure = await server.ChangeAsGmAsync(new(220, 0, "configure",
+            "Four-day challenge", "Four-day challenge", "", "", "", start, start.AddDays(28)));
+        Assert.True(configure.IsSuccessStatusCode, await configure.Content.ReadAsStringAsync());
+        using var enable = await server.ChangeAsGmAsync(new(220, 1, "enable"));
+        Assert.True(enable.IsSuccessStatusCode, await enable.Content.ReadAsStringAsync());
+
+        await server.SelectCharacterAsync();
+        await server.SelectAlternateFourDayCharacterAsync(firstSelection: 5);
+        Assert.Equal((5, 0, 0u), server.LastFourDayFrame());
+
+        await server.SendClearResultAsync();
+        Assert.True(await server.SendFourDayRewardAsync(null));
+        Assert.Equal((5, 100, 0u), server.LastFourDayFrame());
+        Assert.True(await server.SendFourDayRewardAsync(5));
+        Assert.Equal((5, 100, 16u), server.LastFourDayFrame());
+        Assert.Equal(1, await server.FourDayRewardMailCountAsync(49));
+        Assert.Equal(0, await server.FourDayRewardMailCountAsync(1));
+    }
+
+    [Fact]
     public void Decoders_accept_only_native_shapes_used_by_the_first_version()
     {
         var select = new FourDaySelectDecoder();
