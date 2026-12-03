@@ -6,6 +6,34 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_eighty_four_adds_empty_terra_standings_and_preserves_character_assets()
+    {
+        var path = Unversioned.NewPath("terra-race-v84");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE terra_race_best;
+                PRAGMA user_version=84;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'member');
+                INSERT INTO character_stats(character_id,carried_gold) VALUES(71,897);
+                INSERT INTO event_jewelry_battle(account_id,season_id,progress) VALUES(7,'kept-season','{}');
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((84L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM terra_race_best"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_jewelry_battle WHERE account_id=7 AND season_id='kept-season' AND progress='{}'"));
+            Assert.Equal(897, Scalar(path, "SELECT carried_gold FROM character_stats WHERE character_id=71"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_eighty_three_adds_jewelry_battle_progress_and_preserves_mahjong_state()
     {
         var path = Unversioned.NewPath("jewelry-battle-v83");

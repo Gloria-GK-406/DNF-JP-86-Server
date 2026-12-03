@@ -51,6 +51,7 @@ public enum DungeonRunKind : byte
     Kronos,
 
     YundyRun,
+    TerraRace,
 }
 
 /// <summary>
@@ -91,7 +92,7 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
-                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun => throw new ArgumentException(
+                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun or DungeonRunKind.TerraRace => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -146,6 +147,11 @@ public abstract record DungeonRunMode
     public sealed record YundyRun(YundyRunRules Rules) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.YundyRun;
+    }
+
+    public sealed record TerraRace(TerraRacePlan Plan) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.TerraRace;
     }
 
     public sealed record Hell(HellEntryPlan Plan) : DungeonRunMode

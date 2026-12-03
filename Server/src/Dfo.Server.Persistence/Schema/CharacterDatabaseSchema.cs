@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 84;
+    public const int Version = 85;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -195,6 +195,7 @@ internal static class CharacterDatabaseSchema
         DeclareNpcDye(connection, transaction);
         DeclareMercenaryExpeditions(connection, transaction);
         DeclareDailyChallengePeriods(connection, transaction);
+        DeclareTerraRaceStandings(connection, transaction);
         DeclareCharacterRenames(connection, transaction);
         DeclareMarriageDivorce(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
@@ -350,6 +351,20 @@ internal static class CharacterDatabaseSchema
                 PRIMARY KEY (account_id, season_id)
             );
             """]);
+
+    internal static void DeclareTerraRaceStandings(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS terra_race_best(
+                season TEXT NOT NULL,
+                character_id INTEGER NOT NULL REFERENCES characters(character_id) ON DELETE CASCADE,
+                elapsed_ms INTEGER NOT NULL CHECK(elapsed_ms > 0),
+                cleared_at INTEGER NOT NULL,
+                PRIMARY KEY(season, character_id))
+            """,
+            "CREATE INDEX IF NOT EXISTS ix_terra_race_rank ON terra_race_best(season, elapsed_ms, cleared_at, character_id)",
+        ]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
         Apply(connection, transaction,

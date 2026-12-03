@@ -148,6 +148,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "terra-race",
+    "hasParameters": false
+  },
+  {
     "typeKey": "three-kingdoms-dungeons",
     "hasParameters": false
   },

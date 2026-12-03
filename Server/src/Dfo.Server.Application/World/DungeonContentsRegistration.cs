@@ -30,6 +30,7 @@ internal static class DungeonContentsRegistration
 {
     internal static IServiceCollection AddDungeonContents(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddTerraRace(configuration);
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
         services.AddManagedEvent<BattleshipGraciaEvent>();
         services.TryAddSingleton(new BattleshipGraciaRuleService(configuration));

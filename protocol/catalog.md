@@ -185,7 +185,15 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 泰拉碎片通关竞速排行（#546）
 
-**ClientStatic / ContentStatic。** 活动排行窗口 `0x207` 的模式 0 发送[空查询 CMD 0x0268](game/client-to-server/0x0268.md#a21-活动排行窗口与空查询)，[NOTI 0x0225](game/server-to-client/NOTI-0x0225.md#a21-计数记录与窗口消费) 将两段计数记录交给该页。DGN3524 是优先取证地图，日服的实际入口与成绩归属、结算和刷新仍缺证据。主线尚无专用接线。[证据与采样](../Document/tasks/a21-activity-546/evidence.md)
+**ClientStatic / ContentStatic / CurrentImplementation（候选）**。DGN3524 用 PVF 声明的九阶段破坏
+目标做单人竞速。托管活动控制入口，合格结算持久化当期个人最佳成绩。客户端原生显示待实机。
+[候选规则与演练](../Document/tasks/a21-activity-546/implementation.md)
+
+| 帧族 | Type | 候选接线 | 协议 |
+| --- | --- | --- | --- |
+| `0x01` CMD | `0x0268` | 活动排行窗模式 0 的空查询 | [请求](game/client-to-server/0x0268.md) |
+| `0x00` NOTI | `0x0225` | 排行两段候选记录 | [榜单](game/server-to-client/NOTI-0x0225.md) |
+| `0x00` NOTI | `0x0222` | 活动启停时的入口提示状态 | [入口](game/server-to-client/NOTI-0x0222.md) |
 
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 

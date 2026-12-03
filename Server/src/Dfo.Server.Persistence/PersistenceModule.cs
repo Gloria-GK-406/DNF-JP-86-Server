@@ -65,6 +65,7 @@ public sealed class PersistenceModule : IServerModule
             Dfo.Server.Persistence.DomainEvents.SqliteDomainEventPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IJoustPersistence, Dfo.Server.Persistence.Events.SqliteJoustPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IJewelryBattlePersistence, Dfo.Server.Persistence.Events.SqliteJewelryBattlePersistence>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.World.ITerraRaceDomainStore, Dfo.Server.Persistence.Events.SqliteTerraRaceDomainStore>();
         var configuredDatabasePath = configuration["Database:Path"] ?? "Data/dfo-server.db";
         var databasePath = Path.IsPathRooted(configuredDatabasePath)
             ? configuredDatabasePath

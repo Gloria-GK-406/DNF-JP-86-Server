@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 排行窗口 | **ClientStatic / Confirmed**。活动排行窗口 `0x207` 的模式 0 载入 `DimensionsSpaceDungeon.xui`，初始化与同模式重开均可走客户端的空正文查询。通知读两段计数记录，模式 0 接收两段。[CMD 0x0268](../../../protocol/game/client-to-server/0x0268.md#a21-活动排行窗口与空查询) · [NOTI 0x0225](../../../protocol/game/server-to-client/NOTI-0x0225.md#a21-计数记录与窗口消费) | 日服 A21 由哪个入口、活动开关或角色条件打开该模式。该窗口同时供其他活动使用。 |
 | 资格与地图 | **ContentStatic / Confirmed**。dev 和上游参照 PVF 的中国区 2014-09-25 内容将 `10004114`、`10004115` 指向亡者峡谷的坠落的泰拉遗迹，两种票的最低等级都是 30，获得途径分别为推荐图累计通关和商城活动。dev、release、上游参照都保留 `event/terapiececleartimerank.evt`，其中只有 `[grade info]` 的三对值 `(1,3), (2,7), (3,10)`。 | 当前 JPN 的参与人数、资格与扣票时点。等级、配票和历史期次均不能直接移作本服准入，三对值也不能直接定为排行或奖励规则。 |
-| 首选地图候选 | **ContentStatic + ClientStatic / High**。在 dev 与 release 的 `dungeon/dungeon.lst` 中，`dimension space event dungeon` 类型仅命中 DGN3524「异次元攻坚战」，其剧情描述也把泰拉残骸放在亡者峡谷。DGN3524 自身最低等级 17、限制单人，和最低等级 30 的中国区资格证有差异。A21 已知 DGN3524 的独立选图标志、活动号及专用奖励线索。[NOTI 0x0222](../../../protocol/game/server-to-client/NOTI-0x0222.md) · [NOTI 0x0391](../../../protocol/game/server-to-client/NOTI-0x0391.md) | **Unknown**。现有证据只支持优先采样 DGN3524。需要同一会话把它的入场、通关和 `0x0225` 记录变动串起来，确认它是否为本计时榜的适用地图，以及中国区历史副本的独立 DGN ID。 |
+| 候选地图 | **ContentStatic + ClientStatic**。dev 与 release 的 `dimension space event dungeon` 类型仅命中 DGN3524「异次元攻坚战」。DGN3524 自身最低等级 17、限制单人，和最低等级 30 的中国区资格证有差异。A21 已知独立选图标志、活动号和专用奖励线索，补查的 PVF 配置确认其九阶段破坏、目标和限时。[NOTI 0x0222](../../../protocol/game/server-to-client/NOTI-0x0222.md) · [NOTI 0x0391](../../../protocol/game/server-to-client/NOTI-0x0391.md) · [PVF 阶段](implementation.md#采用依据) | **Unknown**。需要同一 A21 会话把该图入场、通关与 `0x0225` 记录变动串起来，确认原生日服的榜单绑定。 |
 | 计时、结算与发奖 | **ClientStatic / Confirmed**。同系列的 [NOTI 0x040B](../../../protocol/game/server-to-client/NOTI-0x040B.md#a21-静态复核s2c-noti-0x040b) 有专用的累计通关聊天投影，中文明确指向坠落的泰拉遗迹，日文为数字占位。 | **Unknown**。计时起止、单位、个人或组队归属、比较范围、并列、刷新与发奖均缺少可裁定的 A21 行为。累计次数通知只证明显示路径，本排行是否带独立奖励仍待采样。 |
 
 对拍 PVF 为 `content:0.3.3-dev.1`（`a97132dda0970b3e0ce7c3de8052acf0be2664f52e26c819b1d8cb6d427cfcd2`）与 `content:upstream-ref`（`8fa275a3fc91b482d66a2dcd744acf3d309ba95eadc23bbbb0c209e9c2dedfd7`）。release 检查了排行 EVT 与对应地下城类型。中国区目录同时保留 2014-04-24 和 2014-09-25 两期物品，9 月期的普通票还可见历史补发截止时间。现有资源支持地区和期次区分。
@@ -23,11 +23,9 @@
 | **上游参照** | `ServerS4A21@5ea893b6` 的 `PacketTypesA21.cs` 与第三方 S4A21 v3.3 的 `CmdPacketTypeA21.cs`、`NotiPacketTypeA21.cs` 均命名这对报文。定向搜索两套服务端源码与第三方反编译树，命中枚举，未定位请求注册、榜单发送或对应活动规则。旧单体 `E:/Project/86JP@25e6f0af` 同样只有枚举，其后续泰拉计数／排名使用不同数字。 |
 | **CurrentImplementation** | `origin/main@6352d39b2` 无 CMD `0x0268` 专用解码／处理、NOTI `0x0225` 投影、泰拉排行持久化或专用结算。S2C NOTI `0x0268` 已用于巨龙队伍增益卡。未发现对应的活动实现分支或已合入 PR。可继承的调查来自 `f87aac87a` 的累计通关补证和 `audit/a21-unfinished-activities@f71cb861a` 的盘点。 |
 
-## 实施边界
+## 候选落点
 
-先以一条原生往返固定地图、资格和收发，再决定规则是否可以配置化。现有空请求与读包布局可以用于采样对账。当前缺少有效入口、字段语义和权威排名规则，无法给客户端提供真实记录或正确拒绝，单独接一个空榜无法验收。本轮交付证据及步骤，服务端行为尚待取证。
-
-如果原生样本确认是 DGN3524，沿既有专用地下城入场和结算边界承接。用活动定义判定参与资格与期次，由专用运行态持有计时起点和终点。已验证的合格结算再更新持久榜单与待发送投影，避免重送结算写入两次。排行榜查询复用角色会话及正常 CMD／NOTI 路径。发奖归属与幂等键由实际奖励规则决定。
+补查 [首版采用依据](implementation.md#采用依据) 已定位 DGN3524 的原生破坏阶段配置。当前分支用该图做可玩的计时榜候选，规则、配置和实机演练见[首版说明](implementation.md)。原生日服启用和真实样本的边界继续按下列条件采集。
 
 ## 用户安排取证时的顺序
 
@@ -49,4 +47,4 @@
 
 协议对账脚本在基线和工作树均退出 1，输出逐行一致，包含 833 条既有诊断。本轮的断言、文档链接与差异检查各自验证取证和文档范围。
 
-工作区根的 `Document` 指向共享目录，本文件位于独立服务端仓的 `Document`。本次未安排游戏进程、Host、数据库或实机操作。
+工作区根的 `Document` 指向共享目录，本文件位于独立服务端仓的 `Document`。以上是静态取证轮的复核记录，候选服的隔离测试见[首版说明](implementation.md#实机演练顺序)。

@@ -185,6 +185,7 @@ using Dfo.Server.Protocol.Game.MainHudInfo;
 using Dfo.Server.Protocol.Game.SaveCharacterOption;
 using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.TerraRace;
 using Dfo.Server.Protocol.Game.SessionDeparture;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.SessionMetrics;
@@ -219,6 +220,7 @@ public sealed class ProtocolModule : IServerModule
         ArgumentNullException.ThrowIfNull(configuration);
         services.TryAddSingleton(Game.DropMaterialization.DropMaterializationProtocolCapabilities.Limits);
         services.AddDarkElfRuinsSlice();
+        services.AddTerraRaceSlice();
 
         services.AddEventDispatching();
         services.AddJoustSlice();

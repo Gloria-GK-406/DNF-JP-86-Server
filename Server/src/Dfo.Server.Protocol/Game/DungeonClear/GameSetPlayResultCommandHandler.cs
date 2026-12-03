@@ -280,6 +280,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
 
             if (paid.Despair is { } tower)
                 frames.AddRange(DespairTowerProjection.Rewards(tower, result.World.PreparedAt));
+            if (paid.TerraRace is { } race)
+                frames.AddRange(TerraRace.TerraRaceProjection.Result(race));
             frames.AddRange(ItemGrantWireProjection.Frames(paid.ItemRewards, result.World.PreparedAt));
             await outbox.RegisterExplicitAsync(
                 context.Connection.ConnectionId,
