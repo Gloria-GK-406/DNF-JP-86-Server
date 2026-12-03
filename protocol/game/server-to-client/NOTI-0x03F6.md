@@ -1,4 +1,4 @@
-# NOTI `0x03F6` `SERVER_CONST_KEY_VALUE`
+# NOTI `0x03F6` `SLOT_MACHINE_INFO`
 
 <!-- rks:machine:begin -->
 
@@ -51,5 +51,6 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 活动状态投影
+
+**ClientStatic / Confirmed**。在 [A21 镜像](../client-to-server/0x02A9.md#a21-活动门控与启动回执) 中，VA `0x011482D0/0x011482D9/0x011482E2` 顺序读三个 `u16`，`0x0114831B/0x01148326/0x01148331` 分别将值写到活动对象 `+0x90/+0x94/+0x98`。执行结果 [CMD 0x02AA](../client-to-server/0x02AA.md#a21-转动请求与结果载荷) 更新首值所在槽。第三值的 getter `0x00C5AB80` 被窗口 `0x01018009` 调用。三值的业务含义以及首次投影、换角色和重登时序待实机。 [追加提示](NOTI-0x03F7.md#a21-追加机会提示) · [#522 验收](../../../Document/tasks/a21-activity-522/README.md)

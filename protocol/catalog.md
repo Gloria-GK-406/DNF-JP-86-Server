@@ -178,6 +178,9 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 ### 三人竞速、追逐与海战取证（#98，暂不实现）
 
 **ClientStatic / ContentStatic。** [CMD `0x0215`](game/client-to-server/0x0215.md) 在客户端状态门后发空正文。[NOTI `0x01D7`](game/server-to-client/NOTI-0x01D7.md) 显示失败提示，[`0x01D8`](game/server-to-client/NOTI-0x01D8.md)、[`0x01D9`](game/server-to-client/NOTI-0x01D9.md)、[`0x01DA`](game/server-to-client/NOTI-0x01DA.md) 的消费路径已复核。当前 PVF 保留国服三人竞速配置，旧赛道未进入正常副本登记。A21 日服入口、加入上行、开赛投影、过线同步及发奖仍缺原生样本。[版本对照与取证路径](../Document/tasks/a21-activity-98/README.md)
+### 老虎机活动（#522，待日服 A21 入口与结算取证）
+
+**ClientStatic / ContentStatic**。[CMD `0x02A9`](game/client-to-server/0x02A9.md#a21-活动门控与启动回执) 受活动 `184` 控制，与 [CMD `0x02AA`](game/client-to-server/0x02AA.md#a21-转动请求与结果载荷) 均发空正文，执行成功消费计数及两组记录。[CMD `0x02CD`](game/client-to-server/0x02CD.md#a21-奖品列表调用) 取奖品列表记录中的 `u16`，[NOTI `0x03F6`](game/server-to-client/NOTI-0x03F6.md#a21-活动状态投影) 投影三个状态值，[NOTI `0x03F7`](game/server-to-client/NOTI-0x03F7.md#a21-追加机会提示) 触发追加提示。双档案可定位国服 NPC `20188` 及两代奖池。主线缺专用接线，日服期次绑定及发奖恢复待原生样本。 [三方证据与验收](../Document/tasks/a21-activity-522/README.md)
 
 ### 宝石争夺战（#515）
 

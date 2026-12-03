@@ -1,4 +1,4 @@
-# NOTI `0x03F7` `_7TH_ANNIVERSARY`
+# NOTI `0x03F7` `SLOT_MACHINE_ADD_CHANCE`
 
 <!-- rks:machine:begin -->
 
@@ -49,5 +49,6 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 追加机会提示
+
+**ClientStatic / Confirmed**。在 [A21 镜像](../client-to-server/0x02A9.md#a21-活动门控与启动回执) 中，`0x0114834E` 读一个 `u8`，`0x01148385` 将它传给 `0x00C5ABA0`。该函数只在低字节为 `1` 时展示 DSTR `42437` 并设置活动对象的 `+0xC4` 标记。中文 DSTR 表的文案是通关推荐地下城增加拼图机会，日文表为占位。此分支没有写入 [状态快照](NOTI-0x03F6.md#a21-活动状态投影) 的三个槽，实际次数变化及快照是否跟随仍待抓包。
