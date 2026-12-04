@@ -76,7 +76,7 @@ internal sealed class DungeonClearSettlementDomainService(
             runs.ReleaseSettlement(claim);
             return new(ClearSettlementStartKind.Abandoned, rules);
         }
-        var settled = !run.Layout.Mode.Capabilities.DrawsClearCards
+        var settled = !run.Layout.Mode.Capabilities.PresentsClearCards
             ? new ClearRewardSettlementResult(new(new(ClearRewardCardKind.Free, [], 0),
                 new(ClearRewardCardKind.Paid, [], 0), System.Collections.Immutable.ImmutableHashSet<ClearRewardCardId>.Empty, null), null)
             : await cardRewards.SettleAsync(
@@ -94,7 +94,7 @@ internal sealed class DungeonClearSettlementDomainService(
         // Every client needs the same reward row indexed by party seat. Fixing the
         // other faces is idempotent and does not grant their experience or inventory.
         List<ClearSettlementMemberCards>? memberCards = null;
-        if (run.Participants.Count > 1 && run.Layout.Mode.Capabilities.DrawsClearCards)
+        if (run.Participants.Count > 1 && run.Layout.Mode.Capabilities.PresentsClearCards)
         {
             memberCards = [];
             foreach (var participant in run.Participants.OrderBy(value => value.Slot))

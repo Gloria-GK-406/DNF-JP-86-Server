@@ -45,6 +45,15 @@ internal sealed class CardRewardDomainService(
         if (run.ClearRewardCards is { } already)
             return new ClearRewardSettlementResult(already, already.PaidFlipCost);
 
+        if (run.Layout.Mode.Capabilities.PresentsEmptyClearCards)
+        {
+            // The native panel still needs a free reveal after the activity has mailed its reward.
+            var slots = Enumerable.Range(0, ClearRewardRules.CardSlotCount)
+                .Select(index => new ClearRewardCardSlot(index, null)).ToArray();
+            return Fix(settlement.CharacterId, run.RunId, new(ClearRewardCardKind.Free, slots, 0),
+                new(ClearRewardCardKind.Paid, [], 0), null, null);
+        }
+
         if (run.Layout.Mode is DungeonRunMode.Sao { Plan: var plan })
         {
             // The shared next floor may already have advanced by the time the clear settles.

@@ -83,6 +83,19 @@ public sealed class MoroLaboratoryWireTests
         await player.SendAsync(0x002E, new byte[53], ct);
         await player.SendAsync(0x0027, DeathBody(MoroLaboratory.TowerObjectId, player.WireUserId, passive: true), ct);
         await player.FenceAsync(ct);
+        await player.SendAsync(0x0045, [], ct);
+        await player.ReadUntilAsync(frame => frame.Is(1, 0x0046), ct);
+        var carriedGold = await CountAsync(server, "SELECT carried_gold FROM character_stats WHERE character_id=1", ct);
+        await player.SendAsync(0x0047, [1, 0], ct);
+        await player.ReadUntilAsync(frame => frame.Is(1, 0x0047), ct);
+        var cards = Assert.IsType<ClearRewardCardSet>(runs.Find(character)!.ClearRewardCards);
+        Assert.True(cards.IsClaimed(ClearRewardCardKind.Free, 0));
+        Assert.Empty(cards.Paid.Slots);
+        Assert.Null(cards.BlackDiamond);
+        Assert.Equal(4, cards.Free.Slots.Count);
+        Assert.All(cards.Free.Slots, slot => Assert.Null(slot.Item));
+        Assert.Equal(0, cards.Free.Gold);
+        Assert.Equal(carriedGold, await CountAsync(server, "SELECT carried_gold FROM character_stats WHERE character_id=1", ct));
         Assert.Equal(1L, await RewardCountAsync(server, ct));
         await BackToGateAsync(player, ct);
 
@@ -140,6 +153,15 @@ public sealed class MoroLaboratoryWireTests
         await ReachDefenseAsync(leader, runs, character, ct, member);
         await leader.ReadUntilAsync(frame => frame.Is(0, 0x001F), ct);
         await member.ReadUntilAsync(frame => frame.Is(0, 0x001F), ct);
+        await leader.SendAsync(0x002E, new byte[53], ct);
+        await member.SendAsync(0x002E, new byte[53], ct);
+        await leader.SendAsync(0x0045, [], ct);
+        await member.SendAsync(0x0045, [], ct);
+        await leader.ReadUntilAsync(frame => frame.Is(1, 0x0046), ct);
+        await member.ReadUntilAsync(frame => frame.Is(1, 0x0046), ct);
+        await leader.SendAsync(0x0047, [0, 0], ct);
+        await leader.ReadUntilAsync(frame => frame.Is(1, 0x0047), ct);
+        await member.ReadUntilAsync(frame => frame.Is(1, 0x0047), ct);
         Assert.Equal(2L, await CountAsync(server, "SELECT COUNT(*) FROM character_daily_counters WHERE counter_key LIKE 'moro-laboratory.%' AND value=1", ct));
         Assert.Equal(2L, await CountAsync(server, """
             SELECT COUNT(DISTINCT mail.receiver_character_id) FROM mailbox_attachments attachment

@@ -41,7 +41,7 @@ public enum DungeonRevivalPolicy : byte
 /// <param name="AppliesFailureWeakness">
 /// Whether failing the run applies weakness, before the archive's give-up exemption is applied.
 /// </param>
-/// <param name="DrawsClearCards">Whether the clear presents and pays the reward cards.</param>
+/// <param name="DrawsClearCards">Whether the clear draws card rewards.</param>
 /// <param name="UnlocksDifficulty">Whether a clear raises the character's recorded difficulty.</param>
 /// <param name="AllowsOrdinaryRechallenge">
 /// Whether leaving after a clear may restore the ordinary maze for an immediate retry.
@@ -57,6 +57,10 @@ public sealed record DungeonRunCapabilities(
     DungeonPartyWipePolicy PartyWipe,
     UsageQuotaFamily? QuotaFamily)
 {
+    /// <summary>Opens the native reward panel with a free reveal that grants no card rewards.</summary>
+    public bool PresentsEmptyClearCards { get; init; }
+    public bool PresentsClearCards => DrawsClearCards || PresentsEmptyClearCards;
+
     private static readonly DungeonRunCapabilities OrdinaryRun = new(
         EndsOnBossClear: true, AppliesFailureWeakness: true, DrawsClearCards: true, UnlocksDifficulty: true,
         AllowsOrdinaryRechallenge: true, DungeonRevivalPolicy.Ordinary, DungeonPartyWipePolicy.OrdinaryTimer,
@@ -74,7 +78,7 @@ public sealed record DungeonRunCapabilities(
         },
         DungeonRunKind.MoroLaboratory => OrdinaryRun with
         {
-            EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false,
+            EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false, PresentsEmptyClearCards = true,
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.MoroLaboratory,
         },
         DungeonRunKind.Heras => OrdinaryRun with { QuotaFamily = UsageQuotaFamily.HerasDungeon },
