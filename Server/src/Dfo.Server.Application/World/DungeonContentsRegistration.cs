@@ -16,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.World;
 
@@ -39,11 +40,10 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IMoroLaboratoryTownNpcDomainService>(sp =>
             new MoroLaboratoryTownNpcDomainService(enableTownNpc, sp.GetRequiredService<IEventManagementDomainService>(),
                 sp.GetRequiredService<TimeProvider>()));
-        if (configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId)
-        {
-            services.TryAddSingleton(new MoroLaboratoryTestCharacter(new(testCharacterId)));
-            services.TryAddSingleton<MoroLaboratoryTestEntrance>();
-        }
+        var testCharacter = configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId
+            ? new CharacterId(testCharacterId) : (CharacterId?)null;
+        services.TryAddSingleton(new MoroLaboratoryTestEntranceOptions(testCharacter));
+        services.TryAddSingleton<ISelectCharacterSpawnOverrideDomainService, MoroLaboratoryTestEntrance>();
         services.AddManagedEvent<SealedTreasureEntranceEvent>();
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
         services.AddManagedEvent<BossTowerEntranceEvent>();

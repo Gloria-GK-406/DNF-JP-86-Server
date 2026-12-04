@@ -45,6 +45,13 @@ public interface ISelectCharacterSpawnDomainService
         CancellationToken cancellationToken);
 }
 
+/// <summary>Resolves the entry spawn, using the prepared channel spawn when no override applies.</summary>
+public interface ISelectCharacterSpawnOverrideDomainService
+{
+    ValueTask<EntrySpawnState> ResolveAsync(SelectedSessionIdentity session, SelectCharacterResult prepared,
+        CancellationToken cancellationToken);
+}
+
 /// <summary>Applies what dungeons left behind for a character, before the character enters.</summary>
 public interface IDungeonEffectEntryRecoveryDomainService
 {

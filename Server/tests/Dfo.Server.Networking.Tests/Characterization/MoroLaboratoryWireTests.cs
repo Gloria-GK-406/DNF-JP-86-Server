@@ -76,22 +76,26 @@ public sealed class MoroLaboratoryWireTests
         Assert.Equal("[map]2 0[/map][npc]20180 `left` 610 285 0[/npc]", Encoding.ASCII.GetString(frame.Body[5..]));
     }
 
-    [PvfFact]
-    public async Task Opt_in_character_arrives_at_the_laboratory_gate_without_town_travel()
+    [PvfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Laboratory_gate_spawn_requires_an_opt_in(bool optedIn)
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
         await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
         {
             Clock = TimeProvider.System,
-            Settings = new Dictionary<string, string?> { ["MoroLaboratory:TestEntranceCharacterId"] = "1" },
+            Settings = new Dictionary<string, string?> { ["MoroLaboratory:TestEntranceCharacterId"] = optedIn ? "1" : null },
         }, ct);
         await OpenActivityAsync(server, ct);
         using var player = await server.EnterWorldAsync("lab-entrance", "lab-entrance", "LabEntrance", ct,
             () => PrepareCharactersAsync(server, ct));
         var positions = server.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
         var position = positions.PositionOf(new CharacterId(player.WireUserId));
-        Assert.True(position is { TownId: 2, AreaId: 68 });
+        Assert.NotNull(position);
+        Assert.Equal(optedIn, position is { TownId: 2, AreaId: 68 });
+        if (!optedIn) return;
         Assert.Contains(player.Frames, frame => frame.Is(0, 0x0017) && frame.Body.Length >= 4
             && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == player.WireUserId
             && frame.Body[2] == 2 && frame.Body[3] == 68);
