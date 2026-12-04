@@ -1,8 +1,11 @@
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Abstractions.Rental;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
@@ -10,6 +13,7 @@ using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Testing;
@@ -18,6 +22,161 @@ namespace Dfo.Server.Application.Tests.World;
 
 public sealed class HellDungeonEntryTests
 {
+    [Fact]
+    public async Task Friendship_hell_refuses_short_party_then_settles_and_returns_a_spendable_coin()
+    {
+        await using var f = FriendshipFixture();
+        await f.SeedAsync();
+        var second = f.EnterWorld(2, 72, "friendship-peer");
+        TestGameplay.Run(f.Services, () => TestParties.Form(f.Services.GetRequiredService<IPartyService>(), Party));
+        await ChangeFriendship(f, "configure", 0);
+        await ChangeFriendship(f, "enable", 1);
+        await SeedTicket(f, new(71), FriendshipHellEvent.CoinItemId, 4, 0);
+        await SeedTicket(f, new(72), 3330, 9, 0);
+
+        var refused = await DungeonEntryRouteDriver.EnterAsync(f.Services, Context());
+        Assert.Equal(DungeonEntryFailure.MissingHellTicket, refused.Failure);
+        Assert.Equal((byte)1, refused.BlockedSlot);
+        Assert.Equal(4, await Count(f, new(71), FriendshipHellEvent.CoinItemId));
+        Assert.Equal(9, await Count(f, new(72), 3330));
+        Assert.Equal(0, (await Fatigue(f).BalanceOfAsync(new(71), default)).Used);
+        Assert.Null(f.Services.DungeonRuns().Find(new CharacterId(71)));
+
+        await SeedTicket(f, new(72), 3330, 1, 1);
+        var entered = await DungeonEntryRouteDriver.EnterAsync(f.Services, Context());
+        Assert.True(Assert.IsType<DungeonRunMode.Hell>(entered.Entry!.Layout.Mode).Plan.FriendshipParty);
+        Assert.Equal(0, await Count(f, new(71), FriendshipHellEvent.CoinItemId));
+        Assert.Equal(0, await Count(f, new(72), 3330));
+        Assert.Equal(1, (await Fatigue(f).BalanceOfAsync(new(71), default)).Used);
+        await ChangeFriendship(f, "disable", 2);
+
+        await TestGameplay.RunAsync(f.Services, async () =>
+        {
+            var runs = f.Services.DungeonRuns();
+            var run = runs.Find(new CharacterId(71))!;
+            var plan = Assert.IsType<DungeonRunMode.Hell>(run.Layout.Mode).Plan;
+            var enemy = new DungeonCellActorState(1, new DungeonRoomActor(1000, 80, 3),
+                true, false, [], false) { IsHellTemplate = true, HellGroupIndex = 11 };
+            var seed = new DungeonCellSeed(plan.Cell, plan.MapId, 1, [enemy], []) { HellGroups = [new(11, [1], [])] };
+            var moved = Assert.IsType<DungeonRunState>(runs.TryMove(new(71), run.RunId, run.RoomVersion, plan.Cell, seed));
+            var death = runs.TryClaimActorDeath(new(71), 1)!;
+            Assert.True(runs.CommitActorDeath(death)!.HellPartyDefeated);
+            Assert.Null(runs.TryClaimActorDeath(new(71), 1));
+            Assert.NotNull(runs.TryOpenClear(new(71), run.RunId, moved.RoomVersion));
+
+            var settlements = f.Services.GetRequiredService<IDungeonClearSettlementDomainService>();
+            var mailbox = TestUseCase.Mailbox(f.Services);
+            var failed = runs.TryClaimSettlement(f.Session.CharacterId, run.RunId)!;
+            Assert.NotNull(failed);
+            await using (var tx = f.Scope.Begin())
+                await Grant(f.Session);
+            Assert.Empty(await mailbox.InboxAsync(f.Session.CharacterId));
+            Assert.True(runs.ReleaseSettlement(failed));
+
+            foreach (var session in new[] { f.Session, second })
+            {
+                var claim = runs.TryClaimSettlement(session.CharacterId, run.RunId)!;
+                Assert.NotNull(claim);
+                await TestUseCase.RunAsync(f.Services, () => Grant(session));
+                Assert.NotNull(runs.CommitSettlement(claim));
+                Assert.Null(runs.TryClaimSettlement(session.CharacterId, run.RunId));
+            }
+
+            foreach (var member in Party)
+            {
+                var attachment = Assert.Single(Assert.Single(await mailbox.InboxAsync(member.CharacterId)).Attachments);
+                Assert.Equal(new MailAsset.Stackable(FriendshipHellEvent.CoinItemId, 1), attachment.Asset);
+                await mailbox.ClaimAsync(member.CharacterId, attachment.Id);
+                Assert.Equal(1, await Count(f, member.CharacterId, FriendshipHellEvent.CoinItemId));
+            }
+
+            ValueTask<ClearExperienceResult> Grant(SelectedSessionIdentity session) =>
+                TestEffectFootprints.Run(session, footprint => settlements.GrantAsync(
+                    session.AccountId, session.CharacterId, run.Layout.DungeonId,
+                    new(5, 0, 1, 99, 1, 2, 85), session, run.RunId.Value, 85, null, footprint, default));
+        });
+    }
+
+    [Theory]
+    [InlineData(false, true, 1, 0, 0, true, 0, 0)]
+    [InlineData(true, false, 1, 8, 20, true, 0, 20)]
+    [InlineData(true, false, 1, 7, 20, true, 7, 0)]
+    [InlineData(true, false, 1, 7, 0, false, 7, 0)]
+    [InlineData(true, true, 2, 4, 10, true, 4, 10)]
+    [InlineData(false, false, 2, 4, 10, false, 4, 10)]
+    public async Task Friendship_prices_respect_schedule_party_size_and_pass_priority(
+        bool open, bool hasPass, int members, int coins, int invitations, bool enters, int coinsLeft, int invitationsLeft)
+    {
+        await using var f = FriendshipFixture();
+        await f.SeedAsync();
+        if (open)
+        {
+            await ChangeFriendship(f, "configure", 0);
+            await ChangeFriendship(f, "enable", 1);
+        }
+        var roster = Party.Take(members).ToArray();
+        if (members > 1)
+            TestGameplay.Run(f.Services, () => TestParties.Form(f.Services.GetRequiredService<IPartyService>(), roster));
+        foreach (var member in roster)
+        {
+            TestGameplay.Run(f.Services, () => Register(f, member.CharacterId));
+            if (hasPass) await SeedTicket(f, member.CharacterId, 4444, 1, 0);
+            if (coins > 0) await SeedTicket(f, member.CharacterId, FriendshipHellEvent.CoinItemId, coins, 1);
+            if (invitations > 0) await SeedTicket(f, member.CharacterId, 3330, invitations, 2);
+        }
+
+        var result = await DungeonEntryRouteDriver.EnterAsync(f.Services, Context() with { Participants = roster });
+        Assert.Equal(enters, result.Entry is not null);
+        if (enters) Assert.Equal(open && members > 1, Assert.IsType<DungeonRunMode.Hell>(result.Entry!.Layout.Mode).Plan.FriendshipParty);
+        foreach (var member in roster)
+        {
+            Assert.Equal(0, await Count(f, member.CharacterId, 4444));
+            Assert.Equal(coinsLeft, await Count(f, member.CharacterId, FriendshipHellEvent.CoinItemId));
+            Assert.Equal(invitationsLeft, await Count(f, member.CharacterId, 3330));
+        }
+    }
+
+    private static LearningFixture FriendshipFixture() => new(configure: services =>
+    {
+        new Dfo.Server.Protocol.ProtocolModule().ConfigureServices(services,
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        var structures = new Structures();
+        services.AddSingleton<IItemPlacementDefinitionSource>(new Placements());
+        services.AddSingleton<IDungeonStructureRuleService>(structures);
+        services.AddSingleton<IDungeonAdmissionRuleService>(structures);
+        services.AddSingleton<IDungeonDifficultyRuleService>(new TestDungeonDifficultyRules());
+        services.AddSingleton<IHellDungeonDefinitionSource>(new Content());
+        services.AddSingleton<IDespairTowerContentSource>(new NoDespairFloors());
+        services.AddSingleton<IDungeonRoomActorSource>(new RoomActors());
+        services.AddSingleton<IDungeonCellFactory>(new Cells());
+        services.AddSingleton(TestRequired.DisabledEpicPieceShop);
+        services.AddSingleton(TestRequired.Absent<IAccountLuckyStarDomainService>((method, _) =>
+            method.Name == nameof(IAccountLuckyStarDomainService.GrantForClearAsync)
+                ? ValueTask.FromResult(new LuckyStarMutation(default, 0))
+                : null));
+        services.AddSingleton(TestRequired.Absent<IGuildContributionDomainService>((method, _) =>
+            method.Name == nameof(IGuildContributionDomainService.AwardClearAsync)
+                ? ValueTask.FromResult<ItemDeliveryReceipt?>(null)
+                : null));
+        services.AddSingleton(TestRequired.Absent<ICharacterExperienceAwardDomainService>((method, _) =>
+            method.Name == nameof(ICharacterExperienceAwardDomainService.AwardAsync)
+                ? ValueTask.FromResult<ExperienceAward?>(new(new(Base: 1), 85, 1, false))
+                : null));
+    });
+
+    private static Task ChangeFriendship(LearningFixture f, string action, long revision) =>
+        TestGameplay.RunAsync(f.Services, async () =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var id = FriendshipHellEvent.Definition.EventId;
+            var change = action == "configure"
+                ? new Dfo.Server.Data.Events.EventChange(id, revision, action, "友情深渊", "友情深渊",
+                    "", "", "", now.AddHours(-1), now.AddHours(1), null)
+                : new Dfo.Server.Data.Events.EventChange(id, revision, action);
+            await TestUseCase.RunAsync(f.Services, () => f.Services.GetRequiredService<IEventManagementDomainService>()
+                .ChangeAsync(change, "test", now, default));
+        });
+
     [Theory]
     [InlineData("rules")]
     [InlineData("definition")]
@@ -555,7 +714,8 @@ public sealed class HellDungeonEntryTests
             ancientGate: DungeonVisitTestFactory.CreateAncientGateEntry(structures, f.Scope));
         return (new HellDungeonEntryDomainService(new FaultingHellRules(RuleService(new Content { Rules = rules ?? Rules }), failureBoundary),
             structures, visits, admission, TestRequired.Absent<IDimensionDungeonDomainService>(),
-            TestRequired.Absent<IPartyService>(), TestRequired.Absent<IPartyHellInterestDomainService>(), f.Scope), runs);
+            TestRequired.Absent<IPartyService>(), TestRequired.Absent<IPartyHellInterestDomainService>(), f.Scope,
+            f.Services.GetRequiredService<IEventManagementDomainService>(), TimeProvider.System), runs);
     }
 
     private static void Register(LearningFixture f, CharacterId character)

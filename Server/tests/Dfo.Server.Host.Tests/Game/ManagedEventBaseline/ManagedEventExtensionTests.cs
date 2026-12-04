@@ -2,10 +2,12 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
@@ -18,6 +20,44 @@ public sealed class ManagedEventExtensionTests
 {
     private const int DungeonId = 29001;
     private const ushort Marker = 0xF007;
+
+    [Fact]
+    public async Task Friendship_hell_is_configurable_and_projects_only_during_its_open_period()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+            services.AddSingleton<IItemPlacementDefinitionSource, FriendshipContent>();
+        });
+        var activity = Assert.Single((await server.ListAsGmAsync()).Entries, entry => entry.Type == "friendship-hell");
+        Assert.False(activity.Enabled);
+        await Change(new(activity.EventId, 0, "configure", activity.Title, activity.ShortName, activity.Description,
+            "", "", server.Now.AddHours(-1), server.Now.AddHours(1), null));
+        await Change(new(activity.EventId, 1, "enable"));
+        await server.SeedPlayerAsync();
+        await server.SelectCharacterAsync();
+        Assert.Contains(Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>()).Information,
+            info => info.EventId == activity.EventId && info.Title == activity.Title);
+
+        await Change(new(activity.EventId, 2, "disable"));
+        Assert.DoesNotContain(Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>()).Information,
+            info => info.EventId == activity.EventId);
+
+        async Task Change(EventChange change)
+        {
+            using var response = await server.ChangeAsGmAsync(change);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+        }
+    }
+
+    private sealed class FriendshipContent : IItemPlacementDefinitionSource
+    {
+        public ValueTask<ItemPlacement?> GetAsync(int itemId, CancellationToken ct) =>
+            ValueTask.FromResult<ItemPlacement?>(itemId == 490000707
+                ? new(3, 1000, new(BusinessInventorySpace.Material, 0, 55)) { ItemId = itemId }
+                : null);
+    }
 
     [Fact]
     public async Task A_declaration_and_participant_extend_management_entry_and_refresh()

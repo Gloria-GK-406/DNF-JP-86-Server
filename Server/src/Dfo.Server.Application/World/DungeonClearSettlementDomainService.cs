@@ -33,7 +33,7 @@ internal sealed class DungeonClearSettlementDomainService(
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
-    IDailyBossTowerDomainService dailyBossTower) : IDungeonClearSettlementDomainService
+    IDailyBossTowerDomainService dailyBossTower, IItemDeliveryDomainService itemDelivery) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -182,6 +182,8 @@ internal sealed class DungeonClearSettlementDomainService(
         ItemDeliveryReceipt? contribution = null;
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
+            await FriendshipHellEvent.GrantClearAsync(itemDelivery, accountId, characterId, completed, cancellationToken)
+                .ConfigureAwait(false);
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
                 fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
 

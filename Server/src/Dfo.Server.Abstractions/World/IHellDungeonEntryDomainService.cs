@@ -43,7 +43,10 @@ public interface IHellDungeonDefinitionSource
 
 public sealed record HellEntryActor(ushort Order, int GroupIndex, DungeonRoomActor Actor);
 /// <summary>Chosen once at entry and retained by the shared run through its layout.</summary>
-public sealed record HellEntryPlan(byte Difficulty, MazeCell Cell, int MapId, IReadOnlyList<HellEntryActor> Actors);
+public sealed record HellEntryPlan(byte Difficulty, MazeCell Cell, int MapId, IReadOnlyList<HellEntryActor> Actors)
+{
+    public bool FriendshipParty { get; init; }
+}
 
 public interface IHellDungeonEntryRuleService
 {

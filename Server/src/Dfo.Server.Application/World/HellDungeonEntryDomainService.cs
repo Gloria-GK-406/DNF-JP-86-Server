@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
@@ -9,7 +10,8 @@ namespace Dfo.Server.Application.World;
 internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService hellRules,
     IDungeonStructureRuleService structures, IDungeonVisitDomainService visits,
     IDungeonAdmissionDomainService admission, IDimensionDungeonDomainService ordinaryEntry,
-    IPartyService parties, IPartyHellInterestDomainService interest, IDomainTransactionAccessor transactions) : IHellDungeonEntryDomainService
+    IPartyService parties, IPartyHellInterestDomainService interest, IDomainTransactionAccessor transactions,
+    IEventManagementDomainService events, TimeProvider clock) : IHellDungeonEntryDomainService
 {
     public async ValueTask<DungeonEntryAttempt> EnterRandomAsync(DungeonEntryContext context, CancellationToken ct)
     {
@@ -77,17 +79,20 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
             if (definition is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
         }
         catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid, error.Message); }
+        var tickets = hellRules.TicketAlternatives(rules, definition.MinimumRequiredLevel);
+        var friendship = await events.IsOpenAsync<FriendshipHellEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false);
+        var friendshipParty = friendship && context.Participants.Select(member => member.AccountId).Distinct().Take(2).Count() == 2;
         var result = await admission.ExecuteAsync(context, new()
         {
             RequiredQuestIds = rules.RequiredQuestIds,
-            HellTickets = hellRules.TicketAlternatives(rules, definition.MinimumRequiredLevel),
+            HellTickets = friendship ? FriendshipHellEvent.EntryTickets(rules, tickets, friendshipParty) : tickets,
             RequireMinimumLevel = true,
         }, async (receipt, token) =>
         {
             DungeonLayout? layout;
             try
             {
-                layout = await PrepareHellLayoutAsync(context, rules, token).ConfigureAwait(false);
+                layout = await PrepareHellLayoutAsync(context, rules, token, friendshipParty).ConfigureAwait(false);
             }
             catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid, error.Message); }
             if (layout is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid);
@@ -96,7 +101,8 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
         return result.Failure == DungeonEntryFailure.ConfigurationInvalid ? result with { Failure = DungeonEntryFailure.HellConfigurationInvalid } : result;
     }
 
-    private async ValueTask<DungeonLayout?> PrepareHellLayoutAsync(DungeonEntryContext context, HellDungeonDefinition rules, CancellationToken ct)
+    private async ValueTask<DungeonLayout?> PrepareHellLayoutAsync(DungeonEntryContext context, HellDungeonDefinition rules,
+        CancellationToken ct, bool friendshipParty = false)
     {
         var seed = Random.Shared.Next();
         var layout = await structures.ResolveTopologyAsync(context.DungeonId, context.Facts, seed, ct).ConfigureAwait(false);
@@ -104,7 +110,7 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
             return null;
         return await structures.PrepareLayoutAsync(layout with
         {
-            Mode = new DungeonRunMode.Hell(plan),
+            Mode = new DungeonRunMode.Hell(plan with { FriendshipParty = friendshipParty }),
             StartRoomMapId = layout.StartCell == plan.Cell ? plan.MapId : layout.StartRoomMapId,
         }, ct).ConfigureAwait(false);
     }
