@@ -8,7 +8,8 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Characters;
 
-internal sealed class SelectCharacterSpawnService(ISelectedSessionPositionPersistence positions)
+internal sealed class SelectCharacterSpawnService(ISelectedSessionPositionPersistence positions,
+    Dfo.Server.Application.World.MoroLaboratoryTestEntrance? laboratory = null)
     : ISelectCharacterSpawnDomainService
 {
     public async ValueTask<SelectCharacterResult> PlaceAtSpawnAsync(
@@ -18,11 +19,13 @@ internal sealed class SelectCharacterSpawnService(ISelectedSessionPositionPersis
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(prepared);
-        var spawn = prepared.World.Channel.Spawn;
+        var spawn = laboratory is null ? prepared.World.Channel.Spawn
+            : await laboratory.ResolveAsync(session, prepared, cancellationToken).ConfigureAwait(false);
         var resolved = new CharacterPositionState(
             spawn.TownId, spawn.AreaId, spawn.X, spawn.Y, spawn.Direction);
         var placed = prepared with
         {
+            World = prepared.World with { Channel = prepared.World.Channel with { Spawn = spawn } },
             Character = prepared.Character with
             {
                 Position = resolved,

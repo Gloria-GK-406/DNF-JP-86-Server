@@ -34,6 +34,11 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton(new MoroLaboratoryOptions(defenseSeconds, rewardFragments));
         services.TryAddSingleton<MoroLaboratoryRuleService>();
         services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
+        if (configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId)
+        {
+            services.TryAddSingleton(new MoroLaboratoryTestCharacter(new(testCharacterId)));
+            services.TryAddSingleton<MoroLaboratoryTestEntrance>();
+        }
         services.AddManagedEvent<SealedTreasureEntranceEvent>();
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
         services.AddManagedEvent<BossTowerEntranceEvent>();

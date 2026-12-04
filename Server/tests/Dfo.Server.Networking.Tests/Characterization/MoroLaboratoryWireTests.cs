@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text.Json;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
@@ -15,6 +16,29 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 [Collection(CharacterizationCollection.Name)]
 public sealed class MoroLaboratoryWireTests
 {
+    [PvfFact]
+    public async Task Opt_in_character_arrives_at_the_laboratory_gate_without_town_travel()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?> { ["MoroLaboratory:TestEntranceCharacterId"] = "1" },
+        }, ct);
+        await OpenActivityAsync(server, ct);
+        using var player = await server.EnterWorldAsync("lab-entrance", "lab-entrance", "LabEntrance", ct,
+            () => PrepareCharactersAsync(server, ct));
+        var positions = server.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
+        var position = positions.PositionOf(new CharacterId(player.WireUserId));
+        Assert.True(position is { TownId: 2, AreaId: 68 });
+        Assert.Contains(player.Frames, frame => frame.Is(0, 0x0017) && frame.Body.Length >= 4
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == player.WireUserId
+            && frame.Body[2] == 2 && frame.Body[3] == 68);
+        await OpenDungeonListAsync(player, player, ct);
+        await EnterDungeonAsync(player, player, MoroLaboratory.DungeonId, frame => frame.Is(0, 0x001D), ct);
+    }
+
     [PvfFact]
     public async Task Four_rooms_lead_to_timed_defense_and_only_a_success_sends_one_reward()
     {

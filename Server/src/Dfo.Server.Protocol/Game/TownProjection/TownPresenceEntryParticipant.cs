@@ -2,6 +2,9 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.DungeonSelection;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
@@ -22,12 +25,22 @@ internal sealed class TownPresenceEntryParticipant(ISelectedSessionDomainService
 
     public async ValueTask EnterAsync(ISessionEntryContext context, CancellationToken cancellationToken)
     {
-        if (!context.SendsTrailingFrames || context.Publication.TownPresence is not { } publication) return;
+        if (!context.SendsTrailingFrames) return;
+        var publication = context.Publication.TownPresence;
+        var spawn = context.Snapshot.World.Channel.Spawn;
+        if (publication is null && !spawn.AnnounceAreaOnEntry) return;
         var session = context.Session;
         var projections = context.Projections;
         if (!sessions.IsInWorld(session)) return;
-        await context.Frames.RegisterExplicitAsync(new GameExplicitMessageDelivery(TownPresenceMessages.ForNewcomer(publication.State), []),
+        IReadOnlyList<IGameServerMessage> frames = publication is not null ? TownPresenceMessages.ForNewcomer(publication.State)
+            : [new AreaUsersNotification(spawn.TownId, spawn.AreaId,
+                [new AreaUserPresence(session.WireUserId, spawn.X, spawn.Y, spawn.Direction, spawn.AreaState)])];
+        // A nonstandard landing needs the same own-position and roster pair as a town crossing.
+        if (spawn.AnnounceAreaOnEntry)
+            frames = [new UserAreaNotification(session.WireUserId, spawn, spawn.AreaId), .. frames];
+        await context.Frames.RegisterExplicitAsync(new GameExplicitMessageDelivery(frames, []),
             cancellationToken).ConfigureAwait(false);
+        if (publication is null) return;
         if (!sessions.IsInWorld(session)) return;
         await PartyTownProjection.PartyTownRefreshObservedPartiesAsync(townAreas, projections, projectionState, parties, [session],
             cancellationToken).ConfigureAwait(false);
