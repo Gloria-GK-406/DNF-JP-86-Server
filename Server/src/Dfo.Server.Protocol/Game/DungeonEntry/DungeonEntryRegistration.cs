@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonEntry;
@@ -27,6 +28,9 @@ internal static class DungeonEntryRegistration
         services.AddProtocolCommandHandler<GameMoveMapCommand, bool, GameMapLoadingCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameMoveMap, typeof(MoveMapRequest)));
         services.RegisterProtocolMessageHandler<MoveMapHandler, MoveMapRequest, GameMoveMapCommand>(ClientMessageType.GameMoveMap);
+        services.AddDungeonDeadlineSource<MoroLaboratoryDeadlineSource>();
+        services.AddInternalCommandHandler<ScanMoroLaboratoryDefenses, IReadOnlyList<MoroLaboratoryDefenseDeadline>, MoroLaboratoryDefenseCommands>();
+        services.AddInternalCommandHandler<FinishMoroLaboratoryDefense, bool, MoroLaboratoryDefenseCommands>();
         return services;
     }
 }

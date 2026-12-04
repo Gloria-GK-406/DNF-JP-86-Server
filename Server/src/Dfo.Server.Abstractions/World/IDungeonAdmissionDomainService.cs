@@ -39,7 +39,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
     {
         UsageQuotaFamily.MirrorDungeon or UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.DespairTower
             or UsageQuotaFamily.AltarDungeon or UsageQuotaFamily.TournamentDungeon or UsageQuotaFamily.HerasDungeon
-            or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.LostLand => true,
+            or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.LostLand or UsageQuotaFamily.MoroLaboratory => true,
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
             or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => false,
     };
@@ -54,6 +54,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
         UsageQuotaFamily.TournamentDungeon => UsageQuotaKey.Tournament(DungeonId ?? throw new InvalidDataException("Tournament quota requires dungeon id."), Period),
         UsageQuotaFamily.HerasDungeon => UsageQuotaKey.Heras("entries", Period),
         UsageQuotaFamily.GoldSilverHorn => UsageQuotaKey.GoldSilverHorn(Period),
+        UsageQuotaFamily.MoroLaboratory => UsageQuotaKey.MoroLaboratory(Period),
         UsageQuotaFamily.LostLand => UsageQuotaKey.LostLand(Period),
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
             or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => throw new InvalidOperationException($"{Family} is not an entry quota."),

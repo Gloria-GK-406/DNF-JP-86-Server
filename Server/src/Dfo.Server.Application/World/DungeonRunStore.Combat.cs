@@ -41,6 +41,7 @@ internal sealed partial class DungeonRunStore
                     return null;
 
                 if (aggregate.LostLandExploration?.HasExpired(this.clock.GetUtcNow()) == true) return null;
+                if (aggregate.ModeState is DungeonRunModeState.MoroLaboratory { Won: not null }) return null;
                 var actor = new RoomActorId(aggregate.CurrentCell, actorSequence);
                 var cell = aggregate.Cells[aggregate.CurrentCell];
                 if (!cell.CanClaimDeath(actorSequence))
@@ -296,6 +297,12 @@ internal sealed partial class DungeonRunStore
                     return null;
                 if (run.LostLandExploration?.HasExpired(this.clock.GetUtcNow()) == true) return null;
                 var cell = run.Cells[run.CurrentCell];
+                var at = this.clock.GetUtcNow();
+                if (run.Layout.Mode is DungeonRunMode.MoroLaboratory && cell.MapId == MoroLaboratory.DefenseMapId
+                    && objectCode == MoroLaboratory.TowerObjectId
+                    && (run.ModeState is not DungeonRunModeState.MoroLaboratory { Won: null } defense
+                        || at >= defense.EndsAt || !run.ReadyParticipants.Contains(characterId)))
+                    return null;
                 if (!this.sealedTreasureRules.AllowsObjectDestruction(run.Layout.DungeonId, run.KilledMonsterCodes, objectCode))
                     return null;
                 if (!cell.ObjectQueues.TryGetValue(objectCode, out var queue) || queue.Count == 0
@@ -305,7 +312,7 @@ internal sealed partial class DungeonRunStore
                 var token = this.store.NextClaim();
                 transaction.Enlist((this, runId, cell.Cell, objectCode, token),
                     () => new ObjectRewardParticipant(this, run, cell, characterId,
-                        roomVersion, objectCode, index, token));
+                        roomVersion, objectCode, index, token, at));
                 cell.ObjectReservations.Add(objectCode, token);
                 return new(objectCode, index,
                     cell.ObjectAt(index).PendingLoot.ToArray());
@@ -314,7 +321,7 @@ internal sealed partial class DungeonRunStore
 
         private sealed class ObjectRewardParticipant(
             CombatService owner, DungeonRunAggregate run, DungeonCellAggregate cell,
-            CharacterId characterId, long roomVersion, int code, int index, long token)
+            CharacterId characterId, long roomVersion, int code, int index, long token, DateTimeOffset at)
             : ITransactionParticipant
         {
             public bool CommitCanFail => false;
@@ -342,6 +349,12 @@ internal sealed partial class DungeonRunStore
                     cell.ConsumeObject(index);
                     cell.ObjectQueues[code].Dequeue();
                     cell.ObjectReservations.Remove(code);
+                    if (code == MoroLaboratory.TowerObjectId && cell.MapId == MoroLaboratory.DefenseMapId
+                        && run.ModeState is DungeonRunModeState.MoroLaboratory { Won: null } defense)
+                    {
+                        run.ModeState = defense with { TowerDestroyedAt = at };
+                        owner.deadlines.Wake(DungeonDeadlineKind.MoroLaboratory);
+                    }
                     run.RuntimeRevision++;
                 }
                 return ValueTask.CompletedTask;

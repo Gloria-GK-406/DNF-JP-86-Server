@@ -26,6 +26,14 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
         services.AddManagedEvent<TauKingdomEntranceEvent>();
         services.AddManagedEvent<HerasEntranceEvent>();
+        services.AddManagedEvent<MoroLaboratoryEvent>();
+        var defenseSeconds = configuration.GetValue("MoroLaboratory:DefenseSeconds", 120);
+        var rewardFragments = configuration.GetValue("MoroLaboratory:RewardFragments", 4);
+        if (defenseSeconds is < 1 or > 600 || rewardFragments is < 1 or > 1_000)
+            throw new InvalidDataException("Invalid Moro Laboratory defense duration or reward.");
+        services.TryAddSingleton(new MoroLaboratoryOptions(defenseSeconds, rewardFragments));
+        services.TryAddSingleton<MoroLaboratoryRuleService>();
+        services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
         services.AddManagedEvent<SealedTreasureEntranceEvent>();
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
         services.AddManagedEvent<BossTowerEntranceEvent>();

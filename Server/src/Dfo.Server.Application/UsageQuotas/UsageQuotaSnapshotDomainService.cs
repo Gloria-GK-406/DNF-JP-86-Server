@@ -24,6 +24,9 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
         {
             // Quest list/completion projections already publish this claim's visible effects.
             UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => new(at, [], null, [], null),
+            UsageQuotaFamily.MoroLaboratory => new(at, [], null, [], null, MoroLaboratoryRemaining:
+                checked((byte)Math.Max(0, MoroLaboratory.DailyEntries - ((await quotas.ReadAsync(characterId,
+                    UsageQuotaKey.MoroLaboratory(daily.PeriodDay(at)), cancellationToken).ConfigureAwait(false))?.UsedCount ?? 0)))),
             UsageQuotaFamily.LostLand => new(at, [], null, [], null, LostLand:
                 await lostLand.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.ReviveCoin => new(at, [], null, [], null, ReviveCoinClaimed:

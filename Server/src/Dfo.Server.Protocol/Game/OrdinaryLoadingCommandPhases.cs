@@ -16,6 +16,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.DungeonEntry;
+using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.FinishLoading;
 using Dfo.Server.Protocol.Game.IllusionTowerStage;
 using Dfo.Server.Protocol.Game.BossTowerMap;
@@ -75,6 +76,14 @@ internal sealed partial class GameMapLoadingCommandHandler
         await outbox.RegisterExplicitAsync(connectionId, new([new LoadingCompleteNotification()], []), cancellationToken).ConfigureAwait(false);
         if (firstReadyInRoom && current!.EpicPieceShopAvailable)
             await outbox.RegisterSessionNotiAsync(session, new EpicPieceShopAppearance(), cancellationToken).ConfigureAwait(false);
+        if (firstReadyInRoom && current!.ModeState is DungeonRunModeState.MoroLaboratory { Won: null } defense)
+        {
+            var seconds = Math.Max(0, (int)Math.Ceiling((defense.EndsAt - clock.GetUtcNow()).TotalSeconds));
+            await outbox.RegisterSessionNotiAsync(session, new GameServerNoticeMessage(
+                $"保护疫苗实验塔，剩余 {seconds} 秒。"), cancellationToken).ConfigureAwait(false);
+        }
+        else if (firstReadyInRoom && current!.ModeState is DungeonRunModeState.MoroLaboratory { Won: true })
+            await outbox.RegisterSessionNotiAsync(session, new EnableClearDungeonNotification(), cancellationToken).ConfigureAwait(false);
         // A repeated FINISH_LOADING or a later room must not restart the exploration clock.
         if (firstLoad && current!.Layout.Mode is DungeonRunMode.LostLand { Plan: var exploration })
             await outbox.RegisterNotiAsync(connectionId,

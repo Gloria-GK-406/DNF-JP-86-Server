@@ -1,0 +1,31 @@
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Characters;
+
+namespace Dfo.Server.Application.World;
+
+internal sealed record MoroLaboratoryOptions(int DefenseSeconds, int RewardFragments);
+
+internal sealed class MoroLaboratoryRuleService(ITownDefinitionSource towns, IDungeonStructureRuleService layouts,
+    IItemCatalogSource items, MoroLaboratoryOptions options)
+{
+    public async ValueTask<bool> IsGateAsync(CharacterPositionState position, CancellationToken ct) =>
+        (await towns.GetAsync(position.TownId, ct).ConfigureAwait(false))?.AreaAt(position.AreaId)
+            is { Kind: TownAreaKind.DungeonGate, Operand1: MoroLaboratory.WorldMapId };
+
+    public async ValueTask<DungeonLayout?> PrepareAsync(DungeonEntryFacts facts, byte enemyLevel, CancellationToken ct)
+    {
+        var layout = await layouts.ResolveAsync(MoroLaboratory.DungeonId, facts, Random.Shared.Next(), ct).ConfigureAwait(false);
+        if (layout is null || !layout.Cells.TryGetValue(layout.BossCell, out var boss)
+            || !boss.BossMapCandidates.SequenceEqual([MoroLaboratory.DefenseMapId])
+            || await items.FindAsync(MoroLaboratory.FragmentItemId, ct).ConfigureAwait(false) is not { Category: "material" })
+            return null;
+        return layout with
+        {
+            Mode = new DungeonRunMode.MoroLaboratory(options.DefenseSeconds, options.RewardFragments),
+            ConsumesFatigue = false,
+            NoGiveupPenalty = true,
+            FixedMonsterLevel = enemyLevel,
+        };
+    }
+}

@@ -39,6 +39,7 @@ public enum DungeonRunKind : byte
     AntonRaid,
     GuildDungeon,
     AncientGate,
+    MoroLaboratory,
 }
 
 /// <summary>
@@ -75,7 +76,8 @@ public abstract record DungeonRunMode
                 DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror or DungeonRunKind.Sao or DungeonRunKind.Despair
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
-                    or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate => throw new ArgumentException(
+                    or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
+                    or DungeonRunKind.MoroLaboratory => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -86,6 +88,11 @@ public abstract record DungeonRunMode
     public sealed record Dimension(ImmutableHashSet<CharacterId> OrdinaryEntrants) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.Dimension;
+    }
+
+    public sealed record MoroLaboratory(int DefenseSeconds, int RewardFragments) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.MoroLaboratory;
     }
 
     public sealed record LostLand(LostLandEntryPlan Plan) : DungeonRunMode
@@ -175,6 +182,8 @@ public abstract record DungeonRunModeState
     public sealed record LostLand(LostLandFeverState Fever, LostLandExplorationState? Exploration = null) : DungeonRunModeState;
 
     public sealed record GiantDragon(int ClearCardId) : DungeonRunModeState;
+
+    public sealed record MoroLaboratory(DateTimeOffset EndsAt, DateTimeOffset? TowerDestroyedAt = null, bool? Won = null) : DungeonRunModeState;
 
     /// <summary>The epic piece shop outcome once the Hell room has settled.</summary>
     public sealed record Hell(bool EpicPieceShopSpawned) : DungeonRunModeState;

@@ -60,7 +60,7 @@ internal sealed partial class DungeonRunStore
             {
                 foreach (var aggregate in this.store.runsById.Values)
                 {
-                    if (!IsPartyWiped(aggregate))
+                    if (!IsDefeated(aggregate))
                         aggregate.Claims.WipeDeadline = null;
                     else
                         aggregate.Claims.WipeDeadline ??= now.AddSeconds(10);
@@ -78,7 +78,7 @@ internal sealed partial class DungeonRunStore
                     || aggregate.Claims.WipeDeadline is not { } deadline
                     || now < deadline)
                     return null;
-                if (!IsPartyWiped(aggregate))
+                if (!IsDefeated(aggregate))
                 {
                     aggregate.Claims.WipeDeadline = null;
                     return null;
@@ -98,6 +98,9 @@ internal sealed partial class DungeonRunStore
                 && members.All(member => !aggregate.ProgressFor(member.CharacterId).IsSettled
                     && aggregate.DeadParticipants.Contains(member.CharacterId));
         }
+
+        private static bool IsDefeated(DungeonRunAggregate aggregate) =>
+            aggregate.ModeState is DungeonRunModeState.MoroLaboratory { Won: false } || IsPartyWiped(aggregate);
 
         public async ValueTask<DungeonRunState?> TryEndPartyWipeAsync(DungeonRunId runId, DateTimeOffset now)
         {

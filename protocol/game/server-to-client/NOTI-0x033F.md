@@ -115,6 +115,10 @@ state0/1/2 分别写马戏团事件对象 `+0x3D` 为false/true/true；setter为
 正式马戏团的活动准入／次数／奖励与正常天幕抽取尚未接入，不能把本次显示门差分当作正式活动整体验收。
 输入身份、PVF放置与完整边界见[马戏团流程](../../patterns/flow-circus.md#原生气球-npc-的可见门)。
 
+## 疯狂实验室选图开关
+
+ContentStatic / Confirmed：dev 的 `etc/chn_schedule.etc` 将 4130 列入地下城调度；世界图 111 指向 4130。CurrentImplementation：#501 的候选使用类别 0、内容 4130、状态 0 或 1，开放同步控制服务端准入。真实 A21 的莫妮显隐及点击首包待采集。[候选与实机步骤](../../../Document/tasks/a21-activity-501/README.md)
+
 ## 待实机补全
 
 - [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）

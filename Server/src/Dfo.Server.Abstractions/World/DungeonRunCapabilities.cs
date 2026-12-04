@@ -72,6 +72,11 @@ public sealed record DungeonRunCapabilities(
             EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false,
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.LostLand,
         },
+        DungeonRunKind.MoroLaboratory => OrdinaryRun with
+        {
+            EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false,
+            UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.MoroLaboratory,
+        },
         DungeonRunKind.Heras => OrdinaryRun with { QuotaFamily = UsageQuotaFamily.HerasDungeon },
         DungeonRunKind.Hell => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
         DungeonRunKind.GuildDungeon => OrdinaryRun with
