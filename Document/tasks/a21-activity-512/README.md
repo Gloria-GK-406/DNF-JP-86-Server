@@ -1,6 +1,6 @@
 # 圆桌骑士活动首版（#512）
 
-本地分支 `task/a21-activity-512` 基于 `origin/main@9d90c7719`。验收状态为待 A21 实机。[Issue #512](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/512)
+本地分支 `task/a21-activity-512` 基于 `origin/main@5fea8ad00`。验收状态为待 A21 实机。[Issue #512](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/512)
 
 三国候选 #506 与圆桌独立运行。两个分支都接入了顺序副本查询，后续集成时共用该协议切片，按组号分发。
 
@@ -25,10 +25,14 @@
 
 - 2016 年日服公告确认梅林引导和研究所流程、两条路线、50 级、每日一次、入场 8 疲劳和首领印章交易。2016 年国服西海岸截图及当期攻略也记录五张图和逐关开放。2017 年国际服同类活动采用每日两次和 5 疲劳。[日服活动页](https://arad.nexon.co.jp/news/notice_view.aspx?no=7696) · [Nexon 当期发布稿](https://www.4gamer.net/games/030/G003013/20161026072/) · [国服攻略](https://dj.sina.com.cn/article/fxwevww1665706.shtml) · [国服体验服截图](https://dnf.17173.com/content/09142016/091533787_1.shtml) · [国际服活动页](https://www.dfoneople.com/news/events/766/The-Legend-of-Camelot)
 - **ContentStatic，Confirmed。** dev `Script.pvf` SHA-256 为 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`。DGN `4124–4128` 声明基准等级 50、难度 0、禁止练习、按角色等级替换怪物等级、入场疲劳 8。`etc/dungeonetc/dungeonincountinfo.etc` 为五张图各列一次。圆桌城镇 `103` 的研究所到达区是 `0`、大厅选图口是 `1`，挂 WDM `107`。WDM `106` 同时列出普通及公会 DGN，WDM `107` 还列了另一活动的 `4113`。首版按实际 DGN 身份限制入场范围。
-- **ContentStatic，High。** dev 的赛丽亚房地图引用梅林 `20158`，其引导任务也引用该 NPC，但 dev 的 `npc/npc.lst` 缺该索引。研究所地图含梅林 `20159`，大厅含亚瑟王 `20166`。参照客户端 PVF 有 `20158` 及其到 `20159` 的移动角色，城镇表缺 `103`。首版在隔离服使用现有登录落点 `ChannelEntry__DefaultTownId=103`，从研究所进入大厅。赛丽亚房交谈触发、UI 视图切换和各图原生同步仍待实机。服务端与客户端均读取现有归档资源。
+- **ContentStatic，High。** dev 的 `map/common/(r)gate_seria.map` 在赛丽亚房放置梅林 `20158`，朝左、坐标 `582,160`。`npc/chn_mage_seria.npc` 声明了可见活动 `10001` 和前往 `20159` 的传送，但 dev 的 `npc/npc.lst` 缺 `20158` 索引。研究所地图含带返程的梅林 `20159`，大厅含亚瑟王 `20166`。参照客户端 PVF 有 `20158`，城镇表缺 `103`。现行隔离服使用登录落点 `ChannelEntry__DefaultTownId=103`，从研究所进入大厅。
 - **ContentStatic，Confirmed。** 卡姆兰的 `25622` 和 `25624` 各有一名堕天使佣兵（`110274`、`110273`），终战房 `25626` 有莫德雷德 `110282`。普通和公会卡美洛的支路分别有兔子房 `25637`、`25619`。首版双翼锁是基于现有房间和守将的候选设计。
 - **70Reference。** 台服 70 归档 `Script.20130704.pvf` 的副本索引未见本活动。70 的通用显式房间入口相容性由 `CMap::CheckEntrance` 处理。ServerS4A21 的 `DungeonEntryLimitService` 列出圆桌五张图的角色级每日一次。第三方 S4A21 v3.3 的 `CamelotNormalProgressService` 提供普通序列 106 的前置与投影对照。[70 地图结构取证](../../DungeonStructureRules.md)
 - **ClientStatic／CurrentImplementation。** 复用城镇、选图、战斗、回城、邮件和 NPC 商店已有路径。PVF 的连续组是普通 `106`、公会 `109`，其中公会连续组号与选图 WDM 号不同。协议线索和映射见 [顺序查询](../../../protocol/game/client-to-server/0x035D.md)、[进度投影](../../../protocol/game/server-to-client/NOTI-0x025B.md) 和 [剩余次数](../../../protocol/game/server-to-client/NOTI-0x0227.md)。
+
+### 入口梅林显隐
+
+隔离 Host 可设 `RoundTable__EnableTownNpc=true`。该选项默认关闭，供含 `20158` 索引的客户端内容使用。启用后，活动 `10001` 的有效期和启停状态决定暗黑城赛丽亚房间 `2:0` 的梅林 `20158` 显隐。活动开放时先撤下再显示，关闭时只撤下。选角、进入该房间及回城时同步，在线活动状态变更只刷新该活动的 NPC。显隐范围是赛丽亚房入口，研究所返程与大厅兑换沿用现有内容。[NOTI 0x027F](../../../protocol/game/server-to-client/NOTI-0x027F.md)
 
 ## 自动演练
 
@@ -37,13 +41,18 @@
 ```powershell
 $env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
 dotnet test Server/tests/Dfo.Server.Application.Tests -c Release --filter 'FullyQualifiedName~RoundTableDungeonTests'
+dotnet test Server/tests/Dfo.Server.Networking.Tests -c Release --filter 'FullyQualifiedName~RoundTableNpcWireTests|FullyQualifiedName~MoroLaboratoryWireTests'
 ```
 
 公开 handler 演练从解析研究所登录落点、城镇移动和打开选图开始，验证 普通和公会 `0x035D` 查询及返回的 `0x025B`、首领击杀、战绩结算、回城、领取印章和亚瑟王商店兑换。两条路线使用真实 PVF 房间完成五张图，覆盖活动关闭、错误入口、低等级、低疲劳、混公会、前置锁、卡姆兰双翼锁、第二个收件人写失败后的整局回滚重试、重复击杀、每日限额、放弃、重开数据库和跨日。
 
 本地 Release 构建、真实 PVF 演练 3 项、服务端 Unit 3007 项、托管活动与隔离 TCP 回归 6 项、GM 前端 203 项均通过。协议文档检查器仍有主线诊断，本次新增的两条都来自它无法解析跨项目的 `ClientMessageType.GameSequentialDungeonInfo`。实际解码登记和出站字节已由公开处理链演练覆盖。
 
+显隐接线后的 Release 构建、圆桌和架构守护 22 项、托管活动基线和参与者回归 12 项、圆桌及莫妮 TCP 回归 6 项均通过。TCP 场景覆盖选角、同区停用和重开、离开后停用再进房，以及圆桌切换时莫妮的帧不被重发。
+
 ## A21 实机步骤
+
+显隐单独在有 `20158` 索引的隔离 PVF 上验收。将服务端与客户端指向同一个隔离内容版本并启用 `RoundTable__EnableTownNpc`，角色从暗黑城赛丽亚房 `2:0` 登录。于 GM 配出当前有效期，依次启用、停用、重新启用，预期画面出现一个梅林、消失、再次出现一个。离开房间再返回并核对显示，找梅林确认能进研究所及返回。当前 dev PVF 的索引缺口和真实客户端传送仍待验证。副本验收可从下列研究所落点开始。
 
 1. 用本分支构建隔离 Host，配置绝对测试库路径和 dev PVF。按 [隔离网络配置](../a21-issue-102/manual-verification.md#启动与就绪检查) 单独分配 Gate、GM、Channel、Game 端口。使用 ClientStore 创建两个 `trace` 客户端，核对两端的 `DNF.exe` 和 PVF 哈希以及 Gate 地址。首次准备演练可选新测试库。若复用角色，使用另行授权的 SQLite backup API 快照。
 2. 单人可在隔离 Host 设置 `ChannelEntry__DefaultTownId=103`，用 GM「初始化」配置 50 级以上的新角色和装备，没有已保存落点的角色登录后到研究所 `103:0`。双人先用隔离库内已准备的同公会角色，或先在普通城镇创建两个角色、完成教程并组进同一公会。两人退出后，仅在停机的隔离测试库给这两个角色设置 `last_inn_town_id=103`。重新启动并在同一个普通频道登录，从研究所走到圆桌大厅，向下打开选图。活动关闭时尝试开启副本，再在 GM 配置有效期并启用。记录选图界面、徽记切换和双方的 `0x0024`、`0x000F`、`0x035D`、`0x025B`。

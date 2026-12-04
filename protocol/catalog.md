@@ -4,7 +4,7 @@
 
 当前候选使用现有城镇移动及选图链。顺序查询 [CMD 0x035D](game/client-to-server/0x035D.md)
 与进度 [NOTI 0x025B](game/server-to-client/NOTI-0x025B.md) 已接线，配额沿用
-[NOTI 0x0227](game/server-to-client/NOTI-0x0227.md)。[入口、规则与演练](../Document/tasks/a21-activity-512/README.md)
+[NOTI 0x0227](game/server-to-client/NOTI-0x0227.md)。在隔离配置中可用 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md) 同步入口梅林的显隐。[入口、规则与演练](../Document/tasks/a21-activity-512/README.md)
 
 ## 赫拉斯 5×5 候选（#160）
 
