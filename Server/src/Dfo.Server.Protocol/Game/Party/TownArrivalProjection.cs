@@ -88,6 +88,7 @@ internal static class TownArrivalProjection
             _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters([delivery.Admission.Entry.Session.CharacterId]),
                 new PrivateStoreArrival(delivery.Admission.Entry.Session), token).ConfigureAwait(false);
             await ExpertStoreProjection.ArrivedAsync(projections, delivery.Admission.Entry.Session, token).ConfigureAwait(false);
+            await PublicUpgradeArrival.PublishAsync(projections, delivery.Admission.Entry.Session, token).ConfigureAwait(false);
         }
         await TownProjectPreviousAreasAsync(sessions, townAreas, projections, currentViews, admissions, token).ConfigureAwait(false);
         await TownProjectPeersAsync(sessions, townAreas, projections, partyTown, admissions, deliveries, token).ConfigureAwait(false);

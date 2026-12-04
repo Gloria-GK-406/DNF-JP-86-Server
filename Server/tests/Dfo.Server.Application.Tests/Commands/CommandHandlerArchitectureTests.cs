@@ -70,6 +70,8 @@ public sealed class CommandHandlerArchitectureTests
                 "Protocol 自有的副本投影受众登记表：冻结 run 开始时的选中会话代次，供投递前比对当前会话；只登记、查找与移除受众，不读写世界、不开启事务。离场移除由离场参与者执行。",
             [typeof(Dfo.Server.Protocol.Game.StreetAssault.StreetAssaultBattleProjection)] =
                 "登记已提交的街决斗入场、开战与回城投影，事务由命令持有。",
+            [typeof(Dfo.Server.Protocol.Game.PublicUpgradeProjection)] =
+                "仅登记公开强化房间与城镇受众的投影，状态推进与资产事务由所属领域和命令持有。",
             [typeof(IPartyService)] =
                 "队伍聚合的权威边界按领域语言明确命名为 PartyService；用户要求该名称不追加 Domain 后缀。",
         };

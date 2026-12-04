@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.PhoenixWeapon;
@@ -23,7 +24,9 @@ public sealed class GameReinforceItemCommandHandler(
     IOnlineUserQueryDomainService onlineUsers,
     ISelectedSessionDomainService sessions,
     IEquipmentReinforcementDomainService reinforcement, ICommandWorkUnits units, ICommandProjections projections,
-    IGameCommandOutbox outbox, ILogger<GameReinforceItemCommandHandler> logger, IPhoenixWeaponDomainService phoenix)
+    IGameCommandOutbox outbox, ILogger<GameReinforceItemCommandHandler> logger,
+    IPublicUpgradeRoomDomainService publicRooms, PublicUpgradeProjection publicProjection,
+    IBusinessInventorySlotDomainService inventorySlots, IPhoenixWeaponDomainService phoenix)
     : ICommandHandler<GameReinforceItemCommand, EquipmentReinforcementResult>
 {
     public async ValueTask<EquipmentReinforcementResult> HandleAsync(CommandExecutionContext context, GameReinforceItemCommand command, CancellationToken ct)
@@ -41,7 +44,15 @@ public sealed class GameReinforceItemCommandHandler(
         ReinforceItemResponse response;
         EquipmentReinforcementReceipt? receipt = null;
         PhoenixWeaponPanel? phoenixPanel = null;
-        if (message.Method is not (0 or 1 or 5))
+        var room = publicRooms.OwnedBy(session);
+        var pending = room?.WaitingUntil is not null;
+        if (room is not null && (!publicRooms.IsAwaitingCompletion(room) || !publicRooms.IsHere(room.Host) || message.Method != 0
+                || message.TargetList != InventoryContainerType.Main || room.Selection?.Slot != message.TargetSlot
+                || room.Selection?.Item.ItemId != message.ExpectedItemId)
+            || room is null && message.Method == 0 && message.TargetList == InventoryContainerType.Main
+                && publicRooms.IsInterrupted(session, message.TargetSlot, message.ExpectedItemId))
+            response = new(false, 0x04);
+        else if (message.Method is not (0 or 1 or 5))
             response = new(false, 0x17);
         else if (!TrySlots(message, out var target, out var material, out var ticket))
             response = new(false, 0x04);
@@ -58,6 +69,9 @@ public sealed class GameReinforceItemCommandHandler(
                     new("reinforce-item", [selected.Recipient], CommandWorkUnitKind.MainSettlement),
                     async (unit, token) =>
                     {
+                        if (pending && (inventorySlots.Find(session.CharacterId, target) is not { } slot
+                            || (await slot.Container.GetAsync(target.Index, token).ConfigureAwait(false))?.Snapshot != room!.Selection!.Item))
+                            return new EquipmentReinforcementResult(EquipmentReinforcementRejection.WrongItem);
                         var settled = await reinforcement.ReinforceAsync(session, target, message.ExpectedItemId,
                             material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method).ConfigureAwait(false);
                         if (settled.Receipt is { } upgraded
@@ -76,6 +90,13 @@ public sealed class GameReinforceItemCommandHandler(
             }
         }
 
+        PublicUpgradeResult? shown = null;
+        if (pending)
+        {
+            if (receipt is null) publicRooms.Cancel(room!);
+            else shown = publicRooms.Complete(room!, message.ExpectedItemId, receipt);
+        }
+
         // The pipeline records the primary settlement before these notifications.
         if (receipt is not null)
         {
@@ -92,6 +113,10 @@ public sealed class GameReinforceItemCommandHandler(
         }
         else await outbox.RegisterCmdAsync(command.Dispatch.Connection.ConnectionId, response, ct)
             .ConfigureAwait(false);
+        if (shown is not null)
+            await publicProjection.ShowResultAsync(room!, shown, ct).ConfigureAwait(false);
+        else if (pending)
+            await publicProjection.CancelAsync(room!, ct).ConfigureAwait(false);
         return result;
     }
 

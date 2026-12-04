@@ -12,6 +12,7 @@ internal static class PlayerTradeRegistration
     internal static IServiceCollection AddPlayerTrade(this IServiceCollection services)
     {
         services.TryAddSingleton<PlayerTradeAssets>();
+        services.TryAddSingleton<IPlayerGiftDomainService>(provider => provider.GetRequiredService<PlayerTradeAssets>());
         // One negotiation owner behind its domain face and the town move it ends trades on.
         services.TryAddSingleton<PlayerTradeDomainService>();
         services.TryAddSingleton<IPlayerTradeDomainService>(provider => provider.GetRequiredService<PlayerTradeDomainService>());

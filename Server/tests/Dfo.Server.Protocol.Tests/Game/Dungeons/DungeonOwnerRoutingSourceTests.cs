@@ -252,6 +252,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "A replayed full shield deck cannot replace the newer saved slots."),
         new(Rule.Stale, "Game/Trade/GameSetTradeStateCommandHandler.cs", "AdvanceAsync", 1,
             "An old trade command cannot advance or settle the current trade."),
+        new(Rule.Stale, "Game/PublicUpgrade/PublicUpgradeCommand.cs", "HandleAsync", 1,
+            "A replayed room command cannot alter a newer room or transfer the same donation again."),
 
         .. Routes.Select(route => new Site(Rule.Locate, route.Path, route.Member, 1, route.Commands + ": the one locate")),
         new(Rule.Locate, PartyStages, "LocatePartyOf", 1,
