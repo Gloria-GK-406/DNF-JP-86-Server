@@ -41,6 +41,7 @@ public enum DungeonRunKind : byte
     GuildDungeon,
     AncientGate,
     MoroLaboratory,
+    RoundTable,
 }
 
 /// <summary>
@@ -78,7 +79,7 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
-                    or DungeonRunKind.MoroLaboratory => throw new ArgumentException(
+                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -98,6 +99,11 @@ public abstract record DungeonRunMode
 
         public bool IsDefenseTower(int mapId, int objectCode) =>
             mapId == DefenseMapId && objectCode == TowerObjectId;
+    }
+
+    public sealed record RoundTable(DateOnly EntryDay) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.RoundTable;
     }
 
     public sealed record LostLand(LostLandEntryPlan Plan) : DungeonRunMode

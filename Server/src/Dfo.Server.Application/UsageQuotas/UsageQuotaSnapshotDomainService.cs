@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.UsageQuotas;
 internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService quotas,
     IItemUsageDomainService items, IPremiumServiceDomainService premiums,
     IPremiumServiceUsageDomainService premiumUsage, TimeProvider clock, IDimensionDungeonDomainService dimensions,
-    ILostLandDungeonDomainService lostLand, IMoroLaboratoryEntryDomainService moroLaboratory,
+    ILostLandDungeonDomainService lostLand, IMoroLaboratoryEntryDomainService moroLaboratory, IRoundTableDungeonDomainService roundTable,
     IDespairTowerDomainService despair, IDailyResetRuleService daily, IHerasQuotaDomainService heras, IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments, IGoldSilverHornDomainService goldSilverHorn, IReviveCoinDomainService reviveCoins) : IUsageQuotaSnapshotDomainService
 {
     public async ValueTask<UsageQuotaSnapshot> ReadAsync(AccountId accountId, CharacterId characterId,
@@ -26,6 +26,8 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
             UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => new(at, [], null, [], null),
             UsageQuotaFamily.MoroLaboratory => new(at, [], null, [], null, MoroLaboratoryRemaining:
                 await moroLaboratory.ReadRemainingEntriesAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
+            UsageQuotaFamily.RoundTable => new(at, [], null, [], null, RoundTable:
+                await roundTable.ReadStateAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.LostLand => new(at, [], null, [], null, LostLand:
                 await lostLand.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.ReviveCoin => new(at, [], null, [], null, ReviveCoinClaimed:

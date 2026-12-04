@@ -1,0 +1,60 @@
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Events;
+
+namespace Dfo.Server.Application.World;
+
+internal sealed record RoundTableRewardPolicy(int NormalSeals, int GuildSeals, int CamlannSeals);
+
+internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy rewards)
+{
+    internal const int DailyEntries = 1;
+    internal const ushort EntryFatigue = 8;
+    internal const int SealItemId = 490002898;
+    internal const int ResearchTown = 103;
+    internal const int RoundTableHall = 1;
+
+    private const int NormalArena = 4127;
+    private const int NormalCamelot = 4128;
+    private const int GuildArena = 4124;
+    private const int GuildCamelot = 4125;
+    private const int Camlann = 4126;
+    private const int WestGatekeeper = 110274;
+    private const int EastGatekeeper = 110273;
+
+    internal static IReadOnlyList<int> NormalRoute { get; } = [NormalArena, NormalCamelot];
+    internal static IReadOnlyList<int> GuildRoute { get; } = [GuildArena, GuildCamelot, Camlann];
+
+    public bool Supports(int dungeonId) => NormalRoute.Contains(dungeonId) || GuildRoute.Contains(dungeonId);
+    public bool RequiresGuild(int dungeonId) => GuildRoute.Contains(dungeonId);
+
+    public int? Prerequisite(int dungeonId) => dungeonId switch
+    {
+        NormalCamelot => NormalArena,
+        GuildCamelot => GuildArena,
+        Camlann => GuildCamelot,
+        _ => null,
+    };
+
+    public int RewardCount(int dungeonId) => dungeonId == Camlann ? rewards.CamlannSeals
+        : RequiresGuild(dungeonId) ? rewards.GuildSeals : rewards.NormalSeals;
+
+    public static bool IsEventGate(TownAreaKey? origin) => origin is { TownId: ResearchTown, AreaId: RoundTableHall };
+
+    public static bool AllowsTraversal(DungeonLayout layout, IEnumerable<int> kills, MazeCell target) =>
+        layout.Mode.Kind != DungeonRunKind.RoundTable || layout.DungeonId != Camlann || target != layout.BossCell
+        || (kills.Contains(WestGatekeeper) && kills.Contains(EastGatekeeper));
+}
+
+internal sealed class RoundTableEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+{
+    private const string Title = "圆桌骑士";
+
+    public static ManagedEventDefinition Definition { get; } = new(10001, "round-table-dungeons",
+        new(0, "first", false, Title, Title, "50级开放。公会路线需要至少两名同公会队员。", "", "", null, null),
+        SupportsNewSeason: false);
+
+    public EventInfo[] ProjectInfo(EventConfiguration config) =>
+        [new(Definition.EventId, "", "", "", "", "", config.StartsAt!.Value, config.EndsAt!.Value, "") { HasDetail = false }];
+}

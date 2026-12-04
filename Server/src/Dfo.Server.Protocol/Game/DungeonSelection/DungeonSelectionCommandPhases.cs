@@ -253,7 +253,7 @@ internal sealed partial class GameDungeonSelectionCommandHandler
                 ? retry
                 : DungeonEntryIntent.Directed(message.Selection));
         var selecting = attached.Select(member => member.Session).ToArray();
-        // A new opening always drops the previous origin, including directed retries.
+        // A new opening always drops previous guild gate proofs, including directed retries.
         intent = intent with { GuildSelection = null };
         if (selecting.Any(member => onlineCharacters.PositionOf(member) is
             { TownId: GuildHallTown.TownId, AreaId: GuildHallTown.DungeonGateAreaId }))
@@ -268,7 +268,10 @@ internal sealed partial class GameDungeonSelectionCommandHandler
             .ToImmutableArray();
         foreach (var member in attached)
         {
-            entryIntents!.Record(member.Session, intent);
+            // A repeat request while the same session is already selecting has no town standing.
+            var origin = onlineCharacters.StandingOf(member.Session)?.Area
+                ?? entryIntents.Find(member.Session)?.SelectionOrigin;
+            entryIntents.Record(member.Session, intent with { SelectionOrigin = origin });
         }
         await TownDepartureProjection.TownProjectDeparturesAsync(sessions, townAreas, projections, projectionState, currentViews, parties,
             transit.LeaveTown(selecting, TownAreaDepartureReason.DungeonSelection),

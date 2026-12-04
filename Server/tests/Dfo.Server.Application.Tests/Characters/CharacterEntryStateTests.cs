@@ -6,6 +6,7 @@ using Dfo.Server.Application.Quests;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.Tests.Characters;
 
@@ -28,6 +29,9 @@ public sealed class CharacterEntryStateTests
             Dfo.Server.Application.Tests.Support.CurrentCharacterStub.Domain(
                 new Dfo.Server.Application.Tests.Support.CurrentCharacterStub { Stats = new CharacterBaseStats(PhysicalAttack: 123) }), new Dfo.Server.Application.Tests.Support.NoticeStateStub(),
             new Dfo.Server.Application.Tests.Support.CardPremiums(accountId.Value) { Enabled = blackDiamond }, new Dfo.Server.Application.Tests.Support.NoHerasEntries(), creatureStore: TestRequired.Absent<Dfo.Server.Abstractions.Creatures.ICreatureDomainStore>(), altars: TestRequired.Absent<Dfo.Server.Abstractions.World.IAltarDungeonDomainService>(), tournaments: TestRequired.Absent<Dfo.Server.Abstractions.World.ITournamentDungeonDomainService>(), clientSettings: TestRequired.Absent<Dfo.Server.Abstractions.Accounts.IClientSettingsDomainService>(), goldSilverHorn: TestRequired.Absent<Dfo.Server.Abstractions.World.IGoldSilverHornDomainService>((method, _) => method.Name == "ReadQuotaAsync" ? ValueTask.FromResult(new Dfo.Server.Abstractions.World.GoldSilverHornQuotaSnapshot(5555, default, 0, 1)) : null), nameTags: TestRequired.Absent<Dfo.Server.Abstractions.Characters.ICharacterNameTagDomainService>(), stores: new Dfo.Server.Application.Characters.AmbientStoreAccess(TestRequired.TransactionScope()),
+            roundTable: TestRequired.Absent<IRoundTableDungeonDomainService>((method, _) =>
+                method.Name == nameof(IRoundTableDungeonDomainService.ReadStateAsync)
+                    ? ValueTask.FromResult<RoundTableDungeonState?>(null) : null),
             adventureGroups: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IAdventureGroupDomainService>((method, arguments) =>
                 method.Name == "ReadAsync" && (AccountId)arguments![0]! == accountId
                     ? ValueTask.FromResult(new AdventureGroupStanding(3, 21570)) : null),

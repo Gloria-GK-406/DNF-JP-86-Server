@@ -22,6 +22,7 @@ public readonly record struct DungeonEntryIntent(
     int? CycleQuestId = null)
 {
     public GuildDungeonSelection? GuildSelection { get; init; }
+    public TownAreaKey? SelectionOrigin { get; init; }
     public AntonRaidEntryIdentity? Raid { get; init; }
     public DungeonRunId? RaidTransferFrom { get; init; }
     public int? RechallengeVariantId { get; init; }

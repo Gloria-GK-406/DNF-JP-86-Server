@@ -83,7 +83,7 @@ public sealed record DungeonRunCapabilities(
         },
         DungeonRunKind.Heras => OrdinaryRun with { QuotaFamily = UsageQuotaFamily.HerasDungeon },
         DungeonRunKind.Hell => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
-        DungeonRunKind.GuildDungeon => OrdinaryRun with
+        DungeonRunKind.GuildDungeon or DungeonRunKind.RoundTable => OrdinaryRun with
         {
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,
         },

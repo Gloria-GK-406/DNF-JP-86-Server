@@ -40,6 +40,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "round-table-dungeons",
+    "hasParameters": false
+  },
+  {
     "typeKey": "sao-tower-entrance",
     "hasParameters": false
   },

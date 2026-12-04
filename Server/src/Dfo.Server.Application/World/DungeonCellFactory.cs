@@ -124,6 +124,9 @@ internal sealed class DungeonCellFactory(
                     var lostLand = await lostLandDrops.PrepareAsync(context, described, sequence, cancellationToken)
                         .ConfigureAwait(false);
                     generated.AddRange(lostLand.Regular);
+                    // The round table awards its seal to each member at boss-room settlement.
+                    if (context.Layout.Mode is DungeonRunMode.RoundTable)
+                        generated.RemoveAll(drop => drop.ItemId == RoundTableDungeonRuleService.SealItemId);
                     lostLandBonus = lostLand.Bonus;
                     pending = generated;
                 }

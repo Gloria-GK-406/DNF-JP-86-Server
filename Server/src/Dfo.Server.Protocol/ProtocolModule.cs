@@ -459,6 +459,7 @@ public sealed class ProtocolModule : IServerModule
         Dfo.Server.Protocol.Game.CharacterBuffs.CharacterBuffRegistration.AddCharacterBuffSlice(services);
         Dfo.Server.Protocol.Game.GuildWarehouse.GuildWarehouseRegistration.AddGuildWarehouseSlice(services);
         Dfo.Server.Protocol.Game.GuildDungeon.GuildDungeonRegistration.AddGuildDungeonSlice(services);
+        Dfo.Server.Protocol.Game.SequentialDungeonInfo.SequentialDungeonInfoRegistration.AddSequentialDungeonInfoSlice(services);
         Dfo.Server.Protocol.Game.GuildAttendance.GuildAttendanceRegistration.AddGuildAttendanceSlice(services);
         Dfo.Server.Protocol.Game.GuildDonation.GuildDonationRegistration.AddGuildDonationSlice(services);
         Dfo.Server.Protocol.Game.GuildDonationHistory.GuildDonationHistoryRegistration.AddGuildDonationHistorySlice(services);

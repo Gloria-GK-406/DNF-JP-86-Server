@@ -11,6 +11,7 @@ namespace Dfo.Server.Application.UsageQuotas;
 internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTransactionAccessor transactions,
     IEventService events) : IUsageQuotaDomainService,
     IDomainEventSubscriber<MoroLaboratoryEntryRecorded>, IDomainEventSubscriber<ReviveCoinClaimRecorded>, IDomainEventSubscriber<GiantDragonCrystalExchangeRecorded>, IDomainEventSubscriber<LostLandEntryRecorded>,
+    IDomainEventSubscriber<RoundTableEntryRecorded>, IDomainEventSubscriber<RoundTableStageCleared>,
     IDomainEventSubscriber<AncientGateEquipmentAttemptRecorded>, IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
     IDomainEventSubscriber<MirrorEntryRecorded>, IDomainEventSubscriber<MirrorRewardRecorded>,
     IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DimensionBonusRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>
@@ -33,6 +34,20 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         var p = message.Payload;
         return ApplyAsync([new(p.CharacterId, UsageQuotaKey.LostLand(p.Period), p.Expected, new(p.Used, null))], ct);
     }
+    public ValueTask HandleAsync(DomainEventEnvelope<RoundTableEntryRecorded> message, CancellationToken ct)
+    {
+        var fact = message.Payload;
+        return ApplyAsync([new(fact.CharacterId, UsageQuotaKey.RoundTable(fact.DungeonId, fact.Period),
+            fact.Expected, new(fact.Used, null))], ct);
+    }
+
+    public ValueTask HandleAsync(DomainEventEnvelope<RoundTableStageCleared> message, CancellationToken ct)
+    {
+        var fact = message.Payload;
+        return ApplyAsync([new(fact.CharacterId, UsageQuotaKey.RoundTableClear(fact.DungeonId, fact.Period),
+            null, new(1, null))], ct);
+    }
+
     public ValueTask HandleAsync(DomainEventEnvelope<AncientGateEquipmentAttemptRecorded> message, CancellationToken ct) =>
         ApplyAsync(message.Payload.Characters.Select(character => new UsageQuotaWrite(
             character, UsageQuotaKey.AncientGate(message.Payload.Day), null, new(1, null))).ToArray(), ct);
@@ -125,6 +140,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.GiantDragonCrystalExchange => key.Day is null && value.UsedCount == 1 && value.LastUsedAt is null
             && long.TryParse(key.Name, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _),
         UsageQuotaFamily.MoroLaboratory => Daily(key, value) && key.Name == "entries",
+        UsageQuotaFamily.RoundTable => Daily(key, value) && value.UsedCount == 1,
         UsageQuotaFamily.AncientGate => Daily(key, value) && key.Name == "equipment-attempt" && value.UsedCount == 1,
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>
