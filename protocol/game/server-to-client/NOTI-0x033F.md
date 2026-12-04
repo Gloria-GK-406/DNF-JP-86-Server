@@ -127,3 +127,7 @@ ContentStatic / Confirmed：dev 的 `etc/chn_schedule.etc` 将 4130 列入地下
 ## 逆向工作日志
 
 <!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
+
+## 哥特萝莉派对（#524）
+
+CurrentImplementation。托管活动 2256 使用现有 category 0 为 DGN 3706 投影季节开放状态。候选的每小时准入窗口由服务端判断。原生界面与具体拒绝提示待实机，见[活动记录](../../../Document/tasks/a21-activity-524/README.md)。

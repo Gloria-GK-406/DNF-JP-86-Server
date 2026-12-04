@@ -153,6 +153,10 @@ internal sealed partial class GameDungeonSelectionCommandHandler :
         _ = await projections.ProjectAsync(new Dfo.Server.Abstractions.Notifications.NotificationAudience.TheseSessions([session]),
             new Dfo.Server.Abstractions.UsageQuotas.UsageQuotaViewChanged(session.CharacterId,
                 Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.BattleshipGracia), token).ConfigureAwait(false);
+        if (onlineCharacters.PositionOf(session) is { TownId: GothicPartyEntrance.TownId, AreaId: GothicPartyEntrance.AreaId })
+            _ = await projections.ProjectAsync(new Dfo.Server.Abstractions.Notifications.NotificationAudience.TheseSessions([session]),
+                new Dfo.Server.Abstractions.UsageQuotas.UsageQuotaViewChanged(session.CharacterId,
+                    Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.GothicParty), token).ConfigureAwait(false);
     }
 
     // Tower channels: the caller has already dropped a stale request and located the requester in this tower.

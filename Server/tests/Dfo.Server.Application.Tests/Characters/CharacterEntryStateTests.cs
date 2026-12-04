@@ -40,6 +40,8 @@ public sealed class CharacterEntryStateTests
             adventureGroups: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IAdventureGroupDomainService>((method, arguments) =>
                 method.Name == "ReadAsync" && (AccountId)arguments![0]! == accountId
                     ? ValueTask.FromResult(new AdventureGroupStanding(3, 21570)) : null),
+            gothicParty: TestRequired.Absent<Dfo.Server.Abstractions.World.IGothicPartyDungeonDomainService>((method, _) =>
+                method.Name == "ReadQuotaAtAsync" ? ValueTask.FromResult(new Dfo.Server.Abstractions.World.GothicPartyQuotaSnapshot(3706, 2)) : null),
             honor: TestRequired.InitialHonor,
             guilds: TestRequired.Absent<Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService>((method, _) =>
                 method.Name == "FindMembershipAsync" ? ValueTask.FromResult<Dfo.Server.Data.Guilds.GuildMembership?>(null) : null),
@@ -62,7 +64,7 @@ public sealed class CharacterEntryStateTests
             Assert.Single(result.Public.Pvp.Results));
         Assert.Equal([200], result.Public.Extras.SpecialRewardQuestIds);
         // The stored dimension, then the daily counts of Heras and the gold-silver horn, which the entry always carries.
-        Assert.Equal(new long[] { 9, 3900, 5555 }, result.Public.Extras.Dimensions.Select(value => (long)value.Key));
+        Assert.Equal(new long[] { 9, 3900, 5555, 3706 }, result.Public.Extras.Dimensions.Select(value => (long)value.Key));
         Assert.Equal(4, result.Public.Extras.DimensionFlags.Flag4);
         Assert.Equal([20, 10], result.Settings.HotkeySlots);
         var skill = Assert.Single(Assert.Single(result.Skills.Pages).Skills);

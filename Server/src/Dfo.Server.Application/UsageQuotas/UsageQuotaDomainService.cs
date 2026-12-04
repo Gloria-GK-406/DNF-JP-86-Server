@@ -12,6 +12,7 @@ namespace Dfo.Server.Application.UsageQuotas;
 /// <summary>The sole quota mutation authority; domains retain eligibility, limits, and period interpretation.</summary>
 internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTransactionAccessor transactions,
     IEventService events) : IUsageQuotaDomainService,
+    IDomainEventSubscriber<GothicPartyEntryRecorded>,
     IDomainEventSubscriber<MoroLaboratoryEntryRecorded>, IDomainEventSubscriber<ReviveCoinClaimRecorded>, IDomainEventSubscriber<GiantDragonCrystalExchangeRecorded>, IDomainEventSubscriber<LostLandEntryRecorded>,
     IDomainEventSubscriber<RoundTableEntryRecorded>, IDomainEventSubscriber<RoundTableStageCleared>,
     IDomainEventSubscriber<AncientGateEquipmentAttemptRecorded>, IDomainEventSubscriber<BattleshipGraciaQuotaRecorded>, IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
@@ -31,6 +32,12 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
     {
         var entry = message.Payload;
         return ApplyAsync([new(entry.CharacterId, UsageQuotaKey.MoroLaboratory(entry.Period), entry.Expected, new(entry.Used, null))], ct);
+    }
+
+    public ValueTask HandleAsync(DomainEventEnvelope<GothicPartyEntryRecorded> message, CancellationToken ct)
+    {
+        var p = message.Payload;
+        return ApplyAsync([new(p.CharacterId, UsageQuotaKey.GothicParty(p.Period), p.Expected, new(p.Used, null))], ct);
     }
 
     public ValueTask HandleAsync(DomainEventEnvelope<LostLandEntryRecorded> message, CancellationToken ct)
@@ -174,7 +181,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.AncientGate => Daily(key, value) && key.Name == "equipment-attempt" && value.UsedCount == 1,
         UsageQuotaFamily.DailyBossTower => DailyBossTowerRuleService.AcceptsQuota(key, value),
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
-        UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>
+        UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.GothicParty =>
             Daily(key, value) && key.Name == "entries",
         UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.HerasDungeon => Daily(key, value) && key.Name is "entries" or "bonus",
         UsageQuotaFamily.DespairTower => Daily(key, value) && key.Name is "entries" or "clears",

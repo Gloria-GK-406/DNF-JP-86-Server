@@ -1,0 +1,17 @@
+using Dfo.Server.Data.Characters;
+
+namespace Dfo.Server.Abstractions.World;
+
+public static class GothicPartyEntrance
+{
+    public const int TownId = 2;
+    public const int AreaId = 65;
+}
+
+public sealed record GothicPartyQuotaSnapshot(int DungeonId, byte Remaining);
+
+public interface IGothicPartyDungeonDomainService
+{
+    ValueTask<GothicPartyQuotaSnapshot> ReadQuotaAtAsync(CharacterId character, DateTimeOffset at, CancellationToken ct);
+    ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct);
+}

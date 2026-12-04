@@ -56,6 +56,14 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<ISelectCharacterSpawnOverrideDomainService, MoroLaboratoryTestEntrance>();
         services.AddManagedEvent<SealedTreasureEntranceEvent>();
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
+        services.AddManagedEvent<GothicPartyEntranceEvent>();
+        services.TryAddSingleton(new GothicPartySettings(
+            configuration.GetValue("GothicParty:OpeningMinutes", 10),
+            configuration.GetValue("GothicParty:ClearHearts", 3)));
+        services.TryAddSingleton<GothicPartyRuleService>();
+        services.TryAddSingleton<GothicPartyDungeonDomainService>();
+        services.TryAddSingleton<IGothicPartyDungeonDomainService>(sp => sp.GetRequiredService<GothicPartyDungeonDomainService>());
+        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<GothicPartyDungeonDomainService>());
         services.AddManagedEvent<BossTowerEntranceEvent>();
         services.AddManagedEvent<DailyBossTowerEvent>();
         services.AddManagedEvent<SaoTowerEntranceEvent>();

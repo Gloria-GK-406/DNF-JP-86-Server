@@ -42,6 +42,8 @@ internal static class UsageQuotasRegistration
         services.AddRuntimeEventSubscriber<Dfo.Server.Abstractions.UsageQuotas.MoroLaboratoryEntryRecorded,
             UsageQuotaDomainService>();
         services.AddRuntimeEventSubscriber<Dfo.Server.Abstractions.UsageQuotas.BattleshipGraciaQuotaRecorded,
+            UsageQuotaDomainService>();
+        services.AddRuntimeEventSubscriber<Dfo.Server.Abstractions.UsageQuotas.GothicPartyEntryRecorded,
             Dfo.Server.Application.UsageQuotas.UsageQuotaDomainService>();
         services.AddRuntimeEventSubscriber<Dfo.Server.Abstractions.UsageQuotas.LostLandEntryRecorded,
             Dfo.Server.Application.UsageQuotas.UsageQuotaDomainService>();
