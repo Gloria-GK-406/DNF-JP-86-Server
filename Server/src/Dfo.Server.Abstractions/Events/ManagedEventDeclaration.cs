@@ -14,6 +14,7 @@ public sealed record ManagedEventDefinition(int EventId, string TypeKey, EventCo
     bool SupportsNewSeason)
 {
     public ManagedEventScheduledTargets? ScheduledTargets { get; init; }
+    public int? DefaultNewSeasonDurationDays { get; init; }
 
     public EventInfo DetailedInfo(EventConfiguration configuration, string linkKey) =>
         new(EventId, configuration.Title, configuration.ShortName, configuration.Description,

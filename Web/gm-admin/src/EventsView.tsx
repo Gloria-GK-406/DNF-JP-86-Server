@@ -5,7 +5,7 @@ import { api, ApiError } from './api';
 import { activityView } from './events/activityViews';
 import { EventActions } from './events/EventActions';
 import { EventEditor } from './events/EventEditor';
-import type { EventAction, EventConfiguration, EventEditAction, EventEntry, EventList } from './events/eventModels';
+import type { EventAction, EventConfiguration, EventEditAction, EventEntry, EventList, EventSchedule } from './events/eventModels';
 import { bjTime } from './format';
 import { useNotiBar } from './NotiBar';
 import { LockBanner, MoreToggle, PageHead, Panel, Pill, useExpanded, type PillKind } from './ui';
@@ -52,7 +52,7 @@ export function EventsView(access: Access) {
   useEffect(() => {
     if (reloading.current && current.data && !current.busy) { reloading.current = false; blocked.current = false; setUncertain(false); }
   }, [current.data, current.busy]);
-  async function change(entry: EventEntry, action: EventAction, configuration?: EventConfiguration) {
+  async function change(entry: EventEntry, action: EventAction, configuration?: EventConfiguration | EventSchedule) {
     if (!alive.current || saving.current || blocked.current) return;
     saving.current = true; setBusy(true);
     try {
@@ -76,7 +76,7 @@ export function EventsView(access: Access) {
   const Settings = settings && activityView(settings.type)?.Settings;
   const entries = current.data?.entries ?? [];
   return <div className="page">
-    <PageHead title="活动管理" info="时间均为北京时间（UTC+8）。启停保留本期进度；需要重新开始时，在“更多”中新建期次。各活动的玩法规则在“设置”里查看。">
+    <PageHead title="活动管理" info="时间均为北京时间（UTC+8）。活动的启用确认会说明是否开始新期次。各活动的玩法规则在“设置”里查看。">
       <Button size="small" icon={<ReloadOutlined />} loading={current.busy} disabled={busy} onClick={reload}>{uncertain ? '重新读取生效活动' : '刷新活动'}</Button>
     </PageHead>
     {uncertain && <LockBanner onReload={reload} busy={current.busy} what="活动" label="重新读取生效活动" />}
@@ -90,7 +90,7 @@ export function EventsView(access: Access) {
           { title: '状态', key: 's', width: 120, render: (_, e) => <span><Pill kind={statuses[e.status][1]}>{statuses[e.status][0]}</Pill>
             {activityView(e.type)?.statusDetails?.(e).map(detail => <div key={detail} className="faint small">{detail}</div>)}
             {!e.available && <div className="faint small">{e.unavailableReason ?? '活动规则暂不可用'}</div>}</span> },
-          { title: '有效期（北京时间）', key: 'p', render: (_, e) => e.startsAt ? <span className="mono small">{bjTime(e.startsAt)} → {bjTime(e.endsAt)}</span> : <span className="faint small">配置有效期后才能启用</span> },
+          { title: '有效期（北京时间）', key: 'p', render: (_, e) => e.startsAt ? <span className="mono small">{bjTime(e.startsAt)} → {bjTime(e.endsAt)}</span> : <span className="faint small">{e.defaultNewSeasonDurationDays === undefined ? '配置有效期后才能启用' : '启用时设定有效期'}</span> },
           { title: '', key: 'op', align: 'end', width: 270, fixed: 'right', render: (_, e) => <span style={{ display: 'inline-flex', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {activityView(e.type)?.Settings && <Button size="small" onClick={() => setSettings({ type: e.type, title: e.title })}>设置活动</Button>}
             <EventActions entry={e} locked={locked} onEdit={action => setEditor({ entry: structuredClone(e), action })}

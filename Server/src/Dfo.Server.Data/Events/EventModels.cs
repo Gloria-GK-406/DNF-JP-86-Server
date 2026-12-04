@@ -18,6 +18,8 @@ public sealed record ManagedEventEntry(int EventId, string Type, long Revision, 
     DateTimeOffset? UpdatedAt, string? UpdatedBy)
 {
     public bool SupportsNewSeason { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DefaultNewSeasonDurationDays { get; init; }
     public bool? AppliedActive { get; init; }
     public long? AppliedRevision { get; init; }
     public DateTimeOffset? AppliedAt { get; init; }

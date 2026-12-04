@@ -32,6 +32,7 @@ internal sealed class ManagedEventConfigurationDomainService(IEnumerable<Registe
             unavailable is null, unavailable, c.UpdatedAt, c.UpdatedBy)
         {
             SupportsNewSeason = managedEvent.Definition.SupportsNewSeason,
+            DefaultNewSeasonDurationDays = managedEvent.Definition.DefaultNewSeasonDurationDays,
             Parameters = managedEvent.Parameters?.DescribeParameters(c),
         };
     }
@@ -55,7 +56,7 @@ internal sealed class ManagedEventConfigurationDomainService(IEnumerable<Registe
         {
             "configure" => await ConfigureAsync(managedEvent, c, change, newSeason: false, ct),
             "new-season" when managedEvent.Definition.SupportsNewSeason => await ConfigureAsync(managedEvent, c, change, newSeason: true, ct),
-            "enable" or "disable" => await SetEnabledAsync(managedEvent, c, change, ct),
+            "enable" or "disable" => await SetEnabledAsync(managedEvent, c, change, now, ct),
             _ => throw new ArgumentException("未知活动操作。"),
         };
         c = c with { Revision = checked(c.Revision + 1), UpdatedAt = now, UpdatedBy = actor };
@@ -76,17 +77,36 @@ internal sealed class ManagedEventConfigurationDomainService(IEnumerable<Registe
 
         c = WithDisplayText(c, change.Title, change.ShortName, change.Description, change.StartNotice, change.EndNotice)
             with { StartsAt = start, EndsAt = end, Parameters = parameters };
-        return newSeason ? c with { SeasonId = Guid.NewGuid().ToString("N"), Enabled = false, State = null } : c;
+        return newSeason ? StartNewSeason(c) : c;
     }
 
+    private static EventConfiguration StartNewSeason(EventConfiguration c) =>
+        c with { SeasonId = Guid.NewGuid().ToString("N"), Enabled = false, State = null };
+
     private static async ValueTask<EventConfiguration> SetEnabledAsync(RegisteredManagedEvent managedEvent, EventConfiguration c,
-        EventChange change, CancellationToken ct)
+        EventChange change, DateTimeOffset now, CancellationToken ct)
     {
+        var presetDays = change.Action == "enable" ? managedEvent.Definition.DefaultNewSeasonDurationDays : null;
         if (change.Title is not null || change.ShortName is not null || change.Description is not null
-            || change.StartNotice is not null || change.EndNotice is not null || change.StartsAt is not null
-            || change.EndsAt is not null || change.Parameters is not null)
+            || change.StartNotice is not null || change.EndNotice is not null || change.Parameters is not null
+            || (presetDays is null && (change.StartsAt is not null || change.EndsAt is not null)))
             throw new ArgumentException("启停操作不能携带配置字段。");
         if (change.Action == "disable") return c with { Enabled = false };
+
+        if (presetDays is { } days)
+        {
+            if (c.Enabled) throw new ArgumentException("活动已启用，请先停用再开启新期次。");
+            var startsAt = change.StartsAt;
+            var endsAt = change.EndsAt;
+            if (startsAt is null && endsAt is null)
+            {
+                var useConfiguredPeriod = c.State is null && c.EndsAt > now;
+                startsAt = useConfiguredPeriod ? c.StartsAt : now;
+                endsAt = useConfiguredPeriod ? c.EndsAt : now.AddDays(days);
+            }
+            var (start, end) = ValidatePeriod(startsAt, endsAt);
+            c = StartNewSeason(c) with { StartsAt = start, EndsAt = end };
+        }
 
         var hasPeriod = c.StartsAt is not null && c.EndsAt is not null;
         var availability = await CheckAvailabilityAsync(managedEvent, c, ct, prepareState: hasPeriod);

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Net;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Application.Commands;
@@ -15,6 +16,68 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 [Trait("Category", "Unit")]
 public sealed class FourDayChallengeTests
 {
+    [Fact]
+    public async Task Gm_enable_presets_28_days_and_starts_a_fresh_season_without_retracting_mail()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+            services.AddSingleton<IFourDayChallengeDefinitionSource, FixtureRewards>();
+        });
+        await server.SeedPlayerAsync();
+        var start = server.Now;
+        var initial = await ReadActivityAsync();
+        Assert.Equal(28, initial.DefaultNewSeasonDurationDays);
+        Assert.Null(initial.StartsAt);
+        await Change(new(220, initial.Revision, "enable", StartsAt: start), HttpStatusCode.BadRequest);
+        await Change(new(220, initial.Revision, "enable", StartsAt: start, EndsAt: start.AddDays(29)), HttpStatusCode.BadRequest);
+        Assert.Equal(initial.Revision, (await ReadActivityAsync()).Revision);
+
+        await Change(new(220, initial.Revision, "enable"));
+        var first = await ReadActivityAsync();
+        Assert.True(first.Enabled);
+        Assert.Equal(start, first.StartsAt);
+        Assert.Equal(start.AddDays(28), first.EndsAt);
+        Assert.NotEqual(initial.SeasonId, first.SeasonId);
+        await server.SelectCharacterAsync();
+        Assert.True(await server.SendFourDaySelectAsync(1));
+        Assert.True(await server.RecordFourDayClearAsync(Guid.NewGuid(), dungeon: 1));
+        Assert.True(await server.RecordFourDayClearAsync(Guid.NewGuid(), dungeon: 1));
+        Assert.True(await server.SendFourDayRewardAsync(1));
+        Assert.Equal((1, 0, 0, 1u), server.LastFourDayFrame());
+        Assert.Equal(1, await server.FourDayRewardMailCountAsync(1));
+
+        await Change(new(220, first.Revision, "enable"), HttpStatusCode.BadRequest);
+        Assert.Equal(first.SeasonId, (await ReadActivityAsync()).SeasonId);
+        await Change(new(220, first.Revision, "disable"));
+        var disabled = await ReadActivityAsync();
+        Assert.False(disabled.Enabled);
+        Assert.Equal(first.SeasonId, disabled.SeasonId);
+        server.Now = start.AddHours(1);
+        await Change(new(220, disabled.Revision, "enable", StartsAt: server.Now, EndsAt: server.Now.AddDays(12)));
+        var second = await ReadActivityAsync();
+        Assert.True(second.Enabled);
+        Assert.NotEqual(first.SeasonId, second.SeasonId);
+        Assert.Equal(server.Now, second.StartsAt);
+        Assert.Equal(server.Now.AddDays(12), second.EndsAt);
+        Assert.True(await server.SendFourDayRewardAsync(null));
+        Assert.Equal((0, 0, 0, 0u), server.LastFourDayFrame());
+        Assert.True(await server.SendFourDaySelectAsync(1));
+        Assert.Equal((0, 1, 0, 0u), server.LastFourDayFrame());
+        Assert.Equal(1, await server.FourDayRewardMailCountAsync(1));
+
+        async Task<ManagedEventEntry> ReadActivityAsync() => Assert.Single((await server.ListAsGmAsync()).Entries, row => row.EventId == 220);
+
+        async Task Change(EventChange change, HttpStatusCode? expectedStatus = null)
+        {
+            using var response = await server.ChangeAsGmAsync(change);
+            if (expectedStatus is { } status)
+                Assert.Equal(status, response.StatusCode);
+            else
+                Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        }
+    }
+
     [Fact]
     public async Task Native_selection_and_claim_share_account_progress_across_rounds_and_pay_only_once()
     {

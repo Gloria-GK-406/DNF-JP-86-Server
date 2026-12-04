@@ -13,11 +13,14 @@ internal sealed class FourDayChallengeEvent(FourDayChallengeRuleService rules, I
     IManagedEventConfigurationConstraint
 {
     internal const int RoundDays = 4;
-    internal const int MaxRounds = 7;
+    private const int MaxDurationDays = RoundDays * 7;
 
     public static ManagedEventDefinition Definition { get; } = new(220, "four-day-challenge",
         new(0, "initial", false, "四天一挑战", "四天一挑战", "每四天可选一个目标，账号角色共享进度。", "", "", null, null),
-        SupportsNewSeason: true);
+        SupportsNewSeason: true)
+    {
+        DefaultNewSeasonDurationDays = MaxDurationDays,
+    };
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
         [Definition.DetailedInfo(configuration, "choice and focus event/0/0")];
@@ -37,7 +40,7 @@ internal sealed class FourDayChallengeEvent(FourDayChallengeRuleService rules, I
     }
 
     private static bool FitsSeasonLength(DateTimeOffset start, DateTimeOffset end) =>
-        end - start <= TimeSpan.FromDays(RoundDays * MaxRounds);
+        end - start <= TimeSpan.FromDays(MaxDurationDays);
 }
 
 internal sealed class FourDayChallengeRuleService(IFourDayChallengeDefinitionSource source,
