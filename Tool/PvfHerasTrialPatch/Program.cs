@@ -29,14 +29,14 @@ try
         token.Kind == PvfTokenKind.QuotedString && archive.ResolveString(token.Value) == value);
     static PvfToken Integer(int value) => new(PvfTokenKind.Int32, value);
 
-    // Original column-by-column maze. These are references to existing rooms with matching doors.
+    // Original column-by-column maze. Reuse the turn rooms whose pathgates serve both legs.
     int[,] maps =
     {
-        { 27100, 27111, 27116, 27105, 27120 },
+        { 27100, 27111, 27116, 27111, 27120 },
         { 27101, 27106, 27122, 27101, 27122 },
         { 27103, 27107, 27123, 27117, 27123 },
         { 27102, 27122, 27102, 27122, 27102 },
-        { 27104, 27124, 27108, 27118, 27112 },
+        { 27108, 27124, 27108, 27124, 27112 },
     };
     var updated = HerasArchiveWriter.AppendGridAndScript(source, entry, grid, offset =>
     {
