@@ -19,6 +19,8 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 [Collection(CharacterizationCollection.Name)]
 public sealed class MoroLaboratoryWireTests
 {
+    private const int VaccineTowerObjectCode = 54948;
+
     [PvfFact]
     public async Task Monie_is_removed_or_added_when_the_active_room_is_synchronized()
     {
@@ -139,7 +141,7 @@ public sealed class MoroLaboratoryWireTests
         await player.FenceAsync(ct);
         Assert.Contains(player.Frames.Skip(beforeResult), frame => frame.Is(0, 0x0022));
         await player.SendAsync(0x002E, new byte[53], ct);
-        await player.SendAsync(0x0027, DeathBody(MoroLaboratory.TowerObjectId, player.WireUserId, passive: true), ct);
+        await player.SendAsync(0x0027, DeathBody(VaccineTowerObjectCode, player.WireUserId, passive: true), ct);
         await player.FenceAsync(ct);
         await player.SendAsync(0x0045, [], ct);
         await player.ReadUntilAsync(frame => frame.Is(1, 0x0046), ct);
@@ -159,7 +161,7 @@ public sealed class MoroLaboratoryWireTests
 
         await EnterDungeonAsync(player, player, MoroLaboratory.DungeonId, frame => frame.Is(0, 0x001D), ct);
         await ReachDefenseAsync(player, runs, character, ct);
-        var destroyed = DeathBody(MoroLaboratory.TowerObjectId, player.WireUserId, passive: true);
+        var destroyed = DeathBody(VaccineTowerObjectCode, player.WireUserId, passive: true);
         var beforeFailure = player.Frames.Count();
         await player.SendAsync(0x0027, destroyed, ct);
         await player.SendAsync(0x0027, destroyed, ct);
@@ -253,7 +255,7 @@ public sealed class MoroLaboratoryWireTests
             await player.FenceAsync(ct);
         }
 
-        Assert.Equal(MoroLaboratory.DefenseMapId, runs.Find(character)!.CurrentRoomMapId);
+        Assert.Equal(25643, runs.Find(character)!.CurrentRoomMapId);
         Assert.Null(runs.Find(character)!.ModeState);
         await LoadAsync(player, ct);
         if (member is not null) await LoadAsync(member, ct);

@@ -9,9 +9,6 @@ public static class MoroLaboratory
     public const int DungeonId = 4130;
     public const int EventId = DungeonId;
     public const int WorldMapId = 111;
-    public const int DefenseMapId = 25643;
-    public const int TowerObjectId = 54948;
-    public const int FragmentItemId = 490002385;
 }
 
 public sealed record TownNpcPlacement(byte TownId, byte AreaId, TownNpcPosition Position, bool FacesLeft);

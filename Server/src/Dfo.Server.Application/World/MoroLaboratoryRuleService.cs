@@ -12,6 +12,9 @@ internal sealed class MoroLaboratoryRuleService(ITownDefinitionSource towns, IDu
     IItemCatalogSource items, MoroLaboratoryOptions options, IDailyResetRuleService daily)
 {
     private const int DailyEntries = 3;
+    private const int DefenseMapId = 25643;
+    private const int TowerObjectId = 54948;
+    private const int FragmentItemId = 490002385;
     private static readonly TownNpcPlacement Monie = new(2, 0, new(610, 285) { NpcId = 20180 }, FacesLeft: true);
 
     public static TownNpcPlacement? EntranceNpcAt(byte townId, byte areaId) =>
@@ -31,12 +34,13 @@ internal sealed class MoroLaboratoryRuleService(ITownDefinitionSource towns, IDu
     {
         var layout = await layouts.ResolveAsync(MoroLaboratory.DungeonId, facts, Random.Shared.Next(), ct).ConfigureAwait(false);
         if (layout is null || !layout.Cells.TryGetValue(layout.BossCell, out var boss)
-            || !boss.BossMapCandidates.SequenceEqual([MoroLaboratory.DefenseMapId])
-            || await items.FindAsync(MoroLaboratory.FragmentItemId, ct).ConfigureAwait(false) is not { Category: "material" })
+            || !boss.BossMapCandidates.SequenceEqual([DefenseMapId])
+            || await items.FindAsync(FragmentItemId, ct).ConfigureAwait(false) is not { Category: "material" })
             return null;
         return layout with
         {
-            Mode = new DungeonRunMode.MoroLaboratory(options.DefenseSeconds, options.RewardFragments),
+            Mode = new DungeonRunMode.MoroLaboratory(DefenseMapId, TowerObjectId, options.DefenseSeconds,
+                new(FragmentItemId, options.RewardFragments)),
             ConsumesFatigue = false,
             NoGiveupPenalty = true,
             FixedMonsterLevel = enemyLevel,

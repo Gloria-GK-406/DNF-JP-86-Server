@@ -298,8 +298,8 @@ internal sealed partial class DungeonRunStore
                 if (run.LostLandExploration?.HasExpired(this.clock.GetUtcNow()) == true) return null;
                 var cell = run.Cells[run.CurrentCell];
                 var at = this.clock.GetUtcNow();
-                if (run.Layout.Mode is DungeonRunMode.MoroLaboratory && cell.MapId == MoroLaboratory.DefenseMapId
-                    && objectCode == MoroLaboratory.TowerObjectId
+                if (run.Layout.Mode is DungeonRunMode.MoroLaboratory laboratory
+                    && laboratory.IsDefenseTower(cell.MapId, objectCode)
                     && (run.ModeState is not DungeonRunModeState.MoroLaboratory { Won: null } defense
                         || at >= defense.EndsAt || !run.ReadyParticipants.Contains(characterId)))
                     return null;
@@ -349,7 +349,8 @@ internal sealed partial class DungeonRunStore
                     cell.ConsumeObject(index);
                     cell.ObjectQueues[code].Dequeue();
                     cell.ObjectReservations.Remove(code);
-                    if (code == MoroLaboratory.TowerObjectId && cell.MapId == MoroLaboratory.DefenseMapId
+                    if (run.Layout.Mode is DungeonRunMode.MoroLaboratory laboratory
+                        && laboratory.IsDefenseTower(cell.MapId, code)
                         && run.ModeState is DungeonRunModeState.MoroLaboratory { Won: null } defense)
                     {
                         run.ModeState = defense with { TowerDestroyedAt = at };

@@ -26,8 +26,8 @@ internal sealed class MoroLaboratoryDefenseDomainService(DungeonRunStore.TimerSe
         if (won == true)
             foreach (var session in recipients)
                 await delivery.DeliverAsync(session.AccountId, session.CharacterId,
-                    [new(MoroLaboratory.FragmentItemId, plan.RewardFragments)], "疯狂实验室守塔奖励", ct,
+                    [plan.Reward], "疯狂实验室守塔奖励", ct,
                     ItemDeliveryMode.MailOnly).ConfigureAwait(false);
-        return new(won, plan.RewardFragments);
+        return new(won, plan.Reward.Count);
     }
 }

@@ -24,9 +24,10 @@ internal sealed partial class DungeonRunStore
             lock (store.gate)
             {
                 if (!store.runsById.TryGetValue(deadline.RunId, out var run)
+                    || run.Layout.Mode is not DungeonRunMode.MoroLaboratory laboratory
                     || run.ModeState is not DungeonRunModeState.MoroLaboratory { Won: null } defense
                     || Deadline(run, defense) != deadline || now < deadline.At
-                    || run.Cells[run.CurrentCell].MapId != MoroLaboratory.DefenseMapId || run.Participants.Length == 0)
+                    || run.Cells[run.CurrentCell].MapId != laboratory.DefenseMapId || run.Participants.Length == 0)
                     return null;
 
                 var won = defense.TowerDestroyedAt is null && !IsPartyWiped(run);

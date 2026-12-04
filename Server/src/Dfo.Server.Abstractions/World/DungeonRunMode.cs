@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Raids;
 using Dfo.Server.Data.Guilds;
@@ -90,9 +91,13 @@ public abstract record DungeonRunMode
         public override DungeonRunKind Kind => DungeonRunKind.Dimension;
     }
 
-    public sealed record MoroLaboratory(int DefenseSeconds, int RewardFragments) : DungeonRunMode
+    public sealed record MoroLaboratory(int DefenseMapId, int TowerObjectId, int DefenseSeconds,
+        ItemDeliveryGrant Reward) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.MoroLaboratory;
+
+        public bool IsDefenseTower(int mapId, int objectCode) =>
+            mapId == DefenseMapId && objectCode == TowerObjectId;
     }
 
     public sealed record LostLand(LostLandEntryPlan Plan) : DungeonRunMode
