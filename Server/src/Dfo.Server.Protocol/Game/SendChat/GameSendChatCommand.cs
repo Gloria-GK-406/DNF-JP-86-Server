@@ -70,6 +70,7 @@ internal sealed partial class GameSendChatCommandHandler(
     ISeriaDecorationDomainService decoration,
     DungeonEntryCoordinator dungeonEntry,
     IYundyRunDomainService yundyRun,
+    PhantomAnvilChat phantomAnvil,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -154,6 +155,11 @@ internal sealed partial class GameSendChatCommandHandler(
             && await phoenixWeapon.TryHandleAsync(execution, recipient, request.Text, ct).ConfigureAwait(false))
             return true;
 
+        if (!isItemLink && route.Kind == ChatKind.Area && phantomAnvil.Handles(request))
+        {
+            await phantomAnvil.HandleAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
+            return true;
+        }
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {

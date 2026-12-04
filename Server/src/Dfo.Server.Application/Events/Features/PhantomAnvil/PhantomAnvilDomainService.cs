@@ -1,0 +1,122 @@
+using System.Globalization;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
+
+namespace Dfo.Server.Application.Events;
+
+internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, IPhantomAnvilProgress progress,
+    ISelectedSessionDomainService sessions, ITownAreaDomainService towns, ICharacterDomainService characters,
+    IEquipmentDomainService equipment, ICharacterBusinessInventoryDomainService inventory,
+    IMaterialConsumptionDomainService materials, IItemDeliveryDomainService rewards,
+    IEquipmentReinforcementRollSource rolls, IDailyResetRuleService reset, TimeProvider clock) : IPhantomAnvilDomainService
+{
+    private const string WeaponKey = "weapon";
+
+    public bool Enabled => rules.Season is not null;
+
+    public async ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct) =>
+        rules.Season is { } season && uid is { } identity
+        && await progress.ReadAsync(account, season, WeaponKey, ct) == identity.Value;
+
+    public async ValueTask<PhantomAnvilResult> UseAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
+        int argument, CancellationToken ct)
+    {
+        if (rules.Season is not { } season) return new(PhantomAnvilOutcome.Closed);
+        if (!sessions.IsInWorld(session) || towns.Find(session.CharacterId) is null)
+            return new(PhantomAnvilOutcome.NotInTown);
+        var now = clock.GetUtcNow();
+        if (action == PhantomAnvilAction.Daily)
+        {
+            var day = reset.PeriodDay(now).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            if (!await progress.TryRecordAsync(session.AccountId, season, $"daily:{day}", 1, ct))
+                return new(PhantomAnvilOutcome.AlreadyClaimed);
+            var grant = new ItemDeliveryGrant(PhantomAnvilRuleService.HammerItemId, rules.DailyHammers);
+            await MailAsync(session, grant, ct);
+            return new(PhantomAnvilOutcome.DailyGranted, Mailed: grant);
+        }
+
+        var uid = await progress.ReadAsync(session.AccountId, season, WeaponKey, ct);
+        if (uid is null)
+            return await ClaimWeaponAsync(session, season, action, argument, ct);
+        if (action == PhantomAnvilAction.Weapon)
+            return new(PhantomAnvilOutcome.AlreadyClaimed);
+        var instance = await equipment.Of(session.CharacterId).FindAsync(uid.Value, ct);
+        var target = instance is null ? null : await instance.ReadAsync(ct);
+        if (target?.BusinessSlot is not { } slot || !(slot.Space == BusinessInventorySpace.CarriedEquipment
+            || slot.Space == BusinessInventorySpace.WornEquipment))
+            return new(PhantomAnvilOutcome.WeaponUnavailable);
+        var core = target.Snapshot;
+        var level = core.ReinforcementLevel;
+        if (!rules.IsPhantomWeapon(core.ItemId) || core.IsMirror || core.SortLockFlag != 0 || core.EquipmentLockId != 0 || core.SealFlag != 0
+            || core.AmplifyType != 0 || core.Lifetime.IsExpired(now))
+            return new(PhantomAnvilOutcome.WeaponLocked, Level: level);
+        if (rules.Tier(level) is not { } tier)
+            return new(PhantomAnvilOutcome.Maximum, Level: level);
+
+        var stacks = await inventory.FindCarriedItemsAsync(session.CharacterId, PhantomAnvilRuleService.HammerItemId, ct) ?? [];
+        var hammers = stacks.Where(item => item.IsPile && item.Count > 0 && item.BusinessSlot is not null
+            && item.Snapshot is { SortLockFlag: 0, EquipmentLockId: 0 } state && !state.Lifetime.IsExpired(now)).ToArray();
+        var available = (int)Math.Min(int.MaxValue, hammers.Sum(item => (long)item.Count));
+        if (action != PhantomAnvilAction.Upgrade)
+            return new(PhantomAnvilOutcome.Quote, level, available, tier.HammerCost, tier.FailureWeight);
+        if (argument != level)
+            return new(PhantomAnvilOutcome.StaleQuote, level);
+        if (available < tier.HammerCost)
+            return new(PhantomAnvilOutcome.InsufficientHammers, level, available, tier.HammerCost);
+
+        var costs = new List<MaterialCost>();
+        var remaining = tier.HammerCost;
+        foreach (var hammer in hammers)
+        {
+            var count = Math.Min(hammer.Count, remaining);
+            costs.Add(new(hammer.BusinessSlot!.Value, hammer.ItemId, count));
+            remaining -= count;
+            if (remaining == 0) break;
+        }
+        var consumed = await materials.ConsumeAsync(session, costs, ct);
+        if (!consumed.Success)
+            return new(PhantomAnvilOutcome.InsufficientHammers, level, available, tier.HammerCost);
+
+        var succeeded = PhantomAnvilRuleService.Succeeds(tier, rolls.Next(PhantomAnvilRuleService.RollScale));
+        var newLevel = succeeded ? checked((byte)(level + 1)) : (byte)0;
+        var changed = await instance!.SetReinforcementLevelAsync(newLevel, ct);
+        ItemDeliveryGrant? reward = null;
+        if (succeeded && (newLevel < PhantomAnvilRuleService.OncePerTierFrom
+            || await progress.TryRecordAsync(session.AccountId, season,
+                $"reward:{newLevel.ToString(CultureInfo.InvariantCulture)}", 1, ct)))
+            reward = tier.SuccessReward;
+        if (!succeeded && tier.FailureRefund > 0)
+            reward = new(PhantomAnvilRuleService.HammerItemId, tier.FailureRefund);
+        if (reward is not null) await MailAsync(session, reward, ct);
+        return new(succeeded ? PhantomAnvilOutcome.Succeeded : PhantomAnvilOutcome.Failed, newLevel,
+            available - tier.HammerCost, tier.HammerCost, Mailed: reward, Debits: consumed.Debits,
+            EquipmentSlot: slot, Equipment: changed.Snapshot);
+    }
+
+    private async ValueTask<PhantomAnvilResult> ClaimWeaponAsync(SelectedSessionIdentity session, string season,
+        PhantomAnvilAction action, int choice, CancellationToken ct)
+    {
+        var identity = await characters.Get(session.CharacterId).IdentityAsync(ct);
+        var choices = identity is null ? [] : rules.Choices(identity.Job);
+        if (action != PhantomAnvilAction.Weapon || choice <= 0 || choice > choices.Count)
+            return new(PhantomAnvilOutcome.ChooseWeapon, WeaponChoices: choices);
+        var grant = new ItemDeliveryGrant(choices[choice - 1], 1);
+        var receipt = await MailAsync(session, grant, ct);
+        var uid = receipt.MailedItems.Single().ItemUid
+            ?? throw new InvalidOperationException("Phantom weapon mail must contain an equipment instance.");
+        if (!await progress.TryRecordAsync(session.AccountId, season, WeaponKey, uid.Value, ct))
+            throw new InvalidOperationException("Phantom weapon claim changed during settlement.");
+        return new(PhantomAnvilOutcome.WeaponGranted, Mailed: grant);
+    }
+
+    private ValueTask<ItemDeliveryReceipt> MailAsync(SelectedSessionIdentity session, ItemDeliveryGrant grant,
+        CancellationToken ct) => rewards.DeliverAsync(session.AccountId, session.CharacterId, [grant],
+            PhantomAnvilRuleService.RewardSource, ct, ItemDeliveryMode.MailOnly);
+}

@@ -2,11 +2,13 @@
 
 [Issue #453](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/453) · [#547 第 41 项](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547)
 
+当前工作树已接入城镇聊天候选。[首版规则与实机演练](candidate.md)
+
 ## 当前验收边界
 
 取证日期 2026-12-03。独立分支 `task/a21-activity-453` 从远端 `main` 的 `6352d39b21a419f3f3a3a1788d1590beac0ec2b0` 建立。#453 为 `OPEN`，无评论或 GitHub 前置依赖。远端 Issue 时间线仅有标签和 #547 引用。主线已有 [PR #450 的静态记录](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/450)，本地全部引用及远端相关分支、PR 搜索中未找到可复用的幻影强化玩法交付。公开强化和直播走自己的房间及观众协议，不构成前置依赖。
 
-三份现行可查 PVF 都有铁砧脚本、武器选择、专用强化表和奖励表。三份 `npc/npc.lst` 均缺铁砧 `367`，其暗黑城登记地图也无此 NPC 出场。主线上没有活动启用、铁砧状态、专用强化结算或活动进度发奖的接线。本轮提交可从原始样本复核的静态证据和验证路径。恢复行为需要同版合法入口样本，或获准建立专用取证环境并明确其行为仅供验证候选。
+三份现行可查 PVF 都有铁砧脚本、武器选择、专用强化表和奖励表。三份 `npc/npc.lst` 均缺铁砧 `367`，其暗黑城登记地图也无此 NPC 出场。主线尚无专用活动接线。以下记录原生路径的取证边界。
 
 ## 三方证据
 
@@ -36,13 +38,13 @@
 | 动画与提交 | 先发送 `0x02B0 (2,n)`，`n` 是动画重播次数。客户端在动画耗尽后重新查找锤子槽，才通过 [CMD `0x0050` method 0](../../../protocol/game/client-to-server/0x0050.md#幻影强化铁砧453) 发送目标装备和材料槽。`etc/upgrade.etc` 专用 `illusion_upgrade_event` 含 20 行、每行 19 数值。按普通表现有列定义解释时，材料 ID 列为 `10148812`，客户端实际在活动窗口查找的锤子是 `490000660`。两者的覆盖关系、实际扣量和成功率输入需要证据。 |
 | 结果与关闭 | [NOTI `0x0271`](../../../protocol/game/server-to-client/NOTI-0x0271.md) 消费三个活动信息字节。[NOTI `0x0272`](../../../protocol/game/server-to-client/NOTI-0x0272.md) 以角色号派发场景动作，同时保留另一个活动对象字段。它可以辅助观察强化状态，装备实例强化值仍应从 `0x0050` 回执、背包投影及重登交叉核查。EVT 定义各档成功奖及失败返锤。高档奖励的实际去重口径、发放时机、广播受众和离场清理线序仍为 **Unknown**。 |
 
-## 可复用边界与实施条件
+## 原生路径的可复用边界
 
 **CurrentImplementation**。`GameReinforceItemCommandHandler` 接收共用 `0x0050`，`EquipmentUpgradeRuleService` 与 `EquipmentReinforcementDomainService` 负责报价、校验实际材料、原子写入装备并登记投影。`PvfEquipmentReinforcementDefinitionSource` 目前选择普通、增幅和勋章表。活动 `234`、`0x02B0` 以及两个幻影 NOTI 没有注册，活动锤也没有专用结算分流。按现有规则读取普通强化表会得到普通材料、金币及失败处罚，无法交付幻影活动。
 
 在合法入口、活动身份及材料实扣规则明确后，活动启停和期次复用 [托管活动](../../ManagedEvents.md)。经服务端确认的开放期、铁砧上下文、武器和锤子组合进入独立强化规则，共用 `0x0050` 解包和资产事务。`0x02B0` 只随会话管理窗口和动画态。装备实例强化级留在装备快照，账号领取和奖励去重按确认后的期次／日切键归活动。扣锤、写等级、落奖励资格需同一事务，回执、背包、场景状态和邮件按实测线序在提交后投影。现有普通强化及直播保留各自准入和效果。当前缺合法出场、专用表材料换算和领取／结果字段，现行开关、协议注册和结算逻辑都待取证后确定。
 
-## 隔离验证与用户接手
+## 前一轮自动验证与原生取证步骤
 
 已构建 `Tool/PvfProbe` Release。对三份 PVF 只读核对 NPC 表、暗黑城地图、活动 EVT、专用强化表、铁砧和商店，比较结果一致。使用 dev PVF 跑 `PvfEquipmentReinforcementDefinitionSourceTests` 35 项、`EquipmentReinforcement`／`EquipmentUpgradeRuleServiceTests` 183 项、隔离 TCP `EquipmentUpgradeWireTests` 2 项，均通过。这些是当前强化基线，活动本身无运行时验收。新增本地链接和 `git diff --check` 通过。协议对账器自测通过，全仓对账输出和退出码与基线完全相同，仍有 833 条既有错误，其中入站类型扫描范围未包含定义 `ClientMessageType` 的 Data 项目。
 

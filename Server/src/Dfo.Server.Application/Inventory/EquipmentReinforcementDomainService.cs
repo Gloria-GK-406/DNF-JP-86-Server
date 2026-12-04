@@ -27,6 +27,7 @@ internal sealed class EquipmentReinforcementDomainService(
     IInventoryEffectPreflightDomainService preflight,
     ICharacterDomainService characters, ICharacterItemUseDomainService itemUse,
     IEquipmentReinforcementRollSource rolls,
+    IPhantomAnvilDomainService phantomAnvil,
     IEventService events,
     IGrowthEquipmentDomainService growthEquipment,
     TimeProvider timeProvider,
@@ -58,6 +59,8 @@ internal sealed class EquipmentReinforcementDomainService(
         if (target.Snapshot.ItemId != expectedItemId) return new(EquipmentReinforcementRejection.WrongItem);
         if (target.Snapshot.EquipmentLockId != 0 || target.Snapshot.SortLockFlag != 0)
             return new(EquipmentReinforcementRejection.Locked);
+        if (await phantomAnvil.OwnsWeaponAsync(session.AccountId, target.ItemUid, ct).ConfigureAwait(false))
+            return new(EquipmentReinforcementRejection.CannotReinforce);
         var sourceBound = materialSlot is { } requestedSource ? slots.Find(session.CharacterId, requestedSource) : null;
         var source = sourceBound is null ? null : await sourceBound.Container.GetAsync(sourceBound.Slot.Index, ct).ConfigureAwait(false);
         if (source is { ItemId: GrowthEquipmentRuleService.ReinforcementCoupon }

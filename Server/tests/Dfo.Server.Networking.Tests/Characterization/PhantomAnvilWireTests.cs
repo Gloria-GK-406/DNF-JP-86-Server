@@ -1,0 +1,191 @@
+using System.Buffers.Binary;
+using System.Text;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Application.Events;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Networking.Tests.Characterization;
+
+[Collection(CharacterizationCollection.Name)]
+public sealed class PhantomAnvilWireTests
+{
+    [PvfFact]
+    public async Task Area_chat_claims_real_assets_and_upgrades_the_mailed_instance_once()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await StartAsync("1", ct);
+
+        long weaponUid;
+        using (var client = await server.EnterWorldAsync("anvil", "anvil-wire", "Cupon", ct))
+        {
+            Assert.Contains("1=101030624", Notice(await ChatAsync(client, "!anvil", ct)));
+            Assert.Contains("已寄出", Notice(await ChatAsync(client, "!anvil weapon 1", ct)));
+            Assert.Contains("已领取", Notice(await ChatAsync(client, "!anvil weapon 2", ct)));
+            Assert.Contains("已寄出", Notice(await ChatAsync(client, "!anvil daily", ct)));
+            Assert.Contains("已领取", Notice(await ChatAsync(client, "!anvil daily", ct)));
+            Assert.Contains("当前角色背包", Notice(await ChatAsync(client, "!anvil up 0", ct)));
+
+            var weapon = await AttachmentAsync(server, 101030624, ct);
+            weaponUid = weapon.Uid;
+            await ClaimAsync(client, weapon.Id, ct);
+            Assert.Contains("当前可用 0", Notice(await ChatAsync(client, "!anvil up 0", ct)));
+            await ClaimAsync(client, (await AttachmentAsync(server, 490000660, ct)).Id, ct);
+            var slot = Assert.Single(await server.QueryAsync($"SELECT slot_index FROM item_slots WHERE kind='world' AND id={weaponUid};", ct));
+            var ordinary = new byte[16];
+            BinaryPrimitives.WriteInt16LittleEndian(ordinary.AsSpan(2), checked((short)(long)slot[0]!));
+            BinaryPrimitives.WriteInt32LittleEndian(ordinary.AsSpan(4), 101030624);
+            BinaryPrimitives.WriteInt16LittleEndian(ordinary.AsSpan(8), -1);
+            BinaryPrimitives.WriteInt16LittleEndian(ordinary.AsSpan(10), -1);
+            var refusal = await RequestAsync(client, 0x0050, ordinary, ct);
+            Assert.Equal(new byte[] { 0, 0x13 }, Assert.Single(refusal, frame => frame.Is(1, 0x0050)).Body.ToArray());
+
+            Assert.Contains("需锤 1，持有 1", Notice(await ChatAsync(client, "!anvil", ct)));
+            var sequence = checked((ushort)(client.LastOutboundSequence + 1));
+            var attempt = await ChatAsync(client, "!anvil up 0", ct);
+            Assert.Contains("当前 +1", Notice(attempt));
+            Assert.Contains(attempt, frame => frame.Is(0, 0x000E));
+            Assert.Equal(1, await LevelAsync(server, weaponUid, ct));
+            Assert.Equal(1L, (await AttachmentAsync(server, 490000662, ct)).Count);
+            await ChatAsync(client, "!anvil up 0", ct, sequence);
+            Assert.Equal(1L, (await AttachmentAsync(server, 490000662, ct)).Count);
+
+            Assert.Contains("重新查看报价", Notice(await ChatAsync(client, "!anvil up 0", ct)));
+            Assert.Contains("当前可用 0", Notice(await ChatAsync(client, "!anvil up 1", ct)));
+            Assert.Equal(1, await LevelAsync(server, weaponUid, ct));
+            await RequestAsync(client, 0x0007, [], ct);
+        }
+
+        var (account, ticket) = await server.IssueTicketAsync("anvil-wire", ct);
+        using var reconnect = await server.ConnectAsync("anvil-reconnect", ct);
+        await reconnect.LoginAsync(account, ticket, ct);
+        await reconnect.SelectCharacterAsync(ct);
+        Assert.Contains("+1 → +2", Notice(await ChatAsync(reconnect, "!anvil", ct)));
+        Assert.Contains("已领取", Notice(await ChatAsync(reconnect, "!anvil daily", ct)));
+        Assert.Equal(1, await LevelAsync(server, weaponUid, ct));
+        await RequestAsync(reconnect, 0x0007, [], ct);
+
+        var (sameAccount, newTicket) = await server.IssueTicketAsync("anvil-wire", ct);
+        using var otherCharacter = await server.ConnectAsync("anvil-alt", ct);
+        await otherCharacter.LoginAsync(sameAccount, newTicket, ct);
+        await otherCharacter.CreateCharacterAsync("Otra", ct);
+        await otherCharacter.SelectCharacterAsync(ct, rosterIndex: 1);
+        Assert.Contains("已领取", Notice(await ChatAsync(otherCharacter, "!anvil weapon 1", ct)));
+        Assert.Contains("已领取", Notice(await ChatAsync(otherCharacter, "!anvil daily", ct)));
+    }
+
+    [PvfFact]
+    public async Task Success_rewards_high_tier_once_and_failed_attempt_resets_the_same_weapon()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await StartAsync("200", ct);
+        using var client = await server.EnterWorldAsync("anvil-tiers", "anvil-tiers-wire", "Cupon", ct);
+        await ChatAsync(client, "!anvil weapon 1", ct);
+        await ChatAsync(client, "!anvil daily", ct);
+        var weapon = await AttachmentAsync(server, 101030624, ct);
+        await ClaimAsync(client, weapon.Id, ct);
+        await ClaimAsync(client, (await AttachmentAsync(server, 490000660, ct)).Id, ct);
+
+        var first = await AtNineAsync(99_999);
+        Assert.Equal(PhantomAnvilOutcome.Succeeded, first.Outcome);
+        Assert.Equal(145, first.Hammers);
+        Assert.Equal(490000673, first.Mailed!.ItemId);
+        var duplicate = await AtNineAsync(99_999);
+        Assert.Equal(PhantomAnvilOutcome.Succeeded, duplicate.Outcome);
+        Assert.Equal(90, duplicate.Hammers);
+        Assert.Null(duplicate.Mailed);
+        Assert.Equal(1L, (await AttachmentAsync(server, 490000673, ct)).Count);
+
+        var failed = await AtNineAsync(0);
+        Assert.Equal(PhantomAnvilOutcome.Failed, failed.Outcome);
+        Assert.Equal(35, failed.Hammers);
+        Assert.Equal(11, failed.Mailed!.Count);
+        Assert.Equal(490000660, failed.Mailed.ItemId);
+        Assert.Equal(0, await LevelAsync(server, weapon.Uid, ct));
+
+        Task<PhantomAnvilResult> AtNineAsync(int draw) => TestGameplay.RunAsync(server.Services, () =>
+            TestUseCase.RunAsync(server.Services, async () =>
+            {
+                var session = server.Services.GetRequiredService<ISelectedSessionDomainService>().FindByCharacter(new CharacterId(1))!;
+                var gear = await server.Services.GetRequiredService<IEquipmentDomainService>().Of(session.CharacterId)
+                    .FindAsync(checked((int)weapon.Uid), ct);
+                await gear!.SetReinforcementLevelAsync(9, ct);
+                var anvil = ActivatorUtilities.CreateInstance<PhantomAnvilDomainService>(server.Services, new FixedRoll(draw));
+                return await anvil.UseAsync(session, PhantomAnvilAction.Upgrade, 9, ct);
+            }));
+    }
+
+    private static Task<CharacterizationHost> StartAsync(string dailyHammers, CancellationToken ct) =>
+        CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Settings = new Dictionary<string, string?>
+            {
+                ["PhantomAnvil:Enabled"] = "true",
+                ["PhantomAnvil:Season"] = "wire-first-season",
+                ["PhantomAnvil:DailyHammers"] = dailyHammers,
+            },
+        }, ct);
+
+    private sealed class FixedRoll(int value) : IEquipmentReinforcementRollSource
+    {
+        public int Next(int exclusiveUpperBound)
+        {
+            Assert.Equal(100_000, exclusiveUpperBound);
+            return value;
+        }
+    }
+
+    private static Task<WireFrame[]> ChatAsync(WireClient client, string command, CancellationToken ct, ushort? sequence = null)
+    {
+        var text = Encoding.ASCII.GetBytes(command);
+        var body = new byte[11 + text.Length];
+        body[0] = 3;
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), text.Length);
+        text.CopyTo(body.AsSpan(11));
+        return RequestAsync(client, 0x0011, body, ct, sequence);
+    }
+
+    private static string Notice(WireFrame[] frames)
+    {
+        var body = Assert.Single(frames, frame => frame.Is(0, 0x01F7)).Body;
+        Assert.Equal((byte)2, body[0]);
+        return Encoding.UTF8.GetString(body[5..]);
+    }
+
+    private static async Task ClaimAsync(WireClient client, long attachment, CancellationToken ct)
+    {
+        var body = new byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(body, checked(0x40000000u + (uint)attachment));
+        var frames = await RequestAsync(client, 0x005F, body, ct);
+        Assert.Equal((byte)1, Assert.Single(frames, frame => frame.Is(1, 0x005F)).Body[0]);
+    }
+
+    private static async Task<(long Id, long Uid, long Count)> AttachmentAsync(CharacterizationHost server,
+        int itemId, CancellationToken ct)
+    {
+        var row = Assert.Single(await server.QueryAsync($"""
+            SELECT attachment_id, source_item_uid, item_count FROM mailbox_attachments WHERE item_template_id={itemId};
+            """, ct));
+        return ((long)row[0]!, (long)row[1]!, (long)row[2]!);
+    }
+
+    private static async Task<int> LevelAsync(CharacterizationHost server, long uid, CancellationToken ct)
+    {
+        var row = Assert.Single(await server.QueryAsync($"SELECT item_core FROM items WHERE item_uid={uid};", ct));
+        return ((byte[])row[0]!)[9] & 0x1F;
+    }
+
+    private static async Task<WireFrame[]> RequestAsync(WireClient client, ushort type, byte[] body, CancellationToken ct,
+        ushort? sequence = null)
+    {
+        var skip = client.Frames.Count();
+        await client.SendAsync(type, body, ct, sequence);
+        await client.FenceAsync(ct);
+        return client.Frames.Skip(skip).ToArray();
+    }
+}

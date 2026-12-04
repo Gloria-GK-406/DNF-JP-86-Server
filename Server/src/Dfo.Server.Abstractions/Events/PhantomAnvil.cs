@@ -1,0 +1,43 @@
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
+
+namespace Dfo.Server.Abstractions.Events;
+
+public sealed record PhantomAnvilTier(int HammerCost, int FailureWeight, ItemDeliveryGrant SuccessReward, int FailureRefund);
+
+public sealed record PhantomAnvilCatalog(IReadOnlyDictionary<QuestJobRequirement, IReadOnlyList<int>> Weapons,
+    IReadOnlyList<PhantomAnvilTier> Tiers);
+
+public interface IPhantomAnvilContentSource
+{
+    PhantomAnvilCatalog Load();
+}
+
+public interface IPhantomAnvilProgress
+{
+    ValueTask<int?> ReadAsync(AccountId account, string season, string key, CancellationToken ct);
+    ValueTask<bool> TryRecordAsync(AccountId account, string season, string key, int value, CancellationToken ct);
+}
+
+public enum PhantomAnvilAction { View, Weapon, Daily, Upgrade }
+
+public enum PhantomAnvilOutcome
+{
+    Closed, NotInTown, ChooseWeapon, WeaponGranted, AlreadyClaimed, DailyGranted, WeaponUnavailable,
+    WeaponLocked, Maximum, Quote, StaleQuote, InsufficientHammers, Succeeded, Failed,
+}
+
+public sealed record PhantomAnvilResult(PhantomAnvilOutcome Outcome, int Level = 0, int Hammers = 0,
+    int Cost = 0, int FailureWeight = 0, IReadOnlyList<int>? WeaponChoices = null, ItemDeliveryGrant? Mailed = null,
+    IReadOnlyList<MaterialDebit>? Debits = null, BusinessSlot? EquipmentSlot = null, ItemSnapshot? Equipment = null);
+
+public interface IPhantomAnvilDomainService
+{
+    bool Enabled { get; }
+    ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct);
+    ValueTask<PhantomAnvilResult> UseAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
+        int argument, CancellationToken ct);
+}

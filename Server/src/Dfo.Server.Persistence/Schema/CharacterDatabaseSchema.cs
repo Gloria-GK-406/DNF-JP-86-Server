@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 79;
+    public const int Version = 80;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -183,6 +183,7 @@ internal static class CharacterDatabaseSchema
         DeclarePhoenixUpgradeRewards(connection, transaction);
         DeclarePhoenixClearRewards(connection, transaction);
         DeclareGrowthEquipment(connection, transaction);
+        DeclarePhantomAnvilProgress(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -404,6 +405,18 @@ internal static class CharacterDatabaseSchema
                 character_id INTEGER NOT NULL,
                 level INTEGER NOT NULL CHECK (level BETWEEN 2 AND 86),
                 PRIMARY KEY(season_id,account_id,level)
+            );
+            """]);
+
+    internal static void DeclarePhantomAnvilProgress(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS phantom_anvil_progress(
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id),
+                season TEXT NOT NULL,
+                claim_key TEXT NOT NULL,
+                value INTEGER NOT NULL CHECK(value > 0),
+                PRIMARY KEY(account_id, season, claim_key)
             );
             """]);
 

@@ -11,6 +11,7 @@ internal static class SendChatRegistration
 {
     internal static IServiceCollection AddSendChatSlice(this IServiceCollection services)
     {
+        services.AddSingleton<PhantomAnvilChat>();
         services.AddGameCmdMessageDecoder<SendChatDecoder>(ClientMessageType.GameSendChat);
         services.AddGameCmdMessageDecoder<ItemLinkChatDecoder>(ClientMessageType.GameItemLinkChat);
         services.AddGameCmdMessageEncoder<SendChatRefusal, SendChatRefusalEncoder>();
