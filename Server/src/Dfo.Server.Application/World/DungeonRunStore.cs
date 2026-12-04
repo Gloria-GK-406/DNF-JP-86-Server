@@ -191,7 +191,7 @@ internal sealed partial class DungeonRunStore : IDungeonRunQueryDomainService, I
                 || aggregate.RunId != expectedRunId
                 || aggregate.RoomVersion != expectedRoomVersion
                 || !aggregate.IsMember(characterId)
-                || aggregate.Layout.Mode is DungeonRunMode.LostLand
+                || aggregate.Layout.Mode.Kind is DungeonRunKind.LostLand or DungeonRunKind.HalloweenTrain
                 || aggregate.Layout.Mode is DungeonRunMode.MoroLaboratory
                     && aggregate.ModeState is not DungeonRunModeState.MoroLaboratory { Won: true }
                 || aggregate.Cells[aggregate.CurrentCell].ClearOpen)

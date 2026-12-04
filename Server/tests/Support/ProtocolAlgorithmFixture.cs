@@ -278,6 +278,7 @@ internal static class ProtocolAlgorithmFixture
         typeof(Dfo.Server.Abstractions.Marriage.IMarriageQueryDomainService),
         typeof(Dfo.Server.Abstractions.World.ISaoTowerDomainService),
         typeof(Dfo.Server.Abstractions.World.ITauKingdomDomainService),
+        typeof(Dfo.Server.Abstractions.World.IHalloweenTrainDomainService),
         typeof(Dfo.Server.Abstractions.World.ISouthernDaleDomainService),
         typeof(Dfo.Server.Abstractions.World.IDarkElfRuinsDomainService),
         typeof(Dfo.Server.Abstractions.World.ILostLandDungeonDomainService),

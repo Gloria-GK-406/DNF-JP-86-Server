@@ -16,6 +16,7 @@ public sealed class DungeonEntryRoutingDomainService(
     ISouthernDaleDomainService southern,
     IHerasDungeonDomainService heras,
     ITauKingdomDomainService tau,
+    IHalloweenTrainDomainService halloweenTrain,
     IAltarDungeonDomainService altars,
     ITournamentDungeonDomainService tournaments,
     ISaoTowerDomainService sao,
@@ -46,6 +47,7 @@ public sealed class DungeonEntryRoutingDomainService(
         : sealedTreasure.Supports(entry.DungeonId) ? sealedTreasure.EnterAsync(entry, ct)
         : southern.Supports(entry.DungeonId) ? southern.EnterAsync(entry, ct)
         : heras.Supports(entry.DungeonId) ? heras.EnterAsync(entry, ct)
+        : halloweenTrain.Supports(entry.DungeonId) ? halloweenTrain.EnterAsync(entry, ct)
         : tau.Supports(entry.DungeonId) ? tau.EnterAsync(entry, ct)
         : altars.Supports(entry.DungeonId) ? altars.EnterAsync(entry, ct)
         : tournaments.Supports(entry.DungeonId) ? tournaments.EnterAsync(entry, ct)
