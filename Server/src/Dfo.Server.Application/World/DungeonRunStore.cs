@@ -192,13 +192,15 @@ internal sealed partial class DungeonRunStore : IDungeonRunQueryDomainService, I
                 || aggregate.RoomVersion != expectedRoomVersion
                 || !aggregate.IsMember(characterId)
                 || aggregate.Layout.Mode is DungeonRunMode.LostLand
+                || aggregate.Layout.Mode is DungeonRunMode.MoroLaboratory
+                    && aggregate.ModeState is not DungeonRunModeState.MoroLaboratory { Won: true }
                 || aggregate.Cells[aggregate.CurrentCell].ClearOpen)
             {
                 return null;
             }
 
             var members = aggregate.Participants;
-            if (aggregate.SecretShopNpcId is null)
+            if (aggregate.SecretShopNpcId is null && aggregate.Layout.Mode is not DungeonRunMode.MoroLaboratory)
             {
                 var (npc, pool) = secretShopRules.Choose(aggregate.Layout, aggregate.EntryParticipantCount, Random.Shared.Next);
                 if (pool is not null)

@@ -180,6 +180,12 @@ internal sealed partial class DungeonRunStore
 
                 if (aggregate.Layout.Mode is DungeonRunMode.LostLand { Plan: var exploration } && aggregate.LostLandExploration is null)
                     aggregate.LostLandExploration = new(this.clock.GetUtcNow().AddSeconds(exploration.FirstLimitSeconds));
+                if (aggregate.Layout.Mode is DungeonRunMode.MoroLaboratory laboratory && aggregate.ModeState is null
+                    && aggregate.Cells[aggregate.CurrentCell].MapId == laboratory.DefenseMapId)
+                {
+                    aggregate.ModeState = new DungeonRunModeState.MoroLaboratory(this.clock.GetUtcNow().AddSeconds(laboratory.DefenseSeconds));
+                    this.deadlines.Wake(DungeonDeadlineKind.MoroLaboratory);
+                }
                 aggregate.EntryRevision++;
                 // Starts the limit, or lets a completion that was waiting for a ready participant come due.
                 if (aggregate.Layout.Mode is DungeonRunMode.LostLand) this.deadlines.Wake(DungeonDeadlineKind.LostLandCompletion);
@@ -285,6 +291,10 @@ internal sealed partial class DungeonRunStore
                 return Refused("NoRun", null);
             if (aggregate.LostLandExploration?.HasExpired(this.clock.GetUtcNow()) == true)
                 return Refused("LostLandEnded", aggregate);
+            if (aggregate.Layout.Mode is DungeonRunMode.MoroLaboratory laboratory
+                && (aggregate.Cells[aggregate.CurrentCell].MapId == laboratory.DefenseMapId
+                    || !aggregate.Cells[aggregate.CurrentCell].IsCleared))
+                return Refused("LaboratoryRoomLocked", aggregate);
             if (!this.IsCurrentLeader(aggregate, characterId))
                 return Refused("NotLeader", aggregate);
             if (expectedRunId is { } runId && aggregate.RunId != runId)

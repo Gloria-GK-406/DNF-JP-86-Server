@@ -1494,6 +1494,9 @@ public sealed class CardRewardTests
     /// </remarks>
     private sealed class RefusingRules : IClearRewardRuleService
     {
+        public (ClearRewardCardFace Free, ClearRewardCardFace Paid, int? PaidFlipCost, ClearRewardCardFace? BlackDiamond)
+            EmptyClearCards() => throw new NotSupportedException();
+
         public int Questions { get; private set; }
 
         public ClearRewardChance ChanceOf(ClearRewardOccasion occasion)

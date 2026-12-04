@@ -36,6 +36,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "moro-laboratory",
+    "hasParameters": false
+  },
+  {
     "typeKey": "sao-tower-entrance",
     "hasParameters": false
   },

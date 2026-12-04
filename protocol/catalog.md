@@ -2214,7 +2214,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0334` | `BossTowerMapNotification` | 仅证明 encoder 可产生该 identity | [0x0334](game/server-to-client/NOTI-0x0334.md) |
 | `0x00` NOTI | `0x0335` | `BossTowerRewardNotification` | 仅证明 encoder 可产生该 identity | [0x0335](game/server-to-client/NOTI-0x0335.md) |
 | `0x00` NOTI | `0x0336` | `BossTowerContinueNotification` | 仅证明 encoder 可产生该 identity | [0x0336](game/server-to-client/NOTI-0x0336.md) |
-| `0x00` NOTI | `0x033F` | `ScheduledActivityStateMessage`、`ScheduledDungeonStateMessage`、`ScheduledQuestStateMessage` | CurrentImplementation，ManagedEvents 编码声明贡献的定时开放状态 | [0x033F](game/server-to-client/NOTI-0x033F.md) |
+| `0x00` NOTI | `0x033F` | `ScheduledActivityStateMessage`、`ScheduledDungeonStateMessage`、`ScheduledQuestStateMessage` | CurrentImplementation，ManagedEvents 编码声明贡献的定时开放状态，含疯狂实验室 4130 候选 | [0x033F](game/server-to-client/NOTI-0x033F.md) |
 | `0x00` NOTI | `0x0344` | `PurchaseRestrictionCompatibilityMessage` | 仅证明 encoder 可产生该 identity | [0x0344](game/server-to-client/NOTI-0x0344.md) |
 | `0x00` NOTI | `0x0353` | `LotteryCounterStateMessage` | 仅证明 encoder 可产生该 identity | [0x0353](game/server-to-client/NOTI-0x0353.md) |
 | `0x00` NOTI | `0x035B` | `GuardianAltarStageInfoMessage` | 仅证明 encoder 可产生该 identity | [0x035B](game/server-to-client/NOTI-0x035B.md) |

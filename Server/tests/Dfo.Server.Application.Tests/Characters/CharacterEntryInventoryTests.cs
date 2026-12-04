@@ -728,13 +728,20 @@ public sealed class CharacterEntryInventoryTests
             },
         };
 
-        var placed = await new SelectCharacterSpawnService(positions).PlaceAtSpawnAsync(session, subject, CancellationToken.None);
+        var placed = await new SelectCharacterSpawnService(positions, new DefaultSpawn())
+            .PlaceAtSpawnAsync(session, subject, CancellationToken.None);
 
         var spawn = subject.World.Channel.Spawn;
         var expected = new CharacterPositionState(
             spawn.TownId, spawn.AreaId, spawn.X, spawn.Y, spawn.Direction);
         Assert.Equal(expected, placed.Character.Position);
         Assert.Equal(persists ? expected : null, positions.Persisted);
+    }
+
+    private sealed class DefaultSpawn : ISelectCharacterSpawnOverrideDomainService
+    {
+        public ValueTask<EntrySpawnState> ResolveAsync(SelectedSessionIdentity session, SelectCharacterResult prepared,
+            CancellationToken cancellationToken) => ValueTask.FromResult(prepared.World.Channel.Spawn);
     }
 
     private sealed class RecordingPositions : ISelectedSessionPositionPersistence

@@ -1,4 +1,5 @@
 using Dfo.Server.Application.Events;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
@@ -15,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.World;
 
@@ -26,6 +28,22 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
         services.AddManagedEvent<TauKingdomEntranceEvent>();
         services.AddManagedEvent<HerasEntranceEvent>();
+        services.AddManagedEvent<MoroLaboratoryEvent>();
+        var defenseSeconds = configuration.GetValue("MoroLaboratory:DefenseSeconds", 120);
+        var rewardFragments = configuration.GetValue("MoroLaboratory:RewardFragments", 4);
+        if (defenseSeconds is < 1 or > 600 || rewardFragments is < 1 or > 1_000)
+            throw new InvalidDataException("Invalid Moro Laboratory defense duration or reward.");
+        services.TryAddSingleton(new MoroLaboratoryOptions(defenseSeconds, rewardFragments));
+        services.TryAddSingleton<MoroLaboratoryRuleService>();
+        services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
+        var enableTownNpc = configuration.GetValue("MoroLaboratory:EnableTownNpc", false);
+        services.TryAddSingleton<IMoroLaboratoryTownNpcDomainService>(sp =>
+            new MoroLaboratoryTownNpcDomainService(enableTownNpc, sp.GetRequiredService<IEventManagementDomainService>(),
+                sp.GetRequiredService<TimeProvider>()));
+        var testCharacter = configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId
+            ? new CharacterId(testCharacterId) : (CharacterId?)null;
+        services.TryAddSingleton(new MoroLaboratoryTestEntranceOptions(testCharacter));
+        services.TryAddSingleton<ISelectCharacterSpawnOverrideDomainService, MoroLaboratoryTestEntrance>();
         services.AddManagedEvent<SealedTreasureEntranceEvent>();
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
         services.AddManagedEvent<BossTowerEntranceEvent>();

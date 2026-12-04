@@ -6,6 +6,7 @@ namespace Dfo.Server.Application.World;
 
 public sealed class DungeonEntryRoutingDomainService(
     ILostLandDungeonDomainService lostLand,
+    IMoroLaboratoryEntryDomainService laboratory,
     IGuardianAltarDomainService guardian,
     IGiantDragonDomainService giantDragon,
     ICoupleDungeonDomainService couples,
@@ -30,6 +31,7 @@ public sealed class DungeonEntryRoutingDomainService(
             || raids.SupportsDungeon(entry.DungeonId)
             ? raids.EnterAsync(entry, ct)
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
+        : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)
         : lostLand.Supports(entry.DungeonId) ? lostLand.EnterAsync(entry, ct)
         : guardian.Supports(entry.DungeonId) ? guardian.EnterAsync(entry, ct)

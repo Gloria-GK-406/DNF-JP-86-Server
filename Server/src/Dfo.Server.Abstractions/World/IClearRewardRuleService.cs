@@ -237,6 +237,9 @@ public interface IClearRewardRuleService
     /// </param>
     ClearRewardCardFace FaceFor(ClearRewardOccasion occasion, ulong seed);
 
+    /// <summary>Offers a free reveal with no item or gold payout, with the paid and premium faces disabled.</summary>
+    (ClearRewardCardFace Free, ClearRewardCardFace Paid, int? PaidFlipCost, ClearRewardCardFace? BlackDiamond) EmptyClearCards();
+
     /// <summary>
     /// What a paid flip of a dungeon at that basis level costs, or null when the archive prices no
     /// such level.

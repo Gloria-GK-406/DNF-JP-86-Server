@@ -10,7 +10,7 @@ namespace Dfo.Server.Application.UsageQuotas;
 /// <summary>The sole quota mutation authority; domains retain eligibility, limits, and period interpretation.</summary>
 internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTransactionAccessor transactions,
     IEventService events) : IUsageQuotaDomainService,
-    IDomainEventSubscriber<ReviveCoinClaimRecorded>, IDomainEventSubscriber<GiantDragonCrystalExchangeRecorded>, IDomainEventSubscriber<LostLandEntryRecorded>,
+    IDomainEventSubscriber<MoroLaboratoryEntryRecorded>, IDomainEventSubscriber<ReviveCoinClaimRecorded>, IDomainEventSubscriber<GiantDragonCrystalExchangeRecorded>, IDomainEventSubscriber<LostLandEntryRecorded>,
     IDomainEventSubscriber<AncientGateEquipmentAttemptRecorded>, IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
     IDomainEventSubscriber<MirrorEntryRecorded>, IDomainEventSubscriber<MirrorRewardRecorded>,
     IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DimensionBonusRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>
@@ -22,6 +22,12 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         var p = message.Payload;
         return ApplyAsync([new(p.CharacterId, UsageQuotaKey.GiantDragonCrystalExchange(p.Period), p.Expected, new(1, null))], ct);
     }
+    public ValueTask HandleAsync(DomainEventEnvelope<MoroLaboratoryEntryRecorded> message, CancellationToken ct)
+    {
+        var entry = message.Payload;
+        return ApplyAsync([new(entry.CharacterId, UsageQuotaKey.MoroLaboratory(entry.Period), entry.Expected, new(entry.Used, null))], ct);
+    }
+
     public ValueTask HandleAsync(DomainEventEnvelope<LostLandEntryRecorded> message, CancellationToken ct)
     {
         var p = message.Payload;
@@ -118,6 +124,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.Premium => key.Day is null && value.LastUsedAt is not null && value.UsedCount <= byte.MaxValue,
         UsageQuotaFamily.GiantDragonCrystalExchange => key.Day is null && value.UsedCount == 1 && value.LastUsedAt is null
             && long.TryParse(key.Name, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _),
+        UsageQuotaFamily.MoroLaboratory => Daily(key, value) && key.Name == "entries",
         UsageQuotaFamily.AncientGate => Daily(key, value) && key.Name == "equipment-attempt" && value.UsedCount == 1,
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>

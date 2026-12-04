@@ -140,6 +140,9 @@ public sealed partial class CardSettlementLifecycleTests
     }
     private sealed class PartyCardRules : IClearRewardRuleService
     {
+        public (ClearRewardCardFace Free, ClearRewardCardFace Paid, int? PaidFlipCost, ClearRewardCardFace? BlackDiamond)
+            EmptyClearCards() => throw new NotSupportedException();
+
         private readonly Dictionary<ulong, int> freeDraws = [];
 
         public ClearRewardChance ChanceOf(ClearRewardOccasion occasion) => new(1, 1);

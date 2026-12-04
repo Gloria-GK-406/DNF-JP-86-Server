@@ -283,7 +283,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                 context.Connection.ConnectionId,
                 new GameExplicitMessageDelivery(frames, []),
                 cancellationToken).ConfigureAwait(false);
-            if (run.Layout.Mode.Capabilities.DrawsClearCards) cardPresentation.ScheduleAfterSettlement(session, currentRun.RunId);
+            if (run.Layout.Mode.Capabilities.PresentsClearCards) cardPresentation.ScheduleAfterSettlement(session, currentRun.RunId);
         }
         catch (Exception failure)
         {

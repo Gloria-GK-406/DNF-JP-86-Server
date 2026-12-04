@@ -1,9 +1,13 @@
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
+using Dfo.Server.Application.Notifications;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonEntry;
+using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.TownProjection;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.DungeonEntry;
@@ -27,6 +31,15 @@ internal static class DungeonEntryRegistration
         services.AddProtocolCommandHandler<GameMoveMapCommand, bool, GameMapLoadingCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameMoveMap, typeof(MoveMapRequest)));
         services.RegisterProtocolMessageHandler<MoveMapHandler, MoveMapRequest, GameMoveMapCommand>(ClientMessageType.GameMoveMap);
+        services.AddDungeonDeadlineSource<MoroLaboratoryDeadlineSource>();
+        services.AddGameNotiMessageEncoder<ActivityNpcDisplayMessage, GameNotiStateSynchronizationEncoder<ActivityNpcDisplayMessage>>();
+        services.AddManagedEventClientParticipant<MoroLaboratoryNpcProjection>(
+            new(ManagedEventClientAnchor.EntryAfterSchedules, 30),
+            new(ManagedEventClientAnchor.RefreshTail, 30),
+            new(ManagedEventClientAnchor.AfterTownReturn, 30));
+        services.AddNotificationHandler<TownAreaEntered, MoroLaboratoryNpcProjection>();
+        services.AddInternalCommandHandler<ScanMoroLaboratoryDefenses, IReadOnlyList<MoroLaboratoryDefenseDeadline>, MoroLaboratoryDefenseCommands>();
+        services.AddInternalCommandHandler<FinishMoroLaboratoryDefense, bool, MoroLaboratoryDefenseCommands>();
         return services;
     }
 }

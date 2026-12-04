@@ -164,7 +164,10 @@ public sealed record EntrySpawnState(
     byte Direction,
     byte AreaState,
     bool IsTransient,
-    bool SharesTownPresence = true);
+    bool SharesTownPresence = true)
+{
+    public bool AnnounceAreaOnEntry { get; init; }
+}
 
 /// <summary>
 /// What the channel decides about this entry.
