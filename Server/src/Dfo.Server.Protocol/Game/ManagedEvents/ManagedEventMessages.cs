@@ -36,12 +36,16 @@ internal static class EventInformationPayloadCodec
             WriteText(entry.Description);
             writer.Write((byte)1);
         }
-        writer.Write(checked((byte)events.Count(entry => entry.Beanstalk is not null)));
-        foreach (var entry in events)
+        // The A21 tail carries twelve numeric settings per declared event.
+        var settings = events.Where(entry => entry.ClientSettings.Count != 0 || entry.Beanstalk is not null).ToArray();
+        writer.Write(checked((byte)settings.Length));
+        foreach (var entry in settings)
         {
-            if (entry.Beanstalk is not { } facts) continue;
+            if (entry.ClientSettings.Count > 12)
+                throw new InvalidDataException("A21 event settings support at most twelve values.");
             writer.Write(checked((ushort)entry.EventId));
-            WriteBeanstalkParameters(writer, facts);
+            foreach (var value in entry.ClientSettings) writer.Write(value);
+            for (var i = entry.ClientSettings.Count; i < 12; i++) writer.Write(0u);
         }
         return buffer.ToArray();
 

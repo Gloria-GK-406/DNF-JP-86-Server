@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Chat;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Networking;
@@ -59,6 +60,7 @@ internal sealed class GameSendChatCommandHandler(
     ICommandProjections projections,
     IGameCommandOutbox outbox,
     IGuildContributionDomainService contributions,
+    ILuckyBalloonDomainService balloons,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -102,6 +104,10 @@ internal sealed class GameSendChatCommandHandler(
         }
 
         var recipient = new SelectedSessionRecipient(speaker, connection, request.Metadata);
+        if (!isItemLink && route.Kind == ChatKind.Area
+            && LuckyBalloonPlayerProjection.TryParseChat(request.Text, out var action, out var openWindow))
+            return await PlayLuckyBalloonAsync(execution, recipient, request.Metadata, action, openWindow, ct).ConfigureAwait(false);
+
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {
@@ -167,6 +173,24 @@ internal sealed class GameSendChatCommandHandler(
         logger.LogDebug("Chat character={Character} mode={Mode} kind={Kind} recipients={Recipients}",
             speaker.CharacterId, request.Mode, route.Kind, members.Count);
         return true;
+    }
+
+    private async ValueTask<bool> PlayLuckyBalloonAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
+        GameMessageMetadata metadata, LuckyBalloonAction action, bool openWindow, CancellationToken ct)
+    {
+        var at = clock.GetUtcNow();
+        LuckyBalloonResult result;
+        if (action.Kind == LuckyBalloonActionKind.Status)
+            result = await units.ReadOnlyAsync(execution, new("LuckyBalloonStatus", [recipient]),
+                token => balloons.PlayAsync(recipient.Session, action, at, token), ct).ConfigureAwait(false);
+        else if (GameRequestFreshness.IsStale(metadata))
+            result = new(LuckyBalloonOutcome.Duplicate);
+        else
+            result = await units.WriteAsync(execution, new("LuckyBalloonPlay", [recipient]),
+                (_, token) => balloons.PlayAsync(recipient.Session, action, at, token), ct).ConfigureAwait(false);
+        await outbox.RegisterSessionExplicitAsync(recipient.Session, LuckyBalloonPlayerProjection.Compose(result, openWindow: openWindow), ct)
+            .ConfigureAwait(false);
+        return LuckyBalloonPlayerProjection.Succeeded(result);
     }
 
     private async ValueTask<ChatFacts> ReadFactsAsync(SelectedSessionIdentity speaker, ChatRoute route,

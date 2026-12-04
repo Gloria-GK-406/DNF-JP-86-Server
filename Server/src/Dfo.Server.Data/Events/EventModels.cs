@@ -35,6 +35,7 @@ public sealed record EventInfo(int EventId, string Title, string ShortName, stri
 {
     public bool HasDetail { get; init; } = true;
     public BeanstalkCalendarFacts? Beanstalk { get; init; }
+    public IReadOnlyList<uint> ClientSettings { get; init; } = [];
 }
 public sealed record BeanstalkCalendarFacts(int PotionItemId, int DungeonId);
 

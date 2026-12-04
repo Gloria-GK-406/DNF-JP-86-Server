@@ -1,0 +1,271 @@
+using System.Buffers.Binary;
+using System.Text;
+using System.Text.Json;
+using Dfo.Server.Abstractions.Channel;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Mail;
+using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Game;
+using Dfo.Server.Data.Mail;
+using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.DungeonClear;
+using Dfo.Server.Protocol.Game.LuckyBalloon;
+using Dfo.Server.Protocol.Game.Mailbox;
+using Dfo.Server.Protocol.Game.SendChat;
+using Dfo.Server.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
+
+[Trait("Category", "Unit")]
+public sealed class LuckyBalloonTests
+{
+    private const int EventId = 2356;
+    private const int GameHeaderLength = 15;
+
+    [Fact]
+    public async Task Enabled_balloon_event_publishes_a_native_board_at_world_entry()
+    {
+        await using var server = await StartAsync();
+        var entry = Assert.Single((await server.ListAsGmAsync()).Entries, value => value.EventId == EventId);
+        Assert.False(entry.Enabled);
+        using var invalid = await server.ChangeAsGmAsync(Edit(server) with
+        { Parameters = JsonSerializer.SerializeToElement(new { dailyDartClears = 0 }) });
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalid.StatusCode);
+        await EnableAndSelectAsync(server);
+        var tail = Body(server.SelectedFrames, 0, 0x006C)[^51..];
+        Assert.Equal(1, tail[0]);
+        Assert.Equal(EventId, BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(1)));
+        Assert.Equal(new uint[] { 490002058, 490002059, 490002060, 490002061, 3, 1, 1, 0, 0, 0, 0, 0 },
+            Enumerable.Range(0, 12).Select(i => BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(3 + 4 * i))));
+        var board = Board(server.SelectedFrames);
+        Assert.Equal(0, board.Popped);
+        Assert.Equal(new[] { 0, 0, 0, 0 }, board.Darts);
+        Assert.Equal(new[] { 16, 16, 16, 16 }, Enumerable.Range(0, 4)
+            .Select(color => board.Cells.Count(cell => cell % 10 == color)));
+        Assert.Single(board.Cells, cell => cell >= 100);
+    }
+
+    [Fact]
+    public async Task A_clear_earns_darts_that_pop_the_board_once_and_pay_through_the_mailbox()
+    {
+        await using var server = await StartAsync();
+        await EnableAndSelectAsync(server);
+        var entry = Board(server.SelectedFrames);
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0), 10);
+        Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
+        Assert.Contains("飞镖已用尽", Encoding.UTF8.GetString(Body(server.SelectedFrames, 0, 0x01F7)));
+
+        await server.SubmitBalloonClearAsync();
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0), 11);
+        Assert.Contains("回到城镇", Encoding.UTF8.GetString(Body(server.SelectedFrames, 0, 0x01F7)));
+        await server.ReturnFromBalloonClearAsync();
+        Assert.Equal(16, Board(server.SelectedFrames).Darts[0]);
+        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon ui"), 12);
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 16, 0, 0, 0 }, Body(server.SelectedFrames, 0, 0x04B0));
+        var earned = Board(server.SelectedFrames);
+        Assert.Equal(new[] { 16, 16, 16, 16 }, earned.Darts);
+        Assert.Equal(entry.Cells, earned.Cells);
+        Assert.Equal(1, earned.WeeklyClears);
+
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(9), 13);
+        Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
+        Assert.Equal(0, Board(server.SelectedFrames).Popped);
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0), 14);
+        Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
+        var first = Board(server.SelectedFrames);
+        Assert.Equal(15, first.Darts[0]);
+        Assert.InRange(first.Popped, 1, 8);
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0), 14, fresh: false);
+        Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
+        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon"), 15);
+        Assert.Equal(first.Cells, Board(server.SelectedFrames).Cells);
+        Assert.Equal(first.Darts, Board(server.SelectedFrames).Darts);
+
+        await server.ReconnectBalloonPlayerAsync();
+        Assert.Equal(first.Cells, Board(server.SelectedFrames).Cells);
+        ushort sequence = 20;
+        for (var color = 0; color < 4; color++)
+            while (Board(server.SelectedFrames).Cells.Any(cell => cell % 10 == color && cell / 10 % 10 == 0))
+            {
+                var wire = color == 0 ? (ushort)0x0011 : (ushort)0x04D9;
+                await server.DispatchBalloonFrameAsync(wire,
+                    color == 0 ? Chat("!balloon 1") : NativeAction(color), sequence++);
+                Assert.InRange(sequence, (ushort)20, (ushort)84);
+                Assert.NotEmpty(Body(server.SelectedFrames, 0, 0x01F7));
+            }
+        Assert.Equal(64, Board(server.SelectedFrames).Popped);
+        var reward = await server.BalloonMailboxAsync();
+        Assert.Equal(40, reward.SelectMany(mail => mail.Attachments).Sum(attachment =>
+        {
+            var stack = Assert.IsType<MailAsset.Stackable>(attachment.Asset);
+            Assert.Equal(3037, stack.ItemId);
+            return stack.Count;
+        }));
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(3), sequence++);
+        Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
+        Assert.Equal(reward.Count, (await server.BalloonMailboxAsync()).Count);
+        foreach (var attachment in reward.SelectMany(mail => mail.Attachments))
+            await server.ClaimBalloonMailAsync(attachment.Id, sequence++);
+        Assert.All((await server.BalloonMailboxAsync()).SelectMany(mail => mail.Attachments),
+            attachment => Assert.True(attachment.Claimed));
+
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0, reset: true), sequence++);
+        var next = Board(server.SelectedFrames);
+        Assert.Equal(1, next.Resets);
+        Assert.Equal(0, next.Popped);
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0, reset: true), sequence++);
+        Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
+        Assert.Equal(next.Cells, Board(server.SelectedFrames).Cells);
+
+        server.Now = server.Now.AddDays(1);
+        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon"), sequence++);
+        var nextDay = Board(server.SelectedFrames);
+        Assert.Equal(new[] { 0, 0, 0, 0 }, nextDay.Darts);
+        Assert.Equal(next.Cells, nextDay.Cells);
+        Assert.Equal(1, nextDay.Resets);
+        server.Now = server.Now.AddDays(2);
+        await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon"), sequence++);
+        var nextWeek = Board(server.SelectedFrames);
+        Assert.Equal(0, nextWeek.Resets);
+        Assert.Equal(0, nextWeek.WeeklyClears);
+
+        await server.SignInBalloonGmAgainAsync();
+        using var disabled = await server.ChangeAsGmAsync(new(EventId, 2, "disable"));
+        Assert.True(disabled.IsSuccessStatusCode, await disabled.Content.ReadAsStringAsync());
+        await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(3), sequence);
+        Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
+        Assert.DoesNotContain(server.SelectedFrames, frame => Is(frame, 0, 0x049D));
+    }
+
+    private static Task<ManagedEventBaselineHost> StartAsync() =>
+        ManagedEventBaselineHost.StartAsync(configureServices: ManagedEventBaselineHost.RegisterBalloonFixtures);
+
+    private static EventChange Edit(ManagedEventBaselineHost server) => new(EventId, 0, "configure",
+        "幸运气球", "气球", "", "", "", server.Now.AddHours(-1), server.Now.AddDays(7),
+        JsonSerializer.SerializeToElement(new { dartsPerColorPerClear = 16, clearsPerReset = 1 }));
+
+    private static async Task EnableAndSelectAsync(ManagedEventBaselineHost server)
+    {
+        using var configured = await server.ChangeAsGmAsync(Edit(server));
+        Assert.True(configured.IsSuccessStatusCode, await configured.Content.ReadAsStringAsync());
+        using var enabled = await server.ChangeAsGmAsync(new(EventId, 1, "enable"));
+        Assert.True(enabled.IsSuccessStatusCode, await enabled.Content.ReadAsStringAsync());
+        await server.SeedPlayerAsync();
+        await server.SelectCharacterAsync();
+    }
+
+    private static bool Is(byte[] frame, byte selector, ushort type) =>
+        frame[0] == selector && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == type;
+
+    private static byte[] Body(IReadOnlyList<byte[]> frames, byte selector, ushort type) =>
+        Assert.Single(frames, frame => Is(frame, selector, type))[GameHeaderLength..];
+
+    private static BoardFrame Board(IReadOnlyList<byte[]> frames)
+    {
+        var body = Body(frames, 0, 0x049D);
+        Assert.Equal(165, body.Length);
+        Assert.Equal(EventId, BinaryPrimitives.ReadInt32LittleEndian(body));
+        Assert.Equal(1, body[4]);
+        return new(Enumerable.Range(0, 4).Select(i => BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(5 + 4 * i))).ToArray(),
+            BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(21)), BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(25)), body[37..101]);
+    }
+
+    private sealed record BoardFrame(int[] Darts, int Resets, int WeeklyClears, byte[] Cells)
+    {
+        public int Popped => Cells.Count(cell => cell / 10 % 10 == 1);
+    }
+
+    private static byte[] NativeAction(int color, bool reset = false)
+    {
+        var body = Enumerable.Repeat((byte)0xA5, 22).ToArray();
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), reset ? 1 : 0);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), color);
+        return body;
+    }
+
+    private static byte[] Chat(string text)
+    {
+        var encoded = Encoding.UTF8.GetBytes(text);
+        var body = new byte[11 + encoded.Length];
+        body[0] = 3;
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), encoded.Length);
+        encoded.CopyTo(body, 11);
+        return body;
+    }
+}
+
+internal sealed partial class ManagedEventBaselineHost
+{
+    private long balloonOrdinal;
+
+    internal static void RegisterBalloonFixtures(IServiceCollection services)
+    {
+        RegisterIsolatedSelection(services);
+        services.AddSingleton(TestRequired.Absent<ITownDefinitionSource>((method, _) =>
+            method.Name == nameof(ITownDefinitionSource.GetAsync)
+                ? ValueTask.FromResult<TownDefinition?>(null) : throw new NotSupportedException(method.Name)));
+        services.AddSingleton<ICharacterCurrentStateQueryDomainService, BalloonCharacterContent>();
+    }
+
+    private sealed class BalloonCharacterContent(TimeProvider clock, IChannelEntryDomainService channels,
+        IEventPlayerProjectionDomainService events) : ICharacterCurrentStateQueryDomainService
+    {
+        public async ValueTask<SelectCharacterResult> ReadAsync(SelectedSessionIdentity session, CancellationToken ct)
+        {
+            var at = clock.GetUtcNow();
+            var entry = CharacterContent.Entry(session.AccountId, session.CharacterId, at,
+                await channels.ResolveAsync(session.ListenerPort, ct), new([]));
+            return entry with { Events = await events.ReadAtAsync(session.AccountId, at, ct) };
+        }
+    }
+
+    internal Task SubmitBalloonClearAsync() => SendClearResultAsync();
+
+    internal async Task ReturnFromBalloonClearAsync()
+    {
+        outbound.Clear();
+        var request = new EplpCommandRequest(new(1, 0x0048, 0, 2), 1, 2);
+        Assert.True(await Get<ICommandBus>().SendAsync(new GameEplpCommand(new(Connection), request)));
+        Assert.NotNull(Get<IOnlineCharacterRuntimeDomainService>().StandingOf(Session));
+    }
+
+    internal async Task DispatchBalloonFrameAsync(ushort type, byte[] body, ushort sequence, bool fresh = true)
+    {
+        outbound.Clear();
+        var metadata = new GameMessageMetadata(1, type, 0, sequence)
+        { InboundOrdinal = ++balloonOrdinal, SequenceIsFresh = fresh };
+        IClientNetworkMessage message = type == 0x04D9
+            ? new LuckyBalloonDecoder().Decode(metadata, body)
+            : new SendChatDecoder().Decode(metadata, body);
+        await Get<INetworkMessageDispatcher>().DispatchAsync(new(Connection), message, default);
+    }
+
+    internal async Task ReconnectBalloonPlayerAsync()
+    {
+        GmTestPlayers.Cleanup(host, Session);
+        outbound.Clear();
+        await SelectCharacterAsync();
+    }
+
+    internal Task<IReadOnlyList<MailView>> BalloonMailboxAsync() =>
+        TestUseCase.ReadAsync(Services, () => Get<IMailboxDomainService>().InboxAsync(Session.CharacterId));
+
+    internal async Task ClaimBalloonMailAsync(long id, ushort sequence)
+    {
+        var type = (ushort)((uint)ClientMessageType.GameMailboxClaim & ushort.MaxValue);
+        var request = new MailboxClaimRequest(new(1, type, 0, sequence), MailboxIds.Attachment(id));
+        var claim = await Get<ICommandBus>().SendAsync(new GameMailboxCommand(new(Connection), request));
+        Assert.Null(claim.Refusal);
+        Assert.Null(claim.Failure);
+        Assert.NotNull(claim.Result.Assets);
+    }
+
+    internal async Task SignInBalloonGmAgainAsync() => csrf = await host.SignInAsync();
+}

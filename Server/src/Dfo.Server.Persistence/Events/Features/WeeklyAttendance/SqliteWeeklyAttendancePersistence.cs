@@ -5,7 +5,7 @@ using Dfo.Server.Persistence.Database;
 
 namespace Dfo.Server.Persistence.Events;
 
-internal sealed class SqliteWeeklyAttendancePersistence(SqliteDatabase database) : IWeeklyAttendancePersistence
+internal sealed class SqliteWeeklyAttendancePersistence(SqliteDatabase database, IEventPersistence events) : IWeeklyAttendancePersistence
 {
     public async ValueTask<bool> HasProgressAsync(int id, string season, CancellationToken ct) =>
         await database.ReadFirstAsync("SELECT 1 FROM event_attendance_week WHERE event_id=@id AND season_id=@season LIMIT 1;",
@@ -20,9 +20,7 @@ internal sealed class SqliteWeeklyAttendancePersistence(SqliteDatabase database)
     }
     public async ValueTask<bool> CountClearAsync(int id, string season, AccountId account, DateTimeOffset week, Guid run, CancellationToken ct)
     {
-        var inserted = await database.ExecuteAsync("INSERT INTO event_consumed_runs(event_id,season_id,account_id,run_id) VALUES(@id,@season,@account,@run) ON CONFLICT DO NOTHING;",
-            p => { Bind(p,id,season,account); p.AddWithValue("@run",run.ToString("N")); }, ct);
-        if (inserted == 0) return false;
+        if (!await events.TryRecordConsumedRunAsync(id, season, account, run, ct)) return false;
         await database.ExecuteAsync("""
         INSERT INTO event_attendance_week(event_id,season_id,account_id,week_start,clears,attendance_no) VALUES(@id,@season,@account,@week,1,0)
         ON CONFLICT(event_id,season_id,account_id,week_start) DO UPDATE SET clears=MIN(clears+1,2147483647);

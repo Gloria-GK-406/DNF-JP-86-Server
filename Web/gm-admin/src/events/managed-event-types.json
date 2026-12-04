@@ -72,6 +72,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "lucky-balloon",
+    "hasParameters": true
+  },
+  {
     "typeKey": "lucky-character",
     "hasParameters": true
   },

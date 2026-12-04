@@ -27,6 +27,7 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterDungeonDifficultyDomainService difficulties,
     IWeeklyAttendanceDomainService attendance,
     IFourDayChallengeDomainService fourDayChallenge,
+    ILuckyBalloonDomainService luckyBalloon,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -188,7 +189,11 @@ internal sealed class DungeonClearSettlementDomainService(
                     ItemDeliveryMode.MailOnly, new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
                     .ConfigureAwait(false);
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
-                fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
+            {
+                    fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
+                    await luckyBalloon.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
+                        .ConfigureAwait(false);
+            }
 
             if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
                     Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }
