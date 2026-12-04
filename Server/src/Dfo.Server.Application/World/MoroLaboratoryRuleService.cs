@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
@@ -29,6 +30,18 @@ internal sealed class MoroLaboratoryRuleService(ITownDefinitionSource towns, IDu
     public async ValueTask<bool> IsGateAsync(CharacterPositionState position, CancellationToken ct) =>
         (await towns.GetAsync(position.TownId, ct).ConfigureAwait(false))?.AreaAt(position.AreaId)
             is { Kind: TownAreaKind.DungeonGate, Operand1: MoroLaboratory.WorldMapId };
+
+    public async ValueTask<EntrySpawnState> TestEntranceSpawnAsync(EntrySpawnState spawn, byte level, CancellationToken ct)
+    {
+        if (spawn.IsTransient || level < 30) return spawn;
+        var gate = new CharacterPositionState(2, 68, 1110, 220, spawn.Direction);
+        if (!await IsGateAsync(gate, ct).ConfigureAwait(false)) return spawn;
+        return spawn with
+        {
+            TownId = gate.TownId, AreaId = gate.AreaId, X = gate.X, Y = gate.Y,
+            SharesTownPresence = true, AnnounceAreaOnEntry = true,
+        };
+    }
 
     public async ValueTask<DungeonLayout?> PrepareAsync(DungeonEntryFacts facts, byte enemyLevel, CancellationToken ct)
     {
