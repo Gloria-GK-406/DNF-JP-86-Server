@@ -32,6 +32,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
                     r => new UsageQuotaValue(r.GetInt32(0), null), ct).ConfigureAwait(false)).SingleOrDefault();
             case UsageQuotaFamily.RoundTable:
             case UsageQuotaFamily.AncientGate:
+            case UsageQuotaFamily.BattleshipGracia:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -84,6 +85,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             case UsageQuotaFamily.ReviveCoin:
             case UsageQuotaFamily.RoundTable:
             case UsageQuotaFamily.AncientGate:
+            case UsageQuotaFamily.BattleshipGracia:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -100,7 +102,8 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
                     ON CONFLICT(character_id,counter_key) DO UPDATE SET value=excluded.value
                     WHERE @exists=1 AND value=@old
                     """, p => { p.AddWithValue("@id", character.Value); p.AddWithValue("@key", DimensionKey(key));
-                        p.AddWithValue("@period", Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                        p.AddWithValue("@period", key is { Family: UsageQuotaFamily.BattleshipGracia, Day: null }
+                            ? (object)DBNull.Value : Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                         p.AddWithValue("@value", value.UsedCount); p.AddWithValue("@exists", expected is null ? 0 : 1);
                         p.AddWithValue("@old", expected?.UsedCount ?? 0); }, ct).ConfigureAwait(false) == 1;
             case UsageQuotaFamily.Consumable:
@@ -128,7 +131,9 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             default: throw new ArgumentOutOfRangeException(nameof(write));
         }
     }
-    private static string DimensionKey(UsageQuotaKey key) => key.Family == UsageQuotaFamily.ReviveCoin
+    private static string DimensionKey(UsageQuotaKey key) => key.Family == UsageQuotaFamily.BattleshipGracia
+        ? "battleship-gracia." + key.Name + (key.Day is DateOnly day ? ":" + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "")
+        : key.Family == UsageQuotaFamily.ReviveCoin
         ? key.Name == "claim" ? "revive_coin_daily_claim:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid revive coin quota key.")
         : key.Family == UsageQuotaFamily.RoundTable

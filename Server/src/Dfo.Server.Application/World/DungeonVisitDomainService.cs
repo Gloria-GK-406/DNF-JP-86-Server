@@ -191,6 +191,9 @@ internal sealed class DungeonVisitDomainService(
             return Refused(DungeonMoveFailure.StaleRun);
         }
 
+        if (!BattleshipGraciaRules.AllowsRoomEntry(latest, target))
+            return Refused(DungeonMoveFailure.StateRejected);
+
         var requested = target;
         var trialWarp = false;
         if (!itemWarp && latest.Layout.Mode is DungeonRunMode.HerasTrial trial)

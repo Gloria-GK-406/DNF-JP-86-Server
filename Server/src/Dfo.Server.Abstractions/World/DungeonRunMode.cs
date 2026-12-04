@@ -44,6 +44,7 @@ public enum DungeonRunKind : byte
     RoundTable,
     Beanstalk,
     HalloweenTrain,
+    BattleshipGracia,
 }
 
 /// <summary>
@@ -60,7 +61,9 @@ public abstract record DungeonRunMode
 
     public abstract DungeonRunKind Kind { get; }
 
-    public DungeonRunCapabilities Capabilities => DungeonRunCapabilities.Of(Kind);
+    public DungeonRunCapabilities Capabilities => this is BattleshipGracia { ForbidsRevival: true }
+        ? DungeonRunCapabilities.Of(Kind) with { Revival = DungeonRevivalPolicy.Forbidden }
+        : DungeonRunCapabilities.Of(Kind);
 
     public bool UsedOrdinaryDimensionEntry(CharacterId character) =>
         this is Dimension dimension && dimension.OrdinaryEntrants.Contains(character);
@@ -82,7 +85,7 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
-                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable => throw new ArgumentException(
+                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -169,6 +172,11 @@ public abstract record DungeonRunMode
     public sealed record DarkElfRuins(DarkElfRuinsEntryPlan Plan) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.DarkElfRuins;
+    }
+
+    public sealed record BattleshipGracia(DateOnly EntryDay, bool ForbidsRevival) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.BattleshipGracia;
     }
 
     public sealed record AntonRaid(AntonRaidEntryIdentity Identity) : DungeonRunMode

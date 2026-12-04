@@ -26,6 +26,10 @@ internal static class DungeonContentsRegistration
     internal static IServiceCollection AddDungeonContents(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
+        services.AddManagedEvent<BattleshipGraciaEvent>();
+        services.TryAddSingleton(BattleshipGraciaRules.From(configuration));
+        services.TryAddSingleton<IBattleshipGraciaDomainService, BattleshipGraciaDomainService>();
+        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IBattleshipGraciaDomainService>());
         services.AddManagedEvent<TauKingdomEntranceEvent>();
         services.AddManagedEvent<HalloweenTrainEvent>();
         services.TryAddSingleton(new HalloweenTrainOptions(configuration.GetValue("HalloweenTrain:MaxCandyCartBonus", 10)));

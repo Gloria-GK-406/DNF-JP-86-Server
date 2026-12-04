@@ -1,5 +1,9 @@
 # NOTI `0x006C` `EVENT_INFO`
 
+## 超级战舰格拉西亚（#545）
+
+PVF / Confirmed：赛丽亚房间的 NPC 20070 声明 `[open visible event] 109`。CurrentImplementation：托管活动 109 在有效期内走现有选角及活动刷新的 EVENT_INFO 路径。装置的显示和点击均待 A21 实机验收。[玩法及证据](../../../Document/tasks/a21-activity-545/README.md)
+
 ## A21 无详情活动记录（2026-10-15）
 
 证据等级：`ClientStatic / High`，不是 `ClientVerified`。客户端 SHA-256 仍为机器区所列 `1F8244D3…B00DD`。

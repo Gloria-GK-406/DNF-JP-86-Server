@@ -7,7 +7,7 @@ using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Abstractions.UsageQuotas;
 
-public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable }
+public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia }
 
 /// <summary>Storage identity, independent of limits and reset rules owned by each domain.</summary>
 public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnly? Day = null)
@@ -16,6 +16,12 @@ public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnl
     public static UsageQuotaKey GiantDragonCrystalExchange(DateTimeOffset period) => new(
         UsageQuotaFamily.GiantDragonCrystalExchange, period.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
     public static UsageQuotaKey MoroLaboratory(DateOnly period) => new(UsageQuotaFamily.MoroLaboratory, "entries", period);
+    public static UsageQuotaKey BattleshipGraciaEntry(int dungeonId, DateOnly period) => BattleshipGracia("entry", dungeonId, period);
+    public static UsageQuotaKey BattleshipGraciaReward(int dungeonId, DateOnly period) => BattleshipGracia("reward", dungeonId, period);
+    public static UsageQuotaKey BattleshipGraciaClear(int dungeonId) => BattleshipGracia("clear", dungeonId, null);
+    private static UsageQuotaKey BattleshipGracia(string counter, int dungeonId, DateOnly? period) =>
+        new(UsageQuotaFamily.BattleshipGracia, FormattableString.Invariant($"{counter}.{dungeonId}"), period);
+
     public static UsageQuotaKey LostLand(DateOnly period) => new(UsageQuotaFamily.LostLand, "entries", period);
     public static UsageQuotaKey AncientGate(DateOnly period) => new(UsageQuotaFamily.AncientGate, "equipment-attempt", period);
     public static UsageQuotaKey RoundTable(int dungeonId, DateOnly period) => RoundTableCounter("entries", dungeonId, period);
@@ -101,4 +107,7 @@ public sealed record LostLandEntryRecorded(CharacterId CharacterId, DateOnly Per
 public sealed record RoundTableEntryRecorded(CharacterId CharacterId, int DungeonId, DateOnly Period,
     UsageQuotaValue? Expected, int Used) : IDomainEvent;
 public sealed record RoundTableStageCleared(CharacterId CharacterId, int DungeonId, DateOnly Period) : IDomainEvent;
+
+// Published directly in the admission or boss-clear transaction; never replayed as a deduction.
+public sealed record BattleshipGraciaQuotaRecorded(ImmutableArray<UsageQuotaWrite> Writes) : IDomainEvent;
 public sealed record AncientGateEquipmentAttemptRecorded(DateOnly Day, ImmutableArray<CharacterId> Characters) : IDomainEvent;

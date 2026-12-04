@@ -241,7 +241,7 @@ internal sealed class CharacterEntryStateDomainService(
     IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments,
     IClientSettingsDomainService clientSettings,
     IGoldSilverHornDomainService goldSilverHorn, IRoundTableDungeonDomainService roundTable,
-    ICharacterNameTagDomainService nameTags,
+    IBattleshipGraciaDomainService battleship, ICharacterNameTagDomainService nameTags,
     IAdventureGroupDomainService adventureGroups,
     IAccountHonorDomainService honor,
     Dfo.Server.Abstractions.Guilds.IGuildMembershipQueryDomainService guilds,
@@ -326,6 +326,7 @@ internal sealed class CharacterEntryStateDomainService(
         remainingEntries.Add((quota.DungeonId, quota.Remaining));
         if (await roundTable.ReadStateAsync(characterId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false) is { } roundTableState)
             remainingEntries.AddRange(roundTableState.Entries.Select(entry => (entry.DungeonId, (int)entry.Remaining)));
+        remainingEntries.AddRange(await battleship.RemainingAsync(characterId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false));
         if (remainingEntries.Count > 0)
         {
             // A21 subtype1 and NOTI0227 write the same counter cache. Legacy dimensions

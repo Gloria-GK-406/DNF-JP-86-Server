@@ -27,7 +27,7 @@ public sealed class DungeonEntryRoutingDomainService(
     IDimensionDungeonDomainService dimensions,
     IHellDungeonEntryDomainService hell, IDarkElfRuinsDomainService ruins,
     IAntonRaidDomainService raids, IGuildDungeonDomainService guildDungeons,
-    IBeanstalkDungeonDomainService beanstalk) : IDungeonEntryRoutingDomainService
+    IBeanstalkDungeonDomainService beanstalk, IBattleshipGraciaDomainService carrier) : IDungeonEntryRoutingDomainService
 {
     public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct) =>
         entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
@@ -35,6 +35,7 @@ public sealed class DungeonEntryRoutingDomainService(
             ? raids.EnterAsync(entry, ct)
         : roundTable.Supports(entry.DungeonId) || RoundTableDungeonRuleService.IsEventGate(entry.Facts.Intent.SelectionOrigin)
             ? roundTable.EnterAsync(entry, ct)
+        : BattleshipGraciaRules.Supports(entry.DungeonId) ? carrier.EnterAsync(entry, ct)
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
         : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
         : beanstalk.Supports(entry.DungeonId) ? beanstalk.EnterAsync(entry, ct)

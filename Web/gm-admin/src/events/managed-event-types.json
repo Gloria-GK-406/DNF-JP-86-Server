@@ -1,5 +1,9 @@
 [
   {
+    "typeKey": "battleship-gracia",
+    "hasParameters": false
+  },
+  {
     "typeKey": "beanstalk",
     "hasParameters": false
   },
