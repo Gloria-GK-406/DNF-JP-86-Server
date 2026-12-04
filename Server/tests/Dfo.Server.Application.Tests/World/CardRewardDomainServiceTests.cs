@@ -124,6 +124,9 @@ public sealed class CardRewardDomainServiceTests
     /// </remarks>
     private sealed class RecordingRules : IClearRewardRuleService
     {
+        public (ClearRewardCardFace Free, ClearRewardCardFace Paid, int? PaidFlipCost, ClearRewardCardFace? BlackDiamond)
+            EmptyClearCards() => throw new NotSupportedException();
+
         private readonly TaskCompletionSource? offersEntered;
         private readonly TaskCompletionSource? releaseOffers;
 

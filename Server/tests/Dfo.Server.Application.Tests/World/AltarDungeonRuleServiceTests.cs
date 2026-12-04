@@ -90,6 +90,9 @@ public sealed class AltarDungeonRuleServiceTests
     }
     private sealed class Rewards : IClearRewardRuleService
     {
+        public (ClearRewardCardFace Free, ClearRewardCardFace Paid, int? PaidFlipCost, ClearRewardCardFace? BlackDiamond)
+            EmptyClearCards() => throw new NotSupportedException();
+
         public ClearRewardChance ChanceOf(ClearRewardOccasion occasion) => default;
         public ClearRewardCardFace FaceFor(ClearRewardOccasion occasion, ulong seed) => new(occasion.Kind, [new(0, null)], 100);
         public int? PaidFlipCost(int level) => 1;

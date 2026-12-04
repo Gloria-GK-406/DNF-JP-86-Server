@@ -311,6 +311,10 @@ internal sealed class ClearRewardRuleService(
                 .Select(index => new ClearRewardCardSlot(index, null))],
             gold);
 
+    public (ClearRewardCardFace Free, ClearRewardCardFace Paid, int? PaidFlipCost, ClearRewardCardFace? BlackDiamond)
+        EmptyClearCards() =>
+        (Undrawn(ClearRewardCardKind.Free, 0), new(ClearRewardCardKind.Paid, [], 0), null, null);
+
     /// <summary>
     /// What a flip of this face pays, from the three archive numbers that describe it.
     /// </summary>

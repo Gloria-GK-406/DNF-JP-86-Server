@@ -98,6 +98,9 @@ public sealed class TournamentDungeonRuleServiceTests
     }
     private sealed class GoldRules : IClearRewardRuleService
     {
+        public (ClearRewardCardFace Free, ClearRewardCardFace Paid, int? PaidFlipCost, ClearRewardCardFace? BlackDiamond)
+            EmptyClearCards() => throw new NotSupportedException();
+
         public ClearRewardOccasion? Occasion { get; private set; }
         public ClearRewardChance ChanceOf(ClearRewardOccasion occasion) => new(1, 1);
         public ClearRewardCardFace FaceFor(ClearRewardOccasion occasion, ulong seed)

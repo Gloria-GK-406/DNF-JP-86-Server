@@ -48,10 +48,8 @@ internal sealed class CardRewardDomainService(
         if (run.Layout.Mode.Capabilities.PresentsEmptyClearCards)
         {
             // The native panel still needs a free reveal after the activity has mailed its reward.
-            var slots = Enumerable.Range(0, ClearRewardRules.CardSlotCount)
-                .Select(index => new ClearRewardCardSlot(index, null)).ToArray();
-            return Fix(settlement.CharacterId, run.RunId, new(ClearRewardCardKind.Free, slots, 0),
-                new(ClearRewardCardKind.Paid, [], 0), null, null);
+            var empty = cardRules.EmptyClearCards();
+            return Fix(settlement.CharacterId, run.RunId, empty.Free, empty.Paid, empty.PaidFlipCost, empty.BlackDiamond);
         }
 
         if (run.Layout.Mode is DungeonRunMode.Sao { Plan: var plan })
