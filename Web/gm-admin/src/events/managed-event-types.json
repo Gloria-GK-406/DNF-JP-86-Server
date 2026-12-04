@@ -48,6 +48,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "growth-support",
+    "hasParameters": true
+  },
+  {
     "typeKey": "guardian-altar-entrance",
     "hasParameters": false
   },

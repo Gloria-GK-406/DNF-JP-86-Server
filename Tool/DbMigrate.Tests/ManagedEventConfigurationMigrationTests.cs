@@ -81,6 +81,42 @@ public sealed class ManagedEventConfigurationMigrationTests
         }
     }
 
+    [Fact]
+    public void Version_sixty_nine_adds_empty_growth_reward_records_and_preserves_activity_settings()
+    {
+        var path = Unversioned.NewPath("events-v69");
+        try
+        {
+            _ = Unversioned.Open(path);
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Pooling = false,
+            }.ToString());
+            connection.Open();
+            using var seed = connection.CreateCommand();
+            seed.CommandText = """
+                DROP TABLE event_growth_support_rewards;
+                INSERT INTO event_configuration VALUES(2208,3,'{}','{}','{}');
+                PRAGMA user_version=69;
+                """;
+            seed.ExecuteNonQuery();
+            var settings = Rows(connection, "SELECT * FROM event_configuration");
+
+            var result = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((69L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
+            Assert.Equal(settings.Single(), Rows(connection, "SELECT * FROM event_configuration").Single());
+            Assert.Empty(Rows(connection, "SELECT * FROM event_growth_support_rewards"));
+            Assert.Equal("ok", Rows(connection, "PRAGMA integrity_check").Single()[0]);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
     private static string[] UnaffectedRows(SqliteConnection connection, bool beforeUpgrade = false)
     {
         var schema = Rows(connection, """

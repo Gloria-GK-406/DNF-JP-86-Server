@@ -163,6 +163,10 @@ A21 主表：u16 entryCount；每项 u16 eventId、u32 未知值、开始/结束
 
 CurrentImplementation：活动声明的条目由 [EventManagementDomainService](../../../Server/src/Dfo.Server.Application/Events/EventManagementDomainService.cs) 汇集，[EventInformationMessage](../../../Server/src/Dfo.Server.Protocol/Game/ManagedEvents/ManagedEventMessages.cs) 编码。选角入场组帧与 [EventsChangedHandler](../../../Server/src/Dfo.Server.Protocol/Game/ManagedEvents/EventsChangedHandler.cs) 共用 EVENT_INFO 段，有效通关、签到、配置及到点启停经活动刷新更新。自动编码/隔离HTTP与消息派发证明服务端闭环，不能替代真实窗口验收。
 
+**CurrentImplementation（#531 候选）**。全职业成长支援出厂关闭。开放时沿既有活动日历发布服务端编号
+`2531`、有效期和档位说明。玩家通过普通升级达档，在原有邮箱领取奖励。该活动编号及入口是本服首版设计。
+[规则与验收](../../../Document/tasks/a21-activity-531/README.md#可玩首版)
+
 
 ## 2026-10-14 SAO入口活动补证
 
