@@ -47,7 +47,7 @@ public sealed record GameSendChatCommand(NetworkDispatchContext Dispatch, SendCh
 /// holds nothing back -- a blacklist only filters what its owner receives.
 /// </para>
 /// </remarks>
-internal sealed class GameSendChatCommandHandler(
+internal sealed partial class GameSendChatCommandHandler(
     ISelectedSessionDomainService sessions,
     IChatScopeDomainService scopes,
     IChatConversationDomainService conversations,
@@ -63,6 +63,7 @@ internal sealed class GameSendChatCommandHandler(
     IGuildContributionDomainService contributions,
     ILuckyBalloonDomainService balloons,
     IHugePumpkinDomainService pumpkin,
+    IHotDealDomainService hotDeals,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -113,6 +114,8 @@ internal sealed class GameSendChatCommandHandler(
             && LuckyBalloonPlayerProjection.TryParseChat(request.Text, out var action, out var openWindow))
             return await PlayLuckyBalloonAsync(execution, recipient, request.Metadata, action, openWindow, ct).ConfigureAwait(false);
 
+        if (!isItemLink && route.Kind == ChatKind.Area && hotDeals.Enabled && IsHotDealLine(request.Text))
+            return await HandleHotDealAsync(execution, recipient, request, ct).ConfigureAwait(false);
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {
@@ -147,7 +150,7 @@ internal sealed class GameSendChatCommandHandler(
                 (_, token) => materials.ConsumeAsync(speaker, [new MaterialCost(slot, itemId, 1)], token), ct).ConfigureAwait(false);
             if (!consumed.Success)
                 return await RefuseAsync(speaker, request, isItemLink, consumed.Rejection!, ct).ConfigureAwait(false);
-            followUp = [SlotState(consumed.Debits.Single())];
+            followUp = [SlotState(consumed.Debits.Single(), clock.GetUtcNow())];
         }
 
         var members = facts.GuildMembers ?? (Scope(speaker, route.Kind, facts.Target, conversation) is { } scope
@@ -271,10 +274,9 @@ internal sealed class GameSendChatCommandHandler(
         catch (InventorySlotMappingException) { return null; }
     }
 
-    private IGameServerMessage SlotState(MaterialDebit debit)
+    private static IGameServerMessage SlotState(MaterialDebit debit, DateTimeOffset at)
     {
         var slot = A21InventoryLayout.ToGameSlot(debit.Cost.Slot);
-        var at = clock.GetUtcNow();
         return debit.Remaining is { } remaining
             ? GameInventoryDelivery.Notification(new CommittedInventoryUpdateState(slot.Space,
                 [new InventoryItemState(null, slot.Index, remaining)], at))

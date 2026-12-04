@@ -1,5 +1,9 @@
 # 协议清单
 
+## 限时特卖（#540，本地候选）
+
+**ClientStatic / ContentStatic。** A21 有 [CMD 0x049A](game/client-to-server/0x049A.md#540-限时特卖) 与 [NOTI 0x0474](game/server-to-client/NOTI-0x0474.md#540-限时特卖)，dev PVF 有国服活动货单和专员商店。**CurrentImplementation。** 候选由城镇 [CMD 0x0011](game/client-to-server/0x0011.md) 查询及确认，使用 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md) 私有回显和 [CMD 0x005F](game/client-to-server/0x005F.md) 领取附件。原生交易帧及 A21 实机显示待测。[规则和实机步骤](../Document/tasks/a21-activity-540/README.md)
+
 ## 幸运气球（#514，待实机）
 
 **ClientStatic / CurrentImplementation（本地首版）。** 活动 2356 用 [NOTI 0x006C 日历附加参数](game/server-to-client/NOTI-0x006C.md#幸运气球-2356-附加参数) 初始化，

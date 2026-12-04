@@ -1,0 +1,50 @@
+using System.Security.Cryptography;
+using System.Text;
+using Dfo.Server.Abstractions.Events;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Application.Events.Features.HotDeal;
+
+internal static class HotDealRegistration
+{
+    internal static void AddHotDeal(this IServiceCollection services, IConfiguration configuration)
+    {
+        var offers = configuration.GetSection("HotDeal:Offers").Get<HotDealOffer[]>() ?? [];
+        Array.Sort(offers, (left, right) => left.StartsAt.CompareTo(right.StartsAt));
+        for (var index = 0; index < offers.Length; index++)
+        {
+            var offer = offers[index];
+            if (offer.StartsAt <= DateTimeOffset.UnixEpoch || offer.EndsAt <= offer.StartsAt
+                || offer.StartsAt.Ticks % TimeSpan.TicksPerSecond != 0 || offer.EndsAt.Ticks % TimeSpan.TicksPerSecond != 0
+                || offer.ItemId <= 0 || offer.Quantity <= 0 || offer.Hearts <= 0 || offer.Stock <= 0 || offer.Gold <= 0
+                || string.IsNullOrWhiteSpace(offer.Name) || offer.Name.Length > 40 || offer.Name.Any(char.IsControl)
+                || index > 0 && offers[index - 1].EndsAt > offer.StartsAt)
+                throw new InvalidOperationException("HotDeal offers require distinct, non-overlapping windows and positive sale terms.");
+        }
+
+        services.AddSingleton(new HotDealSchedule(configuration.GetValue<bool>("HotDeal:Enabled") ? offers : []));
+        services.AddSingleton<IHotDealDomainService, HotDealDomainService>();
+    }
+}
+
+internal sealed record HotDealSchedule(IReadOnlyList<HotDealOffer> Offers)
+{
+    internal HotDealOffer? At(DateTimeOffset now) => Offers.SingleOrDefault(offer => offer.StartsAt <= now && now < offer.EndsAt);
+}
+
+internal sealed record HotDealOffer(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Name,
+    int ItemId, int Quantity, int Hearts, int Gold, int Stock)
+{
+    internal long Slot => StartsAt.ToUnixTimeSeconds();
+
+    internal string Code
+    {
+        get
+        {
+            var terms = FormattableString.Invariant(
+                $"{Slot}/{EndsAt.ToUnixTimeSeconds()}/{ItemId}/{Quantity}/{Hearts}/{Gold}/{Stock}");
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(terms)))[..12];
+        }
+    }
+}

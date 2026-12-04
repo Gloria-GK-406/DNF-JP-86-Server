@@ -98,6 +98,7 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.PrivateStore.PrivateStoreRegistration.AddPrivateStore(services);
         Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
         services.AddEvents();
+        Events.Features.HotDeal.HotDealRegistration.AddHotDeal(services, configuration);
         services.AddJoust();
         services.AddWeeklyAttendance();
         services.AddFourDayChallenge();
