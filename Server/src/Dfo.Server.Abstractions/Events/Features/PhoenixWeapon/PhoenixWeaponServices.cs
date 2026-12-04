@@ -1,0 +1,31 @@
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
+
+namespace Dfo.Server.Abstractions.Events;
+
+public enum PhoenixWeaponAction { Status, ClaimShortSword, ClaimKatana, Reinforce, MakePermanent, Exchange }
+
+public sealed record PhoenixWeaponResult(string Text, BusinessSlot? Slot = null, ItemSnapshot? Item = null,
+    bool ClearSlot = false);
+
+public interface IPhoenixWeaponDomainService
+{
+    ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
+        DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
+    ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
+        int level, DateTimeOffset now, CancellationToken ct);
+}
+
+public sealed record PhoenixWeaponProgress(CharacterId Character, int ItemUid, int TemporaryTemplate,
+    int Clears, int Day, int DailyClears, int Reinforcements, bool Permanent, bool Exchanged);
+
+public interface IPhoenixWeaponPersistence
+{
+    ValueTask<bool> HasProgressAsync(string season, CancellationToken ct);
+    ValueTask<PhoenixWeaponProgress?> FindAsync(string season, AccountId account, CancellationToken ct);
+    ValueTask SaveAsync(string season, AccountId account, PhoenixWeaponProgress progress, CancellationToken ct);
+    ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct);
+}

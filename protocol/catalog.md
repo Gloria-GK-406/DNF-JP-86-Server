@@ -6,6 +6,10 @@
 
 活动启停后用 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md) 更新暗黑城广场的特惠专员。TCP 验证撤下、显示及再次撤下。用户实机确认点击专员能打开普通商店。可选原生交易页已接入相同购买事务，隔离 TCP 回归日历链接、浮条通知、查询、扣心与邮件领取。
 
+## 2026-12-04 凤凰武器活动（#542，本地候选）
+
+**ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与现行国服主题 EVT 有对应静态入口。**CurrentImplementation**。本地首版使用日历说明和普通聊天 `0x0011`，复用系统提示 `0x01F7`、邮件、装备更新与 `0x00A0` 开盒交付。原生控件的可达性及真实帧待 A21 实机确认。[候选规则及验收](../Document/tasks/a21-activity-542/README.md)
+
 ## 幸运气球（#514，待实机）
 
 **ClientStatic / CurrentImplementation（本地首版）。** 活动 2356 用 [NOTI 0x006C 日历附加参数](game/server-to-client/NOTI-0x006C.md#幸运气球-2356-附加参数) 初始化，

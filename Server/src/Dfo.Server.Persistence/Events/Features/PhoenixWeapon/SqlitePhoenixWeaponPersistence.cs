@@ -1,0 +1,61 @@
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Persistence.Database;
+using Microsoft.Data.Sqlite;
+
+namespace Dfo.Server.Persistence.Events;
+
+internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : IPhoenixWeaponPersistence
+{
+    public async ValueTask<bool> HasProgressAsync(string season, CancellationToken ct) =>
+        await database.ReadFirstAsync("SELECT season_id FROM event_phoenix_weapon WHERE season_id=@season LIMIT 1;",
+            p => p.AddWithValue("@season", season), r => r.GetString(0), ct) is not null;
+
+    public ValueTask<PhoenixWeaponProgress?> FindAsync(string season, AccountId account, CancellationToken ct) =>
+        database.ReadFirstAsync("""
+            SELECT character_id,item_uid,temporary_template,clears,day,daily_clears,reinforcements,permanent,exchanged
+            FROM event_phoenix_weapon WHERE season_id=@season AND account_id=@account;
+            """, p => Bind(p, season, account), r => new PhoenixWeaponProgress(new(r.GetInt32(0)), r.GetInt32(1),
+                r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8)), ct);
+
+    public async ValueTask SaveAsync(string season, AccountId account, PhoenixWeaponProgress saved, CancellationToken ct)
+    {
+        await database.ExecuteAsync("""
+            INSERT INTO event_phoenix_weapon(season_id,account_id,character_id,item_uid,temporary_template,
+                clears,day,daily_clears,reinforcements,permanent,exchanged)
+            VALUES(@season,@account,@character,@uid,@template,@clears,@day,@daily,@reinforcements,@permanent,@exchanged)
+            ON CONFLICT(season_id,account_id) DO UPDATE SET clears=excluded.clears,day=excluded.day,
+                daily_clears=excluded.daily_clears,reinforcements=excluded.reinforcements,
+                permanent=excluded.permanent,exchanged=excluded.exchanged;
+            """, p =>
+        {
+            Bind(p, season, account);
+            p.AddWithValue("@character", saved.Character.Value);
+            p.AddWithValue("@uid", saved.ItemUid);
+            p.AddWithValue("@template", saved.TemporaryTemplate);
+            p.AddWithValue("@clears", saved.Clears);
+            p.AddWithValue("@day", saved.Day);
+            p.AddWithValue("@daily", saved.DailyClears);
+            p.AddWithValue("@reinforcements", saved.Reinforcements);
+            p.AddWithValue("@permanent", saved.Permanent);
+            p.AddWithValue("@exchanged", saved.Exchanged);
+        }, ct);
+    }
+
+    public async ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            INSERT INTO event_consumed_runs(event_id,season_id,account_id,run_id)
+            VALUES(@event,@season,@account,@run) ON CONFLICT DO NOTHING;
+            """, p =>
+        {
+            Bind(p, season, account);
+            p.AddWithValue("@event", eventId);
+            p.AddWithValue("@run", run.ToString("N"));
+        }, ct) == 1;
+
+    private static void Bind(SqliteParameterCollection parameters, string season, AccountId account)
+    {
+        parameters.AddWithValue("@season", season);
+        parameters.AddWithValue("@account", account.Value);
+    }
+}

@@ -66,6 +66,7 @@ internal sealed partial class GameSendChatCommandHandler(
     IHotDealDomainService hotDeals,
     ISeriaDecorationDomainService decoration,
     TimeProvider clock,
+    PhoenixWeaponChatEntry phoenixWeapon,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
 {
@@ -119,6 +120,10 @@ internal sealed partial class GameSendChatCommandHandler(
             return await HandleHotDealAsync(execution, recipient, request, ct).ConfigureAwait(false);
         if (!isItemLink && route.Kind == ChatKind.Area && IsSeriaDecorationLine(request.Text))
             return await HandleSeriaDecorationAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
+        if (!isItemLink && route.Kind == ChatKind.Area
+            && await phoenixWeapon.TryHandleAsync(execution, recipient, request.Text, ct).ConfigureAwait(false))
+            return true;
+
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {

@@ -96,6 +96,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "phoenix-weapon",
+    "hasParameters": true
+  },
+  {
     "typeKey": "round-table-dungeons",
     "hasParameters": false
   },

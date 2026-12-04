@@ -54,6 +54,9 @@ internal sealed class GmMailTestContent : IPackageOpeningDefinitionSource, IItem
 
     private static ItemPlacement? Placement(int itemId) => itemId switch
     {
+        401000003 or 401000004 or 401010003 or 401010004 or 101000027 =>
+            new(1, 1, new(BusinessInventorySpace.CarriedEquipment, 0, 55)) { WorldClass = ItemWorldClass.Equipment },
+        10005172 => new(2, 1, new(BusinessInventorySpace.Consumable, 0, 47)),
         27312 or 100310498 => new(1, 1, new(BusinessInventorySpace.CarriedEquipment, 0, 55)) { WorldClass = ItemWorldClass.Equipment },
         3 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 47)),
         3033 or 3034 or 3035 or 3037 or 490002056 or 10006460 or 10006464 => new(11, 1000, new(BusinessInventorySpace.Material, 0, 55)),
@@ -68,7 +71,9 @@ internal sealed class GmMailTestContent : IPackageOpeningDefinitionSource, IItem
 
     ValueTask<ItemPlacement?> IItemPlacementDefinitionSource.GetAsync(int itemId, CancellationToken token) => ValueTask.FromResult(Placement(itemId));
     ValueTask<OpeningPackageDefinition?> IPackageOpeningDefinitionSource.GetAsync(int itemId, CancellationToken token) =>
-        ValueTask.FromResult<OpeningPackageDefinition?>(null);
+        ValueTask.FromResult<OpeningPackageDefinition?>(itemId == 10005172
+            ? new(itemId, OpeningPackageKind.Selection, [], [], 1, 0, 0, 1, false, [])
+                { Categories = [new(new(0, 0), [new(101000027, 1) { Upgrade = 12 }])] } : null);
     public ValueTask<OpeningRewardItemDefinition?> GetRewardAsync(int itemId, CancellationToken token) =>
         ValueTask.FromResult<OpeningRewardItemDefinition?>(Placement(itemId) is { } placement
             ? new(itemId, placement, itemId == 27312 ? (ushort)45 : (ushort)0,
@@ -86,6 +91,7 @@ internal sealed class GmMailTestContent : IPackageOpeningDefinitionSource, IItem
         ValueTask.FromResult<EquipmentDefinition?>(itemId switch
         {
             27312 => new(80, 82, 2, "weapon", 45),
+            401000003 or 401000004 or 401010003 or 401010004 or 101000027 => new(1, 67, 3, "weapon", 35),
             100310498 => new(80, 82, 2, "wrist", null),
             _ => null,
         });

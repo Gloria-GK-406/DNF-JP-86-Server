@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 73;
+    public const int Version = 74;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -177,6 +177,7 @@ internal static class CharacterDatabaseSchema
         DeclareHotDealPurchases(connection, transaction);
         DeclareSeriaDecoration(connection, transaction);
         DeclareGrowthSupportRewards(connection, transaction);
+        DeclarePhoenixWeapon(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -245,6 +246,24 @@ internal static class CharacterDatabaseSchema
                 PRIMARY KEY(activation_id,account_id,game_day)
             );
             """, "CREATE INDEX IF NOT EXISTS hot_deal_purchases_by_slot ON hot_deal_purchases(activation_id,slot);"]);
+
+    internal static void DeclarePhoenixWeapon(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_phoenix_weapon(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                character_id INTEGER NOT NULL,
+                item_uid INTEGER NOT NULL,
+                temporary_template INTEGER NOT NULL,
+                clears INTEGER NOT NULL CHECK(clears BETWEEN 0 AND 99),
+                day INTEGER NOT NULL,
+                daily_clears INTEGER NOT NULL CHECK(daily_clears BETWEEN 0 AND 15),
+                reinforcements INTEGER NOT NULL CHECK(reinforcements >= 0 AND reinforcements * 3 <= clears),
+                permanent INTEGER NOT NULL CHECK(permanent IN (0,1)),
+                exchanged INTEGER NOT NULL CHECK(exchanged IN (0,1) AND exchanged <= permanent),
+                PRIMARY KEY(season_id,account_id));
+            """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
         Apply(connection, transaction,

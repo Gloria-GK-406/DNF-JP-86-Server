@@ -94,6 +94,32 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_seventy_three_adds_phoenix_progress_and_preserves_managed_events()
+    {
+        var path = Unversioned.NewPath("phoenix-weapon-v73");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_phoenix_weapon;
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,7,'{}');
+                INSERT INTO event_consumed_runs VALUES(2208,'previous',7,'kept-run');
+                PRAGMA user_version=73;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((73L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_phoenix_weapon"));
+            Assert.Equal(7, Scalar(path, "SELECT revision FROM event_configuration WHERE event_id=2208"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_consumed_runs WHERE run_id='kept-run'"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_one_adds_empty_seria_decoration_progress_and_preserves_characters()
     {
         var path = Unversioned.NewPath("seria-decoration-v71");
