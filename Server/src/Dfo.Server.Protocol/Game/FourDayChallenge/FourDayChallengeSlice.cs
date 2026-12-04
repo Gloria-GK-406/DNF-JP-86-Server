@@ -45,9 +45,19 @@ internal sealed record FourDayChallengeStateMessage(FourDayChallengeSnapshot Sna
     internal override byte[] EncodeBody()
     {
         var body = new byte[19];
-        body[1] = Snapshot.Progress.Selected;
-        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(2), checked((uint)Snapshot.Progress.Progress));
-        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(6), Snapshot.Progress.Claimed);
+        var progress = Snapshot.Progress;
+        var roundRewardClaimed = progress.Selected > 0 && (progress.Claimed & (1u << (progress.Selected - 1))) != 0;
+        if (roundRewardClaimed)
+        {
+            // A21 hides the ordinary claim panel when there is no current target. Keep selection locked until rollover.
+            body[0] = 1;
+        }
+        else
+        {
+            body[1] = progress.Selected;
+            BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(2), checked((uint)progress.Progress));
+        }
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(6), progress.Claimed);
         BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(10), checked((uint)Snapshot.At.ToUnixTimeSeconds()));
         return body;
     }

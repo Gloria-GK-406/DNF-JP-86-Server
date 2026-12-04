@@ -32,31 +32,37 @@ public sealed class FourDayChallengeTests
         await server.SelectCharacterAsync();
         var calendar = Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>());
         Assert.Equal("choice and focus event/0/0", Assert.Single(calendar.Information, row => row.EventId == 220).LinkKey);
-        Assert.Equal((0, 0, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 0, 0, 0u), server.LastFourDayFrame());
         Assert.False(await server.SendFourDaySelectAsync(2, stale: true));
-        Assert.Equal((0, 0, 0u), await server.SelectAlternateFourDayCharacterAsync(firstSelection: 1));
-        Assert.Equal((1, 0, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 0, 0, 0u), await server.SelectAlternateFourDayCharacterAsync(firstSelection: 1));
+        Assert.Equal((0, 1, 0, 0u), server.LastFourDayFrame());
         Assert.True(await server.SendFourDaySelectAsync(2));
-        Assert.Equal((1, 0, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 1, 0, 0u), server.LastFourDayFrame());
 
         var run = Guid.NewGuid();
         await server.RecordFourDayClearAsync(run, dungeon: 2);
         await server.RecordFourDayClearAsync(run, dungeon: 1);
         await server.RecordFourDayClearAsync(run, dungeon: 1);
         Assert.True(await server.SendFourDayRewardAsync(null));
-        Assert.Equal((1, 1, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 1, 1, 0u), server.LastFourDayFrame());
         Assert.True(await server.SendFourDayRewardAsync(1));
-        Assert.Equal((1, 1, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 1, 1, 0u), server.LastFourDayFrame());
 
         await server.SettleClearAsync();
         Assert.False(await server.SendFourDayRewardAsync(1, stale: true));
         await server.RollBackFourDayClaimAsync(1);
         Assert.True(await server.SendFourDayRewardAsync(null));
-        Assert.Equal((1, 2, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 1, 2, 0u), server.LastFourDayFrame());
         Assert.Equal(0, await server.FourDayRewardMailCountAsync(49));
         Assert.True(await server.SendFourDayRewardAsync(1));
+        Assert.Equal((1, 0, 0, 1u), server.LastFourDayFrame());
         Assert.True(await server.SendFourDayRewardAsync(1));
-        Assert.Equal((1, 2, 1u), server.LastFourDayFrame());
+        Assert.Equal((1, 0, 0, 1u), server.LastFourDayFrame());
+        Assert.True(await server.SendFourDaySelectAsync(2));
+        Assert.Equal((1, 0, 0, 1u), server.LastFourDayFrame());
+        Assert.True(await server.SendFourDayRewardAsync(null));
+        Assert.Equal((1, 0, 0, 1u), server.LastFourDayFrame());
+        Assert.Equal((byte?)1, (await server.FourDayStateAsync(new(1)))?.Progress.Selected);
         Assert.Equal(1, await server.FourDayRewardMailCountAsync(49));
         Assert.Equal((byte?)0, (await server.FourDayStateAsync(new(2)))?.Progress.Selected);
 
@@ -64,6 +70,7 @@ public sealed class FourDayChallengeTests
         {
             server.Now = start.AddDays(round * 4);
             Assert.True(await server.SendFourDayRewardAsync(null));
+            Assert.Equal(0, server.LastFourDayFrame().SelectionLocked);
             Assert.Equal(0, server.LastFourDayFrame().Selected);
             Assert.True(await server.SendFourDaySelectAsync(1));
             Assert.Equal(0, server.LastFourDayFrame().Selected);
@@ -80,11 +87,11 @@ public sealed class FourDayChallengeTests
             if (round != 3) Assert.True(await server.SendFourDayRewardAsync(selection));
         }
         Assert.True(await server.SendFourDayRewardAsync(8));
-        Assert.Equal((5, 100, 7u), server.LastFourDayFrame());
+        Assert.Equal((0, 5, 100, 7u), server.LastFourDayFrame());
         Assert.True(await server.SendFourDayRewardAsync(5));
         Assert.True(await server.SendFourDayRewardAsync(8));
         Assert.True(await server.SendFourDayRewardAsync(8));
-        Assert.Equal((5, 100, 0x97u), server.LastFourDayFrame());
+        Assert.Equal((1, 0, 0, 0x97u), server.LastFourDayFrame());
         Assert.Equal(5, await server.FourDayRewardMailCountAsync(49));
         server.Now = start.AddDays(28);
         Assert.False(await server.SendFourDayRewardAsync(null));
@@ -114,13 +121,13 @@ public sealed class FourDayChallengeTests
 
         await server.SelectCharacterAsync();
         await server.SelectAlternateFourDayCharacterAsync(firstSelection: 5);
-        Assert.Equal((5, 0, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 5, 0, 0u), server.LastFourDayFrame());
 
         await server.SendClearResultAsync();
         Assert.True(await server.SendFourDayRewardAsync(null));
-        Assert.Equal((5, 100, 0u), server.LastFourDayFrame());
+        Assert.Equal((0, 5, 100, 0u), server.LastFourDayFrame());
         Assert.True(await server.SendFourDayRewardAsync(5));
-        Assert.Equal((5, 100, 16u), server.LastFourDayFrame());
+        Assert.Equal((1, 0, 0, 16u), server.LastFourDayFrame());
         Assert.Equal(1, await server.FourDayRewardMailCountAsync(49));
         Assert.Equal(0, await server.FourDayRewardMailCountAsync(1));
     }
@@ -151,7 +158,7 @@ public sealed class FourDayChallengeTests
 
 internal sealed partial class ManagedEventBaselineHost
 {
-    internal async Task<(int Selected, int Progress, uint Claimed)> SelectAlternateFourDayCharacterAsync(byte firstSelection)
+    internal async Task<(int SelectionLocked, int Selected, int Progress, uint Claimed)> SelectAlternateFourDayCharacterAsync(byte firstSelection)
     {
         var before = LastFourDayFrame();
         Assert.True(await SendFourDaySelectAsync(firstSelection));
@@ -166,13 +173,12 @@ internal sealed partial class ManagedEventBaselineHost
         return before;
     }
 
-    internal (int Selected, int Progress, uint Claimed) LastFourDayFrame()
+    internal (int SelectionLocked, int Selected, int Progress, uint Claimed) LastFourDayFrame()
     {
         var frame = SelectedFrames.Last(bytes => bytes[0] == 0 && Opcode(bytes) == 0x029E);
         var body = frame.AsSpan(15);
         Assert.Equal(19, body.Length);
-        Assert.Equal(0, body[0]);
-        return (body[1], BinaryPrimitives.ReadInt32LittleEndian(body[2..]), BinaryPrimitives.ReadUInt32LittleEndian(body[6..]));
+        return (body[0], body[1], BinaryPrimitives.ReadInt32LittleEndian(body[2..]), BinaryPrimitives.ReadUInt32LittleEndian(body[6..]));
     }
 
     internal Task<bool> SendFourDaySelectAsync(byte id, bool stale = false) => Get<ICommandBus>().SendAsync(
