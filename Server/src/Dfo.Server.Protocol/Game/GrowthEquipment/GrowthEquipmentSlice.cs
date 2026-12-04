@@ -1,0 +1,116 @@
+using System.Buffers.Binary;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Dispatching;
+using Dfo.Server.Application.Events;
+using Dfo.Server.Data.Game;
+using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.StateSynchronization;
+
+namespace Dfo.Server.Protocol.Game.GrowthEquipment;
+
+internal sealed record GrowthEquipmentRequest(GameMessageMetadata Metadata, GrowthEquipmentAction Action) : IClientNetworkMessage
+{
+    public ClientMessageType MessageType => ClientMessageType.GameGrowthEquipment;
+}
+
+internal sealed class GrowthEquipmentDecoder : IGameMessageDecoder
+{
+    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body)
+    {
+        if (body.Length != 18) throw new InvalidDataException("Growth equipment action requires 18 bytes.");
+        return new GrowthEquipmentRequest(metadata, (GrowthEquipmentAction)BinaryPrimitives.ReadInt32LittleEndian(body[14..]));
+    }
+}
+
+internal sealed record GrowthEquipmentAcknowledgement(bool Succeeded) : GameStateSynchronizationMessage, IGameCmdMessage
+{
+    internal override ushort Type => 0x03E1;
+    internal override byte[] EncodeBody() => Succeeded ? GameCmdEnvelope.Accept() : GameCmdEnvelope.Refuse(0);
+}
+
+internal sealed record GrowthEquipmentStateMessage(GrowthEquipmentState? State) : GameStateSynchronizationMessage, IGameNotiMessage
+{
+    internal override ushort Type => 0x03E3;
+    internal override byte[] EncodeBody()
+    {
+        var body = new byte[24];
+        if (State is not { } state) return body;
+        var page = state.Participation switch
+        {
+            GrowthEquipmentParticipation.Unclaimed => 0,
+            GrowthEquipmentParticipation.Restricted => 1,
+            GrowthEquipmentParticipation.Registered => 3,
+            _ => throw new InvalidDataException("Unknown growth equipment participation."),
+        };
+        BinaryPrimitives.WriteInt32LittleEndian(body, page);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), state.Reinforced ? 1 : 0);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(8), state.Permanent ? 1 : 0);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(12), state.Points);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(16), state.DailyClears);
+        return body;
+    }
+}
+
+internal sealed class GrowthEquipmentClientParticipant(IGrowthEquipmentDomainService activity) : IManagedEventClientParticipant
+{
+    public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
+        CancellationToken ct)
+    {
+        var ownLifecycle = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged changed }
+            && changed.EventId == GrowthEquipmentEvent.Definition.EventId;
+        if (context is ManagedEventClientContext.Refresh { Reason: not EventRefreshReason.DungeonClear } && !ownLifecycle)
+            return [];
+        var state = await activity.StateAsync(context.Session, context.At, ct).ConfigureAwait(false);
+        if (state is null && !ownLifecycle) return [];
+        var anchor = context.Moment == ManagedEventClientMoment.Entry
+            ? ManagedEventClientAnchor.EntryAfterInformation : ManagedEventClientAnchor.RefreshAfterInformation;
+        return [new(anchor, [new GrowthEquipmentStateMessage(state)])];
+    }
+}
+
+internal sealed record GameGrowthEquipmentCommand(NetworkDispatchContext Dispatch, GrowthEquipmentRequest Input) : IProtocolCommand<bool>
+{
+    public IClientNetworkMessage Message => Input;
+    public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
+}
+
+internal sealed class GrowthEquipmentHandler(ICommandBus commands) : ClientMessageHandler<GrowthEquipmentRequest>,
+    IProtocolCommandMessageHandler<GameGrowthEquipmentCommand>
+{
+    protected override async ValueTask HandleMessageAsync(NetworkDispatchContext context, GrowthEquipmentRequest message, CancellationToken ct) =>
+        _ = await commands.SendAsync(new GameGrowthEquipmentCommand(context, message), ct).ConfigureAwait(false);
+}
+
+internal sealed class GameGrowthEquipmentCommandHandler(ISelectedSessionDomainService sessions, IGrowthEquipmentDomainService activity,
+    TimeProvider clock, ICommandWorkUnits units, IGameCommandOutbox outbox) : ICommandHandler<GameGrowthEquipmentCommand, bool>
+{
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameGrowthEquipmentCommand command, CancellationToken ct)
+    {
+        var connection = command.Dispatch.Connection;
+        var session = sessions.FindByConnection(connection.ConnectionId);
+        if (session is null || !sessions.IsInWorld(session)) return false;
+        var now = clock.GetUtcNow();
+        var result = await units.WriteAsync(execution,
+            new("growth-equipment.act", [new(session, connection, command.Input.Metadata)]),
+            (_, token) => activity.ActAsync(session, command.Input.Action, now, token), ct).ConfigureAwait(false);
+        if (!sessions.IsInWorld(session)) return false;
+
+        var messages = new List<IGameServerMessage> { new GrowthEquipmentAcknowledgement(result.Succeeded) };
+        messages.AddRange(ItemGrantWireProjection.InventoryFrames(result.Delivery, now));
+        if (result is { Slot: { } slot, UpdatedItem: { } item })
+        {
+            var game = A21InventoryLayout.ToGameSlot(slot);
+            // A21 requires the occupied slot to be cleared before a different template can fill it.
+            if (result.ReplacedTemplate) messages.Add(GameInventoryDelivery.ClearedSlotNotification(game.Space, game.Index, now));
+            messages.Add(new InventoryDeltaMessage(game.Space, [new InventoryItemState(null, game.Index, item.ToCore())], now));
+        }
+        messages.Add(new GrowthEquipmentStateMessage(await activity.StateAsync(session, now, ct).ConfigureAwait(false)));
+        await outbox.RegisterExplicitAsync(connection.ConnectionId, new(messages, []), ct).ConfigureAwait(false);
+        return result.Succeeded;
+    }
+}

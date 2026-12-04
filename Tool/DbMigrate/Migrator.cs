@@ -102,6 +102,7 @@ public static class Migrator
             [75] = connection => CharacterDatabaseSchema.DeclarePhoenixStarterBox(connection),
             [76] = connection => CharacterDatabaseSchema.DeclarePhoenixUpgradeRewards(connection),
             [77] = connection => CharacterDatabaseSchema.DeclarePhoenixClearRewards(connection),
+            [78] = connection => CharacterDatabaseSchema.DeclareGrowthEquipment(connection),
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

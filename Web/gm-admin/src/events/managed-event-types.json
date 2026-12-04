@@ -48,6 +48,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "growth-equipment",
+    "hasParameters": true
+  },
+  {
     "typeKey": "growth-support",
     "hasParameters": true
   },

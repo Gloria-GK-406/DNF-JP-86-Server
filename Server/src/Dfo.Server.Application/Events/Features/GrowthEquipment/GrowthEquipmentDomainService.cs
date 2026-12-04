@@ -1,0 +1,138 @@
+using Dfo.Server.Abstractions.Activities;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Inventory;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
+
+namespace Dfo.Server.Application.Events;
+
+internal sealed class GrowthEquipmentDomainService(IEventPersistence configurations, IEventManagementDomainService events,
+    IGrowthEquipmentPersistence progress, ICharacterDomainService characters, IEquipmentDomainService equipment,
+    ICharacterBusinessInventoryDomainService inventory, IItemDeliveryDomainService delivery, GrowthEquipmentRuleService rules,
+    IDailyResetRuleService days, ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
+    ICharacterActivityQuery activities)
+    : IGrowthEquipmentDomainService
+{
+    private static readonly GrowthEquipmentResult Refused = new(false);
+    private static int EventId => GrowthEquipmentEvent.Definition.EventId;
+
+    public async ValueTask<GrowthEquipmentState?> StateAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct)
+    {
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c) return null;
+        var saved = await progress.FindAsync(c.SeasonId, session.AccountId, ct).ConfigureAwait(false);
+        if (saved is null)
+        {
+            var identity = await characters.Get(session.CharacterId).IdentityAsync(ct).ConfigureAwait(false);
+            var participation = identity?.Job == GrowthEquipmentRuleService.SwordmanJob
+                ? GrowthEquipmentParticipation.Unclaimed : GrowthEquipmentParticipation.Restricted;
+            return new(participation, 0, 0, false, false);
+        }
+        return saved.Character == session.CharacterId
+            ? new(GrowthEquipmentParticipation.Registered, saved.Points, ClearsToday(saved, now), saved.Reinforced, saved.Permanent)
+            : new(GrowthEquipmentParticipation.Restricted, 0, 0, false, false);
+    }
+
+    public async ValueTask<GrowthEquipmentResult> ActAsync(SelectedSessionIdentity session, GrowthEquipmentAction action,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (!sessions.IsInWorld(session) || runtime.StandingOf(session) is not { SharesTownPresence: true }
+            || activities.Of(session) != CharacterActivity.None) return Refused;
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c) return Refused;
+        var saved = await progress.FindAsync(c.SeasonId, session.AccountId, ct).ConfigureAwait(false);
+        if (action == GrowthEquipmentAction.Claim)
+            return saved is null ? await ClaimAsync(session, c, now, ct).ConfigureAwait(false) : Refused;
+        if (saved is null || saved.Character != session.CharacterId || saved.Permanent) return Refused;
+
+        var cost = action switch
+        {
+            GrowthEquipmentAction.Reinforce when !saved.Reinforced => GrowthEquipmentRuleService.ReinforcementCost,
+            GrowthEquipmentAction.MakePermanent when saved.Reinforced => GrowthEquipmentRuleService.PointLimit,
+            _ => 0,
+        };
+        if (cost == 0 || saved.Points < cost) return Refused;
+        // A template replacement needs the normal carried-slot clear/fill projection.
+        var bag = inventory.GetStore(session.CharacterId, BusinessInventoryStoreKind.Item)
+            .GetContainer(BusinessInventorySpace.CarriedEquipment, isDefault: true);
+        var carried = (await bag.GetAllAsync(ct).ConfigureAwait(false)).FirstOrDefault(
+            item => IsRegistered(item.Snapshot, saved.ItemUid, now));
+        if (carried is null) return Refused;
+        var slot = new BusinessSlot(BusinessInventorySpace.CarriedEquipment, carried.SlotIndex);
+        var piece = await equipment.Of(session.CharacterId).FindAtAsync(slot, ct).ConfigureAwait(false);
+        if (piece is null || piece.ItemUid != saved.ItemUid) return Refused;
+
+        var permanent = action == GrowthEquipmentAction.MakePermanent;
+        var updated = permanent
+            ? await piece.TransformAsync(GrowthEquipmentRuleService.PermanentWeapon, item => item with { ExpireTime = 0 }, ct).ConfigureAwait(false)
+            : await piece.SetReinforcementLevelAsync(Math.Max(GrowthEquipmentRuleService.ReinforcementLevel,
+                carried.Snapshot.ReinforcementLevel), ct).ConfigureAwait(false);
+        await progress.UpdateAsync(c.SeasonId, session.AccountId, saved with
+        {
+            Points = saved.Points - cost, Reinforced = true, Permanent = permanent,
+        }, ct).ConfigureAwait(false);
+        return new(true, Slot: slot, UpdatedItem: updated.Snapshot, ReplacedTemplate: permanent);
+    }
+
+    public async ValueTask<bool> RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
+        int level, DateTimeOffset now, CancellationToken ct)
+    {
+        if (run.RunId.Value == Guid.Empty || !run.ClearOpen
+            || run.Layout is not { IsPractice: false, ConsumesFatigue: true, Mode.Kind: DungeonRunKind.Ordinary }
+            || !run.ClearParticipants.Any(member => member.CharacterId == character && member.AccountId == account)
+            || !await events.IsOpenAsync<GrowthEquipmentEvent>(now, ct).ConfigureAwait(false)) return false;
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c
+            || await progress.FindAsync(c.SeasonId, account, ct).ConfigureAwait(false) is not { Permanent: false } saved
+            || saved.Character != character || saved.Points >= GrowthEquipmentRuleService.PointLimit
+            || ClearsToday(saved, now) >= GrowthEquipmentRuleService.DailyLimit
+            || !await rules.RecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
+            || await equipment.Of(character).FindAtAsync(EquipmentGrowthDomainService.WeaponSlot, ct).ConfigureAwait(false) is not { } worn
+            || !IsRegistered((await worn.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved.ItemUid, now)
+            || !await progress.TryRecordRunAsync(EventId, c.SeasonId, account, run.RunId.Value, ct).ConfigureAwait(false))
+            return false;
+
+        await progress.UpdateAsync(c.SeasonId, account, saved with
+        {
+            Points = Math.Min(GrowthEquipmentRuleService.PointLimit, saved.Points + GrowthEquipmentEvent.Parameters(c).PointsPerClear),
+            Day = days.PeriodDay(now).DayNumber,
+            DailyClears = ClearsToday(saved, now) + 1,
+        }, ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private async ValueTask<GrowthEquipmentResult> ClaimAsync(SelectedSessionIdentity session, EventConfiguration c,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var character = characters.Get(session.CharacterId);
+        if (await character.IdentityAsync(ct).ConfigureAwait(false) is not { Job: GrowthEquipmentRuleService.SwordmanJob }
+            || await character.ProgressAsync(ct).ConfigureAwait(false) is not { Level: >= GrowthEquipmentRuleService.MinimumLevel })
+            return Refused;
+        var receipt = await delivery.DeliverAsync(session.AccountId, session.CharacterId,
+            [new(GrowthEquipmentRuleService.TemporaryWeapon, 1)], c.Title, ct, ItemDeliveryMode.InventoryThenMail,
+            new(c.EndsAt, $"growth-equipment:{c.SeasonId}:{session.AccountId.Value}")).ConfigureAwait(false);
+        var uid = receipt.Inventory.Select(x => x.Snapshot).Concat(receipt.MailedItems).Single().ItemUid
+            ?? throw new InvalidDataException("The activity weapon was delivered without an item identity.");
+        await progress.AddAsync(c.SeasonId, session.AccountId,
+            new(session.CharacterId, uid.Value, 0, days.PeriodDay(now).DayNumber, 0, false, false), ct).ConfigureAwait(false);
+        return new(true, receipt);
+    }
+
+    private async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset now, CancellationToken ct) =>
+        await events.IsOpenAsync<GrowthEquipmentEvent>(now, ct).ConfigureAwait(false)
+            ? await configurations.ConfigurationAsync(EventId, ct).ConfigureAwait(false) : null;
+
+    private int ClearsToday(GrowthEquipmentProgress saved, DateTimeOffset now) =>
+        saved.Day == days.PeriodDay(now).DayNumber ? saved.DailyClears : 0;
+
+    private static bool IsRegistered(ItemSnapshot item, int uid, DateTimeOffset now) =>
+        item.ItemUid?.Value == uid && item.ItemId == GrowthEquipmentRuleService.TemporaryWeapon
+        && !item.Lifetime.IsPermanent && item.Lifetime.Deadline > now.ToUnixTimeSeconds();
+}

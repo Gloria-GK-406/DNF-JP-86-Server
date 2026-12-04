@@ -108,6 +108,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddHugePumpkin(configuration);
         services.AddGrowthSupport(configuration);
         PhoenixWeaponEvent.Register(services);
+        GrowthEquipmentEvent.Register(services);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

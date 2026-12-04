@@ -10,9 +10,14 @@
 
 **ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与国服主题 EVT 有对应静态入口。**CurrentImplementation / ClientVerified**。2015 面板由 `NOTI 0x045F` 投影角色和进度，原生 NPC 发起武器兑换。1123 已确认面板显示及终极镇魂礼盒兑换。普通聊天、邮件、装备更新和 `0x00A0` 开盒复用既有能力。[规则及实机记录](../Document/tasks/a21-activity-542/README.md)
 
-## 2026-12-03 成长装备专题活动（#536，静态取证）
+## 2026-12-04 成长装备专题活动（#536，本地候选）
 
-**ClientStatic。** [CMD 0x03E1](game/client-to-server/0x03E1.md#2026-12-03-成长装备活动动作) 在 18B 请求的偏移 14 写入动作 0、1、2。[NOTI 0x03E3](game/server-to-client/NOTI-0x03E3.md#2026-12-03-状态读取与活动入口) 读取 24B 并更新活动状态及已打开的窗口。已定位原生信息按钮和活动开关。**CurrentImplementation** 主线暂无专用注册。发奖模板、状态字段、重登与期末行为待原生差分，见 [PVF 对照及采样步骤](../Document/tasks/a21-activity-536/README.md)。
+**ClientStatic / CurrentImplementation（本地候选）。** 开放时用 `0x006C` 登记活动 2105。候选通过专用动作领取限期灵跃短剑，穿戴完成推荐副本获得点数，卸下装备后以点数强化和永久化。两种下行帧均待 A21 实机验收。[规则和演练](../Document/tasks/a21-activity-536/README.md)
+
+| 族 | Type | 候选注册 | 协议记录 |
+| --- | --- | --- | --- |
+| `0x01` CMD | `0x03E1` | `GrowthEquipmentDecoder` / `GrowthEquipmentAcknowledgement` | [领取、强化和永久化](game/client-to-server/0x03E1.md) |
+| `0x00` NOTI | `0x03E3` | `GrowthEquipmentStateMessage` | [专用状态](game/server-to-client/NOTI-0x03E3.md) |
 
 ## 幸运气球（#514，待实机）
 

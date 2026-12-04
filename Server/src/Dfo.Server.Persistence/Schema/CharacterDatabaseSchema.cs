@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 78;
+    public const int Version = 79;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -182,6 +182,7 @@ internal static class CharacterDatabaseSchema
         DeclarePhoenixStarterBox(connection, transaction);
         DeclarePhoenixUpgradeRewards(connection, transaction);
         DeclarePhoenixClearRewards(connection, transaction);
+        DeclareGrowthEquipment(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -308,6 +309,22 @@ internal static class CharacterDatabaseSchema
                 reward_day INTEGER NOT NULL,
                 claimed INTEGER NOT NULL CHECK((reward_day=0 AND claimed=32) OR (reward_day>0 AND claimed BETWEEN 1 AND 31)),
                 PRIMARY KEY(season_id,account_id,reward_day));
+            """]);
+
+    internal static void DeclareGrowthEquipment(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_growth_equipment(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                character_id INTEGER NOT NULL,
+                item_uid INTEGER NOT NULL,
+                points INTEGER NOT NULL CHECK(points >= 0),
+                day INTEGER NOT NULL,
+                daily_clears INTEGER NOT NULL CHECK(daily_clears >= 0),
+                reinforced INTEGER NOT NULL CHECK(reinforced IN (0,1)),
+                permanent INTEGER NOT NULL CHECK(permanent IN (0,1) AND permanent <= reinforced),
+                PRIMARY KEY(season_id,account_id));
             """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>

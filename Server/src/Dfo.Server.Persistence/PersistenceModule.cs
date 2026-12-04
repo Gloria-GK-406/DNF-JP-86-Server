@@ -54,6 +54,7 @@ public sealed class PersistenceModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IHugePumpkinPersistence, Dfo.Server.Persistence.Events.SqliteHugePumpkinPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.ISeriaDecorationPersistence, Dfo.Server.Persistence.Events.SqliteSeriaDecorationPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IGrowthSupportPersistence, Dfo.Server.Persistence.Events.SqliteGrowthSupportPersistence>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IGrowthEquipmentPersistence, Dfo.Server.Persistence.Events.SqliteGrowthEquipmentPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IManagedEventActivationPersistence, Dfo.Server.Persistence.Events.SqliteManagedEventActivationPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.DomainEvents.IDomainEventPersistence,
             Dfo.Server.Persistence.DomainEvents.SqliteDomainEventPersistence>();

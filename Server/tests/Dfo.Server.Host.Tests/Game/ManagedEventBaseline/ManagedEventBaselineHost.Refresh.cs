@@ -76,7 +76,7 @@ internal sealed partial class ManagedEventBaselineHost
         return RefreshFrames(exclude: frame => frame[0] == 0 && Opcode(frame) is 0x0022 or 0x0023 or 0x0025 or 0x0005);
     }
 
-    internal async Task SendClearResultAsync(int dungeonId = 1, bool practice = false)
+    internal async Task SendClearResultAsync(int dungeonId = 1, bool practice = false, bool consumesFatigue = false)
     {
         await PrepareSettlingRunAsync(dungeonId: dungeonId, practice: practice);
         outbound.Clear();
@@ -84,13 +84,13 @@ internal sealed partial class ManagedEventBaselineHost
         Assert.True(await Get<ICommandBus>().SendAsync(new GameSetPlayResultCommand(new(Connection), request)));
     }
 
-    private async Task<DungeonRunState> PrepareSettlingRunAsync(byte basisLevel = 86, int dungeonId = 1, bool practice = false)
+    private async Task<DungeonRunState> PrepareSettlingRunAsync(byte basisLevel = 86, int dungeonId = 1, bool practice = false, bool consumesFatigue = false)
     {
         var cell = new MazeCell(0, 0);
         const int mapId = 100;
         var layout = new DungeonLayout(dungeonId, 0, 1, 1, cell, cell, mapId, 86,
             new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(mapId) },
-            BasisLevel: basisLevel, ConsumesFatigue: false) { IsPractice = practice };
+            BasisLevel: basisLevel, ConsumesFatigue: consumesFatigue) { IsPractice = practice };
         var run = await WriteAsync(() => ValueTask.FromResult(Get<IDungeonRunEntryDomainService>()
             .PreparePartyEntry([new(Session.AccountId, Session.CharacterId, 0, true)], layout,
                 DungeonDifficulty.Normal, DungeonCellSeed.CompleteEmpty(cell, mapId), DungeonRunId.New(), Now).Run));

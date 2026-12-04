@@ -23,6 +23,7 @@ public sealed record ClearExperienceResult(
     public IReadOnlyList<ItemDeliveryReceipt> ItemRewards { get; init; } = [];
     public bool FourDayChallengeChanged { get; init; }
     public CaptureAntonieResult? CaptureAntonie { get; init; }
+    public bool GrowthEquipmentChanged { get; init; }
 }
 
 /// <summary>How the attempt to begin a settlement ended.</summary>
