@@ -28,6 +28,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IWeeklyAttendanceDomainService attendance,
     IFourDayChallengeDomainService fourDayChallenge,
     ILuckyBalloonDomainService luckyBalloon,
+    IHugePumpkinDomainService hugePumpkin,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -182,6 +183,7 @@ internal sealed class DungeonClearSettlementDomainService(
             && await attendance.RecordClearAsync(accountId,runId,dungeonId,settlementLevel,now,cancellationToken);
         var fourDayChanged = false;
         ItemDeliveryReceipt? contribution = null;
+        ItemDeliveryReceipt? pumpkinAxe = null;
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
             if (hellRules.FriendshipClearReward(completed, accountId, characterId) is { } grant)
@@ -202,6 +204,8 @@ internal sealed class DungeonClearSettlementDomainService(
                 await relations.RecordRecentPartnersAsync([.. completed.ClearParticipants.Select(member => member.CharacterId)],
                     completed.Layout.DungeonId, partyClearedAt, cancellationToken).ConfigureAwait(false);
 
+            if (session is not null)
+                pumpkinAxe = await hugePumpkin.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
             await monthlyContributions.RecordClearAsync(characterId, completed, settlementLevel, cancellationToken).ConfigureAwait(false);
             await dailyBossTower.RecordRecommendedClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
                 .ConfigureAwait(false);
@@ -231,6 +235,12 @@ internal sealed class DungeonClearSettlementDomainService(
                 capture = await captureAntonie.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
         }
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed,unlocked)
-        { Despair = tower, GuildContribution = contribution, FourDayChallengeChanged = fourDayChanged, CaptureAntonie = capture };
+        {
+            Despair = tower,
+            GuildContribution = contribution,
+            FourDayChallengeChanged = fourDayChanged,
+            CaptureAntonie = capture,
+            HugePumpkinAxe = pumpkinAxe,
+        };
     }
 }

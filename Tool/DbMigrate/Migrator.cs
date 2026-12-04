@@ -86,6 +86,7 @@ public static class Migrator
                 CharacterDatabaseSchema.DeclareCardGameProgress(connection);
             },
             [66] = connection => CharacterDatabaseSchema.DeclareLuckyBalloon(connection),
+            [67] = connection => CharacterDatabaseSchema.DeclareHugePumpkin(connection, null),
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

@@ -143,12 +143,12 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
 
     public Task SeedPlayerAsync() => GmTestPlayers.SeedAsync(host);
 
-    public async Task ConnectPlayerAsync(bool duel = false)
+    public async Task ConnectPlayerAsync(bool duel = false, int account = 1)
     {
         if (session is { } previous) GmTestPlayers.Cleanup(host, previous);
         var port = duel ? DuelPort : TownPort;
-        user = await GmTestPlayers.ConnectAsync(host, 1, port);
-        session = GmTestPlayers.Publish(host, user, 1, 1, port);
+        user = await GmTestPlayers.ConnectAsync(host, account, port);
+        session = GmTestPlayers.Publish(host, user, account, account, port);
     }
 
     private Task<T> WriteAsync<T>(Func<ValueTask<T>> call) =>

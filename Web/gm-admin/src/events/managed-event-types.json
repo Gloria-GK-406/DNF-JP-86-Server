@@ -64,6 +64,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "huge-pumpkin",
+    "hasParameters": false
+  },
+  {
     "typeKey": "joust",
     "hasParameters": false
   },

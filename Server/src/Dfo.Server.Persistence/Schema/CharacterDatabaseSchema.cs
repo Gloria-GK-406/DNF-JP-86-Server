@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 67;
+    public const int Version = 68;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -172,6 +172,7 @@ internal static class CharacterDatabaseSchema
         DeclareBeanstalk(connection, transaction);
         DeclareCardGameProgress(connection, transaction);
         DeclareLuckyBalloon(connection, transaction);
+        DeclareHugePumpkin(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -206,6 +207,15 @@ internal static class CharacterDatabaseSchema
         Apply(connection, transaction,
             ["CREATE TRIGGER IF NOT EXISTS equipment_rental_item_deleted AFTER DELETE ON items BEGIN DELETE FROM equipment_rental_instances WHERE item_uid=OLD.item_uid; END"]);
     }
+
+    internal static void DeclareHugePumpkin(SqliteConnection connection, SqliteTransaction? transaction) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_huge_pumpkin(
+                season_id TEXT PRIMARY KEY NOT NULL,
+                remaining_hp INTEGER NOT NULL CHECK(remaining_hp >= 0)
+            );
+            """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
         Apply(connection, transaction,
