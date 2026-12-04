@@ -24,7 +24,8 @@ internal static class DungeonVisitTestFactory
             difficultyRules, fatigue, materials ?? TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonEntryMaterialsDomainService>(),
             characters ?? Dfo.Server.Application.Tests.Support.CurrentCharacterStub.Domain(new() { Progress = new(85, 0) }),
             transactions: transactions ?? TestRequired.TransactionScope(), quotas: TestRequired.Absent<Dfo.Server.Abstractions.UsageQuotas.IUsageQuotaDomainService>(), events: TestRequired.Absent<Dfo.Server.Abstractions.DomainEvents.IEventService>(), sessions: TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>(), onlineCharacters: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IOnlineCharacterRuntimeDomainService>(), runs: TestRequired.Absent<Dfo.Server.Abstractions.World.IDungeonRunDomainService>(), admissionRules: admissionRules ?? TestRequired.AdmissionRulesFrom(layouts), couples: new Dfo.Server.Application.World.CoupleDungeonRule(TestRequired.Absent<Dfo.Server.Application.Marriage.IMarriageRelations>()), quests: quests ?? TestRequired.Absent<ICharacterQuestLogDomainService>(), activityReading: Dfo.Server.Testing.TestRequired.ActivityReading(TestRequired.Absent<Dfo.Server.Abstractions.Sessions.ISelectedSessionDomainService>())), tower ?? TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(), luckyCharacters: luckyCharacters ?? new NoLuckyCharacters(), fatigueCosts: fatigueCosts ?? WithoutFatigueBenefits(fatigue), clock: TimeProvider.System, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.DungeonVisitDomainService>.Instance,
-            ancientGate: CreateAncientGateEntry(layouts, transactions ?? TestRequired.TransactionScope()));
+            ancientGate: CreateAncientGateEntry(layouts, transactions ?? TestRequired.TransactionScope()),
+            captureAntonie: new DisabledCaptureAntonie());
 
     internal static AncientGateEntryDomainService CreateAncientGateEntry(
         IDungeonStructureRuleService layouts, IDomainTransactionAccessor transactions)
@@ -42,5 +43,14 @@ internal static class DungeonVisitTestFactory
         public ValueTask<(IReadOnlyList<DungeonRunParticipant>, LuckyCharacterPeriod)> CaptureAsync(
             IReadOnlyList<DungeonRunParticipant> participants, DungeonLayout layout, DateTimeOffset now, CancellationToken ct) =>
             ValueTask.FromResult((participants, LuckyCharacterPeriod.Closed));
+    }
+
+    private sealed class DisabledCaptureAntonie : ICaptureAntonieDomainService
+    {
+        public ValueTask<DungeonLayout> PrepareAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
+            DateTimeOffset startedAt, CancellationToken ct) => ValueTask.FromResult(layout);
+
+        public ValueTask<CaptureAntonieResult?> SettleAsync(DungeonRunState run, CharacterId recipient, DateTimeOffset now,
+            CancellationToken ct) => throw new NotSupportedException();
     }
 }

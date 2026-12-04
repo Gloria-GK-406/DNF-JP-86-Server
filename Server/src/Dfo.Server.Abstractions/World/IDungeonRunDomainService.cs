@@ -282,7 +282,10 @@ public readonly record struct DungeonKillRecord(
     RoomActorId Actor,
     int MonsterCode,
     int MonsterLevel,
-    MonsterRank Rank);
+    MonsterRank Rank)
+{
+    public bool IsCaptureAntonieTarget { get; init; }
+}
 
 /// <summary>One immutable projection of a run's exact kill records.</summary>
 public sealed record DungeonKillSummary(

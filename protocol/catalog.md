@@ -781,6 +781,10 @@ worldmap98及任务20720–20735为用户授权的本服资源恢复。当前规
 
 **ClientStatic / ContentStatic / CurrentImplementation / ClientVerified（部分）**。普通巨龙 [通关增益卡 NOTI 0268](game/server-to-client/NOTI-0x0268.md) 已接入本服规则。A21 单刷确认 3200 结晶 +100% 卡面和下局 Boss 结晶 9 → 18。双人实测确认组队 Buff 表现，Host 核实两席结算和共享结晶只生成一份。其余卡、三人和消费边界待实机。魔法石宝珠倍率需要 PVF 提供对应基础掉落。恢复入口与 20735 计时暂缓。见 [#167 后续](../Document/tasks/a21-issue-167/TaskContract.md)。
 
+## 抓住安图妮候选（#500）
+
+**ClientStatic / ContentStatic / CurrentImplementation**。普通推荐图复用 [开始 `0x0266`](game/server-to-client/NOTI-0x0266.md) 与 [进度、结果 `0x0267`](game/server-to-client/NOTI-0x0267.md)。服务端按本局抓捕及通关记录发邮件。客户端刷怪和 HUD 待实机。 [配置及验收步骤](../Document/tasks/a21-activity-500/user-test.md)
+
 ## 守护者祭坛实现与实机范围
 
 CurrentImplementation / ClientStatic / 70Reference：入口4／10、0392–039A请求与响应、035B/C/D/0360/1/2通知已注册，独立玩法接入执行器、事务、持久化与结果回城。035E没有虚构推送，035F为原生测试路径，不作为常规流程依赖。没有完整WireCaptured；入口／大厅、首关简单／中等出怪与已测召唤已有有限ClientVerified，升级／设置初步正常和复活币显示正常有总体反馈，玩家接受原生死亡倒计时。分支、深层／生存、完整奖励与恢复等未逐项实测条件保留在[验收记录](../Document/tasks/guardian-altar/acceptance.md)。[流程](patterns/flow-guardian-altar.md)、[实现及验证](../Document/tasks/guardian-altar/README.md)。

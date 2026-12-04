@@ -231,8 +231,10 @@ internal sealed partial class GameSetPlayResultCommandHandler(
 
             }
 
-            List<IGameServerMessage> frames =
-            [
+            List<IGameServerMessage> frames = [];
+            if (paid.CaptureAntonie is { } capture)
+                frames.Add(CaptureAntonie.CaptureAntonieProgress.Settled(capture));
+            frames.AddRange([
                 new PlayResultNotification(
                     session.WireUserId,
                     clearTime,
@@ -244,7 +246,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
                     mirror,
                     award?.Honor ?? result.CharacterEntry.Public.Honor,
                     ExperienceBonusLines.Of(award), GrowthCapsuleExperience: gauge),
-            ];
+            ]);
 
             if (paid.DifficultyUnlocked is { } unlocked)
                 frames.Add(new DungeonPermissionStateMessage(

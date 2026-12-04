@@ -22,6 +22,7 @@ public sealed record ClearExperienceResult(
     public DespairTowerSettlement? Despair { get; init; }
     public ItemDeliveryReceipt? GuildContribution { get; init; }
     public bool FourDayChallengeChanged { get; init; }
+    public CaptureAntonieResult? CaptureAntonie { get; init; }
 }
 
 /// <summary>How the attempt to begin a settlement ended.</summary>

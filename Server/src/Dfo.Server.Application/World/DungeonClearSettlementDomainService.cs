@@ -34,7 +34,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
-    IItemDeliveryDomainService itemDelivery) : IDungeonClearSettlementDomainService
+    IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -208,6 +208,7 @@ internal sealed class DungeonClearSettlementDomainService(
         var unlocked = runs.Find(characterId)?.Layout.Mode.Capabilities.UnlocksDifficulty is false ? null
             : await difficulties.UnlockAfterClearAsync(characterId, dungeonId,
             (DungeonDifficulty)clear.Difficulty, cancellationToken).ConfigureAwait(false);
+        CaptureAntonieResult? capture = null;
         if (runId != Guid.Empty && runs.Find(characterId) is { Layout.IsPractice: false, ClearedAt: { } clearedAt } run
             && run.RunId.Value == runId && run.ClearOpen && run.Layout.DungeonId == dungeonId)
         {
@@ -221,8 +222,10 @@ internal sealed class DungeonClearSettlementDomainService(
                 clearedAt, elapsed, Math.Max(1, run.ClearParticipants.Length), clear.ClientRankPoint,
                 run.RevivalCoinPayments.ContainsKey(characterId), allRoomsCleared)
                 { HellPartyDefeated = run.HellPartyDefeated }, cancellationToken).ConfigureAwait(false);
+            if (run.Layout.CaptureAntonie is not null)
+                capture = await captureAntonie.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
         }
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed,unlocked)
-        { Despair = tower, GuildContribution = contribution, FourDayChallengeChanged = fourDayChanged };
+        { Despair = tower, GuildContribution = contribution, FourDayChallengeChanged = fourDayChanged, CaptureAntonie = capture };
     }
 }

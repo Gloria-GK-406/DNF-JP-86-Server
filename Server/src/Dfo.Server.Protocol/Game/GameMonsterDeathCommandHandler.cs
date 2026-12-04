@@ -193,6 +193,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
                 .ToDictionary(x => x.Number, x => SelectedSessionIdentity.ToWireUserId(x.Rolled.OwnerCharacterId!.Value));
             var death = new MonsterDeathNotification(message.ActorSequence, drops, reporter.WireUserId,
                 GroundDropInstance.ForKill(change.Run, message.ActorSequence), owners);
+            var capturedAntonie = change.Run.CurrentCellState.FindActor(change.Actor.Sequence)?.IsCaptureAntonieTarget == true;
             var targets = settled.Participants.Where(x => sessions.IsInWorld(x.Session))
                 .Select(x => GameExplicitMessageTarget.ForSession(x.Session,
                     // The last hunted entrance target: the leader's client now asks for the summon
@@ -202,7 +203,8 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
                             new DungeonEntranceConditionPassedNotification()]
                         : Frames(x, death, change.AutoKilledActorSequences,
                             settled.Tournament, labelProbe, change.LostLandFeverPercent,
-                            change.EpicPieceShopAppeared && change.Run.ReadyParticipants.Contains(x.Session.CharacterId)))).ToArray();
+                            change.EpicPieceShopAppeared && change.Run.ReadyParticipants.Contains(x.Session.CharacterId),
+                            capturedAntonie))).ToArray();
             await DeliverAsync(reporter, targets, ct).ConfigureAwait(false);
             // The native LostLand summary collects announced drops before GET_ITEM. Keep the
             // announced identities so a summary can be reconciled with pickup logs independently.
@@ -240,7 +242,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
 
     private IReadOnlyList<IGameServerMessage> Frames(MonsterDeathParticipantResult participant,
         MonsterDeathNotification death, IReadOnlyList<ushort> autoKilled, TournamentActionResult? tournament = null,
-        bool labelProbe = false, byte? feverPercent = null, bool epicPieceShopAppeared = false)
+        bool labelProbe = false, byte? feverPercent = null, bool epicPieceShopAppeared = false, bool capturedAntonie = false)
     {
         var award = participant.Effects.Award;
         var total = award?.NotificationTotal ?? participant.Progress.Experience;
@@ -256,6 +258,7 @@ internal sealed partial class GameMonsterDeathCommandHandler : ICommandHandler<G
         if (tournament is not null)
             frames.AddRange(TournamentFrames(tournament));
         if (epicPieceShopAppeared) frames.Add(new EpicPieceShopAppearance());
+        if (capturedAntonie) frames.Add(CaptureAntonie.CaptureAntonieProgress.Captured);
         return frames;
     }
 
