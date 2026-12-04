@@ -2452,6 +2452,10 @@ CurrentImplementation + 自动测试，待实机。
 
 [CMD 0x0026](game/client-to-server/0x0026.md#a21-诺伊佩拉技能对照2026-12-01) 已采集剑神一觉与普通技能对照，并接入一觉挑战计数。[CMD 0x0012](game/client-to-server/0x0012.md#a21-每日挑战无色技能计数2026-12-01) 的无色技能计数覆盖角色材料栏和账号共享材料栏。被击和连击各九条采用 A21 结算后的 [CMD 0x0021](game/client-to-server/0x0021.md#每日挑战) 减一请求，服务端核对已结算副本与游戏日并去重。见 [#90 当前实现与待取证项](../Document/tasks/a21-issue-90/acceptance.md#当前实现与待取证项)。
 
+## 众神之墓（#517，本地候选）
+
+`ContentStatic / UpstreamStatic / CurrentImplementation`。受管活动 `2285` 复用 [NOTI 006C](game/server-to-client/NOTI-0x006C.md#众神之墓517)，候选 PVF 注册议会厅和独立世界图。沿用 [CMD 0024](game/client-to-server/0x0024.md)、[CMD 000F](game/client-to-server/0x000F.md)、[CMD 0010](game/client-to-server/0x0010.md) 进入普通 `4112` 或公会 `4113`。隔离自动验证覆盖两版通关和碎片兑换，A21 实机待验。[候选与实机步骤](../Document/tasks/a21-activity-517/README.md)
+
 ## 四天一挑战（#543，跨区活动候选）
 
 `ClientStatic` / `ContentStatic` / `CurrentImplementation`。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#四天一挑战入口与周期) 的活动 220 对应城镇信息按钮 `0x5B` 和窗口 `0x1F3`，窗口按起始日历时间展示四天一轮。[CMD `0x02CE`](game/client-to-server/0x02CE.md) 选挑战，[CMD `0x02CF`](game/client-to-server/0x02CF.md) 查状态及领普通／累计奖，[NOTI `0x029E`](game/server-to-client/NOTI-0x029E.md) 消费 19 字节状态。首版按轮共享账号进度，使用推荐地下城通关和普通副本经验推进，邮件和领奖位一并提交。日服原服规则及 A21 候选实机待验。见 [#543 首版与实机步骤](../Document/tasks/a21-activity-543/README.md#首版服务端规则)。

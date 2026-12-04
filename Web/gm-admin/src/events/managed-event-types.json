@@ -64,6 +64,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "kronos-entrance",
+    "hasParameters": false
+  },
+  {
     "typeKey": "lucky-character",
     "hasParameters": true
   },

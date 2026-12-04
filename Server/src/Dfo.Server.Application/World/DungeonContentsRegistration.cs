@@ -2,6 +2,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.IllusionTower;
@@ -95,6 +96,19 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<BeanstalkDungeonDomainService>();
         services.TryAddSingleton<IBeanstalkDungeonDomainService>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
+        services.AddManagedEvent<KronosEntranceEvent>();
+        var kronosNormalReward = configuration.GetValue("Kronos:NormalClearFragments", 3);
+        var kronosGuildReward = configuration.GetValue("Kronos:GuildClearFragments", 6);
+        services.TryAddSingleton(sp => new KronosDungeonRuleService(
+            sp.GetRequiredService<ITownDefinitionSource>(), sp.GetRequiredService<IItemPlacementRuleService>(),
+            kronosNormalReward, kronosGuildReward));
+        services.TryAddSingleton<IKronosDungeonDomainService, KronosDungeonDomainService>();
+        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IKronosDungeonDomainService>());
+        services.TryAddSingleton<IKronosTicketRefillDomainService, KronosTicketRefillDomainService>();
+        services.AddSingleton<IOnlineRefilledTicketRule, KronosGuildTicketRule>();
+        services.AddOnlineTicketRefill<IKronosTicketRefillDomainService, KronosDungeonRuleService>(
+            "kronos.ticket-refill.online", 3, "RefillOnlineKronosTickets");
+        services.AddDomainEvent<KronosTicketsRefilled>("kronos.tickets-refilled", 1);
 
         services.AddManagedEvent<ThreeKingdomsEntranceEvent>();
 

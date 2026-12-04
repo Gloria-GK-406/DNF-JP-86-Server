@@ -1,0 +1,57 @@
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Data.World;
+
+namespace Dfo.Server.Application.World;
+
+internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IItemPlacementRuleService placements,
+    int normalReward, int guildReward) : IOnlineRefilledTicketRule
+{
+    public const int NormalDungeonId = 4112;
+    public const int GuildDungeonId = 4113;
+    public const byte TownId = 108;
+    public const byte GateAreaId = 1;
+    public const int WorldMapId = 113;
+    public const byte MinimumLevel = 50;
+    public const int NormalTicketId = 10005947;
+    public const int GuildTicketId = 10005948;
+    public int TicketItemId => NormalTicketId;
+
+    private readonly ItemDeliveryGrant normal = FragmentGrant(normalReward);
+    private readonly ItemDeliveryGrant guild = FragmentGrant(guildReward);
+
+    public static bool Supports(int dungeonId) => dungeonId is NormalDungeonId or GuildDungeonId;
+    public static DungeonDifficulty Difficulty(int dungeonId) => dungeonId == GuildDungeonId
+        ? DungeonDifficulty.Tier2 : DungeonDifficulty.Normal;
+    public static DungeonRequiredItem Ticket(int dungeonId) =>
+        new(dungeonId == GuildDungeonId ? GuildTicketId : NormalTicketId, 1, true) { AllowSharedMaterial = false };
+
+    public async ValueTask<bool> HasEntranceAsync(CancellationToken ct) =>
+        (await towns.GetAsync(TownId, ct).ConfigureAwait(false))?.AreaAt(GateAreaId) is
+            { Kind: TownAreaKind.DungeonGate, Operand1: WorldMapId };
+
+    public ItemDeliveryGrant Reward(int dungeonId) => dungeonId == GuildDungeonId ? guild : normal;
+
+    public async ValueTask<IReadOnlyList<DailyRefillRule>> TicketRefillsAsync(CancellationToken ct)
+    {
+        var rules = new List<DailyRefillRule>(2);
+        foreach (var itemId in new[] { NormalTicketId, GuildTicketId })
+        {
+            var item = await placements.PlacementForAsync(itemId, ct).ConfigureAwait(false);
+            if (item is not { ItemKind: > 0, WorldClass: ItemWorldClass.Interchangeable })
+                throw new InvalidDataException($"Kronos ticket {itemId} has no usable item placement.");
+            rules.Add(new(itemId, 3, DateTimeOffset.MaxValue, DailyRefillMode.Add,
+                item.StackLimit, item.ItemKind, item.Destination));
+        }
+        return rules;
+    }
+
+    private static ItemDeliveryGrant FragmentGrant(int count) => count is >= 1 and <= 100
+        ? new(10006061, count)
+        : throw new ArgumentOutOfRangeException(nameof(count), "Kronos fragment rewards must be between 1 and 100.");
+}
+
+internal sealed class KronosGuildTicketRule : IOnlineRefilledTicketRule
+{
+    public int TicketItemId => KronosDungeonRuleService.GuildTicketId;
+}

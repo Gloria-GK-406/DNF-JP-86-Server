@@ -207,6 +207,8 @@ internal sealed class DungeonVisitDomainService(
         if (!latest.Layout.Cells.ContainsKey(target))
             return Refused(DungeonMoveFailure.CellNotFound);
         if (itemWarp && latest.Layout.Mode is not DungeonRunMode.LostLand) return Refused(DungeonMoveFailure.StateRejected);
+        if (latest.Layout.Mode is DungeonRunMode.Kronos && !latest.IsCleared)
+            return Refused(DungeonMoveFailure.StateRejected);
         if (!itemWarp && !trialWarp && !latest.Layout.CanTraverse(latest.CurrentCell, target))
             return Refused(DungeonMoveFailure.Disconnected);
 

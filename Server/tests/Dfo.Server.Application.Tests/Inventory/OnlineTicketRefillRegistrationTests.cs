@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Application.Inventory;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Inventory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,9 @@ public sealed class OnlineTicketRefillRegistrationTests
         services.AddSingleton(Unused<IBossTowerContentSource>());
         services.AddSingleton(Unused<ISouthernDaleContentSource>());
         services.AddSingleton(Unused<ITauKingdomContentSource>());
+        services.AddSingleton(Unused<IKronosTicketRefillDomainService>());
+        services.AddSingleton(Unused<ITownDefinitionSource>());
+        services.AddSingleton(Unused<IItemPlacementRuleService>());
         await using var provider = services.BuildServiceProvider();
 
         var jobs = provider.GetServices<ScheduledTaskRegistration>()
@@ -48,10 +52,12 @@ public sealed class OnlineTicketRefillRegistrationTests
             ["boss-tower.ticket-refill.online"] = typeof(IBossTowerTicketDomainService),
             ["southern-dale.ticket-refill.online"] = typeof(ISouthernDaleDomainService),
             ["tau-kingdom.ticket-refill.online"] = typeof(ITauKingdomDomainService),
+            ["kronos.ticket-refill.online"] = typeof(IKronosTicketRefillDomainService),
         }, jobs);
 
         var selection = provider.GetServices<OnlineTicketRefillRegistration>().OrderBy(x => x.SelectionOrder).ToArray();
-        Assert.Equal(new[] { "tau-kingdom.ticket-refill.online", "southern-dale.ticket-refill.online", "boss-tower.ticket-refill.online" },
+        Assert.Equal(new[] { "tau-kingdom.ticket-refill.online", "southern-dale.ticket-refill.online",
+                "boss-tower.ticket-refill.online", "kronos.ticket-refill.online" },
             selection.Select(x => x.TaskId));
         Assert.Equal(jobs.Keys.Order(), selection.Select(x => x.TaskId).Order());
         Assert.All(selection, entry => Assert.IsAssignableFrom(jobs[entry.TaskId], entry.Service));
@@ -61,8 +67,10 @@ public sealed class OnlineTicketRefillRegistrationTests
         Assert.True(rules.UsesIndependentPeriod(Tau));
         Assert.True(rules.UsesIndependentPeriod(SouthernDale));
         Assert.True(rules.UsesIndependentPeriod(BossTower));
+        Assert.True(rules.UsesIndependentPeriod(Rule(10005947)));
+        Assert.True(rules.UsesIndependentPeriod(Rule(10005948)));
         Assert.False(rules.UsesIndependentPeriod(Rule(3037)));
-        Assert.Equal(3, provider.GetServices<IOnlineRefilledTicketRule>().Count());
+        Assert.Equal(5, provider.GetServices<IOnlineRefilledTicketRule>().Count());
     }
 
     /// <summary>A ticket nobody declared is an ordinary refill, even one of the known ticket ids.</summary>
