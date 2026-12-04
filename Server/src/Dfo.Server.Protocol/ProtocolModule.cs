@@ -222,6 +222,7 @@ public sealed class ProtocolModule : IServerModule
 
         services.AddEventDispatching();
         services.AddJoustSlice();
+        Dfo.Server.Protocol.Game.JewelryBattle.JewelryBattleProtocolRegistration.AddJewelryBattleSlice(services);
         services.AddManagedEventsSlice();
         Game.EventReward.EventRewardRegistration.AddEventRewardSlice(services);
         services.AddSeriaDecorationSlice();

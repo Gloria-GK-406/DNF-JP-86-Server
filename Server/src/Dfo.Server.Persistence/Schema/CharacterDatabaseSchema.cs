@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 83;
+    public const int Version = 84;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -187,6 +187,7 @@ internal static class CharacterDatabaseSchema
         DeclareSnorkelingAccounts(connection, transaction);
         DeclareGuessNumber(connection, transaction);
         DeclareMahjong(connection, transaction);
+        DeclareJewelryBattle(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -337,6 +338,17 @@ internal static class CharacterDatabaseSchema
                 season_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
                 progress TEXT NOT NULL,
                 PRIMARY KEY(season_id, account_id));
+            """]);
+
+    internal static void DeclareJewelryBattle(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_jewelry_battle(
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                progress TEXT NOT NULL,
+                PRIMARY KEY (account_id, season_id)
+            );
             """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
