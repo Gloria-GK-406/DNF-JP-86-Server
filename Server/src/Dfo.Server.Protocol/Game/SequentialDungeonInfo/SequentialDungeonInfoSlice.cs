@@ -20,7 +20,7 @@ internal sealed class SequentialDungeonInfoDecoder : IGameMessageDecoder
         body.Length == sizeof(int) ? new SequentialDungeonInfoRequest(metadata, BinaryPrimitives.ReadInt32LittleEndian(body)) : null;
 }
 
-internal sealed record SequentialDungeonInfoMessage(int SequenceKey, byte Progress) : IGameNotiMessage
+internal sealed record SequentialDungeonInfoMessage(int SequenceKey, byte Progress, uint ClearedMask = 0) : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameSequentialDungeonInfo;
 }
@@ -32,6 +32,7 @@ internal sealed class SequentialDungeonInfoEncoder : GameNotiMessageEncoder<Sequ
         var body = new byte[9];
         BinaryPrimitives.WriteInt32LittleEndian(body, message.SequenceKey);
         body[4] = message.Progress;
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(5), message.ClearedMask);
         return OnePayload(message, body);
     }
 }
@@ -52,7 +53,8 @@ public sealed class SequentialDungeonInfoHandler(ICommandBus commands) : ClientM
 }
 
 internal sealed class GameSequentialDungeonInfoCommandHandler(ISelectedSessionDomainService sessions,
-    IRoundTableDungeonDomainService activity, ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock)
+    IRoundTableDungeonDomainService roundTable, IThreeKingdomsDungeonDomainService threeKingdoms,
+    ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock)
     : ICommandHandler<GameSequentialDungeonInfoCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSequentialDungeonInfoCommand command,
@@ -60,17 +62,26 @@ internal sealed class GameSequentialDungeonInfoCommandHandler(ISelectedSessionDo
     {
         var connection = command.Dispatch.Connection;
         var sequenceKey = command.Input.SequenceKey;
-        if (sequenceKey is not (RoundTableDungeonState.NormalSequence or RoundTableDungeonState.GuildSequence)
+        if (sequenceKey is not (RoundTableDungeonState.NormalSequence or RoundTableDungeonState.GuildSequence or ThreeKingdomsProgress.SequenceKey)
             || sessions.FindByConnection(connection.ConnectionId) is not { } session || !sessions.IsInWorld(session))
             return false;
 
-        var progress = await units.ReadOnlyAsync(execution, new("round-table-progress", []), async token =>
+        var progress = await units.ReadOnlyAsync(execution, new("sequential-dungeon-progress", []), async token =>
         {
-            var state = await activity.ReadStateAsync(session.CharacterId, clock.GetUtcNow(), token).ConfigureAwait(false);
-            return (sequenceKey == RoundTableDungeonState.NormalSequence ? state?.NormalProgress : state?.GuildProgress) ?? 0;
+            var now = clock.GetUtcNow();
+            if (sequenceKey == ThreeKingdomsProgress.SequenceKey)
+            {
+                var state = await threeKingdoms.ReadProgressAsync(session.CharacterId, now, token).ConfigureAwait(false)
+                    ?? new ThreeKingdomsProgress(0, 0);
+                return new SequentialDungeonInfoMessage(sequenceKey, state.NormalProgress, state.ClearedMask);
+            }
+
+            var roundTableState = await roundTable.ReadStateAsync(session.CharacterId, now, token).ConfigureAwait(false);
+            var completed = sequenceKey == RoundTableDungeonState.NormalSequence
+                ? roundTableState?.NormalProgress : roundTableState?.GuildProgress;
+            return new SequentialDungeonInfoMessage(sequenceKey, completed ?? 0);
         }, ct).ConfigureAwait(false);
-        return await outbox.RegisterSessionNotiWithOutcomeAsync(session,
-            new SequentialDungeonInfoMessage(sequenceKey, progress), ct).ConfigureAwait(false);
+        return await outbox.RegisterSessionNotiWithOutcomeAsync(session, progress, ct).ConfigureAwait(false);
     }
 }
 

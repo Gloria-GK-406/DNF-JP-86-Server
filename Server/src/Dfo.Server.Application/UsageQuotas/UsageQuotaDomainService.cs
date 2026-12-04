@@ -15,6 +15,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
     IDomainEventSubscriber<RoundTableEntryRecorded>, IDomainEventSubscriber<RoundTableStageCleared>,
     IDomainEventSubscriber<AncientGateEquipmentAttemptRecorded>, IDomainEventSubscriber<BattleshipGraciaQuotaRecorded>, IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
     IDomainEventSubscriber<MirrorEntryRecorded>, IDomainEventSubscriber<MirrorRewardRecorded>,
+    IDomainEventSubscriber<ThreeKingdomsEntryRecorded>, IDomainEventSubscriber<ThreeKingdomsStageCleared>,
     IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DimensionBonusRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>
 {
     public ValueTask<UsageQuotaValue?> ReadAsync(CharacterId character, UsageQuotaKey key, CancellationToken ct) =>
@@ -139,6 +140,18 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         return ApplyAsync([new(p.CharacterId, UsageQuotaKey.GoldSilverHorn(p.Period), p.Expected, new(p.Used, null))], ct);
     }
 
+    public ValueTask HandleAsync(DomainEventEnvelope<ThreeKingdomsEntryRecorded> message, CancellationToken ct)
+    {
+        var p = message.Payload;
+        return ApplyAsync([new(p.CharacterId, p.Key, p.Expected, new(p.Used, null))], ct);
+    }
+
+    public ValueTask HandleAsync(DomainEventEnvelope<ThreeKingdomsStageCleared> message, CancellationToken ct)
+    {
+        var p = message.Payload;
+        return ApplyAsync([new(p.CharacterId, UsageQuotaKey.ThreeKingdomsClear(p.DungeonId, p.Day), null, new(1, null))], ct);
+    }
+
     /// <summary>The stored shape each family allows: its reset day, counter names and value form.</summary>
     /// <remarks>The altar and tournament names are their dungeon ids in the legacy counter table.</remarks>
     private static bool Accepts(UsageQuotaKey key, UsageQuotaValue value) => key.Family switch
@@ -157,6 +170,8 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.HerasDungeon => Daily(key, value) && key.Name is "entries" or "bonus",
         UsageQuotaFamily.DespairTower => Daily(key, value) && key.Name is "entries" or "clears",
         UsageQuotaFamily.TournamentDungeon => Daily(key, value) && key.Name is "120" or "121" or "122",
+        UsageQuotaFamily.ThreeKingdoms => Daily(key, value) && (key.Name is "4115" or "4116" or "4117" or "4118"
+            || value.UsedCount == 1 && key.Name is "clear.4115" or "clear.4116" or "clear.4117" or "clear.4118"),
         UsageQuotaFamily.AltarDungeon => Daily(key, value) && key.Name is "11006" or "11007",
         UsageQuotaFamily.MirrorDungeon => Daily(key, value) && key.Name is "entries" or "clears" or "daily-reward"
             && (key.Name != "daily-reward" || value.UsedCount <= 1),

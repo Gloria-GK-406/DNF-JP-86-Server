@@ -86,6 +86,17 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IBeanstalkDungeonDomainService>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
 
+        services.AddManagedEvent<ThreeKingdomsEntranceEvent>();
+
+        var normalCrests = configuration.GetValue("ThreeKingdoms:NormalCrests", 2);
+        var guildCrests = configuration.GetValue("ThreeKingdoms:GuildCrests", 4);
+        if (normalCrests is < 1 or > 999 || guildCrests <= normalCrests || guildCrests > 999)
+            throw new InvalidDataException("Three Kingdoms crest counts must be 1–999, with a higher guild reward.");
+        services.TryAddSingleton(new ThreeKingdomsRewardPolicy(normalCrests, guildCrests));
+        services.TryAddSingleton<ThreeKingdomsDungeonRuleService>();
+        services.TryAddSingleton<IThreeKingdomsDungeonDomainService, ThreeKingdomsDungeonDomainService>();
+        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IThreeKingdomsDungeonDomainService>());
+
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();
         services.TryAddSingleton<IHerasRuleService, HerasRuleService>();

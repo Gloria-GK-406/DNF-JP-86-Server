@@ -13,7 +13,8 @@ public sealed record UsageQuotaSnapshot(DateTimeOffset At, IReadOnlyList<ItemUsa
     MirrorDailyQuota? Mirror, DimensionQuotaSnapshot? Dimension = null, DespairTowerStatus? Despair = null, IReadOnlyList<AltarQuotaSnapshot>? Altars = null,
     IReadOnlyList<TournamentQuotaSnapshot>? Tournaments = null, HerasQuotaSnapshot? Heras = null, GoldSilverHornQuotaSnapshot? GoldSilverHorn = null, bool? ReviveCoinClaimed = null, LostLandQuotaSnapshot? LostLand = null,
     byte? MoroLaboratoryRemaining = null,
-    RoundTableDungeonState? RoundTable = null)
+    RoundTableDungeonState? RoundTable = null,
+    IReadOnlyList<ThreeKingdomsRemainingEntries>? ThreeKingdoms = null, ThreeKingdomsProgress? ThreeKingdomsProgress = null)
 {
     public IReadOnlyList<(int DungeonId, int Remaining)> BattleshipGracia { get; init; } = [];
 }

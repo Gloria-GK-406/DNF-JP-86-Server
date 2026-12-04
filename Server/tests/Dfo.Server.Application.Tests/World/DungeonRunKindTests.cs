@@ -11,6 +11,7 @@ public sealed class DungeonRunKindTests
         DungeonRunKind.SealedTreasure, DungeonRunKind.Heras, DungeonRunKind.GoldSilverHorn, DungeonRunKind.Couple,
         DungeonRunKind.Beanstalk,
         DungeonRunKind.HalloweenTrain,
+        DungeonRunKind.ThreeKingdoms,
     ];
 
     [Fact]

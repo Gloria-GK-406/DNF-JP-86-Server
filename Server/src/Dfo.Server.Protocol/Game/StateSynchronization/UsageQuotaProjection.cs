@@ -75,6 +75,9 @@ internal sealed class UsageQuotaViewChangedHandler(IUsageQuotaSnapshotDomainServ
             UsageQuotaFamily.HerasDungeon => [snapshot.Heras is { } heras
                 ? new DungeonRemainingEntriesMessage(heras.DungeonId, checked((byte)heras.Remaining))
                 : throw new InvalidDataException("Missing Heras quota snapshot.")],
+            UsageQuotaFamily.ThreeKingdoms => snapshot.ThreeKingdomsProgress is { } progress
+                ? [.. (snapshot.ThreeKingdoms ?? []).Select(x => new DungeonRemainingEntriesMessage(x.DungeonId, x.Remaining)),
+                    new SequentialDungeonInfoMessage(ThreeKingdomsProgress.SequenceKey, progress.NormalProgress, progress.ClearedMask)] : [],
             UsageQuotaFamily.TournamentDungeon => (snapshot.Tournaments
                 ?? throw new InvalidDataException("Missing tournament quota snapshot.")).Select(x =>
                     (IServerNetworkMessage)new DungeonRemainingEntriesMessage(x.DungeonId, checked((byte)x.Remaining))).ToArray(),

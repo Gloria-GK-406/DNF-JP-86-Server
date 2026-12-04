@@ -344,6 +344,8 @@ internal sealed partial class DungeonRunStore
                 return Refused("SealedTreasureGate", aggregate);
             if (!RoundTableDungeonRuleService.AllowsTraversal(aggregate.Layout, aggregate.KilledMonsterCodes, target))
                 return Refused("CamlannGatekeepersAlive", aggregate);
+            if (!ThreeKingdomsDungeonRuleService.AllowsTraversal(aggregate.Layout, aggregate.KilledMonsterCodes, target))
+                return Refused("ThreeKingdomsBossGate", aggregate);
             if (aggregate.Cells[aggregate.CurrentCell].MechanismBlocksClear)
                 return Refused("MechanismBlocksClear", aggregate);
             if (aggregate.Cells[aggregate.CurrentCell].Mechanisms.Any(state =>
