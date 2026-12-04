@@ -2403,6 +2403,12 @@ CurrentImplementation + 自动测试，待实机。
 
 [CMD 0x0026](game/client-to-server/0x0026.md#a21-诺伊佩拉技能对照2026-12-01) 已采集剑神一觉与普通技能对照，并接入一觉挑战计数。[CMD 0x0012](game/client-to-server/0x0012.md#a21-每日挑战无色技能计数2026-12-01) 的无色技能计数覆盖角色材料栏和账号共享材料栏。被击和连击各九条采用 A21 结算后的 [CMD 0x0021](game/client-to-server/0x0021.md#每日挑战) 减一请求，服务端核对已结算副本与游戏日并去重。见 [#90 当前实现与待取证项](../Document/tasks/a21-issue-90/acceptance.md#当前实现与待取证项)。
 
+## 四天一挑战（#543，跨区活动候选）
+
+`ClientStatic` / `ContentStatic` / `CurrentImplementation`。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#四天一挑战入口与周期) 的活动 220 对应城镇信息按钮 `0x5B` 和窗口 `0x1F3`，窗口按起始日历时间展示四天一轮。[CMD `0x02CE`](game/client-to-server/0x02CE.md) 选挑战，[CMD `0x02CF`](game/client-to-server/0x02CF.md) 查状态及领普通／累计奖，[NOTI `0x029E`](game/server-to-client/NOTI-0x029E.md) 消费 19 字节状态。首版按轮共享账号进度，使用推荐地下城通关和普通副本经验推进，邮件和领奖位一并提交。日服原服规则及 A21 候选实机待验。见 [#543 首版与实机步骤](../Document/tasks/a21-activity-543/README.md#首版服务端规则)。
+
+国服原生窗口以当前挑战 ID 和首字节判断能否选择。普通领奖区在当前挑战 ID 非零时显示，并比较进度与门槛判断能否领取。已领奖位图控制目标列表标记和累计奖。候选服在本轮普通奖已领时清除客户端当前挑战并锁定本轮选择，保留已领奖位图。见 [选择请求](game/client-to-server/0x02CE.md) 和 [状态快照](game/server-to-client/NOTI-0x029E.md#四天一挑战状态快照543)。
+
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 
 [NOTI0002](game/server-to-client/NOTI-0x0002.md#完整刷新中的实时-userstate285) 的实时身份投影覆盖当前视图与重试快照；[CMD002D](game/client-to-server/0x002D.md#完整刷新与本地换房前置条件285) 保留本地状态0提前返回的静态结论。普通/幻影/Boss参与模式编码、资料不变与重试内外状态有自动化回归；#212 训练已有有限实机证据，不能替代 #285 dungeon93、本次训练及多人验收。#285 现场只有日志与只读运行时证据，无覆盖瞬间的完整双向录包。见[验收入口](../Document/tasks/285-runtime-userstate/acceptance.md)。

@@ -24,6 +24,7 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterExperienceAwardDomainService experience,
     ICharacterDungeonDifficultyDomainService difficulties,
     IWeeklyAttendanceDomainService attendance,
+    IFourDayChallengeDomainService fourDayChallenge,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -168,9 +169,13 @@ internal sealed class DungeonClearSettlementDomainService(
             footprint, cancellationToken).ConfigureAwait(false);
         var changed = award is not null && runId != Guid.Empty
             && await attendance.RecordClearAsync(accountId,runId,dungeonId,settlementLevel,now,cancellationToken);
+        var fourDayChanged = false;
         ItemDeliveryReceipt? contribution = null;
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
+            if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
+                fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
+
             if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
                     Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }
                 && completed.ClearParticipants.Length > 1
@@ -199,6 +204,6 @@ internal sealed class DungeonClearSettlementDomainService(
                 { HellPartyDefeated = run.HellPartyDefeated }, cancellationToken).ConfigureAwait(false);
         }
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed,unlocked)
-        { Despair = tower, GuildContribution = contribution };
+        { Despair = tower, GuildContribution = contribution, FourDayChallengeChanged = fourDayChanged };
     }
 }

@@ -6,6 +6,33 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_sixty_three_adds_four_day_state_without_changing_other_activity_records()
+    {
+        var path = Unversioned.NewPath("four-day-challenge-v63");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_four_day_challenge;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_attendance_week VALUES(2208,'season',7,100,4,1);
+                INSERT INTO event_consumed_runs VALUES(2208,'season',7,'run');
+                PRAGMA user_version=63;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((63L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_four_day_challenge"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_attendance_week WHERE attendance_no=1"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_consumed_runs WHERE run_id='run'"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_sixty_adds_daily_challenge_ledgers_and_preserves_existing_entries()
     {
         var path = Unversioned.NewPath("daily-challenges-v60");

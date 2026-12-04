@@ -156,6 +156,8 @@ public enum ClientMessageType
     GameJoustBet = 0x0001_04E7,
     GameJoustHistory = 0x0001_04E8,
     GameWeeklyAttendance = 0x0001_0441,
+    GameFourDaySelect = 0x0001_02CE,
+    GameFourDayReward = 0x0001_02CF,
     GameSaveGameOption1 = 0x0001_00C5,
     GameMainHudInfo = 0x0001_034E,
     GameChangeCharacterMood = 0x0001_00FE,

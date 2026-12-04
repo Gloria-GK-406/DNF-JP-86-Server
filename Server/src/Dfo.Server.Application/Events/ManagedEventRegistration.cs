@@ -13,6 +13,8 @@ internal static class ManagedEventRegistration
         if (definition is null || definition.EventId <= 0 || string.IsNullOrWhiteSpace(definition.TypeKey)
             || definition.TypeKey != definition.TypeKey.Trim() || definition.InitialConfiguration is null)
             throw new InvalidOperationException($"Incomplete managed event declaration: {owner}.");
+        if (definition.DefaultNewSeasonDurationDays is { } days && (days <= 0 || !definition.SupportsNewSeason))
+            throw new InvalidOperationException($"Invalid new-season enable preset: {owner}.");
 
         try
         {

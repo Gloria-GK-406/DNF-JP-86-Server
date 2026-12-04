@@ -186,6 +186,25 @@ it('未配置的默认停用活动必须先填期限，不能直接启用或保�
   await edit(); fireEvent.click(screen.getByRole('button', { name: '保存配置' }));
   await screen.findByText('请配置开始时间'); expect(writes()).toHaveLength(0);
 });
+it('四天一挑战启用时预填28天，确认后只提交新期次排期', async () => {
+  Object.assign(data.entries[0], { eventId: 220, type: 'four-day-challenge', title: '四天一挑战',
+    startsAt: null, endsAt: null, defaultNewSeasonDurationDays: 28 });
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: /启\s*用/ }));
+  const editor = within(await screen.findByRole('dialog', { name: '启用新期次' }));
+  const start = editor.getByLabelText('开始时间（北京时间 UTC+8）') as HTMLInputElement;
+  expect(start.value).not.toBe('');
+  const duration = editor.getByRole('spinbutton', { name: '持续天数' }) as HTMLInputElement;
+  expect(duration.value).toBe('28');
+  expect(editor.getByText(/任务进度和领奖记录从零开始/)).toBeTruthy();
+  expect(writes()).toHaveLength(0);
+  fireEvent.change(start, { target: { value: '2026-12-01T08:00:00' } });
+  expect(editor.getByText(/2026-12-29 08:00:00/)).toBeTruthy();
+  fireEvent.change(duration, { target: { value: '12' } });
+  fireEvent.click(editor.getByRole('button', { name: '确认启用' }));
+  await waitFor(() => expect(mocked).toHaveBeenCalledWith('events', { eventId: 220, expectedRevision: 8, action: 'enable',
+    startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-13T00:00:00.000Z' }));
+});
 it('从空期限输入原生datetime-local两端后捕获onChange并保存北京时间', async () => {
   data.entries[0].startsAt = null; data.entries[0].endsAt = null;
   open(); await edit();
