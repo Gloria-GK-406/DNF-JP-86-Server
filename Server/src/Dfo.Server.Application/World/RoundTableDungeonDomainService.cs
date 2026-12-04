@@ -20,7 +20,8 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
     ICharacterFatigueDomainService fatigue, IGuildMembershipQueryDomainService guilds,
     IUsageQuotaDomainService quotas, IEventService eventBus, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
-    IDungeonRunCombatDomainService runs, IItemDeliveryDomainService items) : IRoundTableDungeonDomainService
+    IDungeonRunCombatDomainService runs, IItemDeliveryDomainService items,
+    RoundTableQuestPolicy quests) : IRoundTableDungeonDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.RoundTable;
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -56,6 +57,8 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
             var progress = await characters.Get(member.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
             if (progress is null || progress.Level < 50)
                 return new(null, DungeonEntryFailure.LevelTooLow, member.Slot);
+            if (quests.Enabled && !await quests.HasClearedAsync(selected, RoundTableQuestIds.Introduction, ct).ConfigureAwait(false))
+                return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
             monsterLevel = Math.Max(monsterLevel, progress.Level);
             if ((await fatigue.BalanceAtAsync(member.CharacterId, now, ct).ConfigureAwait(false)).Remaining
                 < RoundTableDungeonRuleService.EntryFatigue)

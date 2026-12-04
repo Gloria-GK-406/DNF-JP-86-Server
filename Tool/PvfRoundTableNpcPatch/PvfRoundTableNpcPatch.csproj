@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PvfPackageContentRepair/PvfPackageContentRepair.csproj" />
+    <ProjectReference Include="../../Server/src/Dfo.Server.Data/Dfo.Server.Data.csproj" />
   </ItemGroup>
 </Project>

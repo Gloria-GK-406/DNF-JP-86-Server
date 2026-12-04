@@ -10,6 +10,7 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
@@ -28,7 +29,8 @@ internal sealed class NpcShopDomainService(
     INpcShopPurchaseTable purchases, IItemLifecycleDomainService lifecycle, IItemGrantDomainService grants,
     Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService bossTower, ICharacterActivityAdmission activityAdmission,
     IGuildHallAccessDomainService halls, IGuildDungeonDomainService guildDungeons,
-    IExpertJobQueryDomainService expertJobs, IDungeonRunSettlementDomainService dungeonRuns) : INpcShopDomainService
+    IExpertJobQueryDomainService expertJobs, IDungeonRunSettlementDomainService dungeonRuns,
+    RoundTableQuestPolicy roundTable) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -42,6 +44,8 @@ internal sealed class NpcShopDomainService(
         if (inBossTower ? !bossTower.CanShop(session, npcId, shopId)
             : activityAdmission.Conflict(ActivityAdmission.NpcShop, session) is not null
                 || onlineCharacters.StandingOf(session) is null)
+            return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
+        if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed)
@@ -181,6 +185,8 @@ internal sealed class NpcShopDomainService(
     {
         if (!sessions.IsInWorld(session))
             return new(NpcShopRejection.NoSession, []);
+        if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
+            return new(NpcShopRejection.ShopUnavailable, []);
         var identity = await characters.Get(session.CharacterId).IdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)
             return new(NpcShopRejection.NoSession, []);
@@ -227,6 +233,6 @@ internal sealed class NpcShopDomainService(
         NpcShopPurchaseLimit limit, DateTimeOffset now) =>
         new(limit.Scope == NpcShopLimitScope.Account ? "account" : "character",
             limit.Scope == NpcShopLimitScope.Account ? session.AccountId.Value : session.CharacterId.Value,
-            npcId, itemId, rules.PurchasePeriod(limit, now));
+            RoundTableQuestPolicy.PurchaseCounterNpc(npcId, itemId), itemId, rules.PurchasePeriod(limit, now));
 
 }

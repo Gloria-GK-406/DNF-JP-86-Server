@@ -1,19 +1,23 @@
 using System.Text;
 using Dfo.Pvf.Tokens;
+using Dfo.Server.Data.World;
 using PvfPackageContentRepair;
 
-if (args is not [var source, var output])
+if (args.Length is not (2 or 3) || (args.Length == 3 && args[2] != "--quests"))
 {
-    Console.Error.WriteLine("Usage: PvfRoundTableNpcPatch <source.pvf> <new.pvf>");
+    Console.Error.WriteLine("Usage: PvfRoundTableNpcPatch <source.pvf> <new.pvf> [--quests]");
     return 2;
 }
 
+var source = args[0];
+var output = args[1];
+var quests = args.Length == 3;
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 const string indexPath = "npc/npc.lst";
 const string entranceScript = "chn_mage_seria.npc";
 const string returnScript = "chn_mage_camelot.npc";
-const int entranceId = 20158;
-const int returnId = 20159;
+const int entranceId = RoundTableQuestIds.EntranceMerlin;
+const int returnId = RoundTableQuestIds.ResearchMerlin;
 const int eventId = 10001;
 
 using var patch = new Engine(source);
@@ -21,7 +25,9 @@ var index = patch.Read(indexPath);
 var entries = index.Chunk(2).ToArray();
 if (entries.Any(row => row is not [{ Kind: PvfTokenKind.Int32 }, { Kind: PvfTokenKind.QuotedString }]))
     throw new InvalidDataException("Unexpected npc.lst layout.");
-if (entries.Any(row => row[0] == Sym.Int(entranceId) || Is(row[1], entranceScript)))
+var matchingEntrance = entries.Where(row => row[0] == Sym.Int(entranceId) || Is(row[1], entranceScript)).ToArray();
+if (matchingEntrance.Length > 0 && (!quests || matchingEntrance.Length != 1
+    || matchingEntrance[0][0] != Sym.Int(entranceId) || !Is(matchingEntrance[0][1], entranceScript)))
     throw new InvalidDataException("The entrance Merlin already has an index entry.");
 
 var entrance = patch.Read("npc/" + entranceScript);
@@ -39,9 +45,14 @@ if (end < 0
     || !entries.Any(row => row[0] == Sym.Int(returnId) && Is(row[1], returnScript)))
     throw new InvalidDataException("Input is missing the matching Round Table NPC or map declarations.");
 
-index.Add(Sym.Int(entranceId));
-index.Add(patch.Str(PvfTokenKind.QuotedString, entranceScript));
-patch.Replace(indexPath, index, "Restore the existing Round Table entrance Merlin");
+if (matchingEntrance.Length == 0)
+{
+    index.Add(Sym.Int(entranceId));
+    index.Add(patch.Str(PvfTokenKind.QuotedString, entranceScript));
+    patch.Replace(indexPath, index, "Restore the existing Round Table entrance Merlin");
+}
+if (quests)
+    RoundTableQuestContent.Apply(patch);
 patch.Write(output);
 foreach (var line in patch.Log)
     Console.WriteLine(line);

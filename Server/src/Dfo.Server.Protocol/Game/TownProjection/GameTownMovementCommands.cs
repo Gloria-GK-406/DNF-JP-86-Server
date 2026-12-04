@@ -178,6 +178,7 @@ internal sealed partial class GameTownMovementCommandHandler :
                     TownCrossingRefusal.CoupleRoomExit => "请从婚房出口返回原来的城镇。",
                     TownCrossingRefusal.GuildHallEntry => "请由公会成员通过赛丽亚房间进入公会基地。",
                     TownCrossingRefusal.GuildHallExit => "请从公会基地出口返回赛丽亚房间。",
+                    TownCrossingRefusal.RoundTableEntry => "圆桌活动开放期间，请先完成赛丽亚房间梅林的引导任务。",
                     _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
                 }, cancellationToken).ConfigureAwait(false);
             return false;

@@ -197,6 +197,9 @@ internal static class ProtocolAlgorithmFixture
         values.OfType<ICharacterLocationDomainService>().LastOrDefault() ?? Default<ICharacterLocationDomainService>(),
         Stores(values),
         values.OfType<IChannelEntryDomainService>().LastOrDefault() ?? Default<IChannelEntryDomainService>(),
+        new(new(false), Default<Dfo.Server.Abstractions.Events.IEventManagementDomainService>(),
+            Default<Dfo.Server.Abstractions.Quests.ICharacterQuestLogDomainService>(),
+            Default<IOnlineCharacterRuntimeDomainService>(), Default<ISelectedSessionDomainService>(), TimeProvider.System),
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 
     private static IExpertStoreDomainService Stores(List<object> values)

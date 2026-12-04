@@ -7,15 +7,18 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Parties;
+using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.Characters;
+using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
@@ -28,6 +31,9 @@ using Dfo.Server.Protocol.Game.DungeonSelection;
 using Dfo.Server.Protocol.Game.FinishLoading;
 using Dfo.Server.Protocol.Game.Mailbox;
 using Dfo.Server.Protocol.Game.MonsterDeath;
+using Dfo.Server.Protocol.Game.QuestAcceptance;
+using Dfo.Server.Protocol.Game.QuestCompletion;
+using Dfo.Server.Protocol.Game.QuestProgress;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Testing;
 using Microsoft.Data.Sqlite;
@@ -39,6 +45,125 @@ public sealed class RoundTableDungeonTests
 {
     private static readonly TownAreaKey Gate = new(1, 103, 1);
     private static readonly DateTimeOffset Start = new(2026, 12, 2, 21, 56, 0, TimeSpan.Zero);
+
+    private sealed class RoundTableQuestFactAttribute : FactAttribute
+    {
+        public RoundTableQuestFactAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("DFO_TEST_ROUND_TABLE_QUESTS") != "1")
+                Skip = "Set DFO_TEST_ROUND_TABLE_QUESTS=1 and PVF_ARCHIVE_PATH to the --quests candidate archive.";
+        }
+    }
+
+    [RoundTableQuestFact]
+    public async Task Introduction_unlocks_the_summons_and_a_daily_shop_consumes_one_seal()
+    {
+        using var f = new ShopFixture(services =>
+        {
+            services.AddSingleton(new RoundTableQuestOptions(true));
+            services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>();
+            services.AddSingleton<INpcShopDefinitionSource, PvfNpcShopDefinitionSource>();
+            services.AddSingleton<ICharacterSkillPointDomainService, CharacterSkillPointDomainService>();
+        }, useArchive: true);
+        var services = f.Services;
+        f.Sql($"""
+            UPDATE characters SET level=50,exp={f.ExperienceForLevel(50)} WHERE character_id=1;
+            INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0),(2,0);
+            INSERT INTO character_pvp_record(character_id) VALUES(1),(2);
+            INSERT INTO character_pvp_skill_state(character_id) VALUES(1),(2);
+            INSERT INTO character_settings(character_id) VALUES(1),(2);
+            INSERT INTO character_expert_job(character_id) VALUES(1),(2);
+            """);
+        await GrantSeals(3);
+        var dispatch = new NetworkDispatchContext(f.Connection);
+        var acceptance = services.GetRequiredService<AcceptQuestHandler>();
+        var move = services.GetRequiredService<SetUserAreaHandler>();
+        var commands = services.GetRequiredService<ICommandBus>();
+        var events = services.GetRequiredService<IEventManagementDomainService>();
+        var now = f.Clock.GetUtcNow();
+        const ushort intro = RoundTableQuestIds.Introduction;
+        const ushort tristan = 8571;
+        var content = services.GetRequiredService<IQuestDefinitionDomainService>();
+        foreach (var summons in RoundTableQuestIds.Summons)
+        {
+            var definition = Assert.IsType<QuestDefinition>(await content.FindAsync(summons.QuestId, default));
+            Assert.Equal(QuestKillParseStatus.Parsed, definition.KillObjectives.Status);
+            Assert.Contains(definition.CompletedQuestPrerequisiteGroups, group => group.Contains(intro));
+        }
+        await Move(2, 0, 580, 205);
+        await Accept(intro, false);
+        await TestGameplay.RunAsync(services, () => TestUseCase.RunAsync(services, async () =>
+        {
+            await events.ChangeAsync(new(10001, 0, "configure", "Round Table", "Round Table", "", "", "",
+                now.AddHours(-1), now.AddDays(2)), "test", now, default);
+            return await events.ChangeAsync(new(10001, 1, "enable"), "test", now, default);
+        }));
+        await Move(103, 1, 493, 329);
+        Assert.Equal((byte)2, StandingTown());
+        await Accept(tristan, false);
+        await Accept(intro, true);
+        await services.GetRequiredService<SetQuestTriggerHandler>().HandleAsync(dispatch,
+            new SetQuestTriggerRequest(GameMessageMetadata.Empty, intro, 0, false), default);
+        await Finish(intro, true);
+        await Move(103, 1, 493, 329);
+        Assert.Equal((byte)103, StandingTown());
+        Assert.Equal(NpcShopRejection.ShopUnavailable, (await Buy()).Rejection);
+        await Accept(tristan, true);
+        await Finish(tristan, false);
+        await TestGameplay.RunAsync(services, () => TestUseCase.RunAsync(services, async () =>
+        {
+            var progress = services.GetRequiredService<IQuestProgressDomainService>();
+            QuestProgressFact[] defeats =
+            [
+                new QuestEnemyDefeated(4128, DungeonDifficulty.Normal, 110271, HuntEnemyTargetTypes.Monster),
+                .. Enumerable.Repeat<QuestProgressFact>(new QuestEnemyDefeated(4127, DungeonDifficulty.Normal,
+                    110271, HuntEnemyTargetTypes.Monster), 4),
+            ];
+            await progress.ReportAsync(f.Session.AccountId, f.Session.CharacterId, defeats, default);
+            return true;
+        }));
+        await Finish(tristan, false);
+        await TestGameplay.RunAsync(services, () => TestUseCase.RunAsync(services, () =>
+            services.GetRequiredService<IQuestProgressDomainService>().ReportAsync(f.Session.AccountId,
+                f.Session.CharacterId, [new QuestEnemyDefeated(4127, DungeonDifficulty.Normal, 110271,
+                    HuntEnemyTargetTypes.Monster)], default)));
+        await Finish(tristan, true);
+        Assert.Equal(NpcShopRejection.None, (await Buy()).Rejection);
+        Assert.Equal(NpcShopRejection.PurchaseLimitReached, (await Buy()).Rejection);
+        Assert.Equal(2, f.Count(490002898));
+        Assert.Equal(1, f.Count(490003160));
+        f.Clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(NpcShopRejection.None, (await Buy()).Rejection);
+        Assert.Equal(1, f.Count(490002898));
+        Assert.Equal(2, f.Count(490003160));
+        await GrantSeals(999);
+        await Move(103, 0, 594, 234);
+        Assert.Equal(NpcShopRejection.None, (await Buy(490002905, 1296, 20159)).Rejection);
+        await Move(103, 1, 493, 329);
+        Assert.Equal(NpcShopRejection.PurchaseLimitReached, (await Buy(490002905, 1295, 20166)).Rejection);
+        Assert.Equal(500, f.Count(490002898));
+
+        async Task Move(byte town, byte area, short x, short y) => await move.HandleAsync(dispatch,
+            new SetUserAreaRequest(GameMessageMetadata.Empty, town, area, x, y), default);
+        Task GrantSeals(int count) => TestGameplay.RunAsync(services, () => TestUseCase.RunAsync(services, () =>
+            services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(f.Session.AccountId, f.Session.CharacterId,
+                [new(490002898, count)], "Round Table test seals", default, ItemDeliveryMode.InventoryOnly)));
+        byte? StandingTown() => services.GetRequiredService<IOnlineCharacterRuntimeDomainService>().StandingOf(f.Session)?.Area.TownId;
+        async Task Accept(ushort quest, bool expected)
+        {
+            await acceptance.HandleAsync(dispatch, new AcceptQuestRequest(GameMessageMetadata.Empty, quest), default);
+            Assert.Equal(expected, f.Sender.Messages.OfType<AcceptQuestAcknowledgement>().Last().Accepted);
+        }
+        async Task Finish(ushort quest, bool expected)
+        {
+            byte[] body = [0x22, 0, 0, 0, 0xFF, 0xFF, 1, 0, 0xFF, 0xFF];
+            BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), quest);
+            await EffectRequestTransport.SendRaw(f, new(1, 0x0022, 0, EffectRequestTransport.FreshSequence(f)), body);
+            Assert.Equal(expected, f.Sender.Messages.OfType<FinishQuestAcknowledgement>().Last().Finished);
+        }
+        ValueTask<BuyItemOutcome> Buy(int item = 490003160, int shopId = 101201, int npc = 20161) =>
+            commands.SendAsync(new GameBuyItemCommand(dispatch, new BuyItemRequest(GameMessageMetadata.Empty, item, 1, shopId, npc)), default);
+    }
 
     [PvfFact]
     public async Task Public_handlers_enter_the_archive_gate_clear_arena_return_and_spend_the_mailed_seals()

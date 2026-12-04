@@ -28,6 +28,7 @@ internal sealed class TownTransitDomainService(
     ICharacterLocationDomainService positions,
     IExpertStoreDomainService expertStores,
     IChannelEntryDomainService channels,
+    RoundTableQuestPolicy roundTable,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
     private readonly ITownAreaChangeObserver[] areaObservers = [.. areaObservers];
@@ -41,6 +42,10 @@ internal sealed class TownTransitDomainService(
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(standing);
+        if (roundTable.Enabled && townId == RoundTableDungeonRuleService.ResearchTown
+            && standing.TownId != townId && (!await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false)
+                || !await roundTable.HasClearedAsync(session, RoundTableQuestIds.Introduction, cancellationToken).ConfigureAwait(false)))
+            return TownCrossingRefusal.RoundTableEntry;
         if (GuildHallTown.Is(townId))
         {
             if (GuildHallTown.Is(standing.TownId))
