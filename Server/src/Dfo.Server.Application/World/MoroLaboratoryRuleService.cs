@@ -12,6 +12,10 @@ internal sealed class MoroLaboratoryRuleService(ITownDefinitionSource towns, IDu
     IItemCatalogSource items, MoroLaboratoryOptions options, IDailyResetRuleService daily)
 {
     private const int DailyEntries = 3;
+    private static readonly TownNpcPlacement Monie = new(2, 0, new(610, 285) { NpcId = 20180 }, FacesLeft: true);
+
+    public static TownNpcPlacement? EntranceNpcAt(byte townId, byte areaId) =>
+        townId == Monie.TownId && areaId == Monie.AreaId ? Monie : null;
 
     public DungeonAdmissionQuota AdmissionQuota(DateTimeOffset at) =>
         new(UsageQuotaFamily.MoroLaboratory, daily.PeriodDay(at), DailyEntries);

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -13,9 +14,13 @@ public static class MoroLaboratory
     public const int FragmentItemId = 490002385;
 }
 
+public sealed record TownNpcPlacement(byte TownId, byte AreaId, TownNpcPosition Position, bool FacesLeft);
+
+public sealed record TownNpcDisplay(TownNpcPlacement Placement, bool Visible);
+
 public interface IMoroLaboratoryTownNpcDomainService
 {
-    ValueTask<bool?> VisibilityAsync(byte townId, byte areaId, DateTimeOffset? at, CancellationToken ct);
+    ValueTask<TownNpcDisplay?> ReadDisplayAsync(byte townId, byte areaId, DateTimeOffset? at, CancellationToken ct);
 }
 
 public interface IMoroLaboratoryEntryDomainService

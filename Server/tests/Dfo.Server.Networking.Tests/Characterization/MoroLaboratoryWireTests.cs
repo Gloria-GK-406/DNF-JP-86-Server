@@ -60,7 +60,9 @@ public sealed class MoroLaboratoryWireTests
             if (action == "enable")
                 AssertMonie(await player.ReadUntilAsync(f => f.Is(0, 0x027F), ct), 1);
         }
+        var beforeLeaving = player.Frames.Count();
         await MoveToGateAsync(player, ct);
+        Assert.DoesNotContain(player.Frames.Skip(beforeLeaving), frame => frame.Is(0, 0x027F));
         await OpenDungeonListAsync(player, player, ct);
         await EnterDungeonAsync(player, player, MoroLaboratory.DungeonId, frame => frame.Is(0, 0x001D), ct);
     }

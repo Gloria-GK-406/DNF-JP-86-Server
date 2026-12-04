@@ -11,16 +11,21 @@ using Dfo.Server.Protocol.Game.TownProjection;
 
 namespace Dfo.Server.Protocol.Game.DungeonEntry;
 
-internal sealed record ActivityNpcDisplayMessage(bool Visible, string Placement) : GameStateSynchronizationMessage, IGameNotiMessage
+internal sealed record ActivityNpcDisplayMessage(bool Visible, TownNpcPlacement Placement)
+    : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => GameProtocol.ActivityNpcDisplayType;
 
     internal override byte[] EncodeBody()
     {
-        var body = new byte[5 + Encoding.ASCII.GetByteCount(Placement)];
+        var direction = Placement.FacesLeft ? "left" : "right";
+        var position = Placement.Position;
+        var definition = FormattableString.Invariant(
+            $"[map]{Placement.TownId} {Placement.AreaId}[/map][npc]{position.NpcId} `{direction}` {position.X} {position.Y} 0[/npc]");
+        var body = new byte[5 + Encoding.ASCII.GetByteCount(definition)];
         body[0] = Visible ? (byte)1 : (byte)2;
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), body.Length - 5);
-        Encoding.ASCII.GetBytes(Placement.AsSpan(), body.AsSpan(5));
+        Encoding.ASCII.GetBytes(definition.AsSpan(), body.AsSpan(5));
         return body;
     }
 }
@@ -28,8 +33,6 @@ internal sealed record ActivityNpcDisplayMessage(bool Visible, string Placement)
 internal sealed class MoroLaboratoryNpcProjection(IMoroLaboratoryTownNpcDomainService visibility,
     IOnlineCharacterRuntimeDomainService onlineCharacters) : IManagedEventClientParticipant, INotificationHandler<TownAreaEntered>
 {
-    private const string Monie = "[map]2 0[/map][npc]20180 `left` 610 285 0[/npc]";
-
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
         ManagedEventClientContext context, CancellationToken ct)
     {
@@ -63,10 +66,10 @@ internal sealed class MoroLaboratoryNpcProjection(IMoroLaboratoryTownNpcDomainSe
     private async ValueTask<IReadOnlyList<GameStateSynchronizationMessage>> RoomFramesAsync(byte townId, byte areaId,
         DateTimeOffset? at, CancellationToken ct)
     {
-        if (await visibility.VisibilityAsync(townId, areaId, at, ct).ConfigureAwait(false) is not { } visible)
+        if (await visibility.ReadDisplayAsync(townId, areaId, at, ct).ConfigureAwait(false) is not { } display)
             return [];
         // Replace any prior placement so entering or refreshing the room cannot accumulate NPCs.
-        var remove = new ActivityNpcDisplayMessage(false, Monie);
-        return visible ? [remove, new ActivityNpcDisplayMessage(true, Monie)] : [remove];
+        var remove = new ActivityNpcDisplayMessage(false, display.Placement);
+        return display.Visible ? [remove, new ActivityNpcDisplayMessage(true, display.Placement)] : [remove];
     }
 }
