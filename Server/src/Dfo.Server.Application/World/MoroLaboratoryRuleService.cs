@@ -1,4 +1,6 @@
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 
@@ -7,8 +9,16 @@ namespace Dfo.Server.Application.World;
 internal sealed record MoroLaboratoryOptions(int DefenseSeconds, int RewardFragments);
 
 internal sealed class MoroLaboratoryRuleService(ITownDefinitionSource towns, IDungeonStructureRuleService layouts,
-    IItemCatalogSource items, MoroLaboratoryOptions options)
+    IItemCatalogSource items, MoroLaboratoryOptions options, IDailyResetRuleService daily)
 {
+    private const int DailyEntries = 3;
+
+    public DungeonAdmissionQuota AdmissionQuota(DateTimeOffset at) =>
+        new(UsageQuotaFamily.MoroLaboratory, daily.PeriodDay(at), DailyEntries);
+
+    public static byte RemainingEntries(DungeonAdmissionQuota quota, int used) =>
+        checked((byte)Math.Max(0, quota.Maximum - used));
+
     public async ValueTask<bool> IsGateAsync(CharacterPositionState position, CancellationToken ct) =>
         (await towns.GetAsync(position.TownId, ct).ConfigureAwait(false))?.AreaAt(position.AreaId)
             is { Kind: TownAreaKind.DungeonGate, Operand1: MoroLaboratory.WorldMapId };

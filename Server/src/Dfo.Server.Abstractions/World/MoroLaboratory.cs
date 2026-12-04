@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.World;
@@ -10,7 +11,6 @@ public static class MoroLaboratory
     public const int DefenseMapId = 25643;
     public const int TowerObjectId = 54948;
     public const int FragmentItemId = 490002385;
-    public const int DailyEntries = 3;
 }
 
 public interface IMoroLaboratoryTownNpcDomainService
@@ -21,6 +21,7 @@ public interface IMoroLaboratoryTownNpcDomainService
 public interface IMoroLaboratoryEntryDomainService
 {
     ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct);
+    ValueTask<byte> ReadRemainingEntriesAtAsync(CharacterId characterId, DateTimeOffset at, CancellationToken ct);
 }
 
 public sealed record MoroLaboratoryDefenseDeadline(DungeonRunId RunId, long RoomVersion, DateTimeOffset At);

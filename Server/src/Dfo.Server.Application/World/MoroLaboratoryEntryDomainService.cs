@@ -1,10 +1,10 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -12,9 +12,16 @@ namespace Dfo.Server.Application.World;
 internal sealed class MoroLaboratoryEntryDomainService(IDungeonAdmissionDomainService admission,
     MoroLaboratoryRuleService rules, IDungeonVisitDomainService visits, IEventManagementDomainService events,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService locations,
-    ICharacterActivityAdmission activity, ICharacterDomainService characters, IDailyResetRuleService daily,
+    ICharacterActivityAdmission activity, ICharacterDomainService characters, IUsageQuotaDomainService quotas,
     TimeProvider clock) : IMoroLaboratoryEntryDomainService
 {
+    public async ValueTask<byte> ReadRemainingEntriesAtAsync(CharacterId characterId, DateTimeOffset at, CancellationToken ct)
+    {
+        var quota = rules.AdmissionQuota(at);
+        var usage = await quotas.ReadAsync(characterId, quota.Key, ct).ConfigureAwait(false);
+        return MoroLaboratoryRuleService.RemainingEntries(quota, usage?.UsedCount ?? 0);
+    }
+
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
         if (context.DungeonId != MoroLaboratory.DungeonId || context.RequestMode != 0 || context.PracticeMode != 0
@@ -55,7 +62,7 @@ internal sealed class MoroLaboratoryEntryDomainService(IDungeonAdmissionDomainSe
             EnforceOrdinaryDifficulty = false,
             ConsumesFatigue = false,
             RequiredItemsOverride = [],
-            Quota = new(UsageQuotaFamily.MoroLaboratory, daily.PeriodDay(now), MoroLaboratory.DailyEntries),
+            Quota = rules.AdmissionQuota(now),
         }, (receipt, token) => visits.EnterGrantedPartyAsync(context.Participants, layout, facts, receipt, token), ct)
             .ConfigureAwait(false);
     }

@@ -175,6 +175,13 @@ public sealed class MoroLaboratoryWireTests
         Assert.Equal(0xF6, player.Frames.Last(frame => frame.Is(1, 0x0010)).Body[1]);
         Assert.Equal(3L, await CountAsync(server, "SELECT value FROM character_daily_counters WHERE counter_key LIKE 'moro-laboratory.%'", ct));
         Assert.Equal(1L, await RewardCountAsync(server, ct));
+        var entry = server.Services.GetRequiredService<IMoroLaboratoryEntryDomainService>();
+        var at = DateTimeOffset.UtcNow;
+        var (today, followingDay) = await TestGameplay.RunAsync(server.Services, () => TestUseCase.ReadAsync(server.Services,
+            async () => (await entry.ReadRemainingEntriesAtAsync(character, at, ct),
+                await entry.ReadRemainingEntriesAtAsync(character, at.AddDays(1), ct))));
+        Assert.Equal((byte)0, today);
+        Assert.Equal((byte)3, followingDay);
     }
 
     [PvfFact]
