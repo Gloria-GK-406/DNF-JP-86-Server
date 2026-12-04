@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Achievements;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
@@ -30,7 +31,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IAccountLuckyStarDomainService luckyStars,
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
-    ICharacterRelationDomainService relations) : IDungeonClearSettlementDomainService
+    ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -155,12 +156,18 @@ internal sealed class DungeonClearSettlementDomainService(
                 .SettleAsync(accountId, characterId, new(runId), cancellationToken).ConfigureAwait(false);
             if (tower is null) return new(null, 0, 0);
         }
-        // Mirror runs and condition-cleared mazes have no boss kill that reports the dungeon clear,
-        // so the opened clear is reported here, once per settling participant.
-        if (runs.Find(characterId) is { } settling && settling.RunId.Value == runId && settling.ClearOpen
-            && (settling.Layout.Mode is DungeonRunMode.Mirror || settling.Layout.ClearsOnConditions))
-            await quests.ReportAsync(accountId, characterId,
-                [new QuestDungeonCleared(dungeonId, settling.Difficulty, settling.RunId, settling.ClearedAt ?? now)], cancellationToken).ConfigureAwait(false);
+        if (runs.Find(characterId) is { } settling && settling.RunId.Value == runId && settling.ClearOpen)
+        {
+            // The trial's midway commander is a champion in its MAP. Its room clear, like a
+            // condition clear, reports completion once at settlement instead of at actor death.
+            var trialMidBoss = settling.Layout.Mode is DungeonRunMode.HerasTrial trial
+                && settling.CurrentCell == trial.Plan.MidBossCell;
+            if (trialMidBoss || settling.Layout.Mode is DungeonRunMode.Mirror || settling.Layout.ClearsOnConditions)
+                await quests.ReportAsync(accountId, characterId,
+                    [new QuestDungeonCleared(dungeonId, settling.Difficulty, settling.RunId, settling.ClearedAt ?? now)], cancellationToken).ConfigureAwait(false);
+            if (trialMidBoss)
+                await gameplay.RecordDungeonCompletedAsync(new(characterId, dungeonId, (int)settling.Difficulty), cancellationToken).ConfigureAwait(false);
+        }
         if (runId != Guid.Empty)
             await luckyStars.GrantForClearAsync(accountId, characterId, new(runId), cancellationToken).ConfigureAwait(false);
         var award = await experience.AwardAsync(new ClearExperienceContext(

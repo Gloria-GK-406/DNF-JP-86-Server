@@ -90,6 +90,12 @@ internal sealed partial class GameMapLoadingCommandHandler
                 new Dfo.Server.Protocol.Game.StateSynchronization.DungeonClearTimeLimitMessage(
                     exploration.FirstLimitSeconds, exploration.SecondLimitSeconds), cancellationToken).ConfigureAwait(false);
         await LoadingMechanismsAsync(session, current!, cancellationToken).ConfigureAwait(false);
+        if (firstReadyInRoom && current!.Layout.Mode is DungeonRunMode.HerasTrial trial
+            && trial.Plan.Gates.ContainsKey(current.CurrentCell)
+            && (current.ModeState as DungeonRunModeState.HerasTrial)?.UsedGates.Contains(current.CurrentCell) != true)
+            await outbox.RegisterSessionNotiAsync(session,
+                new GameServerNoticeMessage("破坏转移装置并清除守卫后，从前方通道离开。", GameServerNoticeModes.ChatLine),
+                cancellationToken).ConfigureAwait(false);
         if (current!.Layout.Mode is DungeonRunMode.LostLand)
         {
             // Sending 100 again restarts the native fever clock. Only restore an inactive charge.
@@ -257,6 +263,11 @@ internal sealed partial class GameMapLoadingCommandHandler
                 cancellationToken).ConfigureAwait(false);
             foreach (var receiver in currentRecipients)
                 await MoveFatigueAsync(receiver.Session, cancellationToken).ConfigureAwait(false);
+            if (current.ModeState is DungeonRunModeState.HerasTrial { Pending: { } trap }
+                && visit.Run.Layout.Mode is DungeonRunMode.HerasTrial movedTrial)
+                await outbox.RegisterSessionNotiAsync(required.Session, new GameServerNoticeMessage(
+                    $"转移完成。{movedTrial.Plan.BuffDuration.TotalSeconds:0} 秒内击杀经验 +{trap.Gate.ExperienceBonusPercent}%。",
+                    GameServerNoticeModes.ChatLine), cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

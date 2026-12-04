@@ -19,7 +19,9 @@ internal static class DungeonRunRegistration
         services.TryAddSingleton<DungeonFatigueRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<DungeonFatigueContext>, DungeonFatigueBurningBenefits>());
         services.TryAddSingleton<IDungeonRunQueryDomainService>(sp => sp.GetRequiredService<DungeonRunStore>());
-        services.TryAddSingleton<IDungeonRunEntryDomainService, DungeonRunStore.EntryService>();
+        services.TryAddSingleton<DungeonRunStore.EntryService>();
+        services.TryAddSingleton<IDungeonRunEntryDomainService>(sp => sp.GetRequiredService<DungeonRunStore.EntryService>());
+        services.TryAddSingleton<IHerasTrapDomainService>(sp => sp.GetRequiredService<DungeonRunStore.EntryService>());
         services.TryAddSingleton<IDungeonRunCombatDomainService, DungeonRunStore.CombatService>();
         services.TryAddSingleton<IDungeonRunParticipantDomainService, DungeonRunStore.ParticipantService>();
         services.TryAddSingleton<IDungeonRunGroundDropDomainService, DungeonRunStore.GroundDropService>();

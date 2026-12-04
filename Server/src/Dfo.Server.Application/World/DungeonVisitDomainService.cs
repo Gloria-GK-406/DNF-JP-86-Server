@@ -191,18 +191,27 @@ internal sealed class DungeonVisitDomainService(
             return Refused(DungeonMoveFailure.StaleRun);
         }
 
+        var requested = target;
+        var trialWarp = false;
+        if (!itemWarp && latest.Layout.Mode is DungeonRunMode.HerasTrial trial)
+        {
+            if (trial.Plan.ResolveMove(latest, target) is not { } destination)
+                return Refused(DungeonMoveFailure.StateRejected);
+            trialWarp = !latest.Layout.CanTraverse(latest.CurrentCell, destination);
+            target = destination;
+        }
         var firstEntry = !latest.VisitedCells.Contains(target);
         if (!latest.Layout.Cells.ContainsKey(target))
             return Refused(DungeonMoveFailure.CellNotFound);
         if (itemWarp && latest.Layout.Mode is not DungeonRunMode.LostLand) return Refused(DungeonMoveFailure.StateRejected);
-        if (!itemWarp && !latest.Layout.CanTraverse(latest.CurrentCell, target))
+        if (!itemWarp && !trialWarp && !latest.Layout.CanTraverse(latest.CurrentCell, target))
             return Refused(DungeonMoveFailure.Disconnected);
 
         DungeonCellSeed? preparedCell = null;
         IReadOnlyList<DungeonFatiguePayment> payments = [];
         if (firstEntry)
         {
-            var selected = await layouts.SelectMapAsync(latest.Layout, itemWarp ? null : latest.CurrentCell, target, cancellationToken)
+            var selected = await layouts.SelectMapAsync(latest.Layout, itemWarp || trialWarp ? null : latest.CurrentCell, target, cancellationToken)
                 .ConfigureAwait(false);
             if (selected.MapId is not { } mapId) return Refused(DungeonMoveFailure.NoCompatibleMap);
             if (logger.IsEnabled(LogLevel.Debug))
@@ -225,7 +234,7 @@ internal sealed class DungeonVisitDomainService(
 
         var entered = itemWarp
             ? runs.TryMoveByLostLandItem(characterId, latest.RunId, latest.RoomVersion, target, preparedCell)
-            : runs.TryMove(characterId, latest.RunId, latest.RoomVersion, target, preparedCell);
+            : runs.TryMove(characterId, latest.RunId, latest.RoomVersion, requested, preparedCell);
         if (entered is null) return Refused(DungeonMoveFailure.StateRejected);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Dungeon move accepted character={CharacterId} run={RunId} dungeon={DungeonId} room={RoomId} version={RoomVersion} firstEntry={FirstEntry} actors={ActorCount} objects={ObjectCount}",

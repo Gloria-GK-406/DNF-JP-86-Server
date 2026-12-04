@@ -105,6 +105,11 @@ public abstract record DungeonRunMode
         public override DungeonRunKind Kind => DungeonRunKind.LostLand;
     }
 
+    public sealed record HerasTrial(HerasTrialPlan Plan) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.Heras;
+    }
+
     public sealed record AncientGate(AncientGateEntryPlan Plan) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.AncientGate;
@@ -189,6 +194,16 @@ public abstract record DungeonRunModeState
     public sealed record GiantDragon(int ClearCardId) : DungeonRunModeState;
 
     public sealed record MoroLaboratory(DateTimeOffset EndsAt, DateTimeOffset? TowerDestroyedAt = null, bool? Won = null) : DungeonRunModeState;
+
+    public sealed record HerasTrial(
+        ImmutableHashSet<Dfo.Server.Abstractions.Content.MazeCell> UsedGates,
+        HerasTrapResult? Pending = null,
+        int ExperienceBonusPercent = 0,
+        DateTimeOffset? BuffExpiresAt = null) : DungeonRunModeState
+    {
+        public int ExperienceBonusAt(DateTimeOffset at) =>
+            BuffExpiresAt is { } expires && at < expires ? ExperienceBonusPercent : 0;
+    }
 
     /// <summary>The epic piece shop outcome once the Hell room has settled.</summary>
     public sealed record Hell(bool EpicPieceShopSpawned) : DungeonRunModeState;

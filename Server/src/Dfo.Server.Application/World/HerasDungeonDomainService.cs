@@ -15,7 +15,7 @@ namespace Dfo.Server.Application.World;
 internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
     ICharacterDomainService characters, IEventManagementDomainService activities, IHerasQuotaDomainService quotas,
-    TimeProvider clock, CharacterActivityReading activityReading) : IHerasDungeonDomainService
+    TimeProvider clock, CharacterActivityReading activityReading, HerasTrialRules trial) : IHerasDungeonDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
@@ -36,15 +36,28 @@ internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeo
         var progress = await characters.Get(player.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
         if (progress is null || progress.Level < definition.Dungeon.MinimumRequiredLevel) return DungeonEntryAttempt.Refused(DungeonEntryFailure.LevelTooLow);
         var quota = await quotas.ReadQuotaAsync(player.CharacterId, ct).ConfigureAwait(false);
-        var facts = context.Facts with { Difficulty = (DungeonDifficulty)1 };
+        var facts = context.Facts with { Difficulty = (DungeonDifficulty)1, RequiredMazeIndex = trial.MazeIndex };
         return await admission.ExecuteAsync(context with { Facts = facts }, new()
         {
             RequireMinimumLevel = true, ConsumesFatigue = false, RequiredItemsOverride = definition.Dungeon.RequiredItems,
             Quota = new(UsageQuotaFamily.HerasDungeon, quota.Period, checked(quota.Maximum + quota.Granted), context.DungeonId),
         }, async (receipt, token) =>
         {
-            return await visits.ResolveAndEnterAsync(layouts, context.Participants, context.DungeonId, facts, receipt,
-                layout => layout with { Mode = new DungeonRunMode.Plain(DungeonRunKind.Heras), FixedMonsterLevel = progress.Level, BasisLevel = progress.Level, ConsumesFatigue = false }, token).ConfigureAwait(false);
+            DungeonLayout? layout;
+            try
+            {
+                layout = await layouts.ResolveAsync(context.DungeonId, facts, Random.Shared.Next(), token).ConfigureAwait(false);
+                if (layout is null)
+                    return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, "The configured Heras maze is absent.");
+                layout = await trial.ApplyAsync(layout, token).ConfigureAwait(false);
+            }
+            catch (InvalidDataException error)
+            {
+                return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message);
+            }
+            return await visits.EnterGrantedPartyAsync(context.Participants,
+                layout with { FixedMonsterLevel = progress.Level, BasisLevel = progress.Level, ConsumesFatigue = false },
+                facts, receipt, token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
     }
 }
