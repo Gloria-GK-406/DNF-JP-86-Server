@@ -36,7 +36,15 @@ internal static class EventInformationPayloadCodec
             WriteText(entry.Description);
             writer.Write((byte)1);
         }
-        writer.Write((byte)0);
+        var withParameters = events.Where(entry => !entry.ClientParameters.IsDefaultOrEmpty).ToArray();
+        writer.Write(checked((byte)withParameters.Length));
+        foreach (var entry in withParameters)
+        {
+            if (entry.ClientParameters.Length != 12)
+                throw new InvalidOperationException("An A21 calendar parameter row has twelve words.");
+            writer.Write(checked((ushort)entry.EventId));
+            foreach (var value in entry.ClientParameters) writer.Write(value);
+        }
         return buffer.ToArray();
 
         void WriteText(string text)

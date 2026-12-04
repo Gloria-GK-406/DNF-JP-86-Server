@@ -77,27 +77,50 @@ internal sealed class RecipeCraftDomainService(IOpeningInventoryDomainService in
             throw new OpeningRejectedException(OpeningRejection.InvalidRequest, "Invalid crafting quantity or drawing slot.");
         var source = await inventory.SourceAsync(session, drawing, now, ct).ConfigureAwait(false);
         var useRule = await plans.SourceRuleAsync(source.ItemId, ct).ConfigureAwait(false);
-        if (useRule.IsConsumedOnUse && source.Count < quantity) throw new OpeningRejectedException(OpeningRejection.MissingMaterial, "Insufficient drawing count.");
         var plan = await rules.GetResultAsync(source.ItemId, ct).ConfigureAwait(false);
+        if (!plan.MaterialsOnly && useRule.IsConsumedOnUse && source.Count < quantity)
+            throw new OpeningRejectedException(OpeningRejection.MissingMaterial, "Insufficient drawing count.");
         if (plan.Chance is not null)
             return await UpgradeAsync(session, drawing, source, useRule, plan, quantity, now, footprint, ct).ConfigureAwait(false);
+        return await CraftStackablesAsync(session, plan, quantity, now, footprint, new(drawing, source), useRule, ct)
+            .ConfigureAwait(false);
+    }
+
+    public async ValueTask<RecipeCraftReceipt> CraftByProductAsync(SelectedSessionIdentity session, int productId,
+        int quantity, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+        if (quantity is < 1 or > 1000)
+            throw new OpeningRejectedException(OpeningRejection.InvalidRequest, "Invalid material craft quantity.");
+        var plan = await rules.GetResultAsync(productId, ct).ConfigureAwait(false);
+        if (!plan.MaterialsOnly || plan.Produced is not [{ ItemId: var result }] || result != productId)
+            throw new OpeningRejectedException(OpeningRejection.UnsupportedContent, "No materials-only recipe for this product.");
+        return await CraftStackablesAsync(session, plan, quantity, now, footprint, null, null, ct).ConfigureAwait(false);
+    }
+
+    private async ValueTask<RecipeCraftReceipt> CraftStackablesAsync(SelectedSessionIdentity session, RecipePlan plan, int quantity,
+        DateTimeOffset now, IEffectFootprintRecorder footprint, OpeningHeldItem? drawing, ItemUseRule? useRule, CancellationToken ct)
+    {
         if (plan.Required.IsDefaultOrEmpty || plan.Produced.IsDefaultOrEmpty
             || plan.Required.Length > 64 || plan.Produced.Length > 64
             || plan.Required.Concat(plan.Produced).Any(x => x.ItemId <= 0 || x.Count <= 0)
-            || source.Snapshot.EquipmentLockId != 0)
+            || drawing is not null && drawing.Item.Snapshot.EquipmentLockId != 0)
             throw new OpeningRejectedException(OpeningRejection.UnsupportedContent, "Invalid or locked recipe.");
         // Prefer the selected drawing; otherwise consuming another pile could leave the selected drawing untouched.
-        var standing = new List<OpeningHeldItem> { new(drawing, source) };
+        var standing = new List<OpeningHeldItem>();
+        if (drawing is not null) standing.Add(drawing);
         foreach (var space in new[] { BusinessInventorySpace.QuickSlot, BusinessInventorySpace.Consumable,
             BusinessInventorySpace.Material, BusinessInventorySpace.ExpertMaterial, BusinessInventorySpace.SharedMaterial })
         {
             var bag = bags.GetStore(session.CharacterId, BusinessInventoryStoreKind.Item).FindContainer(space);
             if (bag is null) continue;
             standing.AddRange((await bag.GetAllAsync(ct).ConfigureAwait(false))
-                .Where(x => new BusinessSlot(space, x.SlotIndex) != drawing)
+                .Where(x => new BusinessSlot(space, x.SlotIndex) != drawing?.Slot)
                 .Select(x => new OpeningHeldItem(new BusinessSlot(space, x.SlotIndex), x)));
         }
-        var costs = plans.RecipeCosts(plan, source.ItemId, useRule, quantity, standing, now);
+        var costs = plan.MaterialsOnly
+            ? plans.MaterialCosts(plan.Required, quantity, standing, now)
+            : plans.RecipeCosts(plan, drawing!.Item.ItemId, useRule!, quantity, standing, now);
         var outputs = plan.Produced.GroupBy(x => x.ItemId)
             .Select(g => new OpeningReward(g.Key, checked((int)(g.Sum(x => (long)x.Count) * quantity)))).ToArray();
         var grants = await rewards.PrepareAsync(outputs, now, ct).ConfigureAwait(false);
@@ -105,8 +128,10 @@ internal sealed class RecipeCraftDomainService(IOpeningInventoryDomainService in
             || g.Item.Placement.WorldClass is ItemWorldClass.Avatar or ItemWorldClass.Creature
             || g.Item.Placement.Destination.Space == BusinessInventorySpace.VirtualResource))
             throw new OpeningRejectedException(OpeningRejection.UnsupportedContent, "Unsupported crafting output family.");
-        var effects = plans.Build(source.ItemId, useRule, costs.Items, grants, [], now)
-            .Select(x => x is GrantPreparedItemEffect g ? g with { DeliveryMode = ItemDeliveryMode.InventoryOnly } : x).ToArray();
+        var effects = plan.MaterialsOnly
+            ? plans.MaterialCraftEffects(costs, grants.Single()).ToArray()
+            : plans.Build(drawing!.Item.ItemId, useRule!, costs.Items, grants, [], now)
+                .Select(x => x is GrantPreparedItemEffect g ? g with { DeliveryMode = ItemDeliveryMode.InventoryOnly } : x).ToArray();
         var applied = await inventory.ApplyAsync(session, effects, now, footprint, ct).ConfigureAwait(false);
         var receipt = applied.Inventory;
         if (costs.Items.Length > byte.MaxValue || receipt.Rewards.Length > byte.MaxValue)

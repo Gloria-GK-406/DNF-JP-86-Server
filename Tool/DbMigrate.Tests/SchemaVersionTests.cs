@@ -6,6 +6,33 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_sixty_four_adds_empty_beanstalk_state_and_preserves_players()
+    {
+        var path = Unversioned.NewPath("beanstalk-v64");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_beanstalk;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
+                INSERT INTO event_four_day_challenge VALUES('season',7,0,1,8,0);
+                PRAGMA user_version=64;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((64L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_beanstalk"));
+            Assert.Equal(86, Scalar(path, "SELECT level FROM characters WHERE character_id=71"));
+            Assert.Equal(8, Scalar(path, "SELECT progress FROM event_four_day_challenge WHERE account_id=7"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_sixty_three_adds_four_day_state_without_changing_other_activity_records()
     {
         var path = Unversioned.NewPath("four-day-challenge-v63");

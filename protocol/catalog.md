@@ -2419,6 +2419,10 @@ CurrentImplementation + 自动测试，待实机。
 
 国服原生窗口以当前挑战 ID 和首字节判断能否选择。普通领奖区在当前挑战 ID 非零时显示，并比较进度与门槛判断能否领取。已领奖位图控制目标列表标记和累计奖。候选服在本轮普通奖已领时清除客户端当前挑战并锁定本轮选择，保留已领奖位图。见 [选择请求](game/client-to-server/0x02CE.md) 和 [状态快照](game/server-to-client/NOTI-0x029E.md#四天一挑战状态快照543)。
 
+## 勇士与魔豆（#534）
+
+`ClientStatic` / `ContentStatic` / `CurrentImplementation`。活动 2334 以 [NOTI 0x006C extra 行](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 配置 DGN4122 和咻咻药剂，使用 [CMD 0x0019](game/client-to-server/0x0019.md#勇士与魔豆材料合成534) 合药、[CMD 0x04C5](game/client-to-server/0x04C5.md#a21-魔豆藤培育534) 培育、[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-魔豆藤阶段534) 同步阶段，成熟后走现有选图和副本流程。奖励由本地规则和 PVF 商店承接。见 [首版规则及实机步骤](../Document/tasks/a21-activity-534/README.md)。
+
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 
 [NOTI0002](game/server-to-client/NOTI-0x0002.md#完整刷新中的实时-userstate285) 的实时身份投影覆盖当前视图与重试快照；[CMD002D](game/client-to-server/0x002D.md#完整刷新与本地换房前置条件285) 保留本地状态0提前返回的静态结论。普通/幻影/Boss参与模式编码、资料不变与重试内外状态有自动化回归；#212 训练已有有限实机证据，不能替代 #285 dungeon93、本次训练及多人验收。#285 现场只有日志与只读运行时证据，无覆盖瞬间的完整双向录包。见[验收入口](../Document/tasks/285-runtime-userstate/acceptance.md)。

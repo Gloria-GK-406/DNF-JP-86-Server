@@ -72,14 +72,19 @@ internal sealed partial class ManagedEventBaselineHost
 
     // Character-only fixture data for the entry factory and the refresh's skill frame.
     // The entry adapter supplies Events from the registered production projection.
-    private sealed class CharacterContent(TimeProvider clock, IChannelEntryDomainService channels)
+    private sealed class CharacterContent(TimeProvider clock, IChannelEntryDomainService channels, IEventPlayerProjectionDomainService? events)
         : ICharacterCurrentStateQueryDomainService
     {
         public static CharacterSkillProtocolMirrorState Mirror { get; } = new(270, 275, 28, 30);
 
-        public async ValueTask<SelectCharacterResult> ReadAsync(SelectedSessionIdentity selected, CancellationToken ct) =>
-            Entry(selected.AccountId, selected.CharacterId, clock.GetUtcNow(),
+        public async ValueTask<SelectCharacterResult> ReadAsync(SelectedSessionIdentity selected, CancellationToken ct)
+        {
+            var at = clock.GetUtcNow();
+            var snapshot = Entry(selected.AccountId, selected.CharacterId, at,
                 await channels.ResolveAsync(selected.ListenerPort, ct), new([]));
+            return events is null ? snapshot
+                : snapshot with { Events = await events.ReadAtAsync(selected.AccountId, at, ct) };
+        }
 
         public static SelectCharacterResult Entry(AccountId account, CharacterId character, DateTimeOffset at,
             ChannelEntryIdentity channel, AvailableQuestEntryState offers)

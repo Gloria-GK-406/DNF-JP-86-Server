@@ -61,6 +61,8 @@ internal sealed class PvfRecipeContentSource(PvfArchiveProvider provider) : IRec
         var archive = provider.Archive;
         PathsIndex(archive);
         if (!paths.TryGetValue(id, out var path)) return null;
+        // The activity's source item points at the result, whose reciprocal declaration owns the cost.
+        if (id is 490001020 or 490001021) return ReadBeanstalk(archive);
         var sections = (PvfDocument.TryOpen(archive, "stackable/" + path, PvfPreamble.Ignore)?.Sections ?? []);
         var type = sections.SingleOrDefault(s => s.Name == Fields.StackableTypeField.Name);
         if (type is null || type.Values.Count != 2 || !type.Values[0].IsString
@@ -92,5 +94,30 @@ internal sealed class PvfRecipeContentSource(PvfArchiveProvider provider) : IRec
                 || rows[0].Values.Any(t => t.Kind != PvfTokenKind.Int32 || t.Value <= 0)) return [];
             return rows[0].Values.Chunk(2).Select(pair => new RecipeAmount(pair[0].Value, pair[1].Value)).ToImmutableArray();
         }
+    }
+
+    private RecipePlan? ReadBeanstalk(PvfArchive archive)
+    {
+        const int leaf = 490001020;
+        const int potion = 490001021;
+        if (paths is null || !paths.TryGetValue(leaf, out var leafPath) || !paths.TryGetValue(potion, out var potionPath))
+            return null;
+        var source = PvfDocument.TryOpen(archive, "stackable/" + leafPath, PvfPreamble.Ignore)?.AtRoot();
+        if (source?.Sections.SingleOrDefault(section => section.Name == "[action type]")?.Values
+            is not [{ IsString: true } action, { Kind: PvfTokenKind.Int32, Value: potion }]
+            || archive.ResolveString(action.Value) != "[compound item]") return null;
+        var sections = PvfDocument.TryOpen(archive, "stackable/" + potionPath, PvfPreamble.Ignore)?.Sections ?? [];
+        var block = sections.SingleOrDefault(section => section.Name == "[compound need material info]");
+        if (block is null) return null;
+        var cost = sections.SkipWhile(section => section != block).Take(5).ToArray();
+        return cost is
+        [
+            { Values.Count: 0 },
+            { Name: "[material count]", Values: [{ Kind: PvfTokenKind.Int32, Value: 1 }] },
+            { Name: "[materials]", Values: [{ Kind: PvfTokenKind.Int32, Value: leaf },
+                { Kind: PvfTokenKind.Int32, Value: > 0 and var count }] },
+            { Name: "[/materials]" },
+            { Name: "[/compound need material info]" },
+        ] ? new([new(leaf, count)], [new(potion, 1)]) { MaterialsOnly = true } : null;
     }
 }

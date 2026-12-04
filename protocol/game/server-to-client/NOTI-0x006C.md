@@ -173,3 +173,9 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 **ClientStatic / Confirmed**。VA `0x009CDEAE–0x009CDF1F` 取活动 220 起点，用 [NOTI `0x029E`](NOTI-0x029E.md) 偏移 10 的时间值定位用于展示的左闭右开区间。每段 `0x54600` 秒，即四天，循环受 EVT 解析结果限制。该分支证明窗口如何展示周期。服务器以何种时区、时间基准和资格规则推进状态，以及期末是否允许补领，仍待采样。
 
 主线 `6352d39b2` 的共享日历可用于后续接线。尚无该活动条目在日服开放的原始日历样本。见 [#543 调查和取证步骤](../../../Document/tasks/a21-activity-543/README.md)。
+
+## 勇士与魔豆 extra 行（#534）
+
+**ClientStatic / High**。RVA `0x01017C6A` 按 `eventId=2334` 进入专用分支，`0x01017CAB` 将 extra 行第 1、3 个 `u32` 交给 `0x000D99A0` 写入对象 `0x42+4`、`+8`。前者在 `0x021ABB08` 取出，按地下城索引查完成员条件后由 `0x021ABB32` 构造 CMD `0x000F` 并写该入口 ID。后者提供 [0x04C5](../client-to-server/0x04C5.md) 的培育道具模板。
+
+**CurrentImplementation**。活动开放时在既有日历条目后追加 `u16 eventId + 12×u32` 的 extra 行，首字 `4122`、第 3 字 `490001021`，其他参数为零。活动关闭时省略其条目及 extra 行。未采原服日历。

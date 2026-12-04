@@ -25,7 +25,8 @@ public sealed class DungeonEntryRoutingDomainService(
     IDungeonEntryDecisionDomainService decisions,
     IDimensionDungeonDomainService dimensions,
     IHellDungeonEntryDomainService hell, IDarkElfRuinsDomainService ruins,
-    IAntonRaidDomainService raids, IGuildDungeonDomainService guildDungeons) : IDungeonEntryRoutingDomainService
+    IAntonRaidDomainService raids, IGuildDungeonDomainService guildDungeons,
+    IBeanstalkDungeonDomainService beanstalk) : IDungeonEntryRoutingDomainService
 {
     public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct) =>
         entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
@@ -35,6 +36,7 @@ public sealed class DungeonEntryRoutingDomainService(
             ? roundTable.EnterAsync(entry, ct)
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
         : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
+        : beanstalk.Supports(entry.DungeonId) ? beanstalk.EnterAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)
         : lostLand.Supports(entry.DungeonId) ? lostLand.EnterAsync(entry, ct)
         : guardian.Supports(entry.DungeonId) ? guardian.EnterAsync(entry, ct)

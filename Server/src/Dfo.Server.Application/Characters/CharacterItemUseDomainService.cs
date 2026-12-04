@@ -65,7 +65,7 @@ internal sealed class CharacterItemUseDomainService(
             return ItemUsePlace.Dungeon;
         if (townAreas.Find(character) is not { } town)
             return null;
-        return await placement.IsSeriaRoomAsync(town.Area, cancellationToken).ConfigureAwait(false)
+        return await placement.IsSeriaRoomAsync(town.Area.TownId, town.Area.AreaId, cancellationToken).ConfigureAwait(false)
             ? ItemUsePlace.SeriaRoom : ItemUsePlace.Village;
     }
 

@@ -30,7 +30,8 @@ internal sealed class NpcShopDomainService(
     Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService bossTower, ICharacterActivityAdmission activityAdmission,
     IGuildHallAccessDomainService halls, IGuildDungeonDomainService guildDungeons,
     IExpertJobQueryDomainService expertJobs, IDungeonRunSettlementDomainService dungeonRuns,
-    RoundTableQuestPolicy roundTable) : INpcShopDomainService
+    RoundTableQuestPolicy roundTable,
+    Dfo.Server.Abstractions.Events.IBeanstalkDomainService beanstalk) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -48,7 +49,8 @@ internal sealed class NpcShopDomainService(
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
-        if (!access.Allowed)
+        if (!access.Allowed || npcId == Events.BeanstalkRules.NpcId
+            && !await beanstalk.CanUseNpcAsync(session, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var character = characters.Get(session.CharacterId);
         var identity = await character.IdentityAsync(cancellationToken).ConfigureAwait(false);
@@ -191,7 +193,8 @@ internal sealed class NpcShopDomainService(
         if (identity is null)
             return new(NpcShopRejection.NoSession, []);
         var access = await GuildAccessAsync(session, npcId, null, null, now, cancellationToken).ConfigureAwait(false);
-        if (!access.Allowed)
+        if (!access.Allowed || npcId == Events.BeanstalkRules.NpcId
+            && !await beanstalk.CanUseNpcAsync(session, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var expertJob = await ReadExpertJobAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
         var limited = await rules.LimitedItemsAsync(npcId, identity.Job, cancellationToken, access.ActiveVariant, expertJob).ConfigureAwait(false);

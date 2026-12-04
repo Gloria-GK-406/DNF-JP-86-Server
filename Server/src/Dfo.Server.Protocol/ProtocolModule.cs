@@ -213,6 +213,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddManagedEventsSlice();
         services.AddWeeklyAttendanceSlice();
         Game.FourDayChallenge.FourDayChallengeRegistration.AddFourDayChallengeSlice(services);
+        Game.Beanstalk.BeanstalkRegistration.AddBeanstalkSlice(services);
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();
