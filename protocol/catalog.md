@@ -110,7 +110,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 赛丽亚房间活动装饰（#519）
 
-**ClientStatic。** 圣诞 [CMD `0x01D4`](game/client-to-server/0x01D4.md) 与 [NOTI `0x0196`](game/server-to-client/NOTI-0x0196.md) 同步八槽。周年 [CMD `0x0201`](game/client-to-server/0x0201.md) 请求只写一个道具索引，成功回执及 [NOTI `0x01C4`](game/server-to-client/NOTI-0x01C4.md) 另管单一动画进度。**CurrentImplementation。** 主线尚无专用接线。当前 A21 活动开启、自然发料、结束与重登需原生会话验证。 [三方证据与取证步骤](../Document/tasks/a21-activity-519/README.md)
+**ClientStatic。** 圣诞 [CMD `0x01D4`](game/client-to-server/0x01D4.md) 与 [NOTI `0x0196`](game/server-to-client/NOTI-0x0196.md) 同步八槽。周年 [CMD `0x0201`](game/client-to-server/0x0201.md) 请求只写一个道具索引，成功回执及 [NOTI `0x01C4`](game/server-to-client/NOTI-0x01C4.md) 另管单一动画进度。**CurrentImplementation。** #519 本地候选接通周年九阶，已通过 TCP 回归，待 A21 客户端验收。 [三方证据](../Document/tasks/a21-activity-519/README.md) · [候选与实机步骤](../Document/tasks/a21-activity-519/candidate.md)
 
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
@@ -1891,6 +1891,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x01E4` | `TutorialLevelUpDecoder` | 仅证明 decoder 已注册 | [0x01E4](game/client-to-server/0x01E4.md) |
 | `0x01` | `0x01F7` | `CareerChangeBookDecoder` | 仅证明 decoder 已注册 | [0x01F7](game/client-to-server/0x01F7.md) |
 | `0x01` | `0x01F8` | `InformNoticeSecondDecoder` | 仅证明 decoder 已注册 | [0x01F8](game/client-to-server/0x01F8.md) |
+| `0x01` | `0x0201` | `SeriaDecorationDecoder` | 仅证明 decoder 已注册 | [0x0201](game/client-to-server/0x0201.md) |
 | `0x01` | `0x0204` | `QuestClearCouponDecoder` | 仅证明 decoder 已注册 | [0x0204](game/client-to-server/0x0204.md) |
 | `0x01` | `0x0207` | `AvatarPackageOpeningDecoder` | 仅证明 decoder 已注册 | [0x0207](game/client-to-server/0x0207.md) |
 | `0x01` | `0x0211` | `EntranceSummonDecoder` | 仅证明 decoder 已注册 | [0x0211](game/client-to-server/0x0211.md) |
@@ -2084,6 +2085,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x01E4` | `TutorialLevelUpResponse` | 仅证明 encoder 可产生该 identity | [0x01E4](game/client-to-server/0x01E4.md) |
 | `0x01` CMD | `0x01F7` | `CareerChangeReply` | 仅证明 encoder 可产生该 identity | [0x01F7](game/client-to-server/0x01F7.md) |
 | `0x01` CMD | `0x01FE` | `ActivateCharacterRenameCardResponse` | 仅证明 encoder 可产生该 identity | [0x01FE](game/client-to-server/0x01FE.md) |
+| `0x01` CMD | `0x0201` | `SeriaDecorationResponse` | 仅证明 encoder 可产生该 identity | [0x0201](game/client-to-server/0x0201.md) |
 | `0x01` CMD | `0x0204` | `QuestClearCouponResponse` | 仅证明 encoder 可产生该 identity | [0x0204](game/client-to-server/0x0204.md) |
 | `0x01` CMD | `0x0207` | `AvatarPackageOpeningResponse` | 仅证明 encoder 可产生该 identity | [0x0207](game/client-to-server/0x0207.md) |
 | `0x01` CMD | `0x0211` | `EntranceSummonResponse` | 仅证明 encoder 可产生该 identity | [0x0211](game/client-to-server/0x0211.md) |
@@ -2260,6 +2262,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x01BC` | `StreetAssaultInvitationMessage` | 隔离候选，B 邀请窗 | [0x01BC](game/server-to-client/NOTI-0x01BC.md) |
 | `0x00` NOTI | `0x01BD` | `StreetAssaultWaitingMessage` | 隔离候选，A 等待窗 | [0x01BD](game/server-to-client/NOTI-0x01BD.md) |
 | `0x00` NOTI | `0x01C0` | `DarkKnightComboStateMessage` | 仅证明 encoder 可产生该 identity | [0x01C0](game/server-to-client/NOTI-0x01C0.md) |
+| `0x00` NOTI | `0x01C4` | `SeriaDecorationStage` | 仅证明 encoder 可产生该 identity | [0x01C4](game/server-to-client/NOTI-0x01C4.md) |
 | `0x00` NOTI | `0x01C7` | `HotkeyStateMessage`、`LoginHotkeyStateMessage` | 仅证明 encoder 可产生该 identity | [0x01C7](game/server-to-client/NOTI-0x01C7.md) |
 | `0x00` NOTI | `0x01EB` | `FatigueAccelerationStateMessage` | 仅证明 encoder 可产生该 identity | [0x01EB](game/server-to-client/NOTI-0x01EB.md) |
 | `0x00` NOTI | `0x01F7` | `EntryAdmissionNoticeMessage`、`GameServerNoticeMessage` | 仅证明 encoder 可产生该 identity | [0x01F7](game/server-to-client/NOTI-0x01F7.md) |
