@@ -1,7 +1,10 @@
 using System.Buffers.Binary;
 using System.Text.Json;
+using System.Text;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
@@ -16,6 +19,59 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 [Collection(CharacterizationCollection.Name)]
 public sealed class MoroLaboratoryWireTests
 {
+    [PvfFact]
+    public async Task Monie_is_removed_or_added_when_the_active_room_is_synchronized()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?> { ["MoroLaboratory:EnableTownNpc"] = "true" },
+        }, ct);
+        await OpenActivityAsync(server, ct);
+        var manager = server.Services.GetRequiredService<IEventManagementDomainService>();
+        var events = server.Services.GetRequiredService<IEventService>();
+        var revision = 1L;
+        Task SetAsync(string action) => TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
+            async () =>
+            {
+                var result = await manager.ChangeAsync(new(4130, revision, action), "npc-wire-test", DateTimeOffset.UtcNow, ct);
+                revision = result.Entries.Single(entry => entry.EventId == 4130).Revision;
+                await events.EnqueueAsync(new ManagedEventConfigurationChanged(4130, revision), ct);
+                return result;
+            }));
+        await SetAsync("disable");
+        using var player = await server.EnterWorldAsync("lab-npc", "lab-npc", "LabNpc", ct,
+            () => PrepareCharactersAsync(server, ct));
+        await MoveToGateAsync(player, ct);
+        var room = new byte[16];
+        room[0] = 2;
+        BinaryPrimitives.WriteInt16LittleEndian(room.AsSpan(2), 450);
+        BinaryPrimitives.WriteInt16LittleEndian(room.AsSpan(4), 230);
+        await player.SendAsync(0x0024, room, ct);
+        await player.ReadUntilAsync(f => f.Is(0, 0x027F), ct);
+        AssertMonie(player.Frames.Last(), 2);
+
+        foreach (var action in new[] { "enable", "disable", "enable" })
+        {
+            await SetAsync(action);
+            AssertMonie(await player.ReadUntilAsync(f => f.Is(0, 0x027F), ct), 2);
+            if (action == "enable")
+                AssertMonie(await player.ReadUntilAsync(f => f.Is(0, 0x027F), ct), 1);
+        }
+        await MoveToGateAsync(player, ct);
+        await OpenDungeonListAsync(player, player, ct);
+        await EnterDungeonAsync(player, player, MoroLaboratory.DungeonId, frame => frame.Is(0, 0x001D), ct);
+    }
+
+    private static void AssertMonie(WireFrame frame, byte operation)
+    {
+        Assert.Equal(operation, frame.Body[0]);
+        Assert.Equal(frame.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]));
+        Assert.Equal("[map]2 0[/map][npc]20180 `left` 610 285 0[/npc]", Encoding.ASCII.GetString(frame.Body[5..]));
+    }
+
     [PvfFact]
     public async Task Opt_in_character_arrives_at_the_laboratory_gate_without_town_travel()
     {

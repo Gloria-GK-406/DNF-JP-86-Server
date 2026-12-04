@@ -13,6 +13,7 @@ internal static class GameProtocol
     public const byte ServerIndex = 1;
 
     public const ushort WeddingInfoType = 0x03D0;
+    public const ushort ActivityNpcDisplayType = 0x027F;
     public const ushort WeddingChurchEntryType = 0x03F7;
     public const ushort WeddingCeremonyPreparationType = 0x03D4;
     public const ushort WeddingPartnerType = 0x03F3;

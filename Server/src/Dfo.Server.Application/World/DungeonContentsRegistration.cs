@@ -1,4 +1,5 @@
 using Dfo.Server.Application.Events;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
@@ -34,6 +35,10 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton(new MoroLaboratoryOptions(defenseSeconds, rewardFragments));
         services.TryAddSingleton<MoroLaboratoryRuleService>();
         services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
+        var enableTownNpc = configuration.GetValue("MoroLaboratory:EnableTownNpc", false);
+        services.TryAddSingleton<IMoroLaboratoryTownNpcDomainService>(sp =>
+            new MoroLaboratoryTownNpcDomainService(enableTownNpc, sp.GetRequiredService<IEventManagementDomainService>(),
+                sp.GetRequiredService<TimeProvider>()));
         if (configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId)
         {
             services.TryAddSingleton(new MoroLaboratoryTestCharacter(new(testCharacterId)));

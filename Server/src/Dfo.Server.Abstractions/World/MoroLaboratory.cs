@@ -5,11 +5,17 @@ namespace Dfo.Server.Abstractions.World;
 public static class MoroLaboratory
 {
     public const int DungeonId = 4130;
+    public const int EventId = DungeonId;
     public const int WorldMapId = 111;
     public const int DefenseMapId = 25643;
     public const int TowerObjectId = 54948;
     public const int FragmentItemId = 490002385;
     public const int DailyEntries = 3;
+}
+
+public interface IMoroLaboratoryTownNpcDomainService
+{
+    ValueTask<bool?> VisibilityAsync(byte townId, byte areaId, DateTimeOffset? at, CancellationToken ct);
 }
 
 public interface IMoroLaboratoryEntryDomainService

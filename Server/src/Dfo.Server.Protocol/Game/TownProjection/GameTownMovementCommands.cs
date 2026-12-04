@@ -56,6 +56,8 @@ public sealed record GameSetUserPositionCommand(NetworkDispatchContext Dispatch,
     public IClientNetworkMessage Message => Input;
     public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
 }
+internal sealed record TownAreaEntered(byte TownId, byte AreaId) : INotification<TownAreaEntered>;
+
 internal sealed partial class GameTownMovementCommandHandler :
     ICommandHandler<GameSetUserAreaCommand, bool>, ICommandHandler<GameSetUserPositionCommand, bool>
 {
@@ -219,6 +221,10 @@ internal sealed partial class GameTownMovementCommandHandler :
                 context.Connection.ConnectionId);
             return false;
         }
+
+        if (!channel.IsTransient && (standing.TownId != message.TownId || standing.AreaId != message.AreaId))
+            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new TownAreaEntered(message.TownId, message.AreaId), cancellationToken).ConfigureAwait(false);
 
         if (weddingAppearance is not null
             && (message.TownId != weddingAppearance.Room.TownId || message.AreaId != weddingAppearance.Room.AreaId)
