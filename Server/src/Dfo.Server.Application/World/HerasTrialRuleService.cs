@@ -4,7 +4,7 @@ using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class HerasTrialRules(bool enabled, int midBossPercent, IDungeonRoomActorSource actors,
+internal sealed class HerasTrialRuleService(bool enabled, int midBossPercent, IDungeonRoomActorSource actors,
     IDungeonRoomObjectSource objects)
 {
     private static readonly MazeCell MidBoss = new(4, 0);

@@ -15,7 +15,7 @@ namespace Dfo.Server.Application.World;
 internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
     ICharacterDomainService characters, IEventManagementDomainService activities, IHerasQuotaDomainService quotas,
-    TimeProvider clock, CharacterActivityReading activityReading, HerasTrialRules trial) : IHerasDungeonDomainService
+    TimeProvider clock, CharacterActivityReading activityReading, HerasTrialRuleService trial) : IHerasDungeonDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)

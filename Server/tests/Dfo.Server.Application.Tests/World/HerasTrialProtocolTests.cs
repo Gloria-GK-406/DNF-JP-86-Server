@@ -31,7 +31,7 @@ public sealed class HerasTrialProtocolTests
             services.Remove(services.Last(descriptor => descriptor.ServiceType == typeof(IItemPlacementDefinitionSource)));
             services.AddSingleton<QuestTestCommands.PublishedView>();
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService, TrialCharacterView>();
-            services.AddSingleton(p => new HerasTrialRules(true, midBossPercent,
+            services.AddSingleton(p => new HerasTrialRuleService(true, midBossPercent,
                 p.GetRequiredService<IDungeonRoomActorSource>(), p.GetRequiredService<IDungeonRoomObjectSource>()));
         });
         fixture.SetLevel(70, 1);
