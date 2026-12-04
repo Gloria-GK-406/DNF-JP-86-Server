@@ -52,7 +52,15 @@ dotnet test Server/tests/Dfo.Server.Networking.Tests -c Release --filter 'FullyQ
 
 ## A21 实机步骤
 
-显隐单独在有 `20158` 索引的隔离 PVF 上验收。将服务端与客户端指向同一个隔离内容版本并启用 `RoundTable__EnableTownNpc`，角色从暗黑城赛丽亚房 `2:0` 登录。于 GM 配出当前有效期，依次启用、停用、重新启用，预期画面出现一个梅林、消失、再次出现一个。离开房间再返回并核对显示，找梅林确认能进研究所及返回。当前 dev PVF 的索引缺口和真实客户端传送仍待验证。副本验收可从下列研究所落点开始。
+显隐使用从 dev 派生的隔离内容 `content:0.3.3-dev.1-a21-512-merlin`。补丁工具核对入口坐标、活动编号及两端 NPC 的传送声明，只追加 `npc/npc.lst` 的 `20158 → chn_mage_seria.npc`。生成命令如下，目标 PVF 须为新文件。
+
+```powershell
+dotnet run --project Tool/PvfRoundTableNpcPatch -c Release -- <源PVF> <新PVF>
+```
+
+本机隔离客户端为 `Client-512-Merlin`，Gate 使用 `51380`，GM 使用 `51381`，Channel 使用 `51301`，Game 使用 `51310–51312`。服务端和客户端的 PVF SHA-256 一致，为 `B86007AA0EFC680048E641CD7E0A474196D38B211DDDB2148785F1470636AEAE`。独立库从预备测试库快照生成，仅将 `Round512A` 的登录落点改为暗黑城赛丽亚房 `2:0`。已用 TCP 核对选角时收到梅林的撤下和显示帧。
+
+选择 `Round512A` 进入暗黑城赛丽亚房。圆桌活动已开启，预期只有一个梅林。在 GM 的「托管活动」停用再启用圆桌骑士 `10001`，核对梅林消失再出现。离开房间再返回，找梅林确认能进研究所及返回。副本验收也可从下列研究所落点开始。
 
 1. 用本分支构建隔离 Host，配置绝对测试库路径和 dev PVF。按 [隔离网络配置](../a21-issue-102/manual-verification.md#启动与就绪检查) 单独分配 Gate、GM、Channel、Game 端口。使用 ClientStore 创建两个 `trace` 客户端，核对两端的 `DNF.exe` 和 PVF 哈希以及 Gate 地址。首次准备演练可选新测试库。若复用角色，使用另行授权的 SQLite backup API 快照。
 2. 单人可在隔离 Host 设置 `ChannelEntry__DefaultTownId=103`，用 GM「初始化」配置 50 级以上的新角色和装备，没有已保存落点的角色登录后到研究所 `103:0`。双人先用隔离库内已准备的同公会角色，或先在普通城镇创建两个角色、完成教程并组进同一公会。两人退出后，仅在停机的隔离测试库给这两个角色设置 `last_inn_town_id=103`。重新启动并在同一个普通频道登录，从研究所走到圆桌大厅，向下打开选图。活动关闭时尝试开启副本，再在 GM 配置有效期并启用。记录选图界面、徽记切换和双方的 `0x0024`、`0x000F`、`0x035D`、`0x025B`。
