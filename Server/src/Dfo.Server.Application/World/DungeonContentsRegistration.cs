@@ -55,6 +55,7 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<SealedTreasureEntranceEvent>();
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
         services.AddManagedEvent<BossTowerEntranceEvent>();
+        services.AddManagedEvent<DailyBossTowerEvent>();
         services.AddManagedEvent<SaoTowerEntranceEvent>();
         services.AddManagedEvent<RoundTableEntranceEvent>();
         services.TryAddSingleton(new RoundTableQuestOptions(configuration.GetValue("RoundTable:EnableQuests", false)));
@@ -96,6 +97,13 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<ThreeKingdomsDungeonRuleService>();
         services.TryAddSingleton<IThreeKingdomsDungeonDomainService, ThreeKingdomsDungeonDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IThreeKingdomsDungeonDomainService>());
+
+        var dailyBossTowerFragments = configuration.GetValue("DailyBossTower:ClearFragments", 15);
+        if (dailyBossTowerFragments is < 1 or > 100)
+            throw new InvalidOperationException("DailyBossTower:ClearFragments must be between 1 and 100.");
+        services.TryAddSingleton(new DailyBossTowerRewardRules(dailyBossTowerFragments));
+        services.TryAddSingleton<DailyBossTowerRuleService>();
+        services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
 
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();

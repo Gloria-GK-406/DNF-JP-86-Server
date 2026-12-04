@@ -56,7 +56,7 @@ internal sealed class UsageQuotaViewChangedHandler(IUsageQuotaSnapshotDomainServ
         if (!sessions.IsInWorld(session)) return [];
         return notification.Family switch
         {
-            UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => [],
+            UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower => [],
             UsageQuotaFamily.MoroLaboratory => [new DungeonRemainingEntriesMessage(MoroLaboratory.DungeonId,
                 snapshot.MoroLaboratoryRemaining ?? throw new InvalidDataException("Missing laboratory quota snapshot."))],
             UsageQuotaFamily.RoundTable => snapshot.RoundTable is { } roundTable

@@ -34,6 +34,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             case UsageQuotaFamily.AncientGate:
             case UsageQuotaFamily.BattleshipGracia:
             case UsageQuotaFamily.ThreeKingdoms:
+            case UsageQuotaFamily.DailyBossTower:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -88,6 +89,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             case UsageQuotaFamily.AncientGate:
             case UsageQuotaFamily.BattleshipGracia:
             case UsageQuotaFamily.ThreeKingdoms:
+            case UsageQuotaFamily.DailyBossTower:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -143,6 +145,9 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
         : key.Family == UsageQuotaFamily.AncientGate
         ? key.Name == "equipment-attempt" ? "ancient-gate.equipment-attempt:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid Ancient Gate quota key.")
+        : key.Family == UsageQuotaFamily.DailyBossTower
+        ? key.Name is "recommended-clears" or "tower-clear" ? "daily-boss-tower." + key.Name + ":" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : throw new InvalidDataException("Invalid daily boss tower quota key.")
         : key.Family == UsageQuotaFamily.GoldSilverHorn
         ? key.Name == "entries" ? "gold-silver-horn.4123.entries:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid gold/silver horn quota key.")

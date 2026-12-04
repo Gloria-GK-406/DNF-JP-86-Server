@@ -20,6 +20,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "daily-boss-tower",
+    "hasParameters": false
+  },
+  {
     "typeKey": "drop-rate",
     "hasParameters": true
   },
