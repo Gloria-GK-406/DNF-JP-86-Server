@@ -1,12 +1,19 @@
 using System.Collections.Immutable;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource source, IDungeonRoomActorSource roomActors) : IHellDungeonEntryRuleService
+internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource source, IDungeonRoomActorSource roomActors,
+    IItemPlacementRuleService items) : IHellDungeonEntryRuleService
 {
+    private const int FriendshipCoinItemId = 490000707;
     private const int SoloFriendshipCoinCost = 8;
+    private const int FriendshipClearCoinReward = 1;
 
     public ValueTask<HellDungeonDefinition?> GetRulesAsync(int dungeonId, CancellationToken token) =>
         source.GetAsync(dungeonId, token);
@@ -41,9 +48,24 @@ internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource s
         if (!friendshipOpen || freePasses.IsEmpty && invitations.IsEmpty)
             return [.. freePasses, .. invitations];
 
-        var coins = new HellTicketAlternative(FriendshipHellEvent.CoinItemId,
+        var coins = new HellTicketAlternative(FriendshipCoinItemId,
             discount ? SoloFriendshipCoinCost / 2 : SoloFriendshipCoinCost);
         return [.. freePasses, coins, .. invitations];
+    }
+
+    public async ValueTask<bool> HasUsableFriendshipCoinAsync(CancellationToken cancellationToken) =>
+        await items.PlacementForAsync(FriendshipCoinItemId, cancellationToken).ConfigureAwait(false) is
+            { WorldClass: ItemWorldClass.Interchangeable, Destination.Space: BusinessInventorySpace.Material };
+
+    public ItemDeliveryGrant? FriendshipClearReward(DungeonRunState run, AccountId account, CharacterId character)
+    {
+        if (run.Layout.Mode is not DungeonRunMode.Hell { Plan.FriendshipParty: true }
+            || run.Layout.IsPractice || !run.ClearOpen || !run.HellPartyDefeated
+            || run.ClearParticipants.Select(member => member.AccountId).Distinct().Take(2).Count() < 2
+            || !run.ClearParticipants.Any(member => member.CharacterId == character && member.AccountId == account))
+            return null;
+
+        return new(FriendshipCoinItemId, FriendshipClearCoinReward);
     }
 
     public async ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout,

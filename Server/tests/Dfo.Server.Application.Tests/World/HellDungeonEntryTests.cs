@@ -11,6 +11,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.World;
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
@@ -22,6 +23,8 @@ namespace Dfo.Server.Application.Tests.World;
 
 public sealed class HellDungeonEntryTests
 {
+    private const int FriendshipCoinItemId = 490000707;
+
     [Fact]
     public async Task Friendship_hell_refuses_short_party_then_settles_and_returns_a_spendable_coin()
     {
@@ -31,13 +34,13 @@ public sealed class HellDungeonEntryTests
         TestGameplay.Run(f.Services, () => TestParties.Form(f.Services.GetRequiredService<IPartyService>(), Party));
         await ChangeFriendship(f, "configure", 0);
         await ChangeFriendship(f, "enable", 1);
-        await SeedTicket(f, new(71), FriendshipHellEvent.CoinItemId, 4, 0);
+        await SeedTicket(f, new(71), FriendshipCoinItemId, 4, 0);
         await SeedTicket(f, new(72), 3330, 9, 0);
 
         var refused = await DungeonEntryRouteDriver.EnterAsync(f.Services, Context());
         Assert.Equal(DungeonEntryFailure.MissingHellTicket, refused.Failure);
         Assert.Equal((byte)1, refused.BlockedSlot);
-        Assert.Equal(4, await Count(f, new(71), FriendshipHellEvent.CoinItemId));
+        Assert.Equal(4, await Count(f, new(71), FriendshipCoinItemId));
         Assert.Equal(9, await Count(f, new(72), 3330));
         Assert.Equal(0, (await Fatigue(f).BalanceOfAsync(new(71), default)).Used);
         Assert.Null(f.Services.DungeonRuns().Find(new CharacterId(71)));
@@ -45,7 +48,7 @@ public sealed class HellDungeonEntryTests
         await SeedTicket(f, new(72), 3330, 1, 1);
         var entered = await DungeonEntryRouteDriver.EnterAsync(f.Services, Context());
         Assert.True(Assert.IsType<DungeonRunMode.Hell>(entered.Entry!.Layout.Mode).Plan.FriendshipParty);
-        Assert.Equal(0, await Count(f, new(71), FriendshipHellEvent.CoinItemId));
+        Assert.Equal(0, await Count(f, new(71), FriendshipCoinItemId));
         Assert.Equal(0, await Count(f, new(72), 3330));
         Assert.Equal(1, (await Fatigue(f).BalanceOfAsync(new(71), default)).Used);
         await ChangeFriendship(f, "disable", 2);
@@ -85,9 +88,9 @@ public sealed class HellDungeonEntryTests
             foreach (var member in Party)
             {
                 var attachment = Assert.Single(Assert.Single(await mailbox.InboxAsync(member.CharacterId)).Attachments);
-                Assert.Equal(new MailAsset.Stackable(FriendshipHellEvent.CoinItemId, 1), attachment.Asset);
+                Assert.Equal(new MailAsset.Stackable(FriendshipCoinItemId, 1), attachment.Asset);
                 await mailbox.ClaimAsync(member.CharacterId, attachment.Id);
-                Assert.Equal(1, await Count(f, member.CharacterId, FriendshipHellEvent.CoinItemId));
+                Assert.Equal(1, await Count(f, member.CharacterId, FriendshipCoinItemId));
             }
 
             ValueTask<ClearExperienceResult> Grant(SelectedSessionIdentity session) =>
@@ -121,7 +124,7 @@ public sealed class HellDungeonEntryTests
         {
             TestGameplay.Run(f.Services, () => Register(f, member.CharacterId));
             if (hasPass) await SeedTicket(f, member.CharacterId, 4444, 1, 0);
-            if (coins > 0) await SeedTicket(f, member.CharacterId, FriendshipHellEvent.CoinItemId, coins, 1);
+            if (coins > 0) await SeedTicket(f, member.CharacterId, FriendshipCoinItemId, coins, 1);
             if (invitations > 0) await SeedTicket(f, member.CharacterId, 3330, invitations, 2);
         }
 
@@ -131,7 +134,7 @@ public sealed class HellDungeonEntryTests
         foreach (var member in roster)
         {
             Assert.Equal(0, await Count(f, member.CharacterId, 4444));
-            Assert.Equal(coinsLeft, await Count(f, member.CharacterId, FriendshipHellEvent.CoinItemId));
+            Assert.Equal(coinsLeft, await Count(f, member.CharacterId, FriendshipCoinItemId));
             Assert.Equal(invitationsLeft, await Count(f, member.CharacterId, 3330));
         }
     }
@@ -383,7 +386,7 @@ public sealed class HellDungeonEntryTests
     {
         var rules = RuleService(new Content());
         var content = Rules with { FreePasses = [new(0, 1), new(4444, 2), new(5555, 0)], TicketIds = [0, 3330] };
-        Assert.Equal([new(4444, 2), new(FriendshipHellEvent.CoinItemId, coinCost), new HellTicketAlternative(3330, invitationCost)],
+        Assert.Equal([new(4444, 2), new(FriendshipCoinItemId, coinCost), new HellTicketAlternative(3330, invitationCost)],
             rules.TicketAlternatives(content, 73, true, hasMultipleAccounts));
         Assert.Empty(rules.TicketAlternatives(content with { FreePasses = [new(0, 1)], TicketIds = [0] },
             73, true, hasMultipleAccounts));
@@ -415,7 +418,7 @@ public sealed class HellDungeonEntryTests
         var structures = new DungeonStructureRuleService(content.GetRequiredService<IDungeonDefinitionSource>(),
             content.GetRequiredService<IDungeonMapDefinitionSource>(), TestRequired.NoQuests);
         var rules = new HellDungeonEntryRuleService(content.GetRequiredService<IHellDungeonDefinitionSource>(),
-            content.GetRequiredService<IDungeonRoomActorSource>());
+            content.GetRequiredService<IDungeonRoomActorSource>(), TestRequired.Absent<IItemPlacementRuleService>());
         var declarations = (await rules.GetRulesAsync(dungeonId, default))!;
         for (var seed = 0; seed < 20; seed++)
         {
@@ -717,7 +720,8 @@ public sealed class HellDungeonEntryTests
         services.AddSingleton<IDungeonDifficultyRuleService>(new Dfo.Server.Application.Tests.Support.TestDungeonDifficultyRules());
     });
     private static ICharacterFatigueDomainService Fatigue(LearningFixture f) => f.Services.GetRequiredService<ICharacterFatigueDomainService>();
-    private static HellDungeonEntryRuleService RuleService(Content content) => new(content, new RoomActors());
+    private static HellDungeonEntryRuleService RuleService(Content content) =>
+        new(content, new RoomActors(), TestRequired.Absent<IItemPlacementRuleService>());
 
     private static (IHellDungeonEntryDomainService, IDungeonRunDomainService) Service(LearningFixture f, HellDungeonDefinition? rules = null, IReadOnlyList<DungeonRequiredItem>? required = null, string? failureBoundary = null)
     {
@@ -791,6 +795,9 @@ public sealed class HellDungeonEntryTests
             boundary == "prepare" ? throw new InvalidDataException("invalid hell plan") : inner.PrepareAsync(rules, layout, seed, token);
         public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte level,
             bool friendshipOpen, bool hasMultipleAccounts) => inner.TicketAlternatives(rules, level, friendshipOpen, hasMultipleAccounts);
+        public ValueTask<bool> HasUsableFriendshipCoinAsync(CancellationToken token) => inner.HasUsableFriendshipCoinAsync(token);
+        public ItemDeliveryGrant? FriendshipClearReward(DungeonRunState run, AccountId account, CharacterId character) =>
+            inner.FriendshipClearReward(run, account, character);
     }
     private sealed class Structures(IReadOnlyList<DungeonRequiredItem>? required = null, string? failureBoundary = null,
         byte basis = 80) : IDungeonStructureRuleService, IDungeonAdmissionRuleService

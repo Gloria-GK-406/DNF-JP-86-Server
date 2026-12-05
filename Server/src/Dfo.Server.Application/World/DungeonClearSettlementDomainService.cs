@@ -33,7 +33,8 @@ internal sealed class DungeonClearSettlementDomainService(
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
-    IDailyBossTowerDomainService dailyBossTower, IItemDeliveryDomainService itemDelivery) : IDungeonClearSettlementDomainService
+    IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
+    IItemDeliveryDomainService itemDelivery) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -182,8 +183,10 @@ internal sealed class DungeonClearSettlementDomainService(
         ItemDeliveryReceipt? contribution = null;
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
-            await FriendshipHellEvent.GrantClearAsync(itemDelivery, accountId, characterId, completed, cancellationToken)
-                .ConfigureAwait(false);
+            if (hellRules.FriendshipClearReward(completed, accountId, characterId) is { } grant)
+                await itemDelivery.DeliverAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
+                    ItemDeliveryMode.MailOnly, new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
+                    .ConfigureAwait(false);
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
                 fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
 
