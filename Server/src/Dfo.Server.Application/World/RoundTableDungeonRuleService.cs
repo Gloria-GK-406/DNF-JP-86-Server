@@ -12,8 +12,10 @@ internal sealed record RoundTableAdmissionOptions(bool AllowSoloGuildRoute);
 internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy rewards, RoundTableAdmissionOptions admission,
     ITownDefinitionSource towns)
 {
+    internal const byte MinimumLevel = 50;
     internal const int DailyEntries = 1;
     internal const ushort EntryFatigue = 8;
+    internal const DungeonDifficulty EntryDifficulty = DungeonDifficulty.Normal;
     internal const int SealItemId = 490002898;
     internal const int ResearchTown = 103;
     internal const int RoundTableHall = 1;
@@ -35,6 +37,9 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
 
     public bool RequiresGuildParty(int dungeonId, int participantCount) =>
         IsGuildRoute(dungeonId) && !(admission.AllowSoloGuildRoute && participantCount == 1);
+
+    public static bool AllowsPartySize(int participantCount, bool requiresGuildParty) =>
+        participantCount >= (requiresGuildParty ? 2 : 1) && participantCount <= 4;
 
     public async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct)
     {

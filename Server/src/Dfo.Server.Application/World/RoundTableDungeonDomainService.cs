@@ -35,9 +35,9 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
         if (!Supports(dungeonId) || context.RequestMode != 0 || context.PracticeMode != 0 || context.MirrorQuestId is not null
             || context.Facts.Intent.Kind is not (DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.Directed)
             || !RoundTableDungeonRuleService.IsEventGate(origin)
-            || context.Participants.Count < (requiresGuildParty ? 2 : 1) || context.Participants.Count > 4)
+            || !RoundTableDungeonRuleService.AllowsPartySize(context.Participants.Count, requiresGuildParty))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (context.Facts.Difficulty != DungeonDifficulty.Normal)
+        if (context.Facts.Difficulty != RoundTableDungeonRuleService.EntryDifficulty)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
 
         var now = clock.GetUtcNow();
@@ -56,7 +56,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
 
             var progress = await characters.Get(member.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
-            if (progress is null || progress.Level < 50)
+            if (progress is null || progress.Level < RoundTableDungeonRuleService.MinimumLevel)
                 return new(null, DungeonEntryFailure.LevelTooLow, member.Slot);
             if (quests.Enabled && !await quests.HasClearedAsync(selected, RoundTableQuestIds.Introduction, ct).ConfigureAwait(false))
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
