@@ -13,7 +13,7 @@ namespace Dfo.Server.Host.Tests;
 public sealed class BattleshipGraciaTcpTests
 {
     [PvfFact]
-    public async Task Native_selection_path_enforces_progress_and_persists_the_port_attempt()
+    public async Task Native_selection_path_enforces_progress_and_spawns_the_deck_walkers()
     {
         await using var host = await EndToEndHostHarness.StartAsync();
         await host.VerifyBattleshipGraciaAsync();
@@ -83,6 +83,32 @@ internal sealed partial class EndToEndHostHarness
         Assert.Equal(1L, await check.ExecuteScalarAsync(timeout.Token));
         check.CommandText = "SELECT COUNT(*) FROM character_daily_counters WHERE counter_key LIKE 'battleship-gracia.clear.%';";
         Assert.Equal(0L, await check.ExecuteScalarAsync(timeout.Token));
+
+        check.CommandText = """
+            INSERT INTO character_daily_counters(character_id,counter_key,period,value)
+                SELECT character_id,'battleship-gracia.clear.4108',NULL,1 FROM characters WHERE name='CarrierFixture';
+            """;
+        Assert.Equal(1, await check.ExecuteNonQueryAsync(timeout.Token));
+        await SelectGate();
+        await Select(4109);
+        Assert.Equal(new byte[] { 1 }, (await ReadUntilAsync(stream, 1, 0x000F)).Body);
+        Assert.Equal(4109, BinaryPrimitives.ReadInt32LittleEndian((await ReadUntilAsync(stream, 0, 0x001C)).Body));
+        var deck = (await ReadUntilAsync(stream, 0, 0x001D)).Body;
+        Assert.Equal(25528, BinaryPrimitives.ReadInt32LittleEndian(deck.AsSpan(14)));
+        const int walkerCount = 4;
+        const int objectSize = 5 * sizeof(int);
+        Assert.True(deck.Length >= 3 + walkerCount * objectSize, "The deck start frame is missing its walker group.");
+        using var walkers = new BinaryReader(new MemoryStream(deck, deck.Length - (3 + walkerCount * objectSize), 2 + walkerCount * objectSize));
+        Assert.Equal(1, walkers.ReadByte());
+        Assert.Equal(walkerCount, walkers.ReadByte());
+        var positions = new HashSet<(int X, int Y)>();
+        for (var i = 0; i < walkerCount; i++)
+        {
+            Assert.True(positions.Add((walkers.ReadInt32(), walkers.ReadInt32())));
+            Assert.Equal(110021, walkers.ReadInt32());
+            Assert.Equal(200, walkers.ReadInt32());
+            Assert.Equal(0, walkers.ReadInt32());
+        }
 
         async Task SelectGate()
         {
