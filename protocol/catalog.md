@@ -1,10 +1,10 @@
 # 协议清单
 
-## 圆桌骑士（#512，待 A21 实机）
+## 圆桌骑士（#512，首版 A21 路径已实测）
 
 当前候选使用现有城镇移动及选图链。顺序查询 [CMD 0x035D](game/client-to-server/0x035D.md)
 与进度 [NOTI 0x025B](game/server-to-client/NOTI-0x025B.md) 已接线，配额沿用
-[NOTI 0x0227](game/server-to-client/NOTI-0x0227.md)。入口梅林采用 PVF 静态点位及 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md) 活动条目，原生在线显隐待验证。[入口、规则与演练](../Document/tasks/a21-activity-512/README.md)
+[NOTI 0x0227](game/server-to-client/NOTI-0x0227.md)。A21 实测覆盖配套 PVF 的 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md) 入口梅林、引导传送、公会竞技场单人通关与兰斯洛特召集。在线活动变更同步 [NOTI 0x0015](game/server-to-client/NOTI-0x0015.md) 可接任务列表，已通过 TCP 回归。[实机与自动验证](../Document/tasks/a21-activity-512/README.md)
 
 ## 赫拉斯 5×5 候选（#160）
 
