@@ -105,6 +105,11 @@ public sealed class KronosDungeonFlowTests
         await Send(fixture, 0x002E, new byte[53]);
         Assert.True(runs.Find(character)?.IsSettled);
         Assert.Contains(fixture.Sender.Messages, frame => frame.MessageType == ServerMessageType.GameClearDungeonReward);
+        await Send(fixture, 0x0045, []);
+        Assert.Contains(fixture.Sender.Messages, frame => frame.MessageType == ServerMessageType.GameCardSelectRightState);
+        await Send(fixture, 0x0047, [0, 0]);
+        Assert.Contains(fixture.Sender.Messages, frame => frame.MessageType == ServerMessageType.GameSelectCard);
+        Assert.Equal(0, fixture.Count(10006061));
         Assert.Equal(fatigueBefore, await fatigue.BalanceOfAsync(character, default));
         await ReturnAsync(fixture);
         Assert.Null(runs.Find(character));
@@ -122,6 +127,24 @@ public sealed class KronosDungeonFlowTests
         await TestScheduledTasks.RunActualAsync(services, "inventory.expiration.online");
         Assert.Equal(3, fixture.Count(10005947));
         Assert.Equal(3, fixture.Count(10005948));
+    }
+
+    [SkippableFact]
+    public async Task Solo_guild_route_spends_one_ticket_and_mails_six_fragments()
+    {
+        using var fixture = await OpenFixtureAsync();
+        await OpenEventAsync(fixture);
+        await Area(fixture, 108, 1);
+        await GrantGuildTicketAsync(fixture, fixture.Session);
+        await Send(fixture, 0x000F, [0, 0, 0, 0]);
+        await Send(fixture, 0x0010, Selection(4113, 2));
+
+        var character = fixture.Session.CharacterId;
+        var run = Assert.IsType<DungeonRunState>(fixture.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(character));
+        Assert.Single(run.Participants);
+        Assert.Equal(0, fixture.Count(10005948));
+        await ClearRoomsAsync(fixture, [25556, 25557, 25558, 25559, 25560]);
+        Assert.Equal(new MailAsset.Stackable(10006061, 6), Assert.Single(await FragmentMailAsync(fixture, character)));
     }
 
     [SkippableFact]
@@ -162,10 +185,6 @@ public sealed class KronosDungeonFlowTests
         await Area(fixture, 108, 1, peerConnection);
         await GrantGuildTicketAsync(fixture, leader);
         var select = Selection(4113, 2);
-        await Send(fixture, 0x000F, [0, 0, 0, 0]);
-        await Send(fixture, 0x0010, select);
-        Assert.Equal(SelectDungeonRefusal.MissingPrerequisite, fixture.Sender.Messages.OfType<SelectDungeonRefusal>().Last().ErrorCode);
-        Assert.Equal(1, fixture.Count(10005948));
         TestGameplay.Run(fixture.Services, () =>
         {
             var parties = fixture.Services.GetRequiredService<IPartyService>();

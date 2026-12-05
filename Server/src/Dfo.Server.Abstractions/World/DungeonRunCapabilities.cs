@@ -104,7 +104,8 @@ public sealed record DungeonRunCapabilities(
         },
         DungeonRunKind.Kronos => OrdinaryRun with
         {
-            DrawsClearCards = false, UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,
+            DrawsClearCards = false, PresentsEmptyClearCards = true, UnlocksDifficulty = false,
+            AllowsOrdinaryRechallenge = false,
         },
         DungeonRunKind.GuildDungeon or DungeonRunKind.RoundTable => OrdinaryRun with
         {

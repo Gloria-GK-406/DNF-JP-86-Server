@@ -28,12 +28,12 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
         if (context.Facts.Difficulty != KronosDungeonRuleService.Difficulty(context.DungeonId))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
 
-        var guildVariant = context.DungeonId == KronosDungeonRuleService.GuildDungeonId;
-        if (context.Participants.Count < (guildVariant ? 2 : 1))
+        if (context.Participants.Count == 0)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (!await rules.HasEntranceAsync(ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, "Kronos town and world map must be registered in the PVF.");
 
+        var requiresSameGuild = context.DungeonId == KronosDungeonRuleService.GuildDungeonId && context.Participants.Count > 1;
         GuildId? partyGuild = null;
         foreach (var member in context.Participants)
         {
@@ -42,7 +42,7 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
             if (!sessions.TryGetInWorld(member.CharacterId, out var selected) || selected.AccountId != member.AccountId
                 || online.PositionOf(selected) is not { TownId: KronosDungeonRuleService.TownId, AreaId: KronosDungeonRuleService.GateAreaId })
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
-            if (!guildVariant) continue;
+            if (!requiresSameGuild) continue;
             var membership = await guilds.FindMembershipAsync(member.CharacterId, ct).ConfigureAwait(false);
             if (membership is null || partyGuild is { } id && membership.Guild.Id != id)
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
