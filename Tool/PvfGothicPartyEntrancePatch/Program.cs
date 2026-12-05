@@ -40,7 +40,8 @@ Save(townIndex, town);
 // Add candidate routes to existing town maps. The right exit inside the hall opens the local world map.
 var (plazaIndex, plaza) = Read("map/town/underfoot/underfoot_npcplaza.map");
 var plazaEnd = plaza.FindIndex(token => Text(token) == "[/town movable area]");
-plaza.InsertRange(plazaEnd, Integers(1250, 245, 80, 80, 2, 65));
+// The reachable right edge is x=1339. Cover the plaza's full walkable height there.
+plaza.InsertRange(plazaEnd, Integers(1300, 170, 40, 170, 2, 65));
 Save(plazaIndex, plaza);
 
 var (hallIndex, hall) = Read("map/zombi/gothloli.map");

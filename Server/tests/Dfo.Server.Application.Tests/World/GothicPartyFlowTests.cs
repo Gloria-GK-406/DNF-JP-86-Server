@@ -212,7 +212,10 @@ public sealed class GothicPartyFlowTests
         Skip.If(town?.AreaAt(65)?.Operand1 != 114, "Use the PVF produced by PvfGothicPartyEntrancePatch.");
         var plaza = (await towns.GetMapGeometryAsync(town!.AreaAt(4)!.MapPath, default))!;
         var gate = (await towns.GetMapGeometryAsync(town.AreaAt(65)!.MapPath, default))!;
-        Assert.Contains(plaza.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 65);
+        var entrance = Assert.Single(plaza.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 65);
+        Assert.True(plaza.IsWalkable(1339, 210));
+        Assert.True(entrance.Bounds.Contains(1339, 210));
+        Assert.DoesNotContain(plaza.TransitAreas, x => x.LinkedAreaId != 65 && x.Bounds.Contains(1339, 210));
         Assert.Contains(gate.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 4);
         Assert.Contains(gate.TransitAreas, x => x.IsLocal);
         Assert.DoesNotContain(gate.NpcPositions!, x => x.NpcId == 20079);
