@@ -9,6 +9,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
@@ -19,6 +20,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -144,8 +146,23 @@ public sealed class PhoenixWeaponPlayTests
         using (var response = await server.ChangeAsGmAsync(new(id, 1, "enable")))
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         await server.DrainConfigurationRefreshAsync();
-        Assert.Contains(server.SelectedFrames, frame => frame[0] == 0
-            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x006C);
+        AssertPhoenixCalendar(true);
+        using (var response = await server.ChangeAsGmAsync(new(id, 2, "disable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await server.DrainConfigurationRefreshAsync();
+        AssertPhoenixCalendar(false);
+        using (var response = await server.ChangeAsGmAsync(new(id, 3, "enable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await server.DrainConfigurationRefreshAsync();
+        AssertPhoenixCalendar(true);
+
+        void AssertPhoenixCalendar(bool visible)
+        {
+            Assert.Contains(server.SelectedFrames, frame => frame[0] == 0
+                && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x006C);
+            var calendar = Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>());
+            Assert.Equal(visible, calendar.Information.Any(entry => entry.EventId == id));
+        }
     }
 
     private sealed class NoGuildEconomy : IGuildEconomySource
@@ -210,6 +227,12 @@ internal sealed partial class ManagedEventBaselineHost
         var experience = level == 86 ? Get<IExperienceRuleService>().CharacterScale().MaximumExperience : 0;
         return host.ExecuteAsync($"UPDATE characters SET job={job},grow_type=0,level={level},exp={experience} WHERE character_id=1;");
     }
+
+    internal void MoveIntoPrivateSeriaForPhoenix() => TestGameplay.Run(Services, () =>
+    {
+        Assert.NotNull(Get<IOnlineCharacterRuntimeDomainService>().CrossInto(Session,
+            new TownAreaKey(11, 2, 0), 474, 234, sharesTownPresence: false));
+    });
 
     internal async Task ReconnectPhoenixAsync()
     {

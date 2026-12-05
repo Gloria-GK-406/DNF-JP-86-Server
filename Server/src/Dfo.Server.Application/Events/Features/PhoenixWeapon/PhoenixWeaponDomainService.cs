@@ -32,7 +32,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
     public async ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0)
     {
-        if (!sessions.IsInWorld(session) || runtime.StandingOf(session) is not { SharesTownPresence: true }
+        if (!sessions.IsInWorld(session) || runtime.StandingOf(session) is null
             || activities.Of(session) != CharacterActivity.None)
             return new("请在城镇空闲时操作凤凰武器。");
 

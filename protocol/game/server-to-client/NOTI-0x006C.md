@@ -203,6 +203,10 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 
 **ContentStatic / CurrentImplementation。** dev 的两个诸葛亮 NPC 原来使用活动 `2285`，同一键也由克罗诺斯入口 `20091` 使用。三国候选的 PVF 补丁给赛丽亚房入口 `20118` 使用独立键 `4115`，营地 `20119` 保留返回菜单。服务端在 GM 活动 `2285` 开放时发送无详情的 `4115` 行，关闭时完整列表省略该行。补丁补齐赛丽亚房的区域变体，实体来自静态点位。在线原地切换仍待 A21 实机验证。[PVF 补丁和验收](../../../Document/tasks/a21-activity-506/README.md#赛丽亚房间诸葛亮显隐)
 
+## 凤凰武器 NPC 显隐（#542）
+
+**ContentStatic / CurrentImplementation**。派生 PVF 将凤凰 NPC `20087` 放入四份赛丽亚房间脚本，并添加 `[open visible event] 30542`。开放期内的完整事件列表包含活动 `30542`，停用后从该列表移除。隔离宿主覆盖在线启用、停用和再次启用所产生的日历投影。A21 房间重载后的实际显隐及原地刷新表现待验。[隔离实机步骤](../../../Document/tasks/a21-activity-542/README.md#2026-12-05-隔离实机环境)
+
 ## 四天一挑战入口与周期
 
 **ClientStatic / Confirmed（#543）**。A21 镜像 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D` 中，VA `0x0139B696` 在城镇信息栏更新时查日历活动 220 (`0xDC`)。条目通过存在性检查时，`0x0139B6AB` 创建信息按钮 `0x5B` 并从同条目取显示信息。原生窗口 `0x1F3` 在 `0x023C3EFC` 调起 `0x009CCA00` 构造国服 XUI。日历键 `choice and focus event` 在 `0x01410350–0x01410380` 关联内部键 `0x290`，已初始化分支 `0x0141034A → 0x01412C9A` 返回窗口 `0x1F3`。沿用本协议已证解析语法可得 `choice and focus event/0/0`，点击效果待实机。状态对象的内部编号 `0x33` 用于查找 [NOTI `0x029E`](NOTI-0x029E.md) 消费者。
