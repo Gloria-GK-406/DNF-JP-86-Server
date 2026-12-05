@@ -6,8 +6,8 @@ namespace Dfo.Server.Application.World.BossTower;
 internal sealed class DailyBossTowerEvent(DailyBossTowerRewardRules rewards)
     : IManagedEventDeclaration, IManagedEventInfoContribution
 {
-    // Local calendar identity. The native event's ID is not established.
-    public static ManagedEventDefinition Definition { get; } = new(20533, "daily-boss-tower",
+    // The activity NPC's PVF visibility tag uses this ID.
+    public static ManagedEventDefinition Definition { get; } = new(2295, "daily-boss-tower",
         new(0, "initial", false, "每日首领塔", "每日首领塔",
             "达到领主之塔入场等级后，当天通关推荐普通地下城第 5、10 次各可获得一张邀请函。", "", "", null, null),
         SupportsNewSeason: false);

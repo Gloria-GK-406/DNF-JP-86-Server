@@ -1,13 +1,14 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.World.BossTower;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled);
+internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
-    TimeProvider clock) : IActivityTownNpcDomainService
+    DailyBossTowerRuleService bossTower, TimeProvider clock) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -23,6 +24,10 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             displays.Add(new(merlin, await events.IsOpenAsync<RoundTableEntranceEvent>(now, ct).ConfigureAwait(false)));
         if (await cardGame.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } kronos)
             displays.Add(kronos);
+        var crea = DailyBossTowerRuleService.EventNpc;
+        if (options.DailyBossTowerEnabled && Matches<DailyBossTowerEvent>(crea)
+            && await bossTower.CanPlaceEventNpcAsync(ct).ConfigureAwait(false))
+            displays.Add(new(crea, await events.IsOpenAsync<DailyBossTowerEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>
