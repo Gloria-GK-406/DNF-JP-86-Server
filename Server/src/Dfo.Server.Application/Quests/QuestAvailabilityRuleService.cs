@@ -11,8 +11,7 @@ namespace Dfo.Server.Application.Quests;
 
 /// <summary>Eligibility belongs to Quest; World consumes the resulting offer projection.</summary>
 internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService quests,
-    ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs,
-    RoundTableQuestPolicy roundTable) : IQuestAvailabilityRuleService
+    ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs) : IQuestAvailabilityRuleService
 {
     internal async ValueTask<QuestOfferCandidates> EvaluateOffersAsync(
         WorldContentSubject subject,
@@ -34,8 +33,6 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         var carriedDailies = new List<QuestDefinition>();
         var hasManagedDailies = false;
         var seenQuestIds = new HashSet<int>();
-        var roundTableOpen = await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false);
-
         foreach (var quest in catalog)
         {
             if (quest.IsStoryBookChapter || quest.QuestId is <= 0 or > 29_999 || !seenQuestIds.Add(quest.QuestId))
@@ -51,7 +48,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
                 continue;
             }
             if (!await MeetsRequirementsAsync(quest, subject, requirement, trainingAvailability,
-                    equippedCreature, roundTableOpen, cancellationToken).ConfigureAwait(false))
+                    equippedCreature, cancellationToken).ConfigureAwait(false))
                 continue;
             if (!IsOfferableGrade(quest.Grade)
                 && !(quest.Grade == QuestGrade.Wedding && subject.EligibleWeddingQuestIds.Contains(quest.QuestId)))
@@ -123,16 +120,14 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         var training = await quests.TrainingAvailabilityAsync(cancellationToken).ConfigureAwait(false);
         var creature = subject.EquippedCreatureItemId > 0
             ? await creatures.FindByEquipmentAsync(subject.EquippedCreatureItemId, cancellationToken).ConfigureAwait(false) : null;
-        var roundTableOpen = RoundTableQuestPolicy.Owns(quest)
-            && await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false);
         return await MeetsRequirementsAsync(quest, subject, CharacterJobFamilies.Resolve(subject.Job), training,
-            creature, roundTableOpen, cancellationToken).ConfigureAwait(false);
+            creature, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<bool> MeetsRequirementsAsync(QuestDefinition quest, WorldContentSubject subject,
         QuestJobRequirement job, IReadOnlyList<TrainingQuestAvailability> training, CreatureDefinition? creature,
-        bool roundTableOpen, CancellationToken cancellationToken) => quest.IsExposedByNpc != false && quest.IsEventOnly != true
-        && (!RoundTableQuestPolicy.Owns(quest) || roundTableOpen)
+        CancellationToken cancellationToken) => quest.IsExposedByNpc != false && quest.IsEventOnly != true
+        && (!RoundTableQuestPolicy.Owns(quest) || subject.RoundTableQuestsOpen)
         && (quest.QuestId != IGiantDragonCrystalExchangeDomainService.QuestId || subject.GiantDragonCrystalExchangeAvailable)
         && (quest.QuestId != Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService.QuestId || subject.SouthernDaleQuestAvailable)
         && await MatchesExpertJobAsync(quest, subject, cancellationToken).ConfigureAwait(false)

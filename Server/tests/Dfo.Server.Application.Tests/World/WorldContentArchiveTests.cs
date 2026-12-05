@@ -391,11 +391,10 @@ public sealed class WorldContentArchiveTests
         var creatures = provider.GetRequiredService<ICreatureDefinitionSource>();
         var availability = new QuestAvailabilityRuleService(quests, creatures,
             new Dfo.Server.Application.ExpertJobs.ExpertJobRuleService(
-                provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>()),
-            WorldContentRuleTests.DisabledRoundTableQuests());
+                provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>()));
         return new(new WorldContentEntryRuleService(provider.GetRequiredService<IDailyActivityDefinitionSource>(),
             provider.GetRequiredService<ICollectionBoxDefinitionSource>(), creatures),
-            WorldContentRuleTests.NewQuestOffers(availability));
+            WorldContentRuleTests.NewQuestOffers(availability), TestRequired.DisabledRoundTableQuests());
     }
 
     private static WorldContentSubject Subject(

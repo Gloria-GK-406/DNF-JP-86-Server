@@ -1,12 +1,14 @@
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Transactions;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -89,6 +91,10 @@ internal static class TestRequired
     public static IDungeonAdmissionRuleService AdmissionRulesFrom(Dfo.Server.Abstractions.World.IDungeonStructureRuleService structures) =>
         new StructuralAdmissionRules(structures);
 
+    public static RoundTableQuestPolicy DisabledRoundTableQuests() => new(
+        new(Enabled: false), Absent<IEventManagementDomainService>(), Absent<ICharacterQuestLogDomainService>(),
+        Absent<IOnlineCharacterRuntimeDomainService>(), Absent<ISelectedSessionDomainService>(), TimeProvider.System);
+
     /// <summary>Quest holdings read from the character's bound containers, as the quest facts service reads them.</summary>
     public static Dfo.Server.Abstractions.Quests.IQuestFactsDomainService QuestFacts(ICharacterContainerDomainService containers,
         Dfo.Server.Abstractions.Characters.ICharacterDomainService characters, Dfo.Server.Abstractions.Quests.IQuestStateRuleService rules) =>
@@ -97,7 +103,7 @@ internal static class TestRequired
             new Dfo.Server.Application.Characters.AmbientStoreAccess(TransactionScope()), Absent<IItemDomainStore>(),
             Absent<Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService>(),
             Absent<Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService>(), Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(),
-            Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobQueryDomainService>());
+            Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobQueryDomainService>(), DisabledRoundTableQuests());
 
     private sealed class StructuralAdmissionRules(Dfo.Server.Abstractions.World.IDungeonStructureRuleService structures) : IDungeonAdmissionRuleService
     {

@@ -21,7 +21,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
     IUsageQuotaDomainService quotas, IEventService eventBus, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
     IDungeonRunCombatDomainService runs, IItemDeliveryDomainService items,
-    RoundTableQuestPolicy quests, RoundTableAdmissionOptions options) : IRoundTableDungeonDomainService
+    RoundTableQuestPolicy quests) : IRoundTableDungeonDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.RoundTable;
     public bool QuestPathEnabled => quests.Enabled;
@@ -30,8 +30,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
         var dungeonId = context.DungeonId;
-        var guildMode = rules.RequiresGuild(dungeonId);
-        var requiresGuildParty = guildMode && !(options.AllowSoloGuildRoute && context.Participants.Count == 1);
+        var requiresGuildParty = rules.RequiresGuildParty(dungeonId, context.Participants.Count);
         var origin = context.Facts.Intent.SelectionOrigin;
         if (!Supports(dungeonId) || context.RequestMode != 0 || context.PracticeMode != 0 || context.MirrorQuestId is not null
             || context.Facts.Intent.Kind is not (DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.Directed)

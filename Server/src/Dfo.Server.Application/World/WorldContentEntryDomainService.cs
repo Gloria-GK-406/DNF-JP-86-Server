@@ -5,12 +5,13 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class WorldContentEntryDomainService(WorldContentEntryRuleService rules,
-    QuestOfferDomainService questOffers) : IWorldContentEntryDomainService
+    QuestOfferDomainService questOffers, RoundTableQuestPolicy roundTable) : IWorldContentEntryDomainService
 {
     public async ValueTask<WorldContentEntryState> LoadAsync(WorldContentSubject subject, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subject);
-        var offers = await questOffers.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
+        var questSubject = subject with { RoundTableQuestsOpen = await roundTable.IsOpenAsync(ct).ConfigureAwait(false) };
+        var offers = await questOffers.ReadAvailableAsync(questSubject, ct).ConfigureAwait(false);
         return await rules.LoadAsync(subject, offers, ct).ConfigureAwait(false);
     }
 }

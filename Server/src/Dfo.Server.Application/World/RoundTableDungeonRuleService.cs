@@ -9,7 +9,8 @@ namespace Dfo.Server.Application.World;
 internal sealed record RoundTableRewardPolicy(int NormalSeals, int GuildSeals, int CamlannSeals);
 internal sealed record RoundTableAdmissionOptions(bool AllowSoloGuildRoute);
 
-internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy rewards)
+internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy rewards, RoundTableAdmissionOptions admission,
+    ITownDefinitionSource towns)
 {
     internal const int DailyEntries = 1;
     internal const ushort EntryFatigue = 8;
@@ -30,7 +31,23 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
     internal static TownNpcPlacement EntranceNpc { get; } = new(2, 0, new(582, 160) { NpcId = RoundTableQuestIds.EntranceMerlin }, FacesLeft: true);
 
     public bool Supports(int dungeonId) => NormalRoute.Contains(dungeonId) || GuildRoute.Contains(dungeonId);
-    public bool RequiresGuild(int dungeonId) => GuildRoute.Contains(dungeonId);
+    private static bool IsGuildRoute(int dungeonId) => GuildRoute.Contains(dungeonId);
+
+    public bool RequiresGuildParty(int dungeonId, int participantCount) =>
+        IsGuildRoute(dungeonId) && !(admission.AllowSoloGuildRoute && participantCount == 1);
+
+    public async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct)
+    {
+        var npcId = EntranceNpc.Position.NpcId;
+        var seria = (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId);
+        if (seria is null || (await towns.GetNpcIdsAsync(seria.MapPath, ct).ConfigureAwait(false)).Contains(npcId))
+            return false;
+
+        // An unqualified map lookup only reports IDs shared by both regional variants.
+        // A placement in either variant would still duplicate the dynamic NPC.
+        return !(await towns.GetNpcIdsAsync("common/(r)gate_seria.map", ct).ConfigureAwait(false)).Contains(npcId)
+            && !(await towns.GetNpcIdsAsync("common/(f)gate_seria.map", ct).ConfigureAwait(false)).Contains(npcId);
+    }
 
     public int? Prerequisite(int dungeonId) => dungeonId switch
     {
@@ -41,7 +58,7 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
     };
 
     public int RewardCount(int dungeonId) => dungeonId == Camlann ? rewards.CamlannSeals
-        : RequiresGuild(dungeonId) ? rewards.GuildSeals : rewards.NormalSeals;
+        : IsGuildRoute(dungeonId) ? rewards.GuildSeals : rewards.NormalSeals;
 
     public static bool IsEventGate(TownAreaKey? origin) => origin is { TownId: ResearchTown, AreaId: RoundTableHall };
 
