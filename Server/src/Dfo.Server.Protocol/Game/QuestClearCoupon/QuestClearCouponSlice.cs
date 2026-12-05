@@ -30,7 +30,7 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
     internal const uint RandomFatiguePotionAction = 107;
     internal const uint AuraSkinSlotAction = 123;
     internal const uint ListedQuestClearAction = 126;
-    internal const uint BeanstalkLeafAction = 0x83;
+    internal const uint BeanstalkStackableAction = 0x83;
     internal const uint GuildDungeonExtensionAction = 0x90;
     internal const uint DimensionEntryAction = 151;
 

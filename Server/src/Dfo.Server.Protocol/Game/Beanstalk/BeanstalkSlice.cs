@@ -95,18 +95,25 @@ internal sealed class FeedBeanstalkCommandHandler(ISelectedSessionDomainService 
             await outbox.RegisterBatchAsync(connection, [new FeedBeanstalkResponse(false)], ct).ConfigureAwait(false);
             return false;
         }
-        var at = clock.GetUtcNow();
-        var inventory = result.Debit.Remaining is { } remaining
-            ? GameInventoryDelivery.Notification(new(InventoryContainerType.Main, [new(null, input.Slot, remaining)], at))
-            : GameInventoryDelivery.ClearedSlotNotification(InventoryContainerType.Main, input.Slot, at);
-        await outbox.RegisterBatchAsync(connection, [new FeedBeanstalkResponse(true), inventory,
-            new BeanstalkStageMessage(result.Stage)], ct).ConfigureAwait(false);
+        await outbox.RegisterBatchAsync(connection, BeanstalkFeedProjection.Messages(new FeedBeanstalkResponse(true),
+            input.Slot, result, clock.GetUtcNow()), ct).ConfigureAwait(false);
         logger.LogInformation("Beanstalk feed committed character={Character} slot={Slot} stage={Stage}",
             session.CharacterId, input.Slot, result.Stage);
         return true;
     }
 
     private sealed record FeedOutcome(BeanstalkFeedResult? Result);
+}
+
+internal static class BeanstalkFeedProjection
+{
+    internal static IGameServerMessage[] Messages(IGameCmdMessage reply, int slot, BeanstalkFeedResult result, DateTimeOffset at)
+    {
+        var inventory = result.Debit.Remaining is { } remaining
+            ? GameInventoryDelivery.Notification(new(InventoryContainerType.Main, [new(null, slot, remaining)], at))
+            : GameInventoryDelivery.ClearedSlotNotification(InventoryContainerType.Main, slot, at);
+        return [reply, inventory, new BeanstalkStageMessage(result.Stage)];
+    }
 }
 
 internal sealed class BeanstalkParticipant(IBeanstalkDomainService beanstalk) : IManagedEventClientParticipant

@@ -82,20 +82,21 @@ public sealed class BeanstalkTests
         await server.RemoveFixtureRunAsync();
 
         var leafSlot = await server.ClaimBeanstalkMailAsync(leaves, 490001020);
-        Assert.True(await server.UseBeanstalkLeafAsync(leafSlot, repeat: true));
+        Assert.True(await server.UseBeanstalkStackableAsync(leafSlot, repeat: true));
         Assert.Equal(leafSlot, await server.BeanstalkItemSlotAsync(490001020, 13));
-        var firstPotionSlot = await server.BeanstalkItemSlotAsync(490001021, 1);
-        Assert.False(await server.UseBeanstalkLeafAsync(firstPotionSlot));
+        await server.BeanstalkItemSlotAsync(490001021, 1);
         Assert.True(await server.CompoundBeanstalkAsync(leafSlot, 1));
         Assert.False(await server.CompoundBeanstalkAsync(490001021, 3, byProduct: true));
         Assert.True(await server.CompoundBeanstalkAsync(490001021, 2, byProduct: true));
-        Assert.False(await server.UseBeanstalkLeafAsync(leafSlot));
+        Assert.False(await server.UseBeanstalkStackableAsync(leafSlot));
         Assert.Equal(leafSlot, await server.BeanstalkItemSlotAsync(490001020, 1));
         var potionSlot = await server.BeanstalkItemSlotAsync(490001021, 4);
         Assert.False(await server.FeedBeanstalkAsync(potionSlot, stale: true));
         for (var expected = 1; expected <= 3; expected++)
         {
-            Assert.True(await server.FeedBeanstalkAsync(potionSlot));
+            Assert.True(expected == 1
+                ? await server.UseBeanstalkStackableAsync(potionSlot, repeat: true)
+                : await server.FeedBeanstalkAsync(potionSlot));
             Assert.Equal(expected, await server.BeanstalkStageAsync());
             if (expected == 1)
             {
@@ -105,6 +106,7 @@ public sealed class BeanstalkTests
             }
         }
         Assert.False(await server.FeedBeanstalkAsync(potionSlot));
+        Assert.False(await server.UseBeanstalkStackableAsync(potionSlot));
         Assert.Equal(potionSlot, await server.BeanstalkItemSlotAsync(490001021, 1));
         var stageFrame = new BeanstalkStageMessage(3).EncodeBody();
         Assert.Equal(37, stageFrame.Length);
@@ -120,6 +122,8 @@ public sealed class BeanstalkTests
         Assert.Equal(DungeonRunKind.Beanstalk, run.Layout.Mode.Kind);
         Assert.False(run.Layout.ConsumesFatigue);
         Assert.Equal(0, await server.BeanstalkStageAsync());
+        Assert.False(await server.UseBeanstalkStackableAsync(potionSlot));
+        Assert.Equal(potionSlot, await server.BeanstalkItemSlotAsync(490001021, 1));
         var foot = Assert.Single(run.CurrentCellState.Actors, actor => actor.BlocksClear);
         Assert.Contains(foot.Actor.Code, new[] { 110252, 110253 });
         Assert.Equal(foot.Actor.Code == 110252 ? 25601 : 25602, run.CurrentRoomMapId);
@@ -233,7 +237,7 @@ internal sealed partial class ManagedEventBaselineHost
         return checked((ushort)A21InventoryLayout.ToGameSlot(update.Slot).Index);
     }
 
-    internal async Task<bool> UseBeanstalkLeafAsync(ushort slot, bool repeat = false)
+    internal async Task<bool> UseBeanstalkStackableAsync(ushort slot, bool repeat = false)
     {
         var bus = Get<ICommandBus>();
         var body = new byte[19];

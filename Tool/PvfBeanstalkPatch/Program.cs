@@ -13,13 +13,16 @@ if (args.Length != 2)
 }
 
 const int npcId = 20145;
+const int potionId = 490001021;
+const string leafPath = "stackable/chn_490001020.stk";
+const string potionPath = "stackable/chn_490001021.stk";
 var input = Path.GetFullPath(args[0]);
 var output = Path.GetFullPath(args[1]);
 if (File.Exists(output) || input.Equals(output, StringComparison.OrdinalIgnoreCase))
     throw new IOException("Output must be a new file.");
 using var archive = PvfArchive.Open(input);
 foreach (var resource in new[] { "npc/chn_event_2016_fighter_and_beantree.npc", "itemshop/event_fighter_and_beantree.shp",
-    "stackable/chn_490001021.stk", "dungeon/event/chn_fighter_and_beantree/chn_fighter_and_beantree.dgn" })
+    leafPath, potionPath, "dungeon/event/chn_fighter_and_beantree/chn_fighter_and_beantree.dgn" })
 {
     if (archive.FindFile(resource) < 0) throw new InvalidDataException($"Missing existing resource: {resource}");
 }
@@ -31,9 +34,7 @@ foreach (var path in paths)
 {
     var index = archive.FindFile(path);
     if (index < 0 || !archive.GetEntry(index).IsScript) throw new InvalidDataException($"Missing map: {path}");
-    var reader = archive.OpenScript(index);
-    var tokens = new List<PvfToken>();
-    while (reader.Read(out var token)) tokens.Add(token);
+    var tokens = ReadTokens(index);
     var start = tokens.FindIndex(token => IsTag(token, "[NPC]"));
     var end = tokens.FindIndex(token => IsTag(token, "[/NPC]"));
     if (start < 0 || end <= start || (end - start - 1) % 5 != 0)
@@ -44,16 +45,29 @@ foreach (var path in paths)
     if (Enumerable.Range(0, (end - start - 1) / 5).Any(i => tokens[start + 1 + i * 5] == Integer(npcId)))
         continue;
     tokens.InsertRange(end, [Integer(npcId), direction, Integer(540), Integer(264), Integer(0)]);
-    var bytes = new byte[tokens.Count * PvfToken.Size];
-    for (var i = 0; i < tokens.Count; i++)
-    {
-        bytes[i * PvfToken.Size] = (byte)tokens[i].Kind;
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(i * PvfToken.Size + 1), tokens[i].Value);
-    }
-    replacements.Add(index, bytes);
+    replacements.Add(index, EncodeTokens(tokens));
     Console.WriteLine(path);
 }
-if (replacements.Count == 0) throw new InvalidDataException("The source already places the NPC on all four maps.");
+
+// Reuse the leaf's slot-only A21 right-click action. The server selects the
+// effect by the owned template, so right-clicking the potion feeds the vine.
+var leaf = ReadTokens(archive.FindFile(leafPath));
+var leafAction = ActionOffset(leaf, leafPath);
+if (archive.ResolveString(leaf[leafAction].Value) != "[compound item]" || leaf[leafAction + 1] != Integer(potionId))
+    throw new InvalidDataException($"Unexpected right-click action: {leafPath}");
+var potionIndex = archive.FindFile(potionPath);
+var potion = ReadTokens(potionIndex);
+var potionAction = ActionOffset(potion, potionPath);
+if (potion[potionAction] != leaf[leafAction] || potion[potionAction + 1] != leaf[leafAction + 1])
+{
+    if (archive.ResolveString(potion[potionAction].Value) != "[Red envelope item]" || potion[potionAction + 1] != Integer(0))
+        throw new InvalidDataException($"Unexpected original potion action: {potionPath}");
+    potion[potionAction] = leaf[leafAction];
+    potion[potionAction + 1] = leaf[leafAction + 1];
+    replacements.Add(potionIndex, EncodeTokens(potion));
+    Console.WriteLine(potionPath);
+}
+if (replacements.Count == 0) throw new InvalidDataException("The source already contains the Beanstalk changes.");
 
 var source = File.ReadAllBytes(input);
 var headerBytes = source.AsSpan(0, PvfHeader.Size).ToArray();
@@ -117,4 +131,32 @@ return 0;
 
 bool IsTag(PvfToken token, string tag) =>
     token.Kind == PvfTokenKind.Identifier && archive.ResolveString(token.Value).Equals(tag, StringComparison.OrdinalIgnoreCase);
+List<PvfToken> ReadTokens(int index)
+{
+    var reader = archive.OpenScript(index);
+    var tokens = new List<PvfToken>();
+    while (reader.Read(out var token)) tokens.Add(token);
+    return tokens;
+}
+
+int ActionOffset(List<PvfToken> tokens, string path)
+{
+    var offset = tokens.FindIndex(token => IsTag(token, "[action type]"));
+    if (offset < 0 || offset + 3 >= tokens.Count || !tokens[offset + 1].IsString
+        || !IsTag(tokens[offset + 3], "[/action type]"))
+        throw new InvalidDataException($"Unexpected action section: {path}");
+    return offset + 1;
+}
+
+static byte[] EncodeTokens(IReadOnlyList<PvfToken> tokens)
+{
+    var bytes = new byte[tokens.Count * PvfToken.Size];
+    for (var i = 0; i < tokens.Count; i++)
+    {
+        bytes[i * PvfToken.Size] = (byte)tokens[i].Kind;
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(i * PvfToken.Size + 1), tokens[i].Value);
+    }
+    return bytes;
+}
+
 static PvfToken Integer(int value) => new(PvfTokenKind.Int32, value);

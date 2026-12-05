@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
@@ -18,6 +19,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Dungeons;
+using Dfo.Server.Protocol.Game.Beanstalk;
 using Dfo.Server.Protocol.Game.Fatigue;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Logging;
@@ -40,7 +42,8 @@ public sealed class GameQuestClearCouponCommandHandler(
     ICommandWorkUnits units, ICommandProjections projections, IGameCommandOutbox outbox,
     ILogger<GameQuestClearCouponCommandHandler> logger, IMirrorAradQuestDomainService mirror,
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
-    IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks, IRecipeCraftDomainService recipes)
+    IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks, IRecipeCraftDomainService recipes,
+    IBeanstalkDomainService beanstalk)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -80,7 +83,7 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.RandomFatiguePotionAction => Branch.Fatigue,
                 QuestClearCouponRequest.AuraSkinSlotAction => Branch.AuraSkinSlot,
                 QuestClearCouponRequest.ListedQuestClearAction => Branch.ListedTicket,
-                QuestClearCouponRequest.BeanstalkLeafAction => Branch.BeanstalkLeaf,
+                QuestClearCouponRequest.BeanstalkStackableAction => Branch.Beanstalk,
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
                 QuestClearCouponRequest.DimensionEntryAction => Branch.DimensionEntry,
                 _ => source is not null && message.Action is 99 or 101 && await lostLandItems.SupportsAsync(source.ItemId, ct).ConfigureAwait(false) ? Branch.LostLand
@@ -111,12 +114,19 @@ public sealed class GameQuestClearCouponCommandHandler(
                 try
                 {
                     var slot = OpeningWireSlots.FromMain(message.SourceSlot);
-                    if (branch == Branch.BeanstalkLeaf)
+                    if (branch == Branch.Beanstalk)
                     {
                         var now = clock.GetUtcNow();
                         var source = await inventory.SourceAsync(session, slot, now, token).ConfigureAwait(false);
+                        if (source.ItemId == 490001021)
+                        {
+                            footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+                            var feed = await beanstalk.FeedAsync(session, slot, token, fromInventory: true).ConfigureAwait(false)
+                                ?? throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Beanstalk cultivation is unavailable.");
+                            return new ActionOutcome(null, null, null, Beanstalk: feed);
+                        }
                         if (source.ItemId != 490001020)
-                            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The selected item is not a Beanstalk leaf.");
+                            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The selected item does not belong to the Beanstalk event.");
                         var crafted = await recipes.CraftAsync(session, slot, 1, now, footprint, token).ConfigureAwait(false);
                         return new ActionOutcome(crafted.Inventory, null, null);
                     }
@@ -186,7 +196,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             else
                 logger.LogError(actionFailure, "Stackable action failed character={CharacterId} slot={Slot} item={ItemId} action={Action} branch={Branch}",
                     session.CharacterId, message.SourceSlot, sourceItemId, message.Action, branch);
-            var error = branch == Branch.BeanstalkLeaf && actionFailure is OpeningRejectedException { Reason: OpeningRejection.MissingMaterial }
+            var error = branch == Branch.Beanstalk && actionFailure is OpeningRejectedException { Reason: OpeningRejection.MissingMaterial }
                 ? (byte)0x16 : QuestClearCouponPayloadCodec.SilentFailure;
             await RefuseAsync(connection, message, branch == Branch.Coupon, ct, error).ConfigureAwait(false);
             if (branch is Branch.Fatigue or Branch.DimensionEntry && actionFailure is OpeningRejectedException)
@@ -199,6 +209,16 @@ public sealed class GameQuestClearCouponCommandHandler(
             await outbox.RegisterCmdAsync(connection,
                 new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }, ct)
                 .ConfigureAwait(false);
+            return true;
+        }
+        if (action.Beanstalk is { } feedResult)
+        {
+            if (!sessions.IsInWorld(session)) return false;
+            var reply = new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action };
+            await outbox.RegisterBatchAsync(command.Dispatch.Connection,
+                BeanstalkFeedProjection.Messages(reply, message.SourceSlot, feedResult, clock.GetUtcNow()), ct).ConfigureAwait(false);
+            logger.LogInformation("Beanstalk feed committed from inventory character={Character} slot={Slot} stage={Stage}",
+                session.CharacterId, message.SourceSlot, feedResult.Stage);
             return true;
         }
         var receipt = action.Inventory ?? throw new InvalidOperationException("Stackable action returned no inventory receipt.");
@@ -229,7 +249,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
             logger.LogInformation("Fatigue potion used character={CharacterId} slot={Slot} remaining={Remaining}", session.CharacterId, message.SourceSlot, balance.Remaining);
         }
-        else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension or Branch.BeanstalkLeaf)
+        else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension or Branch.Beanstalk)
         {
             var following = branch == Branch.AuraSkinSlot
                 ? await ProjectAuraSkinSlotAsync(session, receipt.PreparedAt, ct).ConfigureAwait(false)
@@ -325,7 +345,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action, ErrorCode = error }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, BeanstalkLeaf }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
-        DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null);
+        DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null);
 }

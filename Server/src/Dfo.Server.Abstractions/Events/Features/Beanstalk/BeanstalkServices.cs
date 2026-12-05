@@ -17,7 +17,7 @@ public interface IBeanstalkDomainService
 {
     ValueTask<int?> ReadStageAsync(CharacterId character, DateTimeOffset at, CancellationToken ct);
     ValueTask<bool> CanUseNpcAsync(SelectedSessionIdentity session, CancellationToken ct);
-    ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct);
+    ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct, bool fromInventory = false);
     ValueTask AwardLeavesAsync(AccountId account, CharacterId character, DungeonRunState run, int level,
         DateTimeOffset at, CancellationToken ct);
 }
