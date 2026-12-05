@@ -36,8 +36,8 @@ internal sealed record GothicPartySettings(int OpeningMinutes, int ClearHearts)
 
 internal sealed class GothicPartyRuleService(ITownDefinitionSource towns, IDungeonRoomActorSource actors)
 {
-    public static TownNpcPlacement EntranceNpc { get; } = new(TownId, AreaId,
-        new(510, 151) { NpcId = NpcId }, FacesLeft: true);
+    public static TownNpcPlacement EntranceNpc { get; } = new(TownId, NpcAreaId,
+        new(1245, 145) { NpcId = NpcId }, FacesLeft: true);
 
     private const int ApcRoom = 25547;
     private const int WorldMap = 114;
@@ -45,10 +45,14 @@ internal sealed class GothicPartyRuleService(ITownDefinitionSource towns, IDunge
     public async ValueTask<bool> IsCandidateAvailableAsync(CancellationToken ct)
     {
         var town = await towns.GetAsync(GothicPartyEntrance.TownId, ct).ConfigureAwait(false);
-        if (town?.AreaAt(AreaId) is not { Kind: TownAreaKind.DungeonGate, Operand1: WorldMap } hall)
+        if (town?.AreaAt(AreaId) is not { Kind: TownAreaKind.DungeonGate, Operand1: WorldMap } hall
+            || town.AreaAt(NpcAreaId) is not { } plaza)
             return false;
-        var geometry = await towns.GetMapGeometryAsync(hall.MapPath, ct).ConfigureAwait(false);
-        return geometry?.NpcPositions is { } positions && positions.All(pos => pos.NpcId != NpcId)
+        var hallMap = await towns.GetMapGeometryAsync(hall.MapPath, ct).ConfigureAwait(false);
+        var plazaMap = await towns.GetMapGeometryAsync(plaza.MapPath, ct).ConfigureAwait(false);
+        return hallMap?.NpcPositions is { } hallNpcs
+            && hallNpcs.Any(pos => pos.NpcId == HallGuideNpcId) && hallNpcs.All(pos => pos.NpcId != NpcId)
+            && plazaMap?.NpcPositions is { } plazaNpcs && plazaNpcs.All(pos => pos.NpcId != NpcId)
             && (await actors.GetAsync(ApcRoom, ct).ConfigureAwait(false))
                 .Count(actor => actor is { IsHostile: true, Declaration.Source: DungeonActorSpawnSource.AiCharacter }) == 4;
     }

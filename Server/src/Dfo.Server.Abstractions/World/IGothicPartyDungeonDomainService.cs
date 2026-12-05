@@ -6,6 +6,8 @@ public static class GothicPartyEntrance
 {
     public const int TownId = 2;
     public const int AreaId = 65;
+    public const int NpcAreaId = 4;
+    public const int HallGuideNpcId = 20078;
     public const int EventId = 2256;
     public const int NpcId = 20079;
     public const int ShopId = 1242;

@@ -12,6 +12,8 @@ if (args.Length != 2)
 
 const int worldMapId = 114;
 const int cat = 20079;
+const int hallGuide = 20078;
+const int plazaReturn = 444;
 const string sourceHash = "A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2";
 using (var input = File.OpenRead(args[0]))
     if (Convert.ToHexString(SHA256.HashData(input)) != sourceHash)
@@ -37,19 +39,13 @@ if (town[gate + 1] != Int(104)) throw new InvalidDataException("Unexpected Gothi
 town[gate + 1] = Int(worldMapId);
 Save(townIndex, town);
 
-// Add candidate routes to existing town maps. The right exit inside the hall opens the local world map.
-var (plazaIndex, plaza) = Read("map/town/underfoot/underfoot_npcplaza.map");
-var plazaEnd = plaza.FindIndex(token => Text(token) == "[/town movable area]");
-// The reachable right edge is x=1339. Cover the plaza's full walkable height there.
-plaza.InsertRange(plazaEnd, Integers(1300, 170, 40, 170, 2, 65));
-Save(plazaIndex, plaza);
-
+// Use a static destination for the cat's move-town menu. The hall's right exit opens the local world map.
 var (hallIndex, hall) = Read("map/zombi/gothloli.map");
 var hallNpc = hall.FindIndex(token => Text(token) == "[NPC]");
 var hallNpcEnd = hall.FindIndex(token => Text(token) == "[/NPC]");
 if (hallNpc < 0 || hallNpcEnd != hallNpc + 6 || hall[hallNpc + 1] != Int(cat))
     throw new InvalidDataException("Unexpected Gothic Party hall NPC placement.");
-hall.RemoveRange(hallNpc, hallNpcEnd - hallNpc + 1);
+hall[hallNpc + 1] = Int(hallGuide);
 var walkable = hall.FindIndex(token => Text(token) == "[virtual movable area]");
 hall.InsertRange(walkable, [Tag("[town movable area]"), .. Integers(10, 240, 70, 85, 2, 4),
     .. Integers(718, 240, 80, 85, -1, -1), Tag("[/town movable area]")]);
@@ -64,10 +60,33 @@ dungeon.RemoveRange(scheduleStart, scheduleEnd - scheduleStart + 1);
 Save(dungeonIndex, dungeon);
 
 var (npcIndex, npc) = Read("npc/gothloli_npc.npc");
-var obsoleteRoles = npc.FindIndex(token => Text(token) == "[move town]");
-var npcRoleEnd = npc.FindIndex(token => Text(token) == "[/role]");
-npc.RemoveRange(obsoleteRoles, npcRoleEnd - obsoleteRoles);
+var catMove = npc.FindIndex(token => Text(token) == "[move town]");
+var catRoleEnd = npc.FindIndex(token => Text(token) == "[/role]");
+if (catMove < 0 || catRoleEnd != catMove + 4 || npc[catMove + 1] != Int(hallGuide)
+    || Text(npc[catMove + 2]) != "[enter event dungeon]" || npc[catMove + 3] != Int(0))
+    throw new InvalidDataException("Unexpected Gothic Party cat menu.");
+npc.RemoveRange(catMove + 2, 2);
 Save(npcIndex, npc);
+
+var (guideIndex, guide) = Read("npc/gothloli_seria.npc");
+var guideRole = guide.FindIndex(token => Text(token) == "[role]");
+var guideRoleEnd = guide.FindIndex(token => Text(token) == "[/role]");
+if (guideRole < 0 || guideRoleEnd != guideRole + 5 || Text(guide[guideRole + 1]) != "[item shop]"
+    || Text(guide[guideRole + 3]) != "[move town]")
+    throw new InvalidDataException("Unexpected Gothic Party guide menu.");
+guide[guideRole + 4] = Int(plazaReturn);
+guide.RemoveRange(guideRole + 1, 2);
+var (_, seria) = Read("npc/Seria.npc");
+foreach (var label in new[] { "[name]", "[field name]" })
+{
+    var sourceName = seria[seria.FindIndex(token => Text(token) == label) + 1];
+    var targetName = guide.FindIndex(token => Text(token) == label) + 1;
+    if (targetName == 0 || string.IsNullOrWhiteSpace(Text(sourceName))
+        || !guide[targetName].IsString || !string.IsNullOrEmpty(Text(guide[targetName])))
+        throw new InvalidDataException($"Unexpected Gothic Party guide label {label}.");
+    guide[targetName] = sourceName;
+}
+Save(guideIndex, guide);
 
 var (shopIndex, shop) = Read("itemshop/gothloli_npc.shp");
 var npcField = shop.FindIndex(token => Text(token) == "[NPC]");

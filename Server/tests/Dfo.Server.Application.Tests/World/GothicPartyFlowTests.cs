@@ -35,10 +35,9 @@ public sealed class GothicPartyFlowTests
     private const int Heart = 10005031;
 
     [SkippableFact]
-    public async Task Hall_replaces_the_dynamic_cat_and_closed_shop_leaves_materials_untouched()
+    public async Task Plaza_projects_the_dynamic_cat_and_shop_checks_area_and_event()
     {
         using var fixture = await OpenFixtureAsync();
-        await Area(fixture, 65, 410);
         var renderer = fixture.Services.GetRequiredService<ActivityTownNpcProjection>();
 
         async Task<bool[]> VisibilityAsync(EventRefreshReason change)
@@ -47,7 +46,11 @@ public sealed class GothicPartyFlowTests
                 fixture.Session, fixture.Clock.GetUtcNow(), change), default);
             var row = Assert.Single(rows);
             var frames = row.Frames.Cast<ActivityNpcDisplayMessage>().ToArray();
-            Assert.All(frames, frame => Assert.Equal(20079, frame.Placement.Position.NpcId));
+            Assert.All(frames, frame =>
+            {
+                Assert.Equal(20079, frame.Placement.Position.NpcId);
+                Assert.Equal(4, frame.Placement.AreaId);
+            });
             return frames.Select(frame => frame.Visible).ToArray();
         }
 
@@ -65,6 +68,13 @@ public sealed class GothicPartyFlowTests
         Assert.Equal(3, fixture.Count(Heart));
         Assert.Equal(0, fixture.Count(10005032));
         await ChangeEventAsync(fixture, 2, "enable");
+        await Area(fixture, 65, 510);
+        Assert.Empty(await renderer.ComposeAsync(new ManagedEventClientContext.Refresh(fixture.Session,
+            fixture.Clock.GetUtcNow(), new EventRefreshReason.ActivationChanged(2256)), default));
+        await Send(fixture, 0x0015, Purchase());
+        Assert.Equal(3, fixture.Count(Heart));
+        Assert.Equal(0, fixture.Count(10005032));
+        await Area(fixture, 4, 1170);
         await Send(fixture, 0x0015, Purchase());
         Assert.Equal(0, fixture.Count(Heart));
         Assert.Equal(1, fixture.Count(10005032));
@@ -111,10 +121,12 @@ public sealed class GothicPartyFlowTests
         Assert.Equal(new MailAsset.Stackable(Heart, 3), mail.Asset);
         await Send(fixture, 0x005F, BitConverter.GetBytes(MailboxIds.Attachment(mail.Id)));
         Assert.Equal(3, fixture.Count(Heart));
+        await Area(fixture, 4, 1170);
         await Send(fixture, 0x0015, Purchase());
         Assert.Equal(0, fixture.Count(Heart));
         Assert.Equal(1, fixture.Count(10005032));
 
+        await Area(fixture, 65, 510);
         for (var attempt = 0; attempt < 2; attempt++)
         {
             await OpenSelection(fixture);
@@ -212,10 +224,11 @@ public sealed class GothicPartyFlowTests
         Skip.If(town?.AreaAt(65)?.Operand1 != 114, "Use the PVF produced by PvfGothicPartyEntrancePatch.");
         var plaza = (await towns.GetMapGeometryAsync(town!.AreaAt(4)!.MapPath, default))!;
         var gate = (await towns.GetMapGeometryAsync(town.AreaAt(65)!.MapPath, default))!;
-        var entrance = Assert.Single(plaza.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 65);
-        Assert.True(plaza.IsWalkable(1339, 210));
-        Assert.True(entrance.Bounds.Contains(1339, 210));
-        Assert.DoesNotContain(plaza.TransitAreas, x => x.LinkedAreaId != 65 && x.Bounds.Contains(1339, 210));
+        Assert.Contains(plaza.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 2);
+        Assert.DoesNotContain(plaza.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 65);
+        Assert.Contains(plaza.NpcPositions!, x => x.NpcId == 444);
+        Assert.DoesNotContain(plaza.NpcPositions!, x => x.NpcId == 20079);
+        Assert.Single(gate.NpcPositions!, x => x.NpcId == 20078);
         Assert.Contains(gate.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 4);
         Assert.Contains(gate.TransitAreas, x => x.IsLocal);
         Assert.DoesNotContain(gate.NpcPositions!, x => x.NpcId == 20079);
