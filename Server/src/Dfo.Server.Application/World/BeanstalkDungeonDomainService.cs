@@ -8,7 +8,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beanstalk, BeanstalkRules rules,
+internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beanstalk, BeanstalkRuleService rules,
     IBeanstalkPersistence state, ISelectedSessionDomainService sessions, ICharacterDomainService characters,
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
     IDungeonVisitDomainService visits, IItemDeliveryDomainService delivery, TimeProvider clock)
@@ -23,7 +23,7 @@ internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beans
             || context.PracticeMode != 0 || context.MirrorQuestId is not null
             || context.Facts.Intent != DungeonEntryIntent.Directed(context.DungeonId))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (!BeanstalkRules.AllowsDifficulty(context.Facts.Difficulty))
+        if (!BeanstalkRuleService.AllowsDifficulty(context.Facts.Difficulty))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
         var member = context.Participants[0];
         if (!sessions.TryGetInWorld(member.CharacterId, out var session) || session.AccountId != member.AccountId
@@ -31,7 +31,7 @@ internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beans
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (await beanstalk.ActiveAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is not { } active)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
-        if (await state.ReadStageAsync(active.SeasonId, member.CharacterId, ct).ConfigureAwait(false) != BeanstalkRules.MatureStage)
+        if (await state.ReadStageAsync(active.SeasonId, member.CharacterId, ct).ConfigureAwait(false) != BeanstalkRuleService.MatureStage)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (await characters.Get(member.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { } progress)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.LevelTooLow);
@@ -69,7 +69,7 @@ internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beans
         var count = rules.EggReward(death.ActorState?.Actor.Code ?? 0);
         if (count == 0) return;
         var player = participants.Single();
-        await delivery.DeliverAsync(player.AccountId, player.CharacterId, [new(BeanstalkRules.EggId, count)],
+        await delivery.DeliverAsync(player.AccountId, player.CharacterId, [new(BeanstalkRuleService.EggId, count)],
             "魔豆藤挑战奖励", ct, ItemDeliveryMode.MailOnly,
             new(null, $"beanstalk-eggs:{death.RunId.Value:N}:{player.CharacterId.Value}")).ConfigureAwait(false);
     }

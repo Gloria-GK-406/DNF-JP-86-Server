@@ -49,7 +49,7 @@ internal sealed class NpcShopDomainService(
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
-        if (!access.Allowed || npcId == Events.BeanstalkRules.NpcId
+        if (!access.Allowed || npcId == Events.BeanstalkRuleService.NpcId
             && !await beanstalk.CanUseNpcAsync(session, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var character = characters.Get(session.CharacterId);
@@ -193,7 +193,7 @@ internal sealed class NpcShopDomainService(
         if (identity is null)
             return new(NpcShopRejection.NoSession, []);
         var access = await GuildAccessAsync(session, npcId, null, null, now, cancellationToken).ConfigureAwait(false);
-        if (!access.Allowed || npcId == Events.BeanstalkRules.NpcId
+        if (!access.Allowed || npcId == Events.BeanstalkRuleService.NpcId
             && !await beanstalk.CanUseNpcAsync(session, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var expertJob = await ReadExpertJobAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);

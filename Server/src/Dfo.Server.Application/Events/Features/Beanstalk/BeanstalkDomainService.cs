@@ -16,7 +16,7 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
     IBeanstalkPersistence state, ISelectedSessionDomainService sessions,
     IOnlineCharacterRuntimeDomainService online, IEntryPlacementRuleService placement,
     ICharacterActivityAdmission admission, IMaterialConsumptionDomainService materials,
-    IItemDeliveryDomainService delivery, BeanstalkRules rules, TimeProvider clock) : IBeanstalkDomainService
+    IItemDeliveryDomainService delivery, BeanstalkRuleService rules, TimeProvider clock) : IBeanstalkDomainService
 {
     internal async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset at, CancellationToken ct)
     {
@@ -47,8 +47,8 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
             || await ActiveAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is not { } active)
             return null;
         var stage = await state.ReadStageAsync(active.SeasonId, session.CharacterId, ct).ConfigureAwait(false);
-        if (stage >= BeanstalkRules.MatureStage) return null;
-        var debit = await materials.ConsumeAsync(session, [new(slot, BeanstalkRules.PotionId, 1)], ct).ConfigureAwait(false);
+        if (stage >= BeanstalkRuleService.MatureStage) return null;
+        var debit = await materials.ConsumeAsync(session, [new(slot, BeanstalkRuleService.PotionId, 1)], ct).ConfigureAwait(false);
         if (!debit.Success) return null;
         await state.SaveStageAsync(active.SeasonId, session.CharacterId, stage + 1, ct).ConfigureAwait(false);
         return new(stage + 1, debit.Debits.Single());
@@ -60,7 +60,7 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is null) return;
         var count = await rules.LeafRewardAsync(run, level, ct).ConfigureAwait(false);
         if (count > 0)
-            await delivery.DeliverAsync(account, character, [new(BeanstalkRules.LeafId, count)], "魔豆藤叶",
+            await delivery.DeliverAsync(account, character, [new(BeanstalkRuleService.LeafId, count)], "魔豆藤叶",
                 ct, ItemDeliveryMode.MailOnly, new(null, $"beanstalk-leaves:{run.RunId.Value:N}:{character.Value}")).ConfigureAwait(false);
     }
 }

@@ -5,7 +5,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BeanstalkRules(IDungeonDefinitionSource dungeons, BeanstalkRewardPolicy rewards)
+internal sealed class BeanstalkRuleService(IDungeonDefinitionSource dungeons, BeanstalkRewardPolicy rewards)
 {
     internal const int DungeonId = 4122;
     internal const int PotionId = 490001021;

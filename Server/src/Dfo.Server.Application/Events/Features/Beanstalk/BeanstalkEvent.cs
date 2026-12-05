@@ -15,7 +15,7 @@ internal sealed class BeanstalkEvent : IManagedEventDeclaration, IManagedEventIn
         [Definition.DetailedInfo(configuration, "") with
         {
             // A21 reads the first word as the potion template and the third as the dungeon ID.
-            ClientParameters = ImmutableArray.Create<uint>(BeanstalkRules.PotionId, 0, BeanstalkRules.DungeonId,
+            ClientParameters = ImmutableArray.Create<uint>(BeanstalkRuleService.PotionId, 0, BeanstalkRuleService.DungeonId,
                 0, 0, 0, 0, 0, 0, 0, 0, 0),
         }];
 }
