@@ -22,10 +22,11 @@ internal sealed partial class DungeonRunStore
             lock (this.store.gate)
             {
                 if (!this.store.runsById.TryGetValue(runId, out var run)
-                    || !run.IsMember(characterId) || run.Participants.Length < 2
-                    || !run.Cells[run.CurrentCell].ClearOpen
-                    || !run.ProgressFor(characterId).CardLayoutOpen) return;
-                // A21 ordinary party result UI starts a 60 second return countdown.
+                    || !run.IsMember(characterId) || !run.Cells[run.CurrentCell].ClearOpen) return;
+                var progress = run.ProgressFor(characterId);
+                if (run.Layout.Mode.Kind == DungeonRunKind.Beanstalk ? !progress.IsSettled
+                    : run.Participants.Length < 2 || !progress.CardLayoutOpen) return;
+                // Use the existing return deadline for the Beanstalk's empty result layout too.
                 run.Claims.ClearReturnDeadline ??= now.AddSeconds(60);
             }
         }

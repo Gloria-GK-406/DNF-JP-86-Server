@@ -12,6 +12,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.Beanstalk;
 using Dfo.Server.Protocol.Game.BuyItem;
+using Dfo.Server.Protocol.Game.CardReward;
 using Dfo.Server.Protocol.Game.CompoundItem;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.DungeonEntry;
@@ -219,8 +220,19 @@ internal sealed partial class ManagedEventBaselineHost
     internal async Task ReturnFromBeanstalkAsync()
     {
         await RepeatBeanstalkClearResultAsync();
+        var bus = Get<ICommandBus>();
+        Assert.True(await bus.SendAsync(new GameScoreScrollStateCommand(new(Connection), new(BeanstalkMetadata(0x0045)))));
+        Assert.True(await bus.SendAsync(new GameCardSelectRightStateCommand(new(Connection), new(BeanstalkMetadata(0x0046)))));
+        var reply = Assert.Single(outbound.MessagesFor(Connection.ConnectionId).OfType<CardSelectRightStateResponse>());
+        var frame = Assert.Single(new CardSelectRightStateResponseEncoder().Encode(reply));
+        Assert.Equal(Convert.FromHexString("01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"), frame[15..]);
+        var run = BeanstalkRun()!;
+        var returns = Get<IDungeonRunTimerDomainService>();
+        Assert.DoesNotContain(run.RunId, returns.FindExpiredClearReturns(Now.AddSeconds(59)));
+        Assert.Contains(run.RunId, returns.FindExpiredClearReturns(Now.AddSeconds(60)));
         Assert.True(await Get<ICommandBus>().SendAsync(new GameEplpCommand(new(Connection),
             new(BeanstalkMetadata(0x0048), 1, 0))));
+        Assert.DoesNotContain(run.RunId, returns.FindExpiredClearReturns(Now.AddSeconds(60)));
     }
 
     internal async Task<MailAttachment[]> BeanstalkMailAsync(int item) =>
