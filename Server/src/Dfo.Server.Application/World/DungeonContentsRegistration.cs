@@ -28,7 +28,8 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
         services.AddManagedEvent<TauKingdomEntranceEvent>();
         services.AddManagedEvent<HalloweenTrainEvent>();
-        services.TryAddSingleton(new HalloweenTrainPolicy(Math.Clamp(configuration.GetValue("HalloweenTrain:MaxCandyCartBonus", 10), 0, 30)));
+        services.TryAddSingleton(new HalloweenTrainOptions(configuration.GetValue("HalloweenTrain:MaxCandyCartBonus", 10)));
+        services.TryAddSingleton<HalloweenTrainRuleService>();
         services.TryAddSingleton<IHalloweenTrainDomainService, HalloweenTrainDomainService>();
         services.AddManagedEvent<HerasEntranceEvent>();
         services.AddManagedEvent<MoroLaboratoryEvent>();
