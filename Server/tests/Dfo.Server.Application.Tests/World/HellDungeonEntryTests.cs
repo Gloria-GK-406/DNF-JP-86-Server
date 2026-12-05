@@ -365,11 +365,28 @@ public sealed class HellDungeonEntryTests
     [InlineData(45, 10)]
     [InlineData(70, 20)]
     [InlineData(85, 26)]
+    [Trait("Category", "Unit")]
     public void Ticket_cost_scales_by_minimum_level_and_passes_have_priority(byte level, int count)
     {
         var rules = RuleService(new Content());
-        Assert.Equal([new(4444, 1), new HellTicketAlternative(3330, count)], rules.TicketAlternatives(Rules, level));
-        Assert.Empty(rules.TicketAlternatives(Rules, 44));
+        Assert.Equal([new(4444, 1), new HellTicketAlternative(3330, count)],
+            rules.TicketAlternatives(Rules, level, friendshipOpen: false, hasMultipleAccounts: true));
+        Assert.Empty(rules.TicketAlternatives(Rules, 44, friendshipOpen: true, hasMultipleAccounts: true));
+    }
+
+    [Theory]
+    [InlineData(false, 8, 21)]
+    [InlineData(true, 4, 11)]
+    [Trait("Category", "Unit")]
+    public void Friendship_ticket_order_filters_content_and_rounds_odd_party_prices_up(
+        bool hasMultipleAccounts, int coinCost, int invitationCost)
+    {
+        var rules = RuleService(new Content());
+        var content = Rules with { FreePasses = [new(0, 1), new(4444, 2), new(5555, 0)], TicketIds = [0, 3330] };
+        Assert.Equal([new(4444, 2), new(FriendshipHellEvent.CoinItemId, coinCost), new HellTicketAlternative(3330, invitationCost)],
+            rules.TicketAlternatives(content, 73, true, hasMultipleAccounts));
+        Assert.Empty(rules.TicketAlternatives(content with { FreePasses = [new(0, 1)], TicketIds = [0] },
+            73, true, hasMultipleAccounts));
     }
 
     [Fact]
@@ -772,7 +789,8 @@ public sealed class HellDungeonEntryTests
             boundary == "rules" ? throw new InvalidDataException("invalid hell rules") : inner.GetRulesAsync(id, token);
         public ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout, int seed, CancellationToken token) =>
             boundary == "prepare" ? throw new InvalidDataException("invalid hell plan") : inner.PrepareAsync(rules, layout, seed, token);
-        public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte level) => inner.TicketAlternatives(rules, level);
+        public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte level,
+            bool friendshipOpen, bool hasMultipleAccounts) => inner.TicketAlternatives(rules, level, friendshipOpen, hasMultipleAccounts);
     }
     private sealed class Structures(IReadOnlyList<DungeonRequiredItem>? required = null, string? failureBoundary = null,
         byte basis = 80) : IDungeonStructureRuleService, IDungeonAdmissionRuleService

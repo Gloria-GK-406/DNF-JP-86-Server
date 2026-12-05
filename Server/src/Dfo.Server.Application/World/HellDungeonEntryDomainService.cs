@@ -79,20 +79,19 @@ internal sealed class HellDungeonEntryDomainService(IHellDungeonEntryRuleService
             if (definition is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
         }
         catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid, error.Message); }
-        var tickets = hellRules.TicketAlternatives(rules, definition.MinimumRequiredLevel);
         var friendship = await events.IsOpenAsync<FriendshipHellEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false);
-        var friendshipParty = friendship && context.Participants.Select(member => member.AccountId).Distinct().Take(2).Count() == 2;
+        var hasMultipleAccounts = context.Participants.Select(member => member.AccountId).Distinct().Take(2).Count() == 2;
         var result = await admission.ExecuteAsync(context, new()
         {
             RequiredQuestIds = rules.RequiredQuestIds,
-            HellTickets = friendship ? FriendshipHellEvent.EntryTickets(rules, tickets, friendshipParty) : tickets,
+            HellTickets = hellRules.TicketAlternatives(rules, definition.MinimumRequiredLevel, friendship, hasMultipleAccounts),
             RequireMinimumLevel = true,
         }, async (receipt, token) =>
         {
             DungeonLayout? layout;
             try
             {
-                layout = await PrepareHellLayoutAsync(context, rules, token, friendshipParty).ConfigureAwait(false);
+                layout = await PrepareHellLayoutAsync(context, rules, token, friendship && hasMultipleAccounts).ConfigureAwait(false);
             }
             catch (InvalidDataException error) { return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid, error.Message); }
             if (layout is null) return DungeonEntryAttempt.Refused(DungeonEntryFailure.HellConfigurationInvalid);

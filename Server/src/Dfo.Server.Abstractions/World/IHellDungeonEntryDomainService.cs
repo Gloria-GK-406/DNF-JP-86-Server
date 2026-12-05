@@ -57,7 +57,8 @@ public interface IHellDungeonEntryRuleService
         int chance, int seed, CancellationToken cancellationToken);
     ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout,
         int seed, CancellationToken cancellationToken);
-    IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel);
+    IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel,
+        bool friendshipOpen, bool hasMultipleAccounts);
 }
 
 public interface IHellDungeonEntryDomainService

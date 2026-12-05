@@ -6,6 +6,8 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource source, IDungeonRoomActorSource roomActors) : IHellDungeonEntryRuleService
 {
+    private const int SoloFriendshipCoinCost = 8;
+
     public ValueTask<HellDungeonDefinition?> GetRulesAsync(int dungeonId, CancellationToken token) =>
         source.GetAsync(dungeonId, token);
 
@@ -24,12 +26,24 @@ internal sealed class HellDungeonEntryRuleService(IHellDungeonDefinitionSource s
         return RandomHellRules.Hits(chance, seed) ? rules : null;
     }
 
-    public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel)
+    public IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel,
+        bool friendshipOpen, bool hasMultipleAccounts)
     {
         // Upstream admission convention, not a PVF-defined count. See Document/tasks/manual-hell-entry/implementation.md.
         var count = minimumLevel <= 44 ? 0 : (40 * minimumLevel - 1800) / 100 + 10;
-        return count <= 0 ? [] : rules.FreePasses.Concat(rules.TicketIds.Select(id =>
-            new HellTicketAlternative(id, count))).Where(x => x.ItemId > 0 && x.Count > 0).ToImmutableArray();
+        if (count <= 0) return [];
+
+        var discount = friendshipOpen && hasMultipleAccounts;
+        var invitationCount = discount ? (count + 1) / 2 : count;
+        var freePasses = rules.FreePasses.Where(ticket => ticket.ItemId > 0 && ticket.Count > 0).ToImmutableArray();
+        var invitations = rules.TicketIds.Where(id => id > 0)
+            .Select(id => new HellTicketAlternative(id, invitationCount)).ToImmutableArray();
+        if (!friendshipOpen || freePasses.IsEmpty && invitations.IsEmpty)
+            return [.. freePasses, .. invitations];
+
+        var coins = new HellTicketAlternative(FriendshipHellEvent.CoinItemId,
+            discount ? SoloFriendshipCoinCost / 2 : SoloFriendshipCoinCost);
+        return [.. freePasses, coins, .. invitations];
     }
 
     public async ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout,

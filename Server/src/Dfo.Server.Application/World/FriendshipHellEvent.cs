@@ -13,7 +13,6 @@ internal sealed class FriendshipHellEvent(IItemPlacementRuleService items)
     : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
     internal const int CoinItemId = 490000707;
-    private const int SoloCoinCost = 8;
     private const int ClearCoinReward = 1;
 
     public static ManagedEventDefinition Definition { get; } = new(2526, "friendship-hell",
@@ -28,16 +27,6 @@ internal sealed class FriendshipHellEvent(IItemPlacementRuleService items)
         new(await items.PlacementForAsync(CoinItemId, ct).ConfigureAwait(false) is
             { WorldClass: ItemWorldClass.Interchangeable, Destination.Space: BusinessInventorySpace.Material }
             ? null : "当前内容档案缺少可用的友情深渊硬币。");
-
-    internal static IReadOnlyList<HellTicketAlternative> EntryTickets(
-        HellDungeonDefinition rules, IReadOnlyList<HellTicketAlternative> standard, bool party)
-    {
-        if (standard.Count == 0) return standard;
-        // The standard entry rules put the free passes before all invitation choices.
-        var passCount = rules.FreePasses.Count(ticket => ticket.ItemId > 0 && ticket.Count > 0);
-        return [.. standard.Take(passCount), new(CoinItemId, party ? SoloCoinCost / 2 : SoloCoinCost),
-            .. standard.Skip(passCount).Select(ticket => party ? ticket with { Count = (ticket.Count + 1) / 2 } : ticket)];
-    }
 
     internal static async ValueTask GrantClearAsync(IItemDeliveryDomainService delivery, AccountId account,
         CharacterId character, DungeonRunState run, CancellationToken ct)
