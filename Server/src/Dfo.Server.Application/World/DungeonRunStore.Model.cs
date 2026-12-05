@@ -413,7 +413,7 @@ internal sealed partial class DungeonRunStore
 
         // Part of the final boss death change: no separate ground roll, reward, or revision.
         public IReadOnlyList<ushort> SuppressibleEnemies(Func<ushort, bool> canSuppress) => this.actors.Values
-                .Where(actor => actor.BlocksClear && !actor.Actor.IsBoss
+                .Where(actor => actor.BlocksClear && !actor.RequiredCombatant && !actor.Actor.IsBoss
                     && actor.Actor.Declaration?.Source != DungeonActorSpawnSource.SpecialPassiveObject
                     && !actor.IsDead && canSuppress(actor.Sequence))
                 .OrderBy(actor => actor.Sequence)

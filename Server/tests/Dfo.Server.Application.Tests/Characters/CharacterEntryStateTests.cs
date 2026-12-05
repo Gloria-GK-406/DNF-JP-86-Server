@@ -32,6 +32,9 @@ public sealed class CharacterEntryStateTests
             roundTable: TestRequired.Absent<IRoundTableDungeonDomainService>((method, _) =>
                 method.Name == nameof(IRoundTableDungeonDomainService.ReadStateAsync)
                     ? ValueTask.FromResult<RoundTableDungeonState?>(null) : null),
+            battleship: TestRequired.Absent<IBattleshipGraciaDomainService>((method, _) =>
+                method.Name == nameof(IBattleshipGraciaDomainService.RemainingAsync)
+                    ? ValueTask.FromResult<IReadOnlyList<(int, int)>>([]) : null),
             adventureGroups: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IAdventureGroupDomainService>((method, arguments) =>
                 method.Name == "ReadAsync" && (AccountId)arguments![0]! == accountId
                     ? ValueTask.FromResult(new AdventureGroupStanding(3, 21570)) : null),

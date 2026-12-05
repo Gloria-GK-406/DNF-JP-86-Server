@@ -218,6 +218,8 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                         await bus.DirectAsync(new GoldSilverHornEntryRecorded(member.CharacterId, quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
                     else if (quota.Key.Family == UsageQuotaFamily.HerasDungeon)
                         await bus.DirectAsync(new HerasQuotaRecorded(member.CharacterId, quota.Key.Day!.Value, "entries", quota.Expected, quota.Used), ct).ConfigureAwait(false);
+                    else if (quota.Key.Family == UsageQuotaFamily.BattleshipGracia)
+                        await bus.DirectAsync(new BattleshipGraciaQuotaRecorded([new(member.CharacterId, quota.Key, quota.Expected, new(quota.Used, null))]), ct).ConfigureAwait(false);
                     else if (quota.Key.Family == UsageQuotaFamily.TournamentDungeon)
                         await bus.DirectAsync(new TournamentEntryRecorded(member.CharacterId, int.Parse(quota.Key.Name, System.Globalization.CultureInfo.InvariantCulture), quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
                     else if (quota.Key.Family == UsageQuotaFamily.AltarDungeon)

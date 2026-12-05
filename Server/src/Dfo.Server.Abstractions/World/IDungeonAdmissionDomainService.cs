@@ -39,7 +39,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
     {
         UsageQuotaFamily.MirrorDungeon or UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.DespairTower
             or UsageQuotaFamily.AltarDungeon or UsageQuotaFamily.TournamentDungeon or UsageQuotaFamily.HerasDungeon
-            or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.LostLand or UsageQuotaFamily.MoroLaboratory or UsageQuotaFamily.RoundTable => true,
+            or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.LostLand or UsageQuotaFamily.MoroLaboratory or UsageQuotaFamily.RoundTable or UsageQuotaFamily.BattleshipGracia => true,
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
             or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => false,
     };
@@ -57,6 +57,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
         UsageQuotaFamily.MoroLaboratory => UsageQuotaKey.MoroLaboratory(Period),
         UsageQuotaFamily.LostLand => UsageQuotaKey.LostLand(Period),
         UsageQuotaFamily.RoundTable => UsageQuotaKey.RoundTable(DungeonId ?? throw new InvalidDataException("Round Table quota requires dungeon id."), Period),
+        UsageQuotaFamily.BattleshipGracia => UsageQuotaKey.BattleshipGraciaEntry(DungeonId ?? throw new InvalidDataException("Battleship quota requires dungeon id."), Period),
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
             or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => throw new InvalidOperationException($"{Family} is not an entry quota."),
     };

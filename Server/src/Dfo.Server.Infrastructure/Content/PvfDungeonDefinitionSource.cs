@@ -66,6 +66,8 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
     private const string ListPath = "dungeon/dungeon.lst";
     private const int GentNorthGate = 88;
     private const int At5tWalker = 61235;
+    private const int BattleshipDeck = 4109;
+    private const int At5tWalkerEx = 110021;
     private const string RandomizedObjectCreation = "[randomized object creation]";
     private const string CloseRandomizedObjectCreation = "[/randomized object creation]";
     private const string DungeonDirectory = "dungeon";
@@ -167,6 +169,12 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
         List<DungeonClearCondition>? clearBlock = null;
         var inTeamClearBlock = false;
         DungeonBossRoomEntranceCondition? bossRoomEntrance = null;
+        var walker = dungeonId switch
+        {
+            GentNorthGate => At5tWalker,
+            BattleshipDeck => At5tWalkerEx,
+            _ => (int?)null,
+        };
 
         void Unique(PvfField field)
         {
@@ -176,7 +184,7 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
         for (var sectionIndex = 0; sectionIndex < document.Sections.Count; sectionIndex++)
         {
             var section = document.Sections[sectionIndex];
-            if (dungeonId == GentNorthGate && draft is not null && section.Name == RandomizedObjectCreation)
+            if (walker is int walkerId && draft is not null && section.Name == RandomizedObjectCreation)
             {
                 var block = document.Sections.Skip(sectionIndex + 1)
                     .TakeWhile(entry => entry.Name != CloseRandomizedObjectCreation && entry.Name != Fields.MazeInfoField.Name)
@@ -184,8 +192,7 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
                 sectionIndex += block.Length + 1;
                 Require(sectionIndex < document.Sections.Count && document.Sections[sectionIndex].Name == CloseRandomizedObjectCreation,
                     archivePath, RandomizedObjectCreation, "unterminated maze object group");
-                if (ReadNorthGateWalker(archive, archivePath, block) is { } spawn)
-                    draft.InitialObjectSpawns.Add(spawn);
+                draft.InitialObjectSpawns.AddRange(ReadInitialWalkers(archive, archivePath, block, walkerId));
                 continue;
             }
             if (section.Name == BossRoomEntranceStart)
@@ -510,32 +517,43 @@ internal sealed class PvfDungeonDefinitionSource : IDungeonDefinitionSource, IDu
     private const string IgnoreDefaultClear = "[ignore default dungeon clear]";
     private const string BossRoomEntranceStart = "[boss room entrance condition]";
 
-    private static DungeonObjectSpawn? ReadNorthGateWalker(PvfArchive archive, string path, PvfSection[] block)
+    private static IReadOnlyList<DungeonObjectSpawn> ReadInitialWalkers(
+        PvfArchive archive, string path, PvfSection[] block, int walkerId)
     {
         var objectStart = Array.FindIndex(block, section => section.Name == "[object]");
-        if (objectStart < 0 || block.Count(section => section.Name == "[object]") != 1)
-            return null;
+        if (objectStart < 0)
+            return [];
         var selection = block.Take(objectStart).SingleOrDefault(section => section.Name == "[select]");
-        if (selection is null || PvfField.Int32("[select]").Decode(archive, selection.Values, path) != 1)
-            return null;
+        // Both walker groups select every declared object, so there is no random choice to make.
+        if (selection is null || PvfField.Int32("[select]").Decode(archive, selection.Values, path)
+                != block.Count(section => section.Name == "[object]"))
+            return [];
 
-        var objectEnd = Array.FindIndex(block, objectStart + 1, section => section.Name == "[/object]");
-        Require(objectEnd > objectStart, path, RandomizedObjectCreation, "unterminated object");
-        var item = block[(objectStart + 1)..objectEnd];
-        var template = item.SingleOrDefault(section => section.Name == "[index]");
-        if (template is null || PvfField.Int32("[index]").Decode(archive, template.Values, path) != At5tWalker
-            || item.Any(section => section.Name == "[object type]")
-            || !item.Any(section => section.Name == "[neutral]"))
-            return null;
-
+        var spawns = new List<DungeonObjectSpawn>();
         var map = PvfField.Int32List("[map]");
-        var cell = Pair(map);
-        var position = Pair(PvfField.Int32List("[pos]"));
-        // AT-5T uses the ridable monster template. The [regenerate] value needs a revisit trace.
-        return new(new(CellCoordinate(cell[0], path, map), CellCoordinate(cell[1], path, map)),
-            position[0], position[1], At5tWalker, Team: 200, SpawnMode: 0, Regenerate: false);
+        var pos = PvfField.Int32List("[pos]");
+        var index = PvfField.Int32("[index]");
+        while (objectStart >= 0)
+        {
+            var objectEnd = Array.FindIndex(block, objectStart + 1, section => section.Name == "[/object]");
+            Require(objectEnd > objectStart, path, RandomizedObjectCreation, "unterminated object");
+            var item = block[(objectStart + 1)..objectEnd];
+            var template = item.SingleOrDefault(section => index.Matches(section.Name));
+            if (template is null || index.Decode(archive, template.Values, path) != walkerId
+                || item.Any(section => section.Name == "[object type]")
+                || !item.Any(section => section.Name == "[neutral]"))
+                return [];
 
-        IReadOnlyList<int> Pair(PvfField<IReadOnlyList<int>> field)
+            var cell = Pair(item, map);
+            var position = Pair(item, pos);
+            // Ridable monster templates use mode 0. Spawn once per run, on first entry to the cell.
+            spawns.Add(new(new(CellCoordinate(cell[0], path, map), CellCoordinate(cell[1], path, map)),
+                position[0], position[1], walkerId, Team: 200, SpawnMode: 0, Regenerate: false));
+            objectStart = Array.FindIndex(block, objectEnd + 1, section => section.Name == "[object]");
+        }
+        return spawns;
+
+        IReadOnlyList<int> Pair(PvfSection[] item, PvfField<IReadOnlyList<int>> field)
         {
             var entry = item.SingleOrDefault(section => field.Matches(section.Name));
             Require(entry is not null, path, field, "missing AT-5T position");

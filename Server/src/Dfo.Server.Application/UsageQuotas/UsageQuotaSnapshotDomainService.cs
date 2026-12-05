@@ -14,6 +14,7 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
     IItemUsageDomainService items, IPremiumServiceDomainService premiums,
     IPremiumServiceUsageDomainService premiumUsage, TimeProvider clock, IDimensionDungeonDomainService dimensions,
     ILostLandDungeonDomainService lostLand, IMoroLaboratoryEntryDomainService moroLaboratory, IRoundTableDungeonDomainService roundTable,
+    IBattleshipGraciaDomainService battleship,
     IDespairTowerDomainService despair, IDailyResetRuleService daily, IHerasQuotaDomainService heras, IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments, IGoldSilverHornDomainService goldSilverHorn, IReviveCoinDomainService reviveCoins) : IUsageQuotaSnapshotDomainService
 {
     public async ValueTask<UsageQuotaSnapshot> ReadAsync(AccountId accountId, CharacterId characterId,
@@ -28,6 +29,10 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
                 await moroLaboratory.ReadRemainingEntriesAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.RoundTable => new(at, [], null, [], null, RoundTable:
                 await roundTable.ReadStateAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
+            UsageQuotaFamily.BattleshipGracia => new(at, [], null, [], null)
+            {
+                BattleshipGracia = await battleship.RemainingAsync(characterId, at, cancellationToken).ConfigureAwait(false),
+            },
             UsageQuotaFamily.LostLand => new(at, [], null, [], null, LostLand:
                 await lostLand.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.ReviveCoin => new(at, [], null, [], null, ReviveCoinClaimed:
