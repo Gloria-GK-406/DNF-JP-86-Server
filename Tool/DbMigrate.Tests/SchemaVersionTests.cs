@@ -5,6 +5,39 @@ namespace DbMigrate.Tests;
 
 public sealed class SchemaVersionTests
 {
+    [Theory]
+    [InlineData("event_card_game")]
+    [InlineData("event_beanstalk")]
+    public void Version_sixty_five_reconciles_activity_tables_preserving_progress(string missingTable)
+    {
+        var path = Unversioned.NewPath("activity-v65");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
+                INSERT INTO event_four_day_challenge VALUES('season',7,0,1,8,0);
+                INSERT INTO event_beanstalk VALUES('season',71,2);
+                INSERT INTO event_card_game VALUES(7,'season','{}');
+                PRAGMA user_version=65;
+                """);
+            Execute(path, $"DROP TABLE {missingTable};");
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((65L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(8, Scalar(path, "SELECT progress FROM event_four_day_challenge WHERE account_id=7"));
+            Assert.Equal(missingTable == "event_beanstalk" ? 0 : 1,
+                Scalar(path, "SELECT COUNT(*) FROM event_beanstalk WHERE character_id=71 AND stage=2"));
+            Assert.Equal(missingTable == "event_card_game" ? 0 : 1,
+                Scalar(path, "SELECT COUNT(*) FROM event_card_game WHERE account_id=7 AND season_id='season'"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
     [Fact]
     public void Version_sixty_four_adds_empty_beanstalk_state_and_preserves_players()
     {
@@ -15,6 +48,7 @@ public sealed class SchemaVersionTests
             var freshShape = ShapeOf(path);
             Execute(path, """
                 DROP TABLE event_beanstalk;
+                DROP TABLE event_card_game;
                 INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
                 INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
                 INSERT INTO event_four_day_challenge VALUES('season',7,0,1,8,0);

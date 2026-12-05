@@ -80,6 +80,11 @@ public static class Migrator
             [62] = ManagedEventConfigurationUpgrade.Apply,
             [63] = connection => CharacterDatabaseSchema.DeclareFourDayChallenge(connection, null),
             [64] = connection => CharacterDatabaseSchema.DeclareBeanstalk(connection, null),
+            [65] = connection =>
+            {
+                CharacterDatabaseSchema.DeclareBeanstalk(connection, null);
+                CharacterDatabaseSchema.DeclareCardGameProgress(connection);
+            },
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

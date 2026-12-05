@@ -123,3 +123,5 @@ NOTI	StreetAssaultClosed	0x0089	Game/StreetAssault/StreetAssaultBattleMessages.c
 NOTI	StreetAssaultInvitationMessage	0x01BC	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultInvitation
 NOTI	StreetAssaultWaitingMessage	0x01BD	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultWaiting
 NOTI	SequentialDungeonInfoMessage	0x025B	Game/SequentialDungeonInfo/SequentialDungeonInfoSlice.cs	message identity is GameSequentialDungeonInfo
+CMD	CardGameReply	0x04BC	Game/CardGame/CardGameMessages.cs	message identity is GameCardGame
+CMD	CardGameCompoundReply	0x04BD	Game/CardGame/CardGameMessages.cs	message identity is GameCardGameCompound

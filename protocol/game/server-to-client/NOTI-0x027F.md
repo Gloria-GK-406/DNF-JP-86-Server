@@ -53,6 +53,14 @@ BodyLength = 未知（字段集合已知不完整）
 
 **ClientVerified（#512，限定）。** 补全 NPC 索引后，dev PVF 中已有的梅林 `20158` 地图放置生效。叠加 `0x027F` 放置时，A21 用户在 `2:0` 看到两只梅林。单用静态点位时，用户在活动关闭状态仍见梅林并能点传送，服务端拒绝进入研究所。移除静态点位后，A21 用户确认初始停用时无梅林，在线开启后梅林出现，并用该入口完成引导与传送。在线撤下与重开覆盖于 TCP 回归。[圆桌入口梅林](../../../Document/tasks/a21-activity-512/README.md#入口梅林显隐)
 
+## 三国英豪入口的动态 NPC 参照
+
+**ClientStatic / Confirmed**。RVA `0x004A2967` 先读一字节模式，`0x004A296C–0x004A2987` 比较模式 2 并读取一段脚本文本，随后将文本交给解析路径（`0x004A2A22`）。这是动态 NPC 投影的客户端入口。
+
+**UpstreamReference**。第三方 v3.3 的 `KronosNpcBodyBuilder.BuildAll` 在 2311 或 2312 开放时为指定房间投影 NPC `20137`。其编码为 `u8` 模式（1 显示、2 移除）加 `u32` 长度前缀的 ASCII 脚本文本。开关变化时 `NativeActivityScheduleNotifier` 更新活动表并重新投影。
+
+**CurrentImplementation**。首版沿托管活动日历和城镇投影下发 NPC 20137。任一功能开放则发显示模式，两者均关闭且已配置时发移除模式。GM 开关及下发正文有自动验证，原生出现、菜单切换和移除仍待实机。见 [#528 实机步骤](../../../Document/tasks/a21-activity-528/user-test.md)。
+
 ## 待实机补全
 
 - [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）

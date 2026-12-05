@@ -3,10 +3,12 @@ using System.Text;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.CardGame;
 using Dfo.Server.Protocol.Game.TownProjection;
 
 namespace Dfo.Server.Protocol.Game.DungeonEntry;
@@ -15,6 +17,9 @@ internal sealed record ActivityNpcDisplayMessage(bool Visible, TownNpcPlacement 
     : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => GameProtocol.ActivityNpcDisplayType;
+
+    internal static ActivityNpcDisplayMessage[] Project(TownNpcPlacement placement, bool visible) =>
+        visible ? [new(false, placement), new(true, placement)] : [new(false, placement)];
 
     internal override byte[] EncodeBody()
     {
@@ -31,7 +36,7 @@ internal sealed record ActivityNpcDisplayMessage(bool Visible, TownNpcPlacement 
 }
 
 internal sealed class ActivityTownNpcProjection(IActivityTownNpcDomainService visibility,
-    IOnlineCharacterRuntimeDomainService onlineCharacters) : IManagedEventClientParticipant, INotificationHandler<TownAreaEntered>
+    IOnlineCharacterRuntimeDomainService onlineCharacters, ISelectedSessionDomainService sessions, ICardGameDomainService cardGame) : IManagedEventClientParticipant, INotificationHandler<TownAreaEntered>
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
         ManagedEventClientContext context, CancellationToken ct)
@@ -56,11 +61,19 @@ internal sealed class ActivityTownNpcProjection(IActivityTownNpcDomainService vi
     public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient,
         TownAreaEntered arrival, CancellationToken ct)
     {
-        if (recipient.ExpectedSession is not { } session
-            || onlineCharacters.StandingOf(session)?.Position is not { TownId: var town, AreaId: var area }
-            || town != arrival.TownId || area != arrival.AreaId)
+        if (recipient.ExpectedSession is not { } session || recipient.ConnectionId != session.ConnectionId)
             return [];
-        return await RoomFramesAsync(town, area, changedEventId: null, at: null, ct).ConfigureAwait(false);
+
+        IReadOnlyList<IServerNetworkMessage> frames = [];
+        if (onlineCharacters.StandingOf(session)?.Position is { TownId: var town, AreaId: var area }
+            && town == arrival.TownId && area == arrival.AreaId)
+            frames = await RoomFramesAsync(town, area, changedEventId: null, at: null, ct).ConfigureAwait(false);
+
+        if (sessions.IsInWorld(session)
+            && await cardGame.ProjectArrivalAsync(session, arrival.TownId, arrival.AreaId, ct).ConfigureAwait(false) is { } state)
+            return [.. frames, .. CardGameClientParticipant.Frames(state)];
+
+        return frames;
     }
 
     private async ValueTask<IReadOnlyList<GameStateSynchronizationMessage>> RoomFramesAsync(byte townId, byte areaId,
