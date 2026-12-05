@@ -14,6 +14,7 @@ internal static class HugePumpkinRegistration
 
         services.TryAddSingleton(new HugePumpkinEvent.Rules(Setting("MaximumHp", 4), Setting("StageCandy", 1)));
         services.AddManagedEvent<HugePumpkinEvent>();
+        services.TryAddSingleton<HugePumpkinTownNpcRuleService>();
         services.TryAddSingleton<IHugePumpkinDomainService, HugePumpkinDomainService>();
         return services;
     }

@@ -17,6 +17,15 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
     private const CharacterActivity TownMutationConflicts = CharacterActivity.TradeAccepted
         | CharacterActivity.PrivateStall | CharacterActivity.ExpertStoreOfSession;
 
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct)
+    {
+        if (npcId != HugePumpkinEvent.FarmerNpcId) return true;
+        return towns.Find(session.CharacterId) is { Area: { TownId: HugePumpkinEvent.PlazaTown, AreaId: HugePumpkinEvent.PlazaArea } } member
+            && member.Session == session
+            && await events.IsOpenAsync<HugePumpkinEvent>(now, ct)
+            && await characters.Get(session.CharacterId).ProgressAsync(ct) is { Level: >= HugePumpkinEvent.MinimumLevel };
+    }
+
     public async ValueTask<ItemDeliveryReceipt?> AwardClearAsync(DungeonRunState run, SelectedSessionIdentity session,
         int level, DateTimeOffset now, CancellationToken ct)
     {

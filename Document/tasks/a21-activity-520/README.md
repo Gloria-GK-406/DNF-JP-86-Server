@@ -22,16 +22,22 @@
 - **ContentStatic / Confirmed**。实际 dev PVF SHA-256 前缀 `A97132DD`。 `event/chn_event/chn_hit_huge_pumpkin.evt` 定义最低等级 20、斧子 `10006460`、攻击力 1、Buff `1093–1096` 与礼盒 `10006466`、`10006465`。普通奖励碎片 `10006464` 和糖果 `10006461` 有独立道具定义，糖果声明 1 枚碎片的兑换材料。NPC `20109` 使用活动编号 `2289` 和开窗角色。NPC `20108` 使用商店 `1257`。两者均有活动显隐配置。在 dev 的暗黑城活动广场 `map/town/underfoot/underfoot_event.map` 的 NPC 段未见这两项。入口能否由活动广播和其他配置共同触发，待实机检查。
 - **ClientStatic / Confirmed**。A21 的 `0x0498` 与 `0x0499` 接收端使用窗口 `0x351`。查询按最大 HP 和当前 HP 驱动血条。击打从原生按钮提交 18 字节，成功后更新当前 HP 和动画状态。入参仍有语义未知。 [查询](../../../protocol/game/client-to-server/0x0498.md) · [击打](../../../protocol/game/client-to-server/0x0499.md)
 - **70Reference / ServerS4A21**。台服 70 的 2013-07-04 资源档案有早期万圣节素材。该档案的文件表未找到本期事件脚本、商店或道具目录。对照 ServerS4A21 本地 `5ea893b6`，两个 opcode 的名称均已登记，未找到同名处理器。 [上游 opcode 表](https://gitgud.io/rewio/ServerS4A21/-/blob/1870c85860375f7232a022b6b1b98e78cf840e4f/Server/DfoServer/Network/Core/PacketTypesA21.cs#L2407)
-- **CurrentImplementation**。通关结算发斧、城镇聊天入口、固定伤害、按期次共享血条及两档邮件是本服候选。体验服稻草人刷出、日常任务、暴击礼盒、次日 Buff 和原生商店入口留待实机对照后裁定。万圣节特快列车是独立活动。
+- **CurrentImplementation**。通关结算发斧、固定伤害、按期次共享血条及两档邮件是本服候选。体验服稻草人刷出、日常任务、暴击礼盒和次日 Buff 留待实机对照后裁定。万圣节特快列车是独立活动。
+
+## 活动广场 NPC
+
+`HugePumpkin__EnableTownNpc=true` 启用动态摆放。dev PVF 的暗黑城活动广场 `2:2` 已定义两个 NPC 资源，地图及其放置来源没有这两个点位。沿用 [城镇活动 NPC 显隐规范](../../TownEventNpcVisibility.md) 与 `0x027F`，将坚韧的农夫 `20108` 放在 `(680,210)`，巨型南瓜 `20109` 放在 `(800,210)`。对于内容已有静态放置的 NPC，动态投影跳过该 NPC。
+
+开放时 `0x006C` 携带 dev PVF 活动日历登记的原生链接 `chn hit huge pumpkin/0/0`。进入广场及在线启停复用同一组帧，启用时先撤后放，停用时只撤。农夫沿用 PVF 商店 `1257` 及其报价，服务端在活动开放、玩家位于广场且达到 20 级时处理交易，其他城镇可继续使用聊天兑换。TCP 回归覆盖广场进入、切出再进入、在线启停、日历链接和原生查询响应。玩家界面、实际点击和商店显示待实机。
 
 ## 实机步骤
 
-1. 在隔离服务上使用 dev PVF 和独立数据库。新库由 Host 初始化为 v68。如用旧版测试副本，停掉该副本的 Host 后运行 `dotnet run --project Tool/DbMigrate -c Release -- <测试副本绝对路径>`。Host 的 `Database__Path` 指向测试库，并给 Channel、Game、Launcher HTTP、GM HTTP 各分配隔离端口。用 ClientStore 生成或同步测试客户端至本测试服。
+1. 使用同一份 dev PVF 和独立数据库。新库由 Host 初始化为 v68。如用旧版测试副本，停掉该副本的 Host 后运行 `dotnet run --project Tool/DbMigrate -c Release -- <测试副本绝对路径>`。Host 的 `Database__Path` 指向测试库，Channel、Game、Launcher HTTP、GM HTTP 使用隔离端口。ClientStore 生成 trace 客户端并连到测试服。
 2. GM 活动页设置巨型南瓜为当前开放时段，首次演练保留默认 4 HP。用 86 级角色进普通城镇，输入 `!pumpkin` 应见 `4/4`。先空手输入 `!pumpkin hit`，应提示需要斧子，血量仍为 4。
 3. 单人正常通关格兰迪发电站（dev PVF 基础等级 85），走到结算界面。每次应得 1 把魔法斧子。用另一名合格角色查询，可核对共享血量。无斧时也可先完成一轮击打再重登核对。
 4. 回城用 `!pumpkin hit` 逐次击打。每次应扣 1 斧、得 1 片并减 1 HP。到 2 HP 时查收 1 颗糖果，到 0 HP 时查收 2 颗。再击打应提示击破，重新通关也不再给斧。用 `!pumpkin trade` 兑换，预期碎片减 1、背包糖果加 1。
 5. 重登后查血量、碎片和邮件附件。GM 停用后尝试击打与兑换，确认没有变化。建立下一期并启用，确认血量回到满值。
-6. 在暗黑城活动广场检查 NPC 是否出现。若出现，打开南瓜窗口并按攻击，在 trace 记录 `0x0498` 与 `0x0499` 上下行，核对 HP、扣斧和动画。如入口未出现，保留当时的活动日历、NPC 显示与客户端日志，聊天入口仍可完成前五步。
+6. 实机优先在暗黑城活动广场检查农夫和南瓜各出现一个。点击南瓜，在 trace 核对 `0x0498`，拿到斧后用窗口攻击按钮触发 `0x0499`。确认血条、动画、扣斧和碎片。点击农夫用 1 片兑换 1 颗南瓜糖果。站在广场用 GM 停用再启用，观察两个实体是否先消失再各出现一个，切区回广场后再核对。
 
 ## 自动回归
 

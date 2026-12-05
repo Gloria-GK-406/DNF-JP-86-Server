@@ -18,6 +18,8 @@ public sealed record HugePumpkinResult(HugePumpkinOutcome Outcome, int MaximumHp
 
 public interface IHugePumpkinDomainService
 {
+    ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
+
     ValueTask<ItemDeliveryReceipt?> AwardClearAsync(DungeonRunState run, SelectedSessionIdentity session, int level,
         DateTimeOffset now, CancellationToken ct);
 

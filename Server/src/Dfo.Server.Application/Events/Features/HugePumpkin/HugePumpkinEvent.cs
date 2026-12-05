@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Events;
@@ -13,13 +14,22 @@ internal sealed class HugePumpkinEvent(HugePumpkinEvent.Rules defaults, IItemPla
     public const int Axe = 10006460;
     public const int Fragment = 10006464;
     public const int Candy = 10006461;
+    internal const int FarmerNpcId = 20108;
+    internal const byte PlazaTown = 2;
+    internal const byte PlazaArea = 2;
+
+    internal static IReadOnlyList<TownNpcPlacement> TownNpcs { get; } =
+    [
+        new(PlazaTown, PlazaArea, new(680, 210) { NpcId = FarmerNpcId }, FacesLeft: false),
+        new(PlazaTown, PlazaArea, new(800, 210) { NpcId = 20109 }, FacesLeft: true),
+    ];
 
     public static ManagedEventDefinition Definition { get; } = new(2289, "huge-pumpkin",
         new(0, "initial", false, "巨型南瓜", "巨型南瓜",
             "20级起，通关推荐地下城得斧头。城镇普通聊天输入 !pumpkin 查看，!pumpkin hit 击打，!pumpkin trade 兑换。",
             "", "", null, null), SupportsNewSeason: true);
 
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "")];
+    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "chn hit huge pumpkin/0/0")];
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration c, bool prepareState, CancellationToken ct)
     {
