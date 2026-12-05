@@ -36,6 +36,10 @@
 
 入口梅林 `20158` 由 PVF 在暗黑城赛丽亚房 `2:0` 放置，朝左，坐标 `582,160`。配套 PVF 恢复 NPC 索引并保留 `[open visible event] 10001`。服务端在活动开放时下发 `0x006C` 的活动 `10001` 条目，圆桌采用这一条静态放置路径。曾在同一 PVF 叠加动态放置时实机出现两只梅林。单用原生放置时在线启停对实体和菜单的影响待复测。研究所梅林 `20159` 保留返程菜单，入场与兑换继续由服务端校验。[城镇活动 NPC 显隐规范](../../TownEventNpcVisibility.md) · [NOTI 0x027F 实机记录](../../../protocol/game/server-to-client/NOTI-0x027F.md)
 
+**隔离动态候选。** 静态版实机在活动停用时仍能看到入口梅林并点传送，服务端拒绝进入研究所。要验证在线撤下，用 `PvfRoundTableNpcPatch <已补任务的PVF> <新PVF> --dynamic-entrance` 删除 `map/common/(r)gate_seria.map` 中唯一的 `20158` 放置。NPC 索引、任务、传送菜单和研究所返程均保留。客户端和 Host 都使用新 PVF，Host 显式启用 `RoundTable__EnableTownNpc=true`，由活动 `10001` 控制 `2:0` 的动态点位。若区域或任一赛丽亚房地图变体仍声明静态梅林，服务端跳过动态投影。
+
+带动态候选 PVF 运行 `RoundTableNpcWireTests` 时设置 `DFO_TEST_ROUND_TABLE_DYNAMIC=1`。实机先在停用时进房，确认无梅林。留在原地启用、停用、重开，分别检查一个、无、一个梅林。再完成引导走到研究所并停用，检查仍可用研究所梅林返程。
+
 ### 任务与召集奖励
 
 日服当期从 50 级的梅林引导《来自异世界的请求》进入研究所，亚瑟王随后提供 8 个召集任务。dev 与上游参照都保有 `n_quest/event/chn_20160927_knightdungeon/` 下的 9 份脚本，均未在任务索引登记。候选 PVF 以召集任务要求的 `8569` 登记引导，以空闲的 `8570–8577` 登记召集任务。原脚本的接取 NPC、等级、完成条件、击杀计数和 NPC 可见性声明保留。候选按普通支线投影到 NPC 与任务日志，活动是否开放仍由服务器判定。大厅 NPC 的客户端显隐待 A21 验收。[日服公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=7696)

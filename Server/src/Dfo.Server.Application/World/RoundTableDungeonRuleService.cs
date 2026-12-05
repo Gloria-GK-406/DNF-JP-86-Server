@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
@@ -26,6 +27,7 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
 
     internal static IReadOnlyList<int> NormalRoute { get; } = [NormalArena, NormalCamelot];
     internal static IReadOnlyList<int> GuildRoute { get; } = [GuildArena, GuildCamelot, Camlann];
+    internal static TownNpcPlacement EntranceNpc { get; } = new(2, 0, new(582, 160) { NpcId = RoundTableQuestIds.EntranceMerlin }, FacesLeft: true);
 
     public bool Supports(int dungeonId) => NormalRoute.Contains(dungeonId) || GuildRoute.Contains(dungeonId);
     public bool RequiresGuild(int dungeonId) => GuildRoute.Contains(dungeonId);

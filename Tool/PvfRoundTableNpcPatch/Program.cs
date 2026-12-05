@@ -3,15 +3,18 @@ using Dfo.Pvf.Tokens;
 using Dfo.Server.Data.World;
 using PvfPackageContentRepair;
 
-if (args.Length is not (2 or 3) || (args.Length == 3 && args[2] != "--quests"))
+var flags = args.Skip(2).ToArray();
+if (args.Length < 2 || flags.Distinct().Count() != flags.Length
+    || flags.Any(flag => flag is not ("--quests" or "--dynamic-entrance")))
 {
-    Console.Error.WriteLine("Usage: PvfRoundTableNpcPatch <source.pvf> <new.pvf> [--quests]");
+    Console.Error.WriteLine("Usage: PvfRoundTableNpcPatch <source.pvf> <new.pvf> [--quests] [--dynamic-entrance]");
     return 2;
 }
 
 var source = args[0];
 var output = args[1];
-var quests = args.Length == 3;
+var quests = flags.Contains("--quests");
+var dynamicEntrance = flags.Contains("--dynamic-entrance");
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 const string indexPath = "npc/npc.lst";
 const string entranceScript = "chn_mage_seria.npc";
@@ -26,19 +29,23 @@ var entries = index.Chunk(2).ToArray();
 if (entries.Any(row => row is not [{ Kind: PvfTokenKind.Int32 }, { Kind: PvfTokenKind.QuotedString }]))
     throw new InvalidDataException("Unexpected npc.lst layout.");
 var matchingEntrance = entries.Where(row => row[0] == Sym.Int(entranceId) || Is(row[1], entranceScript)).ToArray();
-if (matchingEntrance.Length > 0 && (!quests || matchingEntrance.Length != 1
+if (matchingEntrance.Length > 0 && (!(quests || dynamicEntrance) || matchingEntrance.Length != 1
     || matchingEntrance[0][0] != Sym.Int(entranceId) || !Is(matchingEntrance[0][1], entranceScript)))
     throw new InvalidDataException("The entrance Merlin already has an index entry.");
 
 var entrance = patch.Read("npc/" + entranceScript);
 var returnNpc = patch.Read("npc/" + returnScript);
-var map = patch.Read("map/common/(r)gate_seria.map");
+const string entranceMap = "map/common/(r)gate_seria.map";
+var map = patch.Read(entranceMap);
 var start = map.FindIndex(token => Is(token, "[npc]"));
 var end = start < 0 ? -1 : map.FindIndex(start + 1, token => Is(token, "[/npc]"));
-if (end < 0
-    || !map.Skip(start + 1).Take(end - start - 1).Chunk(5).Any(row => row.Length == 5
-        && row[0] == Sym.Int(entranceId) && Is(row[1], "[left]")
-        && row[2] == Sym.Int(582) && row[3] == Sym.Int(160) && row[4] == Sym.Int(0))
+var npcRows = end < 0 ? [] : map.GetRange(start + 1, end - start - 1).Chunk(5).ToArray();
+var placements = npcRows.Select((row, index) => (Row: row, Index: index))
+    .Where(entry => entry.Row[0] == Sym.Int(entranceId)).ToArray();
+if (end < 0 || npcRows.Any(row => row.Length != 5)
+    || placements.Length != 1 || !Is(placements[0].Row[1], "[left]")
+    || placements[0].Row[2] != Sym.Int(582) || placements[0].Row[3] != Sym.Int(160)
+    || placements[0].Row[4] != Sym.Int(0)
     || !Declares(entrance, "[open visible event]", eventId)
     || !Declares(entrance, "[move town]", returnId)
     || !Declares(returnNpc, "[move town]", entranceId)
@@ -53,6 +60,11 @@ if (matchingEntrance.Length == 0)
 }
 if (quests)
     RoundTableQuestContent.Apply(patch);
+if (dynamicEntrance)
+{
+    map.RemoveRange(start + 1 + placements[0].Index * 5, 5);
+    patch.Replace(entranceMap, map, "Remove only the entrance Merlin's static placement");
+}
 patch.Write(output);
 foreach (var line in patch.Log)
     Console.WriteLine(line);
