@@ -70,7 +70,9 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
             return null;
         // Additional declarations can change which server settlement is needed, even on a potion.
         var hasExperienceEffect = rule.ExpBonusRate > 0 && rule.EffectDurationMilliseconds > 0;
-        if (!hasExperienceEffect && !rule.RootTags.Any(ClientPotionEffectTags.Contains))
+        // A21 applies the original Remi's Touch recovery even though its PVF has no recovery tags.
+        var isLegacyRemi = itemId == 8 && rule is { StackableType: "[waste]", IsConsumedOnUse: true };
+        if (!hasExperienceEffect && !isLegacyRemi && !rule.RootTags.Any(ClientPotionEffectTags.Contains))
             return null;
         return rule.RootTags.All(tag => OrdinaryItemTags.Contains(tag) || ClientPotionEffectTags.Contains(tag)
             || hasExperienceEffect && tag is "[exp bonus rate]" or "[usable expired item]") ? rule : null;

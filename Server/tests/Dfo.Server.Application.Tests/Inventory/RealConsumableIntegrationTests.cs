@@ -25,6 +25,38 @@ public sealed class RealConsumableIntegrationTests
     private static readonly BusinessSlot PetSource = new(BusinessInventorySpace.CreatureConsumable, 0);
     private static readonly BusinessSlot MainSource = new(BusinessInventorySpace.Consumable, 4);
 
+    [PvfFact]
+    public async Task Legacy_Remi_consumes_one_item_with_the_real_content_rule()
+    {
+        const int remi = 8;
+        const int wireSlot = 69;
+        await TestGameplay.RunAsync(async () =>
+        {
+            using var archive = new Dfo.Server.Infrastructure.Content.PvfArchiveProvider(new());
+            await using var fixture = Fixture(new Dfo.Server.Infrastructure.Content.PvfItemUseRuleDefinitionSource(archive));
+            await fixture.SeedAsync();
+            await SeedSource(fixture, remi, InventoryContainerType.Main, wireSlot);
+            var services = fixture.Services;
+            services.GetRequiredService<IOnlineCharacterRuntimeDomainService>()
+                .Begin(fixture.Session, new(1, 1, 1), new(1, 1, 0, 0, 0), true, 100);
+
+            await using (var transaction = fixture.Scope.Begin())
+            {
+                var container = services.GetRequiredService<IBusinessInventorySlotDomainService>()
+                    .Get(fixture.Session.CharacterId, MainSource).Container;
+                var item = (await container.GetAsync(MainSource.Index, default))!;
+                var use = await TestEffectFootprints.Run(fixture.Session, footprint => services
+                    .GetRequiredService<IItemUseEffectDomainService>()
+                    .UseAsync(fixture.Session, MainSource, item, footprint, default));
+                Assert.Equal(ItemUsability.Allowed, use.Status);
+                Assert.Equal(1, Assert.Single(use.Applied!.Changes<ContainerConsumptionChange>()).RemainingCount);
+                await transaction.CommitAsync(default);
+            }
+
+            Assert.Equal(1, SourceCount(fixture, InventoryContainerType.Main, wireSlot));
+        });
+    }
+
     [PvfTheory]
     [InlineData(7434, TownDisguiseModelKind.Npc, 6)]
     [InlineData(7432, TownDisguiseModelKind.Npc, 17)]
@@ -268,7 +300,7 @@ public sealed class RealConsumableIntegrationTests
             ValueTask.FromResult<ItemPlacement?>(itemId switch
             {
                 24 or 25 => new(7, 1000, new(BusinessInventorySpace.CreatureConsumable, 0, 50)),
-                3 or 7432 or 7434 or 7457 or 490003400 or 10_006_007 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 55)),
+                3 or 8 or 7432 or 7434 or 7457 or 490003400 or 10_006_007 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 55)),
                 63001 => new(5, 1, new(BusinessInventorySpace.CreatureInventory, 0, 139))
                     { WorldClass = ItemWorldClass.Creature },
                 _ => throw new InvalidOperationException($"Undeclared fixture item {itemId}."),
