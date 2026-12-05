@@ -72,17 +72,22 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
                 return new(null, DungeonEntryFailure.MissingOrdinaryMapOpening, member.Slot);
         }
 
-        return await admission.ExecuteAsync(context, new()
-        {
-            RequireMinimumLevel = true,
-            ConsumesFatigue = false,
-            Quota = new(UsageQuotaFamily.ThreeKingdoms, day, ThreeKingdomsDungeonRuleService.DailyEntries, dungeonId),
-        }, (receipt, token) => visits.ResolveAndEnterAsync(layouts, context.Participants, dungeonId, context.Facts,
+        return await admission.ExecuteAsync(context, rules.AdmissionFor(dungeonId, day),
+            (receipt, token) => visits.ResolveAndEnterAsync(layouts, context.Participants, dungeonId, context.Facts,
             receipt, layout => layout with
             {
                 Mode = new DungeonRunMode.Plain(Kind), FixedMonsterLevel = monsterLevel, BasisLevel = monsterLevel,
                 ConsumesFatigue = false,
             }, token), ct).ConfigureAwait(false);
+    }
+
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at, CancellationToken ct)
+    {
+        if (!rules.IsActivityShopNpc(npcId))
+            return true;
+        return onlineCharacters.StandingOf(session) is { Area: var area }
+            && await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(at, ct).ConfigureAwait(false)
+            && await rules.ShopMatchesAreaAsync(npcId, area, ct).ConfigureAwait(false);
     }
 
     public async ValueTask CompleteClearAsync(DungeonActorDeathClaim death,
@@ -103,7 +108,7 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
                     .ConfigureAwait(false);
 
             await items.DeliverAsync(participant.AccountId, participant.CharacterId,
-                [new(ThreeKingdomsDungeonRuleService.CrestItemId, rules.RewardCount(dungeonId))],
+                [rules.ClearReward(dungeonId)],
                 "三国副本通关奖励", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
         }
     }
@@ -119,7 +124,7 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
         foreach (var dungeon in ThreeKingdomsDungeonRuleService.DungeonIds)
         {
             var entries = await quotas.ReadAsync(character, UsageQuotaKey.ThreeKingdoms(dungeon, day), ct).ConfigureAwait(false);
-            remaining.Add(new(dungeon, checked((byte)Math.Max(0, ThreeKingdomsDungeonRuleService.DailyEntries - (entries?.UsedCount ?? 0)))));
+            remaining.Add(rules.RemainingEntries(dungeon, entries?.UsedCount ?? 0));
         }
         return remaining;
     }

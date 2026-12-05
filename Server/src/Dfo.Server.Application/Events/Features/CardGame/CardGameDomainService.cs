@@ -66,19 +66,13 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
         if (config is null) return null;
 
         var progress = await ProgressAsync(session.AccountId, config.SeasonId, now, ct);
-        var match = progress.Match;
-        if (match is not null && (match.Connection != session.ConnectionId.Value || match.Generation != session.ConnectionGeneration
-            || match.Visit != visit.VisitId || match.EventRevision != config.Revision
-            || now - match.StartedAt >= TimeSpan.FromMinutes(30)))
-            match = null;
+        var match = CardGameRuleService.ActiveMatch(progress.Match, session, visit.VisitId, config.Revision, now);
 
         CardGameTurn turn;
         switch (move.Action)
         {
             case CardGameAction.Start:
-                if (match is not null || (uint)move.Difficulty >= (uint)progress.Attempts.Length
-                    || progress.Attempts[move.Difficulty] >= CardGameRuleService.AttemptsPerDifficulty
-                    || move.Cards.Length != CardGameRuleService.DeckSize || move.Cards.Distinct().Count() != CardGameRuleService.DeckSize)
+                if (!rules.CanStart(progress, match, move.Difficulty, move.Cards))
                     return null;
                 foreach (var id in move.Cards)
                     if (!await CarriesAsync(session, id, now, ct)) return null;
@@ -91,28 +85,10 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
                 break;
 
             case CardGameAction.Play:
-                if (match is null) return null;
-                var index = Array.IndexOf(match.Player, move.Card);
-                if (index < 0) return null;
-                var bit = 1 << index;
-                if ((match.UsedCards & bit) != 0 || !await CarriesAsync(session, move.Card, now, ct)) return null;
-
-                var player = rules.Definition.Cards[move.Card];
-                var enemy = rules.Definition.Cards[match.Opponent[match.Rounds]];
-                var won = CardGameRuleService.Wins(player, enemy);
-                var wins = match.Wins + (won ? 1 : 0);
-                var rounds = match.Rounds + 1;
-                var result = wins >= 3 ? 1 : rounds - wins >= 3 ? 2 : 0;
-                var remaining = match.Player.Select((id, position) => (match.UsedCards & (1 << position)) != 0 ? 0 : id).ToArray();
-                turn = new(move.Action, remaining, match.Opponent, won ? 1 : 2, result, index, enemy.ItemId, match.Rounds);
-                progress = progress with
-                {
-                    Match = result == 0 ? match with { Rounds = rounds, Wins = wins, UsedCards = match.UsedCards | bit } : null,
-                    SpecialWins = progress.SpecialWins + (player.Type == 0 && enemy.Type == 10 ? 1 : 0),
-                    CompletedGames = progress.CompletedGames + (result != 0 ? 1 : 0),
-                    DailyWins = progress.DailyWins + (result == 1 ? 1 : 0),
-                };
-                if (result == 1) progress.WinsByDifficulty[match.Difficulty]++;
+                if (match is null || rules.PlayRound(progress, match, move.Card) is not { } round
+                    || !await CarriesAsync(session, move.Card, now, ct))
+                    return null;
+                (progress, turn) = round;
                 break;
 
             case CardGameAction.Exit:
@@ -122,13 +98,10 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
                 break;
 
             case CardGameAction.Claim:
-                if ((uint)move.Reward >= (uint)rules.Definition.Rewards.Length) return null;
-                var reward = rules.Definition.Rewards[move.Reward];
-                if (progress.RewardStatus(reward, move.Reward) != 1) return null;
-
-                await delivery.DeliverAsync(session.AccountId, session.CharacterId, [new(reward.ItemId, reward.Count)],
+                if (rules.ClaimReward(progress, move.Reward) is not { } claim) return null;
+                await delivery.DeliverAsync(session.AccountId, session.CharacterId, [claim.Grant],
                     config.Title, ct, ItemDeliveryMode.MailOnly);
-                progress = progress with { Claimed = progress.Claimed | (1 << move.Reward) };
+                progress = claim.Progress;
                 turn = new(move.Action, [], []);
                 break;
 
@@ -154,7 +127,7 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
         var secondCost = sameSlot ? firstCost : await ReadCostAsync(second, 1);
         if (firstCost is null || secondCost is null) return null;
 
-        var product = rules.Compound(firstCost.Card, secondCost.Card);
+        var product = rules.Compound(firstCost.Item.ItemId, secondCost.Item.ItemId);
         var placement = await placements.PlacementForAsync(product.ItemId, ct);
         if (placement is not { WorldClass: ItemWorldClass.Interchangeable } || !IsCardSpace(placement.Destination.Space))
             return null;
@@ -187,16 +160,15 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
             status = rules.Status(progress);
         }
 
-        return new(firstCost.Card.ItemId, secondCost.Card.ItemId, product.ItemId,
-            product.Grade > Math.Min(firstCost.Card.Grade, secondCost.Card.Grade), changes, now, status);
+        return new(firstCost.Item.ItemId, secondCost.Item.ItemId, product.ItemId, product.Upgraded, changes, now, status);
 
         async ValueTask<Cost?> ReadCostAsync(BusinessSlot slot, int count)
         {
             if (!IsCardSpace(slot.Space) || slots.Find(session.CharacterId, slot) is not { } bound
                 || await bound.Container.GetAsync(slot.Index, ct) is not { IsPile: true } item
-                || item.Count < count || !IsUsable(item, now) || !rules.Definition.Cards.TryGetValue(item.ItemId, out var card))
+                || item.Count < count || !IsUsable(item, now) || !rules.IsActivityCard(item.ItemId))
                 return null;
-            return new(bound, item, card, count);
+            return new(bound, item, count);
         }
     }
 
@@ -215,12 +187,11 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
     {
         var day = days.PeriodDay(at);
         var progress = await store.LoadAsync(account, season, ct);
-        return progress?.ForDay(day, rules.DailyRewards) ?? CardGameProgress.Empty(day);
+        return rules.ProgressForDay(progress, day);
     }
 
     private async ValueTask<bool> CarriesAsync(SelectedSessionIdentity session, int id, DateTimeOffset at, CancellationToken ct) =>
-        rules.Definition.Cards.ContainsKey(id)
-        && await inventory.FindCarriedItemsAsync(session.CharacterId, id, ct) is { } items
+        await inventory.FindCarriedItemsAsync(session.CharacterId, id, ct) is { } items
         && items.Any(item => item.BusinessSlot is { } slot && IsCardSpace(slot.Space) && IsUsable(item, at));
 
     private static bool IsCardSpace(BusinessInventorySpace space) =>
@@ -233,5 +204,5 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
             && !snapshot.Lifetime.IsExpired(at);
     }
 
-    private sealed record Cost(BoundInventorySlot Slot, ItemReference Item, EventPlayingCard Card, int Count);
+    private sealed record Cost(BoundInventorySlot Slot, ItemReference Item, int Count);
 }

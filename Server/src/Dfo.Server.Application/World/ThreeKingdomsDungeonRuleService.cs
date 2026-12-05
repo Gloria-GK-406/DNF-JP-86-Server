@@ -1,3 +1,5 @@
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Data.Events;
@@ -7,11 +9,11 @@ namespace Dfo.Server.Application.World;
 
 internal sealed record ThreeKingdomsRewardPolicy(int NormalCount, int GuildCount);
 
-internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy rewards)
+internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy rewards, IEntryPlacementRuleService placement)
 {
-    internal const int DailyEntries = 3;
-    internal const int CrestItemId = 490000132;
-    internal const int EntranceNpc = 20118;
+    private const int DailyEntries = 3;
+    private const int CrestItemId = 490000132;
+    private const int EntranceNpc = 20118;
     internal const int CampNpc = 20119;
     private const int MinimumLevel = 50;
     internal const int NormalRescue = 4115;
@@ -41,7 +43,25 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
     public static TownCrossingRefusal? RefuseCampEntry(bool fromSeriaRoom, bool eventOpen, int? characterLevel) =>
         fromSeriaRoom && eventOpen && characterLevel >= MinimumLevel ? null : TownCrossingRefusal.ThreeKingdomsCampEntry;
 
-    public int RewardCount(int dungeonId) => IsGuildVariant(dungeonId) ? rewards.GuildCount : rewards.NormalCount;
+    public bool IsActivityShopNpc(int npcId) => npcId is EntranceNpc or CampNpc;
+
+    public ValueTask<bool> ShopMatchesAreaAsync(int npcId, TownAreaKey area, CancellationToken ct) =>
+        npcId == CampNpc
+            ? ValueTask.FromResult(IsCamp(area.TownId, area.AreaId))
+            : placement.IsSeriaRoomAsync(area.TownId, area.AreaId, ct);
+
+    public DungeonAdmissionOptions AdmissionFor(int dungeonId, DateOnly day) => new()
+    {
+        RequireMinimumLevel = true,
+        ConsumesFatigue = false,
+        Quota = new(UsageQuotaFamily.ThreeKingdoms, day, DailyEntries, dungeonId),
+    };
+
+    public ItemDeliveryGrant ClearReward(int dungeonId) =>
+        new(CrestItemId, IsGuildVariant(dungeonId) ? rewards.GuildCount : rewards.NormalCount);
+
+    public ThreeKingdomsRemainingEntries RemainingEntries(int dungeonId, int used) =>
+        new(dungeonId, checked((byte)Math.Max(0, DailyEntries - used)));
 
     public ThreeKingdomsProgress Progress(IReadOnlySet<int> cleared)
     {

@@ -41,7 +41,7 @@ internal abstract class CardGameEventAvailability(CardGameRuleService rules) : I
         ct.ThrowIfCancellationRequested();
         try
         {
-            _ = rules.Definition;
+            rules.EnsureContentLoaded();
             return ValueTask.FromResult(new ManagedEventAvailability(null));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)
