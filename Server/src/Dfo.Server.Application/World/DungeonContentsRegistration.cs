@@ -27,7 +27,7 @@ internal static class DungeonContentsRegistration
     {
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
         services.AddManagedEvent<BattleshipGraciaEvent>();
-        services.TryAddSingleton(BattleshipGraciaRules.From(configuration));
+        services.TryAddSingleton(new BattleshipGraciaRuleService(configuration));
         services.TryAddSingleton<IBattleshipGraciaDomainService, BattleshipGraciaDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IBattleshipGraciaDomainService>());
         services.AddManagedEvent<TauKingdomEntranceEvent>();

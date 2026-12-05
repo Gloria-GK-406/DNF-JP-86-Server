@@ -35,7 +35,7 @@ public sealed class DungeonEntryRoutingDomainService(
             ? raids.EnterAsync(entry, ct)
         : roundTable.Supports(entry.DungeonId) || RoundTableDungeonRuleService.IsEventGate(entry.Facts.Intent.SelectionOrigin)
             ? roundTable.EnterAsync(entry, ct)
-        : BattleshipGraciaRules.Supports(entry.DungeonId) ? carrier.EnterAsync(entry, ct)
+        : BattleshipGraciaRuleService.Supports(entry.DungeonId) ? carrier.EnterAsync(entry, ct)
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
         : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
         : beanstalk.Supports(entry.DungeonId) ? beanstalk.EnterAsync(entry, ct)

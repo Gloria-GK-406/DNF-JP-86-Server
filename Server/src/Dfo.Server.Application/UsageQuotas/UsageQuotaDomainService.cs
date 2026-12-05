@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.UsageQuotas;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.UsageQuotas;
@@ -148,13 +149,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
             && long.TryParse(key.Name, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _),
         UsageQuotaFamily.MoroLaboratory => Daily(key, value) && key.Name == "entries",
         UsageQuotaFamily.RoundTable => Daily(key, value) && value.UsedCount == 1,
-        UsageQuotaFamily.BattleshipGracia => value.LastUsedAt is null && (key.Name.Split('.') switch
-        {
-            ["entry", "4108" or "4109" or "4110" or "4111"] => key.Day is not null && value.UsedCount is > 0 and <= byte.MaxValue,
-            ["reward", "4108" or "4109" or "4110" or "4111"] => key.Day is not null && value.UsedCount == 1,
-            ["clear", "4108" or "4109" or "4110" or "4111"] => key.Day is null && value.UsedCount == 1,
-            _ => false,
-        }),
+        UsageQuotaFamily.BattleshipGracia => BattleshipGraciaRuleService.AcceptsQuota(key, value),
         UsageQuotaFamily.AncientGate => Daily(key, value) && key.Name == "equipment-attempt" && value.UsedCount == 1,
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>

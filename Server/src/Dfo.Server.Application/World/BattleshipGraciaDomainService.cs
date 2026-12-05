@@ -12,7 +12,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class BattleshipGraciaDomainService(
-    BattleshipGraciaRules rules, IEventManagementDomainService activities, IDailyResetRuleService daily,
+    BattleshipGraciaRuleService rules, IEventManagementDomainService activities, IDailyResetRuleService daily,
     TimeProvider clock, IUsageQuotaDomainService quotas, IEventService events,
     IDungeonAdmissionDomainService admission, ICharacterDomainService characters,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
@@ -29,10 +29,10 @@ internal sealed class BattleshipGraciaDomainService(
             return [];
         var day = daily.PeriodDay(at);
         var remaining = new List<(int DungeonId, int Remaining)>();
-        for (var id = BattleshipGraciaRules.Port; id <= BattleshipGraciaRules.Bridge; id++)
+        foreach (var id in rules.Stages)
         {
             var used = await quotas.ReadAsync(character, UsageQuotaKey.BattleshipGraciaEntry(id, day), ct).ConfigureAwait(false);
-            remaining.Add((id, Math.Max(0, rules.DailyEntries - (used?.UsedCount ?? 0))));
+            remaining.Add((id, rules.RemainingEntries(used)));
         }
         return remaining;
     }
@@ -43,36 +43,25 @@ internal sealed class BattleshipGraciaDomainService(
         if (!await activities.IsOpenAsync<BattleshipGraciaEvent>(at, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
-        var intent = context.Facts.Intent;
-        if (!BattleshipGraciaRules.Supports(context.DungeonId) || context.RequestMode != 0 || context.PracticeMode != 0
-            || context.MirrorQuestId is not null || !BattleshipGraciaRules.IsEventGate(intent.SelectionOrigin)
-            || intent.Kind is not (DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.Directed)
-            || context.Participants.Count is < 1 or > 4)
-            return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (context.Facts.Difficulty != DungeonDifficulty.Normal)
-            return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
+        if (rules.EntryRefusal(context) is { } refusal)
+            return DungeonEntryAttempt.Refused(refusal);
 
+        var origin = context.Facts.Intent.SelectionOrigin;
+        var prerequisite = rules.Prerequisite(context.DungeonId);
         foreach (var member in context.Participants)
         {
             if (sessions.Find(member.AccountId) is not { } selected || selected.CharacterId != member.CharacterId
                 || !sessions.IsInWorld(selected) || online.StandingOf(selected) is not null
-                || intents.Find(selected)?.SelectionOrigin != intent.SelectionOrigin)
+                || intents.Find(selected)?.SelectionOrigin != origin)
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
 
-            if (context.DungeonId > BattleshipGraciaRules.Port
-                && await quotas.ReadAsync(member.CharacterId, UsageQuotaKey.BattleshipGraciaClear(context.DungeonId - 1), ct)
-                    .ConfigureAwait(false) is not { UsedCount: 1 })
+            if (prerequisite is { } key
+                && await quotas.ReadAsync(member.CharacterId, key, ct).ConfigureAwait(false) is not { UsedCount: 1 })
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
         }
 
         var day = daily.PeriodDay(at);
-        return await admission.ExecuteAsync(context, new()
-        {
-            RequireMinimumLevel = true,
-            ConsumesFatigue = false,
-            EnforceOrdinaryDifficulty = false,
-            Quota = new(UsageQuotaFamily.BattleshipGracia, day, rules.DailyEntries, context.DungeonId),
-        }, async (receipt, token) =>
+        return await admission.ExecuteAsync(context, rules.Admission(context.DungeonId, day), async (receipt, token) =>
         {
             byte level = 0;
             foreach (var member in context.Participants)
@@ -82,7 +71,7 @@ internal sealed class BattleshipGraciaDomainService(
                 level = Math.Max(level, progress.Level);
             }
             return await visits.ResolveAndEnterAsync(layouts, context.Participants, context.DungeonId,
-                context.Facts, receipt, layout => BattleshipGraciaRules.Prepare(layout, day, level), token).ConfigureAwait(false);
+                context.Facts, receipt, layout => rules.Prepare(layout, day, level), token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
     }
 

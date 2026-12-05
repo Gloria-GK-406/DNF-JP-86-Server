@@ -191,7 +191,7 @@ internal sealed class DungeonVisitDomainService(
             return Refused(DungeonMoveFailure.StaleRun);
         }
 
-        if (!BattleshipGraciaRules.AllowsRoomEntry(latest, target))
+        if (!BattleshipGraciaRuleService.AllowsRoomEntry(latest, target))
             return Refused(DungeonMoveFailure.StateRejected);
 
         var requested = target;

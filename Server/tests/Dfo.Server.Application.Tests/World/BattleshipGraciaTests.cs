@@ -39,12 +39,12 @@ public sealed class BattleshipGraciaTests
             var delivery = f.Services.GetRequiredService<IItemDeliveryDomainService>();
             var character = f.Session.CharacterId;
             var intents = f.Services.GetRequiredService<IDungeonEntryIntentDomainService>();
-            intents.Record(f.Session, Entry(BattleshipGraciaRules.Port).Facts.Intent);
+            intents.Record(f.Session, Entry(BattleshipGraciaRuleService.Port).Facts.Intent);
             f.Services.GetRequiredService<ITownTransitDomainService>()
                 .LeaveTown([f.Session], TownAreaDepartureReason.DungeonSelection);
             var day = new DateOnly(2026, 12, 3);
-            const int first = BattleshipGraciaRules.Port;
-            const int last = BattleshipGraciaRules.Bridge;
+            const int first = BattleshipGraciaRuleService.Port;
+            const int last = BattleshipGraciaRuleService.Bridge;
 
             async Task<DungeonEntryAttempt> Enter(DungeonEntryContext context, bool commit = true)
             {
@@ -131,7 +131,7 @@ public sealed class BattleshipGraciaTests
                     Assert.Equal(DungeonMoveFailure.StateRejected, (await Move(layout.BossCell)).Failure);
                     var deviceRoom = layout.Cells.Single(x => x.Value.MapCandidates.Contains(25523)).Key;
                     await Follow(deviceRoom);
-                    Assert.Contains(runs.Find(character)!.Kills, x => x.MonsterCode == BattleshipGraciaRules.ConcealmentDevice);
+                    Assert.Contains(runs.Find(character)!.Kills, x => x.MonsterCode == BattleshipGraciaRuleService.ConcealmentDevice);
                 }
 
                 await Follow(layout.BossCell);
@@ -140,7 +140,7 @@ public sealed class BattleshipGraciaTests
                     Assert.All(new[] { 14990, 14991, 29996 }, code =>
                         Assert.Contains(boss.CurrentCellState.Actors, x => x.Actor.Code == code && x.BlocksClear));
                 if (id == 4110)
-                    Assert.Contains(boss.CurrentCellState.Actors, x => x.Actor.Code == BattleshipGraciaRules.AirborneKirke && !x.BlocksClear);
+                    Assert.Contains(boss.CurrentCellState.Actors, x => x.Actor.Code == BattleshipGraciaRuleService.AirborneKirke && !x.BlocksClear);
 
                 await KillRoom(f, verifyMailRollback: id == first);
                 boss = runs.Find(character)!;
@@ -154,8 +154,8 @@ public sealed class BattleshipGraciaTests
                 Assert.NotNull(await quotas.ReadAsync(character, UsageQuotaKey.BattleshipGraciaClear(id), default));
                 await using (var tx = f.Scope.Begin())
                 {
-                    Assert.Equal(id - first + 1, await delivery.PendingQuantityAsync(character, BattleshipGraciaRules.Material, default));
-                    Assert.Equal(id == last ? 1 : 0, await delivery.PendingQuantityAsync(character, BattleshipGraciaRules.Capsule, default));
+                    Assert.Equal(id - first + 1, await delivery.PendingQuantityAsync(character, BattleshipGraciaRuleService.Material, default));
+                    Assert.Equal(id == last ? 1 : 0, await delivery.PendingQuantityAsync(character, BattleshipGraciaRuleService.Capsule, default));
                     await tx.CommitAsync(default);
                 }
                 await using (var tx = f.Scope.Begin())
