@@ -90,10 +90,11 @@ public sealed class BeanstalkTests
         Assert.False(await server.UseBeanstalkLeafAsync(leafSlot));
         Assert.Equal(leafSlot, await server.BeanstalkItemSlotAsync(490001020, 1));
         var potionSlot = await server.BeanstalkItemSlotAsync(490001021, 4);
-        Assert.False(await server.FeedBeanstalkAsync(potionSlot, stale: true));
+        Assert.False(await server.FeedBeanstalkAsync(leafSlot, fromInventory: true));
+        Assert.False(await server.FeedBeanstalkAsync(potionSlot, stale: true, fromInventory: true));
         for (var expected = 1; expected <= 3; expected++)
         {
-            Assert.True(await server.FeedBeanstalkAsync(potionSlot));
+            Assert.True(await server.FeedBeanstalkAsync(potionSlot, fromInventory: expected != 2));
             Assert.Equal(expected, await server.BeanstalkStageAsync());
             if (expected == 1)
             {
@@ -102,7 +103,7 @@ public sealed class BeanstalkTests
                 Assert.Equal(potionSlot, await server.BeanstalkItemSlotAsync(490001021, 3));
             }
         }
-        Assert.False(await server.FeedBeanstalkAsync(potionSlot));
+        Assert.False(await server.FeedBeanstalkAsync(potionSlot, fromInventory: true));
         Assert.Equal(potionSlot, await server.BeanstalkItemSlotAsync(490001021, 1));
         var stageFrame = new BeanstalkStageMessage(3).EncodeBody();
         Assert.Equal(37, stageFrame.Length);
@@ -118,6 +119,8 @@ public sealed class BeanstalkTests
         Assert.Equal(DungeonRunKind.Beanstalk, run.Layout.Mode.Kind);
         Assert.False(run.Layout.ConsumesFatigue);
         Assert.Equal(0, await server.BeanstalkStageAsync());
+        Assert.False(await server.FeedBeanstalkAsync(potionSlot, fromInventory: true));
+        Assert.Equal(potionSlot, await server.BeanstalkItemSlotAsync(490001021, 1));
         var foot = Assert.Single(run.CurrentCellState.Actors, actor => actor.BlocksClear);
         Assert.Contains(foot.Actor.Code, new[] { 110252, 110253 });
         Assert.Equal(foot.Actor.Code == 110252 ? 25601 : 25602, run.CurrentRoomMapId);
@@ -154,15 +157,25 @@ internal sealed partial class ManagedEventBaselineHost
 {
     private ushort beanstalkSequence = 10;
     private GameMessageMetadata BeanstalkMetadata(ushort type) => new(1, type, 0, ++beanstalkSequence);
-    internal async Task<bool> FeedBeanstalkAsync(ushort slot, bool stale = false)
+    internal async Task<bool> FeedBeanstalkAsync(ushort slot, bool stale = false, bool fromInventory = false)
     {
         var body = new byte[18];
         // These bytes have no known semantics in A21. Only its slot can select the debit.
         Array.Fill(body, (byte)0xA5, 0, 14);
         BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(14), slot);
-        var metadata = BeanstalkMetadata(0x04C5) with { InboundOrdinal = stale ? 100 : null };
+        var opcode = fromInventory ? (ushort)0x04C6 : (ushort)0x04C5;
+        var metadata = BeanstalkMetadata(opcode) with { InboundOrdinal = stale ? 100 : null };
         var request = Assert.IsType<FeedBeanstalkRequest>(new FeedBeanstalkDecoder().Decode(metadata, body));
-        return await Get<ICommandBus>().SendAsync(new GameFeedBeanstalkCommand(new(Connection), request));
+        var accepted = await Get<ICommandBus>().SendAsync(new GameFeedBeanstalkCommand(new(Connection), request));
+        if (accepted)
+        {
+            var reply = outbound.MessagesFor(Connection.ConnectionId).OfType<FeedBeanstalkResponse>().Last();
+            Assert.True(reply.Accepted);
+            var frame = Assert.Single(new FeedBeanstalkEncoder().Encode(reply));
+            Assert.Equal(opcode, BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)));
+            Assert.Equal(fromInventory ? new byte[] { 1, 1, 0, 0, 0, 0, 0, 0, 0 } : new byte[] { 1 }, frame[15..]);
+        }
+        return accepted;
     }
 
     internal ValueTask<int?> BeanstalkStageAsync() =>
