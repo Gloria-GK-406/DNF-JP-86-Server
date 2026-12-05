@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.World;
 internal sealed partial class DungeonRunStore
 {
     /// <summary>Entry, moves and the room transitions they commit.</summary>
-    internal sealed partial class EntryService : IDungeonRunEntryDomainService
+    internal sealed partial class EntryService : IDungeonRunEntryDomainService, IHerasTrapDomainService
     {
         private readonly DungeonRunStore store;
         private readonly ILogger<EntryService> logger;

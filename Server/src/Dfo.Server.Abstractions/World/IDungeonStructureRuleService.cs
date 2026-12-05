@@ -259,7 +259,7 @@ public sealed record DungeonLayout(
     /// <summary>What this cell's room is for.</summary>
     public DungeonRoomKind KindOf(MazeCell cell) =>
         Mode is DungeonRunMode.LostLand ? DungeonRoomKind.Exploration
-        : cell == BossCell ? DungeonRoomKind.Boss
+        : cell == BossCell || (Mode is DungeonRunMode.HerasTrial trial && cell == trial.Plan.MidBossCell) ? DungeonRoomKind.Boss
         : cell == StartCell ? DungeonRoomKind.Start
         : DungeonRoomKind.Ordinary;
 }

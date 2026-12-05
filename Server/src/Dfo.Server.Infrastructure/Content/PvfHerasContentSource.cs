@@ -16,7 +16,7 @@ internal sealed class PvfHerasContentSource(PvfArchiveProvider provider, IDungeo
         if (Read("[limit party count]") != 1 || Read("[mob level charac level replace flag]") != 1
             || Read("[designate dungeon difficulty]") != 1 || Read("[schedule]") != expectedScheduleEventId
             || dungeon.ConsumesFatigue || dungeon.RequiredItems.Count != 0 || dungeon.MinimumRequiredLevel != 50
-            || dungeon.Mazes.Count != 1 || dungeon.Mazes[0].Width != 3 || dungeon.Mazes[0].Height != 3
+            || dungeon.Mazes.Count is < 1 or > 2 || dungeon.Mazes[0].Width != 3 || dungeon.Mazes[0].Height != 3
             || dungeon.Mazes[0].Cells.Count != 9 || dungeon.Mazes[0].ConfigurationError is not null)
             throw new InvalidDataException("Unsupported Heras 3x3 declaration.");
         var values = PvfDocument.Open(provider.Archive, "etc/dungeonetc/dungeonincountinfo.etc")

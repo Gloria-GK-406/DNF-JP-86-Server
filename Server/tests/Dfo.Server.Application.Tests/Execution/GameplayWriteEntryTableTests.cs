@@ -223,6 +223,7 @@ public sealed class GameplayWriteEntryTableTests
         ["TimerService.FindExpiredLostLandFevers(DateTimeOffset)"] = R,
         ["TimerService.StageLostLandFeverExpiry(LostLandFeverExpiry, DateTimeOffset)"] = W,
         ["EntryService.TryMoveByLostLandItem(CharacterId, DungeonRunId, Int64, MazeCell, DungeonCellSeed)"] = W,
+        ["EntryService.StageActivation(CharacterId, DungeonRunId, Int64)"] = W,
         ["TimerService.AdvanceRoomMechanisms(DateTimeOffset)"] = W,
         ["CombatService.ClaimObjectDestruction(CharacterId, DungeonRunId, Int64, Int32)"] = W,
         ["CombatService.CommitActorDeath(DungeonActorDeathClaim)"] = W,

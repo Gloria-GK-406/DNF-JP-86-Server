@@ -100,6 +100,8 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
         try { transaction.Enlist((runs, death.RunId, death.Actor, "death-settlement"), () => pending); }
         catch { runs.ReleaseActorDeath(death); throw; }
         var result = new List<MonsterDeathParticipantResult>();
+        var trialBonus = (run.ModeState as DungeonRunModeState.HerasTrial)?.ExperienceBonusAt(death.OccurredAt!.Value) ?? 0;
+        var experienceWeight = run.Layout.ExperienceWeight * (1 + trialBonus / 100d);
         foreach (var session in request.Participants.DistinctBy(x => x.CharacterId))
         {
             footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
@@ -109,7 +111,7 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
             var character = characters.Get(session.CharacterId);
             var points = pointLedgers[session.CharacterId];
             var applied = await rewards.ApplyAsync(session, session.AccountId, session.CharacterId, kill,
-                run.Layout.DungeonId, run.Layout.Mode.Kind, run.Difficulty, run.Layout.ExperienceWeight, run.PartyMemberCount,
+                run.Layout.DungeonId, run.Layout.Mode.Kind, run.Difficulty, experienceWeight, run.PartyMemberCount,
                 // A maze that clears on its conditions is not cleared by its boss; its dungeon-clear
                 // quest fact is reported at settlement instead (DungeonClearSettlementDomainService).
                 run.PartyKey, run.Layout.Mode.Capabilities.EndsOnBossClear && !run.Layout.ClearsOnConditions

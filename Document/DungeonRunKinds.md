@@ -33,8 +33,8 @@
 
 ## 判别值
 
-- 每局恰好一个 `DungeonLayout.Mode`，由负责该玩法的入场服务写入。无计划的种类（普通、南部溪谷、陶之王国、封印宝藏、赫拉斯、金银角、情侣）共用 `DungeonRunMode.Plain(kind)`；
-  带计划的种类各有嵌套记录（Dimension、Hell、Mirror、Sao、Despair、Tournament、Altar、Guardian、GiantDragon、LostLand、DarkElfRuins、AncientGate）。构造函数私有，集合封闭。
+- 每局恰好一个 `DungeonLayout.Mode`，由负责该玩法的入场服务写入。普通、南部溪谷、陶之王国、封印宝藏、赫拉斯 3×3、金银角和情侣玩法共用 `DungeonRunMode.Plain(kind)`。
+  带计划的玩法使用各自的嵌套记录。赫拉斯 5×5 候选用 `HerasTrial` 保存机关计划，与 3×3 共用 `DungeonRunKind.Heras` 和计次。构造函数私有，集合封闭。
 - 入场时冻结的计划放在 `Mode`；只属于一种玩法、随局变化的运行态放在 run 唯一的 `ModeState` 槽（`DungeonRunModeState` 的嵌套记录，例如遗忘之地的发烧与探索时限、巨龙抽出的通关卡）。
   新玩法需要运行态时加一个嵌套记录，不在 run、`DungeonRunState` 上为它另开可空字段。
 - 识别玩法一律看 `Mode`，不再按副本号或 `Supports(id)` 判断已经开局的 run。直接构造 `DungeonLayout` 的测试也要写入对应 `Mode`，否则会按普通副本处理。

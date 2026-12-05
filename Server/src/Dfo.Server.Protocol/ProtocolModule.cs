@@ -376,6 +376,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddInformNoticeSlice();
         services.AddDungeonSelectionSlice();
         services.AddDungeonEntrySlice();
+        Dfo.Server.Protocol.Game.HerasTrial.HerasTrapRegistration.AddHerasTrapSlice(services);
         services.AddFinishLoadingSlice();
         services.AddIllusionTowerStageSlice();
         services.AddTutorialLevelUpSlice();

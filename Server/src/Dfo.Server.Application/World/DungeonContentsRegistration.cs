@@ -52,6 +52,10 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();
         services.TryAddSingleton<IHerasRuleService, HerasRuleService>();
+        services.TryAddSingleton(sp => new HerasTrialRuleService(configuration.GetValue<bool>("HerasTrial:Enabled"),
+            configuration.GetValue("HerasTrial:MidBossPercent", 25),
+            sp.GetRequiredService<Dfo.Server.Abstractions.Content.IDungeonRoomActorSource>(),
+            sp.GetRequiredService<Dfo.Server.Abstractions.Content.IDungeonRoomObjectSource>()));
         services.TryAddSingleton(new LostLandRuntimePolicy(configuration.GetValue<int?>("LostLand:LimitSecondsOverride"),
             configuration.GetValue<bool>("LostLand:UnlimitedEntriesForTesting")));
         services.TryAddSingleton<ILostLandRuleService, LostLandRuleService>();
