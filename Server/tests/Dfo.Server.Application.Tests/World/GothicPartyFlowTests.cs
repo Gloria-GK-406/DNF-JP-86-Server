@@ -282,8 +282,9 @@ public sealed class GothicPartyFlowTests
         Assert.Contains(plaza.NpcPositions!, x => x.NpcId == 444);
         Assert.DoesNotContain(plaza.NpcPositions!, x => x.NpcId == 20079);
         Assert.Single(gate.NpcPositions!, x => x.NpcId == 20078);
-        Assert.Contains(gate.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 4);
-        Assert.Contains(gate.TransitAreas, x => x.IsLocal);
+        var selectionGate = Assert.Single(gate.TransitAreas);
+        Assert.True(selectionGate.IsLocal);
+        Assert.True(selectionGate.Bounds.Contains(750, 275));
         Assert.DoesNotContain(gate.NpcPositions!, x => x.NpcId == 20079);
 
         var fixture = new ShopFixture(services =>

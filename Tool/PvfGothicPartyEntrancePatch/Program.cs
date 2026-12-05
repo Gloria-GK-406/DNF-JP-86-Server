@@ -47,8 +47,8 @@ if (hallNpc < 0 || hallNpcEnd != hallNpc + 6 || hall[hallNpc + 1] != Int(cat))
     throw new InvalidDataException("Unexpected Gothic Party hall NPC placement.");
 hall[hallNpc + 1] = Int(hallGuide);
 var walkable = hall.FindIndex(token => Text(token) == "[virtual movable area]");
-hall.InsertRange(walkable, [Tag("[town movable area]"), .. Integers(10, 240, 70, 85, 2, 4),
-    .. Integers(718, 240, 80, 85, -1, -1), Tag("[/town movable area]")]);
+hall.InsertRange(walkable, [Tag("[town movable area]"), .. Integers(718, 240, 80, 85, -1, -1),
+    Tag("[/town movable area]")]);
 Save(hallIndex, hall);
 
 // A21 resolves NPC travel from this regional table, separately from the NPC placements.
