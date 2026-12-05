@@ -19,6 +19,10 @@
 | `IManagedEventInfoContribution` | 开放时提供 EVENT_INFO 条目 |
 | `Definition.ScheduledTargets` | 按独立顺序声明定时副本、玩法或任务。关闭时仍发送关闭状态 |
 
+## 城镇活动 NPC 显隐
+
+新增或调整活动 NPC 时，按专项规范选择放置方式，接入活动状态并验收。 [城镇活动 NPC 显隐规范](TownEventNpcVisibility.md)
+
 ## 回归录制
 
 `ManagedEventBaselineTests` 的五份录制保护既有活动的线上字节、GM 行为和有效玩法参数。全关、全开和单开场景只配置录制覆盖的活动，其他登记保持出厂关闭。新增出厂关闭的活动通常无需更新原录制。
