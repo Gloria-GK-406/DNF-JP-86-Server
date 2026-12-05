@@ -1,10 +1,23 @@
 using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Infrastructure.Tests.Content;
 
 public sealed class PvfHellDungeonDefinitionSourceTests
 {
+    [SkippableFact]
+    public async Task Friendship_hell_coin_is_a_spendable_material()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var placement = await new PvfItemPlacementDefinitionSource(provider).GetAsync(490000707, default);
+        Assert.NotNull(placement);
+        Assert.Equal(ItemWorldClass.Interchangeable, placement.WorldClass);
+        Assert.Equal(BusinessInventorySpace.Material, placement.Destination.Space);
+        Assert.True(placement.StackLimit >= 8);
+    }
+
     [SkippableTheory]
     [InlineData(77, 4391, 3330)]
     [InlineData(190, 2002, 3330)]

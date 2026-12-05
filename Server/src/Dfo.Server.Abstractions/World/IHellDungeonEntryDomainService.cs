@@ -1,4 +1,6 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 
@@ -43,7 +45,10 @@ public interface IHellDungeonDefinitionSource
 
 public sealed record HellEntryActor(ushort Order, int GroupIndex, DungeonRoomActor Actor);
 /// <summary>Chosen once at entry and retained by the shared run through its layout.</summary>
-public sealed record HellEntryPlan(byte Difficulty, MazeCell Cell, int MapId, IReadOnlyList<HellEntryActor> Actors);
+public sealed record HellEntryPlan(byte Difficulty, MazeCell Cell, int MapId, IReadOnlyList<HellEntryActor> Actors)
+{
+    public bool FriendshipParty { get; init; }
+}
 
 public interface IHellDungeonEntryRuleService
 {
@@ -54,7 +59,10 @@ public interface IHellDungeonEntryRuleService
         int chance, int seed, CancellationToken cancellationToken);
     ValueTask<HellEntryPlan?> PrepareAsync(HellDungeonDefinition rules, DungeonLayout layout,
         int seed, CancellationToken cancellationToken);
-    IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel);
+    IReadOnlyList<HellTicketAlternative> TicketAlternatives(HellDungeonDefinition rules, byte minimumLevel,
+        bool friendshipOpen, bool hasMultipleAccounts);
+    ValueTask<bool> HasUsableFriendshipCoinAsync(CancellationToken cancellationToken);
+    ItemDeliveryGrant? FriendshipClearReward(DungeonRunState run, AccountId account, CharacterId character);
 }
 
 public interface IHellDungeonEntryDomainService

@@ -43,7 +43,8 @@ internal class EntryHandlerDriver(
 {
     private static readonly Dfo.Server.Application.World.DungeonEntryDecisionDomainService EntryDecisions =
         new(new Dfo.Server.Application.World.HellDungeonEntryRuleService(
-            TestRequired.Absent<IHellDungeonDefinitionSource>(), TestRequired.Absent<IDungeonRoomActorSource>()));
+            TestRequired.Absent<IHellDungeonDefinitionSource>(), TestRequired.Absent<IDungeonRoomActorSource>(),
+            TestRequired.Absent<IItemPlacementRuleService>()));
 
     private Action? restoreObserved;
     private GameSelectDungeonCommandHandler? cached;

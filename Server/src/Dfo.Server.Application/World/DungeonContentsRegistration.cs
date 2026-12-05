@@ -59,6 +59,7 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<BossTowerEntranceEvent>();
         services.AddManagedEvent<DailyBossTowerEvent>();
         services.AddManagedEvent<SaoTowerEntranceEvent>();
+        services.AddManagedEvent<FriendshipHellEvent>();
         services.AddManagedEvent<RoundTableEntranceEvent>();
         services.TryAddSingleton(new RoundTableQuestOptions(configuration.GetValue("RoundTable:EnableQuests", false)));
         services.TryAddSingleton<RoundTableQuestPolicy>();
