@@ -19,7 +19,6 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Dungeons;
-using Dfo.Server.Protocol.Game.Beanstalk;
 using Dfo.Server.Protocol.Game.Fatigue;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Logging;

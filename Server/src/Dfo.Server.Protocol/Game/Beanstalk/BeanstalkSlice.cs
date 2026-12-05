@@ -7,7 +7,6 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
-using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -38,19 +37,6 @@ internal sealed class FeedBeanstalkEncoder : GameCmdMessageEncoder<FeedBeanstalk
 {
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(FeedBeanstalkResponse message) =>
         OnePayload(message, message.Accepted ? new byte[] { 1 } : new byte[] { 0, 0x11 });
-}
-
-internal sealed record BeanstalkStageMessage(int Stage) : GameStateSynchronizationMessage, IGameNotiMessage
-{
-    internal override ushort Type => 0x049D;
-
-    internal override byte[] EncodeBody()
-    {
-        // A21 reads discriminator 0, short form 0, then a 32-byte block whose first word is the stage.
-        var body = new byte[37];
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(5), Stage);
-        return body;
-    }
 }
 
 internal sealed record GameFeedBeanstalkCommand(NetworkDispatchContext Dispatch, FeedBeanstalkRequest Input)
@@ -105,17 +91,6 @@ internal sealed class FeedBeanstalkCommandHandler(ISelectedSessionDomainService 
     private sealed record FeedOutcome(BeanstalkFeedResult? Result);
 }
 
-internal static class BeanstalkFeedProjection
-{
-    internal static IGameServerMessage[] Messages(IGameCmdMessage reply, int slot, BeanstalkFeedResult result, DateTimeOffset at)
-    {
-        var inventory = result.Debit.Remaining is { } remaining
-            ? GameInventoryDelivery.Notification(new(InventoryContainerType.Main, [new(null, slot, remaining)], at))
-            : GameInventoryDelivery.ClearedSlotNotification(InventoryContainerType.Main, slot, at);
-        return [reply, inventory, new BeanstalkStageMessage(result.Stage)];
-    }
-}
-
 internal sealed class BeanstalkParticipant(IBeanstalkDomainService beanstalk) : IManagedEventClientParticipant
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
@@ -141,7 +116,6 @@ internal static class BeanstalkRegistration
     {
         services.AddGameCmdMessageDecoder<FeedBeanstalkDecoder>(ClientMessageType.GameFeedBeanstalk);
         services.AddGameCmdMessageEncoder<FeedBeanstalkResponse, FeedBeanstalkEncoder>();
-        services.AddGameNotiMessageEncoder<BeanstalkStageMessage, GameNotiStateSynchronizationEncoder<BeanstalkStageMessage>>();
         services.AddManagedEventClientParticipant<BeanstalkParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 23), new(ManagedEventClientAnchor.RefreshAfterInformation, 23),
             new(ManagedEventClientAnchor.AfterTownReturn, 23));
