@@ -230,7 +230,7 @@ internal sealed class NpcShopDomainService(
             return false;
         return npcId == ThreeKingdomsDungeonRuleService.CampNpc
             ? ThreeKingdomsDungeonRuleService.IsCamp(area.TownId, area.AreaId)
-            : await townPlacement.IsSeriaRoomAsync(area, ct).ConfigureAwait(false);
+            : await townPlacement.IsSeriaRoomAsync(area.TownId, area.AreaId, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<(bool Allowed, int? ActiveVariant)> GuildAccessAsync(SelectedSessionIdentity session,

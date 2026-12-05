@@ -53,7 +53,7 @@ internal sealed class TownTransitDomainService(
         if (ThreeKingdomsDungeonRuleService.IsCamp(townId, areaId)
             && !ThreeKingdomsDungeonRuleService.IsCamp(standing.TownId, standing.AreaId)
             && (onlineCharacters.StandingOf(session) is not { Area: var source }
-                || !await placement.IsSeriaRoomAsync(source, cancellationToken).ConfigureAwait(false)
+                || !await placement.IsSeriaRoomAsync(source.TownId, source.AreaId, cancellationToken).ConfigureAwait(false)
                 || !await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
                 || await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false)
                     is not { Level: >= ThreeKingdomsDungeonRuleService.MinimumLevel }))
