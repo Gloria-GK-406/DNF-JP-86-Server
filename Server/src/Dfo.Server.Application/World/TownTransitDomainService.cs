@@ -46,7 +46,7 @@ internal sealed class TownTransitDomainService(
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(standing);
-        if (townId == KronosDungeonRuleService.TownId && standing.TownId != townId
+        if (KronosDungeonRuleService.RequiresTownAdmission(standing.TownId, townId)
             && !await events.IsOpenAsync<KronosEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
             return TownCrossingRefusal.KronosClosed;
         if (roundTable.Enabled && townId == RoundTableDungeonRuleService.ResearchTown

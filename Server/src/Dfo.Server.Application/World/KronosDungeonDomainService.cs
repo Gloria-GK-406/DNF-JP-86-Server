@@ -20,12 +20,11 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
-        if (!Supports(context.DungeonId) || context.RequestMode != 0 || context.PracticeMode != 0
-            || context.MirrorQuestId is not null || context.Facts.Intent.Kind != DungeonEntryIntentKind.Interactive)
+        if (!KronosDungeonRuleService.IsEntryRequest(context))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (!await events.IsOpenAsync<KronosEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
-        if (context.Facts.Difficulty != KronosDungeonRuleService.Difficulty(context.DungeonId))
+        if (!KronosDungeonRuleService.AllowsDifficulty(context.DungeonId, context.Facts.Difficulty))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
 
         if (context.Participants.Count == 0)
@@ -33,14 +32,14 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
         if (!await rules.HasEntranceAsync(ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, "Kronos town and world map must be registered in the PVF.");
 
-        var requiresSameGuild = context.DungeonId == KronosDungeonRuleService.GuildDungeonId && context.Participants.Count > 1;
+        var requiresSameGuild = KronosDungeonRuleService.RequiresSameGuild(context.DungeonId, context.Participants.Count);
         GuildId? partyGuild = null;
         foreach (var member in context.Participants)
         {
             if (runs.Find(member.CharacterId) is not null)
                 return new(null, DungeonEntryFailure.AlreadyInDungeon, member.Slot);
             if (!sessions.TryGetInWorld(member.CharacterId, out var selected) || selected.AccountId != member.AccountId
-                || online.PositionOf(selected) is not { TownId: KronosDungeonRuleService.TownId, AreaId: KronosDungeonRuleService.GateAreaId })
+                || !KronosDungeonRuleService.IsEventGate(online.PositionOf(selected)))
                 return new(null, DungeonEntryFailure.MissingPrerequisite, member.Slot);
             if (!requiresSameGuild) continue;
             var membership = await guilds.FindMembershipAsync(member.CharacterId, ct).ConfigureAwait(false);
@@ -49,13 +48,8 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
             partyGuild = membership.Guild.Id;
         }
 
-        return await admission.ExecuteAsync(context, new()
-        {
-            RequireMinimumLevel = true,
-            EnforceOrdinaryDifficulty = false,
-            ConsumesFatigue = false,
-            RequiredItemsOverride = [KronosDungeonRuleService.Ticket(context.DungeonId)],
-        }, async (receipt, token) =>
+        var options = KronosDungeonRuleService.AdmissionFor(context.DungeonId);
+        return await admission.ExecuteAsync(context, options, async (receipt, token) =>
         {
             byte monsterLevel = 0;
             foreach (var member in receipt.Permits)
@@ -71,7 +65,7 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
                     Mode = new DungeonRunMode.Kronos(rules.Reward(context.DungeonId)),
                     BasisLevel = monsterLevel,
                     FixedMonsterLevel = monsterLevel,
-                    ConsumesFatigue = false,
+                    ConsumesFatigue = options.ConsumesFatigue ?? layout.ConsumesFatigue,
                 }, token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
     }

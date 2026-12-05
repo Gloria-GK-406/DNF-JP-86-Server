@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -10,11 +11,11 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
 {
     public const int NormalDungeonId = 4112;
     public const int GuildDungeonId = 4113;
-    public const byte TownId = 108;
-    public const byte GateAreaId = 1;
-    public const int WorldMapId = 113;
-    public const byte MinimumLevel = 50;
-    public const int NormalTicketId = 10005947;
+    private const byte TownId = 108;
+    private const byte GateAreaId = 1;
+    private const int WorldMapId = 113;
+    private const byte MinimumLevel = 50;
+    private const int NormalTicketId = 10005947;
     public const int GuildTicketId = 10005948;
     public static TownNpcPlacement EntranceNpc { get; } = new(2, 4, new(670, 205) { NpcId = 20091 }, FacesLeft: false);
     public int TicketItemId => NormalTicketId;
@@ -23,10 +24,31 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
     private readonly ItemDeliveryGrant guild = FragmentGrant(guildReward);
 
     public static bool Supports(int dungeonId) => dungeonId is NormalDungeonId or GuildDungeonId;
-    public static DungeonDifficulty Difficulty(int dungeonId) => dungeonId == GuildDungeonId
-        ? DungeonDifficulty.Tier2 : DungeonDifficulty.Normal;
-    public static DungeonRequiredItem Ticket(int dungeonId) =>
-        new(dungeonId == GuildDungeonId ? GuildTicketId : NormalTicketId, 1, true) { AllowSharedMaterial = false };
+    public static bool CanRefillTickets(byte? level) => level >= MinimumLevel;
+
+    public static bool IsEntryRequest(DungeonEntryContext context) =>
+        Supports(context.DungeonId) && context.RequestMode == 0 && context.PracticeMode == 0
+        && context.MirrorQuestId is null && context.Facts.Intent.Kind == DungeonEntryIntentKind.Interactive;
+
+    public static bool AllowsDifficulty(int dungeonId, DungeonDifficulty difficulty) =>
+        difficulty == (dungeonId == GuildDungeonId ? DungeonDifficulty.Tier2 : DungeonDifficulty.Normal);
+
+    public static bool RequiresSameGuild(int dungeonId, int participantCount) =>
+        dungeonId == GuildDungeonId && participantCount > 1;
+
+    public static bool IsEventGate(CharacterPositionState? position) => position is { TownId: TownId, AreaId: GateAreaId };
+
+    public static bool RequiresTownAdmission(byte sourceTown, byte destinationTown) =>
+        destinationTown == TownId && sourceTown != destinationTown;
+
+    public static DungeonAdmissionOptions AdmissionFor(int dungeonId) => new()
+    {
+        RequireMinimumLevel = true,
+        EnforceOrdinaryDifficulty = false,
+        ConsumesFatigue = false,
+        RequiredItemsOverride =
+        [new(dungeonId == GuildDungeonId ? GuildTicketId : NormalTicketId, 1, true) { AllowSharedMaterial = false }],
+    };
 
     public async ValueTask<bool> HasEntranceAsync(CancellationToken ct) =>
         (await towns.GetAsync(TownId, ct).ConfigureAwait(false))?.AreaAt(GateAreaId) is
