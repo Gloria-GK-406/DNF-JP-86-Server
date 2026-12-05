@@ -50,14 +50,18 @@ internal sealed class TownTransitDomainService(
             && standing.TownId != townId && (!await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false)
                 || !await roundTable.HasClearedAsync(session, RoundTableQuestIds.Introduction, cancellationToken).ConfigureAwait(false)))
             return TownCrossingRefusal.RoundTableEntry;
-        if (ThreeKingdomsDungeonRuleService.IsCamp(townId, areaId)
-            && !ThreeKingdomsDungeonRuleService.IsCamp(standing.TownId, standing.AreaId)
-            && (onlineCharacters.StandingOf(session) is not { Area: var source }
-                || !await placement.IsSeriaRoomAsync(source.TownId, source.AreaId, cancellationToken).ConfigureAwait(false)
-                || !await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
-                || await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false)
-                    is not { Level: >= ThreeKingdomsDungeonRuleService.MinimumLevel }))
-            return TownCrossingRefusal.ThreeKingdomsCampEntry;
+        if (ThreeKingdomsDungeonRuleService.RequiresCampAdmission(standing.TownId, standing.AreaId, townId, areaId))
+        {
+            var fromSeriaRoom = onlineCharacters.StandingOf(session) is { Area: var source }
+                && await placement.IsSeriaRoomAsync(source.TownId, source.AreaId, cancellationToken).ConfigureAwait(false);
+            var eventOpen = fromSeriaRoom
+                && await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            var progress = eventOpen
+                ? await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+            if (ThreeKingdomsDungeonRuleService.RefuseCampEntry(fromSeriaRoom, eventOpen, progress?.Level) is { } refusal)
+                return refusal;
+        }
 
         if (GuildHallTown.Is(townId))
         {

@@ -9,6 +9,7 @@ internal enum ManagedEventClientMoment
     Entry,
     Refresh,
     TownReturn,
+    TownAreaArrival,
 }
 
 internal enum ManagedEventClientAnchor
@@ -21,6 +22,7 @@ internal enum ManagedEventClientAnchor
     RefreshAfterSchedules,
     RefreshTail,
     AfterTownReturn,
+    AfterTownAreaArrival,
 }
 
 internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAnchor Anchor, int Order)
@@ -33,6 +35,7 @@ internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAn
         ManagedEventClientAnchor.RefreshAfterInformation or ManagedEventClientAnchor.RefreshAfterSchedules
             or ManagedEventClientAnchor.RefreshTail => ManagedEventClientMoment.Refresh,
         ManagedEventClientAnchor.AfterTownReturn => ManagedEventClientMoment.TownReturn,
+        ManagedEventClientAnchor.AfterTownAreaArrival => ManagedEventClientMoment.TownAreaArrival,
         _ => throw new ArgumentOutOfRangeException(nameof(Anchor)),
     };
 }
@@ -47,6 +50,9 @@ internal abstract record ManagedEventClientContext(SelectedSessionIdentity Sessi
 
     internal sealed record TownReturn(SelectedSessionIdentity Session, SelectCharacterResult Snapshot, bool OwnState)
         : ManagedEventClientContext(Session, Snapshot.World.PreparedAt, ManagedEventClientMoment.TownReturn);
+
+    internal sealed record TownAreaArrival(SelectedSessionIdentity Session, DateTimeOffset At, byte TownId, byte AreaId)
+        : ManagedEventClientContext(Session, At, ManagedEventClientMoment.TownAreaArrival);
 }
 
 internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor Anchor,

@@ -131,7 +131,8 @@ internal sealed class FourDayChallengeParticipant(IFourDayChallengeDomainService
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context, CancellationToken ct)
     {
-        if (context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal }) return [];
+        if (context is ManagedEventClientContext.TownAreaArrival
+            or ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal }) return [];
         var state = await challenge.StateAsync(context.Session.AccountId, context.At, ct);
         if (state is null) return [];
         var anchor = context.Moment switch
@@ -139,6 +140,7 @@ internal sealed class FourDayChallengeParticipant(IFourDayChallengeDomainService
             ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
             ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
             ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
+            ManagedEventClientMoment.TownAreaArrival => throw new InvalidOperationException(),
         };
         return [new(anchor, [new FourDayChallengeStateMessage(state)])];
     }

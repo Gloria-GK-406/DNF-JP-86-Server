@@ -49,4 +49,3 @@ public sealed record CardGameEntrance(byte Town, byte Area, int X, int Y)
 {
     public const int NativeNpcId = 20137;
 }
-public sealed record CardGameProjection(CardGameEntrance Entrance, bool Visible, CardGameStatus? Status);

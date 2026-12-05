@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
@@ -19,8 +20,9 @@ public interface ICardGamePersistence
 
 public interface ICardGameDomainService
 {
-    ValueTask<CardGameProjection?> ProjectionAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
-    ValueTask<CardGameProjection?> ProjectArrivalAsync(SelectedSessionIdentity session, byte town, byte area, CancellationToken ct);
+    ValueTask<TownNpcDisplay?> ReadNpcDisplayAsync(byte town, byte area, int? changedEventId, DateTimeOffset at, CancellationToken ct);
+    ValueTask<CardGameStatus?> ReadStatusAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
+    ValueTask<CardGameStatus?> ReadArrivalStatusAsync(SelectedSessionIdentity session, byte town, byte area, DateTimeOffset at, CancellationToken ct);
     ValueTask<CardGameTurnReceipt?> PlayAsync(SelectedSessionIdentity session, CardGameMove move, CancellationToken ct);
     ValueTask<CardGameCompoundReceipt?> CompoundAsync(SelectedSessionIdentity session, BusinessSlot first, BusinessSlot second,
         IEffectFootprintRecorder footprint, CancellationToken ct);

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Events;
@@ -7,6 +8,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Protocol.Game.CardGame;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.DungeonEntry;
+using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
@@ -48,7 +50,9 @@ public sealed class CardGameManagementTests
         });
         await host.SeedPlayerAsync();
         await host.SelectCharacterAsync();
-        Assert.DoesNotContain(host.SelectedMessages, frame => frame is ActivityNpcDisplayMessage or CardGameStatusMessage);
+        host.StandInDarkCitySeriaRoom();
+        Assert.DoesNotContain(host.SelectedMessages, frame => frame is ActivityNpcDisplayMessage
+            { Placement.Position.NpcId: 20137 } or CardGameStatusMessage);
 
         await Change(new(2311, 0, "configure", "卡牌对局", "对局", "", "", "", host.Now.AddHours(-1), host.Now.AddHours(1)));
         await Change(new(2312, 0, "configure", "卡牌合成", "合成", "", "", "", host.Now.AddHours(-1), host.Now.AddHours(1)));
@@ -73,8 +77,9 @@ public sealed class CardGameManagementTests
 
         ActivityNpcDisplayMessage Npc()
         {
-            var updates = host.SelectedMessages.OfType<ActivityNpcDisplayMessage>().ToArray();
-            Assert.All(updates, row => Assert.Equal(20137, row.Placement.Position.NpcId));
+            var updates = host.SelectedMessages.OfType<ActivityNpcDisplayMessage>()
+                .Where(row => row.Placement.Position.NpcId == 20137).ToArray();
+            Assert.NotEmpty(updates);
             Assert.Equal(updates[^1].Visible ? new[] { false, true } : new[] { false }, updates.Select(row => row.Visible));
             return updates[^1];
         }
@@ -97,6 +102,13 @@ public sealed class CardGameManagementTests
 
 internal sealed partial class ManagedEventBaselineHost
 {
+    internal void StandInDarkCitySeriaRoom() =>
+        TestGameplay.Run(Services, () =>
+        {
+            Get<IOnlineCharacterRuntimeDomainService>().Begin(Session, new(1, 2, 0),
+                new(2, 0, 20, 20, 0), sharesTownPresence: false, hpPercent: 100);
+        });
+
     internal async Task<CardGameStatus> RefreshCardGameNextDayAsync()
     {
         var day = Get<IDailyResetRuleService>().PeriodDay(Now);

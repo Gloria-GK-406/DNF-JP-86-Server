@@ -56,8 +56,6 @@ public sealed record GameSetUserPositionCommand(NetworkDispatchContext Dispatch,
     public IClientNetworkMessage Message => Input;
     public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
 }
-internal sealed record TownAreaEntered(byte TownId, byte AreaId) : INotification<TownAreaEntered>;
-
 internal sealed partial class GameTownMovementCommandHandler :
     ICommandHandler<GameSetUserAreaCommand, bool>, ICommandHandler<GameSetUserPositionCommand, bool>
 {
@@ -82,6 +80,7 @@ internal sealed partial class GameTownMovementCommandHandler :
     private readonly IAccountHonorDomainService honor;
     private readonly ICommandWorkUnits units;
     private readonly IGameCommandOutbox outbox;
+    private readonly TimeProvider clock;
     public GameTownMovementCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         IOnlineCharacterRuntimeDomainService onlineCharacters, ITownAreaDomainService townAreas, IChannelEntryDomainService channels,
         ITownMovementDomainService towns, ICharacterLocationDomainService persistence, ICommandWorkUnits units,
@@ -90,7 +89,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         IMarriageQueryDomainService marriage, IMarriageHousingQueryDomainService housing,
         ITownTransitDomainService transit, ITownEntryReadinessDomainService townReadiness,
         ICharacterDomainService characters, IExperienceCapsuleDomainService growthCapsules,
-        IAccountHonorDomainService honor)
+        IAccountHonorDomainService honor, TimeProvider clock)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.onlineCharacters = onlineCharacters; this.towns = towns; this.housing = housing; this.parties = parties; this.channels = channels; this.persistence = persistence; this.units = units; this.outbox = outbox; this.marriage = marriage; this.transit = transit;
@@ -98,6 +97,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         this.characters = characters;
         this.growthCapsules = growthCapsules;
         this.honor = honor;
+        this.clock = clock;
     }
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetUserAreaCommand command, CancellationToken cancellationToken) =>
         AreaAsync(execution, command.Dispatch, command.Input, cancellationToken);
@@ -226,7 +226,7 @@ internal sealed partial class GameTownMovementCommandHandler :
 
         if (!channel.IsTransient && (standing.TownId != message.TownId || standing.AreaId != message.AreaId))
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
-                new TownAreaEntered(message.TownId, message.AreaId), cancellationToken).ConfigureAwait(false);
+                new TownAreaEntered(message.TownId, message.AreaId, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
 
         if (weddingAppearance is not null
             && (message.TownId != weddingAppearance.Room.TownId || message.AreaId != weddingAppearance.Room.AreaId)

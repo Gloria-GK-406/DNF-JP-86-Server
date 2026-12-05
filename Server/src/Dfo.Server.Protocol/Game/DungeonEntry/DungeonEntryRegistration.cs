@@ -36,10 +36,10 @@ internal static class DungeonEntryRegistration
         services.AddManagedEventClientParticipant<ActivityTownNpcProjection>(
             new(ManagedEventClientAnchor.EntryAfterSchedules, 30),
             new(ManagedEventClientAnchor.RefreshTail, 30),
-            new(ManagedEventClientAnchor.AfterTownReturn, 30));
+            new(ManagedEventClientAnchor.AfterTownReturn, 30),
+            new(ManagedEventClientAnchor.AfterTownAreaArrival, 30));
         services.AddManagedEventClientParticipant<RoundTableQuestOfferParticipant>(
             new ManagedEventClientPlacement(ManagedEventClientAnchor.RefreshTail, 40));
-        services.AddNotificationHandler<TownAreaEntered, ActivityTownNpcProjection>();
         services.AddInternalCommandHandler<ScanMoroLaboratoryDefenses, IReadOnlyList<MoroLaboratoryDefenseDeadline>, MoroLaboratoryDefenseCommands>();
         services.AddInternalCommandHandler<FinishMoroLaboratoryDefense, bool, MoroLaboratoryDefenseCommands>();
         return services;

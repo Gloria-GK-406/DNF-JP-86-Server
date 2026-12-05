@@ -13,7 +13,7 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
     internal const int CrestItemId = 490000132;
     internal const int EntranceNpc = 20118;
     internal const int CampNpc = 20119;
-    internal const int MinimumLevel = 50;
+    private const int MinimumLevel = 50;
     internal const int NormalRescue = 4115;
     internal const int GuildRescue = 4117;
     internal const int GuildCastle = 4118;
@@ -34,6 +34,12 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
         origin is { } area && IsCamp(area.TownId, area.AreaId);
 
     internal static bool IsCamp(int townId, int areaId) => townId == 2 && areaId == 69;
+
+    public static bool RequiresCampAdmission(int sourceTown, int sourceArea, int destinationTown, int destinationArea) =>
+        IsCamp(destinationTown, destinationArea) && !IsCamp(sourceTown, sourceArea);
+
+    public static TownCrossingRefusal? RefuseCampEntry(bool fromSeriaRoom, bool eventOpen, int? characterLevel) =>
+        fromSeriaRoom && eventOpen && characterLevel >= MinimumLevel ? null : TownCrossingRefusal.ThreeKingdomsCampEntry;
 
     public int RewardCount(int dungeonId) => IsGuildVariant(dungeonId) ? rewards.GuildCount : rewards.NormalCount;
 
