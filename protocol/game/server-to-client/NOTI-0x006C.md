@@ -176,6 +176,6 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 
 ## 勇士与魔豆 extra 行（#534）
 
-**ClientStatic / High**。RVA `0x01017C6A` 按 `eventId=2334` 进入专用分支，`0x01017CAB` 将 extra 行第 1、3 个 `u32` 交给 `0x000D99A0` 写入对象 `0x42+4`、`+8`。前者在 `0x021ABB08` 取出，按地下城索引查完成员条件后由 `0x021ABB32` 构造 CMD `0x000F` 并写该入口 ID。后者提供 [0x04C5](../client-to-server/0x04C5.md) 的培育道具模板。
+**ClientStatic / Confirmed**。RVA `0x010177B0` 把 extra 行第 1 个 `u32` 读入 `[ebp-0x44]`，`0x010177C2` 把第 3 个读入 `[ebp-0x54]`。活动 2334 分支先压第 1 字、再压第 3 字。被调函数 `0x000D99A0` 取第 3 字写入对象 `0x42+4`，供入场查地下城，取第 1 字写入 `0x42+8`，供 [0x04C5](../client-to-server/0x04C5.md) 查药剂。
 
-**CurrentImplementation**。活动开放时在既有日历条目后追加 `u16 eventId + 12×u32` 的 extra 行，首字 `4122`、第 3 字 `490001021`，其他参数为零。活动关闭时省略其条目及 extra 行。未采原服日历。
+**CurrentImplementation**。活动开放时在既有日历条目后追加 `u16 eventId + 12×u32` 的 extra 行，首字 `490001021`、第 3 字 `4122`，其他参数为零。活动关闭时省略其条目及 extra 行。2026-12-05 实机在前序反向参数版本报告材料不足，入站跟踪未见培育帧。原服日历与修正后的客户端效果待验证。

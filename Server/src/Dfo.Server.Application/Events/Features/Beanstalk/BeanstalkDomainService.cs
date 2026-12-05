@@ -38,11 +38,10 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
         && online.PositionOf(session) is { } position
         && await placement.IsSeriaRoomAsync(position.TownId, position.AreaId, ct).ConfigureAwait(false);
 
-    public async ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, bool fromInventory, CancellationToken ct)
+    public async ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct)
     {
-        if (!sessions.IsInWorld(session) || online.StandingOf(session) is null
-            || admission.Conflict(ActivityAdmission.TownItemAction, session) is not null
-            || !fromInventory && !await InSeriaRoomAsync(session, standing: false, ct).ConfigureAwait(false)
+        if (admission.Conflict(ActivityAdmission.TownItemAction, session) is not null
+            || !await InSeriaRoomAsync(session, standing: true, ct).ConfigureAwait(false)
             || await ActiveAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is not { } active)
             return null;
         var stage = await state.ReadStageAsync(active.SeasonId, session.CharacterId, ct).ConfigureAwait(false);
