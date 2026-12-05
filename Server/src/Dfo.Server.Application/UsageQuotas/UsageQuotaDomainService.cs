@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Application.World;
+using Dfo.Server.Application.World.BossTower;
 using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.UsageQuotas;
@@ -171,13 +172,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.RoundTable => Daily(key, value) && value.UsedCount == 1,
         UsageQuotaFamily.BattleshipGracia => BattleshipGraciaRuleService.AcceptsQuota(key, value),
         UsageQuotaFamily.AncientGate => Daily(key, value) && key.Name == "equipment-attempt" && value.UsedCount == 1,
-        UsageQuotaFamily.DailyBossTower => Daily(key, value) && (key.Name switch
-        {
-            "recommended-clears" or "page-clears" => value.UsedCount <= 10,
-            "page-claims" => value.UsedCount is >= 1 and <= 3,
-            "tower-clear" => value.UsedCount == 1,
-            _ => false,
-        }),
+        UsageQuotaFamily.DailyBossTower => DailyBossTowerRuleService.AcceptsQuota(key, value),
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>
             Daily(key, value) && key.Name == "entries",

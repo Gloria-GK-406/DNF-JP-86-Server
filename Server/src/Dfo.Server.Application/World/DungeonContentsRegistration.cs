@@ -1,6 +1,7 @@
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.IllusionTower;
@@ -99,11 +100,9 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IThreeKingdomsDungeonDomainService, ThreeKingdomsDungeonDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IThreeKingdomsDungeonDomainService>());
 
-        var dailyBossTowerFragments = configuration.GetValue("DailyBossTower:ClearFragments", 15);
-        if (dailyBossTowerFragments is < 1 or > 100)
-            throw new InvalidOperationException("DailyBossTower:ClearFragments must be between 1 and 100.");
-        services.TryAddSingleton(new DailyBossTowerRewardRules(dailyBossTowerFragments));
-        services.TryAddSingleton<DailyBossTowerRuleService>();
+        var dailyBossTowerFragments = DailyBossTowerRuleService.ReadClearFragments(configuration);
+        services.TryAddSingleton(sp => new DailyBossTowerRuleService(sp.GetRequiredService<IDungeonDefinitionSource>(),
+            sp.GetRequiredService<IBossTowerRuleService>(), sp.GetRequiredService<ITownDefinitionSource>(), dailyBossTowerFragments));
         services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
 
         services.TryAddSingleton<CoupleDungeonRule>();
