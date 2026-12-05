@@ -37,6 +37,12 @@ internal sealed class BeanstalkRuleService(IDungeonDefinitionSource dungeons, Be
 
     internal int? EntryResetStage(int stage) => stage == MatureStage ? 0 : null;
 
+    internal bool AllowsEntryRequest(DungeonEntryContext entry) =>
+        Supports(entry.DungeonId) && entry.Participants.Count == 1 && entry.RequestMode == 0
+        && entry.PracticeMode == 0 && entry.MirrorQuestId is null
+        // Town selection records its origin. Beanstalk verifies the room from the selected session.
+        && (entry.Facts.Intent with { SelectionOrigin = null }) == DungeonEntryIntent.Directed(entry.DungeonId);
+
     internal bool AllowsDifficulty(DungeonDifficulty difficulty) =>
         difficulty is DungeonDifficulty.Normal or DungeonDifficulty.Tier3;
 

@@ -19,9 +19,7 @@ internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beans
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
-        if (!Supports(context.DungeonId) || context.Participants.Count != 1 || context.RequestMode != 0
-            || context.PracticeMode != 0 || context.MirrorQuestId is not null
-            || context.Facts.Intent != DungeonEntryIntent.Directed(context.DungeonId))
+        if (!rules.AllowsEntryRequest(context))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (!rules.AllowsDifficulty(context.Facts.Difficulty))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
