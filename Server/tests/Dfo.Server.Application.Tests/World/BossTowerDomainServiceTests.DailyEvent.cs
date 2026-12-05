@@ -3,15 +3,16 @@ using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.World;
 using Dfo.Server.Application.World.BossTower;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.DailyBossTowerTickets;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,7 +21,7 @@ namespace Dfo.Server.Application.Tests.World;
 public sealed partial class BossTowerDomainServiceTests
 {
     [Fact]
-    public async Task Daily_event_runs_from_recommended_clear_and_mail_claim_through_tower_completion_and_reset()
+    public async Task Daily_event_runs_from_recommended_clear_and_page_claim_through_tower_completion_and_reset()
     {
         using var f = Fixture(configure: services =>
         {
@@ -36,7 +37,9 @@ public sealed partial class BossTowerDomainServiceTests
         f.Clock.Advance(boundary - f.Clock.GetUtcNow() - TimeSpan.FromSeconds(1));
 
         await SettleOrdinaryAsync(f);
-        Assert.Null(await CountClearsAsync(f, period));
+        Assert.Null(await TicketProgressAsync(f));
+        await ClaimTicketAsync(f, 0);
+        Assert.Equal(0, f.Count(2749110));
         await EnableDailyEventAsync(f);
         await SettleOrdinaryAsync(f, practice: true);
         f.SetLevel(59);
@@ -44,58 +47,78 @@ public sealed partial class BossTowerDomainServiceTests
         f.SetLevel(75);
         await SettleOrdinaryAsync(f);
         f.SetLevel(65);
-        Assert.Null(await CountClearsAsync(f, period));
+        Assert.Equal(new(0, 0), await TicketProgressAsync(f));
+        await ClaimTicketAsync(f, 0);
+        Assert.Equal(0, f.Count(2749110));
 
         for (var count = 1; count <= 5; count++)
         {
+            var before = f.Sender.Messages.Count;
             await SettleOrdinaryAsync(f);
-            Assert.Equal(count, await CountClearsAsync(f, period));
+            Assert.Equal(new(count, 0), await TicketProgressAsync(f));
+            await f.Services.GetRequiredService<DomainEventDispatcher>().DrainOnceAsync("daily-boss-tower.ticket-progress");
+            Assert.Contains(f.Sender.Messages.Skip(before).OfType<DailyBossTowerTicketProgressMessage>(),
+                frame => frame.Progress == new DailyBossTowerTicketProgress(count, 0));
         }
 
         var mailbox = TestUseCase.Mailbox(f.Services);
-        var ticket = Assert.Single(Assert.Single(await mailbox.InboxAsync(character)).Attachments);
-        Assert.Equal(new MailAsset.Stackable(2749110, 1), ticket.Asset);
+        Assert.Empty(await mailbox.InboxAsync(character));
         Assert.Equal(0, f.Count(2749110));
-        await ClaimActivityAttachmentAsync(f, ticket.Id);
-        await ClaimActivityAttachmentAsync(f, ticket.Id);
+        await ClaimTicketAsync(f, 1);
+        await ClaimTicketAsync(f, 2);
+        Assert.Equal(0, f.Count(2749110));
+        for (var slot = 65; slot <= 120; slot++)
+            await f.Seed(slot, 2000, 1);
+        for (var slot = 3; slot <= 8; slot++)
+            await f.Seed(slot, 2000, 1);
+        await ClaimTicketAsync(f, 0);
+        Assert.Equal(0, f.Count(2749110));
+        Assert.Equal(new(5, 0), await TicketProgressAsync(f));
+        await f.Seed(65, 2000, 0);
+        await ClaimTicketAsync(f, 0);
+        await ClaimTicketAsync(f, 0);
         Assert.Equal(1, f.Count(2749110));
+        Assert.Equal(new(5, 1), await TicketProgressAsync(f));
 
         await FinishDailyEventTowerAsync(f, rollBackFinalKill: true);
         Assert.Equal(0, f.Count(2749110));
         Assert.Single((await mailbox.InboxAsync(character)).SelectMany(mail => mail.Attachments),
             attachment => attachment.Asset == new MailAsset.Stackable(2749094, 15));
 
-        for (var count = 6; count <= 11; count++) await SettleOrdinaryAsync(f);
-        Assert.Equal(10, await CountClearsAsync(f, period));
-        var secondTicket = Assert.Single((await mailbox.InboxAsync(character)).SelectMany(mail => mail.Attachments),
-            attachment => attachment.Asset == new MailAsset.Stackable(2749110, 1) && attachment.Id != ticket.Id);
-        await ClaimActivityAttachmentAsync(f, secondTicket.Id);
+        for (var count = 6; count <= 11; count++) await SettleOrdinaryAsync(f, dungeonId: 194);
+        Assert.Equal(new(10, 1), await TicketProgressAsync(f));
+        await ClaimTicketAsync(f, 1);
+        await ClaimTicketAsync(f, 1);
+        Assert.Equal(1, f.Count(2749110));
+        Assert.Equal(new(10, 3), await TicketProgressAsync(f));
         await FinishDailyEventTowerAsync(f, rollBackFinalKill: false);
-        Assert.Single((await mailbox.InboxAsync(character)).SelectMany(mail => mail.Attachments),
-            attachment => attachment.Asset == new MailAsset.Stackable(2749094, 15));
+        Assert.Equal(new MailAsset.Stackable(2749094, 15),
+            Assert.Single(Assert.Single(await mailbox.InboxAsync(character)).Attachments).Asset);
 
         f.Clock.Advance(TimeSpan.FromSeconds(1));
         var nextDay = reset.PeriodDay(f.Clock.GetUtcNow());
         Assert.Equal(period.AddDays(1), nextDay);
-        Assert.Null(await CountClearsAsync(f, nextDay));
+        Assert.Equal(new(0, 0), await TicketProgressAsync(f));
+        await ClaimTicketAsync(f, 1);
+        Assert.Equal(0, f.Count(2749110));
         await SettleOrdinaryAsync(f);
-        Assert.Equal(1, await CountClearsAsync(f, nextDay));
+        Assert.Equal(new(1, 0), await TicketProgressAsync(f));
         await f.Seed(65, 2749110, 1);
         await FinishDailyEventTowerAsync(f, rollBackFinalKill: false);
         Assert.Equal(2, (await mailbox.InboxAsync(character)).SelectMany(mail => mail.Attachments)
             .Count(attachment => attachment.Asset == new MailAsset.Stackable(2749094, 15)));
     }
 
-    private static ValueTask ClaimActivityAttachmentAsync(ShopFixture f, long attachmentId)
+    private static ValueTask ClaimTicketAsync(ShopFixture f, uint tier)
     {
-        var body = new byte[sizeof(uint)];
-        BinaryPrimitives.WriteUInt32LittleEndian(body, MailboxIds.Attachment(attachmentId));
-        return DungeonExitLifecycleTests.WireOn(f, f.Connection, 0x005F, body);
+        var body = new byte[18];
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(14), tier);
+        return DungeonExitLifecycleTests.WireOn(f, f.Connection, 0x04AE, body);
     }
 
-    private static async Task SettleOrdinaryAsync(ShopFixture f, bool practice = false)
+    private static async Task SettleOrdinaryAsync(ShopFixture f, bool practice = false, int dungeonId = 192)
     {
-        var runId = CharacterDeathProtocolLifecycleTests.Enter(f, configure: layout => layout with { IsPractice = practice });
+        var runId = CharacterDeathProtocolLifecycleTests.Enter(f, configure: layout => layout with { IsPractice = practice, DungeonId = dungeonId });
         if (!practice)
             await TestGameplay.RunAsync(f.Services, () =>
             {
@@ -124,9 +147,9 @@ public sealed partial class BossTowerDomainServiceTests
         await tx.CommitAsync(default);
     });
 
-    private static async Task<int?> CountClearsAsync(ShopFixture f, DateOnly day) =>
-        (await TestUseCase.ReadAsync(f.Services, () => f.Services.GetRequiredService<IUsageQuotaDomainService>()
-            .ReadAsync(f.Session.CharacterId, UsageQuotaKey.DailyBossTower("recommended-clears", day), default)))?.UsedCount;
+    private static Task<DailyBossTowerTicketProgress?> TicketProgressAsync(ShopFixture f) =>
+        TestUseCase.ReadAsync(f.Services, () => f.Services.GetRequiredService<IDailyBossTowerDomainService>()
+            .ReadTicketProgressAsync(f.Session.CharacterId, f.Clock.GetUtcNow(), default));
 
     private static Task FinishDailyEventTowerAsync(ShopFixture f, bool rollBackFinalKill) =>
         TestGameplay.RunAsync(f.Services, async () =>

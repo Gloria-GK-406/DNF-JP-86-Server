@@ -171,8 +171,13 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.RoundTable => Daily(key, value) && value.UsedCount == 1,
         UsageQuotaFamily.BattleshipGracia => BattleshipGraciaRuleService.AcceptsQuota(key, value),
         UsageQuotaFamily.AncientGate => Daily(key, value) && key.Name == "equipment-attempt" && value.UsedCount == 1,
-        UsageQuotaFamily.DailyBossTower => Daily(key, value) && (key.Name == "recommended-clears"
-            || key.Name == "tower-clear" && value.UsedCount == 1),
+        UsageQuotaFamily.DailyBossTower => Daily(key, value) && (key.Name switch
+        {
+            "recommended-clears" or "page-clears" => value.UsedCount <= 10,
+            "page-claims" => value.UsedCount is >= 1 and <= 3,
+            "tower-clear" => value.UsedCount == 1,
+            _ => false,
+        }),
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn =>
             Daily(key, value) && key.Name == "entries",

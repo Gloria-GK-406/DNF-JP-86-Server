@@ -16,6 +16,57 @@ internal sealed class DailyBossTowerDomainService(IEventManagementDomainService 
     IItemDeliveryDomainService delivery, DailyBossTowerRuleService rules, DailyBossTowerRewardRules rewards)
     : IDailyBossTowerDomainService
 {
+    private const string LegacyClears = "recommended-clears";
+    private const string PageClears = "page-clears";
+    private const string PageClaims = "page-claims";
+
+    public async ValueTask<DailyBossTowerTicketProgress?> ReadTicketProgressAsync(CharacterId character,
+        DateTimeOffset at, CancellationToken ct)
+    {
+        if (!await activity.IsOpenAsync<DailyBossTowerEvent>(at, ct).ConfigureAwait(false))
+            return null;
+
+        var period = day.PeriodDay(at);
+        var (clears, legacyClaims) = await ReadClearsAsync(character, period, ct).ConfigureAwait(false);
+        var claims = await progress.ReadAsync(character, UsageQuotaKey.DailyBossTower(PageClaims, period), ct).ConfigureAwait(false);
+        return new(clears, legacyClaims | (claims?.UsedCount ?? 0));
+    }
+
+    public async ValueTask<ItemDeliveryReceipt?> ClaimTicketAsync(AccountId account, CharacterId character, uint tier,
+        DateTimeOffset at, CancellationToken ct)
+    {
+        if (tier > 1 || !await activity.IsOpenAsync<DailyBossTowerEvent>(at, ct).ConfigureAwait(false))
+            return null;
+
+        var period = day.PeriodDay(at);
+        var (clears, legacyClaims) = await ReadClearsAsync(character, period, ct).ConfigureAwait(false);
+        var threshold = tier == 0 ? DailyBossTowerRewardRules.FirstTicketClear : DailyBossTowerRewardRules.LastTicketClear;
+        var flag = 1 << (int)tier;
+        if (clears < threshold || (legacyClaims & flag) != 0)
+            return null;
+
+        var previous = await progress.ReadAsync(character, UsageQuotaKey.DailyBossTower(PageClaims, period), ct).ConfigureAwait(false);
+        var claimed = previous?.UsedCount ?? 0;
+        if ((claimed & flag) != 0)
+            return null;
+
+        ItemDeliveryReceipt receipt;
+        try
+        {
+            receipt = await delivery.DeliverAsync(account, character, [new(rules.TicketItemId, 1)],
+                "每日首领塔", ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+        }
+        catch (ContainerAdditionException error) when (error.Reason == ContainerAdditionFailure.NoRoom)
+        {
+            // Delivery marks its transaction for rollback. The claim remains available.
+            return null;
+        }
+
+        await events.DirectAsync(new DailyBossTowerProgressRecorded(character, period, PageClaims, previous, claimed | flag), ct)
+            .ConfigureAwait(false);
+        return receipt;
+    }
+
     public async ValueTask RecordRecommendedClearAsync(AccountId account, CharacterId character,
         DungeonRunState run, int level, DateTimeOffset at, CancellationToken ct)
     {
@@ -25,18 +76,30 @@ internal sealed class DailyBossTowerDomainService(IEventManagementDomainService 
             return;
 
         var period = day.PeriodDay(at);
-        var previous = await progress.ReadAsync(character, UsageQuotaKey.DailyBossTower("recommended-clears", period), ct)
+        var legacy = await ReadLegacyClearsAsync(character, period, ct).ConfigureAwait(false);
+        var previous = await progress.ReadAsync(character, UsageQuotaKey.DailyBossTower(PageClears, period), ct)
             .ConfigureAwait(false);
         var count = (previous?.UsedCount ?? 0) + 1;
-        if (count > DailyBossTowerRewardRules.LastTicketClear
+        if (legacy + count > DailyBossTowerRewardRules.LastTicketClear
             || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false))
             return;
 
-        await events.DirectAsync(new DailyBossTowerProgressRecorded(character, period, "recommended-clears", previous, count), ct)
+        await events.DirectAsync(new DailyBossTowerProgressRecorded(character, period, PageClears, previous, count), ct)
             .ConfigureAwait(false);
-        if (DailyBossTowerRewardRules.GrantsTicketAt(count))
-            await MailAsync(account, character, period, $"ticket-{count}", rules.TicketItemId, 1,
-                $"每日首领塔：推荐地下城通关 {count} 次", ct).ConfigureAwait(false);
+        await events.EnqueueAsync(new DailyBossTowerTicketProgressChanged(character), ct).ConfigureAwait(false);
+    }
+
+    private async ValueTask<int> ReadLegacyClearsAsync(CharacterId character, DateOnly period, CancellationToken ct) =>
+        (await progress.ReadAsync(character, UsageQuotaKey.DailyBossTower(LegacyClears, period), ct).ConfigureAwait(false))?.UsedCount ?? 0;
+
+    private async ValueTask<(int Clears, int LegacyClaims)> ReadClearsAsync(CharacterId character, DateOnly period, CancellationToken ct)
+    {
+        // Every legacy milestone was mailed in the same transaction that recorded that clear.
+        var legacy = await ReadLegacyClearsAsync(character, period, ct).ConfigureAwait(false);
+        var current = await progress.ReadAsync(character, UsageQuotaKey.DailyBossTower(PageClears, period), ct).ConfigureAwait(false);
+        var flags = legacy >= DailyBossTowerRewardRules.LastTicketClear ? 3
+            : legacy >= DailyBossTowerRewardRules.FirstTicketClear ? 1 : 0;
+        return (legacy + (current?.UsedCount ?? 0), flags);
     }
 
     public async ValueTask RewardTowerCompletionAsync(AccountId account, CharacterId character,

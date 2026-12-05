@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
@@ -43,6 +44,7 @@ public sealed class DailyBossTowerNpcWireTests
         using var player = await server.EnterWorldAsync("crea", "boss-tower-npc", "CreaTest", ct,
             () => server.ExecuteSqlAsync($"UPDATE characters SET level=65, exp={experience}, tutorial_completed=1, last_inn_town_id=2", ct));
         Assert.DoesNotContain(player.Frames, IsPlacement);
+        Assert.DoesNotContain(player.Frames, frame => frame.Is(0, 0x0434));
 
         async Task EnterAreaAsync(byte area, byte[] operations)
         {
@@ -61,7 +63,12 @@ public sealed class DailyBossTowerNpcWireTests
             await player.ReadUntilAsync(frame => frame.Is(0, 0x006C), ct);
             await player.ReadUntilAsync(frame => IsPlacement(frame) && frame.Body[0] == operations[^1], ct);
             await player.FenceAsync(ct);
-            Assert.Equal(operations, player.Frames.Skip(before).Where(IsPlacement).Select(frame => frame.Body[0]));
+            var frames = player.Frames.Skip(before).ToArray();
+            Assert.Equal(operations, frames.Where(IsPlacement).Select(frame => frame.Body[0]));
+            if (action == "enable")
+                AssertProgress(Assert.Single(frames, frame => frame.Is(0, 0x0434)), 0, 0);
+            else
+                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x0434));
         }
 
         await EnterAreaAsync(9, [2]);
@@ -70,6 +77,40 @@ public sealed class DailyBossTowerNpcWireTests
         await RefreshAsync("enable", [2, 1]);
         await EnterAreaAsync(0, []);
         await EnterAreaAsync(9, [2, 1]);
+
+        var day = server.Services.GetRequiredService<IDailyResetRuleService>().PeriodDay(now);
+        var period = FormattableString.Invariant($"{day:yyyy-MM-dd}");
+        await server.ExecuteSqlAsync($"""
+            INSERT INTO character_daily_counters(character_id,counter_key,period,value)
+            SELECT character_id,'daily-boss-tower.recommended-clears:{period}','{period}',5 FROM characters
+            UNION ALL
+            SELECT character_id,'daily-boss-tower.page-clears:{period}','{period}',5 FROM characters
+            """, ct);
+
+        async Task ClaimAsync(byte tier, bool succeeds, int flags)
+        {
+            var before = player.Frames.Count();
+            var body = new byte[18];
+            body[14] = tier;
+            await player.SendAsync(0x04AE, body, ct);
+            var reply = await player.ReadUntilAsync(frame => frame.Is(1, 0x04AE), ct);
+            Assert.Equal(succeeds ? new byte[] { 1, 0, 0, 0, 0 } : new byte[] { 0, 0 }, reply.Body.ToArray());
+            AssertProgress(await player.ReadUntilAsync(frame => frame.Is(0, 0x0434), ct), 10, flags);
+            Assert.Equal(succeeds, player.Frames.Skip(before).Any(frame => frame.Is(0, 0x000D)));
+        }
+
+        await ClaimAsync(0, false, 1);
+        await ClaimAsync(1, true, 3);
+        await ClaimAsync(1, false, 3);
+    }
+
+    private static void AssertProgress(WireFrame frame, int clears, int flags)
+    {
+        Assert.Equal(24, frame.Body.Length);
+        Assert.Equal(EventId, BinaryPrimitives.ReadInt32LittleEndian(frame.Body));
+        Assert.Equal(clears, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[4..]));
+        Assert.Equal(flags, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[8..]));
+        Assert.Equal(new byte[12], frame.Body[12..].ToArray());
     }
 
     private static bool IsPlacement(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length > 5

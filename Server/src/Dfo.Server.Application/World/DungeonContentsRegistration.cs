@@ -135,6 +135,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IBossTowerRuleService, BossTowerRuleService>();
         services.TryAddSingleton<IBossTowerTicketDomainService, BossTowerTicketDomainService>();
         services.AddDomainEvent<BossTowerTicketRefilled>("boss-tower.ticket-refilled", 1);
+        services.AddDomainEvent<DailyBossTowerTicketProgressChanged>("daily-boss-tower.ticket-progress-changed", 1);
         services.AddOnlineTicketRefill<IBossTowerTicketDomainService, IBossTowerRuleService>("boss-tower.ticket-refill.online", 2, "RefillOnlineBossTowerTicket");
         services.TryAddSingleton<IGoldSilverHornDomainService, GoldSilverHornDomainService>();
         services.TryAddSingleton<ISealedTreasureDomainService, SealedTreasureDomainService>();

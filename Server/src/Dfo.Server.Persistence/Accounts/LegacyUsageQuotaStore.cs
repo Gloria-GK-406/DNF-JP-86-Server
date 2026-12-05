@@ -146,7 +146,8 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
         ? key.Name == "equipment-attempt" ? "ancient-gate.equipment-attempt:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid Ancient Gate quota key.")
         : key.Family == UsageQuotaFamily.DailyBossTower
-        ? key.Name is "recommended-clears" or "tower-clear" ? "daily-boss-tower." + key.Name + ":" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        ? key.Name is "recommended-clears" or "page-clears" or "page-claims" or "tower-clear"
+            ? "daily-boss-tower." + key.Name + ":" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid daily boss tower quota key.")
         : key.Family == UsageQuotaFamily.GoldSilverHorn
         ? key.Name == "entries" ? "gold-silver-horn.4123.entries:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)

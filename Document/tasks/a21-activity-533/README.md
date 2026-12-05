@@ -1,41 +1,42 @@
 # 每日首领塔活动首版
 
-本地候选基于远端主线 `566d8fdf2`，待 A21 实机验收。 [活动 #533](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/533) · [常规塔 #165](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/165)
+本地候选基于远端主线 `566d8fdf2`。用户已在隔离 A21 确认领主塔流程和活动面板，面板进度与领取接线待复验。 [活动 #533](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/533) · [常规塔 #165](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/165)
 
 ## 候选规则
 
 | 项目 | 首版规则 |
 | --- | --- |
 | 开放 | GM 活动「每日首领塔」（ID `2295`）默认停用，配置开始、结束时间后启用。日历提供活动说明，玩家从亡者峡谷原有领主之塔入口进图。 |
-| 赚取邀请函 | 达到当前领主塔最低入场等级的角色，结算推荐普通地下城第 5 次和第 10 次时各获一张邀请函 `2749110`。推荐等级沿用当前 PVF 及服务端等级区间规则，练习和其他玩法种类排除。 |
+| 领取邀请函 | 达到当前领主塔最低入场等级的角色，结算推荐普通地下城满 5 次和 10 次后，在活动页各点一次「领取」。每档发一张邀请函 `2749110` 到背包，背包满时腾出空间后可重试。推荐等级沿用当前 PVF 及服务端等级区间规则，练习和其他玩法种类排除。 |
 | 挑战 | 沿用 `2329` 的日常开放、已有补票和 `3505` 的专用八层流程。每位参加者入场消耗一张邀请函，沿用塔内掉落、结算和兑换。 |
 | 额外奖励 | 每名角色当天第一次完整通关八层时额外获得强韧的亡灵碎片 `2749094`，默认 15 个。部署配置 `DailyBossTower__ClearFragments` 允许 1～100 个。同日再次通关只有原塔奖励。 |
-| 结算与日切 | 活动奖励自动发到该角色的游戏邮箱。推荐通关以服务器结算时刻计入，塔通关以末层完成时刻计入。沿用服务器 `Game:DailyResetTime`，默认 UTC+8 06:00。进度和发奖在对应结算事务内一同提交。 |
+| 结算与日切 | 推荐通关以服务器结算时刻计入，塔通关以末层完成时刻计入，首通碎片通过邮件发放。沿用服务器 `Game:DailyResetTime`，默认 UTC+8 06:00。领取标记与邀请函入包使用同一提交。旧测试版已积累的当日次数接续计算，已寄过的邀请函档位视为领取过。 |
 
-首版按角色计数，把同期活动的额外碎片改为首次完整通关奖励。克雷娅的活动收集任务、隐藏怪概率变化和原生专窗属于后续实机取证范围。
+首版按角色计数，把同期活动的额外碎片改为首次完整通关奖励。克雷娅的活动收集任务和隐藏怪概率变化留待取证。
 
 ## 为什么采用这条玩家路径
 
 - 2015 年国服同期的体验服截图与正式期报道都支持「每日开塔、推荐地下城第 5 和第 10 次额外获票」。正式期报道还记录了限账号一名角色的收集任务和隐藏怪的 15 个碎片。 [新浪体验服截图及说明](https://dj.sina.com.cn/article/fxmazmz8942184.shtml) · [同期正式期玩法报道](https://www.chinaz.com/game/dnf/2015/1204/479261.shtml)
-- **ContentStatic / Confirmed**。dev PVF `a97132dda09…` 中有 `ui/event/chn_event_2015/everyday_boss_tower/everyday_boss_tower.xui`。DGN3505 声明八层、最低 60 级和 `2749110 ×1`，碎片 `2749094` 与已有塔商店兑换相符。**ClientStatic / Confirmed**。原生 CMD `0x04AE` 有两条 18B 路径，动作区别与成功分支见 [协议记录](../../../protocol/game/client-to-server/0x04AE.md)。专窗的活动 ID、动作业务、入口开放条件和实机结果仍待采样。
+- **ContentStatic / Confirmed**。dev PVF `a97132dda09…` 中有 `ui/event/chn_event_2015/everyday_boss_tower/everyday_boss_tower.xui`。DGN3505 声明八层、最低 60 级和 `2749110 ×1`，碎片 `2749094` 与已有塔商店兑换相符。**ClientStatic / Confirmed**。A21 的 NOTI `0x0434` 识别事件 `2295` 并设置面板次数与两档领取位，CMD `0x04AE` 的动作 0 和 1 对应两档按钮。用户提供的 A21 面板截图显示两档各有一个「领取」按钮。 [状态协议](../../../protocol/game/server-to-client/NOTI-0x0434.md) · [领取协议](../../../protocol/game/client-to-server/0x04AE.md)
 - **70Reference**。参考独立领主塔的逐层推进、每人准入和终局结算语义。**UpstreamReference**。ServerS4A21 仅发现 `EVERYDAY_BOSS_TOWER` 枚举和旧选角 `0x021F` 塔占位，无可复用的活动处理逻辑。**CurrentImplementation**。主线已有 3505 的完整运行时和常规入口的实机通过记录。 [70 与上游调查](../../LordTower-Research-20261019.md) · [常规塔验收](../../LordTower-Acceptance-20261019.md) · [上游枚举](https://gitgud.io/rewio/ServerS4A21/-/blob/1870c85860375f7232a022b6b1b98e78cf840e4f/Server/DfoServer/Network/Core/PacketTypesA21.cs#L2429)
 
 ## 克雷娅显隐
 
 **ContentStatic / Confirmed**。dev PVF 将活动克雷娅 `20117` 登记到 `npc/Nea_event.npc`，资源声明 `[open visible event] 2295`。亡者峡谷 `2:9` 的地图未静态放置她。启用 `DailyBossTower__EnableTownNpc=true` 后，服务端在该区域按活动 `2295` 投影 `0x006C` 和 `0x027F`。坐标 `530,182` 是候选点位。活动开启时先撤后摆，关闭只撤；目标区域已有同 NPC 静态点位时跳过动态放置。塔内商人 ID 为 `1010`。 [城镇活动 NPC 显隐规范](../../TownEventNpcVisibility.md)
 
-活动 NPC 资源没有商店或传送角色。候选的挑战和领取按原有塔入口和游戏邮件进行。TCP 回归用真实 dev PVF 验证 `2:9` 首次进入、原地启停和切区返回的帧序，客户端画面待验收。
+活动 NPC 资源没有商店或传送角色。玩家沿原有塔入口挑战，在「领主之塔天天闯」面板领取邀请函。用户实机确认了活动 NPC 可见和活动面板可打开。TCP 回归用真实 dev PVF 核对了 `2:9` 首次进入、原地启停和切区返回的帧序。
 
 ## 隔离演练
 
 1. 启动独立 Client-533，用测试账号选择 86 级角色 1123。从暗黑城到亡者峡谷，在希莫娜附近确认只有一名活动克雷娅。留在原地，用 GM 活动管理停用再启用 `2295`，核对消失和重新出现。切区返回再核对一次。常规领主之塔 `2329` 保持开启。
-2. 1123 可打普通钢铁之臂（DGN192，PVF 最低 85、基准 88，推荐区间的服务端回退规则涵盖 86）。前 4 次完成结果结算后邮箱没有活动票，第 5 次结算后领一张邀请函，第 10 次领第二张。练习、放弃和重开结果页均不增加次数。
+2. 1123 打寂静城对 86 级推荐的普通地下城，例如光之舞会（DGN194）。完成结算后回城打开「领主之塔天天闯」，核对两档累计次数。满 5 次点左侧「领取」，满 10 次点右侧「领取」，每次核对背包多一张邀请函、该档按钮不可再领。可以换另一张推荐图累积。练习、放弃和重开结果页均不增加次数。
 3. 从亡者峡谷选原有领主之塔，记录入场前后邀请函差值为一张。清空每层再走门，打完第八层。回城后在邮箱查看「每日首领塔」的首次通关邮件，并核对附件数量。同日再打完整塔或重登，首次通关邮件仍只有一封。中途失败也不追加该奖。
-4. 日切后用同一角色重新通过第 5 次结算获得第一张票，并重新完整通关一次核对碎片邮件。关闭 `2295` 后复测日常领主塔和正常奖励。若日历或入口异常，记录活动时间、角色等级和客户端表现，并用 trace 测试端核对 `0x006C`、`0x027F`、`0x033F` 和 `0x0010`。若客户端能唤起历史专窗，则另采两个按钮的 CMD `0x04AE` 及回执。
+4. 重登核对次数和领取状态，日切后核对两档归零。用同一角色完成 5 次后可再次领首档票，重新完整通塔后核对碎片邮件。需要排查时，用 trace 测试端核对面板 NOTI `0x0434`、两个按钮的 CMD `0x04AE` 和背包 NOTI `0x000D`。
 
 2026-12-05 隔离服用 ClientStore 生成 trace 客户端，Launcher、GM、Channel、Game 分别使用回环端口 `53380`、`53381`、`53301`、`53311`。SQLite 以 1123 的独立验收快照通过 backup API 建立，迁移至 schema 65。账号资料和运行状态位于本工作树的 `artifacts/a21-activity-533/live/`。
 
 ## 自动验证
 
-- `dotnet test Server/tests/Dfo.Server.Application.Tests -c Release --filter 'FullyQualifiedName~Daily_event_runs'` 通过。测试使用独立 SQLite，走普通通关结果 CMD `0x002E`、邮件附件领取 CMD `0x005F` 和实际八层塔运行时，并覆盖无效通关、重复请求、末层回滚和日切。设置 dev PVF 后，加跑 `BossTowerFoundationTests` 共 3 项通过。
+- `dotnet test Server/tests/Dfo.Server.Application.Tests -c Release --filter 'FullyQualifiedName~Daily_event_runs'` 通过。使用独立 SQLite，走普通通关结果 CMD `0x002E`、活动页领取 CMD `0x04AE` 和实际八层塔运行时，覆盖两张地图累计、结算后推送进度、未达标、背包满后重试、重复请求、末层回滚和日切。
+- `dotnet test Server/tests/Dfo.Server.Networking.Tests -c Release --filter 'FullyQualifiedName~DailyBossTowerNpcWireTests'` 用真实 dev PVF 通过。验证活动开启后下发空进度、旧版寄出的 5 次档无法再领、10 次档可领一次、背包帧和活动页标记同步。
 - 变基后使用 dev PVF 重跑活动闭环、`DailyBossTowerNpcWireTests`、托管活动清单和内容分层共 8 项通过。Host 和 GM Web 发布构建通过，隔离服游戏登录票据、GM 登录及两个活动的开放状态已核对。

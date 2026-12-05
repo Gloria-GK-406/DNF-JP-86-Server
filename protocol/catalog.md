@@ -864,7 +864,7 @@ CurrentImplementation / ClientStatic / 70Reference：受管2329通过[033F](game
 
 ## 每日首领塔活动（#533，候选待实机）
 
-ClientStatic / Confirmed：[CMD 0x04AE](game/client-to-server/0x04AE.md) 两处原生构包皆为 18B，偏移 14 写入动作 `u32 0/1`。成功路径读 4B 并调用 `0x353` 界面。CurrentImplementation：活动候选沿用 3505 入场与八层结算，推荐普通地下城达成次数后寄票，首次完整通关寄碎片。专窗触发及报文业务待实机。 [候选规则与演练](../Document/tasks/a21-activity-533/README.md)
+ClientStatic / Confirmed：[NOTI 0x0434](game/server-to-client/NOTI-0x0434.md) 的活动 `2295` 分支将次数和领取位写入界面 `0x353`。[CMD 0x04AE](game/client-to-server/0x04AE.md) 两处原生构包皆为 18B，偏移 14 的 `u32 0/1` 各对应一档领取按钮。CurrentImplementation：面板以推荐普通地下城 5、10 次为门槛，玩家手动领取邀请函到背包。首次完整通关寄碎片。面板进度与领取接线待 A21 实机复验。 [候选规则与演练](../Document/tasks/a21-activity-533/README.md)
 
 ## 2026-10-19 新·金角银角次数通知
 

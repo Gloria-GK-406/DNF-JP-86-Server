@@ -10,8 +10,6 @@ internal sealed record DailyBossTowerRewardRules(int ClearFragments)
     internal const int FirstTicketClear = 5;
     internal const int LastTicketClear = 10;
     internal const int FragmentItemId = 2749094;
-
-    internal static bool GrantsTicketAt(int clears) => clears is FirstTicketClear or LastTicketClear;
 }
 
 internal sealed class DailyBossTowerRuleService(IDungeonDefinitionSource dungeons, IBossTowerRuleService tower,
