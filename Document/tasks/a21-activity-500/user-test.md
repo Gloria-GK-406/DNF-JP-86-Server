@@ -1,6 +1,6 @@
 # #500 抓住安图妮候选及实机步骤
 
-[GitHub Issue #500](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/500) 是 #547 第 49 项。候选基于 `origin/main@6352d39b2`，待 A21 实机。
+[GitHub Issue #500](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/500) 是 #547 第 49 项。候选已变基到 `origin/main@6c8895881`，待 A21 实机。
 
 ## 候选玩法
 
@@ -10,7 +10,7 @@
 
 | 配置键 | 默认值与验收设定 |
 | --- | --- |
-| `CaptureAntonie:Enabled` | 默认 `false`，验收设为 `true` |
+| GM 活动 `10500` | 默认停用，配置有效期后开启。活动启停同时控制新局抓捕和黄金蛋罐子显隐 |
 | `CaptureAntonie:ChancePercent` | 默认 `35`，验收设为 `100` |
 | `CaptureAntonie:DungeonIds:0` | 默认无名单限制，验收填 `17` |
 | `CaptureAntonie:LimitSeconds` | 默认 `0`，超时复测可设 `10` |
@@ -20,14 +20,14 @@ dev 和上游 A21 的 `event/missioncaptureobject/missioncaptureobject.evt` 均�
 
 2014 年末国服同期资料记载了推荐图、击杀指定颜色与发蛋。玩家实录提到首图和首领房不会遇到目标，以及击杀后可退出。另一份同期说明把通关列为领蛋条件。候选采用普通房抓捕、通关结算及统一邮件。原生刷怪位置、发奖时机和 HUD 进入条件仍待样本。 [2015 年玩家实录](https://dnf.17173.com/content/2015-01-06/20150106102202069.shtml?_platform=PC) · [2014 年同期玩法说明](https://www.962.net/wz/114071.html)
 
-现行 dev PVF 的黄金蛋罐子是 NPC `3018`、商店 `104`，商品表为空。首版验收到领蛋入包。兑换商品、彩色怪物的其他掉落和增益待后续确认。
+现行 dev PVF 的黄金蛋罐子是 NPC `3018`、商店 `104`，商品表为空。托管活动配置后，城镇投影在选角、抵达赛丽亚房间、回城和活动刷新时同步该 NPC。开启时先撤下旧放置再显示一份，关闭时只撤下。首版验收到领蛋入包。兑换商品、彩色怪物的其他掉落和增益待后续确认。 [NPC 显隐协议](../../../protocol/game/server-to-client/NOTI-0x027F.md)
 
 目标房、颜色、奖品和截止时间随入场布局冻结。副本运行状态保存活动目标的普通击杀记录。发奖使用各角色的既有通关事务和结算领取保护，并以本局和角色作为邮件投递键。无需新增数据库表或改动 PVF。
 
 ## 隔离服实机
 
-1. 从本工作树构建 Host，使用独立测试 SQLite 库与 Gate、Channel、Game 端口。按[隔离服启动与就绪检查](../a21-issue-102/manual-verification.md#启动与就绪检查)配置，使用与客户端相同的 dev PVF。Host 参数追加 `--CaptureAntonie:Enabled=true --CaptureAntonie:ChancePercent=100 --CaptureAntonie:DungeonIds:0=17`。用 ClientStore 新建 trace 客户端并指向本次 Gate。
-2. 用有疲劳、已开图且装备可用的 55 级角色，从普通频道进入天空之城「悬空城」`17`，选冒险档。首房加载后预期出现一张颜色卡。进入相邻普通房，确认同色目标可见、可受击、可击杀。击杀后检查卡片，然后打 Boss 并完成通关结算。回城开邮件，核对附件数量，领取后确认背包增量。
+1. 从本工作树构建 Host，使用独立测试 SQLite 库与 Gate、Channel、Game 端口。按[隔离服启动与就绪检查](../a21-issue-102/manual-verification.md#启动与就绪检查)配置，使用与客户端相同的 dev PVF。通过 GM 开启活动 `10500`，设 `CaptureAntonie:ChancePercent=100`，并把测试用副本 ID 放入名单。用 ClientStore 新建 trace 客户端并指向本次 Gate。
+2. 登录普通频道后，先在赛丽亚房间核对黄金蛋罐子。可保持角色在房间，使用 GM 停用、再开启活动各一次，观察 NPC 消失后只出现一个。角色 `1123` 为 86 级，本次隔离环境只在斯曼工业基地能源中心「格兰迪发电站」`104` 投放。选普通档入场。首房加载后预期出现一张颜色卡。进入相邻普通房，确认同色目标可见、可受击、可击杀。击杀后检查卡片，然后打 Boss 并完成通关结算。回城开邮件，核对附件数量，领取后确认背包增量。独立 55 级测试角色可另设名单为「悬空城」`17`，选择冒险档。
 3. 重进，击杀目标后立即回城，邮箱不应增加本局奖励。另开一局，尝试只清普通怪后走门，检查客户端是否允许留下目标继续通关。用 `--CaptureAntonie:LimitSeconds=10` 启动新一轮隔离验收，等十秒后再通关，确认普通结算正常、抓捕失败且无活动邮件。关闭活动后再进一局，检查没有新卡、目标或活动邮件。
 4. 两个符合推荐等级的不同账号组队，检查两端同一颜色、同一目标及击杀进度。两端各自完成通关结算，应各收一封邮件。另开一局，确认结算前退出的一方没有奖励。
 5. 保存 `0x0266 → 目标房 0x001D → 0x0267`、普通结算和邮件领取回执。若显示卡片却看不到怪物，保留目标房的 `0x001D`，检查 A21 是否把追加的怪物放在可到达的位置。离场后检查卡片是否消失，并观察下一局能否显示新卡。
@@ -36,7 +36,7 @@ dev 和上游 A21 的 `event/missioncaptureobject/missioncaptureobject.evt` 均�
 
 以下用例使用真实 dev PVF、每例独立临时 SQLite 和公开协议编解码路径，覆盖成功领蛋、捕获后弃图、跳过目标、超时及重复请求。另以全新临时 SQLite 和四个回环 TCP 端口验证 Host 启动。
 
-Host 的内容边界检查通过。`ContentWarmupTests.W2_every_lazy_or_first_use_index_holder_is_warmed_or_exempt_with_a_reason` 在候选与基线 `6352d39b2` 都报告同一组 15 个预热登记缺项。抓捕活动没有新增预热登记缺项。
+Host 的 GM 显隐回归覆盖配置后隐藏、开启时单次放置、在线停用及再次开启，并核对 `0x027F` 正文。首次候选基线 `6352d39b2` 的预热登记检查有 15 个已复现的缺项。
 
 ```powershell
 $env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'

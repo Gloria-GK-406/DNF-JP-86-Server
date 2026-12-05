@@ -34,48 +34,8 @@ public sealed class CaptureAntonieProtocolFlowTests
     public async Task Ordinary_dungeon_capture_uses_committed_kills_and_mails_the_reward_once(bool hunt, bool finish, bool expire)
     {
         var logs = new RecordingLoggerProvider();
-        using var fixture = new ShopFixture(services =>
-        {
-            services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(logs));
-            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["CaptureAntonie:Enabled"] = "true",
-                ["CaptureAntonie:ChancePercent"] = "100",
-                ["CaptureAntonie:DungeonIds:0"] = Dungeon.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["CaptureAntonie:LimitSeconds"] = expire ? "10" : "0",
-            }).Build();
-            services.AddSingleton(CaptureAntonieOptions.Read(configuration));
-            services.AddSingleton<ISelectedCharacterCurrentViewDomainService, EntryFailureProbe.CompleteView>();
-            services.AddSingleton<IDungeonExperienceProgressionPolicySource, PvfDungeonExperienceProgressionPolicySource>();
-            services.RemoveAll<IItemPlacementDefinitionSource>();
-            services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>();
-            services.RemoveAll<ICharacterSkillPointDomainService>();
-            services.AddSingleton<ICharacterSkillPointDomainService, CharacterSkillPointDomainService>();
-        }, useArchive: true);
-
-        fixture.Services.GetRequiredService<IIndependentDropRuleService>().Initialize();
-        fixture.Services.GetRequiredService<IExtraDropRuleService>().Initialize();
-        fixture.Services.GetRequiredService<IMonsterDeclaredDropRuleService>().Initialize();
-        fixture.Services.GetRequiredService<IWorldDropRuleService>().Initialize();
-        fixture.SetLevel(55);
-        fixture.Sql("""
-            INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0);
-            INSERT INTO character_pvp_record(character_id) VALUES(1);
-            INSERT INTO character_pvp_skill_state(character_id) VALUES(1);
-            INSERT INTO character_settings(character_id) VALUES(1);
-            INSERT INTO character_expert_job(character_id) VALUES(1);
-            """);
-        TestGameplay.Run(fixture.Services, () =>
-        {
-            var gate = new CharacterPositionState(2, 0, 0, 0, 0);
-            fixture.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>().Begin(fixture.Session, gate, 100);
-            fixture.Services.GetRequiredService<IDungeonEntryIntentDomainService>().Record(fixture.Session, DungeonEntryIntent.Interactive);
-        });
-        var enter = new byte[15];
-        BinaryPrimitives.WriteInt32LittleEndian(enter, Dungeon);
-        enter[4] = 1;
-        await Wire(fixture, 0x10, enter);
-        Assert.True(Notifications(fixture, 0x1D).Count > 0, string.Join(Environment.NewLine, logs.Entries.Select(entry => entry.Message + entry.Error)));
+        using var fixture = CreateFixture(logs, Dungeon, expire);
+        await EnterAsync(fixture, logs, Dungeon, 55, 1, enabled: true);
         var run = CurrentRun(fixture);
         var plan = Assert.IsType<CaptureAntoniePlan>(run.Layout.CaptureAntonie);
         Assert.InRange(plan.MonsterCode, 120120, 120123);
@@ -154,6 +114,74 @@ public sealed class CaptureAntonieProtocolFlowTests
             Assert.Equal(plan.RewardCount, fixture.Count(Egg));
             Assert.Equal(1, ActivityMailCount(fixture));
         }
+    }
+
+    [PvfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Level_86_can_enter_Grandine_and_only_an_open_activity_starts_capture(bool enabled)
+    {
+        var logs = new RecordingLoggerProvider();
+        using var fixture = CreateFixture(logs, 104, expire: false);
+        await EnterAsync(fixture, logs, 104, 86, 0, enabled);
+        Assert.Equal(enabled, CurrentRun(fixture).Layout.CaptureAntonie is not null);
+        await Wire(fixture, 0x25, new byte[8]);
+        Assert.Equal(enabled ? 1 : 0, Notifications(fixture, 0x266).Count);
+    }
+
+    private static ShopFixture CreateFixture(RecordingLoggerProvider logs, int dungeon, bool expire)
+    {
+        var fixture = new ShopFixture(services =>
+        {
+            services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(logs));
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["CaptureAntonie:ChancePercent"] = "100",
+                ["CaptureAntonie:DungeonIds:0"] = dungeon.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["CaptureAntonie:LimitSeconds"] = expire ? "10" : "0",
+            }).Build();
+            services.AddSingleton(CaptureAntonieOptions.Read(configuration));
+            services.AddSingleton<ISelectedCharacterCurrentViewDomainService, EntryFailureProbe.CompleteView>();
+            services.AddSingleton<IDungeonExperienceProgressionPolicySource, PvfDungeonExperienceProgressionPolicySource>();
+            services.RemoveAll<IItemPlacementDefinitionSource>();
+            services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>();
+            services.RemoveAll<ICharacterSkillPointDomainService>();
+            services.AddSingleton<ICharacterSkillPointDomainService, CharacterSkillPointDomainService>();
+        }, useArchive: true);
+
+        fixture.Services.GetRequiredService<IIndependentDropRuleService>().Initialize();
+        fixture.Services.GetRequiredService<IExtraDropRuleService>().Initialize();
+        fixture.Services.GetRequiredService<IMonsterDeclaredDropRuleService>().Initialize();
+        fixture.Services.GetRequiredService<IWorldDropRuleService>().Initialize();
+        return fixture;
+    }
+
+    private static async Task EnterAsync(ShopFixture fixture, RecordingLoggerProvider logs, int dungeon,
+        byte level, byte difficulty, bool enabled)
+    {
+        fixture.SetLevel(level);
+        fixture.Sql($$"""
+            INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0);
+            INSERT INTO character_pvp_record(character_id) VALUES(1);
+            INSERT INTO character_pvp_skill_state(character_id) VALUES(1);
+            INSERT INTO character_settings(character_id) VALUES(1);
+            INSERT INTO character_expert_job(character_id) VALUES(1);
+            INSERT INTO event_configuration(event_id,revision,input) VALUES({{CaptureAntonieEvent.EventId}},1,
+              '{"SeasonId":"permanent","Enabled":{{(enabled ? "true" : "false")}},"Title":"Antonie","ShortName":"Antonie","Description":"","StartNotice":"","EndNotice":"","StartsAt":"2026-09-01T00:00:00Z","EndsAt":"2026-10-01T00:00:00Z"}');
+            """);
+        if (dungeon == 104)
+            fixture.Sql("INSERT INTO character_invisible_flags(character_id,slot_index,flag_value) VALUES(1,2590,1),(1,2602,1);");
+        TestGameplay.Run(fixture.Services, () =>
+        {
+            var gate = new CharacterPositionState(2, 0, 0, 0, 0);
+            fixture.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>().Begin(fixture.Session, gate, 100);
+            fixture.Services.GetRequiredService<IDungeonEntryIntentDomainService>().Record(fixture.Session, DungeonEntryIntent.Interactive);
+        });
+        var enter = new byte[15];
+        BinaryPrimitives.WriteInt32LittleEndian(enter, dungeon);
+        enter[4] = difficulty;
+        await Wire(fixture, 0x10, enter);
+        Assert.True(Notifications(fixture, 0x1D).Count > 0, string.Join(Environment.NewLine, logs.Entries.Select(entry => entry.Message + entry.Error)));
     }
 
     private static async Task<DungeonRunState> Climb(ShopFixture fixture, DungeonRunState run)

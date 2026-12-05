@@ -10,7 +10,7 @@ internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool R
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
     DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
-    TimeProvider clock) : IActivityTownNpcDomainService
+    IEventPersistence configurations, IEntryPlacementRuleService placement, TimeProvider clock) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -37,6 +37,13 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         var cat = GothicPartyRuleService.EntranceNpc;
         if (Matches<GothicPartyEntranceEvent>(cat) && await gothicParty.IsCandidateAvailableAsync(ct).ConfigureAwait(false))
             displays.Add(new(cat, await events.IsOpenAsync<GothicPartyEntranceEvent>(now, ct).ConfigureAwait(false)));
+        if ((changedEventId is null || changedEventId == CaptureAntonieEvent.EventId)
+            && await configurations.ConfigurationAsync(CaptureAntonieEvent.EventId, ct).ConfigureAwait(false) is not null
+            && await placement.IsSeriaRoomAsync(townId, areaId, ct).ConfigureAwait(false))
+        {
+            var eggJar = new TownNpcPlacement(townId, areaId, new(650, 225) { NpcId = 3018 }, FacesLeft: true);
+            displays.Add(new(eggJar, await events.IsOpenAsync<CaptureAntonieEvent>(now, ct).ConfigureAwait(false)));
+        }
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

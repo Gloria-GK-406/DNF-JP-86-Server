@@ -128,6 +128,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
 
         services.TryAddSingleton(CaptureAntonieOptions.Read(configuration));
+        services.AddManagedEvent<CaptureAntonieEvent>();
         services.TryAddSingleton<CaptureAntonieRuleService>();
         services.TryAddSingleton<ICaptureAntonieDomainService, CaptureAntonieDomainService>();
 

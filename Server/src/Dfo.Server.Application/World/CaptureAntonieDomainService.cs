@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.World;
@@ -9,14 +10,13 @@ using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed record CaptureAntonieOptions(bool Enabled, int ChancePercent, int LimitSeconds,
+internal sealed record CaptureAntonieOptions(int ChancePercent, int LimitSeconds,
     int RewardItemId, IReadOnlySet<int> DungeonIds)
 {
     internal static CaptureAntonieOptions Read(IConfiguration configuration)
     {
         var section = configuration.GetSection("CaptureAntonie");
-        var options = new CaptureAntonieOptions(section.GetValue<bool>("Enabled"),
-            section.GetValue("ChancePercent", 35), section.GetValue("LimitSeconds", 0),
+        var options = new CaptureAntonieOptions(section.GetValue("ChancePercent", 35), section.GetValue("LimitSeconds", 0),
             section.GetValue("RewardItemId", 10004568),
             section.GetSection("DungeonIds").GetChildren().Select(child => child.Get<int>()).ToHashSet());
         if (options.ChancePercent is < 0 or > 100 || options.LimitSeconds < 0
@@ -31,7 +31,7 @@ internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, I
 {
     private const int OfferSalt = -0x414E544F;
 
-    internal bool OffersCapture(DungeonLayout layout) => options.Enabled && layout.ConsumesFatigue && !layout.IsPractice
+    internal bool OffersCapture(DungeonLayout layout) => layout.ConsumesFatigue && !layout.IsPractice
         && layout.Mode.Kind == DungeonRunKind.Ordinary && !layout.Purpose.IsQuestLinked
         && !layout.ClearsOnConditions && !layout.IgnoresDefaultClear && layout.BossRoomEntrance is null
         && (options.DungeonIds.Count == 0 || options.DungeonIds.Contains(layout.DungeonId))
@@ -69,12 +69,13 @@ internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, I
 }
 
 internal sealed class CaptureAntonieDomainService(CaptureAntonieRuleService rules, ICharacterDomainService characters,
-    IMailboxDomainService mailbox) : ICaptureAntonieDomainService
+    IEventManagementDomainService activities, IMailboxDomainService mailbox) : ICaptureAntonieDomainService
 {
     public async ValueTask<DungeonLayout> PrepareAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
         DateTimeOffset startedAt, CancellationToken ct)
     {
-        if (!rules.OffersCapture(layout)) return layout;
+        if (!rules.OffersCapture(layout)
+            || !await activities.IsOpenAsync<CaptureAntonieEvent>(startedAt, ct).ConfigureAwait(false)) return layout;
 
         var levels = new List<byte>(participants.Count);
         foreach (var participant in participants)
