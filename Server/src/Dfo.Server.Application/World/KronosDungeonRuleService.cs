@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -15,6 +16,7 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
     public const byte MinimumLevel = 50;
     public const int NormalTicketId = 10005947;
     public const int GuildTicketId = 10005948;
+    public static TownNpcPlacement EntranceNpc { get; } = new(2, 4, new(670, 205) { NpcId = 20091 }, FacesLeft: false);
     public int TicketItemId => NormalTicketId;
 
     private readonly ItemDeliveryGrant normal = FragmentGrant(normalReward);
@@ -29,6 +31,14 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
     public async ValueTask<bool> HasEntranceAsync(CancellationToken ct) =>
         (await towns.GetAsync(TownId, ct).ConfigureAwait(false))?.AreaAt(GateAreaId) is
             { Kind: TownAreaKind.DungeonGate, Operand1: WorldMapId };
+
+    public async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct)
+    {
+        if (!await HasEntranceAsync(ct).ConfigureAwait(false)) return false;
+        var plaza = (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId);
+        return plaza is not null && !(await towns.GetNpcIdsAsync(plaza.MapPath, ct).ConfigureAwait(false))
+            .Contains(EntranceNpc.Position.NpcId);
+    }
 
     public ItemDeliveryGrant Reward(int dungeonId) => dungeonId == GuildDungeonId ? guild : normal;
 

@@ -30,7 +30,7 @@ A21 VA `01419A31` 读取详情开关，零值跳至 `01419CBC`，之后公共路
 
 - `ContentStatic / Confirmed`：赫尔墨斯 `20091` 的 PVF 声明以活动 `2285` 开放显示。
 - `UpstreamStatic / High`：第三方 S4A21 v3.3 的 `EventInfoBodyBuilder.Build` 在 Kronos 活动有效且列表无 `69/75` 时附加无详情身份 `69`。该版本的 `KronosNpcBodyBuilder` 另有动态 NPC 投影。
-- `CurrentImplementation`：托管活动 `2285` 启用时复用日历和共享身份 `69`，入口候选采用测试 PVF 静态放置，并使用普通城镇移动和选图命令。A21 显示与点击待验证。[候选与实机步骤](../../../Document/tasks/a21-activity-517/README.md)
+- `CurrentImplementation`：托管活动 `2285` 启用时复用日历和共享身份 `69`，赫尔墨斯点位经 [027F](NOTI-0x027F.md) 动态投影，移动和选图沿用已有命令。A21 显示与点击待验证。[候选与实机步骤](../../../Document/tasks/a21-activity-517/README.md)
 
 <!-- rks:machine:begin -->
 

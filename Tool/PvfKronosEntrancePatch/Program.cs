@@ -29,16 +29,14 @@ Save(townIndex, town);
 RedirectPassage("map/event_kronos/kronos0.map", 1);
 RedirectPassage("map/event_kronos/kronos.map", 0);
 
-// This new placement links existing NPC and town resources from the public plaza.
-var (plazaIndex, plaza) = Read("map/town/underfoot/underfoot_npcplaza.map");
+// The server owns the plaza placement; reject an input that would show two Hermes NPCs.
+var (_, plaza) = Read("map/town/underfoot/underfoot_npcplaza.map");
 var npcStart = plaza.FindIndex(token => Text(token) == "[NPC]");
 var npcEnd = plaza.FindIndex(token => Text(token) == "[/NPC]");
-if (npcStart < 0 || npcEnd <= npcStart || (npcEnd - npcStart - 1) % 5 != 0
-    || Enumerable.Range(0, (npcEnd - npcStart - 1) / 5).Any(row => plaza[npcStart + 1 + row * 5] == Int(hermes)))
+if (npcStart < 0 || npcEnd <= npcStart || (npcEnd - npcStart - 1) % 5 != 0)
     throw new InvalidDataException("Unexpected Underfoot plaza NPC list.");
-var facing = plaza.Skip(npcStart + 1).Take(npcEnd - npcStart - 1).First(token => Text(token) == "[right]");
-plaza.InsertRange(npcEnd, [Int(hermes), facing, Int(670), Int(205), Int(0)]);
-Save(plazaIndex, plaza);
+if (Enumerable.Range(0, (npcEnd - npcStart - 1) / 5).Any(row => plaza[npcStart + 1 + row * 5] == Int(hermes)))
+    throw new InvalidDataException("The source already places Hermes in the plaza. Use the unmodified dev PVF.");
 
 // The managed activity owns both invitations. Disable the surviving ungated guild refill.
 var (refillIndex, refill) = Read("etc/chn_server_limititemusageinfo.etc");

@@ -1,6 +1,6 @@
 # 众神之墓首版（#517）
 
-本地候选基于 `origin/main@9d90c7719`，分支 `task/a21-activity-517`。实机验收待安排。[Issue #517](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/517)
+本地候选基于 `origin/main@777c66381`，分支 `task/a21-activity-517`。隔离实机环境已准备，A21 验收待进行。[Issue #517](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/517)
 
 ## 证据与选择
 
@@ -23,15 +23,19 @@
 
 扣票、创建首房沿用共享准入事务。两个副本均要求在活动专用门口用正常选图进入；任一成员未通过时整队拒绝。首领房的有效清场声明与整队发奖同事务提交。提前离开无碎片奖励。客户端原生演出和怪物技能随现有资源加载。
 
+## 赫尔墨斯显隐
+
+广场 `2:4` 的入口赫尔墨斯 `20091` 由服务端放置于 `670,205`。宿主设置 `Kronos__EnableTownNpc=true`，并核对候选议会厅入口和广场无静态重复点位。活动 `2285` 开放时现有 `027F` 投影先撤后显，停用只撤下。厅内 `20092` 保留静态点位和返程菜单。活动关闭期间拒绝从外部进入议会厅，已在厅内的玩家可返程。[显隐协议和验证范围](../../../protocol/game/server-to-client/NOTI-0x027F.md)
+
 ## 生成测试内容
 
-在服务端仓库根目录执行。输出路径须为新文件，工具会复读七处变更并核对所有其他文件条目。候选档案停用 dev 中仅剩的无活动门槛公会票补给条目，两张票统一由活动派发。GM 官方邮件按永久物品筛选，原票走活动补给。
+在服务端仓库根目录执行。以原 dev PVF 为输入，输出路径须为新文件。工具复读六处变更并核对其他文件条目。候选档案停用 dev 中的无活动门槛公会票补给条目，两张票统一由活动派发。
 
 ```powershell
 $lab517 = Join-Path (Resolve-Path ..) 'activity-517-lab'
 New-Item -ItemType Directory -Path $lab517 -Force
 $source517 = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
-$pvf517 = Join-Path $lab517 'Script-Kronos.pvf'
+$pvf517 = Join-Path $lab517 'Script-Kronos-dynamic.pvf'
 dotnet run --project Tool/PvfKronosEntrancePatch -- $source517 $pvf517
 ```
 
@@ -44,11 +48,11 @@ python -m clientstore client new Client-517-A --channel kronos-517 --profile tra
 python -m clientstore client new Client-517-B --channel kronos-517 --profile trace --server http://127.0.0.1:27180/
 ```
 
-服务端使用隔离的 `Database__Path`、`PVF_ARCHIVE_PATH=$pvf517` 和独立端口。配置 `Channel__UseScriptCatalog=false` 时，`Channel__Channels__{0,1,2}__Port` 与 `Networking__GamePorts__{0,1,2}` 可分别设为 27110、27111、27112。启用 `Networking__Enabled`，频道端口设 27101，关闭 `Networking__UdpDiscoveryEnabled`。按 [Gate 配置](../../GateApi.md) 启用 LauncherAuth，将监听设为 27180、公开频道端口设为 27101。GM 后台用独立监听，例如 27181。测试账号与角色由用户安排。
+现有隔离 Host 使用旧验收快照派生并迁移的 SQLite，角色为 86 级 `1123`。只监听 `127.0.0.1`，频道 27101、游戏 27111、登录器 27180、GM 27181。启动器走专用 ClientStore 通道，Host 与客户端使用同一份动态入口候选 PVF。活动已启用，凭据与启动脚本位于工作区外层的 `activity-517-lab/live/`。凭据仅保存在本地。
 
 ## A21 实机步骤
 
-1. 用两名 50 级以上角色，先确认同频道可互邀。活动关闭时选角，记录赫尔墨斯的显示和票数。启用 2285 后重新选角，确认每角色各收到 3 张 `10005947`、`10005948`，当天再次选角数量不增加。去暗黑城 NPC 广场观察赫尔墨斯的「区域移动」。
+1. 启动隔离客户端并选择 `1123`，确认各收到 3 张 `10005947`、`10005948`，当天再选角数量不增加。到暗黑城 NPC 广场，确认只有一个赫尔墨斯且有「区域移动」。留在原地，用隔离 GM 停用活动 `2285`，观察赫尔墨斯是否消失，再启用观察是否恢复一个。
 2. 单人点区域移动进入议会厅，走到塔耳塔洛斯门。确认选图显示普通、公会两个入口。进入普通版后确认扣一张票、疲劳不变。逐房清怪，击败克洛诺斯，确认结束界面和回城正常。邮箱应只有一份 3 枚碎片。再进一次后中途退出，确认无第二份结算邮件。
 3. 用不同公会组合试一次公会版，确认拒绝且未扣票。改为同公会，两人均有票时由队长进公会版。确认双方各扣一票、顺次加载五房、克洛诺斯死亡后各有一份 6 枚碎片且疲劳不变。缺票回归可用已耗完公会票的角色和有票会友同队，确认整队拒绝且会友不扣票。
 4. 领取公会版邮件，回议会厅内找赫尔墨斯，用 5 枚碎片换 `10006062`，确认碎片减少 5、物品增加 1。再经赫尔墨斯返回暗黑城，重登核对两类票和奖励。记录入口或选图异常时的 `0x006C`、`0x0024`、`0x000F`、`0x0010` 与客户端画面。
@@ -62,4 +66,4 @@ dotnet test Server/tests/Dfo.Server.Application.Tests --filter FullyQualifiedNam
 
 两条隔离 SQLite 流程使用候选 PVF、生产解包与命令分派。覆盖默认关闭、每日供票和去重、重复入场、异公会与缺票、逐房清怪、最高队员等级、返回、收取及兑换。第二封结算邮件模拟写入失败时，首封和首领清场一起回滚，重报首领死亡为两名成员各发一次。客户端渲染、NPC 点击和客户端脚本仍需实机验证。
 
-服务端构建 0 警告、0 错误，Unit 3007 项、GM 前端 203 项通过。最终候选 PVF 使用独立 SQLite 启动 Host，确认频道端口 27101 以及游戏端口 27110–27112；检查结束后已停止该宿主。
+变基后重新构建服务端及 GM 前端，3007 项单元测试与使用动态入口候选 PVF 的两条活动流程通过。显隐回归覆盖关闭态只撤下、开放态先撤后显、重复刷新和关闭时拒绝外部进入议会厅。隔离 Host 的登录票据、GM 登录、活动启用状态及 PVF 一致性已核对。

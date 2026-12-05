@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Raids;
 using Dfo.Server.Data.Guilds;
-using Dfo.Server.Abstractions.Inventory;
 
 namespace Dfo.Server.Abstractions.World;
 

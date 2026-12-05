@@ -13,6 +13,7 @@ using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Tests.Scheduling;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Application.Users;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
@@ -22,6 +23,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonEntry;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,18 +45,36 @@ public sealed class KronosDungeonFlowTests
         Assert.Equal(0, fixture.Count(10005947));
         Assert.Equal(0, fixture.Count(10005948));
 
-        await Area(fixture, 108, 0);
-        await Area(fixture, 108, 1);
-        Assert.Equal((byte)1, services.GetRequiredService<IOnlineCharacterRuntimeDomainService>().PositionOf(fixture.Session)?.AreaId);
-        await Send(fixture, 0x000F, [0, 0, 0, 0]);
         var select = Selection(4112, 0);
-        await Send(fixture, 0x0010, select);
-        Assert.Equal(0xF5, Assert.Single(fixture.Sender.Messages.OfType<SelectDungeonRefusal>()).ErrorCode);
+        var locations = services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
+        var npcs = services.GetRequiredService<IActivityTownNpcDomainService>();
+        var projection = new ActivityTownNpcProjection(npcs, locations);
+        var refresh = new ManagedEventClientContext.Refresh(fixture.Session, fixture.Clock.GetUtcNow(),
+            new EventRefreshReason.ActivationChanged(2285));
+        Assert.Equal(new byte[] { 2 }, await HermesActionsAsync());
+        await Area(fixture, 108, 0);
+        Assert.Equal((byte)2, locations.PositionOf(fixture.Session)?.TownId);
         Assert.Equal(0, fixture.Count(10005947));
         await OpenEventAsync(fixture);
+        var hermes = Assert.Single(await npcs.ReadDisplaysAsync(2, 4, 2285, null, default));
+        Assert.True(hermes.Visible);
+        Assert.Equal(20091, hermes.Placement.Position.NpcId);
+        Assert.Empty(await npcs.ReadDisplaysAsync(2, 0, 2285, null, default));
+        Assert.Equal(new byte[] { 2, 1 }, await HermesActionsAsync());
+        Assert.Equal(new byte[] { 2, 1 }, await HermesActionsAsync());
+        await Area(fixture, 108, 0);
+        await Area(fixture, 108, 1);
+        Assert.Equal((byte)1, locations.PositionOf(fixture.Session)?.AreaId);
+        await Send(fixture, 0x000F, [0, 0, 0, 0]);
         await TestScheduledTasks.RunActualAsync(services, "kronos.ticket-refill.online");
         Assert.Equal(3, fixture.Count(10005947));
         Assert.Equal(3, fixture.Count(10005948));
+
+        async Task<byte[]> HermesActionsAsync()
+        {
+            var contribution = Assert.Single(await projection.ComposeAsync(refresh, default));
+            return contribution.Frames.Select(frame => frame.EncodeBody()[0]).ToArray();
+        }
         await Send(fixture, 0x0010, select);
         var first = Assert.IsType<DungeonRunState>(runs.Find(character));
         Assert.IsType<DungeonRunMode.Kronos>(first.Layout.Mode);
@@ -212,6 +232,7 @@ public sealed class KronosDungeonFlowTests
             services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>();
             services.AddSingleton<INpcShopDefinitionSource, PvfNpcShopDefinitionSource>();
             services.AddSingleton<ICharacterSkillPointDomainService, CharacterSkillPointDomainService>();
+            services.AddSingleton(new ActivityTownNpcOptions(false, false, true));
         }, useArchive: true);
         fixture.Services.GetRequiredService<IIndependentDropRuleService>().Initialize();
         fixture.Services.GetRequiredService<IExtraDropRuleService>().Initialize();
