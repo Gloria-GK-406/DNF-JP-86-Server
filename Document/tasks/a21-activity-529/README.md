@@ -1,6 +1,6 @@
 # 万圣节特快列车首版（#529）
 
-[#529](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/529) 为 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 62 项。基线为远端主线 `9d90c77192c7990f7ce7eb01286e355340ea8c95`。本地分支为 `task/a21-activity-529`。#529 开放且无评论。父项 [#169](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/169) 将列车列为历史候选，未声明实施依赖。相邻的 #524 是另一活动。主线、任务分支和远端分支无可复用的 #529 玩法提交。
+[#529](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/529) 为 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 62 项。父项 [#169](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/169) 将列车列为历史候选。首版的 A21 实机验收见 [验收记录](user-test.md)。
 
 ## 候选玩法
 
@@ -36,6 +36,6 @@ dotnet test Server/tests/Dfo.Server.Host.Tests -c Release --filter FullyQualifie
 
 ## 自动验证
 
-隔离宿主使用候选 PVF、独立 SQLite、动态 HTTP 监听和游戏消息分发器。按原生序列解码并执行 `0x000F → 0x0010 → 0x0025 → 0x04EB`，验证开关、缺票拒绝、入场扣票、加载前和越界成绩拒绝、未提交事务回滚、单局重复、完整和超时的奖励、定时回城和 `0x002A` 主动回城、邮件附件领取及 `0x0015` 原有商店兑换。自动回城画面和历史奖励口径待实机。
+隔离宿主使用候选 PVF、独立 SQLite、动态 HTTP 监听和游戏消息分发器。按原生序列解码并执行 `0x000F → 0x0010 → 0x0025 → 0x04EB`，验证开关、缺票拒绝、入场扣票、加载前和越界成绩拒绝、未提交事务回滚、单局重复、完整和超时的奖励、定时回城和 `0x002A` 主动回城、邮件附件领取及 `0x0015` 原有商店兑换。
 
 Release 解决方案零警告、零错误。候选 PVF 下宿主与活动基线 7 项、入场与结算协议 317 项通过。应用层玩法、准入和命令架构 100 项通过，GM 前端 203 项通过。项目依赖检查和协议对账自检通过。全库对账器无法解析目录枚举中的入站注册，主线已有此限制，本次 `0x04EB` 入站增加两条对应诊断。
