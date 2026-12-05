@@ -4,11 +4,13 @@ using Dfo.Server.Application.World.BossTower;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled);
+internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
+    bool KronosEnabled);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
-    DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, TimeProvider clock) : IActivityTownNpcDomainService
+    DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
+    TimeProvider clock) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -22,8 +24,12 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.RoundTableEnabled && Matches<RoundTableEntranceEvent>(merlin)
             && await roundTable.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
             displays.Add(new(merlin, await events.IsOpenAsync<RoundTableEntranceEvent>(now, ct).ConfigureAwait(false)));
-        if (await cardGame.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } kronos)
-            displays.Add(kronos);
+        var hermes = KronosDungeonRuleService.EntranceNpc;
+        if (options.KronosEnabled && Matches<KronosEntranceEvent>(hermes)
+            && await kronos.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
+            displays.Add(new(hermes, await events.IsOpenAsync<KronosEntranceEvent>(now, ct).ConfigureAwait(false)));
+        if (await cardGame.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } cardNpc)
+            displays.Add(cardNpc);
         var crea = DailyBossTowerRuleService.EventNpc;
         if (options.DailyBossTowerEnabled && Matches<DailyBossTowerEvent>(crea)
             && await bossTower.CanPlaceEventNpcAsync(ct).ConfigureAwait(false))

@@ -102,6 +102,11 @@ public sealed record DungeonRunCapabilities(
         {
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.GothicParty,
         },
+        DungeonRunKind.Kronos => OrdinaryRun with
+        {
+            DrawsClearCards = false, PresentsEmptyClearCards = true, UnlocksDifficulty = false,
+            AllowsOrdinaryRechallenge = false,
+        },
         DungeonRunKind.GuildDungeon or DungeonRunKind.RoundTable => OrdinaryRun with
         {
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,

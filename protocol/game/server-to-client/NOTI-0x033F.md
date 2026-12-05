@@ -119,6 +119,10 @@ state0/1/2 分别写马戏团事件对象 `+0x3D` 为false/true/true；setter为
 
 ContentStatic / Confirmed：dev 的 `etc/chn_schedule.etc` 将 4130 列入地下城调度；世界图 111 指向 4130。CurrentImplementation：#501 的候选使用类别 0、内容 4130、状态 0 或 1，开放同步控制服务端准入。真实 A21 的莫妮显隐及点击首包待采集。[候选与实机步骤](../../../Document/tasks/a21-activity-501/README.md)
 
+## 众神之墓选图开关
+
+ContentStatic：#517 PVF 的 `etc/chn_schedule.etc` 将 `4112` 和 `4113` 列入 `[dungeon]` 调度。CurrentImplementation：GM 活动 `10002` 复用类别 0 的地下城调度，为 `4112`、`4113` 投影状态 0 或 1。ClientVerified／WireCaptured：未发送调度时，角色到门前收到开放时间或等级提示。接入调度后，客户端在门口发送 `000F` 打开选图，再发送 `0010` 并进入普通 `4112` 或公会 `4113`。[#517 实机记录](../../../Document/tasks/a21-activity-517/README.md)
+
 ## 待实机补全
 
 - [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）

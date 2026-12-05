@@ -31,6 +31,8 @@ public enum TownCrossingRefusal
     RoundTableEntry,
     /// <summary>The Three Kingdoms camp is entered through Seria's room during its active period.</summary>
     ThreeKingdomsCampEntry,
+    /// <summary>Kronos is closed to new arrivals.</summary>
+    KronosClosed,
 }
 
 /// <summary>What crossing between two towns does to the session's household lease.</summary>

@@ -1,5 +1,9 @@
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.DomainEvents;
+using Dfo.Server.Application.Notifications;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -44,6 +48,11 @@ internal sealed class OnlineTicketRefillEntryParticipant : ISessionEntryParticip
 /// <summary>What the online ticket refill slice registers; called once from <see cref="Dfo.Server.Protocol.ProtocolModule"/>.</summary>
 internal static class OnlineTicketRefillProtocolRegistration
 {
-    internal static IServiceCollection AddOnlineTicketRefillSlice(this IServiceCollection services) =>
-        services.AddSessionEntryParticipant<OnlineTicketRefillEntryParticipant>();
+    internal static IServiceCollection AddOnlineTicketRefillSlice(this IServiceCollection services)
+    {
+        services.AddDomainSubscriber<KronosTicketsRefilled, KronosTicketNotificationSubscriber>(
+            "kronos.ticket-notifications", DomainEventDeliveryPolicy.LiveOnly);
+        services.AddNotificationHandler<TicketRefillInventoryRefresh, TicketRefillInventoryRefreshHandler>();
+        return services.AddSessionEntryParticipant<OnlineTicketRefillEntryParticipant>();
+    }
 }

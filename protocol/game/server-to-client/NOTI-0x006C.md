@@ -26,6 +26,12 @@ A21 VA `01419A31` 读取详情开关，零值跳至 `01419CBC`，之后公共路
 - `UpstreamStatic`：ServerS4A21 的 `EventInfoBodyBuilder` 在身份 `181` 缺失时附加一条无详情记录，通知文字为空。
 - `CurrentImplementation`：JP86 在已配置登录环境 `23` 时合成无详情身份 `181`，由活动信息统一聚合，选角和活动刷新均使用此投影。角色的任务 `12829` 准入检查由频道规则执行。
 
+## 众神之墓（#517）
+
+- `ContentStatic / Confirmed`：赫尔墨斯 `20091` 的 PVF 声明以活动 `2285` 开放显示。
+- `UpstreamStatic / High`：第三方 S4A21 v3.3 的 `EventInfoBodyBuilder.Build` 在 Kronos 活动有效且列表无 `69/75` 时附加无详情身份 `69`。该版本的 `KronosNpcBodyBuilder` 另有动态 NPC 投影。
+- `CurrentImplementation`：GM 活动 `10002` 启用时投影客户端身份 `2285` 和共享身份 `69`。三国 GM 活动 `2285` 单独投影客户端身份 `4115`。赫尔墨斯点位经 [027F](NOTI-0x027F.md) 动态投影。`ClientVerified / WireCaptured`：实机确认赫尔墨斯区域移动和门口选图。[候选与实机步骤](../../../Document/tasks/a21-activity-517/README.md)
+
 <!-- rks:machine:begin -->
 
 > **本区由静态分析自动生成，重新运行会整体覆盖；请勿手工编辑。**
