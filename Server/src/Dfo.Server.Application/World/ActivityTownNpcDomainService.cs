@@ -1,16 +1,18 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Application.World.BossTower;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
-    bool KronosEnabled);
+    bool KronosEnabled, bool LuckyBalloonEnabled);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
     DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
-    IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, TimeProvider clock) : IActivityTownNpcDomainService
+    IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
+    TimeProvider clock) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -41,6 +43,10 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             && await configurations.ConfigurationAsync(CaptureAntonieEvent.EventId, ct).ConfigureAwait(false) is not null
             && await captureAntonie.ResolveEggJarAsync(townId, areaId, ct).ConfigureAwait(false) is { } eggJar)
             displays.Add(new(eggJar, await events.IsOpenAsync<CaptureAntonieEvent>(now, ct).ConfigureAwait(false)));
+        var balloon = LuckyBalloonRuleService.EntranceNpc;
+        if (options.LuckyBalloonEnabled && Matches<LuckyBalloonEvent>(balloon)
+            && await luckyBalloon.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
+            displays.Add(new(balloon, await events.IsOpenAsync<LuckyBalloonEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

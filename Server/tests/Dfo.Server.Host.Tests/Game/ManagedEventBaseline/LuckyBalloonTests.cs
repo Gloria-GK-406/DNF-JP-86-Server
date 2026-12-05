@@ -29,6 +29,51 @@ public sealed class LuckyBalloonTests
     private const int EventId = 2356;
     private const int GameHeaderLength = 15;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Gm_switch_projects_the_balloon_npc_and_does_not_duplicate_a_static_variant(bool staticNpc)
+    {
+        var seria = new TownDefinition(2, "Underfoot", [new(0, "town/underfoot/gate.map", TownAreaKind.Gate, 474, 234)]);
+        await using var server = await ManagedEventBaselineHost.StartAsync(
+            configureServices: services =>
+            {
+                ManagedEventBaselineHost.RegisterBalloonFixtures(services);
+                services.AddSingleton(TestRequired.Absent<ITownDefinitionSource>((method, arguments) => method.Name switch
+                {
+                    nameof(ITownDefinitionSource.GetAsync) => ValueTask.FromResult<TownDefinition?>(seria),
+                    nameof(ITownDefinitionSource.GetNpcIdsAsync) => ValueTask.FromResult<IReadOnlyList<int>>(
+                        staticNpc && Equals(arguments![0], "town/underfoot/(f)gate.map") ? [20175] : []),
+                    _ => throw new NotSupportedException(method.Name),
+                }));
+            },
+            overrides: new Dictionary<string, string?> { ["LuckyBalloon:EnableTownNpc"] = "true" });
+        await server.SeedPlayerAsync();
+        await server.SelectCharacterAsync();
+        Assert.Empty(NpcFrames());
+        server.StandInDarkCitySeriaRoom();
+
+        await ChangeAsync(Edit(server), [2]);
+        await ChangeAsync(new(EventId, 1, "enable"), [2, 1]);
+        await ChangeAsync(new(EventId, 2, "disable"), [2]);
+        await ChangeAsync(new(EventId, 3, "enable"), [2, 1]);
+
+        IEnumerable<byte[]> NpcFrames() => server.SelectedFrames.Where(frame => Is(frame, 0, 0x027F))
+            .Select(frame => frame[GameHeaderLength..])
+            .Where(body => Encoding.ASCII.GetString(body.AsSpan(5)).Contains("[npc]20175 ", StringComparison.Ordinal));
+
+        async Task ChangeAsync(EventChange change, byte[] expected)
+        {
+            using var response = await server.ChangeAsGmAsync(change);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+            var frames = NpcFrames().ToArray();
+            Assert.Equal(staticNpc ? [] : expected, frames.Select(body => body[0]));
+            Assert.All(frames, body => Assert.Equal("[map]2 0[/map][npc]20175 `left` 710 300 0[/npc]",
+                Encoding.ASCII.GetString(body.AsSpan(5))));
+        }
+    }
+
     [Fact]
     public async Task Enabled_balloon_event_publishes_a_native_board_at_world_entry()
     {

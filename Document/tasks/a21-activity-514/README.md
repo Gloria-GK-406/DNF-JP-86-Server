@@ -15,6 +15,7 @@
 | 发奖 | 每打完一色，向操作角色邮寄 10 个无色小晶块（3037）。特殊格可一次完成数色，按新完成的颜色数发奖。扣镖、破格与邮件同事务提交。 |
 | 重置 | 一天的切点沿用全服日切，默认北京时间 06:00，清空剩余飞镖。周四日切换新盘并清空周通关与重置次数。每累计 30 次推荐普通地下城结算可手动重置一盘，每周最多三次，空盘不消耗次数。 |
 | 配置 | GM「活动 → 幸运气球」配置有效期、每次每色飞镖数、每日计奖通关数、重置门槛、奖励道具及数量。期次、启停和新期次沿用现有活动管理。 |
+| 城镇 NPC | 在暗黑城赛丽亚房间（`2:0`）右侧摆放幸运气球女孩 `20175`，候选坐标 `710, 300`，朝左。服务端配置 `LuckyBalloon:EnableTownNpc` 启用此点位，默认关闭。点位启用后，日常启停统一由活动 2356 控制。 |
 
 默认使用可消费的常规材料，便于在现行服用邮件验收。历史期次的周年代币商店、实物礼盒掉落和随机开彩镖都留待原生样本复核。马戏团热气球仍由 [#166](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/166) 跟踪，地产活动 [#507](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/507) 的进度不参与本活动。
 
@@ -22,8 +23,8 @@
 
 使用本分支编译的 Host、单独的测试库与监听端口。旧测试库先从 v66 迁到 v67，按[迁移说明](../../DatabaseSchemaMigration.md)执行，使用新库时 Host 直接建表。客户端通过 ClientStore 指向同一测试服，服务端与客户端都选 `dev` 内容通道。
 
-1. 在 GM 启用活动 2356，有效期覆盖测试时间。为了用一趟通关验收，可将「每次通关每色飞镖」设为 16、「每次重置所需的通关次数」设为 1，其余保留默认。
-2. 选一名有推荐普通地下城的角色上线。在城镇普通聊天输入 `!balloon`。预期四种飞镖均为 0，每色都有 16 个未破格。查活动日历是否出现幸运气球，点击后观察是否能打开 8×8 盘。
+1. 设置 `LuckyBalloon:EnableTownNpc=true` 并启动 Host。在 GM 配置活动 2356，有效期覆盖测试时间。为了用一趟通关验收，可将「每次通关每色飞镖」设为 16、「每次重置所需的通关次数」设为 1，其余保留默认。
+2. 使用有推荐普通地下城的角色进入暗黑城赛丽亚房间。活动开启时检查房间右侧是否只有一个幸运气球女孩，点击她的菜单观察能否打开 8×8 盘。保持角色在线和原地不动，在 GM 停用再启用活动，检查 NPC 是否消失及恢复；离房再回来并重登，检查没有叠出第二个 NPC。初见时可输入 `!balloon` 核对四种飞镖均为 0、每色有 16 个未破格，并另查活动日历入口。
 3. 正常通关一趟推荐地下城并返回城镇。再输入 `!balloon`，预期各色飞镖 +16、周通关 +1。先输入 `!balloon ui` 尝试打开原生盘，观察彩镖提示、按钮和盘面。
 4. 在原生盘点一个彩镖按钮，或输入 `!balloon 1`，也可把数字换成 2、3、4。预期一次消耗对应编号一枚，至少破一格。击中特殊格时核对整行。轮流打完四种颜色，查邮箱并领取，合计应收到 40 个无色小晶块。继续打已清完的颜色，飞镖与邮件数量应保持原值。
 5. 正常退回选角再进，核对余额和破格。用原生重置按钮或输入 `!balloon reset`，预期换盘且重置次数加一，邮件数不变。立即再重置应被拒绝。确需查日切时，使用隔离服的时间窗，先查普通日切，再查周四日切。
@@ -32,7 +33,8 @@
 ## 依据与自动验证
 
 - **当期资料。** 2016 国服实录显示推荐图提供飞镖礼盒，彩镖打对应颜色、能触发特殊格并有重置和整色奖励。当期玩法说明给出 64 格、周四换盘、30 次推荐图换盘以及每周三次上限。Nexon 的当季投资人简报确认国服八周年版本于 6 月 16 日上线。未取得日服同活动公告或原服实帧。[2016 图文实录](https://dnf.17173.com/content/06092016/163241435_all.shtml) · [当期玩法说明](https://www.962.net/gl/152613.html) · [Nexon 当季简报](https://pdf.irpocket.com/pdf/C3659/gEye/g7mO/LvNx.pdf#page=17)
-- **ContentStatic。** 现行 `dev` PVF（SHA-256 `a97132dd…cfcd2`）的 `npc/npc.lst` 将 20175 指向幸运气球女孩，她的脚本声明 `[lucky balloon]` 和活动 2356。PVF 含气球窗、彩镖礼盒 490002057、四色 490002058–490002061 及历史硬币 490002056。客户端内容仓带对应 UI/NPC 图包。现行暗黑城的 `underfoot_event.map`、`underfoot_event2.map`、`underfoot_event_(event).map` 和 `underfoot_npcplaza.map` 静态未检出 20175，游戏内可见性仍待确认。
+- **ContentStatic。** 现行 `dev` PVF（SHA-256 `a97132dd…cfcd2`）的 `npc/npc.lst` 将 20175 指向幸运气球女孩，她的脚本声明 `[lucky balloon]` 和 `[open visible event] 2356`。PVF 含气球窗、彩镖礼盒 490002057、四色 490002058–490002061 及历史硬币 490002056。暗黑城赛丽亚房间的 `Gate_Underfoot` 两个区域地图变体导入各自的 `Common/*Gate_Seria.map`，均未静态放置 20175。已检查的活动广场地图也无此点位。
+- **CurrentImplementation。** 复用动态 NPC 投影 `0x027F`，进入目标区域、回城及活动开关刷新时，开放发「撤下、显示」，关闭仅撤下。任一赛丽亚房间地图变体已静态放置 20175 时，动态路径不发包。客户端对 NPC 菜单和 UI 的处理待实机验证。[城镇活动 NPC 显隐](../../TownEventNpcVisibility.md) · [0x027F](../../../protocol/game/server-to-client/NOTI-0x027F.md)
 - **ClientStatic。** 原生活动编号、窗口初始化、盘面和操作在 [协议清单](../../../protocol/catalog.md#幸运气球514待实机) 有对应 RVA 和字段。选用的活动日历链接拼法仍需实机确认。
 - **70Reference / UpstreamReference。** 台服 70 归档的提取内容及本机 70 服务端参考未检出这一期幸运气球的盘面与飞镖处理。ServerS4A21 `5ea893b` 的 `PacketTypesA21.cs`、`PacketTypes.cs` 有同号枚举，未检出相应处理器或奖励表。玩法与字段没有从这两处外推。
 
@@ -41,8 +43,10 @@
 ```powershell
 dotnet test Server/tests/Dfo.Server.Host.Tests -c Release --filter 'FullyQualifiedName~LuckyBalloonTests|FullyQualifiedName~ManagedEvent'
 dotnet test Tool/DbMigrate.Tests -c Release
+# PVF_ARCHIVE_PATH 指向当前 dev Script.pvf
+dotnet test Server/tests/Dfo.Server.Networking.Tests -c Release --filter 'FullyQualifiedName~LuckyBalloonNpcWireTests'
 ```
 
-本地通过 3,007 项解决方案测试（Unit 分类及 Launcher → Channel → Game 独立 TCP 引导），
-88 项迁移测试，以及 203 项 GM 前端测试与生产构建。活动回归以准备完成的副本走正常结算与回城命令，
-经游戏协议派发验证投镖和邮箱领取。A21 界面实际显示及原服线序留待实机。
+活动回归以准备完成的副本走正常结算与回城命令，经游戏协议派发验证投镖和邮箱领取。
+显隐回归覆盖 GM 开启、关闭、重开及静态地图防重；使用 `dev` PVF 的独立 TCP 测试从登录和选角进入赛丽亚房间，
+并核对在线开关时 `0x027F` 的操作顺序和 `0x049D` 盘面是否下发。A21 客户端的实际显示与交互留待实机。
