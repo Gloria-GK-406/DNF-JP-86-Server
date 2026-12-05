@@ -1,6 +1,6 @@
 # 哥特萝莉派对首版（#524）
 
-本地分支 `task/a21-activity-524`，基线 `origin/main@f279432db`。属于 #547 第 61 项。[Issue #524](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/524)
+本地分支 `task/a21-activity-524`，基线 `origin/main@6c8895881`。属于 #547 第 61 项。[Issue #524](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/524)
 
 ## 依据
 
