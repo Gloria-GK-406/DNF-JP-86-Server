@@ -2421,7 +2421,7 @@ CurrentImplementation + 自动测试，待实机。
 
 ## 勇士与魔豆（#534）
 
-`ClientStatic` / `ContentStatic` / `CurrentImplementation`。活动 2334 以 [NOTI 0x006C extra 行](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 配置 DGN4122 和咻咻药剂，使用 [CMD 0x0019](game/client-to-server/0x0019.md#勇士与魔豆材料合成534) 合药、[CMD 0x04C5](game/client-to-server/0x04C5.md#a21-魔豆藤培育534) 培育、[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-魔豆藤阶段534) 同步阶段，成熟后走现有选图和副本流程。奖励由本地规则和 PVF 商店承接。见 [首版规则及实机步骤](../Document/tasks/a21-activity-534/README.md)。
+`ClientStatic` / `ContentStatic` / `CurrentImplementation`。活动 2334 以 [NOTI 0x006C extra 行](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 配置 DGN4122 和咻咻药剂，使用 [CMD 0x0019](game/client-to-server/0x0019.md#勇士与魔豆材料合成534) 合药、[CMD 0x04C5](game/client-to-server/0x04C5.md#a21-魔豆藤培育534) 培育、[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-魔豆藤阶段534) 同步阶段，成熟后走现有选图和副本流程。奖励由本地规则和 PVF 商店承接。A21 背包右键魔豆藤叶实收 [CMD 0x0204 动作 0x83](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)，接入同一配方，成功显示待实机复验。见 [首版规则及实机步骤](../Document/tasks/a21-activity-534/README.md)。
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 

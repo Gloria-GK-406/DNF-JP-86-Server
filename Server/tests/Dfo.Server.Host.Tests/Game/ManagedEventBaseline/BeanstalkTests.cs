@@ -21,6 +21,7 @@ using Dfo.Server.Protocol.Game.FinishLoading;
 using Dfo.Server.Protocol.Game.Mailbox;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.MonsterDeath;
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.ReturnToSelection;
@@ -46,7 +47,7 @@ public sealed class BeanstalkTests
             }, realArchive: new PvfContentOptions().ResolveArchivePath()!,
             overrides: new Dictionary<string, string?>
             {
-                ["Beanstalk:LeavesPerClear"] = "16",
+                ["Beanstalk:LeavesPerClear"] = "17",
                 ["Beanstalk:NormalEggs"] = "2",
                 ["Beanstalk:KronosEggs"] = "2",
                 ["Logging:LogLevel:Dfo.Server.Protocol.Game.DungeonEntry"] = "Debug",
@@ -75,13 +76,19 @@ public sealed class BeanstalkTests
         await server.SendClearResultAsync(dungeonId: 104);
         await server.RepeatBeanstalkClearResultAsync();
         var leaves = Assert.Single(await server.BeanstalkMailAsync(490001020));
-        Assert.Equal(16, Assert.IsType<MailAsset.Stackable>(leaves.Asset).Count);
+        Assert.Equal(17, Assert.IsType<MailAsset.Stackable>(leaves.Asset).Count);
         await server.RemoveFixtureRunAsync();
 
         var leafSlot = await server.ClaimBeanstalkMailAsync(leaves, 490001020);
+        Assert.True(await server.UseBeanstalkLeafAsync(leafSlot, repeat: true));
+        Assert.Equal(leafSlot, await server.BeanstalkItemSlotAsync(490001020, 13));
+        var firstPotionSlot = await server.BeanstalkItemSlotAsync(490001021, 1);
+        Assert.False(await server.UseBeanstalkLeafAsync(firstPotionSlot));
         Assert.True(await server.CompoundBeanstalkAsync(leafSlot, 1));
-        Assert.False(await server.CompoundBeanstalkAsync(490001021, 4, byProduct: true));
-        Assert.True(await server.CompoundBeanstalkAsync(490001021, 3, byProduct: true));
+        Assert.False(await server.CompoundBeanstalkAsync(490001021, 3, byProduct: true));
+        Assert.True(await server.CompoundBeanstalkAsync(490001021, 2, byProduct: true));
+        Assert.False(await server.UseBeanstalkLeafAsync(leafSlot));
+        Assert.Equal(leafSlot, await server.BeanstalkItemSlotAsync(490001020, 1));
         var potionSlot = await server.BeanstalkItemSlotAsync(490001021, 4);
         Assert.False(await server.FeedBeanstalkAsync(potionSlot, stale: true));
         for (var expected = 1; expected <= 3; expected++)
@@ -222,6 +229,23 @@ internal sealed partial class ManagedEventBaselineHost
         Assert.Null(result.Failure);
         var update = Assert.Single(result.Result.Assets!.Updates, row => row.Core.ItemId == item);
         return checked((ushort)A21InventoryLayout.ToGameSlot(update.Slot).Index);
+    }
+
+    internal async Task<bool> UseBeanstalkLeafAsync(ushort slot, bool repeat = false)
+    {
+        var bus = Get<ICommandBus>();
+        var body = new byte[19];
+        BinaryPrimitives.WriteUInt16LittleEndian(body, slot);
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(7), 0x83);
+        var metadata = BeanstalkMetadata(0x0204) with { InboundOrdinal = beanstalkSequence, SequenceIsFresh = true };
+        var request = QuestClearCouponPayloadCodec.Decode(metadata.WithRawBody(body), body);
+        var result = await bus.SendAsync(new GameQuestClearCouponCommand(new(Connection), request));
+        if (repeat)
+        {
+            var repeated = request with { Metadata = request.Metadata with { InboundOrdinal = ++beanstalkSequence, SequenceIsFresh = false } };
+            _ = await bus.SendAsync(new GameQuestClearCouponCommand(new(Connection), repeated));
+        }
+        return result;
     }
 
     internal Task<bool> CompoundBeanstalkAsync(int source, ushort count, bool byProduct = false)
