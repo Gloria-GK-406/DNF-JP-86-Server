@@ -32,7 +32,8 @@ internal sealed class HalloweenTrainDomainService(
             || entry.PracticeMode != 0 || entry.MirrorQuestId is not null
             || entry.Facts.Intent is not { Kind: DungeonEntryIntentKind.Directed, DirectedDungeonId: DungeonId })
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (entry.Facts.Difficulty != DungeonDifficulty.Normal)
+        // The A21 NPC's directed entry requests wire difficulty 3 for this activity.
+        if (entry.Facts.Difficulty != DungeonDifficulty.Tier3)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
         if (!await activities.IsOpenAsync<HalloweenTrainEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);

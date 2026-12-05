@@ -65,6 +65,7 @@ public sealed class HalloweenTrainHostTests
         byte[] selection = [0x23, 0x10];
         byte[] entry = new byte[15];
         BinaryPrimitives.WriteUInt32LittleEndian(entry, 4131);
+        entry[4] = 3; // A21's Pumpkin Express NPC sends this difficulty in CMD 0x0010.
 
         await Send(0x000F, selection);
         await Send(0x0010, entry);
