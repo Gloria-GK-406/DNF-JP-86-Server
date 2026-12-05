@@ -51,6 +51,36 @@ hall.InsertRange(walkable, [Tag("[town movable area]"), .. Integers(10, 240, 70,
     .. Integers(718, 240, 80, 85, -1, -1), Tag("[/town movable area]")]);
 Save(hallIndex, hall);
 
+// A21 resolves NPC travel from this regional table, separately from the NPC placements.
+var (minimapIndex, minimap) = Read("region/minimap/arad.mm");
+var underfoot = Enumerable.Range(0, minimap.Count - 2)
+    .Single(index => DeclaresMinimapIndex(index, "[town]", 2));
+var underfootEnd = minimap.FindIndex(underfoot, token => Text(token) == "[/town]");
+if (underfootEnd < 0)
+    throw new InvalidDataException("Unclosed Underfoot minimap section.");
+var underfootAreas = Enumerable.Range(underfoot + 3, underfootEnd - underfoot - 3);
+var plazaMinimap = underfootAreas.Single(index => DeclaresMinimapIndex(index, "[area]", 4));
+var plazaMinimapEnd = minimap.FindIndex(plazaMinimap, token => Text(token) == "[/area]");
+if (plazaMinimapEnd < 0 || plazaMinimapEnd > underfootEnd
+    || !Enumerable.Range(plazaMinimap + 3, plazaMinimapEnd - plazaMinimap - 3)
+        .Any(index => Text(minimap[index]) == "[npc]" && minimap[index + 1] == Int(plazaReturn))
+    || underfootAreas.Any(index => DeclaresMinimapIndex(index, "[area]", 65))
+    || Enumerable.Range(0, minimap.Count - 1)
+        .Any(index => Text(minimap[index]) == "[npc]" && minimap[index + 1] == Int(hallGuide)))
+    throw new InvalidDataException("Unexpected Gothic Party minimap destinations.");
+
+var nextEventArea = underfootAreas.Single(index => DeclaresMinimapIndex(index, "[area]", 69));
+// The client adds 30 to the recorded Y before requesting a transfer to (510, 270).
+minimap.InsertRange(nextEventArea,
+    [Tag("[area]"), Tag("[index]"), Int(65), Tag("[type]"), Int(0),
+     Tag("[real rect]"), .. Integers(6, 227, 806, 367),
+     Tag("[project rect]"), .. Integers(365, 540, 395, 556),
+     Tag("[npc]"), .. Integers(hallGuide, 510, 240), Tag("[/area]")]);
+Save(minimapIndex, minimap);
+
+bool DeclaresMinimapIndex(int index, string section, int id) =>
+    Text(minimap[index]) == section && Text(minimap[index + 1]) == "[index]" && minimap[index + 2] == Int(id);
+
 var (dungeonIndex, dungeon) = Read("dungeon/event/gothloli/gothloli.dgn");
 var scheduleStart = dungeon.FindIndex(token => Text(token) == "[schedule]");
 var scheduleEnd = dungeon.FindIndex(token => Text(token) == "[/schedule]");

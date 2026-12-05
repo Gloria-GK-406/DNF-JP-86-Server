@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using Dfo.Pvf;
+using Dfo.Pvf.Tokens;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
@@ -33,6 +35,57 @@ namespace Dfo.Server.Application.Tests.World;
 public sealed class GothicPartyFlowTests
 {
     private const int Heart = 10005031;
+
+    [SkippableFact]
+    public async Task Client_minimap_registers_both_NPC_travel_destinations()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var content = ContentArchive.CreateContentProvider();
+        var towns = content.GetRequiredService<ITownDefinitionSource>();
+        var town = await towns.GetAsync(2, default);
+        Skip.If(town?.AreaAt(65)?.Operand1 != 114, "Use the PVF produced by PvfGothicPartyEntrancePatch.");
+
+        using var archive = PvfArchive.Open(ContentArchive.Path!);
+        var reader = archive.OpenScript("region/minimap/arad.mm");
+        var destinations = new List<(int Npc, int Town, int Area, int X, int Y)>();
+        var townId = -1;
+        var areaId = -1;
+        while (reader.Read(out var token))
+        {
+            if (!token.IsString) continue;
+            switch (archive.ResolveString(token.Value))
+            {
+                case "[town]":
+                    townId = ReadIndex(ref reader);
+                    break;
+                case "[area]":
+                    areaId = ReadIndex(ref reader);
+                    break;
+                case "[npc]":
+                    if (reader.TryReadInt32(out var npcId) && npcId is 20078 or 444)
+                        destinations.Add((npcId, townId, areaId, ReadInt(ref reader), ReadInt(ref reader) + 30));
+                    break;
+            }
+        }
+
+        Assert.Equal((20078, 2, 65, 510, 270), Assert.Single(destinations, npc => npc.Npc == 20078));
+        Assert.Contains((444, 2, 4, 1170, 175), destinations);
+        var hall = await towns.GetMapGeometryAsync(town!.AreaAt(65)!.MapPath, default);
+        Assert.True(hall!.IsWalkable(510, 270));
+
+        int ReadIndex(ref PvfTokenReader input)
+        {
+            Assert.True(input.Read(out var index));
+            Assert.Equal("[index]", archive.ResolveString(index.Value));
+            return ReadInt(ref input);
+        }
+
+        static int ReadInt(ref PvfTokenReader input)
+        {
+            Assert.True(input.TryReadInt32(out var value));
+            return value;
+        }
+    }
 
     [SkippableFact]
     public async Task Plaza_projects_the_dynamic_cat_and_shop_checks_area_and_event()
