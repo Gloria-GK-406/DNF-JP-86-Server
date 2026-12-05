@@ -11,6 +11,8 @@ if (args.Length != 2)
 const int townId = 108;
 const int worldMapId = 113;
 const int hermes = 20091;
+const int lobbyHermes = 20092;
+const int npcArrivalYOffset = 30;
 const string townPath = "town/chn_kronos.twn";
 const string worldMapPath = "worldmap/kronos.wdm";
 
@@ -28,6 +30,7 @@ Save(townIndex, town);
 
 RedirectPassage("map/event_kronos/kronos0.map", 1);
 RedirectPassage("map/event_kronos/kronos.map", 0);
+PatchMinimapDestinations();
 
 // The server owns the plaza placement; reject an input that would show two Hermes NPCs.
 var (_, plaza) = Read("map/town/underfoot/underfoot_npcplaza.map");
@@ -96,6 +99,52 @@ void RedirectPassage(string path, int area)
         .Single(at => tokens[at] == Int(102) && tokens[at + 1] == Int(area));
     tokens[destination] = Int(townId);
     Save(index, tokens);
+}
+
+void PatchMinimapDestinations()
+{
+    var (index, tokens) = Read("region/minimap/arad.mm");
+    var oldNpc = Enumerable.Range(0, tokens.Count - 3)
+        .Single(i => Text(tokens[i]) == "[npc]" && tokens[i + 1] == Int(lobbyHermes));
+    var kronosTown = tokens.FindLastIndex(oldNpc, token => Text(token) == "[town]");
+    var oldArea = tokens.FindLastIndex(oldNpc, token => Text(token) == "[area]");
+    if (kronosTown < 0 || oldArea < kronosTown
+        || !DeclaresIndex(kronosTown, 103) || !DeclaresIndex(oldArea, 1)
+        || tokens[oldNpc + 2] != Int(1105) || tokens[oldNpc + 3] != Int(255)
+        || Enumerable.Range(0, tokens.Count - 3).Any(i => Text(tokens[i]) == "[npc]" && tokens[i + 1] == Int(hermes)))
+        throw new InvalidDataException("Unexpected Hermes destinations in the Arad minimap.");
+
+    var npcTag = tokens[oldNpc];
+    tokens[kronosTown + 2] = Int(townId);
+    tokens.RemoveRange(oldNpc, 4);
+
+    var lobbyGate = town.FindIndex(token => Text(token) == "[gate]");
+    if (lobbyGate < 0 || town[lobbyGate + 1].Kind != PvfTokenKind.Int32 || town[lobbyGate + 2].Kind != PvfTokenKind.Int32)
+        throw new InvalidDataException("The Kronos lobby must declare its arrival position.");
+
+    // A21 adds 30 to the minimap Y on NPC travel. Keep the lobby arrival on its declared gate.
+    tokens.InsertRange(EndOfArea(kronosTown, 0),
+        [npcTag, Int(lobbyHermes), town[lobbyGate + 1], Int(town[lobbyGate + 2].Value - npcArrivalYOffset)]);
+    var underfootTown = Enumerable.Range(0, tokens.Count - 2)
+        .Single(i => Text(tokens[i]) == "[town]" && DeclaresIndex(i, 2));
+    // Place the return just in front of the dynamic Hermes at (670,205).
+    tokens.InsertRange(EndOfArea(underfootTown, 4), [npcTag, Int(hermes), Int(670), Int(205)]);
+    Save(index, tokens);
+
+    bool DeclaresIndex(int start, int value) => Text(tokens[start + 1]) == "[index]" && tokens[start + 2] == Int(value);
+
+    int EndOfArea(int townStart, int area)
+    {
+        var townEnd = tokens.FindIndex(townStart + 1, token => Text(token) == "[/town]");
+        if (townEnd < 0)
+            throw new InvalidDataException("Unclosed town section in the Arad minimap.");
+        var areaStart = Enumerable.Range(townStart + 3, townEnd - townStart - 3)
+            .Single(i => Text(tokens[i]) == "[area]" && DeclaresIndex(i, area));
+        var areaEnd = tokens.FindIndex(areaStart + 1, townEnd - areaStart - 1, token => Text(token) == "[/area]");
+        if (areaEnd < 0)
+            throw new InvalidDataException("Unclosed area section in the Arad minimap.");
+        return areaEnd;
+    }
 }
 
 string? Text(PvfToken token) => token.IsString ? archive.ResolveString(token.Value) : null;
