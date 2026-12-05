@@ -96,7 +96,17 @@ public sealed class DailyBossTowerNpcWireTests
             var reply = await player.ReadUntilAsync(frame => frame.Is(1, 0x04AE), ct);
             Assert.Equal(succeeds ? new byte[] { 1, 0, 0, 0, 0 } : new byte[] { 0, 0 }, reply.Body.ToArray());
             AssertProgress(await player.ReadUntilAsync(frame => frame.Is(0, 0x0434), ct), 10, flags);
-            Assert.Equal(succeeds, player.Frames.Skip(before).Any(frame => frame.Is(0, 0x000D)));
+            var frames = player.Frames.Skip(before).ToArray();
+            Assert.Equal(succeeds, frames.Any(frame => frame.Is(0, 0x000D)));
+            if (succeeds)
+            {
+                var notice = Assert.Single(frames, frame => frame.Is(0, 0x01F7));
+                Assert.Equal(2, notice.Body[0]);
+                Assert.Equal(notice.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(notice.Body[1..]));
+                Assert.Equal("已领取 1 张领主之塔邀请函，已放入背包。", Encoding.UTF8.GetString(notice.Body[5..]));
+            }
+            else
+                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
         }
 
         await ClaimAsync(0, false, 1);

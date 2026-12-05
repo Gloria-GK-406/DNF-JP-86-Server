@@ -79,6 +79,7 @@ internal sealed class DailyBossTowerTicketUpdateHandler(ISelectedSessionDomainSe
             var account = await accounts.LoadAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
             foreach (var space in delivery.Inventory.Select(addition => A21InventoryLayout.ToGameSlot(addition.Slot).Space).Distinct())
                 messages.Add(new InventoryFullSnapshotMessage(inventory.Containers.Single(x => x.ContainerType == space), inventory, account, now));
+            messages.Add(new GameServerNoticeMessage("已领取 1 张领主之塔邀请函，已放入背包。", GameServerNoticeModes.ChatLine));
         }
         if (await activity.ReadTicketProgressAsync(session.CharacterId, now, ct).ConfigureAwait(false) is { } state)
             messages.Add(new DailyBossTowerTicketProgressMessage(state));
