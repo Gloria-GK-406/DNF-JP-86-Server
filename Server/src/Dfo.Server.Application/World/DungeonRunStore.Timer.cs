@@ -45,7 +45,9 @@ internal sealed partial class DungeonRunStore
             {
                 if (!this.store.runsById.TryGetValue(runId, out var run)
                     || run.Claims.ClearReturnDeadline is not { } deadline
-                    || now < deadline || !run.Cells[run.CurrentCell].ClearOpen) return null;
+                    || now < deadline) return null;
+                if (!run.Cells[run.CurrentCell].ClearOpen
+                    && run.ModeState is not DungeonRunModeState.HalloweenTrain { Result: not null }) return null;
                 var members = run.Participants;
                 if (members.Length == 0) return null;
                 var snapshot = run.ViewFor(members[0].CharacterId) with { Participants = members };

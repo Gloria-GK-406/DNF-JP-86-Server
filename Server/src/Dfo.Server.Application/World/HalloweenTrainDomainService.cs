@@ -20,6 +20,7 @@ internal sealed class HalloweenTrainDomainService(
     private const int InvitationId = 490003246;
     private const int CandyId = 490003247;
     private const int FullCourse = 6;
+    private static readonly TimeSpan ResultReturnDelay = TimeSpan.FromSeconds(3);
 
     // Prefix totals of the six [Step Reward Count] entries in chn_halloween2016.evt.
     private static readonly int[] CandyBySectionCount = [0, 1, 3, 6, 9, 14, 20];
@@ -83,7 +84,8 @@ internal sealed class HalloweenTrainDomainService(
         var candy = CandyBySectionCount[sections] + (int)Math.Min(candyCarts, (uint)policy.MaxCandyCartBonus);
         var transaction = transactions.Current
             ?? throw new InvalidOperationException("Halloween train settlement requires a write transaction.");
-        if (!runs.StageHalloweenTrainResult(transaction, character, run.RunId, state, new(sections, candyCarts)))
+        if (!runs.StageHalloweenTrainResult(transaction, character, run.RunId, state, new(sections, candyCarts),
+                at + ResultReturnDelay))
             return false;
         if (candy > 0)
             await mailbox.SendAsync(MailBuilder.FromSystem(character)

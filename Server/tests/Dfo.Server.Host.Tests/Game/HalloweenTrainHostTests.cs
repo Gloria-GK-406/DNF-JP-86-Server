@@ -11,6 +11,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Testing;
+using Dfo.Server.Protocol.Game;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Host.Tests;
@@ -117,11 +118,19 @@ public sealed class HalloweenTrainHostTests
         Assert.DoesNotContain(await mailbox.InboxAsync(session.CharacterId),
             mail => mail.DeliveryKey.StartsWith("halloween-train:", StringComparison.Ordinal));
         Assert.Equal((byte)1, await Result(6, 3));
+        clock.Now = clock.Now.AddSeconds(2);
         Assert.Equal((byte)1, await Result(6, 3));
         Assert.Equal((byte)0, await Result(6, 4));
         Assert.False(runs.Find(session.CharacterId)!.ClearOpen);
-        await Send(0x002A, []);
+        var beforeReturn = frames!.Frames.Count;
+        clock.Now = clock.Now.AddSeconds(1);
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+        {
+            while (!HasTownReturn() && !timeout.IsCancellationRequested)
+                await Task.Delay(25);
+        }
         Assert.Null(runs.Find(session.CharacterId));
+        Assert.True(HasTownReturn(), "The return timer must send the town area notification.");
         Assert.Equal((byte)0, await Result(6, 3));
         await ClaimReward(23);
 
@@ -150,6 +159,9 @@ public sealed class HalloweenTrainHostTests
         Assert.Equal(24, await ItemCount(Candy));
         Assert.Equal(1, await ItemCount(shopReward));
         Assert.Equal(startFatigue, await services.GetRequiredService<ICharacterFatigueDomainService>().BalanceOfAsync(session.CharacterId, default));
+
+        bool HasTownReturn() => frames!.Frames.Skip(beforeReturn).Any(frame => frame[0] == 0
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == GameProtocol.UserAreaNotificationType);
 
         async Task Send(ushort type, byte[] body)
         {

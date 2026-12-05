@@ -8,7 +8,7 @@ namespace Dfo.Server.Application.World;
 internal sealed partial class DungeonRunStore
 {
     internal bool StageHalloweenTrainResult(IDomainTransaction transaction, CharacterId character, DungeonRunId runId,
-        DungeonRunModeState.HalloweenTrain expected, HalloweenTrainResult result)
+        DungeonRunModeState.HalloweenTrain expected, HalloweenTrainResult result, DateTimeOffset returnAt)
     {
         GameplayWriteAssertion.Writing(nameof(StageHalloweenTrainResult));
         lock (gate)
@@ -17,13 +17,13 @@ internal sealed partial class DungeonRunStore
                 || expected.Result is not null || run.DeadParticipants.Contains(character))
                 return false;
             transaction.Enlist((run, "halloween-train-result"),
-                () => new HalloweenTrainSettlement(this, run, expected, result));
+                () => new HalloweenTrainSettlement(this, run, expected, result, returnAt));
             return true;
         }
     }
 
     private sealed class HalloweenTrainSettlement(DungeonRunStore owner, DungeonRunAggregate run,
-        DungeonRunModeState.HalloweenTrain expected, HalloweenTrainResult result) : ITransactionParticipant
+        DungeonRunModeState.HalloweenTrain expected, HalloweenTrainResult result, DateTimeOffset returnAt) : ITransactionParticipant
     {
         public bool CommitCanFail => false;
 
@@ -40,6 +40,7 @@ internal sealed partial class DungeonRunStore
             lock (owner.gate)
             {
                 run.ModeState = expected with { Result = result };
+                run.Claims.ClearReturnDeadline = returnAt;
                 run.RuntimeRevision++;
             }
             return ValueTask.CompletedTask;
