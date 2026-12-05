@@ -50,7 +50,7 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
         || (kills.Contains(WestGatekeeper) && kills.Contains(EastGatekeeper));
 }
 
-internal sealed class RoundTableEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+public sealed class RoundTableEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
 {
     private const string Title = "圆桌骑士";
 

@@ -24,6 +24,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
     RoundTableQuestPolicy quests, RoundTableAdmissionOptions options) : IRoundTableDungeonDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.RoundTable;
+    public bool QuestPathEnabled => quests.Enabled;
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
