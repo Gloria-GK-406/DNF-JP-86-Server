@@ -207,7 +207,9 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                 foreach (var quota in raw.Costs.OfType<DungeonQuotaAdmissionCost>())
                 {
                     var bus = events;
-                    if (quota.Key.Family == UsageQuotaFamily.LostLand)
+                    if (quota.Key.Family == UsageQuotaFamily.GothicParty)
+                        await bus.DirectAsync(new GothicPartyEntryRecorded(member.CharacterId, quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
+                    else if (quota.Key.Family == UsageQuotaFamily.LostLand)
                         await bus.DirectAsync(new LostLandEntryRecorded(member.CharacterId, quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
                     else if (quota.Key.Family == UsageQuotaFamily.MoroLaboratory)
                         await bus.DirectAsync(new MoroLaboratoryEntryRecorded(member.CharacterId, quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);

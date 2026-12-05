@@ -96,6 +96,7 @@ internal sealed partial class GameDungeonSelectionCommandHandler :
     private const bool projectWeakness = true;
 
     private readonly IDungeonVisitDomainService visits;
+    private readonly IGothicPartyDungeonDomainService gothicParty;
     private readonly IDungeonEntryIntentDomainService entryIntents;
     private readonly IDespairTowerDomainService despair;
     private readonly ISaoTowerDomainService sao;
@@ -117,11 +118,12 @@ internal sealed partial class GameDungeonSelectionCommandHandler :
         IDespairTowerDomainService despair, ISaoTowerDomainService sao, TimeProvider clock, IWeaknessDomainService weakness,
         IDarkElfRuinsDomainService ruins, Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid,
         IGuildDungeonDomainService guildDungeons, IGuildHallAccessDomainService halls,
-        IDungeonDepartureTrigger dungeonDepartures, TownReturnProjection townReturn)
+        IDungeonDepartureTrigger dungeonDepartures, TownReturnProjection townReturn, IGothicPartyDungeonDomainService gothicParty)
 
     {
         this.exits = exits; this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.currentState = currentState; this.characters = characters; this.onlineCharacters = onlineCharacters; this.transit = transit; this.housing = housing; this.bossTowers = bossTowers; this.illusionTowers = illusionTowers; bossKind = new BossTowerRunKind(bossTowers); illusionKind = new IllusionTowerRunKind(illusionTowers); this.participation = participation; this.clock = clock; this.outbox = outbox; this.closures = closures; this.weaknessState = weakness; this.workUnits = units; this.onlineUsers = onlineUsers; this.dungeonRuns = runs; this.departureSink = departureSink; this.parties = parties;
         this.visits = visits;
+        this.gothicParty = gothicParty;
         this.entryIntents = entryIntents;
         this.despair = despair;
         this.sao = sao;
@@ -153,6 +155,10 @@ internal sealed partial class GameDungeonSelectionCommandHandler :
         _ = await projections.ProjectAsync(new Dfo.Server.Abstractions.Notifications.NotificationAudience.TheseSessions([session]),
             new Dfo.Server.Abstractions.UsageQuotas.UsageQuotaViewChanged(session.CharacterId,
                 Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.BattleshipGracia), token).ConfigureAwait(false);
+        if (gothicParty.IsSelectionArea(session))
+            _ = await projections.ProjectAsync(new Dfo.Server.Abstractions.Notifications.NotificationAudience.TheseSessions([session]),
+                new Dfo.Server.Abstractions.UsageQuotas.UsageQuotaViewChanged(session.CharacterId,
+                    Dfo.Server.Abstractions.UsageQuotas.UsageQuotaFamily.GothicParty), token).ConfigureAwait(false);
     }
 
     // Tower channels: the caller has already dropped a stale request and located the requester in this tower.

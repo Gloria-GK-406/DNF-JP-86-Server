@@ -98,6 +98,10 @@ public sealed record DungeonRunCapabilities(
             QuotaFamily = UsageQuotaFamily.ThreeKingdoms,
         },
         DungeonRunKind.Hell => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
+        DungeonRunKind.GothicParty => OrdinaryRun with
+        {
+            UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.GothicParty,
+        },
         DungeonRunKind.GuildDungeon or DungeonRunKind.RoundTable => OrdinaryRun with
         {
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,

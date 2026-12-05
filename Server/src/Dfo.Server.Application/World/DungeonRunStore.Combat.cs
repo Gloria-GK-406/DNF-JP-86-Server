@@ -82,13 +82,23 @@ internal sealed partial class DungeonRunStore
             }
         }
 
-        private IReadOnlyList<ushort> SuppressedAfterDeath(DungeonRunAggregate aggregate, DungeonCellAggregate cell, DungeonActorDeathClaim claim) =>
-            !cell.MechanismBlocksClear && aggregate.Layout.Mode is not DungeonRunMode.Altar
-            && cell.FindActor(claim.Actor.Sequence) is { BlocksClear: true, Actor.IsBoss: true }
-            && aggregate.Layout.KindOf(claim.Actor.Cell) == DungeonRoomKind.Boss
-            && !cell.HasLivingBossExcept(claim.Actor.Sequence)
-                ? cell.SuppressibleEnemies(sequence => !aggregate.Claims.Deaths.ContainsKey(
-                    new RoomActorId(claim.Actor.Cell, sequence))) : [];
+        private IReadOnlyList<ushort> SuppressedAfterDeath(DungeonRunAggregate aggregate, DungeonCellAggregate cell, DungeonActorDeathClaim claim)
+        {
+            if (cell.MechanismBlocksClear) return [];
+
+            bool HasNoClaim(ushort sequence) =>
+                !aggregate.Claims.Deaths.ContainsKey(new RoomActorId(claim.Actor.Cell, sequence));
+
+            if (GothicPartyRuleService.SuppressesGoblinGuards(aggregate.Layout, claim.Actor.Cell, claim.ActorState?.Actor.Code))
+                return cell.SuppressibleEnemies(sequence => HasNoClaim(sequence)
+                    && GothicPartyRuleService.IsGoblinGuard(cell.FindActor(sequence)?.Actor.Code));
+
+            return aggregate.Layout.Mode is not DungeonRunMode.Altar
+                && claim.ActorState is { BlocksClear: true, Actor.IsBoss: true }
+                && aggregate.Layout.KindOf(claim.Actor.Cell) == DungeonRoomKind.Boss
+                && !cell.HasLivingBossExcept(claim.Actor.Sequence)
+                    ? cell.SuppressibleEnemies(HasNoClaim) : [];
+        }
 
         public DungeonActorDeathChange? CommitActorDeathChange(DungeonActorDeathClaim claim)
         {

@@ -9,6 +9,9 @@
 ## 赫拉斯 5×5 候选（#160）
 
 [CMD 0408](game/client-to-server/0x0408.md#160-赫拉斯-5×5-候选接线) 接入候选机关。客户端静态支持空请求和四字节成功体。服务端绑定本局当前已加载房间，后续普通移图消费目标并发送 START_MAP。候选地图、增益、回归和实机步骤见 [任务记录](../Document/tasks/a21-activity-160/README.md)。
+## 哥特萝莉派对候选（#524）
+
+CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F.md) 的活动选图投影和 [0227](game/server-to-client/NOTI-0x0227.md) 的单副本剩余次数。黑猫显隐复用 [027F](game/server-to-client/NOTI-0x027F.md)。现有城镇、选图、移图、击杀、结算、邮件及商店命令串联六房和兑换。原活动专用通知体、客户端演出与入口待 A21 实机确认，见[候选规则及演练](../Document/tasks/a21-activity-524/README.md)。
 
 ## 2026-12-04 万圣节特快列车（#529，待 A21 实机）
 

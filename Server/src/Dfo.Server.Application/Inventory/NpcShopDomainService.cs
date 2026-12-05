@@ -32,7 +32,7 @@ internal sealed class NpcShopDomainService(
     IExpertJobQueryDomainService expertJobs, IDungeonRunSettlementDomainService dungeonRuns,
     RoundTableQuestPolicy roundTable,
     Dfo.Server.Abstractions.Events.IBeanstalkDomainService beanstalk,
-    IThreeKingdomsDungeonDomainService threeKingdoms) : INpcShopDomainService
+    IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -48,7 +48,8 @@ internal sealed class NpcShopDomainService(
                 || onlineCharacters.StandingOf(session) is null)
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
-            || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await gothicParty.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))

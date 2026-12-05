@@ -46,6 +46,7 @@ public enum DungeonRunKind : byte
     HalloweenTrain,
     BattleshipGracia,
     ThreeKingdoms,
+    GothicParty,
 }
 
 /// <summary>
@@ -86,12 +87,17 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
-                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia => throw new ArgumentException(
+                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
 
         public override DungeonRunKind Kind { get; }
+    }
+
+    public sealed record GothicParty(ItemDeliveryGrant Reward) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.GothicParty;
     }
 
     public sealed record Dimension(ImmutableHashSet<CharacterId> OrdinaryEntrants) : DungeonRunMode

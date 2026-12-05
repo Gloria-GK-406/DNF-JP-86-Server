@@ -40,6 +40,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "gothic-party-entrance",
+    "hasParameters": false
+  },
+  {
     "typeKey": "guardian-altar-entrance",
     "hasParameters": false
   },

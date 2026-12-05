@@ -325,6 +325,9 @@ internal static class ProtocolAlgorithmFixture
                 method.Name == nameof(Dfo.Server.Abstractions.Pvp.IPvpDailyMissionQueryDomainService.CurrentAsync)
                     ? ValueTask.FromResult<IReadOnlyList<Dfo.Server.Abstractions.Pvp.PvpDailyMission>>([]) : null);
         if (type == typeof(ICommandProjections)) return new ArrivalOnlyProjections();
+        if (type == typeof(IGothicPartyDungeonDomainService))
+            return TestRequired.Absent<IGothicPartyDungeonDomainService>((method, _) =>
+                method.Name == nameof(IGothicPartyDungeonDomainService.IsSelectionArea) ? (object)false : null);
         if (type == typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions)) return new Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions(false, 0, 0);
         if (type == typeof(Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection))
             return new Dfo.Server.Protocol.Game.MarriageProposal.MarriageEndProjection(null!, null!, null!, null!);

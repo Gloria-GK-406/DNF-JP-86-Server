@@ -65,6 +65,9 @@ internal sealed class UsageQuotaViewChangedHandler(IUsageQuotaSnapshotDomainServ
                     new SequentialDungeonInfoMessage(RoundTableDungeonState.GuildSequence, roundTable.GuildProgress)] : [],
             UsageQuotaFamily.BattleshipGracia => snapshot.BattleshipGracia.Select(x =>
                 (IServerNetworkMessage)new DungeonRemainingEntriesMessage(x.DungeonId, checked((byte)x.Remaining))).ToArray(),
+            UsageQuotaFamily.GothicParty => [snapshot.GothicParty is { } gothic
+                ? new DungeonRemainingEntriesMessage(gothic.DungeonId, gothic.Remaining)
+                : throw new InvalidDataException("Missing Gothic Party quota snapshot.")],
             UsageQuotaFamily.LostLand => [new DungeonRemainingEntriesMessage(4000, checked((byte)Math.Min(byte.MaxValue,
                 (snapshot.LostLand ?? throw new InvalidDataException("Missing LostLand quota snapshot.")).Remaining)))],
             UsageQuotaFamily.ReviveCoin => [new DailyReviveCoinStateMessage(snapshot.ReviveCoinClaimed

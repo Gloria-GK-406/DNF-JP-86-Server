@@ -16,6 +16,7 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
     ILostLandDungeonDomainService lostLand, IMoroLaboratoryEntryDomainService moroLaboratory, IRoundTableDungeonDomainService roundTable,
     IBattleshipGraciaDomainService battleship,
     IThreeKingdomsDungeonDomainService threeKingdoms,
+    IGothicPartyDungeonDomainService gothicParty,
     IDespairTowerDomainService despair, IDailyResetRuleService daily, IHerasQuotaDomainService heras, IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments, IGoldSilverHornDomainService goldSilverHorn, IReviveCoinDomainService reviveCoins) : IUsageQuotaSnapshotDomainService
 {
     public async ValueTask<UsageQuotaSnapshot> ReadAsync(AccountId accountId, CharacterId characterId,
@@ -34,6 +35,8 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
             {
                 BattleshipGracia = await battleship.RemainingAsync(characterId, at, cancellationToken).ConfigureAwait(false),
             },
+            UsageQuotaFamily.GothicParty => new(at, [], null, [], null, GothicParty:
+                await gothicParty.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.LostLand => new(at, [], null, [], null, LostLand:
                 await lostLand.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.ReviveCoin => new(at, [], null, [], null, ReviveCoinClaimed:

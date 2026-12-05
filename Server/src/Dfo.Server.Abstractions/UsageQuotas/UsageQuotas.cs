@@ -7,7 +7,7 @@ using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Abstractions.UsageQuotas;
 
-public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms, DailyBossTower }
+public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms, DailyBossTower, GothicParty }
 
 /// <summary>Storage identity, independent of limits and reset rules owned by each domain.</summary>
 public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnly? Day = null)
@@ -22,6 +22,7 @@ public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnl
     private static UsageQuotaKey BattleshipGracia(string counter, int dungeonId, DateOnly? period) =>
         new(UsageQuotaFamily.BattleshipGracia, FormattableString.Invariant($"{counter}.{dungeonId}"), period);
 
+    public static UsageQuotaKey GothicParty(DateOnly period) => new(UsageQuotaFamily.GothicParty, "entries", period);
     public static UsageQuotaKey LostLand(DateOnly period) => new(UsageQuotaFamily.LostLand, "entries", period);
     public static UsageQuotaKey ThreeKingdoms(int dungeonId, DateOnly period) => new(UsageQuotaFamily.ThreeKingdoms,
         dungeonId.ToString(System.Globalization.CultureInfo.InvariantCulture), period);
@@ -108,6 +109,7 @@ public sealed record GoldSilverHornEntryRecorded(CharacterId CharacterId, DateOn
 public sealed record ReviveCoinClaimRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected) : IDomainEvent;
 public sealed record GiantDragonCrystalExchangeRecorded(CharacterId CharacterId, DateTimeOffset Period, UsageQuotaValue? Expected) : IDomainEvent;
 public sealed record MoroLaboratoryEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;
+public sealed record GothicPartyEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;
 public sealed record LostLandEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;
 public sealed record RoundTableEntryRecorded(CharacterId CharacterId, int DungeonId, DateOnly Period,
     UsageQuotaValue? Expected, int Used) : IDomainEvent;
