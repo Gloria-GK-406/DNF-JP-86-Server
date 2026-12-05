@@ -7,13 +7,12 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
-using static Dfo.Server.Abstractions.World.GothicPartyEntrance;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed class GothicPartyEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
 {
-    public static ManagedEventDefinition Definition { get; } = new(EventId, "gothic-party-entrance",
+    public static ManagedEventDefinition Definition { get; } = new(2256, "gothic-party-entrance",
         new(0, "permanent", false, "哥特萝莉派对", "哥特萝莉派对",
             "前往暗黑城活动大厅挑战，通关获得少女心。", "", "", DateTimeOffset.UnixEpoch,
             new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
@@ -75,6 +74,19 @@ internal sealed class GothicPartyDungeonDomainService(
             return await visits.ResolveAndEnterAsync(layouts, context.Participants, context.DungeonId, context.Facts, receipt,
                 layout => rules.PrepareLayout(layout, memberLevels), token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
+    }
+
+    public bool IsSelectionArea(SelectedSessionIdentity session) => GothicPartyRuleService.IsHall(online.PositionOf(session));
+
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, int shopId,
+        DateTimeOffset at, CancellationToken ct)
+    {
+        if (!GothicPartyRuleService.UsesActivityShop(npcId, shopId))
+            return true;
+
+        return GothicPartyRuleService.MatchesShop(npcId, shopId, online.StandingOf(session)?.Position)
+            && await rules.IsCandidateAvailableAsync(ct).ConfigureAwait(false)
+            && await events.IsOpenAsync<GothicPartyEntranceEvent>(at, ct).ConfigureAwait(false);
     }
 
     public async ValueTask CompleteClearAsync(DungeonActorDeathClaim death,

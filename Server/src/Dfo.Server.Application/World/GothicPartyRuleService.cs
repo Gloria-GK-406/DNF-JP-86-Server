@@ -6,7 +6,6 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.Configuration;
-using static Dfo.Server.Abstractions.World.GothicPartyEntrance;
 
 namespace Dfo.Server.Application.World;
 
@@ -15,10 +14,17 @@ internal sealed class GothicPartyRuleService(ITownDefinitionSource towns, IDunge
 {
     public const int DungeonId = 3706;
 
+    private const int TownId = 2;
+    private const int AreaId = 65;
+    private const int NpcAreaId = 4;
+    private const int HallGuideNpcId = 20078;
+    private const int NpcId = 20079;
+
     private const int Captain = 64846;
     private const int Goblin = 64845;
     private const int Stone = 64852;
     private const int Heart = 10005031;
+    private const int ShopId = 1242;
     private const int DailyEntries = 3;
     private const DungeonDifficulty Difficulty = DungeonDifficulty.Tier2;
 
@@ -36,7 +42,7 @@ internal sealed class GothicPartyRuleService(ITownDefinitionSource towns, IDunge
 
     public async ValueTask<bool> IsCandidateAvailableAsync(CancellationToken ct)
     {
-        var town = await towns.GetAsync(GothicPartyEntrance.TownId, ct).ConfigureAwait(false);
+        var town = await towns.GetAsync(TownId, ct).ConfigureAwait(false);
         if (town?.AreaAt(AreaId) is not { Kind: TownAreaKind.DungeonGate, Operand1: WorldMap } hall
             || town.AreaAt(NpcAreaId) is not { } plaza)
             return false;
@@ -61,6 +67,11 @@ internal sealed class GothicPartyRuleService(ITownDefinitionSource towns, IDunge
 
     public static bool IsHall(CharacterPositionState? position) =>
         position is { TownId: TownId, AreaId: AreaId };
+
+    public static bool UsesActivityShop(int npcId, int shopId) => npcId == NpcId || shopId == ShopId;
+
+    public static bool MatchesShop(int npcId, int shopId, CharacterPositionState? position) =>
+        npcId == NpcId && shopId == ShopId && position is { TownId: TownId, AreaId: NpcAreaId };
 
     public UsageQuotaKey EntryQuotaKey(DateTimeOffset at) => UsageQuotaKey.GothicParty(daily.PeriodDay(at));
 

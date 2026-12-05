@@ -128,6 +128,10 @@ public sealed class GothicPartyFlowTests
         Assert.Equal(3, fixture.Count(Heart));
         Assert.Equal(0, fixture.Count(10005032));
         await Area(fixture, 4, 1170);
+        var activity = fixture.Services.GetRequiredService<IGothicPartyDungeonDomainService>();
+        var now = fixture.Clock.GetUtcNow();
+        Assert.False(await activity.CanAccessShopAsync(fixture.Session, 20079, 15, now, default));
+        Assert.False(await activity.CanAccessShopAsync(fixture.Session, 444, 1242, now, default));
         await Send(fixture, 0x0015, Purchase());
         Assert.Equal(0, fixture.Count(Heart));
         Assert.Equal(1, fixture.Count(10005032));
