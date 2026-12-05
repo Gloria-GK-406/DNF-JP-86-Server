@@ -1,6 +1,6 @@
 # 哥特萝莉派对首版（#524）
 
-本地分支 `task/a21-activity-524`，基线 `origin/main@9d90c7719`。属于 #547 第 61 项。[Issue #524](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/524)
+本地分支 `task/a21-activity-524`，基线 `origin/main@f279432db`。属于 #547 第 61 项。[Issue #524](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/524)
 
 ## 依据
 
@@ -15,7 +15,7 @@
 | 项目 | 候选 |
 | --- | --- |
 | 活动开关 | GM 托管活动 `2256` 默认关闭。启用后按 UTC+8 每小时前 10 分钟准入。季节内 `033F` 负责活动选图可见状态，具体分钟窗口由服务端准入判断。入场后可以打完。 |
-| 玩家入口 | 暗黑城 NPC 广场 `2/4` 右侧通道进入 `2/65`。厅内右侧开普通选图 `114`，左侧回广场，黑猫负责兑换。 |
+| 玩家入口 | 暗黑城 NPC 广场 `2/4` 右侧通道进入 `2/65`。厅内右侧开普通选图 `114`，左侧回广场，黑猫由活动 2256 在大厅动态摆放，活动关闭时隐藏并拒绝兑换。 |
 | 准入 | 等级 50 至当前游戏上限，单人或最多四人，难度 `2`。不扣票和疲劳。每角色每游戏日三次，随服务器日切刷新。入场成功才扣次数，中途退出也消耗已用次数。 |
 | 房间 1–3 | 打倒异装首领时清除剩余普通哥布林。元素房保留原精灵行为，服务器要求五只都被击败，建议先打四色精灵。岩石是必须处理的目标。 |
 | 房间 4–6 | 四只深渊怪 → 四个固定 APC → 双首领。候选将原先随机的客户端 APC 生成器改为四个服务端可跟踪的现有 APC。普通怪按最高队员等级，APC 采用 PVF 各自等级。房间清完才准向前。 |
@@ -38,22 +38,28 @@ $env:PVF_ARCHIVE_PATH = $pvf
 dotnet test Server/tests/Dfo.Server.Application.Tests --filter FullyQualifiedName~GothicPartyFlowTests
 ```
 
-本次自动验证使用任务工作区的 `activity-524-lab/Script-GothicParty-v2.pvf`，SHA-256 为 `570AA5E5393DE81C05968C9E9AC6370374DEC0257C90590750C3A17D2CC3728F`，也可直接用于后续实机。
+本次自动验证使用任务工作区的 `activity-524-lab/Script-GothicParty-Npc.pvf`，SHA-256 为 `307055A0C687365B4BC14B446820E77A80E65080ADADC46694FFC65EEB589115`，也可直接用于后续实机。
 
 实机窗口由用户另行安排。用 ClientStore 派生专用内容和通道，在 ClientStore 根目录运行下列命令，可沿用前一步的 `$pvf`。版本、通道和客户端名须使用空闲名称。[ClientStore 说明](E:/Project/DNF/ClientStore/README.md)
 
 ```powershell
-python -m clientstore derive content 0.3.3-dev.1 0.3.3-dev.524 --override "Script.pvf=$pvf" --mode copy --note '哥特萝莉派对实机'
-python -m clientstore channel set gothic-party-524 --content 0.3.3-dev.524 --patch 20261114.1 --launcher-local 1.0.0+e518d7f
-python -m clientstore client new Client-524-A --channel gothic-party-524 --profile trace --server http://127.0.0.1:27980/
-python -m clientstore client new Client-524-B --channel gothic-party-524 --profile trace --server http://127.0.0.1:27980/
+python -m clientstore derive content 0.3.3-dev.1 0.3.3-a21-524.1 --override "Script.pvf=$pvf" --mode copy --note '哥特萝莉派对实机'
+python -m clientstore channel set gothic-party-524 --content 0.3.3-a21-524.1 --patch 20261114.1 --launcher-local 1.0.0+e518d7f
+python -m clientstore client new Client-524-A --channel gothic-party-524 --profile trace --server http://127.0.0.1:52480/
+python -m clientstore client new Client-524-B --channel gothic-party-524 --profile trace --server http://127.0.0.1:52480/
 ```
 
-测试服务使用独立 `Database__Path` 和 `PVF_ARCHIVE_PATH=$pvf`。启用 `Networking__Enabled`，设 `Channel__UseScriptCatalog=false`、`Networking__ChannelPort=27901`、`Networking__UdpDiscoveryEnabled=false`。将 `Channel__Channels__{0,1,2}__Port` 和 `Networking__GamePorts__{0,1,2}` 分别设为 27910、27911、27912。LauncherAuth 独立监听 27980，公开频道为 27901，GM 后台独立监听 27981。首次实机可设 `GothicParty__OpeningMinutes=60` 便于复现，测试时段边界时恢复为 10。[Gate 配置](../../GateApi.md)
+测试服务使用独立 `Database__Path` 和 `PVF_ARCHIVE_PATH=$pvf`。启用 `Networking__Enabled`，设 `Channel__UseScriptCatalog=false`、`Networking__ChannelPort=52401`、`Networking__UdpDiscoveryEnabled=false`。将 `Channel__Channels__0__Port` 和 `Networking__GamePorts__0` 分别设为 52411（仅保留频道 11）。LauncherAuth 独立监听 52480，公开频道为 52401，GM 后台独立监听 52481。首次实机可设 `GothicParty__OpeningMinutes=60` 便于复现，测试时段边界时恢复为 10。[Gate 配置](../../GateApi.md)
+
+## 已准备的 1123 实机环境
+
+- [测试启动器](E:/Project/DNF/isolated-labs/a21-524/Client-524/DfoLauncherLocal.exe) 使用专用 trace 客户端。玩家和 GM 的登录信息保存在任务工作区 `activity-524-lab/live/test-login.md`。
+- 本机 GM 地址为 `http://127.0.0.1:52481/gm/`。活动 2256 留在关闭状态，测试服采用全天可进的时段参数。1123 来自原独立快照，角色 86 级，备份 API 复制并迁移到 schema 64，副本核对了 235 个资产槽。
+- A21 使用主线 `0x027F` 投影黑猫。候选 PVF 移除了大厅原静态黑猫。切区、回城、选角和托管状态变化都可按当前状态重投影，开放时先撤再加，关闭时只撤。交易同样检查活动和大厅位置。
 
 ## A21 实机顺序
 
-1. 用两名 50 级以上角色。事件关闭时先走暗黑城 NPC 广场右侧通道，到大厅右侧确认显示状态和拒绝行为。GM 启用 2256 后重进选图。使用默认时段时，在整点后的 10 分钟内进入。
+1. 用两名 50 级以上角色。事件关闭时先走暗黑城 NPC 广场右侧通道，到大厅右侧确认显示状态和拒绝行为。留在大厅，用 GM 启用 2256，应立即只出现一个黑猫。停用后应消失，重新启用后再打开选图。然后切回广场、返回大厅，检查黑猫数量。使用默认时段时，在整点后的 10 分钟内进入。
 2. 单人进难度 `2`。记录入场后的剩余次数和疲劳。首房直接打异装首领，确认其他哥布林倒地。次房先打四色精灵再打异装精灵。第三房破石。每房清完观察倒计时、切图和是否需要走门，记录首个异常房间及对应客户端日志。
 3. 打完四只深渊怪及四个 APC。终房先打倒一名首领，确认这时无邮件。击败第二名后通关，正常回城收取三枚少女心，在大厅黑猫处换一件 `10005032`。重登核对剩余次数和已兑换物品。
 4. 两人同进，核对分别扣一次并各有一封通关邮件。用任一角色先花完三次，再尝试组队入场，有次数的队员不能被扣费。另一次进场后直接离开，确认扣一次且无通关材料。跨日后重新打开选图再检查三次余额。
@@ -63,5 +69,5 @@ python -m clientstore client new Client-524-B --channel gothic-party-524 --profi
 ## 自动验证结果
 
 - 候选 PVF 下，单人和双人两条实际命令分派流程通过。覆盖默认关闭、时段临界点、难度、队员等级和次数拒绝、重复入场、六房阻挡与推进、双首领、重复死亡报告、回城、邮件索取、兑换和跨日。双人最后一击模拟第二封邮件落库失败，两封邮件及最后一击全部回滚，重报后每人各一封。
-- 服务端解决方案构建零警告、零错误。基线 dev PVF 的 Unit 分类 3007 项通过，候选 PVF 定向回归 5 项通过，GM 前端 203 项通过。
-- 隔离宿主以候选 PVF 和新 SQLite 成功监听频道 27901、游戏 27910–27912、LauncherAuth 27980、GM 27981。验证后退出。日志与候选文件保留在任务工作区的 `activity-524-lab/`。
+- 服务端解决方案构建零警告、零错误。候选 PVF 三条活动回归通过，覆盖显隐帧、关闭时交易拒绝、单人六房和双人奖励回滚。
+- 隔离宿主以候选 PVF 和 1123 的 SQLite 副本监听本机频道 52401、游戏 52411、LauncherAuth 52480、GM 52481。验证了玩家登录、GM 登录、启用和停用 2256。测试服保留运行，活动关闭，便于从黑猫应隐藏的状态开始实机。日志与候选 PVF 保留在任务工作区的 `activity-524-lab/`。

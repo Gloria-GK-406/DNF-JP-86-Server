@@ -22,6 +22,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonEntry;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
 using Microsoft.Data.Sqlite;
@@ -32,6 +33,42 @@ namespace Dfo.Server.Application.Tests.World;
 public sealed class GothicPartyFlowTests
 {
     private const int Heart = 10005031;
+
+    [SkippableFact]
+    public async Task Hall_replaces_the_dynamic_cat_and_closed_shop_leaves_materials_untouched()
+    {
+        using var fixture = await OpenFixtureAsync();
+        await Area(fixture, 65, 410);
+        var renderer = fixture.Services.GetRequiredService<ActivityTownNpcProjection>();
+
+        async Task<bool[]> VisibilityAsync(EventRefreshReason change)
+        {
+            var rows = await renderer.ComposeAsync(new ManagedEventClientContext.Refresh(
+                fixture.Session, fixture.Clock.GetUtcNow(), change), default);
+            var row = Assert.Single(rows);
+            var frames = row.Frames.Cast<ActivityNpcDisplayMessage>().ToArray();
+            Assert.All(frames, frame => Assert.Equal(20079, frame.Placement.Position.NpcId));
+            return frames.Select(frame => frame.Visible).ToArray();
+        }
+
+        Assert.Equal<bool>(new[] { false }, await VisibilityAsync(new EventRefreshReason.ConfigurationChanged(2256)));
+        await OpenEventAsync(fixture);
+        Assert.Equal<bool>(new[] { false, true }, await VisibilityAsync(new EventRefreshReason.ConfigurationChanged(2256)));
+        Assert.Equal<bool>(new[] { false, true }, await VisibilityAsync(new EventRefreshReason.ActivationChanged(2256)));
+        Assert.Empty(await renderer.ComposeAsync(new ManagedEventClientContext.Refresh(fixture.Session,
+            fixture.Clock.GetUtcNow(), new EventRefreshReason.ConfigurationChanged(4130)), default));
+        await ChangeEventAsync(fixture, 1, "disable");
+        Assert.Equal<bool>(new[] { false }, await VisibilityAsync(new EventRefreshReason.ConfigurationChanged(2256)));
+
+        await fixture.Seed(100, Heart, 3);
+        await Send(fixture, 0x0015, Purchase());
+        Assert.Equal(3, fixture.Count(Heart));
+        Assert.Equal(0, fixture.Count(10005032));
+        await ChangeEventAsync(fixture, 2, "enable");
+        await Send(fixture, 0x0015, Purchase());
+        Assert.Equal(0, fixture.Count(Heart));
+        Assert.Equal(1, fixture.Count(10005032));
+    }
 
     [SkippableFact]
     public async Task Solo_route_enforces_window_and_daily_entries_then_clears_and_exchanges()
@@ -74,12 +111,7 @@ public sealed class GothicPartyFlowTests
         Assert.Equal(new MailAsset.Stackable(Heart, 3), mail.Asset);
         await Send(fixture, 0x005F, BitConverter.GetBytes(MailboxIds.Attachment(mail.Id)));
         Assert.Equal(3, fixture.Count(Heart));
-        var purchase = new byte[16];
-        BinaryPrimitives.WriteInt32LittleEndian(purchase, 10005032);
-        BinaryPrimitives.WriteInt32LittleEndian(purchase.AsSpan(4), 1);
-        BinaryPrimitives.WriteInt32LittleEndian(purchase.AsSpan(8), 1242);
-        BinaryPrimitives.WriteInt32LittleEndian(purchase.AsSpan(12), 20079);
-        await Send(fixture, 0x0015, purchase);
+        await Send(fixture, 0x0015, Purchase());
         Assert.Equal(0, fixture.Count(Heart));
         Assert.Equal(1, fixture.Count(10005032));
 
@@ -183,7 +215,7 @@ public sealed class GothicPartyFlowTests
         Assert.Contains(plaza.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 65);
         Assert.Contains(gate.TransitAreas, x => x.LinkedTownId == 2 && x.LinkedAreaId == 4);
         Assert.Contains(gate.TransitAreas, x => x.IsLocal);
-        Assert.Contains(gate.NpcPositions!, x => x.NpcId == 20079);
+        Assert.DoesNotContain(gate.NpcPositions!, x => x.NpcId == 20079);
 
         var fixture = new ShopFixture(services =>
         {
@@ -208,15 +240,27 @@ public sealed class GothicPartyFlowTests
         return fixture;
     }
 
-    private static Task OpenEventAsync(ShopFixture fixture) => TestGameplay.RunAsync(fixture.Services, async () =>
+    private static Task OpenEventAsync(ShopFixture fixture) => ChangeEventAsync(fixture, 0, "enable");
+
+    private static Task ChangeEventAsync(ShopFixture fixture, int revision, string action) =>
+        TestGameplay.RunAsync(fixture.Services, async () =>
+        {
+            var time = fixture.Clock.GetUtcNow();
+            var events = fixture.Services.GetRequiredService<IEventManagementDomainService>();
+            await using var tx = fixture.Services.GetRequiredService<DomainTransactionScope>().Begin();
+            await events.ChangeAsync(new(2256, revision, action), "test", time, default);
+            await tx.CommitAsync(default);
+        });
+
+    private static byte[] Purchase()
     {
-        var time = fixture.Clock.GetUtcNow();
-        var events = fixture.Services.GetRequiredService<IEventManagementDomainService>();
-        await using var tx = fixture.Services.GetRequiredService<DomainTransactionScope>().Begin();
-        await events.ChangeAsync(new(2256, 0, "enable"), "test", time, default);
-        await tx.CommitAsync(default);
-        Assert.Single(await events.GetEventInfoListAsync(fixture.Session.AccountId, time, default), entry => entry.EventId == 2256);
-    });
+        var body = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(body, 10005032);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(8), 1242);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(12), 20079);
+        return body;
+    }
 
     private static async Task ClearRoomsAsync(ShopFixture fixture, NetworkConnectionContext? peer = null)
     {

@@ -9,17 +9,18 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
+using static Dfo.Server.Abstractions.World.GothicPartyEntrance;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed class GothicPartyEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
 {
-    public static ManagedEventDefinition Definition { get; } = new(2256, "gothic-party-entrance",
+    public static ManagedEventDefinition Definition { get; } = new(EventId, "gothic-party-entrance",
         new(0, "permanent", false, "哥特萝莉派对", "哥特萝莉派对",
             "前往暗黑城活动大厅挑战，通关获得少女心。", "", "", DateTimeOffset.UnixEpoch,
             new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
-        ScheduledTargets = new() { Dungeons = new(70, [GothicPartyDungeonDomainService.DungeonId]) },
+        ScheduledTargets = new() { Dungeons = new(80, [GothicPartyDungeonDomainService.DungeonId]) },
     };
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
@@ -35,13 +36,19 @@ internal sealed record GothicPartySettings(int OpeningMinutes, int ClearHearts)
 
 internal sealed class GothicPartyRuleService(ITownDefinitionSource towns, IDungeonRoomActorSource actors)
 {
+    public static TownNpcPlacement EntranceNpc { get; } = new(TownId, AreaId,
+        new(510, 151) { NpcId = NpcId }, FacesLeft: true);
+
     private const int ApcRoom = 25547;
     private const int WorldMap = 114;
 
     public async ValueTask<bool> IsCandidateAvailableAsync(CancellationToken ct)
     {
         var town = await towns.GetAsync(GothicPartyEntrance.TownId, ct).ConfigureAwait(false);
-        return town?.AreaAt(GothicPartyEntrance.AreaId) is { Kind: TownAreaKind.DungeonGate, Operand1: WorldMap }
+        if (town?.AreaAt(AreaId) is not { Kind: TownAreaKind.DungeonGate, Operand1: WorldMap } hall)
+            return false;
+        var geometry = await towns.GetMapGeometryAsync(hall.MapPath, ct).ConfigureAwait(false);
+        return geometry?.NpcPositions is { } positions && positions.All(pos => pos.NpcId != NpcId)
             && (await actors.GetAsync(ApcRoom, ct).ConfigureAwait(false))
                 .Count(actor => actor is { IsHostile: true, Declaration.Source: DungeonActorSpawnSource.AiCharacter }) == 4;
     }

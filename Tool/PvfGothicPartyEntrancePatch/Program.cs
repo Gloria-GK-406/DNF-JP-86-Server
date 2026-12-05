@@ -44,6 +44,11 @@ plaza.InsertRange(plazaEnd, Integers(1250, 245, 80, 80, 2, 65));
 Save(plazaIndex, plaza);
 
 var (hallIndex, hall) = Read("map/zombi/gothloli.map");
+var hallNpc = hall.FindIndex(token => Text(token) == "[NPC]");
+var hallNpcEnd = hall.FindIndex(token => Text(token) == "[/NPC]");
+if (hallNpc < 0 || hallNpcEnd != hallNpc + 6 || hall[hallNpc + 1] != Int(cat))
+    throw new InvalidDataException("Unexpected Gothic Party hall NPC placement.");
+hall.RemoveRange(hallNpc, hallNpcEnd - hallNpc + 1);
 var walkable = hall.FindIndex(token => Text(token) == "[virtual movable area]");
 hall.InsertRange(walkable, [Tag("[town movable area]"), .. Integers(10, 240, 70, 85, 2, 4),
     .. Integers(718, 240, 80, 85, -1, -1), Tag("[/town movable area]")]);

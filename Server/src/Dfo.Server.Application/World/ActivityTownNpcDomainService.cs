@@ -8,7 +8,7 @@ internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool R
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
-    DailyBossTowerRuleService bossTower, TimeProvider clock) : IActivityTownNpcDomainService
+    DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, TimeProvider clock) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -28,6 +28,9 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.DailyBossTowerEnabled && Matches<DailyBossTowerEvent>(crea)
             && await bossTower.CanPlaceEventNpcAsync(ct).ConfigureAwait(false))
             displays.Add(new(crea, await events.IsOpenAsync<DailyBossTowerEvent>(now, ct).ConfigureAwait(false)));
+        var cat = GothicPartyRuleService.EntranceNpc;
+        if (Matches<GothicPartyEntranceEvent>(cat) && await gothicParty.IsCandidateAvailableAsync(ct).ConfigureAwait(false))
+            displays.Add(new(cat, await events.IsOpenAsync<GothicPartyEntranceEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>
