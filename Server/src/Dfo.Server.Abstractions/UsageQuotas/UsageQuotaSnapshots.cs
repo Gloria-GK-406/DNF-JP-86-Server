@@ -12,7 +12,8 @@ public sealed record UsageQuotaSnapshot(DateTimeOffset At, IReadOnlyList<ItemUsa
     AccountEntitlementEntryState? Entitlements, IReadOnlyList<CharacterPremiumUsageSlotState> PremiumUsage,
     MirrorDailyQuota? Mirror, DimensionQuotaSnapshot? Dimension = null, DespairTowerStatus? Despair = null, IReadOnlyList<AltarQuotaSnapshot>? Altars = null,
     IReadOnlyList<TournamentQuotaSnapshot>? Tournaments = null, HerasQuotaSnapshot? Heras = null, GoldSilverHornQuotaSnapshot? GoldSilverHorn = null, bool? ReviveCoinClaimed = null, LostLandQuotaSnapshot? LostLand = null,
-    byte? MoroLaboratoryRemaining = null);
+    byte? MoroLaboratoryRemaining = null,
+    RoundTableDungeonState? RoundTable = null);
 
 public interface IUsageQuotaSnapshotDomainService
 {

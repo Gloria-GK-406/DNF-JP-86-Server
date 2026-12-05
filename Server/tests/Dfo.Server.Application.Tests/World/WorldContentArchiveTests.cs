@@ -394,7 +394,7 @@ public sealed class WorldContentArchiveTests
                 provider.GetRequiredService<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDefinitionSource>()));
         return new(new WorldContentEntryRuleService(provider.GetRequiredService<IDailyActivityDefinitionSource>(),
             provider.GetRequiredService<ICollectionBoxDefinitionSource>(), creatures),
-            WorldContentRuleTests.NewQuestOffers(availability));
+            WorldContentRuleTests.NewQuestOffers(availability), TestRequired.DisabledRoundTableQuests());
     }
 
     private static WorldContentSubject Subject(

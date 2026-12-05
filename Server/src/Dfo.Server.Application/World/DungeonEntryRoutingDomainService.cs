@@ -10,6 +10,7 @@ public sealed class DungeonEntryRoutingDomainService(
     IGuardianAltarDomainService guardian,
     IGiantDragonDomainService giantDragon,
     ICoupleDungeonDomainService couples,
+    IRoundTableDungeonDomainService roundTable,
     IGoldSilverHornDomainService goldSilverHorn,
     ISealedTreasureDomainService sealedTreasure,
     ISouthernDaleDomainService southern,
@@ -30,6 +31,8 @@ public sealed class DungeonEntryRoutingDomainService(
         entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
             || raids.SupportsDungeon(entry.DungeonId)
             ? raids.EnterAsync(entry, ct)
+        : roundTable.Supports(entry.DungeonId) || RoundTableDungeonRuleService.IsEventGate(entry.Facts.Intent.SelectionOrigin)
+            ? roundTable.EnterAsync(entry, ct)
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
         : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)

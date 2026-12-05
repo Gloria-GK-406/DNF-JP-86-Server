@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Quests;
-using Dfo.Server.Data.World;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
@@ -10,6 +9,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Dfo.Server.Protocol.Game.QuestProgress;
 using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Protocol.Game.SouthernDale;
@@ -46,19 +46,7 @@ internal sealed class SouthernInventoryRefreshHandler(ISelectedSessionDomainServ
                     inventory.Containers.Single(x => x.ContainerType == space), inventory, account, notification.At)));
         }
         if (notification.RefreshQuestOffers)
-            messages.Add(await SouthernDaleQuestOffers.ReadAsync(characters, quests, session, ct).ConfigureAwait(false));
+            messages.Add(await AvailableQuestProjection.ReadAsync(characters, quests, session, ct).ConfigureAwait(false));
         return sessions.IsInWorld(session) ? messages : [];
-    }
-}
-
-internal static class SouthernDaleQuestOffers
-{
-    public static async ValueTask<AvailableQuestListMessage> ReadAsync(ICharacterDomainService characters,
-        IQuestQueryDomainService quests, SelectedSessionIdentity session, CancellationToken ct)
-    {
-        var progress = await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false)
-            ?? throw new InvalidDataException("Character progression is unavailable.");
-        var offers = await quests.ReadAvailableAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
-        return new AvailableQuestListMessage(progress.Level, offers);
     }
 }

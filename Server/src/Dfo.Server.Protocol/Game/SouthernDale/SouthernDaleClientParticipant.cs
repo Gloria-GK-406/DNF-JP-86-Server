@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.World;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.QuestProgress;
 
 namespace Dfo.Server.Protocol.Game.SouthernDale;
 
@@ -16,7 +17,7 @@ internal sealed class SouthernDaleClientParticipant(ICharacterDomainService char
             || change.EventId != SouthernDaleEntranceEvent.Definition.EventId)
             return [];
 
-        var frame = await SouthernDaleQuestOffers.ReadAsync(characters, quests, context.Session, cancellationToken).ConfigureAwait(false);
+        var frame = await AvailableQuestProjection.ReadAsync(characters, quests, context.Session, cancellationToken).ConfigureAwait(false);
         return [new(ManagedEventClientAnchor.RefreshTail, [frame])];
     }
 }

@@ -647,7 +647,8 @@ public sealed class WorldContentRuleTests
         StubCollectionBoxSource collectionBoxes, StubCreatureSource creatures) =>
         new(new WorldContentEntryRuleService(dailyActivities, collectionBoxes, creatures),
             NewQuestOffers(new QuestAvailabilityRuleService(quests, creatures,
-                TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>())));
+                TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>())),
+            TestRequired.DisabledRoundTableQuests());
 
     internal static QuestOfferDomainService NewQuestOffers(QuestAvailabilityRuleService availability) => new(
         availability, new DailyResetRuleService(new DailySettings()), TimeProvider.System,

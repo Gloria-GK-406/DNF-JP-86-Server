@@ -26,7 +26,7 @@ internal sealed class QuestCompletionDomainService(ICharacterDomainService chara
     Dfo.Server.Abstractions.Marriage.IMarriageQuestDomainService marriage,
     IQuestFactsDomainService questFacts, IQuestAvailabilityRuleService availability,
     IExpertJobQueryDomainService expertJobs, GameplayBenefitsQuery<QuestExperienceBenefitContext> experienceBenefits,
-    IDailyChallengeDomainService dailyChallenges)
+    IDailyChallengeDomainService dailyChallenges, RoundTableQuestPolicy roundTable)
     : IQuestCompletionDomainService
 {
     public async ValueTask<QuestCompletionPreparation> PrepareAsync(AccountId account, CharacterId id, ushort quest,
@@ -36,6 +36,9 @@ internal sealed class QuestCompletionDomainService(ICharacterDomainService chara
         QuestCompletionPreparation Refuse(QuestProgressSnapshot? projection = null) => new(false, quest, null, null, projection);
         var definition = await rules.DefinitionAsync(quest, ct).ConfigureAwait(false);
         if (definition is null || definition.IsManagedByAchievement) return Refuse();
+        if (RoundTableQuestPolicy.Owns(definition)
+            && (!roundTable.AtQuestNpc(id, quest) || !await roundTable.IsOpenAsync(ct).ConfigureAwait(false)))
+            return Refuse();
         if (QuestAvailabilityRuleService.MayBeExpertJobQuest(definition)
             && await availability.IsExpertJobQuestAsync(definition, ct).ConfigureAwait(false)
             && !await availability.MeetsRequirementsAsync(definition,

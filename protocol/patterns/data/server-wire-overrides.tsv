@@ -121,3 +121,4 @@ NOTI	StreetAssaultTownHealth	0x0088	Game/StreetAssault/StreetAssaultTownFlags.cs
 NOTI	StreetAssaultClosed	0x0089	Game/StreetAssault/StreetAssaultBattleMessages.cs	message identity is GameStreetAssaultClosed
 NOTI	StreetAssaultInvitationMessage	0x01BC	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultInvitation
 NOTI	StreetAssaultWaitingMessage	0x01BD	Game/Party/StreetAssaultInvitationSlice.cs	message identity is GameStreetAssaultWaiting
+NOTI	SequentialDungeonInfoMessage	0x025B	Game/SequentialDungeonInfo/SequentialDungeonInfoSlice.cs	message identity is GameSequentialDungeonInfo

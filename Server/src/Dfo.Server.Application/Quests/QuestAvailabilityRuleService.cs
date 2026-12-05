@@ -3,6 +3,7 @@ using Dfo.Server.Data.ExpertJobs;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Application.Characters;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -32,7 +33,6 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         var carriedDailies = new List<QuestDefinition>();
         var hasManagedDailies = false;
         var seenQuestIds = new HashSet<int>();
-
         foreach (var quest in catalog)
         {
             if (quest.IsStoryBookChapter || quest.QuestId is <= 0 or > 29_999 || !seenQuestIds.Add(quest.QuestId))
@@ -127,6 +127,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
     private async ValueTask<bool> MeetsRequirementsAsync(QuestDefinition quest, WorldContentSubject subject,
         QuestJobRequirement job, IReadOnlyList<TrainingQuestAvailability> training, CreatureDefinition? creature,
         CancellationToken cancellationToken) => quest.IsExposedByNpc != false && quest.IsEventOnly != true
+        && (!RoundTableQuestPolicy.Owns(quest) || subject.RoundTableQuestsOpen)
         && (quest.QuestId != IGiantDragonCrystalExchangeDomainService.QuestId || subject.GiantDragonCrystalExchangeAvailable)
         && (quest.QuestId != Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService.QuestId || subject.SouthernDaleQuestAvailable)
         && await MatchesExpertJobAsync(quest, subject, cancellationToken).ConfigureAwait(false)

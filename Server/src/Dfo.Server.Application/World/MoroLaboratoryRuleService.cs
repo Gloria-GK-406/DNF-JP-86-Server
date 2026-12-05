@@ -16,10 +16,7 @@ internal sealed class MoroLaboratoryRuleService(ITownDefinitionSource towns, IDu
     private const int DefenseMapId = 25643;
     private const int TowerObjectId = 54948;
     private const int FragmentItemId = 490002385;
-    private static readonly TownNpcPlacement Monie = new(2, 0, new(610, 285) { NpcId = 20180 }, FacesLeft: true);
-
-    public static TownNpcPlacement? EntranceNpcAt(byte townId, byte areaId) =>
-        townId == Monie.TownId && areaId == Monie.AreaId ? Monie : null;
+    internal static TownNpcPlacement EntranceNpc { get; } = new(2, 0, new(610, 285) { NpcId = 20180 }, FacesLeft: true);
 
     public DungeonAdmissionQuota AdmissionQuota(DateTimeOffset at) =>
         new(UsageQuotaFamily.MoroLaboratory, daily.PeriodDay(at), DailyEntries);

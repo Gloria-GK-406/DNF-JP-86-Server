@@ -9,6 +9,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Application.Execution;
+using Dfo.Server.Protocol.Game.SequentialDungeonInfo;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -58,6 +59,10 @@ internal sealed class UsageQuotaViewChangedHandler(IUsageQuotaSnapshotDomainServ
             UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => [],
             UsageQuotaFamily.MoroLaboratory => [new DungeonRemainingEntriesMessage(MoroLaboratory.DungeonId,
                 snapshot.MoroLaboratoryRemaining ?? throw new InvalidDataException("Missing laboratory quota snapshot."))],
+            UsageQuotaFamily.RoundTable => snapshot.RoundTable is { } roundTable
+                ? [.. roundTable.Entries.Select(entry => new DungeonRemainingEntriesMessage(entry.DungeonId, entry.Remaining)),
+                    new SequentialDungeonInfoMessage(RoundTableDungeonState.NormalSequence, roundTable.NormalProgress),
+                    new SequentialDungeonInfoMessage(RoundTableDungeonState.GuildSequence, roundTable.GuildProgress)] : [],
             UsageQuotaFamily.LostLand => [new DungeonRemainingEntriesMessage(4000, checked((byte)Math.Min(byte.MaxValue,
                 (snapshot.LostLand ?? throw new InvalidDataException("Missing LostLand quota snapshot.")).Remaining)))],
             UsageQuotaFamily.ReviveCoin => [new DailyReviveCoinStateMessage(snapshot.ReviveCoinClaimed

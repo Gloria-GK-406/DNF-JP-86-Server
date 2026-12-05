@@ -36,10 +36,10 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton(new MoroLaboratoryOptions(defenseSeconds, rewardFragments));
         services.TryAddSingleton<MoroLaboratoryRuleService>();
         services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
-        var enableTownNpc = configuration.GetValue("MoroLaboratory:EnableTownNpc", false);
-        services.TryAddSingleton<IMoroLaboratoryTownNpcDomainService>(sp =>
-            new MoroLaboratoryTownNpcDomainService(enableTownNpc, sp.GetRequiredService<IEventManagementDomainService>(),
-                sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(new ActivityTownNpcOptions(
+            configuration.GetValue("MoroLaboratory:EnableTownNpc", false),
+            configuration.GetValue("RoundTable:EnableTownNpc", false)));
+        services.TryAddSingleton<IActivityTownNpcDomainService, ActivityTownNpcDomainService>();
         var testCharacter = configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId
             ? new CharacterId(testCharacterId) : (CharacterId?)null;
         services.TryAddSingleton(new MoroLaboratoryTestEntranceOptions(testCharacter));
@@ -48,6 +48,22 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
         services.AddManagedEvent<BossTowerEntranceEvent>();
         services.AddManagedEvent<SaoTowerEntranceEvent>();
+        services.AddManagedEvent<RoundTableEntranceEvent>();
+        services.TryAddSingleton(new RoundTableQuestOptions(configuration.GetValue("RoundTable:EnableQuests", false)));
+        services.TryAddSingleton<RoundTableQuestPolicy>();
+        services.TryAddSingleton(new RoundTableAdmissionOptions(configuration.GetValue("RoundTable:AllowSoloGuildRoute", false)));
+
+        var roundTableRewards = new RoundTableRewardPolicy(
+            configuration.GetValue("RoundTable:NormalSeals", 2),
+            configuration.GetValue("RoundTable:GuildSeals", 4),
+            configuration.GetValue("RoundTable:CamlannSeals", 6));
+        if (roundTableRewards.NormalSeals < 1 || roundTableRewards.GuildSeals <= roundTableRewards.NormalSeals
+            || roundTableRewards.CamlannSeals <= roundTableRewards.GuildSeals || roundTableRewards.CamlannSeals > 999)
+            throw new InvalidOperationException("Round Table seals must increase from normal to guild to Camlann, within 1–999.");
+        services.TryAddSingleton(roundTableRewards);
+        services.TryAddSingleton<RoundTableDungeonRuleService>();
+        services.TryAddSingleton<IRoundTableDungeonDomainService, RoundTableDungeonDomainService>();
+        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IRoundTableDungeonDomainService>());
 
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();

@@ -27,6 +27,8 @@ public enum TownCrossingRefusal
     GuildHallEntry,
     /// <summary>The player must return to a Seria room from the guild hall.</summary>
     GuildHallExit,
+    /// <summary>The active Round Table requires Merlin's introduction to have been completed.</summary>
+    RoundTableEntry,
 }
 
 /// <summary>What crossing between two towns does to the session's household lease.</summary>

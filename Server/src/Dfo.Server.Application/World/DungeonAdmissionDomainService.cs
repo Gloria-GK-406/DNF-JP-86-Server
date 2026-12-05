@@ -211,6 +211,9 @@ internal sealed class DungeonAdmissionDomainService(ICharacterDungeonDifficultyD
                         await bus.DirectAsync(new LostLandEntryRecorded(member.CharacterId, quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
                     else if (quota.Key.Family == UsageQuotaFamily.MoroLaboratory)
                         await bus.DirectAsync(new MoroLaboratoryEntryRecorded(member.CharacterId, quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
+                    else if (quota.Key.Family == UsageQuotaFamily.RoundTable)
+                        await bus.DirectAsync(new RoundTableEntryRecorded(member.CharacterId, owned.Context.DungeonId,
+                            quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
                     else if (quota.Key.Family == UsageQuotaFamily.GoldSilverHorn)
                         await bus.DirectAsync(new GoldSilverHornEntryRecorded(member.CharacterId, quota.Key.Day!.Value, quota.Expected, quota.Used), ct).ConfigureAwait(false);
                     else if (quota.Key.Family == UsageQuotaFamily.HerasDungeon)
