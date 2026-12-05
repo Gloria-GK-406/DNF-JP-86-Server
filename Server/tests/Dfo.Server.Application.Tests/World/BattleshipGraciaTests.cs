@@ -33,6 +33,8 @@ public sealed class BattleshipGraciaTests
             var visits = f.Services.GetRequiredService<IDungeonVisitDomainService>();
             var exits = f.Services.GetRequiredService<IDungeonExitDomainService>();
             var clear = f.Services.GetRequiredService<IDungeonClearDomainService>();
+            var settlements = f.Services.GetRequiredService<IDungeonClearSettlementDomainService>();
+            var cards = f.Services.GetRequiredService<IDungeonRunCardDomainService>();
             var quotas = f.Services.GetRequiredService<IUsageQuotaDomainService>();
             var delivery = f.Services.GetRequiredService<IItemDeliveryDomainService>();
             var character = f.Session.CharacterId;
@@ -144,6 +146,11 @@ public sealed class BattleshipGraciaTests
                 boss = runs.Find(character)!;
                 Assert.True(boss.CurrentCellState.IsCleared);
                 Assert.NotNull(await clear.TryOpenClearAsync(f.Session.AccountId, character, boss.RunId, boss.RoomVersion, default));
+                var settlement = await settlements.BeginAsync(f.Session, runs.Find(character)!, default);
+                Assert.Equal(ClearSettlementStartKind.Claimed, settlement.Kind);
+                Assert.NotEmpty(settlement.Attempt!.Cards.Cards.Free.Slots);
+                settlements.Finish(settlement.Attempt);
+                Assert.NotNull(cards.TryOpenCardLayout(character, boss.RunId));
                 Assert.NotNull(await quotas.ReadAsync(character, UsageQuotaKey.BattleshipGraciaClear(id), default));
                 await using (var tx = f.Scope.Begin())
                 {

@@ -98,7 +98,7 @@ public sealed record DungeonRunCapabilities(
         },
         DungeonRunKind.BattleshipGracia => OrdinaryRun with
         {
-            DrawsClearCards = false, UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,
+            UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,
             QuotaFamily = UsageQuotaFamily.BattleshipGracia,
         },
         DungeonRunKind.Sao => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
