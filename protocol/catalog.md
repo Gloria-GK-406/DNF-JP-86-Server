@@ -21,7 +21,7 @@
 
 ## 三国活动副本（#506，本地首版）
 
-**ClientStatic / ContentStatic / CurrentImplementation。** 三国组 `108` 使用 [CMD 0x035D](game/client-to-server/0x035D.md#三国活动副本506) 和 [NOTI 0x025B](game/server-to-client/NOTI-0x025B.md#三国活动副本506) 同步分线进度，四图剩余次数采用 [NOTI 0x0227](game/server-to-client/NOTI-0x0227.md#三国活动副本506)。候选代码的客户端入口与 UI 待实机。[首版说明与实机步骤](../Document/tasks/a21-activity-506/README.md)
+**ClientStatic / ContentStatic / CurrentImplementation。** 三国组 `108` 使用 [CMD 0x035D](game/client-to-server/0x035D.md#三国活动副本506) 和 [NOTI 0x025B](game/server-to-client/NOTI-0x025B.md#三国活动副本506) 同步分线进度，四图剩余次数采用 [NOTI 0x0227](game/server-to-client/NOTI-0x0227.md#三国活动副本506)。赛丽亚房诸葛亮使用候选 PVF 静态点位，由 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#三国诸葛亮显隐506) 投影专用活动键 `4115`。NPC 在线显隐与选图 UI 待实机。[首版说明与实机步骤](../Document/tasks/a21-activity-506/README.md)
 
 | 族 | Type | 当前实现 | 协议页 |
 | --- | --- | --- | --- |

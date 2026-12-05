@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
@@ -14,6 +15,7 @@ using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.Parties;
 using Dfo.Server.Data.World;
@@ -25,6 +27,7 @@ using Dfo.Server.Protocol.Game.DungeonEntry;
 using Dfo.Server.Protocol.Game.DungeonSelection;
 using Dfo.Server.Protocol.Game.FinishLoading;
 using Dfo.Server.Protocol.Game.Mailbox;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.MonsterDeath;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Testing;
@@ -39,6 +42,89 @@ public sealed class ThreeKingdomsDungeonTests
     private static readonly DateTimeOffset Start = new(2026, 12, 2, 21, 56, 0, TimeSpan.Zero);
 
     [PvfFact]
+    public async Task Native_npc_event_identity_and_camp_interaction_follow_the_managed_period()
+    {
+        using var f = new ShopFixture(services =>
+            services.AddSingleton<INpcShopDefinitionSource, PvfNpcShopDefinitionSource>(), useArchive: true);
+        SeedTownProfiles(f);
+        var services = f.Services;
+        var dispatch = new NetworkDispatchContext(f.Connection);
+        var move = services.GetRequiredService<SetUserAreaHandler>();
+        var runtime = services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
+        var manager = services.GetRequiredService<IEventManagementDomainService>();
+        var projection = services.GetRequiredService<IEventPlayerProjectionDomainService>();
+        var refresh = services.GetServices<INotificationHandler<EventsChanged>>().OfType<EventsChangedHandler>().Single();
+        var recipient = new NotificationRecipient(f.Session.CharacterId, f.Session.ConnectionId, f.Session);
+        var startsAt = f.Clock.GetUtcNow().AddMinutes(5);
+        var endsAt = startsAt.AddMinutes(10);
+        var eventId = ThreeKingdomsEntranceEvent.Definition.EventId;
+        var npcEventId = ThreeKingdomsEntranceEvent.NpcVisibilityEventId;
+        var shops = services.GetRequiredService<INpcShopDomainService>();
+
+        await TestGameplay.RunAsync(services, () => TestUseCase.RunAsync(services, async () =>
+        {
+            var now = f.Clock.GetUtcNow();
+            await manager.ChangeAsync(new(eventId, 0, "configure", "三国", "三国", "", "", "", startsAt, endsAt),
+                "test", now, default);
+            return await manager.ChangeAsync(new(eventId, 1, "enable"), "test", now, default);
+        }));
+
+        await MoveTo(0);
+        Assert.Equal((byte)0, Area());
+        await AssertEventProjection(false);
+        await MoveTo(69);
+        Assert.Equal((byte)0, Area());
+
+        f.Clock.Advance(TimeSpan.FromMinutes(5));
+        await AssertEventProjection(true);
+        await MoveTo(69);
+        Assert.Equal((byte)0, Area());
+
+        f.Sql($"UPDATE characters SET level=50,exp={f.ExperienceForLevel(50)} WHERE character_id=1");
+        await MoveTo(2);
+        Assert.Equal((byte)2, Area());
+        await MoveTo(69);
+        Assert.Equal((byte)2, Area());
+        await MoveTo(0);
+        await MoveTo(69);
+        Assert.Equal((byte)69, Area());
+        Assert.Equal(NpcShopRejection.None, await ShopAccess());
+
+        f.Clock.Advance(TimeSpan.FromMinutes(10));
+        await AssertEventProjection(false);
+        Assert.Equal(NpcShopRejection.ShopUnavailable, await ShopAccess());
+        await MoveTo(0);
+        Assert.Equal((byte)0, Area());
+        await MoveTo(69);
+        Assert.Equal((byte)0, Area());
+
+        byte? Area() => runtime.StandingOf(f.Session)?.Area.AreaId;
+
+        async Task MoveTo(byte area) =>
+            await move.HandleAsync(dispatch, new SetUserAreaRequest(GameMessageMetadata.Empty, 2, area, 400, 234), default);
+
+        async Task<NpcShopRejection> ShopAccess() => (await shops.PurchaseCountsAsync(f.Session,
+            ThreeKingdomsDungeonRuleService.CampNpc, f.Clock.GetUtcNow(), default)).Rejection;
+
+        async Task AssertEventProjection(bool open)
+        {
+            var now = f.Clock.GetUtcNow();
+            var state = await projection.ReadAtAsync(f.Session.AccountId, now, default);
+            var entry = Assert.Single(ManagedEventClientProjection.EventBlock(state, [], []).OfType<EventInformationMessage>());
+            var onlineFrames = await refresh.ComposeAsync(recipient, new(new EventRefreshReason.ActivationChanged(eventId)), default);
+            var online = Assert.Single(onlineFrames.OfType<EventInformationMessage>());
+            Assert.Equal(entry.EncodeBody(), online.EncodeBody());
+            Assert.DoesNotContain(entry.Information, row => row.EventId == eventId);
+            var identity = entry.Information.Where(row => row.EventId == npcEventId).ToArray();
+            if (open)
+                Assert.Equal(new byte[] { 1, 0, 0x13, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+                    new EventInformationMessage([Assert.Single(identity)]).EncodeBody());
+            else
+                Assert.Empty(identity);
+        }
+    }
+
+    [PvfFact]
     public async Task Public_handlers_enter_the_archive_gate_clear_rescue_return_and_spend_the_mailed_crests()
     {
         using var f = new ShopFixture(services =>
@@ -50,14 +136,8 @@ public sealed class ThreeKingdomsDungeonTests
         }, useArchive: true);
         var services = f.Services;
         InitializeDrops(services);
-        f.Sql($"""
-            UPDATE characters SET level=50,exp={f.ExperienceForLevel(50)} WHERE character_id=1;
-            INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0),(2,0);
-            INSERT INTO character_pvp_record(character_id) VALUES(1),(2);
-            INSERT INTO character_pvp_skill_state(character_id) VALUES(1),(2);
-            INSERT INTO character_settings(character_id) VALUES(1),(2);
-            INSERT INTO character_expert_job(character_id) VALUES(1),(2);
-            """);
+        SeedTownProfiles(f);
+        f.Sql($"UPDATE characters SET level=50,exp={f.ExperienceForLevel(50)} WHERE character_id=1");
         await TestGameplay.RunAsync(services, async () =>
         {
             var events = services.GetRequiredService<IEventManagementDomainService>();
@@ -76,7 +156,9 @@ public sealed class ThreeKingdomsDungeonTests
         var gate = (await towns.GetAsync(2, default))!.AreaAt(69)!;
         Assert.Equal(108, gate.Operand1);
         Assert.Contains(20119, await towns.GetNpcIdsAsync(gate.MapPath, default));
-        await services.GetRequiredService<SetUserAreaHandler>().HandleAsync(dispatch, atGate, default);
+        var move = services.GetRequiredService<SetUserAreaHandler>();
+        await move.HandleAsync(dispatch, new SetUserAreaRequest(GameMessageMetadata.Empty, 2, 0, 400, 234), default);
+        await move.HandleAsync(dispatch, atGate, default);
         Assert.Equal((byte)69, services.GetRequiredService<IOnlineCharacterRuntimeDomainService>().StandingOf(f.Session)?.Area.AreaId);
         await services.GetRequiredService<EnterSelectDungeonHandler>().HandleAsync(dispatch,
             new EnterSelectDungeonRequest(GameMessageMetadata.Empty, 0), default);
@@ -136,6 +218,14 @@ public sealed class ThreeKingdomsDungeonTests
         byte[] LastProgress() => f.Sender.Outbound.Frames.Last(frame =>
             frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x025B)[15..];
     }
+
+    private static void SeedTownProfiles(ShopFixture f) => f.Sql("""
+        INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0),(2,0);
+        INSERT INTO character_pvp_record(character_id) VALUES(1),(2);
+        INSERT INTO character_pvp_skill_state(character_id) VALUES(1),(2);
+        INSERT INTO character_settings(character_id) VALUES(1),(2);
+        INSERT INTO character_expert_job(character_id) VALUES(1),(2);
+        """);
 
     [PvfTheory]
     [InlineData(false, 4115, 4116, 111008, 111006, 2)]

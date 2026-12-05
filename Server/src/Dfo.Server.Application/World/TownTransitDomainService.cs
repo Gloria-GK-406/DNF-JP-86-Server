@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Sessions;
@@ -29,6 +30,9 @@ internal sealed class TownTransitDomainService(
     IExpertStoreDomainService expertStores,
     IChannelEntryDomainService channels,
     RoundTableQuestPolicy roundTable,
+    IEventManagementDomainService events,
+    ICharacterDomainService characters,
+    TimeProvider clock,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
     private readonly ITownAreaChangeObserver[] areaObservers = [.. areaObservers];
@@ -46,6 +50,15 @@ internal sealed class TownTransitDomainService(
             && standing.TownId != townId && (!await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false)
                 || !await roundTable.HasClearedAsync(session, RoundTableQuestIds.Introduction, cancellationToken).ConfigureAwait(false)))
             return TownCrossingRefusal.RoundTableEntry;
+        if (ThreeKingdomsDungeonRuleService.IsCamp(townId, areaId)
+            && !ThreeKingdomsDungeonRuleService.IsCamp(standing.TownId, standing.AreaId)
+            && (onlineCharacters.StandingOf(session) is not { Area: var source }
+                || !await placement.IsSeriaRoomAsync(source, cancellationToken).ConfigureAwait(false)
+                || !await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+                || await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false)
+                    is not { Level: >= ThreeKingdomsDungeonRuleService.MinimumLevel }))
+            return TownCrossingRefusal.ThreeKingdomsCampEntry;
+
         if (GuildHallTown.Is(townId))
         {
             if (GuildHallTown.Is(standing.TownId))

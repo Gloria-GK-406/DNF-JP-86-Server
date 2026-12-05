@@ -11,6 +11,9 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
 {
     internal const int DailyEntries = 3;
     internal const int CrestItemId = 490000132;
+    internal const int EntranceNpc = 20118;
+    internal const int CampNpc = 20119;
+    internal const int MinimumLevel = 50;
     internal const int NormalRescue = 4115;
     internal const int GuildRescue = 4117;
     internal const int GuildCastle = 4118;
@@ -27,7 +30,10 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
         _ => null,
     };
 
-    public bool IsEventGate(TownAreaKey? origin) => origin is { TownId: 2, AreaId: 69 };
+    public bool IsEventGate(TownAreaKey? origin) =>
+        origin is { } area && IsCamp(area.TownId, area.AreaId);
+
+    internal static bool IsCamp(int townId, int areaId) => townId == 2 && areaId == 69;
 
     public int RewardCount(int dungeonId) => RequiresGuild(dungeonId) ? rewards.GuildCount : rewards.NormalCount;
 
@@ -49,10 +55,16 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
 internal sealed class ThreeKingdomsEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
 {
     private const string Title = "三国副本";
+    // Dedicated PVF visibility key. The old content uses 2285 for both Zhuge Liang and Kronos.
+    internal const int NpcVisibilityEventId = 4115;
     public static ManagedEventDefinition Definition { get; } = new(2285, "three-kingdoms-dungeons",
         new(0, "first", false, Title, Title, "50级开放。公会模式需要至少两名同公会队员。", "", "",
             null, null), SupportsNewSeason: false);
 
+    // The static Seria NPC queries presence of this identity. The client inserts detail-less rows too.
     public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [new(Definition.EventId, "", "", "", "", "", config.StartsAt!.Value, config.EndsAt!.Value, "") { HasDetail = false }];
+        [Definition.DetailedInfo(config, "") with
+        {
+            EventId = NpcVisibilityEventId, HasDetail = false, StartNotice = "", EndNotice = "",
+        }];
 }

@@ -1,6 +1,6 @@
 # 三国活动副本首版（#506）
 
-本地分支 `task/a21-activity-506` 基于 `origin/main@9d90c7719`。本项交付四张副本的活动期、准入、分线进度、首领结算与印信兑换。[#506](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/506)
+本地分支 `task/a21-activity-506` 已在 `origin/main@e792a6661` 上变基。本项交付四张副本的活动期、准入、分线进度、首领结算与印信兑换，并补齐诸葛亮的原生入口显隐。[#506](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/506)
 
 ## 玩家流程与配置
 
@@ -19,31 +19,49 @@
 
 - 2016 年日服公告记载，赛丽亚房的诸葛亮将 50 级以上角色送到刘备营地。救援后解锁攻城，公会线要求至少两名同公会成员，公会襄阳在前一位首领之后还有最终首领。Boss 掉落的活动印信在诸葛亮处兑换。国际服 2017 年公告另记每图每日三次和疲劳消耗。首版保留当前 dev PVF 的免疲劳声明。[日服公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=7336) · [国际服活动说明](https://www.dfoneople.com/news/events/635/The-Three-Kingdoms) · [2016 国服体验服实录与截图](https://dnf.17173.com/content/01212016/090022291_all.shtml)
 - **ContentStatic，Confirmed。** dev `Script.pvf` SHA-256 为 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`。`dungeon/dungeon.lst` 列出 `4115–4118`，四个 DGN 的最低等级 50、指定难度 0，并声明免疲劳和怪物等级替换。`dungeonincountinfo.etc` 为四张图各宣告 3 次。公会襄阳的现有房间资源中，`25576` 有曹操 `111013`，最终房 `25593` 有吕布 `111005`。服务器直接读取这些资源。
-- **ContentStatic，High。** `map/common/(r)gate_seria.map` 有诸葛亮 `20118`，其 NPC 声明以 `2285` 控制显示，区域移动指向 `20119`。`town/underfoot.twn` 的 `2:69` 使用含 `20119` 的营地图和选图入口 `108`。`worldmap.lst` 把 `108`、`109` 分别映射到公会、普通 WDM。两个 XUI 的按钮分别指向相应的两张副本。独立的 `chn_3kingdoms.twn` 在 dev 的城镇索引中没有登记。实机要确认活动信息能否让 NPC 正常显示，以及入口后的两种视图如何切换。
+- **ContentStatic，Confirmed。** 原 dev 的赛丽亚房间入口 `20118` 和营地返回 NPC `20119` 都声明 `[open visible event] 2285`，移动菜单互相指向。`2:69` 使用 `map/event_3kingdoms/3kingdoms.map`，副本门引用 `108`。`worldmap.lst` 把 `108`、`109` 分别映射到公会、普通 WDM。两个 XUI 的按钮指向相应的两张副本。独立的 `chn_3kingdoms.twn` 在 dev 的城镇索引中没有登记。
 - **70Reference。** 用 70 版本 `df_game_r` 符号与台服 70 的本地归档作对照，查到通用迷宫入口检查 `CMap::CheckEntrance` 和任务迷宫选择 `CParty::CheckQuestConnection`，未取得三国专用入口或规则。ServerS4A21 的 `DungeonEntryLimitService` 列出四张图各 3 次、角色级配额。第三方 v3.3 的 `ThreeKingdomNormalProgressService` 提供 108 组、分线前置及四位通关掩码的参考，`ThreeKingdomGuildAdmissionPolicy` 的单人分支与日服公告不同，首版按公告要求至少两人。
 - **ClientStatic／CurrentImplementation。** 复用 `CMD 0x000F`、`CMD 0x0010` 和既有战斗及回城协议。`etc/sequential_dungeon_info.etc` 的三国组为 108，使用 [CMD 0x035D](../../../protocol/game/client-to-server/0x035D.md) 查询和 [NOTI 0x025B](../../../protocol/game/server-to-client/NOTI-0x025B.md) 投影当天通关状态。次数沿用 [NOTI 0x0227](../../../protocol/game/server-to-client/NOTI-0x0227.md) 和完整角色信息中的次数表。A21 原生菜单和双端实战待验。
 
 收集箱 #164 已独立完成。三国卡牌小游戏 #528 的候选分支属于另一项玩法。本次印信和商店直接使用现有副本、邮箱与 NPC 商店能力。
+
+## 赛丽亚房间诸葛亮显隐
+
+原 dev 只有 `map/common/(r)gate_seria.map` 放置了 `20118`。`map/common/(f)` 和 `map/town/common` 下的两份同名房间脚本没有该点位；`map/town/common/(f)gate_seria.map` 的克罗诺斯入口 `20091` 同样读取活动 `2285`。新版保持 GM 活动 ID 为 `2285`，由它在开放时通过 `NOTI 0x006C` 投影本服专用于三国入口的 PVF 键 `4115`，关闭时从完整列表去掉。这里的 `4115` 是服务端和补丁约定的显隐键。
+
+**ClientStatic，High。** A21 镜像 SHA-256 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。NPC 路径 VA `0175A646–0175A680` 读取活动标记和键，通过 `014172D0` 查活动表，缺项转到 `0175A801` 关闭可见性。VA `0175F2AE–0175F2D8` 同样据此过滤后续交互。`006C` 读取器在 VA `01419A3F` 跳过无详情载荷，随后在 `01419CBC–01419D5C` 仍会把对应 ID 放进本次事件表。在线开关是否即时更新已加载的静态实体仍需 A21 前后对照。 [协议记录](../../../protocol/game/server-to-client/NOTI-0x006C.md#三国诸葛亮显隐506)
+
+补丁给缺点位的三份房间脚本各加一个 `20118`，四种房间都走 PVF 静态点位。营地只有副本门和 `20119` 的返回菜单，因此补丁让营地诸葛亮常驻负责返回。服务器按同一活动窗口检查由赛丽亚房间进入营地和两个诸葛亮的商店，关闭后可从营地撤出。50 级门槛用于进入营地和副本。
+
+用以下命令生成独立的候选 PVF。测试窗口开始后，再通过 ClientStore 登记派生版本，同步测试客户端和隔离 Host；两端都使用生成的候选。
+
+```powershell
+$source = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+$output = Join-Path $env:TEMP 'ThreeKingdoms-506.pvf'
+dotnet run --project Tool/PvfThreeKingdomsNpcPatch -- $source $output
+```
+
+补丁仅生成新的输出文件。对 dev `A97132…CFCD2` 复验时仅替换 5 条归档记录，经重新读取核对四种房间各一个入口、入口键 `4115`、营地返回菜单及克罗诺斯原键 `2285`。新增点位位于可行走范围 `(420,260)`，避开相邻 NPC。候选 SHA-256 为 `AB2075D3297FE0018E34C89FCA43B6DCC13932DE552300F5DE927EBDC9534EBA`。再次输入候选不产生额外输出。
 
 ## 自动演练
 
 在仓库根目录执行。测试使用每次独立分配的临时 SQLite 和测试传输，连接标识不会绑定真实端口。真实 PVF 仅读。
 
 ```powershell
-$env:PVF_ARCHIVE_PATH='E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+$env:PVF_ARCHIVE_PATH=$output
 dotnet test Server/tests/Dfo.Server.Application.Tests --filter FullyQualifiedName~ThreeKingdomsDungeonTests
 ```
 
 两条生产领域路线从同线襄阳锁定开始，使用真实房间完成长坂坡和襄阳。公会路线包含混公会拒绝、曹操门槛、第二人邮件写失败后的整局结算回滚与重试。两线都查复报防重、三次上限、重开数据库和跨日。公开 handler 演练从城镇跨区、选图请求开始，验证顺序查询、房间加载与移动、击杀、战绩结算、回城、领取附件和商店交换。
 
-本地结果为真实 PVF 用例 3 项、服务端 `Category=Unit` 3007 项、GM 前端 203 项通过。前端与服务端并行执行时有两例清理钩子超时，单独运行 `npm test -- --run --maxWorkers=2` 后全部通过。
+变基后的服务端 `Category=Unit` 3007 项通过，使用显隐候选 PVF 的三国专项 4 项通过。显隐回归检查选角与在线刷新产生的 `006C` 活动身份、开放期边界、50 级门槛、来源区域、停用营地商店及关闭后返回。首版基线的 GM 前端单独执行 `npm test -- --run --maxWorkers=2` 共 203 项通过。
 
 协议文档对账工具在基线上有 837 条诊断，本分支共 839 条，增加的两条都来自工具无法解析跨项目的 `ClientMessageType.GameSequentialDungeonInfo`。真实处理链已通过注册解码器分发 `0x035D`，并对比通关前后的 `0x025B` 出站正文。
 
 ## A21 实机步骤
 
-1. 构建本分支，在另行安排的验收窗口启动独立 Host。使用新测试库，或从已授权的基线做 SQLite backup API 快照后派生测试库。为 Gate、GM、Channel 和各 Game listener 分配不同空闲端口，按 [隔离 Host 配置](../a21-issue-102/manual-verification.md#启动与就绪检查) 核对 PID、实际监听与客户端公布地址。用 ClientStore 新建两个 `trace` 客户端并连到本 Host，客户端和服务端使用相同 dev PVF。真实入口和双端组队开始前核对两个客户端的版本哈希。
-2. 在隔离 GM 中启用活动，给两个不同账号各准备一个已完成教程的 50 级以上角色，另备一个 49 级对照。先单人登录，查看赛丽亚房诸葛亮是否显示并点击区域移动。记录进入 `2:69` 的动作和双向帧，从营地下方出口打开选图。验证普通、公会视图都能切换，记录 `0x000F`、`0x035D`、`0x025B` 和点击各副本的 `0x0010`。
+1. 构建本分支，在另行安排的验收窗口启动独立 Host。使用新测试库，或从已授权的基线做 SQLite backup API 快照后派生测试库。为 Gate、GM、Channel 和各 Game listener 分配不同空闲端口，按 [隔离 Host 配置](../a21-issue-102/manual-verification.md#启动与就绪检查) 核对 PID、实际监听与客户端公布地址。用 ClientStore 新建两个 `trace` 客户端并连到本 Host，客户端和服务端均使用上述候选 PVF。真实入口和双端组队开始前核对两个客户端的版本哈希。
+2. 先用 50 级以上角色在活动关闭时进入赛丽亚房，核对入口诸葛亮不出现。留在原处让隔离 GM 启用、停用、再启用，记录 `0x006C` 中 `4115` 的有无、实体数量，以及是否要切区或重登。点击区域移动，记录进入 `2:69` 的双向帧，从营地下方出口打开选图。验证普通、公会视图切换，记录 `0x000F`、`0x035D`、`0x025B` 和选图的 `0x0010`。另一位测试角色也准备为 50 级以上，另备 49 级门槛对照。
 3. 普通线单刷。确认进场前襄阳受限，击败张飞并回营地后襄阳可进。击败襄阳曹操，回城查看两封通关邮件，各领取 2 枚印信。用营地诸葛亮商店兑换一个馒头，核对少 1 枚印信、多 1 个馒头。第三次入场后再尝试第四次，确认次数和疲劳。
 4. 公会线依次尝试单人、两名不同公会玩家、两名同公会玩家。前两种应拒绝且不扣次。同公会两人都进营地后，由队长开选图并闯两关。襄阳先打曹操，再通过后方门打吕布。两人各领取 4 枚印信，测试重复击杀报告、提前放弃或掉线后重进时的邮件与配额。回常驻公会基地确认净化率和通关奖励未因三国活动而增加。
-5. 在有效期外重新选角，确认不能开新局。另用跨 06:00 的独立测试，检查四张图次数恢复、襄阳重新上锁、旧邮件仍可领取。若入口 NPC 或普通／公会切换没出现，保留 `2285` 活动信息、区域切换和选图抓包；用本页自动演练单独验证副本与奖励路径。
+5. 在营地等待活动停用，确认不能开新局或兑换，并用 `20119` 返回赛丽亚房。再确认不能重新进入营地。另用跨 06:00 的独立测试，检查四张图次数恢复、襄阳重新上锁、旧邮件仍可领取。若入口 NPC 或普通／公会切换没出现，保留 `006C` 的 `4115` 活动行、区域切换和选图抓包。

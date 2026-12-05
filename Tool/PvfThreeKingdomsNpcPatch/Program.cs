@@ -1,0 +1,105 @@
+using System.Text;
+using Dfo.Pvf.Tokens;
+using PvfPackageContentRepair;
+
+const int entrance = 20118;
+const int campNpc = 20119;
+const int originalEvent = 2285;
+const int visibilityEvent = 4115;
+const string entrancePath = "npc/chn_3kingdoms_enter.npc";
+const string returnPath = "npc/chn_3kingdoms_return.npc";
+const int x = 420;
+const int y = 260;
+string[] seriaRooms =
+[
+    "map/common/(r)gate_seria.map",
+    "map/common/(f)gate_seria.map",
+    "map/town/common/(r)gate_seria.map",
+    "map/town/common/(f)gate_seria.map",
+];
+
+if (args is not [var input, var output])
+{
+    Console.Error.WriteLine("Usage: PvfThreeKingdomsNpcPatch <source.pvf> <new.pvf>");
+    return 2;
+}
+
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+using var patch = new Engine(input);
+var entranceNpc = patch.Read(entrancePath);
+var entranceGate = EventGate(entranceNpc, entrancePath);
+if (entranceGate < 0)
+    throw new InvalidDataException($"Missing native event visibility in {entrancePath}.");
+if (Placements(patch.Read("map/event_3kingdoms/3kingdoms.map")).Rows.Count(row => row[0].Value == campNpc) != 1)
+    throw new InvalidDataException("Expected exactly one existing Three Kingdoms camp NPC.");
+
+var changed = false;
+if (entranceNpc[entranceGate + 1].Value != visibilityEvent)
+{
+    entranceNpc[entranceGate + 1] = Sym.Int(visibilityEvent);
+    patch.Replace(entrancePath, entranceNpc, "Use a Three Kingdoms visibility key independent of Kronos.");
+    changed = true;
+}
+var returnNpc = patch.Read(returnPath);
+var returnGate = EventGate(returnNpc, returnPath);
+if (returnGate >= 0)
+{
+    // This NPC is the way out for a player still in camp when the schedule ends.
+    returnNpc.RemoveRange(returnGate, 2);
+    patch.Replace(returnPath, returnNpc, "Keep the way back from camp available after the activity closes.");
+    changed = true;
+}
+
+foreach (var path in seriaRooms)
+{
+    var map = patch.Read(path);
+    var (end, rows) = Placements(map);
+    var placements = rows.Count(row => row[0].Value == entrance);
+    if (placements > 1)
+        throw new InvalidDataException($"Duplicate Three Kingdoms NPC in {path}.");
+    if (placements == 1)
+        continue;
+    if (rows.Any(row => Math.Abs((long)row[2].Value - x) < 80 && Math.Abs((long)row[3].Value - y) < 75))
+        throw new InvalidDataException($"Occupied Three Kingdoms NPC position in {path}.");
+
+    map.InsertRange(end, [Sym.Int(entrance), patch.Tag("[right]"), Sym.Int(x), Sym.Int(y), Sym.Int(0)]);
+    patch.Replace(path, map, "Place the entrance NPC once in this Seria room variant.");
+    changed = true;
+}
+
+if (!changed)
+{
+    Console.WriteLine("The Seria room variants already have one Three Kingdoms NPC each.");
+    return 0;
+}
+
+patch.Write(output);
+foreach (var line in patch.Log)
+    Console.WriteLine(line);
+return 0;
+
+int EventGate(List<Sym> npc, string path)
+{
+    var gate = npc.FindIndex(token => IsTag(token, "[open visible event]"));
+    if (gate >= 0 && (gate + 1 >= npc.Count
+        || npc[gate + 1] is not { Kind: PvfTokenKind.Int32, Value: originalEvent or visibilityEvent }))
+        throw new InvalidDataException($"Unexpected native event visibility in {path}.");
+    return gate;
+}
+
+static (int End, Sym[][] Rows) Placements(List<Sym> map)
+{
+    var start = map.FindIndex(token => IsTag(token, "[NPC]"));
+    var end = map.FindIndex(token => IsTag(token, "[/NPC]"));
+    if (start < 0 || end <= start || (end - start - 1) % 5 != 0)
+        throw new InvalidDataException("Unexpected town NPC placement table.");
+    var rows = map.Skip(start + 1).Take(end - start - 1).Chunk(5).ToArray();
+    if (rows.Any(row => row[0].Kind != PvfTokenKind.Int32
+        || !row[1].IsString || row[1].Text is not ("[left]" or "[right]")
+        || row.Skip(2).Any(token => token.Kind != PvfTokenKind.Int32)))
+        throw new InvalidDataException("Unexpected town NPC placement row.");
+    return (end, rows);
+}
+
+static bool IsTag(Sym token, string tag) =>
+    token.Kind == PvfTokenKind.Identifier && token.Text.Equals(tag, StringComparison.OrdinalIgnoreCase);
