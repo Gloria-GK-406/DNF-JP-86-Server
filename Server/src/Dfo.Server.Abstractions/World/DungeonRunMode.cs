@@ -43,6 +43,7 @@ public enum DungeonRunKind : byte
     MoroLaboratory,
     RoundTable,
     Beanstalk,
+    HalloweenTrain,
 }
 
 /// <summary>
@@ -75,7 +76,8 @@ public abstract record DungeonRunMode
             {
                 DungeonRunKind.Ordinary or DungeonRunKind.SouthernDale
                     or DungeonRunKind.TauKingdom or DungeonRunKind.SealedTreasure or DungeonRunKind.Heras
-                    or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple or DungeonRunKind.Beanstalk => kind,
+                    or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple or DungeonRunKind.Beanstalk
+                    or DungeonRunKind.HalloweenTrain => kind,
                 DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror or DungeonRunKind.Sao or DungeonRunKind.Despair
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
@@ -186,6 +188,8 @@ public abstract record DungeonRunMode
     }
 }
 
+public sealed record HalloweenTrainResult(uint Sections, uint CandyCarts);
+
 /// <summary>
 /// Runtime state that belongs to one kind of play and changes during the run. The plan frozen at entry stays on
 /// <see cref="DungeonRunMode"/>; what the run changes lives here. The generic run carries this one slot, so a kind
@@ -197,6 +201,8 @@ public abstract record DungeonRunModeState
 
     /// <summary>The fever gauge, and the exploration limit once every participant has loaded.</summary>
     public sealed record LostLand(LostLandFeverState Fever, LostLandExplorationState? Exploration = null) : DungeonRunModeState;
+
+    public sealed record HalloweenTrain(DateTimeOffset LoadedAt, HalloweenTrainResult? Result = null) : DungeonRunModeState;
 
     public sealed record GiantDragon(int ClearCardId) : DungeonRunModeState;
 

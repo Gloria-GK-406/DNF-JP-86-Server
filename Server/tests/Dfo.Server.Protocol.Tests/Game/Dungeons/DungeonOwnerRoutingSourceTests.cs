@@ -77,6 +77,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x01E8 drops stale requests before they can replace the current selection"),
         new(Rule.Stale, "Game/Beanstalk/BeanstalkSlice.cs", "HandleAsync", 1,
             "0x04C5 drops stale requests before they can consume another potion"),
+        new(Rule.Stale, "Game/HalloweenTrain/HalloweenTrainSlice.cs", "HandleAsync", 1,
+            "0x04EB cannot settle a newer Halloween train run from a replayed result"),
         new(Rule.Stale, "Game/FourDayChallenge/FourDayChallengeSlice.cs",
             "HandleAsync(CommandExecutionContext, FourDaySelectCommand, CancellationToken)", 1,
             "0x02CE cannot select a target in a new round with a stale frame"),

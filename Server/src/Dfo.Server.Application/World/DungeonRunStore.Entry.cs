@@ -186,6 +186,8 @@ internal sealed partial class DungeonRunStore
                     aggregate.ModeState = new DungeonRunModeState.MoroLaboratory(this.clock.GetUtcNow().AddSeconds(laboratory.DefenseSeconds));
                     this.deadlines.Wake(DungeonDeadlineKind.MoroLaboratory);
                 }
+                if (aggregate.Layout.Mode.Kind == DungeonRunKind.HalloweenTrain && aggregate.ModeState is null)
+                    aggregate.ModeState = new DungeonRunModeState.HalloweenTrain(this.clock.GetUtcNow());
                 aggregate.EntryRevision++;
                 // Starts the limit, or lets a completion that was waiting for a ready participant come due.
                 if (aggregate.Layout.Mode is DungeonRunMode.LostLand) this.deadlines.Wake(DungeonDeadlineKind.LostLandCompletion);

@@ -10,6 +10,7 @@ public sealed class DungeonRunKindTests
         DungeonRunKind.Ordinary, DungeonRunKind.SouthernDale, DungeonRunKind.TauKingdom,
         DungeonRunKind.SealedTreasure, DungeonRunKind.Heras, DungeonRunKind.GoldSilverHorn, DungeonRunKind.Couple,
         DungeonRunKind.Beanstalk,
+        DungeonRunKind.HalloweenTrain,
     ];
 
     [Fact]

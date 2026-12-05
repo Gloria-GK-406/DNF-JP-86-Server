@@ -44,7 +44,7 @@ internal sealed class EquipmentGrowthRuleService(IEquipmentEmancipateDefinitionS
     // The weapons' own text: growth is "invalid in the Valley of the Dead" (SAO).
     private static bool GrowsIn(DungeonRunKind kind) => kind switch
     {
-        DungeonRunKind.Sao => false,
+        DungeonRunKind.Sao or DungeonRunKind.HalloweenTrain => false,
         DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror
             or DungeonRunKind.Despair or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
             or DungeonRunKind.GiantDragon or DungeonRunKind.SouthernDale or DungeonRunKind.TauKingdom

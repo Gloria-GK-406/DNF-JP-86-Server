@@ -27,6 +27,10 @@ internal static class DungeonContentsRegistration
     {
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
         services.AddManagedEvent<TauKingdomEntranceEvent>();
+        services.AddManagedEvent<HalloweenTrainEvent>();
+        services.TryAddSingleton(new HalloweenTrainOptions(configuration.GetValue("HalloweenTrain:MaxCandyCartBonus", 10)));
+        services.TryAddSingleton<HalloweenTrainRuleService>();
+        services.TryAddSingleton<IHalloweenTrainDomainService, HalloweenTrainDomainService>();
         services.AddManagedEvent<HerasEntranceEvent>();
         services.AddManagedEvent<MoroLaboratoryEvent>();
         var defenseSeconds = configuration.GetValue("MoroLaboratory:DefenseSeconds", 120);
