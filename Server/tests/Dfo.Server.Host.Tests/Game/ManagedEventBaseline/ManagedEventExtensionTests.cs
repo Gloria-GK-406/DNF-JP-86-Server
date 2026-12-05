@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -39,9 +40,15 @@ public sealed class ManagedEventExtensionTests
         Assert.Contains(Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>()).Information,
             info => info.EventId == activity.EventId && info.Title == activity.Title);
 
+        var beforeToggle = server.SelectedFrames.Count;
         await Change(new(activity.EventId, 2, "disable"));
         Assert.DoesNotContain(Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>()).Information,
             info => info.EventId == activity.EventId);
+        await Change(new(activity.EventId, 3, "enable"));
+        Assert.Contains(Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>()).Information,
+            info => info.EventId == activity.EventId);
+        Assert.DoesNotContain(server.SelectedFrames.Skip(beforeToggle), frame => frame[0] == 0
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == GameProtocol.ActivityNpcDisplayType);
 
         async Task Change(EventChange change)
         {
