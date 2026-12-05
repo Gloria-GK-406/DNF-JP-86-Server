@@ -207,7 +207,19 @@ internal sealed partial class GameCardCommandHandler(
     {
         var session = selectedSessions.FindByConnection(context.Connection.ConnectionId);
         if (session is not null && runs.Find(session.CharacterId) is { } run)
-        { await OpenLayoutAsync(session, run.RunId, ct).ConfigureAwait(false); return; }
+        {
+            if (run is { IsSettled: true, Layout.Mode.Kind: DungeonRunKind.Beanstalk } && selectedSessions.IsInWorld(session))
+            {
+                // A21 still requests the ordinary results layout for this mail-only activity.
+                await outbox.RegisterCmdAsync(context.Connection.ConnectionId, new CardSelectRightStateResponse([]), ct)
+                    .ConfigureAwait(false);
+                returns.ScheduleClearReturn(session.CharacterId, run.RunId, clock.GetUtcNow());
+                logger.LogInformation("Beanstalk no-card result acknowledged character={CharacterId} run={RunId}", session.CharacterId, run.RunId);
+                return;
+            }
+            await OpenLayoutAsync(session, run.RunId, ct).ConfigureAwait(false);
+            return;
+        }
         logger.LogInformation("Card layout {ConnectionId} character={CharacterId}: layout sent", context.Connection.ConnectionId, session?.CharacterId.Value);
         await outbox.RegisterCmdAsync(context.Connection.ConnectionId, new CardSelectRightStateResponse(), ct).ConfigureAwait(false);
     }

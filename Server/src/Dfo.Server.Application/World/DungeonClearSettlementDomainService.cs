@@ -31,7 +31,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IAccountLuckyStarDomainService luckyStars,
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
-    ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay) : IDungeonClearSettlementDomainService
+    ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -202,6 +202,9 @@ internal sealed class DungeonClearSettlementDomainService(
         if (runId != Guid.Empty && runs.Find(characterId) is { Layout.IsPractice: false, ClearedAt: { } clearedAt } run
             && run.RunId.Value == runId && run.ClearOpen && run.Layout.DungeonId == dungeonId)
         {
+            if (run.Layout.Mode.Kind == DungeonRunKind.Ordinary)
+                await beanstalk.AwardLeavesAsync(accountId, characterId, run, settlementLevel, now, cancellationToken)
+                    .ConfigureAwait(false);
             var allRoomsCleared = run.Layout.Cells.Where(x => x.Value.MapCandidates.Count > 0)
                 .All(x => run.ClearedCells.Contains(x.Key));
             var elapsed = (int)Math.Clamp(Math.Ceiling((clearedAt - run.StartedAt).TotalSeconds), 0, int.MaxValue);

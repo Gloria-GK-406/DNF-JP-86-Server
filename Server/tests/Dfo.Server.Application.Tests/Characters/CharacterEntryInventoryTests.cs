@@ -1054,7 +1054,7 @@ public sealed class CharacterEntryInventoryTests
             CancellationToken cancellationToken) => ValueTask.FromResult(true);
         public ValueTask<bool> DeclaresAreaAsync(int townId, int areaId,
             CancellationToken cancellationToken) => ValueTask.FromResult(true);
-        public ValueTask<bool> IsSeriaRoomAsync(Dfo.Server.Abstractions.World.TownAreaKey area, CancellationToken cancellationToken) =>
+        public ValueTask<bool> IsSeriaRoomAsync(byte townId, byte areaId, CancellationToken cancellationToken) =>
             ValueTask.FromResult(false);
         public ValueTask<bool> SharesTownPresenceAsync(int townId, int areaId,
             CancellationToken cancellationToken) => ValueTask.FromResult(true);

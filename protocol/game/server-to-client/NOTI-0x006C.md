@@ -173,3 +173,9 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 **ClientStatic / Confirmed**。VA `0x009CDEAE–0x009CDF1F` 取活动 220 起点，用 [NOTI `0x029E`](NOTI-0x029E.md) 偏移 10 的时间值定位用于展示的左闭右开区间。每段 `0x54600` 秒，即四天，循环受 EVT 解析结果限制。该分支证明窗口如何展示周期。服务器以何种时区、时间基准和资格规则推进状态，以及期末是否允许补领，仍待采样。
 
 主线 `6352d39b2` 的共享日历可用于后续接线。尚无该活动条目在日服开放的原始日历样本。见 [#543 调查和取证步骤](../../../Document/tasks/a21-activity-543/README.md)。
+
+## 勇士与魔豆 extra 行（#534）
+
+**ClientStatic / Confirmed**。RVA `0x010177B0` 把 extra 行第 1 个 `u32` 读入 `[ebp-0x44]`，`0x010177C2` 把第 3 个读入 `[ebp-0x54]`。活动 2334 分支先压第 1 字、再压第 3 字。被调函数 `0x000D99A0` 取第 3 字写入对象 `0x42+4`，供入场查地下城，取第 1 字写入 `0x42+8`，供 [0x04C5](../client-to-server/0x04C5.md) 查药剂。
+
+**CurrentImplementation**。活动开放时在既有日历条目后追加 `u16 eventId + 12×u32` 的 extra 行，首字 `490001021`、第 3 字 `4122`，其他参数为零。活动关闭时省略其条目及 extra 行。2026-12-05 实机在前序反向参数版本报告材料不足，入站跟踪未见培育帧。修正后只读核对了客户端活动对象的两个字段，且 [栽培菜单实际发包并扣药](../client-to-server/0x04C5.md#a21-魔豆藤培育534)。原服日历待采。

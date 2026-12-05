@@ -404,6 +404,7 @@ public enum ClientMessageType
     // Consuming one item off a pile. See Game/UseStackable.
     GameDailyReviveCoin = 0x0001_00CF,
     GameUseStackable = 0x0001_002C,
+    GameFeedBeanstalk = 0x0001_04C5,
     GameCareerChangeBook = 0x0001_01F7,
     GamePaidCareerChange = 0x0001_0310,
     GameRenameCreature = 0x0001_0064,
@@ -887,6 +888,7 @@ public enum ServerMessageType
     // Whether the item was consumed. See Game/UseStackable.
     GameDailyReviveCoin = 0x0001_00CF,
     GameUseStackable = 0x0001_002C,
+    GameFeedBeanstalk = 0x0001_04C5,
     GameCareerChangeBook = 0x0001_01F7,
     GamePaidCareerChange = 0x0001_0310,
     GameRenameCreature = 0x0001_0064,

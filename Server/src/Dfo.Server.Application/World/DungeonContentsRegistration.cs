@@ -65,6 +65,19 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IRoundTableDungeonDomainService, RoundTableDungeonDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IRoundTableDungeonDomainService>());
 
+        services.AddManagedEvent<BeanstalkEvent>();
+        services.TryAddSingleton(new BeanstalkRewardPolicy(
+            Math.Clamp(configuration.GetValue("Beanstalk:LeavesPerClear", 4), 1, 100),
+            Math.Clamp(configuration.GetValue("Beanstalk:NormalEggs", 1), 1, 100),
+            Math.Clamp(configuration.GetValue("Beanstalk:KronosEggs", 2), 1, 100)));
+        services.TryAddSingleton<BeanstalkRuleService>();
+        services.TryAddSingleton<BeanstalkDomainService>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IBeanstalkDomainService>(
+            sp => sp.GetRequiredService<BeanstalkDomainService>());
+        services.TryAddSingleton<BeanstalkDungeonDomainService>();
+        services.TryAddSingleton<IBeanstalkDungeonDomainService>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
+        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
+
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();
         services.TryAddSingleton<IHerasRuleService, HerasRuleService>();

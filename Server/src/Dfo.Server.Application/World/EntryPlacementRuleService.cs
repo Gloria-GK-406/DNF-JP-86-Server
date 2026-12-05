@@ -75,8 +75,8 @@ internal sealed class EntryPlacementRuleService(
         return town?.AreaAt(areaId) is not null;
     }
 
-    public async ValueTask<bool> IsSeriaRoomAsync(TownAreaKey area, CancellationToken cancellationToken) =>
-        (await towns.GetAsync(area.TownId, cancellationToken).ConfigureAwait(false))?.AreaAt(area.AreaId)?.Kind
+    public async ValueTask<bool> IsSeriaRoomAsync(byte townId, byte areaId, CancellationToken cancellationToken) =>
+        (await towns.GetAsync(townId, cancellationToken).ConfigureAwait(false))?.AreaAt(areaId)?.Kind
             == TownAreaKind.Gate;
 
     public async ValueTask<bool> SharesTownPresenceAsync(

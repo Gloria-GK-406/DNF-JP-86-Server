@@ -71,6 +71,10 @@ public sealed record DungeonRunCapabilities(
         DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.Dimension or DungeonRunKind.GiantDragon
             or DungeonRunKind.SouthernDale or DungeonRunKind.TauKingdom or DungeonRunKind.SealedTreasure
             or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple => OrdinaryRun,
+        DungeonRunKind.Beanstalk => OrdinaryRun with
+        {
+            DrawsClearCards = false, UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,
+        },
         DungeonRunKind.LostLand => OrdinaryRun with
         {
             EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false,

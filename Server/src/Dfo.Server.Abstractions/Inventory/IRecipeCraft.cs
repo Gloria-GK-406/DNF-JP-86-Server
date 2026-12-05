@@ -13,6 +13,9 @@ public sealed record RecipePlan(ImmutableArray<RecipeAmount> Required, Immutable
 
     /// <summary><c>[broadcast type]</c> is set: a successful craft is told to the whole server.</summary>
     public bool Broadcast { get; init; }
+
+    /// <summary>The PVF declares materials on the product and no separate drawing debit.</summary>
+    public bool MaterialsOnly { get; init; }
 }
 /// <param name="SuccessPerTenThousand"><c>[success rate]</c>, read as parts per ten thousand (user decision 2026-11-07).</param>
 /// <param name="FailOutputs"><c>[fail output]</c>: what a failed attempt yields instead of the products.</param>
@@ -55,5 +58,7 @@ public interface IRecipeCraftDomainService
 {
     ValueTask<RecipeCraftReceipt> RefreshAsync(RecipeCraftReceipt receipt, CancellationToken cancellationToken);
     ValueTask<RecipeCraftReceipt> CraftAsync(SelectedSessionIdentity session, BusinessSlot drawing,
+        int quantity, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken cancellationToken);
+    ValueTask<RecipeCraftReceipt> CraftByProductAsync(SelectedSessionIdentity session, int productId,
         int quantity, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken cancellationToken);
 }

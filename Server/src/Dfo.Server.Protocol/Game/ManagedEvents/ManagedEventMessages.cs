@@ -36,7 +36,13 @@ internal static class EventInformationPayloadCodec
             WriteText(entry.Description);
             writer.Write((byte)1);
         }
-        writer.Write((byte)0);
+        writer.Write(checked((byte)events.Count(entry => entry.Beanstalk is not null)));
+        foreach (var entry in events)
+        {
+            if (entry.Beanstalk is not { } facts) continue;
+            writer.Write(checked((ushort)entry.EventId));
+            WriteBeanstalkParameters(writer, facts);
+        }
         return buffer.ToArray();
 
         void WriteText(string text)
@@ -45,6 +51,15 @@ internal static class EventInformationPayloadCodec
             writer.Write((uint)bytes.Length);
             writer.Write(bytes);
         }
+    }
+    private static void WriteBeanstalkParameters(BinaryWriter writer, BeanstalkCalendarFacts facts)
+    {
+        // A21 reads the potion in word 0 and the dungeon in word 2 of the twelve-word row.
+        Span<byte> row = stackalloc byte[12 * sizeof(uint)];
+        row.Clear();
+        BinaryPrimitives.WriteUInt32LittleEndian(row, checked((uint)facts.PotionItemId));
+        BinaryPrimitives.WriteUInt32LittleEndian(row[(2 * sizeof(uint))..], checked((uint)facts.DungeonId));
+        writer.Write(row);
     }
 }
 

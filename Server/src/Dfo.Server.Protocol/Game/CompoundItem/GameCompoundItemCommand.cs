@@ -34,14 +34,14 @@ public sealed class GameCompoundItemCommandHandler(ISelectedSessionDomainService
         var message = command.Input;
         var connection = command.Dispatch.Connection.ConnectionId;
         var session = sessions.FindByConnection(connection);
-        if (session is null || request is CommandRequestContext.ProtocolEffectRejected || !message.Valid || message.SourceMode != 0
+        if (session is null || request is CommandRequestContext.ProtocolEffectRejected || !message.Valid || message.SourceMode > 1
             || message.Count is < 1 or > 1000 || !users.TryGetByConnection(connection, out var user) || user is null)
         { await outbox.RegisterCmdAsync(connection, new CompoundItemResponse(null, 0x11), ct); return false; }
         if (request is not CommandRequestContext.ProtocolEffectSelected selected || selected.Recipient.Session != session)
             throw new InvalidOperationException("Opening requires its originally selected actor.");
         BusinessSlot drawing = default;
         OpeningRejectedException? invalid = null;
-        try { drawing = OpeningWireSlots.FromMain(message.Source); }
+        try { if (message.SourceMode == 0) drawing = OpeningWireSlots.FromMain(message.Source); }
         catch (OpeningRejectedException invalidFailure) { invalid = invalidFailure; }
         ActionOutcome action;
         if (invalid is not null) action = new(null, invalid);
@@ -53,7 +53,11 @@ public sealed class GameCompoundItemCommandHandler(ISelectedSessionDomainService
                     var footprint = unit.Footprint;
                     try
                     {
-                        return new ActionOutcome(await recipes.CraftAsync(session, drawing, message.Count, clock.GetUtcNow(), footprint, token).ConfigureAwait(false), null);
+                        var at = clock.GetUtcNow();
+                        var receipt = message.SourceMode == 0
+                            ? await recipes.CraftAsync(session, drawing, message.Count, at, footprint, token).ConfigureAwait(false)
+                            : await recipes.CraftByProductAsync(session, message.Source, message.Count, at, footprint, token).ConfigureAwait(false);
+                        return new ActionOutcome(receipt, null);
                     }
                     catch (Exception failure) when (failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure))
                     {
@@ -82,7 +86,8 @@ public sealed class GameCompoundItemCommandHandler(ISelectedSessionDomainService
         if (result is null) await outbox.RegisterCmdAsync(connection, new CompoundItemResponse(null, error), ct).ConfigureAwait(false);
         else
         {
-            logger.LogInformation("Compound committed character={Character} drawingSlot={Slot} count={Count}", session.CharacterId, message.Source, message.Count);
+            logger.LogInformation("Compound committed character={Character} mode={Mode} source={Source} count={Count}",
+                session.CharacterId, message.SourceMode, message.Source, message.Count);
             await projections.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]), new OpeningCompleted(result.Inventory, [new CompoundItemResponse(result)]), ct).ConfigureAwait(false);
         }
         return result is not null;

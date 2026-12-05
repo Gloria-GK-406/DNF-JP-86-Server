@@ -1,5 +1,9 @@
 [
   {
+    "typeKey": "beanstalk",
+    "hasParameters": false
+  },
+  {
     "typeKey": "boss-tower-entrance",
     "hasParameters": false
   },

@@ -34,7 +34,10 @@ public sealed record EventInfo(int EventId, string Title, string ShortName, stri
     string EndNotice, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string LinkKey)
 {
     public bool HasDetail { get; init; } = true;
+    public BeanstalkCalendarFacts? Beanstalk { get; init; }
 }
+public sealed record BeanstalkCalendarFacts(int PotionItemId, int DungeonId);
+
 public sealed record EventPlayerSnapshot(EventInfo[] Information)
 {
     public ScheduledDungeonState[] ScheduledDungeons { get; init; } = [];

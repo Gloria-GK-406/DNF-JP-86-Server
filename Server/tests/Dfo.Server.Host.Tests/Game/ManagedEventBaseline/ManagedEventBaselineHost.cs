@@ -64,7 +64,8 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
     public DateTimeOffset Now { get => clock.Now; set => clock.Now = value; }
 
     public static async Task<ManagedEventBaselineHost> StartAsync(bool joustAvailable = true, bool raidChannel = true,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null, string? realArchive = null,
+        IReadOnlyDictionary<string, string?>? overrides = null)
     {
         var directory = GmTestHost.NewDirectory();
         var clock = new ScenarioClock();
@@ -78,25 +79,34 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
             var archive = Path.Combine(directory, "unused.pvf");
             await File.WriteAllBytesAsync(archive, []);
             var configuration = Channels(raidChannel);
-            configuration["Pvf:ArchivePath"] = archive;
+            configuration["Pvf:ArchivePath"] = realArchive ?? archive;
+            if (overrides is not null)
+                foreach (var (key, value) in overrides) configuration[key] = value;
             host = await GmTestHost.StartAsync(directory: directory, clock: clock, configuration: configuration,
-                realContent: false,
+                realContent: realArchive is not null,
                 configureServices: services =>
                 {
                     services.AddSingleton<IWeeklyAttendanceDefinitionSource>(attendanceContent);
                     services.AddSingleton<IJoustDefinitionSource>(new JoustContent(joustAvailable));
-                    services.AddSingleton<IDungeonDefinitionSource, DungeonContent>();
+                    if (realArchive is null)
+                    {
+                        services.AddSingleton<IDungeonDefinitionSource, DungeonContent>();
+                        services.AddSingleton<ICharacterSkillPointDomainService, SkillPoints>();
+                    }
                     services.AddSingleton<IQuestDefinitionSource, QuestContent>();
-                    services.AddSingleton<ICharacterCurrentStateQueryDomainService, CharacterContent>();
-                    services.AddSingleton<ICharacterSkillPointDomainService, SkillPoints>();
+                    services.AddSingleton<ICharacterCurrentStateQueryDomainService>(sp =>
+                        new CharacterContent(clock, sp.GetRequiredService<IChannelEntryDomainService>(),
+                            realArchive is null ? null : sp.GetRequiredService<IEventPlayerProjectionDomainService>()));
                     services.AddSingleton<IDungeonSecretShopContentSource>(TestRequired.NoSecretShops);
                     services.AddSingleton<ILuckyStarRentalContentSource, NoLuckyStarRewards>();
                     services.AddSingleton<IExperienceCalculationDomainService, ClearExperience>();
                     services.AddSingleton<IGuildRedPacketRuleSource, NoGuildContributions>();
                     services.AddSingleton(new ChannelListenerOptions(raidChannel ? [TownPort, DuelPort, RaidPort] : [TownPort, DuelPort], false));
-                    // Archive prewarm is outside this fixture. Run the activity initialization below.
-                    services.Remove(services.Single(item => item.ServiceType == typeof(IHostedService)
-                        && item.ImplementationType == typeof(GameServerStartupService)));
+                    // The synthetic fixture has no archive. The real-content path uses the startup
+                    // that prepares room drops and character data before an event dungeon can open.
+                    if (realArchive is null)
+                        services.Remove(services.Single(item => item.ServiceType == typeof(IHostedService)
+                            && item.ImplementationType == typeof(GameServerStartupService)));
                     // The test advances the clock and drains the real subscribers at explicit boundaries.
                     foreach (var item in services.Where(item => item.ServiceType == typeof(IHostedService)
                         && (item.ImplementationType == typeof(DomainEventHostedService)
