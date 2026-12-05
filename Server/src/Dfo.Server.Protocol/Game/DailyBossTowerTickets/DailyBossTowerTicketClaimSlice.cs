@@ -60,9 +60,10 @@ internal sealed class GameDailyBossTowerTicketClaimHandler(ISelectedSessionDomai
         var update = await units.WriteAsync(execution, new("ClaimDailyBossTowerTicket", [new(session, connection, command.Input.Metadata)]),
             async (_, token) =>
             {
-                var receipt = await activity.ClaimTicketAsync(session.AccountId, session.CharacterId, command.Input.Tier, clock.GetUtcNow(), token)
+                var at = clock.GetUtcNow();
+                var receipt = await activity.ClaimTicketAsync(session.AccountId, session.CharacterId, command.Input.Tier, at, token)
                     .ConfigureAwait(false);
-                return new DailyBossTowerTicketUpdate(new(receipt is not null), receipt);
+                return new DailyBossTowerTicketUpdate(at, new(receipt is not null), receipt);
             }, ct).ConfigureAwait(false);
         await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]), update, ct).ConfigureAwait(false);
         return update.Delivery is not null;

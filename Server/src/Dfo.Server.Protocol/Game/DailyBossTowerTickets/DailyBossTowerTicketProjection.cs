@@ -47,18 +47,19 @@ internal sealed class DailyBossTowerTicketClientParticipant(IDailyBossTowerDomai
     }
 }
 
-internal sealed record DailyBossTowerTicketUpdate(DailyBossTowerTicketClaimResponse? Response = null, ItemDeliveryReceipt? Delivery = null)
+internal sealed record DailyBossTowerTicketUpdate(DateTimeOffset At, DailyBossTowerTicketClaimResponse? Response = null,
+    ItemDeliveryReceipt? Delivery = null)
     : INotification<DailyBossTowerTicketUpdate>;
 
-internal sealed class DailyBossTowerTicketProgressSubscriber(IEventService events) : IDomainEventSubscriber<DailyBossTowerTicketProgressChanged>
+internal sealed class DailyBossTowerTicketProgressSubscriber(IEventService events, TimeProvider clock)
+    : IDomainEventSubscriber<DailyBossTowerTicketProgressChanged>
 {
     public async ValueTask HandleAsync(DomainEventEnvelope<DailyBossTowerTicketProgressChanged> message, CancellationToken ct) =>
         _ = await events.ProjectAsync(new NotificationAudience.TheseCharacters([message.Payload.CharacterId]),
-            new DailyBossTowerTicketUpdate(), ct).ConfigureAwait(false);
+            new DailyBossTowerTicketUpdate(clock.GetUtcNow()), ct).ConfigureAwait(false);
 }
 
-internal sealed class DailyBossTowerTicketUpdateHandler(ISelectedSessionDomainService sessions, IDailyBossTowerDomainService activity,
-    TimeProvider clock)
+internal sealed class DailyBossTowerTicketUpdateHandler(ISelectedSessionDomainService sessions, IDailyBossTowerDomainService activity)
     : INotificationHandler<DailyBossTowerTicketUpdate>
 {
     public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient,
@@ -68,13 +69,12 @@ internal sealed class DailyBossTowerTicketUpdateHandler(ISelectedSessionDomainSe
             || recipient.ExpectedSession is { } expected && expected != session)
             return [];
 
-        var now = clock.GetUtcNow();
         var messages = new List<IServerNetworkMessage>();
         // The client derives its normal acquisition notice from the absolute slot count in 000E.
-        messages.AddRange(ItemGrantWireProjection.InventoryFrames(notice.Delivery, now));
+        messages.AddRange(ItemGrantWireProjection.InventoryFrames(notice.Delivery, notice.At));
         if (notice.Response is { } response)
             messages.Add(response);
-        if (await activity.ReadTicketProgressAsync(session.CharacterId, now, ct).ConfigureAwait(false) is { } state)
+        if (await activity.ReadTicketProgressAsync(session.CharacterId, notice.At, ct).ConfigureAwait(false) is { } state)
             messages.Add(new DailyBossTowerTicketProgressMessage(state));
         return sessions.IsInWorld(session) ? messages : [];
     }
