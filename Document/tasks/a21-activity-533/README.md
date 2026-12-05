@@ -1,6 +1,6 @@
 # 每日首领塔活动首版
 
-本地候选基于远端主线 `566d8fdf2`。用户已在隔离 A21 确认领主塔流程和活动面板，面板进度与领取接线待复验。 [活动 #533](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/533) · [常规塔 #165](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/165)
+首版基于主线 `6c8895881`。用户已在隔离 A21 确认领主塔流程、活动面板、邀请函领取和通用物品获得提示。 [活动 #533](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/533) · [常规塔 #165](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/165)
 
 ## 候选规则
 
@@ -35,10 +35,10 @@
 
 2026-12-05 隔离服用 ClientStore 生成 trace 客户端，Launcher、GM、Channel、Game 分别使用回环端口 `53380`、`53381`、`53301`、`53311`。SQLite 以 1123 的独立验收快照通过 backup API 建立，迁移至 schema 65。账号资料和运行状态位于本工作树的 `artifacts/a21-activity-533/live/`。
 
-1123 实机领取 5 次档和 10 次档，数据库确认两档领取且任务栏邀请函从 2 张叠加至 4 张。领取后的提示改用城镇授予物品共用的背包增量 `0x000E`。该帧携带变动槽的最终数量，客户端以增量显示通用的物品获得提示，效果待 A21 实机复验。 [商店堆叠品发放路径](../../../protocol/game/client-to-server/0x0015.md)
+**ClientVerified，2026-12-05。** 1123 在 A21 实机通关多张寂静城推荐普通地下城，完成两档面板领取。右侧 10 次档的最终提示复测使用隔离库预置的 10/10 可领状态。用户确认领取后的通用物品获得提示符合预期，数据库确认右侧已领且任务栏邀请函堆叠从 4 张增至 5 张。NPC 原地启停、背包满和跨日重置另由自动回归覆盖。 [商店堆叠品发放路径](../../../protocol/game/client-to-server/0x0015.md)
 
 ## 自动验证
 
 - `dotnet test Server/tests/Dfo.Server.Application.Tests -c Release --filter 'FullyQualifiedName~Daily_event_runs'` 通过。使用独立 SQLite，走普通通关结果 CMD `0x002E`、活动页领取 CMD `0x04AE` 和实际八层塔运行时，覆盖两张地图累计、结算后推送进度、未达标、背包满后重试、重复请求、末层回滚和日切。
 - `dotnet test Server/tests/Dfo.Server.Networking.Tests -c Release --filter 'FullyQualifiedName~DailyBossTowerNpcWireTests'` 用真实 dev PVF 验证活动开启后下发空进度、旧版寄出的 5 次档无法再领、10 次档可领一次、原有 3 张票的槽以 `0x000E` 更新为 4 张，重复领取时不发背包更新。
-- 变基后使用 dev PVF 重跑活动闭环、`DailyBossTowerNpcWireTests`、托管活动清单和内容分层共 8 项通过。Host 和 GM Web 发布构建通过，隔离服游戏登录票据、GM 登录及两个活动的开放状态已核对。
+- 变基至 `6c8895881` 后使用 dev PVF 重跑活动闭环、常规塔基础、托管活动、内容分层、次数存储和 TCP 场景，共 15 项通过。实机复测使用的独立 Host 已核对游戏登录、GM 登录及活动开放状态。

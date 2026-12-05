@@ -862,9 +862,9 @@ CurrentImplementation / ClientStatic Confirmed：CMD03CF租赁、CMD03D0金币�
 
 CurrentImplementation / ClientStatic / 70Reference：受管2329通过[033F](game/server-to-client/NOTI-0x033F.md)投影content3505开放与关闭，未加69/75。专用[0333](game/server-to-client/NOTI-0x0333.md)8B（offset6练习0）、[0334](game/server-to-client/NOTI-0x0334.md)12+14M+18I、[0335](game/server-to-client/NOTI-0x0335.md)固定八成员组、[0336](game/server-to-client/NOTI-0x0336.md)1B已注册独立BossTowerInfo/Map/Reward/Continue切片；021F仍为卡片图鉴。0010/0025/0027/0028/0029/002B/[002D](game/client-to-server/0x002D.md)/[0048](game/client-to-server/0x0048.md)/000F/002A/0084及队伍/清理分流完成。002D成功仅0334，0025全员完成后001E；0048 btn0/1/2=重试/别图/回城，event2仅ACK，重试000F后0010才扣票。自动codec、handler及真实TouchSocket合成帧通过；它们不代表原生WireCaptured/ClientVerified。[实现与验证边界](../Document/LordTower-Implementation-20261019.md)。
 
-## 每日首领塔活动（#533，候选待实机）
+## 每日首领塔活动（#533）
 
-ClientStatic / Confirmed：[NOTI 0x0434](game/server-to-client/NOTI-0x0434.md) 的活动 `2295` 分支将次数和领取位写入界面 `0x353`。[CMD 0x04AE](game/client-to-server/0x04AE.md) 两处原生构包皆为 18B，偏移 14 的 `u32 0/1` 各对应一档领取按钮。CurrentImplementation：面板以推荐普通地下城 5、10 次为门槛，玩家手动领取邀请函到背包。首次完整通关寄碎片。面板进度与领取接线待 A21 实机复验。 [候选规则与演练](../Document/tasks/a21-activity-533/README.md)
+ClientStatic / Confirmed：[NOTI 0x0434](game/server-to-client/NOTI-0x0434.md) 的活动 `2295` 分支将次数和领取位写入界面 `0x353`。[CMD 0x04AE](game/client-to-server/0x04AE.md) 两处原生构包皆为 18B，偏移 14 的 `u32 0/1` 各对应一档领取按钮。CurrentImplementation：面板以推荐普通地下城 5、10 次为门槛，玩家手动领取邀请函到背包。首次完整通关寄碎片。ClientVerified（2026-12-05）：用户确认面板领取和通用物品获得提示。 [规则与验收](../Document/tasks/a21-activity-533/README.md)
 
 ## 2026-10-19 新·金角银角次数通知
 
