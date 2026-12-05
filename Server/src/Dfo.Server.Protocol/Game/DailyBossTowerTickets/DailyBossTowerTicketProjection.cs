@@ -5,7 +5,6 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World.BossTower;
-using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
@@ -59,7 +58,7 @@ internal sealed class DailyBossTowerTicketProgressSubscriber(IEventService event
 }
 
 internal sealed class DailyBossTowerTicketUpdateHandler(ISelectedSessionDomainService sessions, IDailyBossTowerDomainService activity,
-    ICharacterInventoryEntryDomainService inventories, IAccountInventoryEntryDomainService accounts, TimeProvider clock)
+    TimeProvider clock)
     : INotificationHandler<DailyBossTowerTicketUpdate>
 {
     public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient,
@@ -71,16 +70,10 @@ internal sealed class DailyBossTowerTicketUpdateHandler(ISelectedSessionDomainSe
 
         var now = clock.GetUtcNow();
         var messages = new List<IServerNetworkMessage>();
+        // The client derives its normal acquisition notice from the absolute slot count in 000E.
+        messages.AddRange(ItemGrantWireProjection.InventoryFrames(notice.Delivery, now));
         if (notice.Response is { } response)
             messages.Add(response);
-        if (notice.Delivery is { } delivery)
-        {
-            var inventory = await inventories.ReadCurrentAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
-            var account = await accounts.LoadAsync(session.AccountId, session.CharacterId, ct).ConfigureAwait(false);
-            foreach (var space in delivery.Inventory.Select(addition => A21InventoryLayout.ToGameSlot(addition.Slot).Space).Distinct())
-                messages.Add(new InventoryFullSnapshotMessage(inventory.Containers.Single(x => x.ContainerType == space), inventory, account, now));
-            messages.Add(new GameServerNoticeMessage("已领取 1 张领主之塔邀请函，已放入背包。", GameServerNoticeModes.ChatLine));
-        }
         if (await activity.ReadTicketProgressAsync(session.CharacterId, now, ct).ConfigureAwait(false) is { } state)
             messages.Add(new DailyBossTowerTicketProgressMessage(state));
         return sessions.IsInWorld(session) ? messages : [];

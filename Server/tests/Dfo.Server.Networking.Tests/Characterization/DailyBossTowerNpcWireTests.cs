@@ -14,6 +14,8 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class DailyBossTowerNpcWireTests
 {
     private const int EventId = 2295;
+    private const int TicketItemId = 2749110;
+    private const int TicketSlot = 178;
     private const string Placement = "[map]2 9[/map][npc]20117 `left` 530 182 0[/npc]";
 
     [PvfFact]
@@ -41,8 +43,20 @@ public sealed class DailyBossTowerNpcWireTests
         await ChangeAsync(new(EventId, 0, "configure", "Daily Boss Tower", "Daily Tower", "", "", "",
             now.AddDays(-1), now.AddDays(1)));
         var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(65);
+        // Match the quest-tab pile held by the real test character before receiving the reward.
+        var core = new byte[82];
+        core[0] = 4;
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(1), TicketItemId);
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), 3);
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(21), -1);
+        core[66] = 0xFF;
         using var player = await server.EnterWorldAsync("crea", "boss-tower-npc", "CreaTest", ct,
-            () => server.ExecuteSqlAsync($"UPDATE characters SET level=65, exp={experience}, tutorial_completed=1, last_inn_town_id=2", ct));
+            () => server.ExecuteSqlAsync($"""
+                UPDATE characters SET level=65, exp={experience}, tutorial_completed=1, last_inn_town_id=2;
+                INSERT INTO items(item_core) VALUES (X'{Convert.ToHexString(core)}');
+                INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
+                SELECT 'character',character_id,0,{TicketSlot},'template',{TicketItemId},last_insert_rowid(),3 FROM characters;
+                """, ct));
         Assert.DoesNotContain(player.Frames, IsPlacement);
         Assert.DoesNotContain(player.Frames, frame => frame.Is(0, 0x0434));
 
@@ -97,16 +111,18 @@ public sealed class DailyBossTowerNpcWireTests
             Assert.Equal(succeeds ? new byte[] { 1, 0, 0, 0, 0 } : new byte[] { 0, 0 }, reply.Body.ToArray());
             AssertProgress(await player.ReadUntilAsync(frame => frame.Is(0, 0x0434), ct), 10, flags);
             var frames = player.Frames.Skip(before).ToArray();
-            Assert.Equal(succeeds, frames.Any(frame => frame.Is(0, 0x000D)));
+            Assert.DoesNotContain(frames, frame => frame.Is(0, 0x000D) || frame.Is(0, 0x01F7));
             if (succeeds)
             {
-                var notice = Assert.Single(frames, frame => frame.Is(0, 0x01F7));
-                Assert.Equal(2, notice.Body[0]);
-                Assert.Equal(notice.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(notice.Body[1..]));
-                Assert.Equal("已领取 1 张领主之塔邀请函，已放入背包。", Encoding.UTF8.GetString(notice.Body[5..]));
+                var inventory = Assert.Single(frames, frame => frame.Is(0, 0x000E));
+                Assert.Equal(0, inventory.Body[0]);
+                Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(inventory.Body[1..]));
+                Assert.Equal(TicketSlot, BinaryPrimitives.ReadUInt16LittleEndian(inventory.Body[3..]));
+                Assert.Equal(TicketItemId, BinaryPrimitives.ReadInt32LittleEndian(inventory.Body[5..]));
+                Assert.Equal(4, BinaryPrimitives.ReadInt32LittleEndian(inventory.Body[9..]));
             }
             else
-                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
+                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x000E));
         }
 
         await ClaimAsync(0, false, 1);
