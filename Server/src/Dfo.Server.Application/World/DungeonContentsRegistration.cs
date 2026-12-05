@@ -51,6 +51,7 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<RoundTableEntranceEvent>();
         services.TryAddSingleton(new RoundTableQuestOptions(configuration.GetValue("RoundTable:EnableQuests", false)));
         services.TryAddSingleton<RoundTableQuestPolicy>();
+        services.TryAddSingleton(new RoundTableAdmissionOptions(configuration.GetValue("RoundTable:AllowSoloGuildRoute", false)));
 
         var roundTableRewards = new RoundTableRewardPolicy(
             configuration.GetValue("RoundTable:NormalSeals", 2),

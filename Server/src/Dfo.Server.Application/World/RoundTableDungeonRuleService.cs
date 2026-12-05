@@ -6,6 +6,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.World;
 
 internal sealed record RoundTableRewardPolicy(int NormalSeals, int GuildSeals, int CamlannSeals);
+internal sealed record RoundTableAdmissionOptions(bool AllowSoloGuildRoute);
 
 internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy rewards)
 {

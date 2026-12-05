@@ -282,16 +282,17 @@ public sealed class RoundTableDungeonTests
     }
 
     [PvfTheory]
-    [InlineData(false, 4127, 4128, 110271, 110269, 2)]
-    [InlineData(true, 4124, 4125, 110272, 110270, 4)]
+    [InlineData(false, false, 4127, 4128, 110271, 110269, 2)]
+    [InlineData(true, false, 4124, 4125, 110272, 110270, 4)]
+    [InlineData(true, true, 4124, 4125, 110272, 110270, 4)]
     public async Task Real_content_runs_both_routes_and_pays_each_completed_stage_once(
-        bool guildMode, int rescue, int castle, int rescueBoss, int castleBoss, int seals)
+        bool guildMode, bool allowSolo, int rescue, int castle, int rescueBoss, int castleBoss, int seals)
     {
         var clock = new Clock();
-        await using var fixture = NewFixture(clock);
+        await using var fixture = NewFixture(clock, allowSolo: allowSolo);
         await fixture.SeedAsync();
         InitializeDrops(fixture.Services);
-        var players = guildMode ? new[] { fixture.Session, fixture.EnterWorld(2, 72, "round-table-peer") }
+        var players = guildMode && !allowSolo ? new[] { fixture.Session, fixture.EnterWorld(2, 72, "round-table-peer") }
             : [fixture.Session];
         var participants = players.Select((p, slot) => new DungeonRunParticipant(p.AccountId, p.CharacterId,
             (byte)slot, slot == 0)).ToArray();
@@ -324,7 +325,7 @@ public sealed class RoundTableDungeonTests
             }
         });
 
-        if (guildMode)
+        if (guildMode && !allowSolo)
         {
             fixture.Sql("""
                 INSERT INTO guilds(guild_id,name,name_key,promotion,created_at) VALUES(1,'One','one','',0),(2,'Two','two','',0);
@@ -364,7 +365,7 @@ public sealed class RoundTableDungeonTests
         Assert.Equal(DungeonEntryFailure.InsufficientFatigue, (await Enter(context)).Failure);
         Assert.Null(await quota.ReadAsync(leader, UsageQuotaKey.RoundTable(rescue, day), default));
         fixture.Sql($"DELETE FROM character_fatigue WHERE character_id={leader.Value}");
-        await Clear(rescue, rescueBoss, injectRewardFailure: guildMode);
+        await Clear(rescue, rescueBoss, injectRewardFailure: guildMode && !allowSolo);
         Assert.Equal(DungeonEntryFailure.AlreadyInDungeon, (await Enter(context)).Failure);
         await Exit();
         if (guildMode)
@@ -517,11 +518,12 @@ public sealed class RoundTableDungeonTests
         throw new InvalidOperationException("The content does not have a route to the boss.");
     }
 
-    private static LearningFixture NewFixture(Clock clock, string? path = null) =>
+    private static LearningFixture NewFixture(Clock clock, string? path = null, bool allowSolo = false) =>
         new(existing: path, useArchive: true, configure: services =>
         {
             services.AddSingleton(new PvfContentOptions { ArchivePath = ContentArchive.Path });
             services.AddSingleton<TimeProvider>(clock);
+            services.AddSingleton(new RoundTableAdmissionOptions(allowSolo));
         });
 
     private static void InitializeDrops(IServiceProvider services)

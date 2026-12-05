@@ -21,7 +21,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
     IUsageQuotaDomainService quotas, IEventService eventBus, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
     IDungeonRunCombatDomainService runs, IItemDeliveryDomainService items,
-    RoundTableQuestPolicy quests) : IRoundTableDungeonDomainService
+    RoundTableQuestPolicy quests, RoundTableAdmissionOptions options) : IRoundTableDungeonDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.RoundTable;
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -30,11 +30,12 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
     {
         var dungeonId = context.DungeonId;
         var guildMode = rules.RequiresGuild(dungeonId);
+        var requiresGuildParty = guildMode && !(options.AllowSoloGuildRoute && context.Participants.Count == 1);
         var origin = context.Facts.Intent.SelectionOrigin;
         if (!Supports(dungeonId) || context.RequestMode != 0 || context.PracticeMode != 0 || context.MirrorQuestId is not null
             || context.Facts.Intent.Kind is not (DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.Directed)
             || !RoundTableDungeonRuleService.IsEventGate(origin)
-            || context.Participants.Count < (guildMode ? 2 : 1) || context.Participants.Count > 4)
+            || context.Participants.Count < (requiresGuildParty ? 2 : 1) || context.Participants.Count > 4)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (context.Facts.Difficulty != DungeonDifficulty.Normal)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
@@ -64,7 +65,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
                 < RoundTableDungeonRuleService.EntryFatigue)
                 return new(null, DungeonEntryFailure.InsufficientFatigue, member.Slot);
 
-            if (guildMode)
+            if (requiresGuildParty)
             {
                 var membership = await guilds.FindMembershipAsync(member.CharacterId, ct).ConfigureAwait(false);
                 if (membership is null || guild is { } expected && membership.Guild.Id != expected)
