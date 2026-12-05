@@ -50,8 +50,14 @@ public sealed class KronosDungeonFlowTests
         var locations = services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
         var npcs = services.GetRequiredService<IActivityTownNpcDomainService>();
         var projection = new ActivityTownNpcProjection(npcs, locations);
+        var kronosEventId = KronosEntranceEvent.Definition.EventId;
         var refresh = new ManagedEventClientContext.Refresh(fixture.Session, fixture.Clock.GetUtcNow(),
-            new EventRefreshReason.ActivationChanged(2285));
+            new EventRefreshReason.ActivationChanged(kronosEventId));
+        await EnableEventAsync(fixture, ThreeKingdomsEntranceEvent.Definition.EventId, "三国副本");
+        var eventManagement = services.GetRequiredService<IEventManagementDomainService>();
+        var onlyThreeKingdoms = await eventManagement.GetEventInfoListAsync(fixture.Session.AccountId, fixture.Clock.GetUtcNow(), default);
+        Assert.Single(onlyThreeKingdoms, entry => entry.EventId == ThreeKingdomsEntranceEvent.NpcVisibilityEventId);
+        Assert.DoesNotContain(onlyThreeKingdoms, entry => entry.EventId == KronosEntranceEvent.ClientVisibilityEventId);
         await AssertGateScheduleAsync(open: false);
         Assert.Equal(new byte[] { 2 }, await HermesActionsAsync());
         await Area(fixture, 108, 0);
@@ -59,10 +65,10 @@ public sealed class KronosDungeonFlowTests
         Assert.Equal(0, fixture.Count(10005947));
         await OpenEventAsync(fixture);
         await AssertGateScheduleAsync(open: true);
-        var hermes = Assert.Single(await npcs.ReadDisplaysAsync(2, 4, 2285, null, default));
+        var hermes = Assert.Single(await npcs.ReadDisplaysAsync(2, 4, kronosEventId, null, default));
         Assert.True(hermes.Visible);
         Assert.Equal(20091, hermes.Placement.Position.NpcId);
-        Assert.Empty(await npcs.ReadDisplaysAsync(2, 0, 2285, null, default));
+        Assert.Empty(await npcs.ReadDisplaysAsync(2, 0, kronosEventId, null, default));
         Assert.Equal(new byte[] { 2, 1 }, await HermesActionsAsync());
         Assert.Equal(new byte[] { 2, 1 }, await HermesActionsAsync());
         await Area(fixture, 108, 0);
@@ -288,18 +294,25 @@ public sealed class KronosDungeonFlowTests
         return fixture;
     }
 
-    private static Task OpenEventAsync(ShopFixture fixture) => TestGameplay.RunAsync(fixture.Services, async () =>
+    private static async Task OpenEventAsync(ShopFixture fixture)
+    {
+        await EnableEventAsync(fixture, KronosEntranceEvent.Definition.EventId, "众神之墓");
+        var events = fixture.Services.GetRequiredService<IEventManagementDomainService>();
+        var information = await events.GetEventInfoListAsync(fixture.Session.AccountId, fixture.Clock.GetUtcNow(), default);
+        Assert.Single(information, entry => entry.EventId == KronosEntranceEvent.ClientVisibilityEventId);
+        Assert.DoesNotContain(information, entry => entry.EventId == KronosEntranceEvent.Definition.EventId);
+        Assert.False(Assert.Single(information, entry => entry.EventId == 69).HasDetail);
+    }
+
+    private static Task EnableEventAsync(ShopFixture fixture, int eventId, string title) => TestGameplay.RunAsync(fixture.Services, async () =>
     {
         var time = fixture.Clock.GetUtcNow();
         var events = fixture.Services.GetRequiredService<IEventManagementDomainService>();
         await using var tx = fixture.Services.GetRequiredService<DomainTransactionScope>().Begin();
-        await events.ChangeAsync(new(2285, 0, "configure", "众神之墓", "众神之墓", "", "", "",
+        await events.ChangeAsync(new(eventId, 0, "configure", title, title, "", "", "",
             time.AddDays(-1), time.AddDays(2)), "test", time, default);
-        await events.ChangeAsync(new(2285, 1, "enable"), "test", time, default);
+        await events.ChangeAsync(new(eventId, 1, "enable"), "test", time, default);
         await tx.CommitAsync(default);
-        var information = await events.GetEventInfoListAsync(fixture.Session.AccountId, time, default);
-        Assert.Single(information, entry => entry.EventId == 2285);
-        Assert.False(Assert.Single(information, entry => entry.EventId == 69).HasDetail);
     });
 
     private static async Task ClearRoomsAsync(ShopFixture fixture, int[] mapIds, NetworkConnectionContext? peer = null)

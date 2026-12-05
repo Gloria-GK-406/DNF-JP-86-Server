@@ -2454,7 +2454,7 @@ CurrentImplementation + 自动测试，待实机。
 
 ## 众神之墓（#517，本地候选）
 
-`ContentStatic / UpstreamStatic / CurrentImplementation`。受管活动 `2285` 复用 [NOTI 006C](game/server-to-client/NOTI-0x006C.md#众神之墓517)，候选 PVF 注册议会厅和独立世界图。沿用 [CMD 0024](game/client-to-server/0x0024.md)、[CMD 000F](game/client-to-server/0x000F.md)、[CMD 0010](game/client-to-server/0x0010.md) 进入普通 `4112` 或公会 `4113`。隔离自动验证覆盖两版通关和碎片兑换，A21 实机待验。[候选与实机步骤](../Document/tasks/a21-activity-517/README.md)
+`ContentStatic / UpstreamStatic / CurrentImplementation`。GM 活动 `10002` 通过 [NOTI 006C](game/server-to-client/NOTI-0x006C.md#众神之墓517) 投影客户端身份 `2285`，候选 PVF 注册议会厅和独立世界图。沿用 [CMD 0024](game/client-to-server/0x0024.md)、[CMD 000F](game/client-to-server/0x000F.md)、[CMD 0010](game/client-to-server/0x0010.md) 进入普通 `4112` 或公会 `4113`。A21 实机验证两版入场和公会版单刷结算，自动验证两版通关与碎片兑换。[候选与实机步骤](../Document/tasks/a21-activity-517/README.md)
 
 ## 四天一挑战（#543，跨区活动候选）
 
