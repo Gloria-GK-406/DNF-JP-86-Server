@@ -51,6 +51,8 @@ $pvf517 = Join-Path $lab517 'Script-Kronos-minimap.pvf'
 dotnet run --project Tool/PvfKronosEntrancePatch -- $source517 $pvf517
 ```
 
+合并哥特派对、众神之墓和三国内容时，从原 dev PVF 起依次运行 `PvfGothicPartyEntrancePatch`、`PvfKronosEntrancePatch`、`PvfThreeKingdomsNpcPatch`，每一步输出到新文件。哥特派对工具校验原档哈希，因此要先运行。
+
 测试客户端与服务端用同一份候选 PVF。实机窗口确定后，在 ClientStore 派生独立内容版本与专用通道。以下示例使用当前 dev 基线，版本名可替换为实际未使用的名称。最后一项使用测试服的 LauncherAuth URL。
 
 ```powershell

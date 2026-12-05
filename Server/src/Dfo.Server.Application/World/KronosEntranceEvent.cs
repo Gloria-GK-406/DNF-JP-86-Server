@@ -14,7 +14,7 @@ internal sealed class KronosEntranceEvent : IManagedEventDeclaration, IManagedEv
     {
         ScheduledTargets = new()
         {
-            Dungeons = new(80, [KronosDungeonRuleService.NormalDungeonId, KronosDungeonRuleService.GuildDungeonId]),
+            Dungeons = new(85, [KronosDungeonRuleService.NormalDungeonId, KronosDungeonRuleService.GuildDungeonId]),
         },
     };
 
