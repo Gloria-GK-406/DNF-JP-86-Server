@@ -27,11 +27,11 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
         var dungeonId = context.DungeonId;
-        var guildMode = rules.RequiresGuild(dungeonId);
+        var requiresSameGuild = rules.IsGuildVariant(dungeonId) && context.Participants.Count > 1;
         if (!Supports(dungeonId) || context.RequestMode != 0 || context.PracticeMode != 0
             || context.MirrorQuestId is not null
             || context.Facts.Intent.Kind is not (DungeonEntryIntentKind.Interactive or DungeonEntryIntentKind.Directed)
-            || context.Participants.Count < (guildMode ? 2 : 1) || context.Participants.Count > 4)
+            || context.Participants.Count is < 1 or > 4)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         if (context.Facts.Difficulty != DungeonDifficulty.Normal)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
@@ -59,7 +59,7 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
                 return new(null, DungeonEntryFailure.LevelTooLow, member.Slot);
             monsterLevel = Math.Max(monsterLevel, progress.Level);
 
-            if (guildMode)
+            if (requiresSameGuild)
             {
                 var membership = await guilds.FindMembershipAsync(member.CharacterId, ct).ConfigureAwait(false);
                 if (membership is null || guild is { } expected && membership.Guild.Id != expected)

@@ -67,9 +67,12 @@ foreach (var path in seriaRooms)
     changed = true;
 }
 
+foreach (var path in new[] { "dungeon/event/chn_3kingdoms/jang_guild.dgn", "dungeon/event/chn_3kingdoms/castle_guild.dgn" })
+    changed |= EnableSoloEntry(path);
+
 if (!changed)
 {
-    Console.WriteLine("The Seria room variants already have one Three Kingdoms NPC each.");
+    Console.WriteLine("The Three Kingdoms NPC and solo-entry content already match.");
     return 0;
 }
 
@@ -85,6 +88,32 @@ int EventGate(List<Sym> npc, string path)
         || npc[gate + 1] is not { Kind: PvfTokenKind.Int32, Value: originalEvent or visibilityEvent }))
         throw new InvalidDataException($"Unexpected native event visibility in {path}.");
     return gate;
+}
+
+bool EnableSoloEntry(string path)
+{
+    const string oldRule = "需同一公会的2人及以上才能进入公会地下城。";
+    const string soloRule = "可单人挑战。组队时，全队须属于同一公会。";
+    var dungeon = patch.Read(path);
+    var explain = dungeon.FindIndex(token => IsTag(token, "[explain]"));
+    if (explain < 0 || explain + 1 >= dungeon.Count
+        || dungeon[explain + 1] is not { Kind: PvfTokenKind.QuotedString, Wide: true, WideText: { } text }
+        || !text.Contains(oldRule, StringComparison.Ordinal) && !text.Contains(soloRule, StringComparison.Ordinal))
+        throw new InvalidDataException($"Unexpected Three Kingdoms entry description in {path}.");
+
+    var flag = dungeon.FindIndex(token => IsTag(token, "[three kingdoms dungeon]"));
+    if (flag < 0 && text.Contains(soloRule, StringComparison.Ordinal))
+        return false;
+    if (flag >= 0)
+    {
+        if (flag + 1 >= dungeon.Count || dungeon[flag + 1] is not { Kind: PvfTokenKind.Int32, Value: 1 })
+            throw new InvalidDataException($"Unexpected Three Kingdoms guild flag in {path}.");
+        dungeon.RemoveRange(flag, 2);
+    }
+    var newExplain = dungeon.FindIndex(token => IsTag(token, "[explain]")) + 1;
+    dungeon[newExplain] = dungeon[newExplain] with { WideText = text.Replace(oldRule, soloRule, StringComparison.Ordinal) };
+    patch.Replace(path, dungeon, "Allow solo selection in the guild world map and describe the new rule.");
+    return true;
 }
 
 static (int End, Sym[][] Rows) Placements(List<Sym> map)

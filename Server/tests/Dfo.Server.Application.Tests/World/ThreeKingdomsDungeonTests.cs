@@ -124,8 +124,11 @@ public sealed class ThreeKingdomsDungeonTests
         }
     }
 
-    [PvfFact]
-    public async Task Public_handlers_enter_the_archive_gate_clear_rescue_return_and_spend_the_mailed_crests()
+    [PvfTheory]
+    [InlineData(4115, 4116, 2, 1, 1)]
+    [InlineData(4117, 4118, 4, 0, 4)]
+    public async Task Public_handlers_enter_the_archive_gate_clear_rescue_return_and_spend_the_mailed_crests(
+        int rescue, int castle, int crests, byte normalProgress, byte mask)
     {
         using var f = new ShopFixture(services =>
         {
@@ -167,11 +170,11 @@ public sealed class ThreeKingdomsDungeonTests
         Assert.Equal(new byte[] { 108, 0, 0, 0, 0, 0, 0, 0, 0 }, LastProgress());
         var select = services.GetRequiredService<SelectDungeonHandler>();
         var runs = services.DungeonRuns();
-        await select.HandleAsync(dispatch, new SelectDungeonRequest(GameMessageMetadata.Empty, 4116, 0, 0, 0), default);
+        await select.HandleAsync(dispatch, new SelectDungeonRequest(GameMessageMetadata.Empty, castle, 0, 0, 0), default);
         Assert.Null(runs.Find(f.Session.CharacterId));
-        await select.HandleAsync(dispatch, new SelectDungeonRequest(GameMessageMetadata.Empty, 4115, 0, 0, 0), default);
+        await select.HandleAsync(dispatch, new SelectDungeonRequest(GameMessageMetadata.Empty, rescue, 0, 0, 0), default);
         var started = Assert.IsType<DungeonRunState>(runs.Find(f.Session.CharacterId));
-        Assert.Equal(4115, started.Layout.DungeonId);
+        Assert.Equal(rescue, started.Layout.DungeonId);
         Assert.Equal((byte?)50, started.Layout.FixedMonsterLevel);
         var moving = services.GetRequiredService<MoveMapHandler>();
         var loading = services.GetRequiredService<FinishLoadingHandler>();
@@ -193,7 +196,7 @@ public sealed class ThreeKingdomsDungeonTests
         Assert.True(runs.Find(f.Session.CharacterId)!.ClearOpen);
         Assert.NotNull(lastDeath);
         await killing.HandleAsync(dispatch, lastDeath, default);
-        Assert.Equal(2, f.Scalar("SELECT SUM(item_count) FROM mailbox_attachments WHERE item_template_id=490000132"));
+        Assert.Equal(crests, f.Scalar("SELECT SUM(item_count) FROM mailbox_attachments WHERE item_template_id=490000132"));
         await services.GetRequiredService<SetPlayResultHandler>().HandleAsync(dispatch,
             new SetPlayResultRequest(GameMessageMetadata.Empty, 80), default);
         Assert.True(runs.Find(f.Session.CharacterId)!.IsSettled);
@@ -201,7 +204,7 @@ public sealed class ThreeKingdomsDungeonTests
             new EplpCommandRequest(GameMessageMetadata.Empty, 1, 2), default);
         Assert.Null(runs.Find(f.Session.CharacterId));
         await QueryProgress();
-        Assert.Equal(new byte[] { 108, 0, 0, 0, 1, 1, 0, 0, 0 }, LastProgress());
+        Assert.Equal(new byte[] { 108, 0, 0, 0, normalProgress, mask, 0, 0, 0 }, LastProgress());
         var attachment = f.Scalar("SELECT attachment_id FROM mailbox_attachments WHERE item_template_id=490000132");
         await services.GetRequiredService<MailboxClaimHandler>().HandleAsync(dispatch,
             new MailboxClaimRequest(GameMessageMetadata.Empty, MailboxIds.Attachment(attachment)), default);
@@ -228,16 +231,17 @@ public sealed class ThreeKingdomsDungeonTests
         """);
 
     [PvfTheory]
-    [InlineData(false, 4115, 4116, 111008, 111006, 2)]
-    [InlineData(true, 4117, 4118, 111014, 111005, 4)]
+    [InlineData(false, false, 4115, 4116, 111008, 111006, 2)]
+    [InlineData(true, false, 4117, 4118, 111014, 111005, 4)]
+    [InlineData(true, true, 4117, 4118, 111014, 111005, 4)]
     public async Task Real_content_routes_from_locked_castle_through_both_bosses_and_pays_once(
-        bool guildMode, int rescue, int castle, int rescueBoss, int castleBoss, int crests)
+        bool guildMode, bool grouped, int rescue, int castle, int rescueBoss, int castleBoss, int crests)
     {
         var clock = new Clock();
         await using var fixture = NewFixture(clock);
         await fixture.SeedAsync();
         InitializeDrops(fixture.Services);
-        var players = guildMode ? new[] { fixture.Session, fixture.EnterWorld(2, 72, "three-kingdoms-peer") }
+        var players = grouped ? new[] { fixture.Session, fixture.EnterWorld(2, 72, "three-kingdoms-peer") }
             : [fixture.Session];
         var participants = players.Select((p, slot) => new DungeonRunParticipant(p.AccountId, p.CharacterId,
             (byte)slot, slot == 0)).ToArray();
@@ -270,7 +274,7 @@ public sealed class ThreeKingdomsDungeonTests
             }
         });
 
-        if (guildMode)
+        if (grouped)
         {
             fixture.Sql("""
                 INSERT INTO guilds(guild_id,name,name_key,promotion,created_at) VALUES(1,'One','one','',0),(2,'Two','two','',0);
@@ -285,8 +289,6 @@ public sealed class ThreeKingdomsDungeonTests
                 Assert.True(party.RequestInvite(first, second, new(0, 0, 0, 0)).Succeeded);
                 Assert.True(party.AcceptInvite(second, first).Succeeded);
             });
-            Assert.Equal(DungeonEntryFailure.MissingPrerequisite,
-                (await Enter(context with { Participants = [participants[0]] })).Failure);
             Assert.Equal((byte)1, (await Enter(context)).BlockedSlot);
             fixture.Sql("UPDATE guild_members SET guild_id=1,is_leader=0 WHERE character_id=72");
         }
@@ -297,7 +299,7 @@ public sealed class ThreeKingdomsDungeonTests
         })).Failure);
         Assert.Equal(DungeonEntryFailure.MissingOrdinaryMapOpening, (await Enter(context with { DungeonId = castle })).Failure);
         Assert.Null(await quota.ReadAsync(leader, UsageQuotaKey.ThreeKingdoms(castle, day), default));
-        await Clear(rescue, rescueBoss, injectRewardFailure: guildMode);
+        await Clear(rescue, rescueBoss, injectRewardFailure: grouped);
         Assert.Equal(DungeonEntryFailure.AlreadyInDungeon, (await Enter(context)).Failure);
         await Exit();
         await Clear(castle, castleBoss);

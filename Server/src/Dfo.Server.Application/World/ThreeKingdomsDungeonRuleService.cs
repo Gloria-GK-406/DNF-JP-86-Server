@@ -22,7 +22,7 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
     internal static IReadOnlyList<int> DungeonIds { get; } = [NormalRescue, 4116, GuildRescue, GuildCastle];
 
     public bool Supports(int dungeonId) => DungeonIds.Contains(dungeonId);
-    public bool RequiresGuild(int dungeonId) => dungeonId is GuildRescue or GuildCastle;
+    public bool IsGuildVariant(int dungeonId) => dungeonId is GuildRescue or GuildCastle;
     public int? Prerequisite(int dungeonId) => dungeonId switch
     {
         4116 => NormalRescue,
@@ -35,14 +35,14 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
 
     internal static bool IsCamp(int townId, int areaId) => townId == 2 && areaId == 69;
 
-    public int RewardCount(int dungeonId) => RequiresGuild(dungeonId) ? rewards.GuildCount : rewards.NormalCount;
+    public int RewardCount(int dungeonId) => IsGuildVariant(dungeonId) ? rewards.GuildCount : rewards.NormalCount;
 
     public ThreeKingdomsProgress Progress(IReadOnlySet<int> cleared)
     {
         uint mask = 0;
         foreach (var dungeonId in DungeonIds.Where(cleared.Contains))
             mask |= 1u << (dungeonId - NormalRescue);
-        var normal = DungeonIds.TakeWhile(id => !RequiresGuild(id) && cleared.Contains(id)).Count();
+        var normal = DungeonIds.TakeWhile(id => !IsGuildVariant(id) && cleared.Contains(id)).Count();
         return new((byte)normal, mask);
     }
 
@@ -58,7 +58,7 @@ internal sealed class ThreeKingdomsEntranceEvent : IManagedEventDeclaration, IMa
     // Dedicated PVF visibility key. The old content uses 2285 for both Zhuge Liang and Kronos.
     internal const int NpcVisibilityEventId = 4115;
     public static ManagedEventDefinition Definition { get; } = new(2285, "three-kingdoms-dungeons",
-        new(0, "first", false, Title, Title, "50级开放。公会模式需要至少两名同公会队员。", "", "",
+        new(0, "first", false, Title, Title, "50级开放。公会模式可单人挑战，组队时须为同公会。", "", "",
             null, null), SupportsNewSeason: false);
 
     // The static Seria NPC queries presence of this identity. The client inserts detail-less rows too.
