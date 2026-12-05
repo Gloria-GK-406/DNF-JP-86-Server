@@ -1,7 +1,9 @@
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.BossTower;
+using Dfo.Server.Application.Events.Features.HotDeal;
 
 namespace Dfo.Server.Application.World;
 
@@ -12,7 +14,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
     DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
-    HugePumpkinRuleService pumpkin, TimeProvider clock) : IActivityTownNpcDomainService
+    HugePumpkinRuleService pumpkin, TimeProvider clock,
+    IHotDealDomainService hotDeals, ITownDefinitionSource towns) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -56,6 +59,10 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             var open = await events.IsOpenAsync<HugePumpkinEvent>(now, ct).ConfigureAwait(false);
             displays.AddRange(placements.Select(npc => new TownNpcDisplay(npc, open)));
         }
+        var hotDealNpc = HotDealDomainService.EntranceNpc;
+        if (hotDeals.Enabled && Matches<HotDealEvent>(hotDealNpc)
+            && await HotDealDomainService.CanPlaceNpcAsync(towns, ct).ConfigureAwait(false))
+            displays.Add(new(hotDealNpc, await events.IsOpenAsync<HotDealEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

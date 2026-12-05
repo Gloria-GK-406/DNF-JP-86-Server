@@ -1,14 +1,59 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Events;
 using Dfo.Server.Networking.Tests.Characterization;
 using Dfo.Server.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Networking.Tests.Integration;
 
 [Collection(CharacterizationCollection.Name)]
 public sealed class HotDealWireTests
 {
+    [PvfFact]
+    public async Task Underfoot_plaza_replaces_or_removes_the_specialist_after_campaign_changes()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var now = CharacterizationHost.Now;
+        var settings = new Dictionary<string, string?>
+        {
+            ["HotDeal:Enabled"] = "true",
+            ["HotDeal:Offers:0:StartsAt"] = now.AddHours(-1).ToString("O", CultureInfo.InvariantCulture),
+            ["HotDeal:Offers:0:EndsAt"] = now.AddHours(1).ToString("O", CultureInfo.InvariantCulture),
+            ["HotDeal:Offers:0:Name"] = "Demo",
+            ["HotDeal:Offers:0:ItemId"] = "490003227",
+            ["HotDeal:Offers:0:Stock"] = "2",
+            ["HotDeal:Offers:0:Quantity"] = "1",
+            ["HotDeal:Offers:0:Gold"] = "2000",
+            ["HotDeal:Offers:0:Hearts"] = "35",
+        };
+        await using var server = await CharacterizationHost.StartAsync(new() { Settings = settings }, ct);
+        var exp = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(50);
+        using var player = await server.EnterWorldAsync("plaza", "hot-deal-npc", "HotDealNpc", ct,
+            () => server.ExecuteSqlAsync($"UPDATE characters SET level=50, exp={exp}, tutorial_completed=1, last_inn_town_id=2", ct));
+        Assert.DoesNotContain(player.Frames, IsSpecialist);
+        var move = Convert.FromHexString("02024C04BE00050100000000000000");
+        await player.SendAsync(0x0024, move, ct);
+        await player.ReadUntilAsync(IsSpecialist, ct);
+        Assert.Equal([2], Operations(player.Frames));
+
+        var before = player.Frames.Count();
+        await SetCampaignAsync(server, now.AddDays(-1), now.AddDays(1), ct);
+        await player.ReadUntilAsync(frame => IsSpecialist(frame) && frame.Body[0] == 1, ct);
+        Assert.Equal([2, 1], Operations(player.Frames.Skip(before)).TakeLast(2));
+
+        before = player.Frames.Count();
+        await ChangeCampaignAsync(server, new(10540, 2, "disable"), now, ct);
+        await player.ReadUntilAsync(IsSpecialist, ct);
+        await player.FenceAsync(ct);
+        Assert.Equal([2], Operations(player.Frames.Skip(before)));
+    }
+
     [PvfFact]
     public async Task Quotes_payments_stock_account_limit_and_mail_claim_use_the_live_game_routes()
     {
@@ -22,6 +67,7 @@ public sealed class HotDealWireTests
         Offer(2, start.AddDays(1), 2147483647, 1);
         Offer(3, start.AddDays(1).AddHours(1), 490003228, 1);
         await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock, Settings = settings }, ct);
+        await SetCampaignAsync(server, start.AddDays(-1), start.AddDays(3), ct);
 
         using var first = await EnterAsync("HotFirst", 45, 1000);
         using var second = await EnterAsync("HotSecond", 0, 5_000);
@@ -163,6 +209,29 @@ public sealed class HotDealWireTests
     }
 
     private static string NoticeText(WireFrame frame) => Encoding.UTF8.GetString(frame.Body[5..]);
+
+    private static bool IsSpecialist(WireFrame frame) => frame.Is(0, 0x027F)
+        && frame.Body.Length > 5 && frame.Body[5..].SequenceEqual("[map]2 2[/map][npc]20110 `left` 1100 190 0[/npc]"u8);
+
+    private static IEnumerable<int> Operations(IEnumerable<WireFrame> frames) =>
+        frames.Where(IsSpecialist).Select(frame => (int)frame.Body[0]);
+
+    internal static async Task SetCampaignAsync(CharacterizationHost server, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
+    {
+        await ChangeCampaignAsync(server, new(10540, 0, "configure", Title: "Hot Deal", ShortName: "Hot Deal",
+            Description: "", StartNotice: "", EndNotice: "", StartsAt: from, EndsAt: to), from.AddHours(1), ct);
+        await ChangeCampaignAsync(server, new(10540, 1, "enable"), from.AddHours(1), ct);
+    }
+
+    internal static Task ChangeCampaignAsync(CharacterizationHost server, EventChange change, DateTimeOffset at, CancellationToken ct) =>
+        TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
+        {
+            var manager = server.Services.GetRequiredService<IEventManagementDomainService>();
+            var result = await manager.ChangeAsync(change, "hot-deal-wire-test", at, ct);
+            var revision = result.Entries.Single(entry => entry.EventId == 10540).Revision;
+            await server.Services.GetRequiredService<IEventService>().EnqueueAsync(new ManagedEventConfigurationChanged(10540, revision), ct);
+            return result;
+        }));
 
     private sealed class SaleClock(DateTimeOffset start) : TimeProvider
     {

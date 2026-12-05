@@ -1,8 +1,10 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
@@ -12,17 +14,42 @@ namespace Dfo.Server.Application.Events.Features.HotDeal;
 internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPurchaseStore purchases,
     IDailyResetRuleService day, ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
     ICharacterDomainService characters, ICharacterBusinessInventoryDomainService inventory,
-    IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery) : IHotDealDomainService
+    IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery,
+    IEventManagementDomainService events) : IHotDealDomainService
 {
     private const int HeartItemId = 490003226;
+    private const int EntranceNpcId = 20110;
+    internal static TownNpcPlacement EntranceNpc { get; } = new(2, 2, new(1100, 190) { NpcId = EntranceNpcId }, FacesLeft: true);
 
     public bool Enabled => schedule.Offers.Count > 0;
 
     public bool CanShop(SelectedSessionIdentity session) => sessions.IsInWorld(session) && runtime.StandingOf(session) is not null;
 
+    public async ValueTask<bool> CanAccessNpcShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct)
+    {
+        if (npcId != EntranceNpcId) return true;
+        return runtime.StandingOf(session)?.Position is { TownId: 2, AreaId: 2 }
+            && await IsOpenAsync(now, ct).ConfigureAwait(false);
+    }
+
+    internal static async ValueTask<bool> CanPlaceNpcAsync(ITownDefinitionSource towns, CancellationToken ct)
+    {
+        var area = (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId);
+        if (area is null) return false;
+        var map = area.MapPath.Replace('\\', '/');
+        var nameStart = map.LastIndexOf('/') + 1;
+        foreach (var candidate in new[] { map, map.Insert(nameStart, "(r)"), map.Insert(nameStart, "(f)") })
+            if ((await towns.GetNpcIdsAsync(candidate, ct).ConfigureAwait(false)).Contains(EntranceNpcId))
+                return false;
+        return await towns.GetMapGeometryAsync(map, ct).ConfigureAwait(false) is { NpcPositions: not null };
+    }
+
+    private ValueTask<bool> IsOpenAsync(DateTimeOffset now, CancellationToken ct) => Enabled
+        ? events.IsOpenAsync<HotDealEvent>(now, ct) : ValueTask.FromResult(false);
+
     public async ValueTask<HotDealQuote?> QuoteAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
-        if (schedule.At(now) is not { } offer) return null;
+        if (schedule.At(now) is not { } offer || !await IsOpenAsync(now, ct).ConfigureAwait(false)) return null;
         var state = await purchases.ReadAsync(account, day.PeriodDay(now), offer.Slot, ct).ConfigureAwait(false);
         return new(offer.Code, offer.Name, offer.Quantity, offer.Hearts, offer.Gold,
             offer.EndsAt.ToOffset(IDailyResetRuleService.BusinessOffset), Math.Max(0, offer.Stock - state.Sold), state.BoughtToday);
@@ -32,7 +59,8 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
         bool payGold, DateTimeOffset now, CancellationToken ct)
     {
         if (!CanShop(session)) return HotDealPurchase.Refused(HotDealStatus.NotInTown);
-        if (schedule.At(now) is not { } offer) return HotDealPurchase.Refused(HotDealStatus.Closed);
+        if (schedule.At(now) is not { } offer || !await IsOpenAsync(now, ct).ConfigureAwait(false))
+            return HotDealPurchase.Refused(HotDealStatus.Closed);
         if (!string.Equals(offer.Code, quoteCode, StringComparison.OrdinalIgnoreCase))
             return HotDealPurchase.Refused(HotDealStatus.QuoteChanged);
 

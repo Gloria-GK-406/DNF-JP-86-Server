@@ -25,7 +25,15 @@ internal static class HotDealRegistration
 
         services.AddSingleton(new HotDealSchedule(configuration.GetValue<bool>("HotDeal:Enabled") ? offers : []));
         services.AddSingleton<IHotDealDomainService, HotDealDomainService>();
+        services.AddManagedEvent<HotDealEvent>();
     }
+}
+
+public sealed class HotDealEvent : IManagedEventDeclaration
+{
+    public static ManagedEventDefinition Definition { get; } = new(10540, "hot-deal",
+        new(0, "first", false, "限时特卖", "限时特卖", "在暗黑城广场开放特惠专员和限量兑换。", "", "", null, null),
+        SupportsNewSeason: false);
 }
 
 internal sealed record HotDealSchedule(IReadOnlyList<HotDealOffer> Offers)

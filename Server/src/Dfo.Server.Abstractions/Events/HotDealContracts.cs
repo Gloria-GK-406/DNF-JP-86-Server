@@ -18,6 +18,7 @@ public interface IHotDealDomainService
 {
     bool Enabled { get; }
     bool CanShop(SelectedSessionIdentity session);
+    ValueTask<bool> CanAccessNpcShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<HotDealQuote?> QuoteAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
     ValueTask<HotDealPurchase> PurchaseAsync(SelectedSessionIdentity session, string quoteCode, bool payGold,
         DateTimeOffset now, CancellationToken ct);
