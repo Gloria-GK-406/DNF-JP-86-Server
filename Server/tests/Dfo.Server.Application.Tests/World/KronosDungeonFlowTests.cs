@@ -15,6 +15,7 @@ using Dfo.Server.Application.Transactions;
 using Dfo.Server.Application.Users;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Networking;
@@ -51,11 +52,13 @@ public sealed class KronosDungeonFlowTests
         var projection = new ActivityTownNpcProjection(npcs, locations);
         var refresh = new ManagedEventClientContext.Refresh(fixture.Session, fixture.Clock.GetUtcNow(),
             new EventRefreshReason.ActivationChanged(2285));
+        await AssertGateScheduleAsync(open: false);
         Assert.Equal(new byte[] { 2 }, await HermesActionsAsync());
         await Area(fixture, 108, 0);
         Assert.Equal((byte)2, locations.PositionOf(fixture.Session)?.TownId);
         Assert.Equal(0, fixture.Count(10005947));
         await OpenEventAsync(fixture);
+        await AssertGateScheduleAsync(open: true);
         var hermes = Assert.Single(await npcs.ReadDisplaysAsync(2, 4, 2285, null, default));
         Assert.True(hermes.Visible);
         Assert.Equal(20091, hermes.Placement.Position.NpcId);
@@ -75,6 +78,18 @@ public sealed class KronosDungeonFlowTests
             var contribution = Assert.Single(await projection.ComposeAsync(refresh, default));
             return contribution.Frames.Select(frame => frame.EncodeBody()[0]).ToArray();
         }
+
+        async Task AssertGateScheduleAsync(bool open)
+        {
+            var snapshot = await services.GetRequiredService<IEventPlayerProjectionDomainService>()
+                .ReadAtAsync(fixture.Session.AccountId, fixture.Clock.GetUtcNow(), default);
+            var gateStates = ManagedEventClientProjection.EventBlock(snapshot, [], [])
+                .OfType<ScheduledDungeonStateMessage>()
+                .Where(message => message.State.DungeonId is 4112 or 4113)
+                .Select(message => message.State);
+            Assert.Equal([new ScheduledDungeonState(4112, open), new ScheduledDungeonState(4113, open)], gateStates);
+        }
+
         await Send(fixture, 0x0010, select);
         var first = Assert.IsType<DungeonRunState>(runs.Find(character));
         Assert.IsType<DungeonRunMode.Kronos>(first.Layout.Mode);
