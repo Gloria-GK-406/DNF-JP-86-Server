@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -16,7 +17,8 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
     IBeanstalkPersistence state, ISelectedSessionDomainService sessions,
     IOnlineCharacterRuntimeDomainService online, IEntryPlacementRuleService placement,
     ICharacterActivityAdmission admission, IMaterialConsumptionDomainService materials,
-    IItemDeliveryDomainService delivery, BeanstalkRuleService rules, TimeProvider clock) : IBeanstalkDomainService
+    IItemDeliveryDomainService delivery, IOpeningInventoryDomainService inventory,
+    IRecipeCraftDomainService recipes, BeanstalkRuleService rules, TimeProvider clock) : IBeanstalkDomainService
 {
     internal async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset at, CancellationToken ct)
     {
@@ -28,8 +30,8 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
         await ActiveAsync(at, ct).ConfigureAwait(false) is { } active
             ? await state.ReadStageAsync(active.SeasonId, character, ct).ConfigureAwait(false) : null;
 
-    public async ValueTask<bool> CanUseNpcAsync(SelectedSessionIdentity session, CancellationToken ct) =>
-        await InSeriaRoomAsync(session, standing: true, ct).ConfigureAwait(false)
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, CancellationToken ct) =>
+        !rules.OwnsShop(npcId) || await InSeriaRoomAsync(session, standing: true, ct).ConfigureAwait(false)
         && await ActiveAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is not null;
 
     internal async ValueTask<bool> InSeriaRoomAsync(SelectedSessionIdentity session, bool standing, CancellationToken ct) =>
@@ -38,8 +40,30 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
         && online.PositionOf(session) is { } position
         && await placement.IsSeriaRoomAsync(position.TownId, position.AreaId, ct).ConfigureAwait(false);
 
-    public async ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct,
-        bool fromInventory = false)
+    public async ValueTask<BeanstalkStackableResult> UseStackableAsync(SelectedSessionIdentity session, BusinessSlot slot,
+        DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        var source = await inventory.SourceAsync(session, slot, at, ct).ConfigureAwait(false);
+        switch (rules.ItemAction(source.ItemId))
+        {
+            case BeanstalkItemAction.CraftPotion:
+                return new BeanstalkStackableResult.Crafted(
+                    (await recipes.CraftAsync(session, slot, 1, at, footprint, ct).ConfigureAwait(false)).Inventory);
+            case BeanstalkItemAction.Cultivate:
+                footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+                var feed = await FeedAsync(session, slot, ct, fromInventory: true).ConfigureAwait(false)
+                    ?? throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Beanstalk cultivation is unavailable.");
+                return new BeanstalkStackableResult.Cultivated(feed);
+            default:
+                throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The selected item does not belong to the Beanstalk event.");
+        }
+    }
+
+    public ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct) =>
+        FeedAsync(session, slot, ct, fromInventory: false);
+
+    private async ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct,
+        bool fromInventory)
     {
         if (!sessions.IsInWorld(session) || online.StandingOf(session) is null
             || admission.Conflict(ActivityAdmission.TownItemAction, session) is not null
@@ -47,20 +71,19 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
             || await ActiveAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is not { } active)
             return null;
         var stage = await state.ReadStageAsync(active.SeasonId, session.CharacterId, ct).ConfigureAwait(false);
-        if (stage >= BeanstalkRuleService.MatureStage) return null;
-        var debit = await materials.ConsumeAsync(session, [new(slot, BeanstalkRuleService.PotionId, 1)], ct).ConfigureAwait(false);
+        if (rules.Cultivation(stage, slot) is not { } plan) return null;
+        var debit = await materials.ConsumeAsync(session, [plan.Cost], ct).ConfigureAwait(false);
         if (!debit.Success) return null;
-        await state.SaveStageAsync(active.SeasonId, session.CharacterId, stage + 1, ct).ConfigureAwait(false);
-        return new(stage + 1, debit.Debits.Single());
+        await state.SaveStageAsync(active.SeasonId, session.CharacterId, plan.NextStage, ct).ConfigureAwait(false);
+        return new(plan.NextStage, debit.Debits.Single());
     }
 
     public async ValueTask AwardLeavesAsync(AccountId account, CharacterId character, DungeonRunState run, int level,
         DateTimeOffset at, CancellationToken ct)
     {
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is null) return;
-        var count = await rules.LeafRewardAsync(run, level, ct).ConfigureAwait(false);
-        if (count > 0)
-            await delivery.DeliverAsync(account, character, [new(BeanstalkRuleService.LeafId, count)], "魔豆藤叶",
+        if (await rules.LeafRewardAsync(run, level, ct).ConfigureAwait(false) is { } grant)
+            await delivery.DeliverAsync(account, character, [grant], "魔豆藤叶",
                 ct, ItemDeliveryMode.MailOnly, new(null, $"beanstalk-leaves:{run.RunId.Value:N}:{character.Value}")).ConfigureAwait(false);
     }
 }

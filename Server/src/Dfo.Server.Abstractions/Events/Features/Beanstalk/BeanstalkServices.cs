@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
@@ -16,10 +17,20 @@ public interface IBeanstalkPersistence
 public interface IBeanstalkDomainService
 {
     ValueTask<int?> ReadStageAsync(CharacterId character, DateTimeOffset at, CancellationToken ct);
-    ValueTask<bool> CanUseNpcAsync(SelectedSessionIdentity session, CancellationToken ct);
-    ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct, bool fromInventory = false);
+    ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, CancellationToken ct);
+    ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct);
+    ValueTask<BeanstalkStackableResult> UseStackableAsync(SelectedSessionIdentity session, BusinessSlot slot,
+        DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct);
     ValueTask AwardLeavesAsync(AccountId account, CharacterId character, DungeonRunState run, int level,
         DateTimeOffset at, CancellationToken ct);
 }
 
 public sealed record BeanstalkFeedResult(int Stage, MaterialDebit Debit);
+
+public abstract record BeanstalkStackableResult
+{
+    private BeanstalkStackableResult() { }
+
+    public sealed record Crafted(OpeningInventoryReceipt Inventory) : BeanstalkStackableResult;
+    public sealed record Cultivated(BeanstalkFeedResult Feed) : BeanstalkStackableResult;
+}

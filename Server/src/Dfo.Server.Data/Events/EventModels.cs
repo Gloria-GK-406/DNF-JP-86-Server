@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Collections.Immutable;
 namespace Dfo.Server.Data.Events;
 
 public sealed record EventConfiguration([property: JsonIgnore] long Revision, string SeasonId, bool Enabled, string Title, string ShortName,
@@ -35,8 +34,10 @@ public sealed record EventInfo(int EventId, string Title, string ShortName, stri
     string EndNotice, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string LinkKey)
 {
     public bool HasDetail { get; init; } = true;
-    public ImmutableArray<uint> ClientParameters { get; init; } = [];
+    public BeanstalkCalendarFacts? Beanstalk { get; init; }
 }
+public sealed record BeanstalkCalendarFacts(int PotionItemId, int DungeonId);
+
 public sealed record EventPlayerSnapshot(EventInfo[] Information)
 {
     public ScheduledDungeonState[] ScheduledDungeons { get; init; } = [];

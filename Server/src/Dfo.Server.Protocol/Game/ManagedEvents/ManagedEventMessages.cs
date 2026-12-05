@@ -36,14 +36,12 @@ internal static class EventInformationPayloadCodec
             WriteText(entry.Description);
             writer.Write((byte)1);
         }
-        var withParameters = events.Where(entry => !entry.ClientParameters.IsDefaultOrEmpty).ToArray();
-        writer.Write(checked((byte)withParameters.Length));
-        foreach (var entry in withParameters)
+        writer.Write(checked((byte)events.Count(entry => entry.Beanstalk is not null)));
+        foreach (var entry in events)
         {
-            if (entry.ClientParameters.Length != 12)
-                throw new InvalidOperationException("An A21 calendar parameter row has twelve words.");
+            if (entry.Beanstalk is not { } facts) continue;
             writer.Write(checked((ushort)entry.EventId));
-            foreach (var value in entry.ClientParameters) writer.Write(value);
+            WriteBeanstalkParameters(writer, facts);
         }
         return buffer.ToArray();
 
@@ -53,6 +51,15 @@ internal static class EventInformationPayloadCodec
             writer.Write((uint)bytes.Length);
             writer.Write(bytes);
         }
+    }
+    private static void WriteBeanstalkParameters(BinaryWriter writer, BeanstalkCalendarFacts facts)
+    {
+        // A21 reads the potion in word 0 and the dungeon in word 2 of the twelve-word row.
+        Span<byte> row = stackalloc byte[12 * sizeof(uint)];
+        row.Clear();
+        BinaryPrimitives.WriteUInt32LittleEndian(row, checked((uint)facts.PotionItemId));
+        BinaryPrimitives.WriteUInt32LittleEndian(row[(2 * sizeof(uint))..], checked((uint)facts.DungeonId));
+        writer.Write(row);
     }
 }
 

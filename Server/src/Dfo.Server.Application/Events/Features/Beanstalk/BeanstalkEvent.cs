@@ -1,10 +1,9 @@
-using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BeanstalkEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class BeanstalkEvent(BeanstalkRuleService rules) : IManagedEventDeclaration, IManagedEventInfoContribution
 {
     public static ManagedEventDefinition Definition { get; } = new(2334, "beanstalk",
         new(0, "initial", false, "勇士与魔豆", "勇士与魔豆",
@@ -14,8 +13,6 @@ internal sealed class BeanstalkEvent : IManagedEventDeclaration, IManagedEventIn
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
         [Definition.DetailedInfo(configuration, "") with
         {
-            // A21 reads the first word as the potion template and the third as the dungeon ID.
-            ClientParameters = ImmutableArray.Create<uint>(BeanstalkRuleService.PotionId, 0, BeanstalkRuleService.DungeonId,
-                0, 0, 0, 0, 0, 0, 0, 0, 0),
+            Beanstalk = rules.CalendarFacts(),
         }];
 }

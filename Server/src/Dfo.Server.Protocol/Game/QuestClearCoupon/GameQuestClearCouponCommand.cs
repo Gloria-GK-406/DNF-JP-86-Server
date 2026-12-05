@@ -42,7 +42,7 @@ public sealed class GameQuestClearCouponCommandHandler(
     ICommandWorkUnits units, ICommandProjections projections, IGameCommandOutbox outbox,
     ILogger<GameQuestClearCouponCommandHandler> logger, IMirrorAradQuestDomainService mirror,
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
-    IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks, IRecipeCraftDomainService recipes,
+    IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks,
     IBeanstalkDomainService beanstalk)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
@@ -116,19 +116,14 @@ public sealed class GameQuestClearCouponCommandHandler(
                     var slot = OpeningWireSlots.FromMain(message.SourceSlot);
                     if (branch == Branch.Beanstalk)
                     {
-                        var now = clock.GetUtcNow();
-                        var source = await inventory.SourceAsync(session, slot, now, token).ConfigureAwait(false);
-                        if (source.ItemId == 490001021)
+                        var beanstalkUse = await beanstalk.UseStackableAsync(session, slot, clock.GetUtcNow(), footprint, token)
+                            .ConfigureAwait(false);
+                        return beanstalkUse switch
                         {
-                            footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
-                            var feed = await beanstalk.FeedAsync(session, slot, token, fromInventory: true).ConfigureAwait(false)
-                                ?? throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Beanstalk cultivation is unavailable.");
-                            return new ActionOutcome(null, null, null, Beanstalk: feed);
-                        }
-                        if (source.ItemId != 490001020)
-                            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The selected item does not belong to the Beanstalk event.");
-                        var crafted = await recipes.CraftAsync(session, slot, 1, now, footprint, token).ConfigureAwait(false);
-                        return new ActionOutcome(crafted.Inventory, null, null);
+                            BeanstalkStackableResult.Crafted crafted => new ActionOutcome(crafted.Inventory, null, null),
+                            BeanstalkStackableResult.Cultivated cultivated => new ActionOutcome(null, null, null, Beanstalk: cultivated.Feed),
+                            _ => throw new InvalidOperationException("Unknown Beanstalk stackable result."),
+                        };
                     }
                     if (branch == Branch.StoryBook)
                         return new ActionOutcome(null, null, null, StoryBook: await storyBooks.PrepareAsync(
