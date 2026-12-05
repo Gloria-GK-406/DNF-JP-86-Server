@@ -12,7 +12,7 @@ namespace Dfo.Server.Application.Quests;
 /// <summary>Eligibility belongs to Quest; World consumes the resulting offer projection.</summary>
 internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService quests,
     ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs,
-    RoundTableQuestPolicy? roundTable = null) : IQuestAvailabilityRuleService
+    RoundTableQuestPolicy roundTable) : IQuestAvailabilityRuleService
 {
     internal async ValueTask<QuestOfferCandidates> EvaluateOffersAsync(
         WorldContentSubject subject,
@@ -34,7 +34,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         var carriedDailies = new List<QuestDefinition>();
         var hasManagedDailies = false;
         var seenQuestIds = new HashSet<int>();
-        var roundTableOpen = roundTable is not null && await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false);
+        var roundTableOpen = await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var quest in catalog)
         {
@@ -123,7 +123,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
         var training = await quests.TrainingAvailabilityAsync(cancellationToken).ConfigureAwait(false);
         var creature = subject.EquippedCreatureItemId > 0
             ? await creatures.FindByEquipmentAsync(subject.EquippedCreatureItemId, cancellationToken).ConfigureAwait(false) : null;
-        var roundTableOpen = RoundTableQuestPolicy.Owns(quest) && roundTable is not null
+        var roundTableOpen = RoundTableQuestPolicy.Owns(quest)
             && await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false);
         return await MeetsRequirementsAsync(quest, subject, CharacterJobFamilies.Resolve(subject.Job), training,
             creature, roundTableOpen, cancellationToken).ConfigureAwait(false);

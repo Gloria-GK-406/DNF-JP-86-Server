@@ -33,11 +33,11 @@ internal static class DungeonEntryRegistration
         services.RegisterProtocolMessageHandler<MoveMapHandler, MoveMapRequest, GameMoveMapCommand>(ClientMessageType.GameMoveMap);
         services.AddDungeonDeadlineSource<MoroLaboratoryDeadlineSource>();
         services.AddGameNotiMessageEncoder<ActivityNpcDisplayMessage, GameNotiStateSynchronizationEncoder<ActivityNpcDisplayMessage>>();
-        services.AddManagedEventClientParticipant<ActivityTownNpcProjection>(
+        services.AddManagedEventClientParticipant<MoroLaboratoryNpcProjection>(
             new(ManagedEventClientAnchor.EntryAfterSchedules, 30),
             new(ManagedEventClientAnchor.RefreshTail, 30),
             new(ManagedEventClientAnchor.AfterTownReturn, 30));
-        services.AddNotificationHandler<TownAreaEntered, ActivityTownNpcProjection>();
+        services.AddNotificationHandler<TownAreaEntered, MoroLaboratoryNpcProjection>();
         services.AddInternalCommandHandler<ScanMoroLaboratoryDefenses, IReadOnlyList<MoroLaboratoryDefenseDeadline>, MoroLaboratoryDefenseCommands>();
         services.AddInternalCommandHandler<FinishMoroLaboratoryDefense, bool, MoroLaboratoryDefenseCommands>();
         return services;

@@ -30,26 +30,26 @@ internal sealed record ActivityNpcDisplayMessage(bool Visible, TownNpcPlacement 
     }
 }
 
-internal sealed class ActivityTownNpcProjection(IActivityTownNpcDomainService visibility,
+internal sealed class MoroLaboratoryNpcProjection(IMoroLaboratoryTownNpcDomainService visibility,
     IOnlineCharacterRuntimeDomainService onlineCharacters) : IManagedEventClientParticipant, INotificationHandler<TownAreaEntered>
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
         ManagedEventClientContext context, CancellationToken ct)
     {
-        (ManagedEventClientAnchor Anchor, byte Town, byte Area, int? ChangedEventId)? anchor = context switch
+        (ManagedEventClientAnchor Anchor, byte Town, byte Area)? anchor = context switch
         {
             ManagedEventClientContext.Entry { Snapshot.World.Channel.Spawn: { IsTransient: false } spawn }
-                => (ManagedEventClientAnchor.EntryAfterSchedules, spawn.TownId, spawn.AreaId, null),
+                => (ManagedEventClientAnchor.EntryAfterSchedules, spawn.TownId, spawn.AreaId),
             ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged change }
-                when onlineCharacters.StandingOf(context.Session) is { Position: var current }
-                => (ManagedEventClientAnchor.RefreshTail, current.TownId, current.AreaId, change.EventId),
+                when change.EventId == MoroLaboratory.EventId && onlineCharacters.StandingOf(context.Session) is { Position: var current }
+                => (ManagedEventClientAnchor.RefreshTail, current.TownId, current.AreaId),
             ManagedEventClientContext.TownReturn { OwnState: true }
                 when onlineCharacters.StandingOf(context.Session) is { Position: var returned }
-                => (ManagedEventClientAnchor.AfterTownReturn, returned.TownId, returned.AreaId, null),
+                => (ManagedEventClientAnchor.AfterTownReturn, returned.TownId, returned.AreaId),
             _ => null,
         };
         if (anchor is not { } point) return [];
-        var frames = await RoomFramesAsync(point.Town, point.Area, point.ChangedEventId, context.At, ct).ConfigureAwait(false);
+        var frames = await RoomFramesAsync(point.Town, point.Area, context.At, ct).ConfigureAwait(false);
         return frames.Count == 0 ? [] : [new(point.Anchor, frames)];
     }
 
@@ -60,21 +60,16 @@ internal sealed class ActivityTownNpcProjection(IActivityTownNpcDomainService vi
             || onlineCharacters.StandingOf(session)?.Position is not { TownId: var town, AreaId: var area }
             || town != arrival.TownId || area != arrival.AreaId)
             return [];
-        return await RoomFramesAsync(town, area, changedEventId: null, at: null, ct).ConfigureAwait(false);
+        return await RoomFramesAsync(town, area, at: null, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<IReadOnlyList<GameStateSynchronizationMessage>> RoomFramesAsync(byte townId, byte areaId,
-        int? changedEventId, DateTimeOffset? at, CancellationToken ct)
+        DateTimeOffset? at, CancellationToken ct)
     {
-        var displays = await visibility.ReadDisplaysAsync(townId, areaId, changedEventId, at, ct).ConfigureAwait(false);
-        List<GameStateSynchronizationMessage> frames = [];
-        foreach (var display in displays)
-        {
-            // Replace any prior placement so repeated synchronization cannot accumulate NPCs.
-            frames.Add(new ActivityNpcDisplayMessage(false, display.Placement));
-            if (display.Visible)
-                frames.Add(new ActivityNpcDisplayMessage(true, display.Placement));
-        }
-        return frames;
+        if (await visibility.ReadDisplayAsync(townId, areaId, at, ct).ConfigureAwait(false) is not { } display)
+            return [];
+        // Replace any prior placement so entering or refreshing the room cannot accumulate NPCs.
+        var remove = new ActivityNpcDisplayMessage(false, display.Placement);
+        return display.Visible ? [remove, new ActivityNpcDisplayMessage(true, display.Placement)] : [remove];
     }
 }

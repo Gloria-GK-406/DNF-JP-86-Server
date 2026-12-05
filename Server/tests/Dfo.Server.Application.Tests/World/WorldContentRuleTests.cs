@@ -3,6 +3,9 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Application.Quests;
 using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
 using Dfo.Server.Abstractions.Configuration;
@@ -156,7 +159,7 @@ public sealed class WorldContentRuleTests
         var source = new QuestContentRuleService(new StubQuestSource([quest, quest with { QuestId = 1996 }], []),
             new NoQuestParameters());
         var rules = new QuestAvailabilityRuleService(source, new StubCreatureSource([]),
-            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>());
+            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>(), DisabledRoundTableQuests());
 
         var candidates = await rules.EvaluateOffersAsync(Subject() with { CharacterId = new(1) }, true, default);
 
@@ -647,7 +650,12 @@ public sealed class WorldContentRuleTests
         StubCollectionBoxSource collectionBoxes, StubCreatureSource creatures) =>
         new(new WorldContentEntryRuleService(dailyActivities, collectionBoxes, creatures),
             NewQuestOffers(new QuestAvailabilityRuleService(quests, creatures,
-                TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>())));
+                TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>(), DisabledRoundTableQuests())));
+
+    internal static RoundTableQuestPolicy DisabledRoundTableQuests() => new(
+        new(Enabled: false), TestRequired.Absent<IEventManagementDomainService>(),
+        TestRequired.Absent<ICharacterQuestLogDomainService>(), TestRequired.Absent<IOnlineCharacterRuntimeDomainService>(),
+        TestRequired.Absent<ISelectedSessionDomainService>(), TimeProvider.System);
 
     internal static QuestOfferDomainService NewQuestOffers(QuestAvailabilityRuleService availability) => new(
         availability, new DailyResetRuleService(new DailySettings()), TimeProvider.System,

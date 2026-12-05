@@ -36,10 +36,10 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton(new MoroLaboratoryOptions(defenseSeconds, rewardFragments));
         services.TryAddSingleton<MoroLaboratoryRuleService>();
         services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
-        services.TryAddSingleton(new ActivityTownNpcOptions(
-            configuration.GetValue("MoroLaboratory:EnableTownNpc", false),
-            configuration.GetValue("RoundTable:EnableTownNpc", false)));
-        services.TryAddSingleton<IActivityTownNpcDomainService, ActivityTownNpcDomainService>();
+        var enableTownNpc = configuration.GetValue("MoroLaboratory:EnableTownNpc", false);
+        services.TryAddSingleton<IMoroLaboratoryTownNpcDomainService>(sp =>
+            new MoroLaboratoryTownNpcDomainService(enableTownNpc, sp.GetRequiredService<IEventManagementDomainService>(),
+                sp.GetRequiredService<TimeProvider>()));
         var testCharacter = configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId
             ? new CharacterId(testCharacterId) : (CharacterId?)null;
         services.TryAddSingleton(new MoroLaboratoryTestEntranceOptions(testCharacter));

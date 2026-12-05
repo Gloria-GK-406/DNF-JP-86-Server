@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
@@ -12,11 +11,11 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class RoundTableNpcWireTests
 {
     private const int RoundTableEventId = 10001;
-    private const string Merlin = "[map]2 0[/map][npc]20158 `left` 582 160 0[/npc]";
-    private const string Monie = "[map]2 0[/map][npc]20180 `left` 610 285 0[/npc]";
+    // EVENT_INFO identity 10001, zero reserved field, empty notices, no detail fields.
+    private static readonly byte[] MerlinEvent = Convert.FromHexString("112700000000000000000000000000");
 
     [PvfFact]
-    public async Task Merlin_follows_round_table_state_without_refreshing_Monie_or_other_areas()
+    public async Task Round_table_updates_event_information_without_dynamically_placing_Merlin()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
@@ -24,7 +23,7 @@ public sealed class RoundTableNpcWireTests
         {
             Settings = new Dictionary<string, string?>
             {
-                ["MoroLaboratory:EnableTownNpc"] = "true",
+                // Keep a stale lab setting to verify that it cannot restore the duplicate placement.
                 ["RoundTable:EnableTownNpc"] = "true",
             },
         }, ct);
@@ -45,57 +44,27 @@ public sealed class RoundTableNpcWireTests
         await ChangeAsync(new(RoundTableEventId, revision, "configure", Title: "Round Table", ShortName: "Round Table",
             Description: "", StartNotice: "", EndNotice: "",
             StartsAt: CharacterizationHost.Now.AddDays(-1), EndsAt: CharacterizationHost.Now.AddDays(1)));
-        await SetAsync("enable");
         // Select an existing inn and skip the new character tutorial in this test's private database.
         using var player = await server.EnterWorldAsync("merlin", "round-table-npc", "MerlinTest", ct,
             () => server.ExecuteSqlAsync("UPDATE characters SET level=50, tutorial_completed=1, last_inn_town_id=2", ct));
-        Assert.Equal([(2, Monie), (2, Merlin), (1, Merlin)], NpcFrames(player.Frames));
+        Assert.False(HasMerlinEvent(Assert.Single(player.Frames, IsEventInfo)));
 
-        var before = player.Frames.Count();
-        await SetAsync("disable");
-        await player.ReadUntilAsync(IsNpcFrame, ct);
-        await player.FenceAsync(ct);
-        Assert.Equal([(2, Merlin)], NpcFrames(player.Frames.Skip(before)));
+        await RefreshAsync("enable", expectedOpen: true);
+        await RefreshAsync("disable", expectedOpen: false);
+        await RefreshAsync("enable", expectedOpen: true);
+        Assert.DoesNotContain(player.Frames, frame => frame.Is(0, 0x027F)
+            && Encoding.ASCII.GetString(frame.Body[5..]).Contains("[npc]20158 ", StringComparison.Ordinal));
 
-        before = player.Frames.Count();
-        await SetAsync("enable");
-        await player.ReadUntilAsync(frame => IsNpcFrame(frame) && frame.Body[0] == 1, ct);
-        await player.FenceAsync(ct);
-        Assert.Equal([(2, Merlin), (1, Merlin)], NpcFrames(player.Frames.Skip(before)));
-
-        before = player.Frames.Count();
-        await MoveAsync(102, 1150, 204);
-        await player.FenceAsync(ct);
-        Assert.Empty(NpcFrames(player.Frames.Skip(before)));
-        await SetAsync("disable");
-        await player.ReadUntilAsync(frame => frame.Is(0, 0x006C), ct);
-        await player.FenceAsync(ct);
-        Assert.Empty(NpcFrames(player.Frames.Skip(before)));
-
-        before = player.Frames.Count();
-        await MoveAsync(2, 450, 230);
-        await player.ReadUntilAsync(frame => IsNpcFrame(frame) && ReadNpc(frame).Definition == Merlin, ct);
-        await player.FenceAsync(ct);
-        Assert.Equal([(2, Monie), (2, Merlin)], NpcFrames(player.Frames.Skip(before)));
-
-        async Task MoveAsync(byte area, short x, short y)
+        async Task RefreshAsync(string action, bool expectedOpen)
         {
-            var body = new byte[16];
-            body[0] = area;
-            BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(2), x);
-            BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(4), y);
-            await player.SendAsync(0x0024, body, ct);
+            var before = player.Frames.Count();
+            await SetAsync(action);
+            await player.ReadUntilAsync(frame => IsEventInfo(frame) && HasMerlinEvent(frame) == expectedOpen, ct);
+            await player.FenceAsync(ct);
+            Assert.Contains(player.Frames.Skip(before), frame => IsEventInfo(frame) && HasMerlinEvent(frame) == expectedOpen);
         }
     }
 
-    private static bool IsNpcFrame(WireFrame frame) => frame.Is(0, 0x027F);
-
-    private static (int Operation, string Definition)[] NpcFrames(IEnumerable<WireFrame> frames) =>
-        frames.Where(IsNpcFrame).Select(ReadNpc).ToArray();
-
-    private static (int Operation, string Definition) ReadNpc(WireFrame frame)
-    {
-        Assert.Equal(frame.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]));
-        return (frame.Body[0], Encoding.ASCII.GetString(frame.Body[5..]));
-    }
+    private static bool IsEventInfo(WireFrame frame) => frame.Is(0, 0x006C);
+    private static bool HasMerlinEvent(WireFrame frame) => frame.Body.IndexOf(MerlinEvent) >= 0;
 }

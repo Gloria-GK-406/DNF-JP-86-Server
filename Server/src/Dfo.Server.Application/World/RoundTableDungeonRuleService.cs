@@ -26,7 +26,6 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
 
     internal static IReadOnlyList<int> NormalRoute { get; } = [NormalArena, NormalCamelot];
     internal static IReadOnlyList<int> GuildRoute { get; } = [GuildArena, GuildCamelot, Camlann];
-    internal static TownNpcPlacement EntranceNpc { get; } = new(2, 0, new(582, 160) { NpcId = 20158 }, FacesLeft: true);
 
     public bool Supports(int dungeonId) => NormalRoute.Contains(dungeonId) || GuildRoute.Contains(dungeonId);
     public bool RequiresGuild(int dungeonId) => GuildRoute.Contains(dungeonId);
