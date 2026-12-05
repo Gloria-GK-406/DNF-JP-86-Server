@@ -95,7 +95,7 @@ public abstract record DungeonRunMode
         public override DungeonRunKind Kind { get; }
     }
 
-    public sealed record GothicParty(int ClearHearts) : DungeonRunMode
+    public sealed record GothicParty(ItemDeliveryGrant Reward) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.GothicParty;
     }

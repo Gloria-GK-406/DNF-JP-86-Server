@@ -329,8 +329,8 @@ internal sealed partial class DungeonRunStore
                         BuffExpiresAt = clock.GetUtcNow() + trialRun.Plan.BuffDuration,
                     };
             }
-            if (aggregate.Layout.Mode is DungeonRunMode.GothicParty
-                && (!aggregate.Cells[aggregate.CurrentCell].IsCleared || target.X != aggregate.CurrentCell.X + 1))
+            if (!GothicPartyRuleService.AllowsNextRoom(aggregate.Layout, aggregate.CurrentCell, target,
+                    aggregate.Cells[aggregate.CurrentCell].IsCleared))
                 return Refused("GothicPartyNextRoomNotReady", aggregate);
             var warp = aggregate.Layout.IsWarp(aggregate.CurrentCell, target);
             if (warp && !aggregate.Cells[aggregate.CurrentCell].IsCleared)

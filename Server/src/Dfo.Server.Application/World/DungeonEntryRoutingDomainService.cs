@@ -41,7 +41,7 @@ public sealed class DungeonEntryRoutingDomainService(
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
         : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
         : beanstalk.Supports(entry.DungeonId) ? beanstalk.EnterAsync(entry, ct)
-        : entry.DungeonId == GothicPartyDungeonDomainService.DungeonId ? gothicParty.EnterAsync(entry, ct)
+        : entry.DungeonId == GothicPartyRuleService.DungeonId ? gothicParty.EnterAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)
         : lostLand.Supports(entry.DungeonId) ? lostLand.EnterAsync(entry, ct)
         : guardian.Supports(entry.DungeonId) ? guardian.EnterAsync(entry, ct)

@@ -89,10 +89,9 @@ internal sealed partial class DungeonRunStore
             bool HasNoClaim(ushort sequence) =>
                 !aggregate.Claims.Deaths.ContainsKey(new RoomActorId(claim.Actor.Cell, sequence));
 
-            if (aggregate.Layout.Mode is DungeonRunMode.GothicParty && claim.Actor.Cell == aggregate.Layout.StartCell
-                && claim.ActorState?.Actor.Code == GothicPartyDungeonDomainService.Captain)
+            if (GothicPartyRuleService.SuppressesGoblinGuards(aggregate.Layout, claim.Actor.Cell, claim.ActorState?.Actor.Code))
                 return cell.SuppressibleEnemies(sequence => HasNoClaim(sequence)
-                    && cell.FindActor(sequence)?.Actor.Code == GothicPartyDungeonDomainService.Goblin);
+                    && GothicPartyRuleService.IsGoblinGuard(cell.FindActor(sequence)?.Actor.Code));
 
             return aggregate.Layout.Mode is not DungeonRunMode.Altar
                 && claim.ActorState is { BlocksClear: true, Actor.IsBoss: true }

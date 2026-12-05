@@ -156,7 +156,7 @@ public sealed class GothicPartyFlowTests
         Assert.Null(runs.Find(character));
         await SelectDungeon(fixture);
         var first = Assert.IsType<DungeonRunState>(runs.Find(character));
-        Assert.IsType<DungeonRunMode.GothicParty>(first.Layout.Mode);
+        Assert.Equal(new ItemDeliveryGrant(Heart, 3), Assert.IsType<DungeonRunMode.GothicParty>(first.Layout.Mode).Reward);
         Assert.Equal((byte)55, first.Layout.FixedMonsterLevel);
         await SelectDungeon(fixture);
         Assert.Equal(first.RunId, runs.Find(character)?.RunId);
