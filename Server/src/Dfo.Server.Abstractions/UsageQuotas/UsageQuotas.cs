@@ -7,7 +7,7 @@ using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Abstractions.UsageQuotas;
 
-public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms }
+public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms, DailyBossTower }
 
 /// <summary>Storage identity, independent of limits and reset rules owned by each domain.</summary>
 public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnly? Day = null)
@@ -34,6 +34,7 @@ public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnl
     private static UsageQuotaKey RoundTableCounter(string counter, int dungeonId, DateOnly period) =>
         new(UsageQuotaFamily.RoundTable, FormattableString.Invariant($"{counter}.{dungeonId}"), period);
 
+    public static UsageQuotaKey DailyBossTower(string counter, DateOnly period) => new(UsageQuotaFamily.DailyBossTower, counter, period);
     public static UsageQuotaKey ReviveCoin(DateOnly period) => new(UsageQuotaFamily.ReviveCoin, "claim", period);
     public static UsageQuotaKey GoldSilverHorn(DateOnly period) => new(UsageQuotaFamily.GoldSilverHorn, "entries", period);
     public static UsageQuotaKey Heras(string counter, DateOnly period) => new(UsageQuotaFamily.HerasDungeon, counter, period);
@@ -117,3 +118,5 @@ public sealed record BattleshipGraciaQuotaRecorded(ImmutableArray<UsageQuotaWrit
 public sealed record AncientGateEquipmentAttemptRecorded(DateOnly Day, ImmutableArray<CharacterId> Characters) : IDomainEvent;
 public sealed record ThreeKingdomsEntryRecorded(CharacterId CharacterId, UsageQuotaKey Key, UsageQuotaValue? Expected, int Used) : IDomainEvent;
 public sealed record ThreeKingdomsStageCleared(CharacterId CharacterId, int DungeonId, DateOnly Day) : IDomainEvent;
+public sealed record DailyBossTowerProgressRecorded(CharacterId CharacterId, DateOnly Day, string Counter,
+    UsageQuotaValue? Expected, int Count) : IDomainEvent;

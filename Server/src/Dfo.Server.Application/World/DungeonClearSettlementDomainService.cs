@@ -11,6 +11,7 @@ using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
@@ -31,7 +32,8 @@ internal sealed class DungeonClearSettlementDomainService(
     IAccountLuckyStarDomainService luckyStars,
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
-    ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk) : IDungeonClearSettlementDomainService
+    ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
+    IDailyBossTowerDomainService dailyBossTower) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -191,6 +193,8 @@ internal sealed class DungeonClearSettlementDomainService(
                     completed.Layout.DungeonId, partyClearedAt, cancellationToken).ConfigureAwait(false);
 
             await monthlyContributions.RecordClearAsync(characterId, completed, settlementLevel, cancellationToken).ConfigureAwait(false);
+            await dailyBossTower.RecordRecommendedClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
+                .ConfigureAwait(false);
             if (completed.Layout.Mode is not DungeonRunMode.GuildDungeon
                 || await guildDungeons.SettleAsync(accountId, characterId, completed, now, cancellationToken).ConfigureAwait(false))
                 contribution = await guildContributions.AwardClearAsync(accountId, characterId, completed, now, cancellationToken)

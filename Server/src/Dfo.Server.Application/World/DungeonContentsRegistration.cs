@@ -1,6 +1,7 @@
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.IllusionTower;
@@ -46,7 +47,8 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
         services.TryAddSingleton(new ActivityTownNpcOptions(
             configuration.GetValue("MoroLaboratory:EnableTownNpc", false),
-            configuration.GetValue("RoundTable:EnableTownNpc", false)));
+            configuration.GetValue("RoundTable:EnableTownNpc", false),
+            configuration.GetValue("DailyBossTower:EnableTownNpc", false)));
         services.TryAddSingleton<IActivityTownNpcDomainService, ActivityTownNpcDomainService>();
         var testCharacter = configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId
             ? new CharacterId(testCharacterId) : (CharacterId?)null;
@@ -55,6 +57,7 @@ internal static class DungeonContentsRegistration
         services.AddManagedEvent<SealedTreasureEntranceEvent>();
         services.AddManagedEvent<GoldSilverHornEntranceEvent>();
         services.AddManagedEvent<BossTowerEntranceEvent>();
+        services.AddManagedEvent<DailyBossTowerEvent>();
         services.AddManagedEvent<SaoTowerEntranceEvent>();
         services.AddManagedEvent<RoundTableEntranceEvent>();
         services.TryAddSingleton(new RoundTableQuestOptions(configuration.GetValue("RoundTable:EnableQuests", false)));
@@ -97,6 +100,11 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IThreeKingdomsDungeonDomainService, ThreeKingdomsDungeonDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IThreeKingdomsDungeonDomainService>());
 
+        var dailyBossTowerFragments = DailyBossTowerRuleService.ReadClearFragments(configuration);
+        services.TryAddSingleton(sp => new DailyBossTowerRuleService(sp.GetRequiredService<IDungeonDefinitionSource>(),
+            sp.GetRequiredService<IBossTowerRuleService>(), sp.GetRequiredService<ITownDefinitionSource>(), dailyBossTowerFragments));
+        services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
+
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();
         services.TryAddSingleton<IHerasRuleService, HerasRuleService>();
@@ -126,6 +134,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IBossTowerRuleService, BossTowerRuleService>();
         services.TryAddSingleton<IBossTowerTicketDomainService, BossTowerTicketDomainService>();
         services.AddDomainEvent<BossTowerTicketRefilled>("boss-tower.ticket-refilled", 1);
+        services.AddDomainEvent<DailyBossTowerTicketProgressChanged>("daily-boss-tower.ticket-progress-changed", 1);
         services.AddOnlineTicketRefill<IBossTowerTicketDomainService, IBossTowerRuleService>("boss-tower.ticket-refill.online", 2, "RefillOnlineBossTowerTicket");
         services.TryAddSingleton<IGoldSilverHornDomainService, GoldSilverHornDomainService>();
         services.TryAddSingleton<ISealedTreasureDomainService, SealedTreasureDomainService>();

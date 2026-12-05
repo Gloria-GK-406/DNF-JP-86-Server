@@ -25,7 +25,7 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
         return family switch
         {
             // Quest list/completion projections already publish this claim's visible effects.
-            UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate => new(at, [], null, [], null),
+            UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower => new(at, [], null, [], null),
             UsageQuotaFamily.MoroLaboratory => new(at, [], null, [], null, MoroLaboratoryRemaining:
                 await moroLaboratory.ReadRemainingEntriesAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.RoundTable => new(at, [], null, [], null, RoundTable:
