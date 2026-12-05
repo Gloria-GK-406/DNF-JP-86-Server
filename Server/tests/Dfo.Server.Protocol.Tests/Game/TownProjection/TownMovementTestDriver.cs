@@ -42,7 +42,7 @@ internal static class TownMovementTestDriver
             ProtocolAlgorithmFixture.TownTransit(null, sessions, areas, online, towns),
             TestRequired.Absent<ITownEntryReadinessDomainService>((_, _) => false),
             ProtocolAlgorithmFixture.Default<ICharacterDomainService>(),
-            TestRequired.EmptyGrowthCapsule, TestRequired.InitialHonor);
+            TestRequired.EmptyGrowthCapsule, TestRequired.InitialHonor, TimeProvider.System);
     private sealed class Driver(GameTownMovementCommandHandler handler):ICommandBus
     {
         public ValueTask<TInternal> SendInternalAsync<TInternal>(ICommand<TInternal> command, InternalCommandOrigin origin, CancellationToken ct = default) where TInternal : notnull =>

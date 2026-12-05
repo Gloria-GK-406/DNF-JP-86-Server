@@ -91,6 +91,12 @@ public sealed record DungeonRunCapabilities(
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, Revival = DungeonRevivalPolicy.Forbidden,
         },
         DungeonRunKind.Heras => OrdinaryRun with { QuotaFamily = UsageQuotaFamily.HerasDungeon },
+        DungeonRunKind.ThreeKingdoms => OrdinaryRun with
+        {
+            AllowsOrdinaryRechallenge = false, UnlocksDifficulty = false, DrawsClearCards = false,
+            PresentsEmptyClearCards = true,
+            QuotaFamily = UsageQuotaFamily.ThreeKingdoms,
+        },
         DungeonRunKind.Hell => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
         DungeonRunKind.GuildDungeon or DungeonRunKind.RoundTable => OrdinaryRun with
         {

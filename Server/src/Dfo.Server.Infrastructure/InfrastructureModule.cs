@@ -104,6 +104,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IEpicPieceShopContentSource, PvfEpicPieceShopContentSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IWeeklyAttendanceDefinitionSource, PvfWeeklyAttendanceDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IFourDayChallengeDefinitionSource, PvfFourDayChallengeDefinitionSource>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.ICardGameDefinitionSource, PvfCardGameDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IJoustDefinitionSource, PvfJoustDefinitionSource>();
         services.TryAddSingleton<IQuestDefinitionSource, PvfQuestDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ICycleDungeonDefinitionSource, PvfCycleDungeonDefinitionSource>();

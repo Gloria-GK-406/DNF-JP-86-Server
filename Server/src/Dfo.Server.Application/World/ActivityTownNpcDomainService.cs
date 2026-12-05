@@ -6,7 +6,8 @@ namespace Dfo.Server.Application.World;
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
-    IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, TimeProvider clock) : IActivityTownNpcDomainService
+    IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
+    TimeProvider clock) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -20,6 +21,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.RoundTableEnabled && Matches<RoundTableEntranceEvent>(merlin)
             && await roundTable.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
             displays.Add(new(merlin, await events.IsOpenAsync<RoundTableEntranceEvent>(now, ct).ConfigureAwait(false)));
+        if (await cardGame.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } kronos)
+            displays.Add(kronos);
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

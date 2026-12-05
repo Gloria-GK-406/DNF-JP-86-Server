@@ -101,6 +101,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddJoust();
         services.AddWeeklyAttendance();
         services.AddFourDayChallenge();
+        services.AddCardGame(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

@@ -96,7 +96,7 @@ internal sealed class BeanstalkParticipant(IBeanstalkDomainService beanstalk) : 
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
         CancellationToken ct)
     {
-        if (context is ManagedEventClientContext.TownReturn { OwnState: false }
+        if (context is ManagedEventClientContext.TownAreaArrival or ManagedEventClientContext.TownReturn { OwnState: false }
             or ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal }) return [];
         var stage = await beanstalk.ReadStageAsync(context.Session.CharacterId, context.At, ct).ConfigureAwait(false);
         if (stage is null) return [];
@@ -105,6 +105,7 @@ internal sealed class BeanstalkParticipant(IBeanstalkDomainService beanstalk) : 
             ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
             ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
             ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
+            ManagedEventClientMoment.TownAreaArrival => throw new InvalidOperationException(),
         };
         return [new(anchor, [new BeanstalkStageMessage(stage.Value)])];
     }

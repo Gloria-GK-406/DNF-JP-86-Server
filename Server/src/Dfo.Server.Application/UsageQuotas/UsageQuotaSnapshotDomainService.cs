@@ -15,6 +15,7 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
     IPremiumServiceUsageDomainService premiumUsage, TimeProvider clock, IDimensionDungeonDomainService dimensions,
     ILostLandDungeonDomainService lostLand, IMoroLaboratoryEntryDomainService moroLaboratory, IRoundTableDungeonDomainService roundTable,
     IBattleshipGraciaDomainService battleship,
+    IThreeKingdomsDungeonDomainService threeKingdoms,
     IDespairTowerDomainService despair, IDailyResetRuleService daily, IHerasQuotaDomainService heras, IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments, IGoldSilverHornDomainService goldSilverHorn, IReviveCoinDomainService reviveCoins) : IUsageQuotaSnapshotDomainService
 {
     public async ValueTask<UsageQuotaSnapshot> ReadAsync(AccountId accountId, CharacterId characterId,
@@ -41,6 +42,9 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
                 await goldSilverHorn.ReadQuotaAsync(characterId, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.HerasDungeon => new(at, [], null, [], null, Heras:
                 await heras.ReadQuotaAsync(characterId, cancellationToken).ConfigureAwait(false)),
+            UsageQuotaFamily.ThreeKingdoms => new(at, [], null, [], null, ThreeKingdoms:
+                await threeKingdoms.ReadRemainingAsync(characterId, at, cancellationToken).ConfigureAwait(false),
+                ThreeKingdomsProgress: await threeKingdoms.ReadProgressAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.TournamentDungeon => new(at, [], null, [], null, Tournaments:
                 await tournaments.ReadQuotaAsync(characterId, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.AltarDungeon => new(at, [], null, [], null, Altars:

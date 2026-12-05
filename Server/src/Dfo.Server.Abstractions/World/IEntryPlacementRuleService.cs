@@ -29,6 +29,8 @@ public enum TownCrossingRefusal
     GuildHallExit,
     /// <summary>The active Round Table requires Merlin's introduction to have been completed.</summary>
     RoundTableEntry,
+    /// <summary>The Three Kingdoms camp is entered through Seria's room during its active period.</summary>
+    ThreeKingdomsCampEntry,
 }
 
 /// <summary>What crossing between two towns does to the session's household lease.</summary>

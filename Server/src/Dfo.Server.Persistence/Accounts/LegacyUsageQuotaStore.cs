@@ -33,6 +33,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             case UsageQuotaFamily.RoundTable:
             case UsageQuotaFamily.AncientGate:
             case UsageQuotaFamily.BattleshipGracia:
+            case UsageQuotaFamily.ThreeKingdoms:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -86,6 +87,7 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             case UsageQuotaFamily.RoundTable:
             case UsageQuotaFamily.AncientGate:
             case UsageQuotaFamily.BattleshipGracia:
+            case UsageQuotaFamily.ThreeKingdoms:
             case UsageQuotaFamily.GoldSilverHorn:
             case UsageQuotaFamily.TournamentDungeon:
             case UsageQuotaFamily.MoroLaboratory:
@@ -147,6 +149,8 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
         : key.Family == UsageQuotaFamily.MoroLaboratory
         ? key.Name == "entries" ? "moro-laboratory.4130.entries:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid Moro Laboratory quota key.")
+        : key.Family == UsageQuotaFamily.ThreeKingdoms
+        ? "three-kingdoms." + key.Name + ":" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         : key.Family == UsageQuotaFamily.LostLand
         ? key.Name == "entries" ? "lost-land.4000.entries:" + Day(key).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new InvalidDataException("Invalid LostLand quota key.")

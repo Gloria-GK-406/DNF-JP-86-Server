@@ -6,7 +6,7 @@ using Dfo.Server.Data.Networking;
 namespace Dfo.Server.Protocol.Game.ManagedEvents;
 
 internal sealed class EventsChangedHandler(ISelectedSessionDomainService sessions, IEventPlayerProjectionDomainService projection,
-    ManagedEventClientProjection clientFrames) : INotificationHandler<EventsChanged>
+    ManagedEventClientProjection clientFrames) : INotificationHandler<EventsChanged>, INotificationHandler<TownAreaEntered>
 {
     public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient, EventsChanged notice,
         CancellationToken cancellationToken)
@@ -22,5 +22,18 @@ internal sealed class EventsChangedHandler(ISelectedSessionDomainService session
             ? [.. ManagedEventClientProjection.EventBlock(state, frames.At(ManagedEventClientAnchor.RefreshAfterInformation),
                     frames.At(ManagedEventClientAnchor.RefreshAfterSchedules)), .. frames.At(ManagedEventClientAnchor.RefreshTail)]
             : [];
+    }
+
+    async ValueTask<IReadOnlyList<IServerNetworkMessage>> INotificationHandler<TownAreaEntered>.ComposeAsync(
+        NotificationRecipient recipient, TownAreaEntered arrival,
+        CancellationToken cancellationToken)
+    {
+        if (recipient.ExpectedSession is not { } session || session.ConnectionId != recipient.ConnectionId
+            || !sessions.IsInWorld(session))
+            return [];
+
+        var frames = await clientFrames.ComposeAsync(new ManagedEventClientContext.TownAreaArrival(session,
+            arrival.At, arrival.TownId, arrival.AreaId), cancellationToken).ConfigureAwait(false);
+        return sessions.IsInWorld(session) ? frames.At(ManagedEventClientAnchor.AfterTownAreaArrival) : [];
     }
 }

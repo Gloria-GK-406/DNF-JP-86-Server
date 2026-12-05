@@ -38,7 +38,7 @@ public sealed class NotificationHandlerArchitectureTests
         new Dictionary<(Type Handler, Type Dependency), string>
         {
             [(typeof(EventsChangedHandler), typeof(ManagedEventClientProjection))] =
-                "Composes only the registered managed event refresh frames for the exact recipient.",
+                "Composes only registered managed event frames for the exact refresh or town-arrival recipient.",
         };
 
     private static readonly Assembly Abstractions = typeof(ICharacterDomainService).Assembly;

@@ -27,12 +27,14 @@ public sealed class DungeonEntryRoutingDomainService(
     IDimensionDungeonDomainService dimensions,
     IHellDungeonEntryDomainService hell, IDarkElfRuinsDomainService ruins,
     IAntonRaidDomainService raids, IGuildDungeonDomainService guildDungeons,
-    IBeanstalkDungeonDomainService beanstalk, IBattleshipGraciaDomainService carrier) : IDungeonEntryRoutingDomainService
+    IBeanstalkDungeonDomainService beanstalk, IBattleshipGraciaDomainService carrier,
+    IThreeKingdomsDungeonDomainService threeKingdoms) : IDungeonEntryRoutingDomainService
 {
     public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct) =>
         entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
             || raids.SupportsDungeon(entry.DungeonId)
             ? raids.EnterAsync(entry, ct)
+        : threeKingdoms.Supports(entry.DungeonId) ? threeKingdoms.EnterAsync(entry, ct)
         : roundTable.Supports(entry.DungeonId) || RoundTableDungeonRuleService.IsEventGate(entry.Facts.Intent.SelectionOrigin)
             ? roundTable.EnterAsync(entry, ct)
         : BattleshipGraciaRuleService.Supports(entry.DungeonId) ? carrier.EnterAsync(entry, ct)

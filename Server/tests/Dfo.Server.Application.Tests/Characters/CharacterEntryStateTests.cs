@@ -35,6 +35,8 @@ public sealed class CharacterEntryStateTests
             battleship: TestRequired.Absent<IBattleshipGraciaDomainService>((method, _) =>
                 method.Name == nameof(IBattleshipGraciaDomainService.RemainingAsync)
                     ? ValueTask.FromResult<IReadOnlyList<(int, int)>>([]) : null),
+            threeKingdoms: TestRequired.Absent<Dfo.Server.Abstractions.World.IThreeKingdomsDungeonDomainService>((_, _) =>
+                ValueTask.FromResult<IReadOnlyList<Dfo.Server.Abstractions.World.ThreeKingdomsRemainingEntries>>([])),
             adventureGroups: TestRequired.Absent<Dfo.Server.Abstractions.Characters.IAdventureGroupDomainService>((method, arguments) =>
                 method.Name == "ReadAsync" && (AccountId)arguments![0]! == accountId
                     ? ValueTask.FromResult(new AdventureGroupStanding(3, 21570)) : null),

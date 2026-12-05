@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 65;
+    public const int Version = 66;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -170,6 +170,7 @@ internal static class CharacterDatabaseSchema
         DeclareEventConfiguration(connection, transaction);
         DeclareFourDayChallenge(connection, transaction);
         DeclareBeanstalk(connection, transaction);
+        DeclareCardGameProgress(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -228,6 +229,17 @@ internal static class CharacterDatabaseSchema
                 progress INTEGER NOT NULL CHECK(progress>=0),
                 claimed INTEGER NOT NULL CHECK(claimed BETWEEN 0 AND 2047),
                 PRIMARY KEY(season_id,account_id)
+            );
+            """]);
+
+    internal static void DeclareCardGameProgress(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_card_game(
+                account_id INTEGER NOT NULL,
+                season_id TEXT NOT NULL,
+                progress TEXT NOT NULL,
+                PRIMARY KEY(account_id, season_id)
             );
             """]);
 

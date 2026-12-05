@@ -45,6 +45,7 @@ public enum DungeonRunKind : byte
     Beanstalk,
     HalloweenTrain,
     BattleshipGracia,
+    ThreeKingdoms,
 }
 
 /// <summary>
@@ -80,7 +81,7 @@ public abstract record DungeonRunMode
                 DungeonRunKind.Ordinary or DungeonRunKind.SouthernDale
                     or DungeonRunKind.TauKingdom or DungeonRunKind.SealedTreasure or DungeonRunKind.Heras
                     or DungeonRunKind.GoldSilverHorn or DungeonRunKind.Couple or DungeonRunKind.Beanstalk
-                    or DungeonRunKind.HalloweenTrain => kind,
+                    or DungeonRunKind.HalloweenTrain or DungeonRunKind.ThreeKingdoms => kind,
                 DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror or DungeonRunKind.Sao or DungeonRunKind.Despair
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins

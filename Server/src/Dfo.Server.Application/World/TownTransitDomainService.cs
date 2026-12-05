@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Sessions;
@@ -29,6 +30,9 @@ internal sealed class TownTransitDomainService(
     IExpertStoreDomainService expertStores,
     IChannelEntryDomainService channels,
     RoundTableQuestPolicy roundTable,
+    IEventManagementDomainService events,
+    ICharacterDomainService characters,
+    TimeProvider clock,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
     private readonly ITownAreaChangeObserver[] areaObservers = [.. areaObservers];
@@ -46,6 +50,19 @@ internal sealed class TownTransitDomainService(
             && standing.TownId != townId && (!await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false)
                 || !await roundTable.HasClearedAsync(session, RoundTableQuestIds.Introduction, cancellationToken).ConfigureAwait(false)))
             return TownCrossingRefusal.RoundTableEntry;
+        if (ThreeKingdomsDungeonRuleService.RequiresCampAdmission(standing.TownId, standing.AreaId, townId, areaId))
+        {
+            var fromSeriaRoom = onlineCharacters.StandingOf(session) is { Area: var source }
+                && await placement.IsSeriaRoomAsync(source.TownId, source.AreaId, cancellationToken).ConfigureAwait(false);
+            var eventOpen = fromSeriaRoom
+                && await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            var progress = eventOpen
+                ? await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+            if (ThreeKingdomsDungeonRuleService.RefuseCampEntry(fromSeriaRoom, eventOpen, progress?.Level) is { } refusal)
+                return refusal;
+        }
+
         if (GuildHallTown.Is(townId))
         {
             if (GuildHallTown.Is(standing.TownId))

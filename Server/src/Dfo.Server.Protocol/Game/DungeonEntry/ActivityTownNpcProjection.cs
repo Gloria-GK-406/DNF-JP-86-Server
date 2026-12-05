@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Text;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Networking;
@@ -31,7 +30,7 @@ internal sealed record ActivityNpcDisplayMessage(bool Visible, TownNpcPlacement 
 }
 
 internal sealed class ActivityTownNpcProjection(IActivityTownNpcDomainService visibility,
-    IOnlineCharacterRuntimeDomainService onlineCharacters) : IManagedEventClientParticipant, INotificationHandler<TownAreaEntered>
+    IOnlineCharacterRuntimeDomainService onlineCharacters) : IManagedEventClientParticipant
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
         ManagedEventClientContext context, CancellationToken ct)
@@ -46,21 +45,15 @@ internal sealed class ActivityTownNpcProjection(IActivityTownNpcDomainService vi
             ManagedEventClientContext.TownReturn { OwnState: true }
                 when onlineCharacters.StandingOf(context.Session) is { Position: var returned }
                 => (ManagedEventClientAnchor.AfterTownReturn, returned.TownId, returned.AreaId, null),
+            ManagedEventClientContext.TownAreaArrival arrival
+                when onlineCharacters.StandingOf(context.Session)?.Position is { TownId: var town, AreaId: var area }
+                    && town == arrival.TownId && area == arrival.AreaId
+                => (ManagedEventClientAnchor.AfterTownAreaArrival, town, area, null),
             _ => null,
         };
         if (anchor is not { } point) return [];
         var frames = await RoomFramesAsync(point.Town, point.Area, point.ChangedEventId, context.At, ct).ConfigureAwait(false);
         return frames.Count == 0 ? [] : [new(point.Anchor, frames)];
-    }
-
-    public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient,
-        TownAreaEntered arrival, CancellationToken ct)
-    {
-        if (recipient.ExpectedSession is not { } session
-            || onlineCharacters.StandingOf(session)?.Position is not { TownId: var town, AreaId: var area }
-            || town != arrival.TownId || area != arrival.AreaId)
-            return [];
-        return await RoomFramesAsync(town, area, changedEventId: null, at: null, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<IReadOnlyList<GameStateSynchronizationMessage>> RoomFramesAsync(byte townId, byte areaId,

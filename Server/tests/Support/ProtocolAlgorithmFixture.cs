@@ -200,6 +200,9 @@ internal static class ProtocolAlgorithmFixture
         new(new(false), Default<Dfo.Server.Abstractions.Events.IEventManagementDomainService>(),
             Default<Dfo.Server.Abstractions.Quests.ICharacterQuestLogDomainService>(),
             Default<IOnlineCharacterRuntimeDomainService>(), Default<ISelectedSessionDomainService>(), TimeProvider.System),
+        values.OfType<IEventManagementDomainService>().LastOrDefault() ?? Default<IEventManagementDomainService>(),
+        values.OfType<ICharacterDomainService>().LastOrDefault() ?? Default<ICharacterDomainService>(),
+        values.OfType<TimeProvider>().LastOrDefault() ?? TimeProvider.System,
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 
     private static IExpertStoreDomainService Stores(List<object> values)

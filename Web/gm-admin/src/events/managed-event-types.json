@@ -12,6 +12,14 @@
     "hasParameters": false
   },
   {
+    "typeKey": "card-game",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "card-game-compound",
+    "hasParameters": false
+  },
+  {
     "typeKey": "drop-rate",
     "hasParameters": true
   },
@@ -69,6 +77,10 @@
   },
   {
     "typeKey": "tau-kingdom-entrance",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "three-kingdoms-dungeons",
     "hasParameters": false
   },
   {
