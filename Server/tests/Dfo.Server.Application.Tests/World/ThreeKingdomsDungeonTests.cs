@@ -199,7 +199,21 @@ public sealed class ThreeKingdomsDungeonTests
         Assert.Equal(crests, f.Scalar("SELECT SUM(item_count) FROM mailbox_attachments WHERE item_template_id=490000132"));
         await services.GetRequiredService<SetPlayResultHandler>().HandleAsync(dispatch,
             new SetPlayResultRequest(GameMessageMetadata.Empty, 80), default);
-        Assert.True(runs.Find(f.Session.CharacterId)!.IsSettled);
+        var settled = Assert.IsType<DungeonRunState>(runs.Find(f.Session.CharacterId));
+        Assert.True(settled.IsSettled);
+        var cards = Assert.IsType<ClearRewardCardSet>(settled.ClearRewardCards);
+        Assert.Equal(4, cards.Free.Slots.Count);
+        Assert.All(cards.Free.Slots, slot => Assert.Null(slot.Item));
+        Assert.Equal(0, cards.Free.Gold);
+        Assert.Empty(cards.Paid.Slots);
+        Assert.Null(cards.BlackDiamond);
+        await SendCardRequest(0x0045, []);
+        Assert.True(runs.Find(f.Session.CharacterId)!.CardLayoutOpen);
+        Assert.Contains(f.Sender.Outbound.Frames, frame => IsCmd(frame, 0x0046));
+        await SendCardRequest(0x0047, [0, 0]);
+        Assert.True(runs.Find(f.Session.CharacterId)!.ClearRewardCards!.IsClaimed(ClearRewardCardKind.Free, 0));
+        Assert.Contains(f.Sender.Outbound.Frames, frame => IsCmd(frame, 0x0047));
+        Assert.Equal(crests, f.Scalar("SELECT SUM(item_count) FROM mailbox_attachments WHERE item_template_id=490000132"));
         await services.GetRequiredService<EplpCommandHandler>().HandleAsync(dispatch,
             new EplpCommandRequest(GameMessageMetadata.Empty, 1, 2), default);
         Assert.Null(runs.Find(f.Session.CharacterId));
@@ -217,6 +231,12 @@ public sealed class ThreeKingdomsDungeonTests
 
         ValueTask QueryProgress() => EffectRequestTransport.SendRaw(f,
             new(1, 0x035D, 0, EffectRequestTransport.FreshSequence(f)), [108, 0, 0, 0]);
+
+        ValueTask SendCardRequest(ushort type, byte[] body) => EffectRequestTransport.SendRaw(f,
+            new(1, type, 0, EffectRequestTransport.FreshSequence(f)), body);
+
+        static bool IsCmd(byte[] frame, ushort type) => frame[0] == 1
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == type;
 
         byte[] LastProgress() => f.Sender.Outbound.Frames.Last(frame =>
             frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x025B)[15..];

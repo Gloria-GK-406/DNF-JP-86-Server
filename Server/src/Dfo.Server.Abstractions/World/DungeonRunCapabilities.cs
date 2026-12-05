@@ -94,6 +94,7 @@ public sealed record DungeonRunCapabilities(
         DungeonRunKind.ThreeKingdoms => OrdinaryRun with
         {
             AllowsOrdinaryRechallenge = false, UnlocksDifficulty = false, DrawsClearCards = false,
+            PresentsEmptyClearCards = true,
             QuotaFamily = UsageQuotaFamily.ThreeKingdoms,
         },
         DungeonRunKind.Hell => OrdinaryRun with { AllowsOrdinaryRechallenge = false },

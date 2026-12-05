@@ -70,9 +70,18 @@ foreach (var path in seriaRooms)
 foreach (var path in new[] { "dungeon/event/chn_3kingdoms/jang_guild.dgn", "dungeon/event/chn_3kingdoms/castle_guild.dgn" })
     changed |= EnableSoloEntry(path);
 
+foreach (var (path, cinema) in new[]
+{
+    ("map/chn_3kingdoms/(0,0)start_25565.map", 54850),
+    ("map/chn_3kingdoms/(0,0)start_guild_25577.map", 54850),
+    ("map/chn_3kingdoms/(0,2)start_castle_25582.map", 54846),
+    ("map/chn_3kingdoms/(0,2)start_castle_guild_25570.map", 54846),
+})
+    changed |= SkipOpeningMovie(path, cinema);
+
 if (!changed)
 {
-    Console.WriteLine("The Three Kingdoms NPC and solo-entry content already match.");
+    Console.WriteLine("The Three Kingdoms content already matches.");
     return 0;
 }
 
@@ -113,6 +122,32 @@ bool EnableSoloEntry(string path)
     var newExplain = dungeon.FindIndex(token => IsTag(token, "[explain]")) + 1;
     dungeon[newExplain] = dungeon[newExplain] with { WideText = text.Replace(oldRule, soloRule, StringComparison.Ordinal) };
     patch.Replace(path, dungeon, "Allow solo selection in the guild world map and describe the new rule.");
+    return true;
+}
+
+bool SkipOpeningMovie(string path, int cinema)
+{
+    const int narration = 54860;
+    const int placementSize = 4;
+    var map = patch.Read(path);
+    var start = map.FindIndex(token => IsTag(token, "[passive object]"));
+    var end = map.FindIndex(token => IsTag(token, "[/passive object]"));
+    var count = end - start - 1;
+    if (start < 0 || count <= 0 || count % placementSize != 0
+        || map.Skip(start + 1).Take(count).Any(token => token.Kind != PvfTokenKind.Int32))
+        throw new InvalidDataException($"Unexpected passive-object placement table in {path}.");
+
+    var placements = Enumerable.Range(0, count / placementSize).Select(index => start + 1 + placementSize * index).ToArray();
+    var triggers = placements.Where(index => map[index].Value == cinema).ToArray();
+    var narrators = placements.Where(index => map[index].Value == narration).ToArray();
+    if (triggers.Length == 0 && narrators.Length == 0)
+        return false;
+    if (triggers.Length != 1 || narrators.Length != 1)
+        throw new InvalidDataException($"Unpaired Three Kingdoms opening movie objects in {path}.");
+
+    foreach (var index in triggers.Concat(narrators).OrderDescending())
+        map.RemoveRange(index, placementSize);
+    patch.Replace(path, map, "Skip the opening movie before combat.");
     return true;
 }
 
