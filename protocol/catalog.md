@@ -1092,9 +1092,9 @@ DGN120／121／122以独立大会领域服务复用统一门禁、单Cell四轮�
 
 [CMD0010](game/client-to-server/0x0010.md) 模式1经CMD类型判定和主动深渊领域服务，检查全队任务/等级/门票并冻结共享方案；随机深渊保留桩。[001C](game/server-to-client/NOTI-0x001C.md)/[001D](game/server-to-client/NOTI-0x001D.md)/[02A7](game/server-to-client/NOTI-0x02A7.md)消费同一方案，普通编码保留原向量。02A7资源消费链补证为ClientStatic；尚未部署/实机验收。柱、波次、掉落与结算不在此次范围。见[实现说明](../Document/tasks/manual-hell-entry/implementation.md)。
 
-### #526 友情深渊本地候选
+### #526 友情深渊首版
 
-**CurrentImplementation。** 活动日历用 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md)，玩家经 [CMD 0x0010](game/client-to-server/0x0010.md#526-友情深渊候选) 主动入场，开放期内支持组队票据优惠和硬币支付。组队击败深渊敌人并完成通关结算后经现有邮件发奖。原生 [CMD 0x04C3](game/client-to-server/0x04C3.md)、[NOTI 0x049C](game/server-to-client/NOTI-0x049C.md) 与华丽挑战 [CMD 0x0413](game/client-to-server/0x0413.md) 保持 ClientStatic，本轮没有它们的实帧或实机验收。[规则与实机步骤](../Document/tasks/a21-activity-526/README.md)
+**CurrentImplementation / ClientVerified（限定）。** 活动日历用 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md)，玩家经 [CMD 0x0010](game/client-to-server/0x0010.md#526-友情深渊候选) 主动入场。A21 双人 DGN 77 验证了通行证优先、邀请函半价、深渊战斗和通关邮件。硬币支付行为经自动验证。原生 [CMD 0x04C3](game/client-to-server/0x04C3.md)、[NOTI 0x049C](game/server-to-client/NOTI-0x049C.md) 与华丽挑战 [CMD 0x0413](game/client-to-server/0x0413.md) 保持 ClientStatic。[规则与实机记录](../Document/tasks/a21-activity-526/README.md)
 
 ## 2026-10-06 A21 骑士马战大竞猜
 
