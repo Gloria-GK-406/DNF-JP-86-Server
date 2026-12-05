@@ -67,8 +67,40 @@ foreach (var path in seriaRooms)
     changed = true;
 }
 
-foreach (var path in new[] { "dungeon/event/chn_3kingdoms/jang_guild.dgn", "dungeon/event/chn_3kingdoms/castle_guild.dgn" })
-    changed |= EnableSoloEntry(path);
+const string guildRescue = "dungeon/event/chn_3kingdoms/jang_guild.dgn";
+var guildRescueDungeon = patch.Read(guildRescue);
+if (EnableSoloEntry(guildRescueDungeon, guildRescue))
+{
+    patch.Replace(guildRescue, guildRescueDungeon, "Allow solo selection in the guild world map.");
+    changed = true;
+}
+
+foreach (var guild in new[] { false, true })
+{
+    var path = guild ? "dungeon/event/chn_3kingdoms/castle_guild.dgn" : "dungeon/event/chn_3kingdoms/castle_normal.dgn";
+    var dungeon = patch.Read(path);
+    var soloChanged = guild && EnableSoloEntry(dungeon, path);
+    if (!RepairCastleRoute(dungeon, path, guild) && !soloChanged)
+        continue;
+    patch.Replace(path, dungeon, guild
+        ? "Connect the side room and use the castle's right-facing door to Lu Bu while keeping solo entry."
+        : "Connect the Xiangyang side room.");
+    changed = true;
+}
+foreach (var (path, original) in new[]
+{
+    ("map/chn_3kingdoms/(2,2)road2_castle_25584.map", "LL"),
+    ("map/chn_3kingdoms/(2,2)road2_castle_25591.map", "HH"),
+    ("map/chn_3kingdoms/(1,1)road2_castle_guild_25572.map", "LL"),
+    ("map/chn_3kingdoms/(2,1)road2_castle_guild_25590.map", "LL"),
+})
+    changed |= RepairCastleBranchRoom(path, original, junction: true);
+foreach (var path in new[]
+{
+    "map/chn_3kingdoms/(2,1)road3_castle_25585.map",
+    "map/chn_3kingdoms/(1,1)road3_castle_guild_25573.map",
+})
+    changed |= RepairCastleBranchRoom(path, "JJ", junction: false);
 
 foreach (var (path, cinema) in new[]
 {
@@ -99,11 +131,10 @@ int EventGate(List<Sym> npc, string path)
     return gate;
 }
 
-bool EnableSoloEntry(string path)
+bool EnableSoloEntry(List<Sym> dungeon, string path)
 {
     const string oldRule = "需同一公会的2人及以上才能进入公会地下城。";
     const string soloRule = "可单人挑战。组队时，全队须属于同一公会。";
-    var dungeon = patch.Read(path);
     var explain = dungeon.FindIndex(token => IsTag(token, "[explain]"));
     if (explain < 0 || explain + 1 >= dungeon.Count
         || dungeon[explain + 1] is not { Kind: PvfTokenKind.QuotedString, Wide: true, WideText: { } text }
@@ -121,7 +152,6 @@ bool EnableSoloEntry(string path)
     }
     var newExplain = dungeon.FindIndex(token => IsTag(token, "[explain]")) + 1;
     dungeon[newExplain] = dungeon[newExplain] with { WideText = text.Replace(oldRule, soloRule, StringComparison.Ordinal) };
-    patch.Replace(path, dungeon, "Allow solo selection in the guild world map and describe the new rule.");
     return true;
 }
 
@@ -149,6 +179,86 @@ bool SkipOpeningMovie(string path, int cinema)
         map.RemoveRange(index, placementSize);
     patch.Replace(path, map, "Skip the opening movie before combat.");
     return true;
+}
+
+bool RepairCastleRoute(List<Sym> dungeon, string path, bool guild)
+{
+    var maze = TagValue(dungeon, path, "[greed]");
+    var original = guild ? "AAJJNNFFFFEE\n AALLGGAAAAAA\n BBGGAAAAAAAA" : "AAJJNNFFEE\n AALLGGAAAA\n BBGGAAAAAA";
+    var route = RouteText(dungeon[maze].Text);
+    var before = RouteText(original);
+    // Row one, columns zero and one: the side room exits east, the junction gains a west exit.
+    var after = before.Replace("AALLGG", "BBPPGG", StringComparison.Ordinal);
+    if (route != before && route != after || before == after)
+        throw new InvalidDataException($"Unexpected Xiangyang maze in {path}.");
+
+    var changedRoute = route != after;
+    if (changedRoute)
+        dungeon[maze] = WithText(dungeon[maze], dungeon[maze].Text.Replace("AALLGG", "BBPPGG", StringComparison.Ordinal), path);
+
+    var changedDoor = false;
+    if (guild)
+    {
+        // The right-hand boss slot originally used an UpDoor tile. Use the right-facing template from the ordinary castle.
+        var first = TagValue(dungeon, path, "[pathgate object]");
+        var slots = dungeon.Skip(first).TakeWhile(item => item.Kind == PvfTokenKind.Int32).Select(item => item.Value).ToArray();
+        if (slots.Length != 10 || slots[3] != 54856 || slots[4] is not (54855 or 54856))
+            throw new InvalidDataException($"Unexpected Xiangyang east door slots in {path}.");
+        changedDoor = slots[4] == 54855;
+        dungeon[first + 4] = Sym.Int(54856);
+    }
+
+    return changedRoute || changedDoor;
+
+    static string RouteText(string value) => string.Concat(value.Where(c => !char.IsWhiteSpace(c)));
+}
+
+bool RepairCastleBranchRoom(string path, string before, bool junction)
+{
+    var map = patch.Read(path);
+    var greed = TagValue(map, path, "[greed]");
+    var after = junction ? "PP" : "BB";
+    var original = map[greed].Text;
+    var tokens = original.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+    var changedRoom = tokens.SequenceEqual(new[] { before, before });
+    if (!changedRoom && !tokens.SequenceEqual(new[] { before, before, after, after }))
+        throw new InvalidDataException($"Unexpected Xiangyang room connections in {path}.");
+    if (changedRoom)
+        // The side-room MAP is also a valid candidate for the existing northern approach.
+        map[greed] = WithText(map[greed], $"{original.TrimEnd()} {after} {after}", path);
+
+    var changedGate = false;
+    if (junction)
+    {
+        // The former west anchor is outside the passage. Use the west-door offset from the approach room.
+        var west = TagValue(map, path, "[pathgate pos]");
+        if (map[west].Kind != PvfTokenKind.Int32 || map[west + 1].Kind != PvfTokenKind.Int32
+            || (map[west].Value, map[west + 1].Value) is not ((-85, 44) or (10, 226)))
+            throw new InvalidDataException($"Unexpected Xiangyang west door position in {path}.");
+        changedGate = map[west].Value == -85;
+        map[west] = Sym.Int(10);
+        map[west + 1] = Sym.Int(226);
+    }
+
+    if (!changedRoom && !changedGate)
+        return false;
+    patch.Replace(path, map, "Enable the Xiangyang side-room doorway.");
+    return true;
+}
+
+static int TagValue(List<Sym> script, string path, string tag)
+{
+    var index = script.FindIndex(token => IsTag(token, tag));
+    return index >= 0 && index + 1 < script.Count
+        ? index + 1
+        : throw new InvalidDataException($"Missing {tag} in {path}.");
+}
+
+static Sym WithText(Sym token, string text, string path)
+{
+    if (token.Kind != PvfTokenKind.QuotedString)
+        throw new InvalidDataException($"Expected a connection string in {path}.");
+    return token.Wide ? token with { WideText = text } : token with { Narrow = Encoding.ASCII.GetBytes(text) };
 }
 
 static (int End, Sym[][] Rows) Placements(List<Sym> map)
