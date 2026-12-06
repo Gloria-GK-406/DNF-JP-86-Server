@@ -51,6 +51,7 @@ public sealed class HugePumpkinFlowTests
 
         var hit = await server.DispatchPumpkinAsync(Hit, new byte[18]);
         Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0 }, Cmd(hit, Hit));
+        var axeSlot = AssertAxeDeltaBeforeHit(hit, Axe, 3);
         Assert.Equal(3, await server.PumpkinHoldingAsync(Axe));
         Assert.Equal(1, await server.PumpkinHoldingAsync(Fragment));
         Assert.Empty(await server.DispatchPumpkinAsync(Hit, new byte[18], fresh: false));
@@ -77,7 +78,10 @@ public sealed class HugePumpkinFlowTests
         await server.ConnectPumpkinPlayerAsync();
         Assert.Contains("HP 2/4", Notice(await server.PumpkinChatAsync("!pumpkin")));
         Assert.Contains("HP 1/4", Notice(await server.PumpkinChatAsync("!pumpkin hit")));
-        Assert.Contains("HP 0/4", Notice(await server.PumpkinChatAsync("!pumpkin hit")));
+        var finalHit = await server.DispatchPumpkinAsync(Hit, new byte[18]);
+        Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, Cmd(finalHit, Hit));
+        Assert.Contains("HP 0/4", Notice(finalHit));
+        Assert.Equal(axeSlot, AssertAxeDeltaBeforeHit(finalHit, -1, 0));
         Assert.Equal(new[] { 1, 2 }, await server.PumpkinCandyMailAsync());
         Assert.Contains("已击破", Notice(await server.PumpkinChatAsync("!pumpkin hit")));
         Assert.Equal(new[] { "0" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin;"));
@@ -107,6 +111,18 @@ public sealed class HugePumpkinFlowTests
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
             await server.DrainConfigurationRefreshAsync();
         }
+    }
+
+    private static short AssertAxeDeltaBeforeHit(IReadOnlyList<byte[]> frames, int itemId, int expectedCount)
+    {
+        var beforeHit = frames.TakeWhile(frame =>
+            frame[0] != 1 || BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) != Hit);
+        var delta = Assert.Single(beforeHit, frame => frame[0] == 0
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x000E
+            && BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(20)) == itemId);
+        Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(delta.AsSpan(16)));
+        Assert.Equal(expectedCount, BinaryPrimitives.ReadInt32LittleEndian(delta.AsSpan(24)));
+        return BinaryPrimitives.ReadInt16LittleEndian(delta.AsSpan(18));
     }
 
     private static byte[] Cmd(IReadOnlyList<byte[]> frames, ushort type) =>

@@ -54,7 +54,6 @@ internal static class HugePumpkinCommandFlow
                 (_, token) => pumpkin.ActAsync(session, action, now, token), ct);
 
         List<IGameServerMessage> frames = [];
-        if (native) frames.Add(new PumpkinResponse(action, result));
         if (result.Debit is { } debit)
         {
             var slot = A21InventoryLayout.ToGameSlot(debit.Cost.Slot);
@@ -63,6 +62,8 @@ internal static class HugePumpkinCommandFlow
                 : GameInventoryDelivery.ClearedSlotNotification(slot.Space, slot.Index, now));
         }
         frames.AddRange(ItemGrantWireProjection.InventoryFrames(result.Delivery, now));
+        // The A21 hit response refreshes the window's axe count from the client inventory.
+        if (native) frames.Add(new PumpkinResponse(action, result));
         if (!native || action == HugePumpkinAction.Hit)
             frames.Add(new GameServerNoticeMessage(Notice(result), GameServerNoticeModes.ChatLine));
         await outbox.RegisterExplicitAsync(session.ConnectionId, new(frames, []), ct);
