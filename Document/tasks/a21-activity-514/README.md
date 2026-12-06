@@ -62,3 +62,9 @@ dotnet test Server/tests/Dfo.Server.Networking.Tests -c Release --filter 'FullyQ
 `content:0.3.3-dev.1-a21-514-npc-visibility-check`。归档验证仅修改两条记录，分别去掉气球女孩 20175 的
 `[open visible event] 2356` 和糖霜蛋糕 20176 的 `[open visible event] 10002`。角色类型和菜单继续由原脚本提供。
 客户端重新选角后，以同一 Host、账号及房间检查两名 NPC 是否出现。若对照能显示，再验证在线关闭和重开时的实体变化与菜单。
+
+1123 实际连入对照版并进入 `22:0` 后，用户仍报告无气球女孩。在线刷新再次记录到同一会话的
+`0x006C`、`0x049D` 和四条 `0x027F`。两名 NPC 的场景动画引用的 IMG 均能在该客户端 NPK 索引中找到。
+随后将同一坐标加入两套共用赛丽亚房间地图的原生 NPC 列表，使用
+`content:0.3.3-dev.1-a21-514-npc-static-control` 启动 #514 客户端和隔离 Host。该对照用来确认客户端是否能实例化这两名 NPC，
+暂时去掉了它们的显示条件，单用此内容不能验收活动关闭后的显隐。
