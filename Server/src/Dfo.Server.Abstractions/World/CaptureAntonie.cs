@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.World;
 
@@ -11,6 +12,8 @@ public readonly record struct CaptureAntonieResult(bool Captured, bool Succeeded
 
 public interface ICaptureAntonieDomainService
 {
+    ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at, CancellationToken ct);
+
     ValueTask<DungeonLayout> PrepareAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
         DateTimeOffset startedAt, CancellationToken ct);
 

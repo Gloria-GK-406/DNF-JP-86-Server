@@ -32,7 +32,8 @@ internal sealed class NpcShopDomainService(
     IExpertJobQueryDomainService expertJobs, IDungeonRunSettlementDomainService dungeonRuns,
     RoundTableQuestPolicy roundTable,
     Dfo.Server.Abstractions.Events.IBeanstalkDomainService beanstalk,
-    IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty) : INpcShopDomainService
+    IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty,
+    ICaptureAntonieDomainService captureAntonie) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -49,7 +50,8 @@ internal sealed class NpcShopDomainService(
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
             || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await gothicParty.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false))
+            || !await gothicParty.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
+            || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
@@ -190,7 +192,8 @@ internal sealed class NpcShopDomainService(
         if (!sessions.IsInWorld(session))
             return new(NpcShopRejection.NoSession, []);
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
-            || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var identity = await characters.Get(session.CharacterId).IdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)

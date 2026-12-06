@@ -1,4 +1,5 @@
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 using Dfo.Server.Testing;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
@@ -47,6 +48,9 @@ internal static class DungeonVisitTestFactory
 
     private sealed class DisabledCaptureAntonie : ICaptureAntonieDomainService
     {
+        public ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at,
+            CancellationToken ct) => throw new NotSupportedException();
+
         public ValueTask<DungeonLayout> PrepareAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
             DateTimeOffset startedAt, CancellationToken ct) => ValueTask.FromResult(layout);
 

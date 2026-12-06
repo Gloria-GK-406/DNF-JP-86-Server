@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Mail;
+using Dfo.Server.Data.World;
 using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.World;
@@ -69,8 +70,15 @@ internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, I
 }
 
 internal sealed class CaptureAntonieDomainService(CaptureAntonieRuleService rules, ICharacterDomainService characters,
-    IEventManagementDomainService activities, IMailboxDomainService mailbox) : ICaptureAntonieDomainService
+    IEventManagementDomainService activities, IMailboxDomainService mailbox, IOnlineCharacterRuntimeDomainService online,
+    IEntryPlacementRuleService placement) : ICaptureAntonieDomainService
 {
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at,
+        CancellationToken ct) => npcId != CaptureAntonieEvent.EggJarNpcId
+        || online.StandingOf(session) is { Area: var area }
+        && await activities.IsOpenAsync<CaptureAntonieEvent>(at, ct).ConfigureAwait(false)
+        && await placement.IsSeriaRoomAsync(area.TownId, area.AreaId, ct).ConfigureAwait(false);
+
     public async ValueTask<DungeonLayout> PrepareAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
         DateTimeOffset startedAt, CancellationToken ct)
     {

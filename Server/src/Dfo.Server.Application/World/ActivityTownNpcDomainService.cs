@@ -41,7 +41,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             && await configurations.ConfigurationAsync(CaptureAntonieEvent.EventId, ct).ConfigureAwait(false) is not null
             && await placement.IsSeriaRoomAsync(townId, areaId, ct).ConfigureAwait(false))
         {
-            var eggJar = new TownNpcPlacement(townId, areaId, new(650, 225) { NpcId = 3018 }, FacesLeft: true);
+            var eggJar = new TownNpcPlacement(townId, areaId, new(650, 225) { NpcId = CaptureAntonieEvent.EggJarNpcId }, FacesLeft: true);
             displays.Add(new(eggJar, await events.IsOpenAsync<CaptureAntonieEvent>(now, ct).ConfigureAwait(false)));
         }
         return displays;
