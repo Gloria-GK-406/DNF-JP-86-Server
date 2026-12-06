@@ -12,8 +12,12 @@ public sealed class LuckyBalloonEvent(IItemPlacementRuleService items) :
     IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck
 {
     internal const int WeeklyResetLimit = 3;
+    internal const int CoinItemId = 490002056;
+    public const int BoxItemId = 490002057;
+    internal const int ShopNpcId = 20176;
+    private const ushort ShopVisibilityEventId = 10002;
     public static ManagedEventDefinition Definition { get; } = new(2356, "lucky-balloon",
-        new(0, "initial", false, "幸运气球", "幸运气球", "通关推荐地下城获得彩镖。在城镇输入 !balloon 可查看盘面和玩法。",
+        new(0, "initial", false, "8周年幸运气球", "幸运气球", "击败推荐地下城的怪物可获得飞镖礼盒。打完一种颜色获得周年硬币。",
             "", "", null, null), SupportsNewSeason: true);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration)
@@ -22,7 +26,7 @@ public sealed class LuckyBalloonEvent(IItemPlacementRuleService items) :
         return [Definition.DetailedInfo(configuration, "lucky balloon/0/0") with
         {
             ClientSettings = [490002058, 490002059, 490002060, 490002061, WeeklyResetLimit, (uint)parameters.ClearsPerReset, 1],
-        }];
+        }, Definition.DetailedInfo(configuration, "") with { EventId = ShopVisibilityEventId, HasDetail = false }];
     }
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>
@@ -45,11 +49,19 @@ internal sealed record LuckyBalloonParameters
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    public int DartsPerColorPerClear { get; init; } = 2;
-    public int DailyDartClears { get; init; } = 8;
+    public int MonsterBoxPercent { get; init; } = 15;
+    public int EliteBoxPercent { get; init; } = 35;
+    public int BossBoxPercent { get; init; } = 100;
+    public int DailyBoxLimit { get; init; } = 64;
     public int ClearsPerReset { get; init; } = 30;
-    public int RewardItemId { get; init; } = 3037;
-    public int RewardCountPerColor { get; init; } = 10;
+    public int RewardItemId { get; init; } = LuckyBalloonEvent.CoinItemId;
+    public int RewardCountPerColor { get; init; } = 2;
+
+    // Accept persisted first-version parameters when opening an existing test database.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DartsPerColorPerClear { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DailyDartClears { get; init; }
 
     internal async ValueTask<bool> RewardAvailableAsync(IItemPlacementRuleService items, CancellationToken ct) =>
         (await items.PlacementForAsync(RewardItemId, ct).ConfigureAwait(false))?.WorldClass == ItemWorldClass.Interchangeable;
@@ -67,11 +79,12 @@ internal sealed record LuckyBalloonParameters
         {
             throw new ArgumentException("幸运气球参数须为有效 JSON 对象。", error);
         }
-        if (parameters.DartsPerColorPerClear is < 1 or > 16 || parameters.DailyDartClears is < 1 or > 30
+        if (parameters.MonsterBoxPercent is < 0 or > 100 || parameters.EliteBoxPercent is < 0 or > 100
+            || parameters.BossBoxPercent is < 0 or > 100 || parameters.DailyBoxLimit is < 1 or > 256
             || parameters.ClearsPerReset is < 1 or > 100 || parameters.RewardItemId <= 0
             || parameters.RewardCountPerColor is < 1 or > 100)
             throw new ArgumentException("幸运气球次数或奖励参数超出范围。");
-        return parameters;
+        return parameters with { DartsPerColorPerClear = null, DailyDartClears = null };
     }
 }
 

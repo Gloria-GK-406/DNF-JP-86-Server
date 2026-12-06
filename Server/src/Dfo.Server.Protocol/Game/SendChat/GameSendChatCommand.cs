@@ -10,6 +10,7 @@ using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Chat;
 using Dfo.Server.Data.Game;
@@ -61,6 +62,7 @@ internal sealed class GameSendChatCommandHandler(
     IGameCommandOutbox outbox,
     IGuildContributionDomainService contributions,
     ILuckyBalloonDomainService balloons,
+    ICharacterBusinessInventoryDomainService inventories,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -179,11 +181,36 @@ internal sealed class GameSendChatCommandHandler(
         GameMessageMetadata metadata, LuckyBalloonAction action, bool openWindow, CancellationToken ct)
     {
         var at = clock.GetUtcNow();
+        var stale = action.Kind != LuckyBalloonActionKind.Status && GameRequestFreshness.IsStale(metadata);
+        if (action.Kind == LuckyBalloonActionKind.OpenBox)
+        {
+            if (stale) return false;
+            var opened = await units.WriteAsync<(bool Opened, GameExplicitMessageDelivery? Delivery)>(
+                execution, new("LuckyBalloonOpenBox", [recipient], Footprint: CommandFootprintMode.NonRequest), async (unit, token) =>
+            {
+                var boxes = await inventories.FindCarriedItemsAsync(recipient.Session.CharacterId, LuckyBalloonEvent.BoxItemId, token)
+                    .ConfigureAwait(false);
+                var item = boxes?.FirstOrDefault(candidate => candidate.BusinessSlot.HasValue && !candidate.Snapshot.Lifetime.IsExpired(at));
+                if (item?.BusinessSlot is not { } source) return (false, null);
+                var result = await balloons.TryOpenBoxAsync(recipient.Session, source, item, unit.Footprint, token).ConfigureAwait(false);
+                if (result?.LuckyBalloon is not { } box) return (false, null);
+                var slot = A21InventoryLayout.ToGameSlot(source);
+                IGameServerMessage delta = result.RemainingCount == 0
+                    ? GameInventoryDelivery.ClearedSlotNotification(slot.Space, slot.Index, at)
+                    : GameInventoryDelivery.Notification(new(slot.Space,
+                        [new(item.ItemUid, slot.Index, (item.Snapshot with { Count = result.RemainingCount }).ToCore(), null)], at));
+                return (true, new([delta, .. LuckyBalloonPlayerProjection.BoxMessages(box)], []));
+            }, ct).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(recipient.Session, opened.Delivery ??
+                new([new GameServerNoticeMessage("[8周年幸运气球] 无可用礼盒，或活动、地点及每日开盒上限不允许使用。", GameServerNoticeModes.ChatLine)], []), ct)
+                .ConfigureAwait(false);
+            return opened.Opened;
+        }
         LuckyBalloonResult result;
         if (action.Kind == LuckyBalloonActionKind.Status)
             result = await units.ReadOnlyAsync(execution, new("LuckyBalloonStatus", [recipient]),
                 token => balloons.PlayAsync(recipient.Session, action, at, token), ct).ConfigureAwait(false);
-        else if (GameRequestFreshness.IsStale(metadata))
+        else if (stale)
             result = new(LuckyBalloonOutcome.Duplicate);
         else
             result = await units.WriteAsync(execution, new("LuckyBalloonPlay", [recipient]),

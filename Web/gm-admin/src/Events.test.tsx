@@ -77,16 +77,17 @@ it('爆率活动在配置中提交全部入口倍率', async () => {
   expect(body.parameters.world).toBe(2);
 });
 
-it('幸运气球更新飞镖数并保留已配置的奖品', async () => {
+it('幸运气球更新礼盒掉率并保留已配置的奖品', async () => {
   data.entries[0] = { ...data.entries[0], eventId: 2356, type: 'lucky-balloon', title: '幸运气球', shortName: '气球',
     parameters: { rewardItemId: 490002056, rewardCountPerColor: 2 } };
   open();
   await edit();
-  fireEvent.change(await screen.findByRole('spinbutton', { name: '每次通关每色飞镖' }), { target: { value: '16' } });
+  fireEvent.change(await screen.findByRole('spinbutton', { name: '普通怪礼盒掉率 (%)' }), { target: { value: '16' } });
   fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()[0][1]).toMatchObject({
-    parameters: { dartsPerColorPerClear: 16, dailyDartClears: 8, clearsPerReset: 30, rewardItemId: 490002056, rewardCountPerColor: 2 },
+    parameters: { monsterBoxPercent: 16, eliteBoxPercent: 35, bossBoxPercent: 100, dailyBoxLimit: 64,
+      clearsPerReset: 30, rewardItemId: 490002056, rewardCountPerColor: 2 },
   });
 });
 

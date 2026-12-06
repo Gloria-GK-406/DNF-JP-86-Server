@@ -85,6 +85,7 @@ public sealed record MonsterDropContext(
     public int RandomDropCount { get; init; } = 1;
     public int GiantDragonOrbBonusPercent { get; init; }
     public bool DeferIndependentDropsToDeath { get; init; }
+    public bool AllowsLuckyBalloonBoxes { get; init; }
     public ImmutableArray<SharedEquipmentDropBenefit> SharedEquipmentBonuses { get; init; } = [];
     public IndependentDropSourceType SourceType { get; init; } = IndependentDropSourceType.Monster;
     public ImmutableHashSet<CharacterId>? DimensionOrdinaryEntrants { get; init; }

@@ -1,9 +1,12 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Text.Json;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,17 +33,59 @@ public sealed class LuckyBalloonNpcWireTests
 
         await ChangeAsync(new(eventId, revision, "configure", Title: "Lucky Balloon", ShortName: "Balloon",
             Description: "", StartNotice: "", EndNotice: "", StartsAt: CharacterizationHost.Now.AddDays(-1),
-            EndsAt: CharacterizationHost.Now.AddDays(1)));
+            EndsAt: CharacterizationHost.Now.AddDays(1), Parameters: JsonSerializer.SerializeToElement(new { dailyBoxLimit = 2 })));
         var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
         using var player = await server.EnterWorldAsync("lucky-balloon", "balloon-wire", "BalloonTest", ct,
             () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={experience}, tutorial_completed=1, last_inn_town_id={townId}", ct));
         await player.FenceAsync(ct);
         Assert.Equal(new byte[] { 2 }, Operations(player.Frames));
         Assert.DoesNotContain(player.Frames, frame => frame.Is(0, 0x049D));
+        var purchase = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(purchase.AsSpan(0), 490002133);
+        BinaryPrimitives.WriteInt32LittleEndian(purchase.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(purchase.AsSpan(8), 1286);
+        BinaryPrimitives.WriteInt32LittleEndian(purchase.AsSpan(12), 20176);
+        await BuyAsync(0);
 
         await RefreshAsync("enable", [2, 1]);
+        var identity = Assert.Single(await server.QueryAsync("SELECT character_id,account_id FROM characters;", ct));
+        var delivery = server.Services.GetRequiredService<IItemDeliveryDomainService>();
+        var delivered = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
+            await delivery.DeliverAsync(new(Convert.ToInt32(identity[1])), new(Convert.ToInt32(identity[0])),
+                [new(490002056, 1), new(490002057, 3)], "balloon-wire", ct, ItemDeliveryMode.InventoryOnly)));
+        var box = Assert.Single(delivered.Inventory, item => item.Snapshot.ItemId == 490002057);
+        Assert.False(box.Snapshot.Lifetime.IsPermanent);
+        var slot = A21InventoryLayout.ToGameSlot(box.Slot);
+        var use = new byte[11];
+        BinaryPrimitives.WriteInt16LittleEndian(use, checked((short)slot.Index));
+        use[2] = (byte)slot.Space;
+        BinaryPrimitives.WriteInt32LittleEndian(use.AsSpan(7), 490002057);
+        await player.SendAsync(0x002C, use, ct);
+        Assert.Equal((byte)1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
+        var dart = await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
+        Assert.InRange(BinaryPrimitives.ReadInt32LittleEndian(dart.Body), 0, 3);
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dart.Body[4..]));
+        var chatText = "!balloon box"u8.ToArray();
+        var chat = new byte[11 + chatText.Length];
+        chat[0] = 3;
+        BinaryPrimitives.WriteInt32LittleEndian(chat.AsSpan(7), chatText.Length);
+        chatText.CopyTo(chat, 11);
+        await player.SendAsync(0x0011, chat, ct);
+        await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
+        await player.FenceAsync(ct);
+        await player.SendAsync(0x002C, use, ct);
+        Assert.Equal((byte)0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
+        await BuyAsync(1);
+        await BuyAsync(0);
         await RefreshAsync("disable", [2]);
         await RefreshAsync("enable", [2, 1]);
+
+        async Task BuyAsync(byte expected)
+        {
+            await player.SendAsync(0x0015, purchase, ct);
+            Assert.Equal(expected, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0015), ct)).Body[0]);
+            await player.FenceAsync(ct);
+        }
 
         Task ChangeAsync(EventChange change) =>
             TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
@@ -59,6 +104,9 @@ public sealed class LuckyBalloonNpcWireTests
             await player.FenceAsync(ct);
             var refresh = player.Frames.Skip(before).ToArray();
             Assert.Equal(expected, Operations(refresh));
+            Assert.Equal(expected, refresh.Where(frame => frame.Is(0, 0x027F)
+                && Encoding.ASCII.GetString(frame.Body[5..]).Contains("[npc]20176 ", StringComparison.Ordinal))
+                .Select(frame => frame.Body[0]));
             Assert.Equal(action == "enable", refresh.Any(frame => frame.Is(0, 0x049D)));
         }
 

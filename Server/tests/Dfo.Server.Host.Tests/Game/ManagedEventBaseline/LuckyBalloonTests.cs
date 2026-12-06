@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Game;
@@ -82,7 +83,7 @@ public sealed class LuckyBalloonTests
         var entry = Assert.Single((await server.ListAsGmAsync()).Entries, value => value.EventId == EventId);
         Assert.False(entry.Enabled);
         using var invalid = await server.ChangeAsGmAsync(Edit(server) with
-        { Parameters = JsonSerializer.SerializeToElement(new { dailyDartClears = 0 }) });
+        { Parameters = JsonSerializer.SerializeToElement(new { dailyBoxLimit = 0 }) });
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalid.StatusCode);
         await EnableAndSelectAsync(server);
         var tail = Body(server.SelectedFrames, 0, 0x006C)[^51..];
@@ -99,7 +100,7 @@ public sealed class LuckyBalloonTests
     }
 
     [Fact]
-    public async Task A_clear_earns_darts_that_pop_the_board_once_and_pay_through_the_mailbox()
+    public async Task A_clear_counts_toward_reset_and_darts_pay_anniversary_coins_through_the_mailbox()
     {
         await using var server = await StartAsync();
         await EnableAndSelectAsync(server);
@@ -112,7 +113,8 @@ public sealed class LuckyBalloonTests
         await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0), 11);
         Assert.Contains("回到城镇", Encoding.UTF8.GetString(Body(server.SelectedFrames, 0, 0x01F7)));
         await server.ReturnFromBalloonClearAsync();
-        Assert.Equal(16, Board(server.SelectedFrames).Darts[0]);
+        Assert.Equal(0, Board(server.SelectedFrames).Darts.Sum());
+        await server.SeedBalloonDartsAsync();
         await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon ui"), 12);
         Assert.Equal(new byte[] { 0, 0, 0, 0, 16, 0, 0, 0 }, Body(server.SelectedFrames, 0, 0x04B0));
         var earned = Board(server.SelectedFrames);
@@ -127,7 +129,7 @@ public sealed class LuckyBalloonTests
         Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
         var first = Board(server.SelectedFrames);
         Assert.Equal(15, first.Darts[0]);
-        Assert.InRange(first.Popped, 1, 8);
+        Assert.InRange(first.Popped, 1, 17);
         await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0), 14, fresh: false);
         Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
         await server.DispatchBalloonFrameAsync(0x0011, Chat("!balloon"), 15);
@@ -148,10 +150,10 @@ public sealed class LuckyBalloonTests
             }
         Assert.Equal(64, Board(server.SelectedFrames).Popped);
         var reward = await server.BalloonMailboxAsync();
-        Assert.Equal(40, reward.SelectMany(mail => mail.Attachments).Sum(attachment =>
+        Assert.Equal(8, reward.SelectMany(mail => mail.Attachments).Sum(attachment =>
         {
             var stack = Assert.IsType<MailAsset.Stackable>(attachment.Asset);
-            Assert.Equal(3037, stack.ItemId);
+            Assert.Equal(490002056, stack.ItemId);
             return stack.Count;
         }));
         await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(3), sequence++);
@@ -190,12 +192,20 @@ public sealed class LuckyBalloonTests
         Assert.DoesNotContain(server.SelectedFrames, frame => Is(frame, 0, 0x049D));
     }
 
+    [Fact]
+    public async Task Drop_roll_checks_the_monster_rank_and_recommended_ordinary_dungeon()
+    {
+        await using var server = await StartAsync();
+        await EnableAndSelectAsync(server);
+        await server.VerifyBalloonDropRollsAsync();
+    }
+
     private static Task<ManagedEventBaselineHost> StartAsync() =>
         ManagedEventBaselineHost.StartAsync(configureServices: ManagedEventBaselineHost.RegisterBalloonFixtures);
 
     private static EventChange Edit(ManagedEventBaselineHost server) => new(EventId, 0, "configure",
         "幸运气球", "气球", "", "", "", server.Now.AddHours(-1), server.Now.AddDays(7),
-        JsonSerializer.SerializeToElement(new { dartsPerColorPerClear = 16, clearsPerReset = 1 }));
+        JsonSerializer.SerializeToElement(new { monsterBoxPercent = 0, dailyBoxLimit = 1, clearsPerReset = 1 }));
 
     private static async Task EnableAndSelectAsync(ManagedEventBaselineHost server)
     {
@@ -273,6 +283,29 @@ internal sealed partial class ManagedEventBaselineHost
     }
 
     internal Task SubmitBalloonClearAsync() => SendClearResultAsync();
+
+    internal Task SeedBalloonDartsAsync() => WriteAsync(async () =>
+    {
+        var store = Get<ILuckyBalloonPersistence>();
+        var current = await store.ReadAsync(Session.AccountId, "initial", default);
+        Assert.NotNull(current);
+        await store.SaveAsync(Session.AccountId, "initial", current with { Darts = [16, 16, 16, 16] }, default);
+        return true;
+    });
+
+    internal Task VerifyBalloonDropRollsAsync() => WriteAsync(async () =>
+    {
+        var context = new MonsterDropContext(new(Guid.NewGuid()), 1, 19, new(0, 0), 1, DungeonDifficulty.Normal,
+            1, 85, 3, Session.CharacterId, [new(Session.AccountId, Session.CharacterId)], DropDrawMultipliers.Default)
+            { AllowsLuckyBalloonBoxes = true };
+        var balloons = Get<ILuckyBalloonDomainService>();
+        var box = await balloons.DrawBoxAsync(context, default);
+        Assert.Equal(490002057, box?.ItemId);
+        Assert.Null(await balloons.DrawBoxAsync(context with { MonsterRank = 0 }, default));
+        Assert.Null(await balloons.DrawBoxAsync(context with { AllowsLuckyBalloonBoxes = false }, default));
+        Assert.Null(await balloons.DrawBoxAsync(context with { DungeonId = 999 }, default));
+        return true;
+    });
 
     internal async Task ReturnFromBalloonClearAsync()
     {

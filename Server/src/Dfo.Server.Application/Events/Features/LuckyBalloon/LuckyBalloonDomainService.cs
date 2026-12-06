@@ -1,10 +1,13 @@
 using System.Numerics;
 using Dfo.Server.Abstractions.Activities;
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
@@ -12,10 +15,66 @@ namespace Dfo.Server.Application.Events;
 internal sealed class LuckyBalloonDomainService(IEventPersistence events, ManagedEventConfigurationDomainService configurations,
     ILuckyBalloonPersistence progress, LuckyBalloonRuleService rules,
     IItemDeliveryDomainService delivery, ITownAreaDomainService town,
-    ICharacterActivityAdmission admission)
+    ICharacterActivityAdmission admission, TimeProvider clock, ICharacterDomainService characters,
+    IApplyEffectsDomainService effects, IEntryPlacementRuleService placement)
     : ILuckyBalloonDomainService
 {
     private const int WeeklyResetLimit = LuckyBalloonEvent.WeeklyResetLimit;
+
+    public async ValueTask<RolledDrop?> DrawBoxAsync(MonsterDropContext context, CancellationToken ct)
+    {
+        if (!context.AllowsLuckyBalloonBoxes || context.RandomDropCount == 0 || context.MonsterRank is < 0 or > 3
+            || await ActiveAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is not { } active)
+            return null;
+        var parameters = LuckyBalloonParameters.Parse(active.Parameters);
+        var percent = context.MonsterRank switch
+        {
+            3 => parameters.BossBoxPercent,
+            1 or 2 => parameters.EliteBoxPercent,
+            _ => parameters.MonsterBoxPercent,
+        };
+        var random = new DropRandom(DropRandom.SeedFor(context.Seed, context.MapId, context.Cell.X, context.Cell.Y,
+            context.ActorSequence) ^ 0x4241_4C4C_4F4F_4E38UL);
+        if (random.Next(100) > percent) return null;
+        var leader = await characters.Get(context.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
+        return leader is not null && await rules.IsRecommendedAsync(context.DungeonId, leader.Level, ct).ConfigureAwait(false)
+            ? new RolledDrop(LuckyBalloonEvent.BoxItemId, 1, DropRarity.Uncommon, DropItemKind.Stackable) : null;
+    }
+
+    public async ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot,
+        ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        if (item.ItemId != LuckyBalloonEvent.BoxItemId) return null;
+        var at = clock.GetUtcNow();
+        if (!item.IsPile || item.Count < 1 || item.Snapshot.Lifetime.IsExpired(at))
+            return new(ItemUsability.NotAUsableItem, item.ItemId, item.Count);
+        if (town.Find(player.CharacterId)?.Session != player || admission.Conflict(ActivityAdmission.TownItemAction, player) is not null
+            || await ActiveAsync(at, ct).ConfigureAwait(false) is not { } active)
+            return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
+        var parameters = LuckyBalloonParameters.Parse(active.Parameters);
+        var current = await ProgressAsync(player.AccountId, active.SeasonId, at, ct).ConfigureAwait(false);
+        if (current.BoxesOpened >= parameters.DailyBoxLimit)
+            return new(ItemUsability.OnCooldown, item.ItemId, item.Count);
+        var color = Random.Shared.Next(4);
+        var applied = await effects.ApplyAsync(new(player.AccountId, player.CharacterId, at, footprint, player),
+            [new ConsumeFromContainerEffect(slot, item.ItemId, 1)], ct).ConfigureAwait(false);
+        var debit = applied.Changes<ContainerConsumptionChange>().Single();
+        current = current with { BoxesOpened = current.BoxesOpened + 1,
+            Darts = current.Darts.SetItem(color, current.Darts[color] + 1) };
+        await progress.SaveAsync(player.AccountId, active.SeasonId, current, ct).ConfigureAwait(false);
+        return new(ItemUsability.Allowed, item.ItemId, debit.RemainingCount, applied)
+        {
+            LuckyBalloon = new(color, Snapshot(player.AccountId, active.SeasonId, current, parameters)),
+        };
+    }
+
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npcId, DateTimeOffset at, CancellationToken ct)
+    {
+        if (npcId != LuckyBalloonEvent.ShopNpcId) return true;
+        return town.Find(player.CharacterId) is { } member && member.Session == player
+            && await placement.IsSeriaRoomAsync(member.Area.TownId, member.Area.AreaId, ct).ConfigureAwait(false)
+            && await ActiveAsync(at, ct).ConfigureAwait(false) is not null;
+    }
 
     public async ValueTask<LuckyBalloonState?> StateAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {
@@ -34,17 +93,13 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
 
         var parameters = LuckyBalloonParameters.Parse(configuration.Parameters);
         var current = await ProgressAsync(account, configuration.SeasonId, at, ct).ConfigureAwait(false);
-        var earn = current.DailyClears < parameters.DailyDartClears;
         var maxClears = WeeklyResetLimit * parameters.ClearsPerReset;
+        if (current.WeeklyClears >= maxClears) return;
         if (!await events.TryRecordConsumedRunAsync(LuckyBalloonEvent.Definition.EventId, configuration.SeasonId, account, run, ct)
             .ConfigureAwait(false)) return;
-        if (!earn && current.WeeklyClears >= maxClears) return;
-
         await progress.SaveAsync(account, configuration.SeasonId, current with
         {
-            DailyClears = current.DailyClears + (earn ? 1 : 0),
-            WeeklyClears = current.WeeklyClears < maxClears ? current.WeeklyClears + 1 : current.WeeklyClears,
-            Darts = earn ? [.. current.Darts.Select(count => count + parameters.DartsPerColorPerClear)] : current.Darts,
+            WeeklyClears = current.WeeklyClears + 1,
         }, ct).ConfigureAwait(false);
     }
 

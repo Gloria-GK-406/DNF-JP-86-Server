@@ -22,7 +22,7 @@ public sealed partial class MonsterDropDomainServiceTests
         var service = new MonsterDropDomainService(new CertainLuckyEquipment(), new NoDropRateAdjustment(), new NoQuestDrops(),
             NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(),
             new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(),
-            TestRequired.Absent<IDimensionDungeonRuleService>(), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            TestRequired.Absent<IDimensionDungeonRuleService>(), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
 
         var extraCount = 0;
         for (var seed = 0; seed < 64; seed++)
@@ -71,7 +71,7 @@ public sealed partial class MonsterDropDomainServiceTests
         var independent = new RecordingIndependent();
         var service = new MonsterDropDomainService(new RecordingDropRules(), new NoDropRateAdjustment(), new NoQuestDrops(),
             NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(),
-            new NoExtraDrops(), independent, TestGameplayBenefits.Query(new GrowthBossDropBenefits(premiums)), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            new NoExtraDrops(), independent, TestGameplayBenefits.Query(new GrowthBossDropBenefits(premiums)), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
         await service.GenerateGroundAsync(17, Kill(Run(), rank:3), default);
         Assert.Equal(27, independent.Bonus);
         await service.GenerateGroundAsync(17, Kill(Run(), rank:0), default);
@@ -91,7 +91,7 @@ public sealed partial class MonsterDropDomainServiceTests
         var independent = new LevelRecordingIndependent();
         var service = new MonsterDropDomainService(new RecordingDropRules(), new NoDropRateAdjustment(), new NoQuestDrops(),
             NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(),
-            new NoExtraDrops(), independent, TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(character), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            new NoExtraDrops(), independent, TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(character), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
         await service.GenerateIndependentAsync(17, Kill(Run()), default);
         Assert.Equal((1, 20), (reads, independent.Level));
         await service.GenerateIndependentAsync(17, Kill(Run()), default);
@@ -139,7 +139,7 @@ public sealed partial class MonsterDropDomainServiceTests
         var service = new MonsterDropDomainService(new RecordingDropRules(), new NoDropRateAdjustment(), new NoQuestDrops(),
             NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(),
             new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), characters,
-            new DimensionDungeonRuleService(new DimensionSource()), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            new DimensionDungeonRuleService(new DimensionSource()), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
         var equipment = new HashSet<int>();
         for (var seed = 0; seed < 128; seed++)
         {
@@ -182,7 +182,7 @@ public sealed partial class MonsterDropDomainServiceTests
         var service = new MonsterDropDomainService(new RecordingDropRules(), new NoDropRateAdjustment(), new NoQuestDrops(),
             NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new DeclaredChronicleAndRare(),
             new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(),
-            new DimensionDungeonRuleService(new DimensionSource()), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            new DimensionDungeonRuleService(new DimensionSource()), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
         var extra = Kill(Run()) with { DungeonId = 7100, DimensionOrdinaryEntrants = ImmutableHashSet<CharacterId>.Empty };
         var regular = extra with { DimensionOrdinaryEntrants = ImmutableHashSet.Create(extra.CharacterId) };
 
@@ -267,7 +267,7 @@ public sealed partial class MonsterDropDomainServiceTests
             new DropRateOptions { RateBasis = Basis }),
         new NoDropRateAdjustment(),
         quests ?? new NoQuestDrops(),
-        NullLogger<MonsterDropDomainService>.Instance, world ?? new NoWorldDrops(), new NoDeclaredDrops(), extra ?? new NoExtraDrops(), independent ?? new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits)), multipliers ?? new FixedDrawMultipliers());
+        NullLogger<MonsterDropDomainService>.Instance, world ?? new NoWorldDrops(), new NoDeclaredDrops(), extra ?? new NoExtraDrops(), independent ?? new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>()), multipliers ?? new FixedDrawMultipliers());
 
     private sealed class DropGenerationDriver(MonsterDropDomainService service, IDropDrawMultiplierDomainService parameters)
     {
@@ -308,7 +308,7 @@ public sealed partial class MonsterDropDomainServiceTests
             rules,
             new NoDropRateAdjustment(),
             new NoQuestDrops(),
-            NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(), new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(), new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
 
         await service.GenerateGroundAsync(65601, Kill(Run(), partyMemberCount: 2), CancellationToken.None);
 
@@ -470,7 +470,7 @@ public sealed partial class MonsterDropDomainServiceTests
     {
         var rules = new RecordingDropRules();
         var service = new MonsterDropDomainService(rules, new NoDropRateAdjustment(),
-            new NoQuestDrops(), NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(), new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            new NoQuestDrops(), NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(), new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
         var context = Kill(Run());
         MonsterDropParticipant participant = new(new AccountId(1), Character);
         foreach (var invalid in new[]
@@ -499,7 +499,7 @@ public sealed partial class MonsterDropDomainServiceTests
         var rules = new RecordingDropRules();
         var quests = new RecordingQuestDrops();
         var service = new MonsterDropDomainService(rules, new NoDropRateAdjustment(), quests,
-            NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(), new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits));
+            NullLogger<MonsterDropDomainService>.Instance, new NoWorldDrops(), new NoDeclaredDrops(), new NoExtraDrops(), new NoIndependentDrops(), TestGameplayBenefits.Query<MonsterDropContext>(), CurrentCharacterStub.Domain(), dimensions: TestRequired.Absent<Dfo.Server.Abstractions.World.IDimensionDungeonRuleService>(), materialization: new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), TestRequired.Absent<Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService>());
         await service.GeneratePersonalAsync(65601, new CharacterId(2),
             Kill(Run(), partyMemberCount: 2), CancellationToken.None);
         Assert.Null(rules.Asked);

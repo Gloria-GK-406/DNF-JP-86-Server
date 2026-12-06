@@ -28,7 +28,8 @@ internal sealed class SqliteLuckyBalloonPersistence(SqliteDatabase database) : I
             Bind(p, account, season);
             p.AddWithValue("@day", progress.Day);
             p.AddWithValue("@week", progress.Week);
-            p.AddWithValue("@dailyClears", progress.DailyClears);
+            // The first version used this slot for the daily clears eligible for darts.
+            p.AddWithValue("@dailyClears", progress.BoxesOpened);
             p.AddWithValue("@weeklyClears", progress.WeeklyClears);
             p.AddWithValue("@resets", progress.Resets);
             p.AddWithValue("@dart0", progress.Darts[0]);

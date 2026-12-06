@@ -78,6 +78,8 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             }
         }
         List<IGameServerMessage> messages = [response];
+        if (result.LuckyBalloon is { } balloon)
+            messages.AddRange(LuckyBalloonPlayerProjection.BoxMessages(balloon));
         if (response.OpeningReceipt is { } receipt)
             foreach (var update in receipt.Updates.Where(x => x.Slot.Space == BusinessInventorySpace.VirtualResource))
                 messages.Add(GameInventoryDelivery.Notification(new(InventoryContainerType.Main,
@@ -180,6 +182,7 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             ExperienceAward = applied.ExperienceAward,
             SkillPoints = applied.SkillPoints,
             OpeningReceipt = applied.OpeningReceipt,
+            LuckyBalloon = applied.LuckyBalloon,
             TownDisguiseChanged = applied.Applied?.Changes<TownDisguiseChange>().Any() == true,
         };
     }

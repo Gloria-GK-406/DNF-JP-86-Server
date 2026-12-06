@@ -13,6 +13,7 @@ internal sealed class LuckyBalloonBoard
     private const int CellCount = Width * Width;
     private readonly byte[] colors;
     private readonly int special;
+    private readonly int effect;
 
     internal LuckyBalloonBoard(AccountId account, string season, long week, int resets)
     {
@@ -29,6 +30,7 @@ internal sealed class LuckyBalloonBoard
             (colors[i], colors[swap]) = (colors[swap], colors[i]);
         }
         special = seed[^1] % CellCount;
+        effect = seed[^2] % 4;
     }
 
     internal ImmutableArray<LuckyBalloonCell> Cells(ulong popped) =>
@@ -39,8 +41,25 @@ internal sealed class LuckyBalloonBoard
         var targets = Enumerable.Range(0, CellCount).Where(i => colors[i] == color && !IsPopped(popped, i)).ToArray();
         if (targets.Length == 0) return 0;
         var hit = targets[Random.Shared.Next(targets.Length)];
-        var hits = hit == special ? 0xffUL << (Width * (hit / Width)) : 1UL << hit;
+        var hits = hit == special ? SpecialHits(hit) : 1UL << hit;
         return hits & ~popped;
+    }
+
+    private ulong SpecialHits(int center)
+    {
+        var row = center / Width;
+        var col = center % Width;
+        if (effect == 1) return 0xffUL << (Width * row);
+        if (effect == 2) return 0x0101010101010101UL << col;
+
+        var hits = 1UL << center;
+        for (var i = 0; i < colors.Length; i++)
+        {
+            var affected = effect == 0 ? Math.Abs(i / Width - row) <= 1 && Math.Abs(i % Width - col) <= 1
+                : colors[i] == 2; // The third A21 dart is blue.
+            if (affected) hits |= 1UL << i;
+        }
+        return hits;
     }
 
     internal int CompletedColors(ulong popped) => 4 - colors.Where((_, i) => !IsPopped(popped, i)).Distinct().Count();

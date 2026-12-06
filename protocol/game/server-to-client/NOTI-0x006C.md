@@ -180,7 +180,7 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 
 **CurrentImplementation。** 2356 增加一行附加参数，写四个现行 PVF 彩镖编号、上限 3、配置的门槛、
 背景组 1 和五个保留零。日历链接 `lucky balloon/0/0` 是依据 PVF 角色标记采用的候选拼法。
-按钮路由与颜色提示留给 A21 实机核对。
+同一开关还同步无日历详情的活动标记 `10002`，该编号来自糖霜蛋糕 NPC `20176` 的 PVF 显示条件。按钮路由、NPC 菜单与颜色提示留给 A21 实机核对。
 
 
 **2026-10-14 用户追加确认 / ClientVerified（有限范围）**：重新登录后“艾恩葛朗特”入口出现，

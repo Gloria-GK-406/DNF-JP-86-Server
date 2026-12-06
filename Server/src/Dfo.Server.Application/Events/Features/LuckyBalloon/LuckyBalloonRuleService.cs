@@ -11,21 +11,26 @@ internal sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons,
 {
     private const int EntranceNpcId = 20175;
 
-    internal async ValueTask<TownNpcPlacement?> ReadEntranceNpcAsync(byte townId, byte areaId, CancellationToken ct)
+    internal async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadEntranceNpcsAsync(byte townId, byte areaId, CancellationToken ct)
     {
         var town = await towns.GetAsync(townId, ct).ConfigureAwait(false);
         if (town?.AreaAt(areaId) is not { Kind: TownAreaKind.Gate } area)
-            return null;
+            return [];
 
         var path = area.MapPath.Replace('\\', '/');
         var fileNameStart = path.LastIndexOf('/') + 1;
+        var staticNpcs = new HashSet<int>();
         // The unqualified lookup only reports NPCs shared by both variants when the base map is absent.
         foreach (var variant in new[] { path, path.Insert(fileNameStart, "(r)"), path.Insert(fileNameStart, "(f)") })
         {
-            if ((await towns.GetNpcIdsAsync(variant, ct).ConfigureAwait(false)).Contains(EntranceNpcId))
-                return null;
+            staticNpcs.UnionWith(await towns.GetNpcIdsAsync(variant, ct).ConfigureAwait(false));
         }
-        return new(townId, areaId, new(710, 300) { NpcId = EntranceNpcId }, FacesLeft: true);
+        List<TownNpcPlacement> placements = [];
+        if (!staticNpcs.Contains(EntranceNpcId))
+            placements.Add(new(townId, areaId, new(710, 300) { NpcId = EntranceNpcId }, FacesLeft: true));
+        if (!staticNpcs.Contains(LuckyBalloonEvent.ShopNpcId))
+            placements.Add(new(townId, areaId, new(365, 290) { NpcId = LuckyBalloonEvent.ShopNpcId }, FacesLeft: false));
+        return placements;
     }
 
     internal async ValueTask<bool> IsRecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
@@ -42,7 +47,7 @@ internal sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons,
         if (current.Week != weekStart)
             current = current with { Week = weekStart, WeeklyClears = 0, Resets = 0, Popped = 0 };
         if (current.Day != dayStart)
-            current = current with { Day = dayStart, DailyClears = 0, Darts = [0, 0, 0, 0] };
+            current = current with { Day = dayStart, BoxesOpened = 0, Darts = [0, 0, 0, 0] };
         return current;
     }
 }
