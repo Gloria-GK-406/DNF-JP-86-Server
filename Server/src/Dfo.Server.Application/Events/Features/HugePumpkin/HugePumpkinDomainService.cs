@@ -38,7 +38,7 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
             || Math.Abs(level - (int)run.Layout.BasisLevel) > 5)
             return null;
 
-        if (await ActiveSeasonAsync(now, ct) is not { } season || await RemainingHpAsync(season, ct) == 0
+        if (await ActiveSeasonAsync(now, ct) is not { } season || await RemainingHpAsync(season, days.PeriodDay(now), ct) == 0
             || !await configurations.TryRecordConsumedRunAsync(EventId, season.Configuration.SeasonId, session.AccountId, run.RunId.Value, ct))
             return null;
 
@@ -64,7 +64,8 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
             return new(HugePumpkinOutcome.LevelTooLow);
 
         var maximum = season.Rules.MaximumHp;
-        var hp = await RemainingHpAsync(season, ct);
+        var day = days.PeriodDay(now);
+        var hp = await RemainingHpAsync(season, day, ct);
         var current = new HugePumpkinResult(hp == 0 ? HugePumpkinOutcome.Defeated : HugePumpkinOutcome.Ready, maximum, hp);
         if (action == HugePumpkinAction.Status || (action == HugePumpkinAction.Hit && hp == 0))
             return current;
@@ -91,7 +92,7 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         if (stageReward > 0)
             await delivery.GrantByMailAsync(session.AccountId, session.CharacterId,
                 [new(HugePumpkinEvent.Candy, stageReward)], title, ct);
-        await progress.RecordHitAsync(season.Configuration.SeasonId, days.PeriodDay(now), session.CharacterId, remaining, ct);
+        await progress.RecordHitAsync(season.Configuration.SeasonId, day, session.CharacterId, remaining, ct);
         return new(HugePumpkinOutcome.Hit, maximum, remaining)
         {
             Debit = debit.Debits.Single(), Delivery = reward, StageReward = stageReward,
@@ -102,19 +103,15 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
     {
         if (await ActiveSeasonAsync(now, ct) is not { } season) return null;
         var yesterday = days.PeriodDay(now).AddDays(-1);
-        if (await progress.DailyHpForParticipantAsync(season.Configuration.SeasonId, yesterday, characterId, ct) is not { } hp)
+        if (await progress.RemainingHpAsync(season.Configuration.SeasonId, yesterday, characterId, ct) is not { } hp)
             return null;
 
-        // The exact quarter boundaries are a local rule. Compare integers so non-multiples of four stay exact.
-        var maximum = season.Rules.MaximumHp;
-        var tier = (hp * 4) switch
-        {
-            var scaled when scaled <= maximum => 3,
-            var scaled when scaled <= maximum * 2 => 2,
-            var scaled when scaled <= maximum * 3 => 1,
-            _ => 0,
-        };
-        return HugePumpkinDailyBuff.Tiers[tier];
+        // A21 lights segments through the truncated fill index, inclusive. Every two segments share a color.
+        // At exactly 25% the third segment is yellow, so award the third tier. Defeat keeps the highest tier.
+        var tiers = HugePumpkinDailyBuff.Tiers;
+        var last = tiers.Count - 1;
+        var bandFromLeft = Math.Min(hp * tiers.Count / season.Rules.MaximumHp, last);
+        return tiers[last - bandFromLeft];
     }
 
     private async ValueTask<Season?> ActiveSeasonAsync(DateTimeOffset now, CancellationToken ct)
@@ -124,8 +121,8 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         return c is not null && HugePumpkinEvent.FrozenRules(c) is { } rules ? new(c, rules) : null;
     }
 
-    private async ValueTask<int> RemainingHpAsync(Season season, CancellationToken ct) =>
-        await progress.RemainingHpAsync(season.Configuration.SeasonId, ct) ?? season.Rules.MaximumHp;
+    private async ValueTask<int> RemainingHpAsync(Season season, DateOnly day, CancellationToken ct) =>
+        await progress.RemainingHpAsync(season.Configuration.SeasonId, day, participant: null, ct) ?? season.Rules.MaximumHp;
 
     private sealed record Season(EventConfiguration Configuration, HugePumpkinEvent.Rules Rules);
 }

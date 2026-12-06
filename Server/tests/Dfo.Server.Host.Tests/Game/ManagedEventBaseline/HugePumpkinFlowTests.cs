@@ -26,8 +26,11 @@ public sealed class HugePumpkinFlowTests
     private const int Fragment = 10006464;
     private const int Candy = 10006461;
 
-    [Fact]
-    public async Task A_confirmed_hit_grants_the_previous_days_tier_until_the_following_reset()
+    [Theory]
+    [InlineData(1, 1093)]
+    [InlineData(2, 1094)]
+    [InlineData(4, 1096)]
+    public async Task A_new_game_day_starts_at_full_hp_and_grants_yesterdays_visible_color(int secondDayHits, int followingBuff)
     {
         await using var server = await ManagedEventBaselineHost.StartAsync();
         await server.SeedPlayerAsync();
@@ -35,19 +38,19 @@ public sealed class HugePumpkinFlowTests
         var reset = server.NextPumpkinReset();
         server.Now = reset.AddMinutes(-5);
         using var configure = await server.ChangeAsGmAsync(new(2289, 0, "configure", "南瓜", "南瓜",
-            "", "", "", reset.AddHours(-1), reset.AddDays(2)));
+            "", "", "", reset.AddHours(-1), reset.AddDays(3)));
         Assert.True(configure.IsSuccessStatusCode, await configure.Content.ReadAsStringAsync());
         await server.DrainConfigurationRefreshAsync();
         using var enable = await server.ChangeAsGmAsync(new(2289, 1, "enable"));
         Assert.True(enable.IsSuccessStatusCode, await enable.Content.ReadAsStringAsync());
         await server.DrainConfigurationRefreshAsync();
 
-        for (var i = 0; i < 2; i++)
+        for (var i = 0; i < 3; i++)
         {
             await server.SettlePumpkinClearAsync();
             Assert.Equal(1, Cmd(await server.DispatchPumpkinAsync(Hit, new byte[18]), Hit)[0]);
         }
-        Assert.Equal(new[] { "2" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin_daily_hits;"));
+        Assert.Equal(new[] { "1" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin_daily_hits;"));
         Assert.Empty(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8));
         Assert.DoesNotContain(await server.EntryAsync(), line => line.Contains(" 0:01E8 ", StringComparison.Ordinal));
 
@@ -56,18 +59,32 @@ public sealed class HugePumpkinFlowTests
         Assert.Equal(1095, BinaryPrimitives.ReadInt32LittleEndian(online.AsSpan(16)));
         Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(online.AsSpan(20)));
         Assert.Contains(await server.EntryAsync(), line => line.Contains(" 0:01E8 ", StringComparison.Ordinal));
+        Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0 },
+            Cmd(await server.DispatchPumpkinAsync(Query, []), Query));
         await server.ConnectPlayerAsync(account: 2);
         Assert.Empty(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8));
 
         await server.ConnectPumpkinPlayerAsync();
+        for (var i = 1; i <= secondDayHits; i++)
+        {
+            await server.SettlePumpkinClearAsync();
+            Assert.Contains($"HP {4 - i}/4", Notice(await server.DispatchPumpkinAsync(Hit, new byte[18])));
+        }
         server.Now = reset.AddDays(1).AddTicks(-1);
-        Assert.Single(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8));
+        Assert.Equal(1095, BuffId(Assert.Single(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8))));
         server.Now = reset.AddDays(1);
+        var following = await server.RefreshPumpkinDayAsync();
+        Assert.Equal(followingBuff, BuffId(Assert.Single(Buffs(following, 0x01E8))));
+        Assert.Contains(Buffs(following, 0x01E9), frame => BuffId(frame) == 1095);
+        Assert.Contains("HP 4/4", Notice(await server.PumpkinChatAsync("!pumpkin")));
+        server.Now = reset.AddDays(2);
         var expired = await server.RefreshPumpkinDayAsync();
         Assert.Empty(Buffs(expired, 0x01E8));
-        Assert.Contains(Buffs(expired, 0x01E9), frame => BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(16)) == 1095);
+        Assert.Contains(Buffs(expired, 0x01E9), frame => BuffId(frame) == followingBuff);
         Assert.DoesNotContain(await server.EntryAsync(), line => line.Contains(" 0:01E8 ", StringComparison.Ordinal));
     }
+
+    private static int BuffId(byte[] frame) => BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(16));
 
     private static IEnumerable<byte[]> Buffs(IReadOnlyList<byte[]> frames, ushort type) => frames.Where(frame =>
         frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == type);
@@ -111,7 +128,7 @@ public sealed class HugePumpkinFlowTests
         Assert.Empty(await server.DispatchPumpkinAsync(Hit, new byte[17], validBody: false));
 
         await server.PumpkinExecuteAsync("""
-            CREATE TRIGGER reject_pumpkin_phase BEFORE UPDATE ON event_huge_pumpkin
+            CREATE TRIGGER reject_pumpkin_phase BEFORE UPDATE ON event_huge_pumpkin_daily_hits
             WHEN NEW.remaining_hp=2 BEGIN SELECT RAISE(ABORT,'pumpkin-test rollback'); END;
             """);
         var failed = await Record.ExceptionAsync(() => server.PumpkinChatAsync("!pumpkin hit"));
@@ -119,7 +136,7 @@ public sealed class HugePumpkinFlowTests
         Assert.Equal(3, await server.PumpkinHoldingAsync(Axe));
         Assert.Equal(1, await server.PumpkinHoldingAsync(Fragment));
         Assert.Empty(await server.PumpkinCandyMailAsync());
-        Assert.Equal(new[] { "3" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin;"));
+        Assert.Equal(new[] { "3" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin_daily_hits;"));
         await server.PumpkinExecuteAsync("DROP TRIGGER reject_pumpkin_phase;");
         Assert.Contains("阶段奖励", Notice(await server.PumpkinChatAsync("!pumpkin hit")));
         Assert.Equal(new[] { 1 }, await server.PumpkinCandyMailAsync());
@@ -135,7 +152,7 @@ public sealed class HugePumpkinFlowTests
         Assert.Equal(axeSlot, AssertAxeDeltaBeforeHit(finalHit, -1, 0));
         Assert.Equal(new[] { 1, 2 }, await server.PumpkinCandyMailAsync());
         Assert.Contains("已击破", Notice(await server.PumpkinChatAsync("!pumpkin hit")));
-        Assert.Equal(new[] { "0" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin;"));
+        Assert.Equal(new[] { "0" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin_daily_hits;"));
         Assert.Equal(0, await server.PumpkinHoldingAsync(Axe));
         Assert.Equal(4, await server.PumpkinHoldingAsync(Fragment));
         Assert.Contains("兑换", Notice(await server.PumpkinChatAsync("!pumpkin trade")));

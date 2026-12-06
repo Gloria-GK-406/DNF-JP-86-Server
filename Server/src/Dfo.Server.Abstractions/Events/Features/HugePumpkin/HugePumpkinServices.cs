@@ -39,7 +39,6 @@ public interface IHugePumpkinDomainService
 
 public interface IHugePumpkinPersistence
 {
-    ValueTask<int?> RemainingHpAsync(string season, CancellationToken ct);
+    ValueTask<int?> RemainingHpAsync(string season, DateOnly day, CharacterId? participant, CancellationToken ct);
     ValueTask RecordHitAsync(string season, DateOnly day, CharacterId characterId, int hp, CancellationToken ct);
-    ValueTask<int?> DailyHpForParticipantAsync(string season, DateOnly day, CharacterId characterId, CancellationToken ct);
 }

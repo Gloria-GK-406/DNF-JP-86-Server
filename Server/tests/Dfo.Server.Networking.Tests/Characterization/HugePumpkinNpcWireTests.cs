@@ -97,13 +97,13 @@ public sealed class HugePumpkinNpcWireTests
             if (action == "enable")
             {
                 var buff = Assert.Single(refresh, frame => frame.Is(0, 0x01E8));
-                Assert.Equal(1096, BinaryPrimitives.ReadInt32LittleEndian(buff.Body[1..]));
+                Assert.Equal(1095, BinaryPrimitives.ReadInt32LittleEndian(buff.Body[1..]));
             }
             else
             {
                 Assert.DoesNotContain(refresh, frame => frame.Is(0, 0x01E8));
                 Assert.Contains(refresh, frame => frame.Is(0, 0x01E9)
-                    && BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]) == 1096);
+                    && BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]) == 1095);
             }
         }
     }
