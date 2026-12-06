@@ -1,6 +1,6 @@
 # #514 8周年幸运气球
 
-本地分支 `task/a21-activity-514` 以 `origin/main@6c8895881` 为基线。活动编号 2356，
+本地分支 `task/a21-activity-514` 以 `origin/main@fa9c7b1dc` 为基线。活动编号 2356，
 活动出厂关闭。玩家在推荐普通地下城打怪拾取飞镖礼盒，回城开盒后投镖。每打完一色收到周年硬币，再向糖霜蛋糕兑换。
 寂静城 NPC 显示、在线停用及重开已通过 A21 实机。推荐图飞镖礼盒掉落、拾取及右键开盒均已通过实机。
 [Issue #514](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/514)
