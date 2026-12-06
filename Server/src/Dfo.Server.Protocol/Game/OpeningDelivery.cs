@@ -23,15 +23,7 @@ public sealed class OpeningCompletedHandler(ISelectedSessionDomainService sessio
             || !sessions.IsInWorld(receipt.Session)) return ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>([]);
         // Magic-box ACKs decrement local piles; ordinary 00A0 with zero flags does not.
         var messages = new List<IServerNetworkMessage>(notification.Responses);
-        var updates = receipt.Updates.GroupBy(update => OpeningWireSlots.Project(update.Slot).Space)
-            .Select(group => new CommittedInventoryUpdateState(group.Key,
-                group.Select(update => new InventoryItemState(update.Identity,
-                    OpeningWireSlots.Project(update.Slot).Index, update.Core.ToCore(),
-                    AvatarDetail: update.Core.AvatarDetail)).ToArray(), receipt.PreparedAt)).ToArray();
-        messages.AddRange(GameInventoryDelivery.Notifications(updates,
-            receipt.Replaced.Where(x => x.Space != BusinessInventorySpace.SharedMaterial).Select(OpeningWireSlots.Project),
-            receipt.Cleared.Where(x => x.Space != BusinessInventorySpace.SharedMaterial).Select(OpeningWireSlots.Project),
-            receipt.PreparedAt));
+        messages.AddRange(GameInventoryDelivery.Notifications(receipt));
         if (!receipt.ChangedPremiums.IsDefaultOrEmpty)
             foreach (var premium in receipt.ChangedPremiums)
                 messages.Add(GameInstanceDelivery.Premium(premium, receipt.PreparedAt));

@@ -16,8 +16,8 @@ internal sealed class GameLuckyBalloonCommandHandler(ISelectedSessionDomainServi
         var recipient = new SelectedSessionRecipient(session, command.Dispatch.Connection, input.Metadata);
         var result = GameRequestFreshness.IsStale(input.Metadata)
             ? new LuckyBalloonResult(LuckyBalloonOutcome.Duplicate)
-            : await units.WriteAsync(execution, new("LuckyBalloonPlay", [recipient]),
-                (_, token) => balloons.PlayAsync(session, input.Action, clock.GetUtcNow(), token), ct).ConfigureAwait(false);
+            : await units.WriteAsync(execution, new("LuckyBalloonPlay", [recipient], Footprint: CommandFootprintMode.NonRequest),
+                (unit, token) => balloons.PlayAsync(session, input.Action, clock.GetUtcNow(), unit.Footprint, token), ct).ConfigureAwait(false);
         await outbox.RegisterSessionExplicitAsync(session, LuckyBalloonPlayerProjection.Compose(result, nativeAck: true), ct)
             .ConfigureAwait(false);
         return LuckyBalloonPlayerProjection.Succeeded(result);

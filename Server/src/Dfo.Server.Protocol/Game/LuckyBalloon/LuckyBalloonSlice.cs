@@ -93,7 +93,7 @@ internal sealed class LuckyBalloonClientParticipant(ILuckyBalloonDomainService b
         ManagedEventClientContext context, CancellationToken ct)
     {
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }) return [];
-        var state = await balloons.StateAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
+        var state = await balloons.StateAsync(context.Session, context.At, ct).ConfigureAwait(false);
         if (state is null) return [];
         var anchor = context.Moment switch
         {

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
@@ -16,10 +17,14 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
     ILuckyBalloonPersistence progress, LuckyBalloonRuleService rules,
     IItemDeliveryDomainService delivery, ITownAreaDomainService town,
     ICharacterActivityAdmission admission, TimeProvider clock, ICharacterDomainService characters,
-    IApplyEffectsDomainService effects, IEntryPlacementRuleService placement)
+    IEntryPlacementRuleService placement, IPackageOpeningRuleService packageRules,
+    IOpeningInventoryDomainService opening, ICharacterInventoryEntryRepository inventory,
+    IInventoryEffectPreflightDomainService inventoryPreflight)
     : ILuckyBalloonDomainService
 {
     private const int WeeklyResetLimit = LuckyBalloonEvent.WeeklyResetLimit;
+    private const int FirstDartItemId = 490002058;
+    private const int DartColorCount = 4;
 
     public async ValueTask<RolledDrop?> DrawBoxAsync(MonsterDropContext context, CancellationToken ct)
     {
@@ -55,16 +60,23 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         var current = await ProgressAsync(player.AccountId, active.SeasonId, at, ct).ConfigureAwait(false);
         if (current.BoxesOpened >= parameters.DailyBoxLimit)
             return new(ItemUsability.OnCooldown, item.ItemId, item.Count);
-        var color = Random.Shared.Next(4);
-        var applied = await effects.ApplyAsync(new(player.AccountId, player.CharacterId, at, footprint, player),
-            [new ConsumeFromContainerEffect(slot, item.ItemId, 1)], ct).ConfigureAwait(false);
-        var debit = applied.Changes<ContainerConsumptionChange>().Single();
-        current = current with { BoxesOpened = current.BoxesOpened + 1,
-            Darts = current.Darts.SetItem(color, current.Darts[color] + 1) };
+        var color = Random.Shared.Next(DartColorCount);
+        var dart = (await packageRules.PrepareAsync([new(FirstDartItemId + color, 1)], at, ct).ConfigureAwait(false)).Single();
+        DomainEffect[] plan = [new ConsumeFromContainerEffect(slot, item.ItemId, 1),
+            new GrantPreparedItemEffect(dart, ItemDeliveryMode.InventoryOnly)];
+        var preview = await inventoryPreflight.PreviewAsync(new(player.AccountId, player.CharacterId, at, footprint, player),
+            plan, ct).ConfigureAwait(false);
+        if (preview.Rejection != InventoryEffectRejection.None)
+            return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
+        var settled = await opening.ApplyAsync(player, plan, at, footprint, ct).ConfigureAwait(false);
+        var debit = settled.Applied.Changes<ContainerConsumptionChange>().Single();
+        current = current with { BoxesOpened = current.BoxesOpened + 1 };
         await progress.SaveAsync(player.AccountId, active.SeasonId, current, ct).ConfigureAwait(false);
-        return new(ItemUsability.Allowed, item.ItemId, debit.RemainingCount, applied)
+        var darts = await CarriedDartsAsync(player, at, ct).ConfigureAwait(false);
+        return new(ItemUsability.Allowed, item.ItemId, debit.RemainingCount, settled.Applied)
         {
-            LuckyBalloon = new(color, Snapshot(player.AccountId, active.SeasonId, current, parameters)),
+            OpeningReceipt = settled.Inventory,
+            LuckyBalloon = new(Snapshot(player.AccountId, active.SeasonId, current, parameters, DartBalances(current, darts))),
         };
     }
 
@@ -76,12 +88,14 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
             && await ActiveAsync(at, ct).ConfigureAwait(false) is not null;
     }
 
-    public async ValueTask<LuckyBalloonState?> StateAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
+    public async ValueTask<LuckyBalloonState?> StateAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct)
     {
         var configuration = await ActiveAsync(at, ct).ConfigureAwait(false);
         if (configuration is null) return null;
-        var current = await ProgressAsync(account, configuration.SeasonId, at, ct).ConfigureAwait(false);
-        return Snapshot(account, configuration.SeasonId, current, LuckyBalloonParameters.Parse(configuration.Parameters));
+        var current = await ProgressAsync(player.AccountId, configuration.SeasonId, at, ct).ConfigureAwait(false);
+        var darts = await CarriedDartsAsync(player, at, ct).ConfigureAwait(false);
+        return Snapshot(player.AccountId, configuration.SeasonId, current,
+            LuckyBalloonParameters.Parse(configuration.Parameters), DartBalances(current, darts));
     }
 
     public async ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset at, CancellationToken ct)
@@ -104,7 +118,7 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
     }
 
     public async ValueTask<LuckyBalloonResult> PlayAsync(SelectedSessionIdentity player, LuckyBalloonAction action,
-        DateTimeOffset at, CancellationToken ct)
+        DateTimeOffset at, IEffectFootprintRecorder? footprint, CancellationToken ct)
     {
         var configuration = await ActiveAsync(at, ct).ConfigureAwait(false);
         if (configuration is null) return new(LuckyBalloonOutcome.Closed);
@@ -115,8 +129,10 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         var account = player.AccountId;
         var parameters = LuckyBalloonParameters.Parse(configuration.Parameters);
         var current = await ProgressAsync(account, season, at, ct).ConfigureAwait(false);
+        var carried = await CarriedDartsAsync(player, at, ct).ConfigureAwait(false);
+        var balances = DartBalances(current, carried);
         var board = new LuckyBalloonBoard(account, season, current.Week, current.Resets);
-        var state = Snapshot(account, season, current, parameters, board);
+        var state = Snapshot(account, season, current, parameters, balances, board);
         if (action.Kind == LuckyBalloonActionKind.Status) return new(LuckyBalloonOutcome.Status, state);
         if (action.Kind == LuckyBalloonActionKind.Reset)
         {
@@ -125,25 +141,38 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
                 return new(LuckyBalloonOutcome.ResetUnavailable, state);
             current = current with { Resets = current.Resets + 1, Popped = 0 };
             await progress.SaveAsync(account, season, current, ct).ConfigureAwait(false);
-            return new(LuckyBalloonOutcome.Reset, Snapshot(account, season, current, parameters));
+            return new(LuckyBalloonOutcome.Reset, Snapshot(account, season, current, parameters, balances));
         }
 
         var color = action.Color;
-        if (action.Kind != LuckyBalloonActionKind.Throw || color is < 0 or > 3)
+        if (action.Kind != LuckyBalloonActionKind.Throw || color is < 0 or >= DartColorCount)
             return new(LuckyBalloonOutcome.Invalid, state);
-        if (current.Darts[color] == 0) return new(LuckyBalloonOutcome.NoDart, state);
+        if (balances[color] == 0) return new(LuckyBalloonOutcome.NoDart, state);
         var hits = board.Throw(current.Popped, color);
         if (hits == 0) return new(LuckyBalloonOutcome.NoTarget, state);
 
         var popped = current.Popped | hits;
         var completed = board.CompletedColors(popped) - board.CompletedColors(current.Popped);
-        current = current with { Popped = popped, Darts = current.Darts.SetItem(color, current.Darts[color] - 1) };
+        OpeningInventoryReceipt? receipt = null;
+        if (carried[color].FirstOrDefault() is { } dart)
+        {
+            var settled = await opening.ApplyAsync(player, [new ConsumeFromContainerEffect(DartSlot(dart), dart.ItemId, 1)], at,
+                footprint ?? throw new InvalidOperationException("Throwing a carried dart requires an effect footprint."), ct).ConfigureAwait(false);
+            receipt = settled.Inventory;
+        }
+        else
+        {
+            // Balances earned before inventory settlement remain usable until the daily reset.
+            current = current with { Darts = current.Darts.SetItem(color, current.Darts[color] - 1) };
+        }
+        current = current with { Popped = popped };
         await progress.SaveAsync(account, season, current, ct).ConfigureAwait(false);
         if (completed > 0)
             await delivery.DeliverAsync(account, player.CharacterId,
                 [new(parameters.RewardItemId, checked(completed * parameters.RewardCountPerColor))],
                 configuration.Title, ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
-        return new(LuckyBalloonOutcome.Hit, Snapshot(account, season, current, parameters, board), BitOperations.PopCount(hits), completed);
+        return new(LuckyBalloonOutcome.Hit, Snapshot(account, season, current, parameters,
+            balances.SetItem(color, balances[color] - 1), board), BitOperations.PopCount(hits), completed, receipt);
     }
 
     private async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset at, CancellationToken ct)
@@ -157,8 +186,31 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
     private async ValueTask<LuckyBalloonProgress> ProgressAsync(AccountId account, string season, DateTimeOffset at, CancellationToken ct) =>
         rules.CurrentProgress(await progress.ReadAsync(account, season, ct).ConfigureAwait(false), at);
 
+    private async ValueTask<ItemReference[][]> CarriedDartsAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct)
+    {
+        var stored = await inventory.LoadCharacterAsync(player.AccountId, player.CharacterId, ct).ConfigureAwait(false);
+        var main = ContainerId.ForCharacter(player.CharacterId, InventoryContainerType.Main);
+        var darts = stored.CharacterItems.Where(item => item.ContainerId == main
+            && item.ItemId is >= FirstDartItemId and < FirstDartItemId + DartColorCount && IsCarriedDart(item, at))
+            .ToLookup(item => item.ItemId - FirstDartItemId);
+        return [.. Enumerable.Range(0, DartColorCount).Select(color => darts[color].ToArray())];
+    }
+
+    private static bool IsCarriedDart(ItemReference item, DateTimeOffset at)
+    {
+        var snapshot = item.Snapshot;
+        return snapshot.IsPile && snapshot.Count > 0 && !snapshot.IsMirror && snapshot.EquipmentLockId == 0
+            && !snapshot.Lifetime.IsExpired(at) && DartSlot(item).Space == BusinessInventorySpace.Material;
+    }
+
+    private static BusinessSlot DartSlot(ItemReference item) =>
+        LegacyInventoryStorageCoordinates.ToBusiness(new(InventoryContainerType.Main, item.StorageSlotIndex), item.Snapshot.LegacyKind);
+
+    private static ImmutableArray<int> DartBalances(LuckyBalloonProgress progress, ItemReference[][] carried) =>
+        [.. progress.Darts.Select((legacy, color) => legacy + carried[color].Sum(item => item.Count))];
+
     private static LuckyBalloonState Snapshot(AccountId account, string season, LuckyBalloonProgress progress,
-        LuckyBalloonParameters parameters, LuckyBalloonBoard? board = null) =>
-        new(progress.Darts, (board ?? new(account, season, progress.Week, progress.Resets)).Cells(progress.Popped),
+        LuckyBalloonParameters parameters, ImmutableArray<int> darts, LuckyBalloonBoard? board = null) =>
+        new(darts, (board ?? new(account, season, progress.Week, progress.Resets)).Cells(progress.Popped),
             progress.WeeklyClears, progress.Resets, parameters.ClearsPerReset, WeeklyResetLimit);
 }

@@ -23,8 +23,8 @@ public enum LuckyBalloonActionKind { Invalid, Status, Throw, Reset, OpenBox }
 public readonly record struct LuckyBalloonAction(LuckyBalloonActionKind Kind, int Color = 0);
 public enum LuckyBalloonOutcome { Status, Hit, Reset, Closed, NotInTown, NoDart, NoTarget, ResetUnavailable, Duplicate, Invalid }
 public sealed record LuckyBalloonResult(LuckyBalloonOutcome Outcome, LuckyBalloonState? State = null,
-    int Popped = 0, int RewardedColors = 0);
-public sealed record LuckyBalloonBoxOpened(int Color, LuckyBalloonState State);
+    int Popped = 0, int RewardedColors = 0, OpeningInventoryReceipt? Inventory = null);
+public sealed record LuckyBalloonBoxOpened(LuckyBalloonState State);
 
 public interface ILuckyBalloonDomainService
 {
@@ -32,8 +32,9 @@ public interface ILuckyBalloonDomainService
     ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot, ItemReference item,
         IEffectFootprintRecorder footprint, CancellationToken ct);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npcId, DateTimeOffset at, CancellationToken ct);
-    ValueTask<LuckyBalloonState?> StateAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
-    ValueTask<LuckyBalloonResult> PlayAsync(SelectedSessionIdentity player, LuckyBalloonAction action, DateTimeOffset at, CancellationToken ct);
+    ValueTask<LuckyBalloonState?> StateAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct);
+    ValueTask<LuckyBalloonResult> PlayAsync(SelectedSessionIdentity player, LuckyBalloonAction action, DateTimeOffset at,
+        IEffectFootprintRecorder? footprint, CancellationToken ct);
     ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset at, CancellationToken ct);
 }
 

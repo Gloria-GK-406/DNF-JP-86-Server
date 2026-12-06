@@ -78,13 +78,16 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             }
         }
         List<IGameServerMessage> messages = [response];
-        if (result.LuckyBalloon is { } balloon)
-            messages.AddRange(LuckyBalloonPlayerProjection.BoxMessages(balloon));
-        if (response.OpeningReceipt is { } receipt)
+        if (result.LuckyBalloon is { } balloon && response.OpeningReceipt is { } boxReceipt)
+        {
+            messages.AddRange(GameInventoryDelivery.Notifications(boxReceipt));
+            messages.Add(new LuckyBalloon.LuckyBalloonBoardMessage(balloon.State));
+        }
+        else if (response.OpeningReceipt is { } receipt)
             foreach (var update in receipt.Updates.Where(x => x.Slot.Space == BusinessInventorySpace.VirtualResource))
                 messages.Add(GameInventoryDelivery.Notification(new(InventoryContainerType.Main,
                     [new(update.Identity, update.Slot.Index, update.Core.ToCore(), update.Core.AvatarDetail)], receipt.PreparedAt)));
-        if (response.InventoryState is { } state)
+        if (result.LuckyBalloon is null && response.InventoryState is { } state)
         {
             // Absolute state follows the ACK so a native client decrement cannot subtract twice.
             messages.Add(state.Item is { } item

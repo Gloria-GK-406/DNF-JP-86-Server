@@ -77,7 +77,7 @@ public sealed class LuckyBalloonNpcWireTests
         var beforeReplay = player.Frames.Count();
         await player.SendAsync(0x0204, rightClick, ct, replaySequence: openSequence);
         await player.FenceAsync(ct);
-        Assert.DoesNotContain(player.Frames.Skip(beforeReplay), IsObtainNotice);
+        Assert.DoesNotContain(player.Frames.Skip(beforeReplay), frame => frame.Is(0, 0x049D));
 
         var use = new byte[11];
         BinaryPrimitives.WriteInt16LittleEndian(use, checked((short)slot.Index));
@@ -97,6 +97,18 @@ public sealed class LuckyBalloonNpcWireTests
         await AssertBoxFeedbackAsync(beforeOpen, 3);
         await player.SendAsync(0x0204, rightClick, ct);
         Assert.Equal((byte)0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct)).Body[0]);
+        var inventory = await CarriedDartsAsync();
+        Assert.Equal(3, inventory.Sum());
+        var color = Array.FindIndex(inventory, count => count > 0);
+        var throwDart = new byte[22];
+        BinaryPrimitives.WriteInt32LittleEndian(throwDart.AsSpan(18), color);
+        var beforeThrow = player.Frames.Count();
+        await player.SendAsync(0x04D9, throwDart, ct);
+        Assert.Equal((byte)1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x04D9), ct)).Body[0]);
+        await player.FenceAsync(ct);
+        Assert.Contains(player.Frames.Skip(beforeThrow), frame => frame.Is(0, 0x000E));
+        inventory[color]--;
+        Assert.Equal(inventory, await CarriedDartsAsync());
         await BuyAsync(1);
         await BuyAsync(0);
         await RefreshAsync("disable", [2]);
@@ -107,14 +119,33 @@ public sealed class LuckyBalloonNpcWireTests
             await player.FenceAsync(ct);
             var frames = player.Frames.Skip(before).ToArray();
             Assert.DoesNotContain(frames, frame => frame.Is(0, 0x04B0));
-            Assert.Single(frames, IsObtainNotice);
+            Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
             var board = Assert.Single(frames, frame => frame.Is(0, 0x049D));
-            Assert.Equal(balance, Enumerable.Range(0, 4)
-                .Sum(color => BinaryPrimitives.ReadInt32LittleEndian(board.Body[(5 + 4 * color)..])));
+            var carried = await CarriedDartsAsync();
+            Assert.Equal(balance, carried.Sum());
+            Assert.Equal(carried, Enumerable.Range(0, 4)
+                .Select(color => BinaryPrimitives.ReadInt32LittleEndian(board.Body[(5 + 4 * color)..])));
+            var awardedDart = frames.Where(frame => frame.Is(0, 0x000E)).Any(frame => Enumerable.Range(0, 4)
+                .Any(color => frame.Body.IndexOf(BitConverter.GetBytes(490002058 + color)) >= 0));
+            Assert.True(awardedDart, "Expected a real dart in the standard inventory update.");
         }
 
-        static bool IsObtainNotice(WireFrame frame) => frame.Is(0, 0x01F7)
-            && Encoding.UTF8.GetString(frame.Body).Contains("色飞镖 ×1", StringComparison.Ordinal);
+        async Task<int[]> CarriedDartsAsync()
+        {
+            var counts = new int[4];
+            for (var color = 0; color < counts.Length; color++)
+            {
+                var itemCode = Convert.ToHexString(BitConverter.GetBytes(490002058 + color));
+                var rows = await server.QueryAsync($"""
+                    SELECT coalesce(sum(s.count), 0)
+                    FROM item_slots s JOIN items i ON i.item_uid = s.core_uid
+                    WHERE s.owner_scope = 'character' AND s.owner_id = {player.WireUserId}
+                      AND substr(i.item_core, 2, 4) = X'{itemCode}'
+                    """, ct);
+                counts[color] = Convert.ToInt32(Assert.Single(rows)[0]);
+            }
+            return counts;
+        }
 
         async Task BuyAsync(byte expected)
         {

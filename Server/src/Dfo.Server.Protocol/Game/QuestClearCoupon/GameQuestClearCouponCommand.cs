@@ -119,12 +119,8 @@ public sealed class GameQuestClearCouponCommandHandler(
                         var now = clock.GetUtcNow();
                         var source = await inventory.SourceAsync(session, slot, now, token).ConfigureAwait(false);
                         var used = await luckyBalloon.TryOpenBoxAsync(session, slot, source, footprint, token).ConfigureAwait(false);
-                        if (used?.LuckyBalloon is not { } box)
+                        if (used is not { LuckyBalloon: { } box, OpeningReceipt: { } boxReceipt })
                             throw new OpeningRejectedException(OpeningRejection.ItemUnusable, $"Lucky Balloon box rejected: {used?.Status}.");
-                        var boxReceipt = used.RemainingCount == 0
-                            ? new OpeningInventoryReceipt(session, [], [slot], [], now)
-                            : new OpeningInventoryReceipt(session, [new(slot, source.ItemUid, source.Snapshot with { Count = used.RemainingCount })],
-                                [], [], now);
                         return new ActionOutcome(boxReceipt, null, null, BalloonBox: box);
                     }
                     if (branch == Branch.Beanstalk)
@@ -234,7 +230,7 @@ public sealed class GameQuestClearCouponCommandHandler(
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
-                    FollowingMessages: LuckyBalloonPlayerProjection.BoxMessages(boxResult)), ct).ConfigureAwait(false);
+                    FollowingMessages: [new LuckyBalloon.LuckyBalloonBoardMessage(boxResult.State)]), ct).ConfigureAwait(false);
         }
         else if (branch == Branch.LostLand)
         {

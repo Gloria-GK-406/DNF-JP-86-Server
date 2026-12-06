@@ -193,13 +193,8 @@ internal sealed class GameSendChatCommandHandler(
                 var item = boxes?.FirstOrDefault(candidate => candidate.BusinessSlot.HasValue && !candidate.Snapshot.Lifetime.IsExpired(at));
                 if (item?.BusinessSlot is not { } source) return (false, null);
                 var result = await balloons.TryOpenBoxAsync(recipient.Session, source, item, unit.Footprint, token).ConfigureAwait(false);
-                if (result?.LuckyBalloon is not { } box) return (false, null);
-                var slot = A21InventoryLayout.ToGameSlot(source);
-                IGameServerMessage delta = result.RemainingCount == 0
-                    ? GameInventoryDelivery.ClearedSlotNotification(slot.Space, slot.Index, at)
-                    : GameInventoryDelivery.Notification(new(slot.Space,
-                        [new(item.ItemUid, slot.Index, (item.Snapshot with { Count = result.RemainingCount }).ToCore(), null)], at));
-                return (true, new([delta, .. LuckyBalloonPlayerProjection.BoxMessages(box)], []));
+                if (result is not { LuckyBalloon: { } box, OpeningReceipt: { } receipt }) return (false, null);
+                return (true, new([.. GameInventoryDelivery.Notifications(receipt), new LuckyBalloon.LuckyBalloonBoardMessage(box.State)], []));
             }, ct).ConfigureAwait(false);
             await outbox.RegisterSessionExplicitAsync(recipient.Session, opened.Delivery ??
                 new([new GameServerNoticeMessage("[8周年幸运气球] 无可用礼盒，或活动、地点及每日开盒上限不允许使用。", GameServerNoticeModes.ChatLine)], []), ct)
@@ -208,13 +203,13 @@ internal sealed class GameSendChatCommandHandler(
         }
         LuckyBalloonResult result;
         if (action.Kind == LuckyBalloonActionKind.Status)
-            result = await units.ReadOnlyAsync(execution, new("LuckyBalloonStatus", [recipient]),
-                token => balloons.PlayAsync(recipient.Session, action, at, token), ct).ConfigureAwait(false);
+            result = await units.WriteAsync(execution, new("LuckyBalloonStatus", [recipient], Footprint: CommandFootprintMode.None),
+                (_, token) => balloons.PlayAsync(recipient.Session, action, at, null, token), ct).ConfigureAwait(false);
         else if (stale)
             result = new(LuckyBalloonOutcome.Duplicate);
         else
-            result = await units.WriteAsync(execution, new("LuckyBalloonPlay", [recipient]),
-                (_, token) => balloons.PlayAsync(recipient.Session, action, at, token), ct).ConfigureAwait(false);
+            result = await units.WriteAsync(execution, new("LuckyBalloonPlay", [recipient], Footprint: CommandFootprintMode.NonRequest),
+                (unit, token) => balloons.PlayAsync(recipient.Session, action, at, unit.Footprint, token), ct).ConfigureAwait(false);
         await outbox.RegisterSessionExplicitAsync(recipient.Session, LuckyBalloonPlayerProjection.Compose(result, openWindow: openWindow), ct)
             .ConfigureAwait(false);
         return LuckyBalloonPlayerProjection.Succeeded(result);
