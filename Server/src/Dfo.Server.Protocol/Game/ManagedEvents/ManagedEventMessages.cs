@@ -41,9 +41,14 @@ internal static class EventInformationPayloadCodec
         writer.Write(checked((byte)settings.Length));
         foreach (var entry in settings)
         {
+            writer.Write(checked((ushort)entry.EventId));
+            if (entry.Beanstalk is { } beanstalk)
+            {
+                WriteBeanstalkParameters(writer, beanstalk);
+                continue;
+            }
             if (entry.ClientSettings.Count > 12)
                 throw new InvalidDataException("A21 event settings support at most twelve values.");
-            writer.Write(checked((ushort)entry.EventId));
             foreach (var value in entry.ClientSettings) writer.Write(value);
             for (var i = entry.ClientSettings.Count; i < 12; i++) writer.Write(0u);
         }
