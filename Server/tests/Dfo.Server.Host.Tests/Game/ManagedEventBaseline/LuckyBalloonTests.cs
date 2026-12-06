@@ -41,7 +41,8 @@ public sealed class LuckyBalloonTests
                 ManagedEventBaselineHost.RegisterBalloonFixtures(services);
                 services.AddSingleton(TestRequired.Absent<ITownDefinitionSource>((method, arguments) => method.Name switch
                 {
-                    nameof(ITownDefinitionSource.GetAsync) => ValueTask.FromResult<TownDefinition?>(seria),
+                    nameof(ITownDefinitionSource.GetAsync) => ValueTask.FromResult<TownDefinition?>(
+                        Equals(arguments![0], seria.TownId) ? seria : null),
                     nameof(ITownDefinitionSource.GetNpcIdsAsync) => ValueTask.FromResult<IReadOnlyList<int>>(
                         staticNpc && Equals(arguments![0], "town/underfoot/(f)gate.map") ? [20175] : []),
                     _ => throw new NotSupportedException(method.Name),

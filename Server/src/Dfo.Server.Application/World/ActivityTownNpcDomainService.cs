@@ -43,9 +43,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             && await configurations.ConfigurationAsync(CaptureAntonieEvent.EventId, ct).ConfigureAwait(false) is not null
             && await captureAntonie.ResolveEggJarAsync(townId, areaId, ct).ConfigureAwait(false) is { } eggJar)
             displays.Add(new(eggJar, await events.IsOpenAsync<CaptureAntonieEvent>(now, ct).ConfigureAwait(false)));
-        var balloon = LuckyBalloonRuleService.EntranceNpc;
-        if (options.LuckyBalloonEnabled && Matches<LuckyBalloonEvent>(balloon)
-            && await luckyBalloon.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
+        if (options.LuckyBalloonEnabled && (changedEventId is null || changedEventId == LuckyBalloonEvent.Definition.EventId)
+            && await luckyBalloon.ReadEntranceNpcAsync(townId, areaId, ct).ConfigureAwait(false) is { } balloon)
             displays.Add(new(balloon, await events.IsOpenAsync<LuckyBalloonEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 

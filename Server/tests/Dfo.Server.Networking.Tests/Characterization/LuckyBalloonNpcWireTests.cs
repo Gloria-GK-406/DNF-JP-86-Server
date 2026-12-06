@@ -12,8 +12,10 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 [Collection(CharacterizationCollection.Name)]
 public sealed class LuckyBalloonNpcWireTests
 {
-    [PvfFact]
-    public async Task Seria_room_removes_and_shows_the_balloon_npc_with_the_activity()
+    [PvfTheory]
+    [InlineData(2, 0)]
+    [InlineData(14, 3)]
+    public async Task Seria_room_removes_and_shows_the_balloon_npc_with_the_activity(int townId, int areaId)
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
@@ -31,7 +33,7 @@ public sealed class LuckyBalloonNpcWireTests
             EndsAt: CharacterizationHost.Now.AddDays(1)));
         var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
         using var player = await server.EnterWorldAsync("lucky-balloon", "balloon-wire", "BalloonTest", ct,
-            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={experience}, tutorial_completed=1, last_inn_town_id=2", ct));
+            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={experience}, tutorial_completed=1, last_inn_town_id={townId}", ct));
         await player.FenceAsync(ct);
         Assert.Equal(new byte[] { 2 }, Operations(player.Frames));
         Assert.DoesNotContain(player.Frames, frame => frame.Is(0, 0x049D));
@@ -59,14 +61,14 @@ public sealed class LuckyBalloonNpcWireTests
             Assert.Equal(expected, Operations(refresh));
             Assert.Equal(action == "enable", refresh.Any(frame => frame.Is(0, 0x049D)));
         }
+
+        bool IsPlacement(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length >= 5
+            && Encoding.ASCII.GetString(frame.Body[5..]) == $"[map]{townId} {areaId}[/map][npc]20175 `left` 710 300 0[/npc]";
+
+        byte[] Operations(IEnumerable<WireFrame> frames) => frames.Where(IsPlacement).Select(frame =>
+        {
+            Assert.Equal(frame.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]));
+            return frame.Body[0];
+        }).ToArray();
     }
-
-    private static bool IsPlacement(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length >= 5
-        && Encoding.ASCII.GetString(frame.Body[5..]) == "[map]2 0[/map][npc]20175 `left` 710 300 0[/npc]";
-
-    private static byte[] Operations(IEnumerable<WireFrame> frames) => frames.Where(IsPlacement).Select(frame =>
-    {
-        Assert.Equal(frame.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]));
-        return frame.Body[0];
-    }).ToArray();
 }
