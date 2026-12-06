@@ -31,8 +31,8 @@ internal static class LuckyBalloonPlayerProjection
         result.Outcome is LuckyBalloonOutcome.Status or LuckyBalloonOutcome.Hit or LuckyBalloonOutcome.Reset;
 
     internal static IGameServerMessage[] BoxMessages(LuckyBalloonBoxOpened box) =>
-        [new LuckyBalloonDartState(box.Color, box.State.Darts[box.Color]), new LuckyBalloonBoardMessage(box.State),
-            new GameServerNoticeMessage($"[8周年幸运气球] 获得一枚{"红黄蓝绿"[box.Color]}色飞镖。", GameServerNoticeModes.ChatLine)];
+        [new LuckyBalloonBoardMessage(box.State),
+            new GameServerNoticeMessage($"获得 {"红黄蓝绿"[box.Color]}色飞镖 ×1", GameServerNoticeModes.ChatLine)];
 
     internal static GameExplicitMessageDelivery Compose(LuckyBalloonResult result, bool nativeAck = false, bool openWindow = false)
     {

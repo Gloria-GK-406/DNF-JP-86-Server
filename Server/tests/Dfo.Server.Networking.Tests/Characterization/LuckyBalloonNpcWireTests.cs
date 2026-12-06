@@ -66,42 +66,55 @@ public sealed class LuckyBalloonNpcWireTests
         await player.FenceAsync(ct);
 
         BinaryPrimitives.WriteInt16LittleEndian(rightClick, checked((short)slot.Index));
+        var beforeOpen = player.Frames.Count();
         await player.SendAsync(0x0204, rightClick, ct);
         var openSequence = player.LastOutboundSequence;
         var reply = await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct);
         Assert.Equal((byte)1, reply.Body[0]);
         Assert.Equal((uint)149, BinaryPrimitives.ReadUInt32LittleEndian(reply.Body[4..]));
-        var dart = await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
-        Assert.InRange(BinaryPrimitives.ReadInt32LittleEndian(dart.Body), 0, 3);
-        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dart.Body[4..]));
-        await player.FenceAsync(ct);
+        await AssertBoxFeedbackAsync(beforeOpen, 1);
 
         var beforeReplay = player.Frames.Count();
         await player.SendAsync(0x0204, rightClick, ct, replaySequence: openSequence);
         await player.FenceAsync(ct);
-        Assert.DoesNotContain(player.Frames.Skip(beforeReplay), frame => frame.Is(0, 0x04B0));
+        Assert.DoesNotContain(player.Frames.Skip(beforeReplay), IsObtainNotice);
 
         var use = new byte[11];
         BinaryPrimitives.WriteInt16LittleEndian(use, checked((short)slot.Index));
         use[2] = (byte)slot.Space;
         BinaryPrimitives.WriteInt32LittleEndian(use.AsSpan(7), 490002057);
+        beforeOpen = player.Frames.Count();
         await player.SendAsync(0x002C, use, ct);
         Assert.Equal((byte)1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
-        await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
+        await AssertBoxFeedbackAsync(beforeOpen, 2);
         var chatText = "!balloon box"u8.ToArray();
         var chat = new byte[11 + chatText.Length];
         chat[0] = 3;
         BinaryPrimitives.WriteInt32LittleEndian(chat.AsSpan(7), chatText.Length);
         chatText.CopyTo(chat, 11);
+        beforeOpen = player.Frames.Count();
         await player.SendAsync(0x0011, chat, ct);
-        await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
-        await player.FenceAsync(ct);
+        await AssertBoxFeedbackAsync(beforeOpen, 3);
         await player.SendAsync(0x0204, rightClick, ct);
         Assert.Equal((byte)0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct)).Body[0]);
         await BuyAsync(1);
         await BuyAsync(0);
         await RefreshAsync("disable", [2]);
         await RefreshAsync("enable", [2, 1]);
+
+        async Task AssertBoxFeedbackAsync(int before, int balance)
+        {
+            await player.FenceAsync(ct);
+            var frames = player.Frames.Skip(before).ToArray();
+            Assert.DoesNotContain(frames, frame => frame.Is(0, 0x04B0));
+            Assert.Single(frames, IsObtainNotice);
+            var board = Assert.Single(frames, frame => frame.Is(0, 0x049D));
+            Assert.Equal(balance, Enumerable.Range(0, 4)
+                .Sum(color => BinaryPrimitives.ReadInt32LittleEndian(board.Body[(5 + 4 * color)..])));
+        }
+
+        static bool IsObtainNotice(WireFrame frame) => frame.Is(0, 0x01F7)
+            && Encoding.UTF8.GetString(frame.Body).Contains("色飞镖 ×1", StringComparison.Ordinal);
 
         async Task BuyAsync(byte expected)
         {

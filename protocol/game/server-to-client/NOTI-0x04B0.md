@@ -57,9 +57,9 @@ BodyLength = 未知（字段集合已知不完整）
 窗口 `0x1F8` 未显示时尝试打开它，随后进入 `0x1F7` 的彩镖提示路径。
 `0x04B0` 在该静态路径中读取 8 字节。全盘数据由 [`0x049D`](NOTI-0x049D.md#2356-幸运气球盘面) 携带。
 
-**CurrentImplementation。** 开飞镖礼盒后发送抽中色号和该色余额，再发送完整盘面。`!balloon ui` 可使用颜色 0 的实际余额打开入口。自动 TCP 回归验证开盒后收到该包。
+**CurrentImplementation。** `!balloon ui` 可使用颜色 0 的实际余额打开入口。飞镖礼盒使用普通获得提示并下发 `0x049D` 盘面数据，开盒响应不发送 `0x04B0`。
 
-**ClientVerified（开窗行为）。** 用户确认右键成功开盒时弹出飞镖盘面，与 `0x04B0` 的静态开窗路径一致。[实机对账](../../../Document/tasks/a21-activity-514/README.md#飞镖礼盒实测)
+**ClientVerified（开窗行为）。** 首版开盒回送 `0x04B0`，用户确认右键成功开盒时弹出飞镖盘面，与静态开窗路径一致。[实机对账](../../../Document/tasks/a21-activity-514/README.md#飞镖礼盒实测)
 
 尚无 S→C 正文实帧。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
 并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
