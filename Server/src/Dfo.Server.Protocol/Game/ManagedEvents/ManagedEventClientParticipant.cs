@@ -56,7 +56,7 @@ internal abstract record ManagedEventClientContext(SelectedSessionIdentity Sessi
 }
 
 internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor Anchor,
-    IReadOnlyList<GameStateSynchronizationMessage> Frames);
+    IReadOnlyList<IGameServerMessage> Frames);
 
 /// <summary>Runs once per declared moment and returns frames for its registered anchors.</summary>
 internal interface IManagedEventClientParticipant

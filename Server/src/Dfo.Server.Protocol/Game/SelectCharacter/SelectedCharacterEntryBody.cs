@@ -99,16 +99,15 @@ internal sealed class SelectedCharacterEntryBody(ManagedEventClientProjection ma
         return SelectedCharacterStateMessageFactory.Create(snapshot, activityFrames);
     }
 
-    internal static IReadOnlyList<GameStateSynchronizationMessage> ValidateBatchSegment(
-        IReadOnlyList<GameStateSynchronizationMessage> messages)
+    internal static IReadOnlyList<IGameServerMessage> ValidateBatchSegment(IReadOnlyList<IGameServerMessage> messages)
     {
         // Kept entry frames are registered after commit, so validate their bodies before handing them over.
-        foreach (var message in messages) _ = message.EncodeBody();
+        foreach (var message in messages.OfType<GameStateSynchronizationMessage>()) _ = message.EncodeBody();
         return messages;
     }
 
     /// <summary>The batch segment a body slot hands over; null for a body slot outside the batch.</summary>
-    internal static Func<SelectedCharacterEntryBatch, IReadOnlyList<GameStateSynchronizationMessage>>? BatchSegment(
+    internal static Func<SelectedCharacterEntryBatch, IReadOnlyList<IGameServerMessage>>? BatchSegment(
         SessionEntrySlot slot) =>
         ReferenceEquals(slot, SessionEntrySlots.BatchOpening) ? batch => batch.Opening
         : ReferenceEquals(slot, SessionEntrySlots.BatchBody) ? batch => batch.Body

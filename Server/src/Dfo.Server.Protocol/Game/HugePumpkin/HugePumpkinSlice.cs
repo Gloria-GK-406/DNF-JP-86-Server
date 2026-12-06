@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.HugePumpkin;
@@ -97,6 +98,8 @@ internal static class HugePumpkinSlice
             new ProtocolCommandMessageBinding(ClientMessageType.GameHugePumpkinHit, typeof(PumpkinHitRequest)));
         services.RegisterProtocolMessageHandler<PumpkinInfoHandler, PumpkinInfoRequest, GamePumpkinInfoCommand>(ClientMessageType.GameHugePumpkinInfo);
         services.RegisterProtocolMessageHandler<PumpkinHitHandler, PumpkinHitRequest, GamePumpkinHitCommand>(ClientMessageType.GameHugePumpkinHit);
+        services.AddManagedEventClientParticipant<HugePumpkinDailyBuffProjection>(
+            new(ManagedEventClientAnchor.EntryAfterSchedules, 60), new(ManagedEventClientAnchor.RefreshTail, 60));
         return services;
     }
 }

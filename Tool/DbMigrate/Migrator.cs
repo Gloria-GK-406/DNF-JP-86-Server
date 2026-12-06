@@ -92,6 +92,7 @@ public static class Migrator
                 CharacterDatabaseSchema.DeclareLuckyBalloon(connection);
                 CharacterDatabaseSchema.DeclareHugePumpkin(connection, null);
             },
+            [68] = connection => CharacterDatabaseSchema.DeclareHugePumpkinDailyHits(connection, null),
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

@@ -1,8 +1,10 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
 
@@ -11,7 +13,8 @@ namespace Dfo.Server.Application.Events;
 internal sealed class HugePumpkinDomainService(IEventManagementDomainService events, IEventPersistence configurations,
     IHugePumpkinPersistence progress, ICharacterDomainService characters,
     ITownAreaDomainService towns, ICharacterActivityQuery activities, ICharacterBusinessInventoryDomainService inventory,
-    IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery) : IHugePumpkinDomainService
+    IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery,
+    IDailyResetRuleService days) : IHugePumpkinDomainService
 {
     private static int EventId => HugePumpkinEvent.Definition.EventId;
     private const CharacterActivity TownMutationConflicts = CharacterActivity.TradeAccepted
@@ -88,11 +91,30 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         if (stageReward > 0)
             await delivery.GrantByMailAsync(session.AccountId, session.CharacterId,
                 [new(HugePumpkinEvent.Candy, stageReward)], title, ct);
-        await progress.SaveRemainingHpAsync(season.Configuration.SeasonId, remaining, ct);
+        await progress.RecordHitAsync(season.Configuration.SeasonId, days.PeriodDay(now), session.CharacterId, remaining, ct);
         return new(HugePumpkinOutcome.Hit, maximum, remaining)
         {
             Debit = debit.Debits.Single(), Delivery = reward, StageReward = stageReward,
         };
+    }
+
+    public async ValueTask<int?> DailyBuffAsync(CharacterId characterId, DateTimeOffset now, CancellationToken ct)
+    {
+        if (await ActiveSeasonAsync(now, ct) is not { } season) return null;
+        var yesterday = days.PeriodDay(now).AddDays(-1);
+        if (await progress.DailyHpForParticipantAsync(season.Configuration.SeasonId, yesterday, characterId, ct) is not { } hp)
+            return null;
+
+        // The exact quarter boundaries are a local rule. Compare integers so non-multiples of four stay exact.
+        var maximum = season.Rules.MaximumHp;
+        var tier = (hp * 4) switch
+        {
+            var scaled when scaled <= maximum => 3,
+            var scaled when scaled <= maximum * 2 => 2,
+            var scaled when scaled <= maximum * 3 => 1,
+            _ => 0,
+        };
+        return HugePumpkinDailyBuff.Tiers[tier];
     }
 
     private async ValueTask<Season?> ActiveSeasonAsync(DateTimeOffset now, CancellationToken ct)

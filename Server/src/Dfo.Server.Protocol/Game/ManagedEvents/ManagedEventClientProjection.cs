@@ -14,7 +14,7 @@ internal sealed class ManagedEventClientProjection(IEnumerable<RegisteredManaged
     {
         // Entry participants read within the coordinator's transaction, including across awaits.
         using var fence = context.Moment == ManagedEventClientMoment.Entry ? transactions.ForbidParticipantTransactions() : null;
-        var frames = new Dictionary<ManagedEventClientAnchor, SortedDictionary<int, IReadOnlyList<GameStateSynchronizationMessage>>>();
+        var frames = new Dictionary<ManagedEventClientAnchor, SortedDictionary<int, IReadOnlyList<IGameServerMessage>>>();
         foreach (var registration in participants)
         {
             var placements = registration.Registration.Placements.Where(x => x.Moment == context.Moment)
@@ -37,8 +37,8 @@ internal sealed class ManagedEventClientProjection(IEnumerable<RegisteredManaged
             x => x.Value.Values.SelectMany(batch => batch).ToArray()));
     }
 
-    public static IReadOnlyList<GameStateSynchronizationMessage> EventBlock(EventPlayerSnapshot? snapshot,
-        IReadOnlyList<GameStateSynchronizationMessage> afterInformation, IReadOnlyList<GameStateSynchronizationMessage> afterSchedules) =>
+    public static IReadOnlyList<IGameServerMessage> EventBlock(EventPlayerSnapshot? snapshot,
+        IReadOnlyList<IGameServerMessage> afterInformation, IReadOnlyList<IGameServerMessage> afterSchedules) =>
         snapshot is null ? [new ServerEventBaselineMessage()] :
         [
             new EventInformationMessage(snapshot.Information),
@@ -50,11 +50,11 @@ internal sealed class ManagedEventClientProjection(IEnumerable<RegisteredManaged
         ];
 }
 
-internal sealed class ManagedEventClientFrames(IReadOnlyDictionary<ManagedEventClientAnchor, GameStateSynchronizationMessage[]> frames)
+internal sealed class ManagedEventClientFrames(IReadOnlyDictionary<ManagedEventClientAnchor, IGameServerMessage[]> frames)
 {
-    public static ManagedEventClientFrames Empty { get; } = new(new Dictionary<ManagedEventClientAnchor, GameStateSynchronizationMessage[]>());
+    public static ManagedEventClientFrames Empty { get; } = new(new Dictionary<ManagedEventClientAnchor, IGameServerMessage[]>());
 
-    public IReadOnlyList<GameStateSynchronizationMessage> At(ManagedEventClientAnchor anchor) =>
+    public IReadOnlyList<IGameServerMessage> At(ManagedEventClientAnchor anchor) =>
         frames.TryGetValue(anchor, out var messages) ? messages : [];
 
     public FatigueAccelerationStateMessage? FatigueAccelerationOverride() =>

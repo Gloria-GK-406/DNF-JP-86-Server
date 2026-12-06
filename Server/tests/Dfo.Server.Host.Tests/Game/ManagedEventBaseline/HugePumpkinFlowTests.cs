@@ -1,9 +1,14 @@
 using System.Buffers.Binary;
 using System.Text;
+using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Networking;
@@ -20,6 +25,52 @@ public sealed class HugePumpkinFlowTests
     private const int Axe = 10006460;
     private const int Fragment = 10006464;
     private const int Candy = 10006461;
+
+    [Fact]
+    public async Task A_confirmed_hit_grants_the_previous_days_tier_until_the_following_reset()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync();
+        await server.SeedPlayerAsync();
+        await server.ConnectPumpkinPlayerAsync();
+        var reset = server.NextPumpkinReset();
+        server.Now = reset.AddMinutes(-5);
+        using var configure = await server.ChangeAsGmAsync(new(2289, 0, "configure", "南瓜", "南瓜",
+            "", "", "", reset.AddHours(-1), reset.AddDays(2)));
+        Assert.True(configure.IsSuccessStatusCode, await configure.Content.ReadAsStringAsync());
+        await server.DrainConfigurationRefreshAsync();
+        using var enable = await server.ChangeAsGmAsync(new(2289, 1, "enable"));
+        Assert.True(enable.IsSuccessStatusCode, await enable.Content.ReadAsStringAsync());
+        await server.DrainConfigurationRefreshAsync();
+
+        for (var i = 0; i < 2; i++)
+        {
+            await server.SettlePumpkinClearAsync();
+            Assert.Equal(1, Cmd(await server.DispatchPumpkinAsync(Hit, new byte[18]), Hit)[0]);
+        }
+        Assert.Equal(new[] { "2" }, await server.PumpkinSqlAsync("SELECT remaining_hp FROM event_huge_pumpkin_daily_hits;"));
+        Assert.Empty(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8));
+        Assert.DoesNotContain(await server.EntryAsync(), line => line.Contains(" 0:01E8 ", StringComparison.Ordinal));
+
+        server.Now = reset;
+        var online = Assert.Single(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8));
+        Assert.Equal(1095, BinaryPrimitives.ReadInt32LittleEndian(online.AsSpan(16)));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(online.AsSpan(20)));
+        Assert.Contains(await server.EntryAsync(), line => line.Contains(" 0:01E8 ", StringComparison.Ordinal));
+        await server.ConnectPlayerAsync(account: 2);
+        Assert.Empty(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8));
+
+        await server.ConnectPumpkinPlayerAsync();
+        server.Now = reset.AddDays(1).AddTicks(-1);
+        Assert.Single(Buffs(await server.RefreshPumpkinDayAsync(), 0x01E8));
+        server.Now = reset.AddDays(1);
+        var expired = await server.RefreshPumpkinDayAsync();
+        Assert.Empty(Buffs(expired, 0x01E8));
+        Assert.Contains(Buffs(expired, 0x01E9), frame => BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(16)) == 1095);
+        Assert.DoesNotContain(await server.EntryAsync(), line => line.Contains(" 0:01E8 ", StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<byte[]> Buffs(IReadOnlyList<byte[]> frames, ushort type) => frames.Where(frame =>
+        frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == type);
 
     [Fact]
     public async Task Real_dispatch_and_database_complete_the_pumpkin_round_and_exchange()
@@ -149,6 +200,19 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal Task<List<string>> PumpkinSqlAsync(string sql) => host.ReadAsync(sql);
     internal Task PumpkinExecuteAsync(string sql) => host.ExecuteAsync(sql);
+
+    internal DateTimeOffset NextPumpkinReset() => Get<IDailyResetRuleService>().PeriodStart(Now).AddDays(1);
+
+    internal async Task<IReadOnlyList<byte[]>> RefreshPumpkinDayAsync()
+    {
+        outbound.Clear();
+        const string id = "huge-pumpkin.daily-refresh";
+        var state = new ScheduledTaskRunState { Requested = Now };
+        await Get<ICommandBus>().SendInternalAsync(new ScheduledGameplayTaskCommand(id, state, 1),
+            new(GameplayCallSource.Timer, GameplayCallChain.NewRoot(GameplayCallSource.Timer),
+                $"timer:ScheduledTaskHostedService/{id}", InternalCommandCancellation.BodyOnly), default);
+        return SelectedFrames;
+    }
 
     internal async Task<int> PumpkinHoldingAsync(int itemId) => await TestGameplay.RunAsync(Services, async () =>
         (await Get<ICharacterBusinessInventoryDomainService>().FindCarriedItemsAsync(Session.CharacterId, itemId, default))?.Sum(x => x.Count) ?? 0);

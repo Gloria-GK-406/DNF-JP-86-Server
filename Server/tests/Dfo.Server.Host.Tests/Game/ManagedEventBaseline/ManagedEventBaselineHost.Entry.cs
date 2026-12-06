@@ -14,6 +14,7 @@ using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.CharacterBuffs;
 using Dfo.Server.Testing;
 
 namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
@@ -36,7 +37,8 @@ internal sealed partial class ManagedEventBaselineHost
         return
         [
             $"batch-frames={frames.Length}",
-            .. frames.SelectMany((message, position) => IsEntryEventFrame(message.Type)
+            .. frames.SelectMany((message, position) => message is CharacterBuffAdded
+                || message is GameStateSynchronizationMessage synchronization && IsEntryEventFrame(synchronization.Type)
                 ? Encode(message).Select(frame => FrameLine(position, frame)) : []),
         ];
     }

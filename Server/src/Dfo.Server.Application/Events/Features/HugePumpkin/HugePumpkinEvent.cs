@@ -24,7 +24,7 @@ internal sealed class HugePumpkinEvent(HugePumpkinEvent.Rules defaults, IItemPla
         new(PlazaTown, PlazaArea, new(800, 210) { NpcId = 20109 }, FacesLeft: true),
     ];
 
-    public static ManagedEventDefinition Definition { get; } = new(2289, "huge-pumpkin",
+    public static ManagedEventDefinition Definition { get; } = new(HugePumpkinDailyBuff.EventId, "huge-pumpkin",
         new(0, "initial", false, "巨型南瓜", "巨型南瓜",
             "20级起，通关推荐地下城得斧头。城镇普通聊天输入 !pumpkin 查看，!pumpkin hit 击打，!pumpkin trade 兑换。",
             "", "", null, null), SupportsNewSeason: true);

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
@@ -40,9 +41,15 @@ public sealed class HugePumpkinNpcWireTests
             StartsAt: CharacterizationHost.Now.AddDays(-1), EndsAt: CharacterizationHost.Now.AddDays(1)));
 
         var exp = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
+        var previousDay = server.Services.GetRequiredService<IDailyResetRuleService>().PeriodDay(CharacterizationHost.Now).AddDays(-1);
         using var player = await server.EnterWorldAsync("pumpkin", "pumpkin-npc", "PumpkinTest", ct,
-            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={exp}, tutorial_completed=1, last_inn_town_id=2", ct));
+            () => server.ExecuteSqlAsync($"""
+                UPDATE characters SET level=86, exp={exp}, tutorial_completed=1, last_inn_town_id=2;
+                INSERT INTO event_huge_pumpkin_daily_hits(season_id,period_day,character_id,remaining_hp)
+                SELECT 'initial',{previousDay.DayNumber},character_id,1 FROM characters;
+                """, ct));
         Assert.Empty(ReadPlacements(player.Frames));
+        Assert.DoesNotContain(player.Frames, frame => frame.Is(0, 0x01E8));
 
         await MoveAsync(2);
         var initial = ReadPlacements(player.Frames);
@@ -85,7 +92,19 @@ public sealed class HugePumpkinNpcWireTests
             for (var i = 0; i < expected.Length; ++i)
                 await player.ReadUntilAsync(frame => frame.Is(0, 0x027F), ct);
             await player.FenceAsync(ct);
-            Assert.Equal(expected, ReadPlacements(player.Frames.Skip(before)));
+            var refresh = player.Frames.Skip(before).ToArray();
+            Assert.Equal(expected, ReadPlacements(refresh));
+            if (action == "enable")
+            {
+                var buff = Assert.Single(refresh, frame => frame.Is(0, 0x01E8));
+                Assert.Equal(1096, BinaryPrimitives.ReadInt32LittleEndian(buff.Body[1..]));
+            }
+            else
+            {
+                Assert.DoesNotContain(refresh, frame => frame.Is(0, 0x01E8));
+                Assert.Contains(refresh, frame => frame.Is(0, 0x01E9)
+                    && BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]) == 1096);
+            }
         }
     }
 

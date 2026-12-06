@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 68;
+    public const int Version = 69;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -173,6 +173,7 @@ internal static class CharacterDatabaseSchema
         DeclareCardGameProgress(connection, transaction);
         DeclareLuckyBalloon(connection, transaction);
         DeclareHugePumpkin(connection, transaction);
+        DeclareHugePumpkinDailyHits(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -214,6 +215,18 @@ internal static class CharacterDatabaseSchema
             CREATE TABLE IF NOT EXISTS event_huge_pumpkin(
                 season_id TEXT PRIMARY KEY NOT NULL,
                 remaining_hp INTEGER NOT NULL CHECK(remaining_hp >= 0)
+            );
+            """]);
+
+    internal static void DeclareHugePumpkinDailyHits(SqliteConnection connection, SqliteTransaction? transaction) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_huge_pumpkin_daily_hits(
+                season_id TEXT NOT NULL,
+                period_day INTEGER NOT NULL,
+                character_id INTEGER NOT NULL,
+                remaining_hp INTEGER NOT NULL CHECK(remaining_hp >= 0),
+                PRIMARY KEY(season_id,period_day,character_id)
             );
             """]);
 
