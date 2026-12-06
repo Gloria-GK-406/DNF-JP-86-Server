@@ -10,7 +10,6 @@ using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Chat;
 using Dfo.Server.Data.Game;
@@ -62,7 +61,6 @@ internal sealed class GameSendChatCommandHandler(
     IGameCommandOutbox outbox,
     IGuildContributionDomainService contributions,
     ILuckyBalloonDomainService balloons,
-    ICharacterBusinessInventoryDomainService inventories,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -188,11 +186,7 @@ internal sealed class GameSendChatCommandHandler(
             var opened = await units.WriteAsync<(bool Opened, GameExplicitMessageDelivery? Delivery)>(
                 execution, new("LuckyBalloonOpenBox", [recipient], Footprint: CommandFootprintMode.NonRequest), async (unit, token) =>
             {
-                var boxes = await inventories.FindCarriedItemsAsync(recipient.Session.CharacterId, LuckyBalloonEvent.BoxItemId, token)
-                    .ConfigureAwait(false);
-                var item = boxes?.FirstOrDefault(candidate => candidate.BusinessSlot.HasValue && !candidate.Snapshot.Lifetime.IsExpired(at));
-                if (item?.BusinessSlot is not { } source) return (false, null);
-                var result = await balloons.TryOpenBoxAsync(recipient.Session, source, item, unit.Footprint, token).ConfigureAwait(false);
+                var result = await balloons.OpenCarriedBoxAsync(recipient.Session, unit.Footprint, token).ConfigureAwait(false);
                 if (result is not { LuckyBalloon: { } box, OpeningReceipt: { } receipt }) return (false, null);
                 return (true, new([.. GameInventoryDelivery.Notifications(receipt), new LuckyBalloon.LuckyBalloonBoardMessage(box.State)], []));
             }, ct).ConfigureAwait(false);

@@ -31,6 +31,16 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
             ? drop : null;
     }
 
+    public async ValueTask<ItemUseApplication?> OpenCarriedBoxAsync(SelectedSessionIdentity player,
+        IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        var boxes = await inventory.FindCarriedItemsAsync(player.CharacterId, rules.BoxItemId, ct).ConfigureAwait(false);
+        var item = rules.SelectCarriedBox(boxes, clock.GetUtcNow());
+        return item?.BusinessSlot is { } slot
+            ? await TryOpenBoxAsync(player, slot, item, footprint, ct).ConfigureAwait(false)
+            : null;
+    }
+
     public async ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
     {

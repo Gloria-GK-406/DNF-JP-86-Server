@@ -13,7 +13,6 @@ public sealed class LuckyBalloonEvent(IItemPlacementRuleService items) :
 {
     internal const int WeeklyResetLimit = 3;
     internal const int CoinItemId = 490002056;
-    public const int BoxItemId = 490002057;
     internal const int ShopNpcId = 20176;
     private const ushort ShopVisibilityEventId = 10002;
     public static ManagedEventDefinition Definition { get; } = new(2356, "lucky-balloon",

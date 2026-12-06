@@ -29,6 +29,8 @@ public sealed record LuckyBalloonBoxOpened(LuckyBalloonState State);
 public interface ILuckyBalloonDomainService
 {
     ValueTask<RolledDrop?> DrawBoxAsync(MonsterDropContext context, CancellationToken ct);
+    ValueTask<ItemUseApplication?> OpenCarriedBoxAsync(SelectedSessionIdentity player,
+        IEffectFootprintRecorder footprint, CancellationToken ct);
     ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot, ItemReference item,
         IEffectFootprintRecorder footprint, CancellationToken ct);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npcId, DateTimeOffset at, CancellationToken ct);

@@ -34,11 +34,16 @@ internal sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons,
         var random = new DropRandom(DropRandom.SeedFor(context.Seed, context.MapId, context.Cell.X, context.Cell.Y,
             context.ActorSequence) ^ 0x4241_4C4C_4F4F_4E38UL);
         return random.Next(100) <= percent
-            ? new(LuckyBalloonEvent.BoxItemId, 1, DropRarity.Uncommon, DropItemKind.Stackable)
+            ? new(BoxItemId, 1, DropRarity.Uncommon, DropItemKind.Stackable)
             : null;
     }
 
-    internal bool OwnsBox(int itemId) => itemId == LuckyBalloonEvent.BoxItemId;
+    internal int BoxItemId => 490002057;
+
+    internal bool OwnsBox(int itemId) => itemId == BoxItemId;
+
+    internal ItemReference? SelectCarriedBox(IReadOnlyList<ItemReference>? boxes, DateTimeOffset at) =>
+        boxes?.FirstOrDefault(item => item.BusinessSlot.HasValue && IsUsableBox(item, at));
 
     internal bool IsUsableBox(ItemReference item, DateTimeOffset at) =>
         item.IsPile && item.Count > 0 && !item.Snapshot.Lifetime.IsExpired(at);
