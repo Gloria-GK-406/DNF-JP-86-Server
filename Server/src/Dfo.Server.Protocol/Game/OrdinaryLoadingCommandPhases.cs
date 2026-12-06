@@ -108,6 +108,9 @@ internal sealed partial class GameMapLoadingCommandHandler
             _ = await LoadingQuotaAsync(session, quota, cancellationToken).ConfigureAwait(false);
         if (firstLoad)
         {
+            if (current.Layout.CaptureAntonie is { } capture)
+                await outbox.RegisterSessionNotiAsync(session, new CaptureAntonie.CaptureAntonieStarted(capture.MonsterCode),
+                    cancellationToken).ConfigureAwait(false);
             await LoadingWeaknessAsync(session, cancellationToken).ConfigureAwait(false);
             var buffId = (current.Layout.Mode as DungeonRunMode.GuildDungeon)?.PartyBuffId
                 ?? CharacterBuffs.DungeonBuffProjection.ActiveGiantDragonCard(current, session.CharacterId);

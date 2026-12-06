@@ -700,6 +700,8 @@ public enum ServerMessageType
     GameCharacterBuffAdded = 0x0000_01E8,
     GameCharacterBuffRemoved = 0x0000_01E9,
     GameCharacterDungeonBuffs = 0x0000_01EA,
+    GameCaptureAntonieStarted = 0x0000_0266,
+    GameCaptureAntonieResult = 0x0000_0267,
     GameGiantDragonClearCard = 0x0000_0268,
     GameGuildApplicationStatus = 0x0000_0134,
     GameGuildDonateGold = 0x0001_015A,

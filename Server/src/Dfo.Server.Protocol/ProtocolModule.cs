@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.CaptureAntonie;
 using Dfo.Server.Protocol.Game.ExpertJobs;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
 using Dfo.Server.Protocol.Game.ManagedEvents;
@@ -342,6 +343,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddStoryPauseSlice();
         services.AddEntranceSummonSlice();
         services.AddMonsterDeathSlice();
+        services.AddCaptureAntonieSlice();
         services.AddBossTowerInfoSlice();
         services.AddBossTowerMapSlice();
         services.AddBossTowerRewardSlice();

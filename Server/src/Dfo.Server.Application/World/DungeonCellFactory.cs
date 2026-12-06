@@ -149,6 +149,15 @@ internal sealed class DungeonCellFactory(
                     ObjectTemplateOwner = described.ObjectTemplateOwner, ObjectTemplateIndex = described.ObjectTemplateIndex });
         }
 
+        if (context.Layout.CaptureAntonie is { } capture && context.Cell == capture.Cell
+            && actors.Count < byte.MaxValue)
+        {
+            // Keep the ordinary map indices in place and give the event actor its own death identity.
+            var sequence = checked((ushort)(contents.FirstActorSequence + actors.Count));
+            actors.Add(new(sequence, new DungeonRoomActor(capture.MonsterCode, context.Layout.BasisLevel,
+                ActorType: 0, RandomDropCount: 0), false, false, []) { IsCaptureAntonieTarget = true });
+        }
+
         var hellGroups = new List<DungeonCellHellGroupState>();
         foreach (var group in actors.Where(x => x.IsHellTemplate).GroupBy(x => x.HellGroupIndex!.Value))
         {

@@ -152,7 +152,8 @@ internal sealed partial class DungeonRunStore
                         claim.Actor,
                         killedActor.Actor.Code,
                         aggregate.Layout.LevelOf(killedActor.Actor.Level),
-                        (MonsterRank)killedActor.Actor.ActorType));
+                        (MonsterRank)killedActor.Actor.ActorType)
+                    { IsCaptureAntonieTarget = killedActor.IsCaptureAntonieTarget });
                     if (aggregate.Layout.Mode is DungeonRunMode.LostLand { Plan: var exploration } && previousFever is not null)
                         aggregate.LostLandFever = this.lostLandFever.Award(previousFever, killedActor,
                             claim.OccurredAt ?? this.clock.GetUtcNow(), exploration.FeverDuration);

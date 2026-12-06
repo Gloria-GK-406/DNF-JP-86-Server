@@ -77,8 +77,9 @@ public sealed record DungeonCellActorState(
     public bool IsNamedMonster { get; init; }
     public LostLandKillBonus? LostLandBonus { get; init; }
     public bool RequiredCombatant { get; init; }
+    public bool IsCaptureAntonieTarget { get; init; }
     /// <summary>Clear participation is independent of ordinary monster experience eligibility.</summary>
-    public bool BlocksClear => !IsHellTemplate && Actor.IsHostile
+    public bool BlocksClear => !IsHellTemplate && !IsCaptureAntonieTarget && Actor.IsHostile
         && (RequiredCombatant || Actor.Declaration?.IsDummy != true)
         && (Actor.Declaration?.MonsterTeam is null or 100)
         && (Actor.Declaration?.Source != DungeonActorSpawnSource.SpecialPassiveObject

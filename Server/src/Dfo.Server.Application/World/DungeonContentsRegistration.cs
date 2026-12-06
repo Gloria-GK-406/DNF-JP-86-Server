@@ -127,6 +127,11 @@ internal static class DungeonContentsRegistration
             sp.GetRequiredService<IBossTowerRuleService>(), sp.GetRequiredService<ITownDefinitionSource>(), dailyBossTowerFragments));
         services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
 
+        services.TryAddSingleton(CaptureAntonieOptions.Read(configuration));
+        services.AddManagedEvent<CaptureAntonieEvent>();
+        services.TryAddSingleton<CaptureAntonieRuleService>();
+        services.TryAddSingleton<ICaptureAntonieDomainService, CaptureAntonieDomainService>();
+
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();
         services.TryAddSingleton<IHerasRuleService, HerasRuleService>();
