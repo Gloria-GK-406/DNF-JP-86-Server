@@ -34,7 +34,7 @@ public sealed class LuckyBalloonNpcWireTests
 
         await ChangeAsync(new(eventId, revision, "configure", Title: "Lucky Balloon", ShortName: "Balloon",
             Description: "", StartNotice: "", EndNotice: "", StartsAt: CharacterizationHost.Now.AddDays(-1),
-            EndsAt: CharacterizationHost.Now.AddDays(1), Parameters: JsonSerializer.SerializeToElement(new { dailyBoxLimit = 2 })));
+            EndsAt: CharacterizationHost.Now.AddDays(1), Parameters: JsonSerializer.SerializeToElement(new { dailyBoxLimit = 3 })));
         var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
         using var player = await server.EnterWorldAsync("lucky-balloon", "balloon-wire", "BalloonTest", ct,
             () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={experience}, tutorial_completed=1, last_inn_town_id={townId}", ct));
@@ -53,19 +53,41 @@ public sealed class LuckyBalloonNpcWireTests
         var delivery = server.Services.GetRequiredService<IItemDeliveryDomainService>();
         var delivered = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
             await delivery.DeliverAsync(new(Convert.ToInt32(identity[1])), new(Convert.ToInt32(identity[0])),
-                [new(490002056, 1), new(490002057, 3)], "balloon-wire", ct, ItemDeliveryMode.InventoryOnly)));
+                [new(490002056, 1), new(490002057, 4)], "balloon-wire", ct, ItemDeliveryMode.InventoryOnly)));
         var box = Assert.Single(delivered.Inventory, item => item.Snapshot.ItemId == 490002057);
         Assert.False(box.Snapshot.Lifetime.IsPermanent);
         var slot = A21InventoryLayout.ToGameSlot(box.Slot);
+        var rightClick = new byte[19];
+        BinaryPrimitives.WriteUInt32LittleEndian(rightClick.AsSpan(7), 149);
+        var coin = Assert.Single(delivered.Inventory, item => item.Snapshot.ItemId == 490002056);
+        BinaryPrimitives.WriteInt16LittleEndian(rightClick, checked((short)A21InventoryLayout.ToGameSlot(coin.Slot).Index));
+        await player.SendAsync(0x0204, rightClick, ct);
+        Assert.Equal((byte)0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct)).Body[0]);
+        await player.FenceAsync(ct);
+
+        BinaryPrimitives.WriteInt16LittleEndian(rightClick, checked((short)slot.Index));
+        await player.SendAsync(0x0204, rightClick, ct);
+        var openSequence = player.LastOutboundSequence;
+        var reply = await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct);
+        Assert.Equal((byte)1, reply.Body[0]);
+        Assert.Equal((uint)149, BinaryPrimitives.ReadUInt32LittleEndian(reply.Body[4..]));
+        var dart = await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
+        Assert.InRange(BinaryPrimitives.ReadInt32LittleEndian(dart.Body), 0, 3);
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dart.Body[4..]));
+        await player.FenceAsync(ct);
+
+        var beforeReplay = player.Frames.Count();
+        await player.SendAsync(0x0204, rightClick, ct, replaySequence: openSequence);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(beforeReplay), frame => frame.Is(0, 0x04B0));
+
         var use = new byte[11];
         BinaryPrimitives.WriteInt16LittleEndian(use, checked((short)slot.Index));
         use[2] = (byte)slot.Space;
         BinaryPrimitives.WriteInt32LittleEndian(use.AsSpan(7), 490002057);
         await player.SendAsync(0x002C, use, ct);
         Assert.Equal((byte)1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
-        var dart = await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
-        Assert.InRange(BinaryPrimitives.ReadInt32LittleEndian(dart.Body), 0, 3);
-        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dart.Body[4..]));
+        await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
         var chatText = "!balloon box"u8.ToArray();
         var chat = new byte[11 + chatText.Length];
         chat[0] = 3;
@@ -74,8 +96,8 @@ public sealed class LuckyBalloonNpcWireTests
         await player.SendAsync(0x0011, chat, ct);
         await player.ReadUntilAsync(frame => frame.Is(0, 0x04B0), ct);
         await player.FenceAsync(ct);
-        await player.SendAsync(0x002C, use, ct);
-        Assert.Equal((byte)0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
+        await player.SendAsync(0x0204, rightClick, ct);
+        Assert.Equal((byte)0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct)).Body[0]);
         await BuyAsync(1);
         await BuyAsync(0);
         await RefreshAsync("disable", [2]);
