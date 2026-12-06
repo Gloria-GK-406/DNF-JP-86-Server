@@ -1,6 +1,6 @@
 # #500 抓住安图妮候选及实机步骤
 
-[GitHub Issue #500](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/500) 是 #547 第 49 项。候选已变基到 `origin/main@6c8895881`，待 A21 实机。
+[GitHub Issue #500](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/500) 是 #547 第 49 项。2026-12-06 完成抓捕发奖及兑换列表的 A21 实机验收，合并前基于 `origin/main@4cbe7b17e` 复验。
 
 ## 候选玩法
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | GM 活动 `10500` | 默认停用，配置有效期后开启。活动启停同时控制新局抓捕和黄金蛋罐子显隐 |
 | `CaptureAntonie:ChancePercent` | 默认 `35`，验收设为 `100` |
-| `CaptureAntonie:DungeonIds:0` | 默认无名单限制，验收填 `17` |
+| `CaptureAntonie:DungeonIds:0` | 默认无名单限制，86 级隔离实机设为 `104` |
 | `CaptureAntonie:LimitSeconds` | 默认 `0`，超时复测可设 `10` |
 | `CaptureAntonie:RewardItemId` | 默认 `10004568`，可配置为档案中可入包的堆叠物 |
 
@@ -41,6 +41,12 @@ dev 和上游 A21 的 `event/missioncaptureobject/missioncaptureobject.evt` 均�
 实机复测时，在活动开启后进赛丽亚房间确认五项商品与价格。先用 99 枚蛋尝试兑换便携式锻造炉，核对余额与背包。再用 100 枚蛋兑换，预期扣 100 枚、锻造炉加一件、金币不变。停用活动后重开 NPC 入口，确认罐子消失；保留候选 PVF 与请求 `0x0015` 及回执用于核对。
 
 用候选 PVF 跑 `CaptureAntonieShopTests`，从真实商店与道具定义读库存和价格，通过 `0x0015` 购买通路验证蛋不足、准确扣蛋发货、活动关闭及房间外拒绝。购买次数查询使用同样的位置与活动门槛。
+
+## 2026-12-06 实机记录
+
+- 原隔离服由 1123 完成抓捕通关并领蛋。只读核对该局一封抓捕活动奖励邮件、附件 `10004568 × 2` 已领取，背包结余两枚。
+- 复测服用派生内容 `0.3.3-dev.capture-antonie-shop.1`，PVF SHA-256 为 `37366FD562815E7EE935AA74385C580AEF70C51B5B7829A1F74B9766E9384019`。实机在 CH11 赛丽亚房间显示黄金蛋罐子，用户确认可看到兑换商品列表，并同意合并。兑换扣费与发货、关闭活动的拒绝及显隐循环由自动回归校验。
+- 部署兑换列表需要在部署用的 PVF 上运行上述工具，并让客户端与 Host 使用同一产物。仓库中的交付物为补丁工具与代码。
 
 ## 隔离服实机
 

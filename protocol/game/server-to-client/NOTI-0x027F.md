@@ -63,7 +63,7 @@ BodyLength = 未知（字段集合已知不完整）
 
 ## 黄金蛋罐子（#500）
 
-**CurrentImplementation**。托管活动 `10500` 控制赛丽亚房间 `3018` 的放置和撤下。开启时按 `2 → 1` 重置位置，关闭时发送 `2`。GM 变更和正文已通过 Host 自动验证。A21 实际显隐待实机。 [验收步骤](../../../Document/tasks/a21-activity-500/user-test.md)
+**CurrentImplementation**。托管活动 `10500` 控制赛丽亚房间 `3018` 的放置和撤下。开启时按 `2 → 1` 重置位置，关闭时发送 `2`。GM 启停和正文已通过 Host 自动验证。**ClientVerified（限定）**。活动开放时，A21 实机在赛丽亚房间显示黄金蛋罐子，用户确认能打开兑换列表。 [实机记录](../../../Document/tasks/a21-activity-500/user-test.md#2026-12-06-实机记录)
 
 ## 待实机补全
 
