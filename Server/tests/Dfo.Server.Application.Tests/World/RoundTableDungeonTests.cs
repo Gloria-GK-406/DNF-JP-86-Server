@@ -146,8 +146,8 @@ public sealed class RoundTableDungeonTests
         async Task Move(byte town, byte area, short x, short y) => await move.HandleAsync(dispatch,
             new SetUserAreaRequest(GameMessageMetadata.Empty, town, area, x, y), default);
         Task GrantSeals(int count) => TestGameplay.RunAsync(services, () => TestUseCase.RunAsync(services, () =>
-            services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(f.Session.AccountId, f.Session.CharacterId,
-                [new(490002898, count)], "Round Table test seals", default, ItemDeliveryMode.InventoryOnly)));
+            services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(f.Session.AccountId, f.Session.CharacterId,
+                [new(490002898, count)], "Round Table test seals", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory)));
         byte? StandingTown() => services.GetRequiredService<IOnlineCharacterRuntimeDomainService>().StandingOf(f.Session)?.Area.TownId;
         async Task Accept(ushort quest, bool expected)
         {

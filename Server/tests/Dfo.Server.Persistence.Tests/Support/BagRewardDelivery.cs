@@ -13,7 +13,15 @@ internal sealed class BagRewardDelivery(IItemGrantDomainService grants, ICharact
     : IItemDeliveryDomainService
 {
     public ValueTask<long> PendingQuantityAsync(CharacterId character, int itemId, CancellationToken ct) => ValueTask.FromResult(0L);
-    public async ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
+    public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(AccountId account, CharacterId character,
+        IReadOnlyList<ItemDeliveryGrant> items, string source, CancellationToken ct, bool mailOverflow, ItemDeliveryOptions? options = null) =>
+        DeliverAsync(account, character, items, source, ct, mailOverflow ? ItemDeliveryMode.InventoryThenMail : ItemDeliveryMode.InventoryOnly, options);
+
+    public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(AccountId account, CharacterId character,
+        IReadOnlyList<ItemDeliveryGrant> items, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+        DeliverAsync(account, character, items, subject, ct, ItemDeliveryMode.MailOnly, options);
+
+    private async ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
         IReadOnlyList<ItemDeliveryGrant> items, string source, CancellationToken ct,
         ItemDeliveryMode mode, ItemDeliveryOptions? options = null)
     {

@@ -107,9 +107,9 @@ internal sealed class ThreeKingdomsDungeonDomainService(ThreeKingdomsDungeonRule
                 await eventBus.DirectAsync(new ThreeKingdomsStageCleared(participant.CharacterId, dungeonId, day), ct)
                     .ConfigureAwait(false);
 
-            await items.DeliverAsync(participant.AccountId, participant.CharacterId,
+            await items.GrantByMailAsync(participant.AccountId, participant.CharacterId,
                 [rules.ClearReward(dungeonId)],
-                "三国副本通关奖励", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+                "三国副本通关奖励", ct).ConfigureAwait(false);
         }
     }
 

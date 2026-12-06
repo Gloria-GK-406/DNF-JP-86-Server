@@ -83,9 +83,9 @@ internal sealed class DespairTowerDomainService(IDespairTowerRuleService rules,
         var standing = await characters.Get(character).ProgressAsync(ct).ConfigureAwait(false)
             ?? throw new InvalidDataException("Tower recipient has no progression.");
         var rewards = rules.Rewards(plan.Floor, standing.Level, run.Layout.BasisLevel, unchecked((ulong)run.Layout.Seed));
-        var receipt = await delivery.DeliverAsync(account, character,
+        var receipt = await delivery.GrantToInventoryAsync(account, character,
             rewards.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count) { Durability = x.Durability }).ToArray(),
-            "绝望之塔奖励", ct, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+            "绝望之塔奖励", ct, mailOverflow: true).ConfigureAwait(false);
         var updates = receipt.Inventory.GroupBy(x => x.Slot).ToDictionary(x => x.Key,
             x => new DespairTowerInventoryUpdate(x.Key, x.Last().Snapshot));
         // The entry period owns the run even when its last kill crosses the daily reset.

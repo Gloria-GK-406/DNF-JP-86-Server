@@ -104,42 +104,19 @@ internal sealed class MailItemTransfers(IItemPlacementRuleService placements,
             placement = InventoryCapacityPlacement.Limit(placement,
                 await target.OpenSlotCountAsync(ct).ConfigureAwait(false));
             if (placement is null) throw Error(MailFailure.NoCapacity, "Inventory is full.");
-            var openSlots = new Dictionary<BusinessInventorySpace, int>();
-            foreach (var container in containers)
-                openSlots.Add(container.Space, await container.OpenSlotCountAsync(ct).ConfigureAwait(false));
             ItemRecord? remaining = record;
             while (remaining is not null)
             {
-                var held = new List<(IBusinessItemContainer Container, ItemReference Item)>();
-                foreach (var container in containers)
-                    held.AddRange((await container.GetAllAsync(ct).ConfigureAwait(false)).Select(item => (container, item)));
-                var occupied = held.Select(pair => new BusinessSlot(pair.Container.Space, pair.Item.SlotIndex)).ToHashSet();
-                if (openSlots.TryGetValue(BusinessInventorySpace.QuickSlot, out var quickOpen))
-                    for (var index = Math.Max(0, quickOpen); index < 6; index++)
-                        occupied.Add(new(BusinessInventorySpace.QuickSlot, index));
-                var piles = held.Where(pair => pair.Item.SlotIndex < openSlots[pair.Container.Space]
-                        && (pair.Container.Space != placement.Destination.Space
-                            || placement.Destination.Contains(new(pair.Container.Space, pair.Item.SlotIndex)))
-                        && pair.Item.Snapshot.CanStackWith(remaining.Snapshot))
-                    .Select(pair => new ItemPile(new(pair.Container.Space, pair.Item.SlotIndex), pair.Item.Count)).ToArray();
-                var arrival = arrivals.ForGrant(piles, remaining.Count, placement, occupied);
-                var (slot, amount) = arrival switch
-                {
-                    ItemArrival.OntoExistingPile pile => (pile.Slot, pile.Added),
-                    ItemArrival.IntoEmptySlot empty => (empty.Slot, empty.Count),
-                    _ => throw Error(MailFailure.NoCapacity, "Inventory cannot hold the entire attachment.")
-                };
-                if (amount <= 0 || amount > remaining.Count) throw new InvalidDataException("Invalid item arrival quantity.");
+                var arrival = await ItemContainerOperations.PlanArrivalAsync(arrivals, containers, placement,
+                    remaining.Snapshot, remaining.Count, ct).ConfigureAwait(false);
+                if (arrival is ItemArrival.NoRoom)
+                    throw Error(MailFailure.NoCapacity, "Inventory cannot hold the entire attachment.");
+                var (slot, amount) = ItemContainerOperations.ArrivalTarget(arrival);
                 var receiving = containers.Single(value => value.Space == slot.Space);
-                var portion = remaining;
-                if (amount < remaining.Count)
-                {
-                    var split = await lifecycle.SplitAsync(remaining, amount, ct).ConfigureAwait(false);
-                    portion = split.Taken; remaining = split.Remainder;
-                }
-                else remaining = null;
-                await receiving.PutAsync(slot.Index, portion, ct).ConfigureAwait(false);
-                changes.Add(new(character, slot, portion.ItemId, amount, null));
+                var (_, remainder) = await ItemContainerOperations.ReceiveArrivalAsync(receiving, arrival, remaining, lifecycle, ct)
+                    .ConfigureAwait(false);
+                remaining = remainder;
+                changes.Add(new(character, slot, record.ItemId, amount, null));
             }
         }
         return changes;

@@ -33,10 +33,6 @@ internal static class TournamentCompletionFrames
     private static void AddInventory(List<IGameServerMessage> frames, TournamentActionResult action, TimeProvider clock)
     {
         if (action.GoldBalance is { } gold) frames.Add(GameInventoryDelivery.CarriedGoldNotification(gold, clock.GetUtcNow()));
-        foreach (var group in (action.Delivery?.Inventory ?? []).GroupBy(x => A21InventoryLayout.ToGameSlot(x.Slot).Space))
-            frames.Add(new InventoryDeltaMessage(group.Key, group.GroupBy(x => x.Slot).Select(x =>
-            {
-                var last = x.Last(); return new Dfo.Server.Data.Inventory.InventoryItemState(null, A21InventoryLayout.ToGameSlot(last.Slot).Index, last.Snapshot.ToCore());
-            }).ToArray(), clock.GetUtcNow()));
+        frames.AddRange(ItemGrantWireProjection.InventoryFrames(action.Delivery, clock.GetUtcNow()));
     }
 }

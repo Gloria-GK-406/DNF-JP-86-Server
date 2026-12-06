@@ -231,26 +231,10 @@ internal sealed class BusinessItemContainer(BusinessInventorySpace space, IItemC
             && ItemSlotRuleService.AllowsQuickSlot(placement)
             ? new BusinessItemContainer(BusinessInventorySpace.QuickSlot, backing, placements, arrivals, creatures, capacities, lifecycle)
             : null;
-        var own = await GetAllAsync(cancellationToken).ConfigureAwait(false);
-        var held = own.Select(item => (Slot: new BusinessSlot(space, item.SlotIndex), Item: item))
-            .Concat(quick is null ? [] : (await quick.GetAllAsync(cancellationToken).ConfigureAwait(false))
-                .Select(item => (Slot: new BusinessSlot(BusinessInventorySpace.QuickSlot, item.SlotIndex), Item: item)))
-            .ToArray();
-        var occupied = held.Select(entry => entry.Slot).ToHashSet();
-        var open = await OpenSlotCountAsync(cancellationToken).ConfigureAwait(false);
-        for (var index = open; index <= placement.Destination.LastIndex; index++)
-            occupied.Add(new(space, index));
-        var piles = held.Where(entry => entry.Item.Snapshot.CanStackWith(snapshot)
-                && (entry.Slot.Space != space || entry.Slot.Index < open))
-            .Select(entry => new ItemPile(entry.Slot, entry.Item.Count)).ToArray();
-        var arrival = arrivals.ForGrant(piles, count, placement, occupied);
+        var arrival = await ItemContainerOperations.PlanArrivalAsync(arrivals, quick is null ? [this] : [this, quick],
+            placement, snapshot, count, cancellationToken).ConfigureAwait(false);
         if (arrival is ItemArrival.NoRoom) return new(this, new ItemPlacementOutcome.NoRoom());
-        var destinationSlot = arrival switch
-        {
-            ItemArrival.OntoExistingPile pile => pile.Slot,
-            ItemArrival.IntoEmptySlot empty => empty.Slot,
-            _ => throw new ArgumentOutOfRangeException(nameof(arrival), arrival, null),
-        };
+        var (destinationSlot, _) = ItemContainerOperations.ArrivalTarget(arrival);
         var destination = destinationSlot.Space == space ? this : quick
             ?? throw new InvalidDataException("Arrival selected a quick slot without a quick container.");
         if (arrival is ItemArrival.IntoEmptySlot)

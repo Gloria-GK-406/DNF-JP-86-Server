@@ -187,8 +187,8 @@ internal sealed class DungeonClearSettlementDomainService(
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
             if (hellRules.FriendshipClearReward(completed, accountId, characterId) is { } grant)
-                await itemDelivery.DeliverAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
-                    ItemDeliveryMode.MailOnly, new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
+                await itemDelivery.GrantByMailAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
+                    new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
                     .ConfigureAwait(false);
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
             {
@@ -237,10 +237,9 @@ internal sealed class DungeonClearSettlementDomainService(
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed,unlocked)
         {
             Despair = tower,
-            GuildContribution = contribution,
+            ItemRewards = [.. new[] { contribution, pumpkinAxe }.OfType<ItemDeliveryReceipt>()],
             FourDayChallengeChanged = fourDayChanged,
             CaptureAntonie = capture,
-            HugePumpkinAxe = pumpkinAxe,
         };
     }
 }

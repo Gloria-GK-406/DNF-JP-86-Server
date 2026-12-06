@@ -55,11 +55,7 @@ internal sealed class AltarStateChangedHandler(IAltarDungeonDomainService altars
             if (award.Experience is { } experience && award.SkillPoints is { } points)
                 messages.Add(GameExperienceDelivery.Notification(experience, points));
             messages.Add(GameInventoryDelivery.CarriedGoldNotification(award.GoldBalance, notification.At));
-            foreach (var group in (award.Delivery?.Inventory ?? []).GroupBy(x => A21InventoryLayout.ToGameSlot(x.Slot).Space))
-                messages.Add(new InventoryDeltaMessage(group.Key, group.GroupBy(x => x.Slot).Select(x =>
-                {
-                    var last = x.Last(); return new Dfo.Server.Data.Inventory.InventoryItemState(null, A21InventoryLayout.ToGameSlot(last.Slot).Index, last.Snapshot.ToCore());
-                }).ToArray(), notification.At));
+            messages.AddRange(ItemGrantWireProjection.InventoryFrames(award.Delivery, notification.At));
         }
         return ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>(messages);
     }

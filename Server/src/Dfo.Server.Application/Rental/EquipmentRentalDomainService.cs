@@ -61,8 +61,8 @@ internal sealed class EquipmentRentalDomainService(IEquipmentRentalDomainStore l
             }
             else
             {
-                var receipt=await delivery.DeliverAsync(account,character,[new(itemId,1,quote.Snapshot)],"幸运星武器租赁",ct,
-                    ItemDeliveryMode.InventoryOnly,new(quote.ExpiresAt,string.Empty)).ConfigureAwait(false);
+                var receipt=await delivery.GrantToInventoryAsync(account,character,[new(itemId,1,quote.Snapshot)],"幸运星武器租赁",ct,
+                    mailOverflow: false, new ItemDeliveryOptions(quote.ExpiresAt) { RequireFullInventory = true }).ConfigureAwait(false);
                 var added=receipt.Inventory.Single();
                 await links.AddAsync(character,added.Snapshot.ItemUid??throw new InvalidDataException("Rental equipment has no world identity."),itemId,ct).ConfigureAwait(false);
                 changed=[InventoryContainerType.Main];

@@ -343,8 +343,8 @@ internal sealed class BossTowerDomainService(
         if (drop.IsGold) gold = await characters.Get(session.CharacterId).AddGoldAsync(drop.Count, token).ConfigureAwait(false);
         else
         {
-            var receipt = await delivery.DeliverAsync(session.AccountId, session.CharacterId,
-                [new(drop.ItemId, drop.Count) { Durability = drop.Durability }], "领主之塔掉落", token, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+            var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
+                [new(drop.ItemId, drop.Count) { Durability = drop.Durability }], "领主之塔掉落", token, mailOverflow: true).ConfigureAwait(false);
             updates = receipt.Inventory.Select(x => new TowerInventoryUpdate(x.Slot, x.Snapshot)).ToImmutableArray();
         }
         var report = await quests.ReportAsync(session.AccountId, session.CharacterId, [new QuestHoldingsChanged()], token).ConfigureAwait(false);

@@ -104,8 +104,8 @@ internal sealed class EmblemOperationDomainService(EmblemOperationRuleService ru
 
     private ValueTask<ItemDeliveryReceipt> DeliverAsync(SelectedSessionIdentity session, int itemId, int count,
         CancellationToken ct) =>
-        delivery.DeliverAsync(session.AccountId, session.CharacterId, [new(itemId, count)], "徽章",
-            ct, ItemDeliveryMode.InventoryOnly);
+        delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, [new(itemId, count)], "徽章",
+            ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
 
     private async ValueTask ConsumeAsync(Cost cost, CancellationToken ct) =>
         await ItemContainerOperations.ConsumeAsync(cost.Container, cost.Item, cost.Count, lifecycle, ct).ConfigureAwait(false);

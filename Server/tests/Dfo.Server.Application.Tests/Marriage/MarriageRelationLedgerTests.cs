@@ -178,8 +178,8 @@ public sealed class MarriageRelationLedgerTests
             f.Services.GetRequiredService<IItemPlacementRuleService>(), f.Services.GetRequiredService<IItemSlotRuleService>())));
         await InTx(f, async () =>
         {
-            await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(f.Session.AccountId, f.Session.CharacterId,
-                [new(LoveRules.Coupon, 2)], "love-test", default, ItemDeliveryMode.InventoryOnly);
+            await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(f.Session.AccountId, f.Session.CharacterId,
+                [new(LoveRules.Coupon, 2)], "love-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
             return 0;
         });
         var stored = (await containers.GetContainer(f.Session.CharacterId, InventoryContainerType.Main).GetAllAsync(default)).Single();

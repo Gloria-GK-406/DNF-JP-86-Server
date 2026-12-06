@@ -50,14 +50,6 @@ internal sealed class SqliteGmMailPersistence(SqliteDatabase database) : IGmMail
     public async ValueTask SaveOperationAsync(long administrator, GmMailOperation operation, CancellationToken token) =>
         _ = await database.ExecuteAsync("INSERT INTO gm_mail_operations(administrator_id,request_id,payload_hash,committed_at,receipt) VALUES(@admin,@id,@hash,@time,@receipt);",
             p => { p.AddWithValue("@admin", administrator); p.AddWithValue("@id", operation.Receipt.RequestId.ToString("N")); p.AddWithValue("@hash", operation.PayloadHash); p.AddWithValue("@time", operation.Receipt.CommittedAt.ToUnixTimeMilliseconds()); p.AddWithValue("@receipt", JsonSerializer.Serialize(operation.Receipt)); }, token);
-    public async ValueTask AssertMailWireRangeAsync(long mailId, CancellationToken token)
-    {
-        if (mailId is <= 0 or > int.MaxValue) throw new InvalidDataException("Mail ID exceeds the existing wire range.");
-        var bad = await database.ReadFirstAsync("SELECT attachment_id FROM mailbox_attachments WHERE message_id=@id AND (attachment_id<=0 OR attachment_id>=1073741824) LIMIT 1;",
-            p => p.AddWithValue("@id", mailId), r => new InvalidAttachment(r.GetInt64(0)), token);
-        if (bad is not null) throw new InvalidDataException("Attachment ID exceeds the existing wire range.");
-    }
-    private sealed record InvalidAttachment(long Id);
     private static T Read<T>(string json) => JsonSerializer.Deserialize<T>(json) ?? throw new InvalidDataException("Invalid GM mail document.");
     private static bool ValidName(byte[]? bytes) { if (bytes is null) return false; try { _ = Utf8.GetString(bytes); return true; } catch (DecoderFallbackException) { return false; } }
 }

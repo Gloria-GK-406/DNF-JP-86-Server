@@ -115,7 +115,7 @@ internal sealed class DailyChallengeDomainService(IDailyChallengeStore store,
         var grants = await rules.GroupRewardAsync(group.GroupId, claimedEntries, progress.Level, ct).ConfigureAwait(false);
         if (grants.Length == 0 || !await store.MarkGroupClaimedAsync(character, (int)index, at, ct).ConfigureAwait(false))
             return null;
-        return await delivery.DeliverAsync(account, character, grants, "daily-challenge", ct,
-            ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+        return await delivery.GrantToInventoryAsync(account, character, grants, "daily-challenge", ct,
+            mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
     }
 }

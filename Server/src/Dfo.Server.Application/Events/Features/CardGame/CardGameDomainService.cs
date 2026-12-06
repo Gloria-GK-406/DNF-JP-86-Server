@@ -99,8 +99,8 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
 
             case CardGameAction.Claim:
                 if (rules.ClaimReward(progress, move.Reward) is not { } claim) return null;
-                await delivery.DeliverAsync(session.AccountId, session.CharacterId, [claim.Grant],
-                    config.Title, ct, ItemDeliveryMode.MailOnly);
+                await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [claim.Grant],
+                    config.Title, ct);
                 progress = claim.Progress;
                 turn = new(move.Action, [], []);
                 break;
@@ -135,10 +135,10 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
         foreach (var cost in costs)
             await ItemContainerOperations.ConsumeAsync(cost.Slot.Container, cost.Item, cost.Count, lifecycle, ct);
 
-        var reward = await delivery.DeliverAsync(session.AccountId, session.CharacterId, [new(product.ItemId, 1)
+        var reward = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, [new(product.ItemId, 1)
         {
             PlacementConstraint = new(placement.Destination, placement.StackLimit),
-        }], "三国英豪卡牌合成", ct, ItemDeliveryMode.InventoryOnly);
+        }], "三国英豪卡牌合成", ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
         var output = reward.Inventory.Single();
         var changes = new List<InventorySlotEffectChange>(3) { new(output.Slot, output.Snapshot) };
         foreach (var cost in costs)

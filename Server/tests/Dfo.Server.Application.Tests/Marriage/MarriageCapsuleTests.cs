@@ -36,13 +36,13 @@ public sealed partial class MarriageHousingTests
         var delivery=f.Services.GetRequiredService<Dfo.Server.Abstractions.Inventory.IItemDeliveryDomainService>();
         var containers=f.Services.GetRequiredService<Dfo.Server.Abstractions.Inventory.ICharacterContainerDomainService>();
         async ValueTask<int> Tickets(Dfo.Server.Data.Characters.CharacterId c) => (await containers.GetContainer(c,Dfo.Server.Data.Inventory.InventoryContainerType.Main).GetAllAsync(default)).Where(x=>x.ItemId==10002609).Sum(x=>x.Snapshot.Count);
-        await InTx(f,()=>delivery.DeliverAsync(f.Session.AccountId,f.Session.CharacterId,[new(10002609,3)],"entry-test",default,Dfo.Server.Abstractions.Inventory.ItemDeliveryMode.InventoryOnly));
+        await InTx(f,()=>delivery.GrantToInventoryAsync(f.Session.AccountId,f.Session.CharacterId,[new(10002609,3)],"entry-test",default,mailOverflow: false, options: Dfo.Server.Abstractions.Inventory.ItemDeliveryOptions.FullInventory));
         var context=new DungeonEntryContext(3541,new((Dfo.Server.Data.World.DungeonDifficulty)2,[],[]),0,0,
             [new(f.Session.AccountId,f.Session.CharacterId,0,true),new(w.Peer.AccountId,w.Peer.CharacterId,1,false)]);
         var service=f.Services.GetRequiredService<ICoupleDungeonDomainService>();
         var refused=await InTx(f,()=>service.EnterAsync(context,default));
         Assert.Equal(DungeonEntryFailure.MissingRequiredItem,refused.Failure);Assert.Equal(3,await Tickets(f.Session.CharacterId));
-        await InTx(f,()=>delivery.DeliverAsync(w.Peer.AccountId,w.Peer.CharacterId,[new(10002609,3)],"entry-test",default,Dfo.Server.Abstractions.Inventory.ItemDeliveryMode.InventoryOnly));
+        await InTx(f,()=>delivery.GrantToInventoryAsync(w.Peer.AccountId,w.Peer.CharacterId,[new(10002609,3)],"entry-test",default,mailOverflow: false, options: Dfo.Server.Abstractions.Inventory.ItemDeliveryOptions.FullInventory));
         var fatigue=f.Services.GetRequiredService<Dfo.Server.Abstractions.Characters.ICharacterFatigueDomainService>();
         var before=await fatigue.BalanceOfAsync(f.Session.CharacterId,default);
         var entered=await InTx(f,()=>service.EnterAsync(context,default));

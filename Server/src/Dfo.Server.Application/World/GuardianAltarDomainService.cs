@@ -225,8 +225,8 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
             UnlockedPurchases = updated.Purchases.Where(x => !old.Purchases.Any(y => y.Kind == x.Kind && y.Id == x.Id)).ToImmutableArray() };
     }
     private ValueTask<ItemDeliveryReceipt> DeliverAsync(SelectedSessionIdentity session, ImmutableArray<GuardianAltarReward> rewards, CancellationToken ct) =>
-        delivery.DeliverAsync(session.AccountId, session.CharacterId, rewards.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(),
-            "守护者祭坛奖励", ct, ItemDeliveryMode.InventoryThenMail);
+        delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, rewards.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(),
+            "守护者祭坛奖励", ct, mailOverflow: true);
     public async ValueTask<GuardianAltarActionResult?> SummonAsync(SelectedSessionIdentity session, byte slot, int resourceId, int expectedEnergyLevel, CancellationToken ct)
     {
         Writing(nameof(SummonAsync)); var current = Owned(session); var now = clock.GetUtcNow();

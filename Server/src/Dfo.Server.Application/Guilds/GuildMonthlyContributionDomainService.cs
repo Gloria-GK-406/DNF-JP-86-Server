@@ -66,8 +66,8 @@ internal sealed class GuildMonthlyContributionDomainService(
             if (GuildMonthlyContributionRuleService.EvaluateReward(rule, member.Points, now) is not { } reward)
                 continue;
             var deliveryKey = FormattableString.Invariant($"guild-monthly-contribution:{start:yyyyMM}:{member.Character.Value}");
-            await items.DeliverAsync(member.Account, member.Character, [reward.Item], "公会月度贡献奖励",
-                ct, ItemDeliveryMode.MailOnly, new(null, deliveryKey) { MailExpiresAt = reward.MailExpiresAt }).ConfigureAwait(false);
+            await items.GrantByMailAsync(member.Account, member.Character, [reward.Item], "公会月度贡献奖励",
+                ct, new(null, deliveryKey) { MailExpiresAt = reward.MailExpiresAt }).ConfigureAwait(false);
             await contributions.MarkPaidAsync(member, start, ct).ConfigureAwait(false);
         }
         return new(candidates.Count > 0 && candidates.Count == limit ? candidates[^1].Character : null);

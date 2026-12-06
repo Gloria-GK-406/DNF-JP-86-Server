@@ -117,7 +117,8 @@ internal sealed class GmOfficialMailDomainService(IGmMailPersistence persistence
         var sent = new List<GmMailSentRecipient>();
         foreach (var target in targets)
         {
-            var delivered = await delivery.DeliverAsync(new CharacterId(target.CharacterId), input.Title, input.Body, grants, input.Gold, expires, token);
+            var delivered = await delivery.DeliverAsync(new AccountId(target.AccountId), new CharacterId(target.CharacterId),
+                input.Title, input.Body, grants, input.Gold, expires, token);
             sent.Add(new(Recipient(target), target.AccountId, delivered.MailId, delivered.EquipmentUids));
         }
         var receipt = new GmMailReceipt(id, actor.Id, actor.LoginName, at, expires, input, sent, grants.Select(item => item.Preview).ToArray());

@@ -74,14 +74,9 @@ internal sealed class ColosseumCommands(ISelectedSessionDomainService sessions, 
         if (collected.Value is not { } result) return false;
 
         var preparedAt = clock.GetUtcNow();
-        var inventoryFrames = result.Items.Inventory
-            .GroupBy(item => A21InventoryLayout.ToGameSlot(item.Slot).Space)
-            .Select(group => new InventoryDeltaMessage(group.Key, group.GroupBy(item => item.Slot)
-                .Select(slot => slot.Last())
-                .Select(item => new InventoryItemState(null, A21InventoryLayout.ToGameSlot(item.Slot).Index,
-                    item.Snapshot.ToCore())).ToArray(), preparedAt));
-        foreach (var frame in inventoryFrames)
-            await outbox.RegisterNotiAsync(connection.ConnectionId, frame, ct).ConfigureAwait(false);
+        var inventoryFrames = ItemGrantWireProjection.InventoryFrames(result.Items, preparedAt);
+        if (inventoryFrames.Count > 0)
+            await outbox.RegisterExplicitAsync(connection.ConnectionId, new(inventoryFrames, []), ct).ConfigureAwait(false);
         if (result.VictoryEmblemBalance is { } balance)
             await outbox.RegisterExplicitAsync(connection.ConnectionId, new([GameInventoryDelivery.VirtualResourceNotification(
                 [new InventoryRuntimeValueState(VictoryEmblemResource.Slot, VictoryEmblemResource.ItemId, balance)],

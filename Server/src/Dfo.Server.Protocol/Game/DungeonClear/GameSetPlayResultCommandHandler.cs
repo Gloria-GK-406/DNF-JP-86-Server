@@ -280,14 +280,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
 
             if (paid.Despair is { } tower)
                 frames.AddRange(DespairTowerProjection.Rewards(tower, result.World.PreparedAt));
-            frames.AddRange(ItemGrantWireProjection.InventoryFrames(paid.GuildContribution, result.World.PreparedAt));
-            if (paid.HugePumpkinAxe is { } axe)
-            {
-                frames.AddRange(ItemGrantWireProjection.InventoryFrames(axe, result.World.PreparedAt));
-                frames.Add(new GameServerNoticeMessage(axe.MailedCount > 0
-                    ? "巨型南瓜：魔法斧子已寄到邮箱。回城后输入 !pumpkin 查看活动。"
-                    : "巨型南瓜：获得魔法斧子 ×1。回城后输入 !pumpkin 查看活动。", GameServerNoticeModes.ChatLine));
-            }
+            frames.AddRange(ItemGrantWireProjection.Frames(paid.ItemRewards, result.World.PreparedAt));
             await outbox.RegisterExplicitAsync(
                 context.Connection.ConnectionId,
                 new GameExplicitMessageDelivery(frames, []),

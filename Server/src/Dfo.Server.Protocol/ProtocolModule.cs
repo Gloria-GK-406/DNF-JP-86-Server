@@ -280,6 +280,9 @@ public sealed class ProtocolModule : IServerModule
         services.AddNotificationCatalog(typeof(ProtocolModule).Assembly);
         services.AddRoomMechanismsSlice();
         services.AddNotificationCatalog(typeof(Dfo.Server.Abstractions.Mail.MailDelivered).Assembly);
+        services.AddDomainSubscriber<Dfo.Server.Abstractions.Inventory.ItemDeliveryCommitted, ItemDeliverySubscriber>(
+            "inventory.item-delivery", DomainEventDeliveryPolicy.LiveOnly);
+        services.AddNotificationHandler<ItemDeliveryRefresh, ItemDeliveryRefreshHandler>();
         services.AddBuyItemSlice();
         services.AddSecretShopSlice();
         services.AddWarehouseSlice();

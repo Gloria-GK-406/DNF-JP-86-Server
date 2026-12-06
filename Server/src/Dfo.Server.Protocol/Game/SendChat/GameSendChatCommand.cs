@@ -97,8 +97,8 @@ internal sealed class GameSendChatCommandHandler(
             return await DeclineAsync(speaker, route, request, isItemLink, "TextLength", ct).ConfigureAwait(false);
         if (!ChatPreSendChecks.Passes(speaker))
             return await DeclineAsync(speaker, route, request, isItemLink, "PreSendCheck", ct).ConfigureAwait(false);
-        if (!isItemLink && route.Kind == ChatKind.Area && HugePumpkinCommandFlow.ChatAction(request.Text) is { } action)
-            return await HugePumpkinCommandFlow.RunAsync(execution, new(speaker, connection, request.Metadata), action,
+        if (!isItemLink && route.Kind == ChatKind.Area && HugePumpkinCommandFlow.ChatAction(request.Text) is { } pumpkinAction)
+            return await HugePumpkinCommandFlow.RunAsync(execution, new(speaker, connection, request.Metadata), pumpkinAction,
                 native: false, pumpkin, units, outbox, clock.GetUtcNow(), ct);
         ChatConversationId? conversation = null;
         if (route.Kind == ChatKind.Conversation)

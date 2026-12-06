@@ -271,10 +271,10 @@ internal sealed class AltarDungeonEngine(IAltarDungeonRuleService rules,
             var character = characters.Get(reward.Participant.CharacterId);
             var standing = await character.ProgressAsync(ct).ConfigureAwait(false) ?? throw new InvalidDataException("Altar character is unavailable.");
             var exp = reward.Experience > 0 ? await character.AddExpAsync(new ExperienceBreakdown(Base: reward.Experience), standing, ct).ConfigureAwait(false) : null;
-            var receipt = reward.Items.Count > 0 ? await delivery.DeliverAsync(reward.Participant.AccountId, reward.Participant.CharacterId,
+            var receipt = reward.Items.Count > 0 ? await delivery.GrantToInventoryAsync(reward.Participant.AccountId, reward.Participant.CharacterId,
                 reward.Items.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count) { Durability = x.Durability }).ToArray(),
                 state.Definition.Kind == AltarDungeonKind.Endless ? "无尽的祭坛奖励" : "极限的祭坛奖励", ct,
-                ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false) : null;
+                mailOverflow: true).ConfigureAwait(false) : null;
             var gold = reward.Gold > 0 ? await character.AddGoldAsync(reward.Gold, ct).ConfigureAwait(false) : await character.GoldAsync(ct).ConfigureAwait(false);
             awards.Add(new(reward.Participant, exp, await character.RemainingSkillPointsAsync(ct).ConfigureAwait(false), receipt, gold));
         }

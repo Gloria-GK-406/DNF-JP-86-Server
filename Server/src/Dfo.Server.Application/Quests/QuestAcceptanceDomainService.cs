@@ -94,8 +94,8 @@ internal sealed class QuestAcceptanceDomainService(
                 return QuestAcceptanceResult.Refuse(questId, QuestAcceptanceRefusal.NoRoomForItems);
             }
 
-            var receipt = await delivery.DeliverAsync(accountId, characterId,
-                declared.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(), "任务授予物品", cancellationToken, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+            var receipt = await delivery.GrantToInventoryAsync(accountId, characterId,
+                declared.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(), "任务授予物品", cancellationToken, mailOverflow: true).ConfigureAwait(false);
             placed = receipt.Inventory;
         }
 

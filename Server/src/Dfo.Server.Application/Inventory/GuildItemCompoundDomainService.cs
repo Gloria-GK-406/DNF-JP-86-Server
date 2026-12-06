@@ -40,8 +40,8 @@ internal sealed class GuildItemCompoundDomainService(GuildItemCompoundRuleServic
             await ItemContainerOperations.ConsumeAsync(cost.Container, cost.Item, cost.Count, lifecycle, ct)
                 .ConfigureAwait(false);
 
-        var reward = await delivery.DeliverAsync(session.AccountId, session.CharacterId, [new(product, 1)], "公会合成",
-            ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+        var reward = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, [new(product, 1)], "公会合成",
+            ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
         var output = reward.Inventory.Single();
         var replacesConsumedSlot = costs.Any(cost => cost.Slot == output.Slot && cost.Count == cost.Item.Count);
         var changes = new List<GuildCompoundSlotChange> { new(output.Slot, output.Snapshot, replacesConsumedSlot) };

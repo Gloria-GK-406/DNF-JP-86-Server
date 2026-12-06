@@ -143,8 +143,8 @@ internal sealed class GuildDungeonDomainService(GuildDungeonRuleService rules, I
         {
             MailExpiresAt = reward.MailExpiresAt,
         };
-        await items.DeliverAsync(account, character, [reward.Item], "公会地下城通关奖励",
-            ct, ItemDeliveryMode.MailOnly, mail)
+        await items.GrantByMailAsync(account, character, [reward.Item], "公会地下城通关奖励",
+            ct, mail)
             .ConfigureAwait(false);
         var bonusAdvanced = false;
         if (catalog.RepeatBonus is { } bonus
@@ -157,8 +157,8 @@ internal sealed class GuildDungeonDomainService(GuildDungeonRuleService rules, I
             await progress.WriteRepeatBonusAsync(character, next, ct).ConfigureAwait(false);
             if (bonusReward is not null)
             {
-                await items.DeliverAsync(account, character, [bonusReward.Item], "公会地下城奖励礼盒",
-                    ct, ItemDeliveryMode.MailOnly, new(null, $"guild-dungeon-repeat:{run.RunId.Value:N}:{character.Value}")
+                await items.GrantByMailAsync(account, character, [bonusReward.Item], "公会地下城奖励礼盒",
+                    ct, new(null, $"guild-dungeon-repeat:{run.RunId.Value:N}:{character.Value}")
                     {
                         MailExpiresAt = bonusReward.MailExpiresAt,
                     }).ConfigureAwait(false);

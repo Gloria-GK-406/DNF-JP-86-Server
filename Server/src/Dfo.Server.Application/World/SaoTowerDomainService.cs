@@ -69,8 +69,8 @@ internal sealed class SaoTowerDomainService(ISaoTowerRuleService rules, ISaoTowe
             foreach (var player in participants)
             {
                 await store.RecordRewardAsync(run.RunId.Value, player.CharacterId, catalog.FirstClearRewardItemId, ct).ConfigureAwait(false);
-                var receipt = await delivery.DeliverAsync(player.AccountId, player.CharacterId,
-                    [new(catalog.FirstClearRewardItemId, 1)], "SAO每层首通奖励", ct, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+                var receipt = await delivery.GrantToInventoryAsync(player.AccountId, player.CharacterId,
+                    [new(catalog.FirstClearRewardItemId, 1)], "SAO每层首通奖励", ct, mailOverflow: true).ConfigureAwait(false);
                 refreshed.Add(new(player.CharacterId, [.. receipt.Inventory.Select(x => x.Slot).Distinct()]));
             }
             await events.EnqueueAsync(new SaoTowerCleared(plan.Progress.Season, run.RunId.Value, [.. refreshed]), ct).ConfigureAwait(false);

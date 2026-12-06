@@ -250,8 +250,8 @@ public sealed class KronosDungeonFlowTests
         TestGameplay.RunAsync(fixture.Services, async () =>
         {
             await using var tx = fixture.Services.GetRequiredService<DomainTransactionScope>().Begin();
-            await fixture.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(
-                session.AccountId, session.CharacterId, [new(10005948, 1)], "ticket", default, ItemDeliveryMode.InventoryOnly);
+            await fixture.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(
+                session.AccountId, session.CharacterId, [new(10005948, 1)], "ticket", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
             await tx.CommitAsync(default);
         });
 

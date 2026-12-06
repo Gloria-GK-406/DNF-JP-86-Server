@@ -98,8 +98,8 @@ internal sealed class BattleshipGraciaDomainService(
 
             await events.DirectAsync(new BattleshipGraciaQuotaRecorded([.. writes]), ct).ConfigureAwait(false);
             if (reward is null && grants.Length > 0)
-                await delivery.DeliverAsync(member.AccountId, member.CharacterId, grants,
-                    "格拉西亚战舰通关奖励", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+                await delivery.GrantByMailAsync(member.AccountId, member.CharacterId, grants,
+                    "格拉西亚战舰通关奖励", ct).ConfigureAwait(false);
         }
     }
 }

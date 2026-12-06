@@ -39,8 +39,14 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
             || !await configurations.TryRecordConsumedRunAsync(EventId, season.Configuration.SeasonId, session.AccountId, run.RunId.Value, ct))
             return null;
 
-        return await delivery.DeliverAsync(session.AccountId, session.CharacterId,
-            [new(HugePumpkinEvent.Axe, 1)], season.Configuration.Title, ct, ItemDeliveryMode.InventoryThenMail);
+        var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
+            [new(HugePumpkinEvent.Axe, 1)], season.Configuration.Title, ct, mailOverflow: true);
+        return receipt with
+        {
+            Message = receipt.MailedCount > 0
+                ? "巨型南瓜：魔法斧子已寄到邮箱。回城后输入 !pumpkin 查看活动。"
+                : "巨型南瓜：获得魔法斧子 ×1。回城后输入 !pumpkin 查看活动。",
+        };
     }
 
     public async ValueTask<HugePumpkinResult> ActAsync(SelectedSessionIdentity session, HugePumpkinAction action,
@@ -71,8 +77,8 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
             return current with { Outcome = hit ? HugePumpkinOutcome.NoAxe : HugePumpkinOutcome.NoFragment };
 
         var title = season.Configuration.Title;
-        var reward = await delivery.DeliverAsync(session.AccountId, session.CharacterId,
-            [new(hit ? HugePumpkinEvent.Fragment : HugePumpkinEvent.Candy, 1)], title, ct, ItemDeliveryMode.InventoryThenMail);
+        var reward = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
+            [new(hit ? HugePumpkinEvent.Fragment : HugePumpkinEvent.Candy, 1)], title, ct, mailOverflow: true);
         if (!hit)
             return current with { Outcome = HugePumpkinOutcome.Traded, Debit = debit.Debits.Single(), Delivery = reward };
 
@@ -80,8 +86,8 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         var stageReward = remaining == 0 ? 2 * season.Rules.StageCandy
             : remaining == maximum / 2 ? season.Rules.StageCandy : 0;
         if (stageReward > 0)
-            await delivery.DeliverAsync(session.AccountId, session.CharacterId,
-                [new(HugePumpkinEvent.Candy, stageReward)], title, ct, ItemDeliveryMode.MailOnly);
+            await delivery.GrantByMailAsync(session.AccountId, session.CharacterId,
+                [new(HugePumpkinEvent.Candy, stageReward)], title, ct);
         await progress.SaveRemainingHpAsync(season.Configuration.SeasonId, remaining, ct);
         return new(HugePumpkinOutcome.Hit, maximum, remaining)
         {

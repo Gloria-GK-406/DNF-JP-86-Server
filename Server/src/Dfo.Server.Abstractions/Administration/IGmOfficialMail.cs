@@ -16,7 +16,6 @@ public interface IGmMailPersistence
     ValueTask<GmMailOperation?> OperationAsync(long administrator, Guid id, CancellationToken token);
     ValueTask<GmPage<GmMailReceipt>> OperationsAsync(long administrator, int page, int size, CancellationToken token);
     ValueTask SaveOperationAsync(long administrator, GmMailOperation operation, CancellationToken token);
-    ValueTask AssertMailWireRangeAsync(long mailId, CancellationToken token);
 }
 
 public interface IGmMailRuleService : IItemCatalogSelectionRuleService

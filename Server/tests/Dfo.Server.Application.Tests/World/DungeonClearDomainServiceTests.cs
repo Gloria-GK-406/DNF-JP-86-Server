@@ -345,7 +345,7 @@ public sealed class DungeonClearDomainServiceTests
             var contributions = new List<DateTimeOffset>();
             var store = TestRequired.Absent<IGuildDomainStore>(Lookup);
             var delivery = TestRequired.Absent<IItemDeliveryDomainService>((method, _) =>
-                method.Name == nameof(IItemDeliveryDomainService.DeliverAsync)
+                method.Name == nameof(IItemDeliveryDomainService.GrantToInventoryAsync)
                     ? ValueTask.FromResult(new ItemDeliveryReceipt([], [], 1)) : null);
             var monthly = new GuildMonthlyContributionDomainService(store,
                 TestRequired.Absent<IGuildMonthlyContributionStore>((method, args) =>

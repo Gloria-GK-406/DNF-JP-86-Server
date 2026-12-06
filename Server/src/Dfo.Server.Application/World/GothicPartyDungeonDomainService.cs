@@ -94,7 +94,7 @@ internal sealed class GothicPartyDungeonDomainService(
     {
         var grant = GothicPartyRuleService.ClearReward(death.Run.Layout.Mode);
         foreach (var player in participants)
-            await items.DeliverAsync(player.AccountId, player.CharacterId, [grant],
-                "哥特萝莉派对通关奖励", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+            await items.GrantByMailAsync(player.AccountId, player.CharacterId, [grant],
+                "哥特萝莉派对通关奖励", ct).ConfigureAwait(false);
     }
 }

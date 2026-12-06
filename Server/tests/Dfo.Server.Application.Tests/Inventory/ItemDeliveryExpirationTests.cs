@@ -69,8 +69,8 @@ public sealed partial class ItemDeliveryTests
                 await using (var tx = Scope(f).Begin())
                 {
                     var options = new ItemDeliveryOptions(null, $"certificate-test:{day}") { MailExpiresAt = expiry };
-                    result = await Delivery(f).DeliverAsync(new(1), new(1), [new(9001, 3)], "公会地下城通关奖励",
-                        default, ItemDeliveryMode.MailOnly, options);
+                    result = await Delivery(f).GrantByMailAsync(new(1), new(1), [new(9001, 3)], "公会地下城通关奖励",
+                        default, options);
                     await tx.CommitAsync(default);
                 }
                 Assert.True(Assert.Single(result.MailedItems).Lifetime.IsPermanent);

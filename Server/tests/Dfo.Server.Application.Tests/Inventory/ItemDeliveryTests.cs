@@ -71,7 +71,7 @@ public sealed partial class ItemDeliveryTests
     private static async Task<ItemDeliveryReceipt> Grant(ShopFixture f, params ItemDeliveryGrant[] items)
     {
         await using var tx = Scope(f).Begin();
-        var result = await Delivery(f).DeliverAsync(new(1), new(1), items, "测试奖励", default, ItemDeliveryMode.InventoryThenMail);
+        var result = await Delivery(f).GrantToInventoryAsync(new(1), new(1), items, "测试奖励", default, mailOverflow: true);
         await tx.CommitAsync(default);
         return result;
     }
@@ -86,10 +86,81 @@ public sealed partial class ItemDeliveryTests
             await FillQuick(f);
             var result = await Grant(f, new ItemDeliveryGrant(9001, 7));
             Assert.Equal(2, Assert.Single(result.Inventory).Count);
+            Assert.Equal(new ItemDeliveryAllocation(9001, 2, 5, 0), Assert.Single(result.Allocations));
             Assert.Equal(5, result.MailedCount);
             Assert.Equal(10, f.Count(9001));
             Assert.Equal(new MailAsset.Stackable(9001, 5), Assert.Single(Assert.Single(await Mail(f).InboxAsync(new(1))).Attachments).Asset);
             Assert.Equal(5, await TestUseCase.ReadAsync(f.Services, () => Delivery(f).PendingQuantityAsync(new(1), 9001, default)));
+        });
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task Bag_discard_and_direct_mail_report_each_batch_line_without_adding_overflow_to_inventory()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            using var f = Fixture();
+            await f.Seed(121, 9001, 8, 3);
+            await FillQuick(f);
+            await using (var tx = Scope(f).Begin())
+            {
+                var result = await Delivery(f).GrantToInventoryAsync(new(1), new(1), [new(9001, 7), new(9001, 2)],
+                    "部分入包", default, mailOverflow: false);
+                Assert.Equal([new(9001, 2, 0, 5), new(9001, 0, 0, 2)], result.Allocations);
+                Assert.Equal(2, Assert.Single(result.Inventory).Count);
+                Assert.Empty(result.MailIds);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(10, f.Count(9001));
+            Assert.Empty(await Mail(f).InboxAsync(new(1)));
+
+            await using (var tx = Scope(f).Begin())
+            {
+                var result = await Delivery(f).GrantByMailAsync(new(1), new(1), [new(9001, 7), new(9005, 2)],
+                    "奖励邮件", default, new() { MailBody = "两种物品。" });
+                Assert.Equal([new(9001, 0, 7, 0), new(9005, 0, 2, 0)], result.Allocations);
+                Assert.Empty(result.Inventory);
+                Assert.Single(result.MailIds);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(10, f.Count(9001));
+            Assert.Equal(6, f.Count(9005));
+            var mail = Assert.Single(await Mail(f).InboxAsync(new(1)));
+            Assert.Equal("奖励邮件", mail.Title);
+            Assert.Equal("两种物品。", mail.Body);
+            Assert.Equal(new MailAsset.Stackable(9001, 7), mail.Attachments[0].Asset);
+            Assert.Equal(new MailAsset.Stackable(9005, 2), mail.Attachments[1].Asset);
+        });
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task Online_reward_notice_is_durable_only_with_the_committed_items()
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            using var f = Fixture();
+            var options = new ItemDeliveryOptions { NotifyOnline = true, Message = "奖励已到账。" };
+            const string eventCount = "SELECT COUNT(*) FROM domain_events WHERE event_type='inventory.delivery-committed'";
+            await using (Scope(f).Begin())
+            {
+                await Delivery(f).GrantToInventoryAsync(new(1), new(1), [new(9001, 1)], "测试", default,
+                    mailOverflow: true, options);
+            }
+            Assert.Equal(0, f.Scalar(eventCount));
+            Assert.Equal(0, f.Count(9001));
+
+            await using (var tx = Scope(f).Begin())
+            {
+                var receipt = await Delivery(f).GrantToInventoryAsync(new(1), new(1), [new(9001, 1)], "测试", default,
+                    mailOverflow: true, options);
+                Assert.Single(receipt.Inventory);
+                Assert.Null(receipt.Message);
+                await tx.CommitAsync(default);
+            }
+            Assert.Equal(1, f.Scalar(eventCount));
+            Assert.Equal(1, f.Count(9001));
         });
     }
 
@@ -107,8 +178,8 @@ public sealed partial class ItemDeliveryTests
             await using (var tx = Scope(f).Begin())
             {
                 await f.Services.GetRequiredService<ICharacterDomainService>().Get(new(1)).TrySpendGoldAsync(100, default);
-                var error = await Assert.ThrowsAsync<ContainerAdditionException>(() => Delivery(f).DeliverAsync(
-                    new(1), new(1), [new(9001, reward)], "主动开启", default, ItemDeliveryMode.InventoryOnly).AsTask());
+                var error = await Assert.ThrowsAsync<ContainerAdditionException>(() => Delivery(f).GrantToInventoryAsync(
+                    new(1), new(1), [new(9001, reward)], "主动开启", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).AsTask());
                 Assert.Equal(ContainerAdditionFailure.NoRoom, error.Reason);
                 await tx.CommitAsync(default); // A caught refusal must still prevent a partial commit.
             }
@@ -168,7 +239,7 @@ public sealed partial class ItemDeliveryTests
             {
                 var instance = await f.Services.GetRequiredService<IItemLifecycleDomainService>().CreateAsync(template, default);
                 uid = instance.ItemUid;
-                await Delivery(f).DeliverAsync(new(1), new(1), [new(item, 1, Instance: instance)], "实例奖励", default, ItemDeliveryMode.MailOnly);
+                await Delivery(f).GrantByMailAsync(new(1), new(1), [new(item, 1, Instance: instance)], "实例奖励", default);
                 await tx.CommitAsync(default);
             }
             var attachment = Assert.Single(Assert.Single(await Mail(f).InboxAsync(new(1))).Attachments);
@@ -200,8 +271,8 @@ public sealed partial class ItemDeliveryTests
             await using (var tx = Scope(f).Begin())
             {
                 await character.TrySpendGoldAsync(100, default);
-                var error = await Assert.ThrowsAsync<SqliteException>(() => Delivery(f).DeliverAsync(
-                    new(1), new(1), grants, "回滚奖励", default, ItemDeliveryMode.InventoryThenMail).AsTask());
+                var error = await Assert.ThrowsAsync<SqliteException>(() => Delivery(f).GrantToInventoryAsync(
+                    new(1), new(1), grants, "回滚奖励", default, mailOverflow: true).AsTask());
                 Assert.Contains("test mail failure", error.Message);
                 Assert.Equal(DomainTransactionCompletion.ConfirmedRollback, tx.Completion);
             }
@@ -212,8 +283,8 @@ public sealed partial class ItemDeliveryTests
             await using (var tx = Scope(f).Begin())
             {
                 await character.TrySpendGoldAsync(100, default);
-                var delivered = await Delivery(f).DeliverAsync(
-                    new(1), new(1), grants, "回滚奖励", default, ItemDeliveryMode.InventoryThenMail);
+                var delivered = await Delivery(f).GrantToInventoryAsync(
+                    new(1), new(1), grants, "回滚奖励", default, mailOverflow: true);
                 Assert.Equal(2, Assert.Single(delivered.Inventory).Count);
                 Assert.Equal(5, delivered.MailedCount);
                 await tx.CommitAsync(default);
@@ -233,8 +304,8 @@ public sealed partial class ItemDeliveryTests
             using var f = Fixture();
             await using (var tx = Scope(f).Begin())
             {
-                await Assert.ThrowsAsync<InvalidDataException>(() => Delivery(f).DeliverAsync(new(1), new(1),
-                    [new(9001, 1), new(9999, 1)], "无效奖励", default, ItemDeliveryMode.InventoryThenMail).AsTask());
+                await Assert.ThrowsAsync<InvalidDataException>(() => Delivery(f).GrantToInventoryAsync(new(1), new(1),
+                    [new(9001, 1), new(9999, 1)], "无效奖励", default, mailOverflow: true).AsTask());
                 await tx.CommitAsync(default);
             }
             Assert.Equal(0, f.Count(9001)); Assert.Empty(await Mail(f).InboxAsync(new(1)));
@@ -273,7 +344,7 @@ public sealed partial class ItemDeliveryTests
         {
             await using(var tx=Scope(f).Begin())
             {
-                await Delivery(f).DeliverAsync(new(1),new(1),[new(id,1,template)],"扩展字段测试",default,ItemDeliveryMode.MailOnly);
+                await Delivery(f).GrantByMailAsync(new(1),new(1),[new(id,1,template)],"扩展字段测试",default);
                 await tx.CommitAsync(default);
             }
         });

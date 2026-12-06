@@ -50,6 +50,60 @@ internal static class ArrivingAvatar
 /// <summary>Consumption ends the custody of an explicitly detached item.</summary>
 public static class ItemContainerOperations
 {
+    internal static async ValueTask<ItemArrival> PlanArrivalAsync(IItemArrivalRuleService arrivals,
+        IReadOnlyList<IBusinessItemContainer> containers, ItemPlacement placement, ItemSnapshot incoming,
+        int count, CancellationToken ct, bool restrictToBand = false, bool allowPartialShared = false)
+    {
+        var occupied = new HashSet<BusinessSlot>();
+        var piles = new List<ItemPile>();
+        foreach (var container in containers)
+        {
+            var openSlots = await container.OpenSlotCountAsync(ct).ConfigureAwait(false);
+            var band = container.Space == placement.Destination.Space
+                ? placement.Destination : new BusinessSlotRange(container.Space, 0, 5);
+            foreach (var item in await container.GetAllAsync(ct).ConfigureAwait(false))
+            {
+                var slot = new BusinessSlot(container.Space, item.SlotIndex);
+                occupied.Add(slot);
+                if (item.SlotIndex < openSlots && band.Contains(slot) && item.Snapshot.CanStackWith(incoming))
+                    piles.Add(new(slot, item.Count));
+            }
+            for (var index = openSlots; index <= band.LastIndex; index++)
+                occupied.Add(new(container.Space, index));
+        }
+
+        if (allowPartialShared && placement.Destination.Space == BusinessInventorySpace.SharedMaterial)
+        {
+            var limit = placement.StackLimit > 0 ? placement.StackLimit : int.MaxValue;
+            count = (int)Math.Min(count, Math.Max(0, limit - piles.Sum(pile => (long)pile.Count)));
+        }
+        if (count == 0) return new ItemArrival.NoRoom();
+        return restrictToBand
+            ? arrivals.ForDailyRefill(piles, count, placement.Destination, occupied, placement.StackLimit)
+            : arrivals.ForGrant(piles, count, placement, occupied);
+    }
+
+    internal static (BusinessSlot Slot, int Count) ArrivalTarget(ItemArrival arrival) => arrival switch
+    {
+        ItemArrival.OntoExistingPile pile => (pile.Slot, pile.Added),
+        ItemArrival.IntoEmptySlot empty => (empty.Slot, empty.Count),
+        _ => throw new ArgumentOutOfRangeException(nameof(arrival)),
+    };
+
+    internal static async ValueTask<(ItemReference Placed, ItemRecord? Remaining)> ReceiveArrivalAsync(
+        IBusinessItemContainer container, ItemArrival arrival, ItemRecord incoming, IItemLifecycleDomainService lifecycle,
+        CancellationToken ct)
+    {
+        var (slot, amount) = ArrivalTarget(arrival);
+        if (slot.Space != container.Space || amount <= 0 || amount > incoming.Count)
+            throw new InvalidDataException("Invalid item arrival.");
+        var (portion, remaining) = amount == incoming.Count
+            ? (incoming, (ItemRecord?)null)
+            : await lifecycle.SplitAsync(incoming, amount, ct).ConfigureAwait(false);
+        var placed = await container.PutAsync(slot.Index, portion, ct).ConfigureAwait(false);
+        return (placed, remaining);
+    }
+
     internal static async ValueTask<ItemPlacementOutcome> ApplyArrivalAsync(IBusinessItemContainer container,
         ItemArrival arrival, ItemSnapshot incoming, IItemLifecycleDomainService lifecycle, CancellationToken ct)
     {
@@ -66,7 +120,7 @@ public static class ItemContainerOperations
                     throw new InvalidOperationException("The planned arrival slot is occupied.");
                 var snapshot = incoming with { Count = incoming.IsPile ? empty.Count : 1 };
                 var record = await lifecycle.CreateAsync(snapshot, ct).ConfigureAwait(false);
-                await container.PutAsync(empty.Slot.Index, record, ct).ConfigureAwait(false);
+                await ReceiveArrivalAsync(container, arrival, record, lifecycle, ct).ConfigureAwait(false);
                 return new ItemPlacementOutcome.PutInEmptySlot(empty.Slot.Index, empty.Count);
             default:
                 throw new ArgumentOutOfRangeException(nameof(arrival), arrival, null);

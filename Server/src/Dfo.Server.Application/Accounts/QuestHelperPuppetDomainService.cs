@@ -103,7 +103,7 @@ internal sealed class QuestHelperPuppetDomainService(
         var options = new ItemDeliveryOptions(end, BatchPrefix + period.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
         if (replacement.Count > 0)
         {
-            await delivery.DeliverAsync(accountId, characterId, replacement, Source, token, ItemDeliveryMode.MailOnly, options).ConfigureAwait(false);
+            await delivery.GrantByMailAsync(accountId, characterId, replacement, Source, token, options).ConfigureAwait(false);
             mailChanged = true;
         }
         var checkedToday = previous?.LastConsumedAt is { } recorded && days.IsCurrentPeriod(recorded, now);
@@ -115,8 +115,8 @@ internal sealed class QuestHelperPuppetDomainService(
             var missing = ids.Where(id => !held.Contains(id) && (!checkedToday || stale.Contains(id))).ToArray();
             if (missing.Length > 0)
             {
-                await delivery.DeliverAsync(accountId, characterId, missing.Select(x => new ItemDeliveryGrant(x, 1)).ToArray(),
-                    Source, token, ItemDeliveryMode.MailOnly, options).ConfigureAwait(false);
+                await delivery.GrantByMailAsync(accountId, characterId, missing.Select(x => new ItemDeliveryGrant(x, 1)).ToArray(),
+                    Source, token, options).ConfigureAwait(false);
                 mailChanged = true;
             }
             if (!checkedToday)

@@ -33,8 +33,8 @@ internal sealed class QuestItemDropDomainService(ICharacterQuestLogDomainService
                 + await delivery.PendingQuantityAsync(characterId, drop.ItemId, cancellationToken).ConfigureAwait(false);
             var count = checked((int)Math.Min(drop.Count, Math.Max(0, drop.GrantLimit - held)));
             if (count <= 0) continue;
-            var receipt = await delivery.DeliverAsync(accountId, characterId, [new(drop.ItemId, count)], "任务掉落奖励",
-                cancellationToken, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+            var receipt = await delivery.GrantToInventoryAsync(accountId, characterId, [new(drop.ItemId, count)], "任务掉落奖励",
+                cancellationToken, mailOverflow: true).ConfigureAwait(false);
             additions.AddRange(receipt.Inventory);
         }
         return additions;

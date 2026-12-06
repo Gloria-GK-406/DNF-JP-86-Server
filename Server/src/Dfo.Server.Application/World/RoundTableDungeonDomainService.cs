@@ -104,9 +104,9 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
             if (!await HasClearedAsync(participant.CharacterId, dungeonId, day, ct).ConfigureAwait(false))
                 await eventBus.DirectAsync(new RoundTableStageCleared(participant.CharacterId, dungeonId, day), ct)
                     .ConfigureAwait(false);
-            await items.DeliverAsync(participant.AccountId, participant.CharacterId,
+            await items.GrantByMailAsync(participant.AccountId, participant.CharacterId,
                 [new(RoundTableDungeonRuleService.SealItemId, rules.RewardCount(dungeonId))],
-                "圆桌骑士通关奖励", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+                "圆桌骑士通关奖励", ct).ConfigureAwait(false);
         }
     }
 

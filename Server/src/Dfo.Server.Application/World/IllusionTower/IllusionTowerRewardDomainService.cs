@@ -103,8 +103,8 @@ internal sealed class IllusionTowerRewardDomainService(IIllusionTowerRewardRuleS
                 }
                 if (candidate.ItemId < 0) continue;
                 footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
-                var receipt = await delivery.DeliverAsync(session.AccountId, session.CharacterId,
-                    [new(candidate.ItemId, 1) { Durability = candidate.Durability }], "塔通关奖励", token, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+                var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
+                    [new(candidate.ItemId, 1) { Durability = candidate.Durability }], "塔通关奖励", token, mailOverflow: true).ConfigureAwait(false);
                 candidates[i] = candidate with { DisplayValue = receipt.Inventory.FirstOrDefault()?.Snapshot.InstanceValue
                     ?? receipt.MailedItems.FirstOrDefault()?.InstanceValue ?? candidate.DisplayValue, Delivered = true };
                 delivered.Add(new(candidate.ItemId, 1));

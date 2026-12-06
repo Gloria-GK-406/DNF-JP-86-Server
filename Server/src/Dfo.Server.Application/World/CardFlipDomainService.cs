@@ -155,8 +155,8 @@ internal sealed class CardFlipDomainService(IDungeonRunCardDomainService runs, I
         ClearRewardCardItem piece,
         CancellationToken cancellationToken)
     {
-        var receipt = await itemDelivery.DeliverAsync(accountId, characterId,
-            [new(piece.ItemId, piece.Quantity) { Durability = piece.Durability }], "地下城翻牌奖励", cancellationToken, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+        var receipt = await itemDelivery.GrantToInventoryAsync(accountId, characterId,
+            [new(piece.ItemId, piece.Quantity) { Durability = piece.Durability }], "地下城翻牌奖励", cancellationToken, mailOverflow: true).ConfigureAwait(false);
         return receipt.Inventory;
     }
 }

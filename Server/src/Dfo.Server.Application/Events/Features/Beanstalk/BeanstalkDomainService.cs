@@ -83,7 +83,7 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
     {
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is null) return;
         if (await rules.LeafRewardAsync(run, level, ct).ConfigureAwait(false) is { } grant)
-            await delivery.DeliverAsync(account, character, [grant], "魔豆藤叶",
-                ct, ItemDeliveryMode.MailOnly, new(null, $"beanstalk-leaves:{run.RunId.Value:N}:{character.Value}")).ConfigureAwait(false);
+            await delivery.GrantByMailAsync(account, character, [grant], "魔豆藤叶",
+                ct, new(null, $"beanstalk-leaves:{run.RunId.Value:N}:{character.Value}")).ConfigureAwait(false);
     }
 }

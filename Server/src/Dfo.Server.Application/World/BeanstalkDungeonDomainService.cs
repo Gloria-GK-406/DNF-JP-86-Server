@@ -67,8 +67,8 @@ internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beans
     {
         if (rules.EggReward(death.ActorState?.Actor.Code ?? 0) is not { } grant) return;
         var player = participants.Single();
-        await delivery.DeliverAsync(player.AccountId, player.CharacterId, [grant],
-            "魔豆藤挑战奖励", ct, ItemDeliveryMode.MailOnly,
+        await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, [grant],
+            "魔豆藤挑战奖励", ct,
             new(null, $"beanstalk-eggs:{death.RunId.Value:N}:{player.CharacterId.Value}")).ConfigureAwait(false);
     }
 }

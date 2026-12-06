@@ -31,7 +31,15 @@ public sealed class SaoTowerDomainTests
         public List<CharacterId> Recipients { get; } = [];
         public CharacterId? Fail { get; set; }
         public ValueTask<long> PendingQuantityAsync(CharacterId character, int itemId, CancellationToken ct) => ValueTask.FromResult(0L);
-        public ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
+        public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, bool mailOverflow, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, source, ct, mailOverflow ? ItemDeliveryMode.InventoryThenMail : ItemDeliveryMode.InventoryOnly, options);
+
+        public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, subject, ct, ItemDeliveryMode.MailOnly, options);
+
+        private ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
             IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, ItemDeliveryMode mode, ItemDeliveryOptions? options = null)
         {
             Assert.Equal(ItemDeliveryMode.InventoryThenMail, mode);

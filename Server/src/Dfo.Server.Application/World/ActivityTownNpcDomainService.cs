@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Application.World.BossTower;
 
 namespace Dfo.Server.Application.World;
