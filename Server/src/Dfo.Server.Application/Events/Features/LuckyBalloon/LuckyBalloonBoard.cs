@@ -36,11 +36,11 @@ internal sealed class LuckyBalloonBoard
     internal ImmutableArray<LuckyBalloonCell> Cells(ulong popped) =>
         [.. colors.Select((color, index) => new LuckyBalloonCell(color, IsPopped(popped, index), index == special))];
 
-    internal ulong Throw(ulong popped, int color)
+    internal ulong Throw(ulong popped, int color, int seed)
     {
         var targets = Enumerable.Range(0, CellCount).Where(i => colors[i] == color && !IsPopped(popped, i)).ToArray();
         if (targets.Length == 0) return 0;
-        var hit = targets[Random.Shared.Next(targets.Length)];
+        var hit = targets[new Random(seed).Next(targets.Length)];
         var hits = hit == special ? SpecialHits(hit) : 1UL << hit;
         return hits & ~popped;
     }
