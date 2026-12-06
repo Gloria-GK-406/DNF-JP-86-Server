@@ -18,6 +18,7 @@ public sealed class LuckyBalloonNpcWireTests
     [PvfTheory]
     [InlineData(2, 0)]
     [InlineData(14, 3)]
+    [InlineData(22, 0)]
     public async Task Seria_room_removes_and_shows_the_balloon_npc_with_the_activity(int townId, int areaId)
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
@@ -104,8 +105,8 @@ public sealed class LuckyBalloonNpcWireTests
             await player.FenceAsync(ct);
             var refresh = player.Frames.Skip(before).ToArray();
             Assert.Equal(expected, Operations(refresh));
-            Assert.Equal(expected, refresh.Where(frame => frame.Is(0, 0x027F)
-                && Encoding.ASCII.GetString(frame.Body[5..]).Contains("[npc]20176 ", StringComparison.Ordinal))
+            Assert.Equal(expected, refresh.Where(frame => frame.Is(0, 0x027F) && frame.Body.Length >= 5
+                && Encoding.ASCII.GetString(frame.Body[5..]) == $"[map]{townId} {areaId}[/map][npc]20176 `right` 365 290 0[/npc]")
                 .Select(frame => frame.Body[0]));
             Assert.Equal(action == "enable", refresh.Any(frame => frame.Is(0, 0x049D)));
         }
