@@ -273,7 +273,7 @@ public sealed class KronosDungeonFlowTests
             services.AddSingleton<INpcShopDefinitionSource, PvfNpcShopDefinitionSource>();
             services.AddSingleton<ICharacterSkillPointDomainService, CharacterSkillPointDomainService>();
             services.AddSingleton(new ActivityTownNpcOptions(MoroLaboratoryEnabled: false, RoundTableEnabled: false,
-                DailyBossTowerEnabled: false, KronosEnabled: true));
+                DailyBossTowerEnabled: false, KronosEnabled: true, LuckyBalloonEnabled: false));
         }, useArchive: true);
         fixture.Services.GetRequiredService<IIndependentDropRuleService>().Initialize();
         fixture.Services.GetRequiredService<IExtraDropRuleService>().Initialize();

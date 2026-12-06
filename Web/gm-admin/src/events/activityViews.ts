@@ -3,6 +3,7 @@ import { WeeklyAttendanceSettings, type ActivitySettingsProps } from './WeeklyAt
 import { JoustSettings } from './JoustSettings';
 import { DropRateParameters, initialDropRates } from './DropRateParameters';
 import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter } from './LuckyCharacterParameters';
+import { LuckyBalloonParameters, initialLuckyBalloon } from './LuckyBalloonParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
 
 type ActivityView = {
@@ -25,6 +26,11 @@ function appliedNotice(entry: EventEntry) {
 
 export const activityViews: Readonly<Record<string, ActivityView>> = {
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
+  'lucky-balloon': {
+    label: '幸运气球',
+    parameters: { Editor: LuckyBalloonParameters, initialValue: initialLuckyBalloon },
+    configureNotice: '修改设置从后续有效通关、投镖及重置生效。已有飞镖、盘面和邮件保留。',
+  },
   joust: {
     label: '骑士马战大竞猜',
     Settings: JoustSettings,

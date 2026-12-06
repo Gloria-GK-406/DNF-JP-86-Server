@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Persistence.Database;
 namespace Dfo.Server.Persistence.Events;
@@ -8,6 +9,19 @@ internal sealed class SqliteEventPersistence(SqliteDatabase database) : IEventPe
 {
     public async ValueTask AcquireWriteAsync(CancellationToken ct) =>
         _ = await database.ExecuteAsync("UPDATE event_configuration SET revision=revision WHERE 0;", _ => { }, ct);
+
+    public async ValueTask<bool> TryRecordConsumedRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            INSERT INTO event_consumed_runs(event_id,season_id,account_id,run_id) VALUES(@id,@season,@account,@run)
+            ON CONFLICT DO NOTHING;
+            """, p =>
+        {
+            p.AddWithValue("@id", eventId);
+            p.AddWithValue("@season", season);
+            p.AddWithValue("@account", account.Value);
+            p.AddWithValue("@run", run.ToString("N"));
+        }, ct).ConfigureAwait(false) > 0;
+
     public ValueTask<EventConfiguration?> ConfigurationAsync(int id, CancellationToken ct) => database.ReadFirstAsync(
         "SELECT revision,input,parameters,state FROM event_configuration WHERE event_id=@id;",
         p => p.AddWithValue("@id", id), r =>

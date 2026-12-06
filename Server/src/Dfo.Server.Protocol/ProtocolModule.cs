@@ -1,6 +1,7 @@
 using Dfo.Server.Protocol.Game.CaptureAntonie;
 using Dfo.Server.Protocol.Game.ExpertJobs;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
+using Dfo.Server.Protocol.Game.LuckyBalloon;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
@@ -218,6 +219,7 @@ public sealed class ProtocolModule : IServerModule
         Game.FourDayChallenge.FourDayChallengeRegistration.AddFourDayChallengeSlice(services);
         Game.Beanstalk.BeanstalkRegistration.AddBeanstalkSlice(services);
         Game.HalloweenTrain.HalloweenTrainRegistration.AddHalloweenTrainSlice(services);
+        services.AddLuckyBalloonSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();

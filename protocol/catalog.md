@@ -1,5 +1,12 @@
 # 协议清单
 
+## 幸运气球（#514，待实机）
+
+**ClientStatic / CurrentImplementation（本地首版）。** 活动 2356 用 [NOTI 0x006C 日历附加参数](game/server-to-client/NOTI-0x006C.md#幸运气球-2356-附加参数) 初始化，
+以 [NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#2356-幸运气球盘面) 同步盘面和余额，
+用 [CMD 0x04D9](game/client-to-server/0x04D9.md#幸运气球盘操作514) 投镖和重置。
+服务端城镇聊天提供 [NOTI 0x04B0](game/server-to-client/NOTI-0x04B0.md#幸运气球颜色余额514) 开窗候选及文字操作。
+[规则与验收](../Document/tasks/a21-activity-514/README.md)
 ## 圆桌骑士（#512，首版 A21 路径已实测）
 
 当前候选使用现有城镇移动及选图链。顺序查询 [CMD 0x035D](game/client-to-server/0x035D.md)

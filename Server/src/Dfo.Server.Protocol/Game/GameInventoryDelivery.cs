@@ -315,6 +315,19 @@ internal sealed class InventoryDeltaEncoder : GameNotiMessageEncoder<InventoryDe
 /// </remarks>
 internal static class GameInventoryDelivery
 {
+    public static IEnumerable<IGameNotiMessage> Notifications(OpeningInventoryReceipt receipt)
+    {
+        var updates = receipt.Updates.GroupBy(update => OpeningWireSlots.Project(update.Slot).Space)
+            .Select(group => new CommittedInventoryUpdateState(group.Key,
+                group.Select(update => new InventoryItemState(update.Identity,
+                    OpeningWireSlots.Project(update.Slot).Index, update.Core.ToCore(), update.Core.AvatarDetail)).ToArray(),
+                receipt.PreparedAt)).ToArray();
+        return Notifications(updates,
+            receipt.Replaced.Where(slot => slot.Space != BusinessInventorySpace.SharedMaterial).Select(OpeningWireSlots.Project),
+            receipt.Cleared.Where(slot => slot.Space != BusinessInventorySpace.SharedMaterial).Select(OpeningWireSlots.Project),
+            receipt.PreparedAt);
+    }
+
     /// <summary>The frame that tells the client what one bounded change left behind.</summary>
     public static IGameNotiMessage Notification(CommittedInventoryUpdateState update)
     {

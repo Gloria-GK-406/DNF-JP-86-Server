@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Application.Benefits;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Events;
 
 namespace Dfo.Server.Application.World;
 
@@ -27,7 +28,7 @@ internal sealed partial class MonsterDropDomainService(
     IIndependentDropRuleService independentDrops,
     GameplayBenefitsQuery<MonsterDropContext> dropBenefits, ICharacterDomainService characters,
     IDimensionDungeonRuleService dimensions,
-    IDropMaterializationRuleService materialization) : IMonsterDropDomainService
+    IDropMaterializationRuleService materialization, ILuckyBalloonDomainService luckyBalloon) : IMonsterDropDomainService
 {
     public async ValueTask<IReadOnlyList<RolledDrop>> GenerateGroundAsync(
         int monsterId, MonsterDropContext context, CancellationToken cancellationToken)
@@ -41,6 +42,9 @@ internal sealed partial class MonsterDropDomainService(
                 await IndependentAsync(request, 0, cancellationToken).ConfigureAwait(false));
         result.AddRange(this.GenerateRandomDrops(request, multipliers, out var includeOrdinaryItems));
         result.AddRange(GenerateMonsterDeclared(request, multipliers));
+        if (context.AllowsLuckyBalloonBoxes
+            && await luckyBalloon.DrawBoxAsync(context, cancellationToken).ConfigureAwait(false) is { } box)
+            result.Add(box);
         if (!context.DeferIndependentDropsToDeath)
         {
             var bossEquipmentBonus = 0;

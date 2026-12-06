@@ -21,6 +21,7 @@ public interface IEventPersistence
     ValueTask AcquireWriteAsync(CancellationToken ct);
     ValueTask<EventConfiguration?> ConfigurationAsync(int eventId, CancellationToken ct);
     ValueTask<bool> SaveAsync(int eventId, long expectedRevision, EventConfiguration configuration, CancellationToken ct);
+    ValueTask<bool> TryRecordConsumedRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct);
 }
 
 public interface IEventPlayerProjectionDomainService

@@ -77,6 +77,20 @@ it('爆率活动在配置中提交全部入口倍率', async () => {
   expect(body.parameters.world).toBe(2);
 });
 
+it('幸运气球更新礼盒掉率并保留已配置的奖品', async () => {
+  data.entries[0] = { ...data.entries[0], eventId: 2356, type: 'lucky-balloon', title: '幸运气球', shortName: '气球',
+    parameters: { rewardItemId: 490002056, rewardCountPerColor: 2 } };
+  open();
+  await edit();
+  fireEvent.change(await screen.findByRole('spinbutton', { name: '普通怪礼盒掉率 (%)' }), { target: { value: '16' } });
+  fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  expect(writes()[0][1]).toMatchObject({
+    parameters: { monsterBoxPercent: 16, eliteBoxPercent: 35, bossBoxPercent: 100, dailyBoxLimit: 64,
+      clearsPerReset: 30, rewardItemId: 490002056, rewardCountPerColor: 2 },
+  });
+});
+
 it('幸运角色读取职业名单并提交活动参数', async () => {
   data.entries[0] = { ...data.entries[0], eventId: 10976, type: 'lucky-character', title: '幸运角色', shortName: '幸运', supportsNewSeason: false,
     parameters: { allJobs: false, jobs: [1] }, startsAt: '2030-01-01T00:00:00+00:00', endsAt: '2030-01-02T00:00:00+00:00' };

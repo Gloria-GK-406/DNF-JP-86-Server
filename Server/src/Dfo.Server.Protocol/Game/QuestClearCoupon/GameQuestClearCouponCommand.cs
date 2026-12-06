@@ -42,7 +42,7 @@ public sealed class GameQuestClearCouponCommandHandler(
     ILogger<GameQuestClearCouponCommandHandler> logger, IMirrorAradQuestDomainService mirror,
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
     IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks,
-    IBeanstalkDomainService beanstalk)
+    IBeanstalkDomainService beanstalk, ILuckyBalloonDomainService luckyBalloon)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -84,6 +84,7 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.ListedQuestClearAction => Branch.ListedTicket,
                 QuestClearCouponRequest.BeanstalkStackableAction => Branch.Beanstalk,
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
+                QuestClearCouponRequest.LuckyBalloonBoxAction => Branch.LuckyBalloonBox,
                 QuestClearCouponRequest.DimensionEntryAction => Branch.DimensionEntry,
                 _ => source is not null && message.Action is 99 or 101 && await lostLandItems.SupportsAsync(source.ItemId, ct).ConfigureAwait(false) ? Branch.LostLand
                     : source is not null && entryAllowances.Supports(source.ItemId) ? Branch.Entry
@@ -113,6 +114,15 @@ public sealed class GameQuestClearCouponCommandHandler(
                 try
                 {
                     var slot = OpeningWireSlots.FromMain(message.SourceSlot);
+                    if (branch == Branch.LuckyBalloonBox)
+                    {
+                        var now = clock.GetUtcNow();
+                        var source = await inventory.SourceAsync(session, slot, now, token).ConfigureAwait(false);
+                        var used = await luckyBalloon.TryOpenBoxAsync(session, slot, source, footprint, token).ConfigureAwait(false);
+                        if (used is not { LuckyBalloon: { } box, OpeningReceipt: { } boxReceipt })
+                            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, $"Lucky Balloon box rejected: {used?.Status}.");
+                        return new ActionOutcome(boxReceipt, null, null, BalloonBox: box);
+                    }
                     if (branch == Branch.Beanstalk)
                     {
                         var beanstalkUse = await beanstalk.UseStackableAsync(session, slot, clock.GetUtcNow(), footprint, token)
@@ -216,7 +226,13 @@ public sealed class GameQuestClearCouponCommandHandler(
             return true;
         }
         var receipt = action.Inventory ?? throw new InvalidOperationException("Stackable action returned no inventory receipt.");
-        if (branch == Branch.LostLand)
+        if (action.BalloonBox is { } boxResult)
+        {
+            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
+                    FollowingMessages: [new LuckyBalloon.LuckyBalloonBoardMessage(boxResult.State)]), ct).ConfigureAwait(false);
+        }
+        else if (branch == Branch.LostLand)
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
@@ -339,7 +355,8 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action, ErrorCode = error }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, LuckyBalloonBox }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
-        DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null);
+        DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null,
+        LuckyBalloonBoxOpened? BalloonBox = null);
 }

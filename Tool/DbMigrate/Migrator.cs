@@ -85,6 +85,7 @@ public static class Migrator
                 CharacterDatabaseSchema.DeclareBeanstalk(connection, null);
                 CharacterDatabaseSchema.DeclareCardGameProgress(connection);
             },
+            [66] = connection => CharacterDatabaseSchema.DeclareLuckyBalloon(connection),
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

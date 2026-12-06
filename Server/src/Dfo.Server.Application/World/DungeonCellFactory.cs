@@ -96,6 +96,8 @@ internal sealed class DungeonCellFactory(
                     participants, context.DrawMultipliers)
                 {
                     RandomDropCount = described.Actor.RandomDropCount,
+                    AllowsLuckyBalloonBoxes = isMonster && !context.Layout.IsPractice
+                        && context.Layout.Mode.Kind == DungeonRunKind.Ordinary,
                     GiantDragonOrbBonusPercent = context.Layout.Mode is DungeonRunMode.GiantDragon
                         && described.Actor.IsBoss && context.Layout.KindOf(context.Cell) == DungeonRoomKind.Boss
                             ? giantDragons.ResolveOrbDropBonus(context.Layout.DungeonId, described.Actor.Code,

@@ -32,6 +32,7 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
     internal const uint ListedQuestClearAction = 126;
     internal const uint BeanstalkStackableAction = 0x83;
     internal const uint GuildDungeonExtensionAction = 0x90;
+    internal const uint LuckyBalloonBoxAction = 149;
     internal const uint DimensionEntryAction = 151;
 
     public ReplayProjectionNeeds MinimumReplayNeeds => ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.ItemUsage | (Action switch
