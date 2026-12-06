@@ -28,9 +28,20 @@ internal sealed record CaptureAntonieOptions(int ChancePercent, int LimitSeconds
 }
 
 internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, IDungeonDefinitionSource dungeons,
-    IItemPlacementRuleService items)
+    IItemPlacementRuleService items, IEntryPlacementRuleService placement)
 {
     private const int OfferSalt = -0x414E544F;
+    private const int EggJarNpcId = 3018;
+
+    internal bool OwnsShop(int npcId) => npcId == EggJarNpcId;
+
+    internal ValueTask<bool> IsEggJarAreaAsync(byte townId, byte areaId, CancellationToken ct) =>
+        placement.IsSeriaRoomAsync(townId, areaId, ct);
+
+    internal async ValueTask<TownNpcPlacement?> ResolveEggJarAsync(byte townId, byte areaId, CancellationToken ct) =>
+        await IsEggJarAreaAsync(townId, areaId, ct).ConfigureAwait(false)
+            ? new TownNpcPlacement(townId, areaId, new(650, 225) { NpcId = EggJarNpcId }, FacesLeft: true)
+            : null;
 
     internal bool OffersCapture(DungeonLayout layout) => layout.ConsumesFatigue && !layout.IsPractice
         && layout.Mode.Kind == DungeonRunKind.Ordinary && !layout.Purpose.IsQuestLinked
@@ -70,14 +81,14 @@ internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, I
 }
 
 internal sealed class CaptureAntonieDomainService(CaptureAntonieRuleService rules, ICharacterDomainService characters,
-    IEventManagementDomainService activities, IMailboxDomainService mailbox, IOnlineCharacterRuntimeDomainService online,
-    IEntryPlacementRuleService placement) : ICaptureAntonieDomainService
+    IEventManagementDomainService activities, IMailboxDomainService mailbox, IOnlineCharacterRuntimeDomainService online)
+    : ICaptureAntonieDomainService
 {
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at,
-        CancellationToken ct) => npcId != CaptureAntonieEvent.EggJarNpcId
+        CancellationToken ct) => !rules.OwnsShop(npcId)
         || online.StandingOf(session) is { Area: var area }
         && await activities.IsOpenAsync<CaptureAntonieEvent>(at, ct).ConfigureAwait(false)
-        && await placement.IsSeriaRoomAsync(area.TownId, area.AreaId, ct).ConfigureAwait(false);
+        && await rules.IsEggJarAreaAsync(area.TownId, area.AreaId, ct).ConfigureAwait(false);
 
     public async ValueTask<DungeonLayout> PrepareAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
         DateTimeOffset startedAt, CancellationToken ct)
