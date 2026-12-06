@@ -45,14 +45,15 @@ public sealed class LuckyBalloonTests
                     nameof(ITownDefinitionSource.GetAsync) => ValueTask.FromResult<TownDefinition?>(
                         Equals(arguments![0], seria.TownId) ? seria : null),
                     nameof(ITownDefinitionSource.GetNpcIdsAsync) => ValueTask.FromResult<IReadOnlyList<int>>(
-                        staticNpc && Equals(arguments![0], "town/underfoot/(f)gate.map") ? [20175] : []),
+                        staticNpc && Equals(arguments![0], "town/underfoot/(f)gate.map") ? [20175, 20176] : []),
                     _ => throw new NotSupportedException(method.Name),
                 }));
             },
             overrides: new Dictionary<string, string?> { ["LuckyBalloon:EnableTownNpc"] = "true" });
         await server.SeedPlayerAsync();
         await server.SelectCharacterAsync();
-        Assert.Empty(NpcFrames());
+        Assert.Empty(NpcFrames("20175"));
+        Assert.Empty(NpcFrames("20176"));
         server.StandInDarkCitySeriaRoom();
 
         await ChangeAsync(Edit(server), [2]);
@@ -60,18 +61,24 @@ public sealed class LuckyBalloonTests
         await ChangeAsync(new(EventId, 2, "disable"), [2]);
         await ChangeAsync(new(EventId, 3, "enable"), [2, 1]);
 
-        IEnumerable<byte[]> NpcFrames() => server.SelectedFrames.Where(frame => Is(frame, 0, 0x027F))
+        IEnumerable<byte[]> NpcFrames(string npcId) => server.SelectedFrames.Where(frame => Is(frame, 0, 0x027F))
             .Select(frame => frame[GameHeaderLength..])
-            .Where(body => Encoding.ASCII.GetString(body.AsSpan(5)).Contains("[npc]20175 ", StringComparison.Ordinal));
+            .Where(body => Encoding.ASCII.GetString(body.AsSpan(5)).Contains($"[npc]{npcId} ", StringComparison.Ordinal));
 
         async Task ChangeAsync(EventChange change, byte[] expected)
         {
             using var response = await server.ChangeAsGmAsync(change);
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
             Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
-            var frames = NpcFrames().ToArray();
+            AssertPlacement("20175", "`left` 710 300 0", expected);
+            AssertPlacement("20176", "`right` 365 290 0", expected);
+        }
+
+        void AssertPlacement(string npcId, string position, byte[] expected)
+        {
+            var frames = NpcFrames(npcId).ToArray();
             Assert.Equal(staticNpc ? [] : expected, frames.Select(body => body[0]));
-            Assert.All(frames, body => Assert.Equal("[map]2 0[/map][npc]20175 `left` 710 300 0[/npc]",
+            Assert.All(frames, body => Assert.Equal($"[map]2 0[/map][npc]{npcId} {position}[/npc]",
                 Encoding.ASCII.GetString(body.AsSpan(5))));
         }
     }
