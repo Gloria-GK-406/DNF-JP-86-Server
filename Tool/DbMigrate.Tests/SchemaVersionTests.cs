@@ -96,14 +96,14 @@ public sealed class SchemaVersionTests
     [Fact]
     public void Version_seventy_one_adds_empty_seria_decoration_progress_and_preserves_characters()
     {
-        var path = Unversioned.NewPath("seria-decoration-v69");
+        var path = Unversioned.NewPath("seria-decoration-v71");
         try
         {
             _ = Unversioned.Open(path);
             var freshShape = ShapeOf(path);
             Execute(path, """
                 DROP TABLE event_seria_decoration;
-                PRAGMA user_version=69;
+                PRAGMA user_version=71;
                 INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
                 INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
                 """);
