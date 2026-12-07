@@ -101,7 +101,6 @@ internal sealed class GameGrowthEquipmentCommandHandler(ISelectedSessionDomainSe
         if (!sessions.IsInWorld(session)) return false;
 
         var messages = new List<IGameServerMessage> { new GrowthEquipmentAcknowledgement(result.Succeeded) };
-        messages.AddRange(ItemGrantWireProjection.InventoryFrames(result.Delivery, now));
         if (result is { Slot: { } slot, UpdatedItem: { } item })
         {
             var game = A21InventoryLayout.ToGameSlot(slot);

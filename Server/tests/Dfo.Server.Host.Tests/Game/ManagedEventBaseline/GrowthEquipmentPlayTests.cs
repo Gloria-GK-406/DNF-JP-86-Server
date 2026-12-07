@@ -11,6 +11,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Mail;
 using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
@@ -66,8 +67,8 @@ public sealed class GrowthEquipmentPlayTests
 
         var claim = await server.DispatchGrowthEquipmentAsync(0);
         AssertAction(claim, true, stage: 3);
-        Assert.Contains(claim, frame => IsFrame(frame, 0, 0x000E));
-        var starter = await server.GrowthWeaponAsync();
+        Assert.DoesNotContain(claim, frame => IsFrame(frame, 0, 0x000E));
+        var starter = await server.ReceiveGrowthWeaponAsync(ends);
         Assert.Equal(100330502, starter.ItemId);
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Lifetime.Deadline);
         AssertAction(await server.DispatchGrowthEquipmentAsync(0), false, stage: 3);
@@ -158,7 +159,7 @@ public sealed class GrowthEquipmentArchiveTests
     }
 
     [PvfFact]
-    public async Task First_claim_from_private_town_grants_a_real_pvf_weapon_only_once()
+    public async Task First_claim_from_private_town_mails_a_real_pvf_weapon_only_once()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(
             realArchive: new PvfContentOptions().ResolveArchivePath()!,
@@ -180,12 +181,11 @@ public sealed class GrowthEquipmentArchiveTests
 
         var first = await server.DispatchGrowthEquipmentAsync(0);
         Assert.Equal(1, ClaimAcknowledgement(first));
-        var weapon = await server.GrowthWeaponAsync();
-        Assert.Equal(100330502, weapon.ItemId);
-        Assert.Equal(endsAt.ToUnixTimeSeconds(), weapon.Lifetime.Deadline);
         var repeated = await server.DispatchGrowthEquipmentAsync(0);
         Assert.Equal(0, ClaimAcknowledgement(repeated));
-        Assert.Equal(weapon.ItemUid, (await server.GrowthWeaponAsync()).ItemUid);
+        var weapon = await server.ReceiveGrowthWeaponAsync(endsAt);
+        Assert.Equal(100330502, weapon.ItemId);
+        Assert.Equal(endsAt.ToUnixTimeSeconds(), weapon.Lifetime.Deadline);
     }
 
     private static byte ClaimAcknowledgement(IReadOnlyList<byte[]> frames) =>
@@ -239,6 +239,19 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal Task<ItemSnapshot> GrowthWeaponAsync() => WriteAsync(async () =>
         Assert.Single(await GrowthContainer(BusinessInventorySpace.CarriedEquipment).GetAllAsync(default)).Snapshot);
+
+    internal async Task<ItemSnapshot> ReceiveGrowthWeaponAsync(DateTimeOffset endsAt)
+    {
+        var mail = Assert.Single(await ReadInboxAsync());
+        Assert.Equal(0, mail.SenderCharacterId);
+        Assert.Equal(endsAt, mail.ExpiresAt);
+        var attachment = Assert.Single(mail.Attachments);
+        var equipment = Assert.IsType<MailAsset.Equipment>(attachment.Asset);
+        await ClaimMailboxAttachmentAsync(attachment.Id, sequence: 2);
+        var weapon = await GrowthWeaponAsync();
+        Assert.Equal(equipment.Identity, weapon.ItemUid);
+        return weapon;
+    }
 
     internal Task MoveGrowthWeaponAsync(bool wear) => WriteAsync(async () =>
     {

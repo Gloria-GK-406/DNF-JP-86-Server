@@ -1,4 +1,3 @@
-using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -16,8 +15,8 @@ public sealed record GrowthEquipmentProgress(CharacterId Character, int ItemUid,
 public sealed record GrowthEquipmentState(GrowthEquipmentParticipation Participation, int Points, int DailyClears,
     bool Reinforced, bool Permanent);
 
-public sealed record GrowthEquipmentResult(bool Succeeded, ItemDeliveryReceipt? Delivery = null,
-    BusinessSlot? Slot = null, ItemSnapshot? UpdatedItem = null, bool ReplacedTemplate = false);
+public sealed record GrowthEquipmentResult(bool Succeeded, BusinessSlot? Slot = null,
+    ItemSnapshot? UpdatedItem = null, bool ReplacedTemplate = false);
 
 public interface IGrowthEquipmentDomainService
 {

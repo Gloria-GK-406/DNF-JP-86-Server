@@ -116,14 +116,14 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (await character.IdentityAsync(ct).ConfigureAwait(false) is not { Job: GrowthEquipmentRuleService.SwordmanJob }
             || await character.ProgressAsync(ct).ConfigureAwait(false) is not { Level: >= GrowthEquipmentRuleService.MinimumLevel })
             return Refused;
-        var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
-            [new(GrowthEquipmentRuleService.TemporaryWeapon, 1)], c.Title, ct, mailOverflow: true,
+        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId,
+            [new(GrowthEquipmentRuleService.TemporaryWeapon, 1)], c.Title, ct,
             options: new(c.EndsAt, $"growth-equipment:{c.SeasonId}:{session.AccountId.Value}")).ConfigureAwait(false);
-        var uid = receipt.Inventory.Select(x => x.Snapshot).Concat(receipt.MailedItems).Single().ItemUid
+        var uid = receipt.MailedItems.Single().ItemUid
             ?? throw new InvalidDataException("The activity weapon was delivered without an item identity.");
         await progress.AddAsync(c.SeasonId, session.AccountId,
             new(session.CharacterId, uid.Value, 0, days.PeriodDay(now).DayNumber, 0, false, false), ct).ConfigureAwait(false);
-        return new(true, receipt);
+        return new(true);
     }
 
     private async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset now, CancellationToken ct) =>
