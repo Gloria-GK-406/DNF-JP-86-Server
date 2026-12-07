@@ -22,6 +22,8 @@ public interface IHotDealDomainService
     bool CanUseNativePanel(SelectedSessionIdentity session);
     ValueTask<bool> CanAccessNpcShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<HotDealQuote?> QuoteAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
+    HotDealQuote? GetNativeQuote(SelectedSessionIdentity session);
+    void SetNativeQuote(SelectedSessionIdentity session, HotDealQuote? quote);
     ValueTask<HotDealPurchase> PurchaseAsync(SelectedSessionIdentity session, string quoteCode, bool payGold,
         DateTimeOffset now, CancellationToken ct, BusinessSlot? requiredHeartSlot = null);
 }

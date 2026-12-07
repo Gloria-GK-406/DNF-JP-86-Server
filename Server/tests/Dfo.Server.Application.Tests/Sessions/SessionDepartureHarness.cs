@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Creatures;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
@@ -382,6 +383,7 @@ internal sealed partial class SessionDepartureHarness : IAsyncDisposable
                 ValueTask.CompletedTask),
             Answering<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync),
                 ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
+            Answering<IHotDealDomainService>(nameof(IHotDealDomainService.CanUseNativePanel), false),
             Recording<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), "hotkeys", true),
             Parties, ProjectionState, Locations, Runtime, Relations, PvpRooms, Guilds,
             .. EntryStandIns(options),

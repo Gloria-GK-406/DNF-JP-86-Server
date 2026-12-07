@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
@@ -9,21 +8,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.HotDeal;
 
-internal sealed class HotDealNativeQuotes
-{
-    private readonly ConditionalWeakTable<SelectedSessionIdentity, HotDealQuote> quotes = new();
-
-    internal HotDealQuote? Get(SelectedSessionIdentity session) => quotes.TryGetValue(session, out var quote) ? quote : null;
-
-    internal void Set(SelectedSessionIdentity session, HotDealQuote? quote)
-    {
-        if (quote is null) quotes.Remove(session);
-        else quotes.AddOrUpdate(session, quote);
-    }
-}
-
 internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService sessions, IHotDealDomainService hotDeals,
-    HotDealNativeQuotes quotes, ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock,
+    ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock,
     ILogger<GameHotDealCommandHandler> logger) : ICommandHandler<GameHotDealCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameHotDealCommand command, CancellationToken ct)
@@ -42,7 +28,7 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
         }
         else if (!hotDeals.CanUseNativePanel(session))
         {
-            quotes.Set(session, null);
+            hotDeals.SetNativeQuote(session, null);
             var quote = await ReadQuoteAsync().ConfigureAwait(false);
             frames.Add(ReadOnlyAck(quote));
             frames.Add(Notice("请在城镇通过活动日历参加限时特卖。"));
@@ -50,7 +36,7 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
         else if (input.Action == HotDealAction.Query)
         {
             var quote = await ReadQuoteAsync().ConfigureAwait(false);
-            quotes.Set(session, quote);
+            hotDeals.SetNativeQuote(session, quote);
             frames.Add(QuoteAck(quote));
             if (quote is null)
                 frames.Add(Notice(HotDealPurchaseExecution.ResultText(HotDealStatus.Closed)));
@@ -61,10 +47,10 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
         {
             frames.Add(new HotDealAck(HotDealPanelState.NeedHearts));
         }
-        else if (quotes.Get(session) is not { } displayed || displayed.EndsAt <= at)
+        else if (hotDeals.GetNativeQuote(session) is not { } displayed || displayed.EndsAt <= at)
         {
             var quote = await ReadQuoteAsync().ConfigureAwait(false);
-            quotes.Set(session, quote);
+            hotDeals.SetNativeQuote(session, quote);
             frames.Add(QuoteAck(quote));
             frames.Add(Notice(quote is null ? "限时特卖当前没有开放货单。" : "特卖货单已刷新，请确认商品后再购买。"));
         }
@@ -73,7 +59,7 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
             var result = await HotDealPurchaseExecution.ExecuteAsync(units, execution, recipient, logger,
                 token => hotDeals.PurchaseAsync(session, displayed.Code, false, at, token, slot), ct).ConfigureAwait(false);
             var quote = await ReadQuoteAsync().ConfigureAwait(false);
-            if (result.Status is HotDealStatus.Closed or HotDealStatus.QuoteChanged) quotes.Set(session, quote);
+            if (result.Status is HotDealStatus.Closed or HotDealStatus.QuoteChanged) hotDeals.SetNativeQuote(session, quote);
             frames.Add(result.Status switch
             {
                 HotDealStatus.InsufficientFunds => new HotDealAck(HotDealPanelState.NeedHearts),
