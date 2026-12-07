@@ -98,7 +98,10 @@ public sealed record DungeonCellHellGroupState(int GroupIndex, IReadOnlyList<ush
     IReadOnlyList<RolledDrop> PendingLoot, bool IsSettled = false);
 
 public sealed record DungeonCellObjectState(
-    DungeonRoomObject Object, IReadOnlyList<RolledDrop> PendingLoot, bool IsConsumed = false);
+    DungeonRoomObject Object, IReadOnlyList<RolledDrop> PendingLoot, bool IsConsumed = false)
+{
+    public DungeonObjectSpawn? Placement { get; init; }
+}
 
 /// <summary>An immutable mirror of one fully-created dungeon cell.</summary>
 public sealed record DungeonCellState(

@@ -19,7 +19,7 @@ internal sealed class DungeonCellFactory(
     IHellRewardDomainService hellRewards, ILostLandDropRuleService lostLandDrops,
     IDropDrawMultiplierDomainService drawMultipliers, IDropMaterializationRuleService materialization, ILogger<DungeonCellFactory> logger,
     GameplayBenefitsQuery<DungeonCellCreationContext> dropBenefits, IGiantDragonRuleService giantDragons,
-    IAncientGateRuleService ancientGateRules) : IDungeonCellFactory
+    IAncientGateRuleService ancientGateRules, DungeonPlacementDomainService? placements = null) : IDungeonCellFactory
 {
     public async ValueTask<DungeonCellSeed> CreateAsync(
         DungeonCellCreationContext context,
@@ -50,6 +50,19 @@ internal sealed class DungeonCellFactory(
                     { Code = guardian.Towers[actor.Actor.Code].ResourceId, Level = checked((byte)guardian.Towers[actor.Actor.Code].Level), IsHostile = false }, actor.IsAiCharacter,
                     false, [], IsMonster: false)).ToArray(), []) { MechanismBlocksClear = true };
 
+        var extras = placements is null ? [] : await placements.ForCellAsync(context, cancellationToken).ConfigureAwait(false);
+        var declaredActors = contents.Actors;
+        var captureHere = context.Layout.CaptureAntonie?.Cell == context.Cell;
+        if (extras.Count != 0)
+        {
+            var actorSlots = Math.Max(0, byte.MaxValue - declaredActors.Count - (captureHere ? 1 : 0));
+            var monsters = extras.OfType<DungeonPlacement.Monster>()
+                .Where(item => item.Actor is { Code: > 0, ActorType: < 3, Declaration: null, IsHostile: true })
+                .Take(actorSlots).Select(item => item.Actor).ToArray();
+            if (monsters.Length != 0)
+                declaredActors = [.. declaredActors, .. rooms.Describe(monsters)];
+        }
+
         var initial = materialization.Rule.SelectInitial(contents.GroundDrops);
         if (initial.Count.Discarded > 0)
             logger.LogWarning("Object drops of map {MapId} truncated: generated={Generated} kept={Kept}",
@@ -67,10 +80,10 @@ internal sealed class DungeonCellFactory(
                 DungeonGroundItemSource.Declared(ground.Drop.ObjectIndex)));
         }
 
-        var actors = new List<DungeonCellActorState>(contents.Actors.Count);
-        for (var index = 0; index < contents.Actors.Count; index++)
+        var actors = new List<DungeonCellActorState>(declaredActors.Count);
+        for (var index = 0; index < declaredActors.Count; index++)
         {
-            var described = contents.Actors[index];
+            var described = declaredActors[index];
             var sequence = checked((ushort)(contents.FirstActorSequence + index));
             // Hell actors do not participate in ordinary boss XP/automatic room suppression.
             var isDummy = described.Actor.Declaration?.IsDummy == true && !described.RequiredCombatant;
@@ -184,6 +197,25 @@ internal sealed class DungeonCellFactory(
                 foreach (var participant in participants)
                     pending.AddRange(await questLoot.DrawAsync(request, participant, cancellationToken).ConfigureAwait(false));
             objects.Add(new(declared, pending.ToArray()));
+        }
+
+        if (extras.Count != 0)
+        {
+            var nativeSpawns = context.Layout.RandomObjects.Where(spawn => spawn.Cell == context.Cell).ToArray();
+            // DIE_MONSTER names a passive object by template code, so a placement must be unambiguous.
+            var objectCodes = contents.Objects.Select(obj => obj.Code)
+                .Concat(nativeSpawns.Select(spawn => spawn.ObjectId)).ToHashSet();
+            var slots = byte.MaxValue - nativeSpawns.Length;
+            var index = 0;
+            foreach (var item in extras.OfType<DungeonPlacement.Breakable>())
+            {
+                if (index >= slots) break;
+                var spawn = item.Spawn;
+                if (spawn.ObjectId <= 0 || !objectCodes.Add(spawn.ObjectId)) continue;
+                var identity = new DungeonObjectId(DungeonObjectSection.RuntimePlacement, index++);
+                var declared = new DungeonRoomObject(identity, spawn.ObjectId, spawn.X, spawn.Y, Z: 0);
+                objects.Add(new(declared, []) { Placement = spawn });
+            }
         }
 
         var seed = new DungeonCellSeed(

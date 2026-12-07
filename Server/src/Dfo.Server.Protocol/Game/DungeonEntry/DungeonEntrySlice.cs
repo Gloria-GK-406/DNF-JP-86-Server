@@ -305,7 +305,10 @@ internal static class DungeonEntryPayloadCodec
         }
 
         writer.Write(run.Layout.Mode is DungeonRunMode.Hell ? (byte)1 : (byte)0); // abyss fog
-        var objects = layout.RandomObjects.Where(x => x.Cell == run.CurrentCell && (firstEntry || x.Regenerate)).ToArray();
+        var objects = layout.RandomObjects.Where(x => x.Cell == run.CurrentCell && (firstEntry || x.Regenerate))
+            .Concat(run.CurrentCellState.Objects.Where(item => !item.IsConsumed)
+                .Select(item => item.Placement).OfType<DungeonObjectSpawn>())
+            .ToArray();
         writer.Write(objects.Length > 0 ? (byte)1 : (byte)0);
         if (objects.Length > 0)
         {

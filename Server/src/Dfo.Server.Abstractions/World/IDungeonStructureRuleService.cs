@@ -200,6 +200,7 @@ public sealed record DungeonLayout(
     /// <summary>Rule-declared combatants whose script dummy flag must not make a room skippable.</summary>
     public ImmutableHashSet<int> RequiredCombatantCodes { get; init; } = [];
     public ImmutableArray<DungeonObjectSpawn> RandomObjects { get; init; } = [];
+    public ImmutableArray<PlannedDungeonPlacement> Placements { get; init; } = [];
     public ImmutableDictionary<MazeCell, MazeCell> Warps { get; init; } = ImmutableDictionary<MazeCell, MazeCell>.Empty;
 
     public bool IsWarp(MazeCell from, MazeCell target) => Warps.TryGetValue(from, out var destination) && destination == target;
