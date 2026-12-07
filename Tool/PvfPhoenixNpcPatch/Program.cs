@@ -35,6 +35,7 @@ string[] rooms =
     "map/town/common/(r)gate_seria.map",
     "map/town/common/(f)gate_seria.map",
 ];
+var facing = patch.Str(PvfTokenKind.QuotedString, "[right]");
 foreach (var path in rooms)
 {
     var map = patch.Read(path);
@@ -44,19 +45,30 @@ foreach (var path in rooms)
     if (start < 0 || end <= start || (end - start - 1) % stride != 0)
         throw new InvalidDataException($"Unexpected NPC placements in {path}.");
 
-    var phoenix = 0;
+    var phoenix = -1;
     for (var index = start + 1; index < end; index += stride)
     {
         if (map[index].Kind != PvfTokenKind.Int32 || map[index + 2].Kind != PvfTokenKind.Int32
             || map[index + 3].Kind != PvfTokenKind.Int32)
             throw new InvalidDataException($"Malformed NPC placement in {path}.");
-        if (map[index].Value == npcId) phoenix++;
+        if (map[index].Value == npcId)
+        {
+            if (phoenix >= 0) throw new InvalidDataException($"Duplicate Phoenix NPC placement in {path}.");
+            phoenix = index;
+        }
         else if (Math.Abs((long)map[index + 2].Value - x) < 60 && Math.Abs((long)map[index + 3].Value - y) < 55)
             throw new InvalidDataException($"Phoenix NPC location overlaps an existing NPC in {path}.");
     }
-    if (phoenix > 1) throw new InvalidDataException($"Duplicate Phoenix NPC placement in {path}.");
-    if (phoenix == 1) continue;
-    map.InsertRange(end, [Sym.Int(npcId), patch.Tag("[right]"), Sym.Int(x), Sym.Int(y), Sym.Int(0)]);
+
+    if (phoenix >= 0)
+    {
+        if (map[phoenix + 1].Kind == PvfTokenKind.QuotedString) continue;
+        if (!IsTag(map[phoenix + 1], "[right]"))
+            throw new InvalidDataException($"Unexpected Phoenix NPC facing in {path}.");
+        map[phoenix + 1] = facing;
+    }
+    else
+        map.InsertRange(end, [Sym.Int(npcId), facing, Sym.Int(x), Sym.Int(y), Sym.Int(0)]);
     patch.Replace(path, map, "Place the Phoenix NPC in this Seria room variant.");
 }
 if (patch.Log.Count == 0)
