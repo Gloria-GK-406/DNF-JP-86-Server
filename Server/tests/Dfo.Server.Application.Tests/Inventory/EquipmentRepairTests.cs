@@ -1,8 +1,10 @@
+using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game.RepairItem;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,32 @@ public sealed class EquipmentRepairTests
         var ack = Assert.IsType<RepairItemResponse>(Assert.Single(shop.Sender.Messages));
         Assert.Equal((99887, InventoryContainerType.Equipment, 12),
             (ack.Gold, ack.Slot!.Value.Space, ack.Slot.Value.Index));
+    }
+
+    [PvfTheory]
+    [InlineData(100330502)]
+    [InlineData(100330538)]
+    public async Task Single_repair_restores_a_growth_short_sword_from_the_archive(int itemId)
+    {
+        const short slot = 36;
+        using var shop = new ShopFixture(services =>
+            services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>());
+        await shop.SeedCore(slot, StackableItemCore.Create(1, itemId, 1234) with { Durability = 33 });
+        var expectedCore = shop.StoredCore(slot);
+        BinaryPrimitives.WriteUInt16LittleEndian(expectedCore.AsSpan(10), 35);
+
+        await Repair(shop, InventoryContainerType.Main, slot);
+        var ack = Assert.IsType<RepairItemResponse>(Assert.Single(shop.Sender.Messages));
+        Assert.Equal((byte)0, ack.ErrorCode);
+        Assert.Equal((99997, InventoryContainerType.Main, (int)slot),
+            (ack.Gold, ack.Slot!.Value.Space, ack.Slot.Value.Index));
+        Assert.Equal(99997, shop.Gold);
+        Assert.Equal(expectedCore, shop.StoredCore(slot));
+
+        await Repair(shop, InventoryContainerType.Main, slot);
+        Assert.Equal((byte)0, Assert.IsType<RepairItemResponse>(shop.Sender.Messages.Last()).ErrorCode);
+        Assert.Equal(99997, shop.Gold);
+        Assert.Equal(expectedCore, shop.StoredCore(slot));
     }
 
     [Fact]

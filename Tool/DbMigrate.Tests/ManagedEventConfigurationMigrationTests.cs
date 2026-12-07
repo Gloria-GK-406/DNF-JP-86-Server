@@ -7,6 +7,47 @@ namespace DbMigrate.Tests;
 public sealed class ManagedEventConfigurationMigrationTests
 {
     [Fact]
+    public void Version_seventy_eight_adds_growth_equipment_without_rewriting_managed_events()
+    {
+        var path = Unversioned.NewPath("events-v78");
+        string? backup = null;
+        try
+        {
+            _ = Unversioned.Open(path);
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Pooling = false,
+            }.ToString());
+            connection.Open();
+            using var seed = connection.CreateCommand();
+            seed.CommandText = """
+                DROP TABLE event_growth_equipment;
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,4,'{}');
+                INSERT INTO event_attendance_week VALUES(2208,'kept',7,100,4,1);
+                PRAGMA user_version=78;
+                """;
+            seed.ExecuteNonQuery();
+            var unaffected = UnaffectedRows(connection);
+
+            var result = Migrator.Migrate(path);
+            backup = result.Backup;
+            Assert.Equal((78L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
+            Assert.True(File.Exists(backup));
+            Assert.Equal(unaffected, UnaffectedRows(connection));
+            Assert.Equal(4L, Assert.Single(Rows(connection, "SELECT revision FROM event_configuration WHERE event_id=2208"))[0]);
+            Assert.Empty(Rows(connection, "SELECT * FROM event_growth_equipment"));
+            _ = Unversioned.Open(path);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+            if (backup is not null) File.Delete(backup);
+        }
+    }
+
+    [Fact]
     public void Version_sixty_two_resets_managed_events_and_cleans_only_their_legacy_refreshes()
     {
         var path = Unversioned.NewPath("events-v62");
@@ -157,7 +198,7 @@ public sealed class ManagedEventConfigurationMigrationTests
     {
         var schema = Rows(connection, """
             SELECT type,name,tbl_name,sql FROM sqlite_schema
-            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon')
+            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon','event_growth_equipment')
             ORDER BY type,name
             """);
         var snapshot = schema.Select(row => JsonSerializer.Serialize(row)).ToList();

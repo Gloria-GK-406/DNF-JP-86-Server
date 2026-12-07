@@ -156,7 +156,7 @@ public sealed class LuckyBalloonTests
                 Assert.NotEmpty(Body(server.SelectedFrames, 0, 0x01F7));
             }
         Assert.Equal(64, Board(server.SelectedFrames).Popped);
-        var reward = await server.BalloonMailboxAsync();
+        var reward = await server.ReadInboxAsync();
         Assert.Equal(8, reward.SelectMany(mail => mail.Attachments).Sum(attachment =>
         {
             var stack = Assert.IsType<MailAsset.Stackable>(attachment.Asset);
@@ -165,10 +165,10 @@ public sealed class LuckyBalloonTests
         }));
         await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(3), sequence++);
         Assert.Equal(new byte[] { 0, 0 }, Body(server.SelectedFrames, 1, 0x04D9));
-        Assert.Equal(reward.Count, (await server.BalloonMailboxAsync()).Count);
+        Assert.Equal(reward.Count, (await server.ReadInboxAsync()).Count);
         foreach (var attachment in reward.SelectMany(mail => mail.Attachments))
-            await server.ClaimBalloonMailAsync(attachment.Id, sequence++);
-        Assert.All((await server.BalloonMailboxAsync()).SelectMany(mail => mail.Attachments),
+            await server.ClaimMailboxAttachmentAsync(attachment.Id, sequence++);
+        Assert.All((await server.ReadInboxAsync()).SelectMany(mail => mail.Attachments),
             attachment => Assert.True(attachment.Claimed));
 
         await server.DispatchBalloonFrameAsync(0x04D9, NativeAction(0, reset: true), sequence++);
@@ -340,17 +340,17 @@ internal sealed partial class ManagedEventBaselineHost
         await SelectCharacterAsync();
     }
 
-    internal Task<IReadOnlyList<MailView>> BalloonMailboxAsync() =>
+    internal Task<IReadOnlyList<MailView>> ReadInboxAsync() =>
         TestUseCase.ReadAsync(Services, () => Get<IMailboxDomainService>().InboxAsync(Session.CharacterId));
 
-    internal async Task ClaimBalloonMailAsync(long id, ushort sequence)
+    internal async Task<MailboxAssetProjection> ClaimMailboxAttachmentAsync(long id, ushort sequence)
     {
         var type = (ushort)((uint)ClientMessageType.GameMailboxClaim & ushort.MaxValue);
         var request = new MailboxClaimRequest(new(1, type, 0, sequence), MailboxIds.Attachment(id));
         var claim = await Get<ICommandBus>().SendAsync(new GameMailboxCommand(new(Connection), request));
         Assert.Null(claim.Refusal);
         Assert.Null(claim.Failure);
-        Assert.NotNull(claim.Result.Assets);
+        return Assert.IsType<MailboxAssetProjection>(claim.Result.Assets);
     }
 
     internal async Task SignInBalloonGmAgainAsync() => csrf = await host.SignInAsync();

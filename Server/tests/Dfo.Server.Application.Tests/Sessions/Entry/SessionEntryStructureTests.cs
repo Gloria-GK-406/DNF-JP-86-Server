@@ -57,6 +57,7 @@ public sealed class SessionEntryStructureTests
             ["Dfo.Server.Protocol.Game.Achievements.AchievementEntryParticipant"] = SessionEntrySlots.AchievementPreparation,
             ["Dfo.Server.Protocol.Game.TitleBook.TitleBookEntryParticipant"] = SessionEntrySlots.TitlePreparation,
             ["Dfo.Server.Protocol.Game.StateSynchronization.DailyChallengeEntryParticipant"] = SessionEntrySlots.DailyChallengePreparation,
+            ["Dfo.Server.Protocol.Game.GrowthEquipment.GrowthEquipmentLoginParticipant"] = SessionEntrySlots.GrowthEquipmentLogin,
             ["Dfo.Server.Protocol.Game.LearnSkill.ExpertSkillEntryParticipant"] = SessionEntrySlots.ExpertSkillReconciliation,
             ["Dfo.Server.Protocol.Game.LearnSkill.SkillGroupEntryParticipant"] = SessionEntrySlots.SkillGroupInitialization,
             ["Dfo.Server.Protocol.Game.TownProjection.SpawnPlacementEntryParticipant"] = SessionEntrySlots.SpawnPlacement,

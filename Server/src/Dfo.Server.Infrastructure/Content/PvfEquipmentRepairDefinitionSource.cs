@@ -63,7 +63,8 @@ internal sealed class PvfEquipmentRepairDefinitionSource(PvfArchiveProvider prov
         PathsIndex(archive);
         if (!paths.TryGetValue(itemId, out var relative))
             return null;
-        var sections = (PvfDocument.TryOpen(archive, "equipment/" + relative, PvfPreamble.Ignore)?.Sections ?? []);
+        // Growth curves also declare grade and repair price inside a nested block.
+        var sections = PvfDocument.TryOpen(archive, "equipment/" + relative, PvfPreamble.Ignore)?.AtRoot().Sections ?? [];
         var price = PvfSections.SingleInt32(archive, sections, Fields.RepairPriceField, PvfRepeats.AsUndeclared, "equipment");
         var grade = PvfSections.SingleInt32(archive, sections, Fields.GradeField, PvfRepeats.AsUndeclared, "equipment");
         var durability = PvfSections.SingleInt32(archive, sections, Fields.DurabilityField, PvfRepeats.AsUndeclared, "equipment");

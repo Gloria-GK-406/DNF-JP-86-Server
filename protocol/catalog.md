@@ -10,6 +10,15 @@
 
 **ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与国服主题 EVT 有对应静态入口。**CurrentImplementation / ClientVerified**。2015 面板由 `NOTI 0x045F` 投影角色和进度，原生 NPC 发起武器兑换。1123 已确认面板显示及终极镇魂礼盒兑换。普通聊天、邮件、装备更新和 `0x00A0` 开盒复用既有能力。[规则及实机记录](../Document/tasks/a21-activity-542/README.md)
 
+## 2026-12-04 成长装备专题活动（#536，本地候选）
+
+**ClientStatic / CurrentImplementation / ClientVerified（永久优先路径）。** 开放时用 `0x006C` 登记活动 2105，通过专用动作及邮件领取自选礼盒和两张券。A21 实机确认期限短剑先永久化，再强化到 +11。隔离库读回核对同 UID、永久模板和两券消耗。[规则和实机记录](../Document/tasks/a21-activity-536/README.md)
+
+| 族 | Type | 候选注册 | 协议记录 |
+| --- | --- | --- | --- |
+| `0x01` CMD | `0x03E1` | `GrowthEquipmentDecoder` / `GrowthEquipmentAcknowledgement` | [领取自选礼盒、邮件兑换两张券](game/client-to-server/0x03E1.md) |
+| `0x00` NOTI | `0x03E3` | `GrowthEquipmentStateMessage` | [专用状态](game/server-to-client/NOTI-0x03E3.md) |
+
 ## 幸运气球（#514，待实机）
 
 **ClientStatic / CurrentImplementation（本地首版）。** 活动 2356 用 [NOTI 0x006C 日历附加参数](game/server-to-client/NOTI-0x006C.md#幸运气球-2356-附加参数) 初始化，

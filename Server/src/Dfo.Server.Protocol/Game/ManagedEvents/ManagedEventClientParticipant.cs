@@ -14,6 +14,7 @@ internal enum ManagedEventClientMoment
 
 internal enum ManagedEventClientAnchor
 {
+    EntryBeforeCharacter,
     EntryBeforeSkills,
     EntryAfterInformation,
     EntryAfterSchedules,
@@ -29,7 +30,7 @@ internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAn
 {
     public ManagedEventClientMoment Moment => Anchor switch
     {
-        ManagedEventClientAnchor.EntryBeforeSkills or ManagedEventClientAnchor.EntryAfterInformation
+        ManagedEventClientAnchor.EntryBeforeCharacter or ManagedEventClientAnchor.EntryBeforeSkills or ManagedEventClientAnchor.EntryAfterInformation
             or ManagedEventClientAnchor.EntryAfterSchedules or ManagedEventClientAnchor.EntryFatigueAcceleration =>
             ManagedEventClientMoment.Entry,
         ManagedEventClientAnchor.RefreshAfterInformation or ManagedEventClientAnchor.RefreshAfterSchedules

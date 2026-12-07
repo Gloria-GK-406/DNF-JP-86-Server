@@ -171,6 +171,7 @@ public enum ClientMessageType
     GameGrowthCapsuleWish = 0x0001_0474,
     GameHugePumpkinInfo = 0x0001_0498,
     GameHugePumpkinHit = 0x0001_0499,
+    GameGrowthEquipment = 0x0001_03E1,
     GameSaveGameOption1 = 0x0001_00C5,
     GameMainHudInfo = 0x0001_034E,
     GameChangeCharacterMood = 0x0001_00FE,

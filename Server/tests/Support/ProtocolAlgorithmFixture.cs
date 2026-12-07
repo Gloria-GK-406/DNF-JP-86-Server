@@ -308,6 +308,15 @@ internal static class ProtocolAlgorithmFixture
     {
         if (type == typeof(Dfo.Server.Abstractions.Accounts.IAccountHonorDomainService)) return TestRequired.InitialHonor;
         if (type == typeof(Dfo.Server.Abstractions.Characters.IExperienceCapsuleDomainService)) return TestRequired.EmptyGrowthCapsule;
+        if (type == typeof(IGrowthEquipmentDomainService))
+            return TestRequired.Absent<IGrowthEquipmentDomainService>((method, _) => method.Name switch
+            {
+                nameof(IGrowthEquipmentDomainService.RecordLoginAsync) => ValueTask.CompletedTask,
+                nameof(IGrowthEquipmentDomainService.StateAsync) => ValueTask.FromResult<GrowthEquipmentState?>(null),
+                nameof(IGrowthEquipmentDomainService.RecordLevelGainAsync)
+                    or nameof(IGrowthEquipmentDomainService.RecordClearAsync) => ValueTask.FromResult(false),
+                _ => null,
+            });
         if (type == typeof(Dfo.Server.Abstractions.Raids.IAntonRaidDomainService))
             return TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>();
         if (type == typeof(Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService))

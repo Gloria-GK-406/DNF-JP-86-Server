@@ -5,6 +5,50 @@ namespace DbMigrate.Tests;
 
 public sealed class SchemaVersionTests
 {
+    [Fact]
+    public void Version_seventy_eight_preserves_rewards_and_allows_claiming_permanence_first()
+    {
+        var path = Unversioned.NewPath("growth-equipment-v78");
+        try
+        {
+            _ = Unversioned.Open(path);
+            const string table = "event_growth_equipment";
+            using (var connection = new SqliteConnection($"Data Source={path}"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT sql FROM sqlite_schema WHERE type='table' AND name='event_growth_equipment';";
+                var declaration = Assert.IsType<string>(command.ExecuteScalar());
+                var old = declaration.Replace("CHECK(permanent IN (0,1))",
+                    "CHECK(permanent IN (0,1) AND permanent <= reinforced)", StringComparison.Ordinal);
+                Assert.NotEqual(declaration, old);
+                command.CommandText = $"DROP TABLE {table}; {old}; PRAGMA user_version=78;";
+                command.ExecuteNonQuery();
+            }
+            Execute(path, """
+                INSERT INTO event_growth_equipment VALUES('archived',1,11,101,29,800,4,1,1);
+                INSERT INTO event_growth_equipment VALUES('current',2,22,202,200,801,5,0,0);
+                """);
+            Assert.Throws<SqliteException>(() => Execute(path,
+                "UPDATE event_growth_equipment SET permanent=1 WHERE account_id=2;"));
+
+            var migrated = Migrator.Migrate(path, backup: false);
+            Assert.Equal((78L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM event_growth_equipment WHERE season_id='archived' AND account_id=1
+                    AND character_id=11 AND item_uid=101 AND points=29 AND day=800 AND daily_clears=4
+                    AND reinforced=1 AND permanent=1;
+                """));
+            Execute(path, "UPDATE event_growth_equipment SET permanent=1 WHERE account_id=2;");
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM event_growth_equipment WHERE season_id='current' AND account_id=2
+                    AND character_id=22 AND item_uid=202 AND points=200 AND day=801 AND daily_clears=5
+                    AND reinforced=0 AND permanent=1;
+                """));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
     [Theory]
     [InlineData("event_card_game")]
     [InlineData("event_beanstalk")]

@@ -26,6 +26,7 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
     uint Reserved1, uint Action, uint Reserved2, uint Reserved3, bool Complete) : IEffectSettlementRequest
 {
     internal const uint StoryBookAction = 0x87;
+    internal const uint GrowthWeaponDurationAction = 0x58;
     internal const uint LuckyStarAction = 105;
     internal const uint RandomFatiguePotionAction = 107;
     internal const uint AuraSkinSlotAction = 123;

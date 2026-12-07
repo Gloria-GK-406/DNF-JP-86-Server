@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { WeeklyAttendanceSettings, type ActivitySettingsProps } from './WeeklyAttendanceSettings';
 import { JoustSettings } from './JoustSettings';
 import { DropRateParameters, initialDropRates } from './DropRateParameters';
+import { GrowthEquipmentParameters, initialGrowthEquipment } from './GrowthEquipmentParameters';
 import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter } from './LuckyCharacterParameters';
 import { LuckyBalloonParameters, initialLuckyBalloon } from './LuckyBalloonParameters';
 import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } from './GrowthSupportParameters';
@@ -30,6 +31,10 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
   'phoenix-weapon': {
     label: '凤凰武器活动',
     parameters: { Editor: PhoenixWeaponParameters, initialValue: initialPhoenixWeapon },
+  },
+  'growth-equipment': {
+    label: '灵跃武器活动',
+    parameters: { Editor: GrowthEquipmentParameters, initialValue: initialGrowthEquipment },
   },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {

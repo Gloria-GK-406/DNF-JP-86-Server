@@ -31,7 +31,7 @@ internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService
         var grants = await rules.PrepareAsync(rolled, now, ct).ConfigureAwait(false);
         var participant = participants.SingleOrDefault(candidate => candidate.SourceItemId == source.ItemId);
         var participation = participant is null ? null
-            : await participant.PrepareAsync(session, grants, now, ct).ConfigureAwait(false);
+            : await participant.PrepareAsync(session, source.Snapshot.Lifetime, grants, now, ct).ConfigureAwait(false);
         var plan = plans.Build(source.ItemId, useRule, plans.SourceCosts(sourceSlot, source.ItemId, useRule, definition.SourceCount),
             participation?.Grants ?? grants, await inventory.ReadPremiumsAsync(session, ct).ConfigureAwait(false), now,
             delivery: participation?.Delivery ?? ItemDeliveryMode.InventoryThenMail);

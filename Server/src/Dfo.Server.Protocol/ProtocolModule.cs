@@ -229,6 +229,7 @@ public sealed class ProtocolModule : IServerModule
         Game.PhoenixWeapon.PhoenixWeaponRegistration.AddPhoenixWeaponSlice(services);
         services.AddHugePumpkinSlice();
         services.AddGrowthCapsuleWishSlice();
+        Game.GrowthEquipment.GrowthEquipmentRegistration.AddGrowthEquipmentSlice(services);
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();

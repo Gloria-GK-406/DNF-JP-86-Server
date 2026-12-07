@@ -37,7 +37,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
-    IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie) : IDungeonClearSettlementDomainService
+    IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -185,8 +185,11 @@ internal sealed class DungeonClearSettlementDomainService(
         var fourDayChanged = false;
         ItemDeliveryReceipt? contribution = null;
         ItemDeliveryReceipt? pumpkinAxe = null;
+        var growthEquipmentChanged = false;
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
+            growthEquipmentChanged = await growthEquipment.RecordClearAsync(accountId, characterId,
+                completed, settlementLevel, now, cancellationToken).ConfigureAwait(false);
             if (hellRules.FriendshipClearReward(completed, accountId, characterId) is { } grant)
                 await itemDelivery.GrantByMailAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
                     new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
@@ -243,6 +246,7 @@ internal sealed class DungeonClearSettlementDomainService(
             ItemRewards = [.. new[] { contribution, pumpkinAxe }.OfType<ItemDeliveryReceipt>()],
             FourDayChallengeChanged = fourDayChanged,
             CaptureAntonie = capture,
+            GrowthEquipmentChanged = growthEquipmentChanged,
         };
     }
 }

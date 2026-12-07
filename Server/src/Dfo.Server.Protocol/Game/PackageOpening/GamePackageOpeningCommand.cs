@@ -26,7 +26,8 @@ public sealed record GamePackageOpeningCommand(NetworkDispatchContext Dispatch, 
 }
 public sealed class GamePackageOpeningCommandHandler(ISelectedSessionDomainService sessions, IOnlineUserQueryDomainService onlineUsers,
     IPackageOpeningDomainService packages, IAvatarPackageOpeningDomainService avatars, TimeProvider clock, ICommandWorkUnits units, ICommandProjections projections,
-    IGameCommandOutbox outbox, ILogger<GamePackageOpeningCommandHandler> logger) : ICommandHandler<GamePackageOpeningCommand, PackageOpeningResult>
+    IGameCommandOutbox outbox,
+    ILogger<GamePackageOpeningCommandHandler> logger) : ICommandHandler<GamePackageOpeningCommand, PackageOpeningResult>
 {
     public async ValueTask<PackageOpeningResult> HandleAsync(CommandExecutionContext context, GamePackageOpeningCommand command, CancellationToken ct)
     {

@@ -3,6 +3,7 @@ CMD	HalloweenTrainResultAck	0x04EB	Game/HalloweenTrain/HalloweenTrainSlice.cs	wi
 CMD	MainHudInfoResponse	0x034E	Game/MainHudInfoResponse.cs	wire type uses ServerMessageType.GameMainHudInfo
 CMD	EquipmentSynthesizerResponse	0x0145	Game/EquipmentSynthesizer/EquipmentSynthesizerSlice.cs	wire type uses ServerMessageType.GameEquipmentSynthesizer
 CMD	GrowthCapsuleResponse	0x025B	Game/GrowthCapsule/GrowthCapsuleSlice.cs	wire type uses ServerMessageType.GameGrowthCapsuleClaim
+CMD	GrowthEquipmentAcknowledgement	0x03E1	Game/GrowthEquipment/GrowthEquipmentSlice.cs	wire type is returned by the acknowledgement record and encoded by the shared CMD state encoder
 CMD	SpouseLocationReply	0x03FB	Game/MarriageTravel/MarriageTravelSlice.cs	wire type uses ServerMessageType.GameCheckMoveToPartner
 CMD	SeriaDecorationResponse	0x0201	Game/SeriaDecoration/SeriaDecorationSlice.cs	wire type uses ServerMessageType.GameSeriaDecoration
 NOTI	AccountCharacterRosterResponse	0x0002	Game/AccountRoster/AccountCharacterRosterResponseEncoder.cs	encoder constructs payloads directly

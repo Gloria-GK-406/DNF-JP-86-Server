@@ -28,7 +28,8 @@ internal sealed class EquipmentQualitySeedSource : IEquipmentQualitySeedSource
 internal sealed class EquipmentQualityRuleService(IEquipmentDefinitionSource equipment,
     IEquipmentQualityDefinitionSource materials) : IEquipmentQualityRuleService
 {
-    public async ValueTask<int?> RollAsync(int equipmentId, int materialId, int randomSeed, CancellationToken ct)
+    public async ValueTask<int?> RollAsync(int equipmentId, int materialId, int randomSeed, CancellationToken ct,
+        bool weaponOnly = false)
     {
         if (randomSeed <= 0 || EquipmentQualitySeeds.IsFixed(randomSeed)) throw new ArgumentOutOfRangeException(nameof(randomSeed));
         var box = await materials.FindAsync(materialId, ct).ConfigureAwait(false);
@@ -36,6 +37,7 @@ internal sealed class EquipmentQualityRuleService(IEquipmentDefinitionSource equ
         var definition = await equipment.GetEquipmentAsync(equipmentId, ct).ConfigureAwait(false);
         if (definition is null || definition.EquipmentType is not ("weapon" or "title name" or "coat" or "shoulder"
             or "pants" or "shoes" or "waist" or "amulet" or "wrist" or "ring" or "support" or "magic stone")
+            || weaponOnly && definition.EquipmentType != "weapon"
             || box.AllowedEquipmentTypes is { } allowed && !allowed.Contains(definition.EquipmentType)
             || definition.ImpossibleContents.Contains("kaleido") || definition.ImpossibleContents.Contains("reset item attr"))
             return null;

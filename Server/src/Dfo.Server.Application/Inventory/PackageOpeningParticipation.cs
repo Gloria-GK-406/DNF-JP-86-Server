@@ -9,7 +9,7 @@ internal interface IPackageOpeningParticipant
 {
     int SourceItemId { get; }
 
-    ValueTask<PackageOpeningParticipation> PrepareAsync(SelectedSessionIdentity session,
+    ValueTask<PackageOpeningParticipation> PrepareAsync(SelectedSessionIdentity session, ItemLifetime sourceLifetime,
         ImmutableArray<OpeningPreparedGrant> grants, DateTimeOffset now, CancellationToken ct);
 }
 

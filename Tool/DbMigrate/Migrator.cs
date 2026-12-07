@@ -102,7 +102,35 @@ public static class Migrator
             [75] = connection => CharacterDatabaseSchema.DeclarePhoenixStarterBox(connection),
             [76] = connection => CharacterDatabaseSchema.DeclarePhoenixUpgradeRewards(connection),
             [77] = connection => CharacterDatabaseSchema.DeclarePhoenixClearRewards(connection),
+            [78] = AllowIndependentGrowthEquipmentRewards,
         };
+
+    private static void AllowIndependentGrowthEquipmentRewards(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT sql FROM sqlite_schema WHERE type='table' AND name='event_growth_equipment';";
+        var declaration = (string?)command.ExecuteScalar();
+        if (declaration is null || !declaration.Contains("permanent <= reinforced", StringComparison.Ordinal))
+        {
+            CharacterDatabaseSchema.DeclareGrowthEquipment(connection, transaction);
+            transaction.Commit();
+            return;
+        }
+        command.CommandText = "ALTER TABLE event_growth_equipment RENAME TO event_growth_equipment_before_independent_rewards;";
+        command.ExecuteNonQuery();
+        CharacterDatabaseSchema.DeclareGrowthEquipment(connection, transaction);
+        command.CommandText = """
+            INSERT INTO event_growth_equipment
+                (season_id,account_id,character_id,item_uid,points,day,daily_clears,reinforced,permanent)
+            SELECT season_id,account_id,character_id,item_uid,points,day,daily_clears,reinforced,permanent
+            FROM event_growth_equipment_before_independent_rewards;
+            DROP TABLE event_growth_equipment_before_independent_rewards;
+            """;
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)
     {

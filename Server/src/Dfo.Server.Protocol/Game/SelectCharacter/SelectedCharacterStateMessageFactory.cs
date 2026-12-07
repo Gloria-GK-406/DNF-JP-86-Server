@@ -17,7 +17,7 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter;
 /// wallet and the guild attribute buffs at the end are handed over by their features at the batch slots of
 /// <see cref="Entry.SessionEntrySlots"/>, which join the segments back into the one batch.
 /// </remarks>
-/// <param name="Opening">The accepted entry and the user state.</param>
+/// <param name="Opening">Early activity frames, then the accepted entry and user state.</param>
 /// <param name="Body">From the title books through the hotkeys.</param>
 /// <param name="Events">From the event block through town readiness.</param>
 /// <param name="Wallet">Mercenary support and the cera balance.</param>
@@ -34,7 +34,8 @@ internal static class SelectedCharacterStateMessageFactory
     public static SelectedCharacterEntryBatch Create(SelectCharacterResult result, ManagedEventClientFrames activityFrames)
     {
         ArgumentNullException.ThrowIfNull(result);
-        var opening = new List<GameStateSynchronizationMessage>(2)
+        var opening = new List<GameStateSynchronizationMessage>(activityFrames.At(ManagedEventClientAnchor.EntryBeforeCharacter)
+            .Cast<GameStateSynchronizationMessage>())
         {
             new CharacterEntryAcceptedMessage(
                 result.Character, result.Account, result.CharacterEntry.Quests,
