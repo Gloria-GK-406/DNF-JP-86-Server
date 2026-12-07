@@ -4,7 +4,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
-using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.HotDeal;
@@ -72,15 +72,17 @@ internal sealed class HotDealAckEncoder : GameCmdMessageEncoder<HotDealAck>
     }
 }
 
-internal sealed class HotDealClientParticipant(IHotDealDomainService hotDeals) : IManagedEventClientParticipant
+internal sealed class HotDealEntryParticipant(IHotDealDomainService hotDeals) : ISessionEntryParticipant
 {
-    public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
-        ManagedEventClientContext context, CancellationToken ct)
+    public SessionEntrySlot Slot => SessionEntrySlots.HotDealAnnouncement;
+
+    public async ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct)
     {
-        if (context is not ManagedEventClientContext.TownAreaArrival { TownId: 2, AreaId: 2 }
-            || !hotDeals.CanUseNativePanel(context.Session)) return [];
-        var quote = await hotDeals.QuoteAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
-        return quote is null ? [] : [new(ManagedEventClientAnchor.AfterTownAreaArrival, [new HotDealAnnouncement(quote.ItemId, quote.Quantity)])];
+        if (!context.SendsTrailingFrames || !hotDeals.CanUseNativePanel(context.Session)) return;
+        var quote = await hotDeals.QuoteAsync(context.Session.AccountId, context.Snapshot.World.PreparedAt, ct).ConfigureAwait(false);
+        if (quote is not null)
+            await context.Frames.RegisterExplicitAsync(
+                new GameExplicitMessageDelivery([new HotDealAnnouncement(quote.ItemId, quote.Quantity)], []), ct).ConfigureAwait(false);
     }
 }
 
@@ -106,8 +108,7 @@ internal static class HotDealSliceRegistration
         services.AddGameCmdMessageDecoder<HotDealDecoder>(request);
         services.AddGameCmdMessageEncoder<HotDealAck, HotDealAckEncoder>();
         services.AddGameNotiMessageEncoder<HotDealAnnouncement, HotDealAnnouncementEncoder>();
-        services.AddManagedEventClientParticipant<HotDealClientParticipant>(
-            new ManagedEventClientPlacement(ManagedEventClientAnchor.AfterTownAreaArrival, 90));
+        services.AddSessionEntryParticipant<HotDealEntryParticipant>();
         services.AddProtocolCommandHandler<GameHotDealCommand, bool, GameHotDealCommandHandler>(new ProtocolCommandMessageBinding(request, typeof(HotDealRequest)));
         services.RegisterProtocolMessageHandler<HotDealHandler, HotDealRequest, GameHotDealCommand>(request);
     }

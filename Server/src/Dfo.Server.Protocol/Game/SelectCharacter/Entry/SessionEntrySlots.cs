@@ -199,6 +199,7 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot Hotkeys { get; } = new(nameof(Hotkeys), SessionEntryStage.PostPublication);
     public static SessionEntrySlot Town { get; } = new(nameof(Town), SessionEntryStage.PostPublication,
         projectionAccess: SessionEntryProjectionAccess.Projections);
+    public static SessionEntrySlot HotDealAnnouncement { get; } = new(nameof(HotDealAnnouncement), SessionEntryStage.PostPublication);
     public static SessionEntrySlot AntonArrival { get; } = new(nameof(AntonArrival), SessionEntryStage.PostPublication);
     public static SessionEntrySlot RelationPresence { get; } = new(nameof(RelationPresence), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildPresence { get; } = new(nameof(GuildPresence), SessionEntryStage.PostPublication);
@@ -258,6 +259,7 @@ internal static class SessionEntrySlots
         TicketRefill,
         Hotkeys,
         Town,
+        HotDealAnnouncement,
         AntonArrival,
         RelationPresence,
         GuildPresence,

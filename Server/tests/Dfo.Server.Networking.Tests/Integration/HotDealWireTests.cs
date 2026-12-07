@@ -237,14 +237,17 @@ public sealed class HotDealWireTests
         BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), 45);
         using var player = await EnterAsync("HotDealNative");
         Assert.Contains(player.Frames, frame => frame.Is(0, 0x006C) && HasNativeCalendarLink(frame.Body));
+        await player.FenceAsync(ct);
+        var banner = Assert.Single(player.Frames, frame => frame.Is(0, 0x0474));
+        Assert.Equal(8, banner.Body.Length);
+        Assert.Equal(490003227, BinaryPrimitives.ReadInt32LittleEndian(banner.Body));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(banner.Body[4..]));
         // The calendar is usable before entering the plaza, but an unquoted click cannot buy.
         Assert.Equal(0, State(await SendAsync(2, 121)));
         Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
         await MoveToPlazaAsync(player);
-        var banner = await player.ReadUntilAsync(frame => frame.Is(0, 0x0474), ct);
-        Assert.Equal(8, banner.Body.Length);
-        Assert.Equal(490003227, BinaryPrimitives.ReadInt32LittleEndian(banner.Body));
-        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(banner.Body[4..]));
+        await player.FenceAsync(ct);
+        Assert.Single(player.Frames, frame => frame.Is(0, 0x0474));
 
         var quote = await SendAsync(1, 0);
         Assert.Equal(0, State(quote));
@@ -286,6 +289,9 @@ public sealed class HotDealWireTests
         var closed = await SendAsync(1, 0);
         Assert.Equal(new byte[] { 0, 0 }, closed.Body);
         await ReadNoticeAsync(player, "没有开放货单");
+        using var inactive = await EnterAsync("HotDealClosed");
+        await inactive.FenceAsync(ct);
+        Assert.DoesNotContain(inactive.Frames, frame => frame.Is(0, 0x0474));
 
         Task<WireClient> EnterAsync(string name) => server.EnterWorldAsync(name, $"account-{name}", name, ct,
             () => server.ExecuteSqlAsync($"""
