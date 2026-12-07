@@ -8,7 +8,7 @@ using Dfo.Server.Data.Networking;
 
 namespace Dfo.Server.Protocol.Game.PhoenixWeapon;
 
-internal sealed record PhoenixLevelRewardRequest(GameMessageMetadata Metadata, int Tier) : IClientNetworkMessage
+internal sealed record PhoenixLevelRewardRequest(GameMessageMetadata Metadata, int Tier, bool UpgradeReward = false) : IClientNetworkMessage
 {
     public ClientMessageType MessageType => ClientMessageType.GamePhoenixLevelReward;
 }
@@ -17,10 +17,16 @@ internal sealed class PhoenixLevelRewardDecoder : IGameMessageDecoder
 {
     public IClientNetworkMessage? Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body)
     {
-        // The client initializes only the two trailing i32 values. Group 1 selects level rewards.
-        if (body.Length != 22 || BinaryPrimitives.ReadInt32LittleEndian(body[14..]) != 1) return null;
+        // The client initializes only the two trailing i32 values.
+        if (body.Length != 22) return null;
+        var group = BinaryPrimitives.ReadInt32LittleEndian(body[14..]);
         var tier = BinaryPrimitives.ReadInt32LittleEndian(body[18..]);
-        return tier is >= 0 and < IPhoenixWeaponDefinitionSource.TierCount ? new PhoenixLevelRewardRequest(metadata, tier) : null;
+        return group switch
+        {
+            1 when tier is >= 0 and < IPhoenixWeaponDefinitionSource.TierCount => new PhoenixLevelRewardRequest(metadata, tier),
+            3 when tier == 0 => new PhoenixLevelRewardRequest(metadata, tier, UpgradeReward: true),
+            _ => null,
+        };
     }
 }
 
@@ -74,7 +80,8 @@ internal sealed class PhoenixLevelRewardCommandHandler(ISelectedSessionDomainSer
 
         var at = clock.GetUtcNow();
         var result = await units.WriteAsync(execution, new("PhoenixLevelReward", [new(session, connection, metadata)]),
-            (_, token) => activity.ClaimLevelAsync(session, command.Input.Tier, at, token), ct).ConfigureAwait(false);
+            (_, token) => command.Input.UpgradeReward ? activity.ClaimUpgradeRewardAsync(session, at, token)
+                : activity.ClaimLevelAsync(session, command.Input.Tier, at, token), ct).ConfigureAwait(false);
         List<IGameServerMessage> messages = [new PhoenixLevelRewardAck(result.Outcome)];
         if (result.Panel is { } panel) messages.Add(new PhoenixWeaponPanelMessage(panel));
         await outbox.RegisterSessionExplicitAsync(session, new(messages, []), ct).ConfigureAwait(false);

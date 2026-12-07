@@ -79,6 +79,23 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
             p.AddWithValue("@bit", (long)tierBit);
         }, ct).ConfigureAwait(false) == 1;
 
+    public async ValueTask<PhoenixUpgradeRewardState> ReadUpgradeRewardAsync(string season, AccountId account, CancellationToken ct) =>
+        (await database.ReadFirstAsync("""
+            SELECT status FROM event_phoenix_upgrade_rewards WHERE season_id=@season AND account_id=@account;
+            """, p => Bind(p, season, account), r => new UpgradeReward((PhoenixUpgradeRewardState)r.GetInt32(0)), ct)
+            .ConfigureAwait(false))?.State ?? PhoenixUpgradeRewardState.Unavailable;
+
+    public async ValueTask<bool> TryAdvanceUpgradeRewardAsync(string season, AccountId account,
+        PhoenixUpgradeRewardState state, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            INSERT INTO event_phoenix_upgrade_rewards(season_id,account_id,status) VALUES(@season,@account,@status)
+            ON CONFLICT(season_id,account_id) DO UPDATE SET status=excluded.status WHERE status<excluded.status;
+            """, p =>
+        {
+            Bind(p, season, account);
+            p.AddWithValue("@status", (int)state);
+        }, ct).ConfigureAwait(false) == 1;
+
     public async ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct) =>
         await database.ExecuteAsync("""
             INSERT INTO event_consumed_runs(event_id,season_id,account_id,run_id)
@@ -97,5 +114,6 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
     }
 
     private sealed record LevelClaims(uint Mask);
+    private sealed record UpgradeReward(PhoenixUpgradeRewardState State);
     private sealed record StarterRecipient(CharacterId Character);
 }

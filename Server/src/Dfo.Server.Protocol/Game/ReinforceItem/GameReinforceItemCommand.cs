@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
@@ -7,6 +8,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.PhoenixWeapon;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.ReinforceItem;
@@ -21,7 +23,7 @@ public sealed class GameReinforceItemCommandHandler(
     IOnlineUserQueryDomainService onlineUsers,
     ISelectedSessionDomainService sessions,
     IEquipmentReinforcementDomainService reinforcement, ICommandWorkUnits units, ICommandProjections projections,
-    IGameCommandOutbox outbox, ILogger<GameReinforceItemCommandHandler> logger)
+    IGameCommandOutbox outbox, ILogger<GameReinforceItemCommandHandler> logger, IPhoenixWeaponDomainService phoenix)
     : ICommandHandler<GameReinforceItemCommand, EquipmentReinforcementResult>
 {
     public async ValueTask<EquipmentReinforcementResult> HandleAsync(CommandExecutionContext context, GameReinforceItemCommand command, CancellationToken ct)
@@ -38,6 +40,7 @@ public sealed class GameReinforceItemCommandHandler(
         var result = new EquipmentReinforcementResult(EquipmentReinforcementRejection.InvalidRequest);
         ReinforceItemResponse response;
         EquipmentReinforcementReceipt? receipt = null;
+        PhoenixWeaponPanel? phoenixPanel = null;
         if (message.Method is not (0 or 1 or 5))
             response = new(false, 0x17);
         else if (!TrySlots(message, out var target, out var material, out var ticket))
@@ -53,8 +56,17 @@ public sealed class GameReinforceItemCommandHandler(
                     throw new InvalidOperationException("Reinforcement requires its originally selected actor.");
                 result = await units.WriteAsync(context,
                     new("reinforce-item", [selected.Recipient], CommandWorkUnitKind.MainSettlement),
-                    (unit, token) => reinforcement.ReinforceAsync(session, target, message.ExpectedItemId,
-                        material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method), ct).ConfigureAwait(false);
+                    async (unit, token) =>
+                    {
+                        var settled = await reinforcement.ReinforceAsync(session, target, message.ExpectedItemId,
+                            material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method).ConfigureAwait(false);
+                        if (settled.Receipt is { } upgraded
+                            && upgraded.Changes.FirstOrDefault(change => change.Slot == target)?.Core is { } item
+                            && await phoenix.ObserveUpgradeRewardAsync(session, item, upgraded.OldLevel, upgraded.PreparedAt, token)
+                                .ConfigureAwait(false))
+                            phoenixPanel = await phoenix.ReadPanelAsync(session, upgraded.PreparedAt, token).ConfigureAwait(false);
+                        return settled;
+                    }, ct).ConfigureAwait(false);
                 if (result.Receipt is { } committed)
                 {
                     receipt = committed;
@@ -74,6 +86,9 @@ public sealed class GameReinforceItemCommandHandler(
             await projections.ProjectAsync(
                 new NotificationAudience.TheseCharacters([receipt.Session.CharacterId]),
                 new EquipmentReinforcementCompleted(receipt, response), ct).ConfigureAwait(false);
+            if (phoenixPanel is not null)
+                await outbox.RegisterSessionExplicitAsync(receipt.Session, new([new PhoenixWeaponPanelMessage(phoenixPanel)], []), ct)
+                    .ConfigureAwait(false);
         }
         else await outbox.RegisterCmdAsync(command.Dispatch.Connection.ConnectionId, response, ct)
             .ConfigureAwait(false);

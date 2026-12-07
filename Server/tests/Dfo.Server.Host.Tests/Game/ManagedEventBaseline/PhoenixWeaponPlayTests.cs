@@ -66,6 +66,31 @@ public sealed class PhoenixWeaponPlayTests
         Assert.Equal(2, (await server.PhoenixMailAsync()).Count);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Plus_eleven_reward_is_mailed_once_from_current_or_recorded_progress(bool observe)
+    {
+        await using var server = await StartPlayerAsync();
+        await ConfigureAsync(server, server.Now.AddDays(3));
+        await server.ReconnectPhoenixAsync();
+        server.MoveIntoPrivateSeriaForPhoenix();
+        await server.ClaimPhoenixMailAsync(Assert.Single(await server.PhoenixMailAsync()));
+        await server.OpenPhoenixBoxAsync(PhoenixStarterOpening.BoxItemId, PhoenixWeaponEvent.ShortSword);
+        Assert.Equal((2, (byte)0), await server.ClaimPhoenixUpgradeAsync());
+
+        await server.SetPhoenixReinforcementAsync(14, observe);
+        if (observe) await server.SetPhoenixReinforcementAsync(4, observe: false);
+        await server.ReconnectPhoenixAsync();
+        Assert.Equal(1, Assert.Single(server.SelectedFrames, frame => frame[0] == 0
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x045F)[32]);
+        server.MoveIntoPrivateSeriaForPhoenix();
+        Assert.Equal((0, (byte)2), await server.ClaimPhoenixUpgradeAsync());
+        Assert.Equal((1, (byte)2), await server.ClaimPhoenixUpgradeAsync());
+        Assert.Single(await server.PhoenixMailAsync(), mail => mail.Attachments.Any(
+            attachment => attachment.Asset is MailAsset.Stackable { ItemId: 10005171, Count: 1 }));
+    }
+
     [Fact]
     public async Task Native_panel_projects_selected_character_and_progress_without_granting_items()
     {
@@ -121,11 +146,11 @@ public sealed class PhoenixWeaponPlayTests
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Snapshot.Lifetime.Deadline);
         Assert.Contains("需要累计", await server.PhoenixChatAsync("permanent"));
 
-        await server.PhoenixClearAsync(); // no weapon worn
-        Assert.Contains("累计 0/3", await server.PhoenixChatAsync());
+        await server.PhoenixClearAsync(repeat: true, cycle: true); // Registered weapon is in the carried equipment bag.
+        Assert.Contains("累计 1/3", await server.PhoenixChatAsync());
         await server.MovePhoenixWeaponAsync(wear: true);
         await server.PhoenixClearAsync(consumesFatigue: false);
-        Assert.Contains("累计 0/3", await server.PhoenixChatAsync());
+        Assert.Contains("累计 1/3", await server.PhoenixChatAsync());
         for (var i = 0; i < 16; i++) await server.PhoenixClearAsync(repeat: i == 0);
         Assert.Contains("今日 15/15", await server.PhoenixChatAsync());
         Assert.Contains("可强化 5 次", await server.PhoenixChatAsync());
@@ -274,6 +299,7 @@ public sealed class PhoenixWeaponPlayTests
     private sealed class PhoenixWeaponFixture : IPhoenixWeaponDefinitionSource
     {
         public IReadOnlyList<PhoenixLevelReward> ReadLevels() => [new(20, 10005152), new(35, 10005153)];
+        public PhoenixLevelReward? ReadUpgradeReward() => new(11, 10005171);
         public bool HasWeaponPair(int temporaryTemplate) => temporaryTemplate is PhoenixWeaponEvent.ShortSword or PhoenixWeaponEvent.Katana;
     }
 }
@@ -290,6 +316,9 @@ public sealed class PhoenixWeaponArchiveTests
         var placements = host.Provider.GetRequiredService<IItemPlacementRuleService>();
         foreach (var reward in rewards)
             Assert.NotNull(await placements.PlacementForAsync(reward.ItemId, default));
+        Assert.Equal(new PhoenixLevelReward(11, 10005171),
+            host.Provider.GetRequiredService<IPhoenixWeaponDefinitionSource>().ReadUpgradeReward());
+        Assert.NotNull(await placements.PlacementForAsync(10005171, default));
     }
 
     [PvfFact]
@@ -382,9 +411,36 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal async Task<(int Outcome, uint LevelMask)> ClaimPhoenixLevelAsync(int tier)
     {
+        var frames = await ClaimPhoenixRewardAsync(1, tier);
+        return (frames.Outcome, BinaryPrimitives.ReadUInt32LittleEndian(frames.Panel.AsSpan(24)));
+    }
+
+    internal async Task<(int Outcome, byte UpgradeState)> ClaimPhoenixUpgradeAsync()
+    {
+        var frames = await ClaimPhoenixRewardAsync(3, 0);
+        return (frames.Outcome, frames.Panel[32]);
+    }
+
+    internal Task SetPhoenixReinforcementAsync(byte level, bool observe) => WriteAsync(async () =>
+    {
+        var configuration = await Get<IEventPersistence>().ConfigurationAsync(PhoenixWeaponEvent.Definition.EventId, default);
+        Assert.NotNull(configuration);
+        var progress = await Get<IPhoenixWeaponPersistence>().FindAsync(configuration.SeasonId, Session.AccountId, default);
+        Assert.NotNull(progress);
+        var weapon = await Get<IEquipmentDomainService>().Of(Session.CharacterId).FindAsync(progress.ItemUid, default);
+        Assert.NotNull(weapon);
+        var previous = (await weapon.ReadAsync(default)).Snapshot.ReinforcementLevel;
+        var upgraded = await weapon.SetReinforcementLevelAsync(level, default);
+        if (observe)
+            await Get<IPhoenixWeaponDomainService>().ObserveUpgradeRewardAsync(Session, upgraded.Snapshot, previous, Now, default);
+        return true;
+    });
+
+    private async Task<(int Outcome, byte[] Panel)> ClaimPhoenixRewardAsync(int group, int tier)
+    {
         var body = new byte[22];
         body.AsSpan(0, 14).Fill(0xCD);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), group);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), tier);
         await DispatchPhoenixFrameAsync(0x0477, body);
 
@@ -396,8 +452,7 @@ internal sealed partial class ManagedEventBaselineHost
         Assert.True(ack >= 0 && panel > ack);
         Assert.Equal(1, frames[ack][15]);
         Assert.Equal(20, frames[ack].Length);
-        return (BinaryPrimitives.ReadInt32LittleEndian(frames[ack].AsSpan(16)),
-            BinaryPrimitives.ReadUInt32LittleEndian(frames[panel].AsSpan(24)));
+        return (BinaryPrimitives.ReadInt32LittleEndian(frames[ack].AsSpan(16)), frames[panel]);
     }
 
     private async Task DispatchPhoenixFrameAsync(ushort type, byte[] body)
@@ -462,13 +517,14 @@ internal sealed partial class ManagedEventBaselineHost
         Get<ICharacterBusinessInventoryDomainService>().GetStore(Session.CharacterId, BusinessInventoryStoreKind.Item)
             .GetContainer(space, isDefault: space != BusinessInventorySpace.WornEquipment);
 
-    internal async Task PhoenixClearAsync(bool consumesFatigue = true, bool repeat = false)
+    internal async Task PhoenixClearAsync(bool consumesFatigue = true, bool repeat = false, bool cycle = false)
     {
         var cell = new MazeCell(0, 0);
         const int map = 100;
         var layout = new DungeonLayout(1, 0, 1, 1, cell, cell, map, 86,
             new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(map) },
-            BasisLevel: 86, ConsumesFatigue: consumesFatigue);
+            BasisLevel: 86, Purpose: cycle ? new(DungeonRunPurposeKind.Cycle, 15087, null) : DungeonRunPurpose.Ordinary,
+            ConsumesFatigue: consumesFatigue);
         var run = await WriteAsync(() => ValueTask.FromResult(Get<IDungeonRunEntryDomainService>()
             .PreparePartyEntry([new(Session.AccountId, Session.CharacterId, 0, true)], layout,
                 DungeonDifficulty.Normal, DungeonCellSeed.CompleteEmpty(cell, map), DungeonRunId.New(), Now).Run));

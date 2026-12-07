@@ -19,6 +19,12 @@ public sealed class PhoenixWeaponRuleService(IPhoenixWeaponDefinitionSource defi
         return await items.PlacementForAsync(reward.ItemId, ct).ConfigureAwait(false) is not null ? reward : null;
     }
 
+    internal PhoenixLevelReward? UpgradeReward() => definitions.ReadUpgradeReward();
+
+    internal async ValueTask<PhoenixLevelReward?> FindDeliverableUpgradeRewardAsync(CancellationToken ct) =>
+        UpgradeReward() is { } reward && await items.PlacementForAsync(reward.ItemId, ct).ConfigureAwait(false) is not null
+            ? reward : null;
+
     internal async ValueTask<bool> IsRecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
         await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
         && DungeonRecommendation.IsRecommended(dungeon, level);

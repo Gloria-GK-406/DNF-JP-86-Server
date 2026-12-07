@@ -86,8 +86,62 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         var saved = await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         var eligible = identity is not null && level >= ClaimLevel && (saved is null || saved.Character == session.CharacterId);
         var claimed = await progress.ReadClaimedLevelsAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
+        var upgrade = eligible ? await ReadUpgradeStateAsync(configuration, session, saved, now, ct).ConfigureAwait(false)
+            : PhoenixUpgradeRewardState.Unavailable;
         return new(eligible, level, identity?.Name ?? [], eligible && saved is not null ? DailyClears(saved, now) : 0,
-            eligible ? saved?.Clears ?? 0 : 0, claimed);
+            eligible ? saved?.Clears ?? 0 : 0, claimed, upgrade);
+    }
+
+    private async ValueTask<PhoenixUpgradeRewardState> ReadUpgradeStateAsync(EventConfiguration configuration,
+        SelectedSessionIdentity session, PhoenixWeaponProgress? saved, DateTimeOffset now, CancellationToken ct)
+    {
+        var state = await progress.ReadUpgradeRewardAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
+        if (state != PhoenixUpgradeRewardState.Unavailable) return state;
+        if (saved is not { Exchanged: false } || rules.UpgradeReward() is not { } reward
+            || await equipment.Of(session.CharacterId).FindAsync(saved.ItemUid, ct).ConfigureAwait(false) is not { } item)
+            return PhoenixUpgradeRewardState.Unavailable;
+        var held = (await item.ReadAsync(ct).ConfigureAwait(false)).Snapshot;
+        return IsRegistered(held, saved, now) && held.ReinforcementLevel >= reward.RequiredLevel
+            ? PhoenixUpgradeRewardState.Available : PhoenixUpgradeRewardState.Unavailable;
+    }
+
+    public async ValueTask<bool> ObserveUpgradeRewardAsync(SelectedSessionIdentity session, ItemSnapshot item,
+        byte previousLevel, DateTimeOffset now, CancellationToken ct)
+    {
+        if (item.ItemUid is null || await ActiveAsync(now, ct).ConfigureAwait(false) is not { } active
+            || await progress.FindAsync(active.SeasonId, session.AccountId, ct).ConfigureAwait(false) is not { Exchanged: false } saved
+            || saved.Character != session.CharacterId || !IsRegistered(item, saved, now)
+            || rules.UpgradeReward() is not { } reward || Math.Max(previousLevel, item.ReinforcementLevel) < reward.RequiredLevel)
+            return false;
+        return await progress.TryAdvanceUpgradeRewardAsync(active.SeasonId, session.AccountId,
+            PhoenixUpgradeRewardState.Available, ct).ConfigureAwait(false);
+    }
+
+    public async ValueTask<PhoenixLevelRewardResult> ClaimUpgradeRewardAsync(SelectedSessionIdentity session,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (!CanOperateInTown(session)) return new(PhoenixLevelRewardOutcome.Ineligible, null);
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration)
+            return new(PhoenixLevelRewardOutcome.Ineligible, null);
+
+        var panel = await ReadPanelAsync(session, configuration, now, ct).ConfigureAwait(false);
+        if (panel.UpgradeReward == PhoenixUpgradeRewardState.Claimed)
+            return new(PhoenixLevelRewardOutcome.AlreadyClaimed, panel);
+        if (panel.UpgradeReward != PhoenixUpgradeRewardState.Available
+            || await rules.FindDeliverableUpgradeRewardAsync(ct).ConfigureAwait(false) is not { } reward)
+            return new(PhoenixLevelRewardOutcome.Ineligible, panel);
+
+        var claimedPanel = panel with { UpgradeReward = PhoenixUpgradeRewardState.Claimed };
+        if (!await progress.TryAdvanceUpgradeRewardAsync(configuration.SeasonId, session.AccountId,
+                PhoenixUpgradeRewardState.Claimed, ct).ConfigureAwait(false))
+            return new(PhoenixLevelRewardOutcome.AlreadyClaimed, claimedPanel);
+        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(reward.ItemId, 1)],
+            configuration.Title, ct, new(MailDeliveryKey: MailKey(configuration, session.AccountId, "upgrade-reward")))
+            .ConfigureAwait(false);
+        if (receipt.MailedCount != 1 || receipt.MailIds.Count != 1)
+            throw new InvalidDataException("Phoenix upgrade reward was not delivered as one mail attachment.");
+        return new(PhoenixLevelRewardOutcome.Granted, claimedPanel);
     }
 
     public async ValueTask<PhoenixLevelRewardResult> ClaimLevelAsync(SelectedSessionIdentity session, int tier,
@@ -163,6 +217,8 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
                 var next = (byte)Math.Min(ExchangeLevel, held.Snapshot.ReinforcementLevel + ReinforcementStep);
                 if (targetReinforcement != next) return new($"当前强化为 +{held.Snapshot.ReinforcementLevel}，下一档请输入 !phoenix upgrade {next}。");
                 var reinforced = await piece.SetReinforcementLevelAsync(next, ct).ConfigureAwait(false);
+                await ObserveUpgradeRewardAsync(session, reinforced.Snapshot, held.Snapshot.ReinforcementLevel, now, ct)
+                    .ConfigureAwait(false);
                 await SaveAsync(configuration, session.AccountId, saved with { Reinforcements = saved.Reinforcements + 1 }, ct)
                     .ConfigureAwait(false);
                 return new($"凤凰武器已强化至 +{next}。", slot, reinforced.Snapshot);
@@ -202,8 +258,8 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             || await progress.FindAsync(configuration.SeasonId, account, ct).ConfigureAwait(false) is not { Exchanged: false } saved
             || saved.Character != character || saved.Clears >= MaxClears || DailyClears(saved, now) >= DailyLimit
             || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
-            || await equipment.Of(character).FindAtAsync(EquipmentGrowthDomainService.WeaponSlot, ct).ConfigureAwait(false) is not { } worn
-            || !IsRegistered((await worn.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved, now)
+            || await equipment.Of(character).FindAsync(saved.ItemUid, ct).ConfigureAwait(false) is not { } registered
+            || !IsRegistered((await registered.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved, now)
             || !await progress.TryRecordRunAsync(Definition.EventId, configuration.SeasonId, account, run.RunId.Value, ct)
                 .ConfigureAwait(false)) return;
 

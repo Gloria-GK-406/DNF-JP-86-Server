@@ -7,6 +7,7 @@ namespace Dfo.Server.Infrastructure.Content;
 internal sealed class PvfPhoenixWeaponDefinitionSource(PvfArchiveProvider provider) : IPhoenixWeaponDefinitionSource
 {
     private const string Path = "event/chn_event/chn_growsupport.evt";
+    private const string WeaponPath = "event/chn_event/chn_phoenixweapon.evt";
     private const string LevelReward = "[levelup reward]";
 
     public IReadOnlyList<PhoenixLevelReward> ReadLevels()
@@ -44,11 +45,19 @@ internal sealed class PvfPhoenixWeaponDefinitionSource(PvfArchiveProvider provid
         return false;
     }
 
+    public PhoenixLevelReward? ReadUpgradeReward()
+    {
+        if (!provider.IsConfigured || PvfDocument.TryOpen(provider.Archive, WeaponPath)?.AtRoot() is not { } document)
+            return null;
+        var level = document.Read(PvfField.Int32("[upgrade item reward value]", optional: true, minimum: 1, maximum: 31));
+        var item = document.Read(PvfField.Int32("[phoenix aura item index]", optional: true, minimum: 1));
+        return level > 0 && item > 0 ? new(level, item) : null;
+    }
+
     internal static IReadOnlyList<int> ReadWeaponTemplates(PvfArchive archive)
     {
-        const string path = "event/chn_event/chn_phoenixweapon.evt";
         const string name = "[phoenix weapon list]";
-        var section = PvfDocument.TryOpen(archive, path)?.Sections.SingleOrDefault(section => section.Name == name);
-        return section is null ? [] : PvfField.Int32List(name).Decode(archive, section.Values, path);
+        var section = PvfDocument.TryOpen(archive, WeaponPath)?.Sections.SingleOrDefault(section => section.Name == name);
+        return section is null ? [] : PvfField.Int32List(name).Decode(archive, section.Values, WeaponPath);
     }
 }

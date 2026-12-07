@@ -11,7 +11,10 @@ public enum PhoenixWeaponAction { Status, Reinforce, MakePermanent, Exchange }
 public sealed record PhoenixWeaponResult(string Text, BusinessSlot? Slot = null, ItemSnapshot? Item = null,
     bool ClearSlot = false);
 
-public sealed record PhoenixWeaponPanel(bool Eligible, byte Level, byte[] Name, int DailyClears, int TotalClears, uint ClaimedLevels);
+public sealed record PhoenixWeaponPanel(bool Eligible, byte Level, byte[] Name, int DailyClears, int TotalClears,
+    uint ClaimedLevels, PhoenixUpgradeRewardState UpgradeReward);
+
+public enum PhoenixUpgradeRewardState : byte { Unavailable, Available, Claimed }
 
 public enum PhoenixLevelRewardOutcome { Granted, AlreadyClaimed, Ineligible }
 
@@ -23,6 +26,7 @@ public interface IPhoenixWeaponDefinitionSource
 {
     const int TierCount = 7;
     IReadOnlyList<PhoenixLevelReward> ReadLevels();
+    PhoenixLevelReward? ReadUpgradeReward();
     bool HasWeaponPair(int temporaryTemplate);
 }
 
@@ -40,6 +44,9 @@ public interface IPhoenixWeaponDomainService
         ItemSnapshot weapon, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixLevelRewardResult> ClaimLevelAsync(SelectedSessionIdentity session, int tier, DateTimeOffset now, CancellationToken ct);
+    ValueTask<PhoenixLevelRewardResult> ClaimUpgradeRewardAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
+    ValueTask<bool> ObserveUpgradeRewardAsync(SelectedSessionIdentity session, ItemSnapshot item, byte previousLevel,
+        DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
     ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
@@ -58,5 +65,7 @@ public interface IPhoenixWeaponPersistence
     ValueTask<bool> TryRecordStarterAsync(string season, AccountId account, CharacterId recipient, CancellationToken ct);
     ValueTask<uint> ReadClaimedLevelsAsync(string season, AccountId account, CancellationToken ct);
     ValueTask<bool> TryClaimLevelAsync(string season, AccountId account, uint tierBit, CancellationToken ct);
+    ValueTask<PhoenixUpgradeRewardState> ReadUpgradeRewardAsync(string season, AccountId account, CancellationToken ct);
+    ValueTask<bool> TryAdvanceUpgradeRewardAsync(string season, AccountId account, PhoenixUpgradeRewardState state, CancellationToken ct);
     ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct);
 }
