@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 71;
+    public const int Version = 72;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -175,6 +175,7 @@ internal static class CharacterDatabaseSchema
         DeclareHugePumpkin(connection, transaction);
         DeclareHugePumpkinDailyHits(connection, transaction);
         DeclareHotDealPurchases(connection, transaction);
+        DeclareSeriaDecoration(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -442,6 +443,23 @@ internal static class CharacterDatabaseSchema
                 multiplier REAL NOT NULL CHECK (multiplier > 0)
             );
             CREATE INDEX IF NOT EXISTS idx_mercenary_expeditions_account ON character_mercenary_expeditions(account_id);
+            """,
+        ]);
+    }
+
+    internal static void DeclareSeriaDecoration(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS event_seria_decoration (
+                character_id INTEGER NOT NULL REFERENCES characters(character_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                stage INTEGER NOT NULL CHECK(stage BETWEEN 0 AND issued),
+                issued INTEGER NOT NULL CHECK(issued BETWEEN 0 AND 9),
+                last_grant_day INTEGER NOT NULL,
+                PRIMARY KEY(character_id, season_id)
+            );
             """,
         ]);
     }

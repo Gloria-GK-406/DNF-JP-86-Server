@@ -73,6 +73,7 @@ public enum ClientMessageType
     GameCompoundItem = 0x0001_0019,
     GameEquipmentCompound = 0x0001_0197,
     GameEquipmentSynthesizer = 0x0001_0145,
+    GameSeriaDecoration = 0x0001_0201,
     GameCargoTransportStone = 0x0001_022E,
     GameUpgradeChronicle = 0x0001_010F,
     GameAvatarCompound = 0x0001_0063,
@@ -642,6 +643,7 @@ public enum ServerMessageType
     // distinct message type keeps the current-user and inspected-user projections type-safe.
     GameOtherCharacterDetail = 0x0000_0302,
     GameStateSynchronization = 0x7FFF_0001,
+    GameSeriaDecoration = 0x0001_0201,
     ChannelScriptVersion = 0x06,
     ChannelScript = 0x0A,
     ChannelConnect = 0x0C,

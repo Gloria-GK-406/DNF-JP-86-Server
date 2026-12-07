@@ -24,6 +24,7 @@ public sealed class ManagedEventConfigurationMigrationTests
             seed.CommandText = """
                 DROP TABLE event_huge_pumpkin;
                 DROP TABLE event_huge_pumpkin_daily_hits;
+                DROP TABLE event_seria_decoration;
                 DROP TABLE event_configuration;
                 CREATE TABLE event_configuration(event_id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,input TEXT NOT NULL);
                 INSERT INTO event_configuration VALUES(7,3,'{"DrawMultipliers":{"world":2}}'),(2208,4,'{"RuleDefinition":"frozen"}');
@@ -58,6 +59,7 @@ public sealed class ManagedEventConfigurationMigrationTests
             Assert.Equal((long)CharacterDatabaseSchema.Version, Rows(connection, "PRAGMA user_version").Single()[0]);
             Assert.Empty(Rows(connection, "SELECT * FROM event_huge_pumpkin"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_huge_pumpkin_daily_hits"));
+            Assert.Empty(Rows(connection, "SELECT * FROM event_seria_decoration"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_configuration"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_activation_state"));
             Assert.Equal(new[] { "event_id", "revision", "input", "parameters", "state" },
@@ -83,7 +85,7 @@ public sealed class ManagedEventConfigurationMigrationTests
     {
         var schema = Rows(connection, """
             SELECT type,name,tbl_name,sql FROM sqlite_schema
-            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits')
+            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration')
             ORDER BY type,name
             """);
         var snapshot = schema.Select(row => JsonSerializer.Serialize(row)).ToList();

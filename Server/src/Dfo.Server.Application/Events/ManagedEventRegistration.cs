@@ -72,5 +72,6 @@ internal sealed class RegisteredManagedEvent(Type declarationType, ManagedEventD
     public IManagedEventParameters? Parameters { get; } = behavior as IManagedEventParameters;
     public IManagedEventActivationCheck? Activation { get; } = behavior as IManagedEventActivationCheck;
     public IManagedEventConfigurationConstraint? ConfigurationConstraint { get; } = behavior as IManagedEventConfigurationConstraint;
+    public IManagedEventSeasonReset? SeasonReset { get; } = behavior as IManagedEventSeasonReset;
     public IManagedEventInfoContribution? Information { get; } = behavior as IManagedEventInfoContribution;
 }

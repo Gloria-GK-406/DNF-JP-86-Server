@@ -42,6 +42,12 @@ public interface IManagedEventConfigurationConstraint
         CancellationToken ct);
 }
 
+/// <summary>Retires event-owned progress in the same transaction that commits a new season.</summary>
+public interface IManagedEventSeasonReset
+{
+    ValueTask ResetSeasonAsync(CancellationToken ct);
+}
+
 public interface IManagedEventInfoContribution
 {
     /// <summary>The managed event is open and the configuration has a complete period.</summary>

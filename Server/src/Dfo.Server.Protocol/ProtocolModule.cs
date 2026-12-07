@@ -125,6 +125,7 @@ using Dfo.Server.Protocol.Game.CompoundItem;
 using Dfo.Server.Protocol.Game.EquipmentCompound;
 using Dfo.Server.Protocol.Game.EquipmentSynthesizer;
 using Dfo.Server.Protocol.Game.CargoTransport;
+using Dfo.Server.Protocol.Game.SeriaDecoration;
 using Dfo.Server.Protocol.Game.UpgradeChronicle;
 using Dfo.Server.Protocol.Game.EpicCraft;
 using Dfo.Server.Protocol.Game.EpicPieceShop;
@@ -217,6 +218,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddEventDispatching();
         services.AddJoustSlice();
         services.AddManagedEventsSlice();
+        services.AddSeriaDecorationSlice();
         services.AddWeeklyAttendanceSlice();
         Game.FourDayChallenge.FourDayChallengeRegistration.AddFourDayChallengeSlice(services);
         Game.Beanstalk.BeanstalkRegistration.AddBeanstalkSlice(services);

@@ -64,6 +64,7 @@ internal sealed partial class GameSendChatCommandHandler(
     ILuckyBalloonDomainService balloons,
     IHugePumpkinDomainService pumpkin,
     IHotDealDomainService hotDeals,
+    ISeriaDecorationDomainService decoration,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -116,6 +117,8 @@ internal sealed partial class GameSendChatCommandHandler(
 
         if (!isItemLink && route.Kind == ChatKind.Area && hotDeals.Enabled && IsHotDealLine(request.Text))
             return await HandleHotDealAsync(execution, recipient, request, ct).ConfigureAwait(false);
+        if (!isItemLink && route.Kind == ChatKind.Area && IsSeriaDecorationLine(request.Text))
+            return await HandleSeriaDecorationAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {

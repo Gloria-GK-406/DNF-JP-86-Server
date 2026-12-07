@@ -94,6 +94,31 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_seventy_one_adds_empty_seria_decoration_progress_and_preserves_characters()
+    {
+        var path = Unversioned.NewPath("seria-decoration-v71");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_seria_decoration;
+                PRAGMA user_version=71;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((71L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_seria_decoration"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM characters WHERE character_id=71 AND level=86"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_sixty_adds_daily_challenge_ledgers_and_preserves_existing_entries()
     {
         var path = Unversioned.NewPath("daily-challenges-v60");

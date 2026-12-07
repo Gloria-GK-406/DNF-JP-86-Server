@@ -34,6 +34,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.SelectCharacter;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.Login;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.StateSynchronization;
@@ -1175,6 +1176,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 StageMethod<IMarriageHousingDomainService>(nameof(IMarriageHousingDomainService.InitializeAsync), ValueTask.CompletedTask,
                     typeof(InitializeHousingStage)),
                 refills,
+                FixtureMethod<ISeriaDecorationDomainService>(nameof(ISeriaDecorationDomainService.IssueLoginMaterialAsync), ValueTask.CompletedTask),
                 FixtureMethod<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
                 FixtureMethod<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync), ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
                 FixtureMethod<IHotDealDomainService>(nameof(IHotDealDomainService.CanUseNativePanel), false),
@@ -1249,8 +1251,14 @@ public sealed partial class SelectCharacterLifecycleTests
             Assert.Contains(declaration.Name, (string[])["PreflightSelectedCharacterSession"]);
             return actual.ReadOnlyAsync(context, declaration, action, ct);
         }
-        public ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
-            Func<CommandWorkUnit, CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull => throw new NotSupportedException();
+        public async ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
+            Func<CommandWorkUnit, CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull
+        {
+            if (declaration.Name != SessionEntrySlots.SeriaDecorationLogin.UnitName)
+                throw new InvalidOperationException($"Unexpected tolerant selection unit {declaration.Name}.");
+            var result = await actual.WriteAsync(context, declaration, action, ct);
+            return new CommandWriteResult<T>.Returned(result);
+        }
     }
     private sealed class TestGameOutbox(IGameMessageSender sender) : IGameCommandOutbox
     {
