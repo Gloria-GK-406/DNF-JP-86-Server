@@ -2514,7 +2514,7 @@ CurrentImplementation + 自动测试，待实机。
 
 ## 不死鸟的恩泽（#542，原生面板）
 
-**ClientVerified（仅窗口打开） / ClientStatic / CurrentImplementation。** 2015 成长支援窗口 `0x334` 接收 [NOTI 0x045F](game/server-to-client/NOTI-0x045F.md)，读取参与资格、等级、通关数和角色名。候选服在选角、回城及活动变更时同步这些状态。原生领取 [CMD 0x0477](game/client-to-server/0x0477.md) 留待后续。见 [#542 实机步骤](../Document/tasks/a21-activity-542/README.md#2026-12-07-原生面板)。
+**ClientVerified（角色名和等级档） / WireCaptured / CurrentImplementation。** 2015 成长支援窗口 `0x334` 接收 [NOTI 0x045F](game/server-to-client/NOTI-0x045F.md)，读取参与资格、等级、通关数和角色名。候选服在选角、回城及活动变更时同步这些状态。1123 实机点击领取采得 [CMD 0x0477](game/client-to-server/0x0477.md) 的两条等级档请求，领奖处理尚未接线。见 [#542 实机步骤](../Document/tasks/a21-activity-542/README.md#2026-12-07-原生面板)。
 
 ## 勇士与魔豆（#534）
 
