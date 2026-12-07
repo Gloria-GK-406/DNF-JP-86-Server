@@ -34,6 +34,36 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 public sealed class PhoenixWeaponPlayTests
 {
     [Fact]
+    public async Task Native_clear_rewards_allow_all_six_tiers_and_only_daily_tiers_reset()
+    {
+        await using var server = await StartPlayerAsync();
+        await ConfigureAsync(server, server.Now.AddDays(3));
+        server.MoveIntoPrivateSeriaForPhoenix();
+        await server.SeedPhoenixPanelProgressAsync(dailyClears: 14, totalClears: 98);
+        Assert.Equal((2, 0u), await server.ClaimPhoenixClearAsync(4));
+        Assert.Equal((2, 0u), await server.ClaimPhoenixClearAsync(5));
+        await server.SeedPhoenixPanelProgressAsync(dailyClears: 15, totalClears: 99);
+        for (var tier = 0; tier < IPhoenixWeaponDefinitionSource.ClearTierCount; tier++)
+        {
+            var mask = (1u << (tier + 1)) - 1;
+            Assert.Equal((0, mask), await server.ClaimPhoenixClearAsync(tier));
+            Assert.Equal((1, mask), await server.ClaimPhoenixClearAsync(tier));
+        }
+        var mail = await server.PhoenixMailAsync();
+        Assert.Equal(6, mail.Count);
+        var items = mail.Select(message => Assert.IsType<MailAsset.Stackable>(Assert.Single(message.Attachments).Asset).ItemId);
+        Assert.Equal(5, items.Count(item => item == 10005169));
+        Assert.Single(items, item => item == 10005170);
+        await server.ReconnectPhoenixAsync();
+        server.MoveIntoPrivateSeriaForPhoenix();
+        Assert.Equal((1, 63u), await server.ClaimPhoenixClearAsync(5));
+        server.Now = server.Now.AddDays(1);
+        await server.SeedPhoenixPanelProgressAsync(dailyClears: 3, totalClears: 99);
+        Assert.Equal((1, 32u), await server.ClaimPhoenixClearAsync(5));
+        Assert.Equal((0, 33u), await server.ClaimPhoenixClearAsync(0));
+    }
+
+    [Fact]
     public async Task Native_level_rewards_are_mailed_once_per_account_and_refresh_the_claim_flags()
     {
         await using var server = await StartPlayerAsync();
@@ -299,6 +329,8 @@ public sealed class PhoenixWeaponPlayTests
     private sealed class PhoenixWeaponFixture : IPhoenixWeaponDefinitionSource
     {
         public IReadOnlyList<PhoenixLevelReward> ReadLevels() => [new(20, 10005152), new(35, 10005153)];
+        public IReadOnlyList<PhoenixClearReward> ReadClearRewards() =>
+            [new(3, 10005169), new(6, 10005169), new(9, 10005169), new(12, 10005169), new(15, 10005169), new(99, 10005170)];
         public PhoenixLevelReward? ReadUpgradeReward() => new(11, 10005171);
         public bool HasWeaponPair(int temporaryTemplate) => temporaryTemplate is PhoenixWeaponEvent.ShortSword or PhoenixWeaponEvent.Katana;
     }
@@ -319,6 +351,9 @@ public sealed class PhoenixWeaponArchiveTests
         Assert.Equal(new PhoenixLevelReward(11, 10005171),
             host.Provider.GetRequiredService<IPhoenixWeaponDefinitionSource>().ReadUpgradeReward());
         Assert.NotNull(await placements.PlacementForAsync(10005171, default));
+        var clears = host.Provider.GetRequiredService<IPhoenixWeaponDefinitionSource>().ReadClearRewards();
+        Assert.Equal([3, 6, 9, 12, 15, 99], clears.Select(reward => reward.RequiredClears));
+        Assert.Equal([10005169, 10005169, 10005169, 10005169, 10005169, 10005170], clears.Select(reward => reward.ItemId));
     }
 
     [PvfFact]
@@ -349,13 +384,13 @@ internal sealed partial class ManagedEventBaselineHost
 {
     private ushort phoenixSequence;
 
-    internal Task SeedPhoenixPanelProgressAsync() => WriteAsync(async () =>
+    internal Task SeedPhoenixPanelProgressAsync(int dailyClears = 3, int totalClears = 9) => WriteAsync(async () =>
     {
         var configuration = await Get<IEventPersistence>().ConfigurationAsync(PhoenixWeaponEvent.Definition.EventId, default);
         Assert.NotNull(configuration);
         var day = Get<IDailyResetRuleService>().PeriodDay(Now).DayNumber;
         await Get<IPhoenixWeaponPersistence>().SaveAsync(configuration.SeasonId, Session.AccountId,
-            new(Session.CharacterId, 1, PhoenixWeaponEvent.ShortSword, 9, day, 3, 0, false, false), default);
+            new(Session.CharacterId, 1, PhoenixWeaponEvent.ShortSword, totalClears, day, dailyClears, 0, false, false), default);
         return true;
     });
 
@@ -419,6 +454,12 @@ internal sealed partial class ManagedEventBaselineHost
     {
         var frames = await ClaimPhoenixRewardAsync(3, 0);
         return (frames.Outcome, frames.Panel[32]);
+    }
+
+    internal async Task<(int Outcome, uint ClearMask)> ClaimPhoenixClearAsync(int tier)
+    {
+        var frames = await ClaimPhoenixRewardAsync(2, tier);
+        return (frames.Outcome, BinaryPrimitives.ReadUInt32LittleEndian(frames.Panel.AsSpan(28)));
     }
 
     internal Task SetPhoenixReinforcementAsync(byte level, bool observe) => WriteAsync(async () =>

@@ -45,6 +45,25 @@ internal sealed class PvfPhoenixWeaponDefinitionSource(PvfArchiveProvider provid
         return false;
     }
 
+    public IReadOnlyList<PhoenixClearReward> ReadClearRewards()
+    {
+        if (!provider.IsConfigured || PvfDocument.TryOpen(provider.Archive, Path)?.AtRoot() is not { } document)
+            return [];
+        var values = document.Read(PvfField.Int32List("[proper dungeon clear reward]", optional: true));
+        if (values is null) return [];
+        if (values.Count != IPhoenixWeaponDefinitionSource.ClearTierCount * 2)
+            throw new InvalidDataException($"{Path}: expected six clear count and item pairs.");
+        var rewards = values.Chunk(2).Select(pair => new PhoenixClearReward(pair[0], pair[1])).ToArray();
+        var previous = 0;
+        foreach (var reward in rewards)
+        {
+            if (reward.RequiredClears <= previous || reward.ItemId <= 0)
+                throw new InvalidDataException($"{Path}: invalid clear reward ordering or item.");
+            previous = reward.RequiredClears;
+        }
+        return rewards;
+    }
+
     public PhoenixLevelReward? ReadUpgradeReward()
     {
         if (!provider.IsConfigured || PvfDocument.TryOpen(provider.Archive, WeaponPath)?.AtRoot() is not { } document)

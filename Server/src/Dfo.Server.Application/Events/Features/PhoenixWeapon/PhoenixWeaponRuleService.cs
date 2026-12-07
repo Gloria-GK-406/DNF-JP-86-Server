@@ -21,6 +21,14 @@ public sealed class PhoenixWeaponRuleService(IPhoenixWeaponDefinitionSource defi
 
     internal PhoenixLevelReward? UpgradeReward() => definitions.ReadUpgradeReward();
 
+    internal async ValueTask<PhoenixClearReward?> FindClearRewardAsync(int tier, int clears, CancellationToken ct)
+    {
+        var rewards = definitions.ReadClearRewards();
+        if (tier < 0 || tier >= rewards.Count || clears < rewards[tier].RequiredClears) return null;
+        var reward = rewards[tier];
+        return await items.PlacementForAsync(reward.ItemId, ct).ConfigureAwait(false) is not null ? reward : null;
+    }
+
     internal async ValueTask<PhoenixLevelReward?> FindDeliverableUpgradeRewardAsync(CancellationToken ct) =>
         UpgradeReward() is { } reward && await items.PlacementForAsync(reward.ItemId, ct).ConfigureAwait(false) is not null
             ? reward : null;

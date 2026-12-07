@@ -56,7 +56,7 @@ internal sealed class GmMailTestContent : IPackageOpeningDefinitionSource, IItem
     {
         401000003 or 401000004 or 401010003 or 401010004 or 101000027 =>
             new(1, 1, new(BusinessInventorySpace.CarriedEquipment, 0, 55)) { WorldClass = ItemWorldClass.Equipment },
-        10005151 or 10005152 or 10005153 or 10005171 or 10005172 => new(2, 1, new(BusinessInventorySpace.Consumable, 0, 47)),
+        10005151 or 10005152 or 10005153 or 10005169 or 10005170 or 10005171 or 10005172 => new(2, 1, new(BusinessInventorySpace.Consumable, 0, 47)),
         27312 or 100310498 => new(1, 1, new(BusinessInventorySpace.CarriedEquipment, 0, 55)) { WorldClass = ItemWorldClass.Equipment },
         3 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 47)),
         3033 or 3034 or 3035 or 3037 or 490002056 or 10006460 or 10006464 => new(11, 1000, new(BusinessInventorySpace.Material, 0, 55)),

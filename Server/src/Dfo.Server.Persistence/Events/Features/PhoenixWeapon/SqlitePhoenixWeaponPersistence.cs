@@ -79,6 +79,28 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
             p.AddWithValue("@bit", (long)tierBit);
         }, ct).ConfigureAwait(false) == 1;
 
+    public async ValueTask<uint> ReadClaimedClearsAsync(string season, AccountId account, int day, CancellationToken ct) =>
+        (await database.ReadFirstAsync("""
+            SELECT COALESCE(SUM(claimed),0) FROM event_phoenix_clear_rewards
+            WHERE season_id=@season AND account_id=@account AND reward_day IN (0,@day);
+            """, p =>
+        {
+            Bind(p, season, account);
+            p.AddWithValue("@day", day);
+        }, r => new LevelClaims(checked((uint)r.GetInt64(0))), ct).ConfigureAwait(false))?.Mask ?? 0;
+
+    public async ValueTask<bool> TryClaimClearAsync(string season, AccountId account, int day, uint tierBit, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            INSERT INTO event_phoenix_clear_rewards(season_id,account_id,reward_day,claimed) VALUES(@season,@account,@day,@bit)
+            ON CONFLICT(season_id,account_id,reward_day) DO UPDATE SET claimed=claimed | excluded.claimed
+            WHERE (claimed & excluded.claimed)=0;
+            """, p =>
+        {
+            Bind(p, season, account);
+            p.AddWithValue("@day", day);
+            p.AddWithValue("@bit", (long)tierBit);
+        }, ct).ConfigureAwait(false) == 1;
+
     public async ValueTask<PhoenixUpgradeRewardState> ReadUpgradeRewardAsync(string season, AccountId account, CancellationToken ct) =>
         (await database.ReadFirstAsync("""
             SELECT status FROM event_phoenix_upgrade_rewards WHERE season_id=@season AND account_id=@account;

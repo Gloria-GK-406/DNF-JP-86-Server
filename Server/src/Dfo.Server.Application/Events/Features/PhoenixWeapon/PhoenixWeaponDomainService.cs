@@ -86,10 +86,12 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         var saved = await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         var eligible = identity is not null && level >= ClaimLevel && (saved is null || saved.Character == session.CharacterId);
         var claimed = await progress.ReadClaimedLevelsAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
+        var claimedClears = await progress.ReadClaimedClearsAsync(configuration.SeasonId, session.AccountId,
+            days.PeriodDay(now).DayNumber, ct).ConfigureAwait(false);
         var upgrade = eligible ? await ReadUpgradeStateAsync(configuration, session, saved, now, ct).ConfigureAwait(false)
             : PhoenixUpgradeRewardState.Unavailable;
         return new(eligible, level, identity?.Name ?? [], eligible && saved is not null ? DailyClears(saved, now) : 0,
-            eligible ? saved?.Clears ?? 0 : 0, claimed, upgrade);
+            eligible ? saved?.Clears ?? 0 : 0, claimed, claimedClears, upgrade);
     }
 
     private async ValueTask<PhoenixUpgradeRewardState> ReadUpgradeStateAsync(EventConfiguration configuration,
@@ -168,6 +170,38 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             new(MailDeliveryKey: MailKey(configuration, session.AccountId, $"level-{tier}"))).ConfigureAwait(false);
         if (receipt.MailedCount != 1 || receipt.MailIds.Count != 1)
             throw new InvalidDataException("Phoenix level reward was not delivered as one mail attachment.");
+        return new(PhoenixLevelRewardOutcome.Granted, claimedPanel);
+    }
+
+    public async ValueTask<PhoenixLevelRewardResult> ClaimClearAsync(SelectedSessionIdentity session, int tier,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (!CanOperateInTown(session)) return new(PhoenixLevelRewardOutcome.Ineligible, null);
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration)
+            return new(PhoenixLevelRewardOutcome.Ineligible, null);
+
+        var panel = await ReadPanelAsync(session, configuration, now, ct).ConfigureAwait(false);
+        if (!panel.Eligible || tier is < 0 or >= IPhoenixWeaponDefinitionSource.ClearTierCount)
+            return new(PhoenixLevelRewardOutcome.Ineligible, panel);
+        var bit = 1u << tier;
+        if ((panel.ClaimedClears & bit) != 0) return new(PhoenixLevelRewardOutcome.AlreadyClaimed, panel);
+
+        var cumulative = tier == IPhoenixWeaponDefinitionSource.ClearTierCount - 1;
+        var clears = cumulative ? panel.TotalClears : panel.DailyClears;
+        if (await rules.FindClearRewardAsync(tier, clears, ct).ConfigureAwait(false) is not { } reward)
+            return new(PhoenixLevelRewardOutcome.Ineligible, panel);
+
+        var day = cumulative ? 0 : days.PeriodDay(now).DayNumber;
+        var claimedPanel = panel with { ClaimedClears = panel.ClaimedClears | bit };
+        if (!await progress.TryClaimClearAsync(configuration.SeasonId, session.AccountId, day, bit, ct).ConfigureAwait(false))
+            return new(PhoenixLevelRewardOutcome.AlreadyClaimed, claimedPanel);
+
+        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(reward.ItemId, 1)],
+            configuration.Title, ct, new(MailDeliveryKey: MailKey(configuration, session.AccountId, $"clear-{day}-{tier}")))
+            .ConfigureAwait(false);
+        if (receipt.MailedCount != 1 || receipt.MailIds.Count != 1)
+            throw new InvalidDataException("Phoenix clear reward was not delivered as one mail attachment.");
         return new(PhoenixLevelRewardOutcome.Granted, claimedPanel);
     }
 
@@ -256,7 +290,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration
             || await progress.FindAsync(configuration.SeasonId, account, ct).ConfigureAwait(false) is not { Exchanged: false } saved
-            || saved.Character != character || saved.Clears >= MaxClears || DailyClears(saved, now) >= DailyLimit
+            || saved.Character != character || DailyClears(saved, now) >= DailyLimit
             || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
             || await equipment.Of(character).FindAsync(saved.ItemUid, ct).ConfigureAwait(false) is not { } registered
             || !IsRegistered((await registered.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved, now)
@@ -265,7 +299,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
 
         await SaveAsync(configuration, account, saved with
         {
-            Clears = saved.Clears + 1,
+            Clears = Math.Min(saved.Clears + 1, MaxClears),
             Day = days.PeriodDay(now).DayNumber,
             DailyClears = DailyClears(saved, now) + 1,
         }, ct).ConfigureAwait(false);

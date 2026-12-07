@@ -2518,6 +2518,8 @@ CurrentImplementation + 自动测试，待实机。
 
 **ClientStatic / CurrentImplementation。** `0x045F` 正文偏移 17 直接控制末行强化奖励状态，点击发送 `0x0477` 组 3 档 0。隔离服务端用既有 +14 武器验证了可领、已领状态与光环礼盒邮件去重。画面待实机确认。[#542 验证记录](../Document/tasks/a21-activity-542/README.md#2026-12-07-强化达成与通关计数)
 
+**ClientStatic / CurrentImplementation。** `0x0477` 组 2 领取五个当日和一个累计通关档，`0x045F` 正文偏移 13 的位 0–5 回传领取状态。隔离服务端以 15 次当日、99 次累计逐档领取并重发，只发五个强化器与一张永久兑换券。[#542 通关领取验证](../Document/tasks/a21-activity-542/README.md#2026-12-07-原生通关档领取)
+
 **CurrentImplementation / 本服真实 TCP。** 首次 [选角入场](game/client-to-server/0x0004.md) 按账号期次寄发自选武器礼盒 `10005151`，由收件角色走 [邮件领取](game/client-to-server/0x005F.md) 与 [自选开盒](game/client-to-server/0x00A0.md)。开盒事务登记武器 UID，重登不会补寄。见 [首次进游戏发放武器礼盒](../Document/tasks/a21-activity-542/README.md#首次进游戏发放武器礼盒)。
 
 ## 勇士与魔豆（#534）

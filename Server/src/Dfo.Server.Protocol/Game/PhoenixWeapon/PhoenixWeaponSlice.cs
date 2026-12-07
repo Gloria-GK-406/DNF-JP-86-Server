@@ -27,6 +27,7 @@ internal sealed record PhoenixWeaponPanelMessage(PhoenixWeaponPanel? State)
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), state.DailyClears);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(5), state.TotalClears);
         BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(9), state.ClaimedLevels);
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(13), state.ClaimedClears);
         body[17] = (byte)state.UpgradeReward;
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), state.Level);
         var name = Encoding.UTF8.GetString(state.Name);

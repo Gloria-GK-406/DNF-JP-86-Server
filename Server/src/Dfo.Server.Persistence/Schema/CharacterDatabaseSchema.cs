@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 77;
+    public const int Version = 78;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -181,6 +181,7 @@ internal static class CharacterDatabaseSchema
         DeclarePhoenixLevelRewards(connection, transaction);
         DeclarePhoenixStarterBox(connection, transaction);
         DeclarePhoenixUpgradeRewards(connection, transaction);
+        DeclarePhoenixClearRewards(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -296,6 +297,17 @@ internal static class CharacterDatabaseSchema
                 account_id INTEGER NOT NULL,
                 status INTEGER NOT NULL CHECK(status IN (1,2)),
                 PRIMARY KEY(season_id,account_id));
+            """]);
+
+    internal static void DeclarePhoenixClearRewards(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_phoenix_clear_rewards(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                reward_day INTEGER NOT NULL,
+                claimed INTEGER NOT NULL CHECK((reward_day=0 AND claimed=32) OR (reward_day>0 AND claimed BETWEEN 1 AND 31)),
+                PRIMARY KEY(season_id,account_id,reward_day));
             """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>

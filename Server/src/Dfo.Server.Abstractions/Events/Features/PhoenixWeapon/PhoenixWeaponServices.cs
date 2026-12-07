@@ -12,7 +12,7 @@ public sealed record PhoenixWeaponResult(string Text, BusinessSlot? Slot = null,
     bool ClearSlot = false);
 
 public sealed record PhoenixWeaponPanel(bool Eligible, byte Level, byte[] Name, int DailyClears, int TotalClears,
-    uint ClaimedLevels, PhoenixUpgradeRewardState UpgradeReward);
+    uint ClaimedLevels, uint ClaimedClears, PhoenixUpgradeRewardState UpgradeReward);
 
 public enum PhoenixUpgradeRewardState : byte { Unavailable, Available, Claimed }
 
@@ -21,11 +21,14 @@ public enum PhoenixLevelRewardOutcome { Granted, AlreadyClaimed, Ineligible }
 public sealed record PhoenixLevelRewardResult(PhoenixLevelRewardOutcome Outcome, PhoenixWeaponPanel? Panel);
 
 public sealed record PhoenixLevelReward(int RequiredLevel, int ItemId);
+public sealed record PhoenixClearReward(int RequiredClears, int ItemId);
 
 public interface IPhoenixWeaponDefinitionSource
 {
     const int TierCount = 7;
+    const int ClearTierCount = 6;
     IReadOnlyList<PhoenixLevelReward> ReadLevels();
+    IReadOnlyList<PhoenixClearReward> ReadClearRewards();
     PhoenixLevelReward? ReadUpgradeReward();
     bool HasWeaponPair(int temporaryTemplate);
 }
@@ -44,6 +47,7 @@ public interface IPhoenixWeaponDomainService
         ItemSnapshot weapon, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixLevelRewardResult> ClaimLevelAsync(SelectedSessionIdentity session, int tier, DateTimeOffset now, CancellationToken ct);
+    ValueTask<PhoenixLevelRewardResult> ClaimClearAsync(SelectedSessionIdentity session, int tier, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixLevelRewardResult> ClaimUpgradeRewardAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
     ValueTask<bool> ObserveUpgradeRewardAsync(SelectedSessionIdentity session, ItemSnapshot item, byte previousLevel,
         DateTimeOffset now, CancellationToken ct);
@@ -65,6 +69,8 @@ public interface IPhoenixWeaponPersistence
     ValueTask<bool> TryRecordStarterAsync(string season, AccountId account, CharacterId recipient, CancellationToken ct);
     ValueTask<uint> ReadClaimedLevelsAsync(string season, AccountId account, CancellationToken ct);
     ValueTask<bool> TryClaimLevelAsync(string season, AccountId account, uint tierBit, CancellationToken ct);
+    ValueTask<uint> ReadClaimedClearsAsync(string season, AccountId account, int day, CancellationToken ct);
+    ValueTask<bool> TryClaimClearAsync(string season, AccountId account, int day, uint tierBit, CancellationToken ct);
     ValueTask<PhoenixUpgradeRewardState> ReadUpgradeRewardAsync(string season, AccountId account, CancellationToken ct);
     ValueTask<bool> TryAdvanceUpgradeRewardAsync(string season, AccountId account, PhoenixUpgradeRewardState state, CancellationToken ct);
     ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct);
