@@ -44,23 +44,26 @@ public sealed class GrowthSupportPlacementWireTests
         var layout = RunOf(active).Layout;
         var start = layout.StartCell;
         var next = layout.Cells.Keys.First(cell => cell != layout.BossCell && layout.CanTraverse(start, cell));
+        Assert.Equal(1u, await ReportRescueAsync(active)); // The first room has yet to load.
         await LoadAsync(active);
         await MoveAsync(active, next);
         Assert.DoesNotContain(capsule, PlacedObjects(active));
+        Assert.Equal(1u, await ReportRescueAsync(active));
         await MoveAsync(active, start);
         Assert.Contains(capsule, PlacedObjects(active));
 
         await ChangeAsync(new(2531, 2, "disable"));
         Assert.False(CapsuleIn(active).IsConsumed);
+        Assert.Equal(1u, await ReportRescueAsync(active, direction: 1));
+        Assert.Equal(0u, await ReportRescueAsync(active));
+        Assert.True(CapsuleIn(active).IsConsumed);
+        Assert.Equal(0L, await QuestRemainingAsync(active));
+        var revision = RunOf(active).CurrentCellState.Revision;
+        Assert.Equal(0u, await ReportRescueAsync(active));
         var death = new byte[62];
         BinaryPrimitives.WriteInt32LittleEndian(death, capsule);
         BinaryPrimitives.WriteUInt16LittleEndian(death.AsSpan(4), active.WireUserId);
         death[29] = 1;
-        await active.SendAsync(0x0027, death, ct);
-        await active.FenceAsync(ct);
-        Assert.True(CapsuleIn(active).IsConsumed);
-        Assert.Equal(0L, await QuestRemainingAsync(active));
-        var revision = RunOf(active).CurrentCellState.Revision;
         await active.SendAsync(0x0027, death, ct);
         await active.FenceAsync(ct);
         Assert.Equal(revision, RunOf(active).CurrentCellState.Revision);
@@ -71,6 +74,8 @@ public sealed class GrowthSupportPlacementWireTests
         using var inactive = await EnterAsync("CapsuleOff", "capsoff", preaccepted: true);
         Assert.DoesNotContain(capsule, PlacedObjects(inactive));
         Assert.DoesNotContain(RunOf(inactive).CurrentCellState.Objects, obj => obj.Object.Code == capsule);
+        await LoadAsync(inactive);
+        Assert.Equal(1u, await ReportRescueAsync(inactive));
 
         await ChangeAsync(new(2531, 3, "enable"));
         await LeaveAsync(active);
@@ -132,6 +137,16 @@ public sealed class GrowthSupportPlacementWireTests
             var reply = await player.ReadUntilAsync(frame => frame.Is(1, opcode), ct);
             await player.FenceAsync(ct);
             return reply.Body[0];
+        }
+
+        async Task<uint> ReportRescueAsync(WireClient player, byte direction = 0)
+        {
+            // A21 reports this quest object's destruction via SET_QUEST_TRIGGER.
+            await player.SendAsync(0x0021, [.. U16(0x0021), .. U16(8520), 0x10, direction], ct);
+            var reply = await player.ReadUntilAsync(frame => frame.Is(1, 0x0021), ct);
+            Assert.True(reply.Body.Length == 7 && reply.Body[0] == 1, Convert.ToHexString(reply.Body));
+            await player.FenceAsync(ct);
+            return BinaryPrimitives.ReadUInt32LittleEndian(reply.Body[3..]);
         }
 
         async Task MoveToPlazaAsync(WireClient player)

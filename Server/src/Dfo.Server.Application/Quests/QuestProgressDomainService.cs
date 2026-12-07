@@ -127,12 +127,9 @@ public sealed class QuestProgressDomainService(
     private static async ValueTask<QuestProgressChange?> RecordGrowthSupportRescueAsync(
         IQuestLog log, GrowthSupportCapsuleRescued rescue, CancellationToken ct)
     {
-        if (await log.FindCarriedAsync(GrowthSupportRescueQuest.QuestId, ct).ConfigureAwait(false)
-            is not { TriggerValue: > 0 } carried
-            || await log.AcceptedAtAsync(carried, ct).ConfigureAwait(false) > rescue.RunStartedAt)
+        if (await GrowthSupportRescueQuest.PendingInRunAsync(log, rescue.RunStartedAt, ct).ConfigureAwait(false) is not { } carried)
             return null;
-        if (!await log.RecordProgressAsync(carried, 0, ct).ConfigureAwait(false))
-            throw new InvalidDataException("Growth Support rescue quest changed before recording the rescue.");
+        await GrowthSupportRescueQuest.RecordRescueAsync(log, carried, ct).ConfigureAwait(false);
         return new(carried.QuestId, unchecked((uint)carried.TriggerValue), 0);
     }
 
