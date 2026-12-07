@@ -66,10 +66,7 @@ public sealed record OpeningInventoryReceipt(SelectedSessionIdentity Session,
     /// <summary>Exhausted slots occupied again during settlement; clear their old client objects before updates.</summary>
     public ImmutableArray<BusinessSlot> Replaced { get; init; } = [];
 }
-public sealed record PackageOpeningResult(OpeningRejection Rejection, OpeningInventoryReceipt? Receipt = null, string? Detail = null)
-{
-    public bool GrowthWeaponRegistered { get; init; }
-}
+public sealed record PackageOpeningResult(OpeningRejection Rejection, OpeningInventoryReceipt? Receipt = null, string? Detail = null);
 public sealed record MagicBoxOpeningResult(OpeningRejection Rejection, OpeningInventoryReceipt? Receipt = null,
     ImmutableArray<OpeningRewardDisplay> Primary = default, ImmutableArray<OpeningRewardDisplay> Bonus = default,
     int? LuckBefore = null, int? LuckAfter = null, string? Detail = null);

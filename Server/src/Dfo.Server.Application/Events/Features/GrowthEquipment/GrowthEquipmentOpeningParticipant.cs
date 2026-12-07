@@ -21,6 +21,6 @@ internal sealed class GrowthEquipmentOpeningParticipant(IGrowthEquipmentDomainSe
         return new([weapon with { Expiration = expiration }], ItemDeliveryMode.InventoryThenMail,
             (receipt, token) => growthEquipment.RegisterOpenedWeaponAsync(session, opening,
                 receipt.Rewards.Single().Snapshot ?? throw new InvalidDataException("Opening the growth box did not produce a weapon."),
-                token)) { RefreshGrowthEquipmentState = true };
+                token));
     }
 }

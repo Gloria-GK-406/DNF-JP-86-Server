@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Effects;
-using Dfo.Server.Abstractions.Events;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Inventory;
@@ -14,7 +13,6 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
-using Dfo.Server.Protocol.Game.GrowthEquipment;
 using Microsoft.Extensions.Logging;
 
 using Dfo.Server.Abstractions.Transactions;
@@ -28,7 +26,7 @@ public sealed record GamePackageOpeningCommand(NetworkDispatchContext Dispatch, 
 }
 public sealed class GamePackageOpeningCommandHandler(ISelectedSessionDomainService sessions, IOnlineUserQueryDomainService onlineUsers,
     IPackageOpeningDomainService packages, IAvatarPackageOpeningDomainService avatars, TimeProvider clock, ICommandWorkUnits units, ICommandProjections projections,
-    IGameCommandOutbox outbox, IGrowthEquipmentDomainService growthEquipment,
+    IGameCommandOutbox outbox,
     ILogger<GamePackageOpeningCommandHandler> logger) : ICommandHandler<GamePackageOpeningCommand, PackageOpeningResult>
 {
     public async ValueTask<PackageOpeningResult> HandleAsync(CommandExecutionContext context, GamePackageOpeningCommand command, CancellationToken ct)
@@ -68,16 +66,8 @@ public sealed class GamePackageOpeningCommandHandler(ISelectedSessionDomainServi
             command.Dispatch.Connection.ConnectionId, message.Input?.SourceSlot, result.Rejection, result.Detail);
         var response = new PackageOpeningResponse(message.Input?.SourceSlot ?? 0, result);
         if (result.Receipt is { } receipt)
-        {
             await projections.ProjectAsync(new NotificationAudience.TheseCharacters([receipt.Session.CharacterId]),
                 new OpeningCompleted(receipt, [response]), ct).ConfigureAwait(false);
-            if (result.GrowthWeaponRegistered && sessions.IsInWorld(receipt.Session))
-            {
-                var state = await growthEquipment.StateAsync(receipt.Session, clock.GetUtcNow(), ct).ConfigureAwait(false);
-                await outbox.RegisterExplicitAsync(command.Dispatch.Connection.ConnectionId,
-                    new([new GrowthEquipmentStateMessage(state)], []), ct).ConfigureAwait(false);
-            }
-        }
         else await outbox.RegisterCmdAsync(command.Dispatch.Connection.ConnectionId, response, ct).ConfigureAwait(false);
         return result;
     }

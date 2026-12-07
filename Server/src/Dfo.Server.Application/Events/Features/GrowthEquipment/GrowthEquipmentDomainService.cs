@@ -2,6 +2,7 @@ using System.Globalization;
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
@@ -16,7 +17,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class GrowthEquipmentDomainService(IEventPersistence configurations, IEventManagementDomainService events,
+internal sealed class GrowthEquipmentDomainService(IEventPersistence configurations, IEventManagementDomainService events, IEventService activityEvents,
     IGrowthEquipmentPersistence progress, IEquipmentDomainService equipment,
     IBusinessInventorySlotDomainService slots, IItemLifecycleDomainService lifecycle, IItemDeliveryDomainService delivery,
     ICharacterItemUseDomainService itemUse,
@@ -33,7 +34,8 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (saved is null)
             return new(GrowthEquipmentParticipation.Unclaimed, 0, 0, false, false);
         return saved.ItemUid is not null && saved.Character == session.CharacterId
-            ? new(GrowthEquipmentParticipation.Registered, saved.Points, ClearsToday(saved, now), saved.Reinforced, saved.Permanent)
+            ? new(GrowthEquipmentParticipation.Registered, saved.Points,
+                GrowthEquipmentRuleService.ClearsOnDay(saved, days.PeriodDay(now).DayNumber), saved.Reinforced, saved.Permanent)
             : new(GrowthEquipmentParticipation.Restricted, 0, 0, false, false);
     }
 
@@ -133,20 +135,15 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c
             || await progress.FindAsync(c.SeasonId, account, ct).ConfigureAwait(false) is not { } saved
             || RewardsClaimed(saved)
-            || saved.ItemUid is null || saved.Character != character || saved.Points >= GrowthEquipmentRuleService.PointLimit
-            || ClearsToday(saved, now) >= GrowthEquipmentRuleService.DailyLimit
+            || saved.ItemUid is null || saved.Character != character
+            || rules.AfterDungeonClear(c, saved, days.PeriodDay(now).DayNumber) is not { } scored
             || !await rules.RecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
             || await equipment.Of(character).FindAtAsync(EquipmentGrowthDomainService.WeaponSlot, ct).ConfigureAwait(false) is not { } worn
             || !IsRegistered((await worn.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved.ItemUid, now)
             || !await configurations.TryRecordConsumedRunAsync(EventId, c.SeasonId, account, run.RunId.Value, ct).ConfigureAwait(false))
             return false;
 
-        await progress.UpdateAsync(c.SeasonId, account, saved with
-        {
-            Points = Math.Min(GrowthEquipmentRuleService.PointLimit, saved.Points + GrowthEquipmentEvent.Parameters(c).PointsPerClear),
-            Day = days.PeriodDay(now).DayNumber,
-            DailyClears = ClearsToday(saved, now) + 1,
-        }, ct).ConfigureAwait(false);
+        await progress.UpdateAsync(c.SeasonId, account, scored, ct).ConfigureAwait(false);
         return true;
     }
 
@@ -160,8 +157,8 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (await counters.FindClaimedPeriodAsync(character, key, ct).ConfigureAwait(false) == period)
             return;
         await counters.ClaimAsync(character, key, period, ct).ConfigureAwait(false);
-        if (saved.Points < GrowthEquipmentRuleService.PointLimit)
-            await progress.UpdateAsync(season, account, saved with { Points = saved.Points + 1 }, ct).ConfigureAwait(false);
+        if (rules.AfterLogin(saved) is { } scored)
+            await progress.UpdateAsync(season, account, scored, ct).ConfigureAwait(false);
     }
 
     public async ValueTask<bool> RecordLevelGainAsync(AccountId account, CharacterId character, int levels,
@@ -170,9 +167,8 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (levels <= 0 || await ScoringProgressAsync(account, character, now, ct).ConfigureAwait(false) is not { } eligible)
             return false;
         var (season, saved) = eligible;
-        var points = (int)Math.Min(GrowthEquipmentRuleService.PointLimit, saved.Points + levels * 10L);
-        if (points == saved.Points) return false;
-        await progress.UpdateAsync(season, account, saved with { Points = points }, ct).ConfigureAwait(false);
+        if (rules.AfterLevelGain(saved, levels) is not { } scored) return false;
+        await progress.UpdateAsync(season, account, scored, ct).ConfigureAwait(false);
         return true;
     }
 
@@ -220,14 +216,12 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             throw new OpeningRejectedException(OpeningRejection.StateChanged, "The selected growth weapon could not be registered.");
         // The character is already in the game when they open the first box.
         await RecordLoginAsync(session.AccountId, session.CharacterId, opening.At, ct).ConfigureAwait(false);
+        await activityEvents.EnqueueAsync(new GrowthEquipmentScoreChanged(session.CharacterId), ct).ConfigureAwait(false);
     }
 
     private async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset now, CancellationToken ct) =>
         await events.IsOpenAsync<GrowthEquipmentEvent>(now, ct).ConfigureAwait(false)
             ? await configurations.ConfigurationAsync(EventId, ct).ConfigureAwait(false) : null;
-
-    private int ClearsToday(GrowthEquipmentProgress saved, DateTimeOffset now) =>
-        saved.Day == days.PeriodDay(now).DayNumber ? saved.DailyClears : 0;
 
     private static bool RewardsClaimed(GrowthEquipmentProgress saved) => saved.Reinforced && saved.Permanent;
 

@@ -70,9 +70,6 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
             throw new ArgumentException("已有装备采用本期截止时间，改期请新建期次。");
     }
 
-    internal static GrowthEquipmentParameters Parameters(EventConfiguration configuration) =>
-        configuration.Parameters?.Deserialize<GrowthEquipmentParameters>() ?? new();
-
     internal static IServiceCollection Register(IServiceCollection services)
     {
         services.TryAddSingleton<GrowthEquipmentRuleService>();
@@ -97,7 +94,7 @@ public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, 
     public const int WeaponBox = 10002510;
     public const int ReinforcementCoupon = 10002508;
     public const int PermanentCoupon = 10002509;
-    internal const int DailyLimit = 5;
+    private const int DailyLimit = 5;
     internal const int PointLimit = 200;
     internal const int ReinforcementCost = 5;
     internal const byte ReinforcementLevel = 11;
@@ -108,6 +105,31 @@ public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, 
     internal static int PermanentWeaponFor(int itemId) => itemId + 36;
 
     internal static bool IsPermanentWeapon(int itemId) => itemId is >= 100330538 and <= 100330565;
+
+    internal static int ClearsOnDay(GrowthEquipmentProgress progress, int day) =>
+        progress.Day == day ? progress.DailyClears : 0;
+
+    internal GrowthEquipmentProgress? AfterDungeonClear(EventConfiguration configuration, GrowthEquipmentProgress progress, int day)
+    {
+        var clears = ClearsOnDay(progress, day);
+        if (clears >= DailyLimit || progress.Points >= PointLimit) return null;
+        var parameters = configuration.Parameters?.Deserialize<GrowthEquipmentParameters>() ?? new();
+        return progress with { Points = CappedPoints(progress, parameters.PointsPerClear), Day = day, DailyClears = clears + 1 };
+    }
+
+    internal GrowthEquipmentProgress? AfterLogin(GrowthEquipmentProgress progress) => AddPoints(progress, 1);
+
+    internal GrowthEquipmentProgress? AfterLevelGain(GrowthEquipmentProgress progress, int levels) =>
+        AddPoints(progress, levels * 10L);
+
+    private static GrowthEquipmentProgress? AddPoints(GrowthEquipmentProgress progress, long increase)
+    {
+        var points = CappedPoints(progress, increase);
+        return points == progress.Points ? null : progress with { Points = points };
+    }
+
+    private static int CappedPoints(GrowthEquipmentProgress progress, long increase) =>
+        (int)Math.Min(PointLimit, progress.Points + increase);
 
     internal async ValueTask<bool> HasRewardContentAsync(CancellationToken ct)
     {

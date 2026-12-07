@@ -40,7 +40,7 @@ internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService
             await participation.CompleteAsync(receipt, ct).ConfigureAwait(false);
         // The draws carry the pool row's broadcast flag; the contents a shop package expands into do not.
         await OpeningAnnouncements.EnqueueAsync(events, session, source.ItemId, drawn, ct).ConfigureAwait(false);
-        return new(OpeningRejection.None, receipt) { GrowthWeaponRegistered = participation?.RefreshGrowthEquipmentState == true };
+        return new(OpeningRejection.None, receipt);
     }
 }
 

@@ -15,7 +15,4 @@ internal interface IPackageOpeningParticipant
 
 /// <summary>Every step, including completion against the actual delivery receipt, runs within the opening work unit.</summary>
 internal sealed record PackageOpeningParticipation(ImmutableArray<OpeningPreparedGrant> Grants, ItemDeliveryMode Delivery,
-    Func<OpeningInventoryReceipt, CancellationToken, ValueTask> CompleteAsync)
-{
-    public bool RefreshGrowthEquipmentState { get; init; }
-}
+    Func<OpeningInventoryReceipt, CancellationToken, ValueTask> CompleteAsync);

@@ -88,7 +88,12 @@ public sealed class GrowthEquipmentPlayTests
         var refusedChoice = await server.OpenGrowthBoxAsync(box, 100330507);
         Assert.DoesNotContain(refusedChoice, frame => IsFrame(frame, 0, 0x03E3));
         Assert.Contains(refusedChoice, frame => IsFrame(frame, 1, 0x00A0));
-        AssertState(await server.OpenGrowthBoxAsync(box, 100330503), 3, 1, 0);
+        Assert.Equal(0, await server.DrainGrowthProgressAsync());
+        var opened = await server.OpenGrowthBoxAsync(box, 100330503);
+        Assert.Contains(opened, frame => IsFrame(frame, 1, 0x00A0));
+        Assert.DoesNotContain(opened, frame => IsFrame(frame, 0, 0x03E3));
+        Assert.Equal(1, await server.DrainGrowthProgressAsync());
+        AssertState(server.SelectedFrames, 3, 1, 0);
         var starter = await server.GrowthWeaponAsync();
         Assert.Equal(100330503, starter.ItemId);
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Lifetime.Deadline);
@@ -351,6 +356,9 @@ internal sealed partial class ManagedEventBaselineHost
         await dispatcher.DrainOnceAsync("growth-equipment.score-notification");
         return SelectedFrames;
     }
+
+    internal ValueTask<int> DrainGrowthProgressAsync() =>
+        Get<DomainEventDispatcher>().DrainOnceAsync("growth-equipment.score-notification");
 
     internal async Task<IReadOnlyList<byte[]>> SettleGrowthClearAsync(bool consumesFatigue = true, bool repeatResult = false)
     {
