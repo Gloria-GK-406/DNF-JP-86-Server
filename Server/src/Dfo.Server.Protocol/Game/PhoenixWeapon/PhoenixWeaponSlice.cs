@@ -1,0 +1,65 @@
+using System.Buffers.Binary;
+using System.Text;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Application.Events;
+using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.ManagedEvents;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Protocol.Game.PhoenixWeapon;
+
+internal sealed record PhoenixWeaponPanelMessage(PhoenixWeaponPanel? State)
+    : GameStateSynchronizationMessage, IGameNotiMessage
+{
+    internal override ushort Type => 0x045F;
+
+    internal override byte[] EncodeBody()
+    {
+        // A21 GrowSupportEvent reads one 51-byte record.
+        var body = new byte[51];
+        if (State is not { } state) return body;
+
+        body[0] = state.Eligible ? (byte)1 : (byte)0;
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), state.DailyClears);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(5), state.TotalClears);
+        // Reward masks and the +11 reward row stay at their defaults for the panel preview.
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), state.Level);
+        var name = Encoding.UTF8.GetString(state.Name);
+        Encoding.UTF8.GetEncoder().Convert(name.AsSpan(), body.AsSpan(22, 28), true, out _, out _, out _);
+        return body;
+    }
+}
+
+internal sealed class PhoenixWeaponClientParticipant(IPhoenixWeaponDomainService activity) : IManagedEventClientParticipant
+{
+    public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
+        ManagedEventClientContext context, CancellationToken ct)
+    {
+        var ownRefresh = context is ManagedEventClientContext.Refresh
+            { Reason: EventRefreshReason.ManagedEventChanged change }
+            && change.EventId == PhoenixWeaponEvent.Definition.EventId;
+        var anchor = context switch
+        {
+            ManagedEventClientContext.Entry => ManagedEventClientAnchor.EntryAfterInformation,
+            ManagedEventClientContext.Refresh when ownRefresh => ManagedEventClientAnchor.RefreshAfterInformation,
+            ManagedEventClientContext.TownReturn { OwnState: true } => ManagedEventClientAnchor.AfterTownReturn,
+            _ => (ManagedEventClientAnchor?)null,
+        };
+        if (anchor is null) return [];
+
+        var state = await activity.ReadPanelAsync(context.Session, context.At, ct).ConfigureAwait(false);
+        return state is not null || ownRefresh ? [new(anchor.Value, [new PhoenixWeaponPanelMessage(state)])] : [];
+    }
+}
+
+internal static class PhoenixWeaponRegistration
+{
+    internal static void AddPhoenixWeaponSlice(this IServiceCollection services)
+    {
+        services.AddGameNotiMessageEncoder<PhoenixWeaponPanelMessage, GameNotiStateSynchronizationEncoder<PhoenixWeaponPanelMessage>>();
+        services.AddManagedEventClientParticipant<PhoenixWeaponClientParticipant>(
+            new(ManagedEventClientAnchor.EntryAfterInformation, 65),
+            new(ManagedEventClientAnchor.RefreshAfterInformation, 65),
+            new(ManagedEventClientAnchor.AfterTownReturn, 65));
+    }
+}

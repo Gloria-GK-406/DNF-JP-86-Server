@@ -2512,6 +2512,10 @@ CurrentImplementation + 自动测试，待实机。
 
 国服原生窗口以当前挑战 ID 和首字节判断能否选择。普通领奖区在当前挑战 ID 非零时显示，并比较进度与门槛判断能否领取。已领奖位图控制目标列表标记和累计奖。候选服在本轮普通奖已领时清除客户端当前挑战并锁定本轮选择，保留已领奖位图。见 [选择请求](game/client-to-server/0x02CE.md) 和 [状态快照](game/server-to-client/NOTI-0x029E.md#四天一挑战状态快照543)。
 
+## 不死鸟的恩泽（#542，原生面板）
+
+**ClientVerified（仅窗口打开） / ClientStatic / CurrentImplementation。** 2015 成长支援窗口 `0x334` 接收 [NOTI 0x045F](game/server-to-client/NOTI-0x045F.md)，读取参与资格、等级、通关数和角色名。候选服在选角、回城及活动变更时同步这些状态。原生领取 [CMD 0x0477](game/client-to-server/0x0477.md) 留待后续。见 [#542 实机步骤](../Document/tasks/a21-activity-542/README.md#2026-12-07-原生面板)。
+
 ## 勇士与魔豆（#534）
 
 2026-12-05 实机菜单提示材料不足后，复核 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 的 extra 数据流并纠正药剂和副本顺序。豆藤菜单已实机确认，配套新版 PVF 的背包使用走 [CMD 0x0204 动作 0x83](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)，待实机复测。

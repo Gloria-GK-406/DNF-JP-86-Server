@@ -29,6 +29,21 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
     private const byte ExchangeLevel = 15;
     private const byte ReinforcementStep = 3;
 
+    public async ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration)
+            return null;
+
+        var character = characters.Get(session.CharacterId);
+        var identity = await character.IdentityAsync(ct).ConfigureAwait(false);
+        var level = (await character.ProgressAsync(ct).ConfigureAwait(false))?.Level ?? 0;
+        var saved = await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
+        var eligible = IsEligible(identity, level) && (saved is null || saved.Character == session.CharacterId);
+        return new(eligible, level, identity?.Name ?? [], eligible && saved is not null ? DailyClears(saved, now) : 0,
+            eligible ? saved?.Clears ?? 0 : 0);
+    }
+
     public async ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0)
     {
@@ -47,7 +62,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
 
         var character = characters.Get(session.CharacterId);
         var level = (await character.ProgressAsync(ct).ConfigureAwait(false))?.Level ?? 0;
-        if (await character.IdentityAsync(ct).ConfigureAwait(false) is not { Job: SwordmanJob } || level < ClaimLevel)
+        if (!IsEligible(await character.IdentityAsync(ct).ConfigureAwait(false), level))
             return new("本期仅 20 级及以上男鬼剑士可以参加。");
         if (action == PhoenixWeaponAction.Status)
             return new(Describe(configuration, saved, now));
@@ -147,6 +162,9 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
 
     private int DailyClears(PhoenixWeaponProgress saved, DateTimeOffset now) =>
         saved.Day == days.PeriodDay(now).DayNumber ? saved.DailyClears : 0;
+
+    private static bool IsEligible(CharacterIdentityState? character, byte level) =>
+        character is { Job: SwordmanJob } && level >= ClaimLevel;
 
     private string Describe(EventConfiguration configuration, PhoenixWeaponProgress? saved, DateTimeOffset now) => saved switch
     {

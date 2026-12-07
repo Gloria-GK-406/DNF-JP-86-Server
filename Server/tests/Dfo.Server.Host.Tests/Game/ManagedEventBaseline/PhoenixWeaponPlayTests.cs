@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
@@ -29,6 +30,41 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 
 public sealed class PhoenixWeaponPlayTests
 {
+    [Fact]
+    public async Task Native_panel_projects_selected_character_and_progress_without_granting_items()
+    {
+        await using var server = await StartPlayerAsync();
+        Assert.DoesNotContain(server.SelectedFrames, IsPanel);
+        await ConfigureAsync(server, server.Now.AddDays(3));
+        var first = ReadPanel();
+        Assert.Equal(1, first[0]);
+        Assert.Equal(86, BinaryPrimitives.ReadInt32LittleEndian(first.AsSpan(18)));
+        Assert.NotEqual(0, first[22]);
+        Assert.Equal(0, first[^1]);
+        Assert.Equal(new byte[17], first[1..18]);
+
+        await server.SeedPhoenixPanelProgressAsync();
+        await server.ReconnectPhoenixAsync();
+        var progress = ReadPanel();
+        Assert.Equal(1, progress[0]);
+        Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(progress.AsSpan(1)));
+        Assert.Equal(9, BinaryPrimitives.ReadInt32LittleEndian(progress.AsSpan(5)));
+        Assert.Equal(new byte[9], progress[9..18]);
+
+        await server.SetPhoenixRoleAsync(job: 1);
+        await server.ReconnectPhoenixAsync();
+        Assert.Equal(new byte[18], ReadPanel()[..18]);
+
+        using (var response = await server.ChangeAsGmAsync(new(PhoenixWeaponEvent.Definition.EventId, 4, "disable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await server.DrainConfigurationRefreshAsync();
+        Assert.Equal(new byte[51], ReadPanel());
+
+        byte[] ReadPanel() => Assert.Single(server.SelectedFrames, IsPanel)[15..];
+        static bool IsPanel(byte[] frame) => frame[0] == 0 &&
+            BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x045F;
+    }
+
     [Fact]
     public async Task Player_receives_weapon_by_mail_and_opens_requiem_box_after_earning_it()
     {
@@ -221,6 +257,16 @@ public sealed class PhoenixWeaponArchiveTests
 internal sealed partial class ManagedEventBaselineHost
 {
     private ushort phoenixSequence;
+
+    internal Task SeedPhoenixPanelProgressAsync() => WriteAsync(async () =>
+    {
+        var configuration = await Get<IEventPersistence>().ConfigurationAsync(PhoenixWeaponEvent.Definition.EventId, default);
+        Assert.NotNull(configuration);
+        var day = Get<IDailyResetRuleService>().PeriodDay(Now).DayNumber;
+        await Get<IPhoenixWeaponPersistence>().SaveAsync(configuration.SeasonId, Session.AccountId,
+            new(Session.CharacterId, 1, PhoenixWeaponEvent.ShortSword, 9, day, 3, 0, false, false), default);
+        return true;
+    });
 
     internal Task SetPhoenixRoleAsync(int job, int level = 86)
     {

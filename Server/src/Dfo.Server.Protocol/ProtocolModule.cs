@@ -226,6 +226,7 @@ public sealed class ProtocolModule : IServerModule
         Game.HalloweenTrain.HalloweenTrainRegistration.AddHalloweenTrainSlice(services);
         services.AddLuckyBalloonSlice();
         services.AddHotDealSlice();
+        Game.PhoenixWeapon.PhoenixWeaponRegistration.AddPhoenixWeaponSlice(services);
         services.AddHugePumpkinSlice();
         services.AddGrowthCapsuleWishSlice();
         services.AddMailboxSlice();

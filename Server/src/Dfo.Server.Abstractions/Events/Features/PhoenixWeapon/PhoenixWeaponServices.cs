@@ -11,8 +11,11 @@ public enum PhoenixWeaponAction { Status, ClaimShortSword, ClaimKatana, Reinforc
 public sealed record PhoenixWeaponResult(string Text, BusinessSlot? Slot = null, ItemSnapshot? Item = null,
     bool ClearSlot = false);
 
+public sealed record PhoenixWeaponPanel(bool Eligible, byte Level, byte[] Name, int DailyClears, int TotalClears);
+
 public interface IPhoenixWeaponDomainService
 {
+    ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
     ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
