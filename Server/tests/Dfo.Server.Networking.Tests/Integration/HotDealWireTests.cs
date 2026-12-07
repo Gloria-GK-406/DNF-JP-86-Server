@@ -235,23 +235,17 @@ public sealed class HotDealWireTests
         core[0] = 2;
         BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(1), 490003226);
         BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), 45);
-        using var player = await server.EnterWorldAsync("native-plaza", "hot-deal-native", "HotDealNative", ct,
-            () => server.ExecuteSqlAsync($"""
-                UPDATE characters SET level=50, exp={exp}, tutorial_completed=1, last_inn_town_id=2;
-                INSERT INTO items(item_core) VALUES(X'{Convert.ToHexString(core)}');
-                INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
-                SELECT 'character',character_id,0,121,'template',490003226,last_insert_rowid(),45 FROM characters;
-                """, ct));
+        using var player = await EnterAsync("HotDealNative");
         Assert.Contains(player.Frames, frame => frame.Is(0, 0x006C) && HasNativeCalendarLink(frame.Body));
-        await player.SendAsync(0x0024, Convert.FromHexString("02024C04BE00050100000000000000"), ct);
+        // The calendar is usable before entering the plaza, but an unquoted click cannot buy.
+        Assert.Equal(0, State(await SendAsync(2, 121)));
+        Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+        await MoveToPlazaAsync(player);
         var banner = await player.ReadUntilAsync(frame => frame.Is(0, 0x0474), ct);
         Assert.Equal(8, banner.Body.Length);
         Assert.Equal(490003227, BinaryPrimitives.ReadInt32LittleEndian(banner.Body));
         Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(banner.Body[4..]));
 
-        // A buy arriving before a query may render a quote, but cannot spend it.
-        Assert.Equal(0, State(await SendAsync(2, 121)));
-        Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
         var quote = await SendAsync(1, 0);
         Assert.Equal(0, State(quote));
         Assert.Equal(490003227, BinaryPrimitives.ReadInt32LittleEndian(quote.Body[5..]));
@@ -272,6 +266,8 @@ public sealed class HotDealWireTests
         Assert.Equal(10, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003226"));
         Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM mailbox_attachments WHERE item_template_id=490003228"));
         Assert.Equal(3, await ScalarAsync("SELECT item_count FROM mailbox_attachments WHERE item_template_id=490003228"));
+        Assert.Equal(3, State(await SendAsync(1, 0)));
+        await ReadNoticeAsync(player, "本账号今日已购");
         Assert.Equal(3, State(await SendAsync(2, 121)));
         Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
 
@@ -279,17 +275,40 @@ public sealed class HotDealWireTests
         await player.SendAsync(0x005F, BitConverter.GetBytes(checked(0x40000000u + (uint)attachment)), ct);
         Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct)).Body[0]);
         Assert.Equal(3, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003228"));
-        await ChangeCampaignAsync(server, new(10540, 2, "disable"), clock.GetUtcNow(), ct);
-        Assert.Equal(1, State(await SendAsync(1, 0)));
 
-        async Task<WireFrame> SendAsync(int operation, int slot)
+        using var second = await EnterAsync("HotDealSecond");
+        Assert.Equal(0, State(await SendAsync(1, 0, second)));
+        Assert.Equal(1, State(await SendAsync(2, 121, second)));
+        Assert.Equal(1, State(await SendAsync(1, 0)));
+        Assert.Equal(2, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+
+        await ChangeCampaignAsync(server, new(10540, 2, "disable"), clock.GetUtcNow(), ct);
+        var closed = await SendAsync(1, 0);
+        Assert.Equal(new byte[] { 0, 0 }, closed.Body);
+        await ReadNoticeAsync(player, "没有开放货单");
+
+        Task<WireClient> EnterAsync(string name) => server.EnterWorldAsync(name, $"account-{name}", name, ct,
+            () => server.ExecuteSqlAsync($"""
+                UPDATE characters SET level=50, exp={exp}, tutorial_completed=1, last_inn_town_id=2 WHERE name='{name}';
+                INSERT INTO items(item_core) VALUES(X'{Convert.ToHexString(core)}');
+                INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
+                SELECT 'character',character_id,0,121,'template',490003226,last_insert_rowid(),45 FROM characters WHERE name='{name}';
+                """, ct));
+
+        Task MoveToPlazaAsync(WireClient actor) => actor.SendAsync(0x0024, Convert.FromHexString("02024C04BE00050100000000000000"), ct);
+
+        Task<WireFrame> ReadNoticeAsync(WireClient actor, string phrase) => actor.ReadUntilAsync(
+            frame => frame.Is(0, 0x01F7) && frame.Body.Length >= 5 && NoticeText(frame).Contains(phrase, StringComparison.Ordinal), ct);
+
+        async Task<WireFrame> SendAsync(int operation, int slot, WireClient? actor = null)
         {
             var body = new byte[22];
             body.AsSpan(0, 14).Fill(0xAB);
             BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), operation);
             BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), slot);
-            await player.SendAsync(0x049A, body, ct);
-            return await player.ReadUntilAsync(frame => frame.Is(1, 0x049A), ct);
+            actor ??= player;
+            await actor.SendAsync(0x049A, body, ct);
+            return await actor.ReadUntilAsync(frame => frame.Is(1, 0x049A), ct);
         }
 
         static int State(WireFrame frame)

@@ -25,8 +25,7 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
 
     public bool CanShop(SelectedSessionIdentity session) => sessions.IsInWorld(session) && runtime.StandingOf(session) is not null;
 
-    public bool CanUseNativePanel(SelectedSessionIdentity session) => schedule.NativePanelEnabled && Enabled && CanShop(session)
-        && runtime.StandingOf(session)?.Position is { TownId: 2, AreaId: 2 };
+    public bool CanUseNativePanel(SelectedSessionIdentity session) => schedule.NativePanelEnabled && Enabled && CanShop(session);
 
     public async ValueTask<bool> CanAccessNpcShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct)
     {

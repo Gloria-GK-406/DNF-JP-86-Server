@@ -36,15 +36,26 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
         var recipient = new SelectedSessionRecipient(session, connection, command.Input.Metadata);
         var input = command.Input;
         List<IGameServerMessage> frames = [];
-        if (!hotDeals.CanUseNativePanel(session) || input.Action == HotDealAction.Invalid)
+        if (input.Action == HotDealAction.Invalid)
         {
-            frames.Add(new HotDealAck(HotDealPanelState.Closed));
+            frames.Add(new HotDealAck(HotDealPanelState.NoUpdate));
+        }
+        else if (!hotDeals.CanUseNativePanel(session))
+        {
+            quotes.Set(session, null);
+            var quote = await ReadQuoteAsync().ConfigureAwait(false);
+            frames.Add(ReadOnlyAck(quote));
+            frames.Add(Notice("请在城镇通过活动日历参加限时特卖。"));
         }
         else if (input.Action == HotDealAction.Query)
         {
             var quote = await ReadQuoteAsync().ConfigureAwait(false);
             quotes.Set(session, quote);
             frames.Add(QuoteAck(quote));
+            if (quote is null)
+                frames.Add(Notice(HotDealPurchaseExecution.ResultText(HotDealStatus.Closed)));
+            else if (quote is { BoughtToday: true, Remaining: > 0 })
+                frames.Add(Notice(HotDealPurchaseExecution.ResultText(HotDealStatus.AlreadyBought)));
         }
         else if (MaterialSlot(input.HeartSlot) is not { } slot)
         {
@@ -66,7 +77,7 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
             frames.Add(result.Status switch
             {
                 HotDealStatus.InsufficientFunds => new HotDealAck(HotDealPanelState.NeedHearts),
-                HotDealStatus.NotInTown => new HotDealAck(HotDealPanelState.Closed),
+                HotDealStatus.NotInTown => ReadOnlyAck(quote),
                 _ => QuoteAck(quote),
             });
             frames.AddRange(HotDealPurchaseExecution.InventoryFrames(result, at));
@@ -88,10 +99,14 @@ internal sealed class GameHotDealCommandHandler(ISelectedSessionDomainService se
 
     private static HotDealAck QuoteAck(HotDealQuote? quote) => new(quote switch
     {
-        null => HotDealPanelState.Closed,
-        { BoughtToday: true } or { Remaining: 0 } => HotDealPanelState.Unavailable,
+        null => HotDealPanelState.NoUpdate,
+        { Remaining: 0 } => HotDealPanelState.SoldOut,
+        { BoughtToday: true } => HotDealPanelState.ReadOnly,
         _ => HotDealPanelState.Available,
     }, quote);
+
+    private static HotDealAck ReadOnlyAck(HotDealQuote? quote) => quote is null
+        ? new(HotDealPanelState.NoUpdate) : new(HotDealPanelState.ReadOnly, quote);
 
     private static GameServerNoticeMessage Notice(string text) => new(text, GameServerNoticeModes.ChatLine);
 

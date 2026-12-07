@@ -51,7 +51,7 @@ internal sealed class HotDealAnnouncementEncoder : GameNotiMessageEncoder<HotDea
     }
 }
 
-internal enum HotDealPanelState { Available = 0, Closed = 1, NeedHearts = 2, Unavailable = 3 }
+internal enum HotDealPanelState { NoUpdate = -1, Available = 0, SoldOut = 1, NeedHearts = 2, ReadOnly = 3 }
 
 internal sealed record HotDealAck(HotDealPanelState State, HotDealQuote? Quote = null) : IGameCmdMessage
 {
@@ -62,6 +62,8 @@ internal sealed class HotDealAckEncoder : GameCmdMessageEncoder<HotDealAck>
 {
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(HotDealAck message)
     {
+        if (message.State == HotDealPanelState.NoUpdate)
+            return OnePayload(message, GameCmdEnvelope.Refuse(0));
         var body = new byte[20];
         BinaryPrimitives.WriteInt32LittleEndian(body, (int)message.State);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), message.Quote?.ItemId ?? 0);
