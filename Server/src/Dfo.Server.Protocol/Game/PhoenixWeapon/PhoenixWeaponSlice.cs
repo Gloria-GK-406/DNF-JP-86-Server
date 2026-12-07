@@ -1,6 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
@@ -22,7 +25,7 @@ internal sealed record PhoenixWeaponPanelMessage(PhoenixWeaponPanel? State)
         body[0] = state.Eligible ? (byte)1 : (byte)0;
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), state.DailyClears);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(5), state.TotalClears);
-        // Reward masks and the +11 reward row stay at their defaults for the panel preview.
+        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(9), state.ClaimedLevels);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), state.Level);
         var name = Encoding.UTF8.GetString(state.Name);
         Encoding.UTF8.GetEncoder().Convert(name.AsSpan(), body.AsSpan(22, 28), true, out _, out _, out _);
@@ -56,10 +59,16 @@ internal static class PhoenixWeaponRegistration
 {
     internal static void AddPhoenixWeaponSlice(this IServiceCollection services)
     {
+        services.AddGameCmdMessageDecoder<PhoenixLevelRewardDecoder>(ClientMessageType.GamePhoenixLevelReward);
+        services.AddGameCmdMessageEncoder<PhoenixLevelRewardAck, PhoenixLevelRewardAckEncoder>();
         services.AddGameNotiMessageEncoder<PhoenixWeaponPanelMessage, GameNotiStateSynchronizationEncoder<PhoenixWeaponPanelMessage>>();
         services.AddManagedEventClientParticipant<PhoenixWeaponClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 65),
             new(ManagedEventClientAnchor.RefreshAfterInformation, 65),
             new(ManagedEventClientAnchor.AfterTownReturn, 65));
+        services.AddProtocolCommandHandler<PhoenixLevelRewardCommand, bool, PhoenixLevelRewardCommandHandler>(
+            new ProtocolCommandMessageBinding(ClientMessageType.GamePhoenixLevelReward, typeof(PhoenixLevelRewardRequest)));
+        services.RegisterProtocolMessageHandler<PhoenixLevelRewardHandler, PhoenixLevelRewardRequest, PhoenixLevelRewardCommand>(
+            ClientMessageType.GamePhoenixLevelReward);
     }
 }

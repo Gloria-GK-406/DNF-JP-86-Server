@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 74;
+    public const int Version = 75;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -178,6 +178,7 @@ internal static class CharacterDatabaseSchema
         DeclareSeriaDecoration(connection, transaction);
         DeclareGrowthSupportRewards(connection, transaction);
         DeclarePhoenixWeapon(connection, transaction);
+        DeclarePhoenixLevelRewards(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -262,6 +263,16 @@ internal static class CharacterDatabaseSchema
                 reinforcements INTEGER NOT NULL CHECK(reinforcements >= 0 AND reinforcements * 3 <= clears),
                 permanent INTEGER NOT NULL CHECK(permanent IN (0,1)),
                 exchanged INTEGER NOT NULL CHECK(exchanged IN (0,1) AND exchanged <= permanent),
+                PRIMARY KEY(season_id,account_id));
+            """]);
+
+    internal static void DeclarePhoenixLevelRewards(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_phoenix_level_rewards(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                claimed INTEGER NOT NULL CHECK(claimed BETWEEN 1 AND 127),
                 PRIMARY KEY(season_id,account_id));
             """]);
 

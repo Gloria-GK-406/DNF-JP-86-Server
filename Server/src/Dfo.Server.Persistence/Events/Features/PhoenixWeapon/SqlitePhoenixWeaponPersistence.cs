@@ -42,6 +42,23 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
         }, ct);
     }
 
+    public async ValueTask<uint> ReadClaimedLevelsAsync(string season, AccountId account, CancellationToken ct) =>
+        (await database.ReadFirstAsync("""
+            SELECT claimed FROM event_phoenix_level_rewards WHERE season_id=@season AND account_id=@account;
+            """, p => Bind(p, season, account), r => new LevelClaims(checked((uint)r.GetInt64(0))), ct)
+            .ConfigureAwait(false))?.Mask ?? 0;
+
+    public async ValueTask<bool> TryClaimLevelAsync(string season, AccountId account, uint tierBit, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            INSERT INTO event_phoenix_level_rewards(season_id,account_id,claimed) VALUES(@season,@account,@bit)
+            ON CONFLICT(season_id,account_id) DO UPDATE SET claimed=claimed | excluded.claimed
+            WHERE (claimed & excluded.claimed)=0;
+            """, p =>
+        {
+            Bind(p, season, account);
+            p.AddWithValue("@bit", (long)tierBit);
+        }, ct).ConfigureAwait(false) == 1;
+
     public async ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct) =>
         await database.ExecuteAsync("""
             INSERT INTO event_consumed_runs(event_id,season_id,account_id,run_id)
@@ -58,4 +75,6 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
         parameters.AddWithValue("@season", season);
         parameters.AddWithValue("@account", account.Value);
     }
+
+    private sealed record LevelClaims(uint Mask);
 }

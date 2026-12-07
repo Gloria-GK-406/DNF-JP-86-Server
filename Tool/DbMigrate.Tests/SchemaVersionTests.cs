@@ -39,6 +39,30 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_seventy_four_adds_the_phoenix_level_ledger_without_changing_weapon_progress()
+    {
+        var path = Unversioned.NewPath("phoenix-level-rewards-v74");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_phoenix_level_rewards;
+                INSERT INTO event_phoenix_weapon VALUES('phoenix-lab',4,2,99,401000003,9,10,3,2,1,0);
+                PRAGMA user_version=74;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((74L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_phoenix_level_rewards"));
+            Assert.Equal(9, Scalar(path, "SELECT clears FROM event_phoenix_weapon WHERE item_uid=99"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_sixty_four_adds_empty_beanstalk_state_and_preserves_players()
     {
         var path = Unversioned.NewPath("beanstalk-v64");

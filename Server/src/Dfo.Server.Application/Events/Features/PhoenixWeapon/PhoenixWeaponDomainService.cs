@@ -1,13 +1,11 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
-using Dfo.Server.Application.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
@@ -19,8 +17,9 @@ namespace Dfo.Server.Application.Events;
 
 internal sealed class PhoenixWeaponDomainService(IEventPersistence configurations, IEventManagementDomainService events,
     IPhoenixWeaponPersistence progress, ICharacterDomainService characters, IEquipmentDomainService equipment,
-    IItemDeliveryDomainService delivery, IDungeonDefinitionSource dungeons, IDailyResetRuleService days,
-    ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime, ICharacterActivityQuery activities)
+    IItemDeliveryDomainService delivery, IDailyResetRuleService days,
+    ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime, ICharacterActivityQuery activities,
+    PhoenixWeaponRuleService rules)
     : IPhoenixWeaponDomainService
 {
     private const byte SwordmanJob = 0;
@@ -32,23 +31,54 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
     public async ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now,
         CancellationToken ct)
     {
-        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration)
-            return null;
+        return await ActiveAsync(now, ct).ConfigureAwait(false) is { } configuration
+            ? await ReadPanelAsync(session, configuration, now, ct).ConfigureAwait(false) : null;
+    }
 
+    private async ValueTask<PhoenixWeaponPanel> ReadPanelAsync(SelectedSessionIdentity session,
+        EventConfiguration configuration, DateTimeOffset now, CancellationToken ct)
+    {
         var character = characters.Get(session.CharacterId);
         var identity = await character.IdentityAsync(ct).ConfigureAwait(false);
         var level = (await character.ProgressAsync(ct).ConfigureAwait(false))?.Level ?? 0;
         var saved = await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         var eligible = IsEligible(identity, level) && (saved is null || saved.Character == session.CharacterId);
+        var claimed = await progress.ReadClaimedLevelsAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         return new(eligible, level, identity?.Name ?? [], eligible && saved is not null ? DailyClears(saved, now) : 0,
-            eligible ? saved?.Clears ?? 0 : 0);
+            eligible ? saved?.Clears ?? 0 : 0, claimed);
+    }
+
+    public async ValueTask<PhoenixLevelRewardResult> ClaimLevelAsync(SelectedSessionIdentity session, int tier,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (!CanOperateInTown(session)) return new(PhoenixLevelRewardOutcome.Ineligible, null);
+
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration)
+            return new(PhoenixLevelRewardOutcome.Ineligible, null);
+
+        var panel = await ReadPanelAsync(session, configuration, now, ct).ConfigureAwait(false);
+        if (!panel.Eligible) return new(PhoenixLevelRewardOutcome.Ineligible, panel);
+        if (await rules.FindLevelRewardAsync(tier, panel.Level, ct).ConfigureAwait(false) is not { } reward)
+            return new(PhoenixLevelRewardOutcome.Ineligible, panel);
+
+        var bit = 1u << tier;
+        var claimedPanel = panel with { ClaimedLevels = panel.ClaimedLevels | bit };
+        if (!await progress.TryClaimLevelAsync(configuration.SeasonId, session.AccountId, bit, ct).ConfigureAwait(false))
+            return new(PhoenixLevelRewardOutcome.AlreadyClaimed, claimedPanel);
+
+        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(reward.ItemId, 1)],
+            $"不死鸟的恩泽 Lv{reward.RequiredLevel} 达成奖励", ct,
+            new(MailDeliveryKey: MailKey(configuration, session.AccountId, $"level-{tier}"))).ConfigureAwait(false);
+        if (receipt.MailedCount != 1 || receipt.MailIds.Count != 1)
+            throw new InvalidDataException("Phoenix level reward was not delivered as one mail attachment.");
+        return new(PhoenixLevelRewardOutcome.Granted, claimedPanel);
     }
 
     public async ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0)
     {
-        if (!sessions.IsInWorld(session) || runtime.StandingOf(session) is null
-            || activities.Of(session) != CharacterActivity.None)
+        if (!CanOperateInTown(session))
             return new("请在城镇空闲时操作凤凰武器。");
 
         if (action != PhoenixWeaponAction.Status)
@@ -127,8 +157,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration
             || await progress.FindAsync(configuration.SeasonId, account, ct).ConfigureAwait(false) is not { Exchanged: false } saved
             || saved.Character != character || saved.Clears >= MaxClears || DailyClears(saved, now) >= DailyLimit
-            || await dungeons.GetAsync(run.Layout.DungeonId, ct).ConfigureAwait(false) is not { } dungeon
-            || !DungeonRecommendation.IsRecommended(dungeon, level)
+            || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
             || await equipment.Of(character).FindAtAsync(EquipmentGrowthDomainService.WeaponSlot, ct).ConfigureAwait(false) is not { } worn
             || !IsRegistered((await worn.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved, now)
             || !await progress.TryRecordRunAsync(Definition.EventId, configuration.SeasonId, account, run.RunId.Value, ct)
@@ -165,6 +194,10 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
 
     private static bool IsEligible(CharacterIdentityState? character, byte level) =>
         character is { Job: SwordmanJob } && level >= ClaimLevel;
+
+    private bool CanOperateInTown(SelectedSessionIdentity session) =>
+        sessions.IsInWorld(session) && runtime.StandingOf(session) is not null
+        && activities.Of(session) == CharacterActivity.None;
 
     private string Describe(EventConfiguration configuration, PhoenixWeaponProgress? saved, DateTimeOffset now) => saved switch
     {

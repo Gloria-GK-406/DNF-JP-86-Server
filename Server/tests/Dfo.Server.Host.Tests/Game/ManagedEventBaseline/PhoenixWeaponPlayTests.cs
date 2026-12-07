@@ -31,6 +31,39 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 public sealed class PhoenixWeaponPlayTests
 {
     [Fact]
+    public async Task Native_level_rewards_are_mailed_once_per_account_and_refresh_the_claim_flags()
+    {
+        await using var server = await StartPlayerAsync();
+        await ConfigureAsync(server, server.Now.AddDays(3));
+        server.MoveIntoPrivateSeriaForPhoenix();
+
+        Assert.Equal((0, 1u), await server.ClaimPhoenixLevelAsync(0));
+        Assert.Equal((1, 1u), await server.ClaimPhoenixLevelAsync(0));
+        var first = Assert.Single(await server.PhoenixMailAsync());
+        var firstReward = Assert.IsType<MailAsset.Stackable>(Assert.Single(first.Attachments).Asset);
+        Assert.Equal((10005152, 1), (firstReward.ItemId, firstReward.Count));
+
+        await server.SetPhoenixRoleAsync(job: 0, level: 20);
+        Assert.Equal((2, 1u), await server.ClaimPhoenixLevelAsync(1));
+        Assert.Single(await server.PhoenixMailAsync());
+
+        await server.SelectOtherPhoenixCharacterAsync();
+        server.MoveIntoPrivateSeriaForPhoenix();
+        Assert.Equal((1, 1u), await server.ClaimPhoenixLevelAsync(0));
+        Assert.Empty(await server.PhoenixMailAsync());
+        Assert.Equal((0, 3u), await server.ClaimPhoenixLevelAsync(1));
+        var second = Assert.Single(await server.PhoenixMailAsync());
+        var secondReward = Assert.IsType<MailAsset.Stackable>(Assert.Single(second.Attachments).Asset);
+        Assert.Equal((10005153, 1), (secondReward.ItemId, secondReward.Count));
+
+        await server.SetPhoenixRoleAsync(job: 0);
+        await server.ReconnectPhoenixAsync();
+        server.MoveIntoPrivateSeriaForPhoenix();
+        Assert.Equal((1, 3u), await server.ClaimPhoenixLevelAsync(1));
+        Assert.Single(await server.PhoenixMailAsync());
+    }
+
+    [Fact]
     public async Task Native_panel_projects_selected_character_and_progress_without_granting_items()
     {
         await using var server = await StartPlayerAsync();
@@ -161,6 +194,7 @@ public sealed class PhoenixWeaponPlayTests
             services.AddSingleton<IGuildEconomySource, NoGuildEconomy>();
             services.AddSingleton<IEquipmentSlotDefinitionSource, PhoenixWornSlots>();
             services.AddSingleton<IItemUseRuleDefinitionSource, PhoenixItemUse>();
+            services.AddSingleton<IPhoenixLevelRewardDefinitionSource, PhoenixLevelRewardFixture>();
             services.AddSingleton<ITownDefinitionSource, PhoenixTown>();
         });
         await server.SeedPlayerAsync();
@@ -231,10 +265,27 @@ public sealed class PhoenixWeaponPlayTests
             ValueTask.FromResult<BusinessSlot?>(itemId is 401000003 or 401000004 or 401010003 or 401010004 or 101000027
                 ? new(BusinessInventorySpace.WornEquipment, 0) : null);
     }
+
+    private sealed class PhoenixLevelRewardFixture : IPhoenixLevelRewardDefinitionSource
+    {
+        public IReadOnlyList<PhoenixLevelReward> ReadLevels() => [new(20, 10005152), new(35, 10005153)];
+    }
 }
 
 public sealed class PhoenixWeaponArchiveTests
 {
+    [PvfFact]
+    public async Task Active_archive_resolves_all_native_phoenix_level_reward_boxes()
+    {
+        using var host = ProductionComposition.Build();
+        var rewards = host.Provider.GetRequiredService<IPhoenixLevelRewardDefinitionSource>().ReadLevels();
+        Assert.Equal([20, 35, 41, 51, 61, 66, 71], rewards.Select(reward => reward.RequiredLevel));
+        Assert.Equal(Enumerable.Range(10005152, 7), rewards.Select(reward => reward.ItemId));
+        var placements = host.Provider.GetRequiredService<IItemPlacementRuleService>();
+        foreach (var reward in rewards)
+            Assert.NotNull(await placements.PlacementForAsync(reward.ItemId, default));
+    }
+
     [PvfFact]
     public async Task Active_archive_resolves_phoenix_weapon_pairs_and_selected_plus_twelve_reward()
     {
@@ -270,7 +321,7 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal Task SetPhoenixRoleAsync(int job, int level = 86)
     {
-        var experience = level == 86 ? Get<IExperienceRuleService>().CharacterScale().MaximumExperience : 0;
+        var experience = Get<IExperienceRuleService>().CharacterScale().ExperienceForLevel(checked((byte)level));
         return host.ExecuteAsync($"UPDATE characters SET job={job},grow_type=0,level={level},exp={experience} WHERE character_id=1;");
     }
 
@@ -289,7 +340,8 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal async Task SelectOtherPhoenixCharacterAsync()
     {
-        await host.ExecuteAsync("UPDATE characters SET name_bytes=X'4F74686572',job=0,level=86 WHERE character_id=47;");
+        var experience = Get<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
+        await host.ExecuteAsync($"UPDATE characters SET name_bytes=X'4F74686572',job=0,level=86,exp={experience} WHERE character_id=47;");
         GmTestPlayers.Cleanup(host, Session);
         user = await GmTestPlayers.ConnectAsync(host, 1, TownPort);
         session = GmTestPlayers.Publish(host, user, 1, 47, TownPort);
@@ -307,6 +359,26 @@ internal sealed partial class ManagedEventBaselineHost
             && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x01F7);
         Assert.Equal(2, notice[15]);
         return Encoding.UTF8.GetString(notice.AsSpan(20));
+    }
+
+    internal async Task<(int Outcome, uint LevelMask)> ClaimPhoenixLevelAsync(int tier)
+    {
+        var body = new byte[22];
+        body.AsSpan(0, 14).Fill(0xCD);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), tier);
+        await DispatchPhoenixFrameAsync(0x0477, body);
+
+        var frames = SelectedFrames.ToArray();
+        var ack = Array.FindIndex(frames, frame => frame[0] == 1
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x0477);
+        var panel = Array.FindIndex(frames, frame => frame[0] == 0
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x045F);
+        Assert.True(ack >= 0 && panel > ack);
+        Assert.Equal(1, frames[ack][15]);
+        Assert.Equal(20, frames[ack].Length);
+        return (BinaryPrimitives.ReadInt32LittleEndian(frames[ack].AsSpan(16)),
+            BinaryPrimitives.ReadUInt32LittleEndian(frames[panel].AsSpan(24)));
     }
 
     private async Task DispatchPhoenixFrameAsync(ushort type, byte[] body)

@@ -1,15 +1,11 @@
 using System.Text.Json;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Inventory;
-using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Events;
-using Dfo.Server.Data.Inventory;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-public sealed class PhoenixWeaponEvent(IItemPlacementRuleService items, IPackageOpeningDefinitionSource packages,
+public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
     IPhoenixWeaponPersistence progress) : IManagedEventDeclaration, IManagedEventInfoContribution,
     IManagedEventParameters, IManagedEventActivationCheck, IManagedEventConfigurationConstraint
 {
@@ -44,32 +40,11 @@ public sealed class PhoenixWeaponEvent(IItemPlacementRuleService items, IPackage
     internal static int PermanentClears(EventConfiguration configuration) =>
         configuration.Parameters?.GetProperty("permanentClears").GetInt32() ?? MaxClears;
 
-    public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
-        bool prepareState, CancellationToken ct)
-    {
-        if (configuration.EndsAt?.ToUnixTimeSeconds() > int.MaxValue)
-            return new("活动截止时间超出道具期限范围。");
-        try
-        {
-            foreach (var template in new[] { ShortSword, ShortSword + 1, Katana, Katana + 1 })
-            {
-                if (await items.PlacementForAsync(template, ct).ConfigureAwait(false) is not
-                    { WorldClass: ItemWorldClass.Equipment, Lifetime.IsLimited: false }
-                    || await items.WornSlotForAsync(template, ct).ConfigureAwait(false) != EquipmentGrowthDomainService.WeaponSlot)
-                    return new("当前内容缺少可用的凤凰武器模板。");
-            }
-            return await items.PlacementForAsync(RequiemBox, ct).ConfigureAwait(false) is
-                    { WorldClass: ItemWorldClass.Interchangeable, Lifetime.IsLimited: false }
-                && await packages.GetAsync(RequiemBox, ct).ConfigureAwait(false) is
-                    { Kind: OpeningPackageKind.Selection, SelectionCount: 1, Diagnostics.IsEmpty: true } box
-                && box.Categories.Any(category => category.Rewards.Any(reward => reward.Upgrade == 12))
-                ? new(null) : new("当前内容缺少可开启的 +12 镇魂武器礼盒。");
-        }
-        catch (Exception error) when (error is not OperationCanceledException)
-        {
-            return new($"无法读取凤凰武器活动内容。{error.Message}");
-        }
-    }
+    public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
+        bool prepareState, CancellationToken ct) =>
+        configuration.EndsAt?.ToUnixTimeSeconds() > int.MaxValue
+            ? ValueTask.FromResult(new ManagedEventAvailability("活动截止时间超出道具期限范围。"))
+            : rules.CheckWeaponContentAsync(ct);
 
     public async ValueTask ValidatePeriodChangeAsync(EventConfiguration current, DateTimeOffset startsAt,
         DateTimeOffset endsAt, CancellationToken ct)
@@ -82,6 +57,7 @@ public sealed class PhoenixWeaponEvent(IItemPlacementRuleService items, IPackage
     internal static void Register(IServiceCollection services)
     {
         services.AddManagedEvent<PhoenixWeaponEvent>();
+        services.AddSingleton<PhoenixWeaponRuleService>();
         services.AddSingleton<IPhoenixWeaponDomainService, PhoenixWeaponDomainService>();
     }
 }

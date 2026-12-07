@@ -11,11 +11,24 @@ public enum PhoenixWeaponAction { Status, ClaimShortSword, ClaimKatana, Reinforc
 public sealed record PhoenixWeaponResult(string Text, BusinessSlot? Slot = null, ItemSnapshot? Item = null,
     bool ClearSlot = false);
 
-public sealed record PhoenixWeaponPanel(bool Eligible, byte Level, byte[] Name, int DailyClears, int TotalClears);
+public sealed record PhoenixWeaponPanel(bool Eligible, byte Level, byte[] Name, int DailyClears, int TotalClears, uint ClaimedLevels);
+
+public enum PhoenixLevelRewardOutcome { Granted, AlreadyClaimed, Ineligible }
+
+public sealed record PhoenixLevelRewardResult(PhoenixLevelRewardOutcome Outcome, PhoenixWeaponPanel? Panel);
+
+public sealed record PhoenixLevelReward(int RequiredLevel, int ItemId);
+
+public interface IPhoenixLevelRewardDefinitionSource
+{
+    const int TierCount = 7;
+    IReadOnlyList<PhoenixLevelReward> ReadLevels();
+}
 
 public interface IPhoenixWeaponDomainService
 {
     ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
+    ValueTask<PhoenixLevelRewardResult> ClaimLevelAsync(SelectedSessionIdentity session, int tier, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
     ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
@@ -30,5 +43,7 @@ public interface IPhoenixWeaponPersistence
     ValueTask<bool> HasProgressAsync(string season, CancellationToken ct);
     ValueTask<PhoenixWeaponProgress?> FindAsync(string season, AccountId account, CancellationToken ct);
     ValueTask SaveAsync(string season, AccountId account, PhoenixWeaponProgress progress, CancellationToken ct);
+    ValueTask<uint> ReadClaimedLevelsAsync(string season, AccountId account, CancellationToken ct);
+    ValueTask<bool> TryClaimLevelAsync(string season, AccountId account, uint tierBit, CancellationToken ct);
     ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct);
 }

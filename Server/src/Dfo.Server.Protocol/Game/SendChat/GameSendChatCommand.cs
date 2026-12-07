@@ -66,11 +66,12 @@ internal sealed partial class GameSendChatCommandHandler(
     IHotDealDomainService hotDeals,
     ISeriaDecorationDomainService decoration,
     TimeProvider clock,
-    PhoenixWeaponChatEntry phoenixWeapon,
+    IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
 {
     private readonly GuildDailyContributionDelivery guildDailyContribution = new(contributions, units, sessions, outbox, clock, logger);
+    private readonly PhoenixWeaponChatEntry phoenixWeapon = new(phoenixWeapons, units, outbox, clock);
 
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct) =>
         PostAsync(execution, command.Dispatch, command.Input, null, ct);
