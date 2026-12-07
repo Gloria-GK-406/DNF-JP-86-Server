@@ -46,13 +46,13 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         var saved = await progress.FindAsync(c.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         if (action == GrowthEquipmentAction.Claim)
             return saved is null && await ClaimAsync(session, c, now, ct).ConfigureAwait(false);
-        if (saved is null || saved.ItemUid == 0 || saved.Character != session.CharacterId || saved.Permanent) return false;
+        if (saved is null || saved.ItemUid == 0 || saved.Character != session.CharacterId) return false;
 
         var (coupon, cost) = action switch
         {
             GrowthEquipmentAction.Reinforce when !saved.Reinforced =>
                 (GrowthEquipmentRuleService.ReinforcementCoupon, GrowthEquipmentRuleService.ReinforcementCost),
-            GrowthEquipmentAction.MakePermanent when saved.Reinforced =>
+            GrowthEquipmentAction.MakePermanent when !saved.Permanent =>
                 (GrowthEquipmentRuleService.PermanentCoupon, GrowthEquipmentRuleService.PointLimit),
             _ => (0, 0),
         };
@@ -62,7 +62,9 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             options: new(c.EndsAt, $"growth-equipment:{c.SeasonId}:{session.AccountId.Value}:{coupon}")).ConfigureAwait(false);
         await progress.UpdateAsync(c.SeasonId, session.AccountId, saved with
         {
-            Points = saved.Points - cost, Reinforced = true, Permanent = action == GrowthEquipmentAction.MakePermanent,
+            Points = saved.Points - cost,
+            Reinforced = saved.Reinforced || action == GrowthEquipmentAction.Reinforce,
+            Permanent = saved.Permanent || action == GrowthEquipmentAction.MakePermanent,
         }, ct).ConfigureAwait(false);
         return true;
     }
@@ -88,10 +90,9 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (target is null)
             throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Missing growth weapon.");
         var weapon = (await target.ReadAsync(ct).ConfigureAwait(false)).Snapshot;
-        if (weapon.ReinforcementLevel != GrowthEquipmentRuleService.ReinforcementLevel
-            || !await CanUseCouponAsync(session, weapon, coupon.Snapshot.Lifetime, now, GrowthEquipmentAction.MakePermanent, ct)
+        if (!await CanUseCouponAsync(session, weapon, coupon.Snapshot.Lifetime, now, GrowthEquipmentAction.MakePermanent, ct)
                 .ConfigureAwait(false))
-            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The registered weapon must be eligible and reinforced to +11.");
+            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The registered weapon must still be temporary.");
 
         var remaining = await ItemContainerOperations.ConsumeAsync(source.Container, coupon, 1, lifecycle, ct).ConfigureAwait(false);
         var updated = await target.TransformAsync(GrowthEquipmentRuleService.PermanentWeaponFor(weapon.ItemId),
@@ -114,9 +115,11 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         return await ActiveAsync(now, ct).ConfigureAwait(false) is { EndsAt: { } end } c
             && couponLifetime.Deadline == end.ToUnixTimeSeconds()
-            && await progress.FindAsync(c.SeasonId, session.AccountId, ct).ConfigureAwait(false) is { Reinforced: true } saved
+            && await progress.FindAsync(c.SeasonId, session.AccountId, ct).ConfigureAwait(false) is { } saved
             && saved.Character == session.CharacterId && IsRegistered(weapon, saved.ItemUid, now)
-            && (action != GrowthEquipmentAction.MakePermanent || saved.Permanent);
+            && (action == GrowthEquipmentAction.Reinforce
+                ? saved.Reinforced && GrowthEquipmentRuleService.IsPermanentWeapon(weapon.ItemId)
+                : saved.Permanent && GrowthEquipmentRuleService.IsTemporaryWeapon(weapon.ItemId));
     }
 
     public async ValueTask<bool> RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
@@ -128,7 +131,8 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             || !await events.IsOpenAsync<GrowthEquipmentEvent>(now, ct).ConfigureAwait(false)) return false;
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c
-            || await progress.FindAsync(c.SeasonId, account, ct).ConfigureAwait(false) is not { Permanent: false } saved
+            || await progress.FindAsync(c.SeasonId, account, ct).ConfigureAwait(false) is not { } saved
+            || RewardsClaimed(saved)
             || saved.ItemUid == 0 || saved.Character != character || saved.Points >= GrowthEquipmentRuleService.PointLimit
             || ClearsToday(saved, now) >= GrowthEquipmentRuleService.DailyLimit
             || !await rules.RecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
@@ -178,8 +182,8 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (!await events.IsOpenAsync<GrowthEquipmentEvent>(now, ct).ConfigureAwait(false)) return null;
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c
-            || await progress.FindAsync(c.SeasonId, account, ct).ConfigureAwait(false) is not { ItemUid: > 0, Permanent: false } saved
-            || saved.Character != character)
+            || await progress.FindAsync(c.SeasonId, account, ct).ConfigureAwait(false) is not { ItemUid: > 0 } saved
+            || saved.Character != character || RewardsClaimed(saved))
             return null;
         return (c.SeasonId, saved);
     }
@@ -225,7 +229,10 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
     private int ClearsToday(GrowthEquipmentProgress saved, DateTimeOffset now) =>
         saved.Day == days.PeriodDay(now).DayNumber ? saved.DailyClears : 0;
 
+    private static bool RewardsClaimed(GrowthEquipmentProgress saved) => saved.Reinforced && saved.Permanent;
+
     private static bool IsRegistered(ItemSnapshot item, int uid, DateTimeOffset now) =>
-        item.ItemUid?.Value == uid && GrowthEquipmentRuleService.IsTemporaryWeapon(item.ItemId)
-        && !item.Lifetime.IsPermanent && item.Lifetime.Deadline > now.ToUnixTimeSeconds();
+        item.ItemUid?.Value == uid && (item.Lifetime.IsPermanent
+            ? GrowthEquipmentRuleService.IsPermanentWeapon(item.ItemId)
+            : GrowthEquipmentRuleService.IsTemporaryWeapon(item.ItemId) && !item.Lifetime.IsExpired(now));
 }

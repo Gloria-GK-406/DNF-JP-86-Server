@@ -106,6 +106,8 @@ public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, 
     // 10002509 pairs all 28 selectable 2013 templates with consecutive permanent templates.
     internal static int PermanentWeaponFor(int itemId) => itemId + 36;
 
+    internal static bool IsPermanentWeapon(int itemId) => itemId is >= 100330538 and <= 100330565;
+
     internal async ValueTask<bool> HasRewardContentAsync(CancellationToken ct)
     {
         if (await items.PlacementForAsync(WeaponBox, ct).ConfigureAwait(false) is not { WorldClass: ItemWorldClass.Interchangeable }

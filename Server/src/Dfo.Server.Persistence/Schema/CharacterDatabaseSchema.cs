@@ -323,7 +323,7 @@ internal static class CharacterDatabaseSchema
                 day INTEGER NOT NULL,
                 daily_clears INTEGER NOT NULL CHECK(daily_clears >= 0),
                 reinforced INTEGER NOT NULL CHECK(reinforced IN (0,1)),
-                permanent INTEGER NOT NULL CHECK(permanent IN (0,1) AND permanent <= reinforced),
+                permanent INTEGER NOT NULL CHECK(permanent IN (0,1)),
                 PRIMARY KEY(season_id,account_id));
             """]);
 
