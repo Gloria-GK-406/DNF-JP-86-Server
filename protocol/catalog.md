@@ -16,7 +16,7 @@
 
 | 族 | Type | 候选注册 | 协议记录 |
 | --- | --- | --- | --- |
-| `0x01` CMD | `0x03E1` | `GrowthEquipmentDecoder` / `GrowthEquipmentAcknowledgement` | [领取、强化和永久化](game/client-to-server/0x03E1.md) |
+| `0x01` CMD | `0x03E1` | `GrowthEquipmentDecoder` / `GrowthEquipmentAcknowledgement` | [领取自选礼盒、邮件兑换两张券](game/client-to-server/0x03E1.md) |
 | `0x00` NOTI | `0x03E3` | `GrowthEquipmentStateMessage` | [专用状态](game/server-to-client/NOTI-0x03E3.md) |
 
 ## 幸运气球（#514，待实机）

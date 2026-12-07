@@ -3,12 +3,14 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Application.Benefits;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.ServerBroadcast;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
@@ -26,6 +28,7 @@ internal sealed class EquipmentReinforcementDomainService(
     ICharacterDomainService characters, ICharacterItemUseDomainService itemUse,
     IEquipmentReinforcementRollSource rolls,
     IEventService events,
+    IGrowthEquipmentDomainService growthEquipment,
     TimeProvider timeProvider,
     GameplayBenefitsQuery<SelectedSessionIdentity> reinforcementBenefits) : IEquipmentReinforcementDomainService
 {
@@ -56,6 +59,10 @@ internal sealed class EquipmentReinforcementDomainService(
             return new(EquipmentReinforcementRejection.Locked);
         var sourceBound = materialSlot is { } requestedSource ? slots.Find(session.CharacterId, requestedSource) : null;
         var source = sourceBound is null ? null : await sourceBound.Container.GetAsync(sourceBound.Slot.Index, ct).ConfigureAwait(false);
+        if (source is { ItemId: GrowthEquipmentRuleService.ReinforcementCoupon }
+            && !await growthEquipment.CanUseReinforcementCouponAsync(session, target.Snapshot, source.Snapshot.Lifetime,
+                timeProvider.GetUtcNow(), ct).ConfigureAwait(false))
+            return new(EquipmentReinforcementRejection.CannotReinforce);
         var quote = await rules.QuoteReinforcementAsync(target.Snapshot, ct, kind,
             source is { IsPile: true } ? source.ItemId : null, protectionSlot.HasValue).ConfigureAwait(false);
         if (quote.Rejection != EquipmentReinforcementRejection.None) return new(quote.Rejection);

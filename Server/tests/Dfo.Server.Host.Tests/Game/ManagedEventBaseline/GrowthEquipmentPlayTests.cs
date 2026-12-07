@@ -105,22 +105,42 @@ public sealed class GrowthEquipmentPlayTests
         Assert.DoesNotContain(await server.SettleGrowthClearAsync(consumesFatigue: false), frame => IsFrame(frame, 0, 0x03E3));
         for (var clear = 1; clear <= 5; clear++)
             AssertState(await server.SettleGrowthClearAsync(repeatResult: clear == 1), 3, Math.Min(200, 22 + clear * 40), clear);
-        AssertAction(await server.DispatchGrowthEquipmentAsync(1), false, 3, 200, 5);
-
-        await server.MoveGrowthWeaponAsync(wear: false);
         AssertAction(await server.DispatchGrowthEquipmentAsync(2), false, 3, 200, 5);
-        AssertAction(await server.DispatchGrowthEquipmentAsync(1), true, 3, 195, 5);
-        Assert.Equal(11, (await server.GrowthWeaponAsync()).ReinforcementLevel);
+        var reinforcementClaim = await server.DispatchGrowthEquipmentAsync(1);
+        AssertAction(reinforcementClaim, true, 3, 195, 5);
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(
+            Assert.Single(reinforcementClaim, frame => IsFrame(frame, 0, 0x03E3)).AsSpan(19)));
+        Assert.DoesNotContain(reinforcementClaim, frame => IsFrame(frame, 0, 0x000E));
         AssertAction(await server.DispatchGrowthEquipmentAsync(1), false, 3, 195, 5);
-        await server.MoveGrowthWeaponAsync(wear: true);
+        var reinforcementCoupon = await server.ReceiveGrowthRewardAsync(GrowthEquipmentRuleService.ReinforcementCoupon, ends, sequence: 42);
         Assert.DoesNotContain(await server.SettleGrowthClearAsync(), frame => IsFrame(frame, 0, 0x03E3));
+        AssertAction(await server.DispatchGrowthEquipmentAsync(2), false, 3, 195, 5);
 
         server.Now = server.Now.AddDays(1);
         AssertState(await server.SettleGrowthClearAsync(), 3, 200, 1);
+        var durationClaim = await server.DispatchGrowthEquipmentAsync(2);
+        AssertAction(durationClaim, true, 3, 0, 1);
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(
+            Assert.Single(durationClaim, frame => IsFrame(frame, 0, 0x03E3)).AsSpan(23)));
+        Assert.DoesNotContain(durationClaim, frame => IsFrame(frame, 0, 0x000E));
+        AssertAction(await server.DispatchGrowthEquipmentAsync(2), false, 3, 0, 1);
+        var durationCoupon = await server.ReceiveGrowthRewardAsync(GrowthEquipmentRuleService.PermanentCoupon, ends, sequence: 43);
+
         await server.MoveGrowthWeaponAsync(wear: false);
-        var upgraded = await server.DispatchGrowthEquipmentAsync(2);
-        AssertAction(upgraded, true, 3, 0, 1);
-        Assert.Equal(2, upgraded.Count(frame => IsFrame(frame, 0, 0x000E)));
+        var (weaponSlot, unchanged) = await server.CarriedGrowthWeaponAsync();
+        Assert.Equal(starter, unchanged);
+        Assert.Equal(0, Assert.Single(await server.UseGrowthCouponAsync(durationCoupon, weaponSlot, permanent: true),
+            frame => IsFrame(frame, 1, 0x0204))[15]);
+        Assert.Equal(0, Assert.Single(await server.UseGrowthCouponAsync(reinforcementCoupon, (short)(weaponSlot + 1), permanent: false),
+            frame => IsFrame(frame, 1, 0x0050))[15]);
+        Assert.Equal(1, Assert.Single(await server.UseGrowthCouponAsync(reinforcementCoupon, weaponSlot, permanent: false),
+            frame => IsFrame(frame, 1, 0x0050))[15]);
+        Assert.Equal(11, (await server.GrowthWeaponAsync()).ReinforcementLevel);
+        var upgraded = await server.UseGrowthCouponAsync(durationCoupon, weaponSlot, permanent: true);
+        Assert.Equal(1, Assert.Single(upgraded, frame => IsFrame(frame, 1, 0x0204))[15]);
+        Assert.Equal(3, upgraded.Count(frame => IsFrame(frame, 0, 0x000E)));
+        Assert.Equal(0, Assert.Single(await server.UseGrowthCouponAsync(durationCoupon, weaponSlot, permanent: true),
+            frame => IsFrame(frame, 1, 0x0204))[15]);
         var permanent = await server.GrowthWeaponAsync();
         Assert.Equal(100330539, permanent.ItemId);
         Assert.Equal(starter.ItemUid, permanent.ItemUid);
@@ -297,6 +317,56 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal Task<ItemSnapshot> GrowthWeaponAsync() => WriteAsync(async () =>
         Assert.Single(await GrowthContainer(BusinessInventorySpace.CarriedEquipment).GetAllAsync(default)).Snapshot);
+
+    internal Task<(short Slot, ItemSnapshot Item)> CarriedGrowthWeaponAsync() => WriteAsync(async () =>
+    {
+        var item = Assert.Single(await GrowthContainer(BusinessInventorySpace.CarriedEquipment).GetAllAsync(default));
+        var slot = A21InventoryLayout.ToGameSlot(new BusinessSlot(BusinessInventorySpace.CarriedEquipment, item.SlotIndex));
+        return (checked((short)slot.Index), item.Snapshot);
+    });
+
+    internal async Task<short> ReceiveGrowthRewardAsync(int itemId, DateTimeOffset endsAt, ushort sequence)
+    {
+        var attachments = (await ReadInboxAsync()).SelectMany(mail => mail.Attachments);
+        var attachment = Assert.Single(attachments, attachment =>
+            attachment.Asset is MailAsset.Stackable asset && asset.ItemId == itemId);
+        Assert.Equal(1, Assert.IsType<MailAsset.Stackable>(attachment.Asset).Count);
+        var assets = await ClaimMailboxAttachmentAsync(attachment.Id, sequence);
+        var item = Assert.Single(assets.Updates);
+        Assert.Equal(endsAt.ToUnixTimeSeconds(), item.Core.ExpireTime);
+        return checked((short)A21InventoryLayout.ToGameSlot(item.Slot).Index);
+    }
+
+    internal async Task<IReadOnlyList<byte[]>> UseGrowthCouponAsync(short source, short target, bool permanent)
+    {
+        outbound.Clear();
+        var type = permanent ? (ushort)0x0204 : (ushort)0x0050;
+        var body = new byte[permanent ? 19 : 16];
+        if (permanent)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(body, source);
+            BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), 0x58);
+            BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(15), target);
+        }
+        else
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(2), target);
+            BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), 100330503);
+            BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(8), source);
+            BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(10), -1);
+        }
+        var decoder = Get<IEnumerable<GameMessageDecoderRegistration>>().Single(registration =>
+            registration.Selector == 1 && registration.Type == type);
+        var sequence = growthBoxSequence++;
+        var metadata = new GameMessageMetadata(1, type, 0, sequence)
+        {
+            InboundOrdinal = sequence,
+            SequenceIsFresh = true,
+        }.WithRawBody(body);
+        var message = ((IGameMessageDecoder)Services.GetRequiredService(decoder.DecoderType)).Decode(metadata, body)!;
+        await Get<INetworkMessageDispatcher>().DispatchAsync(new(Connection), message, default);
+        return SelectedFrames;
+    }
 
     internal async Task<short> ReceiveGrowthBoxAsync(DateTimeOffset endsAt)
     {

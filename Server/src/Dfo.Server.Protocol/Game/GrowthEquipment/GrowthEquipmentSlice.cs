@@ -6,11 +6,11 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Game;
-using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
+using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.GrowthEquipment;
 
@@ -99,7 +99,8 @@ internal sealed class GrowthEquipmentHandler(ICommandBus commands) : ClientMessa
 }
 
 internal sealed class GameGrowthEquipmentCommandHandler(ISelectedSessionDomainService sessions, IGrowthEquipmentDomainService activity,
-    TimeProvider clock, ICommandWorkUnits units, IGameCommandOutbox outbox) : ICommandHandler<GameGrowthEquipmentCommand, bool>
+    TimeProvider clock, ICommandWorkUnits units, IGameCommandOutbox outbox, ILogger<GameGrowthEquipmentCommandHandler> logger)
+    : ICommandHandler<GameGrowthEquipmentCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameGrowthEquipmentCommand command, CancellationToken ct)
     {
@@ -112,16 +113,11 @@ internal sealed class GameGrowthEquipmentCommandHandler(ISelectedSessionDomainSe
             (_, token) => activity.ActAsync(session, command.Input.Action, now, token), ct).ConfigureAwait(false);
         if (!sessions.IsInWorld(session)) return false;
 
-        var messages = new List<IGameServerMessage> { new GrowthEquipmentAcknowledgement(result.Succeeded) };
-        if (result is { Slot: { } slot, UpdatedItem: { } item })
-        {
-            var game = A21InventoryLayout.ToGameSlot(slot);
-            // A21 requires the occupied slot to be cleared before a different template can fill it.
-            if (result.ReplacedTemplate) messages.Add(GameInventoryDelivery.ClearedSlotNotification(game.Space, game.Index, now));
-            messages.Add(new InventoryDeltaMessage(game.Space, [new InventoryItemState(null, game.Index, item.ToCore())], now));
-        }
-        messages.Add(new GrowthEquipmentStateMessage(await activity.StateAsync(session, now, ct).ConfigureAwait(false)));
-        await outbox.RegisterExplicitAsync(connection.ConnectionId, new(messages, []), ct).ConfigureAwait(false);
-        return result.Succeeded;
+        var state = await activity.StateAsync(session, now, ct).ConfigureAwait(false);
+        logger.LogDebug("Growth equipment claim character={CharacterId} action={Action} success={Success} points={Points}",
+            session.CharacterId, command.Input.Action, result, state?.Points);
+        await outbox.RegisterExplicitAsync(connection.ConnectionId,
+            new([new GrowthEquipmentAcknowledgement(result), new GrowthEquipmentStateMessage(state)], []), ct).ConfigureAwait(false);
+        return result;
     }
 }

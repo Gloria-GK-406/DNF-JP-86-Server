@@ -28,7 +28,7 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
 
     public static ManagedEventDefinition Definition { get; } = new(2105, "growth-equipment",
         new(0, "initial", false, "灵跃武器活动", "灵跃武器",
-            "每个账号每期可通过邮件领取一次灵跃武器自选礼盒。穿戴所选武器通关推荐地下城积攒点数，回城卸下武器后可强化和永久化。",
+            "每个账号每期可通过邮件领取一次灵跃武器自选礼盒。积攒灵跃点数后，可兑换通过邮件发放的强化券和时限变更券。",
             "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GrowthEquipmentParameters()) },
         SupportsNewSeason: true);
 
@@ -53,7 +53,7 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
             return new("活动结束时间超出装备期限字段范围。");
         try
         {
-            if (!await rules.HasRewardContentAsync(ct).ConfigureAwait(false)) return new("缺少灵跃自选礼盒或其武器配对。");
+            if (!await rules.HasRewardContentAsync(ct).ConfigureAwait(false)) return new("缺少灵跃自选礼盒、兑换券或武器配对。");
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -90,9 +90,12 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
 internal sealed record GrowthEquipmentParameters([property: JsonPropertyName("pointsPerClear")] int PointsPerClear = 1);
 
 public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, IDungeonDefinitionSource dungeons,
-    IPackageOpeningRuleService packages)
+    IPackageOpeningRuleService packages, IEquipmentReinforcementDefinitionSource reinforcement,
+    IStackableActionDefinitionSource stackables)
 {
     public const int WeaponBox = 10002510;
+    public const int ReinforcementCoupon = 10002508;
+    public const int PermanentCoupon = 10002509;
     internal const int DailyLimit = 5;
     internal const int PointLimit = 200;
     internal const int ReinforcementCost = 5;
@@ -105,7 +108,11 @@ public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, 
 
     internal async ValueTask<bool> HasRewardContentAsync(CancellationToken ct)
     {
-        if (await items.PlacementForAsync(WeaponBox, ct).ConfigureAwait(false) is not { WorldClass: ItemWorldClass.Interchangeable })
+        if (await items.PlacementForAsync(WeaponBox, ct).ConfigureAwait(false) is not { WorldClass: ItemWorldClass.Interchangeable }
+            || await reinforcement.GetTicketAsync(ReinforcementCoupon, ct).ConfigureAwait(false) is not
+                { Kind: EquipmentUpgradeKind.Reinforcement, TargetLevel: ReinforcementLevel, SuccessRatePercent: 100, ApplyMode: "fixed", ApplyValue: -1 }
+            || await stackables.GetAsync(PermanentCoupon, ct).ConfigureAwait(false) is not
+                { Action: "[change growth equipment]", IsReadable: true })
             return false;
         var box = await packages.DefinitionAsync(WeaponBox, OpeningPackageKind.Selection, ct).ConfigureAwait(false);
         var choices = box.Categories.SelectMany(category => category.Rewards).ToArray();
