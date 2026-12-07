@@ -82,7 +82,7 @@ public sealed class KronosDungeonFlowTests
         async Task<byte[]> HermesActionsAsync()
         {
             var contribution = Assert.Single(await projection.ComposeAsync(refresh, default));
-            return contribution.Frames.Select(frame => frame.EncodeBody()[0]).ToArray();
+            return contribution.Frames.Select(frame => Assert.IsType<ActivityNpcDisplayMessage>(frame).EncodeBody()[0]).ToArray();
         }
 
         async Task AssertGateScheduleAsync(bool open)
