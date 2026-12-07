@@ -2,7 +2,6 @@ using System.Text;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Networking;
-using Dfo.Server.Protocol.Game.HotDeal;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
 
