@@ -607,7 +607,7 @@ public enum ServerMessageType
     GameLuckyBalloonAction = 0x0001_04D9,
     GameLuckyBalloonDartState = 0x0000_04B0,
     GameHotDeal = 0x0001_049A,
-    GameHotDealPanel = 0x0000_0474,
+    GameHotDealAnnouncement = 0x0000_0474,
     GameCharacterManageInfo = 0x0000_0466,
     GameServerBroadcast = 0x0000_0056,
     GameCeraShopPurchase = 0x0001_0040,

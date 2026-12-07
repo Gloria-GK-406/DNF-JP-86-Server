@@ -30,10 +30,9 @@ internal sealed partial class GameSendChatCommandHandler
             if (parts.Length == 2)
             {
                 if (!hotDeals.CanUseNativePanel(session))
-                    return await TellAsync("请在暗黑城广场打开特卖面板。").ConfigureAwait(false);
-                await outbox.RegisterNotiAsync(connection.ConnectionId, new HotDealPanel(quote.Stock, quote.Remaining), ct)
+                    return await TellAsync("请在启用原生特卖的暗黑城广场使用交易页。").ConfigureAwait(false);
+                return await TellAsync("请打开活动日历，选择「限时特卖」，点击条目上的入口进入交易页。")
                     .ConfigureAwait(false);
-                return true;
             }
             await TellAsync(
                 $"限时特卖 {quote.Name}×{quote.Quantity}，库存 {quote.Remaining}，截止 {quote.EndsAt:MM-dd HH:mm zzz}。")

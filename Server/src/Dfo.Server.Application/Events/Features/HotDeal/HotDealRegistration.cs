@@ -41,7 +41,7 @@ internal sealed class HotDealEvent(HotDealSchedule schedule) : IManagedEventDecl
     {
         var info = Definition.DetailedInfo(configuration, "");
         return schedule.NativePanelEnabled && schedule.Offers.Count != 0
-            ? [info, info with { EventId = 2290, HasDetail = false, StartNotice = "", EndNotice = "" }]
+            ? [info with { EventId = 2290, LinkKey = "hot deal event window/0/0" }]
             : [info];
     }
 }

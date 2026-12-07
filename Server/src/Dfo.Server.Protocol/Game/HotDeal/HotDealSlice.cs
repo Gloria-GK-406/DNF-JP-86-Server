@@ -34,15 +34,15 @@ internal sealed class HotDealDecoder : IGameMessageDecoder
     }
 }
 
-// Candidate values at the two observed update points. The window's field meanings still need a client capture.
-internal sealed record HotDealPanel(int Stock, int Remaining) : IGameNotiMessage
+// The client plays the splash and updates the pooled window, whose field meanings still need a capture.
+internal sealed record HotDealAnnouncement(int Stock, int Remaining) : IGameNotiMessage
 {
-    public ServerMessageType MessageType => ServerMessageType.GameHotDealPanel;
+    public ServerMessageType MessageType => ServerMessageType.GameHotDealAnnouncement;
 }
 
-internal sealed class HotDealPanelEncoder : GameNotiMessageEncoder<HotDealPanel>
+internal sealed class HotDealAnnouncementEncoder : GameNotiMessageEncoder<HotDealAnnouncement>
 {
-    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(HotDealPanel message)
+    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(HotDealAnnouncement message)
     {
         var body = new byte[8];
         BinaryPrimitives.WriteInt32LittleEndian(body, message.Stock);
@@ -78,7 +78,7 @@ internal sealed class HotDealClientParticipant(IHotDealDomainService hotDeals) :
         if (context is not ManagedEventClientContext.TownAreaArrival { TownId: 2, AreaId: 2 }
             || !hotDeals.CanUseNativePanel(context.Session)) return [];
         var quote = await hotDeals.QuoteAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
-        return quote is null ? [] : [new(ManagedEventClientAnchor.AfterTownAreaArrival, [new HotDealPanel(quote.Stock, quote.Remaining)])];
+        return quote is null ? [] : [new(ManagedEventClientAnchor.AfterTownAreaArrival, [new HotDealAnnouncement(quote.Stock, quote.Remaining)])];
     }
 }
 
@@ -103,7 +103,7 @@ internal static class HotDealSliceRegistration
         services.AddSingleton<HotDealNativeQuotes>();
         services.AddGameCmdMessageDecoder<HotDealDecoder>(request);
         services.AddGameCmdMessageEncoder<HotDealAck, HotDealAckEncoder>();
-        services.AddGameNotiMessageEncoder<HotDealPanel, HotDealPanelEncoder>();
+        services.AddGameNotiMessageEncoder<HotDealAnnouncement, HotDealAnnouncementEncoder>();
         services.AddManagedEventClientParticipant<HotDealClientParticipant>(
             new ManagedEventClientPlacement(ManagedEventClientAnchor.AfterTownAreaArrival, 90));
         services.AddProtocolCommandHandler<GameHotDealCommand, bool, GameHotDealCommandHandler>(new ProtocolCommandMessageBinding(request, typeof(HotDealRequest)));

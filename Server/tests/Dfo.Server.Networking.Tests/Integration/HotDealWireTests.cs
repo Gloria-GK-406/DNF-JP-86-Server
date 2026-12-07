@@ -242,11 +242,10 @@ public sealed class HotDealWireTests
                 INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
                 SELECT 'character',character_id,0,121,'template',490003226,last_insert_rowid(),45 FROM characters;
                 """, ct));
-        Assert.Contains(player.Frames, frame => frame.Is(0, 0x006C) && frame.Body.IndexOf(
-            Convert.FromHexString("F20800000000000000000000000000")) >= 0);
+        Assert.Contains(player.Frames, frame => frame.Is(0, 0x006C) && HasNativeCalendarLink(frame.Body));
         await player.SendAsync(0x0024, Convert.FromHexString("02024C04BE00050100000000000000"), ct);
-        var panel = await player.ReadUntilAsync(frame => frame.Is(0, 0x0474), ct);
-        Assert.Equal(Convert.FromHexString("0200000002000000"), panel.Body);
+        var banner = await player.ReadUntilAsync(frame => frame.Is(0, 0x0474), ct);
+        Assert.Equal(Convert.FromHexString("0200000002000000"), banner.Body);
 
         // A buy arriving before a query may render a quote, but cannot spend it.
         Assert.Equal(0, State(await SendAsync(2, 121)));
@@ -292,6 +291,32 @@ public sealed class HotDealWireTests
     }
 
     private static string NoticeText(WireFrame frame) => Encoding.UTF8.GetString(frame.Body[5..]);
+
+    private static bool HasNativeCalendarLink(ReadOnlySpan<byte> body)
+    {
+        using var reader = new BinaryReader(new MemoryStream(body.ToArray()));
+        var count = reader.ReadUInt16();
+        for (var index = 0; index < count; index++)
+        {
+            var id = reader.ReadUInt16();
+            _ = reader.ReadUInt32();
+            _ = ReadText();
+            _ = ReadText();
+            if (!reader.ReadBoolean()) continue;
+            _ = reader.ReadUInt16();
+            _ = ReadText();
+            _ = ReadText();
+            _ = ReadText();
+            _ = reader.ReadUInt64();
+            var link = ReadText();
+            _ = ReadText();
+            _ = reader.ReadBoolean();
+            if (id == 2290) return link == "hot deal event window/0/0";
+        }
+        return false;
+
+        string ReadText() => Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
+    }
 
     private static bool IsSpecialist(WireFrame frame) => frame.Is(0, 0x027F)
         && frame.Body.Length > 5 && frame.Body[5..].SequenceEqual("[map]2 2[/map][npc]20110 `left` 1100 190 0[/npc]"u8);
