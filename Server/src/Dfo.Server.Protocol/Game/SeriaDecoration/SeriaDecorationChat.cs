@@ -28,11 +28,13 @@ internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decorati
                     (_, token) => decoration.DecorateAsync(player.Session, null, stage, token), ct).ConfigureAwait(false),
             _ => null,
         };
-        var frames = result is null ? [Notice(Help)] : Project(result, clock.GetUtcNow());
+        var frames = result is null ? [] : ProjectState(result, clock.GetUtcNow());
+        if (Reply(result) is { } reply)
+            frames.Add(Notice(reply));
         await outbox.RegisterExplicitAsync(player.Session.ConnectionId, new(frames, []), ct).ConfigureAwait(false);
     }
 
-    internal static IReadOnlyList<IGameServerMessage> Project(SeriaDecorationResult result, DateTimeOffset at)
+    internal static List<IGameServerMessage> ProjectState(SeriaDecorationResult result, DateTimeOffset at)
     {
         var frames = new List<IGameServerMessage>();
         if (result.Debit is { } debit)
@@ -45,20 +47,22 @@ internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decorati
         }
         if (result.Outcome is SeriaDecorationOutcome.Viewed or SeriaDecorationOutcome.Decorated)
             frames.Add(new SeriaDecorationStage(checked((ushort)result.Stage)));
-        frames.Add(Notice(result.Outcome switch
-        {
-            SeriaDecorationOutcome.Viewed => $"赛丽亚房间装饰 {result.Stage}/9。{Help}",
-            SeriaDecorationOutcome.Closed => "赛丽亚房间装饰活动未开放。",
-            SeriaDecorationOutcome.WrongRoom => "请在赛丽亚房间参加装饰活动。",
-            SeriaDecorationOutcome.MissingMaterial => "本期材料不足，请查看登录时收到的材料邮件。",
-            SeriaDecorationOutcome.StaleStage => $"当前阶段是 {result.Stage}/9，请用当前阶段重新确认。",
-            SeriaDecorationOutcome.Complete => "本角色本期的房间装饰已完成。",
-            SeriaDecorationOutcome.RewardUnavailable => "当前职业的完工奖励不可用，装饰材料已保留。",
-            SeriaDecorationOutcome.Decorated when result.RewardMailed => $"房间装饰 {result.Stage}/9，两顶蛋糕帽已通过邮件寄出。",
-            _ => $"房间装饰 {result.Stage}/9。",
-        }));
         return frames;
     }
+
+    private static string? Reply(SeriaDecorationResult? result) =>
+        result switch
+        {
+            { Outcome: SeriaDecorationOutcome.Viewed, Stage: var stage } => $"赛丽亚房间装饰 {stage}/9。{Help}",
+            { Outcome: SeriaDecorationOutcome.Closed } => "赛丽亚房间装饰活动未开放。",
+            { Outcome: SeriaDecorationOutcome.WrongRoom } => "请在赛丽亚房间参加装饰活动。",
+            { Outcome: SeriaDecorationOutcome.MissingMaterial } => "本期材料不足，请查看登录时收到的材料邮件。",
+            { Outcome: SeriaDecorationOutcome.StaleStage, Stage: var stage } => $"当前阶段是 {stage}/9，请用当前阶段重新确认。",
+            { Outcome: SeriaDecorationOutcome.Complete } => "本角色本期的房间装饰已完成。",
+            { Outcome: SeriaDecorationOutcome.RewardUnavailable } => "当前职业的完工奖励不可用，装饰材料已保留。",
+            { Outcome: SeriaDecorationOutcome.Decorated } => null,
+            _ => Help,
+        };
 
     private static GameServerNoticeMessage Notice(string text) => new(text, GameServerNoticeModes.ChatLine);
 }

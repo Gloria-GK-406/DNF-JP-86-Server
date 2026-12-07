@@ -51,7 +51,7 @@ internal sealed class GameSeriaDecorationCommandHandler(ISelectedSessionDomainSe
         }
 
         await outbox.RegisterCmdAsync(connection, new SeriaDecorationResponse(0, wireSlot, checked((ushort)result.Stage)), ct).ConfigureAwait(false);
-        await outbox.RegisterExplicitAsync(connection, new(SeriaDecorationChat.Project(result, clock.GetUtcNow()), []), ct).ConfigureAwait(false);
+        await outbox.RegisterExplicitAsync(connection, new(SeriaDecorationChat.ProjectState(result, clock.GetUtcNow()), []), ct).ConfigureAwait(false);
         return true;
     }
 

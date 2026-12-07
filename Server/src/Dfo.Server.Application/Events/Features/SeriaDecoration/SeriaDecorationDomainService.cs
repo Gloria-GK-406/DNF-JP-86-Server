@@ -101,7 +101,7 @@ internal sealed class SeriaDecorationDomainService(ManagedEventConfigurationDoma
             if (receipt.MailedCount != 2 || receipt.MailIds.Count != 1)
                 throw new InvalidOperationException("Both decoration completion rewards must be mailed together.");
         }
-        return new(SeriaDecorationOutcome.Decorated, stage, debit.Debits.Single(), RewardMailed: stage == MaxStage);
+        return new(SeriaDecorationOutcome.Decorated, stage, debit.Debits.Single());
     }
 
     private async ValueTask<BusinessSlot?> FindMaterialSlotAsync(CharacterId character, long deadline, CancellationToken ct)

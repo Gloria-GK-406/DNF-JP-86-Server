@@ -59,7 +59,9 @@ public sealed class SeriaDecorationWireTests
 
             if (day == 1)
             {
-                AssertStage(await Chat(client, "!deco use 1", ct), 2);
+                var frames = await Chat(client, "!deco use 1", ct);
+                AssertStage(frames, 2);
+                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
                 Assert.Contains("重新确认", Notice(await Chat(client, "!deco use 1", ct)));
             }
             else
@@ -68,6 +70,7 @@ public sealed class SeriaDecorationWireTests
                 var frames = await Request(client, 0x0201, U16(slot), ct);
                 Assert.Equal(new byte[] { 1, (byte)slot, (byte)(slot >> 8), (byte)(day + 1), 0 }, Ack(frames));
                 AssertStage(frames, day + 1);
+                Assert.DoesNotContain(frames, frame => frame.Is(0, 0x01F7));
                 if (day is 0 or 8) _ = await Request(client, 0x0201, U16(slot), ct, sequence);
             }
             Assert.Empty(await server.QueryAsync("SELECT 1 FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;", ct));
