@@ -66,6 +66,30 @@ public sealed class EquipmentUpgradeRuleServiceTests
     }
 
     [Theory]
+    [InlineData(10005169, 10, 0, 1)]
+    [InlineData(10005169, 14, 14, 15)]
+    [InlineData(10005169, 15, 0, null)]
+    [InlineData(10005168, 10, 0, null)]
+    public async Task Restricted_random_tool_replaces_only_eligible_equipment(int material, byte current,
+        int draw, int? expected)
+    {
+        var rules = Rules(new(80, 82, 2, "weapon", 45));
+        var quote = await rules.QuoteReinforcementAsync(Piece() with { Attribute = current }, default,
+            materialItemId: material);
+        Assert.True(quote.IsTicket);
+        if (expected is null)
+        {
+            Assert.Equal(EquipmentReinforcementRejection.CannotReinforce, quote.Rejection);
+            Assert.Null(quote.Rule);
+            return;
+        }
+        Assert.Equal(EquipmentReinforcementRejection.None, quote.Rejection);
+        var rule = Assert.IsAssignableFrom<IEquipmentReinforcementRule>(quote.Rule);
+        Assert.Equal((material, 1, 0, false), (rule.MaterialItemId, rule.MaterialCount, rule.GoldCost, rule.CanDestroy));
+        Assert.Equal(expected, (int?)rule.ResolveRoll(draw).FixedTargetLevel);
+    }
+
+    [Theory]
     [InlineData(19, 5, EquipmentReinforcementOutcome.Downgraded)]
     [InlineData(20, 6, EquipmentReinforcementOutcome.Retained)]
     [InlineData(49, 6, EquipmentReinforcementOutcome.Retained)]
@@ -199,8 +223,20 @@ public sealed class EquipmentUpgradeRuleServiceTests
             ValueTask.FromResult<EquipmentReinforcementTable?>(null);
 
         public ValueTask<EquipmentUpgradeTicketDefinition?> GetTicketAsync(int itemId, CancellationToken ct) =>
-            ValueTask.FromResult<EquipmentUpgradeTicketDefinition?>(itemId == 7275
-                ? new(EquipmentUpgradeKind.Reinforcement, 5, 100, "fixed", -1) : null);
+            ValueTask.FromResult<EquipmentUpgradeTicketDefinition?>(itemId switch
+            {
+                7275 => new(EquipmentUpgradeKind.Reinforcement, 5, 100, "fixed", -1),
+                10005168 or 10005169 => new(EquipmentUpgradeKind.Reinforcement, 0, 100, "random", -1)
+                {
+                    AllowedRarities = [2],
+                    AllowedTargetItemIds = new HashSet<int> { itemId == 10005169 ? 3000 : 3001 },
+                    AllowedEquipmentLevels = (1, 85),
+                    AllowedCurrentUpgradeLevels = (0, 14),
+                    RandomLevels = Enumerable.Range(1, 15).Select(level => new EquipmentUpgradeTicketLevel((byte)level, 1)).ToArray(),
+                    SlotRestriction = 1,
+                },
+                _ => null,
+            });
 
         public ValueTask<EquipmentForgingConsumable?> GetConsumableAsync(int itemId, CancellationToken ct) =>
             ValueTask.FromResult<EquipmentForgingConsumable?>(itemId switch

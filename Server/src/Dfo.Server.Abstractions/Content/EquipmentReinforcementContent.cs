@@ -52,6 +52,9 @@ public sealed record EquipmentUpgradeTicketDefinition(EquipmentUpgradeKind Kind,
 {
     public IReadOnlyList<EquipmentUpgradeTicketLevel> RandomLevels { get; init; } = [];
     public IReadOnlyList<int> AllowedRarities { get; init; } = [];
+    public IReadOnlySet<int>? AllowedTargetItemIds { get; init; }
+    public (int Minimum, int Maximum)? AllowedEquipmentLevels { get; init; }
+    public (int Minimum, int Maximum)? AllowedCurrentUpgradeLevels { get; init; }
     public int SlotRestriction { get; init; }
     public int SealRestriction { get; init; }
 }

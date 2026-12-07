@@ -7,6 +7,26 @@ namespace Dfo.Server.Infrastructure.Tests.Content;
 
 public sealed class PvfEquipmentReinforcementDefinitionSourceTests
 {
+    [SkippableFact]
+    public async Task Phoenix_tool_reads_the_activity_weapon_list_and_replacement_range()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var source = new PvfEquipmentReinforcementDefinitionSource(provider);
+
+        var ticket = await source.GetTicketAsync(10005169, default);
+        Assert.NotNull(ticket);
+        Assert.Equal("random", ticket.ApplyMode);
+        Assert.Equal(((int, int)?)(0, 14), ticket.AllowedCurrentUpgradeLevels);
+        Assert.Equal(((int, int)?)(1, 85), ticket.AllowedEquipmentLevels);
+        Assert.Equal(Enumerable.Range(1, 15).Select(level => new EquipmentUpgradeTicketLevel((byte)level, 1)),
+            ticket.RandomLevels);
+        Assert.NotNull(ticket.AllowedTargetItemIds);
+        Assert.Contains(401030003, ticket.AllowedTargetItemIds);
+        Assert.Contains(401030004, ticket.AllowedTargetItemIds);
+        Assert.DoesNotContain(101010339, ticket.AllowedTargetItemIds);
+    }
+
     [SkippableTheory]
     [InlineData(2682155, 3)]
     [InlineData(2682156, 2)]

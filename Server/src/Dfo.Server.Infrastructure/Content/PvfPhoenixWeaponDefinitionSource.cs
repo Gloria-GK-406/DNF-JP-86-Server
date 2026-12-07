@@ -1,3 +1,4 @@
+using Dfo.Pvf;
 using Dfo.Pvf.Schema;
 using Dfo.Server.Abstractions.Events;
 
@@ -33,12 +34,7 @@ internal sealed class PvfPhoenixWeaponDefinitionSource(PvfArchiveProvider provid
     public bool HasWeaponPair(int temporaryTemplate)
     {
         if (!provider.IsConfigured) return false;
-        const string path = "event/chn_event/chn_phoenixweapon.evt";
-        const string name = "[phoenix weapon list]";
-        var archive = provider.Archive;
-        var section = PvfDocument.TryOpen(archive, path)?.Sections.SingleOrDefault(section => section.Name == name);
-        if (section is null) return false;
-        var values = PvfField.Int32List(name).Decode(archive, section.Values, path);
+        var values = ReadWeaponTemplates(provider.Archive);
         // The saved weapon model uses the adjacent permanent template. Require that exact PVF pair.
         for (var index = 0; index + 1 < values.Count; index += 2)
         {
@@ -46,5 +42,13 @@ internal sealed class PvfPhoenixWeaponDefinitionSource(PvfArchiveProvider provid
                 return values[index + 1] == temporaryTemplate + 1;
         }
         return false;
+    }
+
+    internal static IReadOnlyList<int> ReadWeaponTemplates(PvfArchive archive)
+    {
+        const string path = "event/chn_event/chn_phoenixweapon.evt";
+        const string name = "[phoenix weapon list]";
+        var section = PvfDocument.TryOpen(archive, path)?.Sections.SingleOrDefault(section => section.Name == name);
+        return section is null ? [] : PvfField.Int32List(name).Decode(archive, section.Values, path);
     }
 }

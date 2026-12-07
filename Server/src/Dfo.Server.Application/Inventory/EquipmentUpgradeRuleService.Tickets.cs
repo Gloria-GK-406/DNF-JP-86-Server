@@ -29,7 +29,12 @@ internal sealed partial class EquipmentUpgradeRuleService
             return new(EquipmentReinforcementRejection.CannotReinforce, IsTicket: true);
         var equipment = await equipmentDefinitions.GetEquipmentAsync(core.ItemId, ct).ConfigureAwait(false);
         if (equipment is null || WeightIndex(equipment.EquipmentType) is null or 1
-            || equipment.ImpossibleContents.Contains("upgrade"))
+            || equipment.ImpossibleContents.Contains("upgrade")
+            || ticket.AllowedTargetItemIds is { } allowedTargets && !allowedTargets.Contains(core.ItemId)
+            || ticket.AllowedEquipmentLevels is { } equipmentRange
+                && (equipment.MinimumLevel < equipmentRange.Minimum || equipment.MinimumLevel > equipmentRange.Maximum)
+            || ticket.AllowedCurrentUpgradeLevels is { } upgradeRange
+                && (core.ReinforcementLevel < upgradeRange.Minimum || core.ReinforcementLevel > upgradeRange.Maximum))
             return new(EquipmentReinforcementRejection.CannotReinforce, IsTicket: true);
         if (equipment.MaxDurability is { } maximum && core.Durability != maximum)
             return new(EquipmentReinforcementRejection.Durability, IsTicket: true);
