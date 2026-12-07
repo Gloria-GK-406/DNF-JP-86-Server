@@ -2,9 +2,9 @@
 
 ## 限时特卖（#540，本地候选）
 
-**ClientStatic / ContentStatic。** A21 有 [CMD 0x049A](game/client-to-server/0x049A.md#540-限时特卖) 与 [NOTI 0x0474](game/server-to-client/NOTI-0x0474.md#540-限时特卖)，dev PVF 有国服活动货单和专员商店。**CurrentImplementation。** 候选由城镇 [CMD 0x0011](game/client-to-server/0x0011.md) 查询及确认，使用 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md) 私有回显和 [CMD 0x005F](game/client-to-server/0x005F.md) 领取附件。原生交易帧及 A21 实机显示待测。[规则和实机步骤](../Document/tasks/a21-activity-540/README.md)
+**ClientStatic / ContentStatic。** A21 [CMD 0x049A](game/client-to-server/0x049A.md#540-限时特卖) 操作 `1` 查询、`2` 购买。购买按钮检查 [活动身份 2290](game/server-to-client/NOTI-0x006C.md#限时特卖-540)，[NOTI 0x0474](game/server-to-client/NOTI-0x0474.md#540-限时特卖) 进入面板显示路径。dev PVF 有国服活动货单和专员商店。**CurrentImplementation / ClientVerified（聊天购买）。** 候选由城镇 [CMD 0x0011](game/client-to-server/0x0011.md) 查询及确认，使用 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md) 私有回显和 [CMD 0x005F](game/client-to-server/0x005F.md) 领取附件。1123 实机确认购买成功，隔离库确认成交和附件入邮箱。原生面板与应答字段实机待验。[规则和接线](../Document/tasks/a21-activity-540/README.md)
 
-活动启停后用 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md) 更新暗黑城广场的特惠专员。TCP 验证撤下、显示及再次撤下，客户端绘制和菜单待实机。
+活动启停后用 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md) 更新暗黑城广场的特惠专员。TCP 验证撤下、显示及再次撤下。用户实机确认点击专员能打开普通商店。
 
 ## 幸运气球（#514，待实机）
 

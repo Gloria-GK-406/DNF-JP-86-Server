@@ -1,5 +1,9 @@
 # NOTI `0x006C` `EVENT_INFO`
 
+## 限时特卖（#540）
+
+**ClientStatic / Confirmed。** 特卖面板的购买按钮在 RVA `0x002CDFB7` 将 `2290`（`0x08F2`）交给客户端活动身份查询（VA `0x0141A170` → `0x014172D0`）。查询为假时不发送购买请求。**接线候选。** 现有 GM 托管活动 `10540` 开放时，可用通用活动投影附带 `2290` 无详情记录，候选效果待 A21 实机验证。详见 [购买请求](../client-to-server/0x049A.md#540-限时特卖)。
+
 ## 超级战舰格拉西亚（#545）
 
 PVF / Confirmed：赛丽亚房间的 NPC 20070 声明 `[open visible event] 109`。CurrentImplementation：托管活动 109 在有效期内走现有选角及活动刷新的 EVENT_INFO 路径。装置的显示和点击均待 A21 实机验收。[玩法及证据](../../../Document/tasks/a21-activity-545/README.md)
