@@ -8,7 +8,7 @@
 
 ## 2026-12-04 凤凰武器活动（#542，本地候选）
 
-**ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与现行国服主题 EVT 有对应静态入口。**CurrentImplementation**。本地首版使用日历说明和普通聊天 `0x0011`，复用系统提示 `0x01F7`、邮件、装备更新与 `0x00A0` 开盒交付。原生控件的可达性及真实帧待 A21 实机确认。[候选规则及验收](../Document/tasks/a21-activity-542/README.md)
+**ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与国服主题 EVT 有对应静态入口。**CurrentImplementation / ClientVerified**。2015 面板由 `NOTI 0x045F` 投影角色和进度，原生 NPC 发起武器兑换。1123 已确认面板显示及终极镇魂礼盒兑换。普通聊天、邮件、装备更新和 `0x00A0` 开盒复用既有能力。[规则及实机记录](../Document/tasks/a21-activity-542/README.md)
 
 ## 幸运气球（#514，待实机）
 

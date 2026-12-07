@@ -19,7 +19,7 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
         database.ReadFirstAsync("""
             SELECT character_id,item_uid,temporary_template,clears,day,daily_clears,reinforcements,permanent,exchanged
             FROM event_phoenix_weapon WHERE season_id=@season AND account_id=@account;
-            """, p => Bind(p, season, account), r => new PhoenixWeaponProgress(new(r.GetInt32(0)), r.GetInt32(1),
+            """, p => Bind(p, season, account), r => new PhoenixWeaponProgress(new(r.GetInt32(0)), new(r.GetInt32(1)),
                 r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8)), ct);
 
     public async ValueTask SaveAsync(string season, AccountId account, PhoenixWeaponProgress saved, CancellationToken ct)
@@ -35,7 +35,7 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
         {
             Bind(p, season, account);
             p.AddWithValue("@character", saved.Character.Value);
-            p.AddWithValue("@uid", saved.ItemUid);
+            p.AddWithValue("@uid", saved.WeaponIdentity.Value);
             p.AddWithValue("@template", saved.TemporaryTemplate);
             p.AddWithValue("@clears", saved.Clears);
             p.AddWithValue("@day", saved.Day);

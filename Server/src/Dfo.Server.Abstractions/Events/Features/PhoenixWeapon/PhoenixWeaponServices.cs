@@ -62,7 +62,7 @@ public interface IPhoenixWeaponDomainService
         int level, DateTimeOffset now, CancellationToken ct);
 }
 
-public sealed record PhoenixWeaponProgress(CharacterId Character, int ItemUid, int TemporaryTemplate,
+public sealed record PhoenixWeaponProgress(CharacterId Character, ItemIdentity WeaponIdentity, int TemporaryTemplate,
     int Clears, int Day, int DailyClears, int Reinforcements, bool Permanent, bool Exchanged);
 
 public interface IPhoenixWeaponPersistence

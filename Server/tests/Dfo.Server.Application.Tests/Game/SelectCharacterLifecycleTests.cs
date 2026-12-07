@@ -1254,7 +1254,8 @@ public sealed partial class SelectCharacterLifecycleTests
         public async ValueTask<CommandWriteResult<T>> WriteResultAsync<T>(CommandExecutionContext context, CommandWorkUnitDeclaration declaration,
             Func<CommandWorkUnit, CancellationToken, ValueTask<T>> action, CancellationToken ct = default) where T : notnull
         {
-            if (declaration.Name != SessionEntrySlots.SeriaDecorationLogin.UnitName)
+            if (declaration.Name != SessionEntrySlots.SeriaDecorationLogin.UnitName
+                && declaration.Name != SessionEntrySlots.PhoenixStarterMail.UnitName)
                 throw new InvalidOperationException($"Unexpected tolerant selection unit {declaration.Name}.");
             var result = await actual.WriteAsync(context, declaration, action, ct);
             return new CommandWriteResult<T>.Returned(result);

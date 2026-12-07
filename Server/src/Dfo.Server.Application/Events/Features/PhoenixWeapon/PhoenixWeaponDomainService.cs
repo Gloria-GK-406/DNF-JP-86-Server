@@ -67,7 +67,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             throw new InvalidDataException("Phoenix starter opening did not produce the selected temporary weapon.");
 
         return progress.SaveAsync(opening.SeasonId, session.AccountId,
-            new(session.CharacterId, uid.Value, weapon.ItemId, 0, days.PeriodDay(now).DayNumber, 0, 0, false, false), ct);
+            new(session.CharacterId, uid, weapon.ItemId, 0, days.PeriodDay(now).DayNumber, 0, 0, false, false), ct);
     }
 
     public async ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now,
@@ -100,7 +100,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         var state = await progress.ReadUpgradeRewardAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         if (state != PhoenixUpgradeRewardState.Unavailable) return state;
         if (saved is not { Exchanged: false } || rules.UpgradeReward() is not { } reward
-            || await equipment.Of(session.CharacterId).FindAsync(saved.ItemUid, ct).ConfigureAwait(false) is not { } item)
+            || await equipment.Of(session.CharacterId).FindAsync(saved.WeaponIdentity.Value, ct).ConfigureAwait(false) is not { } item)
             return PhoenixUpgradeRewardState.Unavailable;
         var held = (await item.ReadAsync(ct).ConfigureAwait(false)).Snapshot;
         return IsRegistered(held, saved, now) && held.ReinforcementLevel >= reward.RequiredLevel
@@ -216,7 +216,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
                 is not { Permanent: false, Exchanged: false } saved
             || saved.Character != session.CharacterId || saved.Clears < PermanentClears(configuration)
             || await equipment.Of(session.CharacterId).FindAtAsync(target, ct).ConfigureAwait(false) is not { } piece
-            || piece.ItemUid != saved.ItemUid)
+            || piece.ItemUid != saved.WeaponIdentity.Value)
             return new();
 
         var held = (await piece.ReadAsync(ct).ConfigureAwait(false)).Snapshot;
@@ -246,7 +246,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
                 is not { Permanent: true, Exchanged: false } saved
             || saved.Character != session.CharacterId
             || await equipment.Of(session.CharacterId).FindAtAsync(target, ct).ConfigureAwait(false) is not { } piece
-            || piece.ItemUid != saved.ItemUid)
+            || piece.ItemUid != saved.WeaponIdentity.Value)
             return false;
 
         var held = (await piece.ReadAsync(ct).ConfigureAwait(false)).Snapshot;
@@ -286,7 +286,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             return new(Describe(configuration, saved, now));
         if (saved.Exchanged) return new("本期已寄送镇魂武器礼盒。");
 
-        var piece = await equipment.Of(session.CharacterId).FindAsync(saved.ItemUid, ct).ConfigureAwait(false);
+        var piece = await equipment.Of(session.CharacterId).FindAsync(saved.WeaponIdentity.Value, ct).ConfigureAwait(false);
         if (piece is null || piece.Reference.BusinessSlot is not { Space: BusinessInventorySpace.CarriedEquipment } slot)
             return new("请领取附件，并将登记的凤凰武器卸到随身装备栏。");
         var held = await piece.ReadAsync(ct).ConfigureAwait(false);
@@ -338,7 +338,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             || await progress.FindAsync(configuration.SeasonId, account, ct).ConfigureAwait(false) is not { Exchanged: false } saved
             || saved.Character != character || DailyClears(saved, now) >= DailyLimit
             || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
-            || await equipment.Of(character).FindAsync(saved.ItemUid, ct).ConfigureAwait(false) is not { } registered
+            || await equipment.Of(character).FindAsync(saved.WeaponIdentity.Value, ct).ConfigureAwait(false) is not { } registered
             || !IsRegistered((await registered.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved, now)
             || !await progress.TryRecordRunAsync(Definition.EventId, configuration.SeasonId, account, run.RunId.Value, ct)
                 .ConfigureAwait(false)) return;
@@ -398,7 +398,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         $"phoenix-weapon:{c.SeasonId}:{account.Value}:{stage}";
 
     private static bool IsRegistered(ItemSnapshot item, PhoenixWeaponProgress saved, DateTimeOffset now) =>
-        item.ItemUid?.Value == saved.ItemUid && !item.IsMirror
+        item.ItemUid == saved.WeaponIdentity && !item.IsMirror
         && item.ItemId == saved.TemporaryTemplate + (saved.Permanent ? 1 : 0)
         && (saved.Permanent ? item.Lifetime.IsPermanent
             : !item.Lifetime.IsPermanent && item.Lifetime.Deadline > now.ToUnixTimeSeconds());

@@ -230,7 +230,7 @@ public sealed class PhoenixWeaponPlayTests
         await server.OpenPhoenixBoxAsync(PhoenixStarterOpening.BoxItemId, PhoenixWeaponEvent.ShortSword);
         var starter = await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, PhoenixWeaponEvent.ShortSword);
         Assert.NotNull(starter.Snapshot.ItemUid);
-        Assert.Equal(starter.Snapshot.ItemUid!.Value.Value, (await server.FindPhoenixProgressAsync())?.ItemUid);
+        Assert.Equal(starter.Snapshot.ItemUid, (await server.FindPhoenixProgressAsync())?.WeaponIdentity);
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Snapshot.Lifetime.Deadline);
         Assert.Contains("需要累计", await server.PhoenixChatAsync("permanent"));
 
@@ -450,7 +450,7 @@ internal sealed partial class ManagedEventBaselineHost
         Assert.NotNull(configuration);
         var day = Get<IDailyResetRuleService>().PeriodDay(Now).DayNumber;
         await Get<IPhoenixWeaponPersistence>().SaveAsync(configuration.SeasonId, Session.AccountId,
-            new(Session.CharacterId, 1, PhoenixWeaponEvent.ShortSword, totalClears, day, dailyClears, 0, false, false), default);
+            new(Session.CharacterId, new(1), PhoenixWeaponEvent.ShortSword, totalClears, day, dailyClears, 0, false, false), default);
         return true;
     });
 
@@ -556,7 +556,7 @@ internal sealed partial class ManagedEventBaselineHost
         Assert.NotNull(configuration);
         var progress = await Get<IPhoenixWeaponPersistence>().FindAsync(configuration.SeasonId, Session.AccountId, default);
         Assert.NotNull(progress);
-        var weapon = await Get<IEquipmentDomainService>().Of(Session.CharacterId).FindAsync(progress.ItemUid, default);
+        var weapon = await Get<IEquipmentDomainService>().Of(Session.CharacterId).FindAsync(progress.WeaponIdentity.Value, default);
         Assert.NotNull(weapon);
         var previous = (await weapon.ReadAsync(default)).Snapshot.ReinforcementLevel;
         var upgraded = await weapon.SetReinforcementLevelAsync(level, default);
