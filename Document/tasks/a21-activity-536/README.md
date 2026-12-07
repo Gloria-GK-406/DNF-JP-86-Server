@@ -50,6 +50,8 @@ GM 前端 202 项、相关宿主 47 项与数据库迁移 88 项通过。旧协�
 
 **进度窗口显示。** A21 实机的红叉出现在主背景控件位置。dev 与 upstream 的 `ui/event/chn_growthequipmentevent_2013/chn_growthequipmentevent.xui` 中，控件 201 的 `ImagePack` 均为空占位 `<0::>`，现有素材包包含 `Interface2/event/event_2013_growthEquipment/growthEquipmentEventWindow.img` 的第 0 帧。隔离测试组件 `content:a21-536-ui.1` 只修正该引用。用 `PvfPackageContentRepair.Engine.ReplaceText` 派生并读回，721,185 个 PVF 文件条目中只有该 XUI 发生变化。
 
+**点数门槛。** 2013 年 11 月 22 日体验服实录中，角色持有 1 点时，+11 强化券显示还差 4 点，时限变更券还差 199 点，对应门槛为 5 点和 200 点。补齐背景后的 A21 实机在 100 点时显示还差 00 点和 100 点，与客户端差额读法一致。历史截图中的强化券提示和 PVF 的 `10002508` 一致，当前 A21 EVT 给上方按钮配置的是另一期的 +5 锻造券 `10005937`。历史实录确认门槛，兑换前后是否扣点仍待实证。[2013 年体验服实录](https://dnf.17173.com/content/2013-11-22/20131122234721477_all.shtml)
+
 ## A21 客户端与现行素材
 
 **ClientStatic / Confirmed。** A21 原版 `DNF.exe` SHA-256 为 `1F8244D3F7309BBE2FDE4299E1863A894F6B28D5707BF01732980585B20B00DD`。反汇编使用登记的 `ClientEvidence/dumps/dnf-dump-20260922-194214-883-23144/DNF-memory-rva.bin`，SHA-256 为 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。以下客户端地址均为 RVA。
