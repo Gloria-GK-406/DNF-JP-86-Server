@@ -227,6 +227,18 @@ public sealed class PhoenixWeaponPlayTests
         var firstMail = Assert.Single(await server.PhoenixMailAsync());
         Assert.Equal(PhoenixStarterOpening.BoxItemId, Assert.IsType<MailAsset.Stackable>(Assert.Single(firstMail.Attachments).Asset).ItemId);
         await server.ClaimPhoenixMailAsync(firstMail);
+
+        var eventId = PhoenixWeaponEvent.Definition.EventId;
+        using (var response = await server.ChangeAsGmAsync(new(eventId, 4, "disable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await server.DrainConfigurationRefreshAsync();
+        await server.OpenPhoenixBoxAsync(PhoenixStarterOpening.BoxItemId, PhoenixWeaponEvent.ShortSword);
+        Assert.Null(await server.FindPhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, PhoenixWeaponEvent.ShortSword));
+        Assert.Null(await server.FindPhoenixProgressAsync());
+        using (var response = await server.ChangeAsGmAsync(new(eventId, 5, "enable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await server.DrainConfigurationRefreshAsync();
+
         await server.OpenPhoenixBoxAsync(PhoenixStarterOpening.BoxItemId, PhoenixWeaponEvent.ShortSword);
         var starter = await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, PhoenixWeaponEvent.ShortSword);
         Assert.NotNull(starter.Snapshot.ItemUid);
