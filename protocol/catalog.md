@@ -34,6 +34,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x01` | `0x04EB` | `HalloweenTrainResultDecoder` | CurrentImplementation，列车成绩请求 | [0x04EB](game/client-to-server/0x04EB.md) |
 | `0x01` CMD | `0x04EB` | `HalloweenTrainResultAck` | CurrentImplementation，列车结算响应 | [0x04EB](game/client-to-server/0x04EB.md) |
 
+## #507 地产活动
+
+**暂缓，保留证据。** A21 实机点击豪夫人「进入」捕获空正文 [CMD 0x02C5](game/client-to-server/0x02C5.md)。客户端静态路径由 [NOTI 0x0297](game/server-to-client/NOTI-0x0297.md) 发起普通选图与确认，地图由 DGN 95 提供。[NOTI 0x029D](game/server-to-client/NOTI-0x029D.md) 更新地产成员积分字段。原版包含独立的占地、积分、道具和结算规则。[玩法和证据边界](../Document/tasks/a21-activity-507/README.md)
+
 ## 三国活动副本（#506，本地首版）
 
 **ClientStatic / ContentStatic / CurrentImplementation。** 三国组 `108` 使用 [CMD 0x035D](game/client-to-server/0x035D.md#三国活动副本506) 和 [NOTI 0x025B](game/server-to-client/NOTI-0x025B.md#三国活动副本506) 同步分线进度，四图剩余次数采用 [NOTI 0x0227](game/server-to-client/NOTI-0x0227.md#三国活动副本506)。赛丽亚房诸葛亮使用候选 PVF 静态点位，由 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#三国诸葛亮显隐506) 投影专用活动键 `4115`。NPC 在线显隐与选图 UI 待实机。[首版说明与实机步骤](../Document/tasks/a21-activity-506/README.md)
