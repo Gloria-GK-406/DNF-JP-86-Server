@@ -23,7 +23,8 @@ public interface IEquipmentQualityDomainService
 
 public interface IEquipmentQualityRuleService
 {
-    ValueTask<int?> RollAsync(int equipmentId, int materialId, int randomSeed, CancellationToken ct);
+    ValueTask<int?> RollAsync(int equipmentId, int materialId, int randomSeed, CancellationToken ct,
+        bool weaponOnly = false);
 }
 
 public interface IEquipmentQualitySeedSource

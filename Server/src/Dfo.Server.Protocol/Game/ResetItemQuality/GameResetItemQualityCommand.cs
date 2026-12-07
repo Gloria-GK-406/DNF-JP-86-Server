@@ -69,7 +69,8 @@ public sealed class GameResetItemQualityCommandHandler(ISelectedSessionDomainSer
         }
         if (result.Receipt is not { } receipt)
         {
-            logger.LogInformation("Equipment attribute reset rejected character={Character} reason={Reason}", session.CharacterId, result.Rejection);
+            logger.LogInformation("Equipment attribute reset rejected character={Character} target={Slot} item={Item} material={MaterialSlot} reason={Reason}",
+                session.CharacterId, message.TargetSlot, message.ExpectedItemId, message.MaterialSlot, result.Rejection);
             await Reject(result.Rejection switch
             {
                 EquipmentQualityRejection.MaterialUnavailable => 0x11,

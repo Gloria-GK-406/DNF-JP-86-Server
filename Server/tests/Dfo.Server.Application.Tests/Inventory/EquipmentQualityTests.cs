@@ -46,8 +46,8 @@ public sealed class EquipmentQualityTests
     { await f.SeedCore(9, Equipment); await f.Seed(65, 4000, boxes); }
     private static Task<EquipmentQualityResult> Roll(ShopFixture f, int id = 3000, Dfo.Server.Data.World.SelectedSessionIdentity? owner = null) =>
         EquipmentQualityDomainTestDriver.Reset(f, owner ?? f.Session, new(BusinessInventorySpace.CarriedEquipment, 0), id, new(BusinessInventorySpace.Consumable, 0));
-    private static ValueTask Send(ShopFixture f, ushort seq = 7) => EffectRequestTransport.Send(f,
-        new ResetItemQualityRequest(new(1, 0x0051, 0, seq), 9, 3000, 65));
+    private static ValueTask Send(ShopFixture f, ushort seq = 7, ushort target = 9, int itemId = 3000) =>
+        EffectRequestTransport.Send(f, new ResetItemQualityRequest(new(1, 0x0051, 0, seq), target, itemId, 65));
 
     [PvfTheory]
     [InlineData(0, 16)]
@@ -245,19 +245,36 @@ public sealed class EquipmentQualityTests
         Assert.Equal(2, f.Scalar("SELECT SUM(count) FROM item_slots WHERE owner_id=1 AND list_type=0 AND slot_index=65"));
     }
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task Wire_success_is_native_nine_byte_ack_then_one_target_update(int count)
+    [InlineData(1, 9)]
+    [InlineData(2, 9)]
+    [InlineData(1, 3)]
+    [InlineData(2, 8)]
+    public async Task Wire_success_is_native_nine_byte_ack_then_one_target_update(int count, ushort target)
     {
-        using var f = Fixture(); await Seed(f, count);
+        using var f = Fixture();
+        await f.SeedCore(target, Equipment);
+        await f.Seed(65, 4000, count);
         f.Sender.BeforeSend = () => Assert.Equal(count - 1, f.Count(4000));
-        await Send(f); var frames = Frames(f).ToArray(); Assert.Equal(2, frames.Length);
+        await Send(f, target: target); var frames = Frames(f).ToArray(); Assert.Equal(2, frames.Length);
         Assert.Equal((byte)1, frames[0][0]); Assert.Equal((ushort)0x51, BitConverter.ToUInt16(frames[0], 1));
         Assert.Equal(new byte[] { 1, 65, 0, (byte)(count - 1), 0, 0, 0, 2, 0 }, frames[0][15..]);
         Assert.Equal((byte)0, frames[1][0]); Assert.Equal((ushort)0xE, BitConverter.ToUInt16(frames[1], 1));
         Assert.Equal((ushort)1, BitConverter.ToUInt16(frames[1], 16));
-        Assert.Equal((ushort)9, BitConverter.ToUInt16(frames[1], 18));
+        Assert.Equal(target, BitConverter.ToUInt16(frames[1], 18));
         Assert.Equal(456789, BitConverter.ToInt32(frames[1], 24));
+        Assert.Equal(456789, BitConverter.ToInt32(f.StoredCore(target), 5));
+    }
+    [Fact]
+    public async Task Wire_non_weapon_in_quick_slot_is_refused_without_spending()
+    {
+        using var f = Fixture(new Content { EquipmentType = "coat" });
+        await f.SeedCore(3, Equipment);
+        await f.Seed(65, 4000, 2);
+        var before = f.StoredCore(3);
+        await Send(f, target: 3);
+        Assert.Equal(new byte[] { 0, 0x13 }, Assert.Single(Frames(f))[15..]);
+        Assert.Equal(2, f.Count(4000));
+        Assert.Equal(before, f.StoredCore(3));
     }
     [Fact]
     public async Task Wire_replay_refreshes_inventory_without_spending_or_acknowledging_twice()
@@ -278,17 +295,25 @@ public sealed class EquipmentQualityTests
         using var f = Fixture(new Content { Highest = true }); await Seed(f);
         Assert.Equal(999999998, (await Roll(f)).Receipt!.Equipment.InstanceValue);
     }
-    [SkippableFact]
-    public async Task Real_pvf_box_consumption_and_equipment_seed_are_persisted_together()
+    [PvfTheory]
+    [InlineData(9, 450004)]
+    [InlineData(3, 100330502)]
+    public async Task Real_pvf_box_consumption_and_equipment_seed_are_persisted_together(ushort target, int itemId)
     {
         Skip.If(new PvfContentOptions().ResolveArchivePath() is null, "PVF_ARCHIVE_PATH unavailable.");
         using var f = new ShopFixture(s => s.AddSingleton<IItemPlacementDefinitionSource>(sp =>
             new PvfItemPlacementDefinitionSource(sp.GetRequiredService<PvfArchiveProvider>())), useArchive: true);
-        await f.SeedCore(9, Equipment with { ItemId = 450004 }); await f.Seed(65, 15, 1);
-        var receipt = (await Roll(f, 450004)).Receipt;
-        Assert.NotNull(receipt); Assert.Equal(0, f.Count(15));
-        Assert.Equal(receipt.Equipment.InstanceValue, BitConverter.ToInt32(f.StoredCore(9), 5));
-        Assert.Equal(11, receipt.Equipment.ReinforcementLevel);
+        await f.SeedCore(target, Equipment with { ItemId = itemId }); await f.Seed(65, 15, 1);
+        await Send(f, target: target, itemId: itemId);
+        var frames = Frames(f).ToArray();
+        Assert.Equal(2, frames.Length);
+        Assert.Equal(new byte[] { 1, 65, 0, 0, 0, 0, 0, 2, 0 }, frames[0][15..]);
+        Assert.Equal(0, f.Count(15));
+        Assert.Equal(target, BitConverter.ToUInt16(frames[1], 18));
+        var stored = f.StoredCore(target);
+        Assert.NotEqual(12345, BitConverter.ToInt32(stored, 5));
+        Assert.Equal(BitConverter.ToInt32(frames[1], 24), BitConverter.ToInt32(stored, 5));
+        Assert.Equal(11, stored[9]);
     }
     [SkippableFact]
     public async Task Real_pvf_standard_and_liberated_boxes_are_resolved_and_random_seeds_are_not_fixed()
