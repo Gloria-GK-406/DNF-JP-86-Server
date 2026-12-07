@@ -52,12 +52,14 @@ internal sealed partial class ManagedEventBaselineHost
         }
     }
 
-    public async Task SelectCharacterAsync()
+    public Task SelectCharacterAsync() => SelectRosterCharacterAsync(0, 1);
+
+    private async Task SelectRosterCharacterAsync(ushort rosterIndex, int characterId)
     {
         user = await GmTestPlayers.ConnectAsync(host, 1, TownPort);
-        var request = new SelectCharacterRequest(new(1, 0x0004, 0, 1), RosterIndex: 0);
+        var request = new SelectCharacterRequest(new(1, 0x0004, 0, 1), RosterIndex: rosterIndex);
         Assert.True(await Get<ICommandBus>().SendAsync(new GameSelectCharacterCommand(new(Connection), request)));
-        Assert.True(Get<ISelectedSessionDomainService>().TryGetInWorld(new CharacterId(1), out var selected));
+        Assert.True(Get<ISelectedSessionDomainService>().TryGetInWorld(new CharacterId(characterId), out var selected));
         session = selected;
         Assert.Equal(Connection.ConnectionId, Session.ConnectionId);
     }

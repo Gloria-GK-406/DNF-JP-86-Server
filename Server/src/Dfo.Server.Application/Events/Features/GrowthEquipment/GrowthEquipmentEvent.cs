@@ -23,7 +23,7 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
 
     public static ManagedEventDefinition Definition { get; } = new(2105, "growth-equipment",
         new(0, "initial", false, "灵跃武器活动", "灵跃武器",
-            "鬼剑士领取灵跃短剑。穿戴通关推荐地下城积攒点数，回城卸下短剑后可强化和永久化。",
+            "每个账号每期可通过邮件领取一次灵跃短剑。穿戴通关推荐地下城积攒点数，回城卸下短剑后可强化和永久化。",
             "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GrowthEquipmentParameters()) },
         SupportsNewSeason: true);
 
@@ -84,8 +84,6 @@ public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, 
     // The paired 2013 templates are verified in the 10002509 conversion table.
     internal const int TemporaryWeapon = 100330502;
     internal const int PermanentWeapon = 100330538;
-    internal const int SwordmanJob = 0;
-    internal const int MinimumLevel = 20;
     internal const int DailyLimit = 5;
     internal const int PointLimit = 200;
     internal const int ReinforcementCost = 5;

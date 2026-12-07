@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
+using Dfo.Server.Abstractions.Activities;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
@@ -12,6 +14,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
+using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
@@ -159,7 +162,7 @@ public sealed class GrowthEquipmentArchiveTests
     }
 
     [PvfFact]
-    public async Task First_claim_from_private_town_mails_a_real_pvf_weapon_only_once()
+    public async Task First_claim_mails_a_real_pvf_weapon_even_while_busy_and_limits_the_whole_account()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(
             realArchive: new PvfContentOptions().ResolveArchivePath()!,
@@ -167,9 +170,10 @@ public sealed class GrowthEquipmentArchiveTests
             {
                 ManagedEventBaselineHost.RegisterIsolatedSelection(services);
                 services.AddSessionEntryParticipant<ContainerLeaseEntryParticipant>();
+                services.AddSingleton<ICharacterActivityQuery, BusyGrowthCharacter>();
             });
         await server.SeedPlayerAsync();
-        await server.SeedGrowthEquipmentRoleAsync();
+        await server.SeedGrowthEquipmentMailTestCharactersAsync();
         var endsAt = server.Now.AddDays(3);
         using (var response = await server.ChangeAsGmAsync(new(2105, 0, "configure",
             "灵跃武器活动", "灵跃", "", "", "", server.Now.AddHours(-1), endsAt)))
@@ -177,7 +181,7 @@ public sealed class GrowthEquipmentArchiveTests
         using (var response = await server.ChangeAsGmAsync(new(2105, 1, "enable")))
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         await server.SelectCharacterAsync();
-        server.StandInDarkCitySeriaRoom();
+        server.LeaveTownForGrowthEquipmentClaim();
 
         var first = await server.DispatchGrowthEquipmentAsync(0);
         Assert.Equal(1, ClaimAcknowledgement(first));
@@ -186,23 +190,44 @@ public sealed class GrowthEquipmentArchiveTests
         var weapon = await server.ReceiveGrowthWeaponAsync(endsAt);
         Assert.Equal(100330502, weapon.ItemId);
         Assert.Equal(endsAt.ToUnixTimeSeconds(), weapon.Lifetime.Deadline);
+
+        await server.ReconnectGrowthEquipmentAsync(rosterIndex: 1, characterId: 47);
+        Assert.Equal(0, ClaimAcknowledgement(await server.DispatchGrowthEquipmentAsync(0)));
+        Assert.Empty(await server.ReadInboxAsync());
     }
 
     private static byte ClaimAcknowledgement(IReadOnlyList<byte[]> frames) =>
         Assert.Single(frames, frame => frame[0] == 1
             && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x03E1)[15];
+
+    private sealed class BusyGrowthCharacter : ICharacterActivityQuery
+    {
+        public CharacterActivity Of(SelectedSessionIdentity session) => CharacterActivity.OrdinaryDungeon;
+    }
 }
 
 internal sealed partial class ManagedEventBaselineHost
 {
     internal Task SeedGrowthEquipmentRoleAsync() => host.ExecuteAsync("UPDATE characters SET job=0,grow_type=0 WHERE character_id=1;");
 
-    internal async Task ReconnectGrowthEquipmentAsync()
+    internal Task SeedGrowthEquipmentMailTestCharactersAsync() => host.ExecuteAsync("""
+        UPDATE characters SET level=1, exp=0 WHERE character_id=1;
+        UPDATE characters SET name_bytes=X'416C74' WHERE character_id=47;
+        """);
+
+    internal void LeaveTownForGrowthEquipmentClaim() => TestGameplay.Run(Services, () =>
+    {
+        var runtime = Get<IOnlineCharacterRuntimeDomainService>();
+        Assert.NotNull(runtime.LeaveTown(Session, TownAreaDepartureReason.DungeonEntry));
+        Assert.Null(runtime.StandingOf(Session));
+    });
+
+    internal async Task ReconnectGrowthEquipmentAsync(ushort rosterIndex = 0, int characterId = 1)
     {
         GmTestPlayers.Cleanup(host, Session);
         session = null;
         outbound.Clear();
-        await SelectCharacterAsync();
+        await SelectRosterCharacterAsync(rosterIndex, characterId);
     }
 
     internal async Task<IReadOnlyList<byte[]>> DispatchGrowthEquipmentAsync(int action)

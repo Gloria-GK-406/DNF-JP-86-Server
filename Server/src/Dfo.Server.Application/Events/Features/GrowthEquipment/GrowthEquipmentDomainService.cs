@@ -15,7 +15,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class GrowthEquipmentDomainService(IEventPersistence configurations, IEventManagementDomainService events,
-    IGrowthEquipmentPersistence progress, ICharacterDomainService characters, IEquipmentDomainService equipment,
+    IGrowthEquipmentPersistence progress, IEquipmentDomainService equipment,
     ICharacterBusinessInventoryDomainService inventory, IItemDeliveryDomainService delivery, GrowthEquipmentRuleService rules,
     IDailyResetRuleService days, ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
     ICharacterActivityQuery activities)
@@ -29,12 +29,7 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c) return null;
         var saved = await progress.FindAsync(c.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         if (saved is null)
-        {
-            var identity = await characters.Get(session.CharacterId).IdentityAsync(ct).ConfigureAwait(false);
-            var participation = identity?.Job == GrowthEquipmentRuleService.SwordmanJob
-                ? GrowthEquipmentParticipation.Unclaimed : GrowthEquipmentParticipation.Restricted;
-            return new(participation, 0, 0, false, false);
-        }
+            return new(GrowthEquipmentParticipation.Unclaimed, 0, 0, false, false);
         return saved.Character == session.CharacterId
             ? new(GrowthEquipmentParticipation.Registered, saved.Points, ClearsToday(saved, now), saved.Reinforced, saved.Permanent)
             : new(GrowthEquipmentParticipation.Restricted, 0, 0, false, false);
@@ -43,9 +38,9 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
     public async ValueTask<GrowthEquipmentResult> ActAsync(SelectedSessionIdentity session, GrowthEquipmentAction action,
         DateTimeOffset now, CancellationToken ct)
     {
-        // Private Seria rooms have town standing without shared player visibility.
-        if (!sessions.IsInWorld(session) || runtime.StandingOf(session) is null
-            || activities.Of(session) != CharacterActivity.None) return Refused;
+        if (!sessions.IsInWorld(session)) return Refused;
+        if (action != GrowthEquipmentAction.Claim
+            && (runtime.StandingOf(session) is null || activities.Of(session) != CharacterActivity.None)) return Refused;
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c) return Refused;
         var saved = await progress.FindAsync(c.SeasonId, session.AccountId, ct).ConfigureAwait(false);
@@ -112,10 +107,6 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
     private async ValueTask<GrowthEquipmentResult> ClaimAsync(SelectedSessionIdentity session, EventConfiguration c,
         DateTimeOffset now, CancellationToken ct)
     {
-        var character = characters.Get(session.CharacterId);
-        if (await character.IdentityAsync(ct).ConfigureAwait(false) is not { Job: GrowthEquipmentRuleService.SwordmanJob }
-            || await character.ProgressAsync(ct).ConfigureAwait(false) is not { Level: >= GrowthEquipmentRuleService.MinimumLevel })
-            return Refused;
         var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId,
             [new(GrowthEquipmentRuleService.TemporaryWeapon, 1)], c.Title, ct,
             options: new(c.EndsAt, $"growth-equipment:{c.SeasonId}:{session.AccountId.Value}")).ConfigureAwait(false);
