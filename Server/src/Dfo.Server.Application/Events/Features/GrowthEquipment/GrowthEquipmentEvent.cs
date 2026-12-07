@@ -87,6 +87,8 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
 
 internal sealed record GrowthEquipmentParameters([property: JsonPropertyName("pointsPerClear")] int PointsPerClear = 1);
 
+internal sealed record GrowthEquipmentRedemption(int CouponItemId, GrowthEquipmentProgress Progress);
+
 public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, IDungeonDefinitionSource dungeons,
     IPackageOpeningRuleService packages, IEquipmentReinforcementDefinitionSource reinforcement,
     IStackableActionDefinitionSource stackables)
@@ -95,8 +97,8 @@ public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, 
     public const int ReinforcementCoupon = 10002508;
     public const int PermanentCoupon = 10002509;
     private const int DailyLimit = 5;
-    internal const int PointLimit = 200;
-    internal const int ReinforcementCost = 5;
+    private const int PointLimit = 200;
+    private const int ReinforcementCost = 5;
     internal const byte ReinforcementLevel = 11;
 
     internal static bool IsTemporaryWeapon(int itemId) => itemId is >= 100330502 and <= 100330529;
@@ -108,6 +110,16 @@ public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, 
 
     internal static int ClearsOnDay(GrowthEquipmentProgress progress, int day) =>
         progress.Day == day ? progress.DailyClears : 0;
+
+    internal GrowthEquipmentRedemption? FindRedemption(GrowthEquipmentAction action, GrowthEquipmentProgress progress) =>
+        action switch
+        {
+            GrowthEquipmentAction.Reinforce when !progress.Reinforced && progress.Points >= ReinforcementCost =>
+                new(ReinforcementCoupon, progress with { Points = progress.Points - ReinforcementCost, Reinforced = true }),
+            GrowthEquipmentAction.MakePermanent when !progress.Permanent && progress.Points >= PointLimit =>
+                new(PermanentCoupon, progress with { Points = progress.Points - PointLimit, Permanent = true }),
+            _ => null,
+        };
 
     internal GrowthEquipmentProgress? AfterDungeonClear(EventConfiguration configuration, GrowthEquipmentProgress progress, int day)
     {

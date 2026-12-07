@@ -50,24 +50,11 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             return saved is null && await ClaimAsync(session, c, now, ct).ConfigureAwait(false);
         if (saved is null || saved.ItemUid is null || saved.Character != session.CharacterId) return false;
 
-        var (coupon, cost) = action switch
-        {
-            GrowthEquipmentAction.Reinforce when !saved.Reinforced =>
-                (GrowthEquipmentRuleService.ReinforcementCoupon, GrowthEquipmentRuleService.ReinforcementCost),
-            GrowthEquipmentAction.MakePermanent when !saved.Permanent =>
-                (GrowthEquipmentRuleService.PermanentCoupon, GrowthEquipmentRuleService.PointLimit),
-            _ => (0, 0),
-        };
-        if (cost == 0 || saved.Points < cost) return false;
-
+        if (rules.FindRedemption(action, saved) is not { } reward) return false;
+        var coupon = reward.CouponItemId;
         await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(coupon, 1)], c.Title, ct,
             options: new(c.EndsAt, $"growth-equipment:{c.SeasonId}:{session.AccountId.Value}:{coupon}")).ConfigureAwait(false);
-        await progress.UpdateAsync(c.SeasonId, session.AccountId, saved with
-        {
-            Points = saved.Points - cost,
-            Reinforced = saved.Reinforced || action == GrowthEquipmentAction.Reinforce,
-            Permanent = saved.Permanent || action == GrowthEquipmentAction.MakePermanent,
-        }, ct).ConfigureAwait(false);
+        await progress.UpdateAsync(c.SeasonId, session.AccountId, reward.Progress, ct).ConfigureAwait(false);
         return true;
     }
 
