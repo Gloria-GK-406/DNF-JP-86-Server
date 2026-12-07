@@ -1,5 +1,7 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Persistence.Database;
 using Microsoft.Data.Sqlite;
 
@@ -25,6 +27,18 @@ internal sealed class SqliteGrowthEquipmentPersistence(SqliteDatabase database) 
                 (season_id,account_id,character_id,item_uid,points,day,daily_clears,reinforced,permanent)
             VALUES (@season,@account,@character,@uid,@points,@day,@clears,@reinforced,@permanent);
             """, season, account, progress, ct);
+
+    public async ValueTask<bool> TryBindWeaponAsync(string season, AccountId account, CharacterId character,
+        ItemIdentity weapon, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            UPDATE event_growth_equipment SET character_id=@character,item_uid=@uid
+            WHERE season_id=@season AND account_id=@account AND item_uid=0;
+            """, parameters =>
+        {
+            Bind(parameters, season, account);
+            parameters.AddWithValue("@character", character.Value);
+            parameters.AddWithValue("@uid", weapon.Value);
+        }, ct).ConfigureAwait(false) == 1;
 
     public ValueTask UpdateAsync(string season, AccountId account, GrowthEquipmentProgress progress, CancellationToken ct) =>
         WriteAsync("""

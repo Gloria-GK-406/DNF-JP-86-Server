@@ -343,14 +343,14 @@ internal sealed partial class ManagedEventBaselineHost
     internal Task<IReadOnlyList<MailView>> ReadInboxAsync() =>
         TestUseCase.ReadAsync(Services, () => Get<IMailboxDomainService>().InboxAsync(Session.CharacterId));
 
-    internal async Task ClaimMailboxAttachmentAsync(long id, ushort sequence)
+    internal async Task<MailboxAssetProjection> ClaimMailboxAttachmentAsync(long id, ushort sequence)
     {
         var type = (ushort)((uint)ClientMessageType.GameMailboxClaim & ushort.MaxValue);
         var request = new MailboxClaimRequest(new(1, type, 0, sequence), MailboxIds.Attachment(id));
         var claim = await Get<ICommandBus>().SendAsync(new GameMailboxCommand(new(Connection), request));
         Assert.Null(claim.Refusal);
         Assert.Null(claim.Failure);
-        Assert.NotNull(claim.Result.Assets);
+        return Assert.IsType<MailboxAssetProjection>(claim.Result.Assets);
     }
 
     internal async Task SignInBalloonGmAgainAsync() => csrf = await host.SignInAsync();

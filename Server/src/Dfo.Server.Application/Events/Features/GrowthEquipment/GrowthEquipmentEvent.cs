@@ -23,7 +23,7 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
 
     public static ManagedEventDefinition Definition { get; } = new(2105, "growth-equipment",
         new(0, "initial", false, "灵跃武器活动", "灵跃武器",
-            "每个账号每期可通过邮件领取一次灵跃短剑。穿戴通关推荐地下城积攒点数，回城卸下短剑后可强化和永久化。",
+            "每个账号每期可通过邮件领取一次灵跃武器自选礼盒。穿戴所选武器通关推荐地下城积攒点数，回城卸下武器后可强化和永久化。",
             "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GrowthEquipmentParameters()) },
         SupportsNewSeason: true);
 
@@ -48,11 +48,11 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
             return new("活动结束时间超出装备期限字段范围。");
         try
         {
-            if (!await rules.HasWeaponPairAsync(ct).ConfigureAwait(false)) return new("缺少可投递的灵跃短剑模板。");
+            if (!await rules.HasRewardContentAsync(ct).ConfigureAwait(false)) return new("缺少灵跃自选礼盒或其武器配对。");
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            return new($"无法读取灵跃短剑模板。{error.Message}");
+            return new($"无法读取灵跃武器活动素材。{error.Message}");
         }
         return new(null);
     }
@@ -79,23 +79,40 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
 
 internal sealed record GrowthEquipmentParameters([property: JsonPropertyName("pointsPerClear")] int PointsPerClear = 5);
 
-public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, IDungeonDefinitionSource dungeons)
+public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, IDungeonDefinitionSource dungeons,
+    IPackageOpeningRuleService packages)
 {
-    // The paired 2013 templates are verified in the 10002509 conversion table.
-    internal const int TemporaryWeapon = 100330502;
-    internal const int PermanentWeapon = 100330538;
+    public const int WeaponBox = 10002510;
     internal const int DailyLimit = 5;
     internal const int PointLimit = 200;
     internal const int ReinforcementCost = 5;
     internal const byte ReinforcementLevel = 11;
 
-    internal async ValueTask<bool> HasWeaponPairAsync(CancellationToken ct) =>
-        await items.PlacementForAsync(TemporaryWeapon, ct).ConfigureAwait(false) is { WorldClass: ItemWorldClass.Equipment } starter
-        && await items.PlacementForAsync(PermanentWeapon, ct).ConfigureAwait(false) is
+    internal static bool IsTemporaryWeapon(int itemId) => itemId is >= 100330502 and <= 100330529;
+
+    // 10002509 pairs all 28 selectable 2013 templates with consecutive permanent templates.
+    internal static int PermanentWeaponFor(int itemId) => itemId + 36;
+
+    internal async ValueTask<bool> HasRewardContentAsync(CancellationToken ct)
+    {
+        if (await items.PlacementForAsync(WeaponBox, ct).ConfigureAwait(false) is not { WorldClass: ItemWorldClass.Interchangeable })
+            return false;
+        var box = await packages.DefinitionAsync(WeaponBox, OpeningPackageKind.Selection, ct).ConfigureAwait(false);
+        var choices = box.Categories.SelectMany(category => category.Rewards).ToArray();
+        if (box.SelectionCount != 1 || choices.Length == 0 || choices.Any(reward => reward.Count != 1 || !IsTemporaryWeapon(reward.ItemId)))
+            return false;
+        foreach (var weapon in choices.Select(reward => reward.ItemId).Distinct())
+            if (!await HasWeaponPairAsync(weapon, PermanentWeaponFor(weapon), ct).ConfigureAwait(false)) return false;
+        return true;
+    }
+
+    private async ValueTask<bool> HasWeaponPairAsync(int temporaryWeapon, int permanentWeapon, CancellationToken ct) =>
+        await items.PlacementForAsync(temporaryWeapon, ct).ConfigureAwait(false) is { WorldClass: ItemWorldClass.Equipment } starter
+        && await items.PlacementForAsync(permanentWeapon, ct).ConfigureAwait(false) is
             { WorldClass: ItemWorldClass.Equipment, Lifetime.IsLimited: false } permanent
         && !starter.Lifetime.IsLimited && starter.ItemKind == permanent.ItemKind && starter.Traits == permanent.Traits
-        && await items.WornSlotForAsync(TemporaryWeapon, ct).ConfigureAwait(false) == EquipmentGrowthDomainService.WeaponSlot
-        && await items.WornSlotForAsync(PermanentWeapon, ct).ConfigureAwait(false) == EquipmentGrowthDomainService.WeaponSlot;
+        && await items.WornSlotForAsync(temporaryWeapon, ct).ConfigureAwait(false) == EquipmentGrowthDomainService.WeaponSlot
+        && await items.WornSlotForAsync(permanentWeapon, ct).ConfigureAwait(false) == EquipmentGrowthDomainService.WeaponSlot;
 
     internal async ValueTask<bool> RecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
         await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon

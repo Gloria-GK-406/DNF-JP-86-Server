@@ -3,9 +3,11 @@ using Dfo.Server.Abstractions.Effects;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.ServerBroadcast;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -13,7 +15,7 @@ namespace Dfo.Server.Application.Inventory;
 
 internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService inventory,
     IPackageOpeningRuleService rules, IOpeningEffectPlanRuleService plans, ICharacterDomainService characters,
-    IEventService events, IEnumerable<IPackageOpeningParticipant> participants) : IPackageOpeningDomainService
+    IEventService events, IGrowthEquipmentDomainService growthEquipment, IEnumerable<IPackageOpeningParticipant> participants) : IPackageOpeningDomainService
 {
     public async ValueTask<PackageOpeningResult> OpenAsync(SelectedSessionIdentity session, BusinessPackageOpeningInput input, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
@@ -21,6 +23,9 @@ internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService
         if (input.SelectedItems.IsDefault) throw new OpeningRejectedException(OpeningRejection.InvalidRequest, "Missing selections.");
         var sourceSlot = input.SourceSlot;
         var source = await inventory.SourceAsync(session, sourceSlot, now, ct).ConfigureAwait(false);
+        var growthOpening = source.ItemId == GrowthEquipmentRuleService.WeaponBox
+            ? await growthEquipment.PrepareBoxOpeningAsync(session, source.Snapshot.Lifetime, now, ct).ConfigureAwait(false)
+            : null;
         var useRule = await plans.SourceRuleAsync(source.ItemId, ct).ConfigureAwait(false);
         var definition = await rules.DefinitionAsync(source.ItemId, OpeningPackageKind.Package, ct).ConfigureAwait(false);
         if (definition.MaterialCount != 0) throw new OpeningRejectedException(OpeningRejection.MissingMaterial, "This entry supplies no material.");
@@ -29,6 +34,13 @@ internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService
         var drawn = rules.Roll(definition, new(input.SelectedItems, input.Category, job), Random.Shared.Next());
         var rolled = await rules.ExpandAsync(drawn, job, Random.Shared.Next(), ct).ConfigureAwait(false);
         var grants = await rules.PrepareAsync(rolled, now, ct).ConfigureAwait(false);
+        if (growthOpening is not null)
+        {
+            if (grants is not [{ Reward.Count: 1 } weapon] || !GrowthEquipmentRuleService.IsTemporaryWeapon(weapon.Reward.ItemId))
+                throw new OpeningRejectedException(OpeningRejection.InvalidChoice, "Choose exactly one growth weapon.");
+            var deadline = weapon.Expiration == 0 ? growthOpening.Deadline : Math.Min(weapon.Expiration, growthOpening.Deadline);
+            grants = [weapon with { Expiration = deadline }];
+        }
         var participant = participants.SingleOrDefault(candidate => candidate.SourceItemId == source.ItemId);
         var participation = participant is null ? null
             : await participant.PrepareAsync(session, grants, now, ct).ConfigureAwait(false);
@@ -36,11 +48,17 @@ internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService
             participation?.Grants ?? grants, await inventory.ReadPremiumsAsync(session, ct).ConfigureAwait(false), now,
             delivery: participation?.Delivery ?? ItemDeliveryMode.InventoryThenMail);
         var receipt = (await inventory.ApplyAsync(session, plan, now, footprint, ct).ConfigureAwait(false)).Inventory;
+        if (growthOpening is not null)
+        {
+            var weapon = receipt.Rewards.Single().Snapshot
+                ?? throw new InvalidDataException("Opening the growth box did not produce a weapon.");
+            await growthEquipment.RegisterOpenedWeaponAsync(session, growthOpening, weapon, ct).ConfigureAwait(false);
+        }
         if (participation is not null)
             await participation.CompleteAsync(receipt, ct).ConfigureAwait(false);
         // The draws carry the pool row's broadcast flag; the contents a shop package expands into do not.
         await OpeningAnnouncements.EnqueueAsync(events, session, source.ItemId, drawn, ct).ConfigureAwait(false);
-        return new(OpeningRejection.None, receipt);
+        return new(OpeningRejection.None, receipt) { GrowthWeaponRegistered = growthOpening is not null };
     }
 }
 

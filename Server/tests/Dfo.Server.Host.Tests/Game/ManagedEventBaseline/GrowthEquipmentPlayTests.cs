@@ -14,8 +14,10 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
+using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure.Content;
+using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
@@ -24,19 +26,19 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 
-[Trait("Category", "Unit")]
 public sealed class GrowthEquipmentPlayTests
 {
-    [Fact]
+    [PvfFact]
     public async Task Registered_weapon_earns_points_and_becomes_permanent_through_native_commands()
     {
-        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
-        {
-            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
-            services.AddSessionEntryParticipant<ContainerLeaseEntryParticipant>();
-            services.AddSingleton<IGuildEconomySource, NoGuildEconomy>();
-            services.AddSingleton<IEquipmentSlotDefinitionSource, GrowthWeaponSlots>();
-        });
+        await using var server = await ManagedEventBaselineHost.StartAsync(
+            realArchive: new PvfContentOptions().ResolveArchivePath()!,
+            configureServices: services =>
+            {
+                ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+                services.AddSessionEntryParticipant<ContainerLeaseEntryParticipant>();
+                services.AddSingleton<IGuildEconomySource, NoGuildEconomy>();
+            });
         await server.SeedPlayerAsync();
         await server.SeedGrowthEquipmentRoleAsync();
 
@@ -69,10 +71,16 @@ public sealed class GrowthEquipmentPlayTests
             message => message.Information.Any(info => info.EventId == eventId));
 
         var claim = await server.DispatchGrowthEquipmentAsync(0);
-        AssertAction(claim, true, stage: 3);
+        AssertAction(claim, true, stage: 1);
         Assert.DoesNotContain(claim, frame => IsFrame(frame, 0, 0x000E));
-        var starter = await server.ReceiveGrowthWeaponAsync(ends);
-        Assert.Equal(100330502, starter.ItemId);
+        AssertAction(await server.DispatchGrowthEquipmentAsync(0), false, stage: 1);
+        var box = await server.ReceiveGrowthBoxAsync(ends);
+        var refusedChoice = await server.OpenGrowthBoxAsync(box, 100330507);
+        Assert.DoesNotContain(refusedChoice, frame => IsFrame(frame, 0, 0x03E3));
+        Assert.Contains(refusedChoice, frame => IsFrame(frame, 1, 0x00A0));
+        AssertState(await server.OpenGrowthBoxAsync(box, 100330503), 3, 0, 0);
+        var starter = await server.GrowthWeaponAsync();
+        Assert.Equal(100330503, starter.ItemId);
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Lifetime.Deadline);
         AssertAction(await server.DispatchGrowthEquipmentAsync(0), false, stage: 3);
         AssertAction(await server.DispatchGrowthEquipmentAsync(1), false, stage: 3);
@@ -100,7 +108,7 @@ public sealed class GrowthEquipmentPlayTests
         AssertAction(upgraded, true, 3, 0, 1);
         Assert.Equal(2, upgraded.Count(frame => IsFrame(frame, 0, 0x000E)));
         var permanent = await server.GrowthWeaponAsync();
-        Assert.Equal(100330538, permanent.ItemId);
+        Assert.Equal(100330539, permanent.ItemId);
         Assert.Equal(starter.ItemUid, permanent.ItemUid);
         Assert.Equal(starter.InstanceValue, permanent.InstanceValue);
         Assert.Equal(11, permanent.ReinforcementLevel);
@@ -144,25 +152,19 @@ public sealed class GrowthEquipmentPlayTests
         public GuildMonthlyContributionRule? ReadMonthlyContribution() => null;
     }
 
-    private sealed class GrowthWeaponSlots : IEquipmentSlotDefinitionSource
-    {
-        public ValueTask<BusinessSlot?> GetAsync(int itemId, CancellationToken ct) =>
-            ValueTask.FromResult<BusinessSlot?>(itemId is 100330502 or 100330538
-                ? new(BusinessInventorySpace.WornEquipment, 0) : null);
-    }
 }
 
 public sealed class GrowthEquipmentArchiveTests
 {
     [PvfFact]
-    public async Task Active_A21_archive_resolves_both_weapon_templates_and_their_worn_slot()
+    public async Task Active_A21_archive_resolves_the_selection_box_and_its_weapon_pairs()
     {
         using var host = ProductionComposition.Build();
-        Assert.True(await host.Provider.GetRequiredService<GrowthEquipmentRuleService>().HasWeaponPairAsync(default));
+        Assert.True(await host.Provider.GetRequiredService<GrowthEquipmentRuleService>().HasRewardContentAsync(default));
     }
 
     [PvfFact]
-    public async Task First_claim_mails_a_real_pvf_weapon_even_while_busy_and_limits_the_whole_account()
+    public async Task First_claim_mails_a_real_pvf_box_even_while_busy_and_limits_the_whole_account()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(
             realArchive: new PvfContentOptions().ResolveArchivePath()!,
@@ -187,9 +189,7 @@ public sealed class GrowthEquipmentArchiveTests
         Assert.Equal(1, ClaimAcknowledgement(first));
         var repeated = await server.DispatchGrowthEquipmentAsync(0);
         Assert.Equal(0, ClaimAcknowledgement(repeated));
-        var weapon = await server.ReceiveGrowthWeaponAsync(endsAt);
-        Assert.Equal(100330502, weapon.ItemId);
-        Assert.Equal(endsAt.ToUnixTimeSeconds(), weapon.Lifetime.Deadline);
+        await server.ReceiveGrowthBoxAsync(endsAt);
 
         await server.ReconnectGrowthEquipmentAsync(rosterIndex: 1, characterId: 47);
         Assert.Equal(0, ClaimAcknowledgement(await server.DispatchGrowthEquipmentAsync(0)));
@@ -208,6 +208,8 @@ public sealed class GrowthEquipmentArchiveTests
 
 internal sealed partial class ManagedEventBaselineHost
 {
+    private ushort growthBoxSequence = 3;
+
     internal Task SeedGrowthEquipmentRoleAsync() => host.ExecuteAsync("UPDATE characters SET job=0,grow_type=0 WHERE character_id=1;");
 
     internal Task SeedGrowthEquipmentMailTestCharactersAsync() => host.ExecuteAsync("""
@@ -247,7 +249,7 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal async Task<IReadOnlyList<byte[]>> SettleGrowthClearAsync(bool consumesFatigue = true, bool repeatResult = false)
     {
-        var run = (await PrepareSettlingRunAsync(consumesFatigue: consumesFatigue)).RunId;
+        var run = (await PrepareSettlingRunAsync(dungeonId: 2008, consumesFatigue: consumesFatigue)).RunId;
         await SendPreparedClearResultAsync();
         var frames = SelectedFrames;
         if (repeatResult)
@@ -265,17 +267,40 @@ internal sealed partial class ManagedEventBaselineHost
     internal Task<ItemSnapshot> GrowthWeaponAsync() => WriteAsync(async () =>
         Assert.Single(await GrowthContainer(BusinessInventorySpace.CarriedEquipment).GetAllAsync(default)).Snapshot);
 
-    internal async Task<ItemSnapshot> ReceiveGrowthWeaponAsync(DateTimeOffset endsAt)
+    internal async Task<short> ReceiveGrowthBoxAsync(DateTimeOffset endsAt)
     {
         var mail = Assert.Single(await ReadInboxAsync());
         Assert.Equal(0, mail.SenderCharacterId);
         Assert.Equal(endsAt, mail.ExpiresAt);
         var attachment = Assert.Single(mail.Attachments);
-        var equipment = Assert.IsType<MailAsset.Equipment>(attachment.Asset);
-        await ClaimMailboxAttachmentAsync(attachment.Id, sequence: 2);
-        var weapon = await GrowthWeaponAsync();
-        Assert.Equal(equipment.Identity, weapon.ItemUid);
-        return weapon;
+        var gift = Assert.IsType<MailAsset.Stackable>(attachment.Asset);
+        Assert.Equal(GrowthEquipmentRuleService.WeaponBox, gift.ItemId);
+        Assert.Equal(1, gift.Count);
+        var assets = await ClaimMailboxAttachmentAsync(attachment.Id, sequence: 2);
+        var box = Assert.Single(assets.Updates);
+        Assert.Equal(endsAt.ToUnixTimeSeconds(), box.Core.ExpireTime);
+        return checked((short)A21InventoryLayout.ToGameSlot(box.Slot).Index);
+    }
+
+    internal async Task<IReadOnlyList<byte[]>> OpenGrowthBoxAsync(short slot, int selection)
+    {
+        outbound.Clear();
+        const ushort type = 0x00A0;
+        var decoder = Get<IEnumerable<GameMessageDecoderRegistration>>().Single(registration =>
+            registration.Selector == 1 && registration.Type == type);
+        var body = new byte[9];
+        BinaryPrimitives.WriteInt16LittleEndian(body, slot);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), selection);
+        var sequence = growthBoxSequence++;
+        var metadata = new GameMessageMetadata(1, type, 0, sequence)
+        {
+            InboundOrdinal = sequence,
+            SequenceIsFresh = true,
+        }.WithRawBody(body);
+        var message = ((IGameMessageDecoder)Services.GetRequiredService(decoder.DecoderType))
+            .Decode(metadata, body)!;
+        await Get<INetworkMessageDispatcher>().DispatchAsync(new(Connection), message, default);
+        return SelectedFrames;
     }
 
     internal Task MoveGrowthWeaponAsync(bool wear) => WriteAsync(async () =>
