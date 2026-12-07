@@ -112,6 +112,15 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic。** 圣诞 [CMD `0x01D4`](game/client-to-server/0x01D4.md) 与 [NOTI `0x0196`](game/server-to-client/NOTI-0x0196.md) 同步八槽。周年 [CMD `0x0201`](game/client-to-server/0x0201.md) 请求只写一个道具索引，成功回执及 [NOTI `0x01C4`](game/server-to-client/NOTI-0x01C4.md) 另管单一动画进度。**CurrentImplementation。** #519 本地候选接通周年九阶，已通过 TCP 回归，待 A21 客户端验收。 [三方证据](../Document/tasks/a21-activity-519/README.md) · [候选与实机步骤](../Document/tasks/a21-activity-519/candidate.md)
 
+### 跳级／直升活动建角（#525，暂不实现）
+
+**ClientStatic / ContentStatic。** [NOTI `0x01CC`](game/server-to-client/NOTI-0x01CC.md#a21-活动建角资料) 的计数行供建角界面读取，
+[NOTI `0x02DF`](game/server-to-client/NOTI-0x02DF.md#a21-条件读取) 有条件追加字段。
+已补录 [CMD `0x0005` 的活动界面构包点](game/client-to-server/0x0005.md#a21-活动建角相关构包点)
+及 [CMD `0x0324` 重选确认](game/client-to-server/0x0324.md#a21-重选确认与应答)。
+现有普通建角支持配置起始等级，隔离实机对照为 70 级。专用活动的账号准入、角色重选关联、
+建成状态与资产仍待同版实帧对账。 [探索记录](../Document/tasks/a21-activity-525/README.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)

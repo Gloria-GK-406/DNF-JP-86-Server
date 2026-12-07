@@ -51,14 +51,26 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 活动建角资料
 
-## 待实机补全
+**ClientStatic / Confirmed。** 以 [#525 的 A21 RVA 镜像](../../../Document/tasks/a21-activity-525/README.md#取证来源)复核，
+handler `0x00DD9990` 的直接读路径为：
 
-- [ ] 字段真实含义（把上表中的 `unknown` 逐个换成有证据的结论）
-- [ ] 用真实样本校验 `BodyLength` 规则是否闭合
+```text
+u8 flag
+u16 entryCount
+repeat entryCount:
+  u8 key
+  dstring first
+  dstring second
+```
 
-## 逆向工作日志
+`0x00DD9A11` 将首字节写入 VA `0x03A3B81C`。`0x00DD9A2E` 与 `0x00DD9B8C` 使用
+同一 `u16` 控制循环。每行先读键，再调用两次字符串 helper（`0x00DD9A6D`、
+`0x00DD9A9A`），最后向编号 `5` 的客户端对象追加一行。helper `0x0234FCB0` 调用
+`0x0234FC10`，后者先读 `u32` 字节长度，有效非空字符串再读相应数量的字节。两处调用的
+客户端缓冲上限参数均为 `0x104`。空表分支会清空对象的列表。
 
-<!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
+**ClientStatic / High。** 创建界面路径 `0x00EA3A4C` 查询同一编号与类型的对象，
+`0x00EA3A74` 取得其列表供界面使用。首标志的业务含义、行键与两个字符串的含义，
+以及通知发送时机与账号资格消耗仍为 **Unknown**。尚无本活动的 A21 双向实帧。
