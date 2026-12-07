@@ -64,7 +64,9 @@ internal sealed class PvfPhantomAnvilContentSource(PvfArchiveProvider provider) 
             tiers[index] = new(hammerCost, failureWeight, new(success[reward + 1], success[reward + 2]),
                 failure[reward + 2]);
         }
-        return new(weapons, Array.AsReadOnly(tiers));
+        var hasNpc = PvfListFile.Paths(archive, "npc/npc.lst", prefix: "npc/").TryGetValue(367, out var npcPath)
+            && archive.FindFile(npcPath) >= 0;
+        return new(weapons, Array.AsReadOnly(tiers), hasNpc);
     }
 
     private static int[] Integers(IReadOnlyList<PvfToken> tokens) => tokens.Select(Integer).ToArray();

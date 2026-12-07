@@ -145,4 +145,4 @@ dotnet run --project Tool/DbMigrate -- <数据库路径>
 - `Category=Unit` 包含迁移后结构与新建库对照、版本拒绝、备份与重复执行，以及 Persistence 打开迁移前后数据库时保留已有关系的检查。均用独立临时 SQLite 文件，无需 PVF。
 - 服务端测试中手写精简表结构的用例，通过 `Support/HandWrittenShape.Adopt` 调用迁移工具把库带到当前版本后再打开。
 
-- 版本 63 → 64 新增幻影强化账号期次记录 `phantom_anvil_progress`，保留现有账号、角色和物品。
+- 版本 73 → 74 新增幻影强化账号期次记录 `phantom_anvil_progress`，保留现有账号、角色和物品。

@@ -15,20 +15,35 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
     ISelectedSessionDomainService sessions, ITownAreaDomainService towns, ICharacterDomainService characters,
     IEquipmentDomainService equipment, ICharacterBusinessInventoryDomainService inventory,
     IMaterialConsumptionDomainService materials, IItemDeliveryDomainService rewards,
-    IEquipmentReinforcementRollSource rolls, IDailyResetRuleService reset, TimeProvider clock) : IPhantomAnvilDomainService
+    IEquipmentReinforcementRollSource rolls, IDailyResetRuleService reset, TimeProvider clock,
+    IEventManagementDomainService events, IEventPersistence configurations) : IPhantomAnvilDomainService
 {
     private const string WeaponKey = "weapon";
 
-    public bool Enabled => rules.Season is not null;
+    public bool Enabled => rules.Enabled;
 
     public async ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct) =>
-        rules.Season is { } season && uid is { } identity
+        uid is { } identity && await OpenSeasonAsync(ct).ConfigureAwait(false) is { } season
         && await progress.ReadAsync(account, season, WeaponKey, ct) == identity.Value;
 
-    public async ValueTask<PhantomAnvilResult> UseAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
-        int argument, CancellationToken ct)
+    public ValueTask<PhantomAnvilResult> UseAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
+        int argument, CancellationToken ct) => UseCoreAsync(session, action, argument, null, null, ct);
+
+    public async ValueTask<PhantomAnvilResult> ReinforceAtNpcAsync(SelectedSessionIdentity session, BusinessSlot target,
+        BusinessSlot material, int currentLevel, CancellationToken ct)
     {
-        if (rules.Season is not { } season) return new(PhantomAnvilOutcome.Closed);
+        var npc = PhantomAnvilEvent.Entrance;
+        if (towns.Find(session.CharacterId) is not { } member || member.Session != session
+            || member.Area.TownId != npc.TownId || member.Area.AreaId != npc.AreaId
+            || !await rules.CanPlaceNpcAsync(ct).ConfigureAwait(false))
+            return new(PhantomAnvilOutcome.NotInTown);
+        return await UseCoreAsync(session, PhantomAnvilAction.Upgrade, currentLevel, target, material, ct).ConfigureAwait(false);
+    }
+
+    private async ValueTask<PhantomAnvilResult> UseCoreAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
+        int argument, BusinessSlot? requiredTarget, BusinessSlot? requiredMaterial, CancellationToken ct)
+    {
+        if (await OpenSeasonAsync(ct).ConfigureAwait(false) is not { } season) return new(PhantomAnvilOutcome.Closed);
         if (!sessions.IsInWorld(session) || towns.Find(session.CharacterId) is null)
             return new(PhantomAnvilOutcome.NotInTown);
         var now = clock.GetUtcNow();
@@ -49,7 +64,8 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
             return new(PhantomAnvilOutcome.AlreadyClaimed);
         var instance = await equipment.Of(session.CharacterId).FindAsync(uid.Value, ct);
         var target = instance is null ? null : await instance.ReadAsync(ct);
-        if (target?.BusinessSlot is not { } slot || !(slot.Space == BusinessInventorySpace.CarriedEquipment
+        if (target?.BusinessSlot is not { } slot || requiredTarget is { } requested && requested != slot
+            || !(slot.Space == BusinessInventorySpace.CarriedEquipment
             || slot.Space == BusinessInventorySpace.WornEquipment))
             return new(PhantomAnvilOutcome.WeaponUnavailable);
         var core = target.Snapshot;
@@ -63,6 +79,8 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         var stacks = await inventory.FindCarriedItemsAsync(session.CharacterId, PhantomAnvilRuleService.HammerItemId, ct) ?? [];
         var hammers = stacks.Where(item => item.IsPile && item.Count > 0 && item.BusinessSlot is not null
             && item.Snapshot is { SortLockFlag: 0, EquipmentLockId: 0 } state && !state.Lifetime.IsExpired(now)).ToArray();
+        if (requiredMaterial is { } source)
+            hammers = hammers.Where(item => item.BusinessSlot == source).ToArray();
         var available = (int)Math.Min(int.MaxValue, hammers.Sum(item => (long)item.Count));
         if (action != PhantomAnvilAction.Upgrade)
             return new(PhantomAnvilOutcome.Quote, level, available, tier.HammerCost, tier.FailureWeight);
@@ -116,7 +134,14 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         return new(PhantomAnvilOutcome.WeaponGranted, Mailed: grant);
     }
 
+    private async ValueTask<string?> OpenSeasonAsync(CancellationToken ct)
+    {
+        if (!rules.Enabled || !await events.IsOpenAsync<PhantomAnvilEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+            return null;
+        return (await configurations.ConfigurationAsync(PhantomAnvilEvent.Definition.EventId, ct).ConfigureAwait(false))?.SeasonId;
+    }
+
     private ValueTask<ItemDeliveryReceipt> MailAsync(SelectedSessionIdentity session, ItemDeliveryGrant grant,
-        CancellationToken ct) => rewards.DeliverAsync(session.AccountId, session.CharacterId, [grant],
-            PhantomAnvilRuleService.RewardSource, ct, ItemDeliveryMode.MailOnly);
+        CancellationToken ct) => rewards.GrantByMailAsync(session.AccountId, session.CharacterId, [grant],
+            PhantomAnvilRuleService.RewardSource, ct, new() { NotifyOnline = true });
 }

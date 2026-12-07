@@ -60,7 +60,9 @@ internal sealed class EquipmentReinforcementDomainService(
         if (target.Snapshot.EquipmentLockId != 0 || target.Snapshot.SortLockFlag != 0)
             return new(EquipmentReinforcementRejection.Locked);
         if (await phantomAnvil.OwnsWeaponAsync(session.AccountId, target.ItemUid, ct).ConfigureAwait(false))
-            return new(EquipmentReinforcementRejection.CannotReinforce);
+            return kind == EquipmentUpgradeKind.Reinforcement && protectionSlot is null && materialSlot is { } hammer
+                ? await ReinforcePhantomAsync(session, targetSlot, hammer, target.Snapshot.ReinforcementLevel, ct).ConfigureAwait(false)
+                : new(EquipmentReinforcementRejection.CannotReinforce);
         var sourceBound = materialSlot is { } requestedSource ? slots.Find(session.CharacterId, requestedSource) : null;
         var source = sourceBound is null ? null : await sourceBound.Container.GetAsync(sourceBound.Slot.Index, ct).ConfigureAwait(false);
         if (source is { ItemId: GrowthEquipmentRuleService.ReinforcementCoupon }
@@ -177,6 +179,24 @@ internal sealed class EquipmentReinforcementDomainService(
             await events.EnqueueAsync(new EquipmentUpgradeAnnounced(session.CharacterId, target.Snapshot.ItemId, resolvedKind,
                 announced, decision.Outcome == EquipmentReinforcementOutcome.Succeeded), ct).ConfigureAwait(false);
         return new(EquipmentReinforcementRejection.None, receipt, payment.ContributionUsed);
+    }
+
+    private async ValueTask<EquipmentReinforcementResult> ReinforcePhantomAsync(SelectedSessionIdentity session,
+        BusinessSlot target, BusinessSlot material, byte oldLevel, CancellationToken ct)
+    {
+        var result = await phantomAnvil.ReinforceAtNpcAsync(session, target, material, oldLevel, ct).ConfigureAwait(false);
+        if (result.Equipment is not { } changed || result.Debits is not { Count: 1 } debits)
+            return new(result.Outcome == PhantomAnvilOutcome.InsufficientHammers
+                ? EquipmentReinforcementRejection.InsufficientMaterial : EquipmentReinforcementRejection.CannotReinforce);
+        var decrement = debits[0];
+        var after = timeProvider.GetUtcNow();
+        var bound = slots.Find(session.CharacterId, material);
+        var remaining = bound is null ? null : await bound.Container.GetAsync(bound.Slot.Index, ct).ConfigureAwait(false);
+        return new(EquipmentReinforcementRejection.None, new(session, target, material, null, oldLevel,
+            checked((byte)result.Level), result.Outcome == PhantomAnvilOutcome.Succeeded
+                ? EquipmentReinforcementOutcome.Succeeded : EquipmentReinforcementOutcome.Downgraded,
+            decrement.Remaining?.Value ?? 0, await characters.Get(session.CharacterId).GoldAsync(ct).ConfigureAwait(false),
+            [new(target, changed), new(material, remaining?.Snapshot)], [], after));
     }
 
     /// <summary>

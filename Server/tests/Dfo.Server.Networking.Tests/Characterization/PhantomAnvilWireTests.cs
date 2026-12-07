@@ -1,10 +1,12 @@
 using System.Buffers.Binary;
 using System.Text;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Events;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -79,11 +81,66 @@ public sealed class PhantomAnvilWireTests
     }
 
     [PvfFact]
+    public async Task Arena_entry_and_live_refresh_follow_the_activity_and_native_request_writes_items()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await StartAsync("12", ct, enable: false);
+        var content = server.Services.GetRequiredService<IPhantomAnvilContentSource>().Load();
+        using var client = await server.EnterWorldAsync("anvil-scene", "anvil-scene-wire", "Cupon", ct,
+            () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1,last_inn_town_id=2;", ct));
+        var move = new byte[15];
+        move[0] = 2;
+        move[1] = 2;
+        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(2), 1855);
+        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(4), 203);
+        Assert.Equal(content.HasNpc ? [2] : Array.Empty<int>(), Modes(await RequestAsync(client, 0x0024, move, ct)));
+        Assert.Contains("未开放", Notice(await ChatAsync(client, "!anvil", ct)));
+        Assert.Equal(content.HasNpc ? [2, 1] : Array.Empty<int>(), await RefreshAsync("enable", 1));
+        Assert.Equal(content.HasNpc ? [2] : Array.Empty<int>(), await RefreshAsync("disable", 2));
+        Assert.Equal(content.HasNpc ? [2, 1] : Array.Empty<int>(), await RefreshAsync("enable", 3));
+
+        await ChatAsync(client, "!anvil weapon 1", ct);
+        await ChatAsync(client, "!anvil daily", ct);
+        var weapon = await AttachmentAsync(server, 101030624, ct);
+        await ClaimAsync(client, weapon.Id, ct);
+        await ClaimAsync(client, (await AttachmentAsync(server, 490000660, ct)).Id, ct);
+        var weaponSlot = Assert.Single(await server.QueryAsync($"SELECT slot_index FROM item_slots WHERE kind='world' AND id={weapon.Uid};", ct));
+        var hammerSlot = Assert.Single(await server.QueryAsync("SELECT slot_index FROM item_slots WHERE id=490000660 AND owner_scope='character';", ct));
+        var body = new byte[16];
+        BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(2), checked((short)(long)weaponSlot[0]!));
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), 101030624);
+        BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(8), checked((short)(long)hammerSlot[0]!));
+        BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(10), -1);
+        await RequestAsync(client, 0x02B0, [1, 0], ct);
+        await RequestAsync(client, 0x02B0, [2, 3], ct);
+        var frames = await RequestAsync(client, 0x0050, body, ct);
+        Assert.Equal(content.HasNpc ? 1 : 0, Assert.Single(frames, frame => frame.Is(1, 0x0050)).Body[0]);
+        Assert.Equal(content.HasNpc ? 1 : 0, await LevelAsync(server, weapon.Uid, ct));
+        if (content.HasNpc)
+            Assert.Equal(1L, (await AttachmentAsync(server, 490000662, ct)).Count);
+
+        async Task<int[]> RefreshAsync(string action, int revision)
+        {
+            var before = client.Frames.Count();
+            await ChangeAsync(server, new EventChange(2453, revision, action), ct);
+            await client.ReadUntilAsync(frame => frame.Is(0, 0x006C), ct);
+            await client.FenceAsync(ct);
+            return Modes(client.Frames.Skip(before));
+        }
+
+        static int[] Modes(IEnumerable<WireFrame> frames) => frames
+            .Where(frame => frame.Is(0, 0x027F) && Encoding.ASCII.GetString(frame.Body[5..]) ==
+                "[map]2 2[/map][npc]367 `left` 1855 203 0[/npc]")
+            .Select(frame => (int)frame.Body[0]).ToArray();
+    }
+
+    [PvfFact]
     public async Task Success_rewards_high_tier_once_and_failed_attempt_resets_the_same_weapon()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
-        await using var server = await StartAsync("200", ct);
+        await using var server = await StartAsync("229", ct);
         using var client = await server.EnterWorldAsync("anvil-tiers", "anvil-tiers-wire", "Cupon", ct);
         await ChatAsync(client, "!anvil weapon 1", ct);
         await ChatAsync(client, "!anvil daily", ct);
@@ -91,45 +148,78 @@ public sealed class PhantomAnvilWireTests
         await ClaimAsync(client, weapon.Id, ct);
         await ClaimAsync(client, (await AttachmentAsync(server, 490000660, ct)).Id, ct);
 
-        var first = await AtNineAsync(99_999);
+        var ninth = await AtLevelAsync(8, 99_999);
+        Assert.Equal(PhantomAnvilOutcome.Succeeded, ninth.Outcome);
+        Assert.Equal(42, ninth.Mailed!.ItemId);
+        Assert.Equal(1L, (await AttachmentAsync(server, 42, ct)).Count);
+
+        var first = await AtLevelAsync(9, 99_999);
         Assert.Equal(PhantomAnvilOutcome.Succeeded, first.Outcome);
         Assert.Equal(145, first.Hammers);
         Assert.Equal(490000673, first.Mailed!.ItemId);
-        var duplicate = await AtNineAsync(99_999);
+        var duplicate = await AtLevelAsync(9, 99_999);
         Assert.Equal(PhantomAnvilOutcome.Succeeded, duplicate.Outcome);
         Assert.Equal(90, duplicate.Hammers);
         Assert.Null(duplicate.Mailed);
         Assert.Equal(1L, (await AttachmentAsync(server, 490000673, ct)).Count);
 
-        var failed = await AtNineAsync(0);
+        var failed = await AtLevelAsync(9, 0);
         Assert.Equal(PhantomAnvilOutcome.Failed, failed.Outcome);
         Assert.Equal(35, failed.Hammers);
         Assert.Equal(11, failed.Mailed!.Count);
         Assert.Equal(490000660, failed.Mailed.ItemId);
         Assert.Equal(0, await LevelAsync(server, weapon.Uid, ct));
 
-        Task<PhantomAnvilResult> AtNineAsync(int draw) => TestGameplay.RunAsync(server.Services, () =>
+        Task<PhantomAnvilResult> AtLevelAsync(byte level, int draw) => TestGameplay.RunAsync(server.Services, () =>
             TestUseCase.RunAsync(server.Services, async () =>
             {
                 var session = server.Services.GetRequiredService<ISelectedSessionDomainService>().FindByCharacter(new CharacterId(1))!;
                 var gear = await server.Services.GetRequiredService<IEquipmentDomainService>().Of(session.CharacterId)
                     .FindAsync(checked((int)weapon.Uid), ct);
-                await gear!.SetReinforcementLevelAsync(9, ct);
+                await gear!.SetReinforcementLevelAsync(level, ct);
                 var anvil = ActivatorUtilities.CreateInstance<PhantomAnvilDomainService>(server.Services, new FixedRoll(draw));
-                return await anvil.UseAsync(session, PhantomAnvilAction.Upgrade, 9, ct);
+                return await anvil.UseAsync(session, PhantomAnvilAction.Upgrade, level, ct);
             }));
     }
 
-    private static Task<CharacterizationHost> StartAsync(string dailyHammers, CancellationToken ct) =>
-        CharacterizationHost.StartAsync(new CharacterizationOptions
+    private static async Task<CharacterizationHost> StartAsync(string dailyHammers, CancellationToken ct, bool enable = true)
+    {
+        var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
         {
             Settings = new Dictionary<string, string?>
             {
                 ["PhantomAnvil:Enabled"] = "true",
-                ["PhantomAnvil:Season"] = "wire-first-season",
+                ["PhantomAnvil:EnableTownNpc"] = "true",
                 ["PhantomAnvil:DailyHammers"] = dailyHammers,
             },
         }, ct);
+        try
+        {
+            var now = server.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+            var id = PhantomAnvilEvent.Definition.EventId;
+            await ChangeAsync(server, new(id, 0, "configure", "幻影强化铁砧", "幻影铁砧",
+                "", "", "", now.AddDays(-1), now.AddDays(1)), ct);
+            if (enable) await ChangeAsync(server, new(id, 1, "enable"), ct);
+            return server;
+        }
+        catch
+        {
+            await server.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static Task ChangeAsync(CharacterizationHost server, EventChange change, CancellationToken ct) =>
+        TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
+        {
+            var now = server.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+            var list = await server.Services.GetRequiredService<IEventManagementDomainService>()
+                .ChangeAsync(change, "test", now, ct);
+            var revision = list.Entries.Single(entry => entry.EventId == change.EventId).Revision;
+            await server.Services.GetRequiredService<IEventService>()
+                .EnqueueAsync(new ManagedEventConfigurationChanged(change.EventId, revision), ct);
+            return list;
+        }));
 
     private sealed class FixedRoll(int value) : IEquipmentReinforcementRollSource
     {

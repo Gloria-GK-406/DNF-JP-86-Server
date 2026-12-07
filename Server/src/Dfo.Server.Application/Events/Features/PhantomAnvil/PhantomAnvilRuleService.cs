@@ -1,19 +1,29 @@
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Inventory;
 using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class PhantomAnvilRuleService(IConfigurationSection configuration, IPhantomAnvilContentSource content)
+internal sealed class PhantomAnvilRuleService(IConfigurationSection configuration, IPhantomAnvilContentSource content,
+    ITownDefinitionSource towns)
 {
     public const int HammerItemId = 490000660;
     public const string RewardSource = "幻影强化铁砧";
     public const int OncePerTierFrom = 10;
     public const int RollScale = 100_000;
 
-    public string? Season { get; } = configuration["Enabled"]?.Equals("true", StringComparison.OrdinalIgnoreCase) == true
-        && configuration["Season"]?.Trim() is { Length: > 0 and <= 64 } season ? season : null;
+    public bool Enabled { get; } = configuration.GetValue("Enabled", false);
+    public bool EnableTownNpc { get; } = configuration.GetValue("EnableTownNpc", false);
+
+    public async ValueTask<bool> CanPlaceNpcAsync(CancellationToken ct)
+    {
+        var npc = PhantomAnvilEvent.Entrance;
+        return Enabled && EnableTownNpc && content.Load().HasNpc
+            && (await towns.GetAsync(npc.TownId, ct).ConfigureAwait(false))?.AreaAt(npc.AreaId) is { } area
+            && !(await towns.GetNpcIdsAsync(area.MapPath, ct).ConfigureAwait(false)).Contains(npc.Position.NpcId);
+    }
 
     public int DailyHammers { get; } = configuration["DailyHammers"] switch
     {

@@ -9,7 +9,7 @@ namespace Dfo.Server.Abstractions.Events;
 public sealed record PhantomAnvilTier(int HammerCost, int FailureWeight, ItemDeliveryGrant SuccessReward, int FailureRefund);
 
 public sealed record PhantomAnvilCatalog(IReadOnlyDictionary<QuestJobRequirement, IReadOnlyList<int>> Weapons,
-    IReadOnlyList<PhantomAnvilTier> Tiers);
+    IReadOnlyList<PhantomAnvilTier> Tiers, bool HasNpc);
 
 public interface IPhantomAnvilContentSource
 {
@@ -38,6 +38,8 @@ public interface IPhantomAnvilDomainService
 {
     bool Enabled { get; }
     ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct);
+    ValueTask<PhantomAnvilResult> ReinforceAtNpcAsync(SelectedSessionIdentity session, BusinessSlot target,
+        BusinessSlot material, int currentLevel, CancellationToken ct);
     ValueTask<PhantomAnvilResult> UseAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
         int argument, CancellationToken ct);
 }

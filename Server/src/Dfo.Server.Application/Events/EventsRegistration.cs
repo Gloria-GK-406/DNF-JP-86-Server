@@ -22,8 +22,10 @@ internal static class EventsRegistration
         services.TryAddSingleton<IEventPlayerProjectionDomainService, EventPlayerProjectionDomainService>();
         services.TryAddSingleton<IGmEventsDomainService, GmEventsDomainService>();
         services.TryAddSingleton(provider => new PhantomAnvilRuleService(configuration.GetSection("PhantomAnvil"),
-            provider.GetRequiredService<IPhantomAnvilContentSource>()));
+            provider.GetRequiredService<IPhantomAnvilContentSource>(),
+            provider.GetRequiredService<Dfo.Server.Abstractions.Content.ITownDefinitionSource>()));
         services.TryAddSingleton<IPhantomAnvilDomainService, PhantomAnvilDomainService>();
+        services.AddManagedEvent<PhantomAnvilEvent>();
 
         services.TryAddSingleton<IManagedEventLifecycleDomainService, ManagedEventLifecycleDomainService>();
         services.AddInternalCommandHandler<InitializeManagedEventsCommand, bool, InitializeManagedEventsCommandHandler>();
