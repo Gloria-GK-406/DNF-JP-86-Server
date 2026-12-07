@@ -15,7 +15,7 @@ internal sealed class QuestTriggerDomainService(
     ICharacterQuestLogDomainService logs,
     IDungeonRunQueryDomainService runs,
     IDungeonStructureRuleService structures, IDailyChallengeDomainService dailyChallenges,
-    GrowthSupportRescueQuest? growthSupport = null) : IQuestTriggerDomainService
+    GrowthSupportRescueQuest growthSupport) : IQuestTriggerDomainService
 {
     public async ValueTask<QuestAdvance> ApplyClientReportAsync(
         AccountId accountId,
@@ -41,7 +41,7 @@ internal sealed class QuestTriggerDomainService(
         }
         var log = logs.LogOf(accountId, characterId);
         if (definition.QuestId == GrowthSupportRescueQuest.QuestId && selector == GrowthSupportRescueQuest.RescueSelector
-            && isFresh && !increment && growthSupport is not null
+            && isFresh && !increment
             && await growthSupport.TryApplyNativeReportAsync(accountId, log, cancellationToken).ConfigureAwait(false))
             return new QuestAdvance(QuestAdvanceVerdict.Advanced, new QuestTrigger(0));
 

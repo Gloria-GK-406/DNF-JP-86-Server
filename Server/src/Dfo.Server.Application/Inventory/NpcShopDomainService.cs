@@ -36,7 +36,7 @@ internal sealed class NpcShopDomainService(
     IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty,
     ICaptureAntonieDomainService captureAntonie,
     Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon,
-    IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleService growthSupport) : INpcShopDomainService
+    IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleDomainService growthSupport) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,

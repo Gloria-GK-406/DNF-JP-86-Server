@@ -19,7 +19,7 @@ internal sealed class DungeonCellFactory(
     IHellRewardDomainService hellRewards, ILostLandDropRuleService lostLandDrops,
     IDropDrawMultiplierDomainService drawMultipliers, IDropMaterializationRuleService materialization, ILogger<DungeonCellFactory> logger,
     GameplayBenefitsQuery<DungeonCellCreationContext> dropBenefits, IGiantDragonRuleService giantDragons,
-    IAncientGateRuleService ancientGateRules, DungeonPlacementDomainService? placements = null) : IDungeonCellFactory
+    IAncientGateRuleService ancientGateRules, DungeonPlacementDomainService placements) : IDungeonCellFactory
 {
     public async ValueTask<DungeonCellSeed> CreateAsync(
         DungeonCellCreationContext context,
@@ -50,7 +50,7 @@ internal sealed class DungeonCellFactory(
                     { Code = guardian.Towers[actor.Actor.Code].ResourceId, Level = checked((byte)guardian.Towers[actor.Actor.Code].Level), IsHostile = false }, actor.IsAiCharacter,
                     false, [], IsMonster: false)).ToArray(), []) { MechanismBlocksClear = true };
 
-        var extras = placements is null ? [] : await placements.ForCellAsync(context, cancellationToken).ConfigureAwait(false);
+        var extras = await placements.ForCellAsync(context, cancellationToken).ConfigureAwait(false);
         var declaredActors = contents.Actors;
         var captureHere = context.Layout.CaptureAntonie?.Cell == context.Cell;
         if (extras.Count != 0)

@@ -23,7 +23,12 @@ internal static class HotDealActivationUpgrade
     internal static void Apply(SqliteConnection connection)
     {
         using var transaction = connection.BeginTransaction();
-        if (!Shape.HasColumn(connection, transaction, "hot_deal_purchases", "activation_id"))
+        // The standalone Growth Support v70 candidate predates the Hot Deal ledger.
+        if (!Shape.HasTable(connection, transaction, "hot_deal_purchases"))
+        {
+            CharacterDatabaseSchema.DeclareHotDealPurchases(connection, transaction);
+        }
+        else if (!Shape.HasColumn(connection, transaction, "hot_deal_purchases", "activation_id"))
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;

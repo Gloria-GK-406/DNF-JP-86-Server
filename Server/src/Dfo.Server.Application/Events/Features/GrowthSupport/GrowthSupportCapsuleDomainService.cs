@@ -12,11 +12,11 @@ namespace Dfo.Server.Application.Events;
 
 internal sealed record GrowthSupportCapsuleOptions(bool Enabled);
 
-internal sealed class GrowthSupportCapsuleService(GrowthSupportCapsuleOptions options,
+internal sealed class GrowthSupportCapsuleDomainService(GrowthSupportCapsuleOptions options,
     IEventManagementDomainService events, ITownAreaDomainService town, ICharacterDomainService characters,
     ICharacterConditionTable conditions, ICharacterActivityQuery activities, IExperienceRuleService experience,
     ICharacterBusinessInventoryDomainService inventory, IMaterialConsumptionDomainService materials,
-    IItemDeliveryDomainService delivery) : IGrowthSupportCapsuleService
+    IItemDeliveryDomainService delivery) : IGrowthSupportCapsuleDomainService
 {
     private const int Shard = 490000631;
     private const int WishCost = 2;

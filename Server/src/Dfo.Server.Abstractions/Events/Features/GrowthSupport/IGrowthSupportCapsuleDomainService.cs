@@ -10,7 +10,7 @@ public enum GrowthCapsuleWishOutcome { BoxMailed, LevelUp, Unavailable, Ineligib
 public sealed record GrowthCapsuleWishResult(GrowthCapsuleWishOutcome Outcome, MaterialDebit? Debit = null,
     int? BoxItemId = null, ExperienceAward? Experience = null, CharacterSkillProtocolMirrorState? SkillPoints = null);
 
-public interface IGrowthSupportCapsuleService
+public interface IGrowthSupportCapsuleDomainService
 {
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<GrowthCapsuleWishResult> WishAsync(SelectedSessionIdentity session, int materialIndex, DateTimeOffset now, CancellationToken ct);

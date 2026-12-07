@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Execution.Outbox;
 using Dfo.Server.Application.Transactions;
 using Dfo.Server.Application.World;
@@ -94,6 +95,12 @@ internal static class TestRequired
     public static RoundTableQuestPolicy DisabledRoundTableQuests() => new(
         new(Enabled: false), Absent<IEventManagementDomainService>(), Absent<ICharacterQuestLogDomainService>(),
         Absent<IOnlineCharacterRuntimeDomainService>(), Absent<ISelectedSessionDomainService>(), TimeProvider.System);
+
+    public static Dfo.Server.Application.Events.GrowthSupportRescueQuest DisabledGrowthSupportRescue() => new(
+        new(Enabled: false), new(0, 0, 0, 0), Absent<IEventManagementDomainService>(),
+        Absent<ITownAreaDomainService>(), Absent<Dfo.Server.Abstractions.Persistence.ICharacterDailyCounterTable>(),
+        Absent<IDungeonRunCombatDomainService>(), Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>(),
+        TimeProvider.System);
 
     /// <summary>Quest holdings read from the character's bound containers, as the quest facts service reads them.</summary>
     public static Dfo.Server.Abstractions.Quests.IQuestFactsDomainService QuestFacts(ICharacterContainerDomainService containers,

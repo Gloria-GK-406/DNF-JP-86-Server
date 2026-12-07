@@ -99,6 +99,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x0392-0x039A guardian actions: the single activity entry rejects stale frames before any owned mutation"),
         new(Rule.Stale, "Game/HugePumpkin/GameHugePumpkinActions.cs", "RunAsync", 1,
             "native and chat pumpkin mutations both reject a stale action before charging a carried item"),
+        new(Rule.Stale, "Game/GrowthSupport/GrowthCapsuleWishSlice.cs", "HandleAsync", 1,
+            "0x0474 drops stale wishes before they can spend another pair of shards"),
         new(Rule.Stale, "Game/EpicPieceShop/EpicPieceShopSlice.cs", "HandleAsync", 1,
             "a replay cannot spend gold or consume a newer epic piece offer"),
         new(Rule.Stale, "Game/HerasTrial/HerasTrapSlice.cs", "HandleAsync", 1,

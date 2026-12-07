@@ -27,7 +27,7 @@ internal sealed class DungeonVisitDomainService(
     ICharacterFatigueDomainService fatigue, IDungeonAdmissionDomainService admission,
     IIllusionTowerDomainService tower, ILuckyDungeonEntryBenefits luckyCharacters, DungeonFatigueCosts fatigueCosts, TimeProvider clock,
     ILogger<DungeonVisitDomainService> logger, AncientGateEntryDomainService ancientGate,
-    ICaptureAntonieDomainService captureAntonie, DungeonPlacementDomainService? placements = null) : IDungeonVisitDomainService
+    ICaptureAntonieDomainService captureAntonie, DungeonPlacementDomainService placements) : IDungeonVisitDomainService
 {
     private readonly ILogger<DungeonVisitDomainService> logger = logger;
     public bool DefersSelectionState(byte characterLevel, bool tutorialCompleted = false) =>
@@ -122,8 +122,7 @@ internal sealed class DungeonVisitDomainService(
         layout = runs.WithGiantDragonCards(participants,
             layout with { LuckyCharactersAtEntry = benefits.Period, IsPractice = facts.IsPractice });
         layout = await captureAntonie.PrepareAsync(layout, participants, startedAt, cancellationToken).ConfigureAwait(false);
-        if (placements is not null)
-            layout = layout with { Placements = await placements.PlanAsync(new(layout, participants, startedAt), cancellationToken).ConfigureAwait(false) };
+        layout = layout with { Placements = await placements.PlanAsync(new(layout, participants, startedAt), cancellationToken).ConfigureAwait(false) };
         var payments = await fatigueCosts.PrepareAsync(participants, layout, isEntry: true, startedAt, cancellationToken)
             .ConfigureAwait(false);
         var burning = BurningMembers(payments);

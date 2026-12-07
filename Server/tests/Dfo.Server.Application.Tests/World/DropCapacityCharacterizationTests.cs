@@ -111,7 +111,7 @@ public sealed partial class DungeonCellFactoryTests
             new MonsterBoundary(), new RecordingQuestLoot(), new NoQuestBonus(), new NoHellRewards(),
             new NoLostLandDrops(), new FixedDrawMultipliers(), new DropMaterializationRuleService(DropMaterializationProtocolCapabilities.Limits), logger,
             TestGameplayBenefits.Query<DungeonCellCreationContext>(new LuckySharedDropBenefits(TestGameplayBenefits.LuckyRules)),
-            TestRequired.Absent<IGiantDragonRuleService>(), new Dfo.Server.Application.World.AncientGateRuleService());
+            TestRequired.Absent<IGiantDragonRuleService>(), new Dfo.Server.Application.World.AncientGateRuleService(), new([], TimeProvider.System));
         var cell = new MazeCell(0, 0);
         var layout = new DungeonLayout(77, 0, 1, 1, cell, cell, 123, 456,
             new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(123) });

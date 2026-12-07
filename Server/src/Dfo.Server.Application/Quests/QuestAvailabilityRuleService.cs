@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.Quests;
 /// <summary>Eligibility belongs to Quest; World consumes the resulting offer projection.</summary>
 internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService quests,
     ICreatureDefinitionSource creatures, IExpertJobRuleService expertJobs,
-    GrowthSupportRescueQuest? rescue = null) : IQuestAvailabilityRuleService
+    GrowthSupportRescueQuest rescue) : IQuestAvailabilityRuleService
 {
     internal async ValueTask<QuestOfferCandidates> EvaluateOffersAsync(
         WorldContentSubject subject,
@@ -129,7 +129,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
     private async ValueTask<bool> MeetsRequirementsAsync(QuestDefinition quest, WorldContentSubject subject,
         QuestJobRequirement job, IReadOnlyList<TrainingQuestAvailability> training, CreatureDefinition? creature,
         CancellationToken cancellationToken) => (quest.QuestId == GrowthSupportRescueQuest.QuestId
-        ? rescue is not null && subject.CharacterId is { } character
+        ? subject.CharacterId is { } character
             && await rescue.CanOfferAsync(character, cancellationToken).ConfigureAwait(false)
         : quest.IsExposedByNpc != false && quest.IsEventOnly != true)
         && (!RoundTableQuestPolicy.Owns(quest) || subject.RoundTableQuestsOpen)

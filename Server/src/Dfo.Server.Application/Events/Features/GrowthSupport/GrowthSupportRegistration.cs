@@ -22,7 +22,8 @@ internal static class GrowthSupportRegistration
         services.AddSingleton<GrowthSupportRescueQuest>();
         if (dungeonId > 0)
             services.AddSingleton<IDungeonPlacementRule, GrowthSupportCapsulePlacementRule>();
-        services.AddSingleton<IGrowthSupportCapsuleService, GrowthSupportCapsuleService>();
+        services.AddSingleton<IGrowthSupportCapsuleDomainService, GrowthSupportCapsuleDomainService>();
+        services.AddSingleton<GrowthSupportTownNpcRuleService>();
         services.AddDomainSubscriber<CharacterLevelChanged, GrowthSupportLevelSubscriber>(
             "growth-support.level-rewards", DomainEventDeliveryPolicy.Reliable);
         return services;

@@ -54,7 +54,7 @@ internal sealed class GrowthCapsuleWishHandler(ICommandBus commands) : ClientMes
         CancellationToken ct) => _ = await commands.SendAsync(new GameGrowthCapsuleWishCommand(context, message), ct);
 }
 
-internal sealed class GameGrowthCapsuleWish(ISelectedSessionDomainService sessions, IGrowthSupportCapsuleService capsule,
+internal sealed class GameGrowthCapsuleWish(ISelectedSessionDomainService sessions, IGrowthSupportCapsuleDomainService capsule,
     ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock) : ICommandHandler<GameGrowthCapsuleWishCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameGrowthCapsuleWishCommand command, CancellationToken ct)

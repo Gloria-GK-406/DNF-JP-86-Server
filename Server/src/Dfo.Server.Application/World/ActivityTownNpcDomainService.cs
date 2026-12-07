@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.BossTower;
@@ -14,7 +13,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
     DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
-    HugePumpkinRuleService pumpkin, ITownDefinitionSource towns, TimeProvider clock,
+    HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
     HotDealRuleService hotDeal) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
@@ -65,8 +64,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             displays.Add(new(hotDealNpc, await events.IsOpenAsync<HotDealEvent>(now, ct).ConfigureAwait(false)));
         var guide = GrowthSupportEvent.Guide;
         if (options.GrowthSupportEnabled && Matches<GrowthSupportEvent>(guide)
-            && (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is { } plaza
-            && !(await towns.GetNpcIdsAsync(plaza.MapPath, ct).ConfigureAwait(false)).Contains(guide.Position.NpcId))
+            && await growthSupport.CanPlaceGuideAsync(ct).ConfigureAwait(false))
             displays.Add(new(guide, await events.IsOpenAsync<GrowthSupportEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 

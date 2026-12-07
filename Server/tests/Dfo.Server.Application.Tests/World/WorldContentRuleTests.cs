@@ -156,7 +156,7 @@ public sealed class WorldContentRuleTests
         var source = new QuestContentRuleService(new StubQuestSource([quest, quest with { QuestId = 1996 }], []),
             new NoQuestParameters());
         var rules = new QuestAvailabilityRuleService(source, new StubCreatureSource([]),
-            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>());
+            TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>(), TestRequired.DisabledGrowthSupportRescue());
 
         var candidates = await rules.EvaluateOffersAsync(Subject() with { CharacterId = new(1) }, true, default);
 
@@ -647,7 +647,7 @@ public sealed class WorldContentRuleTests
         StubCollectionBoxSource collectionBoxes, StubCreatureSource creatures) =>
         new(new WorldContentEntryRuleService(dailyActivities, collectionBoxes, creatures),
             NewQuestOffers(new QuestAvailabilityRuleService(quests, creatures,
-                TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>())),
+                TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobRuleService>(), TestRequired.DisabledGrowthSupportRescue())),
             TestRequired.DisabledRoundTableQuests());
 
     internal static QuestOfferDomainService NewQuestOffers(QuestAvailabilityRuleService availability) => new(
