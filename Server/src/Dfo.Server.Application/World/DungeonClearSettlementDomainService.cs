@@ -37,7 +37,8 @@ internal sealed class DungeonClearSettlementDomainService(
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
-    IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment) : IDungeonClearSettlementDomainService
+    IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
+    ISnorkelingDomainService snorkeling) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -198,6 +199,8 @@ internal sealed class DungeonClearSettlementDomainService(
             {
                     fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
                     await luckyBalloon.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
+                        .ConfigureAwait(false);
+                    await snorkeling.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
                         .ConfigureAwait(false);
             }
 

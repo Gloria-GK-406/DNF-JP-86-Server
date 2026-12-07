@@ -14,7 +14,7 @@
 
 窗口帮助用 DSTR `0x12B9B` 显示国服历史活动日期 2016-07-14 至 2016-08-25，三个起点依次是 07-14、07-28、08-11。它提供历史运营背景，现行开放由活动身份和服务端下发数据驱动。国服体验服第三期观察记录出现白珊瑚换黄珊瑚，与当前 PVF 兑换材料相符。它只支持历史期次判断，无法裁定 JP86 运行范围。[本仓 DSTR 摘录](../../outputs/marriage-housing-20261018/a21/dstr-housing.txt#L377)、[国服体验服当期记录](https://dnf.17173.com/content/08042016/215728451_all.shtml)
 
-**WireCaptured / ClientVerified** 待补。检索了协议样本、仓内 `protocol/patterns/data/traces`、共享 `ClientEvidence/index.md` 和 `ClientEvidence/traces`，未定位到可关联开窗、选择、到账和兑换的浮潜样本。无样本的日志检索无法证明客户端没有发送。
+**WireCaptured / ThirdPartyReference**。2026-12-03 原版 A21 连隔离 v3.3 参照服，从城镇 HUD 打开窗口，连续浮潜两次并在邮箱看到两件奖励。开窗与选择关联的状态及动作见协议页。2016 年历史活动说明确认浮潜次数按账号计，每日合计最多六次。[当年活动说明](https://m.te5.com/dnf/98501.html) · [本分支实机步骤](user-test.md)
 
 ## 参照服务端
 
@@ -26,9 +26,7 @@
 
 **CurrentImplementation**。主线已有托管活动日历和原生 NPC 商店购买。现有商店内容读取器可解析萌萌鲨货架和升级券价格。[日历编码器](../../../Server/src/Dfo.Server.Protocol/Game/ManagedEvents/ManagedEventMessages.cs) 发空 extra 表，无活动 2361 声明，尚无 `0x04DF` 注册、`0x049D` 投影、浮潜进度与发奖。#371 的已合入 [PR #473](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/473) 不含浮潜道具分派，[A066/A067](../consumable-actions-371/action-matrix.md) 仍待实测。#98 是独立的竞速、追逐和海战范围，其本地 `task/a21-activity-98@f8bdc0e45` 只交付取证记录，没有需要先集成的浮潜依赖。DGN6005 也没有与 2361 或 `0x04DF` 的关联证据。
 
-已完成原生入口、两种 CMD 动作、状态通知判型及 PVF 面向客户端的资料核对。暂缓注册活动和发奖。正式开放前仍需在正常频道确认活动时窗和期次字段能驱动原生入口，采集动作 1 与对应奖励到账，确定账号状态和当期货架边界。直接采用第三方默认值会同时决定准入、份额、季节、奖品和邮件投递，这些决定会影响玩家资产。
-
-后续实现用 [托管活动](../../ManagedEvents.md) 承担启停、有效期和期次。浮潜领域持有账号进度、加次数和升级规则，协议切片负责 `0x04DF`、`0x049D` 与日历扩展投影。使用现有推荐地下城判定接资格计数。一次潜水的次数、结果、奖励和重试凭据应在同一玩法事务提交，再交付回执和通知。NPC 兑换继续使用已有购买路径和 PVF 价格，期次过滤按已验证的内容档决定。[实机取证与验收步骤](user-test.md)
+**CurrentImplementation（#510 工作树）**。已接入 [托管活动](../../ManagedEvents.md)、原生动作、账号季与每日进度、票券、邮件结算以及三个期次的商店和 PVF。按用户确认固定启用夏日装扮状态和奖励组。[实现与 PVF](implementation.md) · [实机验收](user-test.md)
 
 ## 隔离验证
 

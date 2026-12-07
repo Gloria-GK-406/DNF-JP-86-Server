@@ -124,6 +124,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "snorkeling",
+    "hasParameters": true
+  },
+  {
     "typeKey": "southern-dale-entrance",
     "hasParameters": false
   },

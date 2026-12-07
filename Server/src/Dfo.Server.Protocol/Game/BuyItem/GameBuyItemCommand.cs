@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.Logging;
@@ -38,6 +39,8 @@ public sealed class GameBuyItemCommandHandler(ISelectedSessionDomainService sess
     public async ValueTask<BuyItemOutcome> HandleAsync(CommandExecutionContext context, GameBuyItemCommand command, CancellationToken ct)
     {
         var message = command.Input;
+        if (message.NpcId == SnorkelingContent.NpcId && GameRequestFreshness.IsStale(message.Metadata))
+            return BuyItemOutcome.Refused(NpcShopRejection.ShopUnavailable);
         var request = context.Request ?? throw new InvalidOperationException("Buy requires its explicit request.");
         var session = sessions.FindByConnection(command.Dispatch.Connection.ConnectionId);
         BuyItemOutcome result;

@@ -20,6 +20,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.Fatigue;
+using Dfo.Server.Protocol.Game.Snorkeling;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Logging;
 
@@ -42,7 +43,8 @@ public sealed class GameQuestClearCouponCommandHandler(
     ILogger<GameQuestClearCouponCommandHandler> logger, IMirrorAradQuestDomainService mirror,
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
     IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks,
-    IBeanstalkDomainService beanstalk, ILuckyBalloonDomainService luckyBalloon, IGrowthEquipmentDomainService growthEquipment)
+    IBeanstalkDomainService beanstalk, ILuckyBalloonDomainService luckyBalloon, IGrowthEquipmentDomainService growthEquipment,
+    ISnorkelingDomainService snorkeling)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -88,6 +90,7 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
                 QuestClearCouponRequest.LuckyBalloonBoxAction => Branch.LuckyBalloonBox,
                 QuestClearCouponRequest.DimensionEntryAction => Branch.DimensionEntry,
+                QuestClearCouponRequest.SnorkelingChanceAction or QuestClearCouponRequest.SnorkelingUpgradeAction => Branch.Snorkeling,
                 _ => source is not null && message.Action is 99 or 101 && await lostLandItems.SupportsAsync(source.ItemId, ct).ConfigureAwait(false) ? Branch.LostLand
                     : source is not null && entryAllowances.Supports(source.ItemId) ? Branch.Entry
                     : message.IsFatiguePotion ? Branch.Fatigue : Branch.Coupon,
@@ -143,6 +146,10 @@ public sealed class GameQuestClearCouponCommandHandler(
                             _ => throw new InvalidOperationException("Unknown Beanstalk stackable result."),
                         };
                     }
+                    if (branch == Branch.Snorkeling)
+                        return new ActionOutcome(await snorkeling.UseTicketAsync(session, slot,
+                            message.Action == QuestClearCouponRequest.SnorkelingUpgradeAction, clock.GetUtcNow(), footprint, token)
+                            .ConfigureAwait(false), null, null);
                     if (branch == Branch.StoryBook)
                         return new ActionOutcome(null, null, null, StoryBook: await storyBooks.PrepareAsync(
                             session, slot, (int)message.Reserved2, clock.GetUtcNow(), token).ConfigureAwait(false));
@@ -268,11 +275,18 @@ public sealed class GameQuestClearCouponCommandHandler(
             await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
             logger.LogInformation("Fatigue potion used character={CharacterId} slot={Slot} remaining={Remaining}", session.CharacterId, message.SourceSlot, balance.Remaining);
         }
-        else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension or Branch.Beanstalk or Branch.GrowthWeaponDuration)
+        else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension or Branch.Beanstalk or Branch.GrowthWeaponDuration or Branch.Snorkeling)
         {
             var following = branch == Branch.AuraSkinSlot
                 ? await ProjectAuraSkinSlotAsync(session, receipt.PreparedAt, ct).ConfigureAwait(false)
                 : [];
+            if (branch == Branch.Snorkeling)
+            {
+                var snapshot = await units.ReadOnlyAsync(context, new("ReadSnorkeling", [selected.Recipient]), async token =>
+                    new SnorkelingSnapshot(await snorkeling.ReadAsync(session.AccountId, receipt.PreparedAt, token).ConfigureAwait(false)), ct)
+                    .ConfigureAwait(false);
+                if (snapshot.State is { } state) following = [new SnorkelingStateMessage(state)];
+            }
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
                     FollowingMessages: following), ct).ConfigureAwait(false);
@@ -364,7 +378,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action, ErrorCode = error }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, LuckyBalloonBox, GrowthWeaponDuration }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
         DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null,
         LuckyBalloonBoxOpened? BalloonBox = null);

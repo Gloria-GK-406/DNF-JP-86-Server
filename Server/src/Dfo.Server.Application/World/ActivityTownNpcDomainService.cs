@@ -15,7 +15,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
     HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
     HotDealRuleService hotDeal, YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
-    PhantomAnvilRuleService phantomAnvil) : IActivityTownNpcDomainService
+    PhantomAnvilRuleService phantomAnvil,
+    SnorkelingRuleService snorkeling) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -73,6 +74,11 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         var anvil = PhantomAnvilEvent.Entrance;
         if (Matches<PhantomAnvilEvent>(anvil) && await phantomAnvil.CanPlaceNpcAsync(ct).ConfigureAwait(false))
             displays.Add(new(anvil, await events.IsOpenAsync<PhantomAnvilEvent>(now, ct).ConfigureAwait(false)));
+        if (SnorkelingRuleService.ShopPlacement(townId, areaId) is { } shark
+            && Matches<SnorkelingEvent>(shark)
+            && await configurations.ConfigurationAsync(SnorkelingEvent.Definition.EventId, ct).ConfigureAwait(false) is not null
+            && await snorkeling.HasDynamicNpcContentAsync(ct).ConfigureAwait(false))
+            displays.Add(new(shark, await events.IsOpenAsync<SnorkelingEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>
