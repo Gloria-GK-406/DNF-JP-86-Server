@@ -7,9 +7,9 @@ namespace DbMigrate.Tests;
 public sealed class ManagedEventConfigurationMigrationTests
 {
     [Fact]
-    public void Version_sixty_nine_adds_growth_equipment_without_rewriting_managed_events()
+    public void Version_seventy_eight_adds_growth_equipment_without_rewriting_managed_events()
     {
-        var path = Unversioned.NewPath("events-v69");
+        var path = Unversioned.NewPath("events-v78");
         string? backup = null;
         try
         {
@@ -25,14 +25,14 @@ public sealed class ManagedEventConfigurationMigrationTests
                 DROP TABLE event_growth_equipment;
                 INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,4,'{}');
                 INSERT INTO event_attendance_week VALUES(2208,'kept',7,100,4,1);
-                PRAGMA user_version=69;
+                PRAGMA user_version=78;
                 """;
             seed.ExecuteNonQuery();
             var unaffected = UnaffectedRows(connection);
 
             var result = Migrator.Migrate(path);
             backup = result.Backup;
-            Assert.Equal((69L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
+            Assert.Equal((78L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
             Assert.True(File.Exists(backup));
             Assert.Equal(unaffected, UnaffectedRows(connection));
             Assert.Equal(4L, Assert.Single(Rows(connection, "SELECT revision FROM event_configuration WHERE event_id=2208"))[0]);

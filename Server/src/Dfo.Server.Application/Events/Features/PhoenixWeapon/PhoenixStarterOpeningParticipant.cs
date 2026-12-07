@@ -12,7 +12,7 @@ internal sealed class PhoenixStarterOpeningParticipant(IPhoenixWeaponDomainServi
 {
     public int SourceItemId => PhoenixStarterOpening.BoxItemId;
 
-    public async ValueTask<PackageOpeningParticipation> PrepareAsync(SelectedSessionIdentity session,
+    public async ValueTask<PackageOpeningParticipation> PrepareAsync(SelectedSessionIdentity session, ItemLifetime sourceLifetime,
         ImmutableArray<OpeningPreparedGrant> grants, DateTimeOffset now, CancellationToken ct)
     {
         if (grants is not [var weapon] || weapon.Reward.Count != 1 || weapon.Item.Placement.WorldClass != ItemWorldClass.Equipment)

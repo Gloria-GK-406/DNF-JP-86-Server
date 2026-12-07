@@ -18,7 +18,7 @@ internal sealed class SqliteGrowthEquipmentPersistence(SqliteDatabase database) 
             SELECT character_id,item_uid,points,day,daily_clears,reinforced,permanent
             FROM event_growth_equipment WHERE season_id=@season AND account_id=@account;
             """, p => Bind(p, season, account),
-            r => new GrowthEquipmentProgress(new(r.GetInt32(0)), r.GetInt32(1), r.GetInt32(2), r.GetInt32(3),
+            r => new GrowthEquipmentProgress(new(r.GetInt32(0)), r.GetInt32(1) is var uid and > 0 ? new ItemIdentity(uid) : null, r.GetInt32(2), r.GetInt32(3),
                 r.GetInt32(4), r.GetBoolean(5), r.GetBoolean(6)), ct);
 
     public ValueTask AddAsync(string season, AccountId account, GrowthEquipmentProgress progress, CancellationToken ct) =>
@@ -53,7 +53,7 @@ internal sealed class SqliteGrowthEquipmentPersistence(SqliteDatabase database) 
         {
             Bind(p, season, account);
             p.AddWithValue("@character", value.Character.Value);
-            p.AddWithValue("@uid", value.ItemUid);
+            p.AddWithValue("@uid", value.ItemUid?.Value ?? 0);
             p.AddWithValue("@points", value.Points);
             p.AddWithValue("@day", value.Day);
             p.AddWithValue("@clears", value.DailyClears);

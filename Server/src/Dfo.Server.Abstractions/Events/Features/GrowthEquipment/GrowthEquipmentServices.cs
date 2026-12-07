@@ -9,9 +9,9 @@ namespace Dfo.Server.Abstractions.Events;
 public enum GrowthEquipmentAction { Claim, Reinforce, MakePermanent }
 public enum GrowthEquipmentParticipation { Unclaimed, Restricted, Registered }
 
-// ItemUid is zero while the mailed selection box is awaiting a weapon choice.
+// ItemUid is absent while the mailed selection box is awaiting a weapon choice.
 // Reinforced and Permanent record reward claims, including claims settled directly by older builds.
-public sealed record GrowthEquipmentProgress(CharacterId Character, int ItemUid, int Points,
+public sealed record GrowthEquipmentProgress(CharacterId Character, ItemIdentity? ItemUid, int Points,
     int Day, int DailyClears, bool Reinforced, bool Permanent);
 
 public sealed record GrowthEquipmentState(GrowthEquipmentParticipation Participation, int Points, int DailyClears,

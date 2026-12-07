@@ -12,7 +12,7 @@
 
 ## 2026-12-04 成长装备专题活动（#536，本地候选）
 
-**ClientStatic / CurrentImplementation（本地候选）。** 开放时用 `0x006C` 登记活动 2105。候选通过专用动作领取限期灵跃短剑，穿戴完成推荐副本获得点数，卸下装备后以点数强化和永久化。两种下行帧均待 A21 实机验收。[规则和演练](../Document/tasks/a21-activity-536/README.md)
+**ClientStatic / CurrentImplementation / ClientVerified（永久优先路径）。** 开放时用 `0x006C` 登记活动 2105，通过专用动作及邮件领取自选礼盒和两张券。A21 实机确认期限短剑先永久化，再强化到 +11。隔离库读回核对同 UID、永久模板和两券消耗。[规则和实机记录](../Document/tasks/a21-activity-536/README.md)
 
 | 族 | Type | 候选注册 | 协议记录 |
 | --- | --- | --- | --- |
