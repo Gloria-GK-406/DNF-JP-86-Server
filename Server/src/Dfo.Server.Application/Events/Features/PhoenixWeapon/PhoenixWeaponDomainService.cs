@@ -19,7 +19,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
     IPhoenixWeaponPersistence progress, ICharacterDomainService characters, IEquipmentDomainService equipment,
     IItemDeliveryDomainService delivery, IDailyResetRuleService days,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime, ICharacterActivityQuery activities,
-    PhoenixWeaponRuleService rules)
+    PhoenixWeaponRuleService rules, IBusinessInventorySlotDomainService slots, IItemLifecycleDomainService lifecycle)
     : IPhoenixWeaponDomainService
 {
     private const byte ClaimLevel = 20;
@@ -205,6 +205,37 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         return new(PhoenixLevelRewardOutcome.Granted, claimedPanel);
     }
 
+    public async ValueTask<PhoenixPermanentResult> RedeemPermanentAsync(SelectedSessionIdentity session, BusinessSlot target,
+        BusinessSlot voucher, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!CanOperateInTown(session) || target.Space != BusinessInventorySpace.CarriedEquipment
+            || !voucher.Space.IsCarriedItemSpace() || target == voucher) return new();
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration
+            || await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false)
+                is not { Permanent: false, Exchanged: false } saved
+            || saved.Character != session.CharacterId || saved.Clears < PermanentClears(configuration)
+            || await equipment.Of(session.CharacterId).FindAtAsync(target, ct).ConfigureAwait(false) is not { } piece
+            || piece.ItemUid != saved.ItemUid)
+            return new();
+
+        var held = (await piece.ReadAsync(ct).ConfigureAwait(false)).Snapshot;
+        if (!IsRegistered(held, saved, now) || held.EquipmentLockId != 0 || held.SortLockFlag != 0
+            || rules.PermanentVoucher() is not { } voucherId
+            || slots.Find(session.CharacterId, voucher) is not { } bound
+            || await bound.Container.GetAsync(bound.Slot.Index, ct).ConfigureAwait(false) is not { IsPile: true, Count: > 0 } ticket
+            || ticket.ItemId != voucherId || ticket.Snapshot.Lifetime.IsExpired(now)
+            || ticket.Snapshot.SortLockFlag != 0 || ticket.Snapshot.EquipmentLockId != 0
+            || !await rules.CanBindStarterWeaponAsync(saved.TemporaryTemplate, ct).ConfigureAwait(false))
+            return new();
+
+        var consumed = await bound.Container.TakeAsync(ticket, 1, ct).ConfigureAwait(false);
+        await lifecycle.DeleteItemAsync(consumed, ct).ConfigureAwait(false);
+        var permanent = await MakePermanentAsync(configuration, session.AccountId, saved, piece, ct).ConfigureAwait(false);
+        var remaining = await bound.Container.GetAsync(bound.Slot.Index, ct).ConfigureAwait(false);
+        return new(permanent, remaining?.Snapshot);
+    }
+
     public async ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0)
     {
@@ -260,10 +291,8 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             case PhoenixWeaponAction.MakePermanent:
                 if (saved.Permanent || saved.Clears < PermanentClears(configuration))
                     return new($"永久化需要累计 {PermanentClears(configuration)} 次有效通关，且每把武器只能转换一次。");
-                var permanent = await piece.TransformAsync(saved.TemporaryTemplate + 1, item => item with { ExpireTime = 0 }, ct)
-                    .ConfigureAwait(false);
-                await SaveAsync(configuration, session.AccountId, saved with { Permanent = true }, ct).ConfigureAwait(false);
-                return new("凤凰武器已永久化，原强化和打造保留。", slot, permanent.Snapshot, ClearSlot: true);
+                var permanent = await MakePermanentAsync(configuration, session.AccountId, saved, piece, ct).ConfigureAwait(false);
+                return new("凤凰武器已永久化，原强化和打造保留。", slot, permanent, ClearSlot: true);
 
             case PhoenixWeaponAction.Exchange:
                 if (!saved.Permanent || held.Snapshot.ReinforcementLevel != ExchangeLevel)
@@ -327,6 +356,15 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
 
     private ValueTask SaveAsync(EventConfiguration c, AccountId account, PhoenixWeaponProgress saved, CancellationToken ct) =>
         progress.SaveAsync(c.SeasonId, account, saved, ct);
+
+    private async ValueTask<ItemSnapshot> MakePermanentAsync(EventConfiguration configuration, AccountId account,
+        PhoenixWeaponProgress saved, IEquipmentInstance piece, CancellationToken ct)
+    {
+        var permanent = await piece.TransformAsync(saved.TemporaryTemplate + 1, item => item with { ExpireTime = 0 }, ct)
+            .ConfigureAwait(false);
+        await SaveAsync(configuration, account, saved with { Permanent = true }, ct).ConfigureAwait(false);
+        return permanent.Snapshot;
+    }
 
     private static string MailKey(EventConfiguration c, AccountId account, string stage) =>
         $"phoenix-weapon:{c.SeasonId}:{account.Value}:{stage}";

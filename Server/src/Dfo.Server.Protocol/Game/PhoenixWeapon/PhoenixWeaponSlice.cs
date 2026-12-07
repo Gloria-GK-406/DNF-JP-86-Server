@@ -64,6 +64,8 @@ internal static class PhoenixWeaponRegistration
     {
         services.AddGameCmdMessageDecoder<PhoenixLevelRewardDecoder>(ClientMessageType.GamePhoenixLevelReward);
         services.AddGameCmdMessageEncoder<PhoenixLevelRewardAck, PhoenixLevelRewardAckEncoder>();
+        services.AddGameCmdMessageDecoder<PhoenixPermanentDecoder>(ClientMessageType.GamePhoenixPermanent);
+        services.AddGameCmdMessageEncoder<PhoenixPermanentAck, PhoenixPermanentAckEncoder>();
         services.AddSessionEntryParticipant<PhoenixStarterEntryParticipant>();
         services.AddGameNotiMessageEncoder<PhoenixWeaponPanelMessage, GameNotiStateSynchronizationEncoder<PhoenixWeaponPanelMessage>>();
         services.AddManagedEventClientParticipant<PhoenixWeaponClientParticipant>(
@@ -74,5 +76,9 @@ internal static class PhoenixWeaponRegistration
             new ProtocolCommandMessageBinding(ClientMessageType.GamePhoenixLevelReward, typeof(PhoenixLevelRewardRequest)));
         services.RegisterProtocolMessageHandler<PhoenixLevelRewardHandler, PhoenixLevelRewardRequest, PhoenixLevelRewardCommand>(
             ClientMessageType.GamePhoenixLevelReward);
+        services.AddProtocolCommandHandler<PhoenixPermanentCommand, bool, PhoenixPermanentCommandHandler>(
+            new ProtocolCommandMessageBinding(ClientMessageType.GamePhoenixPermanent, typeof(PhoenixPermanentRequest)));
+        services.RegisterProtocolMessageHandler<PhoenixPermanentHandler, PhoenixPermanentRequest, PhoenixPermanentCommand>(
+            ClientMessageType.GamePhoenixPermanent);
     }
 }

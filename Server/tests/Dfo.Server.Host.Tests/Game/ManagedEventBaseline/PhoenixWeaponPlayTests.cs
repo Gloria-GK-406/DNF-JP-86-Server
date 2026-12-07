@@ -34,6 +34,49 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 public sealed class PhoenixWeaponPlayTests
 {
     [Fact]
+    public async Task Native_permanent_exchange_consumes_the_voucher_once_and_keeps_the_weapon_uid()
+    {
+        await using var server = await StartPlayerAsync();
+        await ConfigureAsync(server, server.Now.AddDays(3));
+        await server.ReconnectPhoenixAsync();
+        server.MoveIntoPrivateSeriaForPhoenix();
+        await server.ClaimPhoenixMailAsync(Assert.Single(await server.PhoenixMailAsync()));
+        await server.OpenPhoenixBoxAsync(PhoenixStarterOpening.BoxItemId, PhoenixWeaponEvent.ShortSword);
+        await server.SeedPhoenixPanelProgressAsync(dailyClears: 15, totalClears: 99);
+        await server.SetPhoenixReinforcementAsync(14, observe: false);
+        Assert.Equal((0, 32u), await server.ClaimPhoenixClearAsync(5));
+        var mail = Assert.Single(await server.PhoenixMailAsync(), message => message.Attachments.Any(
+            attachment => attachment.Asset is MailAsset.Stackable { ItemId: 10005170 }));
+        await server.ClaimPhoenixMailAsync(mail);
+
+        var weapon = await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, PhoenixWeaponEvent.ShortSword);
+        var voucher = await FindVoucherAsync();
+        Assert.NotNull(voucher);
+        Assert.NotNull(weapon.BusinessSlot);
+        Assert.NotNull(voucher.BusinessSlot);
+        var w = A21InventoryLayout.ToGameSlot(weapon.BusinessSlot.Value).Index;
+        var v = A21InventoryLayout.ToGameSlot(voucher.BusinessSlot.Value).Index;
+
+        Assert.Equal(2, await server.RedeemPhoenixPermanentAsync(w, w));
+        Assert.NotNull(await FindVoucherAsync());
+        Assert.Equal(0, await server.RedeemPhoenixPermanentAsync(w, v));
+        Assert.Equal(2, await server.RedeemPhoenixPermanentAsync(w, v));
+        Assert.Null(await FindVoucherAsync());
+
+        await server.ReconnectPhoenixAsync();
+        var permanent = await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, PhoenixWeaponEvent.ShortSword + 1);
+        Assert.Equal(weapon.Snapshot.ItemUid, permanent.Snapshot.ItemUid);
+        Assert.Equal(weapon.BusinessSlot, permanent.BusinessSlot);
+        Assert.Equal(14, permanent.Snapshot.ReinforcementLevel);
+        Assert.True(permanent.Snapshot.Lifetime.IsPermanent);
+        Assert.True((await server.FindPhoenixProgressAsync())?.Permanent);
+
+        async Task<ItemReference?> FindVoucherAsync() =>
+            await server.FindPhoenixItemAsync(BusinessInventorySpace.QuickSlot, 10005170)
+            ?? await server.FindPhoenixItemAsync(BusinessInventorySpace.Consumable, 10005170);
+    }
+
+    [Fact]
     public async Task Native_clear_rewards_allow_all_six_tiers_and_only_daily_tiers_reset()
     {
         await using var server = await StartPlayerAsync();
@@ -332,6 +375,7 @@ public sealed class PhoenixWeaponPlayTests
         public IReadOnlyList<PhoenixClearReward> ReadClearRewards() =>
             [new(3, 10005169), new(6, 10005169), new(9, 10005169), new(12, 10005169), new(15, 10005169), new(99, 10005170)];
         public PhoenixLevelReward? ReadUpgradeReward() => new(11, 10005171);
+        public int? ReadPermanentVoucher() => 10005170;
         public bool HasWeaponPair(int temporaryTemplate) => temporaryTemplate is PhoenixWeaponEvent.ShortSword or PhoenixWeaponEvent.Katana;
     }
 }
@@ -354,6 +398,7 @@ public sealed class PhoenixWeaponArchiveTests
         var clears = host.Provider.GetRequiredService<IPhoenixWeaponDefinitionSource>().ReadClearRewards();
         Assert.Equal([3, 6, 9, 12, 15, 99], clears.Select(reward => reward.RequiredClears));
         Assert.Equal([10005169, 10005169, 10005169, 10005169, 10005169, 10005170], clears.Select(reward => reward.ItemId));
+        Assert.Equal(10005170, host.Provider.GetRequiredService<IPhoenixWeaponDefinitionSource>().ReadPermanentVoucher());
     }
 
     [PvfFact]
@@ -460,6 +505,20 @@ internal sealed partial class ManagedEventBaselineHost
     {
         var frames = await ClaimPhoenixRewardAsync(2, tier);
         return (frames.Outcome, BinaryPrimitives.ReadUInt32LittleEndian(frames.Panel.AsSpan(28)));
+    }
+
+    internal async Task<int> RedeemPhoenixPermanentAsync(int weaponSlot, int voucherSlot)
+    {
+        var body = new byte[22];
+        body.AsSpan(0, 14).Fill(0xCD);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), weaponSlot);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), voucherSlot);
+        await DispatchPhoenixFrameAsync(0x0424, body);
+        var ack = Assert.Single(SelectedFrames, frame => frame[0] == 1
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x0424);
+        Assert.Equal(20, ack.Length);
+        Assert.Equal(1, ack[15]);
+        return BinaryPrimitives.ReadInt32LittleEndian(ack.AsSpan(16));
     }
 
     internal Task SetPhoenixReinforcementAsync(byte level, bool observe) => WriteAsync(async () =>

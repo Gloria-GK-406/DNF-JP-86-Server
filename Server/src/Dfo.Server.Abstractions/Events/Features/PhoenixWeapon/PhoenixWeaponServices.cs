@@ -22,6 +22,7 @@ public sealed record PhoenixLevelRewardResult(PhoenixLevelRewardOutcome Outcome,
 
 public sealed record PhoenixLevelReward(int RequiredLevel, int ItemId);
 public sealed record PhoenixClearReward(int RequiredClears, int ItemId);
+public sealed record PhoenixPermanentResult(ItemSnapshot? Weapon = null, ItemSnapshot? RemainingVoucher = null);
 
 public interface IPhoenixWeaponDefinitionSource
 {
@@ -30,6 +31,7 @@ public interface IPhoenixWeaponDefinitionSource
     IReadOnlyList<PhoenixLevelReward> ReadLevels();
     IReadOnlyList<PhoenixClearReward> ReadClearRewards();
     PhoenixLevelReward? ReadUpgradeReward();
+    int? ReadPermanentVoucher();
     bool HasWeaponPair(int temporaryTemplate);
 }
 
@@ -51,6 +53,8 @@ public interface IPhoenixWeaponDomainService
     ValueTask<PhoenixLevelRewardResult> ClaimUpgradeRewardAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
     ValueTask<bool> ObserveUpgradeRewardAsync(SelectedSessionIdentity session, ItemSnapshot item, byte previousLevel,
         DateTimeOffset now, CancellationToken ct);
+    ValueTask<PhoenixPermanentResult> RedeemPermanentAsync(SelectedSessionIdentity session, BusinessSlot target,
+        BusinessSlot voucher, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
     ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,

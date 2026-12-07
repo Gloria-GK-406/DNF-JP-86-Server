@@ -20,6 +20,7 @@ public sealed class PhoenixWeaponRuleService(IPhoenixWeaponDefinitionSource defi
     }
 
     internal PhoenixLevelReward? UpgradeReward() => definitions.ReadUpgradeReward();
+    internal int? PermanentVoucher() => definitions.ReadPermanentVoucher();
 
     internal async ValueTask<PhoenixClearReward?> FindClearRewardAsync(int tier, int clears, CancellationToken ct)
     {

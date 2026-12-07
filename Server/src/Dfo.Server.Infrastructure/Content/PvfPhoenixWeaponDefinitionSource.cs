@@ -73,6 +73,11 @@ internal sealed class PvfPhoenixWeaponDefinitionSource(PvfArchiveProvider provid
         return level > 0 && item > 0 ? new(level, item) : null;
     }
 
+    public int? ReadPermanentVoucher() => provider.IsConfigured
+        && PvfDocument.TryOpen(provider.Archive, WeaponPath)?.AtRoot() is { } document
+        && document.TryRead(PvfField.Int32("[change period item index]", optional: true, minimum: 1), out var voucher)
+            ? voucher : null;
+
     internal static IReadOnlyList<int> ReadWeaponTemplates(PvfArchive archive)
     {
         const string name = "[phoenix weapon list]";
