@@ -1,5 +1,6 @@
-using Dfo.Pvf.Schema;
+using System.Collections.Frozen;
 using Dfo.Pvf;
+using Dfo.Pvf.Schema;
 using Dfo.Pvf.Tokens;
 using Dfo.Server.Abstractions.Content;
 
@@ -71,12 +72,24 @@ internal sealed class PvfEquipmentForgingContentSource(PvfArchiveProvider provid
         var ticket = PvfSections.Single(sections, Fields.ForgingTicket, PvfRepeats.AsUndeclared, path);
         var action = PvfSections.Single(sections, Fields.ActionType, PvfRepeats.AsUndeclared, path);
         if (ticket?.Values is { Count: 4 } ticketValues
-            && !sections.Any(section => section.Name is "[action type]" or "[enchant random]" or "[reinforcement usable item list]")
+            && !sections.Any(section => section.Name is "[action type]" or "[enchant random]")
             && Int(ticketValues[0]) is >= 1 and <= byte.MaxValue
             && Int(ticketValues[1]) is >= 0 and <= 100
             && ticketValues[2].IsString && archive.ResolveString(ticketValues[2].Value) == "fixed"
             && Int(ticketValues[3]) == -1)
-            return new EquipmentForgingConsumable.FixedTicket(ticketValues[0].Value, ticketValues[1].Value);
+        {
+            var restrictions = sections.Where(section => section.Name is
+                "[reinforcement usable item list]" or "[/reinforcement usable item list]").ToArray();
+            if (restrictions.Length == 0)
+                return new EquipmentForgingConsumable.FixedTicket(ticketValues[0].Value, ticketValues[1].Value);
+            if (restrictions is not
+                [ { Name: "[reinforcement usable item list]", Values.Count: > 0 } list,
+                  { Name: "[/reinforcement usable item list]", Values.Count: 0 } ]
+                || list.Values.Any(token => Int(token) is not > 0))
+                return null;
+            return new EquipmentForgingConsumable.FixedTicket(ticketValues[0].Value, ticketValues[1].Value,
+                list.Values.Select(token => token.Value).ToFrozenSet());
+        }
 
         if (action?.Values is not { Count: 1 } actionValues || !actionValues[0].IsString
             || sections.Any(section => section.Name is "[equipment separate reinforcement ticket]" or "[reinforcement usable item list]"))

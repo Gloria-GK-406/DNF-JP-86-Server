@@ -95,6 +95,17 @@ public sealed class EquipmentUpgradeRuleServiceTests
     }
 
     [Theory]
+    [InlineData(10005166, EquipmentForgingRejection.None, 2, 1)]
+    [InlineData(10005167, EquipmentForgingRejection.InvalidRequest, 0, 0)]
+    public async Task Fixed_forging_ticket_checks_the_equipment_template(int ticketId,
+        EquipmentForgingRejection reason, byte stage, int cost)
+    {
+        var rules = Rules(new(80, 82, 2, "weapon", 45));
+        var decision = await rules.DecideForgingAsync(3000, 45, 0, ticketId, _ => 0, default);
+        Assert.Equal((reason, stage, cost), (decision.Rejection, decision.NewLevel, decision.MaterialCount));
+    }
+
+    [Theory]
     [InlineData("amulet", 7)]
     [InlineData("wrist", 8)]
     [InlineData("ring", 9)]
@@ -190,6 +201,14 @@ public sealed class EquipmentUpgradeRuleServiceTests
         public ValueTask<EquipmentUpgradeTicketDefinition?> GetTicketAsync(int itemId, CancellationToken ct) =>
             ValueTask.FromResult<EquipmentUpgradeTicketDefinition?>(itemId == 7275
                 ? new(EquipmentUpgradeKind.Reinforcement, 5, 100, "fixed", -1) : null);
+
+        public ValueTask<EquipmentForgingConsumable?> GetConsumableAsync(int itemId, CancellationToken ct) =>
+            ValueTask.FromResult<EquipmentForgingConsumable?>(itemId switch
+            {
+                10005166 => new EquipmentForgingConsumable.FixedTicket(2, 100, new HashSet<int> { 3000 }),
+                10005167 => new EquipmentForgingConsumable.FixedTicket(2, 100, new HashSet<int> { 3001 }),
+                _ => null,
+            });
 
         public ValueTask<EquipmentLuckyUpgradeTicket?> GetLuckyTicketAsync(int itemId, CancellationToken ct) =>
             ValueTask.FromResult<EquipmentLuckyUpgradeTicket?>(itemId switch

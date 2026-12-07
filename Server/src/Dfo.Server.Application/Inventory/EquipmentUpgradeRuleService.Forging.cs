@@ -37,6 +37,9 @@ internal sealed partial class EquipmentUpgradeRuleService
             return new(EquipmentForgingRejection.InvalidRequest);
         if (consumable is EquipmentForgingConsumable.RandomTicket)
             return new(EquipmentForgingRejection.MaterialUnavailable);
+        if (consumable is EquipmentForgingConsumable.FixedTicket { AllowedTargetItemIds: { } allowedTargets }
+            && !allowedTargets.Contains(equipmentItemId))
+            return new(EquipmentForgingRejection.InvalidRequest);
         return EquipmentForgingRules.Decide(table, definition, oldLevel, materialItemId, draw(10_000), consumable);
     }
 }
