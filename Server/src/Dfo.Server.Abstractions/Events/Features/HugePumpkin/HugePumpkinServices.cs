@@ -21,8 +21,9 @@ public static class HugePumpkinDailyBuff
 {
     public const int EventId = 2289;
     public const string ResetSignal = "day-reset";
-    public static IReadOnlyList<int> Tiers { get; } = Array.AsReadOnly(new[] { 1093, 1094, 1095, 1096 });
 }
+
+public sealed record HugePumpkinBuffState(int? ActiveId, IReadOnlyList<int> TierIds);
 
 public interface IHugePumpkinDomainService
 {
@@ -34,7 +35,7 @@ public interface IHugePumpkinDomainService
     ValueTask<HugePumpkinResult> ActAsync(SelectedSessionIdentity session, HugePumpkinAction action,
         DateTimeOffset now, CancellationToken ct);
 
-    ValueTask<int?> DailyBuffAsync(CharacterId characterId, DateTimeOffset now, CancellationToken ct);
+    ValueTask<HugePumpkinBuffState> DailyBuffAsync(CharacterId characterId, DateTimeOffset now, CancellationToken ct);
 }
 
 public interface IHugePumpkinPersistence

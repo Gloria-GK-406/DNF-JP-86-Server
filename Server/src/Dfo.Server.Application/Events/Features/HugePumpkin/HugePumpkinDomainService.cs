@@ -14,28 +14,24 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
     IHugePumpkinPersistence progress, ICharacterDomainService characters,
     ITownAreaDomainService towns, ICharacterActivityQuery activities, ICharacterBusinessInventoryDomainService inventory,
     IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery,
-    IDailyResetRuleService days) : IHugePumpkinDomainService
+    IDailyResetRuleService days, HugePumpkinRuleService rules) : IHugePumpkinDomainService
 {
     private static int EventId => HugePumpkinEvent.Definition.EventId;
-    private const CharacterActivity TownMutationConflicts = CharacterActivity.TradeAccepted
-        | CharacterActivity.PrivateStall | CharacterActivity.ExpertStoreOfSession;
 
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct)
     {
-        if (npcId != HugePumpkinEvent.FarmerNpcId) return true;
-        return towns.Find(session.CharacterId) is { Area: { TownId: HugePumpkinEvent.PlazaTown, AreaId: HugePumpkinEvent.PlazaArea } } member
-            && member.Session == session
+        if (!rules.OwnsShop(npcId)) return true;
+        return towns.Find(session.CharacterId) is { } member && member.Session == session
+            && rules.IsPlaza(member.Area.TownId, member.Area.AreaId)
             && await events.IsOpenAsync<HugePumpkinEvent>(now, ct)
-            && await characters.Get(session.CharacterId).ProgressAsync(ct) is { Level: >= HugePumpkinEvent.MinimumLevel };
+            && await characters.Get(session.CharacterId).ProgressAsync(ct) is { } character && rules.CanParticipate(character.Level);
     }
 
     public async ValueTask<ItemDeliveryReceipt?> AwardClearAsync(DungeonRunState run, SelectedSessionIdentity session,
         int level, DateTimeOffset now, CancellationToken ct)
     {
-        if (run is not { Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary }, ClearOpen: true }
-            || !run.ClearParticipants.Any(member => member.CharacterId == session.CharacterId && member.AccountId == session.AccountId)
-            || level < HugePumpkinEvent.MinimumLevel || run.Layout.BasisLevel <= 0
-            || Math.Abs(level - (int)run.Layout.BasisLevel) > 5)
+        if (rules.AxeForClear(run, level) is not { } axe
+            || !run.ClearParticipants.Any(member => member.CharacterId == session.CharacterId && member.AccountId == session.AccountId))
             return null;
 
         if (await ActiveSeasonAsync(now, ct) is not { } season || await RemainingHpAsync(season, days.PeriodDay(now), ct) == 0
@@ -43,7 +39,7 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
             return null;
 
         var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
-            [new(HugePumpkinEvent.Axe, 1)], season.Configuration.Title, ct, mailOverflow: true);
+            [axe], season.Configuration.Title, ct, mailOverflow: true);
         return receipt with
         {
             Message = receipt.MailedCount > 0
@@ -58,9 +54,9 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
         if (await ActiveSeasonAsync(now, ct) is not { } season)
             return new(HugePumpkinOutcome.Closed);
         if (towns.Find(session.CharacterId)?.Session != session
-            || (action != HugePumpkinAction.Status && (activities.Of(session) & TownMutationConflicts) != 0))
+            || !rules.AllowsTownAction(action, activities.Of(session)))
             return new(HugePumpkinOutcome.TownOnly);
-        if (await characters.Get(session.CharacterId).ProgressAsync(ct) is not { Level: >= HugePumpkinEvent.MinimumLevel })
+        if (await characters.Get(session.CharacterId).ProgressAsync(ct) is not { } character || !rules.CanParticipate(character.Level))
             return new(HugePumpkinOutcome.LevelTooLow);
 
         var maximum = season.Rules.MaximumHp;
@@ -71,58 +67,48 @@ internal sealed class HugePumpkinDomainService(IEventManagementDomainService eve
             return current;
 
         var hit = action == HugePumpkinAction.Hit;
-        var cost = hit ? HugePumpkinEvent.Axe : HugePumpkinEvent.Fragment;
-        var carried = await inventory.FindCarriedItemsAsync(session.CharacterId, cost, ct);
+        var exchange = rules.ExchangeFor(action);
+        var carried = await inventory.FindCarriedItemsAsync(session.CharacterId, exchange.CostItemId, ct);
         var item = carried?.FirstOrDefault(x => x.Count > 0 && x.BusinessSlot is not null && !x.Snapshot.Lifetime.IsExpired(now));
         if (item?.BusinessSlot is not { } slot)
-            return current with { Outcome = hit ? HugePumpkinOutcome.NoAxe : HugePumpkinOutcome.NoFragment };
-        var debit = await materials.ConsumeAsync(session, [new(slot, cost, 1)], ct);
+            return current with { Outcome = exchange.MissingCost };
+        var debit = await materials.ConsumeAsync(session, [new(slot, exchange.CostItemId, 1)], ct);
         if (!debit.Success)
-            return current with { Outcome = hit ? HugePumpkinOutcome.NoAxe : HugePumpkinOutcome.NoFragment };
+            return current with { Outcome = exchange.MissingCost };
 
         var title = season.Configuration.Title;
         var reward = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
-            [new(hit ? HugePumpkinEvent.Fragment : HugePumpkinEvent.Candy, 1)], title, ct, mailOverflow: true);
+            [exchange.Reward], title, ct, mailOverflow: true);
         if (!hit)
             return current with { Outcome = HugePumpkinOutcome.Traded, Debit = debit.Debits.Single(), Delivery = reward };
 
-        var remaining = hp - 1;
-        var stageReward = remaining == 0 ? 2 * season.Rules.StageCandy
-            : remaining == maximum / 2 ? season.Rules.StageCandy : 0;
-        if (stageReward > 0)
-            await delivery.GrantByMailAsync(session.AccountId, session.CharacterId,
-                [new(HugePumpkinEvent.Candy, stageReward)], title, ct);
+        var (remaining, stageReward) = rules.ApplyHit(hp, season.Rules);
+        if (stageReward is { } grant)
+            await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [grant], title, ct);
         await progress.RecordHitAsync(season.Configuration.SeasonId, day, session.CharacterId, remaining, ct);
         return new(HugePumpkinOutcome.Hit, maximum, remaining)
         {
-            Debit = debit.Debits.Single(), Delivery = reward, StageReward = stageReward,
+            Debit = debit.Debits.Single(), Delivery = reward, StageReward = stageReward?.Count ?? 0,
         };
     }
 
-    public async ValueTask<int?> DailyBuffAsync(CharacterId characterId, DateTimeOffset now, CancellationToken ct)
+    public async ValueTask<HugePumpkinBuffState> DailyBuffAsync(CharacterId characterId, DateTimeOffset now, CancellationToken ct)
     {
-        if (await ActiveSeasonAsync(now, ct) is not { } season) return null;
+        if (await ActiveSeasonAsync(now, ct) is not { } season) return rules.NoDailyBuff();
         var yesterday = days.PeriodDay(now).AddDays(-1);
-        if (await progress.RemainingHpAsync(season.Configuration.SeasonId, yesterday, characterId, ct) is not { } hp)
-            return null;
-
-        // A21 lights segments through the truncated fill index, inclusive. Every two segments share a color.
-        // At exactly 25% the third segment is yellow, so award the third tier. Defeat keeps the highest tier.
-        var tiers = HugePumpkinDailyBuff.Tiers;
-        var last = tiers.Count - 1;
-        var bandFromLeft = Math.Min(hp * tiers.Count / season.Rules.MaximumHp, last);
-        return tiers[last - bandFromLeft];
+        return await progress.RemainingHpAsync(season.Configuration.SeasonId, yesterday, characterId, ct) is { } hp
+            ? rules.DailyBuff(hp, season.Rules) : rules.NoDailyBuff();
     }
 
     private async ValueTask<Season?> ActiveSeasonAsync(DateTimeOffset now, CancellationToken ct)
     {
         if (!await events.IsOpenAsync<HugePumpkinEvent>(now, ct)) return null;
         var c = await configurations.ConfigurationAsync(EventId, ct);
-        return c is not null && HugePumpkinEvent.FrozenRules(c) is { } rules ? new(c, rules) : null;
+        return c is not null && rules.FrozenRules(c) is { } frozen ? new(c, frozen) : null;
     }
 
     private async ValueTask<int> RemainingHpAsync(Season season, DateOnly day, CancellationToken ct) =>
         await progress.RemainingHpAsync(season.Configuration.SeasonId, day, participant: null, ct) ?? season.Rules.MaximumHp;
 
-    private sealed record Season(EventConfiguration Configuration, HugePumpkinEvent.Rules Rules);
+    private sealed record Season(EventConfiguration Configuration, HugePumpkinSeasonRules Rules);
 }

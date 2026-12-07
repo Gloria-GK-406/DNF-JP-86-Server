@@ -17,12 +17,12 @@ internal sealed class HugePumpkinDailyBuffProjection(IHugePumpkinDomainService p
             _ => null,
         };
         if (anchor is not { } placement) return [];
-        var buff = await pumpkin.DailyBuffAsync(context.Session.CharacterId, context.At, ct);
+        var (buff, tierIds) = await pumpkin.DailyBuffAsync(context.Session.CharacterId, context.At, ct);
         if (context.Moment == ManagedEventClientMoment.Entry)
             return buff is { } entry ? [new(placement, [new CharacterBuffAdded(entry, State1: 1)])] : [];
 
-        var frames = new List<IGameServerMessage>(HugePumpkinDailyBuff.Tiers.Count);
-        foreach (var id in HugePumpkinDailyBuff.Tiers)
+        var frames = new List<IGameServerMessage>(tierIds.Count);
+        foreach (var id in tierIds)
             if (id != buff) frames.Add(new CharacterBuffRemoved(id));
         if (buff is { } active) frames.Add(new CharacterBuffAdded(active, State1: 1));
         return [new(placement, frames)];
