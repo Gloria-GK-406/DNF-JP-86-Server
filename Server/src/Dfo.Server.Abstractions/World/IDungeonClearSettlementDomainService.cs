@@ -20,7 +20,7 @@ public sealed record ClearExperienceResult(
     CharacterDungeonDifficulty? DifficultyUnlocked = null)
 {
     public DespairTowerSettlement? Despair { get; init; }
-    public ItemDeliveryReceipt? GuildContribution { get; init; }
+    public IReadOnlyList<ItemDeliveryReceipt> ItemRewards { get; init; } = [];
     public bool FourDayChallengeChanged { get; init; }
     public CaptureAntonieResult? CaptureAntonie { get; init; }
 }

@@ -46,7 +46,7 @@ internal sealed partial class HousingOperations
         {
             try
             {
-                var receipt = await delivery.DeliverAsync(actor.AccountId, actor.CharacterId, [new(plan.ItemId, plan.Count)], "marriage.housing-shop", ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+                var receipt = await delivery.GrantToInventoryAsync(actor.AccountId, actor.CharacterId, [new(plan.ItemId, plan.Count)], "marriage.housing-shop", ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
                 grants = receipt.Inventory.Select(x => new NpcShopGrantedSlot(x.Slot, x.Snapshot, x.Count)).ToArray();
             }
             catch (ContainerAdditionException error) when (error.Reason == ContainerAdditionFailure.NoRoom)

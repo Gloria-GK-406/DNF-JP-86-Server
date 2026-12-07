@@ -42,7 +42,7 @@ internal sealed class GrowthCapsules(CapsuleState state, IMarriageCapsuleRuleSer
                 try
                 {
                     footprint.DemandActive(actor);
-                    var grant = await delivery.DeliverAsync(actor.AccountId, actor.CharacterId, [new(rules.ItemId, 1)], "marriage-capsule", ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+                    var grant = await delivery.GrantToInventoryAsync(actor.AccountId, actor.CharacterId, [new(rules.ItemId, 1)], "marriage-capsule", ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
                     items = grant.Inventory.Select(x => new MarriageCapsuleItem(x.Slot, x.Snapshot)).ToArray();
                     footprint.RecordInventorySlots(actor, items.Select(x => x.Slot).ToArray());
                 }

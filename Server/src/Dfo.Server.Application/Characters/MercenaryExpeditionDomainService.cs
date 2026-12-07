@@ -1,7 +1,7 @@
 using Dfo.Server.Abstractions.Administration;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Persistence;
-using Dfo.Server.Application.Administration;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Administration;
 using Dfo.Server.Data.Characters;
@@ -11,7 +11,7 @@ namespace Dfo.Server.Application.Characters;
 
 internal sealed class MercenaryExpeditionDomainService(ICharacterTable rosterTable, ICharacterDomainService characters,
     IMercenaryExpeditionDomainStore store, MercenaryExpeditionRuleService rules, IGmMailRuleService mailRules,
-    OfficialMailDelivery mail, TimeProvider clock, ILogger<MercenaryExpeditionDomainService> logger)
+    IItemDeliveryDomainService delivery, TimeProvider clock, ILogger<MercenaryExpeditionDomainService> logger)
     : IMercenaryExpeditionDomainService
 {
     public async ValueTask<IReadOnlyList<MercenaryRosterEntry>> ReadAsync(AccountId account, CancellationToken ct)
@@ -88,7 +88,9 @@ internal sealed class MercenaryExpeditionDomainService(ICharacterTable rosterTab
             grants = [];
         }
         if (gold > 0 || item is not null)
-            await mail.DeliverAsync(recipient, input.Title, input.Body, grants, gold, now + OfficialMailDelivery.Lifetime, ct)
+            await delivery.GrantByMailAsync(account, recipient,
+                grants.Select(grant => new ItemDeliveryGrant(grant.Requested.ItemId, grant.Requested.Count, grant.Snapshot)).ToArray(),
+                input.Title, ct, new() { MailBody = input.Body, MailGold = gold, MailExpiresAt = now.AddDays(30) })
                 .ConfigureAwait(false);
         return new(2, item ?? 0, gold > 0 || item is not null);
     }

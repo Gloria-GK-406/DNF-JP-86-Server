@@ -81,8 +81,8 @@ public sealed class MarriagePairCorrectionTests
                 f.Services.GetRequiredService<IItemPlacementRuleService>(), f.Services.GetRequiredService<IItemSlotRuleService>()));
             await using (var tx = f.Scope.Begin())
             {
-                await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(f.Session.AccountId, f.Session.CharacterId,
-                    [new(Coupon, 3)], "love-test", default, ItemDeliveryMode.InventoryOnly);
+                await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(f.Session.AccountId, f.Session.CharacterId,
+                    [new(Coupon, 3)], "love-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
                 await tx.CommitAsync(default);
             }
             var stored = (await containers.GetContainer(f.Session.CharacterId, InventoryContainerType.Main).GetAllAsync(default)).Single();

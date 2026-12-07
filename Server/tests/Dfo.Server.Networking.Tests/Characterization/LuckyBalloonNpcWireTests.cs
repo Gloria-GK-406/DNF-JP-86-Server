@@ -52,8 +52,8 @@ public sealed class LuckyBalloonNpcWireTests
         var identity = Assert.Single(await server.QueryAsync("SELECT character_id,account_id FROM characters;", ct));
         var delivery = server.Services.GetRequiredService<IItemDeliveryDomainService>();
         var delivered = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
-            await delivery.DeliverAsync(new(Convert.ToInt32(identity[1])), new(Convert.ToInt32(identity[0])),
-                [new(490002056, 1), new(490002057, 4)], "balloon-wire", ct, ItemDeliveryMode.InventoryOnly)));
+            await delivery.GrantToInventoryAsync(new(Convert.ToInt32(identity[1])), new(Convert.ToInt32(identity[0])),
+                [new(490002056, 1), new(490002057, 4)], "balloon-wire", ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory)));
         var box = Assert.Single(delivered.Inventory, item => item.Snapshot.ItemId == 490002057);
         Assert.False(box.Snapshot.Lifetime.IsPermanent);
         var slot = A21InventoryLayout.ToGameSlot(box.Slot);

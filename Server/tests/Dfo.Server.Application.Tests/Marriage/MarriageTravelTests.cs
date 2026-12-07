@@ -171,9 +171,9 @@ public sealed class MarriageTravelTests
                         f.Services.GetRequiredService<IDomainTransactionAccessor>(), f.Services.GetRequiredService<IItemPlacementRuleService>(),
                         f.Services.GetRequiredService<IItemSlotRuleService>()));
             });
-            await InTx(f, () => f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(f.Session.AccountId,
+            await InTx(f, () => f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(f.Session.AccountId,
                 f.Session.CharacterId, keys == 0 ? [new(TicketId, 2)] : [new(TicketId, 2), new(KeyId, keys)],
-                "spouse-travel-test", default, ItemDeliveryMode.InventoryOnly));
+                "spouse-travel-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory));
             f.Services.GetRequiredService<RecordedOutbound>().Clear();
             AssertAssets(world, 2, keys, Origin);
             return world;

@@ -59,6 +59,7 @@ internal sealed class SqliteMailboxRepository(SqliteDatabase database, IItemDoma
             id = (long)(await command.ExecuteScalarAsync(token).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("Mail insert returned no ID."));
         }, cancellationToken).ConfigureAwait(false);
+        if (id is <= 0 or > int.MaxValue) throw new InvalidDataException("Mail ID exceeds the existing wire range.");
 
         await database.ExecuteAsync("""
             INSERT INTO mailbox_recipients(message_id,character_id,folder,created_at)
@@ -119,6 +120,8 @@ internal sealed class SqliteMailboxRepository(SqliteDatabase database, IItemDoma
                 p.AddWithValue("@gold", amount);
                 attachmentId = Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
             }, cancellationToken).ConfigureAwait(false);
+            if (attachmentId is <= 0 or >= (1L << 30))
+                throw new InvalidDataException("Attachment ID exceeds the existing wire range.");
             if (records.Count != 0)
                 await Custody().AcceptMailAttachmentAsync(attachmentId, records, cancellationToken).ConfigureAwait(false);
         }

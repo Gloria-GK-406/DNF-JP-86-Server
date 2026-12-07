@@ -24,7 +24,8 @@ await itemGrants.GrantAllPersistentAsync(characterId, itemId, count, ct);
 | 契约到期时间 | `IAccountPremiumServices` | 商城、开包；`AddDaysAsync` 复用正时长续期能力 |
 | 角色等级和累计经验 | `ICharacter.SetLevelAsync` / `SetExpAsync` / `AddExpAsync` | 教程、经验效果、地下城持久效果恢复 |
 | 仓库、背包、时装栏容量参数 | `IInventoryLevelDomainService` | 扩容道具、账号仓库升级、商城扩容 |
-| 物品赋予 | `IItemGrantDomainService` | 创角、商城、NPC 商店、开包、每日补货、任务、塔奖励 |
+| 角色物品发放 | `IItemDeliveryDomainService` | 开包、每日补货、任务、塔奖励、活动、系统奖励邮件 |
+| 底层容器赋予 | `IItemGrantDomainService` | 创角、初始化、地面拾取、商店预先规划的槽位写入 |
 | 随身金币 | `ICharacter.AddGoldAsync` / `TrySpendGoldAsync` | 奖励效果、商店、仓库转账等 |
 
 SQL 表接口和物品 store 的读写原语保留在持久化及领域实现内部。邮件托管和物品移动继续使用现有生命周期、取出和接收能力，它们负责真实记录转移。`ICharacterContainerDomainService` 仅管理容器绑定，旧的 `AddAsync` / `AddToPersistentAsync` 发放入口已删除；原整批投递协作者归入物品赋予实现。

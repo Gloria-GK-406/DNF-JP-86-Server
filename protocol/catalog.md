@@ -7,6 +7,11 @@
 用 [CMD 0x04D9](game/client-to-server/0x04D9.md#幸运气球盘操作514) 投镖和重置。
 服务端城镇聊天提供 [NOTI 0x04B0](game/server-to-client/NOTI-0x04B0.md#幸运气球颜色余额514) 开窗候选及文字操作。
 [规则与验收](../Document/tasks/a21-activity-514/README.md)
+
+## 巨型南瓜（#520，待 A21 实机）
+
+**ClientStatic / CurrentImplementation（候选）**。[CMD `0x0498`](game/client-to-server/0x0498.md#巨型南瓜首版) 查询血量，[CMD `0x0499`](game/client-to-server/0x0499.md#巨型南瓜首版) 扣斧并击打。两种成功响应共享 A21 窗口 `0x351`，按各自的三段 32 位值更新窗口。候选开放条件、城镇聊天入口及实机步骤见 [任务记录](../Document/tasks/a21-activity-520/README.md)。
+
 ## 圆桌骑士（#512，首版 A21 路径已实测）
 
 当前候选使用现有城镇移动及选图链。顺序查询 [CMD 0x035D](game/client-to-server/0x035D.md)

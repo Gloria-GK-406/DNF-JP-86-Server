@@ -24,7 +24,15 @@ public sealed class MarriageWeddingCharacterizationTests
     {
         public List<(int Character, string Grants, string Source, ItemDeliveryMode Mode)> Calls { get; } = [];
         public ValueTask<long> PendingQuantityAsync(CharacterId character, int itemId, CancellationToken ct) => ValueTask.FromResult(0L);
-        public ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character, IReadOnlyList<ItemDeliveryGrant> grants,
+        public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, bool mailOverflow, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, source, ct, mailOverflow ? ItemDeliveryMode.InventoryThenMail : ItemDeliveryMode.InventoryOnly, options);
+
+        public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, subject, ct, ItemDeliveryMode.MailOnly, options);
+
+        private ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character, IReadOnlyList<ItemDeliveryGrant> grants,
             string source, CancellationToken ct, ItemDeliveryMode mode, ItemDeliveryOptions? options = null)
         {
             Calls.Add((character.Value, string.Join(",", grants.Select(x => $"{x.ItemId}x{x.Count}")), source, mode));

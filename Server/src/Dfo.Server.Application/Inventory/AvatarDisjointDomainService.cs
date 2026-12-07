@@ -36,8 +36,8 @@ internal sealed class AvatarDisjointDomainService(ISelectedSessionDomainService 
 
         var at = clock.GetUtcNow();
         await ItemContainerOperations.ConsumeAsync(bound.Container, item, 1, lifecycle, ct).ConfigureAwait(false);
-        var receipt = await delivery.DeliverAsync(session.AccountId, session.CharacterId, grants, "装扮分解",
-            ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+        var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, grants, "装扮分解",
+            ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
         var rewards = receipt.Inventory.Select(row => new AvatarDisjointReward(row.Slot, row.Count, row.Snapshot)).ToArray();
         footprint.RecordInventorySlots(session, [source, .. rewards.Select(row => row.Slot)]);
         return new(AvatarDisjointRejection.None, new(session, source, rewards, at));

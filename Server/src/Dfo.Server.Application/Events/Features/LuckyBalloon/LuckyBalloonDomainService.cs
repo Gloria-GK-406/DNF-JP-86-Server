@@ -156,9 +156,9 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         current = current with { Popped = popped };
         await progress.SaveAsync(account, season, current, ct).ConfigureAwait(false);
         if (completed > 0)
-            await delivery.DeliverAsync(account, player.CharacterId,
+            await delivery.GrantByMailAsync(account, player.CharacterId,
                 [rules.ColorReward(completed, configuration)],
-                configuration.Title, ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+                configuration.Title, ct).ConfigureAwait(false);
         return new(LuckyBalloonOutcome.Hit, rules.Snapshot(account, configuration, current,
             balances.SetItem(color, balances[color] - 1), board), BitOperations.PopCount(hits), completed, receipt);
     }

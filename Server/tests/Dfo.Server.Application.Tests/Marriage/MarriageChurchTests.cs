@@ -578,7 +578,7 @@ public sealed class MarriageChurchTests
                     f.Services.GetRequiredService<IItemDomainStore>(), f.Services.GetRequiredService<Dfo.Server.Abstractions.Transactions.IDomainTransactionAccessor>(),
                     f.Services.GetRequiredService<IItemPlacementRuleService>(), f.Services.GetRequiredService<IItemSlotRuleService>()));
             await using (var tx = f.Scope.Begin())
-            { await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(f.Session.AccountId, f.Session.CharacterId, [new(10002901, 3)], "love-test", default, ItemDeliveryMode.InventoryOnly); await tx.CommitAsync(default); }
+            { await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(f.Session.AccountId, f.Session.CharacterId, [new(10002901, 3)], "love-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory); await tx.CommitAsync(default); }
             var delivered = (await f.Services.GetRequiredService<ICharacterContainerDomainService>().GetContainer(f.Session.CharacterId, Dfo.Server.Data.Inventory.InventoryContainerType.Main).GetAllAsync(default)).Single(x => x.ItemId == 10002901);
             var source = A21InventoryLayout.ToBusinessSlot(new(Dfo.Server.Data.Inventory.InventoryContainerType.Main, delivered.StorageSlotIndex));
             var love = f.Services.GetRequiredService<IMarriageCoupleDomainService>();
@@ -637,10 +637,20 @@ public sealed class MarriageChurchTests
     {
         private int calls;
         public ValueTask<long> PendingQuantityAsync(CharacterId character, int itemId, CancellationToken ct) => inner.PendingQuantityAsync(character, itemId, ct);
-        public async ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character, IReadOnlyList<ItemDeliveryGrant> grants,
-            string source, CancellationToken ct, ItemDeliveryMode mode, ItemDeliveryOptions? options = null)
+        public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, bool mailOverflow, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, source, ct, mailOverflow, options);
+
+        public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, subject, ct, null, options);
+
+        private async ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character, IReadOnlyList<ItemDeliveryGrant> grants,
+            string source, CancellationToken ct, bool? mailOverflow, ItemDeliveryOptions? options = null)
         {
-            var receipt = await inner.DeliverAsync(account, character, grants, source, ct, mode, options);
+            var receipt = mailOverflow is { } overflow
+                ? await inner.GrantToInventoryAsync(account, character, grants, source, ct, overflow, options)
+                : await inner.GrantByMailAsync(account, character, grants, source, ct, options);
             if (++calls == 2) throw new InvalidOperationException("Injected failure after second spouse reward.");
             return receipt;
         }

@@ -1,18 +1,18 @@
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Events;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.BossTower;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
-    bool KronosEnabled, bool LuckyBalloonEnabled);
+    bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
     DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
-    TimeProvider clock) : IActivityTownNpcDomainService
+    HugePumpkinRuleService pumpkin, TimeProvider clock) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -48,6 +48,13 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         {
             var visible = await events.IsOpenAsync<LuckyBalloonEvent>(now, ct).ConfigureAwait(false);
             displays.AddRange(balloonNpcs.Select(npc => new TownNpcDisplay(npc, visible)));
+        }
+        if (options.HugePumpkinEnabled && pumpkin.IsPlaza(townId, areaId)
+            && (changedEventId is null || changedEventId == HugePumpkinEvent.Definition.EventId))
+        {
+            var placements = await pumpkin.DynamicPlacementsAsync(ct).ConfigureAwait(false);
+            var open = await events.IsOpenAsync<HugePumpkinEvent>(now, ct).ConfigureAwait(false);
+            displays.AddRange(placements.Select(npc => new TownNpcDisplay(npc, open)));
         }
         return displays;
 

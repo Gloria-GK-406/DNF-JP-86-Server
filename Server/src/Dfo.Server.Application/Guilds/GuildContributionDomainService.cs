@@ -104,7 +104,7 @@ internal sealed class GuildContributionDomainService(IGuildDomainStore guilds, I
         string title, string key, DateTimeOffset now, CancellationToken ct)
     {
         var reward = GuildRedPacketRuleService.ContributionReward(points, now);
-        return delivery.DeliverAsync(account, character, [reward.Item], title, ct, ItemDeliveryMode.InventoryThenMail,
+        return delivery.GrantToInventoryAsync(account, character, [reward.Item], title, ct, mailOverflow: true,
             new(null, key) { MailExpiresAt = reward.MailExpiresAt });
     }
 

@@ -103,6 +103,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddFourDayChallenge();
         services.AddCardGame(configuration);
         services.AddLuckyBalloon();
+        services.AddHugePumpkin(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

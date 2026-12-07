@@ -51,8 +51,8 @@ internal sealed class WeeklyAttendanceDomainService(IEventPersistence store, IWe
             return new(false,await StateAsync(account,now,ct));
         var no=state.AttendanceCount+1;
         var rewards=d.WeeklyRewards.Where(r=>r.AttendanceNo==no).Concat(d.CumulativeRewards.Where(r=>r.AttendanceNo==no));
-        await delivery.DeliverAsync(account, recipient, rewards.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(),
-            c.Title, ct, ItemDeliveryMode.MailOnly);
+        await delivery.GrantByMailAsync(account, recipient, rewards.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(),
+            c.Title, ct);
         return new(true,await StateAsync(account,now,ct));
     }
 }

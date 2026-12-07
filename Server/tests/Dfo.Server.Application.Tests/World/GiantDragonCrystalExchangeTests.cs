@@ -19,8 +19,8 @@ public sealed partial class GiantDragonDungeonTests
         await TestGameplay.RunAsync(f.Services, async () =>
         {
             await using var tx = f.Scope.Begin();
-            await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(new(1), new(71),
-                [new(10094602, 10)], "dragon-crystal-rollback-test", default, ItemDeliveryMode.InventoryOnly);
+            await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(new(1), new(71),
+                [new(10094602, 10)], "dragon-crystal-rollback-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
             await tx.CommitAsync(default);
         });
         var commands = new QuestTestCommands(f.Services);
@@ -73,8 +73,8 @@ public sealed partial class GiantDragonDungeonTests
         await TestGameplay.RunAsync(f.Services, async () =>
         {
             await using var tx = f.Scope.Begin();
-            await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(new(1), new(71),
-                [new(10094602, held)], "dragon-crystal-exchange-test", default, ItemDeliveryMode.InventoryOnly);
+            await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(new(1), new(71),
+                [new(10094602, held)], "dragon-crystal-exchange-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
             await tx.CommitAsync(default);
         });
         var commands = new QuestTestCommands(f.Services);

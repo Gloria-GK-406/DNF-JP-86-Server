@@ -128,8 +128,8 @@ public sealed class GameTaggedIdReportCommandHandler(
 
         var placed = new List<PlacedRewardItem>(declared.Count);
         var accountChanges = new List<InventoryRuntimeValueState>();
-        var receipt = await delivery.DeliverAsync(accountId, characterId,
-            declared.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(), "教程奖励", cancellationToken, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+        var receipt = await delivery.GrantToInventoryAsync(accountId, characterId,
+            declared.Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray(), "教程奖励", cancellationToken, mailOverflow: true).ConfigureAwait(false);
         foreach (var item in receipt.Inventory)
         {
             placed.Add(new(ItemGrantWireProjection.Index(item), item.Snapshot.ItemId, item.Count));

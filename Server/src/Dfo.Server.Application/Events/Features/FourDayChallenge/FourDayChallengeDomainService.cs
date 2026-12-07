@@ -38,8 +38,8 @@ internal sealed class FourDayChallengeDomainService(IEventPersistence events, IE
         if (state.Rule.DecideClaim(state.Progress, id) is not { } claim) return new(state.Progress, at);
 
         await persistence.SaveAsync(state.Season, account, claim.Progress, ct);
-        await delivery.DeliverAsync(account, recipient, [claim.Grant],
-            "四天一挑战奖励", ct, ItemDeliveryMode.MailOnly);
+        await delivery.GrantByMailAsync(account, recipient, [claim.Grant],
+            "四天一挑战奖励", ct);
         return new(claim.Progress, at);
     }
 

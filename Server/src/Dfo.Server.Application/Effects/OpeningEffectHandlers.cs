@@ -107,9 +107,12 @@ internal sealed class GrantPreparedItemEffectHandler(IItemArrivalRuleService arr
         ItemDeliveryReceipt receipt;
         try
         {
-            receipt = await delivery.DeliverAsync(context.AccountId, context.CharacterId,
-                [new(grant.Item.ItemId, grant.Reward.Count, Baseline(grant))], "礼包奖励", ct,
-                effect.DeliveryMode).ConfigureAwait(false);
+            ItemDeliveryGrant[] items = [new(grant.Item.ItemId, grant.Reward.Count, Baseline(grant))];
+            receipt = effect.DeliveryMode == ItemDeliveryMode.MailOnly
+                ? await delivery.GrantByMailAsync(context.AccountId, context.CharacterId, items, "礼包奖励", ct).ConfigureAwait(false)
+                : await delivery.GrantToInventoryAsync(context.AccountId, context.CharacterId, items, "礼包奖励", ct,
+                    mailOverflow: effect.DeliveryMode == ItemDeliveryMode.InventoryThenMail,
+                    options: effect.DeliveryMode == ItemDeliveryMode.InventoryOnly ? ItemDeliveryOptions.FullInventory : null).ConfigureAwait(false);
         }
         catch (ContainerAdditionException error) when (error.Reason == ContainerAdditionFailure.NoRoom)
         { throw new InventoryEffectException(InventoryEffectRejection.NoRoom); }

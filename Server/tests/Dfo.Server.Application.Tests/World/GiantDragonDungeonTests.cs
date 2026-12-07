@@ -43,8 +43,8 @@ public sealed partial class GiantDragonDungeonTests
             await TestGameplay.RunAsync(f.Services, async () =>
             {
                 await using var tx = f.Scope.Begin();
-                await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(new(1), new(71),
-                    [new(ticket, 2)], "giant-dragon-test", default, ItemDeliveryMode.InventoryOnly);
+                await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(new(1), new(71),
+                    [new(ticket, 2)], "giant-dragon-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
                 await tx.CommitAsync(default);
             });
         }
@@ -166,8 +166,8 @@ public sealed partial class GiantDragonDungeonTests
         await TestGameplay.RunAsync(f.Services, async () =>
         {
             await using var tx = f.Scope.Begin();
-            await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(new(1), new(71),
-                [new(10002519, 2)], "giant-dragon-test", default, ItemDeliveryMode.InventoryOnly);
+            await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(new(1), new(71),
+                [new(10002519, 2)], "giant-dragon-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
             await tx.CommitAsync(default);
         });
         var context = new DungeonEntryContext(3539, DungeonEntryFacts.None with { Difficulty = DungeonDifficulty.Tier2 },

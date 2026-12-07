@@ -51,8 +51,8 @@ internal sealed class DailyBossTowerDomainService(IEventManagementDomainService 
         ItemDeliveryReceipt receipt;
         try
         {
-            receipt = await delivery.DeliverAsync(account, character, [claim.Reward],
-                "每日首领塔", ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+            receipt = await delivery.GrantToInventoryAsync(account, character, [claim.Reward],
+                "每日首领塔", ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
         }
         catch (ContainerAdditionException error) when (error.Reason == ContainerAdditionFailure.NoRoom)
         {
@@ -112,7 +112,7 @@ internal sealed class DailyBossTowerDomainService(IEventManagementDomainService 
         await events.DirectAsync(new DailyBossTowerProgressRecorded(character, period, "tower-clear", null, 1), ct)
             .ConfigureAwait(false);
         var key = FormattableString.Invariant($"daily-boss-tower:{period:yyyy-MM-dd}:{character.Value}:tower-clear");
-        await delivery.DeliverAsync(account, character, [rules.TowerCompletionReward], "每日首领塔：首次通关", ct,
-            ItemDeliveryMode.MailOnly, new(null, key)).ConfigureAwait(false);
+        await delivery.GrantByMailAsync(account, character, [rules.TowerCompletionReward], "每日首领塔：首次通关", ct,
+            new(null, key)).ConfigureAwait(false);
     }
 }

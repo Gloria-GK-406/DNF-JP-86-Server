@@ -94,8 +94,8 @@ public sealed class PlayerTradeAssets(
     private async ValueTask PlaceAsync(SelectedSessionIdentity actor, List<ItemDeliveryGrant> grants, CancellationToken ct)
     {
         if (grants.Count == 0) return;
-        var receipt = await delivery.DeliverAsync(actor.AccountId, actor.CharacterId, grants, "player trade", ct,
-            ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+        var receipt = await delivery.GrantToInventoryAsync(actor.AccountId, actor.CharacterId, grants, "player trade", ct,
+            mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
         if (receipt.MailedCount != 0 || receipt.Inventory.Sum(item => (long)item.Count) != grants.Sum(item => (long)item.Count))
             throw new ContainerAdditionException(ContainerAdditionFailure.NoRoom);
     }

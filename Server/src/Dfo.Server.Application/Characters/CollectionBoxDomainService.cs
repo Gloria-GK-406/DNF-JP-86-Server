@@ -105,8 +105,8 @@ internal sealed class CollectionBoxDomainService(ICollectionBoxRuleService rules
                 case CollectionBoxAction.Withdraw:
                     if (stored is null || stored.ItemId != itemId || stored.Count != 1) throw new CollectionBoxRejectedException(CollectionBoxRejection.MissingItem);
                     var detached = await Session.TakeAsync(stored, null, ct).ConfigureAwait(false);
-                    var received = await delivery.DeliverAsync(account, character, [new(itemId, 1, Instance: detached)],
-                        "collection-box.withdraw", ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+                    var received = await delivery.GrantToInventoryAsync(account, character, [new(itemId, 1, Instance: detached)],
+                        "collection-box.withdraw", ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
                     changes.AddRange(received.Inventory.Select(x => new CollectionBoxInventoryChange(x.Slot, x.Snapshot)));
                     break;
                 default: throw new CollectionBoxRejectedException(CollectionBoxRejection.InvalidAction);

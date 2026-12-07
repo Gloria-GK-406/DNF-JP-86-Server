@@ -82,7 +82,7 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
             throw new InvalidOperationException("Kronos rewards require the current boss clear and its participants.");
 
         foreach (var player in participants)
-            await items.DeliverAsync(player.AccountId, player.CharacterId, [plan.Reward],
-                "众神之墓通关奖励", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+            await items.GrantByMailAsync(player.AccountId, player.CharacterId, [plan.Reward],
+                "众神之墓通关奖励", ct).ConfigureAwait(false);
     }
 }

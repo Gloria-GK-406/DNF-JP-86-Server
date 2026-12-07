@@ -65,8 +65,8 @@ internal sealed class WeddingSettlement(IMarriageWeddingDomainStore store, IMarr
                 await persistence.PersistAsync(actor.AccountId, actor.CharacterId, position, ct).ConfigureAwait(false);
                 standing.Add(new(actor, position));
             }
-            if (rule.GiftItemId > 0) await delivery.DeliverAsync(owner.AccountId, owner.CharacterId,
-                [new ItemDeliveryGrant(rule.GiftItemId, 1)], "普通婚礼奖励", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+            if (rule.GiftItemId > 0) await delivery.GrantByMailAsync(owner.AccountId, owner.CharacterId,
+                [new ItemDeliveryGrant(rule.GiftItemId, 1)], "普通婚礼奖励", ct).ConfigureAwait(false);
             var share = guests.Sum(x => (long)x.Gold) * (100 - rule.GiftChargePercent) / 100 / 2;
             if (share > 0) await mail.SendAsync(MailBuilder.FromSystem(owner.CharacterId).WithText("婚礼礼金", "婚礼宾客礼金结算").AddGold(checked((int)share)).Build(), ct).ConfigureAwait(false);
         }
@@ -76,7 +76,7 @@ internal sealed class WeddingSettlement(IMarriageWeddingDomainStore store, IMarr
             var rewards = rule.GuestRewards.Where(x => x.MaximumGold == bracket).Select(x => new ItemDeliveryGrant(x.ItemId, x.Count)).ToArray();
             if (rewards.Length == 0) continue;
             if (await owners.FindOwnerAsync(guest.Guest, ct).ConfigureAwait(false) is { } owner)
-                await delivery.DeliverAsync(owner, guest.Guest, rewards, "婚礼宾客回礼", ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+                await delivery.GrantByMailAsync(owner, guest.Guest, rewards, "婚礼宾客回礼", ct).ConfigureAwait(false);
             else Skipped("return gift", guest.Guest);
         }
         return standing;

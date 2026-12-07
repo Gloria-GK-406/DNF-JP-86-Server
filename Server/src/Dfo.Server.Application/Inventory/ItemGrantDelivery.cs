@@ -66,9 +66,8 @@ internal sealed class ItemGrantDelivery(IItemPlacementRuleService placements, IC
         }
         catch
         {
-            // Deliberately the caller's whole transaction: a caller that catches the refusal must not
-            // be able to commit the piles this loop already added.
-            if (transactions.Current is DomainTransaction active) await active.RollbackAsync();
+            // The work unit settles the refusal even if its caller handles the exception.
+            if (transactions.Current is DomainTransaction { IsSettled: false } active) active.RequireRollback();
             throw;
         }
     }

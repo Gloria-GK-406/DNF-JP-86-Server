@@ -73,7 +73,7 @@ public sealed partial class MarriageHousingTests
         await InTx(w.F, () => TestEffectFootprints.Run(actor, footprint => w.F.Services.GetRequiredService<IMarriageHousingDomainService>().ExecuteAsync(actor, request, new[] { w.F.Session.AccountId, w.Peer.AccountId }.OrderBy(x => x.Value).ToArray(), footprint, default)), commit);
     private static async Task<int> Give(HousingWorld w, int item, int count)
     {
-        await InTx(w.F, () => w.F.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(w.F.Session.AccountId, w.F.Session.CharacterId, [new(item, count)], "housing-test", default, ItemDeliveryMode.InventoryOnly));
+        await InTx(w.F, () => w.F.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(w.F.Session.AccountId, w.F.Session.CharacterId, [new(item, count)], "housing-test", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory));
         var items = await w.F.Services.GetRequiredService<ICharacterContainerDomainService>().GetContainer(w.F.Session.CharacterId, InventoryContainerType.Main).GetAllAsync(default);
         return items.Single(x => x.ItemId == item).StorageSlotIndex;
     }

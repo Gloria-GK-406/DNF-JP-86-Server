@@ -703,10 +703,20 @@ public sealed class TournamentDungeonTests
         public bool Fail { get; set; }
         public ValueTask<long> PendingQuantityAsync(CharacterId character, int itemId, CancellationToken ct) =>
             inner.PendingQuantityAsync(character, itemId, ct);
-        public async ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
-            IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, ItemDeliveryMode mode, ItemDeliveryOptions? options = null)
+        public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, bool mailOverflow, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, source, ct, mailOverflow, options);
+
+        public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, subject, ct, null, options);
+
+        private async ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, bool? mailOverflow, ItemDeliveryOptions? options = null)
         {
-            var result = await inner.DeliverAsync(account, character, grants, source, ct, mode, options);
+            var result = mailOverflow is { } overflow
+                ? await inner.GrantToInventoryAsync(account, character, grants, source, ct, overflow, options)
+                : await inner.GrantByMailAsync(account, character, grants, source, ct, options);
             if (Fail) throw new InvalidOperationException("Injected failure after staged tournament delivery.");
             return result;
         }

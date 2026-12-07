@@ -84,8 +84,8 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
             foreach (var player in participants)
             {
                 if (!await store.TryClaimClearAsync(run.RunId.Value, player.CharacterId, ct).ConfigureAwait(false)) continue;
-                var receipt = await delivery.DeliverAsync(player.AccountId, player.CharacterId, definition.ClearRewards,
-                    "南部溪谷通关奖励", ct, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+                var receipt = await delivery.GrantToInventoryAsync(player.AccountId, player.CharacterId, definition.ClearRewards,
+                    "南部溪谷通关奖励", ct, mailOverflow: true).ConfigureAwait(false);
                 await events.EnqueueAsync(new SouthernDaleInventoryChanged(player.CharacterId,
                     [.. receipt.Inventory.Select(x => x.Slot).Distinct()]), ct).ConfigureAwait(false);
             }

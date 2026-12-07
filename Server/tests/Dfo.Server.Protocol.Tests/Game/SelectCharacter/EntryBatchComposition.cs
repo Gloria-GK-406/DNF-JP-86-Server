@@ -69,7 +69,7 @@ internal static class EntryBatchComposition
 
     /// <summary>The batch slots in table order: a body slot's segment, then each feature slot's frames, null leaving it out.</summary>
     private static IReadOnlyList<IGameServerMessage> Join(
-        Func<SessionEntrySlot, IReadOnlyList<GameStateSynchronizationMessage>> body,
+        Func<SessionEntrySlot, IReadOnlyList<IGameServerMessage>> body,
         Func<SessionEntrySlot, IReadOnlyList<IGameServerMessage>?> feature)
     {
         var first = SessionEntrySlots.OrderOf(SessionEntrySlots.BatchOpening);

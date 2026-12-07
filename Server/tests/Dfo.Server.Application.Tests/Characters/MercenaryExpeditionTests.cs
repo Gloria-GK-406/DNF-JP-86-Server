@@ -2,9 +2,7 @@ using Dfo.Server.Abstractions.Administration;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
-using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Persistence;
-using Dfo.Server.Application.Administration;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -43,10 +41,8 @@ public sealed class MercenaryExpeditionTests
             inserted.Add((MercenaryAssignment)args![1]!);
             return ValueTask.FromResult(true);
         });
-        var mail = new OfficialMailDelivery(TestRequired.Absent<IItemLifecycleDomainService>(),
-            TestRequired.Absent<IMailboxDomainService>(), TestRequired.Absent<IGmMailPersistence>());
         var service = new MercenaryExpeditionDomainService(roster, characters, store, new(new Content()),
-            TestRequired.Absent<IGmMailRuleService>(), mail, TimeProvider.System,
+            TestRequired.Absent<IGmMailRuleService>(), TestRequired.Absent<IItemDeliveryDomainService>(), TimeProvider.System,
             NullLogger<MercenaryExpeditionDomainService>.Instance);
 
         Assert.Equal(71, Assert.Single(await service.ReadAsync(account, default)).CharacterId);

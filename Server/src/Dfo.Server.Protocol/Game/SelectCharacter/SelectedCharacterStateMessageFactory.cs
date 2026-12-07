@@ -24,8 +24,8 @@ namespace Dfo.Server.Protocol.Game.SelectCharacter;
 /// <param name="Closing">The position and what follows it.</param>
 internal sealed record SelectedCharacterEntryBatch(
     IReadOnlyList<GameStateSynchronizationMessage> Opening,
-    IReadOnlyList<GameStateSynchronizationMessage> Body,
-    IReadOnlyList<GameStateSynchronizationMessage> Events,
+    IReadOnlyList<IGameServerMessage> Body,
+    IReadOnlyList<IGameServerMessage> Events,
     IReadOnlyList<GameStateSynchronizationMessage> Wallet,
     IReadOnlyList<GameStateSynchronizationMessage> Closing);
 
@@ -51,7 +51,7 @@ internal static class SelectedCharacterStateMessageFactory
         opening.Add(new CurrentUserStateMessage(
             result.Character, result.CharacterEntry.Public, equipment, result.CharacterEntry.Features.Pets));
 
-        var messages = new List<GameStateSynchronizationMessage>(30);
+        var messages = new List<IGameServerMessage>(30);
         var titleBooks = result.CharacterEntry.Features.Collections.TitleBooks
             .OrderBy(value => value.Category).ToArray();
         RequireAtLeast(titleBooks, 5, "title-book categories");
@@ -88,7 +88,7 @@ internal static class SelectedCharacterStateMessageFactory
         messages.Add(new HotkeyStateMessage(result.Account.Settings, result.CharacterEntry.Settings, result.Character.Identity.Job == 10 ? (byte)1 : (byte)0));
         var body = messages;
 
-        messages = new List<GameStateSynchronizationMessage>(40);
+        messages = new List<IGameServerMessage>(40);
         messages.AddRange(ManagedEventClientProjection.EventBlock(result.Events,
             activityFrames.At(ManagedEventClientAnchor.EntryAfterInformation),
             activityFrames.At(ManagedEventClientAnchor.EntryAfterSchedules)));
@@ -178,7 +178,7 @@ internal static class SelectedCharacterStateMessageFactory
     }
 
     private static void AddInventorySnapshots(
-        ICollection<GameStateSynchronizationMessage> messages,
+        ICollection<IGameServerMessage> messages,
         SelectCharacterResult result)
     {
         InventoryContainerType[] order =

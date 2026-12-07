@@ -164,11 +164,10 @@ public sealed class GuildDomainTests : IDisposable
         var mail = new List<(CharacterId Recipient, ItemDeliveryGrant Grant, string Key)>();
         var delivery = TestRequired.Absent<IItemDeliveryDomainService>((method, args) =>
         {
-            if (method.Name != nameof(IItemDeliveryDomainService.DeliverAsync))
+            if (method.Name != nameof(IItemDeliveryDomainService.GrantByMailAsync))
                 return null;
-            Assert.Equal(ItemDeliveryMode.MailOnly, args![5]);
-            mail.Add(((CharacterId)args[1]!, Assert.Single((IReadOnlyList<ItemDeliveryGrant>)args[2]!),
-                ((ItemDeliveryOptions)args[6]!).MailDeliveryKey));
+            mail.Add(((CharacterId)args![1]!, Assert.Single((IReadOnlyList<ItemDeliveryGrant>)args[2]!),
+                ((ItemDeliveryOptions)args[5]!).MailDeliveryKey));
             return ValueTask.FromResult(new ItemDeliveryReceipt([], [1], 1));
         });
         var monthly = new GuildMonthlyContributionDomainService(store, monthlyStore, new(economy,

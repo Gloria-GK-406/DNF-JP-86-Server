@@ -54,10 +54,12 @@ internal sealed class AntonRaidRewardGrantDomainService(IAntonRaidRewardLedger l
 
             case AntonRaidRewardKind.PartyCard:
             case AntonRaidRewardKind.SquadItem:
-                var delivery = await items.DeliverAsync(recipient.AccountId, character,
-                    [new ItemDeliveryGrant(grant.Item!.ItemId, grant.Item.Quantity)], RewardTitle, ct,
-                    online ? ItemDeliveryMode.InventoryThenMail : ItemDeliveryMode.MailOnly,
-                    new ItemDeliveryOptions(null, deliveryKey)).ConfigureAwait(false);
+                ItemDeliveryGrant[] rewards = [new(grant.Item!.ItemId, grant.Item.Quantity)];
+                var options = new ItemDeliveryOptions(MailDeliveryKey: deliveryKey);
+                var delivery = online
+                    ? await items.GrantToInventoryAsync(recipient.AccountId, character, rewards, RewardTitle, ct,
+                        mailOverflow: true, options).ConfigureAwait(false)
+                    : await items.GrantByMailAsync(recipient.AccountId, character, rewards, RewardTitle, ct, options).ConfigureAwait(false);
                 return new(true, Delivery: delivery);
 
             case AntonRaidRewardKind.Quest:

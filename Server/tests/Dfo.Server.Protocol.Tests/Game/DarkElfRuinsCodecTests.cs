@@ -39,7 +39,7 @@ public sealed class DarkElfRuinsCodecTests
                             ItemSnapshot.FromCore(Dfo.Server.Data.Inventory.StackableItemCore.Create(2, row.Item2, row.Item3), true), slot))));
                     return (true, new BoundInventorySlot(slot, container));
                 });
-            var handler = Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<RuinsInventoryRefreshHandler>(sessions, binding);
+            var handler = Dfo.Server.Testing.ProtocolAlgorithmFixture.Create<ItemDeliveryRefreshHandler>(sessions, binding);
             var frames = await handler.ComposeAsync(new(session.CharacterId, session.ConnectionId, session),
                 new(rewardSlots.Concat([rewardSlots[0]]).ToArray(), DateTimeOffset.UnixEpoch), default);
             var delta = Assert.IsType<InventoryDeltaMessage>(Assert.Single(frames));
@@ -48,6 +48,11 @@ public sealed class DarkElfRuinsCodecTests
             Assert.Equal(0x000E, System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(encoded.AsSpan(1, 2)));
             // Native 000E gain text uses new absolute count minus the old pile, not the new total.
             Assert.Equal(new[] { 1, 1 }, delta.Items.Select((x, i) => x.Core.Value - new[] { 2, 7 }[i]));
+            var withNotice = await handler.ComposeAsync(new(session.CharacterId, session.ConnectionId, session),
+                new(rewardSlots, DateTimeOffset.UnixEpoch, "奖励已到背包。"), default);
+            Assert.Collection(withNotice,
+                message => Assert.IsType<InventoryDeltaMessage>(message),
+                message => Assert.Equal(new GameServerNoticeMessage("奖励已到背包。", GameServerNoticeModes.ChatLine), message));
             Assert.Empty(await handler.ComposeAsync(new(new(999), session.ConnectionId), new(rewardSlots, DateTimeOffset.UnixEpoch), default));
         });
     }

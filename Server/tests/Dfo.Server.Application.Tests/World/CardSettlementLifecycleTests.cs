@@ -459,10 +459,20 @@ public sealed partial class CardSettlementLifecycleTests
     private sealed class DeliveryWithPrepare(IItemDeliveryDomainService actual,IDomainTransactionAccessor transactions,ICharacterDomainService characters,PaidPrepareFault fault):IItemDeliveryDomainService
     {
         public ValueTask<long> PendingQuantityAsync(CharacterId character,int item,CancellationToken ct)=>actual.PendingQuantityAsync(character,item,ct);
-        public async ValueTask<ItemDeliveryReceipt> DeliverAsync(Dfo.Server.Data.Accounts.AccountId account,CharacterId character,
-            IReadOnlyList<ItemDeliveryGrant> grants,string source,CancellationToken ct,ItemDeliveryMode mode,ItemDeliveryOptions? options=null)
+        public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(Dfo.Server.Data.Accounts.AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct, bool mailOverflow, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, source, ct, mailOverflow, options);
+
+        public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(Dfo.Server.Data.Accounts.AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+            DeliverAsync(account, character, grants, subject, ct, null, options);
+
+        private async ValueTask<ItemDeliveryReceipt> DeliverAsync(Dfo.Server.Data.Accounts.AccountId account,CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> grants,string source,CancellationToken ct,bool? mailOverflow,ItemDeliveryOptions? options=null)
         {
-            var result=await actual.DeliverAsync(account,character,grants,source,ct,mode,options);
+            var result=mailOverflow is { } overflow
+                ? await actual.GrantToInventoryAsync(account, character, grants, source, ct, overflow, options)
+                : await actual.GrantByMailAsync(account, character, grants, source, ct, options);
             fault.StagedGold=await characters.Get(character).GoldAsync(ct);fault.StagedItems=result.Inventory.Count;fault.InTransaction=transactions.Current is not null;
             transactions.Current!.Enlist(fault,()=>new Prepare(fault));return result;
         }

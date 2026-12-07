@@ -5,6 +5,7 @@ using Dfo.Server.Data.Authentication;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Characters;
@@ -63,6 +64,7 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IItemGrantDomainService, ItemGrantDomainService>();
         services.TryAddSingleton<IItemDeliveryRuleService, ItemDeliveryRuleService>();
         services.TryAddSingleton<IItemDeliveryDomainService, ItemDeliveryDomainService>();
+        services.AddDomainEvent<ItemDeliveryCommitted>("inventory.delivery-committed", 1);
         services.TryAddSingleton<IEpicBookRuleService, EpicBookRuleService>();
         services.TryAddSingleton<IEpicBookDomainService, EpicBookDomainService>();
         services.TryAddSingleton<IEpicCraftDomainService, EpicCraftDomainService>();

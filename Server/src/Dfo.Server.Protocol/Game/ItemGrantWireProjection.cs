@@ -8,10 +8,25 @@ namespace Dfo.Server.Protocol.Game;
 internal static class ItemGrantWireProjection
 {
     public static IReadOnlyList<IGameServerMessage> InventoryFrames(ItemDeliveryReceipt? receipt, DateTimeOffset at) =>
-        (receipt?.Inventory ?? []).GroupBy(x => Slot(x).Space)
-        .Select(group => (IGameServerMessage)new InventoryDeltaMessage(group.Key, group.GroupBy(x => x.Slot)
-            .Select(items => items.Last()).Select(item => new InventoryItemState(null, Index(item), item.Snapshot.ToCore()))
-            .ToArray(), at)).ToArray();
+        SlotFrames((receipt?.Inventory ?? []).Select(ToSlotState), at);
+
+    public static IReadOnlyList<IGameServerMessage> Frames(IReadOnlyList<ItemDeliveryReceipt> receipts, DateTimeOffset at) =>
+        [.. SlotFrames(receipts.SelectMany(x => x.Inventory).Select(ToSlotState), at),
+            .. receipts.SelectMany(receipt => NoticeFrames(receipt.Message))];
+
+    internal static IReadOnlyList<IGameServerMessage> SlotFrames(IEnumerable<(GameSlot Slot, InventoryItemState Item)> changes,
+        DateTimeOffset at) => changes.GroupBy(x => x.Slot.Space)
+        .Select(group => (IGameServerMessage)GameInventoryDelivery.Notification(new(group.Key,
+            group.GroupBy(x => x.Slot).Select(slot => slot.Last().Item).ToArray(), at))).ToArray();
+
+    internal static IReadOnlyList<IGameServerMessage> NoticeFrames(string? message) => string.IsNullOrWhiteSpace(message)
+        ? [] : [new GameServerNoticeMessage(message, GameServerNoticeModes.ChatLine)];
+
+    private static (GameSlot, InventoryItemState) ToSlotState(ItemDeliveryAddition item)
+    {
+        var slot = Slot(item);
+        return (slot, new(item.Snapshot.ItemUid, slot.Index, item.Snapshot.ToCore(), item.Snapshot.AvatarDetail));
+    }
 
     public static GameSlot Slot(ItemDeliveryAddition grant) => A21InventoryLayout.ToGameSlot(grant.Slot);
     public static int Index(ItemDeliveryAddition grant) => Slot(grant).Index;

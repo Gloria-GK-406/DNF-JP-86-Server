@@ -19,6 +19,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.GuildAttendance;
+using Dfo.Server.Protocol.Game.HugePumpkin;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
@@ -61,6 +62,7 @@ internal sealed class GameSendChatCommandHandler(
     IGameCommandOutbox outbox,
     IGuildContributionDomainService contributions,
     ILuckyBalloonDomainService balloons,
+    IHugePumpkinDomainService pumpkin,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -95,6 +97,9 @@ internal sealed class GameSendChatCommandHandler(
             return await DeclineAsync(speaker, route, request, isItemLink, "TextLength", ct).ConfigureAwait(false);
         if (!ChatPreSendChecks.Passes(speaker))
             return await DeclineAsync(speaker, route, request, isItemLink, "PreSendCheck", ct).ConfigureAwait(false);
+        if (!isItemLink && route.Kind == ChatKind.Area && HugePumpkinCommandFlow.ChatAction(request.Text) is { } pumpkinAction)
+            return await HugePumpkinCommandFlow.RunAsync(execution, new(speaker, connection, request.Metadata), pumpkinAction,
+                native: false, pumpkin, units, outbox, clock.GetUtcNow(), ct);
         ChatConversationId? conversation = null;
         if (route.Kind == ChatKind.Conversation)
         {

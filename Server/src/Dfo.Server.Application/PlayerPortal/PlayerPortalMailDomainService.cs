@@ -77,7 +77,8 @@ internal sealed class PlayerPortalMailDomainService(IPlayerPortalPersistence por
         try { grants = await mailRules.PrepareItemsAsync(input, now, token); }
         catch (GmMailException refusal) { throw new PlayerPortalException(PlayerPortalRefusal.Invalid, refusal.Message); }
         var expires = now + OfficialMailDelivery.Lifetime;
-        var delivered = await delivery.DeliverAsync(new CharacterId(recipient.CharacterId), input.Title, input.Body, grants, input.Gold, expires, token);
+        var delivered = await delivery.DeliverAsync(new(recipient.AccountId), new CharacterId(recipient.CharacterId),
+            input.Title, input.Body, grants, input.Gold, expires, token);
 
         var name = Name(recipient);
         var summary = Summary(name, grants.Count, input.Gold);

@@ -308,8 +308,8 @@ public sealed class MarriageEngagementTests
             }
             await using (var tx = f.Scope.Begin())
             {
-                await f.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(new(1), new(71), [new(10002610, 1)],
-                    "wedding-regression", default, ItemDeliveryMode.InventoryOnly);
+                await f.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(new(1), new(71), [new(10002610, 1)],
+                    "wedding-regression", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
                 await tx.CommitAsync(default);
             }
             await using (var tx = f.Scope.Begin())

@@ -181,8 +181,8 @@ internal sealed class TournamentDungeonDomainService(ITournamentDungeonRuleServi
         int? gold = null;
         if (reward.ItemId > 0 && reward.Count > 0)
         {
-            receipt = await delivery.DeliverAsync(session.AccountId, session.CharacterId, [new(reward.ItemId, reward.Count)],
-                "武斗大会奖励", ct, ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
+            receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, [new(reward.ItemId, reward.Count)],
+                "武斗大会奖励", ct, mailOverflow: true).ConfigureAwait(false);
         }
         else if (reward.ItemId == 0 && reward.Count > 0)
             gold = await characters.Get(session.CharacterId).AddGoldAsync(reward.Count, ct).ConfigureAwait(false);

@@ -82,7 +82,7 @@ public sealed class KronosDungeonFlowTests
         async Task<byte[]> HermesActionsAsync()
         {
             var contribution = Assert.Single(await projection.ComposeAsync(refresh, default));
-            return contribution.Frames.Select(frame => frame.EncodeBody()[0]).ToArray();
+            return contribution.Frames.Select(frame => Assert.IsType<ActivityNpcDisplayMessage>(frame).EncodeBody()[0]).ToArray();
         }
 
         async Task AssertGateScheduleAsync(bool open)
@@ -250,8 +250,8 @@ public sealed class KronosDungeonFlowTests
         TestGameplay.RunAsync(fixture.Services, async () =>
         {
             await using var tx = fixture.Services.GetRequiredService<DomainTransactionScope>().Begin();
-            await fixture.Services.GetRequiredService<IItemDeliveryDomainService>().DeliverAsync(
-                session.AccountId, session.CharacterId, [new(10005948, 1)], "ticket", default, ItemDeliveryMode.InventoryOnly);
+            await fixture.Services.GetRequiredService<IItemDeliveryDomainService>().GrantToInventoryAsync(
+                session.AccountId, session.CharacterId, [new(10005948, 1)], "ticket", default, mailOverflow: false, options: ItemDeliveryOptions.FullInventory);
             await tx.CommitAsync(default);
         });
 
@@ -273,7 +273,7 @@ public sealed class KronosDungeonFlowTests
             services.AddSingleton<INpcShopDefinitionSource, PvfNpcShopDefinitionSource>();
             services.AddSingleton<ICharacterSkillPointDomainService, CharacterSkillPointDomainService>();
             services.AddSingleton(new ActivityTownNpcOptions(MoroLaboratoryEnabled: false, RoundTableEnabled: false,
-                DailyBossTowerEnabled: false, KronosEnabled: true, LuckyBalloonEnabled: false));
+                DailyBossTowerEnabled: false, KronosEnabled: true, LuckyBalloonEnabled: false, HugePumpkinEnabled: false));
         }, useArchive: true);
         fixture.Services.GetRequiredService<IIndependentDropRuleService>().Initialize();
         fixture.Services.GetRequiredService<IExtraDropRuleService>().Initialize();

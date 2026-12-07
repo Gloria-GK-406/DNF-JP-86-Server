@@ -77,7 +77,7 @@ internal sealed class PvpColosseumDomainService(
             var updated = rules.Advance(run, won);
             await store.UpdateAsync(updated, ct).ConfigureAwait(false);
             if (updated.Complete && fighter.Fled && fighter.Departed)
-                _ = await DeliverAsync(updated, fighter.Session, ItemDeliveryMode.MailOnly, ct).ConfigureAwait(false);
+                _ = await DeliverAsync(updated, fighter.Session, toMailbox: true, ct).ConfigureAwait(false);
             if (won) winners.Add(fighter.Seat);
         }
         return winners;
@@ -89,11 +89,11 @@ internal sealed class PvpColosseumDomainService(
         if (rules.KindOf(channel) is not { } kind) return null;
         var run = await store.ReadAsync(Owner(actor, kind), ct).ConfigureAwait(false);
         if (run is not { Complete: true } || run.Recipient != actor.CharacterId) return null;
-        return await DeliverAsync(run, actor, ItemDeliveryMode.InventoryThenMail, ct).ConfigureAwait(false);
+        return await DeliverAsync(run, actor, toMailbox: false, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<PvpColosseumDelivery> DeliverAsync(PvpColosseumRun run, SelectedSessionIdentity actor,
-        ItemDeliveryMode mode, CancellationToken ct)
+        bool toMailbox, CancellationToken ct)
     {
         // Delivery and closing the challenge belong to the caller's write unit.
         var emblemCount = run.Prizes.Where(prize => prize.ItemId == VictoryEmblemResource.ItemId).Sum(prize => prize.Count);
@@ -101,8 +101,11 @@ internal sealed class PvpColosseumDomainService(
             : await emblems.ChangeAsync(actor.CharacterId, emblemCount, ct).ConfigureAwait(false);
         var grants = run.Prizes.Where(prize => prize.ItemId != VictoryEmblemResource.ItemId)
             .Select(prize => new ItemDeliveryGrant(prize.ItemId, prize.Count)).ToArray();
-        var items = await delivery.DeliverAsync(actor.AccountId, actor.CharacterId, grants, "Colosseum", ct,
-            mode, new(null, $"pvp-colosseum-{run.Id:N}")).ConfigureAwait(false);
+        var options = new ItemDeliveryOptions(MailDeliveryKey: $"pvp-colosseum-{run.Id:N}");
+        var items = toMailbox
+            ? await delivery.GrantByMailAsync(actor.AccountId, actor.CharacterId, grants, "Colosseum", ct, options).ConfigureAwait(false)
+            : await delivery.GrantToInventoryAsync(actor.AccountId, actor.CharacterId, grants, "Colosseum", ct,
+                mailOverflow: true, options).ConfigureAwait(false);
         await store.CloseAsync(run.Id, ct).ConfigureAwait(false);
         return new(balance, items);
     }

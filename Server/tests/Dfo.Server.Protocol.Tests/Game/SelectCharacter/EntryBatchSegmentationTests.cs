@@ -84,7 +84,7 @@ public sealed class EntryBatchSegmentationTests
     {
         // The factory: its frames in order, the friend list and blacklist right before the position.
         var batch = EntryBatchComposition.Compose(result);
-        List<GameStateSynchronizationMessage> factory =
+        List<IGameServerMessage> factory =
         [
             .. batch.Opening, .. batch.Body, .. batch.Events, .. batch.Wallet,
             new FriendListStateMessage(relations.Friends), new BlacklistListStateMessage(relations.Blacklist),
@@ -96,7 +96,7 @@ public sealed class EntryBatchSegmentationTests
         var validated = new List<IGameServerMessage>();
         foreach (var message in factory)
         {
-            _ = message.EncodeBody();
+            if (message is GameStateSynchronizationMessage synchronization) _ = synchronization.EncodeBody();
             validated.Add(message);
             if (message is CurrentUserStateMessage)
             {

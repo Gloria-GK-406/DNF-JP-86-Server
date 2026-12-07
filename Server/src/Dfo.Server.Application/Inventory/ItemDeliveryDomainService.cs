@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.Persistence;
@@ -8,6 +9,7 @@ using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Application.Transactions;
+using Dfo.Server.Application.Mail;
 
 namespace Dfo.Server.Application.Inventory;
 
@@ -15,7 +17,7 @@ internal sealed class ItemDeliveryDomainService(IItemPlacementRuleService placem
     IItemArrivalRuleService arrivals, IItemLifecycleDomainService lifecycle,
     ICharacterBusinessInventoryDomainService inventories, ICharacterTable owners,
     IDomainTransactionAccessor transactions, IMailboxDomainService mailbox,
-    IItemDeliveryRuleService rules, IEquipmentQualitySeedSource seeds) : IItemDeliveryDomainService
+    IItemDeliveryRuleService rules, IEquipmentQualitySeedSource seeds, IEventService events) : IItemDeliveryDomainService
 {
     public async ValueTask<long> PendingQuantityAsync(CharacterId character, int itemId, CancellationToken ct) =>
         (await mailbox.InboxAsync(character, ct).ConfigureAwait(false))
@@ -23,18 +25,31 @@ internal sealed class ItemDeliveryDomainService(IItemPlacementRuleService placem
         .Select(x => x.Asset).OfType<MailAsset.Stackable>().Where(x => x.ItemId == itemId)
         .Sum(x => (long)x.Count);
 
-    public async ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
+    public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(AccountId account, CharacterId character,
         IReadOnlyList<ItemDeliveryGrant> grants, string source, CancellationToken ct,
-        ItemDeliveryMode mode, ItemDeliveryOptions? options = null)
+        bool mailOverflow, ItemDeliveryOptions? options = null) =>
+        GrantAsync(account, character, grants, source, ct, toMailbox: false, mailOverflow, options);
+
+    public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(AccountId account, CharacterId character,
+        IReadOnlyList<ItemDeliveryGrant> grants, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+        GrantAsync(account, character, grants, subject, ct, toMailbox: true, mailOverflow: false, options);
+
+    private async ValueTask<ItemDeliveryReceipt> GrantAsync(AccountId account, CharacterId character,
+        IReadOnlyList<ItemDeliveryGrant> grants, string subject, CancellationToken ct,
+        bool toMailbox, bool mailOverflow, ItemDeliveryOptions? options)
     {
         var transaction = transactions.Current ?? throw new InvalidOperationException("Item delivery requires the use-case transaction.");
         try
         {
-            if (!Enum.IsDefined(mode) || string.IsNullOrWhiteSpace(source)) throw new ArgumentException("Invalid delivery context.");
+            if (string.IsNullOrWhiteSpace(subject) && (!toMailbox || string.IsNullOrWhiteSpace(options?.MailBody))
+                || options?.RequireFullInventory == true && (toMailbox || mailOverflow)
+                || options is { MailGold: < 0 } || !toMailbox && options is { MailGold: > 0 })
+                throw new ArgumentException("Invalid delivery context.");
             if (await owners.FindOwnerAsync(character, ct).ConfigureAwait(false) != account)
                 throw new InvalidOperationException("Item recipient is unavailable.");
             var added = new List<ItemDeliveryAddition>();
             var overflow = new List<ItemRecord>();
+            var allocations = new List<ItemDeliveryAllocation>(grants.Count);
             foreach (var grant in grants)
             {
                 if (grant.ItemId <= 0 || grant.Count <= 0 || grant.Instance is not null && grant.Snapshot is not null)
@@ -77,7 +92,11 @@ internal sealed class ItemDeliveryDomainService(IItemPlacementRuleService placem
                     throw new InvalidDataException("Reward instance quantity disagrees.");
                 if (grant.Instance is not null && !template.IsPile && grant.Count != 1)
                     throw new InvalidDataException("An equipment instance cannot be duplicated.");
+                var destinations = toMailbox ? [] : Destinations(character, placement, grant.PlacementConstraint is not null);
                 var remaining = grant.Count;
+                var stocked = 0;
+                var mailed = 0;
+                var discarded = 0;
                 while (remaining > 0)
                 {
                     var amount = template.IsPile ? remaining : 1;
@@ -87,96 +106,75 @@ internal sealed class ItemDeliveryDomainService(IItemPlacementRuleService placem
                         InstanceValue = template.IsPile ? 0 : template.InstanceValue != 0 ? template.InstanceValue : seeds.Next(),
                     }, ct).ConfigureAwait(false);
                     remaining -= amount;
+                    if (toMailbox)
+                    {
+                        overflow.Add(record);
+                        mailed += amount;
+                        continue;
+                    }
+
                     ItemRecord? pending = record;
                     while (pending is not null)
                     {
-                        if (mode == ItemDeliveryMode.MailOnly) { overflow.Add(pending); break; }
-                        var target = inventories.GetStore(character, BusinessInventoryOwnership.StoreOf(placement.Destination.Space))
-                            .GetContainer(placement.Destination.Space, isDefault: true);
-                        var destinations = new List<IBusinessItemContainer> { target };
-                        if (grant.PlacementConstraint is null && placement.Destination.Space != BusinessInventorySpace.SharedMaterial && ItemSlotRuleService.AllowsQuickSlot(placement))
-                            destinations.Add(inventories.GetStore(character, BusinessInventoryStoreKind.Item)
-                                .GetContainer(BusinessInventorySpace.QuickSlot, isDefault: true));
-                        var held = new List<(BusinessSlot Slot, ItemReference Item)>();
-                        var occupied = new HashSet<BusinessSlot>();
-                        foreach (var destination in destinations)
+                        var arrival = await ItemContainerOperations.PlanArrivalAsync(arrivals, destinations, placement,
+                            pending.Snapshot, pending.Count, ct, restrictToBand: grant.PlacementConstraint is not null,
+                            allowPartialShared: true).ConfigureAwait(false);
+                        if (arrival is ItemArrival.NoRoom)
                         {
-                            var open = await destination.OpenSlotCountAsync(ct).ConfigureAwait(false);
-                            foreach (var item in await destination.GetAllAsync(ct).ConfigureAwait(false))
+                            if (options?.RequireFullInventory == true) throw new ContainerAdditionException(ContainerAdditionFailure.NoRoom);
+                            if (mailOverflow)
                             {
-                                var slot = new BusinessSlot(destination.Space, item.SlotIndex);
-                                occupied.Add(slot);
-                                if (item.SlotIndex < open && (destination.Space != placement.Destination.Space
-                                    || item.SlotIndex >= placement.Destination.FirstIndex && item.SlotIndex <= placement.Destination.LastIndex))
-                                    held.Add((slot, item));
+                                overflow.Add(pending);
+                                mailed += pending.Count;
                             }
-                            var end = destination.Space == placement.Destination.Space ? placement.Destination.LastIndex : 5;
-                            for (var i = open; i <= end; i++) occupied.Add(new(destination.Space, i));
+                            else
+                            {
+                                discarded += pending.Count + remaining;
+                                await lifecycle.DeleteItemAsync(pending, ct).ConfigureAwait(false);
+                                remaining = 0;
+                            }
+                            break;
                         }
-                        var piles = held.Where(x => x.Item.Snapshot.CanStackWith(pending.Snapshot))
-                            .Select(x => new ItemPile(x.Slot, x.Item.Count)).ToArray();
-                        // Shared materials have one bounded balance. Deliver its remaining capacity
-                        // first; ordinary arrival keeps its all-or-nothing semantics for other callers.
-                        var fitting = placement.Destination.Space == BusinessInventorySpace.SharedMaterial
-                            ? (int)Math.Min(pending.Count, Math.Max(0, (placement.StackLimit > 0 ? placement.StackLimit : int.MaxValue)
-                                - piles.Sum(x => (long)x.Count))) : pending.Count;
-                        var arrival = fitting == 0 ? new ItemArrival.NoRoom()
-                            : grant.PlacementConstraint is not null
-                                ? arrivals.ForDailyRefill(piles, fitting, placement.Destination, occupied, placement.StackLimit)
-                                : arrivals.ForGrant(piles, fitting, placement, occupied);
-                        var next = arrival switch
-                        {
-                            ItemArrival.OntoExistingPile pile => (Slot: pile.Slot, Count: pile.Added),
-                            ItemArrival.IntoEmptySlot empty => (Slot: empty.Slot, Count: empty.Count),
-                            ItemArrival.NoRoom => ((BusinessSlot Slot, int Count)?)null,
-                            _ => throw new InvalidDataException("Unsupported reward placement."),
-                        };
-                        if (next is null)
-                        {
-                            if (mode == ItemDeliveryMode.InventoryOnly) throw new ContainerAdditionException(ContainerAdditionFailure.NoRoom);
-                            overflow.Add(pending); break;
-                        }
-                        if (next.Value.Count <= 0 || next.Value.Count > pending.Count) throw new InvalidDataException("Reward placement made no progress.");
-                        var portion = pending;
-                        if (next.Value.Count < pending.Count)
-                        {
-                            var split = await lifecycle.SplitAsync(pending, next.Value.Count, ct).ConfigureAwait(false);
-                            portion = split.Taken; pending = split.Remainder;
-                        }
-                        else pending = null;
-                        var bag = destinations.Single(x => x.Space == next.Value.Slot.Space);
-                        var placed = await bag.PutAsync(next.Value.Slot.Index, portion, ct).ConfigureAwait(false);
+                        var (slot, count) = ItemContainerOperations.ArrivalTarget(arrival);
+                        var bag = destinations.Single(x => x.Space == slot.Space);
+                        var (placed, remainder) = await ItemContainerOperations.ReceiveArrivalAsync(bag, arrival, pending, lifecycle, ct)
+                            .ConfigureAwait(false);
+                        pending = remainder;
                         await bag.FlushAsync(ct).ConfigureAwait(false);
-                        added.Add(new(bag, next.Value.Slot, next.Value.Count, placed.Snapshot));
+                        added.Add(new(bag, slot, count, placed.Snapshot));
+                        stocked += count;
                     }
                 }
+                allocations.Add(new(grant.ItemId, stocked, mailed, discarded));
             }
-            var ids = new List<long>();
-            foreach (var batch in overflow.Chunk(10))
+            var body = options?.MailBody ?? (toMailbox ? "奖励已通过邮件发放。" : "背包空间不足，剩余奖励已通过邮件发放。");
+            var ids = await ItemRewardMail.SendAsync(mailbox, character, subject, body, overflow, options,
+                sendEmpty: toMailbox && options?.AllowEmptyMail == true, ct)
+                .ConfigureAwait(false);
+            var message = added.Count > 0 || ids.Count > 0 ? options?.Message : null;
+            if (options?.NotifyOnline == true && (added.Count > 0 || message is not null))
+                await events.EnqueueAsync(new ItemDeliveryCommitted(character, [.. added.Select(x => x.Slot).Distinct()], message), ct)
+                    .ConfigureAwait(false);
+            return new(added, ids, overflow.Sum(x => (long)x.Count))
             {
-                var builder = MailBuilder.FromSystem(character).WithText(source, mode == ItemDeliveryMode.MailOnly
-                    ? "奖励已通过邮件发放。" : "背包空间不足，剩余奖励已通过邮件发放。");
-                if (options is not null)
-                {
-                    builder.WithDeliveryKey(options.MailDeliveryKey);
-                    if ((options.MailExpiresAt ?? options.ExpiresAt) is { } mailExpiry) builder.ExpiresAt(mailExpiry);
-                }
-                var attachments = new List<PreparedMailAttachment>();
-                foreach (var item in batch)
-                {
-                    MailAsset asset;
-                    if (item.IsPile) { builder.AddStackable(item.ItemId, item.Count); asset = new MailAsset.Stackable(item.ItemId, item.Count); }
-                    else { var uid = item.ItemUid ?? throw new InvalidDataException("Reward instance has no identity."); builder.AddEquipment(uid); asset = new MailAsset.Equipment(uid); }
-                    attachments.Add(new(asset, [item]));
-                }
-                ids.Add((await mailbox.SendPreparedAsync(builder.Build(), attachments, ct).ConfigureAwait(false)).MailId);
-            }
-            return new(added, ids, overflow.Sum(x => (long)x.Count)) { MailedItems = overflow.Select(x => x.Snapshot.DeepCopy()).ToArray() };
+                MailedItems = overflow.Select(x => x.Snapshot.DeepCopy()).ToArray(),
+                Allocations = allocations,
+                Message = options?.NotifyOnline == true ? null : message,
+            };
         }
         catch
         {
             if (transaction is not DomainTransaction { IsSettled: true }) transaction.RequireRollback();
             throw;
         }
+    }
+
+    private IReadOnlyList<IBusinessItemContainer> Destinations(CharacterId character, ItemPlacement placement, bool restricted)
+    {
+        var space = placement.Destination.Space;
+        var target = inventories.GetStore(character, BusinessInventoryOwnership.StoreOf(space)).GetContainer(space, isDefault: true);
+        return restricted || space == BusinessInventorySpace.SharedMaterial || !ItemSlotRuleService.AllowsQuickSlot(placement)
+            ? [target]
+            : [target, inventories.GetStore(character, BusinessInventoryStoreKind.Item).GetContainer(BusinessInventorySpace.QuickSlot, isDefault: true)];
     }
 }

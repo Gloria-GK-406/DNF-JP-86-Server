@@ -163,6 +163,8 @@ public enum ClientMessageType
     GameFourDayReward = 0x0001_02CF,
     GameHalloweenTrainResult = 0x0001_04EB,
     GameLuckyBalloonAction = 0x0001_04D9,
+    GameHugePumpkinInfo = 0x0001_0498,
+    GameHugePumpkinHit = 0x0001_0499,
     GameSaveGameOption1 = 0x0001_00C5,
     GameMainHudInfo = 0x0001_034E,
     GameChangeCharacterMood = 0x0001_00FE,
@@ -494,6 +496,8 @@ public enum ClientMessageType
 
 public enum ServerMessageType
 {
+    GameHugePumpkinInfo = 0x0001_0498,
+    GameHugePumpkinHit = 0x0001_0499,
     GameMainHudInfo = (int)ClientMessageType.GameMainHudInfo,
     GameEpicLootWindow = 0x0000_011C,
     GameEpicLootResult = 0x0000_011D,

@@ -161,7 +161,7 @@ internal sealed class JoustDomainService(IEventPersistence events, IJoustPersist
                     logger.LogInformation("Joust round {Round} skips the reward of deleted character {Character}.", round.RoundId, group.Key.Value);
                     continue;
                 }
-                await delivery.DeliverAsync(owner, group.Key, grants, "骑士马战大竞猜奖励", ct, ItemDeliveryMode.MailOnly);
+                await delivery.GrantByMailAsync(owner, group.Key, grants, "骑士马战大竞猜奖励", ct);
             }
             // This marker and every attachment join the same ambient SQLite transaction.
             await store.SaveRoundAsync(round with{Settled=true},ct);

@@ -100,8 +100,8 @@ internal sealed class MonsterCardCompoundDomainService(MonsterCardCompoundRuleSe
         foreach (var cost in costs)
             await ItemContainerOperations.ConsumeAsync(cost.Bound.Container, cost.Item, cost.Count, lifecycle, ct).ConfigureAwait(false);
 
-        var reward = await delivery.DeliverAsync(session.AccountId, session.CharacterId, [product], "怪物卡片合成",
-            ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+        var reward = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, [product], "怪物卡片合成",
+            ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
         var output = reward.Inventory.Single();
 
         var changes = new List<InventorySlotEffectChange>(4) { new(output.Slot, output.Snapshot) };

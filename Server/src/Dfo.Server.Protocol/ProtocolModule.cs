@@ -2,6 +2,7 @@ using Dfo.Server.Protocol.Game.CaptureAntonie;
 using Dfo.Server.Protocol.Game.ExpertJobs;
 using Dfo.Server.Protocol.Game.WeeklyAttendance;
 using Dfo.Server.Protocol.Game.LuckyBalloon;
+using Dfo.Server.Protocol.Game.HugePumpkin;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
@@ -220,6 +221,7 @@ public sealed class ProtocolModule : IServerModule
         Game.Beanstalk.BeanstalkRegistration.AddBeanstalkSlice(services);
         Game.HalloweenTrain.HalloweenTrainRegistration.AddHalloweenTrainSlice(services);
         services.AddLuckyBalloonSlice();
+        services.AddHugePumpkinSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();
@@ -278,6 +280,9 @@ public sealed class ProtocolModule : IServerModule
         services.AddNotificationCatalog(typeof(ProtocolModule).Assembly);
         services.AddRoomMechanismsSlice();
         services.AddNotificationCatalog(typeof(Dfo.Server.Abstractions.Mail.MailDelivered).Assembly);
+        services.AddDomainSubscriber<Dfo.Server.Abstractions.Inventory.ItemDeliveryCommitted, ItemDeliverySubscriber>(
+            "inventory.item-delivery", DomainEventDeliveryPolicy.LiveOnly);
+        services.AddNotificationHandler<ItemDeliveryRefresh, ItemDeliveryRefreshHandler>();
         services.AddBuyItemSlice();
         services.AddSecretShopSlice();
         services.AddWarehouseSlice();

@@ -1,10 +1,6 @@
 using Dfo.Server.Protocol.Game.DarkElfRuins;
-using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Application.DomainEvents;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
-using Dfo.Server.Application.Notifications;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
@@ -32,8 +28,6 @@ internal static class DarkElfRuinsRegistration
         services.AddGameNotiMessageEncoder<RuinsClearNotification, GameNotiStateSynchronizationEncoder<RuinsClearNotification>>();
         services.AddGameNotiMessageEncoder<RuinsBossNotification, GameNotiStateSynchronizationEncoder<RuinsBossNotification>>();
         services.AddGameCmdMessageEncoder<RuinsAcknowledgement, GameCmdStateSynchronizationEncoder<RuinsAcknowledgement>>();
-        services.AddDomainSubscriber<DarkElfRuinsInventoryChanged, RuinsInventorySubscriber>("darkelf-ruins.inventory-notifications", DomainEventDeliveryPolicy.LiveOnly);
-        services.AddNotificationHandler<RuinsInventoryRefresh, RuinsInventoryRefreshHandler>();
         return services;
     }
 }

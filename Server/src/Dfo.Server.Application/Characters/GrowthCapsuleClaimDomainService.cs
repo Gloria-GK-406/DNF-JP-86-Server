@@ -29,9 +29,9 @@ internal sealed class GrowthCapsuleClaimDomainService(IAccountTable accounts, IC
         if (policy.GrowthCapsuleRewardItemId <= 0 || policy.GrowthCapsuleRewardCount <= 0)
             return new(null, GrowthCapsuleClaimFailure.Unavailable);
 
-        var receipt = await delivery.DeliverAsync(session.AccountId, session.CharacterId,
+        var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
             [new(policy.GrowthCapsuleRewardItemId, policy.GrowthCapsuleRewardCount)],
-            "成長カプセル", ct, ItemDeliveryMode.InventoryOnly).ConfigureAwait(false);
+            "成長カプセル", ct, mailOverflow: false, options: ItemDeliveryOptions.FullInventory).ConfigureAwait(false);
         if (await accounts.SetExperienceAsync(session.AccountId, state.HonourExperience,
             state.GrowthCapsuleExperience - policy.GrowthCapsuleMaximum, ct).ConfigureAwait(false) != 1)
             throw new InvalidOperationException("Experience capsule account refused the claim.");
