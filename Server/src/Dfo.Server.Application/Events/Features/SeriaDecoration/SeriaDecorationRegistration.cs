@@ -7,10 +7,10 @@ namespace Dfo.Server.Application.Events;
 
 internal static class SeriaDecorationRegistration
 {
-    internal static IServiceCollection AddSeriaDecoration(this IServiceCollection services)
+    internal static IServiceCollection AddSeriaDecoration(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddManagedEvent<SeriaDecorationEvent>();
-        services.TryAddSingleton(sp => SeriaDecorationOptions.Read(sp.GetRequiredService<IConfiguration>()));
+        services.TryAddSingleton(SeriaDecorationOptions.Read(configuration));
         services.TryAddSingleton<ISeriaDecorationDomainService, SeriaDecorationDomainService>();
         return services;
     }

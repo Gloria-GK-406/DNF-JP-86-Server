@@ -100,7 +100,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddEvents();
         Events.Features.HotDeal.HotDealRegistration.AddHotDeal(services, configuration);
         services.AddJoust();
-        services.AddSeriaDecoration();
+        services.AddSeriaDecoration(configuration);
         services.AddWeeklyAttendance();
         services.AddFourDayChallenge();
         services.AddCardGame(configuration);

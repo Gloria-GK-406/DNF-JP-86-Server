@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
@@ -46,10 +47,11 @@ public sealed class SeriaDecorationWireTests
                 Assert.Contains("×3", Notice(await Chat(client, "!deco daily", ct)));
                 Assert.DoesNotContain("已寄出", Notice(await Chat(client, "!deco daily", ct)));
                 var attachment = Assert.Single(await server.QueryAsync("""
-                    SELECT attachment_id,item_count FROM mailbox_attachments
+                    SELECT attachment_id,item_count,expire_time FROM mailbox_attachments
                     WHERE item_template_id=10000075 AND claimed_flag=0;
                     """, ct));
                 Assert.Equal(3L, attachment[1]);
+                Assert.Equal(CharacterizationHost.Now.AddDays(4).ToUnixTimeSeconds(), attachment[2]);
                 await Claim(client, (long)attachment[0]!, ct);
                 var slotRow = Assert.Single(await server.QueryAsync("""
                     SELECT slot_index,count FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;
@@ -126,6 +128,68 @@ public sealed class SeriaDecorationWireTests
         Assert.Contains("0/9", Notice(await Chat(closed, "!deco", ct)));
         Assert.Contains("×3", Notice(await Chat(closed, "!deco daily", ct)));
         Assert.Single(await server.QueryAsync("SELECT 1 FROM mailbox_attachments WHERE gold_amount=10000;", ct));
+    }
+
+    [PvfFact]
+    public async Task Stage_follows_room_and_activity_visibility_and_old_material_cannot_start_a_new_season()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var now = CharacterizationHost.Now;
+        await using var server = await CharacterizationHost.StartAsync(new()
+        {
+            Settings = new Dictionary<string, string?> { ["SeriaDecoration:DailyMaterials"] = "2" },
+        }, ct);
+        var manager = server.Services.GetRequiredService<IEventManagementDomainService>();
+        var facts = server.Services.GetRequiredService<IEventService>();
+        const int id = SeriaDecorationEvent.EventId;
+        EventChange Schedule(long revision, string action, int days) => new(id, revision, action,
+            "Seria decoration", "Decoration", "Use !deco", "", "", now.AddMinutes(-1), now.AddDays(days));
+        Task Change(EventChange change) => TestGameplay.RunAsync(server.Services,
+            () => TestUseCase.RunAsync(server.Services, async () =>
+            {
+                var result = await manager.ChangeAsync(change, "wire-test", now, ct);
+                await facts.EnqueueAsync(new ManagedEventConfigurationChanged(id, change.ExpectedRevision + 1), ct);
+                return result;
+            }));
+
+        await Change(Schedule(0, "configure", 4));
+        using var player = await server.EnterWorldAsync("seria-room", "seria-room-wire", "SeriaRoom", ct,
+            () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=1;", ct));
+        AssertStage(player.Frames, 0);
+        await Refresh(new(id, 1, "enable"), 0);
+        Assert.Contains("×2", Notice(await Chat(player, "!deco daily", ct)));
+        var old = Assert.Single(await server.QueryAsync(
+            "SELECT attachment_id FROM mailbox_attachments WHERE item_template_id=10000075;", ct));
+        await Claim(player, (long)old[0]!, ct);
+        AssertStage(await Chat(player, "!deco use 0", ct), 1);
+        await Refresh(new(id, 2, "disable"), 0);
+        await Refresh(new(id, 3, "enable"), 1);
+        var outside = player.Frames.Count();
+        await player.MoveToSharedAreaAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(outside), frame => frame.Is(0, 0x01C4));
+        AssertStage(await Request(player, 0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct), 1);
+
+        await Refresh(Schedule(4, "new-season", 6), 0);
+        await Refresh(new(id, 5, "enable"), 0);
+        Assert.Contains("×2", Notice(await Chat(player, "!deco daily", ct)));
+        Assert.Contains("本期材料不足", Notice(await Chat(player, "!deco use 0", ct)));
+        var fresh = Assert.Single(await server.QueryAsync("""
+            SELECT attachment_id FROM mailbox_attachments WHERE item_template_id=10000075 AND claimed_flag=0;
+            """, ct));
+        await Claim(player, (long)fresh[0]!, ct);
+        AssertStage(await Chat(player, "!deco use 0", ct), 1);
+
+        async Task Refresh(EventChange change, int expected)
+        {
+            var from = player.Frames.Count();
+            await Change(change);
+            await player.ReadUntilAsync(frame => frame.Is(0, 0x01C4), ct);
+            await player.FenceAsync(ct);
+            var frames = player.Frames.Skip(from).ToArray();
+            AssertStage(frames, expected);
+            Assert.DoesNotContain(frames, frame => frame.Is(0, 0x027F) && frame.Body.IndexOf("[npc]20206 "u8) >= 0);
+        }
     }
 
     private static byte[] U16(ushort value)

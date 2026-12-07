@@ -1,15 +1,12 @@
 using System.Buffers.Binary;
-using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
-using Dfo.Server.Abstractions.Notifications;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Networking;
-using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -57,34 +54,35 @@ internal sealed record SeriaDecorationStage(ushort Stage) : GameStateSynchroniza
     }
 }
 
-internal sealed class SeriaDecorationParticipant(ISeriaDecorationDomainService decoration) : IManagedEventClientParticipant
+internal sealed class SeriaDecorationParticipant(ISeriaDecorationDomainService decoration,
+    ITownAreaDomainService areas) : IManagedEventClientParticipant
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context, CancellationToken ct)
     {
-        if (context is ManagedEventClientContext.Refresh { Reason: var reason }
-            && reason is not EventRefreshReason.ManagedEventChanged { EventId: SeriaDecorationEvent.EventId })
-            return [];
-        if (await decoration.ProjectionAsync(context.Session.CharacterId, context.At, ct).ConfigureAwait(false) is not { } stage)
+        var member = areas.Find(context.Session.CharacterId);
+        (byte Town, byte Area)? room = context switch
+        {
+            ManagedEventClientContext.Entry { Snapshot.World.Channel.Spawn: { IsTransient: false } spawn }
+                => (spawn.TownId, spawn.AreaId),
+            ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged { EventId: SeriaDecorationEvent.EventId } }
+                when member?.Session == context.Session => (member.Area.TownId, member.Area.AreaId),
+            ManagedEventClientContext.TownReturn { OwnState: true }
+                when member?.Session == context.Session => (member.Area.TownId, member.Area.AreaId),
+            ManagedEventClientContext.TownAreaArrival arrival when member?.Session == context.Session
+                && member.Area.TownId == arrival.TownId && member.Area.AreaId == arrival.AreaId => (arrival.TownId, arrival.AreaId),
+            _ => null,
+        };
+        if (room is not { } area || await decoration.ProjectionAsync(context.Session.CharacterId, area.Town, area.Area,
+            context.At, ct).ConfigureAwait(false) is not { } stage)
             return [];
         var anchor = context.Moment switch
         {
             ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
             ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshTail,
+            ManagedEventClientMoment.TownAreaArrival => ManagedEventClientAnchor.AfterTownAreaArrival,
             _ => ManagedEventClientAnchor.AfterTownReturn,
         };
         return [new(anchor, [new SeriaDecorationStage(checked((ushort)stage))])];
-    }
-}
-
-internal sealed class SeriaDecorationRoomProjection(ICharacterItemUseDomainService itemUse,
-    ISeriaDecorationDomainService decoration, IGameCommandOutbox outbox, TimeProvider clock)
-{
-    internal async ValueTask ArrivedAsync(SelectedSessionIdentity session, CancellationToken ct)
-    {
-        if (await itemUse.PlaceAsync(session.CharacterId, ct).ConfigureAwait(false) == ItemUsePlace.SeriaRoom
-            && await decoration.ProjectionAsync(session.CharacterId, clock.GetUtcNow(), ct).ConfigureAwait(false) is { } stage)
-            await outbox.RegisterSessionExplicitAsync(session,
-                new([new SeriaDecorationStage(checked((ushort)stage))], []), ct).ConfigureAwait(false);
     }
 }
 
@@ -100,12 +98,12 @@ internal static class SeriaDecorationRegistration
     internal static IServiceCollection AddSeriaDecorationSlice(this IServiceCollection services)
     {
         services.AddSingleton<SeriaDecorationChat>();
-        services.AddSingleton<SeriaDecorationRoomProjection>();
         services.AddGameCmdMessageDecoder<SeriaDecorationDecoder>(ClientMessageType.GameSeriaDecoration);
         services.AddGameCmdMessageEncoder<SeriaDecorationResponse, SeriaDecorationEncoder>();
         services.AddGameNotiMessageEncoder<SeriaDecorationStage, GameNotiStateSynchronizationEncoder<SeriaDecorationStage>>();
-        services.AddManagedEventClientParticipant<SeriaDecorationParticipant>(new(ManagedEventClientAnchor.EntryAfterInformation, 60),
-            new(ManagedEventClientAnchor.RefreshTail, 60), new(ManagedEventClientAnchor.AfterTownReturn, 60));
+        services.AddManagedEventClientParticipant<SeriaDecorationParticipant>(new(ManagedEventClientAnchor.EntryAfterInformation, 70),
+            new(ManagedEventClientAnchor.RefreshTail, 70), new(ManagedEventClientAnchor.AfterTownReturn, 70),
+            new(ManagedEventClientAnchor.AfterTownAreaArrival, 70));
         services.AddProtocolCommandHandler<GameSeriaDecorationCommand, bool, GameSeriaDecorationCommandHandler>(
             [CommandRegistrationExit.CommittedReplayCurrentStateBatch],
             new ProtocolCommandMessageBinding(ClientMessageType.GameSeriaDecoration, typeof(SeriaDecorationRequest)));

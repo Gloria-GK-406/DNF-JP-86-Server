@@ -44,8 +44,9 @@ internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decorati
                 ? GameInventoryDelivery.Notification(new CommittedInventoryUpdateState(slot.Space,
                     [new InventoryItemState(null, slot.Index, remaining)], at))
                 : GameInventoryDelivery.ClearedSlotNotification(slot.Space, slot.Index, at));
-            frames.Add(new SeriaDecorationStage(checked((ushort)result.Stage)));
         }
+        if (result.Outcome is SeriaDecorationOutcome.Viewed or SeriaDecorationOutcome.Decorated)
+            frames.Add(new SeriaDecorationStage(checked((ushort)result.Stage)));
         frames.Add(Notice(result.Outcome switch
         {
             SeriaDecorationOutcome.Viewed => $"赛丽亚房间装饰 {result.Stage}/9。{Help}",

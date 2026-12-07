@@ -22,7 +22,6 @@ using Dfo.Server.Protocol.Game.IllusionTowerMap;
 using Dfo.Server.Protocol.Game.IllusionTowerRanking;
 using Dfo.Server.Protocol.Game.IllusionTowerReward;
 using Dfo.Server.Protocol.Game.MonsterDeath;
-using Dfo.Server.Protocol.Game.SeriaDecoration;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Weakness;
@@ -82,7 +81,6 @@ internal sealed partial class GameTownMovementCommandHandler :
     private readonly ICommandWorkUnits units;
     private readonly IGameCommandOutbox outbox;
     private readonly TimeProvider clock;
-    private readonly SeriaDecorationRoomProjection roomDecoration;
     public GameTownMovementCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         IOnlineCharacterRuntimeDomainService onlineCharacters, ITownAreaDomainService townAreas, IChannelEntryDomainService channels,
         ITownMovementDomainService towns, ICharacterLocationDomainService persistence, ICommandWorkUnits units,
@@ -91,7 +89,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         IMarriageQueryDomainService marriage, IMarriageHousingQueryDomainService housing,
         ITownTransitDomainService transit, ITownEntryReadinessDomainService townReadiness,
         ICharacterDomainService characters, IExperienceCapsuleDomainService growthCapsules,
-        IAccountHonorDomainService honor, TimeProvider clock, SeriaDecorationRoomProjection roomDecoration)
+        IAccountHonorDomainService honor, TimeProvider clock)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.onlineCharacters = onlineCharacters; this.towns = towns; this.housing = housing; this.parties = parties; this.channels = channels; this.persistence = persistence; this.units = units; this.outbox = outbox; this.marriage = marriage; this.transit = transit;
@@ -100,7 +98,6 @@ internal sealed partial class GameTownMovementCommandHandler :
         this.growthCapsules = growthCapsules;
         this.honor = honor;
         this.clock = clock;
-        this.roomDecoration = roomDecoration;
     }
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetUserAreaCommand command, CancellationToken cancellationToken) =>
         AreaAsync(execution, command.Dispatch, command.Input, cancellationToken);
@@ -238,9 +235,6 @@ internal sealed partial class GameTownMovementCommandHandler :
                 != Dfo.Server.Data.Marriage.MarriageWeddingPhase.Preparing)
             await outbox.RegisterSessionExplicitAsync(session, new([new WeddingAvatarNotification(weddingAppearance, true)], []), cancellationToken).ConfigureAwait(false);
 
-        if (crossing.Kind == TownAreaMembershipChangeKind.Transferred)
-            await roomDecoration.ArrivedAsync(session, cancellationToken).ConfigureAwait(false);
-
         logger.LogInformation(
             "Set user area {ConnectionId} user={WireUserId}: {FromTown}:{FromArea} -> "
                 + "{ToTown}:{ToArea} pos=({X},{Y})",
@@ -276,10 +270,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         // The first position report comes after the A21 client has built the town and its own character.
         // An EXP notification during selection can be interpreted as an experience change by that client.
         if (accepted && sessions.IsInWorld(session) && townReadiness.TryConfirmInitialTownPosition(session))
-        {
             await SendInitialGrowthCapsuleAsync(session, token).ConfigureAwait(false);
-            await roomDecoration.ArrivedAsync(session, token).ConfigureAwait(false);
-        }
         return accepted;
     }
 

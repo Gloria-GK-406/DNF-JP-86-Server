@@ -21,7 +21,7 @@ public sealed record SeriaDecorationResult(SeriaDecorationOutcome Outcome, int S
 
 public interface ISeriaDecorationDomainService
 {
-    ValueTask<int?> ProjectionAsync(CharacterId character, DateTimeOffset now, CancellationToken ct);
+    ValueTask<int?> ProjectionAsync(CharacterId character, byte town, byte area, DateTimeOffset now, CancellationToken ct);
     ValueTask<SeriaDecorationResult> ViewAsync(SelectedSessionIdentity session, CancellationToken ct);
     ValueTask<SeriaDecorationResult> ClaimAsync(SelectedSessionIdentity session, CancellationToken ct);
     ValueTask<SeriaDecorationResult> DecorateAsync(SelectedSessionIdentity session, BusinessSlot? slot, int? expectedStage, CancellationToken ct);
