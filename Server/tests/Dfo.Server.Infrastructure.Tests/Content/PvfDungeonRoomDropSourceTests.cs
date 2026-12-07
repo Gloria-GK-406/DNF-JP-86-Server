@@ -1,3 +1,4 @@
+using Dfo.Pvf.Tests.Support;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Infrastructure.Content;
 using Dfo.Pvf.Tokens;
@@ -99,6 +100,33 @@ public sealed class PvfDungeonRoomDropSourceTests
     }
 
     [SkippableTheory]
+    [InlineData(101, 43010, 5, 49012, 3, 3339, 3000)]
+    [InlineData(102, 43105, 6, 49013, 2, 10099777, 2500)]
+    [InlineData(103, 43227, 8, 49013, 2, 10099777, 2500)]
+    [InlineData(103, 43265, 4, 49013, 2, 10099777, 2500)]
+    public async Task Power_station_rooms_resolve_group_one_from_the_dungeon_drop_table(
+        int dungeon, int map, byte objectIndex, int objectCode, int attempts, int itemId, int weight)
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var source = new PvfDungeonRoomDropSource(provider);
+
+        var drops = await source.GetAsync(dungeon, map, CancellationToken.None);
+        var action = Assert.Single(drops, drop => drop.ObjectIndex == objectIndex);
+        Assert.Equal(objectCode, action.ObjectCode);
+        Assert.Equal(attempts, action.SpecificAttempts);
+        Assert.Equal(0, action.RandomAttempts);
+        Assert.Equal(-1, action.LevelOverride);
+        var entry = Assert.Single(action.Entries);
+        Assert.Equal(itemId, entry.ItemId);
+        Assert.Equal(weight, entry.Weight);
+
+        var groupZero = Assert.Single(drops.First(drop => drop.ObjectIndex == 0).Entries);
+        Assert.Equal(3341, groupZero.ItemId);
+        Assert.Equal(1500, groupZero.Weight);
+    }
+
+    [SkippableTheory]
     [InlineData(10000, 61001)]
     [InlineData(10005, 61032)]
     public async Task Tutorial_declaration_preserves_guaranteed_shoulder(int dungeon, int map)
@@ -114,6 +142,49 @@ public sealed class PvfDungeonRoomDropSourceTests
         Assert.Equal(14400, entry.ItemId);
         Assert.Equal(25, entry.Durability);
         Assert.Equal(10000, entry.Weight);
+    }
+
+    [Theory]
+    [InlineData(1500, 1, true)]
+    [InlineData(1500, 2, false)]
+    [InlineData(2000, 1, false)]
+    public async Task Repeated_tables_supply_only_groups_from_a_compatible_expansion(
+        int finalGroupZeroWeight, int requestedGroup, bool found)
+    {
+        var builder = new PvfArchiveBuilder();
+        builder.AddScript("dungeon", "dungeon.lst").Int(501).Quoted("test.dgn").End();
+        builder.AddScript("dungeon", "test.dgn")
+            .Tag("[special passive object item]").Int(0).Int(-1).Int(1).Int(3341).Int(1500)
+            .Tag("[/special passive object item]")
+            .Tag("[special passive object item]").Int(0).Int(-1).Int(1).Int(3341).Int(finalGroupZeroWeight)
+            .Int(1).Int(-1).Int(1).Int(3339).Int(3000)
+            .Tag("[/special passive object item]").End();
+        builder.AddScript("map", "map.lst").Int(5).Quoted("test.map").End();
+        builder.AddScript("map", "test.map").Tag("[special passive object]")
+            .Int(49012).Int(10).Int(10).Int(0).Int(1).Quoted("[item]")
+            .Int(requestedGroup).Int(3).Int(-1).Int(-1).Int(-1).End();
+        builder.AddScript("equipment", "equipment.lst").Int(9000).Quoted("unused.equ").End();
+        var path = Path.Combine(Path.GetTempPath(), $"dungeon-drop-groups-{Guid.NewGuid():N}.pvf");
+        File.WriteAllBytes(path, builder.Build());
+        try
+        {
+            using var provider = new PvfArchiveProvider(new() { ArchivePath = path });
+            var source = new PvfDungeonRoomDropSource(provider);
+
+            Assert.Equal(1500, Assert.Single(await source.GetItemPoolAsync(501, 0, default)).Weight);
+            if (found)
+            {
+                var action = Assert.Single(await source.GetAsync(501, 5, default));
+                Assert.Equal(3339, Assert.Single(action.Entries).ItemId);
+            }
+            else
+            {
+                var failure = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                    source.GetAsync(501, 5, default).AsTask());
+                Assert.Contains($"Dungeon 501, map 5, object 0: missing group {requestedGroup}", failure.Message);
+            }
+        }
+        finally { File.Delete(path); }
     }
 
     [SkippableFact]

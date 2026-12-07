@@ -15,7 +15,7 @@ internal sealed class PvfDungeonRoomDropSource(PvfArchiveProvider provider) : ID
         internal static readonly PvfField<IReadOnlyList<PvfToken>> HellpartyBlock = PvfField.Tokens("[hellparty]", optional: true, tokenKind: PvfTokenKind.QuotedString);
         internal static readonly PvfField<bool> HellpartyClose = PvfField.Marker("[/hellparty]", optional: true, tokenKind: PvfTokenKind.QuotedString);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> SpecialPassiveObjectField = PvfField.Tokens("[special passive object]", optional: true);
-        internal static readonly PvfField<IReadOnlyList<PvfToken>> SpecialPassiveObjectItemField = PvfField.Tokens("[special passive object item]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<int>> SpecialPassiveObjectItemField = PvfField.Int32List("[special passive object item]", optional: true);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> PassiveObjectField = PvfField.Tokens("[passive object]", optional: true);
     }
 
@@ -74,10 +74,39 @@ internal sealed class PvfDungeonRoomDropSource(PvfArchiveProvider provider) : ID
     private IReadOnlyDictionary<int, Group> ItemGroups(int dungeonId)
     {
         if (!groups.TryGetValue(dungeonId, out var table))
-            groups[dungeonId] = table = ParseGroups(ReadSection("dungeon", dungeonId,
-                Fields.SpecialPassiveObjectItemField).Select(t => int.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray(), dungeonId,
-                item => PvfEquipmentDurability.Read(provider.Archive, Paths("equipment"), item));
+            groups[dungeonId] = table = ReadItemGroups(dungeonId);
         return table;
+    }
+
+    private IReadOnlyDictionary<int, Group> ReadItemGroups(int dungeonId)
+    {
+        if (!Paths("dungeon").TryGetValue(dungeonId, out var path)
+            || PvfDocument.TryOpen(provider.Archive, $"dungeon/{path}", PvfPreamble.Ignore) is not { } dungeon)
+            return ImmutableDictionary<int, Group>.Empty;
+
+        var declarations = dungeon.ReadAll(Fields.SpecialPassiveObjectItemField);
+        if (declarations.Count == 0) return ImmutableDictionary<int, Group>.Empty;
+
+        ushort Durability(int item) => PvfEquipmentDurability.Read(provider.Archive, Paths("equipment"), item);
+        var first = ParseGroups(declarations[0], dungeonId, Durability);
+        if (first.Count == 0 || declarations.Count == 1) return first;
+
+        // The native 70 importer replaces the shared table. In the A21 content, adopt a later
+        // table only when it expands the first and preserves every earlier group verbatim.
+        var final = ParseGroups(declarations[^1], dungeonId, Durability);
+        if (final.Count <= first.Count || !ContainsGroups(final, first)) return first;
+        for (var index = 1; index < declarations.Count - 1; index++)
+        {
+            var earlier = ParseGroups(declarations[index], dungeonId, Durability);
+            if (!ContainsGroups(final, earlier)) return first;
+        }
+        return final;
+    }
+
+    private static bool ContainsGroups(IReadOnlyDictionary<int, Group> table, IReadOnlyDictionary<int, Group> earlier)
+    {
+        return earlier.All(entry => table.TryGetValue(entry.Key, out var group)
+            && group.Level == entry.Value.Level && group.Entries.SequenceEqual(entry.Value.Entries));
     }
 
     public ValueTask<IReadOnlyList<DungeonRoomObject>> GetObjectsAsync(int mapId, CancellationToken cancellationToken)
