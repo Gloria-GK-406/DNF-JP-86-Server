@@ -6,6 +6,7 @@ using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Raids;
+using Dfo.Server.Application.Events;
 
 namespace Dfo.Server.Application.Quests;
 
@@ -66,6 +67,15 @@ public sealed class QuestProgressDomainService(
                     serverProgressChanged |= advanced.Count != 0;
                     break;
 
+                case GrowthSupportCapsuleRescued rescue:
+                    var rescued = await RecordGrowthSupportRescueAsync(log, rescue, cancellationToken).ConfigureAwait(false);
+                    if (rescued is not null)
+                    {
+                        changes.Add(rescued);
+                        serverProgressChanged = true;
+                    }
+                    break;
+
                 case QuestDungeonCleared dungeonClear:
                     var clearAdvances = await AdvanceDungeonClearQuestsAsync(
                         log, dungeonClear, cancellationToken).ConfigureAwait(false);
@@ -112,6 +122,18 @@ public sealed class QuestProgressDomainService(
         if (snapshot is not null)
             snapshot = await mirror.MergeAsync(characterId, snapshot, cancellationToken).ConfigureAwait(false);
         return new QuestProgressReport(clientResponse, changes, snapshot);
+    }
+
+    private static async ValueTask<QuestProgressChange?> RecordGrowthSupportRescueAsync(
+        IQuestLog log, GrowthSupportCapsuleRescued rescue, CancellationToken ct)
+    {
+        if (await log.FindCarriedAsync(GrowthSupportRescueQuest.QuestId, ct).ConfigureAwait(false)
+            is not { TriggerValue: > 0 } carried
+            || await log.AcceptedAtAsync(carried, ct).ConfigureAwait(false) > rescue.RunStartedAt)
+            return null;
+        if (!await log.RecordProgressAsync(carried, 0, ct).ConfigureAwait(false))
+            throw new InvalidDataException("Growth Support rescue quest changed before recording the rescue.");
+        return new(carried.QuestId, unchecked((uint)carried.TriggerValue), 0);
     }
 
     private async ValueTask<IReadOnlyList<QuestProgressChange>> AdvanceEnemyQuestsAsync(

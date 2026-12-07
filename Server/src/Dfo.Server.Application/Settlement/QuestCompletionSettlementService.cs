@@ -7,6 +7,7 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Settlement;
 using Dfo.Server.Application.Quests;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
@@ -18,7 +19,7 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
     IGiantDragonCrystalExchangeDomainService crystalExchange,
     IMirrorAradQuestDomainService mirror, Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService southern,
     IExpertJobDomainService expertJobs, IQuestFactsDomainService questFacts,
-    QuestOfferDomainService questOffers) : IQuestCompletionSettlementDomainService
+    QuestOfferDomainService questOffers, GrowthSupportRescueQuest rescue) : IQuestCompletionSettlementDomainService
 {
     public async ValueTask<QuestCompletionReceipt> FinishAsync(AccountId account, CharacterId character, ushort quest,
         ushort selection, ushort count, DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct, SelectedSessionIdentity? session = null)
@@ -42,7 +43,8 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
             return new(true, quest, prepared.Objective, prepared.Award, applied,
                 await mirror.SnapshotAsync(account, character, ct).ConfigureAwait(false), null) { MirrorCompletion = true };
         }
-        if (quest == Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService.QuestId && count != 1)
+        if (count != 1 && quest is Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService.QuestId
+                or GrowthSupportRescueQuest.QuestId)
             return new(false, quest, null, null, null, null, null);
         var ordinary = await completion.PrepareAsync(account, character, quest, selection, count, at, footprint, ct, session).ConfigureAwait(false);
         if (!ordinary.Prepared) return new(false, quest, null, null, null, ordinary.Projection, null);
@@ -63,6 +65,9 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
             return new(false, quest, null, null, null, ordinary.Projection, null);
         if (quest == IGiantDragonCrystalExchangeDomainService.QuestId
             && !await crystalExchange.TryCompleteAsync(character, ct).ConfigureAwait(false))
+            return new(false, quest, null, null, null, ordinary.Projection, null);
+        if (quest == GrowthSupportRescueQuest.QuestId
+            && !await rescue.TryHandInAsync(character, at, ct).ConfigureAwait(false))
             return new(false, quest, null, null, null, ordinary.Projection, null);
         var result = await apply.ApplyAsync(context, plan.Effects, ct).ConfigureAwait(false);
         footprint.DemandEffects(context.Owner);

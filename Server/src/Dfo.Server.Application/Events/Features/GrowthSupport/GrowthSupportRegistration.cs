@@ -14,14 +14,14 @@ internal static class GrowthSupportRegistration
     {
         services.AddManagedEvent<GrowthSupportEvent>();
         services.AddSingleton(new GrowthSupportCapsuleOptions(configuration.GetValue("GrowthSupport:EnableTownNpc", false)));
-        if (configuration.GetValue<int>("GrowthSupport:PlacementTestDungeonId") is > 0 and var dungeonId)
-        {
-            services.AddSingleton(new GrowthSupportPlacementTestOptions(dungeonId,
-                configuration.GetValue<int>("GrowthSupport:PlacementTestMapId"),
-                configuration.GetValue("GrowthSupport:PlacementTestX", 420),
-                configuration.GetValue("GrowthSupport:PlacementTestY", 220)));
+        var dungeonId = configuration.GetValue<int>("GrowthSupport:PlacementTestDungeonId");
+        services.AddSingleton(new GrowthSupportPlacementTestOptions(dungeonId,
+            configuration.GetValue<int>("GrowthSupport:PlacementTestMapId"),
+            configuration.GetValue("GrowthSupport:PlacementTestX", 420),
+            configuration.GetValue("GrowthSupport:PlacementTestY", 220)));
+        services.AddSingleton<GrowthSupportRescueQuest>();
+        if (dungeonId > 0)
             services.AddSingleton<IDungeonPlacementRule, GrowthSupportCapsulePlacementRule>();
-        }
         services.AddSingleton<IGrowthSupportCapsuleService, GrowthSupportCapsuleService>();
         services.AddDomainSubscriber<CharacterLevelChanged, GrowthSupportLevelSubscriber>(
             "growth-support.level-rewards", DomainEventDeliveryPolicy.Reliable);

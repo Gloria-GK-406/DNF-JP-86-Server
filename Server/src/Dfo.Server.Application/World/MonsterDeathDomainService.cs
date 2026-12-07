@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.Logging;
@@ -53,10 +54,13 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
         {
             var additions = await questItems.GrantAsync(recipient.AccountId, recipient.CharacterId,
                 claim.PendingLoot, ct).ConfigureAwait(false);
-            var updated = additions.Count > 0
-                ? await progress.ReportAsync(recipient.AccountId, recipient.CharacterId,
-                    [new QuestHoldingsChanged()], ct).ConfigureAwait(false)
-                : null;
+            List<QuestProgressFact> facts = [];
+            if (additions.Count > 0)
+                facts.Add(new QuestHoldingsChanged());
+            if (claim.IsRuntimePlacement && objectCode == GrowthSupportRescueQuest.ObjectCode && run.Participants.Count == 1)
+                facts.Add(new GrowthSupportCapsuleRescued(run.StartedAt));
+            var updated = facts.Count == 0 ? null
+                : await progress.ReportAsync(recipient.AccountId, recipient.CharacterId, facts, ct).ConfigureAwait(false);
             rewards.Add(new(recipient, additions, updated?.NotificationSnapshot));
         }
         return new(rewards);

@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.Events;
@@ -8,10 +9,9 @@ internal sealed record GrowthSupportPlacementTestOptions(int DungeonId, int MapI
 internal sealed class GrowthSupportCapsulePlacementRule(
     GrowthSupportPlacementTestOptions options,
     IEventPersistence events,
-    IEventPeriodRuleService periods) : IDungeonPlacementRule
+    IEventPeriodRuleService periods,
+    ICharacterQuestLogDomainService quests) : IDungeonPlacementRule
 {
-    private const int CapsuleObject = 54526;
-
     public string Owner => "growth-support.capsule-baby";
 
     public async ValueTask<long?> ActiveRevisionAsync(DateTimeOffset at, CancellationToken cancellationToken)
@@ -21,17 +21,22 @@ internal sealed class GrowthSupportCapsulePlacementRule(
         return periods.IsActive(configuration, at) ? configuration!.Revision : null;
     }
 
-    public ValueTask<IReadOnlyList<DungeonPlacement>> PlanAsync(
+    public async ValueTask<IReadOnlyList<DungeonPlacement>> PlanAsync(
         DungeonPlacementContext context, CancellationToken cancellationToken)
     {
         var layout = context.Layout;
         if (layout.DungeonId != options.DungeonId || layout.Mode.Kind != DungeonRunKind.Ordinary
             || layout.IsPractice || context.Participants.Count != 1)
-            return ValueTask.FromResult<IReadOnlyList<DungeonPlacement>>([]);
+            return [];
 
-        var spawn = new DungeonObjectSpawn(layout.StartCell, options.X, options.Y, CapsuleObject,
+        var player = context.Participants[0];
+        var log = quests.LogOf(player.AccountId, player.CharacterId);
+        if (await log.FindCarriedAsync(GrowthSupportRescueQuest.QuestId, cancellationToken).ConfigureAwait(false)
+            is not { TriggerValue: > 0 })
+            return [];
+
+        var spawn = new DungeonObjectSpawn(layout.StartCell, options.X, options.Y, GrowthSupportRescueQuest.ObjectCode,
             Team: 100, SpawnMode: 1, Regenerate: false);
-        return ValueTask.FromResult<IReadOnlyList<DungeonPlacement>>(
-            [new DungeonPlacement.Breakable(spawn, options.MapId > 0 ? options.MapId : null)]);
+        return [new DungeonPlacement.Breakable(spawn, options.MapId > 0 ? options.MapId : null)];
     }
 }

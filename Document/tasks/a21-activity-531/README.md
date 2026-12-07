@@ -36,7 +36,7 @@
 
 ### 胶囊宝宝救援接入方案
 
-地下城放置服务和首房测试已接线，步骤见[放置服务验收](dungeon-placement.md)。
+地下城放置服务、8520 的接取与交付、任务未完成时的首房测试已接线，步骤见[放置服务验收](dungeon-placement.md)。
 
 **ContentStatic。** 开发 PVF 的 `passiveobject/passiveobject.lst` 把 `54526` 映射到 `Event/chn_event_where_is_son/where_is_son.obj`。对象名称为胶囊宝宝，声明队伍 `100`、允许破坏及基础 HP `10`，自带待机和破坏动作。`n_quest/quest.lst` 的 `8520` 对应 `Event/where_is_son.qst`，在胶囊爸爸 `20076` 接取并交付，Lv50–79，每日任务，目标行 `-1 -1 54526 3 1` 中 `3` 是被动物件类型，`1` 是需要救援的数量，奖励 `490000631 × 2`。`where_is_son2.qst` 是关联另一只爸爸的内容，任务 `8520` 已有匹配 `20076` 的原生资源。
 

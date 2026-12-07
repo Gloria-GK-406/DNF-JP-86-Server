@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Application.Events;
 
 namespace Dfo.Server.Application.Quests;
 
@@ -121,7 +122,8 @@ internal static class QuestObjectives
         byte selector)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        if (definition.DungeonClearRequirement is not null || definition.Grade == QuestGrade.Wedding)
+        if (definition.DungeonClearRequirement is not null || definition.Grade == QuestGrade.Wedding
+            || definition.QuestId == GrowthSupportRescueQuest.QuestId)
             return QuestTrigger.IsReportable(selector)
                 ? QuestObjectiveAuthority.Server
                 : QuestObjectiveAuthority.None;

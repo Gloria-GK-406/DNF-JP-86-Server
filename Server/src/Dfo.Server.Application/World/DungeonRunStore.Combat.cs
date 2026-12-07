@@ -326,8 +326,8 @@ internal sealed partial class DungeonRunStore
                     () => new ObjectRewardParticipant(this, run, cell, characterId,
                         roomVersion, objectCode, index, token, at));
                 cell.ObjectReservations.Add(objectCode, token);
-                return new(objectCode, index,
-                    cell.ObjectAt(index).PendingLoot.ToArray());
+                var target = cell.ObjectAt(index);
+                return new(objectCode, index, target.PendingLoot.ToArray()) { IsRuntimePlacement = target.Placement is not null };
             }
         }
 

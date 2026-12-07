@@ -210,4 +210,7 @@ public interface IDungeonCellFactory
 
 /// <summary>A server queue receipt; its position is not a client object instance identifier.</summary>
 public sealed record DungeonObjectDestructionClaim(
-    int ObjectCode, int QueueIndex, IReadOnlyList<RolledDrop> PendingLoot);
+    int ObjectCode, int QueueIndex, IReadOnlyList<RolledDrop> PendingLoot)
+{
+    public bool IsRuntimePlacement { get; init; }
+}
