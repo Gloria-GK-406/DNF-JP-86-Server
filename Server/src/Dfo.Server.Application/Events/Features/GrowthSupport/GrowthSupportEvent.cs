@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 
@@ -12,6 +13,8 @@ internal sealed class GrowthSupportEvent(IItemPlacementRuleService items)
     : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters,
       IManagedEventActivationCheck, IManagedEventConfigurationConstraint
 {
+    internal static TownNpcPlacement Guide { get; } = new(2, 2, new(780, 210) { NpcId = 20076 }, FacesLeft: true);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,

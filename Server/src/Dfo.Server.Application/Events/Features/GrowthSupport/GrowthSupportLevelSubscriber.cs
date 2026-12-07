@@ -40,8 +40,10 @@ internal sealed class GrowthSupportLevelSubscriber(IEventPersistence events, IEv
             if (!await rewards.TryRecordRewardAsync(configuration.SeasonId, account, character, reward.Level, ct)
                 .ConfigureAwait(false))
                 continue;
-            await delivery.GrantByMailAsync(account, character, [new(reward.ItemId, reward.Count)],
+            var receipt = await delivery.GrantByMailAsync(account, character, [new(reward.ItemId, reward.Count)],
                 $"{configuration.Title} Lv{reward.Level}", ct).ConfigureAwait(false);
+            if (receipt.MailIds.Count == 0 || receipt.MailedCount != reward.Count)
+                throw new InvalidOperationException($"Growth support reward {reward.ItemId} was not mailed in full.");
         }
     }
 }
