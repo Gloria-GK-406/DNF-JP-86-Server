@@ -48,6 +48,8 @@ GM 前端 202 项、相关宿主 47 项与数据库迁移 88 项通过。旧协�
 
 首次领取的服务端规则为活动开放且该账号本期无领取记录。真实 PVF 回归让低等级、非鬼剑士、已离开城镇且有活动占用的角色完成首次领信，并核对同角色重复请求和同账号换角色请求均拒绝。A21 的 HUD 和开箱门槛仍由客户端内容与现有开箱逻辑执行。
 
+**进度窗口显示。** A21 实机的红叉出现在主背景控件位置。dev 与 upstream 的 `ui/event/chn_growthequipmentevent_2013/chn_growthequipmentevent.xui` 中，控件 201 的 `ImagePack` 均为空占位 `<0::>`，现有素材包包含 `Interface2/event/event_2013_growthEquipment/growthEquipmentEventWindow.img` 的第 0 帧。隔离测试组件 `content:a21-536-ui.1` 只修正该引用。用 `PvfPackageContentRepair.Engine.ReplaceText` 派生并读回，721,185 个 PVF 文件条目中只有该 XUI 发生变化。
+
 ## A21 客户端与现行素材
 
 **ClientStatic / Confirmed。** A21 原版 `DNF.exe` SHA-256 为 `1F8244D3F7309BBE2FDE4299E1863A894F6B28D5707BF01732980585B20B00DD`。反汇编使用登记的 `ClientEvidence/dumps/dnf-dump-20260922-194214-883-23144/DNF-memory-rva.bin`，SHA-256 为 `AAAE24216E0E260AFA528445775E767D104F658FD68FDAD21EC7BB601B9C8A3D`。以下客户端地址均为 RVA。
