@@ -40,10 +40,9 @@ internal sealed class QuestTriggerDomainService(
             return new QuestAdvance(QuestAdvanceVerdict.Unchanged, new QuestTrigger(checked((uint)value)));
         }
         var log = logs.LogOf(accountId, characterId);
-        if (definition.QuestId == GrowthSupportRescueQuest.QuestId && selector == GrowthSupportRescueQuest.RescueSelector
-            && isFresh && !increment
+        if (GrowthSupportRescueRuleService.MatchesNativeReport(definition.QuestId, selector, isFresh, increment)
             && await growthSupport.TryApplyNativeReportAsync(accountId, log, cancellationToken).ConfigureAwait(false))
-            return new QuestAdvance(QuestAdvanceVerdict.Advanced, new QuestTrigger(0));
+            return new QuestAdvance(QuestAdvanceVerdict.Advanced, new QuestTrigger(GrowthSupportRescueRuleService.CompletedProgress));
 
         var authority = QuestObjectives.AuthorityOver(definition, selector);
         if (authority == QuestObjectiveAuthority.Client

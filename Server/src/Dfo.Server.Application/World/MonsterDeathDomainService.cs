@@ -57,7 +57,7 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
             List<QuestProgressFact> facts = [];
             if (additions.Count > 0)
                 facts.Add(new QuestHoldingsChanged());
-            if (claim.IsRuntimePlacement && objectCode == GrowthSupportRescueQuest.ObjectCode && run.Participants.Count == 1)
+            if (GrowthSupportRescueRuleService.IsRescueObject(objectCode, claim.IsRuntimePlacement, run.Participants.Count))
                 facts.Add(new GrowthSupportCapsuleRescued(run.StartedAt));
             var updated = facts.Count == 0 ? null
                 : await progress.ReportAsync(recipient.AccountId, recipient.CharacterId, facts, ct).ConfigureAwait(false);

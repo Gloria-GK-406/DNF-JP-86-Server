@@ -60,12 +60,7 @@ public sealed class GrowthSupportPlacementWireTests
         Assert.Equal(0L, await QuestRemainingAsync(active));
         var revision = RunOf(active).CurrentCellState.Revision;
         Assert.Equal(0u, await ReportRescueAsync(active));
-        var death = new byte[62];
-        BinaryPrimitives.WriteInt32LittleEndian(death, capsule);
-        BinaryPrimitives.WriteUInt16LittleEndian(death.AsSpan(4), active.WireUserId);
-        death[29] = 1;
-        await active.SendAsync(0x0027, death, ct);
-        await active.FenceAsync(ct);
+        await DestroyCapsuleAsync(active);
         Assert.Equal(revision, RunOf(active).CurrentCellState.Revision);
         await MoveAsync(active, next);
         await MoveAsync(active, start);
@@ -98,6 +93,14 @@ public sealed class GrowthSupportPlacementWireTests
             AND id=490000631
             """, ct);
         Assert.Equal(2L, Assert.Single(shards)[0]);
+
+        using var objectReport = await EnterAsync("CapsuleObject", "capsobject", accept: true);
+        await LoadAsync(objectReport);
+        Assert.Equal(1L, await QuestRemainingAsync(objectReport));
+        await DestroyCapsuleAsync(objectReport);
+        Assert.True(CapsuleIn(objectReport).IsConsumed);
+        Assert.Equal(0L, await QuestRemainingAsync(objectReport));
+        Assert.Equal(0u, await ReportRescueAsync(objectReport));
 
         DungeonRunState RunOf(WireClient client) => runs.Find(new CharacterId(client.WireUserId))!;
         DungeonCellObjectState CapsuleIn(WireClient client) =>
@@ -153,6 +156,16 @@ public sealed class GrowthSupportPlacementWireTests
             Assert.True(reply.Body.Length == 7 && reply.Body[0] == 1, Convert.ToHexString(reply.Body));
             await player.FenceAsync(ct);
             return BinaryPrimitives.ReadUInt32LittleEndian(reply.Body[3..]);
+        }
+
+        async Task DestroyCapsuleAsync(WireClient player)
+        {
+            var death = new byte[62];
+            BinaryPrimitives.WriteInt32LittleEndian(death, capsule);
+            BinaryPrimitives.WriteUInt16LittleEndian(death.AsSpan(4), player.WireUserId);
+            death[29] = 1;
+            await player.SendAsync(0x0027, death, ct);
+            await player.FenceAsync(ct);
         }
 
         async Task MoveToTownAreaAsync(WireClient player, byte town, byte area, short x, short y)

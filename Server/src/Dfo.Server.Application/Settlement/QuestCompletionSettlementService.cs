@@ -65,7 +65,7 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
         if (quest == IGiantDragonCrystalExchangeDomainService.QuestId
             && !await crystalExchange.TryCompleteAsync(character, ct).ConfigureAwait(false))
             return new(false, quest, null, null, null, ordinary.Projection, null);
-        if (quest == GrowthSupportRescueQuest.QuestId
+        if (quest == GrowthSupportRescueRuleService.QuestId
             && !await rescue.TryHandInAsync(character, at, ct).ConfigureAwait(false))
             return new(false, quest, null, null, null, ordinary.Projection, null);
         var result = await apply.ApplyAsync(context, plan.Effects, ct).ConfigureAwait(false);

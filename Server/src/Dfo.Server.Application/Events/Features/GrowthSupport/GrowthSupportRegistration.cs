@@ -19,9 +19,13 @@ internal static class GrowthSupportRegistration
             configuration.GetValue<int>("GrowthSupport:PlacementTestMapId"),
             configuration.GetValue("GrowthSupport:PlacementTestX", 420),
             configuration.GetValue("GrowthSupport:PlacementTestY", 220)));
+        services.AddSingleton<GrowthSupportRescueRuleService>();
         services.AddSingleton<GrowthSupportRescueQuest>();
         if (dungeonId > 0)
-            services.AddSingleton<IDungeonPlacementRule, GrowthSupportCapsulePlacementRule>();
+        {
+            services.AddSingleton<GrowthSupportCapsulePlacementRuleService>();
+            services.AddSingleton<IDungeonPlacementRule, GrowthSupportCapsulePlacementDomainService>();
+        }
         services.AddSingleton<GrowthSupportCapsuleRuleService>();
         services.AddSingleton<GrowthSupportLevelRewardRuleService>();
         services.AddSingleton<IGrowthSupportCapsuleDomainService, GrowthSupportCapsuleDomainService>();

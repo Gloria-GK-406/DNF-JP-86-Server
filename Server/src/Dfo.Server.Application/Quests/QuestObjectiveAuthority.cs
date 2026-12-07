@@ -123,7 +123,7 @@ internal static class QuestObjectives
     {
         ArgumentNullException.ThrowIfNull(definition);
         if (definition.DungeonClearRequirement is not null || definition.Grade == QuestGrade.Wedding
-            || definition.QuestId == GrowthSupportRescueQuest.QuestId)
+            || definition.QuestId == GrowthSupportRescueRuleService.QuestId)
             return QuestTrigger.IsReportable(selector)
                 ? QuestObjectiveAuthority.Server
                 : QuestObjectiveAuthority.None;

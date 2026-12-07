@@ -97,10 +97,10 @@ internal static class TestRequired
         Absent<IOnlineCharacterRuntimeDomainService>(), Absent<ISelectedSessionDomainService>(), TimeProvider.System);
 
     public static Dfo.Server.Application.Events.GrowthSupportRescueQuest DisabledGrowthSupportRescue() => new(
-        new(Enabled: false), new(0, 0, 0, 0), Absent<IEventManagementDomainService>(),
+        new(new(Enabled: false), new(0, 0, 0, 0), Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>()),
+        Absent<IEventManagementDomainService>(),
         Absent<ITownAreaDomainService>(), Absent<Dfo.Server.Abstractions.Persistence.ICharacterDailyCounterTable>(),
-        Absent<IDungeonRunCombatDomainService>(), Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>(),
-        TimeProvider.System);
+        Absent<IDungeonRunCombatDomainService>(), TimeProvider.System);
 
     /// <summary>Quest holdings read from the character's bound containers, as the quest facts service reads them.</summary>
     public static Dfo.Server.Abstractions.Quests.IQuestFactsDomainService QuestFacts(ICharacterContainerDomainService containers,

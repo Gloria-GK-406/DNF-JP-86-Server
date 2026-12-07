@@ -130,7 +130,7 @@ public sealed class QuestProgressDomainService(
         if (await GrowthSupportRescueQuest.PendingInRunAsync(log, rescue.RunStartedAt, ct).ConfigureAwait(false) is not { } carried)
             return null;
         await GrowthSupportRescueQuest.RecordRescueAsync(log, carried, ct).ConfigureAwait(false);
-        return new(carried.QuestId, unchecked((uint)carried.TriggerValue), 0);
+        return new(carried.QuestId, unchecked((uint)carried.TriggerValue), GrowthSupportRescueRuleService.CompletedProgress);
     }
 
     private async ValueTask<IReadOnlyList<QuestProgressChange>> AdvanceEnemyQuestsAsync(

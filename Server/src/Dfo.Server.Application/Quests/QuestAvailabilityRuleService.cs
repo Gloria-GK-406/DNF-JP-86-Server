@@ -127,7 +127,7 @@ internal sealed class QuestAvailabilityRuleService(IQuestContentRuleService ques
 
     private async ValueTask<bool> MeetsRequirementsAsync(QuestDefinition quest, WorldContentSubject subject,
         QuestJobRequirement job, IReadOnlyList<TrainingQuestAvailability> training, CreatureDefinition? creature,
-        CancellationToken cancellationToken) => (quest.QuestId == GrowthSupportRescueQuest.QuestId
+        CancellationToken cancellationToken) => (quest.QuestId == GrowthSupportRescueRuleService.QuestId
         ? subject.GrowthSupportRescueAvailable
         : quest.IsExposedByNpc != false && quest.IsEventOnly != true)
         && (!RoundTableQuestPolicy.Owns(quest) || subject.RoundTableQuestsOpen)
