@@ -102,6 +102,8 @@ public sealed class PvfDungeonRoomDropSourceTests
     [SkippableTheory]
     [InlineData(101, 43010, 5, 49012, 3, 3339, 3000)]
     [InlineData(102, 43105, 6, 49013, 2, 10099777, 2500)]
+    [InlineData(103, 43227, 8, 49013, 2, 10099777, 2500)]
+    [InlineData(103, 43265, 4, 49013, 2, 10099777, 2500)]
     public async Task Power_station_rooms_resolve_group_one_from_the_dungeon_drop_table(
         int dungeon, int map, byte objectIndex, int objectCode, int attempts, int itemId, int weight)
     {
@@ -142,21 +144,25 @@ public sealed class PvfDungeonRoomDropSourceTests
         Assert.Equal(10000, entry.Weight);
     }
 
-    [Fact]
-    public async Task Group_absent_from_the_final_table_still_fails_room_preparation()
+    [Theory]
+    [InlineData(1500, 1, true)]
+    [InlineData(1500, 2, false)]
+    [InlineData(2000, 1, false)]
+    public async Task Repeated_tables_supply_only_groups_from_a_compatible_expansion(
+        int finalGroupZeroWeight, int requestedGroup, bool found)
     {
         var builder = new PvfArchiveBuilder();
-        builder.AddScript("dungeon", "dungeon.lst").Int(101).Quoted("station.dgn").End();
-        builder.AddScript("dungeon", "station.dgn")
+        builder.AddScript("dungeon", "dungeon.lst").Int(501).Quoted("test.dgn").End();
+        builder.AddScript("dungeon", "test.dgn")
             .Tag("[special passive object item]").Int(0).Int(-1).Int(1).Int(3341).Int(1500)
-            .Int(1).Int(-1).Int(1).Int(3339).Int(3000)
             .Tag("[/special passive object item]")
-            .Tag("[special passive object item]").Int(0).Int(-1).Int(1).Int(3341).Int(1500)
+            .Tag("[special passive object item]").Int(0).Int(-1).Int(1).Int(3341).Int(finalGroupZeroWeight)
+            .Int(1).Int(-1).Int(1).Int(3339).Int(3000)
             .Tag("[/special passive object item]").End();
-        builder.AddScript("map", "map.lst").Int(43010).Quoted("station.map").End();
-        builder.AddScript("map", "station.map").Tag("[special passive object]")
+        builder.AddScript("map", "map.lst").Int(5).Quoted("test.map").End();
+        builder.AddScript("map", "test.map").Tag("[special passive object]")
             .Int(49012).Int(10).Int(10).Int(0).Int(1).Quoted("[item]")
-            .Int(1).Int(3).Int(-1).Int(-1).Int(-1).End();
+            .Int(requestedGroup).Int(3).Int(-1).Int(-1).Int(-1).End();
         builder.AddScript("equipment", "equipment.lst").Int(9000).Quoted("unused.equ").End();
         var path = Path.Combine(Path.GetTempPath(), $"dungeon-drop-groups-{Guid.NewGuid():N}.pvf");
         File.WriteAllBytes(path, builder.Build());
@@ -165,9 +171,18 @@ public sealed class PvfDungeonRoomDropSourceTests
             using var provider = new PvfArchiveProvider(new() { ArchivePath = path });
             var source = new PvfDungeonRoomDropSource(provider);
 
-            var failure = await Assert.ThrowsAsync<InvalidDataException>(() =>
-                source.GetAsync(101, 43010, CancellationToken.None).AsTask());
-            Assert.Contains("Dungeon 101, map 43010, object 0: missing group 1", failure.Message);
+            Assert.Equal(1500, Assert.Single(await source.GetItemPoolAsync(501, 0, default)).Weight);
+            if (found)
+            {
+                var action = Assert.Single(await source.GetAsync(501, 5, default));
+                Assert.Equal(3339, Assert.Single(action.Entries).ItemId);
+            }
+            else
+            {
+                var failure = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                    source.GetAsync(501, 5, default).AsTask());
+                Assert.Contains($"Dungeon 501, map 5, object 0: missing group {requestedGroup}", failure.Message);
+            }
         }
         finally { File.Delete(path); }
     }
