@@ -54,8 +54,8 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
     {
         if (schedule.At(now) is not { } offer || !await IsOpenAsync(now, ct).ConfigureAwait(false)) return null;
         var state = await purchases.ReadAsync(account, day.PeriodDay(now), offer.Slot, ct).ConfigureAwait(false);
-        return new(offer.Code, offer.Name, offer.Quantity, offer.Hearts, offer.Gold,
-            offer.EndsAt.ToOffset(IDailyResetRuleService.BusinessOffset), Math.Max(0, offer.Stock - state.Sold), state.BoughtToday, offer.Stock);
+        return new(offer.Code, offer.Name, offer.ItemId, offer.Quantity, offer.Hearts, offer.Gold,
+            offer.EndsAt.ToOffset(IDailyResetRuleService.BusinessOffset), Math.Max(0, offer.Stock - state.Sold), state.BoughtToday);
     }
 
     public async ValueTask<HotDealPurchase> PurchaseAsync(SelectedSessionIdentity session, string quoteCode,

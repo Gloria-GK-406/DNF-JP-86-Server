@@ -224,7 +224,7 @@ public sealed class HotDealWireTests
             settings[prefix + "Name"] = $"Test {index}";
             settings[prefix + "ItemId"] = (490003227 + index).ToString(CultureInfo.InvariantCulture);
             settings[prefix + "Stock"] = "2";
-            settings[prefix + "Quantity"] = "1";
+            settings[prefix + "Quantity"] = index == 0 ? "1" : "3";
             settings[prefix + "Gold"] = "2000";
             settings[prefix + "Hearts"] = "35";
         }
@@ -245,28 +245,40 @@ public sealed class HotDealWireTests
         Assert.Contains(player.Frames, frame => frame.Is(0, 0x006C) && HasNativeCalendarLink(frame.Body));
         await player.SendAsync(0x0024, Convert.FromHexString("02024C04BE00050100000000000000"), ct);
         var banner = await player.ReadUntilAsync(frame => frame.Is(0, 0x0474), ct);
-        Assert.Equal(Convert.FromHexString("0200000002000000"), banner.Body);
+        Assert.Equal(8, banner.Body.Length);
+        Assert.Equal(490003227, BinaryPrimitives.ReadInt32LittleEndian(banner.Body));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(banner.Body[4..]));
 
         // A buy arriving before a query may render a quote, but cannot spend it.
         Assert.Equal(0, State(await SendAsync(2, 121)));
         Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
-        Assert.Equal(0, State(await SendAsync(1, 0)));
+        var quote = await SendAsync(1, 0);
+        Assert.Equal(0, State(quote));
+        Assert.Equal(490003227, BinaryPrimitives.ReadInt32LittleEndian(quote.Body[5..]));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(quote.Body[9..]));
         Assert.Equal(2, State(await SendAsync(2, 122)));
         Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
 
         clock.MoveTo(start.AddHours(1));
-        Assert.Equal(0, State(await SendAsync(2, 121)));
+        var refreshed = await SendAsync(2, 121);
+        Assert.Equal(0, State(refreshed));
+        Assert.Equal(490003228, BinaryPrimitives.ReadInt32LittleEndian(refreshed.Body[5..]));
+        Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(refreshed.Body[9..]));
         Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
-        Assert.Equal(3, State(await SendAsync(2, 121)));
+        var purchased = await SendAsync(2, 121);
+        Assert.Equal(3, State(purchased));
+        Assert.Equal(490003228, BinaryPrimitives.ReadInt32LittleEndian(purchased.Body[5..]));
+        Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(purchased.Body[9..]));
         Assert.Equal(10, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003226"));
         Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM mailbox_attachments WHERE item_template_id=490003228"));
+        Assert.Equal(3, await ScalarAsync("SELECT item_count FROM mailbox_attachments WHERE item_template_id=490003228"));
         Assert.Equal(3, State(await SendAsync(2, 121)));
         Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
 
         var attachment = await ScalarAsync("SELECT attachment_id FROM mailbox_attachments WHERE item_template_id=490003228");
         await player.SendAsync(0x005F, BitConverter.GetBytes(checked(0x40000000u + (uint)attachment)), ct);
         Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct)).Body[0]);
-        Assert.Equal(1, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003228"));
+        Assert.Equal(3, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003228"));
         await ChangeCampaignAsync(server, new(10540, 2, "disable"), clock.GetUtcNow(), ct);
         Assert.Equal(1, State(await SendAsync(1, 0)));
 

@@ -34,8 +34,8 @@ internal sealed class HotDealDecoder : IGameMessageDecoder
     }
 }
 
-// The client plays the splash and updates the pooled window, whose field meanings still need a capture.
-internal sealed record HotDealAnnouncement(int Stock, int Remaining) : IGameNotiMessage
+// The client plays the splash and updates the pooled window's item widget.
+internal sealed record HotDealAnnouncement(int ItemId, int Quantity) : IGameNotiMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameHotDealAnnouncement;
 }
@@ -45,8 +45,8 @@ internal sealed class HotDealAnnouncementEncoder : GameNotiMessageEncoder<HotDea
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(HotDealAnnouncement message)
     {
         var body = new byte[8];
-        BinaryPrimitives.WriteInt32LittleEndian(body, message.Stock);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), message.Remaining);
+        BinaryPrimitives.WriteInt32LittleEndian(body, message.ItemId);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), message.Quantity);
         return OnePayload(message, body);
     }
 }
@@ -64,8 +64,8 @@ internal sealed class HotDealAckEncoder : GameCmdMessageEncoder<HotDealAck>
     {
         var body = new byte[20];
         BinaryPrimitives.WriteInt32LittleEndian(body, (int)message.State);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), message.Quote?.Stock ?? 0);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(8), message.Quote?.Remaining ?? 0);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), message.Quote?.ItemId ?? 0);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(8), message.Quote?.Quantity ?? 0);
         return OnePayload(message, GameCmdEnvelope.Accept(body));
     }
 }
@@ -78,7 +78,7 @@ internal sealed class HotDealClientParticipant(IHotDealDomainService hotDeals) :
         if (context is not ManagedEventClientContext.TownAreaArrival { TownId: 2, AreaId: 2 }
             || !hotDeals.CanUseNativePanel(context.Session)) return [];
         var quote = await hotDeals.QuoteAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
-        return quote is null ? [] : [new(ManagedEventClientAnchor.AfterTownAreaArrival, [new HotDealAnnouncement(quote.Stock, quote.Remaining)])];
+        return quote is null ? [] : [new(ManagedEventClientAnchor.AfterTownAreaArrival, [new HotDealAnnouncement(quote.ItemId, quote.Quantity)])];
     }
 }
 
