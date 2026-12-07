@@ -28,7 +28,13 @@
 
 ## 主线覆盖和实施边界
 
-基线主线已有 [托管活动及日历](../../ManagedEvents.md)、NPC 商店、物品与邮件。首版在任务分支接入这些能力和现有在线门票补发。商店 `101217` 沿用通用购买事务。通用 [CMD 0x0019](../../../protocol/game/client-to-server/0x0019.md) 要求 `[recipe]`，当前碎片声明使用另一种机制。掉碎片与右键合成留作后续内容扩展。
+变基基线 `8ff5bf416` 已有[托管活动及日历](../../ManagedEvents.md)、NPC 商店及统一道具发放服务。首版接入这些能力和现有在线门票补发。日券、硬币和累计礼盒通过 `GrantByMailAsync` 写入邮件，使用现有物品生命周期、邮件附件和领取流程。商店 `101217` 沿用通用购买事务，卡西只能在活动开放且角色位于赛丽亚房间时兑换。通用 [CMD 0x0019](../../../protocol/game/client-to-server/0x0019.md) 要求 `[recipe]`，当前碎片声明使用另一种机制。掉碎片与右键合成留作后续内容扩展。
+
+### 卡西显隐
+
+**ContentStatic。** 暗黑城 `2:0` 的区域脚本是 `Town/Underfoot/Gate_Underfoot.map`。开发 PVF 的四个 `Gate_Seria` 地图变体中，只有 `map/common/(r)gate_seria.map` 静态放置卡西 `20208`，`npc/npc.lst` 已登记对应脚本。候选工具 `Tool/PvfJewelryBattleNpcPatch` 输出独立 PVF，仅删除该地图的卡西静态行。NPC 资源、菜单、可见条件 `2380` 与商店保留。
+
+**CurrentImplementation。** `JewelryBattle:EnableTownNpc=true` 与派生 PVF 配套使用。在暗黑城赛丽亚房间 `2:0`，活动开时 `0x027F` 先撤后显，关时只撤，沿用选角、回城、切区和托管活动刷新。原生菜单继续接收 `0x006C` 的 `2380`。若检查到任一赛丽亚房变体或区域导入仍有卡西，服务端跳过动态摆放。卡西在 A21 客户端的渲染和点击待实机。
 
 ## 首版候选规则
 
@@ -38,13 +44,14 @@
 - 有效结束累计一次完成，按 PVF 表发 0–5 枚硬币及命中的累计礼盒，存档与邮件同事务。邮件期限 15 天。原生累计栏显示已完成数，当日栏由已用入场数推算剩余。使用现有卡西商店兑换。
 - 活动期次和启停在 GM 网页配置。宿主配置 `JewelryBattle:DailyTicketMail` 和 `JewelryBattle:RewardsEnabled` 默认均为 `true`，可分别关闭每日门票或一局、累计奖品。PowerShell 环境变量名为 `JewelryBattle__DailyTicketMail` 与 `JewelryBattle__RewardsEnabled`。活动启用会检查所需物品定义。计分限制是本服首版的限额与一致性校验，尚缺原服对移动与宝石来源的独立校验依据。
 
-本地数据库结构新增 `event_jewelry_battle`，按账号和期次保存入场、日券、累计以及当前局。空测试库由候选 Host 自动创建为 v64。若后续需要使用主线数据库的副本，按 [数据库迁移指南](../../DatabaseSchemaMigration.md) 在副本上升级。集成时需复核 v64 是否已被先合入的分支占用。
+数据库结构 v74 新增 `event_jewelry_battle`，按账号和期次保存入场、日券、累计以及当前局。空测试库由候选 Host 自动创建，主线 v73 的副本按[数据库迁移指南](../../DatabaseSchemaMigration.md)升级。
 
 ## 本轮离线复核
 
 - `dotnet build Tool/PvfProbe/PvfProbe.csproj --artifacts-path artifacts/a21-activity-515/dotnet --nologo -v quiet` 通过，0 警告、0 错误。离线断言通过，覆盖两份 PVF 的版本和活动 EVT 一致性、卡西放置与可见条件、门票合成、积分档、累计档和五件商品的兑换成本。
 - 离线断言通过，覆盖 A21 内存镜像哈希、原生菜单、开始请求、两条上报、进度跳表、结果字段读取及 ClientStore `dstr.dat` 四种语言的提示键。
-- 解决方案 Release 的 Unit 和指定活动及迁移回归合计通过 3,043 项。独立迁移套件通过 88 项，GM 前端通过 202 项。A21 客户端实机验收待安排。
+- 变基前，解决方案 Release 的 Unit 和指定活动及迁移回归合计通过 3,043 项，独立迁移套件通过 88 项，GM 前端通过 202 项。
+- 变基后，活动 Host 和注册清单通过 6 项，在线补券注册通过 3 项，Dungeon 协议路由通过 9 项，数据库版本和配置迁移通过 42 项。两份真实 PVF 的回归核对了活动启停、私有房间进入时的显隐投影、原 PVF 有静态点位时不叠加动态 NPC，以及领券开局、扣券、结算写入与关停后的兑换拒绝。GM 前端已重新构建，隔离服已验证启动器登录、GM 开关及测试券邮件落库。
 
 ## 可执行的隔离演练
 
@@ -52,6 +59,8 @@
 
 ```powershell
 $env:PVF_ARCHIVE_PATH = 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf'
+dotnet run --project Tool/PvfJewelryBattleNpcPatch -c Release -- $env:PVF_ARCHIVE_PATH artifacts/a21-activity-515/test-cashy.pvf
+$env:JEWELRY_BATTLE_TEST_PVF = (Resolve-Path artifacts/a21-activity-515/test-cashy.pvf).Path
 dotnet test Server/tests/Dfo.Server.Host.Tests -c Release --filter 'FullyQualifiedName~JewelryBattleHostTests'
 ```
 
@@ -59,8 +68,8 @@ dotnet test Server/tests/Dfo.Server.Host.Tests -c Release --filter 'FullyQualifi
 
 ## A21 实机步骤
 
-1. 用户安排实机后，在独立实例构建并运行本分支，指定新的 SQLite 路径与空闲端口，按 [构建与运行](../../BuildAndTest.md#构建与运行) 和 [独立频道参数核对](../a21-issue-102/manual-verification.md) 设置 Host。用 ClientStore 从 dev 通道建立 trace 客户端，指定该实例的 launcher URL。核对客户端版本、语言、PVF 哈希和实际连接。
-2. 测试角色停在赛丽亚房间。关闭活动时采基线。GM 配置当前有效期并启用 `2380` 后重新选角。确认卡西和小游戏菜单出现、点击后进入原生难度窗，邮箱有且只有一张悬赏令。领取前尝试开始，核对缺券拒绝与未计次。
+1. 打开隔离客户端 `E:/Project/DNF/isolated-labs/a21-515/Client-515/DfoLauncherLocal.exe`，用工作树 `artifacts/a21-activity-515/live/test-login.md` 的隔离账号，选角色 `1123`。角色位于暗黑城赛丽亚房间 `2:0`。启动器入口 `51680`、频道 `51601`、游戏 `51611`、GM `51681` 均绑定 `127.0.0.1`。客户端与 Host 使用同一份派生 PVF。
+2. 活动 `2380` 已启用。核对房间只有一位卡西。在 GM 页停用、启用，观察当前房间的撤下、显示和菜单，切区返回再核对一次。第一次选角应另收到一张每日悬赏令，测试补给邮件预放五张。领取任一邮件前可先点开始，核对缺券拒绝与未计次。
 3. 领取后选普通并开始。确认少一张券和一次日限。正常移动、采宝石后碰撞结束，再用另一档试一局自然超时。核对两类局的 `04F2`、过程和终止 `04F3`、`04BF`、`049D` 与实际邮件，记录日文或中文界面所显示的提示。
-4. 用测试 GM 邮件补券，完成第五局后确认累计礼盒只有一份，第六次拒绝且保留门票。领硬币并在卡西处兑换一件，再退出、重登和换同账号角色，核对已用次数及实际资产。另测关闭窗口、中途断线和重进，确认前一局的上报无法再次发奖。
-5. 若赛丽亚房间正常加载而卡西或窗口未出现，保留选角到入房的 `006C`、`049D`、角色位置与客户端语言记录。若能开始但没有正常结算，保留难度、时间、两种结束时的完整双向正文、回执与停局提示。此处的候选实机结果与日后取得的原服样本分别记录。
+4. 领取测试补给凑足六张。完成第五局后确认累计礼盒只有一份，第六次拒绝且保留门票。领硬币并在卡西处兑换一件，再退出、重登和换同账号角色，核对已用次数及实际资产。另测关闭窗口、中途断线和重进，确认前一局的上报无法再次发奖。
+5. 若赛丽亚房间正常加载而卡西或窗口未出现，保留选角到入房的 `006C`、`027F`、`049D`、角色位置与客户端语言记录。若能开始但没有正常结算，保留难度、时间、两种结束时的完整双向正文、回执与停局提示。此处的候选实机结果与日后取得的原服样本分别记录。

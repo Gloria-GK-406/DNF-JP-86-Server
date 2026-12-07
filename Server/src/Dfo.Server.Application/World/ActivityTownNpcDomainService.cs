@@ -18,7 +18,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     HotDealRuleService hotDeal, YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
     PhantomAnvilRuleService phantomAnvil,
     GuessNumberRuleService guessNumber,
-    IMahjongDomainService mahjong) : IActivityTownNpcDomainService
+    IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -81,6 +81,9 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             displays.Add(new(robot, await events.IsOpenAsync<GuessNumberEvent>(now, ct).ConfigureAwait(false)));
         if (await mahjong.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } table)
             displays.Add(table);
+        var cashy = JewelryBattleTownNpcRuleService.Entrance;
+        if (Matches<JewelryBattleEvent>(cashy) && await jewelryBattle.CanPlaceAsync(ct).ConfigureAwait(false))
+            displays.Add(new(cashy, await events.IsOpenAsync<JewelryBattleEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

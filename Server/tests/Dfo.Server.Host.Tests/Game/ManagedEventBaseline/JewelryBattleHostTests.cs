@@ -8,7 +8,9 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Infrastructure.Content;
+using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.EntryInventory;
+using Dfo.Server.Protocol.Game.DungeonEntry;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.OnlineTicketRefill;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
@@ -134,7 +136,7 @@ public sealed class JewelryBattleHostTests
     {
         var archive = new PvfContentOptions().ResolveArchivePath()!;
         const int product = 490003581;
-        await using var server = await StartServerAsync(pvfArchive: archive);
+        await using var server = await StartServerAsync(pvfArchive: archive, enableTownNpc: true);
         await OpenAsync(server);
         await server.SeedPlayerAsync();
         await server.SelectCharacterAsync();
@@ -151,12 +153,66 @@ public sealed class JewelryBattleHostTests
         BinaryPrimitives.WriteInt32LittleEndian(buy.AsSpan(4), 1);
         BinaryPrimitives.WriteInt32LittleEndian(buy.AsSpan(8), 101217);
         BinaryPrimitives.WriteInt32LittleEndian(buy.AsSpan(12), 20208);
+        using (var disabled = await server.ChangeAsGmAsync(new EventChange(EventId, 2, "disable")))
+            Assert.True(disabled.IsSuccessStatusCode, await disabled.Content.ReadAsStringAsync());
+        Assert.Equal(0, Body(await server.SendJewelryWireAsync(0x0015, buy), 1, 0x0015)[0]);
+        Assert.Equal(1, await server.CarriedJewelryCountAsync(Coin));
+        using (var enabled = await server.ChangeAsGmAsync(new EventChange(EventId, 3, "enable")))
+            Assert.True(enabled.IsSuccessStatusCode, await enabled.Content.ReadAsStringAsync());
         Assert.Equal(1, Body(await server.SendJewelryWireAsync(0x0015, buy), 1, 0x0015)[0]);
         Assert.Equal(0, await server.CarriedJewelryCountAsync(Coin));
         Assert.Equal(1, await server.CarriedJewelryCountAsync(product));
     }
 
-    private static Task<ManagedEventBaselineHost> StartServerAsync(TestPlace? places = null, string? pvfArchive = null) =>
+    [JewelryPvfFact]
+    [Trait("Category", "Integration")]
+    public async Task Dynamic_cashy_is_removed_and_replaced_in_the_private_gate_and_never_duplicated_on_static_content()
+    {
+        await using var server = await StartServerAsync(pvfArchive: JewelryPvfFactAttribute.Archive, enableTownNpc: true);
+        await server.SeedPlayerAsync();
+        await server.SelectCharacterAsync();
+        server.StandInDarkCitySeriaRoom();
+        Assert.Equal(new[] { false }, Actions(await server.JewelryRoomArrivalAsync()));
+
+        await OpenAsync(server);
+        Assert.Equal(2, await server.DrainConfigurationRefreshAsync());
+        Assert.Equal(new[] { false, true }, Actions(server.SelectedMessages).TakeLast(2));
+        Assert.Equal(new[] { false, true }, Actions(await server.JewelryRoomArrivalAsync()));
+        Assert.Contains(server.SelectedMessages.OfType<EventInformationMessage>().Last().Information, x => x.EventId == EventId);
+
+        using (var disabled = await server.ChangeAsGmAsync(new EventChange(EventId, 2, "disable")))
+            Assert.True(disabled.IsSuccessStatusCode, await disabled.Content.ReadAsStringAsync());
+        Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+        Assert.Equal(new[] { false }, Actions(server.SelectedMessages));
+        Assert.DoesNotContain(server.SelectedMessages.OfType<EventInformationMessage>().Single().Information, x => x.EventId == EventId);
+
+        var original = new PvfContentOptions().ResolveArchivePath();
+        Assert.NotNull(original);
+        await using var baseline = await StartServerAsync(pvfArchive: original, enableTownNpc: true);
+        await OpenAsync(baseline);
+        await baseline.SeedPlayerAsync();
+        await baseline.SelectCharacterAsync();
+        baseline.StandInDarkCitySeriaRoom();
+        Assert.Empty(Actions(await baseline.JewelryRoomArrivalAsync()));
+
+        static IEnumerable<bool> Actions(IEnumerable<IGameServerMessage> frames) =>
+            frames.OfType<ActivityNpcDisplayMessage>()
+                .Where(row => row.Placement.Position.NpcId == 20208).Select(row => row.Visible);
+    }
+
+    private sealed class JewelryPvfFactAttribute : FactAttribute
+    {
+        internal static string? Archive => Environment.GetEnvironmentVariable("JEWELRY_BATTLE_TEST_PVF");
+
+        public JewelryPvfFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Archive) || new PvfContentOptions().ResolveArchivePath() is null)
+                Skip = "Set PVF_ARCHIVE_PATH to the source PVF and JEWELRY_BATTLE_TEST_PVF to the derived Cashy test PVF.";
+        }
+    }
+
+    private static Task<ManagedEventBaselineHost> StartServerAsync(TestPlace? places = null, string? pvfArchive = null,
+        bool enableTownNpc = false) =>
         ManagedEventBaselineHost.StartAsync(configureServices: services =>
         {
             ManagedEventBaselineHost.RegisterIsolatedSelection(services);
@@ -167,7 +223,10 @@ public sealed class JewelryBattleHostTests
                 services.AddSingleton<IItemPlacementDefinitionSource, JewelryItemContent>();
                 services.AddSingleton<ICharacterItemUseDomainService>(places ?? new TestPlace());
             }
-        }, realArchive: pvfArchive);
+        }, realArchive: pvfArchive, overrides: new Dictionary<string, string?>
+        {
+            ["JewelryBattle:EnableTownNpc"] = enableTownNpc.ToString(),
+        });
 
     private static async Task OpenAsync(ManagedEventBaselineHost server)
     {
@@ -243,14 +302,21 @@ public sealed class JewelryBattleHostTests
 
     private sealed class UnavailableJewelryContent : IItemPlacementDefinitionSource
     {
+        private readonly IItemPlacementDefinitionSource fallback = new GmMailTestContent();
+
         public ValueTask<ItemPlacement?> GetAsync(int itemId, CancellationToken ct) =>
-            throw new FileNotFoundException("Missing isolated PVF");
+            itemId == Ticket ? throw new FileNotFoundException("Missing jewelry ticket in isolated PVF") : fallback.GetAsync(itemId, ct);
     }
 }
 
 internal sealed partial class ManagedEventBaselineHost
 {
     private ushort jewelryWireSequence;
+
+    internal async Task<IReadOnlyList<IGameServerMessage>> JewelryRoomArrivalAsync() =>
+        (await Get<ManagedEventClientProjection>().ComposeAsync(
+            new ManagedEventClientContext.TownAreaArrival(Session, Now, 2, 0), default))
+        .At(ManagedEventClientAnchor.AfterTownAreaArrival);
 
     internal async Task<IReadOnlyList<byte[]>> SendJewelryWireAsync(ushort type, byte[] body, bool fresh = true)
     {

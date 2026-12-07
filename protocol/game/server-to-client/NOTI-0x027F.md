@@ -112,3 +112,7 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 ## 猜数小游戏金刚 GO（#541）
 
 **ContentStatic / CurrentImplementation。** dev PVF 的 NPC `20157` 声明显隐活动 `2359`，暗黑城活动广场 `2:2` 未放置该 NPC。启用 `GuessNumber:EnableTownNpc` 后，服务端在 `(650,208)` 开放时下发撤下、显示，关闭时只下发撤下。目标地图已有静态点位时不重复投影。客户端画面和原生菜单待 A21 验收。[规则与验收](../../../Document/tasks/a21-activity-541/evidence-and-acceptance.md#金刚-go-显隐)
+
+## 宝石争夺战卡西（#515）
+
+**ContentStatic / CurrentImplementation。** 卡西 `20208` 的候选配置随活动 `2380` 在暗黑城赛丽亚房间 `2:0` 刷新，关闭只发模式 2，开放发模式 2、1。配套 PVF 移除原有静态点位，`0x006C` 仍同步原生菜单需要的活动键。实际显示与交互等待 A21 实机。[#515 显隐与测试步骤](../../../Document/tasks/a21-activity-515/verification.md#卡西显隐)

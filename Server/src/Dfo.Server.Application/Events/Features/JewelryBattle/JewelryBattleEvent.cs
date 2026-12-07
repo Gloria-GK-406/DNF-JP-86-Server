@@ -41,12 +41,13 @@ internal sealed class JewelryBattleEvent(IItemPlacementRuleService items, Jewelr
     }
 }
 
-internal sealed record JewelryBattleOptions(bool DailyTicketMail, bool RewardsEnabled);
+internal sealed record JewelryBattleOptions(bool DailyTicketMail, bool RewardsEnabled, bool EnableTownNpc);
 
 internal sealed class JewelryBattleRules : IOnlineRefilledTicketRule
 {
     internal const int Ticket = 490003590;
     internal const int Coin = 490003582;
+    internal const int NpcId = 20208;
     internal const int DailyLimit = 5;
     internal static readonly TimeSpan Countdown = TimeSpan.FromSeconds(3);
     internal static readonly TimeSpan ReportWindow = TimeSpan.FromSeconds(100);
@@ -74,10 +75,12 @@ internal static class JewelryBattleRegistration
     internal static void AddJewelryBattle(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(new JewelryBattleOptions(configuration.GetValue("JewelryBattle:DailyTicketMail", true),
-            configuration.GetValue("JewelryBattle:RewardsEnabled", true)));
+            configuration.GetValue("JewelryBattle:RewardsEnabled", true),
+            configuration.GetValue("JewelryBattle:EnableTownNpc", false)));
         services.AddManagedEvent<JewelryBattleEvent>();
         services.AddSingleton<JewelryBattleRules>();
         services.AddSingleton<IJewelryBattleDomainService, JewelryBattleDomainService>();
+        services.AddSingleton<JewelryBattleTownNpcRuleService>();
         services.AddOnlineTicketRefill<IJewelryBattleDomainService, JewelryBattleRules>(
             "jewelry-battle.ticket-refill.online", 4, "RefillOnlineJewelryBattleTicket");
     }

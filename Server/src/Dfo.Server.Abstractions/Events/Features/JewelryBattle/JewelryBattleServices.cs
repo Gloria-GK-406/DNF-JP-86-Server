@@ -22,6 +22,7 @@ public sealed record JewelryBattleResult(JewelryBattleView? View = null, uint? S
 public interface IJewelryBattleDomainService : IOnlineTicketRefillDomainService
 {
     ValueTask<JewelryBattleView?> ViewAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
+    ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<JewelryBattleAdmission> StartAsync(SelectedSessionIdentity session, uint difficulty,
         DateTimeOffset now, CancellationToken ct);
     ValueTask<JewelryBattleResult> ReportAsync(SelectedSessionIdentity session, uint finish, uint partial, uint total,

@@ -24,6 +24,11 @@ internal sealed class JewelryBattleDomainService(IEventManagementDomainService e
         return View(await ReadAsync(account, season, ct).ConfigureAwait(false), days.PeriodDay(now));
     }
 
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now,
+        CancellationToken ct) => npcId != JewelryBattleRules.NpcId
+        || await InSeriaRoomAsync(session, ct).ConfigureAwait(false)
+            && await events.IsOpenAsync<JewelryBattleEvent>(now, ct).ConfigureAwait(false);
+
     public async ValueTask<bool> RefillOnlineTicketAsync(SelectedSessionIdentity session, CancellationToken ct)
     {
         if (!options.DailyTicketMail || !sessions.IsInWorld(session)) return false;
@@ -134,6 +139,6 @@ internal sealed class JewelryBattleDomainService(IEventManagementDomainService e
 
     private ValueTask<ItemDeliveryReceipt> MailAsync(SelectedSessionIdentity session, IReadOnlyList<ItemDeliveryGrant> items,
         string title, string key, DateTimeOffset now, CancellationToken ct) =>
-        delivery.DeliverAsync(session.AccountId, session.CharacterId, items, title, ct, ItemDeliveryMode.MailOnly,
+        delivery.GrantByMailAsync(session.AccountId, session.CharacterId, items, title, ct,
             new(null, key) { MailExpiresAt = now.AddDays(15) });
 }
