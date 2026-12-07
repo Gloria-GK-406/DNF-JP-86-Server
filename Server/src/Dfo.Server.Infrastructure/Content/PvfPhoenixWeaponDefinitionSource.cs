@@ -3,7 +3,7 @@ using Dfo.Server.Abstractions.Events;
 
 namespace Dfo.Server.Infrastructure.Content;
 
-internal sealed class PvfPhoenixLevelRewardDefinitionSource(PvfArchiveProvider provider) : IPhoenixLevelRewardDefinitionSource
+internal sealed class PvfPhoenixWeaponDefinitionSource(PvfArchiveProvider provider) : IPhoenixWeaponDefinitionSource
 {
     private const string Path = "event/chn_event/chn_growsupport.evt";
     private const string LevelReward = "[levelup reward]";
@@ -16,7 +16,7 @@ internal sealed class PvfPhoenixLevelRewardDefinitionSource(PvfArchiveProvider p
         var section = definition?.Sections.SingleOrDefault(section => section.Name == LevelReward);
         if (section is null) return [];
         var values = PvfField.Int32List(LevelReward).Decode(archive, section.Values, Path);
-        if (values.Count != IPhoenixLevelRewardDefinitionSource.TierCount * 2)
+        if (values.Count != IPhoenixWeaponDefinitionSource.TierCount * 2)
             throw new InvalidDataException($"{Path}: expected seven level and item pairs.");
 
         var rewards = values.Chunk(2).Select(pair => new PhoenixLevelReward(pair[0], pair[1])).ToArray();
@@ -28,5 +28,23 @@ internal sealed class PvfPhoenixLevelRewardDefinitionSource(PvfArchiveProvider p
             previous = reward.RequiredLevel;
         }
         return rewards;
+    }
+
+    public bool HasWeaponPair(int temporaryTemplate)
+    {
+        if (!provider.IsConfigured) return false;
+        const string path = "event/chn_event/chn_phoenixweapon.evt";
+        const string name = "[phoenix weapon list]";
+        var archive = provider.Archive;
+        var section = PvfDocument.TryOpen(archive, path)?.Sections.SingleOrDefault(section => section.Name == name);
+        if (section is null) return false;
+        var values = PvfField.Int32List(name).Decode(archive, section.Values, path);
+        // The saved weapon model uses the adjacent permanent template. Require that exact PVF pair.
+        for (var index = 0; index + 1 < values.Count; index += 2)
+        {
+            if (values[index] == temporaryTemplate)
+                return values[index + 1] == temporaryTemplate + 1;
+        }
+        return false;
     }
 }

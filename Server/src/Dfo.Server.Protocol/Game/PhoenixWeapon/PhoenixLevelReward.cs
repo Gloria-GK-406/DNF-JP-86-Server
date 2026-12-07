@@ -20,7 +20,7 @@ internal sealed class PhoenixLevelRewardDecoder : IGameMessageDecoder
         // The client initializes only the two trailing i32 values. Group 1 selects level rewards.
         if (body.Length != 22 || BinaryPrimitives.ReadInt32LittleEndian(body[14..]) != 1) return null;
         var tier = BinaryPrimitives.ReadInt32LittleEndian(body[18..]);
-        return tier is >= 0 and < IPhoenixLevelRewardDefinitionSource.TierCount ? new PhoenixLevelRewardRequest(metadata, tier) : null;
+        return tier is >= 0 and < IPhoenixWeaponDefinitionSource.TierCount ? new PhoenixLevelRewardRequest(metadata, tier) : null;
     }
 }
 

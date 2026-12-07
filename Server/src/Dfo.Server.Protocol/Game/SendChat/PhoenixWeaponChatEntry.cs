@@ -19,9 +19,7 @@ internal sealed class PhoenixWeaponChatEntry(IPhoenixWeaponDomainService activit
         byte target = 0;
         var action = text switch
         {
-            "!phoenix" => PhoenixWeaponAction.Status,
-            "!phoenix short" => PhoenixWeaponAction.ClaimShortSword,
-            "!phoenix katana" => PhoenixWeaponAction.ClaimKatana,
+            "!phoenix" or "!phoenix short" or "!phoenix katana" => PhoenixWeaponAction.Status,
             _ when text.StartsWith("!phoenix upgrade ", StringComparison.Ordinal)
                 && byte.TryParse(text.AsSpan("!phoenix upgrade ".Length), out target) => PhoenixWeaponAction.Reinforce,
             "!phoenix permanent" => PhoenixWeaponAction.MakePermanent,
@@ -32,7 +30,7 @@ internal sealed class PhoenixWeaponChatEntry(IPhoenixWeaponDomainService activit
         var work = new CommandWorkUnitDeclaration("PhoenixWeapon", [recipient]);
         var result = action switch
         {
-            null => new PhoenixWeaponResult("用法：!phoenix [short|katana|upgrade 数值|permanent|exchange]"),
+            null => new PhoenixWeaponResult("用法：!phoenix [upgrade 数值|permanent|exchange]"),
             PhoenixWeaponAction.Status => await units.ReadOnlyAsync(execution, work,
                 token => activity.ActAsync(recipient.Session, action.Value, now, token), ct).ConfigureAwait(false),
             _ => await units.WriteAsync(execution, work,

@@ -18,7 +18,7 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
 
     public static ManagedEventDefinition Definition { get; } = new(30542, "phoenix-weapon",
         new(0, "initial", false, "凤凰武器活动", "凤凰武器",
-            "城镇普通聊天输入 !phoenix 查看资格、领取方式和推荐地下城进度。", "", "", null, null)
+            "本期首次进入游戏时，武器礼盒寄给当前角色。城镇聊天输入 !phoenix 查看活动进度。", "", "", null, null)
         { Parameters = DefaultParameters }, SupportsNewSeason: true);
 
     private static JsonElement DefaultParameters => JsonSerializer.SerializeToElement(new { permanentClears = MaxClears });
@@ -51,7 +51,7 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
     {
         if ((current.StartsAt != startsAt || current.EndsAt != endsAt)
             && await progress.HasProgressAsync(current.SeasonId, ct).ConfigureAwait(false))
-            throw new ArgumentException("已寄出的凤凰武器使用本期截止时间。改期请新建期次。");
+            throw new ArgumentException("已寄出的凤凰武器礼盒及武器使用本期截止时间。改期请新建期次。");
     }
 
     internal static void Register(IServiceCollection services)

@@ -8,12 +8,12 @@ using static Dfo.Server.Application.Events.PhoenixWeaponEvent;
 
 namespace Dfo.Server.Application.Events;
 
-public sealed class PhoenixWeaponRuleService(IPhoenixLevelRewardDefinitionSource levels, IItemPlacementRuleService items,
+public sealed class PhoenixWeaponRuleService(IPhoenixWeaponDefinitionSource definitions, IItemPlacementRuleService items,
     IPackageOpeningDefinitionSource packages, IDungeonDefinitionSource dungeons)
 {
     internal async ValueTask<PhoenixLevelReward?> FindLevelRewardAsync(int tier, byte level, CancellationToken ct)
     {
-        var rewards = levels.ReadLevels();
+        var rewards = definitions.ReadLevels();
         if (tier < 0 || tier >= rewards.Count || level < rewards[tier].RequiredLevel) return null;
         var reward = rewards[tier];
         return await items.PlacementForAsync(reward.ItemId, ct).ConfigureAwait(false) is not null ? reward : null;
@@ -23,10 +23,20 @@ public sealed class PhoenixWeaponRuleService(IPhoenixLevelRewardDefinitionSource
         await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
         && DungeonRecommendation.IsRecommended(dungeon, level);
 
+    internal async ValueTask<bool> CanBindStarterWeaponAsync(int template, CancellationToken ct) =>
+        definitions.HasWeaponPair(template)
+        && await items.PlacementForAsync(template + 1, ct).ConfigureAwait(false) is
+            { WorldClass: ItemWorldClass.Equipment, Lifetime.IsLimited: false };
+
     internal async ValueTask<ManagedEventAvailability> CheckWeaponContentAsync(CancellationToken ct)
     {
         try
         {
+            if (await items.PlacementForAsync(PhoenixStarterOpening.BoxItemId, ct).ConfigureAwait(false) is not
+                    { WorldClass: ItemWorldClass.Interchangeable }
+                || await packages.GetAsync(PhoenixStarterOpening.BoxItemId, ct).ConfigureAwait(false) is not
+                    { Kind: OpeningPackageKind.Selection, SelectionCount: 1, Diagnostics.IsEmpty: true })
+                return new("当前内容缺少可开启的凤凰武器自选礼盒。");
             foreach (var template in new[] { ShortSword, ShortSword + 1, Katana, Katana + 1 })
             {
                 if (await items.PlacementForAsync(template, ct).ConfigureAwait(false) is not

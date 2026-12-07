@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Persistence.Database;
 using Microsoft.Data.Sqlite;
 
@@ -8,7 +9,10 @@ namespace Dfo.Server.Persistence.Events;
 internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : IPhoenixWeaponPersistence
 {
     public async ValueTask<bool> HasProgressAsync(string season, CancellationToken ct) =>
-        await database.ReadFirstAsync("SELECT season_id FROM event_phoenix_weapon WHERE season_id=@season LIMIT 1;",
+        await database.ReadFirstAsync("""
+            SELECT season_id FROM event_phoenix_weapon WHERE season_id=@season
+            UNION ALL SELECT season_id FROM event_phoenix_starter_box WHERE season_id=@season LIMIT 1;
+            """,
             p => p.AddWithValue("@season", season), r => r.GetString(0), ct) is not null;
 
     public ValueTask<PhoenixWeaponProgress?> FindAsync(string season, AccountId account, CancellationToken ct) =>
@@ -41,6 +45,22 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
             p.AddWithValue("@exchanged", saved.Exchanged);
         }, ct);
     }
+
+    public async ValueTask<CharacterId?> ReadStarterRecipientAsync(string season, AccountId account, CancellationToken ct) =>
+        (await database.ReadFirstAsync("""
+            SELECT character_id FROM event_phoenix_starter_box WHERE season_id=@season AND account_id=@account;
+            """, p => Bind(p, season, account), r => new StarterRecipient(new(r.GetInt32(0))), ct)
+            .ConfigureAwait(false))?.Character;
+
+    public async ValueTask<bool> TryRecordStarterAsync(string season, AccountId account, CharacterId recipient, CancellationToken ct) =>
+        await database.ExecuteAsync("""
+            INSERT INTO event_phoenix_starter_box(season_id,account_id,character_id) VALUES(@season,@account,@character)
+            ON CONFLICT DO NOTHING;
+            """, p =>
+        {
+            Bind(p, season, account);
+            p.AddWithValue("@character", recipient.Value);
+        }, ct).ConfigureAwait(false) == 1;
 
     public async ValueTask<uint> ReadClaimedLevelsAsync(string season, AccountId account, CancellationToken ct) =>
         (await database.ReadFirstAsync("""
@@ -77,4 +97,5 @@ internal sealed class SqlitePhoenixWeaponPersistence(SqliteDatabase database) : 
     }
 
     private sealed record LevelClaims(uint Mask);
+    private sealed record StarterRecipient(CharacterId Character);
 }

@@ -2516,6 +2516,8 @@ CurrentImplementation + 自动测试，待实机。
 
 **ClientVerified（角色名和等级档） / WireCaptured / CurrentImplementation。** 2015 成长支援窗口 `0x334` 接收 [NOTI 0x045F](game/server-to-client/NOTI-0x045F.md)，读取参与资格、等级、通关数和角色名。1123 实机点击领取采得 [CMD 0x0477](game/client-to-server/0x0477.md) 的两条等级档请求。候选服已接通七档等级奖励，按账号期次通过邮件结算并刷新等级领取位，实际领奖画面待验。见 [#542 实机步骤](../Document/tasks/a21-activity-542/README.md#2026-12-07-原生面板)。
 
+**CurrentImplementation / 本服真实 TCP。** 首次 [选角入场](game/client-to-server/0x0004.md) 按账号期次寄发自选武器礼盒 `10005151`，由收件角色走 [邮件领取](game/client-to-server/0x005F.md) 与 [自选开盒](game/client-to-server/0x00A0.md)。开盒事务登记武器 UID，重登不会补寄。见 [首次进游戏发放武器礼盒](../Document/tasks/a21-activity-542/README.md#首次进游戏发放武器礼盒)。
+
 ## 勇士与魔豆（#534）
 
 2026-12-05 实机菜单提示材料不足后，复核 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 的 extra 数据流并纠正药剂和副本顺序。豆藤菜单已实机确认，配套新版 PVF 的背包使用走 [CMD 0x0204 动作 0x83](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)，待实机复测。

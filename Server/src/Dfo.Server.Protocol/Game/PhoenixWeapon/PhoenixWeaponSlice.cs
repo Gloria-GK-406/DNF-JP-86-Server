@@ -7,6 +7,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.PhoenixWeapon;
@@ -61,6 +62,7 @@ internal static class PhoenixWeaponRegistration
     {
         services.AddGameCmdMessageDecoder<PhoenixLevelRewardDecoder>(ClientMessageType.GamePhoenixLevelReward);
         services.AddGameCmdMessageEncoder<PhoenixLevelRewardAck, PhoenixLevelRewardAckEncoder>();
+        services.AddSessionEntryParticipant<PhoenixStarterEntryParticipant>();
         services.AddGameNotiMessageEncoder<PhoenixWeaponPanelMessage, GameNotiStateSynchronizationEncoder<PhoenixWeaponPanelMessage>>();
         services.AddManagedEventClientParticipant<PhoenixWeaponClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 65),

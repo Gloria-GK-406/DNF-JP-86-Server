@@ -22,11 +22,53 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
     PhoenixWeaponRuleService rules)
     : IPhoenixWeaponDomainService
 {
-    private const byte SwordmanJob = 0;
     private const byte ClaimLevel = 20;
     private const byte ReinforcementLevel = 30;
     private const byte ExchangeLevel = 15;
     private const byte ReinforcementStep = 3;
+
+    public async ValueTask SendStarterBoxOnEntryAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!sessions.IsInWorld(session) || await ActiveAsync(now, ct).ConfigureAwait(false) is not { EndsAt: { } ends } configuration)
+            return;
+
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false) is not null
+            || !await progress.TryRecordStarterAsync(configuration.SeasonId, session.AccountId, session.CharacterId, ct)
+                .ConfigureAwait(false))
+            return;
+
+        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(PhoenixStarterOpening.BoxItemId, 1)],
+            "新生之不死鸟武器礼盒", ct,
+            new(ends, MailKey(configuration, session.AccountId, "starter"))).ConfigureAwait(false);
+        if (receipt.MailedCount != 1 || receipt.MailIds.Count != 1)
+            throw new InvalidDataException("Phoenix starter box was not delivered as one mail attachment.");
+    }
+
+    public async ValueTask<PhoenixStarterOpening> PrepareStarterOpeningAsync(SelectedSessionIdentity session, int template,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { EndsAt: { } end } configuration
+            || await progress.ReadStarterRecipientAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false) != session.CharacterId
+            || await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false) is not null)
+            throw new OpeningRejectedException(OpeningRejection.WrongItem, "本期礼盒仅可由收到邮件的角色开启一次。");
+        if (!await rules.CanBindStarterWeaponAsync(template, ct).ConfigureAwait(false))
+            throw new OpeningRejectedException(OpeningRejection.UnsupportedContent, "未找到配对的凤凰武器模板。");
+        return new(configuration.SeasonId, template, checked((int)end.ToUnixTimeSeconds()));
+    }
+
+    public ValueTask RegisterStarterWeaponAsync(SelectedSessionIdentity session, PhoenixStarterOpening opening, ItemSnapshot weapon,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (weapon.ItemUid is not { } uid || weapon.ItemId != opening.Template || weapon.IsMirror
+            || weapon.Lifetime.IsPermanent || weapon.Lifetime.Deadline > opening.Deadline
+            || weapon.Lifetime.Deadline <= now.ToUnixTimeSeconds())
+            throw new InvalidDataException("Phoenix starter opening did not produce the selected temporary weapon.");
+
+        return progress.SaveAsync(opening.SeasonId, session.AccountId,
+            new(session.CharacterId, uid.Value, weapon.ItemId, 0, days.PeriodDay(now).DayNumber, 0, 0, false, false), ct);
+    }
 
     public async ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now,
         CancellationToken ct)
@@ -42,7 +84,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         var identity = await character.IdentityAsync(ct).ConfigureAwait(false);
         var level = (await character.ProgressAsync(ct).ConfigureAwait(false))?.Level ?? 0;
         var saved = await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
-        var eligible = IsEligible(identity, level) && (saved is null || saved.Character == session.CharacterId);
+        var eligible = identity is not null && level >= ClaimLevel && (saved is null || saved.Character == session.CharacterId);
         var claimed = await progress.ReadClaimedLevelsAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         return new(eligible, level, identity?.Name ?? [], eligible && saved is not null ? DailyClears(saved, now) : 0,
             eligible ? saved?.Clears ?? 0 : 0, claimed);
@@ -89,18 +131,20 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         var saved = await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
         if (saved is not null && saved.Character != session.CharacterId)
             return new("本账号的凤凰武器已绑定本期另一位角色，请切换至领取角色。");
+        if (saved is null)
+        {
+            var recipient = await progress.ReadStarterRecipientAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false);
+            return new(recipient == session.CharacterId ? "请查收邮箱并开启本期的不死鸟武器礼盒。"
+                : recipient is null ? "请重新进入游戏领取本期不死鸟武器礼盒。"
+                : "本期不死鸟武器礼盒已发给本账号另一位角色。");
+        }
 
         var character = characters.Get(session.CharacterId);
         var level = (await character.ProgressAsync(ct).ConfigureAwait(false))?.Level ?? 0;
-        if (!IsEligible(await character.IdentityAsync(ct).ConfigureAwait(false), level))
-            return new("本期仅 20 级及以上男鬼剑士可以参加。");
+        if (level < ClaimLevel)
+            return new("凤凰武器已登记，20 级起可累计推荐地下城通关。");
         if (action == PhoenixWeaponAction.Status)
             return new(Describe(configuration, saved, now));
-        if (action is PhoenixWeaponAction.ClaimShortSword or PhoenixWeaponAction.ClaimKatana)
-            return saved is null
-                ? await ClaimAsync(session, configuration, action, now, ct).ConfigureAwait(false)
-                : new("本账号本期已经领取。请查看邮箱或装备栏。");
-        if (saved is null) return new("请先输入 !phoenix 查看领取方式。");
         if (saved.Exchanged) return new("本期已寄送镇魂武器礼盒。");
 
         var piece = await equipment.Of(session.CharacterId).FindAsync(saved.ItemUid, ct).ConfigureAwait(false);
@@ -171,20 +215,6 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         }, ct).ConfigureAwait(false);
     }
 
-    private async ValueTask<PhoenixWeaponResult> ClaimAsync(SelectedSessionIdentity session, EventConfiguration c,
-        PhoenixWeaponAction action, DateTimeOffset now, CancellationToken ct)
-    {
-        var template = action == PhoenixWeaponAction.ClaimShortSword ? ShortSword : Katana;
-        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(template, 1)], c.Title, ct,
-            new(c.EndsAt, MailKey(c, session.AccountId, "starter"))).ConfigureAwait(false);
-        var uid = receipt.MailedItems.Single().ItemUid
-            ?? throw new InvalidDataException("The delivered Phoenix weapon has no item identity.");
-        await SaveAsync(c, session.AccountId,
-            new(session.CharacterId, uid.Value, template, 0, days.PeriodDay(now).DayNumber, 0, 0, false, false), ct)
-            .ConfigureAwait(false);
-        return new("已绑定当前角色，限期凤凰武器已寄出。请查收邮件并装备武器。");
-    }
-
     private async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset now, CancellationToken ct) =>
         await events.IsOpenAsync<PhoenixWeaponEvent>(now, ct).ConfigureAwait(false)
             ? await configurations.ConfigurationAsync(Definition.EventId, ct).ConfigureAwait(false) : null;
@@ -192,16 +222,12 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
     private int DailyClears(PhoenixWeaponProgress saved, DateTimeOffset now) =>
         saved.Day == days.PeriodDay(now).DayNumber ? saved.DailyClears : 0;
 
-    private static bool IsEligible(CharacterIdentityState? character, byte level) =>
-        character is { Job: SwordmanJob } && level >= ClaimLevel;
-
     private bool CanOperateInTown(SelectedSessionIdentity session) =>
         sessions.IsInWorld(session) && runtime.StandingOf(session) is not null
         && activities.Of(session) == CharacterActivity.None;
 
-    private string Describe(EventConfiguration configuration, PhoenixWeaponProgress? saved, DateTimeOffset now) => saved switch
+    private string Describe(EventConfiguration configuration, PhoenixWeaponProgress saved, DateTimeOffset now) => saved switch
     {
-        null => "当前角色符合领取条件。!phoenix short 领取短剑，!phoenix katana 领取太刀。每账号本期一次，发到当前角色邮箱。",
         { Exchanged: true } => "本期镇魂武器礼盒已寄出。",
         _ => $"凤凰武器累计 {saved.Clears}/{PermanentClears(configuration)}，今日 {DailyClears(saved, now)}/{DailyLimit}，"
             + $"可强化 {saved.Clears / ClearsPerReinforcement - saved.Reinforcements} 次。"

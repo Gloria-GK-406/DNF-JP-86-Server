@@ -13,6 +13,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Events;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
@@ -22,6 +23,8 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.PhoenixWeapon;
+using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,7 +63,7 @@ public sealed class PhoenixWeaponPlayTests
         await server.ReconnectPhoenixAsync();
         server.MoveIntoPrivateSeriaForPhoenix();
         Assert.Equal((1, 3u), await server.ClaimPhoenixLevelAsync(1));
-        Assert.Single(await server.PhoenixMailAsync());
+        Assert.Equal(2, (await server.PhoenixMailAsync()).Count);
     }
 
     [Fact]
@@ -84,7 +87,7 @@ public sealed class PhoenixWeaponPlayTests
         Assert.Equal(9, BinaryPrimitives.ReadInt32LittleEndian(progress.AsSpan(5)));
         Assert.Equal(new byte[9], progress[9..18]);
 
-        await server.SetPhoenixRoleAsync(job: 1);
+        await server.SetPhoenixRoleAsync(job: 1, level: 19);
         await server.ReconnectPhoenixAsync();
         Assert.Equal(new byte[18], ReadPanel()[..18]);
 
@@ -99,21 +102,22 @@ public sealed class PhoenixWeaponPlayTests
     }
 
     [Fact]
-    public async Task Player_receives_weapon_by_mail_and_opens_requiem_box_after_earning_it()
+    public async Task Player_opens_starter_box_and_earns_requiem_box()
     {
         await using var server = await StartPlayerAsync();
         Assert.Contains("当前未开放", await server.PhoenixChatAsync("short"));
         var ends = server.Now.AddDays(3);
         await ConfigureAsync(server, ends);
-        Assert.Contains("符合领取条件", await server.PhoenixChatAsync());
-        Assert.Contains("请先", await server.PhoenixChatAsync("permanent"));
-        Assert.Contains("限期凤凰武器已寄出", await server.PhoenixChatAsync("short"));
-        Assert.Contains("已经领取", await server.PhoenixChatAsync("katana"));
+        Assert.Contains("重新进入游戏", await server.PhoenixChatAsync());
+        await server.ReconnectPhoenixAsync();
+        Assert.Contains("请查收邮箱", await server.PhoenixChatAsync());
         var firstMail = Assert.Single(await server.PhoenixMailAsync());
-        var weaponMail = Assert.IsType<MailAsset.Equipment>(Assert.Single(firstMail.Attachments).Asset);
+        Assert.Equal(PhoenixStarterOpening.BoxItemId, Assert.IsType<MailAsset.Stackable>(Assert.Single(firstMail.Attachments).Asset).ItemId);
         await server.ClaimPhoenixMailAsync(firstMail);
+        await server.OpenPhoenixBoxAsync(PhoenixStarterOpening.BoxItemId, PhoenixWeaponEvent.ShortSword);
         var starter = await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, PhoenixWeaponEvent.ShortSword);
-        Assert.Equal(weaponMail.Identity, starter.Snapshot.ItemUid);
+        Assert.NotNull(starter.Snapshot.ItemUid);
+        Assert.Equal(starter.Snapshot.ItemUid!.Value.Value, (await server.FindPhoenixProgressAsync())?.ItemUid);
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Snapshot.Lifetime.Deadline);
         Assert.Contains("需要累计", await server.PhoenixChatAsync("permanent"));
 
@@ -164,19 +168,19 @@ public sealed class PhoenixWeaponPlayTests
     }
 
     [Fact]
-    public async Task Program_rejects_wrong_role_and_other_character_then_expires_pending_starter_mail()
+    public async Task First_character_gets_the_only_starter_box_even_below_level_twenty()
     {
         await using var server = await StartPlayerAsync();
         var ends = server.Now.AddDays(1);
         await ConfigureAsync(server, ends);
-        await server.SetPhoenixRoleAsync(job: 1);
-        Assert.Contains("男鬼剑士", await server.PhoenixChatAsync("katana"));
-        await server.SetPhoenixRoleAsync(job: 0, level: 19);
-        Assert.Contains("20 级", await server.PhoenixChatAsync("short"));
-        await server.SetPhoenixRoleAsync(job: 0);
-        Assert.Contains("已寄出", await server.PhoenixChatAsync("katana"));
-        await server.SelectOtherPhoenixCharacterAsync();
-        Assert.Contains("另一位角色", await server.PhoenixChatAsync("short"));
+        await server.SetPhoenixRoleAsync(job: 1, level: 1);
+        Assert.Empty(await server.PhoenixMailAsync());
+        await server.ReconnectPhoenixAsync();
+        Assert.Contains("请查收邮箱", await server.PhoenixChatAsync("katana"));
+        Assert.Single(await server.PhoenixMailAsync());
+        Assert.Null(await server.FindPhoenixProgressAsync());
+        await server.SelectOtherPhoenixCharacterAsync(throughEntry: true);
+        Assert.Contains("另一位角色", await server.PhoenixChatAsync());
         Assert.Empty(await server.PhoenixMailAsync());
         await server.ReconnectPhoenixAsync();
         Assert.Single(await server.PhoenixMailAsync());
@@ -191,10 +195,11 @@ public sealed class PhoenixWeaponPlayTests
         {
             ManagedEventBaselineHost.RegisterIsolatedSelection(services);
             services.AddSessionEntryParticipant<ContainerLeaseEntryParticipant>();
+            services.AddSessionEntryParticipant<PhoenixStarterEntryParticipant>();
             services.AddSingleton<IGuildEconomySource, NoGuildEconomy>();
             services.AddSingleton<IEquipmentSlotDefinitionSource, PhoenixWornSlots>();
             services.AddSingleton<IItemUseRuleDefinitionSource, PhoenixItemUse>();
-            services.AddSingleton<IPhoenixLevelRewardDefinitionSource, PhoenixLevelRewardFixture>();
+            services.AddSingleton<IPhoenixWeaponDefinitionSource, PhoenixWeaponFixture>();
             services.AddSingleton<ITownDefinitionSource, PhoenixTown>();
         });
         await server.SeedPlayerAsync();
@@ -255,7 +260,7 @@ public sealed class PhoenixWeaponPlayTests
     private sealed class PhoenixItemUse : IItemUseRuleDefinitionSource
     {
         public ValueTask<ItemUseRule?> GetAsync(int itemId, CancellationToken ct) =>
-            ValueTask.FromResult<ItemUseRule?>(itemId == PhoenixWeaponEvent.RequiemBox
+            ValueTask.FromResult<ItemUseRule?>(itemId is PhoenixWeaponEvent.RequiemBox or PhoenixStarterOpening.BoxItemId
                 ? new(true, 0, 0, 1, ItemJobRestriction.Any, ItemPlaceRestriction.Anywhere) : null);
     }
 
@@ -266,9 +271,10 @@ public sealed class PhoenixWeaponPlayTests
                 ? new(BusinessInventorySpace.WornEquipment, 0) : null);
     }
 
-    private sealed class PhoenixLevelRewardFixture : IPhoenixLevelRewardDefinitionSource
+    private sealed class PhoenixWeaponFixture : IPhoenixWeaponDefinitionSource
     {
         public IReadOnlyList<PhoenixLevelReward> ReadLevels() => [new(20, 10005152), new(35, 10005153)];
+        public bool HasWeaponPair(int temporaryTemplate) => temporaryTemplate is PhoenixWeaponEvent.ShortSword or PhoenixWeaponEvent.Katana;
     }
 }
 
@@ -278,7 +284,7 @@ public sealed class PhoenixWeaponArchiveTests
     public async Task Active_archive_resolves_all_native_phoenix_level_reward_boxes()
     {
         using var host = ProductionComposition.Build();
-        var rewards = host.Provider.GetRequiredService<IPhoenixLevelRewardDefinitionSource>().ReadLevels();
+        var rewards = host.Provider.GetRequiredService<IPhoenixWeaponDefinitionSource>().ReadLevels();
         Assert.Equal([20, 35, 41, 51, 61, 66, 71], rewards.Select(reward => reward.RequiredLevel));
         Assert.Equal(Enumerable.Range(10005152, 7), rewards.Select(reward => reward.ItemId));
         var placements = host.Provider.GetRequiredService<IItemPlacementRuleService>();
@@ -295,6 +301,11 @@ public sealed class PhoenixWeaponArchiveTests
         Assert.Null(availability.UnavailableReason);
 
         var packages = host.Provider.GetRequiredService<IPackageOpeningDefinitionSource>();
+        var starter = await packages.GetAsync(PhoenixStarterOpening.BoxItemId, default);
+        Assert.NotNull(starter);
+        Assert.Equal(OpeningPackageKind.Selection, starter.Kind);
+        var definitions = host.Provider.GetRequiredService<IPhoenixWeaponDefinitionSource>();
+        Assert.All(starter.Categories.SelectMany(category => category.Rewards), reward => Assert.True(definitions.HasWeaponPair(reward.ItemId)));
         var box = await packages.GetAsync(PhoenixWeaponEvent.RequiemBox, default);
         Assert.NotNull(box);
         Assert.Equal(OpeningPackageKind.Selection, box.Kind);
@@ -338,12 +349,20 @@ internal sealed partial class ManagedEventBaselineHost
         await SelectCharacterAsync();
     }
 
-    internal async Task SelectOtherPhoenixCharacterAsync()
+    internal async Task SelectOtherPhoenixCharacterAsync(bool throughEntry = false)
     {
         var experience = Get<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
         await host.ExecuteAsync($"UPDATE characters SET name_bytes=X'4F74686572',job=0,level=86,exp={experience} WHERE character_id=47;");
         GmTestPlayers.Cleanup(host, Session);
         user = await GmTestPlayers.ConnectAsync(host, 1, TownPort);
+        if (throughEntry)
+        {
+            Assert.True(await Get<ICommandBus>().SendAsync(new GameSelectCharacterCommand(new(Connection),
+                new SelectCharacterRequest(new(1, 0x0004, 0, 1), RosterIndex: 1))));
+            Assert.True(Get<ISelectedSessionDomainService>().TryGetInWorld(new CharacterId(47), out var entered));
+            session = entered;
+            return;
+        }
         session = GmTestPlayers.Publish(host, user, 1, 47, TownPort);
     }
 
@@ -403,15 +422,22 @@ internal sealed partial class ManagedEventBaselineHost
         return DispatchPhoenixFrameAsync(0x005F, BitConverter.GetBytes(checked(0x40000000u + (uint)attachment.Id)));
     }
 
-    internal async Task OpenPhoenixBoxAsync()
+    internal async Task OpenPhoenixBoxAsync(int boxId = PhoenixWeaponEvent.RequiemBox, int selected = 101000027)
     {
-        var box = await FindPhoenixItemAsync(BusinessInventorySpace.QuickSlot, PhoenixWeaponEvent.RequiemBox)
-            ?? await PhoenixItemAsync(BusinessInventorySpace.Consumable, PhoenixWeaponEvent.RequiemBox);
+        var box = await FindPhoenixItemAsync(BusinessInventorySpace.QuickSlot, boxId)
+            ?? await PhoenixItemAsync(BusinessInventorySpace.Consumable, boxId);
         var game = A21InventoryLayout.ToGameSlot(box.BusinessSlot!.Value);
         var body = new byte[9]; // slot, category 0/0, selected ID, no avatar options
         BinaryPrimitives.WriteInt16LittleEndian(body, checked((short)game.Index));
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), 101000027);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), selected);
         await DispatchPhoenixFrameAsync(0x00A0, body);
+    }
+
+    internal async Task<PhoenixWeaponProgress?> FindPhoenixProgressAsync()
+    {
+        var configuration = await Get<IEventPersistence>().ConfigurationAsync(PhoenixWeaponEvent.Definition.EventId, default);
+        Assert.NotNull(configuration);
+        return await Get<IPhoenixWeaponPersistence>().FindAsync(configuration.SeasonId, Session.AccountId, default);
     }
 
     internal async Task<ItemReference> PhoenixItemAsync(BusinessInventorySpace space, int id) =>

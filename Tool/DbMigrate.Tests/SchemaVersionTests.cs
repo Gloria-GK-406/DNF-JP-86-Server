@@ -198,6 +198,31 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_seventy_five_adds_starter_mail_ledger_without_changing_phoenix_claims()
+    {
+        var path = Unversioned.NewPath("phoenix-starter-v75");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_phoenix_starter_box;
+                INSERT INTO event_phoenix_weapon VALUES('phoenix-lab',4,2,99,401000003,9,10,3,2,1,0);
+                INSERT INTO event_phoenix_level_rewards VALUES('phoenix-lab',4,3);
+                PRAGMA user_version=75;
+                """);
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((75L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_phoenix_starter_box"));
+            Assert.Equal(3, Scalar(path, "SELECT claimed FROM event_phoenix_level_rewards WHERE account_id=4"));
+            Assert.Equal(99, Scalar(path, "SELECT item_uid FROM event_phoenix_weapon WHERE account_id=4"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_sixty_adds_daily_challenge_ledgers_and_preserves_existing_entries()
     {
         var path = Unversioned.NewPath("daily-challenges-v60");

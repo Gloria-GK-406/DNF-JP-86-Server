@@ -6,7 +6,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Events;
 
-public enum PhoenixWeaponAction { Status, ClaimShortSword, ClaimKatana, Reinforce, MakePermanent, Exchange }
+public enum PhoenixWeaponAction { Status, Reinforce, MakePermanent, Exchange }
 
 public sealed record PhoenixWeaponResult(string Text, BusinessSlot? Slot = null, ItemSnapshot? Item = null,
     bool ClearSlot = false);
@@ -19,14 +19,25 @@ public sealed record PhoenixLevelRewardResult(PhoenixLevelRewardOutcome Outcome,
 
 public sealed record PhoenixLevelReward(int RequiredLevel, int ItemId);
 
-public interface IPhoenixLevelRewardDefinitionSource
+public interface IPhoenixWeaponDefinitionSource
 {
     const int TierCount = 7;
     IReadOnlyList<PhoenixLevelReward> ReadLevels();
+    bool HasWeaponPair(int temporaryTemplate);
+}
+
+public sealed record PhoenixStarterOpening(string SeasonId, int Template, int Deadline)
+{
+    public const int BoxItemId = 10005151;
 }
 
 public interface IPhoenixWeaponDomainService
 {
+    ValueTask SendStarterBoxOnEntryAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
+    ValueTask<PhoenixStarterOpening> PrepareStarterOpeningAsync(SelectedSessionIdentity session, int template,
+        DateTimeOffset now, CancellationToken ct);
+    ValueTask RegisterStarterWeaponAsync(SelectedSessionIdentity session, PhoenixStarterOpening opening,
+        ItemSnapshot weapon, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponPanel?> ReadPanelAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixLevelRewardResult> ClaimLevelAsync(SelectedSessionIdentity session, int tier, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
@@ -43,6 +54,8 @@ public interface IPhoenixWeaponPersistence
     ValueTask<bool> HasProgressAsync(string season, CancellationToken ct);
     ValueTask<PhoenixWeaponProgress?> FindAsync(string season, AccountId account, CancellationToken ct);
     ValueTask SaveAsync(string season, AccountId account, PhoenixWeaponProgress progress, CancellationToken ct);
+    ValueTask<CharacterId?> ReadStarterRecipientAsync(string season, AccountId account, CancellationToken ct);
+    ValueTask<bool> TryRecordStarterAsync(string season, AccountId account, CharacterId recipient, CancellationToken ct);
     ValueTask<uint> ReadClaimedLevelsAsync(string season, AccountId account, CancellationToken ct);
     ValueTask<bool> TryClaimLevelAsync(string season, AccountId account, uint tierBit, CancellationToken ct);
     ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct);

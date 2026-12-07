@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Effects;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.ServerBroadcast;
@@ -13,7 +14,7 @@ namespace Dfo.Server.Application.Inventory;
 
 internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService inventory,
     IPackageOpeningRuleService rules, IOpeningEffectPlanRuleService plans, ICharacterDomainService characters,
-    IEventService events) : IPackageOpeningDomainService
+    IEventService events, IPhoenixWeaponDomainService phoenix) : IPackageOpeningDomainService
 {
     public async ValueTask<PackageOpeningResult> OpenAsync(SelectedSessionIdentity session, BusinessPackageOpeningInput input, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
@@ -29,9 +30,25 @@ internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService
         var drawn = rules.Roll(definition, new(input.SelectedItems, input.Category, job), Random.Shared.Next());
         var rolled = await rules.ExpandAsync(drawn, job, Random.Shared.Next(), ct).ConfigureAwait(false);
         var grants = await rules.PrepareAsync(rolled, now, ct).ConfigureAwait(false);
+        PhoenixStarterOpening? starter = null;
+        if (source.ItemId == PhoenixStarterOpening.BoxItemId)
+        {
+            if (grants is not [var weapon] || weapon.Reward.Count != 1 || weapon.Item.Placement.WorldClass != ItemWorldClass.Equipment)
+                throw new OpeningRejectedException(OpeningRejection.UnsupportedContent, "凤凰武器礼盒必须选出一把武器。");
+            starter = await phoenix.PrepareStarterOpeningAsync(session, weapon.Item.ItemId, now, ct).ConfigureAwait(false);
+            grants = [weapon with
+            {
+                Expiration = weapon.Expiration == 0 ? starter.Deadline : Math.Min(starter.Deadline, weapon.Expiration),
+            }];
+        }
         var plan = plans.Build(source.ItemId, useRule, plans.SourceCosts(sourceSlot, source.ItemId, useRule, definition.SourceCount),
-            grants, await inventory.ReadPremiumsAsync(session, ct).ConfigureAwait(false), now, delivery: ItemDeliveryMode.InventoryThenMail);
+            grants, await inventory.ReadPremiumsAsync(session, ct).ConfigureAwait(false), now,
+            delivery: starter is null ? ItemDeliveryMode.InventoryThenMail : ItemDeliveryMode.InventoryOnly);
         var receipt = (await inventory.ApplyAsync(session, plan, now, footprint, ct).ConfigureAwait(false)).Inventory;
+        if (starter is not null)
+            await phoenix.RegisterStarterWeaponAsync(session, starter,
+                receipt.Rewards.Single().Snapshot ?? throw new InvalidDataException("Phoenix weapon snapshot was not returned."),
+                now, ct).ConfigureAwait(false);
         // The draws carry the pool row's broadcast flag; the contents a shop package expands into do not.
         await OpeningAnnouncements.EnqueueAsync(events, session, source.ItemId, drawn, ct).ConfigureAwait(false);
         return new(OpeningRejection.None, receipt);
