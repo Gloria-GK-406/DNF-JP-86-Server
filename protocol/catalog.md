@@ -2522,7 +2522,7 @@ CurrentImplementation + 自动测试，待实机。
 
 **WireCaptured / CurrentImplementation。** 1123 点击永久兑换捕获 [CMD 0x0424](game/client-to-server/0x0424.md)，正文末尾为主背包武器槽和券槽。隔离服重放后原 UID 原位转永久，强化和锻造保留，只扣一张永久券。原生客户端结果待复测。
 
-**ClientStatic / WireCaptured / CurrentImplementation。** 1123 实机点击兑换发出 [CMD 0x0425](game/client-to-server/0x0425.md)，正文末尾为主背包武器槽 32。在本服隔离快照按此布局验证了 +15 永久武器兑换、清槽和 `10005172` 邮件去重，原生客户端兑换结果待实机验证。
+**WireCaptured / ClientVerified / CurrentImplementation。** 1123 实机点击兑换发出 [CMD 0x0425](game/client-to-server/0x0425.md)，正文末尾为主背包武器槽 32。用户确认从原生 NPC 用 +15 永久武器兑换终极镇魂武器礼盒符合预期，隔离库记录原武器移除、兑换完成和一条 `10005172` 兑换邮件。邮件去重由独立自动演练覆盖。
 
 **CurrentImplementation / 本服真实 TCP。** 首次 [选角入场](game/client-to-server/0x0004.md) 按账号期次寄发自选武器礼盒 `10005151`，由收件角色走 [邮件领取](game/client-to-server/0x005F.md) 与 [自选开盒](game/client-to-server/0x00A0.md)。开盒事务登记武器 UID，重登不会补寄。见 [首次进游戏发放武器礼盒](../Document/tasks/a21-activity-542/README.md#首次进游戏发放武器礼盒)。
 
