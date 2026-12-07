@@ -5,6 +5,7 @@ import { DropRateParameters, initialDropRates } from './DropRateParameters';
 import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter } from './LuckyCharacterParameters';
 import { LuckyBalloonParameters, initialLuckyBalloon } from './LuckyBalloonParameters';
 import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } from './GrowthSupportParameters';
+import { initialPhoenixWeapon, PhoenixWeaponParameters } from './PhoenixWeaponParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
 
 type ActivityView = {
@@ -26,6 +27,10 @@ function appliedNotice(entry: EventEntry) {
 }
 
 export const activityViews: Readonly<Record<string, ActivityView>> = {
+  'phoenix-weapon': {
+    label: '凤凰武器活动',
+    parameters: { Editor: PhoenixWeaponParameters, initialValue: initialPhoenixWeapon },
+  },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {
     label: '幸运气球',

@@ -94,10 +94,13 @@ internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchi
             StackablePathsIndex(archive);
             if (!stackablePaths.TryGetValue(itemId, out var path))
                 return ValueTask.FromResult(ticketCache[itemId] = null);
-            var document = PvfDocument.Open(archive, "stackable/" + path).AtRoot();
-            var normal = document.TryRead(Fields.ReinforcementTicket, out var reinforcement);
-            var amplify = document.TryRead(Fields.AmplificationTicket, out var amplification);
-            var random = ReadRandomTicket(archive, "stackable/" + path);
+            var scriptPath = "stackable/" + path;
+            var document = PvfDocument.Open(archive, scriptPath);
+            var root = document.AtRoot();
+            var normal = root.TryRead(Fields.ReinforcementTicket, out var reinforcement);
+            var amplify = root.TryRead(Fields.AmplificationTicket, out var amplification);
+            var random = itemId == PhoenixUpgradeToolId
+                ? ReadPhoenixTool(archive, scriptPath, document.Sections) : ReadRandomTicket(archive, scriptPath);
             if ((normal ? 1 : 0) + (amplify ? 1 : 0) + (random is null ? 0 : 1) > 1)
                 throw new InvalidDataException($"PVF 'stackable/{path}': multiple upgrade ticket kinds are declared.");
             return ValueTask.FromResult(ticketCache[itemId] = normal ? reinforcement : amplify ? amplification : random);

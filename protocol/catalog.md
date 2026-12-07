@@ -6,6 +6,10 @@
 
 活动启停后用 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md) 更新暗黑城广场的特惠专员。TCP 验证撤下、显示及再次撤下。用户实机确认点击专员能打开普通商店。可选原生交易页已接入相同购买事务，隔离 TCP 回归日历链接、浮条通知、查询、扣心与邮件领取。
 
+## 2026-12-04 凤凰武器活动（#542，本地候选）
+
+**ClientStatic / ContentStatic**。窗口 `0x1DC/0x1DD`、[状态 `NOTI 0x040E`](game/server-to-client/NOTI-0x040E.md#2026-12-04-凤凰武器窗口)、[领奖 `CMD 0x0421`](game/client-to-server/0x0421.md#2026-12-04-凤凰武器活动) 到 [兑换 `CMD 0x0425`](game/client-to-server/0x0425.md#2026-12-04-凤凰武器活动) 与国服主题 EVT 有对应静态入口。**CurrentImplementation / ClientVerified**。2015 面板由 `NOTI 0x045F` 投影角色和进度，原生 NPC 发起武器兑换。1123 已确认面板显示及终极镇魂礼盒兑换。普通聊天、邮件、装备更新和 `0x00A0` 开盒复用既有能力。[规则及实机记录](../Document/tasks/a21-activity-542/README.md)
+
 ## 幸运气球（#514，待实机）
 
 **ClientStatic / CurrentImplementation（本地首版）。** 活动 2356 用 [NOTI 0x006C 日历附加参数](game/server-to-client/NOTI-0x006C.md#幸运气球-2356-附加参数) 初始化，
@@ -2507,6 +2511,20 @@ CurrentImplementation + 自动测试，待实机。
 `ClientStatic` / `ContentStatic` / `CurrentImplementation`。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#四天一挑战入口与周期) 的活动 220 对应城镇信息按钮 `0x5B` 和窗口 `0x1F3`，窗口按起始日历时间展示四天一轮。[CMD `0x02CE`](game/client-to-server/0x02CE.md) 选挑战，[CMD `0x02CF`](game/client-to-server/0x02CF.md) 查状态及领普通／累计奖，[NOTI `0x029E`](game/server-to-client/NOTI-0x029E.md) 消费 19 字节状态。首版按轮共享账号进度，使用推荐地下城通关和普通副本经验推进，邮件和领奖位一并提交。日服原服规则及 A21 候选实机待验。见 [#543 首版与实机步骤](../Document/tasks/a21-activity-543/README.md#首版服务端规则)。
 
 国服原生窗口以当前挑战 ID 和首字节判断能否选择。普通领奖区在当前挑战 ID 非零时显示，并比较进度与门槛判断能否领取。已领奖位图控制目标列表标记和累计奖。候选服在本轮普通奖已领时清除客户端当前挑战并锁定本轮选择，保留已领奖位图。见 [选择请求](game/client-to-server/0x02CE.md) 和 [状态快照](game/server-to-client/NOTI-0x029E.md#四天一挑战状态快照543)。
+
+## 不死鸟的恩泽（#542，原生面板）
+
+**ClientVerified（角色名和等级档） / WireCaptured / CurrentImplementation。** 2015 成长支援窗口 `0x334` 接收 [NOTI 0x045F](game/server-to-client/NOTI-0x045F.md)，读取参与资格、等级、通关数和角色名。1123 实机点击领取采得 [CMD 0x0477](game/client-to-server/0x0477.md) 的两条等级档请求。候选服已接通七档等级奖励，按账号期次通过邮件结算并刷新等级领取位，实际领奖画面待验。见 [#542 实机步骤](../Document/tasks/a21-activity-542/README.md#2026-12-07-原生面板)。
+
+**ClientStatic / CurrentImplementation。** `0x045F` 正文偏移 17 直接控制末行强化奖励状态，点击发送 `0x0477` 组 3 档 0。隔离服务端用既有 +14 武器验证了可领、已领状态与光环礼盒邮件去重。画面待实机确认。[#542 验证记录](../Document/tasks/a21-activity-542/README.md#2026-12-07-强化达成与通关计数)
+
+**ClientStatic / CurrentImplementation。** `0x0477` 组 2 领取五个当日和一个累计通关档，`0x045F` 正文偏移 13 的位 0–5 回传领取状态。隔离服务端以 15 次当日、99 次累计逐档领取并重发，只发五个强化器与一张永久兑换券。[#542 通关领取验证](../Document/tasks/a21-activity-542/README.md#2026-12-07-原生通关档领取)
+
+**WireCaptured / CurrentImplementation。** 1123 点击永久兑换捕获 [CMD 0x0424](game/client-to-server/0x0424.md)，正文末尾为主背包武器槽和券槽。隔离服重放后原 UID 原位转永久，强化和锻造保留，只扣一张永久券。原生客户端结果待复测。
+
+**WireCaptured / ClientVerified / CurrentImplementation。** 1123 实机点击兑换发出 [CMD 0x0425](game/client-to-server/0x0425.md)，正文末尾为主背包武器槽 32。用户确认从原生 NPC 用 +15 永久武器兑换终极镇魂武器礼盒符合预期，隔离库记录原武器移除、兑换完成和一条 `10005172` 兑换邮件。邮件去重由独立自动演练覆盖。
+
+**CurrentImplementation / 本服真实 TCP。** 首次 [选角入场](game/client-to-server/0x0004.md) 按账号期次寄发自选武器礼盒 `10005151`，由收件角色走 [邮件领取](game/client-to-server/0x005F.md) 与 [自选开盒](game/client-to-server/0x00A0.md)。开盒事务登记武器 UID，重登不会补寄。见 [首次进游戏发放武器礼盒](../Document/tasks/a21-activity-542/README.md#首次进游戏发放武器礼盒)。
 
 ## 勇士与魔豆（#534）
 

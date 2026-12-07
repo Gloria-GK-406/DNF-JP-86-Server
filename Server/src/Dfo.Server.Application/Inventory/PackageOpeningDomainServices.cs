@@ -13,7 +13,7 @@ namespace Dfo.Server.Application.Inventory;
 
 internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService inventory,
     IPackageOpeningRuleService rules, IOpeningEffectPlanRuleService plans, ICharacterDomainService characters,
-    IEventService events) : IPackageOpeningDomainService
+    IEventService events, IEnumerable<IPackageOpeningParticipant> participants) : IPackageOpeningDomainService
 {
     public async ValueTask<PackageOpeningResult> OpenAsync(SelectedSessionIdentity session, BusinessPackageOpeningInput input, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
@@ -29,9 +29,15 @@ internal sealed class PackageOpeningDomainService(IOpeningInventoryDomainService
         var drawn = rules.Roll(definition, new(input.SelectedItems, input.Category, job), Random.Shared.Next());
         var rolled = await rules.ExpandAsync(drawn, job, Random.Shared.Next(), ct).ConfigureAwait(false);
         var grants = await rules.PrepareAsync(rolled, now, ct).ConfigureAwait(false);
+        var participant = participants.SingleOrDefault(candidate => candidate.SourceItemId == source.ItemId);
+        var participation = participant is null ? null
+            : await participant.PrepareAsync(session, grants, now, ct).ConfigureAwait(false);
         var plan = plans.Build(source.ItemId, useRule, plans.SourceCosts(sourceSlot, source.ItemId, useRule, definition.SourceCount),
-            grants, await inventory.ReadPremiumsAsync(session, ct).ConfigureAwait(false), now, delivery: ItemDeliveryMode.InventoryThenMail);
+            participation?.Grants ?? grants, await inventory.ReadPremiumsAsync(session, ct).ConfigureAwait(false), now,
+            delivery: participation?.Delivery ?? ItemDeliveryMode.InventoryThenMail);
         var receipt = (await inventory.ApplyAsync(session, plan, now, footprint, ct).ConfigureAwait(false)).Inventory;
+        if (participation is not null)
+            await participation.CompleteAsync(receipt, ct).ConfigureAwait(false);
         // The draws carry the pool row's broadcast flag; the contents a shop package expands into do not.
         await OpeningAnnouncements.EnqueueAsync(events, session, source.ItemId, drawn, ct).ConfigureAwait(false);
         return new(OpeningRejection.None, receipt);

@@ -29,6 +29,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IFourDayChallengeDomainService fourDayChallenge,
     ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin,
+    IPhoenixWeaponDomainService phoenixWeapon,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -206,6 +207,8 @@ internal sealed class DungeonClearSettlementDomainService(
 
             if (session is not null)
                 pumpkinAxe = await hugePumpkin.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
+            await phoenixWeapon.RecordClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
+                .ConfigureAwait(false);
             await monthlyContributions.RecordClearAsync(characterId, completed, settlementLevel, cancellationToken).ConfigureAwait(false);
             await dailyBossTower.RecordRecommendedClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
                 .ConfigureAwait(false);

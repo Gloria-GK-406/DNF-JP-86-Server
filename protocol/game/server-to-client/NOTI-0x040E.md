@@ -60,3 +60,13 @@ BodyLength = 未知（字段集合已知不完整）
 ## 逆向工作日志
 
 <!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
+
+### 2026-12-04 凤凰武器窗口
+
+**ClientStatic / Confirmed。** A21 窗口分派 `0x0135F02B`–`0x0135F05C` 比较动作 `0x4E47/0x4E48` 后分别请求 `0x1DC/0x1DD`。构造器 `0x00B42210/0x00B42160` 读取 `UI/Event/chn_phoenix_2014/phoenix.xui` 与 `phoenixChange.xui`。`VA 0x02A1BF60` 的脚本导入诊断指向 `Event/chn_event/chn_PhoenixWeapon.evt`。窗口 ID、资源关联与动作分派已有静态证据，当前客户端地图中可点击的原生入口待验证。
+
+通知入口 `0x00B408B0` 查找 `0x1DC` 后调用 `0x00B40760`。该方法一次读 4 字节，按四个 u8 分别更新连续进度字段。其中偏移 0 和 1 分别与 EVT 的前两个门槛比较，偏移 2 参与第二个领奖区域的控件门控。字段真实业务状态及其他时间段的变体待线样本。
+
+关联客户端操作见 [领奖 0421](../client-to-server/0x0421.md)、[角色确认 0422](../client-to-server/0x0422.md)、[邮寄 0423](../client-to-server/0x0423.md)、[期限 0424](../client-to-server/0x0424.md)、[武器兑换 0425](../client-to-server/0x0425.md)。
+
+地址默认使用 RVA。镜像版本见 [本地首版与实机步骤](../../../Document/tasks/a21-activity-542/README.md)。

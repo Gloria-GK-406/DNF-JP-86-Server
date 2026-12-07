@@ -39,6 +39,30 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_seventy_four_adds_the_phoenix_level_ledger_without_changing_weapon_progress()
+    {
+        var path = Unversioned.NewPath("phoenix-level-rewards-v74");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_phoenix_level_rewards;
+                INSERT INTO event_phoenix_weapon VALUES('phoenix-lab',4,2,99,401000003,9,10,3,2,1,0);
+                PRAGMA user_version=74;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((74L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_phoenix_level_rewards"));
+            Assert.Equal(9, Scalar(path, "SELECT clears FROM event_phoenix_weapon WHERE item_uid=99"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_sixty_four_adds_empty_beanstalk_state_and_preserves_players()
     {
         var path = Unversioned.NewPath("beanstalk-v64");
@@ -94,6 +118,61 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Earlier_phoenix_v67_keeps_its_state_and_receives_mainline_activity_tables()
+    {
+        var path = Unversioned.NewPath("phoenix-weapon-v67");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_lucky_balloon;
+                DROP TABLE event_huge_pumpkin;
+                DROP TABLE event_huge_pumpkin_daily_hits;
+                INSERT INTO event_phoenix_weapon VALUES('phoenix-lab',4,2,99,401000003,9,10,3,2,1,0);
+                PRAGMA user_version=67;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((67L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM event_phoenix_weapon
+                WHERE season_id='phoenix-lab' AND account_id=4 AND item_uid=99
+                    AND clears=9 AND reinforcements=2 AND permanent=1;
+                """));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
+    public void Version_seventy_three_adds_phoenix_progress_and_preserves_managed_events()
+    {
+        var path = Unversioned.NewPath("phoenix-weapon-v73");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_phoenix_weapon;
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,7,'{}');
+                INSERT INTO event_consumed_runs VALUES(2208,'previous',7,'kept-run');
+                PRAGMA user_version=73;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((73L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_phoenix_weapon"));
+            Assert.Equal(7, Scalar(path, "SELECT revision FROM event_configuration WHERE event_id=2208"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_consumed_runs WHERE run_id='kept-run'"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_one_adds_empty_seria_decoration_progress_and_preserves_characters()
     {
         var path = Unversioned.NewPath("seria-decoration-v71");
@@ -114,6 +193,31 @@ public sealed class SchemaVersionTests
             Assert.Equal(freshShape, ShapeOf(path));
             Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_seria_decoration"));
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM characters WHERE character_id=71 AND level=86"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
+    public void Version_seventy_five_adds_starter_mail_ledger_without_changing_phoenix_claims()
+    {
+        var path = Unversioned.NewPath("phoenix-starter-v75");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_phoenix_starter_box;
+                INSERT INTO event_phoenix_weapon VALUES('phoenix-lab',4,2,99,401000003,9,10,3,2,1,0);
+                INSERT INTO event_phoenix_level_rewards VALUES('phoenix-lab',4,3);
+                PRAGMA user_version=75;
+                """);
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((75L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_phoenix_starter_box"));
+            Assert.Equal(3, Scalar(path, "SELECT claimed FROM event_phoenix_level_rewards WHERE account_id=4"));
+            Assert.Equal(99, Scalar(path, "SELECT item_uid FROM event_phoenix_weapon WHERE account_id=4"));
         }
         finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
     }
