@@ -18,7 +18,7 @@ public interface ISeriaDecorationPersistence
 public enum SeriaDecorationOutcome { Viewed, Closed, WrongRoom, MissingMaterial, StaleStage, Decorated, Complete, RewardUnavailable }
 
 public sealed record SeriaDecorationResult(SeriaDecorationOutcome Outcome, int Stage = 0,
-    MaterialDebit? Debit = null);
+    MaterialDebit? Debit = null, int StageLimit = 0);
 
 public interface ISeriaDecorationDomainService
 {

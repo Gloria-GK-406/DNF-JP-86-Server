@@ -53,11 +53,11 @@ internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decorati
     private static string? Reply(SeriaDecorationResult? result) =>
         result switch
         {
-            { Outcome: SeriaDecorationOutcome.Viewed, Stage: var stage } => $"赛丽亚房间装饰 {stage}/9。{Help}",
+            { Outcome: SeriaDecorationOutcome.Viewed, Stage: var stage, StageLimit: var limit } => $"赛丽亚房间装饰 {stage}/{limit}。{Help}",
             { Outcome: SeriaDecorationOutcome.Closed } => "赛丽亚房间装饰活动未开放。",
             { Outcome: SeriaDecorationOutcome.WrongRoom } => "请在赛丽亚房间参加装饰活动。",
             { Outcome: SeriaDecorationOutcome.MissingMaterial } => "本期材料不足，请查看登录时收到的材料邮件。",
-            { Outcome: SeriaDecorationOutcome.StaleStage, Stage: var stage } => $"当前阶段是 {stage}/9，请用当前阶段重新确认。",
+            { Outcome: SeriaDecorationOutcome.StaleStage, Stage: var stage, StageLimit: var limit } => $"当前阶段是 {stage}/{limit}，请用当前阶段重新确认。",
             { Outcome: SeriaDecorationOutcome.Complete } => "本角色本期的房间装饰已完成。",
             { Outcome: SeriaDecorationOutcome.RewardUnavailable } => "当前职业的完工奖励不可用，装饰材料已保留。",
             { Outcome: SeriaDecorationOutcome.Decorated } => null,
