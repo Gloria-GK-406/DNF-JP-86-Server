@@ -15,7 +15,6 @@ using Dfo.Server.Data.Chat;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Data.Guilds;
-using Dfo.Server.Protocol.Game.SeriaDecoration;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
@@ -65,7 +64,7 @@ internal sealed partial class GameSendChatCommandHandler(
     ILuckyBalloonDomainService balloons,
     IHugePumpkinDomainService pumpkin,
     IHotDealDomainService hotDeals,
-    SeriaDecorationChat decoration,
+    ISeriaDecorationDomainService decoration,
     TimeProvider clock,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
     ICommandHandler<GameItemLinkChatCommand, bool>
@@ -118,11 +117,8 @@ internal sealed partial class GameSendChatCommandHandler(
 
         if (!isItemLink && route.Kind == ChatKind.Area && hotDeals.Enabled && IsHotDealLine(request.Text))
             return await HandleHotDealAsync(execution, recipient, request, ct).ConfigureAwait(false);
-        if (!isItemLink && route.Kind == ChatKind.Area && SeriaDecorationChat.Handles(request.Text))
-        {
-            await decoration.HandleAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
-            return true;
-        }
+        if (!isItemLink && route.Kind == ChatKind.Area && IsSeriaDecorationLine(request.Text))
+            return await HandleSeriaDecorationAsync(execution, recipient, request.Text, ct).ConfigureAwait(false);
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {

@@ -43,18 +43,6 @@ internal sealed class SeriaDecorationEncoder : GameCmdMessageEncoder<SeriaDecora
     }
 }
 
-internal sealed record SeriaDecorationStage(ushort Stage) : GameStateSynchronizationMessage, IGameNotiMessage
-{
-    internal override ushort Type => 0x01C4;
-
-    internal override byte[] EncodeBody()
-    {
-        var body = new byte[2];
-        BinaryPrimitives.WriteUInt16LittleEndian(body, Stage);
-        return body;
-    }
-}
-
 internal sealed class SeriaDecorationParticipant(ISeriaDecorationDomainService decoration,
     ITownAreaDomainService areas) : IManagedEventClientParticipant
 {
@@ -98,7 +86,6 @@ internal static class SeriaDecorationRegistration
 {
     internal static IServiceCollection AddSeriaDecorationSlice(this IServiceCollection services)
     {
-        services.AddSingleton<SeriaDecorationChat>();
         services.AddSessionEntryParticipant<SeriaDecorationLoginParticipant>();
         services.AddGameCmdMessageDecoder<SeriaDecorationDecoder>(ClientMessageType.GameSeriaDecoration);
         services.AddGameCmdMessageEncoder<SeriaDecorationResponse, SeriaDecorationEncoder>();
