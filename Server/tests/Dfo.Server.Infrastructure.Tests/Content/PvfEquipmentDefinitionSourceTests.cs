@@ -27,6 +27,19 @@ public sealed class PvfEquipmentDefinitionSourceTests
     }
 
     [Fact]
+    public async Task Growth_fields_do_not_shadow_top_level_equipment_facts()
+    {
+        using var archive = new BuiltArchive(BuildEquipment(withGrowth: true));
+        var source = new PvfEquipmentDefinitionSource(archive.Provider);
+
+        var equipment = await source.GetEquipmentAsync(9001, default);
+
+        Assert.NotNull(equipment);
+        Assert.Equal(82, equipment.Grade);
+        Assert.Equal((ushort)45, equipment.MaxDurability);
+    }
+
+    [Fact]
     public async Task Valid_unknown_type_is_preserved_and_absent_item_is_normal_not_found()
     {
         using var archive = new BuiltArchive(BuildEquipment(equipmentType: "[future equipment]"));
@@ -181,7 +194,7 @@ public sealed class PvfEquipmentDefinitionSourceTests
     }
 
     private static PvfArchiveBuilder BuildEquipment(string? defectField = null, string? defect = null,
-        int? durability = 45, string equipmentType = "[weapon]")
+        int? durability = 45, string equipmentType = "[weapon]", bool withGrowth = false)
     {
         var builder = new PvfArchiveBuilder();
         builder.AddScript("equipment", "equipment.lst").Int(9001).Quoted("test.equ").End();
@@ -222,7 +235,15 @@ public sealed class PvfEquipmentDefinitionSourceTests
         if (defectField == "[impossible contents]" && defect == "duplicate-value") script.Quoted("upgrade");
         if (defectField == "[impossible contents]" && defect == "duplicate")
             script.Tag("[impossible contents]").Quoted("upgrade");
-        script.Tag("[/impossible contents]").End();
+        script.Tag("[/impossible contents]");
+        if (withGrowth)
+        {
+            script.Tag("[level linear ability]").Int(1).Int(65)
+                .Tag("[grade]").Int(5).Int(71)
+                .Tag("[durability]").Int(12).Int(45)
+                .Tag("[/level linear ability]");
+        }
+        script.End();
         return builder;
     }
 

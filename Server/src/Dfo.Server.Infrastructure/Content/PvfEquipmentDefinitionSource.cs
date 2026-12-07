@@ -134,11 +134,25 @@ internal sealed class PvfEquipmentDefinitionSource(PvfArchiveProvider provider) 
         var sections = new Dictionary<string, List<List<PvfToken>>>(StringComparer.Ordinal);
         var reader = archive.OpenScript(file);
         List<PvfToken>? values = null;
+        var inLevelLinearAbility = false;
         while (reader.Read(out var token))
         {
+            // Read only the base equipment facts. Level-linear abilities declare their own grade.
+            if (inLevelLinearAbility)
+            {
+                if (token.Kind == PvfTokenKind.Identifier && archive.ResolveString(token.Value) == "[/level linear ability]")
+                    inLevelLinearAbility = false;
+                continue;
+            }
             if (token.Kind == PvfTokenKind.Identifier)
             {
                 var name = archive.ResolveString(token.Value);
+                if (name == "[level linear ability]")
+                {
+                    inLevelLinearAbility = true;
+                    values = null;
+                    continue;
+                }
                 if (!sections.TryGetValue(name, out var occurrences))
                     sections.Add(name, occurrences = []);
                 values = [];
@@ -149,6 +163,8 @@ internal sealed class PvfEquipmentDefinitionSource(PvfArchiveProvider provider) 
             else
                 values.Add(token);
         }
+        if (inLevelLinearAbility)
+            throw Invalid(itemId, path, "[level linear ability]", "missing closing tag");
         return sections;
     }
 
