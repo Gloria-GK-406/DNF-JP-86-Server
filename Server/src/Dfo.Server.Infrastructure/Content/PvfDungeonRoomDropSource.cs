@@ -15,7 +15,7 @@ internal sealed class PvfDungeonRoomDropSource(PvfArchiveProvider provider) : ID
         internal static readonly PvfField<IReadOnlyList<PvfToken>> HellpartyBlock = PvfField.Tokens("[hellparty]", optional: true, tokenKind: PvfTokenKind.QuotedString);
         internal static readonly PvfField<bool> HellpartyClose = PvfField.Marker("[/hellparty]", optional: true, tokenKind: PvfTokenKind.QuotedString);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> SpecialPassiveObjectField = PvfField.Tokens("[special passive object]", optional: true);
-        internal static readonly PvfField<IReadOnlyList<PvfToken>> SpecialPassiveObjectItemField = PvfField.Tokens("[special passive object item]", optional: true);
+        internal static readonly PvfField<IReadOnlyList<int>> SpecialPassiveObjectItemField = PvfField.Int32List("[special passive object item]", optional: true);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> PassiveObjectField = PvfField.Tokens("[passive object]", optional: true);
     }
 
@@ -74,10 +74,24 @@ internal sealed class PvfDungeonRoomDropSource(PvfArchiveProvider provider) : ID
     private IReadOnlyDictionary<int, Group> ItemGroups(int dungeonId)
     {
         if (!groups.TryGetValue(dungeonId, out var table))
-            groups[dungeonId] = table = ParseGroups(ReadSection("dungeon", dungeonId,
-                Fields.SpecialPassiveObjectItemField).Select(t => int.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray(), dungeonId,
+            groups[dungeonId] = table = ParseGroups(ReadItemGroupValues(dungeonId), dungeonId,
                 item => PvfEquipmentDurability.Read(provider.Archive, Paths("equipment"), item));
         return table;
+    }
+
+    private IReadOnlyList<int> ReadItemGroupValues(int dungeonId)
+    {
+        // The native 70 importer replaces the shared table at each declaration.
+        // Apply that rule to the two stations whose ordinary and cycle maps reference the final table.
+        if (dungeonId is 101 or 102)
+        {
+            if (!Paths("dungeon").TryGetValue(dungeonId, out var path)) return [];
+            var dungeon = PvfDocument.TryOpen(provider.Archive, $"dungeon/{path}", PvfPreamble.Ignore);
+            return dungeon?.Read(Fields.SpecialPassiveObjectItemField, PvfRepeats.LastWins) ?? [];
+        }
+
+        return ReadSection("dungeon", dungeonId, Fields.SpecialPassiveObjectItemField)
+            .Select(value => int.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
     }
 
     public ValueTask<IReadOnlyList<DungeonRoomObject>> GetObjectsAsync(int mapId, CancellationToken cancellationToken)
@@ -131,7 +145,7 @@ internal sealed class PvfDungeonRoomDropSource(PvfArchiveProvider provider) : ID
         return paths[folder] = result;
     }
 
-    private IReadOnlyList<string> ReadSection(string folder, int id, PvfField<IReadOnlyList<PvfToken>> tag)
+    private IReadOnlyList<string> ReadSection(string folder, int id, PvfField tag)
     {
         if (!Paths(folder).TryGetValue(id, out var path)) return [];
         var archive = provider.Archive;
