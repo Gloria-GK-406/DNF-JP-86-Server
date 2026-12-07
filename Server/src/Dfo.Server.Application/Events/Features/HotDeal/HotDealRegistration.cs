@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.Configuration;
@@ -31,11 +32,19 @@ internal static class HotDealRegistration
     }
 }
 
-internal sealed class HotDealEvent(HotDealSchedule schedule) : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class HotDealEvent(HotDealSchedule schedule)
+    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(10540, "hot-deal",
         new(0, "first", false, "限时特卖", "限时特卖", "在暗黑城广场开放特惠专员和限量兑换。", "", "", null, null),
         SupportsNewSeason: false);
+
+    internal static string ActivationId(EventConfiguration configuration) =>
+        configuration.State?.GetString() ?? Definition.InitialConfiguration.SeasonId;
+
+    public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration, bool prepareState, CancellationToken ct) =>
+        ValueTask.FromResult(new ManagedEventAvailability(null, prepareState && !configuration.Enabled
+            ? JsonSerializer.SerializeToElement(Guid.NewGuid().ToString("N")) : null));
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration)
     {
@@ -56,13 +65,10 @@ internal sealed record HotDealOffer(DateTimeOffset StartsAt, DateTimeOffset Ends
 {
     internal long Slot => StartsAt.ToUnixTimeSeconds();
 
-    internal string Code
+    internal string QuoteCode(string activationId)
     {
-        get
-        {
-            var terms = FormattableString.Invariant(
-                $"{Slot}/{EndsAt.ToUnixTimeSeconds()}/{ItemId}/{Quantity}/{Hearts}/{Gold}/{Stock}");
-            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(terms)))[..12];
-        }
+        var terms = FormattableString.Invariant(
+            $"{activationId}/{Slot}/{EndsAt.ToUnixTimeSeconds()}/{ItemId}/{Quantity}/{Hearts}/{Gold}/{Stock}");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(terms)))[..12];
     }
 }

@@ -93,7 +93,8 @@ public static class Migrator
                 CharacterDatabaseSchema.DeclareHugePumpkin(connection, null);
             },
             [68] = connection => CharacterDatabaseSchema.DeclareHugePumpkinDailyHits(connection, null),
-            [69] = connection => CharacterDatabaseSchema.DeclareHotDealPurchases(connection),
+            [69] = HotDealActivationUpgrade.CreateLegacyLedger,
+            [70] = HotDealActivationUpgrade.Apply,
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

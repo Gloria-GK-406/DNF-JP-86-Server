@@ -28,8 +28,8 @@ public interface IHotDealDomainService
 
 public interface IHotDealPurchaseStore
 {
-    ValueTask<HotDealAvailability> ReadAsync(AccountId account, DateOnly gameDay, long slot, CancellationToken ct);
-    ValueTask<bool> TryRecordAsync(AccountId account, DateOnly gameDay, long slot, int stock, CancellationToken ct);
+    ValueTask<HotDealAvailability> ReadAsync(string activationId, AccountId account, DateOnly gameDay, long slot, CancellationToken ct);
+    ValueTask<bool> TryRecordAsync(string activationId, AccountId account, DateOnly gameDay, long slot, int stock, CancellationToken ct);
 }
 
 /// <summary>The reserved purchase must roll back before this refusal can be reported.</summary>

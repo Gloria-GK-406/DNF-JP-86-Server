@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -15,7 +16,7 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
     IDailyResetRuleService day, ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
     ICharacterDomainService characters, ICharacterBusinessInventoryDomainService inventory,
     IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery,
-    IEventManagementDomainService events) : IHotDealDomainService
+    ManagedEventConfigurationDomainService configurations) : IHotDealDomainService
 {
     private const int HeartItemId = 490003226;
     private const int EntranceNpcId = 20110;
@@ -31,7 +32,7 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
     {
         if (npcId != EntranceNpcId) return true;
         return runtime.StandingOf(session)?.Position is { TownId: 2, AreaId: 2 }
-            && await IsOpenAsync(now, ct).ConfigureAwait(false);
+            && await ActiveConfigurationAsync(now, ct).ConfigureAwait(false) is not null;
     }
 
     internal static async ValueTask<bool> CanPlaceNpcAsync(ITownDefinitionSource towns, CancellationToken ct)
@@ -46,14 +47,22 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
         return await towns.GetMapGeometryAsync(map, ct).ConfigureAwait(false) is { NpcPositions: not null };
     }
 
-    private ValueTask<bool> IsOpenAsync(DateTimeOffset now, CancellationToken ct) => Enabled
-        ? events.IsOpenAsync<HotDealEvent>(now, ct) : ValueTask.FromResult(false);
+    private async ValueTask<EventConfiguration?> ActiveConfigurationAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        if (!Enabled) return null;
+        var definition = HotDealEvent.Definition;
+        var configuration = await configurations.ReadAsync(definition, ct).ConfigureAwait(false);
+        var registered = configurations.Find(definition.EventId) ?? throw new InvalidOperationException("Hot Deal is not registered.");
+        return await configurations.IsOpenAsync(registered, configuration, now, ct).ConfigureAwait(false) ? configuration : null;
+    }
 
     public async ValueTask<HotDealQuote?> QuoteAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
-        if (schedule.At(now) is not { } offer || !await IsOpenAsync(now, ct).ConfigureAwait(false)) return null;
-        var state = await purchases.ReadAsync(account, day.PeriodDay(now), offer.Slot, ct).ConfigureAwait(false);
-        return new(offer.Code, offer.Name, offer.ItemId, offer.Quantity, offer.Hearts, offer.Gold,
+        if (schedule.At(now) is not { } offer || await ActiveConfigurationAsync(now, ct).ConfigureAwait(false) is not { } configuration)
+            return null;
+        var activationId = HotDealEvent.ActivationId(configuration);
+        var state = await purchases.ReadAsync(activationId, account, day.PeriodDay(now), offer.Slot, ct).ConfigureAwait(false);
+        return new(offer.QuoteCode(activationId), offer.Name, offer.ItemId, offer.Quantity, offer.Hearts, offer.Gold,
             offer.EndsAt.ToOffset(IDailyResetRuleService.BusinessOffset), Math.Max(0, offer.Stock - state.Sold), state.BoughtToday);
     }
 
@@ -62,16 +71,17 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
     {
         if (requiredHeartSlot.HasValue ? !CanUseNativePanel(session) : !CanShop(session))
             return HotDealPurchase.Refused(HotDealStatus.NotInTown);
-        if (schedule.At(now) is not { } offer || !await IsOpenAsync(now, ct).ConfigureAwait(false))
+        if (schedule.At(now) is not { } offer || await ActiveConfigurationAsync(now, ct).ConfigureAwait(false) is not { } configuration)
             return HotDealPurchase.Refused(HotDealStatus.Closed);
-        if (!string.Equals(offer.Code, quoteCode, StringComparison.OrdinalIgnoreCase))
+        var activationId = HotDealEvent.ActivationId(configuration);
+        if (!string.Equals(offer.QuoteCode(activationId), quoteCode, StringComparison.OrdinalIgnoreCase))
             return HotDealPurchase.Refused(HotDealStatus.QuoteChanged);
 
         var gameDay = day.PeriodDay(now);
         // The conditional insert gives all database writers one stock and quota decision.
-        if (!await purchases.TryRecordAsync(session.AccountId, gameDay, offer.Slot, offer.Stock, ct).ConfigureAwait(false))
+        if (!await purchases.TryRecordAsync(activationId, session.AccountId, gameDay, offer.Slot, offer.Stock, ct).ConfigureAwait(false))
         {
-            var state = await purchases.ReadAsync(session.AccountId, gameDay, offer.Slot, ct).ConfigureAwait(false);
+            var state = await purchases.ReadAsync(activationId, session.AccountId, gameDay, offer.Slot, ct).ConfigureAwait(false);
             return HotDealPurchase.Refused(state.BoughtToday ? HotDealStatus.AlreadyBought : HotDealStatus.SoldOut);
         }
 

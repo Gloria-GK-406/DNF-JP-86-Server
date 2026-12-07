@@ -234,7 +234,7 @@ public sealed class HotDealWireTests
         var core = new byte[82];
         core[0] = 2;
         BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(1), 490003226);
-        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), 45);
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), 80);
         using var player = await EnterAsync("HotDealNative");
         Assert.Contains(player.Frames, frame => frame.Is(0, 0x006C) && HasNativeCalendarLink(frame.Body));
         await player.FenceAsync(ct);
@@ -266,7 +266,7 @@ public sealed class HotDealWireTests
         Assert.Equal(3, State(purchased));
         Assert.Equal(490003228, BinaryPrimitives.ReadInt32LittleEndian(purchased.Body[5..]));
         Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(purchased.Body[9..]));
-        Assert.Equal(10, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003226"));
+        Assert.Equal(45, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003226"));
         Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM mailbox_attachments WHERE item_template_id=490003228"));
         Assert.Equal(3, await ScalarAsync("SELECT item_count FROM mailbox_attachments WHERE item_template_id=490003228"));
         Assert.Equal(3, State(await SendAsync(1, 0)));
@@ -285,20 +285,34 @@ public sealed class HotDealWireTests
         Assert.Equal(1, State(await SendAsync(1, 0)));
         Assert.Equal(2, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
 
-        await ChangeCampaignAsync(server, new(10540, 2, "disable"), clock.GetUtcNow(), ct);
-        var closed = await SendAsync(1, 0);
+        await ChangeCampaignAsync(server, new(10540, 2, "enable"), clock.GetUtcNow(), ct);
+        Assert.Equal(1, State(await SendAsync(1, 0)));
+        Assert.Equal(1, await ScalarAsync("SELECT count(DISTINCT activation_id) FROM hot_deal_purchases"));
+        await ChangeCampaignAsync(server, new(10540, 3, "disable"), clock.GetUtcNow(), ct);
+        var closed = await SendAsync(1, 0, second);
         Assert.Equal(new byte[] { 0, 0 }, closed.Body);
-        await ReadNoticeAsync(player, "没有开放货单");
+        await ReadNoticeAsync(second, "没有开放货单");
         using var inactive = await EnterAsync("HotDealClosed");
         await inactive.FenceAsync(ct);
         Assert.DoesNotContain(inactive.Frames, frame => frame.Is(0, 0x0474));
+
+        await ChangeCampaignAsync(server, new(10540, 4, "enable"), clock.GetUtcNow(), ct);
+        Assert.Equal(0, State(await SendAsync(2, 121)));
+        await ReadNoticeAsync(player, "特卖货单已刷新");
+        Assert.Equal(2, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+        Assert.Equal(2, await ScalarAsync("SELECT count(*) FROM mailbox_attachments WHERE item_template_id=490003228"));
+        Assert.Equal(3, State(await SendAsync(2, 121)));
+        Assert.Equal(2, await ScalarAsync("SELECT count(DISTINCT activation_id) FROM hot_deal_purchases"));
+        Assert.Equal(3, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+        Assert.Equal(3, await ScalarAsync("SELECT count(*) FROM mailbox_attachments WHERE item_template_id=490003228"));
+        Assert.Equal(0, State(await SendAsync(1, 0, second)));
 
         Task<WireClient> EnterAsync(string name) => server.EnterWorldAsync(name, $"account-{name}", name, ct,
             () => server.ExecuteSqlAsync($"""
                 UPDATE characters SET level=50, exp={exp}, tutorial_completed=1, last_inn_town_id=2 WHERE name='{name}';
                 INSERT INTO items(item_core) VALUES(X'{Convert.ToHexString(core)}');
                 INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
-                SELECT 'character',character_id,0,121,'template',490003226,last_insert_rowid(),45 FROM characters WHERE name='{name}';
+                SELECT 'character',character_id,0,121,'template',490003226,last_insert_rowid(),80 FROM characters WHERE name='{name}';
                 """, ct));
 
         Task MoveToPlazaAsync(WireClient actor) => actor.SendAsync(0x0024, Convert.FromHexString("02024C04BE00050100000000000000"), ct);
