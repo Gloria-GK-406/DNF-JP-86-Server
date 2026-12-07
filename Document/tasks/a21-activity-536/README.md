@@ -1,6 +1,6 @@
 # 成长装备专题活动（#536）
 
-[#536](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/536) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 47 项。远端 `main` 和任务起点均为 `6352d39b21a419f3f3a3a1788d1590beac0ec2b0`。Issue 开放，无评论、关联 PR 或登记的前置依赖。远端无命名含 536 的候选分支，已查 Git 历史也未发现两条专用协议的服务端实现。
+[#536](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/536) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 47 项。任务起点为 `6352d39b2`，2026-12-07 已变基到主线 `3a82fc34d`。Issue 开放，无评论、关联 PR 或登记的前置依赖。两条专用协议由本任务分支实现。
 
 本地首版走原生信息按钮的领取和兑换窗口，服务端完成限期装备发放、推荐副本进度、强化和永久化。现有 PVF 的礼盒和配置券无法配套，因此候选使用同一组 2013 短剑模板直接结算两个奖励动作。
 
@@ -19,7 +19,7 @@
 
 ## 实机演练
 
-1. 使用本地分支构建，在用户安排的隔离环境中创建新库，或先用 [DbMigrate](../../DatabaseSchemaMigration.md) 将隔离副本升至 v64。服务端和 ClientStore trace 客户端使用同一份 PVF。游戏、频道、HTTP 使用独立端口。
+1. 使用本地分支构建并创建隔离新库，或先用 [DbMigrate](../../DatabaseSchemaMigration.md) 将隔离副本升至 v70。服务端和 ClientStore trace 客户端使用同一份 PVF。现有演练环境使用 `1123` 隔离副本，频道、游戏、登录和 GM 分别监听本机端口 53601、53611、53680、53681。
 2. 打开 GM 的“灵跃武器活动”，配置覆盖当前时间的有效期，把每次通关点数设为 **50** 后启用。用一名 20 级以上的鬼剑士重登，从 HUD 活动信息按钮打开领取窗。确认 `0x006C` 中的 2105 和 `0x03E3` 送达。点击领取，查背包或邮箱中的有限期短剑。重复点击、换同账号角色及低于 20 级的角色，核对不会发第二把。
 3. 穿戴短剑完成一次当前等级的推荐普通地下城。检查点数 50。回城卸下短剑，在进度窗点击第一个兑换按钮，确认余额 45 与武器 +11。重复点同一按钮，余额和装备应保持原值。
 4. 重新穿戴后再完成四次推荐地下城。当天第 5 次有效通关应达到 200 点。回城卸下短剑，点第二个兑换按钮，确认模板变为 `100330538`、期限消失、UID 与 +11 保留。正常退出重登，核对资产和进度。另用账号保留未转永短剑，跨期核对期尽后的区别。
@@ -27,13 +27,17 @@
 
 ## 服务端边界
 
-活动身份、期限和启停复用[托管活动](../../ManagedEvents.md)。[活动领域](../../../Server/src/Dfo.Server.Application/Events/Features/GrowthEquipment/GrowthEquipmentDomainService.cs)在一次玩法事务里登记账号和装备、扣点并修改装备。背包和邮件走统一投递，兑换复用装备实例操作。`event_growth_equipment` 保存活动独有的进度，通关去重复用 `event_consumed_runs`。协议候选字段与稳定的静态读法见 [CMD 0x03E1](../../../protocol/game/client-to-server/0x03E1.md#2026-12-04-本地候选) 和 [NOTI 0x03E3](../../../protocol/game/server-to-client/NOTI-0x03E3.md#2026-12-04-本地候选)。
+活动身份、期限和启停复用[托管活动](../../ManagedEvents.md)。[活动领域](../../../Server/src/Dfo.Server.Application/Events/Features/GrowthEquipment/GrowthEquipmentDomainService.cs)在一次玩法事务里登记账号和装备、扣点并修改装备。领取经主线统一物品投递入口写入仓储，支持背包满时的邮件溢出。兑换复用装备实例操作，永久换型时先发清槽再发同槽新模板，保持原 UID。`event_growth_equipment` 保存活动独有的进度，通关去重复用 `event_consumed_runs`。协议候选字段与稳定的静态读法见 [CMD 0x03E1](../../../protocol/game/client-to-server/0x03E1.md#2026-12-04-本地候选) 和 [NOTI 0x03E3](../../../protocol/game/server-to-client/NOTI-0x03E3.md#2026-12-04-本地候选)。
+
+**入口显隐。** A21 客户端在 `0x00F73387` 按活动键 2105 注册 HUD 按钮 1046，点击路径在 `0x00F8CE20` 再检查该键。用 dev PVF 检索 NPC 列表的 `[open visible event]` 和 `[event open]`，均未发现键 2105 的 NPC。名称相近的星月兔 `20186` 使用键 247 和商店 1297。#536 的启停通过活动列表 `0x006C` 和状态 `0x03E3` 投影，停用时移除 2105 并清除状态。实机要检查保持在同一城镇时的 HUD 刷新，以及切区和重登后的显示。
 
 ## 自动验证
 
 [隔离宿主回归](../../../Server/tests/Dfo.Server.Host.Tests/Game/ManagedEventBaseline/GrowthEquipmentPlayTests.cs)经 GM HTTP 设置期次，用生产解包、命令总线、出站编码和 SQLite 验证领取及两阶段兑换。通关测试以隔离副本夹具打开已完成事实，再走生产通关命令。覆盖停用、余额不足、未穿戴、非疲劳图、重复上报、第五和第六次通关、换日、UID 保留、重登及期末。使用当前 dev PVF 另外确认临时和永久模板均能解析到主手槽。
 
 GM 前端 202 项、相关宿主 47 项与数据库迁移 88 项通过。旧协议对账脚本无法解析现有 `ClientMessageType` 枚举方式，本次新增请求同样报告两条解析错误。生产注册、请求解码和出站回包已由宿主回归执行。原生 A21 客户端的窗口和真实素材文案尚待演练。
+
+2026-12-07 变基后，活动宿主回归 34 项、SchemaOwnership 4 项、DbMigrate 94 项通过。回归检查同一连接上的停用与重启，并检查换型后重登仍为同 UID 的永久装备。`1123` 隔离库从 v55 迁移到 v70，`quick_check` 通过，235 个角色及账号物品槽与快照一致。登录网关验证通过，活动在隔离服务端已生效，每次通关 50 点，角色保留未领取状态。
 
 ## A21 客户端与现行素材
 

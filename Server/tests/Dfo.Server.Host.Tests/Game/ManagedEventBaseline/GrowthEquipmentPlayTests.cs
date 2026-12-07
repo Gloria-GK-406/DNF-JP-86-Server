@@ -50,6 +50,18 @@ public sealed class GrowthEquipmentPlayTests
         Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
         Assert.Contains(server.SelectedMessages.OfType<Dfo.Server.Protocol.Game.ManagedEvents.EventInformationMessage>(),
             message => message.Information.Any(info => info.EventId == eventId));
+        using (var response = await server.ChangeAsGmAsync(new(eventId, 2, "disable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+        Assert.Contains(server.SelectedMessages.OfType<Dfo.Server.Protocol.Game.ManagedEvents.EventInformationMessage>(),
+            message => message.Information.All(info => info.EventId != eventId));
+        AssertState(server.SelectedFrames, 0, 0, 0);
+        AssertAction(await server.DispatchGrowthEquipmentAsync(0), false);
+        using (var response = await server.ChangeAsGmAsync(new(eventId, 3, "enable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+        Assert.Contains(server.SelectedMessages.OfType<Dfo.Server.Protocol.Game.ManagedEvents.EventInformationMessage>(),
+            message => message.Information.Any(info => info.EventId == eventId));
 
         var claim = await server.DispatchGrowthEquipmentAsync(0);
         AssertAction(claim, true, stage: 3);
@@ -174,7 +186,8 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal async Task<IReadOnlyList<byte[]>> SettleGrowthClearAsync(bool consumesFatigue = true, bool repeatResult = false)
     {
-        var run = await SettleFixtureClearAsync(consumesFatigue);
+        var run = (await PrepareSettlingRunAsync(consumesFatigue: consumesFatigue)).RunId;
+        await SendPreparedClearResultAsync();
         var frames = SelectedFrames;
         if (repeatResult)
         {

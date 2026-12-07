@@ -96,7 +96,7 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             || !await rules.RecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
             || await equipment.Of(character).FindAtAsync(EquipmentGrowthDomainService.WeaponSlot, ct).ConfigureAwait(false) is not { } worn
             || !IsRegistered((await worn.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved.ItemUid, now)
-            || !await progress.TryRecordRunAsync(EventId, c.SeasonId, account, run.RunId.Value, ct).ConfigureAwait(false))
+            || !await configurations.TryRecordConsumedRunAsync(EventId, c.SeasonId, account, run.RunId.Value, ct).ConfigureAwait(false))
             return false;
 
         await progress.UpdateAsync(c.SeasonId, account, saved with
@@ -115,9 +115,9 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         if (await character.IdentityAsync(ct).ConfigureAwait(false) is not { Job: GrowthEquipmentRuleService.SwordmanJob }
             || await character.ProgressAsync(ct).ConfigureAwait(false) is not { Level: >= GrowthEquipmentRuleService.MinimumLevel })
             return Refused;
-        var receipt = await delivery.DeliverAsync(session.AccountId, session.CharacterId,
-            [new(GrowthEquipmentRuleService.TemporaryWeapon, 1)], c.Title, ct, ItemDeliveryMode.InventoryThenMail,
-            new(c.EndsAt, $"growth-equipment:{c.SeasonId}:{session.AccountId.Value}")).ConfigureAwait(false);
+        var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
+            [new(GrowthEquipmentRuleService.TemporaryWeapon, 1)], c.Title, ct, mailOverflow: true,
+            options: new(c.EndsAt, $"growth-equipment:{c.SeasonId}:{session.AccountId.Value}")).ConfigureAwait(false);
         var uid = receipt.Inventory.Select(x => x.Snapshot).Concat(receipt.MailedItems).Single().ItemUid
             ?? throw new InvalidDataException("The activity weapon was delivered without an item identity.");
         await progress.AddAsync(c.SeasonId, session.AccountId,

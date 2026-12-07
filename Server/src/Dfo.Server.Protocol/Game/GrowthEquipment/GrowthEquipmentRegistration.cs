@@ -13,7 +13,7 @@ internal static class GrowthEquipmentRegistration
     internal static IServiceCollection AddGrowthEquipmentSlice(this IServiceCollection services)
     {
         services.AddManagedEventClientParticipant<GrowthEquipmentClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 20), new(ManagedEventClientAnchor.RefreshAfterInformation, 20));
+            new(ManagedEventClientAnchor.EntryAfterInformation, 30), new(ManagedEventClientAnchor.RefreshAfterInformation, 30));
         services.RegisterProtocolMessageHandler<GrowthEquipmentHandler, GrowthEquipmentRequest, GameGrowthEquipmentCommand>(
             ClientMessageType.GameGrowthEquipment);
         services.AddProtocolCommandHandler<GameGrowthEquipmentCommand, bool, GameGrowthEquipmentCommandHandler>(

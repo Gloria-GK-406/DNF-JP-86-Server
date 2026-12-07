@@ -34,5 +34,4 @@ public interface IGrowthEquipmentPersistence
     ValueTask<GrowthEquipmentProgress?> FindAsync(string season, AccountId account, CancellationToken ct);
     ValueTask AddAsync(string season, AccountId account, GrowthEquipmentProgress progress, CancellationToken ct);
     ValueTask UpdateAsync(string season, AccountId account, GrowthEquipmentProgress progress, CancellationToken ct);
-    ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct);
 }

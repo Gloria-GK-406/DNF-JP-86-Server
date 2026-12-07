@@ -76,9 +76,14 @@ internal sealed partial class ManagedEventBaselineHost
         return RefreshFrames(exclude: frame => frame[0] == 0 && Opcode(frame) is 0x0022 or 0x0023 or 0x0025 or 0x0005);
     }
 
-    internal async Task SendClearResultAsync(int dungeonId = 1, bool practice = false, bool consumesFatigue = false)
+    internal async Task SendClearResultAsync(int dungeonId = 1, bool practice = false)
     {
         await PrepareSettlingRunAsync(dungeonId: dungeonId, practice: practice);
+        await SendPreparedClearResultAsync();
+    }
+
+    private async Task SendPreparedClearResultAsync()
+    {
         outbound.Clear();
         var request = new SetPlayResultRequest(new(1, 0x002E, 0, 1), ClientRankPoint: 80);
         Assert.True(await Get<ICommandBus>().SendAsync(new GameSetPlayResultCommand(new(Connection), request)));

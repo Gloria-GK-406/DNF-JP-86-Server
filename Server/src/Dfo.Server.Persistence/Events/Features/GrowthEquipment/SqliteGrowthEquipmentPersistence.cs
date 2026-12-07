@@ -33,18 +33,6 @@ internal sealed class SqliteGrowthEquipmentPersistence(SqliteDatabase database) 
             WHERE season_id=@season AND account_id=@account AND character_id=@character AND item_uid=@uid;
             """, season, account, progress, ct);
 
-    public async ValueTask<bool> TryRecordRunAsync(int eventId, string season, AccountId account, Guid run, CancellationToken ct) =>
-        await database.ExecuteAsync("""
-            INSERT INTO event_consumed_runs(event_id,season_id,account_id,run_id)
-            VALUES (@event,@season,@account,@run)
-            ON CONFLICT DO NOTHING;
-            """, p =>
-            {
-                Bind(p, season, account);
-                p.AddWithValue("@event", eventId);
-                p.AddWithValue("@run", run.ToString("N"));
-            }, ct).ConfigureAwait(false) == 1;
-
     private async ValueTask WriteAsync(string sql, string season, AccountId account, GrowthEquipmentProgress value, CancellationToken ct)
     {
         var changed = await database.ExecuteAsync(sql, p =>
