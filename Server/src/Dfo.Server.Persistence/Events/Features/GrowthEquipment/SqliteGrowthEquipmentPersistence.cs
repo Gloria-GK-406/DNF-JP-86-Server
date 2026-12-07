@@ -31,8 +31,8 @@ internal sealed class SqliteGrowthEquipmentPersistence(SqliteDatabase database) 
     public async ValueTask<bool> TryBindWeaponAsync(string season, AccountId account, CharacterId character,
         ItemIdentity weapon, CancellationToken ct) =>
         await database.ExecuteAsync("""
-            UPDATE event_growth_equipment SET character_id=@character,item_uid=@uid
-            WHERE season_id=@season AND account_id=@account AND item_uid=0;
+            UPDATE event_growth_equipment SET item_uid=@uid
+            WHERE season_id=@season AND account_id=@account AND character_id=@character AND item_uid=0;
             """, parameters =>
         {
             Bind(parameters, season, account);

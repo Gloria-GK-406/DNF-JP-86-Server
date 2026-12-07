@@ -201,8 +201,9 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { EndsAt: { } end } configuration
             || lifetime.IsPermanent || lifetime.Deadline != end.ToUnixTimeSeconds()
-            || await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false) is not { ItemUid: 0 })
-            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "No issued growth weapon box for this season.");
+            || await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false) is not { ItemUid: 0 } issued
+            || issued.Character != session.CharacterId)
+            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "No growth weapon box was issued to this character for this season.");
         return new(configuration.SeasonId, lifetime.Deadline, now);
     }
 

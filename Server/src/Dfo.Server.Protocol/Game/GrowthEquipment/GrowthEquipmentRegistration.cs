@@ -14,7 +14,9 @@ internal static class GrowthEquipmentRegistration
     internal static IServiceCollection AddGrowthEquipmentSlice(this IServiceCollection services)
     {
         services.AddManagedEventClientParticipant<GrowthEquipmentClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 30), new(ManagedEventClientAnchor.RefreshAfterInformation, 30));
+            new(ManagedEventClientAnchor.EntryBeforeCharacter, 10), new(ManagedEventClientAnchor.EntryAfterInformation, 30),
+            new(ManagedEventClientAnchor.RefreshAfterInformation, 30), new(ManagedEventClientAnchor.AfterTownReturn, 35),
+            new(ManagedEventClientAnchor.AfterTownAreaArrival, 35));
         services.AddSessionEntryParticipant<GrowthEquipmentLoginParticipant>();
         services.RegisterProtocolMessageHandler<GrowthEquipmentHandler, GrowthEquipmentRequest, GameGrowthEquipmentCommand>(
             ClientMessageType.GameGrowthEquipment);

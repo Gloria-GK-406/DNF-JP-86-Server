@@ -77,10 +77,32 @@ internal sealed class GrowthEquipmentClientParticipant(IGrowthEquipmentDomainSer
             && signal.EventId == GrowthEquipmentEvent.Definition.EventId && signal.Kind == GrowthEquipmentEvent.ScoreRefreshKind;
         if (context is ManagedEventClientContext.Refresh { Reason: not EventRefreshReason.DungeonClear } && !ownLifecycle && !ownScore)
             return [];
+        if (context is ManagedEventClientContext.TownReturn { OwnState: false }) return [];
+
         var state = await activity.StateAsync(context.Session, context.At, ct).ConfigureAwait(false);
         if (state is null && !ownLifecycle) return [];
-        var anchor = context.Moment == ManagedEventClientMoment.Entry
-            ? ManagedEventClientAnchor.EntryAfterInformation : ManagedEventClientAnchor.RefreshAfterInformation;
+        var registered = state is { Participation: GrowthEquipmentParticipation.Registered };
+        if (!registered && context is ManagedEventClientContext.TownReturn or ManagedEventClientContext.TownAreaArrival)
+            return [];
+        if (registered && context is ManagedEventClientContext.Entry { Snapshot.Events.Information: { } information })
+        {
+            // A21 registers the HUD button while rebuilding the world interface. Its progress handler
+            // can update an existing button but cannot create one. Prime the event table before selection.
+            return
+            [
+                new(ManagedEventClientAnchor.EntryBeforeCharacter, [new EventInformationMessage(information)]),
+                new(ManagedEventClientAnchor.EntryAfterInformation, [new GrowthEquipmentStateMessage(state)]),
+            ];
+        }
+
+        var anchor = context.Moment switch
+        {
+            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
+            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
+            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
+            ManagedEventClientMoment.TownAreaArrival => ManagedEventClientAnchor.AfterTownAreaArrival,
+            _ => throw new ArgumentOutOfRangeException(nameof(context)),
+        };
         return [new(anchor, [new GrowthEquipmentStateMessage(state)])];
     }
 }

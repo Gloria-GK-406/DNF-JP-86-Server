@@ -7,11 +7,13 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
@@ -22,6 +24,8 @@ using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
 using Dfo.Server.Protocol.Game.GrowthEquipment;
+using Dfo.Server.Protocol.Game.ReturnToSelection;
+using Dfo.Server.Protocol.Game.SelectCharacter;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -78,6 +82,9 @@ public sealed class GrowthEquipmentPlayTests
         Assert.DoesNotContain(claim, frame => IsFrame(frame, 0, 0x000E));
         AssertAction(await server.DispatchGrowthEquipmentAsync(0), false, stage: 1);
         var box = await server.ReceiveGrowthBoxAsync(ends);
+        await server.SwitchGrowthEquipmentCharacterAsync(rosterIndex: 1, characterId: 47);
+        await Assert.ThrowsAsync<OpeningRejectedException>(() => server.PrepareGrowthBoxAsync(ends));
+        await server.SwitchGrowthEquipmentCharacterAsync();
         var refusedChoice = await server.OpenGrowthBoxAsync(box, 100330507);
         Assert.DoesNotContain(refusedChoice, frame => IsFrame(frame, 0, 0x03E3));
         Assert.Contains(refusedChoice, frame => IsFrame(frame, 1, 0x00A0));
@@ -89,11 +96,22 @@ public sealed class GrowthEquipmentPlayTests
         AssertAction(await server.DispatchGrowthEquipmentAsync(1), false, stage: 3, points: 1);
         AssertAction(await server.DispatchGrowthEquipmentAsync(77), false, stage: 3, points: 1);
 
-        await server.ReconnectGrowthEquipmentAsync();
+        await server.SwitchGrowthEquipmentCharacterAsync();
+        AssertGrowthEquipmentEntryOrder(server.SelectedFrames, registered: true);
         AssertState(server.SelectedFrames, 3, 1, 0);
         server.Now = server.Now.AddDays(1);
-        await server.ReconnectGrowthEquipmentAsync();
+        await server.SwitchGrowthEquipmentCharacterAsync(rosterIndex: 1, characterId: 47);
+        AssertGrowthEquipmentEntryOrder(server.SelectedFrames, registered: false);
+        AssertState(server.SelectedFrames, 1, 0, 0);
+        Assert.DoesNotContain(await server.TownReturnAsync(), line => line.Contains(" 0:03E3 ", StringComparison.Ordinal));
+        AssertAction(await server.DispatchGrowthEquipmentAsync(0), false, stage: 1);
+        await server.SeedGrowthLevelAsync(85);
+        Assert.Empty(await server.ChangeGrowthLevelAsync(86));
+        AssertState(await server.DispatchGrowthEquipmentAsync(1), 1, 0, 0);
+        await server.SwitchGrowthEquipmentCharacterAsync();
+        AssertGrowthEquipmentEntryOrder(server.SelectedFrames, registered: true);
         AssertState(server.SelectedFrames, 3, 2, 0);
+        Assert.Single(await server.TownReturnAsync(), line => line.Contains(" 0:03E3 ", StringComparison.Ordinal));
         await server.ReconnectGrowthEquipmentAsync();
         AssertState(server.SelectedFrames, 3, 2, 0);
         await server.SeedGrowthLevelAsync(85);
@@ -159,6 +177,19 @@ public sealed class GrowthEquipmentPlayTests
 
     private static bool IsFrame(byte[] frame, byte selector, ushort type) =>
         frame[0] == selector && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == type;
+
+    private static void AssertGrowthEquipmentEntryOrder(IReadOnlyList<byte[]> frames, bool registered)
+    {
+        var packets = frames.ToArray();
+        var acknowledgement = Array.FindIndex(packets, frame => IsFrame(frame, 1, 0x0004));
+        var information = Array.FindIndex(packets, frame => IsFrame(frame, 0, 0x006C));
+        var state = Array.FindIndex(packets, frame => IsFrame(frame, 0, 0x03E3));
+        Assert.True(acknowledgement >= 0 && information >= 0 && state > acknowledgement && state > information);
+        Assert.Equal(registered, information < acknowledgement);
+        var lists = packets.Where(frame => IsFrame(frame, 0, 0x006C)).ToArray();
+        Assert.Equal(registered ? 2 : 1, lists.Length);
+        if (registered) Assert.Equal(lists[0][15..], lists[1][15..]);
+    }
 
     private static void AssertAction(IReadOnlyList<byte[]> frames, bool success, int stage = 0, int points = 0, int clears = 0)
     {
@@ -244,7 +275,10 @@ internal sealed partial class ManagedEventBaselineHost
 {
     private ushort growthBoxSequence = 3;
 
-    internal Task SeedGrowthEquipmentRoleAsync() => host.ExecuteAsync("UPDATE characters SET job=0,grow_type=0 WHERE character_id=1;");
+    internal Task SeedGrowthEquipmentRoleAsync() => host.ExecuteAsync("""
+        UPDATE characters SET job=0,grow_type=0 WHERE character_id=1;
+        UPDATE characters SET name_bytes=X'416C74' WHERE character_id=47;
+        """);
 
     internal Task SeedGrowthEquipmentMailTestCharactersAsync() => host.ExecuteAsync("""
         UPDATE characters SET level=1, exp=0 WHERE character_id=1;
@@ -265,6 +299,24 @@ internal sealed partial class ManagedEventBaselineHost
         outbound.Clear();
         await SelectRosterCharacterAsync(rosterIndex, characterId);
     }
+
+    internal async Task SwitchGrowthEquipmentCharacterAsync(ushort rosterIndex = 0, int characterId = 1)
+    {
+        var previous = Session;
+        Assert.True(await Get<ICommandBus>().SendAsync(new GameReturnToSelectionCommand(new(Connection),
+            new(new(1, 0x0007, 0, growthBoxSequence++)))));
+        outbound.Clear();
+        Assert.True(await Get<ICommandBus>().SendAsync(new GameSelectCharacterCommand(new(Connection),
+            new(new(1, 0x0004, 0, growthBoxSequence++), rosterIndex))));
+        Assert.True(Get<ISelectedSessionDomainService>().TryGetInWorld(new CharacterId(characterId), out var selected));
+        Assert.Equal(previous.ConnectionId, selected.ConnectionId);
+        Assert.NotEqual(previous, selected);
+        session = selected;
+    }
+
+    internal Task<GrowthEquipmentBoxOpening> PrepareGrowthBoxAsync(DateTimeOffset expires) => WriteAsync(() =>
+        Get<IGrowthEquipmentDomainService>().PrepareBoxOpeningAsync(Session,
+            ItemLifetime.At(checked((int)expires.ToUnixTimeSeconds())), Now, default));
 
     internal async Task<IReadOnlyList<byte[]>> DispatchGrowthEquipmentAsync(int action)
     {
