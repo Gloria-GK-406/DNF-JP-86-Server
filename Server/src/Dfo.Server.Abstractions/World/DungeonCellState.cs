@@ -98,7 +98,10 @@ public sealed record DungeonCellHellGroupState(int GroupIndex, IReadOnlyList<ush
     IReadOnlyList<RolledDrop> PendingLoot, bool IsSettled = false);
 
 public sealed record DungeonCellObjectState(
-    DungeonRoomObject Object, IReadOnlyList<RolledDrop> PendingLoot, bool IsConsumed = false);
+    DungeonRoomObject Object, IReadOnlyList<RolledDrop> PendingLoot, bool IsConsumed = false)
+{
+    public DungeonObjectSpawn? Placement { get; init; }
+}
 
 /// <summary>An immutable mirror of one fully-created dungeon cell.</summary>
 public sealed record DungeonCellState(
@@ -207,4 +210,7 @@ public interface IDungeonCellFactory
 
 /// <summary>A server queue receipt; its position is not a client object instance identifier.</summary>
 public sealed record DungeonObjectDestructionClaim(
-    int ObjectCode, int QueueIndex, IReadOnlyList<RolledDrop> PendingLoot);
+    int ObjectCode, int QueueIndex, IReadOnlyList<RolledDrop> PendingLoot)
+{
+    public bool IsRuntimePlacement { get; init; }
+}

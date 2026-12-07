@@ -96,6 +96,7 @@ public static class Migrator
             [69] = HotDealActivationUpgrade.CreateLegacyLedger,
             [70] = HotDealActivationUpgrade.Apply,
             [71] = connection => CharacterDatabaseSchema.DeclareSeriaDecoration(connection),
+            [72] = connection => CharacterDatabaseSchema.DeclareGrowthSupportRewards(connection),
         };
 
     private static void AddRecentPartnerDungeon(SqliteConnection connection)

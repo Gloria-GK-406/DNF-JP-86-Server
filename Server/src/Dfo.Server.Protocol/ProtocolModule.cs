@@ -4,6 +4,7 @@ using Dfo.Server.Protocol.Game.WeeklyAttendance;
 using Dfo.Server.Protocol.Game.LuckyBalloon;
 using Dfo.Server.Protocol.Game.HotDeal;
 using Dfo.Server.Protocol.Game.HugePumpkin;
+using Dfo.Server.Protocol.Game.GrowthSupport;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
@@ -226,6 +227,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddLuckyBalloonSlice();
         services.AddHotDealSlice();
         services.AddHugePumpkinSlice();
+        services.AddGrowthCapsuleWishSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();

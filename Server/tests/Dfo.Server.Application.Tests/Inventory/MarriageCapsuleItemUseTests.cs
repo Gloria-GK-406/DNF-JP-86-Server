@@ -39,6 +39,7 @@ public sealed class MarriageCapsuleItemUseTests
     {
         Skip.If(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PVF_ARCHIVE_PATH")),"Real PVF required.");
         using var fixture=new CeraShopFixture(useArchive:true); fixture.Host.SetLevel(30);
+        fixture.Host.Sql("INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0)");
         await fixture.Host.Seed(69,10002910,1);
         var before=fixture.Host.Scalar("SELECT exp FROM characters WHERE character_id=1");
         var result=await fixture.Host.Services.GetRequiredService<ICommandBus>().SendAsync(WholeUse.Command(fixture.Host.Services, fixture.Host.Session,new(BusinessInventorySpace.Consumable,4),10002910));

@@ -4,6 +4,7 @@ import { JoustSettings } from './JoustSettings';
 import { DropRateParameters, initialDropRates } from './DropRateParameters';
 import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter } from './LuckyCharacterParameters';
 import { LuckyBalloonParameters, initialLuckyBalloon } from './LuckyBalloonParameters';
+import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } from './GrowthSupportParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
 
 type ActivityView = {
@@ -30,6 +31,15 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
     label: '幸运气球',
     parameters: { Editor: LuckyBalloonParameters, initialValue: initialLuckyBalloon },
     configureNotice: '修改设置从后续有效通关、投镖及重置生效。已有飞镖、盘面和邮件保留。',
+  },
+  'growth-support': {
+    label: '全职业成长支援',
+    parameters: { Editor: GrowthSupportParameters, initialValue: initialGrowthSupport, prepare: prepareGrowthSupport },
+    configureNotice: '首次启用后固定本期时间与档位。调整规则时请创建新期次。',
+    toggleNotice: {
+      enable: '在配置有效期内，奖励绑定账号首个完成达档结算的新角色。',
+      disable: '暂停等级奖励，已经发出的邮件仍可领取。',
+    },
   },
   joust: {
     label: '骑士马战大竞猜',

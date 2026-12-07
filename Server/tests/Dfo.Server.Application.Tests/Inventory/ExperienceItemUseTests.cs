@@ -33,6 +33,7 @@ public sealed class ExperienceItemUseTests
             "PVF_ARCHIVE_PATH is not available.");
         using var fixture = new CeraShopFixture(useArchive: true);
         fixture.Host.SetLevel(20);
+        fixture.Host.Sql("INSERT INTO character_condition(character_id,pc_room_state) VALUES(1,0)");
         await fixture.Host.Seed(69, itemId, 1);
         var before = fixture.Host.Scalar("SELECT exp FROM characters WHERE character_id=1");
         var gain = declaredGain >= 0 ? declaredGain : checked((int)(
@@ -44,6 +45,31 @@ public sealed class ExperienceItemUseTests
         Assert.Equal(ItemUseStatus.Used, result.Status);
         Assert.Equal(before + gain, fixture.Host.Scalar("SELECT exp FROM characters WHERE character_id=1"));
         Assert.Equal(0, fixture.Host.Count(itemId));
+    }
+
+    [SkippableTheory]
+    [InlineData(10005046, false)]
+    [InlineData(10005046, true)]
+    [InlineData(490000626, false)]
+    [InlineData(490000626, true)]
+    public async Task Capsule_event_experience_items_obey_the_declared_character_mode(int itemId, bool hardcore)
+    {
+        Skip.If(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PVF_ARCHIVE_PATH")),
+            "PVF_ARCHIVE_PATH is not available.");
+        using var fixture = new CeraShopFixture(useArchive: true);
+        fixture.Host.SetLevel(50);
+        fixture.Host.Sql($"INSERT INTO character_condition(character_id,pc_room_state,is_hardcore_mode) VALUES(1,0,{(hardcore ? 1 : 0)})");
+        await fixture.Host.Seed(69, itemId, 1);
+        var before = fixture.Host.Scalar("SELECT exp FROM characters WHERE character_id=1");
+        var levelCost = fixture.Host.ExperienceForLevel(51) - fixture.Host.ExperienceForLevel(50);
+        var gain = checked((int)(levelCost * 3UL / 100));
+
+        var result = await Use(fixture, itemId);
+
+        Assert.Equal(hardcore ? ItemUseStatus.NotAUsableItem : ItemUseStatus.Used, result.Status);
+        Assert.Equal(hardcore ? 1 : 0, fixture.Host.Count(itemId));
+        Assert.Equal(hardcore ? before : before + gain,
+            fixture.Host.Scalar("SELECT exp FROM characters WHERE character_id=1"));
     }
 
     [Fact]

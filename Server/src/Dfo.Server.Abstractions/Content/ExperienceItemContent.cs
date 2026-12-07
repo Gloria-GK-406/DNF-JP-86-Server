@@ -13,7 +13,10 @@ public sealed record ExperienceItemDefinition(
     uint Value,
     int MinimumLevel,
     int MaximumLevel,
-    bool IsReadable);
+    bool IsReadable)
+{
+    public bool BlockedInHardcore { get; init; }
+}
 
 /// <summary>Reads experience item declarations without knowing any character state.</summary>
 public interface IExperienceItemDefinitionSource

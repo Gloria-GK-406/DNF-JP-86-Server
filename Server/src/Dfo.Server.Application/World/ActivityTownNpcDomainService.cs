@@ -7,13 +7,13 @@ using Dfo.Server.Application.Events.Features.HotDeal;
 namespace Dfo.Server.Application.World;
 
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
-    bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled);
+    bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled, bool GrowthSupportEnabled = false);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
     DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
-    HugePumpkinRuleService pumpkin, TimeProvider clock,
+    HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
     HotDealRuleService hotDeal) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
@@ -62,6 +62,10 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (hotDeal.Enabled && Matches<HotDealEvent>(hotDealNpc)
             && await hotDeal.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
             displays.Add(new(hotDealNpc, await events.IsOpenAsync<HotDealEvent>(now, ct).ConfigureAwait(false)));
+        var guide = GrowthSupportEvent.Guide;
+        if (options.GrowthSupportEnabled && Matches<GrowthSupportEvent>(guide)
+            && await growthSupport.CanPlaceGuideAsync(ct).ConfigureAwait(false))
+            displays.Add(new(guide, await events.IsOpenAsync<GrowthSupportEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

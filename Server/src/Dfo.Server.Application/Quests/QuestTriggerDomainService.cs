@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 
@@ -13,7 +14,8 @@ namespace Dfo.Server.Application.Quests;
 internal sealed class QuestTriggerDomainService(
     ICharacterQuestLogDomainService logs,
     IDungeonRunQueryDomainService runs,
-    IDungeonStructureRuleService structures, IDailyChallengeDomainService dailyChallenges) : IQuestTriggerDomainService
+    IDungeonStructureRuleService structures, IDailyChallengeDomainService dailyChallenges,
+    GrowthSupportRescueQuest growthSupport) : IQuestTriggerDomainService
 {
     public async ValueTask<QuestAdvance> ApplyClientReportAsync(
         AccountId accountId,
@@ -37,6 +39,11 @@ internal sealed class QuestTriggerDomainService(
                 return new QuestAdvance(QuestAdvanceVerdict.Advanced, new QuestTrigger(checked((uint)(value - 1))));
             return new QuestAdvance(QuestAdvanceVerdict.Unchanged, new QuestTrigger(checked((uint)value)));
         }
+        var log = logs.LogOf(accountId, characterId);
+        if (GrowthSupportRescueRuleService.MatchesNativeReport(definition.QuestId, selector, isFresh, increment)
+            && await growthSupport.TryApplyNativeReportAsync(accountId, log, cancellationToken).ConfigureAwait(false))
+            return new QuestAdvance(QuestAdvanceVerdict.Advanced, new QuestTrigger(GrowthSupportRescueRuleService.CompletedProgress));
+
         var authority = QuestObjectives.AuthorityOver(definition, selector);
         if (authority == QuestObjectiveAuthority.Client
             && IsHuntEnemy(definition)
@@ -45,7 +52,7 @@ internal sealed class QuestTriggerDomainService(
             return QuestAdvance.Refused;
         }
 
-        return await logs.LogOf(accountId, characterId)
+        return await log
             .AdvanceAsync(definition, selector, increment, cancellationToken).ConfigureAwait(false);
     }
 

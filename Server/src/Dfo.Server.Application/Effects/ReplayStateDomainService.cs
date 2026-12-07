@@ -14,6 +14,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Creatures;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.World;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -41,7 +42,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
     IEquippedCreatureQuery equippedCreatures,
     Dfo.Server.Abstractions.Quests.IGiantDragonCrystalExchangeDomainService giantDragonCrystals,
     ISouthernDaleQuestDomainService southernDaleQuests,
-    RoundTableQuestPolicy roundTable,
+    RoundTableQuestPolicy roundTable, GrowthSupportRescueQuest rescue,
     Dfo.Server.Application.Quests.QuestOfferDomainService questOffers,
     ICharacterFatigueDomainService fatigueBalances,
     IItemUsageDomainService itemUsages,
@@ -152,7 +153,8 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
                 ExpertJobExperience = checked((uint)entry.Public.ExpertJob.Experience),
                 GiantDragonCrystalExchangeAvailable = await giantDragonCrystals.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false),
                 SouthernDaleQuestAvailable = await southernDaleQuests.CanAcceptAsync(session.CharacterId, ct).ConfigureAwait(false),
-                RoundTableQuestsOpen = await roundTable.IsOpenAsync(ct).ConfigureAwait(false) };
+                RoundTableQuestsOpen = await roundTable.IsOpenAsync(ct).ConfigureAwait(false),
+                GrowthSupportRescueAvailable = await rescue.CanOfferAsync(session.CharacterId, ct).ConfigureAwait(false) };
             var offers = await questOffers.ReadAvailableAsync(subject, ct).ConfigureAwait(false);
             quests = new(entry.Quests.ActiveQuests.ToImmutableArray(), entry.Quests.VisibilityFlags.ToImmutableArray(), offers.Quests.ToImmutableArray());
         }

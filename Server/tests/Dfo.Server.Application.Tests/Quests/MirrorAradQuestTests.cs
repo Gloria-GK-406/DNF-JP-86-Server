@@ -388,7 +388,8 @@ public sealed class MirrorAradQuestTests
             fixture.Services.GetRequiredService<IGiantDragonCrystalExchangeDomainService>(), service, southern: TestRequired.Absent<Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService>(),
             expertJobs: TestRequired.Absent<Dfo.Server.Abstractions.ExpertJobs.IExpertJobDomainService>(),
             questFacts: fixture.Services.GetRequiredService<IQuestFactsDomainService>(),
-            questOffers: fixture.Services.GetRequiredService<Dfo.Server.Application.Quests.QuestOfferDomainService>());
+            questOffers: fixture.Services.GetRequiredService<Dfo.Server.Application.Quests.QuestOfferDomainService>(),
+            rescue: fixture.Services.GetRequiredService<Dfo.Server.Application.Events.GrowthSupportRescueQuest>());
         return (service, store, preview, effects, settlement);
     }
     private static ValueTask<QuestCompletionReceipt> Finish(IQuestCompletionSettlementDomainService service) =>

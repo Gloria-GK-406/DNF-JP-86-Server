@@ -106,6 +106,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddCardGame(configuration);
         services.AddLuckyBalloon();
         services.AddHugePumpkin(configuration);
+        services.AddGrowthSupport(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

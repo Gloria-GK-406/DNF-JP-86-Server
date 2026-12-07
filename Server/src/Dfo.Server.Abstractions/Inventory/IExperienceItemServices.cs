@@ -12,7 +12,7 @@ public sealed record ExperienceItemDecision(ItemUsability Status, uint Gain,
 public interface IExperienceItemRuleService
 {
     ValueTask<ExperienceItemDefinition?> RuleForAsync(int itemId, CancellationToken cancellationToken);
-    ExperienceItemDecision Decide(ExperienceItemDefinition definition, CharacterProgressionState progress);
+    ExperienceItemDecision Decide(ExperienceItemDefinition definition, CharacterProgressionState progress, bool hardcore);
 }
 
 public interface IExperienceItemDomainService

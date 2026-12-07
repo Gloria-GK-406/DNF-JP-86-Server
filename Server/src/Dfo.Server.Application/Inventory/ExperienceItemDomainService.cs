@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -11,6 +12,7 @@ internal sealed class ExperienceItemDomainService(
     IExperienceItemRuleService rules,
     IItemUseEffectRuleService itemUseRules,
     IApplyEffectsDomainService effects,
+    ICharacterConditionTable conditions,
     TimeProvider clock) : IExperienceItemDomainService
 {
     public async ValueTask<ItemUseApplication?> TryUseAsync(
@@ -42,7 +44,15 @@ internal sealed class ExperienceItemDomainService(
         var progress = await character.ProgressAsync(cancellationToken).ConfigureAwait(false);
         if (progress is null)
             return new(ItemUsability.CharacterStateUnavailable, item.ItemId, item.Count);
-        var decision = rules.Decide(rule, progress);
+        var hardcore = false;
+        if (rule.BlockedInHardcore)
+        {
+            var condition = await conditions.FindAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
+            if (condition is null)
+                return new(ItemUsability.CharacterStateUnavailable, item.ItemId, item.Count);
+            hardcore = condition.HardcoreMode != 0;
+        }
+        var decision = rules.Decide(rule, progress, hardcore);
         if (decision.Status != ItemUsability.Allowed || decision.Effect is null)
             return new(decision.Status, item.ItemId, item.Count);
 
