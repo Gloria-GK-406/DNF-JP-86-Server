@@ -64,6 +64,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "hot-deal",
+    "hasParameters": false
+  },
+  {
     "typeKey": "huge-pumpkin",
     "hasParameters": false
   },

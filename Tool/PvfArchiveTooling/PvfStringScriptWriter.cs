@@ -4,36 +4,39 @@ using System.Text;
 using Dfo.Pvf.Codec;
 using Dfo.Pvf.Container;
 
-// Same append-only archive approach as PvfCollectionBoxTextPatch: existing string offsets,
-// file table identities and body chunks are copied through unchanged.
-internal static class HerasArchiveWriter
+// Preserve existing string offsets, file identities and body chunks while appending one script.
+internal static class PvfStringScriptWriter
 {
-    internal static (byte[] Bytes, int GridOffset, byte[] Script) AppendGridAndScript(
-        byte[] source, int entry, string grid, Func<int, byte[]> buildScript)
+    internal static (byte[] Bytes, int StringOffset, byte[] Script) Append(
+        byte[] source, int entry, string strings, Func<int, byte[]> buildScript, bool wide = true)
     {
         var headerBytes = source.AsSpan(0, PvfHeader.Size).ToArray();
         PvfCipher.DecryptSection("HeaD", headerBytes);
         var header = PvfHeader.Read(headerBytes, source.Length);
         var layout = new SectionLayout(header);
         var names = source.AsSpan((int)layout.NameTableOffset, header.NameTableSize);
-        var wideHeader = checked(16 + (int)(BinaryPrimitives.ReadUInt32LittleEndian(names[8..]) ^ 0xAA74472Eu));
-        var wideLength = checked((int)(BinaryPrimitives.ReadUInt32LittleEndian(names[wideHeader..]) ^ 0x9A82F037u));
-        var rawLength = BinaryPrimitives.ReadInt32LittleEndian(names[(wideHeader + 4)..]) ^ wideLength;
-        var encryptedWide = names.Slice(wideHeader + 8, wideLength).ToArray();
-        PvfCipher.DecryptStringTable("sTrW", encryptedWide);
-        using var wide = new MemoryStream();
-        using (var zlib = new ZLibStream(new MemoryStream(encryptedWide), CompressionMode.Decompress))
-            zlib.CopyTo(wide);
-        if (wide.Length != rawLength || rawLength < 2 || (rawLength & 1) != 0
-            || wide.GetBuffer()[rawLength - 1] != 0 || wide.GetBuffer()[rawLength - 2] != 0)
-            throw new InvalidDataException("Invalid wide string table.");
-        wide.Write(Encoding.Unicode.GetBytes(grid + "\0"));
-        var newWide = Compress(wide.ToArray());
-        PvfCipher.DecryptStringTable("sTrW", newWide);
-        var namesLength = checked(names.Length - wideLength + newWide.Length);
+        const uint narrowMask = 0xAA74472Eu;
+        var poolHeader = wide ? checked(16 + (int)(BinaryPrimitives.ReadUInt32LittleEndian(names[8..]) ^ narrowMask)) : 8;
+        var mask = wide ? 0x9A82F037u : narrowMask;
+        var key = wide ? "sTrW" : "sTrA";
+        var compressedLength = checked((int)(BinaryPrimitives.ReadUInt32LittleEndian(names[poolHeader..]) ^ mask));
+        var rawLength = BinaryPrimitives.ReadInt32LittleEndian(names[(poolHeader + 4)..]) ^ compressedLength;
+        var compressedPool = names.Slice(poolHeader + 8, compressedLength).ToArray();
+        PvfCipher.DecryptStringTable(key, compressedPool);
+        using var pool = new MemoryStream();
+        using (var zlib = new ZLibStream(new MemoryStream(compressedPool), CompressionMode.Decompress))
+            zlib.CopyTo(pool);
+        if (pool.Length != rawLength || rawLength < 1 || pool.GetBuffer()[rawLength - 1] != 0
+            || wide && (rawLength < 2 || (rawLength & 1) != 0 || pool.GetBuffer()[rawLength - 2] != 0))
+            throw new InvalidDataException("Invalid string table.");
+        // The low bit selects the pool. Wide offsets index UTF-16 code units; narrow offsets index bytes.
+        var stringOffset = wide ? checked((int)pool.Length) | 1 : checked((int)pool.Length * 2);
+        pool.Write((wide ? Encoding.Unicode : Encoding.UTF8).GetBytes(strings + "\0"));
+        var newPool = Compress(pool.ToArray());
+        PvfCipher.DecryptStringTable(key, newPool);
+        var namesLength = checked(names.Length - compressedLength + newPool.Length);
 
-        var gridOffset = rawLength | 1;
-        var script = buildScript(gridOffset);
+        var script = buildScript(stringOffset);
         var chunk = Compress(script);
         PvfCipher.DecryptSection("BodY", chunk);
         var chunks = new byte[checked(layout.ChunkTableLength + PvfHeader.ChunkEntrySize)];
@@ -59,18 +62,18 @@ internal static class HerasArchiveWriter
         output.Write(headerBytes);
         output.Write(entries);
         output.Write(source.AsSpan((int)layout.HashTableOffset, header.HashTableSize));
-        output.Write(names[..wideHeader]);
-        Span<byte> newWideHeader = stackalloc byte[8];
-        BinaryPrimitives.WriteUInt32LittleEndian(newWideHeader, (uint)newWide.Length ^ 0x9A82F037u);
-        BinaryPrimitives.WriteInt32LittleEndian(newWideHeader[4..], checked((int)wide.Length) ^ newWide.Length);
-        output.Write(newWideHeader);
-        output.Write(newWide);
-        output.Write(names[(wideHeader + 8 + wideLength)..]);
+        output.Write(names[..poolHeader]);
+        Span<byte> newPoolHeader = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(newPoolHeader, (uint)newPool.Length ^ mask);
+        BinaryPrimitives.WriteInt32LittleEndian(newPoolHeader[4..], checked((int)pool.Length) ^ newPool.Length);
+        output.Write(newPoolHeader);
+        output.Write(newPool);
+        output.Write(names[(poolHeader + 8 + compressedLength)..]);
         output.Write(chunks);
         output.Write(source.AsSpan((int)layout.BodyOffset, header.BodySize));
         output.Write(chunk);
         output.Write(source.AsSpan((int)layout.BodyOffset + header.BodySize));
-        return (output.ToArray(), gridOffset, script);
+        return (output.ToArray(), stringOffset, script);
     }
 
     private static byte[] Compress(byte[] bytes)

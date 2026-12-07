@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 69;
+    public const int Version = 71;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -174,6 +174,7 @@ internal static class CharacterDatabaseSchema
         DeclareLuckyBalloon(connection, transaction);
         DeclareHugePumpkin(connection, transaction);
         DeclareHugePumpkinDailyHits(connection, transaction);
+        DeclareHotDealPurchases(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -229,6 +230,19 @@ internal static class CharacterDatabaseSchema
                 PRIMARY KEY(season_id,period_day,character_id)
             );
             """]);
+
+    // Preserve past sales and used stock when an account or destination character is removed.
+    internal static void DeclareHotDealPurchases(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS hot_deal_purchases(
+                activation_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                game_day INTEGER NOT NULL,
+                slot INTEGER NOT NULL CHECK(slot > 0),
+                PRIMARY KEY(activation_id,account_id,game_day)
+            );
+            """, "CREATE INDEX IF NOT EXISTS hot_deal_purchases_by_slot ON hot_deal_purchases(activation_id,slot);"]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
         Apply(connection, transaction,

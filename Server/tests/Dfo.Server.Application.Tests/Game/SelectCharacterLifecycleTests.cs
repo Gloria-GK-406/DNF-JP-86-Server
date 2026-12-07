@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World.BossTower;
 using System.Diagnostics.CodeAnalysis;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
@@ -1176,6 +1177,7 @@ public sealed partial class SelectCharacterLifecycleTests
                 refills,
                 FixtureMethod<IClientSettingsDomainService>(nameof(IClientSettingsDomainService.ActivateHotkeyProfile), true),
                 FixtureMethod<IItemUsageDomainService>(nameof(IItemUsageDomainService.GetSnapshotAtAsync), ValueTask.FromResult<IReadOnlyList<ItemUsageState>>([])),
+                FixtureMethod<IHotDealDomainService>(nameof(IHotDealDomainService.CanUseNativePanel), false),
                 // Nobody keeps the selected character, and it keeps nobody, unless a case supplies relations.
                 ProtocolAlgorithmFixture.Decorate(ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Relations.ICharacterRelationQueryDomainService>(),
                     (method, args) => method.Name switch

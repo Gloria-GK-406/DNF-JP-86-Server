@@ -72,6 +72,7 @@ public sealed class SessionEntryStructureTests
             ["Dfo.Server.Protocol.Game.OnlineTicketRefill.OnlineTicketRefillEntryParticipant"] = SessionEntrySlots.TicketRefill,
             ["Dfo.Server.Protocol.Game.SaveHotkeys.HotkeyProfileEntryParticipant"] = SessionEntrySlots.Hotkeys,
             ["Dfo.Server.Protocol.Game.TownProjection.TownPresenceEntryParticipant"] = SessionEntrySlots.Town,
+            ["Dfo.Server.Protocol.Game.HotDeal.HotDealEntryParticipant"] = SessionEntrySlots.HotDealAnnouncement,
             ["Dfo.Server.Protocol.Game.AntonRaid.AntonRaidArrivalEntryParticipant"] = SessionEntrySlots.AntonArrival,
             ["Dfo.Server.Protocol.Game.UnitedFriend.RelationPresenceEntryParticipant"] = SessionEntrySlots.RelationPresence,
             ["Dfo.Server.Protocol.Game.GuildPresence.GuildPresenceEntryParticipant"] = SessionEntrySlots.GuildPresence,

@@ -226,9 +226,9 @@ public sealed class ManagedEventFrameworkArchitectureTests
             var comparisons = member.DescendantNodes().OfType<BinaryExpressionSyntax>().Where(comparison =>
                 comparison.Kind() is SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression
                     or SyntaxKind.GreaterThanExpression or SyntaxKind.GreaterThanOrEqualExpression).ToArray();
-            // Benefits have their own optional bounds, independent of managed event configuration.
+            // Benefit bounds and individual Hot Deal offers are independent of the managed event period.
             if (owner is not (nameof(EventPeriodRuleService) or nameof(ManagedEventConfigurationDomainService)
-                or "GameplayBenefit" or "GameplayBenefitBatch") && ChecksBothBounds(comparisons, startNames, endNames))
+                or "GameplayBenefit" or "GameplayBenefitBatch" or "HotDealOffer") && ChecksBothBounds(comparisons, startNames, endNames))
                 yield return member;
 
             if (owner == nameof(ManagedEventConfigurationDomainService)) continue;

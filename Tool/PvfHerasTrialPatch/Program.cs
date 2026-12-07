@@ -38,7 +38,7 @@ try
         { 27102, 27122, 27102, 27122, 27102 },
         { 27108, 27124, 27108, 27124, 27112 },
     };
-    var updated = HerasArchiveWriter.AppendGridAndScript(source, entry, grid, offset =>
+    var updated = PvfStringScriptWriter.Append(source, entry, grid, offset =>
     {
         List<PvfToken> expanded =
         [
@@ -69,7 +69,7 @@ try
         using (var patched = PvfArchive.Open(temporary))
         {
             if (patched.FileCount != archive.FileCount || patched.ChunkCount != archive.ChunkCount + 1
-                || patched.ResolveString(updated.GridOffset) != grid
+                || patched.ResolveString(updated.StringOffset) != grid
                 || !patched.GetFileBytes(entry).SequenceEqual(updated.Script))
                 throw new InvalidDataException("Heras trial archive did not round-trip.");
             for (var i = 0; i < archive.FileCount; i++)
