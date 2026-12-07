@@ -13,7 +13,8 @@ public interface IEquipmentReinforcementDomainService
         BusinessSlot? materialSlot,
         BusinessSlot? protectionSlot,
         IEffectFootprintRecorder footprint, CancellationToken cancellationToken,
-        EquipmentUpgradeKind kind = EquipmentUpgradeKind.Reinforcement);
+        EquipmentUpgradeKind kind = EquipmentUpgradeKind.Reinforcement,
+        ReinforcementContribution contribution = default);
 }
 
 /// <summary>Provides a bounded draw so every outcome can be verified deterministically.</summary>

@@ -12,7 +12,7 @@ public sealed class PlayerTradeAssets(
     IBusinessInventorySlotDomainService slots, ICharacterDomainService characters,
     ICharacterCarriedGoldTable balances, ICarriedGoldRuleService goldRules,
     IItemDeliveryDomainService delivery, IItemLifecycleDomainService lifecycle,
-    IPlayerTradeItemRuleService itemRules, TimeProvider clock) : IPlayerGiftDomainService
+    IPlayerTradeItemRuleService itemRules, TimeProvider clock)
 {
     internal async ValueTask<TradeOffer?> QuoteAsync(SelectedSessionIdentity owner, TradeSource source,
         int count, CancellationToken ct)
@@ -31,25 +31,6 @@ public sealed class PlayerTradeAssets(
 
     internal async ValueTask<bool> ExchangeAsync(PlayerTradeSession trade, CancellationToken ct)
         => await ExchangeAsync(trade.Inviter, trade.Invitee, trade.Left, trade.Right, ct).ConfigureAwait(false);
-
-    /// <summary>Moves one bounded gift in the caller's transaction, using the same settlement as trade.</summary>
-    public async ValueTask<bool> GiftAsync(SelectedSessionIdentity giver, SelectedSessionIdentity receiver,
-        int gold, TradeSource material, int quantity, CancellationToken ct)
-    {
-        if (giver.AccountId == receiver.AccountId || gold < 0 || quantity < 0) return false;
-        var side = new TradeSide();
-        if (gold > 0)
-        {
-            if (await QuoteAsync(giver, new(null, 0), gold, ct).ConfigureAwait(false) is not { } quote) return false;
-            side.Offers.Add(0, quote);
-        }
-        if (quantity > 0)
-        {
-            if (await QuoteAsync(giver, material, quantity, ct).ConfigureAwait(false) is not { } quote) return false;
-            side.Offers.Add(1, quote);
-        }
-        return await ExchangeAsync(giver, receiver, side, new TradeSide(), ct).ConfigureAwait(false);
-    }
 
     private async ValueTask<bool> ExchangeAsync(SelectedSessionIdentity giver, SelectedSessionIdentity receiver,
         TradeSide leftSide, TradeSide rightSide, CancellationToken ct)

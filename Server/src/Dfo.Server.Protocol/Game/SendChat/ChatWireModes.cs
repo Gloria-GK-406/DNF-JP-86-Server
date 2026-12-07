@@ -10,6 +10,7 @@ internal enum ChatKind
     ChannelMegaphone,
     ServerMegaphone,
     Conversation,
+    PublicUpgrade,
 }
 
 /// <summary>What a supported wire mode means.</summary>
@@ -39,8 +40,7 @@ internal sealed record ChatRoute(ChatKind Kind, int? MegaphoneItemId = null)
 internal static class ChatWireModes
 {
     /// <summary>
-    /// The first batch of supported modes. Everything else -- the server-only modes, the ones not
-    /// supported yet, and any unmapped value -- is refused.
+    /// Maps the supported client modes. Unmapped values are refused.
     /// </summary>
     /// <remarks>
     /// The megaphone items are written into the client's send function (item table at VA
@@ -58,6 +58,7 @@ internal static class ChatWireModes
         12 => new(ChatKind.ServerMegaphone, 898),
         57 => new(ChatKind.ServerMegaphone, 10151255),
         43 => new(ChatKind.Conversation),
+        48 => new(ChatKind.PublicUpgrade),
         _ => null,
     };
 

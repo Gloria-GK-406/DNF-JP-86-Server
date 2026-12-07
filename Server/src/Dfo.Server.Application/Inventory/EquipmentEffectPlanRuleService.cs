@@ -11,8 +11,8 @@ internal sealed class EquipmentEffectPlanRuleService(IEquipmentReinforcementFail
     IEquipmentDisjointDefinitionSource disjointContent) : IEquipmentEffectPlanRuleService
 {
     public async ValueTask<EquipmentEffectPlan<EquipmentReinforcementFailureResult>> ReinforcementAsync(ItemReference target,
-        IEquipmentReinforcementRule rule, MaterialCost material, MaterialCost? protection,
-        EquipmentReinforcementFailureContext failure, bool succeeded, CancellationToken ct)
+        IEquipmentReinforcementRule rule, MaterialCost? material, MaterialCost? protection,
+        EquipmentReinforcementFailureContext failure, bool succeeded, CancellationToken ct, int? carriedGoldCost = null)
     {
         var decision = rule.FixedTargetLevel is { } fixedLevel
             ? new EquipmentReinforcementFailureResult(EquipmentReinforcementRejection.None,
@@ -23,8 +23,10 @@ internal sealed class EquipmentEffectPlanRuleService(IEquipmentReinforcementFail
                 checked((byte)(target.Snapshot.ReinforcementLevel + 1)), false, [])
             : await failures.GetResultAsync(target, failure, ct).ConfigureAwait(false);
         if (decision.Rejection != EquipmentReinforcementRejection.None) return new(decision, []);
-        var effects = new List<DomainEffect> { Consume(material) };
-        if (rule.GoldCost > 0) effects.Add(new SpendGoldEffect(rule.GoldCost));
+        var effects = new List<DomainEffect>();
+        if (material is not null) effects.Add(Consume(material));
+        var goldCost = carriedGoldCost ?? rule.GoldCost;
+        if (goldCost > 0) effects.Add(new SpendGoldEffect(goldCost));
         if (decision.ConsumeProtection) effects.Add(Consume(protection
             ?? throw new InvalidOperationException("Protected failure lacks its protection target.")));
         if (rule.FixedTargetLevel is null || succeeded && decision.Outcome != EquipmentReinforcementOutcome.Retained)

@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Execution;
+using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.AntonRaid;
 using Dfo.Server.Protocol.Game.GuildContents;
 using Dfo.Server.Protocol.Game.GuildPresence;
@@ -28,11 +29,13 @@ internal static class SessionDepartureDeliveries
         // The battle projection keeps the result notices and town flags it is registered beside; the flags' probes stay off.
         object?[] withBattle = [.. supplied, new StreetAssaultResultNotices(TimeProvider.System), new StreetAssaultTownFlagProbes(false, false)];
         withBattle = [.. withBattle, ProtocolAlgorithmFixture.Create<StreetAssaultTownFlags>(withBattle)];
+        object?[] withUpgrade = [.. supplied, ProtocolAlgorithmFixture.Create<PublicUpgradeProjection>(
+            [.. supplied, TestRequired.DisabledPublicUpgrade])];
         return
         [
             ProtocolAlgorithmFixture.Create<SessionDepartureOwnerNoticeProjection>(supplied),
             ProtocolAlgorithmFixture.Create<ExpertStoreVisitorDepartureProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<TownPeerDepartureProjection>(supplied),
+            ProtocolAlgorithmFixture.Create<TownPeerDepartureProjection>(withUpgrade),
             ProtocolAlgorithmFixture.Create<PartyDepartureNoticeProjection>(supplied),
             ProtocolAlgorithmFixture.Create<AntonRaidDepartureNoticeProjection>(withSquads),
             ProtocolAlgorithmFixture.Create<ConversationDepartureNoticeProjection>(supplied),

@@ -17,6 +17,8 @@ public interface IPublicUpgradeRoomDomainService
     PublicUpgradeDeparture? Leave(SelectedSessionIdentity actor);
     IReadOnlyList<PublicUpgradeDeparture> RemoveDeparted();
     bool CanDonate(PublicUpgradeRoom room, int gold, int cubes);
+    void AddDonationAfterCommit(PublicUpgradeRoom room, int gold, int cubes);
+    void SpendDonationAfterCommit(PublicUpgradeRoom room, ReinforcementContribution used);
     bool TryStart(PublicUpgradeRoom room);
     void Cancel(PublicUpgradeRoom room);
     PublicUpgradeResult Complete(PublicUpgradeRoom room, int itemId, EquipmentReinforcementReceipt receipt);
@@ -36,6 +38,7 @@ public sealed class PublicUpgradeRoom(ushort id, TownAreaMember host, ushort x, 
     public PublicUpgradeResult? LastResult { get; set; }
     public int Gold { get; set; }
     public int Cubes { get; set; }
+    public ReinforcementContribution Contribution => new(Gold, Cubes);
 }
 
 public sealed record PublicUpgradeSelection(short Slot, ItemSnapshot Item);

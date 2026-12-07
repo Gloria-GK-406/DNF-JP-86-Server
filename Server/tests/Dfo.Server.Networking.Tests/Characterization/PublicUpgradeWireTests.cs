@@ -44,7 +44,7 @@ public sealed class PublicUpgradeWireTests
     }
 
     [PvfFact]
-    public async Task Live_room_transfers_gifts_and_settles_a_started_upgrade_once()
+    public async Task Live_room_spends_donations_first_and_settles_a_started_upgrade_once()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
@@ -68,6 +68,7 @@ public sealed class PublicUpgradeWireTests
             await container.FlushAsync(ct);
             return true;
         }));
+        var firstPrice = await PriceAsync();
         foreach (var session in new[] { hostSession, viewerSession })
             await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, () =>
                 server.Services.GetRequiredService<IItemGrantDomainService>().GrantAllPersistentAsync(session.CharacterId, cube, 400, ct)));
@@ -82,6 +83,21 @@ public sealed class PublicUpgradeWireTests
         await viewer.SendAsync(0x0243, [.. U16(room), .. U16(host.WireUserId)], ct);
         await FenceAllAsync(ct, viewer, host);
         Assert.Contains(host.Frames, frame => frame.Is(0, 0x020B));
+
+        byte[] line = "upgrade-room"u8.ToArray();
+        byte[] chat = [48, .. U16(0), .. U32(room), .. U32((uint)line.Length), .. line];
+        await viewer.SendAsync(0x0011, chat, ct);
+        await FenceAllAsync(ct, viewer, host, onlooker);
+        AssertChat(host, viewer.WireUserId);
+        AssertChat(viewer, viewer.WireUserId);
+        Assert.DoesNotContain(onlooker.Frames, frame => frame.Is(0, 0x000C) && frame.Body[0] == 48);
+        await host.SendAsync(0x0011, chat, ct);
+        await FenceAllAsync(ct, host, viewer, onlooker);
+        AssertChat(viewer, host.WireUserId);
+        await onlooker.SendAsync(0x0011, chat, ct);
+        await viewer.SendAsync(0x0011, [48, .. U16(0), .. U32((uint)room + 1), .. U32((uint)line.Length), .. line], ct);
+        await FenceAllAsync(ct, onlooker, viewer, host);
+        Assert.Equal(2, host.Frames.Count(frame => frame.Is(0, 0x000C) && frame.Body[0] == 48));
 
         await host.SendAsync(0x024D, [.. U32(weapon), .. U16(slot)], ct);
         await FenceAllAsync(ct, host, viewer, onlooker);
@@ -100,10 +116,10 @@ public sealed class PublicUpgradeWireTests
         Assert.Contains(viewer.Frames, frame => frame.Is(1, 0x0245) && frame.Body[0] == 1);
         await viewer.SendAsync(0x0245, gift, ct, sequence);
         await FenceAllAsync(ct, viewer, host);
-        Assert.Equal(100200, await GoldAsync(host.WireUserId));
+        Assert.Equal(100000, await GoldAsync(host.WireUserId));
         Assert.Equal(99800, await GoldAsync(viewer.WireUserId));
         var accounts = server.Services.GetRequiredService<IAccountInventoryEntryDomainService>();
-        Assert.Equal(404, (await accounts.LoadAsync(hostSession.AccountId, hostSession.CharacterId, ct))
+        Assert.Equal(400, (await accounts.LoadAsync(hostSession.AccountId, hostSession.CharacterId, ct))
             .VirtualResources.Single(value => value.SlotIndex == 358).Value);
         Assert.Equal(396, (await accounts.LoadAsync(viewerSession.AccountId, viewerSession.CharacterId, ct))
             .VirtualResources.Single(value => value.SlotIndex == 358).Value);
@@ -119,7 +135,7 @@ public sealed class PublicUpgradeWireTests
         await host.SendAsync(0x0050, reinforce, ct);
         await FenceAllAsync(ct, host, viewer);
         Assert.Contains(viewer.Frames, frame => frame.Is(0, 0x0209));
-        Assert.Equal(100200, await GoldAsync(host.WireUserId));
+        Assert.Equal(100000, await GoldAsync(host.WireUserId));
 
         await host.SendAsync(0x024E, [], ct);
         await host.FenceAsync(ct);
@@ -132,11 +148,42 @@ public sealed class PublicUpgradeWireTests
         Assert.Single(viewer.Frames, frame => frame.Is(0, 0x0201));
         Assert.Single(onlooker.Frames, frame => frame.Is(0, 0x0201));
         var settledGold = await GoldAsync(host.WireUserId);
-        Assert.True(settledGold < 100200);
+        Assert.Equal(100000 - Math.Max(0, firstPrice.GoldCost - 200), settledGold);
+        var hostCubes = 400 - Math.Max(0, firstPrice.MaterialCount - 4);
+        Assert.Equal(hostCubes, (await accounts.LoadAsync(hostSession.AccountId, hostSession.CharacterId, ct))
+            .VirtualResources.Single(value => value.SlotIndex == 358).Value);
+        var balance = Balance(viewer);
+        Assert.Equal((Math.Max(0, 200 - firstPrice.GoldCost), Math.Max(0, 4 - firstPrice.MaterialCount)), balance);
         await host.SendAsync(0x0050, reinforce, ct, settleSequence);
         await FenceAllAsync(ct, host, viewer);
         Assert.Equal(settledGold, await GoldAsync(host.WireUserId));
         Assert.Single(viewer.Frames, frame => frame.Is(0, 0x0201));
+        Assert.Equal(balance, Balance(viewer));
+
+        var secondPrice = await PriceAsync();
+        var extraGold = secondPrice.GoldCost + 10 - balance.Gold;
+        var extraCubes = secondPrice.MaterialCount + 2 - balance.Cubes;
+        await viewer.SendAsync(0x0245, [2, .. U32(0), .. U32((uint)extraGold), .. U32(cube), .. U32((uint)extraCubes)], ct);
+        await FenceAllAsync(ct, viewer, host);
+        Assert.Equal((secondPrice.GoldCost + 10, secondPrice.MaterialCount + 2), Balance(viewer));
+        var hostRecord = hostSession.CharacterId.Value;
+        await server.ExecuteSqlAsync($"UPDATE character_stats SET carried_gold = 0 WHERE character_id = {hostRecord}", ct);
+        await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
+        {
+            var materials = server.Services.GetRequiredService<IMaterialConsumptionDomainService>();
+            var consumed = await materials.ConsumeAsync(hostSession,
+                [new(A21InventoryLayout.ToBusinessSlot(new GameSlot(InventoryContainerType.Main, 358)), cube, hostCubes)], ct);
+            Assert.True(consumed.Success, consumed.Rejection);
+            return true;
+        }));
+        await host.SendAsync(0x024E, [], ct);
+        await host.FenceAsync(ct);
+        var beforeFunded = host.Frames.Count();
+        await host.SendAsync(0x0050, reinforce, ct);
+        await FenceAllAsync(ct, host, viewer);
+        Assert.Equal(1, Assert.Single(host.Frames.Skip(beforeFunded), frame => frame.Is(1, 0x0050)).Body[0]);
+        Assert.Equal(0, await GoldAsync(host.WireUserId));
+        Assert.Equal((10, 2), Balance(viewer));
 
         await viewer.SendAsync(0x0244, [], ct);
         await FenceAllAsync(ct, viewer, host);
@@ -145,16 +192,19 @@ public sealed class PublicUpgradeWireTests
         await FenceAllAsync(ct, viewer, host);
         await host.SendAsync(0x024E, [], ct);
         await host.FenceAsync(ct);
+        var beforeClose = viewer.Frames.Count();
         await host.SendAsync(0x0242, [], ct);
         await FenceAllAsync(ct, host, viewer, onlooker);
-        Assert.Contains(viewer.Frames, frame => frame.Is(0, 0x020E));
+        Assert.Collection(viewer.Frames.Skip(beforeClose).Where(frame => frame.Is(0, 0x020E) || frame.Is(0, 0x020C)),
+            closed => Assert.True(closed.Is(0, 0x020E)),
+            left => Assert.True(left.Is(0, 0x020C)));
         Assert.Contains(onlooker.Frames, frame => frame.Is(0, 0x020E));
         var beforeDelayed = host.Frames.Count();
         await host.SendAsync(0x0050, reinforce, ct);
         await host.FenceAsync(ct);
         var delayed = Assert.Single(host.Frames.Skip(beforeDelayed), frame => frame.Is(1, 0x0050));
         Assert.Equal<byte>([0, 4], delayed.Body.ToArray());
-        Assert.Equal(settledGold, await GoldAsync(host.WireUserId));
+        Assert.Equal(0, await GoldAsync(host.WireUserId));
 
         await host.SendAsync(0x0241, [10, 0, 20, 0], ct);
         await FenceAllAsync(ct, host, viewer);
@@ -162,12 +212,58 @@ public sealed class PublicUpgradeWireTests
         Assert.NotEqual(room, reopened);
         await viewer.SendAsync(0x0243, [.. U16(reopened), .. U16(host.WireUserId)], ct);
         await FenceAllAsync(ct, viewer, host);
+        Assert.Equal((0, 0), Balance(viewer));
+        var beforeMove = viewer.Frames.Count();
+        await host.SendAsync(0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct);
+        await FenceAllAsync(ct, host, viewer, onlooker);
+        Assert.Collection(viewer.Frames.Skip(beforeMove)
+                .Where(frame => frame.Is(0, 0x020E) || frame.Is(0, 0x020C) || frame.Is(0, 0x0018)),
+            closed => Assert.True(closed.Is(0, 0x020E)),
+            left => Assert.True(left.Is(0, 0x020C)),
+            roster => Assert.True(roster.Is(0, 0x0018)));
+
+        await host.MoveToSharedAreaAsync(ct);
+        await host.SendAsync(0x0241, [10, 0, 20, 0], ct);
+        await FenceAllAsync(ct, host, viewer);
+        var disconnectRoom = BinaryPrimitives.ReadUInt16LittleEndian(viewer.Frames.Last(frame => frame.Is(0, 0x020D)).Body);
+        await viewer.SendAsync(0x0243, [.. U16(disconnectRoom), .. U16(host.WireUserId)], ct);
+        await FenceAllAsync(ct, viewer, host);
+        var beforeDisconnect = viewer.Frames.Count();
         host.Dispose();
         await viewer.ReadUntilAsync(frame => frame.Is(0, 0x020E)
-            && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == reopened, ct);
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == disconnectRoom, ct);
         await onlooker.ReadUntilAsync(frame => frame.Is(0, 0x020E)
-            && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == reopened, ct);
-        Assert.Equal(99800, await GoldAsync(viewer.WireUserId));
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == disconnectRoom, ct);
+        await viewer.ReadUntilAsync(frame => frame.Is(0, 0x0006)
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == host.WireUserId, ct);
+        Assert.Collection(viewer.Frames.Skip(beforeDisconnect)
+                .Where(frame => frame.Is(0, 0x020E) || frame.Is(0, 0x020C) || frame.Is(0, 0x0006)),
+            closed => Assert.True(closed.Is(0, 0x020E)),
+            left => Assert.True(left.Is(0, 0x020C)),
+            despawn => Assert.True(despawn.Is(0, 0x0006)));
+        Assert.Equal(99800 - extraGold, await GoldAsync(viewer.WireUserId));
+        Assert.Equal(396 - extraCubes, (await accounts.LoadAsync(viewerSession.AccountId, viewerSession.CharacterId, ct))
+            .VirtualResources.Single(value => value.SlotIndex == 358).Value);
+
+        Task<IEquipmentReinforcementRule> PriceAsync() => TestGameplay.RunAsync(server.Services, () =>
+            TestUseCase.RunAsync(server.Services, async () =>
+            {
+                var inventory = server.Services.GetRequiredService<IBusinessInventorySlotDomainService>();
+                var container = inventory.Get(hostSession.CharacterId, equippedSlot).Container;
+                var equipment = (await container.GetAsync(equippedSlot.Index, ct))!;
+                var rules = server.Services.GetRequiredService<IEquipmentUpgradeRuleService>();
+                return (await rules.QuoteReinforcementAsync(equipment.Snapshot, ct)).Rule!;
+            }));
+
+        static (int Gold, int Cubes) Balance(WireClient recipient)
+        {
+            var body = recipient.Frames.Last(frame => frame.Is(0, 0x0205)).Body;
+            return (BinaryPrimitives.ReadInt32LittleEndian(body[7..]), BinaryPrimitives.ReadInt32LittleEndian(body[15..]));
+        }
+
+        void AssertChat(WireClient recipient, ushort sender) =>
+            Assert.Contains(recipient.Frames, frame => frame.Is(0, 0x000C)
+                && frame.Body.SequenceEqual((byte[])[48, .. U16(sender), 0, .. U32((uint)line.Length), .. line]));
 
         async Task<long> GoldAsync(ushort id)
         {

@@ -8,8 +8,8 @@ namespace Dfo.Server.Protocol.Game.SendChat;
 /// <remarks>
 /// A21 layout (client static analysis): <c>u8 mode, u16 targetUid, u32 aux, dstr text</c>, and for
 /// the modes in <see cref="ChatWireModes.CarriesTarget"/> also <c>dstr targetName, u8 serverGroup</c>.
-/// <c>aux</c> is the Main-container slot of the megaphone being used. A dstr is an <c>i32</c> byte
-/// count and that many UTF-8 bytes; the bytes are passed on untouched.
+/// <c>aux</c> depends on the mode: a megaphone's Main-container slot, a conversation ID, or a
+/// public upgrade room ID. A dstr is an <c>i32</c> byte count followed by that many UTF-8 bytes.
 /// </remarks>
 public sealed record SendChatRequest(
     GameMessageMetadata Metadata,

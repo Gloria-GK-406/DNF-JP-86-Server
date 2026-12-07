@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
@@ -8,7 +9,8 @@ internal sealed record PublicUpgradeOptions(bool Enabled, byte TownId, byte Area
     int MaxGoldPerGift, int MaxCubesPerGift);
 
 /// <summary>Transient rooms and memberships, owned by the gameplay executor.</summary>
-internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownAreaDomainService towns, TimeProvider clock)
+internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownAreaDomainService towns, TimeProvider clock,
+    IDomainTransactionAccessor transactions)
     : IPublicUpgradeRoomDomainService
 {
     private readonly Dictionary<ushort, PublicUpgradeRoom> rooms = [];
@@ -71,6 +73,8 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownArea
             return new(room, actor, []);
         }
         rooms.Remove(room.Id);
+        room.Gold = 0;
+        room.Cubes = 0;
         Cancel(room);
         var spectators = room.Spectators.Select(member => member.Session).ToArray();
         foreach (var spectator in spectators) memberships.Remove(spectator);
@@ -89,6 +93,26 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownArea
         gold >= 0 && cubes >= 0 && (gold > 0 || cubes > 0)
         && gold <= options.MaxGoldPerGift && cubes <= options.MaxCubesPerGift
         && room.Gold <= int.MaxValue - gold && room.Cubes <= int.MaxValue - cubes;
+
+    public void AddDonationAfterCommit(PublicUpgradeRoom room, int gold, int cubes) =>
+        ChangeBalanceAfterCommit(room, gold, cubes);
+
+    public void SpendDonationAfterCommit(PublicUpgradeRoom room, ReinforcementContribution used)
+    {
+        if (used != default) ChangeBalanceAfterCommit(room, -used.Gold, -used.ClearCubes);
+    }
+
+    private void ChangeBalanceAfterCommit(PublicUpgradeRoom room, int gold, int cubes)
+    {
+        var transaction = transactions.Current
+            ?? throw new InvalidOperationException("Public upgrade balance requires the caller's transaction.");
+        transaction.RegisterAfterCommit(room, _ =>
+        {
+            room.Gold += gold;
+            room.Cubes += cubes;
+            return ValueTask.CompletedTask;
+        });
+    }
 
     public bool TryStart(PublicUpgradeRoom room)
     {

@@ -22,15 +22,28 @@ public sealed class PublicUpgradeProjection(IPublicUpgradeRoomDomainService room
             await CancelAsync(room, ct).ConfigureAwait(false);
     }
 
+    internal async ValueTask CloseDepartedAsync(CancellationToken ct)
+    {
+        if (!rooms.Enabled) return;
+        foreach (var departure in rooms.RemoveDeparted())
+            await DepartureAsync(departure, ct).ConfigureAwait(false);
+    }
+
     internal async ValueTask DepartureAsync(PublicUpgradeDeparture departure, CancellationToken ct)
     {
         var room = departure.Room;
         if (room.Host.Session == departure.Actor)
         {
+            var peers = towns.Find(room.Host.Area)?.Members ?? [];
+            var audience = departure.Spectators.Concat(peers.Where(member => member.SharesTownPresence)
+                .Select(member => member.Session)).Distinct();
+            var closed = PublicUpgradePackets.Closed(room);
+            // A21 checks the active viewing flag when it processes 0x020E. Self 0x020C clears that flag.
+            foreach (var recipient in audience)
+                await SendAsync(recipient, closed, ct).ConfigureAwait(false);
             foreach (var viewer in departure.Spectators)
                 await SendAsync(viewer, PublicUpgradePackets.Member(ServerMessageType.GamePublicUpgradeLeft, viewer.WireUserId), ct)
                     .ConfigureAwait(false);
-            await AreaAsync(room, PublicUpgradePackets.Closed(room), ct).ConfigureAwait(false);
             return;
         }
         var left = PublicUpgradePackets.Member(ServerMessageType.GamePublicUpgradeLeft, departure.Actor.WireUserId);

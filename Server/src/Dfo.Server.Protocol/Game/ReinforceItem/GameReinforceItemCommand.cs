@@ -10,6 +10,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.PhoenixWeapon;
+using Dfo.Server.Protocol.Game.PublicUpgrade;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.ReinforceItem;
@@ -72,14 +73,17 @@ public sealed class GameReinforceItemCommandHandler(
                         if (pending && (inventorySlots.Find(session.CharacterId, target) is not { } slot
                             || (await slot.Container.GetAsync(target.Index, token).ConfigureAwait(false))?.Snapshot != room!.Selection!.Item))
                             return new EquipmentReinforcementResult(EquipmentReinforcementRejection.WrongItem);
-                        var settled = await reinforcement.ReinforceAsync(session, target, message.ExpectedItemId,
-                            material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method).ConfigureAwait(false);
-                        if (settled.Receipt is { } upgraded
+                        var settlement = await reinforcement.ReinforceAsync(session, target, message.ExpectedItemId,
+                            material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method,
+                            room?.Contribution ?? default).ConfigureAwait(false);
+                        if (room is not null)
+                            publicRooms.SpendDonationAfterCommit(room, settlement.ContributionUsed);
+                        if (settlement.Receipt is { } upgraded
                             && upgraded.Changes.FirstOrDefault(change => change.Slot == target)?.Core is { } item
                             && await phoenix.ObserveUpgradeRewardAsync(session, item, upgraded.OldLevel, upgraded.PreparedAt, token)
                                 .ConfigureAwait(false))
                             phoenixPanel = await phoenix.ReadPanelAsync(session, upgraded.PreparedAt, token).ConfigureAwait(false);
-                        return settled;
+                        return settlement;
                     }, ct).ConfigureAwait(false);
                 if (result.Receipt is { } committed)
                 {
@@ -114,7 +118,11 @@ public sealed class GameReinforceItemCommandHandler(
         else await outbox.RegisterCmdAsync(command.Dispatch.Connection.ConnectionId, response, ct)
             .ConfigureAwait(false);
         if (shown is not null)
+        {
             await publicProjection.ShowResultAsync(room!, shown, ct).ConfigureAwait(false);
+            if (result.ContributionUsed != default)
+                await publicProjection.MembersAsync(room!, PublicUpgradePackets.Totals(room!), ct).ConfigureAwait(false);
+        }
         else if (pending)
             await publicProjection.CancelAsync(room!, ct).ConfigureAwait(false);
         return result;

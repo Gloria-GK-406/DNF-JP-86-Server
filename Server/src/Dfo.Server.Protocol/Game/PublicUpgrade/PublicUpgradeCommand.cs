@@ -1,12 +1,10 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
-using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
-using Dfo.Server.Abstractions.Trade;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
@@ -27,8 +25,8 @@ internal sealed class PublicUpgradeRequestHandler(ICommandBus commands)
 }
 
 internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainService rooms,
-    ITownAreaDomainService towns, ISelectedSessionDomainService sessions, IOnlineUserQueryDomainService online,
-    IBusinessInventorySlotDomainService slots, IPlayerGiftDomainService assets, ICharacterDomainService characters,
+    ITownAreaDomainService towns, ISelectedSessionDomainService sessions,
+    IBusinessInventorySlotDomainService slots, IMaterialConsumptionDomainService materials, ICharacterDomainService characters,
     ICharacterIdentityQueryDomainService identities, IAccountInventoryEntryDomainService accountInventory,
     ICommandWorkUnits units, PublicUpgradeProjection projection, IGameCommandOutbox outbox, TimeProvider clock)
     : ICommandHandler<PublicUpgradeCommand, bool>
@@ -144,35 +142,26 @@ internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainServic
             return false;
         }
         var cubeSlot = A21InventoryLayout.ToBusinessSlot(new GameSlot(InventoryContainerType.Main, Cube.VirtualSlotIndex));
-        var receiver = GameParticipantCapture.Capture(online, host);
-        var receipt = (await units.WriteAsync<ValueTuple<GiftReceipt?>>(context, new("public-upgrade-gift", [donor, receiver]),
+        var receipt = (await units.WriteAsync<ValueTuple<GiftReceipt?>>(context, new("public-upgrade-donation", [donor]),
             async (unit, token) =>
             {
-                try
+                var wallet = characters.Get(donor.Session.CharacterId);
+                if (request.Gold > 0 && await wallet.TrySpendGoldAsync(request.Gold, token).ConfigureAwait(false) is null
+                    || request.Cubes > 0 && !(await materials.ConsumeAsync(donor.Session,
+                        [new(cubeSlot, Cube.ItemId, request.Cubes)], token).ConfigureAwait(false)).Success)
                 {
-                    if (await assets.GiftAsync(donor.Session, host, request.Gold, new(cubeSlot, Cube.ItemId), request.Cubes, token)
-                        .ConfigureAwait(false))
-                    {
-                        var names = await identities.ReadAsync([donor.Session.CharacterId], token).ConfigureAwait(false);
-                        return ValueTuple.Create<GiftReceipt?>(new(names[donor.Session.CharacterId].Name,
-                            await WalletAsync(donor.Session, request, token).ConfigureAwait(false),
-                            await WalletAsync(host, request, token).ConfigureAwait(false)));
-                    }
+                    unit.RequireRollback();
+                    return ValueTuple.Create<GiftReceipt?>(null);
                 }
-                catch (ContainerAdditionException) { }
-                unit.RequireRollback();
-                return ValueTuple.Create<GiftReceipt?>(null);
+                var names = await identities.ReadAsync([donor.Session.CharacterId], token).ConfigureAwait(false);
+                var changes = await WalletAsync(donor.Session, request, token).ConfigureAwait(false);
+                rooms.AddDonationAfterCommit(room, request.Gold, request.Cubes);
+                return ValueTuple.Create<GiftReceipt?>(new(names[donor.Session.CharacterId].Name, changes));
             }, ct).ConfigureAwait(false)).Item1;
-        if (receipt is not null)
-        {
-            room.Gold += request.Gold;
-            room.Cubes += request.Cubes;
-        }
         await ReplyAsync(donor.Session, replyType, receipt is not null, ct).ConfigureAwait(false);
         if (receipt is null) return false;
 
         await outbox.RegisterSessionExplicitAsync(donor.Session, new(receipt.DonorChanges, []), ct).ConfigureAwait(false);
-        await outbox.RegisterSessionExplicitAsync(host, new(receipt.HostChanges, []), ct).ConfigureAwait(false);
         if (request.Gold > 0)
             await projection.MembersAsync(room, PublicUpgradePackets.Gift(room.Id, receipt.Name, 0, request.Gold), ct).ConfigureAwait(false);
         if (request.Cubes > 0)
@@ -203,6 +192,5 @@ internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainServic
     private ValueTask ReplyAsync(SelectedSessionIdentity actor, ServerMessageType type, bool ok, CancellationToken ct) =>
         outbox.RegisterSessionCmdAsync(actor, new PublicUpgradeReply(type, ok ? (byte)0 : (byte)3), ct);
 
-    private sealed record GiftReceipt(byte[] Name, IReadOnlyList<IGameServerMessage> DonorChanges,
-        IReadOnlyList<IGameServerMessage> HostChanges);
+    private sealed record GiftReceipt(byte[] Name, IReadOnlyList<IGameServerMessage> DonorChanges);
 }
