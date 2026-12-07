@@ -37,6 +37,7 @@ public sealed class GrowthSupportNpcWireTests
         var materialSlot = await ClaimAsync(low, 1, shards);
         Assert.Equal(0, (await WishAsync(low, materialSlot)).Body[0]); // Outside the plaza.
         await MoveToPlazaAsync(low);
+        Assert.Equal(0, (await WishAsync(low, -1)).Body[0]);
         Assert.Equal(0, (await WishAsync(low, materialSlot + 1)).Body[0]); // Wrong pile must not debit a different slot.
         Assert.Equal(6L, await CountItemAsync(1, shards));
         var purchase = await RequestAsync(low, 0x0015, Ints(shopCapsule, 1, 1241, 20076));

@@ -11,16 +11,23 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.GrowthSupport;
 
-internal sealed record GrowthCapsuleWishRequest(GameMessageMetadata Metadata, int MaterialIndex) : IClientNetworkMessage
+internal sealed record GrowthCapsuleWishRequest(GameMessageMetadata Metadata, BusinessSlot? MaterialSlot) : IClientNetworkMessage
 {
     public ClientMessageType MessageType => ClientMessageType.GameGrowthCapsuleWish;
 }
 
 internal sealed class GrowthCapsuleWishDecoder : IGameMessageDecoder
 {
-    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) => body.Length == 18
-        ? new GrowthCapsuleWishRequest(metadata, BinaryPrimitives.ReadInt32LittleEndian(body[14..]))
-        : throw new InvalidDataException("Growth capsule wish requires an 18-byte body.");
+    public IClientNetworkMessage Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body)
+    {
+        if (body.Length != 18) throw new InvalidDataException("Growth capsule wish requires an 18-byte body.");
+
+        var source = new GameSlot(InventoryContainerType.Main, BinaryPrimitives.ReadInt32LittleEndian(body[14..]));
+        BusinessSlot? material = null;
+        try { material = A21InventoryLayout.ToBusinessSlot(source); }
+        catch (InventorySlotMappingException) { }
+        return new GrowthCapsuleWishRequest(metadata, material);
+    }
 }
 
 internal sealed record GrowthCapsuleWishResponse(int? ResultItemId) : IGameCmdMessage
@@ -65,7 +72,7 @@ internal sealed class GameGrowthCapsuleWish(ISelectedSessionDomainService sessio
         var recipient = new SelectedSessionRecipient(session, connection, command.Input.Metadata);
         var now = clock.GetUtcNow();
         var result = await units.WriteAsync(execution, new("GrowthCapsuleWish", [recipient]),
-            (_, token) => capsule.WishAsync(session, command.Input.MaterialIndex, now, token), ct);
+            (_, token) => capsule.WishAsync(session, command.Input.MaterialSlot, now, token), ct);
 
         List<IGameServerMessage> frames = [];
         if (result.Debit is { } debit)

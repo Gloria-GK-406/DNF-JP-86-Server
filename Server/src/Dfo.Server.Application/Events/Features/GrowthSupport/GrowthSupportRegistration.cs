@@ -22,6 +22,8 @@ internal static class GrowthSupportRegistration
         services.AddSingleton<GrowthSupportRescueQuest>();
         if (dungeonId > 0)
             services.AddSingleton<IDungeonPlacementRule, GrowthSupportCapsulePlacementRule>();
+        services.AddSingleton<GrowthSupportCapsuleRuleService>();
+        services.AddSingleton<GrowthSupportLevelRewardRuleService>();
         services.AddSingleton<IGrowthSupportCapsuleDomainService, GrowthSupportCapsuleDomainService>();
         services.AddSingleton<GrowthSupportTownNpcRuleService>();
         services.AddDomainSubscriber<CharacterLevelChanged, GrowthSupportLevelSubscriber>(

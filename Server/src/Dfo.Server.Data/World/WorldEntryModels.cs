@@ -54,6 +54,7 @@ public sealed record WorldContentSubject(
     public bool SouthernDaleQuestAvailable { get; init; }
     public bool GiantDragonCrystalExchangeAvailable { get; init; }
     public bool RoundTableQuestsOpen { get; init; }
+    public bool GrowthSupportRescueAvailable { get; init; }
 }
 
 /// <summary>A quest this character may take right now.</summary>
