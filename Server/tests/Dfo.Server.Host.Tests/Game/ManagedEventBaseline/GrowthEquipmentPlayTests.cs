@@ -11,6 +11,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
@@ -155,6 +156,40 @@ public sealed class GrowthEquipmentArchiveTests
         using var host = ProductionComposition.Build();
         Assert.True(await host.Provider.GetRequiredService<GrowthEquipmentRuleService>().HasWeaponPairAsync(default));
     }
+
+    [PvfFact]
+    public async Task First_claim_grants_a_real_pvf_weapon_and_repeated_claim_does_not_grant_another()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(
+            realArchive: new PvfContentOptions().ResolveArchivePath()!,
+            configureServices: services =>
+            {
+                ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+                services.AddSessionEntryParticipant<ContainerLeaseEntryParticipant>();
+            });
+        await server.SeedPlayerAsync();
+        await server.SeedGrowthEquipmentRoleAsync();
+        var endsAt = server.Now.AddDays(3);
+        using (var response = await server.ChangeAsGmAsync(new(2105, 0, "configure",
+            "灵跃武器活动", "灵跃", "", "", "", server.Now.AddHours(-1), endsAt)))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        using (var response = await server.ChangeAsGmAsync(new(2105, 1, "enable")))
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await server.SelectCharacterAsync();
+
+        var first = await server.DispatchGrowthEquipmentAsync(0);
+        Assert.Equal(1, ClaimAcknowledgement(first));
+        var weapon = await server.GrowthWeaponAsync();
+        Assert.Equal(100330502, weapon.ItemId);
+        Assert.Equal(endsAt.ToUnixTimeSeconds(), weapon.Lifetime.Deadline);
+        var repeated = await server.DispatchGrowthEquipmentAsync(0);
+        Assert.Equal(0, ClaimAcknowledgement(repeated));
+        Assert.Equal(weapon.ItemUid, (await server.GrowthWeaponAsync()).ItemUid);
+    }
+
+    private static byte ClaimAcknowledgement(IReadOnlyList<byte[]> frames) =>
+        Assert.Single(frames, frame => frame[0] == 1
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x03E1)[15];
 }
 
 internal sealed partial class ManagedEventBaselineHost
