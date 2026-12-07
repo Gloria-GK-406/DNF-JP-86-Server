@@ -165,6 +165,7 @@ public enum ClientMessageType
     GameHalloweenTrainResult = 0x0001_04EB,
     GameLuckyBalloonAction = 0x0001_04D9,
     GameHotDeal = 0x0001_049A,
+    GameGrowthCapsuleWish = 0x0001_0474,
     GameHugePumpkinInfo = 0x0001_0498,
     GameHugePumpkinHit = 0x0001_0499,
     GameSaveGameOption1 = 0x0001_00C5,
@@ -498,6 +499,7 @@ public enum ClientMessageType
 
 public enum ServerMessageType
 {
+    GameGrowthCapsuleWish = 0x0001_0474,
     GameHugePumpkinInfo = 0x0001_0498,
     GameHugePumpkinHit = 0x0001_0499,
     GameMainHudInfo = (int)ClientMessageType.GameMainHudInfo,

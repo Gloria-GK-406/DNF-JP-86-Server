@@ -170,6 +170,8 @@ internal sealed class PvfNpcShopDefinitionSource(PvfArchiveProvider provider) : 
             {
                 case var fieldName when (Fields.SellInfoField.Matches(fieldName)): selling = true; break;
                 case var fieldName when (Fields.CloseSellInfoField.Matches(fieldName)): selling = false; break;
+                // Legacy shops such as 1241 end the sale section with the NPC dialogue instead of [/sell info].
+                case "[message]" when !categoryEntry && !useToggle: selling = false; break;
                 case var fieldName when (Fields.UseCategoryField.Matches(fieldName)) && selling:
                     if (categoryEntry || useToggle || section.Values.Count != 1
                         || Text(archive, section.Values[0]) is not ("basic job" or "expert job"))

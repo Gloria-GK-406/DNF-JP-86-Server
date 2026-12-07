@@ -36,7 +36,7 @@ internal sealed class NpcShopDomainService(
     IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty,
     ICaptureAntonieDomainService captureAntonie,
     Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon,
-    IHugePumpkinDomainService hugePumpkin) : INpcShopDomainService
+    IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleService growthSupport) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -57,7 +57,8 @@ internal sealed class NpcShopDomainService(
             || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await luckyBalloon.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await hugePumpkin.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
@@ -202,7 +203,8 @@ internal sealed class NpcShopDomainService(
             || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await luckyBalloon.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await hugePumpkin.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var identity = await characters.Get(session.CharacterId).IdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)

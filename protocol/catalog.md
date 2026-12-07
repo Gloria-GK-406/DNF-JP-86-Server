@@ -123,7 +123,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 角色／职业成长支援（#531）
 
-**ClientStatic / Content**。[CMD 0x0474](game/client-to-server/0x0474.md#胶囊宝宝许愿候选531) 有胶囊碎片校验和支援反馈，[NOTI 0x045F](game/server-to-client/NOTI-0x045F.md#全民成长窗口数据531) 控制全民成长窗口及 [CMD 0x0477](game/client-to-server/0x0477.md#全民成长窗口操作531) 操作。两条专题缺本版开放期、资格及结算的线证。**CurrentImplementation（首版候选）** 复用 [NOTI 0x006C 活动日历](game/server-to-client/NOTI-0x006C.md) 公布等级达成奖励，通过原邮箱领奖。此前的 [经验道具角色限制](game/client-to-server/0x001E.md#胶囊经验道具的角色模式限制531) 继续适用。 [版本对照与实机步骤](../Document/tasks/a21-activity-531/README.md)
+**ClientStatic / Content / CurrentImplementation。** [CMD 0x0474](game/client-to-server/0x0474.md#原生许愿接线) 读取胶囊碎片的背包位置，按开发 PVF 门槛升级或邮寄袖珍罐，胶囊爸爸的兑换继续走通用 NPC 商店。A21 已确认广场 NPC 在线显隐，原生菜单和结果画面待测。[NOTI 0x045F](game/server-to-client/NOTI-0x045F.md#全民成长窗口数据531) 与 [CMD 0x0477](game/client-to-server/0x0477.md#全民成长窗口操作531) 仍缺本版预约窗口的双向线证，等级达成奖励通过 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md) 公布并走原邮箱。 [版本对照与实机步骤](../Document/tasks/a21-activity-531/README.md)
 
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
