@@ -94,6 +94,35 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Earlier_phoenix_v67_keeps_its_state_and_receives_mainline_activity_tables()
+    {
+        var path = Unversioned.NewPath("phoenix-weapon-v67");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_lucky_balloon;
+                DROP TABLE event_huge_pumpkin;
+                DROP TABLE event_huge_pumpkin_daily_hits;
+                INSERT INTO event_phoenix_weapon VALUES('phoenix-lab',4,2,99,401000003,9,10,3,2,1,0);
+                PRAGMA user_version=67;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((67L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM event_phoenix_weapon
+                WHERE season_id='phoenix-lab' AND account_id=4 AND item_uid=99
+                    AND clears=9 AND reinforcements=2 AND permanent=1;
+                """));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_three_adds_phoenix_progress_and_preserves_managed_events()
     {
         var path = Unversioned.NewPath("phoenix-weapon-v73");
