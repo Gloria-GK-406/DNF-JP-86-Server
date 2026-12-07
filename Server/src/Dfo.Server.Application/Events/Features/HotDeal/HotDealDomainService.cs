@@ -25,6 +25,9 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
 
     public bool CanShop(SelectedSessionIdentity session) => sessions.IsInWorld(session) && runtime.StandingOf(session) is not null;
 
+    public bool CanUseNativePanel(SelectedSessionIdentity session) => schedule.NativePanelEnabled && Enabled && CanShop(session)
+        && runtime.StandingOf(session)?.Position is { TownId: 2, AreaId: 2 };
+
     public async ValueTask<bool> CanAccessNpcShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct)
     {
         if (npcId != EntranceNpcId) return true;
@@ -52,13 +55,14 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
         if (schedule.At(now) is not { } offer || !await IsOpenAsync(now, ct).ConfigureAwait(false)) return null;
         var state = await purchases.ReadAsync(account, day.PeriodDay(now), offer.Slot, ct).ConfigureAwait(false);
         return new(offer.Code, offer.Name, offer.Quantity, offer.Hearts, offer.Gold,
-            offer.EndsAt.ToOffset(IDailyResetRuleService.BusinessOffset), Math.Max(0, offer.Stock - state.Sold), state.BoughtToday);
+            offer.EndsAt.ToOffset(IDailyResetRuleService.BusinessOffset), Math.Max(0, offer.Stock - state.Sold), state.BoughtToday, offer.Stock);
     }
 
     public async ValueTask<HotDealPurchase> PurchaseAsync(SelectedSessionIdentity session, string quoteCode,
-        bool payGold, DateTimeOffset now, CancellationToken ct)
+        bool payGold, DateTimeOffset now, CancellationToken ct, BusinessSlot? requiredHeartSlot = null)
     {
-        if (!CanShop(session)) return HotDealPurchase.Refused(HotDealStatus.NotInTown);
+        if (requiredHeartSlot.HasValue ? !CanUseNativePanel(session) : !CanShop(session))
+            return HotDealPurchase.Refused(HotDealStatus.NotInTown);
         if (schedule.At(now) is not { } offer || !await IsOpenAsync(now, ct).ConfigureAwait(false))
             return HotDealPurchase.Refused(HotDealStatus.Closed);
         if (!string.Equals(offer.Code, quoteCode, StringComparison.OrdinalIgnoreCase))
@@ -81,7 +85,7 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
         }
         else
         {
-            var costs = await HeartCostsAsync(session, offer.Hearts, ct).ConfigureAwait(false);
+            var costs = await HeartCostsAsync(session, offer.Hearts, requiredHeartSlot, ct).ConfigureAwait(false);
             if (costs is null) throw new HotDealPaymentException();
             var payment = await materials.ConsumeAsync(session, costs, ct).ConfigureAwait(false);
             if (!payment.Success) throw new HotDealPaymentException();
@@ -94,9 +98,12 @@ internal sealed class HotDealDomainService(HotDealSchedule schedule, IHotDealPur
     }
 
     private async ValueTask<IReadOnlyList<MaterialCost>?> HeartCostsAsync(SelectedSessionIdentity session, int amount,
-        CancellationToken ct)
+        BusinessSlot? requiredHeartSlot, CancellationToken ct)
     {
         var items = await inventory.FindCarriedItemsAsync(session.CharacterId, HeartItemId, ct).ConfigureAwait(false);
+        if (requiredHeartSlot is { } required && !(items ?? []).Any(item => item.BusinessSlot == required
+            && item.IsPile && item.Count > 0 && item.Snapshot.EquipmentLockId == 0))
+            return null;
         var costs = new List<MaterialCost>();
         foreach (var item in items ?? [])
         {

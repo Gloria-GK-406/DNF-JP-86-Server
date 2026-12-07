@@ -208,6 +208,89 @@ public sealed class HotDealWireTests
         async Task<long> ScalarAsync(string sql) => Convert.ToInt64(Assert.Single(await server.QueryAsync(sql, ct))[0]);
     }
 
+    [PvfFact]
+    public async Task Native_panel_queries_validates_slot_and_buys_once_through_the_mail_transaction()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var start = DateTimeOffset.Parse("2026-12-05T06:00:00+08:00", CultureInfo.InvariantCulture);
+        var clock = new SaleClock(start);
+        var settings = new Dictionary<string, string?> { ["HotDeal:Enabled"] = "true", ["HotDeal:NativePanelEnabled"] = "true" };
+        for (var index = 0; index < 2; index++)
+        {
+            var prefix = $"HotDeal:Offers:{index}:";
+            settings[prefix + "StartsAt"] = start.AddHours(index).ToString("O", CultureInfo.InvariantCulture);
+            settings[prefix + "EndsAt"] = start.AddHours(index + 1).ToString("O", CultureInfo.InvariantCulture);
+            settings[prefix + "Name"] = $"Test {index}";
+            settings[prefix + "ItemId"] = (490003227 + index).ToString(CultureInfo.InvariantCulture);
+            settings[prefix + "Stock"] = "2";
+            settings[prefix + "Quantity"] = "1";
+            settings[prefix + "Gold"] = "2000";
+            settings[prefix + "Hearts"] = "35";
+        }
+        await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock, Settings = settings }, ct);
+        await SetCampaignAsync(server, start.AddHours(-1), start.AddDays(1), ct);
+        var exp = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(50);
+        var core = new byte[82];
+        core[0] = 2;
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(1), 490003226);
+        BinaryPrimitives.WriteInt32LittleEndian(core.AsSpan(5), 45);
+        using var player = await server.EnterWorldAsync("native-plaza", "hot-deal-native", "HotDealNative", ct,
+            () => server.ExecuteSqlAsync($"""
+                UPDATE characters SET level=50, exp={exp}, tutorial_completed=1, last_inn_town_id=2;
+                INSERT INTO items(item_core) VALUES(X'{Convert.ToHexString(core)}');
+                INSERT INTO item_slots(owner_scope,owner_id,list_type,slot_index,kind,id,core_uid,count)
+                SELECT 'character',character_id,0,121,'template',490003226,last_insert_rowid(),45 FROM characters;
+                """, ct));
+        Assert.Contains(player.Frames, frame => frame.Is(0, 0x006C) && frame.Body.IndexOf(
+            Convert.FromHexString("F20800000000000000000000000000")) >= 0);
+        await player.SendAsync(0x0024, Convert.FromHexString("02024C04BE00050100000000000000"), ct);
+        var panel = await player.ReadUntilAsync(frame => frame.Is(0, 0x0474), ct);
+        Assert.Equal(Convert.FromHexString("0200000002000000"), panel.Body);
+
+        // A buy arriving before a query may render a quote, but cannot spend it.
+        Assert.Equal(0, State(await SendAsync(2, 121)));
+        Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+        Assert.Equal(0, State(await SendAsync(1, 0)));
+        Assert.Equal(2, State(await SendAsync(2, 122)));
+        Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+
+        clock.MoveTo(start.AddHours(1));
+        Assert.Equal(0, State(await SendAsync(2, 121)));
+        Assert.Equal(0, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+        Assert.Equal(3, State(await SendAsync(2, 121)));
+        Assert.Equal(10, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003226"));
+        Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM mailbox_attachments WHERE item_template_id=490003228"));
+        Assert.Equal(3, State(await SendAsync(2, 121)));
+        Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM hot_deal_purchases"));
+
+        var attachment = await ScalarAsync("SELECT attachment_id FROM mailbox_attachments WHERE item_template_id=490003228");
+        await player.SendAsync(0x005F, BitConverter.GetBytes(checked(0x40000000u + (uint)attachment)), ct);
+        Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct)).Body[0]);
+        Assert.Equal(1, await ScalarAsync("SELECT sum(count) FROM item_slots WHERE id=490003228"));
+        await ChangeCampaignAsync(server, new(10540, 2, "disable"), clock.GetUtcNow(), ct);
+        Assert.Equal(1, State(await SendAsync(1, 0)));
+
+        async Task<WireFrame> SendAsync(int operation, int slot)
+        {
+            var body = new byte[22];
+            body.AsSpan(0, 14).Fill(0xAB);
+            BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), operation);
+            BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), slot);
+            await player.SendAsync(0x049A, body, ct);
+            return await player.ReadUntilAsync(frame => frame.Is(1, 0x049A), ct);
+        }
+
+        static int State(WireFrame frame)
+        {
+            Assert.Equal(21, frame.Body.Length);
+            Assert.Equal(1, frame.Body[0]);
+            return BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]);
+        }
+
+        async Task<long> ScalarAsync(string sql) => Convert.ToInt64(Assert.Single(await server.QueryAsync(sql, ct))[0]);
+    }
+
     private static string NoticeText(WireFrame frame) => Encoding.UTF8.GetString(frame.Body[5..]);
 
     private static bool IsSpecialist(WireFrame frame) => frame.Is(0, 0x027F)

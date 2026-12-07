@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Data.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,20 +24,29 @@ internal static class HotDealRegistration
                 throw new InvalidOperationException("HotDeal offers require distinct, non-overlapping windows and positive sale terms.");
         }
 
-        services.AddSingleton(new HotDealSchedule(configuration.GetValue<bool>("HotDeal:Enabled") ? offers : []));
+        services.AddSingleton(new HotDealSchedule(configuration.GetValue<bool>("HotDeal:Enabled") ? offers : [],
+            configuration.GetValue<bool>("HotDeal:NativePanelEnabled")));
         services.AddSingleton<IHotDealDomainService, HotDealDomainService>();
         services.AddManagedEvent<HotDealEvent>();
     }
 }
 
-public sealed class HotDealEvent : IManagedEventDeclaration
+internal sealed class HotDealEvent(HotDealSchedule schedule) : IManagedEventDeclaration, IManagedEventInfoContribution
 {
     public static ManagedEventDefinition Definition { get; } = new(10540, "hot-deal",
         new(0, "first", false, "限时特卖", "限时特卖", "在暗黑城广场开放特惠专员和限量兑换。", "", "", null, null),
         SupportsNewSeason: false);
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    {
+        var info = Definition.DetailedInfo(configuration, "");
+        return schedule.NativePanelEnabled && schedule.Offers.Count != 0
+            ? [info, info with { EventId = 2290, HasDetail = false, StartNotice = "", EndNotice = "" }]
+            : [info];
+    }
 }
 
-internal sealed record HotDealSchedule(IReadOnlyList<HotDealOffer> Offers)
+internal sealed record HotDealSchedule(IReadOnlyList<HotDealOffer> Offers, bool NativePanelEnabled)
 {
     internal HotDealOffer? At(DateTimeOffset now) => Offers.SingleOrDefault(offer => offer.StartsAt <= now && now < offer.EndsAt);
 }

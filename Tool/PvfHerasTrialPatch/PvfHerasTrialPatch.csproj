@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Server/src/Dfo.Pvf/Dfo.Pvf.csproj" />
+    <Compile Include="../PvfArchiveTooling/PvfStringScriptWriter.cs" Link="PvfStringScriptWriter.cs" />
   </ItemGroup>
 </Project>
