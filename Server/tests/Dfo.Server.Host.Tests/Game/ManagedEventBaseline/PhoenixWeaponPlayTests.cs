@@ -34,7 +34,7 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 public sealed class PhoenixWeaponPlayTests
 {
     [Fact]
-    public async Task Native_permanent_exchange_consumes_the_voucher_once_and_keeps_the_weapon_uid()
+    public async Task Native_exchanges_permanentize_the_weapon_and_mail_one_requiem_box()
     {
         await using var server = await StartPlayerAsync();
         await ConfigureAsync(server, server.Now.AddDays(3));
@@ -70,6 +70,21 @@ public sealed class PhoenixWeaponPlayTests
         Assert.Equal(14, permanent.Snapshot.ReinforcementLevel);
         Assert.True(permanent.Snapshot.Lifetime.IsPermanent);
         Assert.True((await server.FindPhoenixProgressAsync())?.Permanent);
+
+        server.MoveIntoPrivateSeriaForPhoenix();
+        Assert.Equal(2, await server.ExchangePhoenixRequiemAsync(w));
+        Assert.NotNull(await server.FindPhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, permanent.Snapshot.ItemId));
+        await server.SetPhoenixReinforcementAsync(15, observe: false);
+        Assert.Equal(2, await server.ExchangePhoenixRequiemAsync(v));
+        Assert.Equal(0, await server.ExchangePhoenixRequiemAsync(w));
+        Assert.Equal(2, await server.ExchangePhoenixRequiemAsync(w));
+        Assert.Null(await server.FindPhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, permanent.Snapshot.ItemId));
+        Assert.True((await server.FindPhoenixProgressAsync())?.Exchanged);
+        var box = Assert.Single(await server.PhoenixMailAsync(), message => message.Attachments.Any(
+            attachment => attachment.Asset is MailAsset.Stackable { ItemId: PhoenixWeaponEvent.RequiemBox, Count: 1 }));
+        await server.ClaimPhoenixMailAsync(box);
+        await server.OpenPhoenixBoxAsync();
+        Assert.Equal(12, (await server.PhoenixItemAsync(BusinessInventorySpace.CarriedEquipment, 101000027)).Snapshot.ReinforcementLevel);
 
         async Task<ItemReference?> FindVoucherAsync() =>
             await server.FindPhoenixItemAsync(BusinessInventorySpace.QuickSlot, 10005170)
@@ -514,8 +529,22 @@ internal sealed partial class ManagedEventBaselineHost
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), weaponSlot);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(18), voucherSlot);
         await DispatchPhoenixFrameAsync(0x0424, body);
+        return ReadPhoenixExchangeStatus(0x0424);
+    }
+
+    internal async Task<int> ExchangePhoenixRequiemAsync(int weaponSlot)
+    {
+        var body = new byte[18];
+        body.AsSpan(0, 14).Fill(0xCD);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(14), weaponSlot);
+        await DispatchPhoenixFrameAsync(0x0425, body);
+        return ReadPhoenixExchangeStatus(0x0425);
+    }
+
+    private int ReadPhoenixExchangeStatus(ushort opcode)
+    {
         var ack = Assert.Single(SelectedFrames, frame => frame[0] == 1
-            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x0424);
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == opcode);
         Assert.Equal(20, ack.Length);
         Assert.Equal(1, ack[15]);
         return BinaryPrimitives.ReadInt32LittleEndian(ack.AsSpan(16));

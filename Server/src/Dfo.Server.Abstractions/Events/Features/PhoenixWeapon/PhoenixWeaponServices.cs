@@ -55,6 +55,7 @@ public interface IPhoenixWeaponDomainService
         DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixPermanentResult> RedeemPermanentAsync(SelectedSessionIdentity session, BusinessSlot target,
         BusinessSlot voucher, DateTimeOffset now, CancellationToken ct);
+    ValueTask<bool> ExchangeRequiemAsync(SelectedSessionIdentity session, BusinessSlot target, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
     ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,

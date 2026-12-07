@@ -66,6 +66,8 @@ internal static class PhoenixWeaponRegistration
         services.AddGameCmdMessageEncoder<PhoenixLevelRewardAck, PhoenixLevelRewardAckEncoder>();
         services.AddGameCmdMessageDecoder<PhoenixPermanentDecoder>(ClientMessageType.GamePhoenixPermanent);
         services.AddGameCmdMessageEncoder<PhoenixPermanentAck, PhoenixPermanentAckEncoder>();
+        services.AddGameCmdMessageDecoder<PhoenixRequiemDecoder>(ClientMessageType.GamePhoenixRequiemExchange);
+        services.AddGameCmdMessageEncoder<PhoenixRequiemAck, PhoenixRequiemAckEncoder>();
         services.AddSessionEntryParticipant<PhoenixStarterEntryParticipant>();
         services.AddGameNotiMessageEncoder<PhoenixWeaponPanelMessage, GameNotiStateSynchronizationEncoder<PhoenixWeaponPanelMessage>>();
         services.AddManagedEventClientParticipant<PhoenixWeaponClientParticipant>(
@@ -80,5 +82,9 @@ internal static class PhoenixWeaponRegistration
             new ProtocolCommandMessageBinding(ClientMessageType.GamePhoenixPermanent, typeof(PhoenixPermanentRequest)));
         services.RegisterProtocolMessageHandler<PhoenixPermanentHandler, PhoenixPermanentRequest, PhoenixPermanentCommand>(
             ClientMessageType.GamePhoenixPermanent);
+        services.AddProtocolCommandHandler<PhoenixRequiemCommand, bool, PhoenixRequiemCommandHandler>(
+            new ProtocolCommandMessageBinding(ClientMessageType.GamePhoenixRequiemExchange, typeof(PhoenixRequiemRequest)));
+        services.RegisterProtocolMessageHandler<PhoenixRequiemHandler, PhoenixRequiemRequest, PhoenixRequiemCommand>(
+            ClientMessageType.GamePhoenixRequiemExchange);
     }
 }

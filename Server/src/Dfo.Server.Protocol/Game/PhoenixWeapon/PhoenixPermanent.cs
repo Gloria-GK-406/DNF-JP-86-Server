@@ -72,7 +72,7 @@ internal sealed class PhoenixPermanentCommandHandler(ISelectedSessionDomainServi
 
         var at = clock.GetUtcNow();
         PhoenixPermanentResult? result = null;
-        if (TryMainSlot(input.WeaponSlot, out var weapon) && TryMainSlot(input.VoucherSlot, out var voucher))
+        if (PhoenixWeaponSlots.TryMain(input.WeaponSlot, out var weapon) && PhoenixWeaponSlots.TryMain(input.VoucherSlot, out var voucher))
             result = await units.WriteAsync(execution, new("PhoenixPermanent", [new(session, connection, input.Metadata)]),
                 (_, token) => activity.RedeemPermanentAsync(session, weapon, voucher, at, token), ct).ConfigureAwait(false);
 
@@ -90,8 +90,11 @@ internal sealed class PhoenixPermanentCommandHandler(ISelectedSessionDomainServi
         await outbox.RegisterSessionExplicitAsync(session, new(messages, []), ct).ConfigureAwait(false);
         return result?.Weapon is not null;
     }
+}
 
-    private static bool TryMainSlot(short index, out BusinessSlot slot)
+internal static class PhoenixWeaponSlots
+{
+    internal static bool TryMain(short index, out BusinessSlot slot)
     {
         try
         {

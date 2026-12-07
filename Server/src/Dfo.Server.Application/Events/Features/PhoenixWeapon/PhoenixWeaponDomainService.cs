@@ -236,6 +236,26 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         return new(permanent, remaining?.Snapshot);
     }
 
+    public async ValueTask<bool> ExchangeRequiemAsync(SelectedSessionIdentity session, BusinessSlot target,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (!CanOperateInTown(session) || target.Space != BusinessInventorySpace.CarriedEquipment) return false;
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration
+            || await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false)
+                is not { Permanent: true, Exchanged: false } saved
+            || saved.Character != session.CharacterId
+            || await equipment.Of(session.CharacterId).FindAtAsync(target, ct).ConfigureAwait(false) is not { } piece
+            || piece.ItemUid != saved.ItemUid)
+            return false;
+
+        var held = (await piece.ReadAsync(ct).ConfigureAwait(false)).Snapshot;
+        if (!IsRegistered(held, saved, now) || held.EquipmentLockId != 0 || held.SortLockFlag != 0
+            || held.ReinforcementLevel != ExchangeLevel) return false;
+        await DeliverRequiemAsync(configuration, session, saved, piece, ct).ConfigureAwait(false);
+        return true;
+    }
+
     public async ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0)
     {
@@ -297,10 +317,7 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             case PhoenixWeaponAction.Exchange:
                 if (!saved.Permanent || held.Snapshot.ReinforcementLevel != ExchangeLevel)
                     return new("兑换需要 +15 的永久凤凰武器。请确认武器已卸下。");
-                await piece.DestroyAsync(ct).ConfigureAwait(false);
-                await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(RequiemBox, 1)], configuration.Title, ct,
-                    new(MailDeliveryKey: MailKey(configuration, session.AccountId, "exchange"))).ConfigureAwait(false);
-                await SaveAsync(configuration, session.AccountId, saved with { Exchanged = true }, ct).ConfigureAwait(false);
+                await DeliverRequiemAsync(configuration, session, saved, piece, ct).ConfigureAwait(false);
                 return new("已使用凤凰武器兑换 +12 镇魂武器礼盒，请查收邮件。", slot, ClearSlot: true);
 
             default:
@@ -364,6 +381,17 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             .ConfigureAwait(false);
         await SaveAsync(configuration, account, saved with { Permanent = true }, ct).ConfigureAwait(false);
         return permanent.Snapshot;
+    }
+
+    private async ValueTask DeliverRequiemAsync(EventConfiguration configuration, SelectedSessionIdentity session,
+        PhoenixWeaponProgress saved, IEquipmentInstance piece, CancellationToken ct)
+    {
+        await piece.DestroyAsync(ct).ConfigureAwait(false);
+        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(RequiemBox, 1)],
+            configuration.Title, ct, new(MailDeliveryKey: MailKey(configuration, session.AccountId, "exchange"))).ConfigureAwait(false);
+        if (receipt.MailedCount != 1 || receipt.MailIds.Count != 1)
+            throw new InvalidDataException("Phoenix Requiem reward was not delivered as one mail attachment.");
+        await SaveAsync(configuration, session.AccountId, saved with { Exchanged = true }, ct).ConfigureAwait(false);
     }
 
     private static string MailKey(EventConfiguration c, AccountId account, string stage) =>
