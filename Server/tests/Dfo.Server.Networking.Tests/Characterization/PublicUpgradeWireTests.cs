@@ -44,6 +44,66 @@ public sealed class PublicUpgradeWireTests
     }
 
     [PvfFact]
+    public async Task A_peer_crossing_changes_only_its_actor_for_live_room_members()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        await using var server = await CharacterizationHost.StartAsync(Enabled(), ct);
+        var (owner, spectator) = await TwoPlayersInTownAsync(server, ct);
+        using var host = owner;
+        using var viewer = spectator;
+        using var passerby = await server.EnterWorldAsync("passerby", "upgrade-passerby", "Passerby", ct);
+        await passerby.MoveToSharedAreaAsync(ct);
+        await FenceAllAsync(ct, passerby, host, viewer);
+
+        await host.SendAsync(0x0241, [10, 0, 20, 0], ct);
+        await FenceAllAsync(ct, host, viewer, passerby);
+        var room = BinaryPrimitives.ReadUInt16LittleEndian(Assert.Single(viewer.Frames, frame => frame.Is(0, 0x020D)).Body);
+        byte[] join = [.. U16(room), .. U16(host.WireUserId)];
+        await viewer.SendAsync(0x0243, join, ct);
+        await FenceAllAsync(ct, viewer, host);
+
+        var hostBefore = host.Frames.Count();
+        var viewerBefore = viewer.Frames.Count();
+        await CrossToPrivateGateAsync(passerby);
+        await FenceAllAsync(ct, passerby, host, viewer);
+        AssertPeerArea(host, hostBefore, passerby.WireUserId, area: 0);
+        AssertPeerArea(viewer, viewerBefore, passerby.WireUserId, area: 0);
+
+        hostBefore = host.Frames.Count();
+        viewerBefore = viewer.Frames.Count();
+        await passerby.MoveToSharedAreaAsync(ct);
+        await FenceAllAsync(ct, passerby, host, viewer);
+        AssertPeerArea(host, hostBefore, passerby.WireUserId, area: 1);
+        AssertPeerArea(viewer, viewerBefore, passerby.WireUserId, area: 1);
+
+        hostBefore = host.Frames.Count();
+        var passerbyBefore = passerby.Frames.Count();
+        await CrossToPrivateGateAsync(viewer);
+        await FenceAllAsync(ct, viewer, host, passerby);
+        AssertPeerArea(host, hostBefore, viewer.WireUserId, area: 0);
+        Assert.Contains(host.Frames.Skip(hostBefore), frame => frame.Is(0, 0x020C)
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == viewer.WireUserId);
+        Assert.Contains(passerby.Frames.Skip(passerbyBefore), frame => frame.Is(0, 0x0018));
+
+        await viewer.MoveToSharedAreaAsync(ct);
+        await viewer.SendAsync(0x0243, join, ct);
+        await FenceAllAsync(ct, viewer, host);
+        Assert.Equal(1, viewer.Frames.Last(frame => frame.Is(1, 0x0243)).Body[0]);
+
+        Task CrossToPrivateGateAsync(WireClient player) =>
+            player.SendAsync(0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct);
+
+        static void AssertPeerArea(WireClient recipient, int before, ushort mover, byte area)
+        {
+            var frames = recipient.Frames.Skip(before).ToArray();
+            Assert.DoesNotContain(frames, frame => frame.Is(0, 0x0018) || frame.Is(0, 0x020E));
+            Assert.Contains(frames, frame => frame.Is(0, 0x0017) && frame.Body.Length == 10
+                && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == mover && frame.Body[2] == 1 && frame.Body[3] == area);
+        }
+    }
+
+    [PvfFact]
     public async Task Live_room_spends_donations_first_and_settles_a_started_upgrade_once()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);

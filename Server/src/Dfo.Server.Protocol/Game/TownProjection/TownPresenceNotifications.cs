@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Pvp;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
@@ -32,9 +33,13 @@ public sealed record TownAreaRosterReconciled(
     byte TownId,
     byte AreaId,
     IReadOnlyList<AreaUserPresence> RemainingUsers)
-    : INotification<TownAreaRosterReconciled>;
+    : INotification<TownAreaRosterReconciled>
+{
+    internal UserAreaNotification? MovingUser { get; init; }
+}
 
-internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservationQueryDomainService observation)
+internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservationQueryDomainService observation,
+    IPublicUpgradeRoomDomainService publicUpgrade)
     : INotificationHandler<TownParticipantPublished>
 {
     public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
@@ -43,7 +48,8 @@ internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservat
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        var messages = TownPresenceMessages.ForExistingCharacter(notification.State, recipient.CharacterId);
+        var messages = TownPresenceMessages.ForExistingCharacter(notification.State, recipient.CharacterId,
+            includeRoster: !TownPresenceMessages.IsInPublicUpgrade(publicUpgrade, recipient));
         return ValueTask.FromResult(TownPresenceMessages.PreserveObservedFighters(observation, recipient, messages));
     }
 }
@@ -66,7 +72,8 @@ public sealed class TownPositionChangedHandler : INotificationHandler<TownPositi
     }
 }
 
-internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservationQueryDomainService observation)
+internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservationQueryDomainService observation,
+    IPublicUpgradeRoomDomainService publicUpgrade)
     : INotificationHandler<TownAreaRosterReconciled>
 {
     public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
@@ -75,6 +82,8 @@ internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservat
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
+        if (notification.MovingUser is { } mover && TownPresenceMessages.IsInPublicUpgrade(publicUpgrade, recipient))
+            return ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>([mover]);
         IReadOnlyList<IServerNetworkMessage> messages =
             [new AreaUsersNotification(notification.TownId, notification.AreaId, notification.RemainingUsers)];
         return ValueTask.FromResult(TownPresenceMessages.PreserveObservedFighters(observation, recipient, messages));
@@ -83,6 +92,10 @@ internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservat
 
 internal static class TownPresenceMessages
 {
+    // Keep the town scene behind an active reinforcement window. A21 can redraw it on AREA_USERS.
+    internal static bool IsInPublicUpgrade(IPublicUpgradeRoomDomainService rooms, NotificationRecipient recipient) =>
+        recipient.ExpectedSession is { } session && rooms.Find(session) is { } room && rooms.IsHere(room.Host);
+
     internal static IReadOnlyList<IServerNetworkMessage> PreserveObservedFighters(
         IStreetAssaultTownObservationQueryDomainService observation, NotificationRecipient recipient,
         IReadOnlyList<IServerNetworkMessage> messages)
@@ -121,11 +134,12 @@ internal static class TownPresenceMessages
 
     public static IReadOnlyList<IServerNetworkMessage> ForExistingCharacter(
         TownPresenceSynchronizationState state,
-        CharacterId recipientCharacterId)
+        CharacterId recipientCharacterId,
+        bool includeRoster = true)
     {
         var messages = new List<IGameServerMessage>(5);
         AddCharacter(messages, state.Newcomer);
-        messages.Add(AreaRoster(state, recipientCharacterId));
+        if (includeRoster) messages.Add(AreaRoster(state, recipientCharacterId));
         AddActiveAppearanceRefresh(messages, state.Newcomer);
         return messages;
     }

@@ -1481,7 +1481,7 @@ public sealed class PartySelectDungeonHandlerTests
             var exact = Assert.IsType<NotificationAudience.TheseSessions>(audience);
             Assert.Equal(observer, Assert.Single(exact.Sessions));
             if (fail) throw new InvalidOperationException("projection failed");
-            var messages = await new TownAreaRosterReconciledHandler(TownPresenceNotificationTests.NoStreetAssaultFlags()).ComposeAsync(
+            var messages = await new TownAreaRosterReconciledHandler(TownPresenceNotificationTests.NoStreetAssaultFlags(), TestRequired.DisabledPublicUpgrade).ComposeAsync(
                 new(observer.CharacterId, observer.ConnectionId, observer), roster, token);
             foreach (var message in messages)
                 await game.SendNotiAsync(observer.ConnectionId, Assert.IsAssignableFrom<IGameNotiMessage>(message), token);

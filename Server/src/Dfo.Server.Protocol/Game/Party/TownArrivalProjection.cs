@@ -239,7 +239,8 @@ internal static class TownArrivalProjection
 
     internal static async ValueTask TownPublishCurrentRosterCoreAsync(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas, ICommandProjections projections, ISelectedCharacterCurrentViewDomainService currentViews, 
         TownAreaKey key,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        UserAreaNotification? movingUser = null)
     {
         var snapshot = townAreas.Find(key);
         if (snapshot is null)
@@ -296,7 +297,7 @@ internal static class TownArrivalProjection
 
             await projections.ProjectAsync(
                 new NotificationAudience.TheseSessions([recipient]),
-                new TownAreaRosterReconciled(key.TownId, key.AreaId, users),
+                new TownAreaRosterReconciled(key.TownId, key.AreaId, users) { MovingUser = movingUser },
                 cancellationToken).ConfigureAwait(false);
         }
     }
