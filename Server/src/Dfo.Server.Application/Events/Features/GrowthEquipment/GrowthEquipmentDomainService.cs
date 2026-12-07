@@ -43,7 +43,8 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
     public async ValueTask<GrowthEquipmentResult> ActAsync(SelectedSessionIdentity session, GrowthEquipmentAction action,
         DateTimeOffset now, CancellationToken ct)
     {
-        if (!sessions.IsInWorld(session) || runtime.StandingOf(session) is not { SharesTownPresence: true }
+        // Private Seria rooms have town standing without shared player visibility.
+        if (!sessions.IsInWorld(session) || runtime.StandingOf(session) is null
             || activities.Of(session) != CharacterActivity.None) return Refused;
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c) return Refused;

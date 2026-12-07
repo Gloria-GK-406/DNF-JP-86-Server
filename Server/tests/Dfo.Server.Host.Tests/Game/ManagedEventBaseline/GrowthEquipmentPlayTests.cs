@@ -158,7 +158,7 @@ public sealed class GrowthEquipmentArchiveTests
     }
 
     [PvfFact]
-    public async Task First_claim_grants_a_real_pvf_weapon_and_repeated_claim_does_not_grant_another()
+    public async Task First_claim_from_private_town_grants_a_real_pvf_weapon_only_once()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(
             realArchive: new PvfContentOptions().ResolveArchivePath()!,
@@ -176,6 +176,7 @@ public sealed class GrowthEquipmentArchiveTests
         using (var response = await server.ChangeAsGmAsync(new(2105, 1, "enable")))
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         await server.SelectCharacterAsync();
+        server.StandInDarkCitySeriaRoom();
 
         var first = await server.DispatchGrowthEquipmentAsync(0);
         Assert.Equal(1, ClaimAcknowledgement(first));
