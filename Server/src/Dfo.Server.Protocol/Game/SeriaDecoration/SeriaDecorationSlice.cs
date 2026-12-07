@@ -8,6 +8,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.SeriaDecoration;
@@ -98,6 +99,7 @@ internal static class SeriaDecorationRegistration
     internal static IServiceCollection AddSeriaDecorationSlice(this IServiceCollection services)
     {
         services.AddSingleton<SeriaDecorationChat>();
+        services.AddSessionEntryParticipant<SeriaDecorationLoginParticipant>();
         services.AddGameCmdMessageDecoder<SeriaDecorationDecoder>(ClientMessageType.GameSeriaDecoration);
         services.AddGameCmdMessageEncoder<SeriaDecorationResponse, SeriaDecorationEncoder>();
         services.AddGameNotiMessageEncoder<SeriaDecorationStage, GameNotiStateSynchronizationEncoder<SeriaDecorationStage>>();

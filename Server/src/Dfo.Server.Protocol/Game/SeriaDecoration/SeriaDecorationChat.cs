@@ -12,7 +12,7 @@ namespace Dfo.Server.Protocol.Game.SeriaDecoration;
 internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decoration, ICommandWorkUnits units,
     IGameCommandOutbox outbox, TimeProvider clock)
 {
-    private const string Help = "!deco 查看进度　!deco daily 领材料　右键使用，或输入 !deco use 当前阶段。";
+    private const string Help = "每天登录后到邮箱领材料。右键使用，或输入 !deco use 当前阶段。";
 
     public static bool Handles(byte[] text) => text.AsSpan().SequenceEqual("!deco"u8) || text.AsSpan().StartsWith("!deco "u8);
 
@@ -23,8 +23,6 @@ internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decorati
         var result = words switch
         {
             ["!deco"] => await units.ReadOnlyAsync(context, work, token => decoration.ViewAsync(player.Session, token), ct).ConfigureAwait(false),
-            ["!deco", "daily"] => await units.WriteAsync(context, work,
-                (_, token) => decoration.ClaimAsync(player.Session, token), ct).ConfigureAwait(false),
             ["!deco", "use", var current] when int.TryParse(current, NumberStyles.None, CultureInfo.InvariantCulture, out var stage) =>
                 await units.WriteAsync(context, work,
                     (_, token) => decoration.DecorateAsync(player.Session, null, stage, token), ct).ConfigureAwait(false),
@@ -52,13 +50,11 @@ internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decorati
             SeriaDecorationOutcome.Viewed => $"赛丽亚房间装饰 {result.Stage}/9。{Help}",
             SeriaDecorationOutcome.Closed => "赛丽亚房间装饰活动未开放。",
             SeriaDecorationOutcome.WrongRoom => "请在赛丽亚房间参加装饰活动。",
-            SeriaDecorationOutcome.AlreadyClaimed => "本角色今日的装饰材料已发放。",
-            SeriaDecorationOutcome.AllMaterialsIssued => "本角色本期的装饰材料已全部发放。",
-            SeriaDecorationOutcome.Mailed => $"装饰材料 ×{result.MaterialCount} 已寄出，请到邮箱领取。",
-            SeriaDecorationOutcome.MissingMaterial => "本期材料不足，请领取今日材料并检查背包。",
+            SeriaDecorationOutcome.MissingMaterial => "本期材料不足，请查看登录时收到的材料邮件。",
             SeriaDecorationOutcome.StaleStage => $"当前阶段是 {result.Stage}/9，请用当前阶段重新确认。",
             SeriaDecorationOutcome.Complete => "本角色本期的房间装饰已完成。",
-            SeriaDecorationOutcome.Decorated when result.RewardGold > 0 => $"房间装饰 {result.Stage}/9，完工奖励 {result.RewardGold} 金币已寄出。",
+            SeriaDecorationOutcome.RewardUnavailable => "当前职业的完工奖励不可用，装饰材料已保留。",
+            SeriaDecorationOutcome.Decorated when result.RewardMailed => $"房间装饰 {result.Stage}/9，两顶蛋糕帽已通过邮件寄出。",
             _ => $"房间装饰 {result.Stage}/9。",
         }));
         return frames;

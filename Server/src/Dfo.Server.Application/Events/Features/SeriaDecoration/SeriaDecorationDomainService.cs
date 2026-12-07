@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Characters;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
@@ -15,10 +16,9 @@ namespace Dfo.Server.Application.Events;
 internal sealed class SeriaDecorationDomainService(ManagedEventConfigurationDomainService configurations,
     ISeriaDecorationPersistence store, IDailyResetRuleService daily, TimeProvider clock,
     ISelectedSessionDomainService sessions, ITownAreaDomainService areas, ICharacterItemUseDomainService itemUse,
-    IEntryPlacementRuleService rooms,
+    IEntryPlacementRuleService rooms, ICharacterDomainService characters,
     IBusinessInventorySlotDomainService slots, IItemPlacementRuleService placements,
-    IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery,
-    SeriaDecorationOptions options) : ISeriaDecorationDomainService
+    IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery) : ISeriaDecorationDomainService
 {
     private const int MaterialId = SeriaDecorationEvent.MaterialId;
     private const int MaxStage = SeriaDecorationEvent.MaxStage;
@@ -40,25 +40,23 @@ internal sealed class SeriaDecorationDomainService(ManagedEventConfigurationDoma
         return new(SeriaDecorationOutcome.Viewed, progress.Stage);
     }
 
-    public async ValueTask<SeriaDecorationResult> ClaimAsync(SelectedSessionIdentity session, CancellationToken ct)
+    public async ValueTask IssueLoginMaterialAsync(SelectedSessionIdentity session, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var scope = await OpenInRoomAsync(session, now, ct).ConfigureAwait(false);
-        if (scope.Configuration is not { } configuration) return new(scope.Refusal);
+        if (!sessions.IsInWorld(session)) return;
+        var configuration = await configurations.ReadAsync(Definition, ct).ConfigureAwait(false);
+        if (!await AcceptsDecorationsAsync(configuration, now, ct).ConfigureAwait(false)) return;
         var progress = await ProgressAsync(session.CharacterId, configuration, ct).ConfigureAwait(false);
-        if (progress.Issued == MaxStage) return new(SeriaDecorationOutcome.AllMaterialsIssued, progress.Stage);
 
         var day = daily.PeriodStart(now).ToUnixTimeSeconds();
-        if (progress.LastGrantDay == day) return new(SeriaDecorationOutcome.AlreadyClaimed, progress.Stage);
-        var count = Math.Min(options.DailyMaterials, MaxStage - progress.Issued);
-        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(MaterialId, count)],
+        if (progress.LastGrantDay >= day) return;
+        var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [new(MaterialId, 1)],
             "赛丽亚房间装饰材料", ct,
             new(configuration.EndsAt, $"seria-decoration:{configuration.SeasonId}:material:{day}")).ConfigureAwait(false);
-        if (receipt.MailedCount != count || receipt.MailIds.Count != 1)
+        if (receipt.MailedCount != 1 || receipt.MailIds.Count != 1)
             throw new InvalidOperationException("Decoration materials were not mailed in full.");
         await store.SaveAsync(session.CharacterId, configuration.SeasonId,
-            progress with { Issued = progress.Issued + count, LastGrantDay = day }, ct).ConfigureAwait(false);
-        return new(SeriaDecorationOutcome.Mailed, progress.Stage, MaterialCount: count);
+            progress with { Issued = Math.Min(MaxStage, progress.Issued + 1), LastGrantDay = day }, ct).ConfigureAwait(false);
     }
 
     public async ValueTask<SeriaDecorationResult> DecorateAsync(SelectedSessionIdentity session, BusinessSlot? slot,
@@ -81,22 +79,29 @@ internal sealed class SeriaDecorationDomainService(ManagedEventConfigurationDoma
             || !IsMaterial(item, deadline))
             return new(SeriaDecorationOutcome.MissingMaterial, progress.Stage);
 
+        var stage = progress.Stage + 1;
+        (int Limited, int Permanent) reward = default;
+        if (stage == MaxStage
+            && (await characters.Get(session.CharacterId).IdentityAsync(ct).ConfigureAwait(false) is not { } identity
+                || !SeriaDecorationRewards.ByFamily.TryGetValue(CharacterJobFamilies.Resolve(identity.Job), out reward)))
+            return new(SeriaDecorationOutcome.RewardUnavailable, progress.Stage);
+
         var debit = await materials.ConsumeAsync(session, [new(source, MaterialId, 1)], ct).ConfigureAwait(false);
         if (!debit.Success) return new(SeriaDecorationOutcome.MissingMaterial, progress.Stage);
-        var stage = progress.Stage + 1;
         await store.SaveAsync(session.CharacterId, configuration.SeasonId, progress with { Stage = stage }, ct).ConfigureAwait(false);
-        var gold = stage == MaxStage ? options.RewardGold : 0;
-        if (gold > 0)
+        if (stage == MaxStage)
         {
-            await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, [], "赛丽亚房间装饰完成", ct,
+            var receipt = await delivery.GrantByMailAsync(session.AccountId, session.CharacterId,
+                [new(reward.Limited, 1), new(reward.Permanent, 1)], "赛丽亚房间装饰完成", ct,
                 new(MailDeliveryKey: $"seria-decoration:{configuration.SeasonId}:completion")
                 {
-                    MailBody = "九个阶段已完成，请领取奖励。",
+                    MailBody = "九个阶段已完成，请领取限时和永久蛋糕帽。",
                     MailExpiresAt = now.AddDays(30),
-                    MailGold = gold,
                 }).ConfigureAwait(false);
+            if (receipt.MailedCount != 2 || receipt.MailIds.Count != 1)
+                throw new InvalidOperationException("Both decoration completion rewards must be mailed together.");
         }
-        return new(SeriaDecorationOutcome.Decorated, stage, debit.Debits.Single(), RewardGold: gold);
+        return new(SeriaDecorationOutcome.Decorated, stage, debit.Debits.Single(), RewardMailed: stage == MaxStage);
     }
 
     private async ValueTask<BusinessSlot?> FindMaterialSlotAsync(CharacterId character, long deadline, CancellationToken ct)

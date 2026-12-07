@@ -196,6 +196,9 @@ internal static class SessionEntrySlots
     /// <summary>The online ticket refills; each registration is a next step in a unit of its own, named by it.</summary>
     public static SessionEntrySlot TicketRefill { get; } = new(nameof(TicketRefill), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Steps, SessionEntryProtection.Recipient);
+
+    public static SessionEntrySlot SeriaDecorationLogin { get; } = new(nameof(SeriaDecorationLogin), SessionEntryStage.PostPublication,
+        SessionEntryBoundary.Write, SessionEntryProtection.Recipient, tolerant: true);
     public static SessionEntrySlot Hotkeys { get; } = new(nameof(Hotkeys), SessionEntryStage.PostPublication);
     public static SessionEntrySlot Town { get; } = new(nameof(Town), SessionEntryStage.PostPublication,
         projectionAccess: SessionEntryProjectionAccess.Projections);
@@ -257,6 +260,7 @@ internal static class SessionEntrySlots
 
         Ruins,
         TicketRefill,
+        SeriaDecorationLogin,
         Hotkeys,
         Town,
         HotDealAnnouncement,

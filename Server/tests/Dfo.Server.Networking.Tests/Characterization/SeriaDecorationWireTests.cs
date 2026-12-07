@@ -13,171 +13,151 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class SeriaDecorationWireTests
 {
     [PvfFact]
-    public async Task Daily_mail_native_use_and_chat_fallback_complete_and_restore_one_character_season()
+    public async Task Daily_login_mail_and_nine_item_uses_award_both_cake_hats_once()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
         var clock = new DecorationClock();
-        await using var server = await CharacterizationHost.StartAsync(new()
-        {
-            Clock = clock,
-            Settings = new Dictionary<string, string?> { ["SeriaDecoration:DailyMaterials"] = "3" },
-        }, ct);
+        await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock }, ct);
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
         var id = SeriaDecorationEvent.EventId;
+        var endsAt = clock.GetUtcNow().AddDays(12);
 
-        async Task Change(EventChange change) => await TestGameplay.RunAsync(server.Services,
+        Task Change(EventChange change) => TestGameplay.RunAsync(server.Services,
             () => TestUseCase.RunAsync(server.Services, () => events.ChangeAsync(change, "wire-test", clock.GetUtcNow(), ct)));
-        EventChange Schedule(long revision, string action) => new(id, revision, action,
-            "Seria decoration", "Decoration", "Use !deco", "", "",
-            clock.GetUtcNow().AddMinutes(-1), clock.GetUtcNow().AddDays(4));
 
-        using (var client = await server.EnterWorldAsync("seria", "seria-wire", "SeriaWire", ct,
-            () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=1;", ct)))
+        using var client = await server.EnterWorldAsync("seria", "seria-wire", "SeriaWire", ct,
+            () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=1;", ct));
+        Assert.DoesNotContain(client.Frames, frame => frame.Is(0, 0x01C4));
+        Assert.Contains("未开放", Notice(await Chat(client, "!deco", ct)));
+        Assert.Empty(await Materials(server, ct));
+        await Change(new(id, 0, "configure", "Seria decoration", "Decoration", "", "", "",
+            clock.GetUtcNow().AddMinutes(-1), endsAt));
+        await Change(new(id, 1, "enable"));
+        Assert.Empty(await Materials(server, ct));
+
+        for (var day = 0; day < 9; day++)
         {
-            Assert.DoesNotContain(client.Frames, frame => frame.Is(0, 0x01C4));
-            Assert.Contains("未开放", Notice(await Chat(client, "!deco daily", ct)));
-            await Change(Schedule(0, "configure"));
-            await Change(new(id, 1, "enable"));
-            Assert.Contains("0/9", Notice(await Chat(client, "!deco", ct)));
-
-            for (var day = 0; day < 3; day++)
+            if (day > 0) clock.AdvanceDay();
+            await SelectAgain(client, ct);
+            var attachment = Assert.Single(await Materials(server, ct));
+            Assert.Equal(1L, attachment[1]);
+            Assert.Equal(endsAt.ToUnixTimeSeconds(), attachment[2]);
+            if (day == 0)
             {
-                if (day > 0) clock.AdvanceDay();
-                Assert.Contains("×3", Notice(await Chat(client, "!deco daily", ct)));
-                Assert.DoesNotContain("已寄出", Notice(await Chat(client, "!deco daily", ct)));
-                var attachment = Assert.Single(await server.QueryAsync("""
-                    SELECT attachment_id,item_count,expire_time FROM mailbox_attachments
-                    WHERE item_template_id=10000075 AND claimed_flag=0;
-                    """, ct));
-                Assert.Equal(3L, attachment[1]);
-                Assert.Equal(CharacterizationHost.Now.AddDays(4).ToUnixTimeSeconds(), attachment[2]);
-                await Claim(client, (long)attachment[0]!, ct);
-                var slotRow = Assert.Single(await server.QueryAsync("""
-                    SELECT slot_index,count FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;
-                    """, ct));
-                Assert.Equal(3L, slotRow[1]);
-                var slot = checked((ushort)(long)slotRow[0]!);
-
-                if (day == 0)
-                {
-                    Assert.Equal((byte)0, Ack(await Request(client, 0x0201, [0], ct))[0]);
-                    Assert.Equal((byte)0, Ack(await Request(client, 0x0201, U16(9), ct))[0]);
-                    Assert.Contains("0/9", Notice(await Chat(client, "!deco", ct)));
-                }
-
-                var sequence = checked((ushort)(client.LastOutboundSequence + 1));
-                var first = await Request(client, 0x0201, U16(slot), ct);
-                Assert.Equal(new byte[] { 1, (byte)slot, (byte)(slot >> 8), (byte)(day * 3 + 1), 0 }, Ack(first));
-                AssertStage(first, day * 3 + 1);
-                _ = await Request(client, 0x0201, U16(slot), ct, sequence);
-                Assert.Equal(2L, Assert.Single(await server.QueryAsync(
-                    "SELECT count FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;", ct))[0]);
-                var second = await Chat(client, $"!deco use {day * 3 + 1}", ct);
-                AssertStage(second, day * 3 + 2);
-                Assert.Contains("重新确认", Notice(await Chat(client, $"!deco use {day * 3 + 1}", ct)));
-                var last = await Request(client, 0x0201, U16(slot), ct);
-                AssertStage(last, day * 3 + 3);
-                Assert.Empty(await server.QueryAsync("SELECT 1 FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;", ct));
+                await SelectAgain(client, ct);
+                Assert.Equal(attachment[0], Assert.Single(await Materials(server, ct))[0]);
+                Assert.Equal((byte)0, Ack(await Request(client, 0x0201, [0], ct))[0]);
+                Assert.Equal((byte)0, Ack(await Request(client, 0x0201, U16(9), ct))[0]);
             }
+            await Claim(client, (long)attachment[0]!, ct);
+            var slotRow = Assert.Single(await server.QueryAsync("""
+                SELECT slot_index,count FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;
+                """, ct));
+            Assert.Equal(1L, slotRow[1]);
+            var slot = checked((ushort)(long)slotRow[0]!);
 
-            Assert.Equal(new byte[] { 0, 20 }, Ack(await Request(client, 0x0201, U16(121), ct)));
-            var reward = Assert.Single(await server.QueryAsync("SELECT attachment_id,gold_amount FROM mailbox_attachments WHERE gold_amount=10000;", ct));
-            await Claim(client, (long)reward[0]!, ct);
-            Assert.Equal(1L, Assert.Single(await server.QueryAsync("SELECT claimed_flag FROM mailbox_attachments WHERE gold_amount=10000;", ct))[0]);
-            await Request(client, 0x0007, [], ct);
+            if (day == 1)
+            {
+                AssertStage(await Chat(client, "!deco use 1", ct), 2);
+                Assert.Contains("重新确认", Notice(await Chat(client, "!deco use 1", ct)));
+            }
+            else
+            {
+                var sequence = checked((ushort)(client.LastOutboundSequence + 1));
+                var frames = await Request(client, 0x0201, U16(slot), ct);
+                Assert.Equal(new byte[] { 1, (byte)slot, (byte)(slot >> 8), (byte)(day + 1), 0 }, Ack(frames));
+                AssertStage(frames, day + 1);
+                if (day is 0 or 8) _ = await Request(client, 0x0201, U16(slot), ct, sequence);
+            }
+            Assert.Empty(await server.QueryAsync("SELECT 1 FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000075;", ct));
         }
 
-        var (account, ticket) = await server.IssueTicketAsync("seria-wire", ct);
-        using (var reconnect = await server.ConnectAsync("seria-reconnect", ct))
-        {
-            await reconnect.LoginAsync(account, ticket, ct);
-            await reconnect.SelectCharacterAsync(ct);
-            AssertStage(reconnect.Frames, 9);
-            await reconnect.MoveToSharedAreaAsync(ct);
-            Assert.Contains("请在赛丽亚房间", Notice(await Chat(reconnect, "!deco daily", ct)));
-            var room = await Request(reconnect, 0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct);
-            AssertStage(room, 9);
-            await Request(reconnect, 0x0007, [], ct);
-        }
+        var rewards = await server.QueryAsync("""
+            SELECT a.attachment_id,a.message_id,a.item_template_id,i.avatar_expire_date
+            FROM mailbox_attachments a JOIN items i ON i.item_uid=a.source_item_uid
+            WHERE a.item_template_id IN (101550614,101550616) ORDER BY a.item_template_id;
+            """, ct);
+        Assert.Equal(2, rewards.Count);
+        Assert.Equal(rewards[0][1], rewards[1][1]);
+        Assert.Equal(101550614L, rewards[0][2]);
+        Assert.Equal(clock.GetUtcNow().AddDays(7).ToUnixTimeSeconds(), rewards[0][3]);
+        Assert.Equal(101550616L, rewards[1][2]);
+        Assert.Equal(0L, rewards[1][3]);
+        foreach (var reward in rewards) await Claim(client, (long)reward[0]!, ct);
+        Assert.Equal(2L, Assert.Single(await server.QueryAsync("""
+            SELECT COUNT(*) FROM mailbox_attachments WHERE item_template_id IN (101550614,101550616) AND claimed_flag=1;
+            """, ct))[0]);
+        Assert.Empty(await server.QueryAsync("SELECT 1 FROM mailbox_attachments WHERE gold_amount=10000;", ct));
 
-        var (altAccount, altTicket) = await server.IssueTicketAsync("seria-wire", ct);
-        using (var other = await server.ConnectAsync("seria-alt", ct))
-        {
-            await other.LoginAsync(altAccount, altTicket, ct);
-            await other.CreateCharacterAsync("SeriaAlt", ct);
-            await server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=2;", ct);
-            await other.SelectCharacterAsync(ct, 1);
-            AssertStage(other.Frames, 0);
-            Assert.Contains("0/9", Notice(await Chat(other, "!deco", ct)));
-            Assert.Contains("×3", Notice(await Chat(other, "!deco daily", ct)));
-            await Change(new(id, 2, "disable"));
-            Assert.Contains("未开放", Notice(await Chat(other, "!deco daily", ct)));
-            await Request(other, 0x0007, [], ct);
-        }
+        clock.AdvanceDay();
+        var from = client.Frames.Count();
+        await SelectAgain(client, ct);
+        AssertStage(client.Frames.Skip(from), 9);
+        Assert.Single(await Materials(server, ct));
+        Assert.Equal(new byte[] { 0, 20 }, Ack(await Request(client, 0x0201, U16(121), ct)));
+        await Request(client, 0x0007, [], ct);
+        await client.CreateCharacterAsync("SeriaAlt", ct);
+        await server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=2;", ct);
+        await client.SelectCharacterAsync(ct, 1);
+        Assert.Contains("0/9", Notice(await Chat(client, "!deco", ct)));
+        Assert.Equal(2, (await Materials(server, ct)).Count);
 
-        var (closedAccount, closedTicket) = await server.IssueTicketAsync("seria-wire", ct);
-        using var closed = await server.ConnectAsync("seria-closed", ct);
-        await closed.LoginAsync(closedAccount, closedTicket, ct);
-        await closed.SelectCharacterAsync(ct);
-        AssertStage(closed.Frames, 0);
-        Assert.Equal(9L, Assert.Single(await server.QueryAsync("SELECT stage FROM event_seria_decoration WHERE character_id=1;", ct))[0]);
-
-        await Change(Schedule(3, "new-season"));
-        await Change(new(id, 4, "enable"));
-        Assert.Contains("0/9", Notice(await Chat(closed, "!deco", ct)));
-        Assert.Contains("×3", Notice(await Chat(closed, "!deco daily", ct)));
-        Assert.Single(await server.QueryAsync("SELECT 1 FROM mailbox_attachments WHERE gold_amount=10000;", ct));
+        clock.AdvanceDays(4);
+        await SelectAgain(client, ct);
+        Assert.Equal(2, (await Materials(server, ct)).Count);
+        Assert.Contains("未开放", Notice(await Chat(client, "!deco", ct)));
     }
 
     [PvfFact]
-    public async Task Stage_follows_room_and_activity_visibility_and_old_material_cannot_start_a_new_season()
+    public async Task Reenable_clears_records_and_returns_open_room_to_stage_zero()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
-        var now = CharacterizationHost.Now;
-        await using var server = await CharacterizationHost.StartAsync(new()
-        {
-            Settings = new Dictionary<string, string?> { ["SeriaDecoration:DailyMaterials"] = "2" },
-        }, ct);
+        var clock = new DecorationClock();
+        var now = clock.GetUtcNow();
+        await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock }, ct);
         var manager = server.Services.GetRequiredService<IEventManagementDomainService>();
         var facts = server.Services.GetRequiredService<IEventService>();
         const int id = SeriaDecorationEvent.EventId;
-        EventChange Schedule(long revision, string action, int days) => new(id, revision, action,
-            "Seria decoration", "Decoration", "Use !deco", "", "", now.AddMinutes(-1), now.AddDays(days));
         Task Change(EventChange change) => TestGameplay.RunAsync(server.Services,
             () => TestUseCase.RunAsync(server.Services, async () =>
             {
-                var result = await manager.ChangeAsync(change, "wire-test", now, ct);
+                var result = await manager.ChangeAsync(change, "wire-test", clock.GetUtcNow(), ct);
                 await facts.EnqueueAsync(new ManagedEventConfigurationChanged(id, change.ExpectedRevision + 1), ct);
                 return result;
             }));
 
-        await Change(Schedule(0, "configure", 4));
+        await Change(new(id, 0, "configure", "Seria decoration", "Decoration", "", "", "", now.AddMinutes(-1), now.AddDays(4)));
         using var player = await server.EnterWorldAsync("seria-room", "seria-room-wire", "SeriaRoom", ct,
             () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1 WHERE character_id=1;", ct));
         AssertStage(player.Frames, 0);
         await Refresh(new(id, 1, "enable"), 0);
-        Assert.Contains("×2", Notice(await Chat(player, "!deco daily", ct)));
-        var old = Assert.Single(await server.QueryAsync(
-            "SELECT attachment_id FROM mailbox_attachments WHERE item_template_id=10000075;", ct));
-        await Claim(player, (long)old[0]!, ct);
+        await SelectAgain(player, ct);
+        await Claim(player, (long)Assert.Single(await Materials(server, ct))[0]!, ct);
         AssertStage(await Chat(player, "!deco use 0", ct), 1);
-        await Refresh(new(id, 2, "disable"), 0);
-        await Refresh(new(id, 3, "enable"), 1);
+
+        clock.AdvanceDay();
+        await SelectAgain(player, ct);
+        await Claim(player, (long)Assert.Single(await Materials(server, ct))[0]!, ct);
         var outside = player.Frames.Count();
         await player.MoveToSharedAreaAsync(ct);
         Assert.DoesNotContain(player.Frames.Skip(outside), frame => frame.Is(0, 0x01C4));
+        Assert.Contains("请在赛丽亚房间", Notice(await Chat(player, "!deco", ct)));
         AssertStage(await Request(player, 0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct), 1);
 
-        await Refresh(Schedule(4, "new-season", 6), 0);
-        await Refresh(new(id, 5, "enable"), 0);
-        Assert.Contains("×2", Notice(await Chat(player, "!deco daily", ct)));
+        var oldSeason = Assert.Single(await server.QueryAsync("SELECT season_id FROM event_seria_decoration;", ct))[0];
+        await Assert.ThrowsAsync<ArgumentException>(() => Change(new(id, 2, "enable")));
+        Assert.Equal(oldSeason, Assert.Single(await server.QueryAsync("SELECT season_id FROM event_seria_decoration;", ct))[0]);
+        await Refresh(new(id, 2, "disable"), 0);
+        await SelectAgain(player, ct);
+        Assert.Empty(await Materials(server, ct));
+        await Refresh(new(id, 3, "enable"), 0);
+        Assert.Empty(await server.QueryAsync("SELECT season_id FROM event_seria_decoration;", ct));
+        await SelectAgain(player, ct);
+        Assert.NotEqual(oldSeason, Assert.Single(await server.QueryAsync("SELECT season_id FROM event_seria_decoration;", ct))[0]);
         Assert.Contains("本期材料不足", Notice(await Chat(player, "!deco use 0", ct)));
-        var fresh = Assert.Single(await server.QueryAsync("""
-            SELECT attachment_id FROM mailbox_attachments WHERE item_template_id=10000075 AND claimed_flag=0;
-            """, ct));
-        await Claim(player, (long)fresh[0]!, ct);
+        await Claim(player, (long)Assert.Single(await Materials(server, ct))[0]!, ct);
         AssertStage(await Chat(player, "!deco use 0", ct), 1);
 
         async Task Refresh(EventChange change, int expected)
@@ -190,6 +170,17 @@ public sealed class SeriaDecorationWireTests
             AssertStage(frames, expected);
             Assert.DoesNotContain(frames, frame => frame.Is(0, 0x027F) && frame.Body.IndexOf("[npc]20206 "u8) >= 0);
         }
+    }
+
+    private static Task<IReadOnlyList<object?[]>> Materials(CharacterizationHost server, CancellationToken ct) => server.QueryAsync("""
+        SELECT attachment_id,item_count,expire_time FROM mailbox_attachments
+        WHERE item_template_id=10000075 AND claimed_flag=0;
+        """, ct);
+
+    private static async Task SelectAgain(WireClient client, CancellationToken ct)
+    {
+        await Request(client, 0x0007, [], ct);
+        await client.SelectCharacterAsync(ct);
     }
 
     private static byte[] U16(ushort value)
@@ -237,6 +228,7 @@ public sealed class SeriaDecorationWireTests
     {
         private int days;
         public override DateTimeOffset GetUtcNow() => CharacterizationHost.Now.AddDays(Volatile.Read(ref days));
-        public void AdvanceDay() => Interlocked.Increment(ref days);
+        public void AdvanceDay() => AdvanceDays(1);
+        public void AdvanceDays(int count) => Interlocked.Add(ref days, count);
     }
 }

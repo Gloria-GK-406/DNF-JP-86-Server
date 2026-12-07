@@ -32,6 +32,9 @@ internal sealed class SqliteSeriaDecorationPersistence(SqliteDatabase database) 
             }, ct).ConfigureAwait(false);
     }
 
+    public async ValueTask ClearAsync(CancellationToken ct) =>
+        _ = await database.ExecuteAsync("DELETE FROM event_seria_decoration;", _ => { }, ct).ConfigureAwait(false);
+
     private static void Bind(SqliteParameterCollection parameters, CharacterId character, string season)
     {
         parameters.AddWithValue("@character", character.Value);

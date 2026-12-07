@@ -51,6 +51,7 @@ internal sealed class ManagedEventConfigurationDomainService(IEnumerable<Registe
         await store.AcquireWriteAsync(ct);
         var c = await ReadAsync(managedEvent.Definition, ct);
         if (change.ExpectedRevision != c.Revision) throw new InitializationConflictException();
+        var previousSeason = c.SeasonId;
 
         c = change.Action switch
         {
@@ -62,6 +63,8 @@ internal sealed class ManagedEventConfigurationDomainService(IEnumerable<Registe
         c = c with { Revision = checked(c.Revision + 1), UpdatedAt = now, UpdatedBy = actor };
         if (!await store.SaveAsync(managedEvent.Definition.EventId, change.ExpectedRevision, c, ct))
             throw new InitializationConflictException();
+        if (c.SeasonId != previousSeason && managedEvent.SeasonReset is { } reset)
+            await reset.ResetSeasonAsync(ct).ConfigureAwait(false);
     }
 
     private static async ValueTask<EventConfiguration> ConfigureAsync(RegisteredManagedEvent managedEvent, EventConfiguration c,
