@@ -43,8 +43,7 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
             return new(true, quest, prepared.Objective, prepared.Award, applied,
                 await mirror.SnapshotAsync(account, character, ct).ConfigureAwait(false), null) { MirrorCompletion = true };
         }
-        if (count != 1 && quest is Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService.QuestId
-                or GrowthSupportRescueQuest.QuestId)
+        if (count != 1 && quest == Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService.QuestId)
             return new(false, quest, null, null, null, null, null);
         var ordinary = await completion.PrepareAsync(account, character, quest, selection, count, at, footprint, ct, session).ConfigureAwait(false);
         if (!ordinary.Prepared) return new(false, quest, null, null, null, ordinary.Projection, null);

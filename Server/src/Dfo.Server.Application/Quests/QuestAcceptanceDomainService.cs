@@ -33,7 +33,7 @@ internal sealed class QuestAcceptanceDomainService(
         if (definition is null || definition.IsStoryBookChapter)
             return QuestAcceptanceResult.Refuse(questId, QuestAcceptanceRefusal.NotAcceptable);
         if (questId == GrowthSupportRescueQuest.QuestId
-            && (!rescue.AtQuestNpc(characterId) || !await availability.MeetsRequirementsAsync(definition,
+            && (!rescue.AtAcceptanceNpc(characterId) || !await availability.MeetsRequirementsAsync(definition,
                 await questFacts.SubjectAsync(accountId, characterId, cancellationToken).ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false)))
             return QuestAcceptanceResult.Refuse(questId, QuestAcceptanceRefusal.NotAcceptable);

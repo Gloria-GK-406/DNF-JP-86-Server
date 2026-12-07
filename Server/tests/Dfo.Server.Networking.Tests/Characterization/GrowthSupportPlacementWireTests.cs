@@ -77,15 +77,19 @@ public sealed class GrowthSupportPlacementWireTests
         await LoadAsync(inactive);
         Assert.Equal(1u, await ReportRescueAsync(inactive));
 
-        await ChangeAsync(new(2531, 3, "enable"));
         await LeaveAsync(active);
+        byte[] finish = [.. U16(0x0022), .. U16(8520), 0xFF, 0xFF, 1, 0, 0xFF, 0xFF];
+        Assert.Equal(0, await RequestAsync(active, 0x0022, finish));
+        Assert.Equal(0L, await QuestRemainingAsync(active));
+        await ChangeAsync(new(2531, 3, "enable"));
         await OpenDungeonListAsync(active, active, ct);
         await EnterDungeonAsync(active, active, dungeon, frame => frame.Is(0, 0x001D), ct);
         Assert.DoesNotContain(capsule, PlacedObjects(active));
         await LoadAsync(active);
         await LeaveAsync(active);
-        await MoveToPlazaAsync(active);
-        byte[] finish = [.. U16(0x0022), .. U16(8520), 0xFF, 0xFF, 1, 0, 0xFF, 0xFF];
+        // The live client submits the completed quest from the ordinary quest panel in town.
+        var town = server.Services.GetRequiredService<ITownAreaDomainService>();
+        Assert.True(town.Find(new CharacterId(active.WireUserId))?.Area is { TownId: 1 });
         Assert.Equal(1, await RequestAsync(active, 0x0022, finish));
         Assert.Equal(0, await RequestAsync(active, 0x0022, finish));
         Assert.Equal(0, await RequestAsync(active, 0x001F, [.. U16(0x001F), .. U16(8520)]));
@@ -121,10 +125,12 @@ public sealed class GrowthSupportPlacementWireTests
                 Assert.Contains(Enumerable.Range(0, offers.Length / 2),
                     index => BinaryPrimitives.ReadUInt16LittleEndian(offers.AsSpan(index * 2)) == 8520);
                 Assert.Equal(0, await RequestAsync(player, 0x001F, [.. U16(0x001F), .. U16(8520)]));
-                await MoveToPlazaAsync(player);
+                await MoveToTownAreaAsync(player, 2, 2, 780, 210);
                 Assert.True(server.Services.GetRequiredService<ITownAreaDomainService>().Find(new CharacterId(player.WireUserId))?.Area
                     is { TownId: 2, AreaId: 2 });
                 Assert.Equal(1, await RequestAsync(player, 0x001F, [.. U16(0x001F), .. U16(8520)]));
+                await MoveToTownAreaAsync(player, 2, 1, 24, 191);
+                await MoveToTownAreaAsync(player, 1, 1, 205, 380);
             }
             await OpenDungeonListAsync(player, player, ct);
             await EnterDungeonAsync(player, player, dungeon, frame => frame.Is(0, 0x001D), ct);
@@ -149,13 +155,14 @@ public sealed class GrowthSupportPlacementWireTests
             return BinaryPrimitives.ReadUInt32LittleEndian(reply.Body[3..]);
         }
 
-        async Task MoveToPlazaAsync(WireClient player)
+        async Task MoveToTownAreaAsync(WireClient player, byte town, byte area, short x, short y)
         {
-            var plaza = new byte[15];
-            plaza[0] = plaza[1] = 2;
-            BinaryPrimitives.WriteInt16LittleEndian(plaza.AsSpan(2), 780);
-            BinaryPrimitives.WriteInt16LittleEndian(plaza.AsSpan(4), 210);
-            await player.SendAsync(0x0024, plaza, ct);
+            var body = new byte[15];
+            body[0] = town;
+            body[1] = area;
+            BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(2), x);
+            BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(4), y);
+            await player.SendAsync(0x0024, body, ct);
             await player.FenceAsync(ct);
         }
 

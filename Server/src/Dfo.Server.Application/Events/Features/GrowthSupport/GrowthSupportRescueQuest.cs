@@ -24,7 +24,7 @@ internal sealed class GrowthSupportRescueQuest(
     internal const byte RescueSelector = 0x10;
     private const string CounterKey = "growth-support.rescue-quest";
 
-    public bool AtQuestNpc(CharacterId character) =>
+    public bool AtAcceptanceNpc(CharacterId character) =>
         town.Find(character)?.Area is { } area
         && area.TownId == GrowthSupportEvent.Guide.TownId && area.AreaId == GrowthSupportEvent.Guide.AreaId;
 
@@ -37,7 +37,7 @@ internal sealed class GrowthSupportRescueQuest(
 
     public async ValueTask<bool> TryHandInAsync(CharacterId character, DateTimeOffset at, CancellationToken ct)
     {
-        if (!AtQuestNpc(character) || !await IsOpenAsync(at, ct).ConfigureAwait(false)) return false;
+        if (!await IsOpenAsync(at, ct).ConfigureAwait(false)) return false;
         var period = Period(at);
         if (await counters.FindClaimedPeriodAsync(character, CounterKey, ct).ConfigureAwait(false) == period) return false;
         return await counters.ClaimAsync(character, CounterKey, period, ct).ConfigureAwait(false) == 1;
