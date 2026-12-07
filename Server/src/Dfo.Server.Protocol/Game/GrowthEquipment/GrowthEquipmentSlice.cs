@@ -9,6 +9,7 @@ using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 
 namespace Dfo.Server.Protocol.Game.GrowthEquipment;
@@ -56,6 +57,15 @@ internal sealed record GrowthEquipmentStateMessage(GrowthEquipmentState? State) 
     }
 }
 
+internal sealed class GrowthEquipmentLoginParticipant(IGrowthEquipmentDomainService activity, TimeProvider clock)
+    : ISessionEntryParticipant
+{
+    public SessionEntrySlot Slot => SessionEntrySlots.GrowthEquipmentLogin;
+
+    public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
+        activity.RecordLoginAsync(context.Account, context.Character.Identity.CharacterId, clock.GetUtcNow(), ct);
+}
+
 internal sealed class GrowthEquipmentClientParticipant(IGrowthEquipmentDomainService activity) : IManagedEventClientParticipant
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
@@ -63,7 +73,9 @@ internal sealed class GrowthEquipmentClientParticipant(IGrowthEquipmentDomainSer
     {
         var ownLifecycle = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged changed }
             && changed.EventId == GrowthEquipmentEvent.Definition.EventId;
-        if (context is ManagedEventClientContext.Refresh { Reason: not EventRefreshReason.DungeonClear } && !ownLifecycle)
+        var ownScore = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal signal }
+            && signal.EventId == GrowthEquipmentEvent.Definition.EventId && signal.Kind == GrowthEquipmentEvent.ScoreRefreshKind;
+        if (context is ManagedEventClientContext.Refresh { Reason: not EventRefreshReason.DungeonClear } && !ownLifecycle && !ownScore)
             return [];
         var state = await activity.StateAsync(context.Session, context.At, ct).ConfigureAwait(false);
         if (state is null && !ownLifecycle) return [];

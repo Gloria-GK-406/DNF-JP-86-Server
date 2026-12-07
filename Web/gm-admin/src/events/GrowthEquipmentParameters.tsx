@@ -3,7 +3,7 @@ import type { ParameterEditorProps } from './eventModels';
 
 export function initialGrowthEquipment(parameters: unknown) {
   const value = parameters as { pointsPerClear?: number } | null | undefined;
-  return { pointsPerClear: value?.pointsPerClear ?? 5 };
+  return { pointsPerClear: value?.pointsPerClear ?? 1 };
 }
 
 export function GrowthEquipmentParameters({ value, onChange, disabled }: ParameterEditorProps) {

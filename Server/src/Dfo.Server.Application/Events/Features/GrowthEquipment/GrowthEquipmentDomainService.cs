@@ -1,8 +1,10 @@
+using System.Globalization;
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
@@ -18,7 +20,7 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
     IGrowthEquipmentPersistence progress, IEquipmentDomainService equipment,
     ICharacterBusinessInventoryDomainService inventory, IItemDeliveryDomainService delivery, GrowthEquipmentRuleService rules,
     IDailyResetRuleService days, ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
-    ICharacterActivityQuery activities)
+    ICharacterActivityQuery activities, ICharacterDailyCounterTable counters)
     : IGrowthEquipmentDomainService
 {
     private static readonly GrowthEquipmentResult Refused = new(false);
@@ -105,6 +107,44 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
         return true;
     }
 
+    public async ValueTask RecordLoginAsync(AccountId account, CharacterId character, DateTimeOffset now, CancellationToken ct)
+    {
+        if (await ScoringProgressAsync(account, character, now, ct).ConfigureAwait(false) is not { } eligible)
+            return;
+        var (season, saved) = eligible;
+        var key = $"event.growth-equipment.login:{season}";
+        var period = days.PeriodDay(now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (await counters.FindClaimedPeriodAsync(character, key, ct).ConfigureAwait(false) == period)
+            return;
+        await counters.ClaimAsync(character, key, period, ct).ConfigureAwait(false);
+        if (saved.Points < GrowthEquipmentRuleService.PointLimit)
+            await progress.UpdateAsync(season, account, saved with { Points = saved.Points + 1 }, ct).ConfigureAwait(false);
+    }
+
+    public async ValueTask<bool> RecordLevelGainAsync(AccountId account, CharacterId character, int levels,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (levels <= 0 || await ScoringProgressAsync(account, character, now, ct).ConfigureAwait(false) is not { } eligible)
+            return false;
+        var (season, saved) = eligible;
+        var points = (int)Math.Min(GrowthEquipmentRuleService.PointLimit, saved.Points + levels * 10L);
+        if (points == saved.Points) return false;
+        await progress.UpdateAsync(season, account, saved with { Points = points }, ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private async ValueTask<(string Season, GrowthEquipmentProgress Progress)?> ScoringProgressAsync(
+        AccountId account, CharacterId character, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!await events.IsOpenAsync<GrowthEquipmentEvent>(now, ct).ConfigureAwait(false)) return null;
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } c
+            || await progress.FindAsync(c.SeasonId, account, ct).ConfigureAwait(false) is not { ItemUid: > 0, Permanent: false } saved
+            || saved.Character != character)
+            return null;
+        return (c.SeasonId, saved);
+    }
+
     private async ValueTask<GrowthEquipmentResult> ClaimAsync(SelectedSessionIdentity session, EventConfiguration c,
         DateTimeOffset now, CancellationToken ct)
     {
@@ -124,7 +164,7 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             || lifetime.IsPermanent || lifetime.Deadline != end.ToUnixTimeSeconds()
             || await progress.FindAsync(configuration.SeasonId, session.AccountId, ct).ConfigureAwait(false) is not { ItemUid: 0 })
             throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "No issued growth weapon box for this season.");
-        return new(configuration.SeasonId, lifetime.Deadline);
+        return new(configuration.SeasonId, lifetime.Deadline, now);
     }
 
     public async ValueTask RegisterOpenedWeaponAsync(SelectedSessionIdentity session, GrowthEquipmentBoxOpening opening,
@@ -134,6 +174,8 @@ internal sealed class GrowthEquipmentDomainService(IEventPersistence configurati
             || weapon.Lifetime.Deadline != opening.Deadline
             || !await progress.TryBindWeaponAsync(opening.SeasonId, session.AccountId, session.CharacterId, uid, ct).ConfigureAwait(false))
             throw new OpeningRejectedException(OpeningRejection.StateChanged, "The selected growth weapon could not be registered.");
+        // The character is already in the game when they open the first box.
+        await RecordLoginAsync(session.AccountId, session.CharacterId, opening.At, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<EventConfiguration?> ActiveAsync(DateTimeOffset now, CancellationToken ct) =>

@@ -1,8 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Dfo.Server.Abstractions.Achievements;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
@@ -15,6 +18,8 @@ namespace Dfo.Server.Application.Events;
 public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEventInfoContribution,
     IManagedEventActivationCheck, IManagedEventConfigurationConstraint, IManagedEventParameters
 {
+    public const string ScoreRefreshKind = "score";
+
     private readonly GrowthEquipmentRuleService rules;
     private readonly IGrowthEquipmentPersistence progress;
 
@@ -73,11 +78,16 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
         services.TryAddSingleton<GrowthEquipmentRuleService>();
         services.AddManagedEvent<GrowthEquipmentEvent>();
         services.TryAddSingleton<IGrowthEquipmentDomainService, GrowthEquipmentDomainService>();
+        services.AddDomainSubscriber<CharacterLevelChanged, GrowthEquipmentLevelSubscriber>(
+            "growth-equipment.level", DomainEventDeliveryPolicy.Reliable);
+        services.AddDomainEvent<GrowthEquipmentScoreChanged>("growth-equipment.score-changed", 1);
+        services.AddDomainSubscriber<GrowthEquipmentScoreChanged, GrowthEquipmentScoreNotificationSubscriber>(
+            "growth-equipment.score-notification", DomainEventDeliveryPolicy.LiveOnly);
         return services;
     }
 }
 
-internal sealed record GrowthEquipmentParameters([property: JsonPropertyName("pointsPerClear")] int PointsPerClear = 5);
+internal sealed record GrowthEquipmentParameters([property: JsonPropertyName("pointsPerClear")] int PointsPerClear = 1);
 
 public sealed class GrowthEquipmentRuleService(IItemPlacementRuleService items, IDungeonDefinitionSource dungeons,
     IPackageOpeningRuleService packages)

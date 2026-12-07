@@ -18,7 +18,7 @@ public sealed record GrowthEquipmentState(GrowthEquipmentParticipation Participa
 
 public sealed record GrowthEquipmentResult(bool Succeeded, BusinessSlot? Slot = null,
     ItemSnapshot? UpdatedItem = null, bool ReplacedTemplate = false);
-public sealed record GrowthEquipmentBoxOpening(string SeasonId, int Deadline);
+public sealed record GrowthEquipmentBoxOpening(string SeasonId, int Deadline, DateTimeOffset At);
 
 public interface IGrowthEquipmentDomainService
 {
@@ -27,6 +27,9 @@ public interface IGrowthEquipmentDomainService
         DateTimeOffset now, CancellationToken ct);
     ValueTask<GrowthEquipmentBoxOpening> PrepareBoxOpeningAsync(SelectedSessionIdentity session, ItemLifetime lifetime, DateTimeOffset now, CancellationToken ct);
     ValueTask RegisterOpenedWeaponAsync(SelectedSessionIdentity session, GrowthEquipmentBoxOpening opening, ItemSnapshot weapon, CancellationToken ct);
+    ValueTask RecordLoginAsync(AccountId account, CharacterId character, DateTimeOffset now, CancellationToken ct);
+    ValueTask<bool> RecordLevelGainAsync(AccountId account, CharacterId character, int levels, DateTimeOffset now,
+        CancellationToken ct);
     ValueTask<bool> RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
         int level, DateTimeOffset now, CancellationToken ct);
 }

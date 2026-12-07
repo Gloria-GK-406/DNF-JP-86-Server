@@ -9,6 +9,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Guilds;
@@ -20,6 +21,7 @@ using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.DungeonClear;
 using Dfo.Server.Protocol.Game.EntryInventory;
+using Dfo.Server.Protocol.Game.GrowthEquipment;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +39,7 @@ public sealed class GrowthEquipmentPlayTests
             {
                 ManagedEventBaselineHost.RegisterIsolatedSelection(services);
                 services.AddSessionEntryParticipant<ContainerLeaseEntryParticipant>();
+                services.AddSessionEntryParticipant<GrowthEquipmentLoginParticipant>();
                 services.AddSingleton<IGuildEconomySource, NoGuildEconomy>();
             });
         await server.SeedPlayerAsync();
@@ -78,19 +81,30 @@ public sealed class GrowthEquipmentPlayTests
         var refusedChoice = await server.OpenGrowthBoxAsync(box, 100330507);
         Assert.DoesNotContain(refusedChoice, frame => IsFrame(frame, 0, 0x03E3));
         Assert.Contains(refusedChoice, frame => IsFrame(frame, 1, 0x00A0));
-        AssertState(await server.OpenGrowthBoxAsync(box, 100330503), 3, 0, 0);
+        AssertState(await server.OpenGrowthBoxAsync(box, 100330503), 3, 1, 0);
         var starter = await server.GrowthWeaponAsync();
         Assert.Equal(100330503, starter.ItemId);
         Assert.Equal(ends.ToUnixTimeSeconds(), starter.Lifetime.Deadline);
-        AssertAction(await server.DispatchGrowthEquipmentAsync(0), false, stage: 3);
-        AssertAction(await server.DispatchGrowthEquipmentAsync(1), false, stage: 3);
-        AssertAction(await server.DispatchGrowthEquipmentAsync(77), false, stage: 3);
+        AssertAction(await server.DispatchGrowthEquipmentAsync(0), false, stage: 3, points: 1);
+        AssertAction(await server.DispatchGrowthEquipmentAsync(1), false, stage: 3, points: 1);
+        AssertAction(await server.DispatchGrowthEquipmentAsync(77), false, stage: 3, points: 1);
+
+        await server.ReconnectGrowthEquipmentAsync();
+        AssertState(server.SelectedFrames, 3, 1, 0);
+        server.Now = server.Now.AddDays(1);
+        await server.ReconnectGrowthEquipmentAsync();
+        AssertState(server.SelectedFrames, 3, 2, 0);
+        await server.ReconnectGrowthEquipmentAsync();
+        AssertState(server.SelectedFrames, 3, 2, 0);
+        await server.SeedGrowthLevelAsync(85);
+        Assert.Empty(await server.ChangeGrowthLevelAsync(84));
+        AssertState(await server.ChangeGrowthLevelAsync(86), 3, 22, 0);
 
         Assert.DoesNotContain(await server.SettleGrowthClearAsync(), frame => IsFrame(frame, 0, 0x03E3));
         await server.MoveGrowthWeaponAsync(wear: true);
         Assert.DoesNotContain(await server.SettleGrowthClearAsync(consumesFatigue: false), frame => IsFrame(frame, 0, 0x03E3));
         for (var clear = 1; clear <= 5; clear++)
-            AssertState(await server.SettleGrowthClearAsync(repeatResult: clear == 1), 3, clear * 40, clear);
+            AssertState(await server.SettleGrowthClearAsync(repeatResult: clear == 1), 3, Math.Min(200, 22 + clear * 40), clear);
         AssertAction(await server.DispatchGrowthEquipmentAsync(1), false, 3, 200, 5);
 
         await server.MoveGrowthWeaponAsync(wear: false);
@@ -244,6 +258,23 @@ internal sealed partial class ManagedEventBaselineHost
         var message = ((IGameMessageDecoder)Services.GetRequiredService(decoder.DecoderType))
             .Decode(new(1, type, 0, 1), body)!;
         await Get<INetworkMessageDispatcher>().DispatchAsync(new(Connection), message, default);
+        return SelectedFrames;
+    }
+
+    internal Task SeedGrowthLevelAsync(byte level)
+    {
+        var experience = Get<IExperienceRuleService>().CharacterScale().ExperienceForLevel(level);
+        return host.ExecuteAsync($"UPDATE characters SET level={level},exp={experience} WHERE character_id={Session.CharacterId.Value}");
+    }
+
+    internal async Task<IReadOnlyList<byte[]>> ChangeGrowthLevelAsync(byte level)
+    {
+        outbound.Clear();
+        var changed = await WriteAsync(() => Get<ICharacterDomainService>().Get(Session.CharacterId).SetLevelAsync(level, default));
+        Assert.Equal(level, changed.Level);
+        var dispatcher = Get<DomainEventDispatcher>();
+        Assert.Equal(1, await dispatcher.DrainOnceAsync("growth-equipment.level"));
+        await dispatcher.DrainOnceAsync("growth-equipment.score-notification");
         return SelectedFrames;
     }
 

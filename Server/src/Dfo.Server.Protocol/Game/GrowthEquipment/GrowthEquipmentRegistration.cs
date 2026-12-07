@@ -3,6 +3,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,6 +15,7 @@ internal static class GrowthEquipmentRegistration
     {
         services.AddManagedEventClientParticipant<GrowthEquipmentClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 30), new(ManagedEventClientAnchor.RefreshAfterInformation, 30));
+        services.AddSessionEntryParticipant<GrowthEquipmentLoginParticipant>();
         services.RegisterProtocolMessageHandler<GrowthEquipmentHandler, GrowthEquipmentRequest, GameGrowthEquipmentCommand>(
             ClientMessageType.GameGrowthEquipment);
         services.AddProtocolCommandHandler<GameGrowthEquipmentCommand, bool, GameGrowthEquipmentCommandHandler>(
