@@ -117,19 +117,18 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         if (!consumed.Success)
             return new(PhantomAnvilOutcome.InsufficientHammers, level, available, tier.HammerCost);
 
-        var succeeded = PhantomAnvilRuleService.Succeeds(tier, rolls.Next(PhantomAnvilRuleService.RollScale));
-        var newLevel = succeeded ? checked((byte)(level + 1)) : (byte)0;
-        var changed = await instance!.SetReinforcementLevelAsync(newLevel, ct);
-        ItemDeliveryGrant? reward = null;
-        if (succeeded && (newLevel < PhantomAnvilRuleService.OncePerTierFrom
+        var result = PhantomAnvilRuleService.ResolveReinforcement(level, tier, rolls.Next(PhantomAnvilRuleService.RollScale));
+        var changed = await instance!.SetReinforcementLevelAsync(result.Level, ct);
+        ItemDeliveryGrant? mailed = null;
+        if (result.Reward is { } reward && (!result.RewardOncePerTier
             || await progress.TryRecordAsync(session.AccountId, season,
-                $"reward:{newLevel.ToString(CultureInfo.InvariantCulture)}", 1, ct)))
-            reward = tier.SuccessReward;
-        if (!succeeded && tier.FailureRefund > 0)
-            reward = new(PhantomAnvilRuleService.HammerItemId, tier.FailureRefund);
-        if (reward is not null) await MailAsync(session, reward, ct);
-        return new(succeeded ? PhantomAnvilOutcome.Succeeded : PhantomAnvilOutcome.Failed, newLevel,
-            available - tier.HammerCost, tier.HammerCost, Mailed: reward, Debits: consumed.Debits,
+                $"reward:{result.Level.ToString(CultureInfo.InvariantCulture)}", 1, ct)))
+        {
+            await MailAsync(session, reward, ct);
+            mailed = reward;
+        }
+        return new(result.Outcome, result.Level,
+            available - tier.HammerCost, tier.HammerCost, Mailed: mailed, Debits: consumed.Debits,
             EquipmentSlot: slot, Equipment: changed.Snapshot);
     }
 
