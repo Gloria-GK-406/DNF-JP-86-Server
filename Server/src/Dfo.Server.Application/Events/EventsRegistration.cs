@@ -1,9 +1,11 @@
 using System.Globalization;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.DomainEvents;
+using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Scheduling;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +28,9 @@ internal static class EventsRegistration
             provider.GetRequiredService<Dfo.Server.Abstractions.Content.ITownDefinitionSource>()));
         services.TryAddSingleton<IPhantomAnvilDomainService, PhantomAnvilDomainService>();
         services.AddManagedEvent<PhantomAnvilEvent>();
+        services.AddScoped<PhantomAnvilDailyRefresh>();
+        services.AddScheduledTaskFactory(sp => new(PhantomAnvilDailyRefresh.TaskId,
+            new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(PhantomAnvilDailyRefresh)));
 
         services.TryAddSingleton<IManagedEventLifecycleDomainService, ManagedEventLifecycleDomainService>();
         services.AddInternalCommandHandler<InitializeManagedEventsCommand, bool, InitializeManagedEventsCommandHandler>();

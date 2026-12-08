@@ -1,11 +1,16 @@
 using System.Buffers.Binary;
 using System.Text;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Events;
+using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Testing;
@@ -67,6 +72,7 @@ public sealed class PhantomAnvilWireTests
         using var reconnect = await server.ConnectAsync("anvil-reconnect", ct);
         await reconnect.LoginAsync(account, ticket, ct);
         await reconnect.SelectCharacterAsync(ct);
+        Assert.Contains(reconnect.Frames, frame => IsClaimState(frame, 1, 1));
         Assert.Contains("+1 → +2", Notice(await ChatAsync(reconnect, "!anvil", ct)));
         Assert.Contains("已领取", Notice(await ChatAsync(reconnect, "!anvil daily", ct)));
         Assert.Equal(1, await LevelAsync(server, weaponUid, ct));
@@ -244,6 +250,42 @@ public sealed class PhantomAnvilWireTests
     }
 
     [PvfFact]
+    public async Task Daily_reset_refreshes_the_live_native_panel_without_reopening_the_weapon_claim()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var clock = new AnvilClock();
+        await using var server = await StartAsync("5", ct, clock: clock);
+        using var client = await server.EnterWorldAsync("anvil-reset", "anvil-reset-wire", "Cupon", ct);
+        byte[] daily = [234, 0, 0, 0, 2, 0, 0, 0];
+        byte[] weapon = [234, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0];
+        Assert.Contains(client.Frames, frame => IsClaimState(frame, 0, 0));
+        Assert.Contains(await RequestAsync(client, 0x02B1, weapon, ct), frame => IsClaimState(frame, 1, 0));
+        Assert.Contains(await RequestAsync(client, 0x02B1, daily, ct), frame => IsClaimState(frame, 1, 1));
+
+        var reset = server.Services.GetRequiredService<IDailyResetRuleService>();
+        var nextDay = reset.PeriodStart(clock.GetUtcNow()).AddDays(1);
+        var registration = Assert.Single(server.Services.GetServices<ScheduledTaskRegistration>(),
+            task => task.Id == PhantomAnvilDailyRefresh.TaskId);
+        Assert.Equal(nextDay, registration.Schedule.NextOccurrence(clock.GetUtcNow()));
+        clock.Now = nextDay;
+
+        var state = new ScheduledTaskRunState { Requested = nextDay };
+        await server.Services.GetRequiredService<ICommandBus>().SendInternalAsync(
+            new ScheduledGameplayTaskCommand(registration.Id, state, 1),
+            new(GameplayCallSource.Timer, GameplayCallChain.NewRoot(GameplayCallSource.Timer),
+                $"timer:ScheduledTaskHostedService/{registration.Id}", InternalCommandCancellation.BodyOnly), ct);
+        await client.ReadUntilAsync(frame => IsClaimState(frame, 1, 0), ct);
+
+        Assert.Contains(await RequestAsync(client, 0x02B1, weapon, ct), frame => IsClaimState(frame, 1, 0));
+        Assert.Contains(await RequestAsync(client, 0x02B1, daily, ct), frame => IsClaimState(frame, 1, 1));
+        Assert.Equal(1L, Assert.Single(await server.QueryAsync(
+            "SELECT COUNT(*) FROM mailbox_attachments WHERE item_template_id=101040424;", ct))[0]);
+        Assert.Equal(2L, Assert.Single(await server.QueryAsync(
+            "SELECT COUNT(*) FROM mailbox_attachments WHERE item_template_id=490000659;", ct))[0]);
+    }
+
+    [PvfFact]
     public async Task Success_rewards_high_tier_once_and_failed_attempt_resets_the_same_weapon()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
@@ -290,10 +332,12 @@ public sealed class PhantomAnvilWireTests
             }));
     }
 
-    private static async Task<CharacterizationHost> StartAsync(string dailyHammers, CancellationToken ct, bool enable = true)
+    private static async Task<CharacterizationHost> StartAsync(string dailyHammers, CancellationToken ct, bool enable = true,
+        TimeProvider? clock = null)
     {
         var server = await CharacterizationHost.StartAsync(new CharacterizationOptions
         {
+            Clock = clock,
             Settings = new Dictionary<string, string?>
             {
                 ["PhantomAnvil:Enabled"] = "true",
@@ -328,6 +372,17 @@ public sealed class PhantomAnvilWireTests
                 .EnqueueAsync(new ManagedEventConfigurationChanged(change.EventId, revision), ct);
             return list;
         }));
+
+    private static bool IsClaimState(WireFrame frame, byte weaponClaimed, byte dailyClaimed) =>
+        frame.Is(0, 0x0271) && frame.Body.Length == 3
+        && frame.Body[0] == weaponClaimed && frame.Body[1] == dailyClaimed && frame.Body[2] == 20;
+
+    private sealed class AnvilClock : TimeProvider
+    {
+        private long ticks = CharacterizationHost.Now.UtcTicks;
+        public DateTimeOffset Now { set => Interlocked.Exchange(ref ticks, value.UtcTicks); }
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref ticks), TimeSpan.Zero);
+    }
 
     private sealed class FixedRoll(int value) : IEquipmentReinforcementRollSource
     {
