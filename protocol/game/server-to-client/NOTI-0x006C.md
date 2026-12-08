@@ -2,9 +2,11 @@
 
 ## 麻将挑战（#535）
 
-**ClientStatic / CurrentImplementation。** A21 dev 与 upstream-ref 的 `event/eventlistwindow.evt` 均将 `chn mahjong event window 0 0` 登记为活动索引 `458`。活动链接解析器在 VA `0x01410A6C` 引用该名称，已初始化时从 VA `0x01412D1C` 返回麻将窗口 `0x01E2`。麻将桌脚本另用 `[event open] 2248 50 40`。托管活动开放时同时发出 `2248` 的无详情启用条目与 `458` 的详细窗口条目，复用原生链接 `chn mahjong event window/0/0`。同期活动说明的参与入口为暗黑城土豪金麻将桌。1123 截图确认该 NPC 的「参加」菜单，点击是否读取该窗口条目仍需实机确认。已有开局与摸弃至第 3 轮的实机记录，采样期间 GM 自动唤起开启。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
+**ClientStatic / CurrentImplementation。** A21 dev 与 upstream-ref 的 `event/eventlistwindow.evt` 均将 `chn mahjong event window 0 0` 登记为活动索引 `458`。活动链接解析器在 VA `0x01410A6C` 引用该名称，已初始化时从 VA `0x01412D1C` 返回麻将窗口 `0x01E2`。原麻将桌脚本另用 `[event open] 2248 50 40`。托管活动开放时同时发出 `2248` 的无详情启用条目与 `458` 的详细窗口条目，复用原生链接 `chn mahjong event window/0/0`。同期活动说明的参与入口为暗黑城土豪金麻将桌。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
 
 **ClientStatic / A21 现场状态。** NPC 动作 `0x95` 经 `VA 0x025AA89C → 0x02593450` 遍历 NPC 脚本的 `[event open]` 三元组表。现场可读到服务端条目 `458` 及解析后的窗口 `0x01E2`，同时麻将桌的三元组表为空。隔离 PVF 在 `[role]` 前放置对应于窗口条目的 `[event open] 458 50 40`。针对此入口，应用层仍以窗口内的 `0x0456` 接收开局。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
+
+**ClientVerified。** 2026-12-08 1123 使用新版隔离 PVF 确认正常开窗，客户端缓存含 `458 50 40`，窗口 `0x01E2` 已打开，服务器设置 `promptWindow=false`。服务端随后完成开局、摸牌、弃牌与回合推进。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
 
 ## 限时特卖（#540）
 
