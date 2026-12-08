@@ -18,25 +18,18 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
 {
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId,
         DateTimeOffset now, CancellationToken ct) =>
-        npcId != SnorkelingContent.NpcId
+        !SnorkelingRuleService.IsShopNpc(npcId)
         || (characters.StandingOf(session)?.Position is { TownId: var town, AreaId: var area }
-            && SnorkelingContent.IsShopArea(town, area)
+            && SnorkelingRuleService.IsShopArea(town, area)
             && await events.IsOpenAsync<SnorkelingEvent>(now, ct).ConfigureAwait(false));
 
     public async ValueTask<NpcShopPurchaseKey> ScopePurchaseCounterAsync(NpcShopPurchaseKey key, CancellationToken ct)
     {
-        if (key.NpcId != SnorkelingContent.NpcId
+        if (!SnorkelingRuleService.IsShopNpc(key.NpcId)
             || await configuration.ConfigurationAsync(SnorkelingEvent.Definition.EventId, ct).ConfigureAwait(false) is not { } season)
             return key;
 
-        // The upgrade tiers span the season, and all chance-ticket templates share the daily limit.
-        var chanceTicket = SnorkelingContent.IsChanceTicket(key.ItemId);
-        var phase = chanceTicket || key.ItemId == SnorkelingContent.UpgradeTicket ? 0 : SnorkelingEvent.Phase(season);
-        return key with
-        {
-            ItemId = chanceTicket ? SnorkelingContent.ChanceTicket(1) : key.ItemId,
-            Period = $"{season.SeasonId}:{phase}:{key.Period}",
-        };
+        return SnorkelingRuleService.ScopePurchaseCounter(key, season.SeasonId, SnorkelingEvent.Phase(season));
     }
 
     public async ValueTask<SnorkelingProgress?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
@@ -52,8 +45,7 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
         var season = await OpenSeasonAsync(now, ct).ConfigureAwait(false);
         if (season is null) return null;
         var current = await ReadDayAsync(session.AccountId, season.SeasonId, now, ct).ConfigureAwait(false);
-        if (current.Remaining == 0) return null;
-        var next = current with { DivesToday = current.DivesToday + 1, TotalDives = checked(current.TotalDives + 1) };
+        if (SnorkelingRuleService.AdvanceDive(current) is not { } next) return null;
 
         var (caught, grants) = SnorkelingRuleService.DrawReward(SnorkelingEvent.Phase(season), current.EquipmentLevel,
             next.TotalDives, Random.Shared.Next(SnorkelingRuleService.DrawRange));
@@ -73,10 +65,10 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
         await configuration.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await OpenSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return;
         var current = await ReadDayAsync(account, season.SeasonId, now, ct).ConfigureAwait(false);
-        if (current.RecommendedClears == SnorkelingContent.MaxDives
+        if (SnorkelingRuleService.AdvanceRecommendedClear(current) is not { } next
             || !await progress.TryRecordClearAsync(SnorkelingEvent.Definition.EventId, account, season.SeasonId, run, ct)
                 .ConfigureAwait(false)) return;
-        await progress.SaveAsync(account, season.SeasonId, current with { RecommendedClears = current.RecommendedClears + 1 }, ct)
+        await progress.SaveAsync(account, season.SeasonId, next, ct)
             .ConfigureAwait(false);
     }
 
@@ -90,16 +82,10 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
         var season = await OpenSeasonAsync(now, ct).ConfigureAwait(false)
             ?? throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Snorkeling is closed.");
         var item = await inventory.SourceAsync(session, slot, now, ct).ConfigureAwait(false);
-        var expected = upgrade ? SnorkelingContent.UpgradeTicket : SnorkelingContent.ChanceTicket(SnorkelingEvent.Phase(season));
-        if (item.ItemId != expected)
-            throw new OpeningRejectedException(OpeningRejection.WrongItem, "Wrong snorkeling ticket for this action or phase.");
         var current = await ReadDayAsync(session.AccountId, season.SeasonId, now, ct).ConfigureAwait(false);
-        if (upgrade ? current.EquipmentLevel >= SnorkelingContent.MaxEquipmentLevel : current.TicketUsed)
-            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Snorkeling ticket limit reached.");
-        var next = upgrade ? current with { EquipmentLevel = current.EquipmentLevel + 1 }
-            : current with { TicketUsed = true };
+        var (next, count) = SnorkelingRuleService.UseTicket(SnorkelingEvent.Phase(season), upgrade, item.ItemId, current);
         await progress.SaveAsync(session.AccountId, season.SeasonId, next, ct).ConfigureAwait(false);
-        return (await inventory.ApplyAsync(session, [new ConsumeFromContainerEffect(slot, expected, 1)], now, footprint, ct)
+        return (await inventory.ApplyAsync(session, [new ConsumeFromContainerEffect(slot, item.ItemId, count)], now, footprint, ct)
             .ConfigureAwait(false)).Inventory;
     }
 

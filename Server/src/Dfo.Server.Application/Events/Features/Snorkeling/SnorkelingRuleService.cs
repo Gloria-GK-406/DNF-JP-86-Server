@@ -1,8 +1,10 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
@@ -48,6 +50,47 @@ public sealed class SnorkelingRuleService(INpcShopDefinitionSource shops, IDunge
     internal async ValueTask<bool> RecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
         await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
         && DungeonRecommendation.IsRecommended(dungeon, level);
+
+    internal static bool IsShopNpc(int npcId) => npcId == SnorkelingContent.NpcId;
+
+    internal static bool IsShopArea(byte townId, byte areaId) => (townId, areaId) switch
+    {
+        (1 or 2 or 3 or 4 or 5 or 17 or 19 or 20 or 21 or 22, 0) => true,
+        (18 or 28, 1) => true,
+        (9, 2) or (11 or 14, 3) or (6, 4) => true,
+        _ => false,
+    };
+
+    internal static NpcShopPurchaseKey ScopePurchaseCounter(NpcShopPurchaseKey key, string season, int phase)
+    {
+        // The upgrade tiers span the season, and all chance-ticket templates share the daily limit.
+        var chanceTicket = SnorkelingContent.IsChanceTicket(key.ItemId);
+        var scope = chanceTicket || key.ItemId == SnorkelingContent.UpgradeTicket ? 0 : phase;
+        return key with
+        {
+            ItemId = chanceTicket ? SnorkelingContent.ChanceTicket(1) : key.ItemId,
+            Period = $"{season}:{scope}:{key.Period}",
+        };
+    }
+
+    internal static SnorkelingProgress? AdvanceDive(SnorkelingProgress current) =>
+        current.Remaining == 0 ? null
+            : current with { DivesToday = current.DivesToday + 1, TotalDives = checked(current.TotalDives + 1) };
+
+    internal static SnorkelingProgress? AdvanceRecommendedClear(SnorkelingProgress current) =>
+        current.RecommendedClears == SnorkelingContent.MaxDives ? null
+            : current with { RecommendedClears = current.RecommendedClears + 1 };
+
+    internal static (SnorkelingProgress Next, int Count) UseTicket(int phase, bool upgrade, int itemId, SnorkelingProgress current)
+    {
+        var expected = upgrade ? SnorkelingContent.UpgradeTicket : SnorkelingContent.ChanceTicket(phase);
+        if (itemId != expected)
+            throw new OpeningRejectedException(OpeningRejection.WrongItem, "Wrong snorkeling ticket for this action or phase.");
+        if (upgrade ? current.EquipmentLevel >= SnorkelingContent.MaxEquipmentLevel : current.TicketUsed)
+            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Snorkeling ticket limit reached.");
+        return (upgrade ? current with { EquipmentLevel = current.EquipmentLevel + 1 }
+            : current with { TicketUsed = true }, 1);
+    }
 
     internal static (SnorkelingCatch Catch, IReadOnlyList<ItemDeliveryGrant> Grants) DrawReward(
         int phase, int level, int totalDives, int roll)

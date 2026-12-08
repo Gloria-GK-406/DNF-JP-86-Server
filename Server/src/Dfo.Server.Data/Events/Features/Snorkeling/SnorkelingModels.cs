@@ -16,14 +16,6 @@ public static class SnorkelingContent
     public const int MaxDives = 6;
     public const int MaxEquipmentLevel = 4;
 
-    public static bool IsShopArea(byte townId, byte areaId) => (townId, areaId) switch
-    {
-        (1 or 2 or 3 or 4 or 5 or 17 or 19 or 20 or 21 or 22, 0) => true,
-        (18 or 28, 1) => true,
-        (9, 2) or (11 or 14, 3) or (6, 4) => true,
-        _ => false,
-    };
-
     public static int ChanceTicket(int phase) => 490002339 + phase;
     public static bool IsChanceTicket(int itemId) => itemId is >= 490002340 and <= 490002342;
     public static int Coral(int phase) => phase switch
