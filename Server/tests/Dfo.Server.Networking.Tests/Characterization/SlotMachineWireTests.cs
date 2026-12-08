@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Events;
@@ -11,6 +12,57 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 [Collection(CharacterizationCollection.Name)]
 public sealed class SlotMachineWireTests
 {
+    [PvfFact]
+    public async Task Seria_room_refresh_replaces_npc_only_while_activity_is_open()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var now = DateTimeOffset.UtcNow;
+        await using var server = await CharacterizationHost.StartAsync(new()
+        {
+            Clock = TimeProvider.System,
+            Settings = new Dictionary<string, string?> { ["SlotMachine:EnableTownNpc"] = "true" },
+        }, ct);
+        var events = server.Services.GetRequiredService<IEventManagementDomainService>();
+        var domainEvents = server.Services.GetRequiredService<IEventService>();
+        long revision = 0;
+        Task SetAsync(EventChange change) => TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
+        {
+            var result = await events.ChangeAsync(change, "slot-npc-test", now, ct);
+            revision = result.Entries.Single(entry => entry.EventId == 184).Revision;
+            await domainEvents.EnqueueAsync(new ManagedEventConfigurationChanged(184, revision), ct);
+        }));
+        await SetAsync(new(184, revision, "configure", "Slot", "Slot", "", "", "", now.AddDays(-1), now.AddDays(1)));
+        using var player = await server.EnterWorldAsync("slot-npc", "slot-npc", "SlotNpc", ct,
+            () => server.ExecuteSqlAsync("UPDATE characters SET level=30,exp=50000000,tutorial_completed=1;", ct));
+
+        var outside = new byte[16];
+        outside[0] = 102;
+        BinaryPrimitives.WriteInt16LittleEndian(outside.AsSpan(2), 1150);
+        BinaryPrimitives.WriteInt16LittleEndian(outside.AsSpan(4), 204);
+        await player.SendAsync(0x0024, outside, ct);
+        await player.FenceAsync(ct);
+        var inside = new byte[16];
+        inside[0] = 2;
+        BinaryPrimitives.WriteInt16LittleEndian(inside.AsSpan(2), 450);
+        BinaryPrimitives.WriteInt16LittleEndian(inside.AsSpan(4), 230);
+        await player.SendAsync(0x0024, inside, ct);
+
+        Assert.Equal(2, (await player.ReadUntilAsync(IsSlotNpc, ct)).Body[0]);
+        await SetAsync(new(184, revision, "enable"));
+        Assert.Equal(2, (await player.ReadUntilAsync(IsSlotNpc, ct)).Body[0]);
+        Assert.Equal(1, (await player.ReadUntilAsync(IsSlotNpc, ct)).Body[0]);
+        await SetAsync(new(184, revision, "disable"));
+        Assert.Equal(2, (await player.ReadUntilAsync(IsSlotNpc, ct)).Body[0]);
+        var seen = player.Frames.Count();
+        await player.SendAsync(0x0024, outside, ct);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(seen), IsSlotNpc);
+    }
+
+    private static bool IsSlotNpc(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length > 5
+        && frame.Body[5..].IndexOf("[map]2 0[/map][npc]20188 "u8) == 0;
+
     [PvfFact]
     public async Task Chat_and_native_rounds_share_account_quota_and_pay_only_once()
     {

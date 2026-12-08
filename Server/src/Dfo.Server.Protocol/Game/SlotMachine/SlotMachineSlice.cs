@@ -138,7 +138,7 @@ internal static class SlotMachineRegistration
         services.AddGameCmdMessageEncoder<SlotMachineResponse, SlotMachineEncoder>();
         services.AddGameNotiMessageEncoder<SlotMachineStateMessage, GameNotiStateSynchronizationEncoder<SlotMachineStateMessage>>();
         services.AddManagedEventClientParticipant<SlotMachineClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 30), new(ManagedEventClientAnchor.RefreshAfterInformation, 30),
-            new(ManagedEventClientAnchor.AfterTownReturn, 30));
+            new(ManagedEventClientAnchor.EntryAfterInformation, 522), new(ManagedEventClientAnchor.RefreshAfterInformation, 522),
+            new(ManagedEventClientAnchor.AfterTownReturn, 522));
     }
 }

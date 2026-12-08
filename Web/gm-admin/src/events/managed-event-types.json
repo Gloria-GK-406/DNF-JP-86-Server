@@ -136,12 +136,12 @@
     "hasParameters": false
   },
   {
-    "typeKey": "snorkeling",
-    "hasParameters": true
-  },
-  {
     "typeKey": "slot-machine",
     "hasParameters": false
+  },
+  {
+    "typeKey": "snorkeling",
+    "hasParameters": true
   },
   {
     "typeKey": "southern-dale-entrance",

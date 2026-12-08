@@ -61,8 +61,10 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
         var payout = active.Rules.Payout(reels);
         var ordinal = state.Settled + 1;
         var key = FormattableString.Invariant($"slot-machine:{season}:{account.Value}:{day.DayNumber}:{ordinal}");
-        await delivery.DeliverAsync(account, session.CharacterId, [new(payout.ItemId, payout.Count)],
-            active.Configuration.Title, ct, ItemDeliveryMode.MailOnly, new(null, key)).ConfigureAwait(false);
+        var receipt = await delivery.GrantByMailAsync(account, session.CharacterId, [new(payout.ItemId, payout.Count)],
+            active.Configuration.Title, ct, new(MailDeliveryKey: key)).ConfigureAwait(false);
+        if (receipt.MailedCount != payout.Count || receipt.MailIds.Count != 1)
+            throw new InvalidDataException("Slot machine payout was not delivered in one mail.");
 
         state = new(ordinal, null);
         await store.SaveAsync(account, season, day, state, ct).ConfigureAwait(false);

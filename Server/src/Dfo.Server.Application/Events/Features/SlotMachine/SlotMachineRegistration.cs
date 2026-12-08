@@ -21,6 +21,7 @@ internal static class SlotMachineRegistration
             symbols.Length == 0 ? defaults.Reels
                 : symbols.Select(row => new SlotMachineSymbol(Read(row["ItemId"], 0), Read(row["Count"], 0), Read(row["Weight"], 0))).ToArray()));
         services.AddManagedEvent<SlotMachineEvent>();
+        services.TryAddSingleton<SlotMachineTownNpcRuleService>();
         services.TryAddSingleton<ISlotMachineDomainService, SlotMachineDomainService>();
     }
 
