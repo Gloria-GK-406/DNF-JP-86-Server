@@ -68,7 +68,7 @@ internal static class TownMovementProjection
     /// <returns>False when the session no longer stands in an area.</returns>
     internal static async ValueTask<bool> TownProjectTransferAsync(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas, ICommandProjections projections, IPartyTownProjectionDelivery partyTown, ISelectedCharacterCurrentViewDomainService currentViews, IMarriageHousingQueryDomainService housing, IGameCommandOutbox outbox, NetworkConnectionId connectionId, SelectedSessionIdentity session,
         SelectCharacterResult result, TownAreaMember previousMember, CancellationToken cancellationToken,
-        ExpertStoreClosure? closedStore = null)
+        ExpertStoreClosure? closedStore = null, DateTimeOffset? activityArrivalAt = null)
     {
         if (closedStore is not null)
             await ExpertStoreProjection.ClosedAsync(sessions, townAreas, projections, closedStore, includeOwner: true, cancellationToken).ConfigureAwait(false);
@@ -133,6 +133,9 @@ internal static class TownMovementProjection
             connectionId,
             new GameExplicitMessageDelivery(direct, []),
             cancellationToken).ConfigureAwait(false);
+        if (activityArrivalAt is { } at && !spawn.IsTransient)
+            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new TownAreaEntered(currentPosition.TownId, currentPosition.AreaId, at), cancellationToken).ConfigureAwait(false);
         if (changedArea)
         {
             _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]),

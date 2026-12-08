@@ -106,6 +106,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddCardGame(configuration);
         services.AddLuckyBalloon();
         services.AddHugePumpkin(configuration);
+        services.AddPhantomAnvil(configuration);
         services.AddGrowthSupport(configuration);
         PhoenixWeaponEvent.Register(services);
         GrowthEquipmentEvent.Register(services);

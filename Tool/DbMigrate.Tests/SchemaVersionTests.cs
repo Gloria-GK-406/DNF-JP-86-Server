@@ -242,6 +242,33 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_seventy_nine_adds_empty_phantom_progress_and_preserves_existing_state()
+    {
+        var path = Unversioned.NewPath("phantom-anvil-v79");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE phantom_anvil_progress;
+                PRAGMA user_version=79;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,3,'kept');
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((79L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM phantom_anvil_progress"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM characters WHERE character_id=71 AND level=86"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_configuration WHERE event_id=2208 AND revision=3 AND input='kept'"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_five_adds_starter_mail_ledger_without_changing_phoenix_claims()
     {
         var path = Unversioned.NewPath("phoenix-starter-v75");

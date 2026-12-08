@@ -142,6 +142,7 @@ public enum ClientMessageType
     GameTaggedIdReport = 0x0001_008F,
     GameRecentPartnerList = 0x0001_02A3,
     GameRosterFollowUp = 0x0001_02A8,
+    GameEventReward = 0x0001_02B1,
     GameCheckCharacterName = 0x0001_02B5,
     GameCreateCharacter = 0x0001_0005,
     GameRenameCharacter = 0x0001_0087,

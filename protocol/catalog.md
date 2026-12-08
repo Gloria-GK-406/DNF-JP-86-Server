@@ -141,6 +141,11 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 ### 角色／职业成长支援（#531）
 
 **ClientStatic / Content / CurrentImplementation。** [CMD 0x0474](game/client-to-server/0x0474.md#原生许愿接线) 读取胶囊碎片的背包位置，按开发 PVF 门槛升级或邮寄袖珍罐，胶囊爸爸的兑换继续走通用 NPC 商店。A21 已确认广场 NPC 在线显隐，原生菜单和结果画面待测。[NOTI 0x045F](game/server-to-client/NOTI-0x045F.md#全民成长窗口数据531) 与 [CMD 0x0477](game/client-to-server/0x0477.md#全民成长窗口操作531) 仍缺本版预约窗口的双向线证，等级达成奖励通过 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md) 公布并走原邮箱。 [版本对照与实机步骤](../Document/tasks/a21-activity-531/README.md)
+### 幻影强化铁砧（#453，原生强化已实机，领取弹窗待复测）
+
+**ClientStatic / ContentStatic。** 城镇按钮由活动号 `234` 开放，[CMD `0x02B1`](game/client-to-server/0x02B1.md#幻影强化活动请求453) 领取活动武器和签到盒，[NOTI `0x0271`](game/server-to-client/NOTI-0x0271.md) 更新领取状态和强化档数上界。[CMD `0x02B0`](game/client-to-server/0x02B0.md) 上报窗口和动画，动画结束另用 [CMD `0x0050` method 0](game/client-to-server/0x0050.md#幻影强化铁砧453) 提交幻影武器和锤子槽。[NOTI `0x0272`](game/server-to-client/NOTI-0x0272.md) 消费角色号和场景状态。
+
+**CurrentImplementation / ClientVerified。** 派生 PVF 登记铁砧 `367`，托管活动 `2453` 经 [NOTI `0x027F`](game/server-to-client/NOTI-0x027F.md#幻影强化铁砧453) 控制显隐，实机已确认原地显隐、原生领取和连续强化。领取弹窗由 A21 客户端补丁按 `0x0271` 的领取标志控制。服务端在线日切复用同一通知，隔离 TCP 已验证签到资格随游戏日重置，弹窗待实机复测。[候选规则与操作](../Document/tasks/a21-activity-453/candidate.md)
 
 ### 公开强化及观众捐赠（#452，任务工作树候选）
 

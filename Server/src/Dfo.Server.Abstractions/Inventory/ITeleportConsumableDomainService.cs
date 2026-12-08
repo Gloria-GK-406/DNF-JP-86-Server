@@ -9,7 +9,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Inventory;
 
-public sealed record TeleportConsumableDefinition(IReadOnlyList<int> TownIds);
+public sealed record TeleportConsumableDefinition(IReadOnlyList<int> TownIds, int? NpcId = null);
 public interface ITeleportConsumableDefinitionSource
 {
     ValueTask<TeleportConsumableDefinition?> GetAsync(int itemId, CancellationToken ct);
@@ -21,7 +21,8 @@ public interface ITeleportConsumableRuleService
     ValueTask<TeleportConsumableRule?> RuleForAsync(int itemId, CancellationToken ct);
     ValueTask<TeleportConsumablePlan> BuildAsync(TeleportConsumableRule rule, BusinessSlot source,
         ItemReference item, ItemUseCandidate facts, CharacterPositionState standing,
-        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, DateTimeOffset at, CancellationToken ct);
+        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, CharacterPositionState? npcDestination,
+        DateTimeOffset at, CancellationToken ct);
 }
 public sealed record MoveToTownEffect(CharacterPositionState Expected, CharacterPositionState Destination,
     bool PersistsPosition, TownAreaKey SourceArea, int ChannelId) : DomainEffect

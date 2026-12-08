@@ -1,6 +1,7 @@
 using Dfo.Pvf;
 using Dfo.Pvf.Schema;
 using Dfo.Pvf.Tokens;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 
 namespace Dfo.Server.Infrastructure.Content;
@@ -47,21 +48,30 @@ internal sealed class PvfTeleportConsumableDefinitionSource(PvfArchiveProvider p
             if (paths.TryGetValue(itemId, out var path))
             {
                 var document = PvfDocument.Open(archive, path).AtRoot();
-                if (document.TryRead(Fields.StackableType, PvfItemFieldRepeats.For(Fields.StackableType), out var type) && type.Count > 0
-                    && type[0].IsString && archive.ResolveString(type[0].Value) == "[teleport potion]")
+                if (document.TryRead(Fields.StackableType, PvfItemFieldRepeats.For(Fields.StackableType), out var type)
+                    && type.Count > 0 && type[0].IsString)
                 {
-                    // Only town-selection potion variant 0 is implemented.
-                    if (type.Count == 2 && type[1].Kind == PvfTokenKind.Int32 && type[1].Value == 0)
+                    var kind = archive.ResolveString(type[0].Value);
+                    if (kind == "[teleport potion]" && type is [_, { Kind: PvfTokenKind.Int32, Value: 0 }])
+                        found = new(ReadTowns(document, path));
+                    else if (itemId == PhantomAnvilClient.TeleportItemId && kind == "[npc teleport potion]" && type is
+                        [_, { Kind: PvfTokenKind.Int32, Value: var npc }, { Kind: PvfTokenKind.Int32, Value: 0 },
+                            { Kind: PvfTokenKind.Int32, Value: 0 }, { Kind: PvfTokenKind.Int32, Value: 0 }] && npc > 0)
                     {
-                        var towns = document.Read(Fields.TownIds);
-                        if (towns.Count == 0 || towns.Any(x => x is <= 0 or > byte.MaxValue))
-                            throw new InvalidDataException($"PVF '{path}', field '{Fields.TownIds}': expected nonempty valid town IDs.");
-                        found = new(towns.Distinct().ToArray());
+                        found = new(ReadTowns(document, path), npc);
                     }
                 }
             }
             cache[itemId] = found;
             return ValueTask.FromResult(found);
         }
+    }
+
+    private static int[] ReadTowns(PvfDocument document, string path)
+    {
+        var towns = document.Read(Fields.TownIds);
+        if (towns.Count == 0 || towns.Any(x => x is <= 0 or > byte.MaxValue))
+            throw new InvalidDataException($"PVF '{path}', field '{Fields.TownIds}': expected nonempty valid town IDs.");
+        return towns.Distinct().ToArray();
     }
 }

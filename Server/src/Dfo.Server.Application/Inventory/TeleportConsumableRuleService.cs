@@ -21,7 +21,8 @@ internal sealed class TeleportConsumableRuleService(ITeleportConsumableDefinitio
     }
     public async ValueTask<TeleportConsumablePlan> BuildAsync(TeleportConsumableRule rule, BusinessSlot source,
         ItemReference item, ItemUseCandidate facts, CharacterPositionState standing,
-        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, DateTimeOffset at, CancellationToken ct)
+        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, CharacterPositionState? npcDestination,
+        DateTimeOffset at, CancellationToken ct)
     {
         var status = judgement.Judge(rule.Use, facts);
         if (status != ItemUsability.Allowed) return new(status, []);
@@ -32,13 +33,27 @@ internal sealed class TeleportConsumableRuleService(ITeleportConsumableDefinitio
         if (!rule.Destination.TownIds.Contains(townId)
             || !await placement.CanEnterTownAsync(channel, townId, ct).ConfigureAwait(false))
             return new(ItemUsability.PlaceNotAllowed, []);
-        var gate = (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.Gate;
-        if (gate is null) return new(ItemUsability.PlaceNotAllowed, []);
-        if (facts.Level < gate.MinimumLevel) return new(ItemUsability.LevelTooLow, []);
-        var destination = new CharacterPositionState(townId, checked((byte)gate.AreaId),
-            checked((short)gate.Operand1), checked((short)gate.Operand2), 0);
+        CharacterPositionState destination;
+        var npcArrival = rule.Destination.NpcId is not null;
+        if (npcArrival)
+        {
+            if (npcDestination is not { } arrival)
+                return new(ItemUsability.PlaceNotAllowed, []);
+            destination = arrival;
+        }
+        else
+        {
+            var gate = (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.Gate;
+            if (gate is null) return new(ItemUsability.PlaceNotAllowed, []);
+            if (facts.Level < gate.MinimumLevel) return new(ItemUsability.LevelTooLow, []);
+            destination = new(townId, checked((byte)gate.AreaId),
+                checked((short)gate.Operand1), checked((short)gate.Operand2), 0);
+        }
         var effects = new List<DomainEffect> { new ConsumeFromContainerEffect(source, item.ItemId, 1),
-            new MoveToTownEffect(standing, destination, !channel.IsTransient, sourceArea, channel.ChannelId) };
+            new MoveToTownEffect(standing, destination, !channel.IsTransient, sourceArea, channel.ChannelId)
+            {
+                SharesDestinationPresence = npcArrival,
+            } };
         if (judgement.CooldownFor(item.ItemId, rule.Use, useSessionCooldown: true) is { } cooldown)
             effects.Add(new StartItemCooldownEffect(item.ItemId, cooldown));
         return new(ItemUsability.Allowed, effects.AsReadOnly());
