@@ -21,8 +21,6 @@ public enum YundyRunReportKind : byte { Progress = 1, Result = 2, Signal = 3 }
 
 public readonly record struct YundyRunReport(YundyRunReportKind Kind, uint Pending, uint Total, uint Bonus);
 
-public sealed record YundyRunResult(bool Finished, int Collected, int Awarded, TimeSpan Duration, int Mailed = 0);
-
 public interface IYundyRunDomainService
 {
     ValueTask<byte?> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct);

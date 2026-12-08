@@ -60,21 +60,6 @@ internal sealed class YundyRunCommandHandler(ISelectedSessionDomainService sessi
     }
 }
 
-internal static class YundyRunResultNotice
-{
-    internal static GameServerNoticeMessage AfterTownReturn(YundyRunResult result)
-    {
-        var status = result.Finished ? "到达终点" : "本次挑战结束";
-        var seconds = (int)result.Duration.TotalSeconds;
-        var inBag = result.Awarded - result.Mailed;
-        var reward = inBag > 0 ? $" 获得策划书碎片 ×{inBag}。" : "";
-        if (result.Mailed > 0)
-            reward += $" {result.Mailed} 枚策划书碎片已寄到邮箱。";
-        return new($"勇士酷跑：{status}，收集 {result.Collected} 枚碎片，耗时 {seconds} 秒。{reward}",
-            GameServerNoticeModes.ChatLine);
-    }
-}
-
 internal static class YundyRunRegistration
 {
     internal static void AddYundyRunSlice(this IServiceCollection services)

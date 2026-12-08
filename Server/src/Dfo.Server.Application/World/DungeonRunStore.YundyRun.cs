@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
@@ -13,7 +15,7 @@ internal sealed partial class DungeonRunStore
         private static readonly TimeSpan ReportGrace = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan MinimumFinishTime = TimeSpan.FromSeconds(5);
 
-        public (DungeonRunId RunId, DungeonRunModeState.YundyRun Expected, YundyRunResult Result)? PrepareReport(
+        public (DungeonRunId RunId, DungeonRunModeState.YundyRun Expected, int RewardCount)? PrepareReport(
             SelectedSessionIdentity session, YundyRunReport report, DateTimeOffset now)
         {
             GameplayWriteAssertion.Writing(nameof(YundyRunService) + "." + nameof(PrepareReport));
@@ -21,7 +23,7 @@ internal sealed partial class DungeonRunStore
             {
                 if (store.RunOf(session.CharacterId) is not { } run
                     || run.Layout.Mode is not DungeonRunMode.YundyRun { Rules: var rules }
-                    || run.ModeState is not DungeonRunModeState.YundyRun { Result: null } state
+                    || run.ModeState is not DungeonRunModeState.YundyRun { Settled: false } state
                     || !run.ReadyParticipants.Contains(session.CharacterId)
                     || run.Leader.AccountId != session.AccountId)
                     return null;
@@ -50,17 +52,17 @@ internal sealed partial class DungeonRunStore
                     ? (int)Math.Min(report.Total - report.Bonus, Math.Min(rules.MaxPickups, corroborated))
                     : 0;
                 var awarded = rules.GrantRewards ? collected + (finished ? rules.FinishBonus : 0) : 0;
-                return (run.RunId, state, new(finished, collected, awarded, elapsed));
+                return (run.RunId, state, awarded);
             }
         }
 
-        public void StageSettlement(DungeonRunId runId, DungeonRunModeState.YundyRun expected, YundyRunResult result)
+        public void StageSettlement(DungeonRunId runId, DungeonRunModeState.YundyRun expected, ImmutableArray<BusinessSlot> rewardSlots)
         {
             lock (store.gate)
             {
                 if (!store.runsById.TryGetValue(runId, out var run) || run.ModeState != expected)
                     throw new InvalidOperationException("The YundyRun report no longer belongs to the active run.");
-                Stage(run, expected, expected with { Result = result });
+                Stage(run, expected, expected with { Settled = true, RewardSlots = rewardSlots });
             }
         }
 

@@ -46,7 +46,6 @@ using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Weakness;
-using Dfo.Server.Protocol.Game.YundyRunActivity;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 internal sealed partial class GamePartyTransitionCommandHandler :
@@ -446,8 +445,9 @@ internal sealed partial class GamePartyTransitionCommandHandler :
         var returned = await ReturnTownAsync(
             [new TownAreaEntry(session, result, position, ProjectWeaknessBeforeTown: true)],
             cancellationToken).ConfigureAwait(false);
-        if (ended && returned > 0 && currentRun?.ModeState is DungeonRunModeState.YundyRun { Result: { } yundy })
-            await outbox.RegisterSessionNotiAsync(session, YundyRunResultNotice.AfterTownReturn(yundy), cancellationToken)
+        if (ended && returned > 0 && currentRun?.ModeState is DungeonRunModeState.YundyRun { RewardSlots.IsEmpty: false } yundy)
+            _ = await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new ItemDeliveryRefresh(yundy.RewardSlots, clock.GetUtcNow()), cancellationToken)
                 .ConfigureAwait(false);
     }
 }

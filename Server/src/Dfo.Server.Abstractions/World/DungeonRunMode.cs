@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Raids;
 using Dfo.Server.Data.Guilds;
 
@@ -246,7 +247,11 @@ public abstract record DungeonRunModeState
             BuffExpiresAt is { } expires && at < expires ? ExperienceBonusPercent : 0;
     }
 
-    public sealed record YundyRun(DateTimeOffset StartedAt, int ReportedPickups = 0, YundyRunResult? Result = null) : DungeonRunModeState;
+    public sealed record YundyRun(DateTimeOffset StartedAt, int ReportedPickups = 0) : DungeonRunModeState
+    {
+        public bool Settled { get; init; }
+        public ImmutableArray<BusinessSlot> RewardSlots { get; init; } = [];
+    }
 
     /// <summary>The epic piece shop outcome once the Hell room has settled.</summary>
     public sealed record Hell(bool EpicPieceShopSpawned) : DungeonRunModeState;
