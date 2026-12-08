@@ -16,6 +16,8 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
     IOnlineCharacterRuntimeDomainService characters, IOpeningInventoryDomainService inventory,
     IItemDeliveryDomainService delivery) : ISnorkelingDomainService
 {
+    public bool IsShopNpc(int npcId) => SnorkelingRuleService.IsShopNpc(npcId);
+
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId,
         DateTimeOffset now, CancellationToken ct) =>
         !SnorkelingRuleService.IsShopNpc(npcId)
@@ -66,7 +68,7 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
         if (await OpenSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return;
         var current = await ReadDayAsync(account, season.SeasonId, now, ct).ConfigureAwait(false);
         if (SnorkelingRuleService.AdvanceRecommendedClear(current) is not { } next
-            || !await progress.TryRecordClearAsync(SnorkelingEvent.Definition.EventId, account, season.SeasonId, run, ct)
+            || !await configuration.TryRecordConsumedRunAsync(SnorkelingEvent.Definition.EventId, season.SeasonId, account, run, ct)
                 .ConfigureAwait(false)) return;
         await progress.SaveAsync(account, season.SeasonId, next, ct)
             .ConfigureAwait(false);

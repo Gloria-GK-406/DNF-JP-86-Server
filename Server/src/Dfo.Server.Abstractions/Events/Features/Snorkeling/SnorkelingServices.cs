@@ -9,6 +9,7 @@ namespace Dfo.Server.Abstractions.Events;
 
 public interface ISnorkelingDomainService
 {
+    bool IsShopNpc(int npcId);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<NpcShopPurchaseKey> ScopePurchaseCounterAsync(NpcShopPurchaseKey key, CancellationToken ct);
     ValueTask<SnorkelingProgress?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
@@ -22,5 +23,4 @@ public interface ISnorkelingPersistence
 {
     ValueTask<SnorkelingProgress> ReadAsync(AccountId account, string season, CancellationToken ct);
     ValueTask SaveAsync(AccountId account, string season, SnorkelingProgress progress, CancellationToken ct);
-    ValueTask<bool> TryRecordClearAsync(int eventId, AccountId account, string season, Guid run, CancellationToken ct);
 }

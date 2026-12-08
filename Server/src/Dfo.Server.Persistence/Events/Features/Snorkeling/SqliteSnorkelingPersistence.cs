@@ -37,17 +37,6 @@ internal sealed class SqliteSnorkelingPersistence(SqliteDatabase database) : ISn
             }, ct).ConfigureAwait(false);
     }
 
-    public async ValueTask<bool> TryRecordClearAsync(int eventId, AccountId account, string season, Guid run, CancellationToken ct) =>
-        await database.ExecuteAsync("""
-            INSERT INTO event_consumed_runs(event_id, season_id, account_id, run_id)
-            VALUES(@event, @season, @account, @run) ON CONFLICT DO NOTHING;
-            """, p =>
-            {
-                Bind(p, account, season);
-                p.AddWithValue("@event", eventId);
-                p.AddWithValue("@run", run.ToString("N"));
-            }, ct).ConfigureAwait(false) == 1;
-
     private static void Bind(SqliteParameterCollection parameters, AccountId account, string season)
     {
         parameters.AddWithValue("@account", account.Value);

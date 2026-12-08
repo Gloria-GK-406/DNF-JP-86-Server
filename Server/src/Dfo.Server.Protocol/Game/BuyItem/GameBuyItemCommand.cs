@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Networking;
@@ -7,7 +8,6 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.Logging;
@@ -32,14 +32,14 @@ public sealed record BuyItemOutcome(NpcShopPurchaseResult Purchase, QuestProgres
 public sealed class GameBuyItemCommandHandler(ISelectedSessionDomainService sessions,
     IOnlineUserQueryDomainService onlineUsers, IMarriageQueryDomainService marriage,
     INpcShopDomainService shops, IMarriageHousingDomainService housing, IQuestProgressDomainService quests,
-    TimeProvider clock, ICommandWorkUnits units, IGameCommandOutbox outbox,
+    ISnorkelingDomainService snorkeling, TimeProvider clock, ICommandWorkUnits units, IGameCommandOutbox outbox,
     ICommandProjections projections, ILogger<GameBuyItemCommandHandler> logger)
     : ICommandHandler<GameBuyItemCommand, BuyItemOutcome>
 {
     public async ValueTask<BuyItemOutcome> HandleAsync(CommandExecutionContext context, GameBuyItemCommand command, CancellationToken ct)
     {
         var message = command.Input;
-        if (message.NpcId == SnorkelingContent.NpcId && GameRequestFreshness.IsStale(message.Metadata))
+        if (GameRequestFreshness.IsStale(message.Metadata) && snorkeling.IsShopNpc(message.NpcId))
             return BuyItemOutcome.Refused(NpcShopRejection.ShopUnavailable);
         var request = context.Request ?? throw new InvalidOperationException("Buy requires its explicit request.");
         var session = sessions.FindByConnection(command.Dispatch.Connection.ConnectionId);
