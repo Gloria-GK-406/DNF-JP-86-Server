@@ -22,7 +22,7 @@ public sealed class SchemaVersionTests
 
             var migrated = Migrator.Migrate(path, backup: false);
 
-            Assert.Equal((79L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal((82L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
             Assert.Equal(freshShape, ShapeOf(path));
             Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_mahjong_day"));
             Assert.Equal(7, Scalar(path, "SELECT revision FROM event_configuration WHERE event_id=2208"));
