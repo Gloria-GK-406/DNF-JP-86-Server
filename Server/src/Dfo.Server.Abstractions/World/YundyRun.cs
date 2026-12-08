@@ -7,6 +7,7 @@ namespace Dfo.Server.Abstractions.World;
 
 public static class YundyRun
 {
+    public const int ManagedEventId = 2504;
     public const int DungeonId = 6001;
     public const int ShopNpcId = 20203;
     public const int ShopId = 101214;
@@ -24,6 +25,7 @@ public sealed record YundyRunResult(bool Finished, int Collected, int Awarded, T
 
 public interface IYundyRunDomainService
 {
+    ValueTask<byte?> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
     ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct);
     ValueTask<YundyRunResult?> ReportAsync(SelectedSessionIdentity session, YundyRunReport report, CancellationToken ct);
     ValueTask<NpcShopPurchaseResult> ExchangeAsync(SelectedSessionIdentity session, int offer, IEffectFootprintRecorder footprint,
@@ -32,5 +34,6 @@ public interface IYundyRunDomainService
 
 public interface IYundyRunAdmissionStore
 {
+    ValueTask<int> ReadConsumedAsync(AccountId account, DateOnly day, CancellationToken ct);
     ValueTask<bool> TryConsumeAsync(AccountId account, DateOnly day, DungeonRunId run, int limit, CancellationToken ct);
 }

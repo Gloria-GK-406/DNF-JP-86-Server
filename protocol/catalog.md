@@ -72,7 +72,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ## 勇士酷跑 DGN6001（#504，首版候选）
 
-**ClientStatic / ContentStatic**。`runninggameevent.evt` 绑定 DGN6001。[CMD `0x04B4`](game/client-to-server/0x04B4.md#504-勇士酷跑结果上报) 三个分支均为 13 字节，结果路径随后发送通用 `0x002A`。**CurrentImplementation（本地候选）**。托管活动控制 [川师兄显隐](game/server-to-client/NOTI-0x027F.md#勇士酷跑川师兄504)与交易准入，附近聊天提供进场。隔离 TCP 覆盖赛道、单次入包、满包转邮件、商店购买及账号日限。客户端原生入口、显隐、跑道表现和[余次投影](game/server-to-client/NOTI-0x049A.md#504-勇士酷跑余次候选)待实机。[候选配置及验收步骤](../Document/tasks/a21-activity-504/README.md)
+**ClientStatic / ContentStatic**。`runninggameevent.evt` 绑定 DGN6001。[CMD `0x04B4`](game/client-to-server/0x04B4.md#504-勇士酷跑结果上报) 三个分支均为 13 字节，结果路径随后发送通用 `0x002A`。**CurrentImplementation**。同一个 GM 活动投影[川师兄显隐](game/server-to-client/NOTI-0x027F.md#勇士酷跑川师兄504)、[原生事件 270](game/server-to-client/NOTI-0x006C.md#勇士酷跑原生入场504)及[账号余次](game/server-to-client/NOTI-0x049A.md#504-勇士酷跑余次候选)。隔离 TCP 覆盖定向选图、赛道、单次入包、满包转邮件、兑换及账号日限。[实机步骤](../Document/tasks/a21-activity-504/README.md)
 
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 

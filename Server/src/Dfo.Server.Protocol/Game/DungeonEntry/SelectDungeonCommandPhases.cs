@@ -32,10 +32,11 @@ internal sealed partial class DungeonEntryCoordinator
         if (GameRequestFreshness.IsStale(metadata) || sessions.FindByConnection(connection) is not { } session)
             return false;
         var roster = parties.FindParty(new PartyCharacterSnapshot(session.AccountId, session.CharacterId, session.WireUserId, null));
-        if (roster.Members.Length != 1 || townAreas.Find(session.CharacterId)?.Session != session
+        if (roster.Members.Length != 1 || townAreas.Find(session.CharacterId) is not { Session: var owner, Area: var origin }
+            || owner != session
             || !sessions.IsInWorld(session) || await antonRaid.IsRaidChannelAsync(session, ct).ConfigureAwait(false))
         {
-            await YundyRunEntryNoticeAsync(connection, "请在普通频道城镇单人参加。", ct).ConfigureAwait(false);
+            await YundyRunEntryNoticeAsync(connection, "请在普通频道的赛丽亚房间单人参加。", ct).ConfigureAwait(false);
             return false;
         }
         if (await currentViews.TryLoadAsync(session, ct).ConfigureAwait(false) is not { } runtime)
@@ -43,7 +44,7 @@ internal sealed partial class DungeonEntryCoordinator
 
         var facts = DungeonEntryFacts.None with
         {
-            Intent = DungeonEntryIntent.Directed(YundyRun.DungeonId),
+            Intent = DungeonEntryIntent.Directed(YundyRun.DungeonId) with { SelectionOrigin = origin },
             Difficulty = YundyRun.Difficulty,
         };
         await EnterOrdinaryAsync(execution, connection, session, runtime, roster,

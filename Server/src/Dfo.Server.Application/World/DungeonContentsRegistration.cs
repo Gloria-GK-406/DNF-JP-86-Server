@@ -18,6 +18,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Application.Sessions.Lifecycle;
+using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Scheduling;
+using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.World;
@@ -159,6 +162,12 @@ internal static class DungeonContentsRegistration
                 Math.Clamp(yundy.GetValue("FinishBonus", 50), 0, 200), yundy.GetValue<bool>("GrantRewards"))));
         services.TryAddSingleton<IYundyRunDomainService, YundyRunDomainService>();
         services.TryAddSingleton<YundyRunTownRuleService>();
+        if (yundy.GetValue<bool>("Enabled"))
+        {
+            services.AddScoped<YundyRunDailyRefresh>();
+            services.AddScheduledTaskFactory(sp => new("yundy-run.daily-refresh",
+                new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(YundyRunDailyRefresh)));
+        }
         services.TryAddSingleton<IHerasDungeonDomainService, HerasDungeonDomainService>();
         services.TryAddSingleton<IHerasQuotaDomainService, HerasQuotaDomainService>();
         services.TryAddSingleton<IGiantDragonRuleService, GiantDragonRuleService>();

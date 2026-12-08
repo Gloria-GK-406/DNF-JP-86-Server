@@ -36,12 +36,14 @@ public sealed class YundyRunWireTests
             () => SetLevelAsync(server, 1, 17, ct));
         var runs = server.Services.DungeonRuns();
         var owner = new CharacterId(1);
+        Assert.Contains(player.Frames, HasNativeEvent);
+        Assert.Contains(player.Frames, frame => HasRemaining(frame, 2));
 
         await player.SendAsync(0x04B4, Report(2, 0, 50, 50), ct);
         await player.FenceAsync(ct);
         Assert.Equal(0L, await InventoryRewardAsync(server, 1, ct));
 
-        await StartAsync(player, ct);
+        await StartAsync(player, ct, native: true);
         var run = Assert.IsType<DungeonRunState>(runs.Find(owner));
         Assert.IsType<DungeonRunMode.YundyRun>(run.Layout.Mode);
         Assert.InRange(run.CurrentRoomMapId, 80000, 80004);
@@ -65,6 +67,7 @@ public sealed class YundyRunWireTests
         Assert.Contains("63", result);
         await player.SendAsync(0x04B4, Report(2, 3, 63, 50), ct);
         await ReturnAsync(player, ct);
+        Assert.Contains(player.Frames, frame => HasRemaining(frame, 1));
         Assert.Null(runs.Find(owner));
         if (!player.Frames.Any(HasFragmentUpdate))
             await player.ReadUntilAsync(HasFragmentUpdate, ct);
@@ -88,6 +91,7 @@ public sealed class YundyRunWireTests
         await LoadAsync(player, ct);
         await player.SendAsync(0x04B4, Report(1, 5), ct);
         await ReturnAsync(player, ct);
+        Assert.Contains(player.Frames, frame => HasRemaining(frame, 0));
         Assert.Equal(53L, await InventoryRewardAsync(server, 1, ct));
         Assert.Empty(await RewardsAsync(server, ct));
         await player.SendAsync(0x0011, EntryChat(), ct);
@@ -101,6 +105,7 @@ public sealed class YundyRunWireTests
         await SetLevelAsync(server, 2, 17, ct);
         await FillMaterialBagAsync(server, 2, ct);
         await other.SelectCharacterAsync(ct, rosterIndex: 1);
+        Assert.Contains(other.Frames, frame => HasRemaining(frame, 0));
         await other.SendAsync(0x0011, EntryChat(), ct);
         await ReadNoticeAsync(other, "今日入场次数已用完", ct);
         Assert.Null(runs.Find(new CharacterId(2)));
@@ -196,6 +201,8 @@ public sealed class YundyRunWireTests
             await player.ReadUntilAsync(frame => IsPlacement(frame) && frame.Body[0] == operations[^1], ct);
             await player.FenceAsync(ct);
             Assert.Equal(operations, player.Frames.Skip(prior).Where(IsPlacement).Select(frame => frame.Body[0]));
+            Assert.Contains(player.Frames.Skip(prior), frame => HasRemaining(frame, action == "enable" ? (byte)3 : (byte)0));
+            Assert.Equal(action == "enable", player.Frames.Skip(prior).Any(HasNativeEvent));
         }
     }
 
@@ -225,9 +232,26 @@ public sealed class YundyRunWireTests
             return revision;
         }));
 
-    private static async Task StartAsync(WireClient player, CancellationToken ct)
+    private static bool HasRemaining(WireFrame frame, byte count) =>
+        frame.Is(0, 0x049A) && frame.Body.SequenceEqual(new byte[] { 0x71, 0x17, 0, 0, count });
+
+    private static bool HasNativeEvent(WireFrame frame) =>
+        frame.Is(0, 0x006C) && frame.Body.IndexOf(new byte[] { 0x0E, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) >= 0;
+
+    private static async Task StartAsync(WireClient player, CancellationToken ct, bool native = false)
     {
-        await player.SendAsync(0x0011, EntryChat(), ct);
+        if (native)
+        {
+            // The NPC asks for its directed DGN, then requests native Normal difficulty.
+            await player.SendAsync(0x000F, BitConverter.GetBytes(YundyRun.DungeonId), ct);
+            await player.SendAsync(0x0010, [.. BitConverter.GetBytes(YundyRun.DungeonId), .. new byte[11]], ct);
+            var selectionOpened = await player.ReadUntilAsync(frame => frame.Is(1, 0x000F), ct);
+            Assert.Equal(1, selectionOpened.Body[0]);
+        }
+        else
+        {
+            await player.SendAsync(0x0011, EntryChat(), ct);
+        }
         var dungeon = await player.ReadUntilAsync(frame => frame.Is(0, 0x001C) || frame.Is(0, 0x01F7), ct);
         Assert.True(dungeon.Is(0, 0x001C), dungeon.Body.Length > 5 ? Encoding.UTF8.GetString(dungeon.Body[5..]) : "Entry notice");
         Assert.Equal(YundyRun.DungeonId, BinaryPrimitives.ReadInt32LittleEndian(dungeon.Body));

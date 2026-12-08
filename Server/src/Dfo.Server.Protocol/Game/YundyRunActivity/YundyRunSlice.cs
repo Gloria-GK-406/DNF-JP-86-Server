@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.YundyRunActivity;
@@ -76,6 +77,12 @@ internal static class YundyRunRegistration
     internal static void AddYundyRunSlice(this IServiceCollection services)
     {
         services.AddGameCmdMessageDecoder<YundyRunDecoder>(ClientMessageType.GameYundyRunReport);
+        services.AddGameNotiMessageEncoder<YundyRunRemainingEntries, YundyRunRemainingEntriesEncoder>();
+        services.AddManagedEventClientParticipant<YundyRunClientParticipant>(
+            new(ManagedEventClientAnchor.EntryAfterSchedules, 65),
+            new(ManagedEventClientAnchor.RefreshTail, 65),
+            new(ManagedEventClientAnchor.AfterTownReturn, 65),
+            new(ManagedEventClientAnchor.AfterTownAreaArrival, 65));
         services.AddProtocolCommandHandler<GameYundyRunCommand, bool, YundyRunCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameYundyRunReport, typeof(YundyRunRequest)));
         services.RegisterProtocolMessageHandler<YundyRunHandler, YundyRunRequest, GameYundyRunCommand>(ClientMessageType.GameYundyRunReport);
