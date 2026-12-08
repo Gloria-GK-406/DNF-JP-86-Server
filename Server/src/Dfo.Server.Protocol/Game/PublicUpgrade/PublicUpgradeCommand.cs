@@ -128,7 +128,7 @@ internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainServic
         if (slots.Find(actor.CharacterId, slot) is not { } binding
             || await binding.Container.GetAsync(slot.Index, ct).ConfigureAwait(false) is not { } item
             || item.ItemId != request.ItemId || item.Snapshot.IsPile || item.Snapshot.ItemUid is null) return null;
-        return new((short)request.First, item.Snapshot);
+        return new(slot, item.Snapshot);
     }
 
     private async ValueTask<bool> DonateAsync(CommandExecutionContext context, SelectedSessionRecipient donor, PublicUpgradeRoom room,

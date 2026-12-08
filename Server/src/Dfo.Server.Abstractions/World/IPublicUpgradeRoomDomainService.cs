@@ -9,7 +9,7 @@ public interface IPublicUpgradeRoomDomainService
     bool Enabled { get; }
     PublicUpgradeRoom? Find(SelectedSessionIdentity actor);
     PublicUpgradeRoom? OwnedBy(SelectedSessionIdentity actor);
-    bool IsInterrupted(SelectedSessionIdentity actor, short slot, int itemId);
+    bool IsInterrupted(SelectedSessionIdentity actor, BusinessSlot slot, int itemId);
     bool IsAwaitingCompletion(PublicUpgradeRoom room);
     PublicUpgradeRoom? Open(TownAreaMember host, ushort x, ushort y);
     IReadOnlyList<PublicUpgradeRoom> Visible(TownAreaMember member);
@@ -41,9 +41,9 @@ public sealed record PublicUpgradeRoom(ushort Id, TownAreaMember Host, ushort X,
     public ReinforcementContribution Contribution => new(Gold, Cubes);
 }
 
-public sealed record PublicUpgradeSelection(short Slot, ItemSnapshot Item);
+public sealed record PublicUpgradeSelection(BusinessSlot Slot, ItemSnapshot Item);
 
-public sealed record PublicUpgradeResult(byte Outcome, int ItemId, byte Level);
+public sealed record PublicUpgradeResult(EquipmentReinforcementOutcome Outcome, int ItemId, byte Level);
 
 public sealed record PublicUpgradeDeparture(PublicUpgradeRoom Room, SelectedSessionIdentity Actor,
     IReadOnlyList<SelectedSessionIdentity> Spectators);

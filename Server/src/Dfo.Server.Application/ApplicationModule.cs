@@ -138,6 +138,7 @@ public sealed class ApplicationModule : IServerModule
             configuration.GetValue("PublicUpgrade:MaxCubesPerGift", 1000)));
         services.AddSingleton<Dfo.Server.Application.World.PublicUpgradeRuleService>();
         services.AddSingleton<Dfo.Server.Abstractions.World.IPublicUpgradeRoomDomainService, Dfo.Server.Application.World.PublicUpgradeRooms>();
+        services.AddSessionDepartureParticipant<Dfo.Server.Application.World.PublicUpgradeDepartureParticipant>();
         services.AddIllusionTower();
         services.AddDungeonDrops(configuration);
         services.AddCreatures();

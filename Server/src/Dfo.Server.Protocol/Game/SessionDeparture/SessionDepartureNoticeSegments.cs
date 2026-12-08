@@ -23,6 +23,7 @@ internal static class SessionDepartureNoticeSegments
 {
     public static SessionDepartureNoticeSegment OwnerRequired { get; } = new(nameof(OwnerRequired));
     public static SessionDepartureNoticeSegment ExpertStoreVisitors { get; } = new(nameof(ExpertStoreVisitors));
+    public static SessionDepartureNoticeSegment PublicUpgrade { get; } = new(nameof(PublicUpgrade));
     public static SessionDepartureNoticeSegment TownPeers { get; } = new(nameof(TownPeers));
     public static SessionDepartureNoticeSegment Party { get; } = new(nameof(Party));
     public static SessionDepartureNoticeSegment Raid { get; } = new(nameof(Raid));
@@ -36,6 +37,7 @@ internal static class SessionDepartureNoticeSegments
     [
         OwnerRequired,
         ExpertStoreVisitors,
+        PublicUpgrade,
         TownPeers,
         Party,
         Raid,

@@ -35,7 +35,8 @@ internal static class SessionDepartureDeliveries
         [
             ProtocolAlgorithmFixture.Create<SessionDepartureOwnerNoticeProjection>(supplied),
             ProtocolAlgorithmFixture.Create<ExpertStoreVisitorDepartureProjection>(supplied),
-            ProtocolAlgorithmFixture.Create<TownPeerDepartureProjection>(withUpgrade),
+            ProtocolAlgorithmFixture.Create<PublicUpgradeDepartureNoticeProjection>(withUpgrade),
+            ProtocolAlgorithmFixture.Create<TownPeerDepartureProjection>(supplied),
             ProtocolAlgorithmFixture.Create<PartyDepartureNoticeProjection>(supplied),
             ProtocolAlgorithmFixture.Create<AntonRaidDepartureNoticeProjection>(withSquads),
             ProtocolAlgorithmFixture.Create<ConversationDepartureNoticeProjection>(supplied),

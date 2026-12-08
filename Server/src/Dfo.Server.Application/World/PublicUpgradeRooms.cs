@@ -29,7 +29,7 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeRuleService rules, ITownAr
     private Room? FindOwnedRoom(SelectedSessionIdentity actor) =>
         memberships.GetValueOrDefault(actor) is { } room && room.State.Host.Session == actor ? room : null;
 
-    public bool IsInterrupted(SelectedSessionIdentity actor, short slot, int itemId) =>
+    public bool IsInterrupted(SelectedSessionIdentity actor, BusinessSlot slot, int itemId) =>
         interrupted.TryGetValue(actor, out var attempt) && attempt.Until > clock.GetUtcNow()
         && attempt.Selection.Slot == slot && attempt.Selection.Item.ItemId == itemId;
 
@@ -162,16 +162,10 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeRuleService rules, ITownAr
     {
         if (FindOwnedRoom(host) is not { } room || room.State.Selection is not { } selection
             || room.State.WaitingUntil is null || receipt.Session != host) return null;
-        var outcome = receipt.Outcome switch
-        {
-            EquipmentReinforcementOutcome.Succeeded => (byte)0,
-            EquipmentReinforcementOutcome.Destroyed => (byte)2,
-            _ => (byte)1,
-        };
         return room.State = room.State with
         {
             WaitingUntil = null,
-            LastResult = new(outcome, itemId, receipt.NewLevel),
+            LastResult = new(receipt.Outcome, itemId, receipt.NewLevel),
             Selection = receipt.Changes.FirstOrDefault(change => change.Slot == receipt.TargetSlot)?.Core is { } item
                 ? new(selection.Slot, item)
                 : null,

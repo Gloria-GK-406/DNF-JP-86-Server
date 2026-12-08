@@ -113,20 +113,28 @@ internal static class PublicUpgradePackets
         Write(ServerMessageType.GamePublicUpgradeSelected, writer =>
         {
             writer.Write(room.Id);
-            writer.Write(selection.Slot);
+            writer.Write(SelectionWireSlot(selection));
             writer.Write(selection.Item.ItemId);
             writer.Write(selection.Item.ReinforcementLevel);
         });
 
     internal static IGameNotiMessage Preview(PublicUpgradeSelection selection, DateTimeOffset at) =>
         new InventoryDeltaMessage((InventoryContainerType)30,
-            [new(selection.Item.ItemUid, selection.Slot, selection.Item.ToCore())], at);
+            [new(selection.Item.ItemUid, SelectionWireSlot(selection), selection.Item.ToCore())], at);
+
+    private static short SelectionWireSlot(PublicUpgradeSelection selection) =>
+        checked((short)A21InventoryLayout.ToGameSlot(selection.Slot).Index);
 
     internal static PublicUpgradeNotice Completed(PublicUpgradeRoom room, PublicUpgradeResult result) =>
         Write(ServerMessageType.GamePublicUpgradeResult, writer =>
         {
             writer.Write(room.Id);
-            writer.Write(result.Outcome);
+            writer.Write(result.Outcome switch
+            {
+                EquipmentReinforcementOutcome.Succeeded => (byte)0,
+                EquipmentReinforcementOutcome.Destroyed => (byte)2,
+                _ => (byte)1,
+            });
             writer.Write(result.ItemId);
             writer.Write(result.Level);
         });

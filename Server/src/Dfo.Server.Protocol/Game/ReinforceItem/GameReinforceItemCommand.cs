@@ -47,15 +47,16 @@ public sealed class GameReinforceItemCommandHandler(
         PhoenixWeaponPanel? phoenixPanel = null;
         var room = publicRooms.OwnedBy(session);
         var pending = room?.WaitingUntil is not null;
+        var validSlots = TrySlots(message, out var target, out var material, out var ticket);
         if (room is not null && (!publicRooms.IsAwaitingCompletion(room) || !publicRooms.IsHere(room.Host) || message.Method != 0
-                || message.TargetList != InventoryContainerType.Main || room.Selection?.Slot != message.TargetSlot
+                || message.TargetList != InventoryContainerType.Main || !validSlots || room.Selection?.Slot != target
                 || room.Selection?.Item.ItemId != message.ExpectedItemId)
             || room is null && message.Method == 0 && message.TargetList == InventoryContainerType.Main
-                && publicRooms.IsInterrupted(session, message.TargetSlot, message.ExpectedItemId))
+                && validSlots && publicRooms.IsInterrupted(session, target, message.ExpectedItemId))
             response = new(false, 0x04);
         else if (message.Method is not (0 or 1 or 5))
             response = new(false, 0x17);
-        else if (!TrySlots(message, out var target, out var material, out var ticket))
+        else if (!validSlots)
             response = new(false, 0x04);
         else
         {

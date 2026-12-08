@@ -81,6 +81,7 @@ internal sealed partial class GameTownMovementCommandHandler :
     private readonly ICommandWorkUnits units;
     private readonly IGameCommandOutbox outbox;
     private readonly TimeProvider clock;
+    private readonly IPublicUpgradeRoomDomainService publicUpgradeRooms;
     private readonly PublicUpgradeProjection publicUpgrade;
     public GameTownMovementCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         IOnlineCharacterRuntimeDomainService onlineCharacters, ITownAreaDomainService townAreas, IChannelEntryDomainService channels,
@@ -90,7 +91,8 @@ internal sealed partial class GameTownMovementCommandHandler :
         IMarriageQueryDomainService marriage, IMarriageHousingQueryDomainService housing,
         ITownTransitDomainService transit, ITownEntryReadinessDomainService townReadiness,
         ICharacterDomainService characters, IExperienceCapsuleDomainService growthCapsules,
-        IAccountHonorDomainService honor, TimeProvider clock, PublicUpgradeProjection publicUpgrade)
+        IAccountHonorDomainService honor, TimeProvider clock, IPublicUpgradeRoomDomainService publicUpgradeRooms,
+        PublicUpgradeProjection publicUpgrade)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.onlineCharacters = onlineCharacters; this.towns = towns; this.housing = housing; this.parties = parties; this.channels = channels; this.persistence = persistence; this.units = units; this.outbox = outbox; this.marriage = marriage; this.transit = transit;
@@ -99,6 +101,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         this.growthCapsules = growthCapsules;
         this.honor = honor;
         this.clock = clock;
+        this.publicUpgradeRooms = publicUpgradeRooms;
         this.publicUpgrade = publicUpgrade;
     }
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetUserAreaCommand command, CancellationToken cancellationToken) =>
@@ -217,8 +220,8 @@ internal sealed partial class GameTownMovementCommandHandler :
         var weddingAppearance = marriage is null ? null : await marriage.AppearanceAsync(session, cancellationToken).ConfigureAwait(false);
         var crossing = await transit.CrossAsync(session, channel.ChannelId, message.TownId, message.AreaId,
             message.X, message.Y, sharesTownPresence, cancellationToken).ConfigureAwait(false);
-        if (crossing is { Kind: not TownAreaMembershipChangeKind.Unchanged })
-            await publicUpgrade.CloseDepartedAsync(cancellationToken).ConfigureAwait(false);
+        if (crossing is { Kind: not TownAreaMembershipChangeKind.Unchanged } && publicUpgradeRooms.Enabled)
+            await publicUpgrade.SweepAsync(publicUpgradeRooms.RemoveDeparted(), [], cancellationToken).ConfigureAwait(false);
         if (crossing is null || !await TownMovementProjection.TownProjectTransferAsync(sessions, townAreas, projections,
                 new PartyTownProjectionDelivery(parties, townAreas, sessions, projections, projectionState), currentViews, housing, outbox,
                 context.Connection.ConnectionId, session, result, standingMember, cancellationToken, crossing.ClosedExpertStore).ConfigureAwait(false))

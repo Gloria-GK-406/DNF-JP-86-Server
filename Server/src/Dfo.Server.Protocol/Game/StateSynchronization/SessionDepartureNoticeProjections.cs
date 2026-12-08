@@ -48,7 +48,7 @@ internal sealed class ExpertStoreVisitorDepartureProjection(ICommandProjections 
 /// A store that closed in the area comes before the departure itself, which is the order the client has always been
 /// told them in; the notices are ordered by kind rather than by the participant that handed them over.
 /// </remarks>
-internal sealed class TownPeerDepartureProjection(ICommandProjections projections, PublicUpgradeProjection publicUpgrade)
+internal sealed class TownPeerDepartureProjection(ICommandProjections projections)
     : SessionDepartureNoticeProjection<TownPeerDepartureNotice>
 {
     public override SessionDepartureNoticeSegment Segment => SessionDepartureNoticeSegments.TownPeers;
@@ -56,7 +56,6 @@ internal sealed class TownPeerDepartureProjection(ICommandProjections projection
     protected override async ValueTask ProjectAsync(IReadOnlyList<TownPeerDepartureNotice> notices,
         CancellationToken cancellationToken)
     {
-        await publicUpgrade.CloseDepartedAsync(cancellationToken).ConfigureAwait(false);
         var audiences = new List<(IReadOnlyList<SelectedSessionIdentity> Audience, List<SelectedSessionCleanupNotice> Notices)>();
         foreach (var notice in notices)
         {

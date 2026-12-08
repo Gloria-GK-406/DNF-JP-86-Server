@@ -129,6 +129,7 @@ internal static class SessionDepartureComposition
             NullLogger<PvpRoomDepartureParticipant>.Instance),
         new ConversationDepartureParticipant(domain.Conversations, domain.Sessions),
         new TownPeerDepartureParticipant(domain.TownAreas, domain.Sessions),
+        new PublicUpgradeDepartureParticipant(TestRequired.DisabledPublicUpgrade, domain.TownAreas, domain.Sessions),
         new FriendDepartureParticipant(domain.Sessions, domain.Relations, domain.Identities,
             NullLogger<FriendDepartureParticipant>.Instance),
         new GuildDepartureParticipant(domain.Sessions, domain.Guilds, NullLogger<GuildDepartureParticipant>.Instance),

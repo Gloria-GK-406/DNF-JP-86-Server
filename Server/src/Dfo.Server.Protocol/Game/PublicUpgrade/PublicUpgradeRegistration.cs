@@ -1,4 +1,6 @@
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Protocol.Game.SessionDeparture;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Application.Notifications;
 using Dfo.Server.Application.Scheduling;
@@ -31,6 +33,7 @@ internal static class PublicUpgradeRegistration
         services.AddGameNotiMessageEncoder<PublicUpgradeNotice, PublicUpgradeNoticeEncoder>();
         services.AddNotificationHandler<PublicUpgradeArrival, PublicUpgradeArrivalHandler>();
         services.AddSingleton<PublicUpgradeProjection>();
+        services.AddSessionDepartureNoticeProjection<PublicUpgradeSessionDepartureNotice, PublicUpgradeDepartureNoticeProjection>();
         if (configuration.GetValue("PublicUpgrade:Enabled", false))
         {
             services.AddScoped<PublicUpgradeSweepTask>();
