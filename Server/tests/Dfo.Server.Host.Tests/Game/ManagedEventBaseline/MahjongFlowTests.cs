@@ -135,6 +135,14 @@ public sealed class MahjongFlowTests
         Assert.True(table.Placement.FacesLeft);
         Assert.Empty(await server.MahjongTableAsync(changedEventId: 2208));
 
+        Assert.Equal(3, (await server.MahjongDispatchAsync(0x0456, 1)).Count);
+        await server.ArrangeMahjongDrawAsync([11, 11, 15, 15, 21, 21, 24, 24, 27, 32, 35, 38, 39], 34);
+        Assert.Equal(1, (await server.MahjongDispatchAsync(0x0457, 0))[0][15]);
+        var reward = Assert.Single((await server.ReadInboxAsync()).SelectMany(mail => mail.Attachments),
+            attachment => attachment.Asset is MailAsset.Stackable { ItemId: 10004875, Count: 1 });
+        var inventory = await server.ClaimMailboxAttachmentAsync(reward.Id, sequence: 1);
+        Assert.Contains(inventory.Updates, update => update.Core.ItemId == 10004875 && update.Core.Value == 1);
+
         await server.SetAsync("mahjong", EventOperation.Disable);
         Assert.False(Assert.Single(await server.MahjongTableAsync()).Visible);
     }
