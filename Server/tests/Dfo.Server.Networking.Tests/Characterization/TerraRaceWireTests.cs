@@ -18,6 +18,7 @@ public sealed class TerraRaceWireTests
     private const int DungeonId = 3524;
     private const int TicketItem = 10004114;
     private const int RewardItem = 10000704;
+    private const string EntrancePlacement = "[map]2 0[/map][npc]207 `left` 544 200 0[/npc]";
     private static readonly byte[] ResultRequest = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80];
 
     [PvfFact]
@@ -31,6 +32,7 @@ public sealed class TerraRaceWireTests
             Clock = clock,
             Settings = new Dictionary<string, string?>
             {
+                ["TerraRace:EnableTownNpc"] = "true",
                 ["TerraRace:EntryItem"] = TicketItem.ToString(),
                 ["TerraRace:RewardItem"] = RewardItem.ToString(),
             },
@@ -38,10 +40,11 @@ public sealed class TerraRaceWireTests
 
         var progress = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
         using var racer = await server.EnterWorldAsync("terra", "terra-racer", "TerraRunner", ct,
-            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={progress} WHERE character_id=1;", ct));
+            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86, exp={progress}, tutorial_completed=1, last_inn_town_id=2 WHERE character_id=1;", ct));
         var runs = server.Services.GetRequiredService<IDungeonRunQueryDomainService>();
         DungeonRunState? Current() => runs.Find(new CharacterId(racer.WireUserId));
 
+        Assert.Equal(new byte[] { 2 }, EntranceOperations(racer.Frames));
         Assert.Contains(racer.Frames, frame => frame.Is(0, 0x0222) && frame.Body.SequenceEqual(new byte[] { 0 }));
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
         await AssertRefusedAsync();
@@ -49,8 +52,8 @@ public sealed class TerraRaceWireTests
 
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
         var at = clock.GetUtcNow();
-        await ChangeAsync(Configure(0, "configure"));
-        await ChangeAsync(new(0x8B, 1, "enable"));
+        await ChangeAndAssertEntranceAsync(Configure(0, "configure"), 0);
+        await ChangeAndAssertEntranceAsync(new(0x8B, 1, "enable"), 1);
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
 
         Assert.Empty(await server.QueryAsync($"SELECT count FROM item_slots WHERE owner_id=1 AND id={TicketItem};", ct));
@@ -61,7 +64,9 @@ public sealed class TerraRaceWireTests
         await OpenAndSelectAsync();
         Assert.NotNull(Current());
         Assert.Empty(await server.QueryAsync($"SELECT count FROM item_slots WHERE owner_id=1 AND id={TicketItem};", ct));
+        var beforeReturn = racer.Frames.Count();
         await ReturnToTownAsync();
+        Assert.Equal(new byte[] { 2, 1 }, EntranceOperations(racer.Frames.Skip(beforeReturn)));
         Assert.Empty(await server.QueryAsync("SELECT elapsed_ms FROM terra_race_best;", ct));
 
         await RaceAsync(TimeSpan.FromSeconds(190), checkEarlyResult: true);
@@ -118,7 +123,7 @@ public sealed class TerraRaceWireTests
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
         await AssertRefusedAsync();
         await ReturnToTownAsync();
-        await ChangeAsync(Configure(3, "new-season"));
+        await ChangeAndAssertEntranceAsync(Configure(3, "new-season"), 0);
         await ChangeAndAssertEntranceAsync(new(0x8B, 4, "enable"), 1);
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
         Assert.Single(await server.QueryAsync("SELECT elapsed_ms FROM terra_race_best;", ct));
@@ -217,7 +222,10 @@ public sealed class TerraRaceWireTests
             var first = racer.Frames.Count();
             await ChangeAsync(change);
             await racer.ReadUntilAsync(frame => frame.Is(0, 0x0222) && frame.Body.SequenceEqual(new byte[] { expected }), ct);
-            Assert.Contains(racer.Frames.Skip(first), frame => frame.Is(0, 0x0222) && frame.Body.SequenceEqual(new byte[] { expected }));
+            await racer.ReadUntilAsync(frame => IsEntrancePlacement(frame) && frame.Body[0] == (expected == 1 ? 1 : 2), ct);
+            await racer.FenceAsync(ct);
+            Assert.Equal(expected == 1 ? new byte[] { 2, 1 } : new byte[] { 2 },
+                EntranceOperations(racer.Frames.Skip(first)));
         }
 
         Task SeedTicketAsync()
@@ -235,6 +243,12 @@ public sealed class TerraRaceWireTests
         Task<IReadOnlyList<object?[]>> RewardMailsAsync() => server.QueryAsync(
             $"SELECT item_count FROM mailbox_attachments WHERE item_template_id={RewardItem};", ct);
     }
+
+    private static bool IsEntrancePlacement(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length > 5
+        && Encoding.ASCII.GetString(frame.Body[5..]) == EntrancePlacement;
+
+    private static byte[] EntranceOperations(IEnumerable<WireFrame> frames) =>
+        frames.Where(IsEntrancePlacement).Select(frame => frame.Body[0]).ToArray();
 
     private static bool NoticeContains(WireFrame frame, string text) =>
         frame.Is(0, 0x01F7) && frame.Body.Length >= 5 && Encoding.UTF8.GetString(frame.Body[5..]).Contains(text);

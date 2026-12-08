@@ -22,6 +22,25 @@ internal sealed class TerraRaceEvent : IManagedEventDeclaration, IManagedEventIn
     public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 }
 
+internal sealed class TerraRaceTownRuleService(ITownDefinitionSource towns)
+{
+    private const int EntranceNpcId = 207;
+
+    internal async ValueTask<TownNpcPlacement?> ReadPlacementAsync(byte townId, byte areaId, CancellationToken ct)
+    {
+        if ((await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is not { Kind: TownAreaKind.Gate } room)
+            return null;
+
+        var map = room.MapPath.Replace('\\', '/');
+        var nameStart = map.LastIndexOf('/') + 1;
+        foreach (var variant in new[] { map, map.Insert(nameStart, "(r)"), map.Insert(nameStart, "(f)") })
+            if ((await towns.GetNpcIdsAsync(variant, ct).ConfigureAwait(false)).Contains(EntranceNpcId))
+                return null;
+
+        return new(townId, areaId, new(544, 200) { NpcId = EntranceNpcId }, FacesLeft: true);
+    }
+}
+
 internal sealed record TerraRaceOptions(TimeSpan Limit, int EntryItem, int RewardItem, int RewardCount)
 {
     public static TerraRaceOptions From(IConfiguration configuration)
@@ -151,5 +170,6 @@ internal static class TerraRaceRegistration
         services.AddManagedEvent<TerraRaceEvent>();
         services.TryAddSingleton(TerraRaceOptions.From(configuration));
         services.TryAddSingleton<ITerraRaceDomainService, TerraRaceDomainService>();
+        services.TryAddSingleton<TerraRaceTownRuleService>();
     }
 }
