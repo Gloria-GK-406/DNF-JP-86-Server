@@ -21,7 +21,8 @@ public interface ITeleportConsumableRuleService
     ValueTask<TeleportConsumableRule?> RuleForAsync(int itemId, CancellationToken ct);
     ValueTask<TeleportConsumablePlan> BuildAsync(TeleportConsumableRule rule, BusinessSlot source,
         ItemReference item, ItemUseCandidate facts, CharacterPositionState standing,
-        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, DateTimeOffset at, CancellationToken ct);
+        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, CharacterPositionState? npcDestination,
+        DateTimeOffset at, CancellationToken ct);
 }
 public sealed record MoveToTownEffect(CharacterPositionState Expected, CharacterPositionState Destination,
     bool PersistsPosition, TownAreaKey SourceArea, int ChannelId) : DomainEffect

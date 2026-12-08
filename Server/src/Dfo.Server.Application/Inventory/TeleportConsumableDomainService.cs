@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Channel;
@@ -13,7 +14,7 @@ internal sealed class TeleportConsumableDomainService(ISelectedSessionDomainServ
     ICharacterActivityAdmission activityAdmission, IOnlineCharacterRuntimeDomainService onlineCharacters,
     IBusinessInventorySlotDomainService slots, ICharacterItemUseDomainService itemUse,
     ITeleportConsumableRuleService rules, IItemUseRuleService judgement,
-    IApplyEffectsDomainService effects, TimeProvider clock) : ITeleportConsumableDomainService
+    IPhantomAnvilDomainService phantomAnvil, IApplyEffectsDomainService effects, TimeProvider clock) : ITeleportConsumableDomainService
 {
     public async ValueTask<TeleportConsumableResult> UseAsync(SelectedSessionIdentity session, BusinessSlot source,
         int expectedItemId, byte townId, ChannelEntryIdentity channel, IEffectFootprintRecorder footprint, CancellationToken ct)
@@ -32,7 +33,10 @@ internal sealed class TeleportConsumableDomainService(ISelectedSessionDomainServ
         var facts = await itemUse.FactsAsync(session.CharacterId,
             judgement.CooldownFor(item.ItemId, rule.Use, useSessionCooldown: true), at, ct).ConfigureAwait(false);
         if (facts is null) return new(ItemUsability.CharacterStateUnavailable);
-        var plan = await rules.BuildAsync(rule, source, item, facts, standing, townId, channel, member.Area, at, ct).ConfigureAwait(false);
+        var npcDestination = rule.Destination.NpcId is { } npcId
+            ? await phantomAnvil.TeleportDestinationAsync(item.ItemId, npcId, townId, at, ct).ConfigureAwait(false) : null;
+        var plan = await rules.BuildAsync(rule, source, item, facts, standing, townId, channel, member.Area,
+            npcDestination, at, ct).ConfigureAwait(false);
         if (plan.Status != ItemUsability.Allowed) return new(plan.Status);
         var applied = await effects.ApplyAsync(new(session.AccountId, session.CharacterId, at, footprint, session), plan.Effects, ct).ConfigureAwait(false);
         var remaining = applied.Changes<ContainerConsumptionChange>().Single().RemainingCount;

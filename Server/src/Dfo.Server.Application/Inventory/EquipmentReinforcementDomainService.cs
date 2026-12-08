@@ -198,7 +198,7 @@ internal sealed class EquipmentReinforcementDomainService(
             decrement.Remaining?.Value ?? 0, await characters.Get(session.CharacterId).GoldAsync(ct).ConfigureAwait(false),
             [new(target, changed), new(material, remaining?.Snapshot)], [], after)
         {
-            ApplyTargetThroughAckOnly = true,
+            Mode = EquipmentReinforcementMode.PhantomAnvil,
         });
     }
 

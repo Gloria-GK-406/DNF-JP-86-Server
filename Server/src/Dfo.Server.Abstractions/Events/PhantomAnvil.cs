@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -49,6 +50,8 @@ public interface IPhantomAnvilDomainService
     bool Enabled { get; }
     ValueTask<PhantomAnvilClaimState?> ClaimStateAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
     ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct);
+    ValueTask<CharacterPositionState?> TeleportDestinationAsync(int itemId, int npcId, byte townId,
+        DateTimeOffset at, CancellationToken ct);
     ValueTask<PhantomAnvilResult> ReinforceAtNpcAsync(SelectedSessionIdentity session, BusinessSlot target,
         BusinessSlot material, int currentLevel, CancellationToken ct);
     ValueTask<PhantomAnvilResult> UseAsync(SelectedSessionIdentity session, PhantomAnvilAction action,

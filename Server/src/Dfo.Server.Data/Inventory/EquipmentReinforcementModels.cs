@@ -35,6 +35,12 @@ public enum EquipmentReinforcementOutcome : byte
     Destroyed = 3,
 }
 
+public enum EquipmentReinforcementMode
+{
+    Standard,
+    PhantomAnvil,
+}
+
 /// <summary>A final slot state from the committed operation; null means empty.</summary>
 public sealed record EquipmentReinforcementSlotChange(
     BusinessSlot Slot,
@@ -57,7 +63,7 @@ public sealed record EquipmentReinforcementReceipt(
     IReadOnlyList<EquipmentReinforcementReward> DestroyRewards,
     DateTimeOffset PreparedAt)
 {
-    public bool ApplyTargetThroughAckOnly { get; init; }
+    public EquipmentReinforcementMode Mode { get; init; }
 }
 
 public readonly record struct ReinforcementContribution(int Gold, int ClearCubes);

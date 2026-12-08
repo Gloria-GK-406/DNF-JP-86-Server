@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -25,6 +26,12 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
     public async ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct) =>
         uid is { } identity && await OpenSeasonAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is { } season
         && await progress.ReadAsync(account, season, WeaponKey, ct) == identity.Value;
+
+    public async ValueTask<CharacterPositionState?> TeleportDestinationAsync(int itemId, int npcId, byte townId,
+        DateTimeOffset at, CancellationToken ct) =>
+        PhantomAnvilRuleService.TeleportDestination(itemId, npcId, townId) is { } destination
+        && await rules.CanPlaceNpcAsync(ct).ConfigureAwait(false)
+        && await events.IsOpenAsync<PhantomAnvilEvent>(at, ct).ConfigureAwait(false) ? destination : null;
 
     public async ValueTask<PhantomAnvilClaimState?> ClaimStateAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {

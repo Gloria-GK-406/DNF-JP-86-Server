@@ -1,10 +1,8 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Effects;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -12,8 +10,7 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed class TeleportConsumableRuleService(ITeleportConsumableDefinitionSource definitions,
-    IItemUseRuleService judgement, ITownDefinitionSource towns, IEntryPlacementRuleService placement,
-    PhantomAnvilRuleService phantomAnvil, IEventManagementDomainService events)
+    IItemUseRuleService judgement, ITownDefinitionSource towns, IEntryPlacementRuleService placement)
     : ITeleportConsumableRuleService
 {
     public async ValueTask<TeleportConsumableRule?> RuleForAsync(int itemId, CancellationToken ct)
@@ -24,7 +21,8 @@ internal sealed class TeleportConsumableRuleService(ITeleportConsumableDefinitio
     }
     public async ValueTask<TeleportConsumablePlan> BuildAsync(TeleportConsumableRule rule, BusinessSlot source,
         ItemReference item, ItemUseCandidate facts, CharacterPositionState standing,
-        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, DateTimeOffset at, CancellationToken ct)
+        byte townId, ChannelEntryIdentity channel, TownAreaKey sourceArea, CharacterPositionState? npcDestination,
+        DateTimeOffset at, CancellationToken ct)
     {
         var status = judgement.Judge(rule.Use, facts);
         if (status != ItemUsability.Allowed) return new(status, []);
@@ -39,14 +37,9 @@ internal sealed class TeleportConsumableRuleService(ITeleportConsumableDefinitio
         var npcArrival = rule.Destination.NpcId is not null;
         if (npcArrival)
         {
-            var anvil = PhantomAnvilEvent.Entrance;
-            if (item.ItemId != PhantomAnvilClient.TeleportItemId || rule.Destination.NpcId != anvil.Position.NpcId
-                || townId != anvil.TownId || !await phantomAnvil.CanPlaceNpcAsync(ct).ConfigureAwait(false)
-                || !await events.IsOpenAsync<PhantomAnvilEvent>(at, ct).ConfigureAwait(false))
+            if (npcDestination is not { } arrival)
                 return new(ItemUsability.PlaceNotAllowed, []);
-            // The native destination builder adds 30 to the minimap NPC Y (RVA 0x011328EB).
-            destination = new(townId, anvil.AreaId, checked((short)anvil.Position.X),
-                checked((short)(anvil.Position.Y + 30)), 0);
+            destination = arrival;
         }
         else
         {

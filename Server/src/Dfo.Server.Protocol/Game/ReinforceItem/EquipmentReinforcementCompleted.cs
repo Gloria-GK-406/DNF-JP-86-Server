@@ -29,7 +29,7 @@ public sealed class EquipmentReinforcementCompletedHandler(
         // The native phantom window retains the equipment object after the ACK updates its level.
         // Replacing that slot would invalidate the window's target for the next attempt.
         var finalSlots = receipt.Changes
-            .Where(change => !receipt.ApplyTargetThroughAckOnly || change.Slot != receipt.TargetSlot)
+            .Where(change => receipt.Mode != EquipmentReinforcementMode.PhantomAnvil || change.Slot != receipt.TargetSlot)
             .Where(change => change.Slot.Space != BusinessInventorySpace.SharedMaterial || change.Core is not null)
             .GroupBy(change => change.Slot)
             .Select(group => group.Last())

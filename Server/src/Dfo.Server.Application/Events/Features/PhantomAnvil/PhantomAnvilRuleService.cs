@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Application.Characters;
 using Dfo.Server.Application.Inventory;
+using Dfo.Server.Data.Characters;
 using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Events;
@@ -24,6 +25,15 @@ internal sealed class PhantomAnvilRuleService(IConfigurationSection configuratio
         return Enabled && EnableTownNpc && content.Load().HasNpc
             && (await towns.GetAsync(npc.TownId, ct).ConfigureAwait(false))?.AreaAt(npc.AreaId) is { } area
             && !(await towns.GetNpcIdsAsync(area.MapPath, ct).ConfigureAwait(false)).Contains(npc.Position.NpcId);
+    }
+
+    public static CharacterPositionState? TeleportDestination(int itemId, int npcId, byte townId)
+    {
+        var npc = PhantomAnvilEvent.Entrance;
+        if (itemId != PhantomAnvilClient.TeleportItemId || npcId != npc.Position.NpcId || townId != npc.TownId)
+            return null;
+        // The NPC potion places the player below the minimap marker (A21 RVA 0x011328EB).
+        return new(townId, npc.AreaId, checked((short)npc.Position.X), checked((short)(npc.Position.Y + 30)), 0);
     }
 
     public int DailyHammers { get; } = configuration["DailyHammers"] switch
