@@ -56,15 +56,15 @@ public sealed class OnlineTicketRefillRegistrationTests
             ["southern-dale.ticket-refill.online"] = typeof(ISouthernDaleDomainService),
             ["tau-kingdom.ticket-refill.online"] = typeof(ITauKingdomDomainService),
             ["kronos.ticket-refill.online"] = typeof(IKronosTicketRefillDomainService),
-            ["jewelry-battle.ticket-refill.online"] = typeof(IJewelryBattleDomainService),
         }, jobs);
 
         var selection = provider.GetServices<OnlineTicketRefillRegistration>().OrderBy(x => x.SelectionOrder).ToArray();
         Assert.Equal(new[] { "tau-kingdom.ticket-refill.online", "southern-dale.ticket-refill.online",
-                "boss-tower.ticket-refill.online", "kronos.ticket-refill.online", "jewelry-battle.ticket-refill.online" },
+                "boss-tower.ticket-refill.online", "kronos.ticket-refill.online", "jewelry-battle.ticket-refill.selection" },
             selection.Select(x => x.TaskId));
-        Assert.Equal(jobs.Keys.Order(), selection.Select(x => x.TaskId).Order());
-        Assert.All(selection, entry => Assert.IsAssignableFrom(jobs[entry.TaskId], entry.Service));
+        Assert.Equal(jobs.Keys.Order(), selection[..^1].Select(x => x.TaskId).Order());
+        Assert.All(selection[..^1], entry => Assert.IsAssignableFrom(jobs[entry.TaskId], entry.Service));
+        Assert.IsAssignableFrom<IJewelryBattleDomainService>(selection[^1].Service);
 
         // Every other item keeps the ordinary period.
         var rules = provider.GetRequiredService<IDailyRefillRuleService>();

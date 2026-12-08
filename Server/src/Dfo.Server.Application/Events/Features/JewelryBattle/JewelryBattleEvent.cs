@@ -2,6 +2,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Application.Inventory;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Microsoft.Extensions.Configuration;
@@ -27,6 +28,10 @@ internal sealed class JewelryBattleEvent(IItemPlacementRuleService items, Jewelr
             if (await items.PlacementForAsync(JewelryBattleRules.Ticket, ct).ConfigureAwait(false)
                 is not { WorldClass: ItemWorldClass.Interchangeable } ticket || !ticket.Destination.Space.IsCarriedItemSpace())
                 return new("PVF 缺少可携带的宝石争夺战悬赏令。");
+            if (options.FragmentDropPercent > 0
+                && (await items.PlacementForAsync(JewelryBattleView.FragmentItemId, ct).ConfigureAwait(false)
+                    is not { WorldClass: ItemWorldClass.Interchangeable } fragment || !fragment.Destination.Space.IsCarriedItemSpace()))
+                return new("PVF 缺少可携带的悬赏令碎片。");
             if (options.RewardsEnabled)
                 foreach (var id in JewelryBattleRules.RewardItems)
                     if (await items.PlacementForAsync(id, ct).ConfigureAwait(false)
@@ -41,7 +46,7 @@ internal sealed class JewelryBattleEvent(IItemPlacementRuleService items, Jewelr
     }
 }
 
-internal sealed record JewelryBattleOptions(bool DailyTicketMail, bool RewardsEnabled, bool EnableTownNpc);
+internal sealed record JewelryBattleOptions(bool DailyTicketMail, bool RewardsEnabled, bool EnableTownNpc, int FragmentDropPercent);
 
 internal sealed class JewelryBattleRules : IOnlineRefilledTicketRule
 {
@@ -74,14 +79,18 @@ internal static class JewelryBattleRegistration
 {
     internal static void AddJewelryBattle(this IServiceCollection services, IConfiguration configuration)
     {
+        var fragmentDropPercent = configuration.GetValue("JewelryBattle:FragmentDropPercent", 15);
+        ArgumentOutOfRangeException.ThrowIfNegative(fragmentDropPercent, "JewelryBattle:FragmentDropPercent");
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(fragmentDropPercent, 100, "JewelryBattle:FragmentDropPercent");
         services.AddSingleton(new JewelryBattleOptions(configuration.GetValue("JewelryBattle:DailyTicketMail", true),
             configuration.GetValue("JewelryBattle:RewardsEnabled", true),
-            configuration.GetValue("JewelryBattle:EnableTownNpc", false)));
+            configuration.GetValue("JewelryBattle:EnableTownNpc", false), fragmentDropPercent));
         services.AddManagedEvent<JewelryBattleEvent>();
         services.AddSingleton<JewelryBattleRules>();
         services.AddSingleton<IJewelryBattleDomainService, JewelryBattleDomainService>();
         services.AddSingleton<JewelryBattleTownNpcRuleService>();
+        services.AddSingleton<IWorldDropContribution, JewelryBattleWorldDrop>();
         services.AddOnlineTicketRefill<IJewelryBattleDomainService, JewelryBattleRules>(
-            "jewelry-battle.ticket-refill.online", 4, "RefillOnlineJewelryBattleTicket");
+            "jewelry-battle.ticket-refill.selection", 4, "RefillJewelryBattleTicketOnSelection", refillOnDailyReset: false);
     }
 }

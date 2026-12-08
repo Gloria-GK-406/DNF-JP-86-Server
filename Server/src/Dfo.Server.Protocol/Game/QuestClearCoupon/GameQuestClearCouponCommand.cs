@@ -16,6 +16,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Dungeons;
@@ -45,7 +46,7 @@ public sealed class GameQuestClearCouponCommandHandler(
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
     IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks,
     IBeanstalkDomainService beanstalk, ILuckyBalloonDomainService luckyBalloon, IGrowthEquipmentDomainService growthEquipment,
-    ISnorkelingDomainService snorkeling, IGuessNumberDomainService guessNumber)
+    ISnorkelingDomainService snorkeling, IGuessNumberDomainService guessNumber, IRecipeCraftDomainService recipes)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -88,6 +89,8 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.RandomFatiguePotionAction => Branch.Fatigue,
                 QuestClearCouponRequest.AuraSkinSlotAction => Branch.AuraSkinSlot,
                 QuestClearCouponRequest.ListedQuestClearAction => Branch.ListedTicket,
+                QuestClearCouponRequest.BeanstalkStackableAction when sourceItemId == JewelryBattleView.FragmentItemId
+                    => Branch.MaterialCompound,
                 QuestClearCouponRequest.BeanstalkStackableAction => Branch.Beanstalk,
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
                 QuestClearCouponRequest.LuckyBalloonBoxAction => Branch.LuckyBalloonBox,
@@ -147,6 +150,15 @@ public sealed class GameQuestClearCouponCommandHandler(
                             BeanstalkStackableResult.Cultivated cultivated => new ActionOutcome(null, null, null, Beanstalk: cultivated.Feed),
                             _ => throw new InvalidOperationException("Unknown Beanstalk stackable result."),
                         };
+                    }
+                    if (branch == Branch.MaterialCompound)
+                    {
+                        var now = clock.GetUtcNow();
+                        var material = await inventory.SourceAsync(session, slot, now, token).ConfigureAwait(false);
+                        if (material.ItemId != JewelryBattleView.FragmentItemId)
+                            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The selected material changed.");
+                        var crafted = await recipes.CraftAsync(session, slot, 1, now, footprint, token).ConfigureAwait(false);
+                        return new ActionOutcome(crafted.Inventory, null, null);
                     }
                     if (branch == Branch.Snorkeling)
                         return new ActionOutcome(await snorkeling.UseTicketAsync(session, slot,
@@ -224,7 +236,8 @@ public sealed class GameQuestClearCouponCommandHandler(
             else
                 logger.LogError(actionFailure, "Stackable action failed character={CharacterId} slot={Slot} item={ItemId} action={Action} branch={Branch}",
                     session.CharacterId, message.SourceSlot, sourceItemId, message.Action, branch);
-            var error = branch == Branch.Beanstalk && actionFailure is OpeningRejectedException { Reason: OpeningRejection.MissingMaterial }
+            var error = branch is Branch.Beanstalk or Branch.MaterialCompound
+                && actionFailure is OpeningRejectedException { Reason: OpeningRejection.MissingMaterial }
                 ? (byte)0x16 : QuestClearCouponPayloadCodec.SilentFailure;
             await RefuseAsync(connection, message, branch == Branch.Coupon, ct, error).ConfigureAwait(false);
             if (branch is Branch.Fatigue or Branch.DimensionEntry && actionFailure is OpeningRejectedException)
@@ -289,7 +302,8 @@ public sealed class GameQuestClearCouponCommandHandler(
             await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
             logger.LogInformation("Fatigue potion used character={CharacterId} slot={Slot} remaining={Remaining}", session.CharacterId, message.SourceSlot, balance.Remaining);
         }
-        else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension or Branch.Beanstalk or Branch.GrowthWeaponDuration or Branch.Snorkeling)
+        else if (branch is Branch.LuckyStar or Branch.AuraSkinSlot or Branch.GuildDungeonExtension or Branch.Beanstalk
+            or Branch.MaterialCompound or Branch.GrowthWeaponDuration or Branch.Snorkeling)
         {
             var following = branch == Branch.AuraSkinSlot
                 ? await ProjectAuraSkinSlotAsync(session, receipt.PreparedAt, ct).ConfigureAwait(false)
@@ -392,7 +406,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action, ErrorCode = error }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling, GuessNumberDigit }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, MaterialCompound, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling, GuessNumberDigit }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
         DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null,
         LuckyBalloonBoxOpened? BalloonBox = null, GuessNumberDigitUse? GuessNumber = null);

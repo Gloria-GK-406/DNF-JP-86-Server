@@ -120,6 +120,6 @@ internal static class JewelryBattleProtocolRegistration
         services.AddProtocolCommandHandler<GameJewelryBattleCheckCommand, bool, JewelryBattleCommands>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameJewelryBattleCheck, typeof(JewelryBattleCheckRequest)));
         services.AddManagedEventClientParticipant<JewelryBattleClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 30), new(ManagedEventClientAnchor.RefreshAfterInformation, 30));
+            new(ManagedEventClientAnchor.EntryAfterInformation, 515), new(ManagedEventClientAnchor.RefreshAfterInformation, 515));
     }
 }

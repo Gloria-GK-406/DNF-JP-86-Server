@@ -38,12 +38,12 @@ internal sealed class JewelryBattleDomainService(IEventManagementDomainService e
         var season = await OpenSeasonAsync(now, ct).ConfigureAwait(false);
         if (season is null) return false;
         var day = days.PeriodDay(now);
+        if (await progress.HasReceivedDailyTicketAsync(session.AccountId, day, ct).ConfigureAwait(false)) return false;
         var state = await ReadAsync(session.AccountId, season, ct).ConfigureAwait(false);
-        if (state.TicketDay == day) return false;
 
         await progress.SaveAsync(session.AccountId, season, state with { TicketDay = day }, ct).ConfigureAwait(false);
         await MailAsync(session, [new(JewelryBattleRules.Ticket, 1)], "宝石争夺战入场券",
-            $"jewelry-battle-ticket:{season}:{session.AccountId.Value}:{day.DayNumber}", now, ct).ConfigureAwait(false);
+            $"jewelry-battle-ticket:{session.AccountId.Value}:{day.DayNumber}", now, ct).ConfigureAwait(false);
         return true;
     }
 

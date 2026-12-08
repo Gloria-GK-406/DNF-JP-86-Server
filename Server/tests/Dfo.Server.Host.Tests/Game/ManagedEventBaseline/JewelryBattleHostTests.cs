@@ -3,10 +3,12 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
 using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.EntryInventory;
@@ -28,6 +30,7 @@ public sealed class JewelryBattleHostTests
     private const ushort Result = 0x04BF;
     private const int Ticket = 490003590;
     private const int Coin = 490003582;
+    private const int Fragment = JewelryBattleView.FragmentItemId;
 
     [Fact]
     [Trait("Category", "Unit")]
@@ -44,6 +47,50 @@ public sealed class JewelryBattleHostTests
         Assert.Single(calendar.Information, item => item.EventId == EventId);
         AssertProgress(server.SelectedFrames, completed: 0, today: 0);
         Assert.Equal(1, await server.PendingJewelryMailAsync(Ticket));
+
+        using (var disabled = await server.ChangeAsGmAsync(new EventChange(EventId, 2, "disable")))
+            Assert.True(disabled.IsSuccessStatusCode, await disabled.Content.ReadAsStringAsync());
+        using (var season = await server.ChangeAsGmAsync(new EventChange(EventId, 3,
+            "new-season", "Jewelry Battle", "Jewelry", "", "", "", server.Now.AddHours(-1), server.Now.AddDays(2))))
+            Assert.True(season.IsSuccessStatusCode, await season.Content.ReadAsStringAsync());
+        using (var enabled = await server.ChangeAsGmAsync(new EventChange(EventId, 4, "enable")))
+            Assert.True(enabled.IsSuccessStatusCode, await enabled.Content.ReadAsStringAsync());
+        await server.GrantJewelryDailyTicketAsync();
+        Assert.Equal(1, await server.PendingJewelryMailAsync(Ticket));
+    }
+
+    [PvfFact]
+    [Trait("Category", "Integration")]
+    public async Task Recommended_monsters_drop_fragments_and_the_native_action_spends_exactly_five()
+    {
+        var archive = new PvfContentOptions().ResolveArchivePath()!;
+        await using var server = await StartServerAsync(pvfArchive: archive, fragmentDropPercent: 100);
+        await server.SeedPlayerAsync();
+        await server.SelectCharacterAsync();
+        Assert.Empty(await server.JewelryFragmentDropsAsync(104));
+        await OpenAsync(server);
+        Assert.Empty(await server.JewelryFragmentDropsAsync(1));
+        Assert.Empty(await server.JewelryFragmentDropsAsync(104, canDrop: false));
+        Assert.Equal(2, (await server.JewelryFragmentDropsAsync(104)).Length);
+
+        await server.GrantJewelryTestTicketsAsync(Fragment, 4);
+        var slot = await server.BeanstalkItemSlotAsync(Fragment, 4);
+        var use = new byte[19];
+        BinaryPrimitives.WriteUInt16LittleEndian(use, slot);
+        BinaryPrimitives.WriteUInt32LittleEndian(use.AsSpan(7), 0x83);
+        Assert.Equal(0, Body(await server.SendJewelryWireAsync(0x0204, use), 1, 0x0204)[0]);
+        Assert.Equal(4, await server.CarriedJewelryCountAsync(Fragment));
+        Assert.Equal(0, await server.CarriedJewelryCountAsync(Ticket));
+
+        await server.GrantJewelryTestTicketsAsync(Fragment, 7);
+        Assert.Equal(1, Body(await server.SendJewelryWireAsync(0x0204, use), 1, 0x0204)[0]);
+        Assert.Equal(6, await server.CarriedJewelryCountAsync(Fragment));
+        Assert.Equal(1, await server.CarriedJewelryCountAsync(Ticket));
+        await server.SendJewelryWireAsync(0x0204, use, fresh: false, replayPrevious: true);
+        Assert.Equal(6, await server.CarriedJewelryCountAsync(Fragment));
+        Assert.Equal(1, await server.CarriedJewelryCountAsync(Ticket));
+        Assert.Equal(new byte[] { 1 }, Body(await server.SendJewelryWireAsync(Start, StartBody(0)), 1, Start));
+        Assert.Equal(0, await server.CarriedJewelryCountAsync(Ticket));
     }
 
     [Fact]
@@ -212,7 +259,7 @@ public sealed class JewelryBattleHostTests
     }
 
     private static Task<ManagedEventBaselineHost> StartServerAsync(TestPlace? places = null, string? pvfArchive = null,
-        bool enableTownNpc = false) =>
+        bool enableTownNpc = false, int fragmentDropPercent = 15) =>
         ManagedEventBaselineHost.StartAsync(configureServices: services =>
         {
             ManagedEventBaselineHost.RegisterIsolatedSelection(services);
@@ -226,6 +273,7 @@ public sealed class JewelryBattleHostTests
         }, realArchive: pvfArchive, overrides: new Dictionary<string, string?>
         {
             ["JewelryBattle:EnableTownNpc"] = enableTownNpc.ToString(),
+            ["JewelryBattle:FragmentDropPercent"] = fragmentDropPercent.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
 
     private static async Task OpenAsync(ManagedEventBaselineHost server)
@@ -284,7 +332,7 @@ public sealed class JewelryBattleHostTests
 
         public ValueTask<ItemPlacement?> GetAsync(int itemId, CancellationToken ct) => itemId switch
         {
-            Ticket or Coin => ValueTask.FromResult<ItemPlacement?>(new(11, 1000, new(BusinessInventorySpace.Material, 0, 55))),
+            Ticket or Coin or Fragment => ValueTask.FromResult<ItemPlacement?>(new(11, 1000, new(BusinessInventorySpace.Material, 0, 55))),
             >= 490003583 and <= 490003588 => ValueTask.FromResult<ItemPlacement?>(new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 47))),
             _ => fallback.GetAsync(itemId, ct),
         };
@@ -312,19 +360,31 @@ public sealed class JewelryBattleHostTests
 internal sealed partial class ManagedEventBaselineHost
 {
     private ushort jewelryWireSequence;
+    private long jewelryWireOrdinal = 1;
+
+    internal Task<RolledDrop[]> JewelryFragmentDropsAsync(int dungeonId, bool canDrop = true) => WriteAsync(async () =>
+    {
+        var context = new MonsterDropContext(DungeonRunId.New(), dungeonId, 19, new(0, 0), 1, DungeonDifficulty.Normal,
+            1, 85, 0, Session.CharacterId, [new(Session.AccountId, Session.CharacterId)],
+            new(new Dictionary<DropDrawEntry, int> { [DropDrawEntry.World] = 2 }))
+        { AllowsActivityMonsterDrops = canDrop };
+        var drops = await Get<IMonsterDropDomainService>().GenerateGroundAsync(1, context, default);
+        return drops.Where(drop => drop.ItemId == JewelryBattleView.FragmentItemId && drop.Delivery == RolledDropDelivery.Ground).ToArray();
+    });
 
     internal async Task<IReadOnlyList<IGameServerMessage>> JewelryRoomArrivalAsync() =>
         (await Get<ManagedEventClientProjection>().ComposeAsync(
             new ManagedEventClientContext.TownAreaArrival(Session, Now, 2, 0), default))
         .At(ManagedEventClientAnchor.AfterTownAreaArrival);
 
-    internal async Task<IReadOnlyList<byte[]>> SendJewelryWireAsync(ushort type, byte[] body, bool fresh = true)
+    internal async Task<IReadOnlyList<byte[]>> SendJewelryWireAsync(ushort type, byte[] body, bool fresh = true,
+        bool replayPrevious = false)
     {
         outbound.Clear();
-        var sequence = ++jewelryWireSequence;
+        var sequence = replayPrevious ? jewelryWireSequence : ++jewelryWireSequence;
         var metadata = new GameMessageMetadata(1, type, 0, sequence)
         {
-            InboundOrdinal = sequence + 1L,
+            InboundOrdinal = ++jewelryWireOrdinal,
             SequenceIsFresh = fresh,
         };
         var binding = Services.GetServices<GameMessageDecoderRegistration>().Single(row => row.Selector == 1 && row.Type == type);

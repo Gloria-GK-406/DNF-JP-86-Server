@@ -181,7 +181,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 宝石争夺战（#515）
 
-**ClientStatic / ContentStatic**。卡西 `20208` 的可见活动键为 `2380`，A21 原生菜单打开 `0x038B`。[CMD 0x04F2](game/client-to-server/0x04F2.md#a21-原生开始) 携带难度，[CMD 0x04F3](game/client-to-server/0x04F3.md#a21-本地积分与结束上报) 上报过程或结束及阶段分、总分，[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#宝石争夺战活动键-2380) 投影次数，[NOTI 0x04BF](game/server-to-client/NOTI-0x04BF.md#a21-宝石与硬币结果提示) 提示宝石和硬币数。**CurrentImplementation（任务分支）** 已接活动启停、日券邮件、扣券、积分结算与奖品邮件，实际 dev PVF 的隔离宿主走通领券至兑换。A21 原生客户端待实测。 [三方证据、候选规则和实机步骤](../Document/tasks/a21-activity-515/verification.md)
+**ClientStatic / ContentStatic**。卡西 `20208` 的可见活动键为 `2380`，A21 原生菜单打开 `0x038B`。[CMD 0x04F2](game/client-to-server/0x04F2.md#a21-原生开始) 携带难度，[CMD 0x04F3](game/client-to-server/0x04F3.md#a21-本地积分与结束上报) 上报过程或结束及阶段分、总分，[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#宝石争夺战活动键-2380) 投影次数，[NOTI 0x04BF](game/server-to-client/NOTI-0x04BF.md#a21-宝石与硬币结果提示) 提示宝石和硬币数。**CurrentImplementation（任务分支）** 已接活动启停、首登日券邮件、推荐地下城掉碎片、[背包合成](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)、扣券、积分结算与奖品邮件。**ClientVerified（隔离服，可玩性）** 用户确认可以游玩。碎片掉落及合成待实机。 [三方证据、候选规则和实机步骤](../Document/tasks/a21-activity-515/verification.md)
 
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 

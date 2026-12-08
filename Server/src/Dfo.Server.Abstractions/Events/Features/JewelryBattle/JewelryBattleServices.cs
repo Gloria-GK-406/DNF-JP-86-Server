@@ -8,6 +8,7 @@ namespace Dfo.Server.Abstractions.Events;
 public interface IJewelryBattlePersistence
 {
     ValueTask<JewelryBattleProgress?> ReadAsync(AccountId account, string season, CancellationToken ct);
+    ValueTask<bool> HasReceivedDailyTicketAsync(AccountId account, DateOnly day, CancellationToken ct);
     ValueTask SaveAsync(AccountId account, string season, JewelryBattleProgress progress, CancellationToken ct);
 }
 
