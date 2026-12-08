@@ -106,18 +106,19 @@ public sealed class PhantomAnvilWireTests
         Assert.Equal(content.HasNpc ? [2] : Array.Empty<int>(), await RefreshAsync("disable", 2, open: false));
         Assert.Equal(content.HasNpc ? [2, 1] : Array.Empty<int>(), await RefreshAsync("enable", 3, open: true));
 
+        const int phantomLightSword = 101040424;
         var weaponRequest = new byte[12];
         BinaryPrimitives.WriteInt32LittleEndian(weaponRequest, 234);
         BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(4), 1);
-        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), 101030624);
+        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), phantomLightSword);
         await ClaimStateAsync(weaponRequest, 0, 0);
-        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), 0);
+        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), 2);
         await ClaimStateAsync(weaponRequest, 1, 0);
         BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), 1);
         await ClaimStateAsync(weaponRequest, 1, 0);
         await ClaimStateAsync(dailyRequest, 1, 1);
         await ClaimStateAsync(dailyRequest, 1, 1);
-        var weapon = await AttachmentAsync(server, 101030624, ct);
+        var weapon = await AttachmentAsync(server, phantomLightSword, ct);
         await ClaimAsync(client, weapon.Id, ct);
         await ClaimAsync(client, (await AttachmentAsync(server, 490000659, ct)).Id, ct);
         var boxSlot = Assert.Single(await server.QueryAsync("SELECT slot_index FROM item_slots WHERE id=490000659 AND owner_scope='character';", ct));
@@ -132,7 +133,7 @@ public sealed class PhantomAnvilWireTests
         var weaponSlot = Assert.Single(await server.QueryAsync($"SELECT slot_index FROM item_slots WHERE kind='world' AND id={weapon.Uid};", ct));
         var body = new byte[16];
         BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(2), checked((short)(long)weaponSlot[0]!));
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), 101030624);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), phantomLightSword);
         BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(8), checked((short)(long)hammerStack[0]!));
         BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(10), -1);
         await RequestAsync(client, 0x02B0, [1, 0], ct);
@@ -144,6 +145,28 @@ public sealed class PhantomAnvilWireTests
         {
             Assert.Equal(1L, (await AttachmentAsync(server, 490000662, ct)).Count);
             Assert.Equal(4L, Assert.Single(await server.QueryAsync("SELECT count FROM item_slots WHERE id=490000660 AND owner_scope='character';", ct))[0]);
+            AssertNativeResult(frames, oldLevel: 0, newLevel: 1, hammers: 4);
+            await RequestAsync(client, 0x02B0, [2, 2], ct);
+            AssertNativeResult(await RequestAsync(client, 0x0050, body, ct), oldLevel: 1, newLevel: 2, hammers: 3);
+            Assert.Equal(2, await LevelAsync(server, weapon.Uid, ct));
+            Assert.Equal(1L, (await AttachmentAsync(server, 490000663, ct)).Count);
+        }
+
+        void AssertNativeResult(WireFrame[] result, byte oldLevel, byte newLevel, int hammers)
+        {
+            var ack = Assert.Single(result, frame => frame.Is(1, 0x0050));
+            Assert.Equal(1, ack.Body[0]);
+            Assert.Equal(hammers, BinaryPrimitives.ReadInt32LittleEndian(ack.Body[4..]));
+            Assert.Equal(oldLevel, ack.Body[11]);
+            Assert.Equal(newLevel, ack.Body[13]);
+            var deltas = result.Where(frame => frame.Is(0, 0x000E) && frame.Body[0] == 0).ToArray();
+            Assert.NotEmpty(deltas);
+            Assert.All(deltas, frame =>
+            {
+                var count = BinaryPrimitives.ReadUInt16LittleEndian(frame.Body[1..]);
+                for (var index = 0; index < count; index++)
+                    Assert.NotEqual((short)(long)weaponSlot[0]!, BinaryPrimitives.ReadInt16LittleEndian(frame.Body[(3 + index * 101)..]));
+            });
         }
 
         move[1] = 4;
@@ -158,9 +181,13 @@ public sealed class PhantomAnvilWireTests
         BinaryPrimitives.WriteInt16LittleEndian(teleport.AsSpan(9), 2440);
         BinaryPrimitives.WriteInt16LittleEndian(teleport.AsSpan(11), 290);
         await ChangeAsync(server, new(2453, 4, "disable"), ct);
+        await client.ReadUntilAsync(frame => frame.Is(0, 0x006C), ct);
+        await client.FenceAsync(ct);
         Assert.Contains(await RequestAsync(client, 0x00ED, teleport, ct), frame => frame.Is(1, 0x00ED) && frame.Body[0] == 0);
         Assert.Equal(3L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
         await ChangeAsync(server, new(2453, 5, "enable"), ct);
+        await client.ReadUntilAsync(frame => frame.Is(0, 0x006C), ct);
+        await client.FenceAsync(ct);
         var sequence = checked((ushort)(client.LastOutboundSequence + 1));
         var transfer = await RequestAsync(client, 0x00ED, teleport, ct, sequence);
         if (content.HasNpc)

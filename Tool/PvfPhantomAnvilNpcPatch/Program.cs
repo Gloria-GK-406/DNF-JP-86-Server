@@ -1,4 +1,5 @@
 using System.Text;
+using Dfo.Pvf.Schema;
 using Dfo.Pvf.Tokens;
 using PvfPackageContentRepair;
 
@@ -41,7 +42,43 @@ if (areaEnd < 0) throw new InvalidDataException("Underfoot event plaza minimap a
 var npcTag = minimap.First(token => token.Text == "[npc]");
 minimap.InsertRange(areaEnd, [npcTag, Sym.Int(367), Sym.Int(2440), Sym.Int(260)]);
 patch.Replace(minimapPath, minimap, "Register the anvil destination for the native NPC potion");
+
+const string rentalPath = "etc/illusion_upgrade_rental.etc";
+const string upgradeTag = "[custom upgrade type]";
+const string upgradeTable = "illusion_upgrade_event";
+var rental = PvfDocument.TryOpen(patch.Archive, rentalPath, PvfPreamble.Ignore)
+    ?? throw new InvalidDataException("Missing phantom rental list.");
+var weaponIds = rental.Sections.Where(section => section.Name == "[package selection]")
+    .SelectMany(section =>
+    {
+        if (section.Values.Count == 0 || section.Values.Count % 4 != 0
+            || section.Values.Any(token => token.Kind != PvfTokenKind.Int32))
+            throw new InvalidDataException("Malformed phantom rental packages.");
+        return section.Values.Chunk(4).Select(row => row[0].Value);
+    }).ToHashSet();
+if (weaponIds.Count == 0) throw new InvalidDataException("No phantom rental weapons found.");
+var equipment = patch.Read("equipment/equipment.lst").Chunk(2)
+    .Where(row => row[0].Kind == PvfTokenKind.Int32 && weaponIds.Contains(row[0].Value))
+    .ToDictionary(row => row[0].Value, row => "equipment/" + row[1].Text);
+foreach (var id in weaponIds)
+{
+    if (!equipment.TryGetValue(id, out var path))
+        throw new InvalidDataException($"Phantom rental weapon {id} has no indexed template.");
+    var script = patch.Read(path);
+    var existing = script.FindIndex(token => token.IsString && token.Text == upgradeTag);
+    if (existing >= 0)
+    {
+        if (existing + 1 >= script.Count || script[existing + 1].Text != upgradeTable
+            || script.FindIndex(existing + 1, token => token.IsString && token.Text == upgradeTag) >= 0)
+            throw new InvalidDataException($"Unexpected custom upgrade table for phantom weapon {id}.");
+        continue;
+    }
+    script.Add(patch.Str(PvfTokenKind.Identifier, upgradeTag));
+    script.Add(patch.Str(PvfTokenKind.QuotedString, upgradeTable));
+    patch.Replace(path, script, "Use the native phantom upgrade table on rental equipment");
+}
 patch.Write(output);
+Console.WriteLine($"Prepared {weaponIds.Count} phantom weapon templates.");
 return 0;
 
 bool SectionAt(int index, string tag, int id) =>

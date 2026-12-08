@@ -196,7 +196,10 @@ internal sealed class EquipmentReinforcementDomainService(
             checked((byte)result.Level), result.Outcome == PhantomAnvilOutcome.Succeeded
                 ? EquipmentReinforcementOutcome.Succeeded : EquipmentReinforcementOutcome.Downgraded,
             decrement.Remaining?.Value ?? 0, await characters.Get(session.CharacterId).GoldAsync(ct).ConfigureAwait(false),
-            [new(target, changed), new(material, remaining?.Snapshot)], [], after));
+            [new(target, changed), new(material, remaining?.Snapshot)], [], after)
+        {
+            ApplyTargetThroughAckOnly = true,
+        });
     }
 
     /// <summary>

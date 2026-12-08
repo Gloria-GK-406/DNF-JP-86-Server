@@ -55,7 +55,10 @@ public sealed record EquipmentReinforcementReceipt(
     int Gold,
     IReadOnlyList<EquipmentReinforcementSlotChange> Changes,
     IReadOnlyList<EquipmentReinforcementReward> DestroyRewards,
-    DateTimeOffset PreparedAt);
+    DateTimeOffset PreparedAt)
+{
+    public bool ApplyTargetThroughAckOnly { get; init; }
+}
 
 public readonly record struct ReinforcementContribution(int Gold, int ClearCubes);
 
