@@ -1,12 +1,10 @@
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class YundyRunTownRuleService(ITownDefinitionSource towns, ITownAreaDomainService townAreas,
-    IEntryPlacementRuleService entryPlacement, IEventManagementDomainService events)
+internal sealed class YundyRunTownRuleService(ITownDefinitionSource towns, IEntryPlacementRuleService entryPlacement)
 {
     internal async ValueTask<TownNpcPlacement?> ReadPlacementAsync(byte townId, byte areaId, CancellationToken ct)
     {
@@ -25,9 +23,8 @@ internal sealed class YundyRunTownRuleService(ITownDefinitionSource towns, ITown
         return new(townId, areaId, new(570, 270) { NpcId = YundyRun.ShopNpcId }, FacesLeft: true);
     }
 
-    internal async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now,
-        CancellationToken ct) => npcId != YundyRun.ShopNpcId
-        || townAreas.Find(session.CharacterId) is { Area: var area, Session: var owner } && owner == session
-        && await entryPlacement.IsSeriaRoomAsync(area.TownId, area.AreaId, ct).ConfigureAwait(false)
-        && await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false);
+    internal bool OwnsShop(int npcId) => npcId == YundyRun.ShopNpcId;
+
+    internal ValueTask<bool> CanAccessShopAsync(TownAreaKey area, bool eventOpen, CancellationToken ct) =>
+        eventOpen ? entryPlacement.IsSeriaRoomAsync(area.TownId, area.AreaId, ct) : ValueTask.FromResult(false);
 }

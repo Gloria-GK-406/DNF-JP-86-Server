@@ -156,12 +156,12 @@ internal static class DungeonContentsRegistration
         var yundy = configuration.GetSection("YundyRun");
         services.AddManagedEvent<YundyRunEvent>();
         services.TryAddSingleton(new YundyRunOptions(yundy.GetValue<bool>("Enabled"),
-            Math.Clamp(yundy.GetValue("DailyEntries", 3), 1, 20),
-            new(Math.Clamp(yundy.GetValue("LimitSeconds", 60), 10, 300),
-                Math.Clamp(yundy.GetValue("MaxPickups", 240), 1, 999),
-                Math.Clamp(yundy.GetValue("FinishBonus", 50), 0, 200), yundy.GetValue<bool>("GrantRewards"))));
+            yundy.GetValue("DailyEntries", 3), yundy.GetValue("LimitSeconds", 60),
+            yundy.GetValue("MaxPickups", 240), yundy.GetValue("FinishBonus", 50), yundy.GetValue<bool>("GrantRewards")));
+        services.TryAddSingleton<YundyRunRuleService>();
         services.TryAddSingleton<IYundyRunDomainService, YundyRunDomainService>();
         services.TryAddSingleton<YundyRunTownRuleService>();
+        services.TryAddSingleton<YundyRunShopAccessDomainService>();
         if (yundy.GetValue<bool>("Enabled"))
         {
             services.AddScoped<YundyRunDailyRefresh>();

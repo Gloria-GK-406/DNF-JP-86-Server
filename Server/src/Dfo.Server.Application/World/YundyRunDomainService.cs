@@ -10,20 +10,18 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed record YundyRunOptions(bool Enabled, int DailyEntries, YundyRunRules Rules);
-
-internal sealed class YundyRunDomainService(YundyRunOptions options, IDungeonAdmissionDomainService admission,
+internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits, IYundyRunAdmissionStore entries,
     DungeonRunStore.YundyRunService runs, IItemDeliveryDomainService delivery,
     IDailyResetRuleService days, TimeProvider clock, IEventManagementDomainService events,
-    INpcShopDomainService shops, IEntryPlacementRuleService placement) : IYundyRunDomainService
+    INpcShopDomainService shops) : IYundyRunDomainService
 {
     public async ValueTask<byte?> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
-        if (!options.Enabled) return null;
+        if (!rules.Enabled) return null;
         if (!await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false)) return 0;
         var consumed = await entries.ReadConsumedAsync(account, days.PeriodDay(now), ct).ConfigureAwait(false);
-        return (byte)Math.Max(0, options.DailyEntries - consumed);
+        return rules.RemainingEntries(consumed);
     }
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
@@ -31,39 +29,32 @@ internal sealed class YundyRunDomainService(YundyRunOptions options, IDungeonAdm
         var now = clock.GetUtcNow();
         if (!await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
-        if (context.DungeonId != YundyRun.DungeonId || context.Participants.Count != 1
-            || context.RequestMode != 0 || context.PracticeMode != 0 || context.MirrorQuestId is not null
-            || context.Facts.Difficulty is not (DungeonDifficulty.Normal or YundyRun.Difficulty)
-            || context.Facts.Intent.Kind is not DungeonEntryIntentKind.Directed
-            || context.Facts.Intent.SelectionOrigin is not { } origin
-            || !await placement.IsSeriaRoomAsync(origin.TownId, origin.AreaId, ct).ConfigureAwait(false))
+        if (await rules.PlanEntryAsync(context, ct).ConfigureAwait(false) is not { } plan)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
 
         var day = days.PeriodDay(now);
-        // The NPC sends wire difficulty 0, while the PVF declares difficulty 1 for this track pool.
-        var facts = context.Facts with { Difficulty = YundyRun.Difficulty };
-        context = context with { Facts = facts };
-        return await admission.ExecuteAsync(context, new() { RequireMinimumLevel = true, ConsumesFatigue = false }, async (receipt, token) =>
+        context = context with { Facts = plan.Facts };
+        return await admission.ExecuteAsync(context, plan.Admission, async (receipt, token) =>
         {
             DungeonLayout layout;
             try
             {
-                var topology = await layouts.ResolveTopologyAsync(YundyRun.DungeonId, facts, Random.Shared.Next(), token)
+                var topology = await layouts.ResolveTopologyAsync(context.DungeonId, plan.Facts, Random.Shared.Next(), token)
                     .ConfigureAwait(false);
                 if (topology is null)
                     return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
-                layout = await layouts.PrepareLayoutAsync(topology with { Mode = new DungeonRunMode.YundyRun(options.Rules) }, token)
+                layout = await layouts.PrepareLayoutAsync(topology with { Mode = plan.Mode }, token)
                     .ConfigureAwait(false);
             }
             catch (InvalidDataException error)
             {
                 return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message);
             }
-            var attempt = await visits.EnterGrantedPartyAsync(context.Participants, layout, facts, receipt, token)
+            var attempt = await visits.EnterGrantedPartyAsync(context.Participants, layout, plan.Facts, receipt, token)
                 .ConfigureAwait(false);
             if (attempt.Entry?.Change is not { } change)
                 return attempt;
-            return await entries.TryConsumeAsync(context.Participants[0].AccountId, day, change.Run.RunId, options.DailyEntries, token)
+            return await entries.TryConsumeAsync(context.Participants[0].AccountId, day, change.Run.RunId, plan.DailyLimit, token)
                 .ConfigureAwait(false) ? attempt : DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);
         }, ct).ConfigureAwait(false);
     }

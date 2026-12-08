@@ -4,7 +4,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class YundyRunEvent(YundyRunOptions options)
+internal sealed class YundyRunEvent(YundyRunRuleService rules)
     : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution
 {
     private const int ClientEntryEventId = 270;
@@ -21,5 +21,5 @@ internal sealed class YundyRunEvent(YundyRunOptions options)
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(
         EventConfiguration configuration, bool prepareState, CancellationToken ct) =>
-        ValueTask.FromResult(new ManagedEventAvailability(options.Enabled ? null : "此服务端未启用勇士酷跑。"));
+        ValueTask.FromResult(new ManagedEventAvailability(rules.Enabled ? null : "此服务端未启用勇士酷跑。"));
 }
