@@ -56,7 +56,7 @@ internal sealed class ReplayStateProjectionDelivery(SelectedSessionSafety safety
             safety.DemandCurrent(recipient);
             if (member is not null && member.Session == session && position is not null && view is not null)
                 await townDelivery.ProjectTransferAsync(session.ConnectionId,
-                    session, view, member, ct).ConfigureAwait(false);
+                    session, view, member, ct, activityArrivalAt: snapshot.At).ConfigureAwait(false);
             foreach (var area in request.TouchedTownAreas)
                 if (area != member?.Area && areas.Find(area) is { } townSnapshot)
                     await townDelivery.PublishRosterAsync(townSnapshot, ct).ConfigureAwait(false);

@@ -74,8 +74,9 @@ public sealed class TownAreaProjectionDelivery
         SelectCharacterResult result, Dfo.Server.Data.Characters.CharacterPositionState standing,
         string reason, CancellationToken token) => TownMovementProjection.TownRefuseTownChangeAsync(outbox, connectionId, session, result, standing, reason, token);
     public ValueTask<bool> ProjectTransferAsync(NetworkConnectionId connectionId, SelectedSessionIdentity session,
-        SelectCharacterResult result, TownAreaMember previous, CancellationToken token) =>
-        TownMovementProjection.TownProjectTransferAsync(selectedSessions, townAreas, notifications, partyTownProjection, currentViews, housing, outbox, connectionId, session, result, previous, token);
+        SelectCharacterResult result, TownAreaMember previous, CancellationToken token, DateTimeOffset? activityArrivalAt = null) =>
+        TownMovementProjection.TownProjectTransferAsync(selectedSessions, townAreas, notifications, partyTownProjection,
+            currentViews, housing, outbox, connectionId, session, result, previous, token, activityArrivalAt: activityArrivalAt);
 
     /// <summary>Projects an entry already committed by the selected-character lifecycle.</summary>
     public async ValueTask PublishCommittedEntryAsync(

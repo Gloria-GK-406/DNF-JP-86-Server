@@ -161,20 +161,31 @@ public sealed class PhantomAnvilWireTests
         Assert.Contains(await RequestAsync(client, 0x00ED, teleport, ct), frame => frame.Is(1, 0x00ED) && frame.Body[0] == 0);
         Assert.Equal(3L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
         await ChangeAsync(server, new(2453, 5, "enable"), ct);
-        var transfer = await RequestAsync(client, 0x00ED, teleport, ct);
+        var sequence = checked((ushort)(client.LastOutboundSequence + 1));
+        var transfer = await RequestAsync(client, 0x00ED, teleport, ct, sequence);
         if (content.HasNpc)
         {
             Assert.DoesNotContain(transfer, frame => frame.Is(1, 0x00ED));
-            Assert.Contains(transfer, frame => frame.Is(0, 0x0017));
+            AssertAnvilArrival(transfer);
             Assert.Contains(transfer, frame => frame.Is(0, 0x00AC));
             Assert.Equal(2L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
             Assert.Equal(new CharacterPositionState(2, 2, 2440, 290, 0),
                 server.Services.GetRequiredService<ITownAreaDomainService>().Find(new CharacterId(1))!.Position);
+            AssertAnvilArrival(await RequestAsync(client, 0x00ED, teleport, ct, sequence));
+            Assert.Equal(2L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
         }
         else
         {
             Assert.Contains(transfer, frame => frame.Is(1, 0x00ED) && frame.Body[0] == 0);
             Assert.Equal(3L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
+        }
+
+        static void AssertAnvilArrival(WireFrame[] frames)
+        {
+            var area = Array.FindIndex(frames, frame => frame.Is(0, 0x0017));
+            Assert.True(area >= 0);
+            Assert.Empty(Modes(frames.Take(area + 1)));
+            Assert.Equal([2, 1], Modes(frames.Skip(area + 1)));
         }
 
         async Task ClaimStateAsync(byte[] request, byte weaponClaimed, byte dailyClaimed)
