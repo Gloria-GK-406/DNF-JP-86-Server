@@ -23,7 +23,9 @@ public sealed class MahjongFlowTests
         await using var server = await StartAsync();
         var info = Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>());
         Assert.Contains(info.Information, entry => entry is
-            { EventId: MahjongDefinition.EventId, HasDetail: true, LinkKey: "chn mahjong event window/0/0" });
+            { EventId: MahjongDefinition.EventId, HasDetail: false, LinkKey: "" });
+        Assert.Contains(info.Information, entry => entry is
+            { EventId: 458, HasDetail: true, LinkKey: "chn mahjong event window/0/0" });
         Assert.Equal(new byte[] { 1, 0 }, Assert.Single(server.SelectedFrames, frame => Type(frame) == 0x0445)[15..]);
         Assert.Empty(await server.MahjongDispatchAsync(0x0456, 1, bodyLength: 14));
         Assert.Empty(await server.MahjongDispatchAsync(0x0456, 1, fresh: false));
@@ -117,6 +119,7 @@ public sealed class MahjongFlowTests
     [Fact]
     public async Task Gm_can_disable_window_prompt_and_mail_without_disabling_play()
     {
+        Assert.False(new MahjongSettings().PromptWindow);
         await using var server = await StartAsync(prompt: false, award: false);
         Assert.Equal(new byte[] { 1, 1 }, Assert.Single(server.SelectedFrames, frame => Type(frame) == 0x0445)[15..]);
         Assert.Equal(3, (await server.MahjongDispatchAsync(0x0456, 1)).Count);

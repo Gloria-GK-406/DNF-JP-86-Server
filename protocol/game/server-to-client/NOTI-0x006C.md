@@ -2,7 +2,7 @@
 
 ## 麻将挑战（#535）
 
-**ClientStatic / CurrentImplementation。** A21 的活动链接解析器在 VA `0x01410A6C` 引用 `chn mahjong event window`，已初始化时从 VA `0x01412D1C` 返回麻将窗口 `0x01E2`。托管活动 2248 开放时随详细条目发送 `chn mahjong event window/0/0`。同期活动说明的参与入口为暗黑城土豪金麻将桌。1123 截图确认该 NPC 的「参加」菜单，尚未单独确认它是否读取这个链接。实机牌局已开局、摸弃并推进至第 3 轮，开窗来源因 GM 自动唤起仍开启而未单独验证。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
+**ClientStatic / CurrentImplementation。** A21 dev 与 upstream-ref 的 `event/eventlistwindow.evt` 均将 `chn mahjong event window 0 0` 登记为活动索引 `458`。活动链接解析器在 VA `0x01410A6C` 引用该名称，已初始化时从 VA `0x01412D1C` 返回麻将窗口 `0x01E2`。麻将桌脚本另用 `[event open] 2248 50 40`。托管活动开放时同时发出 `2248` 的无详情启用条目与 `458` 的详细窗口条目，复用原生链接 `chn mahjong event window/0/0`。同期活动说明的参与入口为暗黑城土豪金麻将桌。1123 截图确认该 NPC 的「参加」菜单，点击是否读取该窗口条目仍需实机确认。已有开局与摸弃至第 3 轮的实机记录，采样期间 GM 自动唤起开启。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
 
 ## 限时特卖（#540）
 

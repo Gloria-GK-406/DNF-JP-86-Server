@@ -11,7 +11,7 @@ public sealed record MahjongDefinition(int MinimumLevel, int MaximumAttempts, in
 {
     public const int EventId = 2248;
 }
-public sealed record MahjongSettings(bool PromptWindow = true, bool AwardTickets = true);
+public sealed record MahjongSettings(bool PromptWindow = false, bool AwardTickets = true);
 
 public sealed record MahjongHand(Guid GameId, SelectedSessionIdentity Owner, long TownVisit, int Round, MahjongStage Stage,
     int DrawsLeft, byte[] Tiles, byte[] Deck, int DeckIndex, MahjongOutcome Outcome = MahjongOutcome.Playing);

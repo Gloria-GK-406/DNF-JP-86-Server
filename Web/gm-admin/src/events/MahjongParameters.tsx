@@ -4,7 +4,7 @@ import type { ParameterEditorProps } from './eventModels';
 type MahjongSettings = { promptWindow: boolean; awardTickets: boolean };
 
 export function initialMahjong(parameters: unknown): MahjongSettings {
-  return (parameters as MahjongSettings | null | undefined) ?? { promptWindow: true, awardTickets: true };
+  return (parameters as MahjongSettings | null | undefined) ?? { promptWindow: false, awardTickets: true };
 }
 
 export function MahjongParameters({ value, onChange, disabled }: ParameterEditorProps) {

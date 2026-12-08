@@ -8,6 +8,8 @@ namespace Dfo.Server.Application.Events;
 internal sealed class MahjongEvent(MahjongRuleService rules)
     : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
+    internal const int WindowEventId = 458;
+
     private static readonly JsonSerializerOptions ParametersOptions = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -20,7 +22,10 @@ internal sealed class MahjongEvent(MahjongRuleService rules)
         }, SupportsNewSeason: true);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-        [Definition.DetailedInfo(configuration, "chn mahjong event window/0/0")];
+    [
+        Definition.DetailedInfo(configuration, "") with { HasDetail = false },
+        Definition.DetailedInfo(configuration, "chn mahjong event window/0/0") with { EventId = WindowEventId },
+    ];
 
     public JsonElement ConfigureParameters(JsonElement? submitted)
     {
