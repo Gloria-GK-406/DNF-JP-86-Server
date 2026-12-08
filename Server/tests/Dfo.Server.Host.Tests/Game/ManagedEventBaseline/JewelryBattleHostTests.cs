@@ -33,7 +33,7 @@ public sealed class JewelryBattleHostTests
     private const int Fragment = JewelryBattleView.FragmentItemId;
 
     [Fact]
-    [Trait("Category", "Unit")]
+    [Trait("Category", "Integration")]
     public async Task Jewelry_battle_is_off_initially_and_uses_the_managed_calendar()
     {
         await using var server = await StartServerAsync();
@@ -94,7 +94,7 @@ public sealed class JewelryBattleHostTests
     }
 
     [Fact]
-    [Trait("Category", "Unit")]
+    [Trait("Category", "Integration")]
     public async Task An_unreadable_item_archive_leaves_the_event_unavailable_without_breaking_management()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
@@ -105,7 +105,7 @@ public sealed class JewelryBattleHostTests
     }
 
     [Fact]
-    [Trait("Category", "Unit")]
+    [Trait("Category", "Integration")]
     public async Task Native_requests_use_a_ticket_settle_once_and_enforce_the_account_day_limit()
     {
         var place = new TestPlace();
