@@ -442,8 +442,12 @@ internal sealed partial class GamePartyTransitionCommandHandler :
             cancellationToken).ConfigureAwait(false);
         if (currentRun?.Layout.Mode is DungeonRunMode.Guardian)
             await GuardianAltar.GuardianAltarProjection.RestoreInventoryAsync(session, sessions, currentViews, currentState, outbox, cancellationToken).ConfigureAwait(false);
-        await ReturnTownAsync(
+        var returned = await ReturnTownAsync(
             [new TownAreaEntry(session, result, position, ProjectWeaknessBeforeTown: true)],
             cancellationToken).ConfigureAwait(false);
+        if (ended && returned > 0 && currentRun?.ModeState is DungeonRunModeState.YundyRun { RewardSlots.IsEmpty: false } yundy)
+            _ = await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new ItemDeliveryRefresh(yundy.RewardSlots, clock.GetUtcNow()), cancellationToken)
+                .ConfigureAwait(false);
     }
 }

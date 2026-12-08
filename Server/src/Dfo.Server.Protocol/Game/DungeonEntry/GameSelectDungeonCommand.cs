@@ -50,7 +50,17 @@ public sealed record GameSelectDungeonCommand(NetworkDispatchContext Dispatch, S
     public IClientNetworkMessage Message => Input;
     public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
 }
-internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<GameSelectDungeonCommand, bool>
+internal sealed class GameSelectDungeonCommandHandler(DungeonEntryCoordinator entry) : ICommandHandler<GameSelectDungeonCommand, bool>
+{
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSelectDungeonCommand command, CancellationToken token)
+    {
+        await entry.SelectDungeonAsync(execution, command.Dispatch, command.Input, token).ConfigureAwait(false);
+        return true;
+    }
+}
+
+/// <summary>Projects an admitted dungeon through the shared entry stages in the calling command.</summary>
+internal sealed partial class DungeonEntryCoordinator
 {
     private readonly ISelectedSessionDomainService sessions;
     private readonly ITownAreaDomainService townAreas;
@@ -84,12 +94,12 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
     private readonly IDespairTowerDomainService despair;
     private readonly IDungeonEntryRoutingDomainService entries;
     private readonly Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid;
-    public GameSelectDungeonCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
+    public DungeonEntryCoordinator(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         ITownAreaDomainService townAreas, IPartyService parties,
         IPartyProjectionStateDomainService projectionState, ICharacterStateProjectionDomainService currentState,
         ICharacterDomainService characters, ITownTransitDomainService transit, DungeonRunDeliveryRegistry departureSink,
         ICommandProjections projections, IGameCommandOutbox outbox, ICommandWorkUnits units, ICommandConnectionClosures closures,
-        IOnlineUserQueryDomainService onlineUsers, ILogger<GameSelectDungeonCommandHandler> logger,
+        IOnlineUserQueryDomainService onlineUsers, ILogger<DungeonEntryCoordinator> logger,
         IBossTowerDomainService bossTowers, IIllusionTowerDomainService illusionTowers, IMarriageHousingQueryDomainService housing, TimeProvider clock,
         IDungeonVisitDomainService visits,
         IDungeonRunEntryDomainService runs,
@@ -116,11 +126,6 @@ internal sealed partial class GameSelectDungeonCommandHandler : ICommandHandler<
         this.antonRaid = antonRaid;
         this.weakness = weakness;
         this.dungeonDepartures = dungeonDepartures;
-    }
-    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSelectDungeonCommand command, CancellationToken token)
-    {
-        await SelectDungeonAsync(execution, command.Dispatch, command.Input, token).ConfigureAwait(false);
-        return true;
     }
     private NetworkConnectionContext? CaptureEntryConnection(SelectedSessionIdentity session) =>
         onlineUsers.TryGetByConnection(session.ConnectionId, out var user) == true && user is not null

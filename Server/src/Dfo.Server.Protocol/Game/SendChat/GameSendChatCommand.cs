@@ -21,6 +21,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.GuildAttendance;
 using Dfo.Server.Protocol.Game.HugePumpkin;
+using Dfo.Server.Protocol.Game.DungeonEntry;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
@@ -67,6 +68,8 @@ internal sealed partial class GameSendChatCommandHandler(
     IHugePumpkinDomainService pumpkin,
     IHotDealDomainService hotDeals,
     ISeriaDecorationDomainService decoration,
+    DungeonEntryCoordinator dungeonEntry,
+    IYundyRunDomainService yundyRun,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -75,8 +78,19 @@ internal sealed partial class GameSendChatCommandHandler(
     private readonly GuildDailyContributionDelivery guildDailyContribution = new(contributions, units, sessions, outbox, clock, logger);
     private readonly PhoenixWeaponChatEntry phoenixWeapon = new(phoenixWeapons, units, outbox, clock);
 
-    public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct) =>
-        PostAsync(execution, command.Dispatch, command.Input, null, ct);
+    public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
+    {
+        if (ChatWireModes.Route(command.Input.Mode)?.Kind == ChatKind.Area)
+        {
+            var text = command.Input.Text.AsSpan();
+            if (text.SequenceEqual("!yundyrun"u8))
+                return dungeonEntry.EnterYundyRunFromTownAsync(execution, command.Dispatch, command.Input.Metadata, ct);
+            var prefix = "!yundyrun exchange "u8;
+            if (text.Length == prefix.Length + 1 && text.StartsWith(prefix) && text[^1] is >= (byte)'1' and <= (byte)'5')
+                return ExchangeYundyRunRewardAsync(execution, command, text[^1] - '0', ct);
+        }
+        return PostAsync(execution, command.Dispatch, command.Input, null, ct);
+    }
 
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameItemLinkChatCommand command, CancellationToken ct)
     {

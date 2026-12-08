@@ -8,6 +8,38 @@ namespace Dfo.Server.Infrastructure.Tests.Content;
 public sealed class PvfNpcShopDefinitionSourceTests
 {
     [SkippableFact]
+    public async Task YundyRun_shop_resolves_fragment_costs_and_account_limits()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var source = new PvfNpcShopDefinitionSource(provider);
+        var shop = await source.GetShopAsync(20203, default);
+        Assert.NotNull(shop);
+        Assert.Equal(101214, shop.ShopId);
+
+        (int ItemId, int Cost, int? DailyLimit)[] offers =
+        [
+            (490003401, 150, 3),
+            (490003402, 20, null),
+            (490003403, 30, null),
+            (490003404, 10, null),
+            (490003405, 5, 10),
+        ];
+        Assert.Equal(offers.Select(offer => offer.ItemId), shop.Pages.SelectMany(page => page.ItemIds).Order());
+
+        foreach (var (itemId, cost, dailyLimit) in offers)
+        {
+            var item = await source.GetItemAsync(itemId, default);
+            Assert.NotNull(item);
+            Assert.True(item.IsReadable);
+            Assert.Null(item.GoldPrice);
+            Assert.Equal(new NpcShopMaterialCost(490003423, cost), Assert.Single(item.Materials));
+            var limit = dailyLimit is { } count ? new NpcShopPurchaseLimit(NpcShopLimitScope.Account, count, true) : null;
+            Assert.Equal(limit, item.Limit);
+        }
+    }
+
+    [SkippableFact]
     public async Task Wedding_shop_ignores_empty_grid_cells_and_keeps_real_goods_and_prices()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);

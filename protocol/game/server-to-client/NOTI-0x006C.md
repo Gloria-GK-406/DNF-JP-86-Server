@@ -220,3 +220,7 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 **ClientStatic / Confirmed**。RVA `0x010177B0` 把 extra 行第 1 个 `u32` 读入 `[ebp-0x44]`，`0x010177C2` 把第 3 个读入 `[ebp-0x54]`。活动 2334 分支先压第 1 字、再压第 3 字。被调函数 `0x000D99A0` 取第 3 字写入对象 `0x42+4`，供入场查地下城，取第 1 字写入 `0x42+8`，供 [0x04C5](../client-to-server/0x04C5.md) 查药剂。
 
 **CurrentImplementation**。活动开放时在既有日历条目后追加 `u16 eventId + 12×u32` 的 extra 行，首字 `490001021`、第 3 字 `4122`，其他参数为零。活动关闭时省略其条目及 extra 行。2026-12-05 实机在前序反向参数版本报告材料不足，入站跟踪未见培育帧。修正后只读核对了客户端活动对象的两个字段，且 [栽培菜单实际发包并扣药](../client-to-server/0x04C5.md#a21-魔豆藤培育534)。原服日历待采。
+
+## 勇士酷跑原生入场（#504）
+
+**ClientStatic / Confirmed**。川师兄「入场」的回调 `0x002352E0` 先以 `0x10E`（270）调用 `0x0101A170 → 0x010172D0`。活动表缺项时显示 DSTR `0x8A49` 并返回。表里有 270 时才继续检查 [DGN6001 的剩余次数](NOTI-0x049A.md#504-勇士酷跑余次候选)。**ClientVerified（关闭提示）**。测试服只同步余次时，1123 点击仍显示「活动未开放」。**CurrentImplementation**。GM 活动 2504 开放时在 `0x006C` 下发无详情记录 270，关闭时从列表移除。
