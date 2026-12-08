@@ -251,6 +251,7 @@ public sealed class SchemaVersionTests
             var freshShape = ShapeOf(path);
             Execute(path, """
                 DROP TABLE phantom_anvil_progress;
+                DROP TABLE event_snorkeling_accounts;
                 PRAGMA user_version=79;
                 INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
                 INSERT INTO characters(character_id,account_id,name,level) VALUES(71,7,'member',86);
@@ -262,8 +263,36 @@ public sealed class SchemaVersionTests
             Assert.Equal((79L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
             Assert.Equal(freshShape, ShapeOf(path));
             Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM phantom_anvil_progress"));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_snorkeling_accounts"));
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM characters WHERE character_id=71 AND level=86"));
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_configuration WHERE event_id=2208 AND revision=3 AND input='kept'"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
+    public void Version_eighty_adds_snorkeling_progress_and_preserves_phantom_progress()
+    {
+        var path = Unversioned.NewPath("snorkeling-v80");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_snorkeling_accounts;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO phantom_anvil_progress(account_id,season,claim_key,value)
+                    VALUES(7,'phantom-season','attendance',3);
+                PRAGMA user_version=80;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((80L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_snorkeling_accounts"));
+            Assert.Equal(3, Scalar(path,
+                "SELECT value FROM phantom_anvil_progress WHERE account_id=7 AND season='phantom-season' AND claim_key='attendance'"));
         }
         finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
     }
