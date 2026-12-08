@@ -199,6 +199,8 @@ public sealed record DungeonLayout(
     public bool ClearsOnConditions => this.ClearConditions.Any(condition => condition.IsCounted);
     /// <summary>Rule-declared combatants whose script dummy flag must not make a room skippable.</summary>
     public ImmutableHashSet<int> RequiredCombatantCodes { get; init; } = [];
+    /// <summary>Combatants accepted in order. Actors absent from the sequence use the normal kill rules.</summary>
+    public ImmutableArray<int> OrderedCombatantCodes { get; init; } = [];
     public ImmutableArray<DungeonObjectSpawn> RandomObjects { get; init; } = [];
     public ImmutableArray<PlannedDungeonPlacement> Placements { get; init; } = [];
     public ImmutableDictionary<MazeCell, MazeCell> Warps { get; init; } = ImmutableDictionary<MazeCell, MazeCell>.Empty;

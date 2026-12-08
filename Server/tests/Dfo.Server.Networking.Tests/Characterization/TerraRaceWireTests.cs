@@ -45,8 +45,8 @@ public sealed class TerraRaceWireTests
         DungeonRunState? Current() => runs.Find(new CharacterId(racer.WireUserId));
 
         Assert.Equal(new byte[] { 2 }, EntranceOperations(racer.Frames));
-        AssertRemaining(racer.Frames, 0);
-        Assert.Contains(racer.Frames, frame => frame.Is(0, 0x0222) && frame.Body.SequenceEqual(new byte[] { 0 }));
+        Assert.DoesNotContain(racer.Frames, frame => IsRemaining(frame, 0x049A, 0) || IsRemaining(frame, 0x0227, 0));
+        Assert.DoesNotContain(racer.Frames, frame => frame.Is(0, 0x0222));
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
         await AssertRefusedAsync();
         await ReturnToTownAsync();
@@ -146,6 +146,7 @@ public sealed class TerraRaceWireTests
         await racer.FenceAsync(ct);
         Assert.DoesNotContain(racer.Frames.Skip(before), frame => frame.Is(0, 0x0225));
         await ChangeAndAssertEntranceAsync(new(0x8B, 2, "disable"), 0);
+        AssertRemaining(racer.Frames.Skip(before), 0);
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
         await AssertRefusedAsync();
         await ReturnToTownAsync();

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
@@ -61,33 +60,16 @@ internal sealed record TerraRaceOptions(TimeSpan Limit, int EntryItem, int Rewar
     }
 }
 
-internal sealed class TerraRaceDomainService(TerraRaceOptions options, IEventManagementDomainService activities,
-    IEventPersistence configurations, ITerraRaceDomainStore standings, IDungeonStructureRuleService layouts,
-    IDungeonRoomActorSource actors, IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits,
+internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IEventManagementDomainService activities,
+    IEventPersistence configurations, ITerraRaceDomainStore standings, IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits,
     IItemDeliveryDomainService delivery, IDailyDungeonEntryLedger entries, IDailyResetRuleService days, TimeProvider clock) : ITerraRaceDomainService
 {
-    private const int DailyEntries = 1;
-    internal const int DungeonId = ITerraRaceDomainService.DungeonId;
-    private const int MapId = 11016;
-    // One arena and the same nine destruction stages for every competitor in the first season.
-    private static readonly ImmutableHashSet<int> Targets = Enumerable.Range(64707, 9).ToImmutableHashSet();
-    private static readonly ImmutableArray<DungeonClearCondition> ClearConditions = [..
-        Targets.Order().Select(code => new DungeonClearCondition(DungeonClearConditionKind.HuntMonster, [code], 1))];
-
-    internal static bool AcceptsActor(DungeonRunState run, int code)
-    {
-        if (!Targets.Contains(code)) return true;
-        var completed = run.KillSummary.ByMonsterCode;
-        return ClearConditions.Select(condition => condition.Targets[0])
-            .FirstOrDefault(target => !completed.ContainsKey(target)) == code;
-    }
-
     public ValueTask<bool> IsOpenAsync(DateTimeOffset at, CancellationToken ct) =>
         activities.IsOpenAsync<TerraRaceEvent>(at, ct);
 
     public async ValueTask<byte> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset at, CancellationToken ct) =>
         await IsOpenAsync(at, ct).ConfigureAwait(false)
-            ? (byte)Math.Max(0, DailyEntries - await entries.ReadConsumedAsync(DungeonId, account, days.PeriodDay(at), ct).ConfigureAwait(false))
+            ? (byte)Math.Max(0, rules.DailyEntries - await entries.ReadConsumedAsync(ITerraRaceDomainService.DungeonId, account, days.PeriodDay(at), ct).ConfigureAwait(false))
             : (byte)0;
 
     private async ValueTask<EventConfiguration?> OpenConfigurationAsync(DateTimeOffset at, CancellationToken ct) =>
@@ -97,9 +79,7 @@ internal sealed class TerraRaceDomainService(TerraRaceOptions options, IEventMan
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
-        if (context.DungeonId != DungeonId || context.Participants.Count != 1 || context.PracticeMode != 0
-            || context.RequestMode != 0 || context.MirrorQuestId is not null
-            || context.Facts.Intent.Kind is not (DungeonEntryIntentKind.Directed or DungeonEntryIntentKind.Interactive))
+        if (!rules.SupportsEntry(context))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var now = clock.GetUtcNow();
         if (await OpenConfigurationAsync(now, ct).ConfigureAwait(false) is not { } period)
@@ -107,51 +87,32 @@ internal sealed class TerraRaceDomainService(TerraRaceOptions options, IEventMan
 
         var account = context.Participants[0].AccountId;
         var day = days.PeriodDay(now);
-        if (await entries.ReadConsumedAsync(DungeonId, account, day, ct).ConfigureAwait(false) >= DailyEntries)
+        if (await entries.ReadConsumedAsync(ITerraRaceDomainService.DungeonId, account, day, ct).ConfigureAwait(false) >= rules.DailyEntries)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);
 
         var facts = context.Facts with { Difficulty = DungeonDifficulty.Normal };
-        DungeonLayout? layout;
+        DungeonLayout layout;
         try
         {
-            layout = await layouts.ResolveTopologyAsync(DungeonId, facts, Random.Shared.Next(), ct).ConfigureAwait(false);
-            if (layout is null || layout.Cells.Count != 1 || layout.StartCell != layout.BossCell)
-                return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, "Missing Terra race arena layout.");
-            var declared = await actors.GetAsync(MapId, ct).ConfigureAwait(false);
-            if (!Targets.IsSubsetOf(declared.Select(actor => actor.Code)))
-                return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, "Missing Terra race targets.");
-            var cell = layout.Cells[layout.StartCell];
-            layout = await layouts.PrepareLayoutAsync(layout with
-            {
-                Mode = new DungeonRunMode.TerraRace(new(period.SeasonId, options.Limit, options.RewardItem, options.RewardCount)),
-                Cells = new Dictionary<MazeCell, DungeonCellDefinition> { [layout.StartCell] = cell with { MapCandidates = [MapId] } },
-                ConsumesFatigue = false,
-                NoGiveupPenalty = true,
-                RequiredCombatantCodes = Targets,
-                ClearConditions = ClearConditions,
-            }, ct).ConfigureAwait(false);
+            layout = await rules.PrepareArenaAsync(period.SeasonId, facts, Random.Shared.Next(), ct).ConfigureAwait(false);
         }
         catch (InvalidDataException error)
         {
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.ConfigurationInvalid, error.Message);
         }
 
-        return await admission.ExecuteAsync(context with { Facts = facts }, new()
-        {
-            RequireMinimumLevel = true,
-            EnforceOrdinaryDifficulty = false,
-            ConsumesFatigue = false,
-            RequiredItemsOverride = options.EntryItem == 0
-                ? [] : [new(options.EntryItem, 1, Consume: true) { AllowSharedMaterial = false }],
-        }, async (receipt, token) =>
-        {
-            var attempt = await visits.EnterGrantedPartyAsync(context.Participants, layout, facts, receipt, token)
-                .ConfigureAwait(false);
-            if (attempt.Entry?.Change is not { } change)
-                return attempt;
-            return await entries.TryConsumeAsync(DungeonId, account, day, change.Run.RunId, DailyEntries, token)
-                .ConfigureAwait(false) ? attempt : DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);
-        }, ct).ConfigureAwait(false);
+        return await admission.ExecuteAsync(context with { Facts = facts }, rules.AdmissionRules,
+            async (receipt, token) =>
+            {
+                var attempt = await visits.EnterGrantedPartyAsync(context.Participants, layout, facts, receipt, token)
+                    .ConfigureAwait(false);
+                if (attempt.Entry?.Change is not { } change)
+                    return attempt;
+                return await entries.TryConsumeAsync(ITerraRaceDomainService.DungeonId, account, day, change.Run.RunId,
+                    rules.DailyEntries, token).ConfigureAwait(false)
+                    ? attempt
+                    : DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);
+            }, ct).ConfigureAwait(false);
     }
 
     public async ValueTask<TerraRaceBoard?> QueryAsync(CharacterId character, CancellationToken ct) =>
@@ -193,6 +154,7 @@ internal static class TerraRaceRegistration
     {
         services.AddManagedEvent<TerraRaceEvent>();
         services.TryAddSingleton(TerraRaceOptions.From(configuration));
+        services.TryAddSingleton<TerraRaceRuleService>();
         services.TryAddSingleton<ITerraRaceDomainService, TerraRaceDomainService>();
         services.TryAddSingleton<TerraRaceTownRuleService>();
         services.AddScoped<DailyDungeonEntryRefresh<TerraRaceEvent>>();

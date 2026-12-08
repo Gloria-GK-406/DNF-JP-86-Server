@@ -46,7 +46,7 @@ public sealed class DungeonEntryRoutingDomainService(
         : entry.DungeonId == GothicPartyRuleService.DungeonId ? gothicParty.EnterAsync(entry, ct)
         : kronos.Supports(entry.DungeonId) ? kronos.EnterAsync(entry, ct)
         : entry.DungeonId == YundyRun.DungeonId ? yundyRun.EnterAsync(entry, ct)
-        : entry.DungeonId == TerraRaceDomainService.DungeonId ? terraRace.EnterAsync(entry, ct)
+        : entry.DungeonId == ITerraRaceDomainService.DungeonId ? terraRace.EnterAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)
         : lostLand.Supports(entry.DungeonId) ? lostLand.EnterAsync(entry, ct)
         : guardian.Supports(entry.DungeonId) ? guardian.EnterAsync(entry, ct)

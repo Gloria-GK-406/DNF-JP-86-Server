@@ -77,13 +77,19 @@ internal sealed class TerraRaceClientParticipant(ITerraRaceDomainService race) :
         };
         if (anchor is null) return [];
 
-        var count = await race.ReadRemainingEntriesAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
+        var open = await race.IsOpenAsync(context.At, ct).ConfigureAwait(false);
+        if (!open && context is not ManagedEventClientContext.Refresh
+            { Reason: EventRefreshReason.ManagedEventChanged { EventId: ITerraRaceDomainService.EventId } }) return [];
+
+        var count = open
+            ? await race.ReadRemainingEntriesAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false)
+            : (byte)0;
         List<IGameServerMessage> messages = [
             new AccountDungeonRemainingEntries(ITerraRaceDomainService.DungeonId, count),
             new DungeonRemainingEntriesMessage(ITerraRaceDomainService.DungeonId, count),
         ];
         if (context.Moment is ManagedEventClientMoment.Entry or ManagedEventClientMoment.Refresh)
-            messages.Add(new TerraRaceEntranceNotice(await race.IsOpenAsync(context.At, ct).ConfigureAwait(false)));
+            messages.Add(new TerraRaceEntranceNotice(open));
         return [new(anchor.Value, messages)];
     }
 }

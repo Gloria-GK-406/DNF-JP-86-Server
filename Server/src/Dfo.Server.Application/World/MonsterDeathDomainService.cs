@@ -89,8 +89,6 @@ public sealed class MonsterDeathDomainService(IDomainTransactionAccessor transac
                 throw new InvalidOperationException("A frozen dungeon participant changed before settlement.");
         var identification = await kills.IdentifyAsync(run, request.Actor, ct).ConfigureAwait(false);
         if (identification.Kill is not { } kill) return Refused("UnidentifiedActor");
-        if (run.Layout.Mode is DungeonRunMode.TerraRace && !TerraRaceDomainService.AcceptsActor(run, kill.Code))
-            return Refused("TerraRaceTargetOutOfOrder");
         var pointLedgers = new Dictionary<CharacterId, Dfo.Server.Data.Characters.CharacterSkillProtocolMirrorState>();
         foreach (var session in request.Participants.DistinctBy(x => x.CharacterId))
         {

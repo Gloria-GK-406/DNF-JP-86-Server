@@ -185,9 +185,8 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 泰拉碎片通关竞速排行（#546）
 
-**ClientStatic / ContentStatic / CurrentImplementation（候选）**。DGN3524 用 PVF 声明的九阶段破坏
-目标做单人竞速。托管活动控制入口，合格结算持久化当期个人最佳成绩。客户端原生显示待实机。
-[候选规则与演练](../Document/tasks/a21-activity-546/implementation.md)
+**ClientStatic / ContentStatic / CurrentImplementation**。DGN3524 用 PVF 声明的九阶段破坏目标做单人竞速。托管活动控制入口，合格结算持久化当期个人最佳成绩。**ClientVerified（隔离服）**。已通过原生 NPC 入口、通关流程和每日次数实机验收。原生排行窗口字段仍待逐项对照。
+[规则与验收](../Document/tasks/a21-activity-546/implementation.md#a21-实机验收)
 
 | 帧族 | Type | 候选接线 | 协议 |
 | --- | --- | --- | --- |
