@@ -179,6 +179,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / ContentStatic。** [CMD `0x0215`](game/client-to-server/0x0215.md) 在客户端状态门后发空正文。[NOTI `0x01D7`](game/server-to-client/NOTI-0x01D7.md) 显示失败提示，[`0x01D8`](game/server-to-client/NOTI-0x01D8.md)、[`0x01D9`](game/server-to-client/NOTI-0x01D9.md)、[`0x01DA`](game/server-to-client/NOTI-0x01DA.md) 的消费路径已复核。当前 PVF 保留国服三人竞速配置，旧赛道未进入正常副本登记。A21 日服入口、加入上行、开赛投影、过线同步及发奖仍缺原生样本。[版本对照与取证路径](../Document/tasks/a21-activity-98/README.md)
 
+### 宝石争夺战（#515）
+
+**ClientStatic / ContentStatic**。卡西 `20208` 的可见活动键为 `2380`，A21 原生菜单打开 `0x038B`。[CMD 0x04F2](game/client-to-server/0x04F2.md#a21-原生开始) 携带难度，[CMD 0x04F3](game/client-to-server/0x04F3.md#a21-本地积分与结束上报) 上报过程或结束及阶段分、总分，[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#宝石争夺战活动键-2380) 投影次数，[NOTI 0x04BF](game/server-to-client/NOTI-0x04BF.md#a21-宝石与硬币结果提示) 提示宝石和硬币数。**CurrentImplementation（任务分支）** 已接活动启停、首登日券邮件、推荐地下城掉碎片、[背包合成](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)、扣券、积分结算与奖品邮件。**ClientVerified（隔离服，可玩性）** 用户确认可以游玩。碎片掉落及合成待实机。 [三方证据、候选规则和实机步骤](../Document/tasks/a21-activity-515/verification.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)

@@ -116,6 +116,7 @@ public sealed class ApplicationModule : IServerModule
         services.TryAddSingleton<ISnorkelingDomainService, SnorkelingDomainService>();
         services.AddGuessNumber();
         services.AddMahjong();
+        services.AddJewelryBattle(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

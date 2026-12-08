@@ -2,6 +2,7 @@ using Dfo.Pvf.Schema;
 using Dfo.Pvf;
 using Dfo.Pvf.Tokens;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Data.Events;
 using System.Collections.Immutable;
 
 namespace Dfo.Server.Infrastructure.Content;
@@ -62,7 +63,9 @@ internal sealed class PvfRecipeContentSource(PvfArchiveProvider provider) : IRec
         PathsIndex(archive);
         if (!paths.TryGetValue(id, out var path)) return null;
         // The activity's source item points at the result, whose reciprocal declaration owns the cost.
-        if (id is 490001020 or 490001021) return ReadBeanstalk(archive);
+        if (id is 490001020 or 490001021) return ReadMaterialCompound(archive, 490001020, 490001021);
+        if (id is JewelryBattleView.FragmentItemId or 490003590)
+            return ReadMaterialCompound(archive, JewelryBattleView.FragmentItemId, 490003590);
         var sections = (PvfDocument.TryOpen(archive, "stackable/" + path, PvfPreamble.Ignore)?.Sections ?? []);
         var type = sections.SingleOrDefault(s => s.Name == Fields.StackableTypeField.Name);
         if (type is null || type.Values.Count != 2 || !type.Values[0].IsString
@@ -96,17 +99,15 @@ internal sealed class PvfRecipeContentSource(PvfArchiveProvider provider) : IRec
         }
     }
 
-    private RecipePlan? ReadBeanstalk(PvfArchive archive)
+    private RecipePlan? ReadMaterialCompound(PvfArchive archive, int materialId, int productId)
     {
-        const int leaf = 490001020;
-        const int potion = 490001021;
-        if (paths is null || !paths.TryGetValue(leaf, out var leafPath) || !paths.TryGetValue(potion, out var potionPath))
+        if (paths is null || !paths.TryGetValue(materialId, out var materialPath) || !paths.TryGetValue(productId, out var productPath))
             return null;
-        var source = PvfDocument.TryOpen(archive, "stackable/" + leafPath, PvfPreamble.Ignore)?.AtRoot();
+        var source = PvfDocument.TryOpen(archive, "stackable/" + materialPath, PvfPreamble.Ignore)?.AtRoot();
         if (source?.Sections.SingleOrDefault(section => section.Name == "[action type]")?.Values
-            is not [{ IsString: true } action, { Kind: PvfTokenKind.Int32, Value: potion }]
+            is not [{ IsString: true } action, { Kind: PvfTokenKind.Int32 } target] || target.Value != productId
             || archive.ResolveString(action.Value) != "[compound item]") return null;
-        var sections = PvfDocument.TryOpen(archive, "stackable/" + potionPath, PvfPreamble.Ignore)?.Sections ?? [];
+        var sections = PvfDocument.TryOpen(archive, "stackable/" + productPath, PvfPreamble.Ignore)?.Sections ?? [];
         var block = sections.SingleOrDefault(section => section.Name == "[compound need material info]");
         if (block is null) return null;
         var cost = sections.SkipWhile(section => section != block).Take(5).ToArray();
@@ -114,10 +115,10 @@ internal sealed class PvfRecipeContentSource(PvfArchiveProvider provider) : IRec
         [
             { Values.Count: 0 },
             { Name: "[material count]", Values: [{ Kind: PvfTokenKind.Int32, Value: 1 }] },
-            { Name: "[materials]", Values: [{ Kind: PvfTokenKind.Int32, Value: leaf },
+            { Name: "[materials]", Values: [{ Kind: PvfTokenKind.Int32 } material,
                 { Kind: PvfTokenKind.Int32, Value: > 0 and var count }] },
             { Name: "[/materials]" },
             { Name: "[/compound need material info]" },
-        ] ? new([new(leaf, count)], [new(potion, 1)]) { MaterialsOnly = true } : null;
+        ] && material.Value == materialId ? new([new(materialId, count)], [new(productId, 1)]) { MaterialsOnly = true } : null;
     }
 }

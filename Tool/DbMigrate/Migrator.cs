@@ -107,6 +107,7 @@ public static class Migrator
             [80] = connection => CharacterDatabaseSchema.DeclareSnorkelingAccounts(connection),
             [81] = connection => CharacterDatabaseSchema.DeclareGuessNumber(connection, null),
             [82] = connection => CharacterDatabaseSchema.DeclareMahjong(connection),
+            [83] = connection => CharacterDatabaseSchema.DeclareJewelryBattle(connection),
         };
 
     private static void AllowIndependentGrowthEquipmentRewards(SqliteConnection connection)

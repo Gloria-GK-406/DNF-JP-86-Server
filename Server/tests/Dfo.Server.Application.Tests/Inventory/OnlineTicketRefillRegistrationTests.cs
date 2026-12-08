@@ -1,5 +1,6 @@
 using System.Reflection;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.World;
@@ -25,6 +26,7 @@ public sealed class OnlineTicketRefillRegistrationTests
     private static readonly DailyRefillRule Tau = Rule(690001556);
     private static readonly DailyRefillRule SouthernDale = Rule(2680738);
     private static readonly DailyRefillRule BossTower = Rule(2749110);
+    private static readonly DailyRefillRule JewelryBattle = Rule(490003590);
 
     [Fact]
     public async Task Production_wiring_schedules_each_mode_and_declares_exactly_its_ticket()
@@ -36,12 +38,14 @@ public sealed class OnlineTicketRefillRegistrationTests
         services.AddSingleton(Unused<IBossTowerTicketDomainService>());
         services.AddSingleton(Unused<ISouthernDaleDomainService>());
         services.AddSingleton(Unused<ITauKingdomDomainService>());
+        services.AddSingleton(Unused<IJewelryBattleDomainService>());
         services.AddSingleton(Unused<IBossTowerContentSource>());
         services.AddSingleton(Unused<ISouthernDaleContentSource>());
         services.AddSingleton(Unused<ITauKingdomContentSource>());
         services.AddSingleton(Unused<IKronosTicketRefillDomainService>());
         services.AddSingleton(Unused<ITownDefinitionSource>());
         services.AddSingleton(Unused<IItemPlacementRuleService>());
+        services.AddSingleton(Unused<IDungeonDefinitionSource>());
         await using var provider = services.BuildServiceProvider();
 
         var jobs = provider.GetServices<ScheduledTaskRegistration>()
@@ -57,10 +61,11 @@ public sealed class OnlineTicketRefillRegistrationTests
 
         var selection = provider.GetServices<OnlineTicketRefillRegistration>().OrderBy(x => x.SelectionOrder).ToArray();
         Assert.Equal(new[] { "tau-kingdom.ticket-refill.online", "southern-dale.ticket-refill.online",
-                "boss-tower.ticket-refill.online", "kronos.ticket-refill.online" },
+                "boss-tower.ticket-refill.online", "kronos.ticket-refill.online", "jewelry-battle.ticket-refill.selection" },
             selection.Select(x => x.TaskId));
-        Assert.Equal(jobs.Keys.Order(), selection.Select(x => x.TaskId).Order());
-        Assert.All(selection, entry => Assert.IsAssignableFrom(jobs[entry.TaskId], entry.Service));
+        Assert.Equal(jobs.Keys.Order(), selection[..^1].Select(x => x.TaskId).Order());
+        Assert.All(selection[..^1], entry => Assert.IsAssignableFrom(jobs[entry.TaskId], entry.Service));
+        Assert.IsAssignableFrom<IJewelryBattleDomainService>(selection[^1].Service);
 
         // Every other item keeps the ordinary period.
         var rules = provider.GetRequiredService<IDailyRefillRuleService>();
@@ -69,8 +74,9 @@ public sealed class OnlineTicketRefillRegistrationTests
         Assert.True(rules.UsesIndependentPeriod(BossTower));
         Assert.True(rules.UsesIndependentPeriod(Rule(10005947)));
         Assert.True(rules.UsesIndependentPeriod(Rule(10005948)));
+        Assert.True(rules.UsesIndependentPeriod(JewelryBattle));
         Assert.False(rules.UsesIndependentPeriod(Rule(3037)));
-        Assert.Equal(5, provider.GetServices<IOnlineRefilledTicketRule>().Count());
+        Assert.Equal(6, provider.GetServices<IOnlineRefilledTicketRule>().Count());
     }
 
     /// <summary>A ticket nobody declared is an ordinary refill, even one of the known ticket ids.</summary>

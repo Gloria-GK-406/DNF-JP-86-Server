@@ -51,11 +51,11 @@ internal sealed class OnlineTicketRefillJob<TRefill>(ISelectedSessionSnapshotQue
 internal static class OnlineTicketRefillExtensions
 {
     /// <summary>
-    /// Declares the reset job, post-publication selection refill and independent ticket period together.
+    /// Declares the post-publication selection refill, independent ticket period and optional reset job.
     /// Selection order is explicit because the scheduler's registration order is a different boundary.
     /// </summary>
     internal static void AddOnlineTicketRefill<TRefill, TRule>(this IServiceCollection services, string taskId,
-        int selectionOrder, string selectionWorkUnitName)
+        int selectionOrder, string selectionWorkUnitName, bool refillOnDailyReset = true)
         where TRefill : class, IOnlineTicketRefillDomainService
         where TRule : class, IOnlineRefilledTicketRule
     {
@@ -65,6 +65,7 @@ internal static class OnlineTicketRefillExtensions
         services.AddSingleton<OnlineTicketRefillRegistration>(sp =>
             new(taskId, selectionOrder, selectionWorkUnitName, sp.GetRequiredService<TRefill>()));
         services.AddSingleton<IOnlineRefilledTicketRule>(sp => sp.GetRequiredService<TRule>());
+        if (!refillOnDailyReset) return;
         services.AddScoped<OnlineTicketRefillJob<TRefill>>();
         services.AddScheduledTaskFactory(sp => new(taskId,
             new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(OnlineTicketRefillJob<TRefill>)));
