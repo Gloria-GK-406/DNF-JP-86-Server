@@ -9,13 +9,10 @@ namespace Dfo.Server.Application.World;
 
 internal sealed partial class DungeonRunStore
 {
-    internal sealed class YundyRunService(DungeonRunStore store, IDomainTransactionAccessor transactions)
+    internal sealed class YundyRunService(DungeonRunStore store, IDomainTransactionAccessor transactions,
+        YundyRunRuleService ruleService)
     {
-        // The client's finish animation and network delivery follow the gameplay timer.
-        private static readonly TimeSpan ReportGrace = TimeSpan.FromSeconds(15);
-        private static readonly TimeSpan MinimumFinishTime = TimeSpan.FromSeconds(5);
-
-        public (DungeonRunId RunId, DungeonRunModeState.YundyRun Expected, int RewardCount)? PrepareReport(
+        public (DungeonRunId RunId, DungeonRunModeState.YundyRun Expected, YundyRunReward? Reward)? PrepareReport(
             SelectedSessionIdentity session, YundyRunReport report, DateTimeOffset now)
         {
             GameplayWriteAssertion.Writing(nameof(YundyRunService) + "." + nameof(PrepareReport));
@@ -28,31 +25,16 @@ internal sealed partial class DungeonRunStore
                     || run.Leader.AccountId != session.AccountId)
                     return null;
 
-                var elapsed = now - state.StartedAt;
-                var deadline = TimeSpan.FromSeconds(rules.LimitSeconds) + ReportGrace;
-                if (report.Kind == YundyRunReportKind.Progress)
+                switch (ruleService.EvaluateReport(rules, report, state.ReportedPickups, state.StartedAt, now))
                 {
-                    if (elapsed <= deadline && report.Pending is > 0 and <= 40 && report.Total == 0 && report.Bonus == 0)
-                    {
-                        var reported = Math.Min(rules.MaxPickups, state.ReportedPickups + (int)report.Pending);
-                        Stage(run, state, state with { ReportedPickups = reported });
-                    }
-                    return null;
+                    case YundyRunReportDecision.Progress progress:
+                        Stage(run, state, state with { ReportedPickups = progress.ReportedPickups });
+                        return null;
+                    case YundyRunReportDecision.Settlement settlement:
+                        return (run.RunId, state, settlement.Reward);
+                    default:
+                        return null;
                 }
-
-                if (report.Kind != YundyRunReportKind.Result || report.Bonus is not (0 or 50)
-                    || report.Total < report.Bonus || report.Pending > rules.MaxPickups
-                    || report.Bonus != 0 && elapsed < MinimumFinishTime)
-                    return null;
-
-                var withinWindow = elapsed <= deadline;
-                var finished = withinWindow && report.Bonus == 50;
-                var corroborated = state.ReportedPickups + (int)report.Pending;
-                var collected = withinWindow
-                    ? (int)Math.Min(report.Total - report.Bonus, Math.Min(rules.MaxPickups, corroborated))
-                    : 0;
-                var awarded = rules.GrantRewards ? collected + (finished ? rules.FinishBonus : 0) : 0;
-                return (run.RunId, state, awarded);
             }
         }
 

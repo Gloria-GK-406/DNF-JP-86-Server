@@ -56,6 +56,13 @@ public sealed class YundyRunWireTests
 
         await LoadAsync(player, ct);
         Assert.IsType<DungeonRunModeState.YundyRun>(runs.Find(owner)?.ModeState);
+        await player.SendAsync(0x04B4, Report(1, 41), ct);
+        await player.SendAsync(0x04B4, Report(2, 0, 50, 50), ct);
+        await player.FenceAsync(ct);
+        var rejected = Assert.IsType<DungeonRunModeState.YundyRun>(runs.Find(owner)?.ModeState);
+        Assert.Equal(0, rejected.ReportedPickups);
+        Assert.False(rejected.Settled);
+
         await player.SendAsync(0x04B4, Report(1, 10), ct);
         await player.FenceAsync(ct);
         Assert.Equal(10, Assert.IsType<DungeonRunModeState.YundyRun>(runs.Find(owner)?.ModeState).ReportedPickups);

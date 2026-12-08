@@ -65,14 +65,14 @@ internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonA
         if (runs.PrepareReport(session, report, now) is not { } settlement)
             return;
         ImmutableArray<BusinessSlot> rewardSlots = [];
-        if (settlement.RewardCount > 0)
+        if (settlement.Reward is { } reward)
         {
             // Commit the reward before exit; the town-return command refreshes the changed slots.
             var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
-                [new(YundyRun.RewardItemId, settlement.RewardCount)], "勇士酷跑", ct, mailOverflow: true,
+                [new(reward.ItemId, reward.Count)], "勇士酷跑", ct, mailOverflow: true,
                 new(MailDeliveryKey: $"yundy-run:{settlement.RunId.Value:N}")
                 {
-                    MailExpiresAt = now.AddDays(15),
+                    MailExpiresAt = reward.MailExpiresAt,
                 })
                 .ConfigureAwait(false);
             rewardSlots = receipt.Inventory.Select(addition => addition.Slot).Distinct().ToImmutableArray();
@@ -82,8 +82,8 @@ internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonA
 
     public ValueTask<NpcShopPurchaseResult> ExchangeAsync(SelectedSessionIdentity session, int offer,
         IEffectFootprintRecorder footprint, CancellationToken ct) =>
-        offer is >= 1 and <= 5
-            ? shops.PurchaseAsync(session, 490003400 + offer, 1, YundyRun.ShopId, YundyRun.ShopNpcId,
+        rules.ExchangeOffer(offer) is { } shopOffer
+            ? shops.PurchaseAsync(session, shopOffer.ItemId, 1, shopOffer.ShopId, shopOffer.NpcId,
                 clock.GetUtcNow(), footprint, ct)
             : ValueTask.FromResult(NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable));
 }
