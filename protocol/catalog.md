@@ -2431,7 +2431,7 @@ CMD001B mode1双倍显示/发奖、CMD0040购买后036F slot1刷新、每日累�
 
 ## A21 浮潜活动（#510，已定位客户端静态路径）
 
-活动身份 `2361` 控制城镇 HUD，原生窗口发送 [CMD `0x04DF`](game/client-to-server/0x04DF.md) 查询和潜水动作。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#a21-浮潜活动入口510) 传入身份和活动扩展数据，[NOTI `0x049D`](game/server-to-client/NOTI-0x049D.md) 投影进度。已从隔离参照服抓取 A21 开窗、潜水与状态帧。#510 任务分支接入活动 2361、潜水、发奖和期次配置，并通过 [NOTI `0x027F`](game/server-to-client/NOTI-0x027F.md#萌萌鲨510) 投影萌萌鲨。分支实机验收待做。[活动取证与验收路径](../Document/tasks/a21-activity-510/README.md)
+活动身份 `2361` 控制城镇 HUD，原生窗口发送 [CMD `0x04DF`](game/client-to-server/0x04DF.md) 查询和潜水动作。[NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md#a21-浮潜活动入口510) 传入身份和活动扩展数据，[NOTI `0x049D`](game/server-to-client/NOTI-0x049D.md) 投影进度。萌萌鲨采用 PVF 原生点位和 `[open visible event] 2361`。一期已在寂静城 `22:0` 实机验证萌萌鲨开关；1123 的实机推荐地下城四次通关已记入浮潜进度。[活动取证与验收路径](../Document/tasks/a21-activity-510/README.md)
 
 ## 2026-09-25 邮箱基础闭环补充
 

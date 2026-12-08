@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 
@@ -9,22 +8,13 @@ namespace Dfo.Server.Application.Events;
 public sealed class SnorkelingRuleService(INpcShopDefinitionSource shops, IDungeonDefinitionSource dungeons,
     ITownDefinitionSource towns)
 {
-    internal async ValueTask<bool> HasDynamicNpcContentAsync(CancellationToken ct) =>
-        (await towns.GetMapGeometryAsync(SnorkelingContent.SharkMapPath, ct).ConfigureAwait(false))?.NpcPositions is { } npcs
-        && !npcs.Any(npc => npc.NpcId == SnorkelingContent.NpcId);
-
-    internal static TownNpcPlacement? ShopPlacement(byte townId, byte areaId) =>
-        SnorkelingContent.IsShopArea(townId, areaId)
-            ? new(townId, areaId, new(SnorkelingContent.SharkX, SnorkelingContent.SharkY)
-                { NpcId = SnorkelingContent.NpcId }, FacesLeft: true)
-            : null;
-
     internal async ValueTask<ManagedEventAvailability> CheckContentAsync(int phase, CancellationToken ct)
     {
         try
         {
-            if (!await HasDynamicNpcContentAsync(ct).ConfigureAwait(false))
-                return new("浮潜需要已移除萌萌鲨静态点位的期次 PVF。");
+            if (!await HasNativeSharkAsync(SnorkelingContent.SharkRegularMapPath, ct).ConfigureAwait(false)
+                || !await HasNativeSharkAsync(SnorkelingContent.SharkAlternateMapPath, ct).ConfigureAwait(false))
+                return new("浮潜需要在两套赛丽亚房间地图均保留萌萌鲨静态点位的期次 PVF。");
 
             var shop = await shops.GetShopAsync(SnorkelingContent.NpcId, ct).ConfigureAwait(false);
             var upgrade = await shops.GetItemAsync(SnorkelingContent.UpgradeTicket, ct).ConfigureAwait(false);
@@ -46,6 +36,10 @@ public sealed class SnorkelingRuleService(INpcShopDefinitionSource shops, IDunge
         }
         return new($"浮潜第 {phase} 期需要匹配的萌萌鲨货架和珊瑚兑换配置。");
     }
+
+    private async ValueTask<bool> HasNativeSharkAsync(string map, CancellationToken ct) =>
+        (await towns.GetMapGeometryAsync(map, ct).ConfigureAwait(false))?.NpcPositions
+            ?.Count(npc => npc.NpcId == SnorkelingContent.NpcId) == 1;
 
     internal async ValueTask<bool> RecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
         await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon

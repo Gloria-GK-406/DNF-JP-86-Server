@@ -5,7 +5,8 @@ public static class SnorkelingContent
     public const int EventId = 2361;
     public const int NpcId = 20184;
     public const int ShopId = 1293;
-    public const string SharkMapPath = "Common/(R)Gate_Seria.map";
+    public const string SharkRegularMapPath = "Common/(R)Gate_Seria.map";
+    public const string SharkAlternateMapPath = "Common/(F)Gate_Seria.map";
     public const int SharkX = 205;
     public const int SharkY = 339;
     public const int UpgradeTicket = 490002425;

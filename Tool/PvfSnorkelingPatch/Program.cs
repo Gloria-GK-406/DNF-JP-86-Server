@@ -20,7 +20,8 @@ if (File.Exists(output) || input.Equals(output, StringComparison.OrdinalIgnoreCa
 
 using var archive = PvfArchive.Open(input);
 var edits = new Dictionary<int, byte[]>();
-var sharkMapPath = $"map/{SnorkelingContent.SharkMapPath}";
+var sharkMapPath = $"map/{SnorkelingContent.SharkRegularMapPath}";
+var alternateSharkMapPath = $"map/{SnorkelingContent.SharkAlternateMapPath}";
 const string sharkNpcPath = "npc/chn_summer_shark.npc";
 const string shopPath = "itemshop/chn_summer_shark.shp";
 const string eventPath = "event/chn_event/chn_snorkeling.evt";
@@ -28,13 +29,8 @@ const int originalCoral = 490002344;
 var coral = SnorkelingContent.Coral(phase);
 var chanceTicket = SnorkelingContent.ChanceTicket(phase);
 var sharkMap = Read(sharkMapPath);
-var npcStart = Find(sharkMap, "[NPC]") + 1;
-var npcEnd = Find(sharkMap, "[/NPC]");
-var npcLength = npcEnd - npcStart;
 const int npcWidth = 5;
-if (npcLength <= 0 || npcLength % npcWidth != 0)
-    throw new InvalidDataException("Incomplete NPC placement rows.");
-var sharkRow = Enumerable.Range(0, npcLength / npcWidth).Select(row => npcStart + row * npcWidth)
+var sharkRow = NpcRows(sharkMap)
     .Single(start => sharkMap[start] == Number(SnorkelingContent.NpcId));
 if (sharkMap[sharkRow + 1] is not { Kind: PvfTokenKind.QuotedString } direction
     || archive.ResolveString(direction.Value) != "[left]"
@@ -42,14 +38,20 @@ if (sharkMap[sharkRow + 1] is not { Kind: PvfTokenKind.QuotedString } direction
     || sharkMap[sharkRow + 3] != Number(SnorkelingContent.SharkY)
     || sharkMap[sharkRow + 4] != Number(0))
     throw new InvalidDataException("The shark placement has changed in the source archive.");
-sharkMap.RemoveRange(sharkRow, npcWidth);
-Save(sharkMapPath, sharkMap);
+RequireInt(Read(sharkNpcPath), "[open visible event]", SnorkelingContent.EventId);
 
-var sharkNpc = Read(sharkNpcPath);
-const string visibleEventTag = "[open visible event]";
-RequireInt(sharkNpc, visibleEventTag, SnorkelingContent.EventId);
-sharkNpc.RemoveRange(Find(sharkNpc, visibleEventTag), 2);
-Save(sharkNpcPath, sharkNpc);
+// Use the original native point and activity gate in either regional Seria room script.
+var alternateMap = Read(alternateSharkMapPath);
+var alternateRows = NpcRows(alternateMap);
+var placement = sharkMap.GetRange(sharkRow, npcWidth);
+var alternatePlacement = alternateRows.Where(start => alternateMap[start] == Number(SnorkelingContent.NpcId)).ToArray();
+if (alternatePlacement.Length == 0)
+{
+    alternateMap.InsertRange(Find(alternateMap, "[/NPC]"), placement);
+    Save(alternateSharkMapPath, alternateMap);
+}
+else if (alternatePlacement is not [var row] || !alternateMap.GetRange(row, npcWidth).SequenceEqual(placement))
+    throw new InvalidDataException("The alternate Seria room has a different shark placement.");
 
 int[] common = [SnorkelingContent.UpgradeTicket, 490002426, 490002427, 490002435, 490002436];
 int[] phaseOffers = phase switch
@@ -156,6 +158,15 @@ bool IsTag(PvfToken token, string name) =>
 
 int Find(List<PvfToken> tokens, string name) =>
     Enumerable.Range(0, tokens.Count).Single(index => IsTag(tokens[index], name));
+
+IEnumerable<int> NpcRows(List<PvfToken> tokens)
+{
+    var start = Find(tokens, "[NPC]") + 1;
+    var length = Find(tokens, "[/NPC]") - start;
+    if (length < 0 || length % npcWidth != 0)
+        throw new InvalidDataException("Incomplete NPC placement rows.");
+    return Enumerable.Range(0, length / npcWidth).Select(row => start + row * npcWidth);
+}
 
 void RequireInt(List<PvfToken> tokens, string field, int expected)
 {

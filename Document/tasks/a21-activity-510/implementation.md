@@ -17,29 +17,33 @@
 dotnet run --project Tool/PvfSnorkelingPatch -- <原始Script.pvf> <新Script.pvf> <1|2|3>
 ```
 
-本版隔离档案从 ClientStore `content:0.3.5` 生成，源 SHA-256 为 `DF7488963EA834BD8EC3599B421347880C0A9B46D7F250FF04284B3E12CFB112`。使用工作树忽略目录 `artifacts/a21-activity-510/pvf-r4/` 中的档案。GM 启用检查会核对萌萌鲨静态点位已移除，以及新增票券的货架、价格和账号日限购。
+本版隔离档案从 ClientStore `content:0.3.5` 生成，源 SHA-256 为 `DF7488963EA834BD8EC3599B421347880C0A9B46D7F250FF04284B3E12CFB112`。使用工作树忽略目录 `artifacts/a21-activity-510/pvf-r5/` 中的档案。GM 启用检查核对两套共用房间地图各有一个萌萌鲨静态点位，以及新增票券的货架、价格和账号日限购。
 
 | 期次 | SHA-256 |
 | --- | --- |
-| 1 | `EEC4186F976B37BD559CC19D5166F7E5E3230C8330EFC473DA49DB7D96DD0CB3` |
-| 2 | `88666D07E20F4017BD6DDA0551AC2554153877B7FE2920C2A56EEF9E5E02B61A` |
-| 3 | `7BB2AECAAC73B9F25441B175F5B36B1D53789F19836558966FBF67CD4618996F` |
+| 1 | `BFF28D7B13D2FE7EE7AADE868DD7F95DC2618F182D7FB8473CFC901B50D5CA1F` |
+| 2 | `0F21819E39221537FFC6C47B0697F1BF08437EA6EC7995A407280C4BAA1BAC41` |
+| 3 | `C703B856606ECF2B4B02067858D34B0619B76FB063CD860E4E7C5BF623B01566` |
 
 ## 萌萌鲨显隐
 
-**ContentStatic。** 基础档案的 16 个区域入口共用 `map/Common/(R)Gate_Seria.map` 的萌萌鲨点位。候选移除这条静态记录和 NPC 脚本的活动显隐标签，保留商店角色。按城镇索引、区域图和区域变体复扫三期档案，180 个地图候选内均无该 NPC 静态点位。
+**ContentStatic。** 基础档案的 16 个区域共用 `map/Common/(R)Gate_Seria.map` 的萌萌鲨点位，NPC 脚本声明 `[open visible event] 2361`。候选保留该点位和 NPC 脚本，在 `(F)Gate_Seria.map` 补入同一条原生点位，朝左、坐标 `(205, 339)`。三期均复扫 180 个地图候选，得到 30 个已放置 NPC 的变体，涵盖原有 16 个区域。
 
-**CurrentImplementation。** 这 16 个区域按 2361 的有效状态由主线 `0x027F` 显隐，沿用原坐标 `(205, 339)` 和朝左。开放时先撤下再显示，关闭及有效期结束后只撤下，商店交易同步检查开放和当前位置。目标区域包括暗黑城赛丽亚房间 `2:0`、根特 `6:4` 和寂静城 `22:0`。用户需在当前 A21 上验证实体、原生菜单和交易。 [0x027F](../../../protocol/game/server-to-client/NOTI-0x027F.md)
+**ClientVerified（旧方案故障）。** 1123 登录寂静城赛丽亚房间 `22:0` 时萌萌鲨缺席。在线刷新后 Host 编码了 `0x006C`、`0x049D` 和撤下、显示两条 `0x027F`，同一客户端画面仍无萌萌鲨。[动态报文记录](../../../protocol/game/server-to-client/NOTI-0x027F.md#萌萌鲨510)
+
+**CurrentImplementation。** `0x006C` 同步身份 `2361` 的开放状态，配套 PVF 由客户端原生条件决定实体显隐。商店交易同步检查活动状态和当前位置。目标区域包括暗黑城赛丽亚房间 `2:0`、根特 `6:4` 和寂静城 `22:0`。[活动信息](../../../protocol/game/server-to-client/NOTI-0x006C.md#a21-浮潜活动入口510)
+
+**ClientVerified（2026-12-08，一期寂静城）。** 1123 在 `22:0` 登录后看到左下方的萌萌鲨。留在原地停用活动后 NPC 消失，重新启用后原位出现一个。Host 记录了 `0x006C` 的在线刷新。隔离副本保留此账号的四次推荐地下城通关和已用浮潜次数。
 
 ## 验收边界
 
 服务器建库结构升至 v74。主线 v73 旧库由 `Tool/DbMigrate` 执行 v73 到 v74 的建表步骤。任务实例和客户端准备见 [实机步骤](user-test.md)。服务器端采用城镇准入，日界用通用每日重置规则。设备等级与账号季累计跨期保留，药剂与奖盒由既有道具流程开启。原生潜水券动作 154 的客户端发包及对应回显待采样，设备升级动作 155 已定位静态发送入口。服内验收需要验证这些动作及强制夏日套后的结果动画。
 
-隔离宿主回归从注册的 Game 解码器提交报文，检查浮潜、领珊瑚、兑券、用券、追加浮潜、兑升级券、开鱼和次日再次购券。另覆盖萌萌鲨关闭、开放、跨区、重开和有效期结束时的显隐投影与交易限制，以及异期券、重复限购、每日六次、同账号换角、设备四级、跨期累计和发奖失败回滚。
+隔离宿主回归从注册的 Game 解码器提交报文，检查浮潜、领珊瑚、兑券、用券、追加浮潜、兑升级券、开鱼和次日再次购券。另核对三期的 `2:0`、`22:0` 地图点位，以及关闭、开放、重开和有效期结束的日历身份与交易限制。回归同时覆盖异期券、重复限购、每日六次、同账号换角、设备四级、跨期累计和发奖失败回滚。
 
 基于主线 `8ff5bf416`，服务端 Unit 3033 项、数据库迁移 98 项和 GM 前端 204 项通过。三期真实 PVF 均走通上述流程。A21 实机验收见 [实机步骤](user-test.md)。
 
 ```powershell
-$env:A21_SNORKELING_PVF_DIR = (Resolve-Path artifacts/a21-activity-510/pvf-r4).Path
+$env:A21_SNORKELING_PVF_DIR = (Resolve-Path artifacts/a21-activity-510/pvf-r5).Path
 dotnet test Server/tests/Dfo.Server.Host.Tests --filter 'FullyQualifiedName~Snorkeling'
 ```

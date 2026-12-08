@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
@@ -19,7 +18,6 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.BuyItem;
-using Dfo.Server.Protocol.Game.DungeonEntry;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using Dfo.Server.Protocol.Game.Snorkeling;
@@ -75,6 +73,16 @@ public sealed class SnorkelingTests
             });
         await GmTestPlayers.SeedAsync(host);
         var sp = host.Services;
+        if (archive is not null)
+        {
+            var towns = sp.GetRequiredService<ITownDefinitionSource>();
+            foreach (var townId in new[] { 2, 22 })
+            {
+                var room = (await towns.GetAsync(townId, default))?.AreaAt(0);
+                Assert.NotNull(room);
+                Assert.Contains(SnorkelingContent.NpcId, await towns.GetNpcIdsAsync(room.MapPath, default));
+            }
+        }
         var dispatcher = sp.GetRequiredService<INetworkMessageDispatcher>();
         var outbound = sp.GetRequiredService<RecordedOutbound>();
         var management = sp.GetRequiredService<IEventManagementDomainService>();
@@ -100,32 +108,25 @@ public sealed class SnorkelingTests
         await Change(changes);
         if (archive is null)
         {
-            content.StaticShark = true;
+            content.StaticShark = false;
             var preflight = await TestUseCase.ReadAsync(sp, () => management.ListAsync(clock.Now, default));
             Assert.Contains("静态点位", Assert.Single(preflight.Entries, item => item.EventId == eventId).UnavailableReason);
-            content.StaticShark = false;
+            content.StaticShark = true;
         }
-        TestGameplay.Run(sp, () => locations.CrossInto(session, new TownAreaKey(11, 2, 0), 205, 339, true));
-        Assert.Equal(new byte[] { 2 }, await SharkFrames(new ManagedEventClientContext.TownAreaArrival(session, clock.Now, 2, 0),
-            ManagedEventClientAnchor.AfterTownAreaArrival));
-        var activation = new EventRefreshReason.ActivationChanged(eventId);
+        TestGameplay.Run(sp, () => locations.CrossInto(session, new TownAreaKey(11, 22, 0), 205, 339, true));
+        await AssertNativeVisibility(active: false);
         await Change(new(eventId, 1, "enable"));
-        Assert.Equal(new byte[] { 2, 1 }, await SharkFrames(new ManagedEventClientContext.Refresh(session, clock.Now, activation),
-            ManagedEventClientAnchor.RefreshTail));
-        Assert.Equal(new byte[] { 2, 1 }, await SharkFrames(new ManagedEventClientContext.TownAreaArrival(session, clock.Now, 2, 0),
-            ManagedEventClientAnchor.AfterTownAreaArrival));
+        await AssertNativeVisibility(active: true);
         Assert.Equal(1, (await Dive(0))[24]);
         Assert.Equal(1, (await Dive(1))[15]);
         Assert.Equal(1, (await Dive(1))[15]);
         Assert.Equal(0, (await Dive(1))[15]);
         await ClaimCoral(2);
         Assert.Equal(6, await Held(coral));
-        TestGameplay.Run(sp, () => locations.CrossInto(session, new TownAreaKey(11, 2, 1), 205, 339, true));
-        Assert.Empty(await SharkFrames(new ManagedEventClientContext.Refresh(session, clock.Now, activation),
-            ManagedEventClientAnchor.RefreshTail));
+        TestGameplay.Run(sp, () => locations.CrossInto(session, new TownAreaKey(11, 22, 2), 1009, 347, true));
         Assert.Equal(0, (await Buy(ticket))[15]);
         Assert.Equal(6, await Held(coral));
-        TestGameplay.Run(sp, () => locations.CrossInto(session, new TownAreaKey(11, 2, 0), 205, 339, true));
+        TestGameplay.Run(sp, () => locations.CrossInto(session, new TownAreaKey(11, 22, 0), 205, 339, true));
         await Buy(ticket, fresh: false);
         Assert.Equal(6, await Held(coral));
         Assert.Equal(0, await Held(ticket));
@@ -178,30 +179,21 @@ public sealed class SnorkelingTests
 
         var revision = archive is null ? 4 : 2;
         await Change(new(eventId, revision, "disable"));
-        Assert.Equal(new byte[] { 2 }, await SharkFrames(new ManagedEventClientContext.Refresh(session, clock.Now, activation),
-            ManagedEventClientAnchor.RefreshTail));
+        await AssertNativeVisibility(active: false);
         Assert.Equal(0, (await Buy(ticket))[15]);
         await Change(new(eventId, revision + 1, "enable"));
-        Assert.Equal(new byte[] { 2, 1 }, await SharkFrames(new ManagedEventClientContext.Refresh(session, clock.Now, activation),
-            ManagedEventClientAnchor.RefreshTail));
+        await AssertNativeVisibility(active: true);
         clock.Now = now.AddDays(14);
-        Assert.Equal(new byte[] { 2 }, await SharkFrames(new ManagedEventClientContext.Refresh(session, clock.Now, activation),
-            ManagedEventClientAnchor.RefreshTail));
+        await AssertNativeVisibility(active: false);
         Assert.Equal(0, (await Buy(ticket))[15]);
 
-        async Task<byte[]> SharkFrames(ManagedEventClientContext context, ManagedEventClientAnchor anchor)
+        async Task AssertNativeVisibility(bool active)
         {
-            var projection = sp.GetRequiredService<ManagedEventClientProjection>();
-            var projected = await TestUseCase.ReadAsync(sp, () => projection.ComposeAsync(context, default));
-            var frames = projected.At(anchor).OfType<ActivityNpcDisplayMessage>()
-                .Where(message => message.Placement.Position.NpcId == SnorkelingContent.NpcId)
-                .Select(message => message.EncodeBody()).ToArray();
-            Assert.All(frames, frame =>
-            {
-                Assert.Equal(frame.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(1)));
-                Assert.Equal("[map]2 0[/map][npc]20184 `left` 205 339 0[/npc]", Encoding.ASCII.GetString(frame.AsSpan(5)));
-            });
-            return frames.Select(frame => frame[0]).ToArray();
+            var entries = await TestUseCase.ReadAsync(sp, () => management.GetEventInfoListAsync(account, clock.Now, default));
+            Assert.Equal(active, entries.Any(entry => entry.EventId == eventId));
+            var visibility = sp.GetRequiredService<IActivityTownNpcDomainService>();
+            var displays = await TestUseCase.ReadAsync(sp, () => visibility.ReadDisplaysAsync(22, 0, eventId, clock.Now, default));
+            Assert.DoesNotContain(displays, display => display.Placement.Position.NpcId == SnorkelingContent.NpcId);
         }
 
         Task<ManagedEventList> Change(EventChange change) =>
@@ -463,7 +455,7 @@ public sealed class SnorkelingTests
     {
         public int Phase { get; set; } = 1;
         public bool MilestoneAvailable { get; set; } = true;
-        public bool StaticShark { get; set; }
+        public bool StaticShark { get; set; } = true;
 
         public ValueTask<IReadOnlyList<TownDefinition>> GetAllAsync(CancellationToken ct) =>
             ValueTask.FromResult<IReadOnlyList<TownDefinition>>([]);
@@ -472,7 +464,7 @@ public sealed class SnorkelingTests
             ValueTask.FromResult<TownDefinition?>(null);
 
         public ValueTask<MapGeometry?> GetMapGeometryAsync(string path, CancellationToken ct) =>
-            ValueTask.FromResult<MapGeometry?>(path == SnorkelingContent.SharkMapPath
+            ValueTask.FromResult<MapGeometry?>(path is SnorkelingContent.SharkRegularMapPath or SnorkelingContent.SharkAlternateMapPath
                 ? new([], []) { NpcPositions = StaticShark ? [new(205, 339) { NpcId = SnorkelingContent.NpcId }] : [] }
                 : null);
 
