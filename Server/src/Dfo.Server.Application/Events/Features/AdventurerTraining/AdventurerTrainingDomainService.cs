@@ -2,8 +2,7 @@ using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Mail;
-using Dfo.Server.Data.Mail;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
@@ -11,7 +10,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class AdventurerTrainingDomainService(AdventurerTrainingRules rules,
     IEventManagementDomainService events, IEventPersistence configurations, IAdventurerTrainingPersistence progress,
     IDailyResetRuleService days, IOnlineCharacterRuntimeDomainService runtime, ICharacterDomainService characters,
-    ICharacterActivityAdmission admission, IMailboxDomainService mailbox, TimeProvider clock)
+    ICharacterActivityAdmission admission, IItemDeliveryDomainService delivery, TimeProvider clock)
     : IAdventurerTrainingDomainService
 {
     private const int MaximumCompletions = 5;
@@ -48,15 +47,20 @@ internal sealed class AdventurerTrainingDomainService(AdventurerTrainingRules ru
         {
             var ending = Ending(next);
             next = next with { Completions = next.Completions + 1, LastEnding = ending };
-            if (rules.CompletionGold > 0)
+            if (rules.CompletionGold > 0 || rules.CompletionItemId > 0)
             {
-                var reward = MailBuilder.FromSystem(player.CharacterId)
-                    .WithText("冒险家养成奖励", $"{next.Name} 已成长到 20 岁，达成「{ending}」。")
-                    .AddGold(rules.CompletionGold).ExpiresAt(now.AddDays(15))
-                    .WithDeliveryKey($"adventurer-training:{configuration.SeasonId}:{player.AccountId.Value}:{next.Completions}")
-                    .Build();
-                await mailbox.SendAsync(reward, ct);
-                message += $" 达成「{ending}」，{rules.CompletionGold} 金币已寄给当前角色。";
+                ItemDeliveryGrant[] items = rules.CompletionItemId == 0 ? []
+                    : [new(rules.CompletionItemId, rules.CompletionItemCount)];
+                var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, items, "冒险家养成奖励", ct,
+                    new(MailDeliveryKey: $"adventurer-training:{configuration.SeasonId}:{player.AccountId.Value}:{next.Completions}")
+                    {
+                        MailBody = $"{next.Name} 已成长到 20 岁，达成「{ending}」。",
+                        MailExpiresAt = now.AddDays(15),
+                        MailGold = rules.CompletionGold,
+                    }).ConfigureAwait(false);
+                if (receipt.MailIds.Count != 1 || receipt.MailedCount != items.Sum(item => item.Count))
+                    throw new InvalidOperationException("The training completion reward was not fully delivered.");
+                message += $" 达成「{ending}」，成年奖励已寄给当前角色。";
             }
             else
                 message += $" 达成「{ending}」。";

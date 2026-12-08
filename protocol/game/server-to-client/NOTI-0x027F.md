@@ -127,6 +127,8 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 
 ## A21 活动 NPC 与养成入口（#502）
 
+**CurrentImplementation（本地候选）**。GM 活动 `60502` 配置后，赛丽亚房间的 3093 走公共活动 NPC 投影。关闭时发移除，开启时先移除再显示。活动期间用区域聊天 `!raise` 进入养成。隔离 TCP 已验登录、启用和停用帧，A21 客户端画面待测。 [测试入口](../../../Document/tasks/a21-activity-502/README.md#1123-测试环境)
+
 **ClientStatic / Confirmed**。两份 A21 镜像的 handler 均在 RVA `0x004A2967` 消费一个 `u8`，将其与 2 比较，随后在 `0x004A2987` 调用 DSTR helper `0x0234FCB0`，再处理动态 NPC 定义。
 
 **第三方参照**。S4A21 商业端 v3.3 的 `AdventurerMakerEntrance` 对 NPC `3093` 写入地图/NPC 脚本，使用 `1/2` 作显示／隐藏，通过 `KronosNpcBodyBuilder` 投影到本号。两份 PVF 均有该 NPC 与活动镇 `29`。NPC 投影在日服 A21 的启停与进出房间线序、状态字节、坐标及和通用 [NOTI 0x006C](NOTI-0x006C.md) 活动表的关系仍待原生样本。[入口和验证](../../../Document/tasks/a21-activity-502/README.md)

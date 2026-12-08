@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using System.Text.RegularExpressions;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Testing;
@@ -13,6 +14,41 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class AdventurerTrainingWireTests
 {
     [PvfFact]
+    public async Task Seria_room_house_is_replaced_on_open_and_removed_on_close()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var clock = new TrainingClock();
+        await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock }, ct);
+        var activities = server.Services.GetRequiredService<IEventManagementDomainService>();
+        var domainEvents = server.Services.GetRequiredService<IEventService>();
+        const int eventId = 60502;
+        Task Change(EventChange change) => TestGameplay.RunAsync(server.Services,
+            () => TestUseCase.RunAsync(server.Services, async () =>
+            {
+                var result = await activities.ChangeAsync(change, "training-npc-wire", clock.Now, ct);
+                await domainEvents.EnqueueAsync(new ManagedEventConfigurationChanged(eventId,
+                    result.Entries.Single(entry => entry.EventId == eventId).Revision), ct);
+                return result;
+            }));
+        await Change(new(eventId, 0, "configure", Title: "Training", ShortName: "Train",
+            Description: "", StartNotice: "", EndNotice: "", StartsAt: clock.Now.AddHours(-1), EndsAt: clock.Now.AddHours(1)));
+        using var player = await server.EnterWorldAsync("keeper", "training-npc", "Keeper", ct,
+            () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1, last_inn_town_id=2;", ct));
+        var spawn = player.Frames.Where(IsHouse).ToArray();
+        Assert.Equal((byte)2, Assert.Single(spawn).Body[0]);
+
+        await Change(new(eventId, 1, "enable"));
+        Assert.Equal((byte)2, (await player.ReadUntilAsync(IsHouse, ct)).Body[0]);
+        Assert.Equal((byte)1, (await player.ReadUntilAsync(IsHouse, ct)).Body[0]);
+        await Change(new(eventId, 2, "disable"));
+        Assert.Equal((byte)2, (await player.ReadUntilAsync(IsHouse, ct)).Body[0]);
+    }
+
+    private static bool IsHouse(WireFrame frame) =>
+        frame.Is(0, 0x027F) && frame.Body.IndexOf("[npc]3093 "u8) >= 0;
+
+    [PvfFact]
     public async Task Town_chat_raises_an_adventurer_across_relogin_and_settles_one_completion_mail()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
@@ -21,7 +57,12 @@ public sealed class AdventurerTrainingWireTests
         await using var server = await CharacterizationHost.StartAsync(new()
         {
             Clock = clock,
-            Settings = new Dictionary<string, string?> { ["AdventurerTraining:CompletionGold"] = "321" },
+            Settings = new Dictionary<string, string?>
+            {
+                ["AdventurerTraining:CompletionGold"] = "321",
+                ["AdventurerTraining:CompletionItemId"] = "490002636",
+                ["AdventurerTraining:CompletionItemCount"] = "3",
+            },
         }, ct);
         var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(17);
         using var player = await server.EnterWorldAsync("trainer", "training", "Trainer", ct,
@@ -85,13 +126,15 @@ public sealed class AdventurerTrainingWireTests
         Assert.Contains("3-1", lastDive);
         var ending = await FinishDiveAsync(next, lastDive, start: 1, ct);
         Assert.Contains("20 岁", ending);
-        Assert.Contains("321 金币已寄给当前角色", ending);
+        Assert.Contains("成年奖励已寄给当前角色", ending);
         Assert.Contains("已完成 1/5 轮", ending);
         Assert.Contains("没有进行中", await ChatAsync(next, "!raise swim 3 4 1", ct));
         Assert.Contains("本轮已完成", await ChatAsync(next, "!raise hobby", ct));
 
         var mail = Assert.Single(await server.QueryAsync("""
-            SELECT COUNT(*), SUM(a.gold_amount), MAX(m.receiver_character_id), MAX(a.attachment_id)
+            SELECT COUNT(DISTINCT m.message_id), SUM(a.gold_amount), MAX(m.receiver_character_id),
+                MAX(CASE WHEN a.asset_kind='gold' THEN a.attachment_id END),
+                MAX(CASE WHEN a.item_template_id=490002636 AND a.item_count=3 THEN a.attachment_id END)
             FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
             WHERE m.delivery_key LIKE 'adventurer-training:%';
             """, ct));
@@ -106,6 +149,21 @@ public sealed class AdventurerTrainingWireTests
         Assert.Equal(0, duplicate.Body[0]);
         var afterClaim = Assert.Single(await server.QueryAsync("SELECT carried_gold FROM character_stats WHERE character_id=3;", ct));
         Assert.Equal(321, Convert.ToInt64(afterClaim[0]) - Convert.ToInt64(beforeClaim[0]));
+        Assert.NotNull(mail[4]);
+        var itemAttachment = checked(0x40000000u + Convert.ToUInt32(mail[4]));
+        await next.SendAsync(0x005F, BitConverter.GetBytes(itemAttachment), ct);
+        var itemClaim = await next.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct);
+        Assert.Equal(1, itemClaim.Body[0]);
+        await next.SendAsync(0x005F, BitConverter.GetBytes(itemAttachment), ct);
+        Assert.Equal(0, (await next.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct)).Body[0]);
+        var itemState = Assert.Single(await server.QueryAsync(
+            "SELECT claimed_flag, item_count FROM mailbox_attachments WHERE attachment_id=" + mail[4], ct));
+        Assert.Equal(new object[] { 1L, 3L }, itemState);
+        var bag = Assert.Single(await server.QueryAsync("""
+            SELECT COALESCE(SUM(count),0) FROM item_slots
+            WHERE owner_scope='character' AND owner_id=3 AND kind='template' AND id=490002636;
+            """, ct));
+        Assert.Equal(3L, bag[0]);
         Assert.Contains("已开启下一轮", await ChatAsync(next, "!raise restart", ct));
         Assert.Contains("已为 次轮 命名", await ChatAsync(next, "!raise name 次轮", ct));
         Assert.Contains("已领过", await ChatAsync(next, "!raise supply", ct));
