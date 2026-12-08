@@ -6,7 +6,7 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
-    public void Version_eighty_three_adds_jewelry_battle_progress_and_preserves_accounts()
+    public void Version_eighty_three_adds_jewelry_battle_progress_and_preserves_mahjong_state()
     {
         var path = Unversioned.NewPath("jewelry-battle-v83");
         try
@@ -17,6 +17,7 @@ public sealed class SchemaVersionTests
                 DROP TABLE event_jewelry_battle;
                 PRAGMA user_version=83;
                 INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_mahjong_day VALUES('season',7,100,'{}');
                 """);
 
             var migrated = Migrator.Migrate(path, backup: false);
@@ -24,6 +25,7 @@ public sealed class SchemaVersionTests
             Assert.Equal((83L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
             Assert.Equal(freshShape, ShapeOf(path));
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM accounts WHERE account_id=7 AND m_id='kept'"));
+            Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_mahjong_day WHERE season_id='season' AND account_id=7 AND day_start=100 AND state='{}'"));
             Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_jewelry_battle"));
         }
         finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
