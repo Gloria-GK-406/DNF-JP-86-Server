@@ -168,6 +168,23 @@ public sealed class TerraRaceWireTests
             await racer.SendAsync(0x002E, ResultRequest, ct);
             await racer.FenceAsync(ct);
             Assert.True(Current()!.IsSettled);
+
+            var gold = await CarriedGoldAsync();
+            var beforeScroll = racer.Frames.Count();
+            await racer.SendAsync(0x0045, [], ct);
+            await racer.FenceAsync(ct);
+            var layoutFrames = racer.Frames.Skip(beforeScroll);
+            Assert.Contains(layoutFrames, frame => frame.Is(1, 0x0045));
+            Assert.Contains(layoutFrames, frame => frame.Is(1, 0x0046));
+            await racer.SendAsync(0x0047, [1, 0], ct);
+            await racer.ReadUntilAsync(frame => frame.Is(1, 0x0047), ct);
+            var cards = Assert.IsType<ClearRewardCardSet>(Current()!.ClearRewardCards);
+            Assert.True(cards.IsClaimed(ClearRewardCardKind.Free, 0));
+            Assert.Equal(4, cards.Free.Slots.Count);
+            Assert.All(cards.Free.Slots, slot => Assert.Null(slot.Item));
+            Assert.Empty(cards.Paid.Slots);
+            Assert.Null(cards.BlackDiamond);
+            Assert.Equal(gold, await CarriedGoldAsync());
         }
 
         async Task OpenAndSelectAsync()
@@ -239,6 +256,9 @@ public sealed class TerraRaceWireTests
                 return true;
             }));
         }
+
+        async Task<long> CarriedGoldAsync() => Assert.IsType<long>(Assert.Single(await server.QueryAsync(
+            "SELECT carried_gold FROM character_stats WHERE character_id=1;", ct))[0]);
 
         Task<IReadOnlyList<object?[]>> RewardMailsAsync() => server.QueryAsync(
             $"SELECT item_count FROM mailbox_attachments WHERE item_template_id={RewardItem};", ct);

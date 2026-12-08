@@ -100,7 +100,7 @@ public sealed record DungeonRunCapabilities(
 
         DungeonRunKind.TerraRace => OrdinaryRun with
         {
-            AppliesFailureWeakness = false, DrawsClearCards = false, UnlocksDifficulty = false,
+            AppliesFailureWeakness = false, DrawsClearCards = false, PresentsEmptyClearCards = true, UnlocksDifficulty = false,
             AllowsOrdinaryRechallenge = false, Revival = DungeonRevivalPolicy.Forbidden,
         },
         DungeonRunKind.Hell => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
