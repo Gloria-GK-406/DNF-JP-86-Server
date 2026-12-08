@@ -27,18 +27,6 @@ internal sealed class SqliteMahjongPersistence(SqliteDatabase database) : IMahjo
                 parameters.AddWithValue("@state", JsonSerializer.Serialize(state));
             }, ct).ConfigureAwait(false);
 
-    public async ValueTask<bool> CreditRunAsync(AccountId account, string season, Guid run, CancellationToken ct) =>
-        await database.ExecuteAsync("""
-            INSERT INTO event_consumed_runs(event_id,season_id,account_id,run_id)
-            VALUES(@id,@season,@account,@run) ON CONFLICT DO NOTHING;
-            """, parameters =>
-            {
-                parameters.AddWithValue("@id", MahjongDefinition.EventId);
-                parameters.AddWithValue("@season", season);
-                parameters.AddWithValue("@account", account.Value);
-                parameters.AddWithValue("@run", run.ToString("N"));
-            }, ct).ConfigureAwait(false) == 1;
-
     private static void BindDay(SqliteParameterCollection parameters, AccountId account, string season, long day)
     {
         parameters.AddWithValue("@season", season);

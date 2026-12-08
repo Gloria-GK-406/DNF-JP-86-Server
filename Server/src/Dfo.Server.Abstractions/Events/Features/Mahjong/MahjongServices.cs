@@ -14,7 +14,6 @@ public interface IMahjongPersistence
 {
     ValueTask<MahjongDay> ReadAsync(AccountId account, string season, long day, CancellationToken cancellationToken);
     ValueTask SaveAsync(AccountId account, string season, long day, MahjongDay state, CancellationToken cancellationToken);
-    ValueTask<bool> CreditRunAsync(AccountId account, string season, Guid run, CancellationToken cancellationToken);
 }
 
 public interface IMahjongDomainService

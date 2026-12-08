@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
@@ -16,6 +17,34 @@ internal sealed class MahjongRuleService(IMahjongDefinitionSource source, IDunge
     internal const int TableNpc = 20066;
     private const int TableShop = 1236;
     private const string PlazaMap = "town/underfoot/underfoot_event.map";
+    private static readonly JsonSerializerOptions ParametersOptions = new(JsonSerializerDefaults.Web)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    internal static JsonElement ConfigureParameters(JsonElement? submitted)
+    {
+        try
+        {
+            return JsonSerializer.SerializeToElement(ReadSettings(submitted), ParametersOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new ArgumentException("麻将参数仅接受布尔字段 promptWindow 和 awardTickets。", ex);
+        }
+    }
+
+    private static MahjongSettings ReadSettings(JsonElement? parameters) =>
+        parameters is { } value ? value.Deserialize<MahjongSettings>(ParametersOptions)
+            ?? throw new JsonException("Missing Mahjong settings.") : new();
+
+    internal static MahjongSeason? ReadSeason(EventConfiguration configuration) =>
+        configuration.State is { } frozen
+            ? new(configuration.SeasonId, ReadFrozenDefinition(frozen), ReadSettings(configuration.Parameters))
+            : null;
+
+    private static MahjongDefinition ReadFrozenDefinition(JsonElement frozen) =>
+        frozen.Deserialize<MahjongDefinition>() ?? throw new InvalidDataException("麻将活动规则不可用。");
 
     internal async ValueTask<bool> HasPlazaAsync(byte townId, byte areaId, CancellationToken ct)
     {
@@ -31,8 +60,9 @@ internal sealed class MahjongRuleService(IMahjongDefinitionSource source, IDunge
 
     internal async ValueTask<MahjongDefinition> LoadAsync(EventConfiguration configuration, CancellationToken ct)
     {
+        _ = ReadSettings(configuration.Parameters);
         if (configuration.State is { } frozen)
-            return frozen.Deserialize<MahjongDefinition>() ?? throw new InvalidDataException("麻将活动规则不可用。");
+            return ReadFrozenDefinition(frozen);
 
         var definition = await source.ReadAsync(ct).ConfigureAwait(false);
         if (definition.MinimumLevel <= 0 || definition.MaximumAttempts is < 1 or > 255
@@ -134,3 +164,5 @@ internal sealed class MahjongRuleService(IMahjongDefinitionSource source, IDunge
         }
     }
 }
+
+internal sealed record MahjongSeason(string Season, MahjongDefinition Definition, MahjongSettings Settings);

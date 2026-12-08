@@ -12,7 +12,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class MahjongDomainService(IEventPersistence events, IEventPeriodRuleService periods,
+internal sealed class MahjongDomainService(IEventPersistence events,
     IMahjongPersistence store, MahjongRuleService rules, IDailyResetRuleService reset,
     ISelectedSessionDomainService sessions, ICharacterDomainService characters, ITownAreaDomainService towns,
     IChannelEntryDomainService channels, IItemDeliveryDomainService delivery,
@@ -137,7 +137,8 @@ internal sealed class MahjongDomainService(IEventPersistence events, IEventPerio
         var date = reset.PeriodStart(at).ToUnixTimeSeconds();
         var day = await store.ReadAsync(account, configuration.Season, date, ct).ConfigureAwait(false);
         if (day.Clears >= (definition.MaximumAttempts - 1) * definition.ClearsPerAttempt
-            || !await store.CreditRunAsync(account, configuration.Season, run, ct).ConfigureAwait(false))
+            || !await events.TryRecordConsumedRunAsync(MahjongDefinition.EventId, configuration.Season, account, run, ct)
+                .ConfigureAwait(false))
             return false;
         var updated = day with { Clears = day.Clears + 1 };
         await store.SaveAsync(account, configuration.Season, date, updated, ct).ConfigureAwait(false);
@@ -149,13 +150,8 @@ internal sealed class MahjongDomainService(IEventPersistence events, IEventPerio
         && await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is { } progress
         && progress.Level >= MahjongRuleService.MinimumLevel(definition);
 
-    private async ValueTask<OpenMahjong?> OpenAsync(DateTimeOffset at, CancellationToken ct)
-    {
-        var configuration = await events.ConfigurationAsync(MahjongDefinition.EventId, ct).ConfigureAwait(false);
-        if (configuration?.State is null || !periods.IsActive(configuration, at)) return null;
-        return new(configuration.SeasonId, await rules.LoadAsync(configuration, ct).ConfigureAwait(false),
-            MahjongEvent.ReadSettings(configuration.Parameters));
-    }
-
-    private sealed record OpenMahjong(string Season, MahjongDefinition Definition, MahjongSettings Settings);
+    private async ValueTask<MahjongSeason?> OpenAsync(DateTimeOffset at, CancellationToken ct) =>
+        await managed.IsOpenAsync<MahjongEvent>(at, ct).ConfigureAwait(false)
+        && await events.ConfigurationAsync(MahjongDefinition.EventId, ct).ConfigureAwait(false) is { } configuration
+            ? MahjongRuleService.ReadSeason(configuration) : null;
 }
