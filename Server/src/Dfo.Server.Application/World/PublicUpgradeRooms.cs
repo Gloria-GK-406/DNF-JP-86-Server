@@ -5,25 +5,29 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed record PublicUpgradeOptions(bool Enabled, byte TownId, byte AreaId, int MaxSpectators,
-    int MaxGoldPerGift, int MaxCubesPerGift);
-
 /// <summary>Transient rooms and memberships, owned by the gameplay executor.</summary>
-internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownAreaDomainService towns, TimeProvider clock,
+internal sealed class PublicUpgradeRooms(PublicUpgradeRuleService rules, ITownAreaDomainService towns, TimeProvider clock,
     IDomainTransactionAccessor transactions)
     : IPublicUpgradeRoomDomainService
 {
-    private readonly Dictionary<ushort, PublicUpgradeRoom> rooms = [];
-    private readonly Dictionary<SelectedSessionIdentity, PublicUpgradeRoom> memberships = [];
+    private sealed class Room(PublicUpgradeRoom state)
+    {
+        public PublicUpgradeRoom State { get; set; } = state;
+    }
+
+    private readonly Dictionary<ushort, Room> rooms = [];
+    private readonly Dictionary<SelectedSessionIdentity, Room> memberships = [];
     private readonly Dictionary<SelectedSessionIdentity, (PublicUpgradeSelection Selection, DateTimeOffset Until)> interrupted = [];
     private ushort nextRoom;
 
-    public bool Enabled => options.Enabled;
+    public bool Enabled => rules.Enabled;
 
-    public PublicUpgradeRoom? Find(SelectedSessionIdentity actor) => memberships.GetValueOrDefault(actor);
+    public PublicUpgradeRoom? Find(SelectedSessionIdentity actor) => memberships.GetValueOrDefault(actor)?.State;
 
-    public PublicUpgradeRoom? OwnedBy(SelectedSessionIdentity actor) =>
-        Find(actor) is { } room && room.Host.Session == actor ? room : null;
+    public PublicUpgradeRoom? OwnedBy(SelectedSessionIdentity actor) => FindOwnedRoom(actor)?.State;
+
+    private Room? FindOwnedRoom(SelectedSessionIdentity actor) =>
+        memberships.GetValueOrDefault(actor) is { } room && room.State.Host.Session == actor ? room : null;
 
     public bool IsInterrupted(SelectedSessionIdentity actor, short slot, int itemId) =>
         interrupted.TryGetValue(actor, out var attempt) && attempt.Until > clock.GetUtcNow()
@@ -33,31 +37,31 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownArea
 
     public PublicUpgradeRoom? Open(TownAreaMember host, ushort x, ushort y)
     {
-        if (!options.Enabled || !host.SharesTownPresence || host.Area.Instance != 0
-            || host.Area.TownId != options.TownId || host.Area.AreaId != options.AreaId || (x == 0 && y == 0))
-            return null;
+        if (!rules.CanOpen(host, x, y)) return null;
         if (Find(host.Session) is { } previous) return previous.Host.Session == host.Session ? previous : null;
         if (rooms.Count == ushort.MaxValue) return null;
         do { nextRoom++; } while (nextRoom == 0 || rooms.ContainsKey(nextRoom));
-        var room = new PublicUpgradeRoom(nextRoom, host, x, y);
-        rooms.Add(room.Id, room);
+        var room = new Room(new(nextRoom, host, x, y));
+        rooms.Add(nextRoom, room);
         memberships.Add(host.Session, room);
-        return room;
+        return room.State;
     }
 
     public IReadOnlyList<PublicUpgradeRoom> Visible(TownAreaMember member) => member.SharesTownPresence
-        ? rooms.Values.Where(room => room.Host.Area == member.Area && IsHere(room.Host)).ToArray()
+        ? rooms.Values.Select(room => room.State).Where(room => room.Host.Area == member.Area && IsHere(room.Host)).ToArray()
         : [];
 
     public PublicUpgradeRoom? Join(TownAreaMember visitor, ushort id, ushort uid)
     {
-        if (!rooms.TryGetValue(id, out var room) || room.Host.Session.WireUserId != uid
-            || room.Host.Area != visitor.Area || !visitor.SharesTownPresence || !IsHere(room.Host)) return null;
-        if (Find(visitor.Session) is { } previous) return previous == room ? room : null;
-        if (room.Spectators.Count >= options.MaxSpectators || room.WaitingUntil is not null) return null;
-        room.Spectators.Add(visitor);
+        if (!rooms.TryGetValue(id, out var room)) return null;
+        var state = room.State;
+        if (state.Host.Session.WireUserId != uid || state.Host.Area != visitor.Area
+            || !visitor.SharesTownPresence || !IsHere(state.Host)) return null;
+        if (memberships.TryGetValue(visitor.Session, out var previous)) return previous == room ? state : null;
+        if (!rules.CanAdmitSpectator(state.Spectators.Length) || state.WaitingUntil is not null) return null;
+        room.State = state with { Spectators = state.Spectators.Add(visitor) };
         memberships.Add(visitor.Session, room);
-        return room;
+        return room.State;
     }
 
     public bool IsHere(TownAreaMember member) =>
@@ -67,84 +71,111 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownArea
     public PublicUpgradeDeparture? Leave(SelectedSessionIdentity actor)
     {
         if (!memberships.Remove(actor, out var room)) return null;
-        if (room.Host.Session != actor)
+        var state = room.State;
+        if (state.Host.Session != actor)
         {
-            room.Spectators.RemoveAll(member => member.Session == actor);
-            return new(room, actor, []);
+            room.State = state with { Spectators = state.Spectators.RemoveAll(member => member.Session == actor) };
+            return new(room.State, actor, []);
         }
-        rooms.Remove(room.Id);
-        room.Gold = 0;
-        room.Cubes = 0;
-        Cancel(room);
-        var spectators = room.Spectators.Select(member => member.Session).ToArray();
+        rooms.Remove(state.Id);
+        var spectators = state.Spectators.Select(member => member.Session).ToArray();
         foreach (var spectator in spectators) memberships.Remove(spectator);
-        room.Spectators.Clear();
-        return new(room, actor, spectators);
+        CancelRoom(room);
+        room.State = room.State with { Gold = 0, Cubes = 0, Spectators = [] };
+        return new(room.State, actor, spectators);
     }
 
     public IReadOnlyList<PublicUpgradeDeparture> RemoveDeparted()
     {
-        var stale = rooms.Values.SelectMany(room => room.Spectators.Prepend(room.Host))
+        var stale = rooms.Values.Select(room => room.State).SelectMany(room => room.Spectators.Prepend(room.Host))
             .Where(member => !IsHere(member)).Select(member => member.Session).ToArray();
         return stale.Select(Leave).OfType<PublicUpgradeDeparture>().ToArray();
     }
 
-    public bool CanDonate(PublicUpgradeRoom room, int gold, int cubes) =>
-        gold >= 0 && cubes >= 0 && (gold > 0 || cubes > 0)
-        && gold <= options.MaxGoldPerGift && cubes <= options.MaxCubesPerGift
-        && room.Gold <= int.MaxValue - gold && room.Cubes <= int.MaxValue - cubes;
+    public bool CanDonate(SelectedSessionIdentity donor, int gold, int cubes) =>
+        FindDonationRoom(donor, gold, cubes) is not null;
 
-    public void AddDonationAfterCommit(PublicUpgradeRoom room, int gold, int cubes) =>
-        ChangeBalanceAfterCommit(room, gold, cubes);
+    private Room? FindDonationRoom(SelectedSessionIdentity donor, int gold, int cubes) =>
+        memberships.GetValueOrDefault(donor) is { } room && IsHere(room.State.Host)
+        && rules.CanDonate(room.State.Contribution, donor.AccountId == room.State.Host.Session.AccountId, gold, cubes)
+            ? room : null;
 
-    public void SpendDonationAfterCommit(PublicUpgradeRoom room, ReinforcementContribution used)
+    public void AddDonationAfterCommit(SelectedSessionIdentity donor, int gold, int cubes)
     {
-        if (used != default) ChangeBalanceAfterCommit(room, -used.Gold, -used.ClearCubes);
+        var room = FindDonationRoom(donor, gold, cubes)
+            ?? throw new InvalidOperationException("A donation requires a current spectator and an admissible gift.");
+        ChangeBalanceAfterCommit(room, gold, cubes);
     }
 
-    private void ChangeBalanceAfterCommit(PublicUpgradeRoom room, int gold, int cubes)
+    public void SpendDonationAfterCommit(SelectedSessionIdentity host, ReinforcementContribution used)
+    {
+        if (used == default) return;
+        if (FindOwnedRoom(host) is not { } room || used.Gold > room.State.Gold || used.ClearCubes > room.State.Cubes
+            || used.Gold < 0 || used.ClearCubes < 0)
+            throw new InvalidOperationException("A room can only spend its available donations.");
+        ChangeBalanceAfterCommit(room, -used.Gold, -used.ClearCubes);
+    }
+
+    private void ChangeBalanceAfterCommit(Room room, int gold, int cubes)
     {
         var transaction = transactions.Current
             ?? throw new InvalidOperationException("Public upgrade balance requires the caller's transaction.");
         transaction.RegisterAfterCommit(room, _ =>
         {
-            room.Gold += gold;
-            room.Cubes += cubes;
+            room.State = room.State with { Gold = room.State.Gold + gold, Cubes = room.State.Cubes + cubes };
             return ValueTask.CompletedTask;
         });
     }
 
-    public bool TryStart(PublicUpgradeRoom room)
+    public PublicUpgradeRoom? Select(SelectedSessionIdentity host, PublicUpgradeSelection selection)
     {
-        if (room.Selection is null || room.WaitingUntil is not null) return false;
-        room.LastResult = null;
-        room.WaitingUntil = clock.GetUtcNow().AddSeconds(30);
-        interrupted.Remove(room.Host.Session);
-        return true;
+        if (FindOwnedRoom(host) is not { } room || room.State.WaitingUntil is not null) return null;
+        return room.State = room.State with { Selection = selection, LastResult = null };
     }
 
-    public void Cancel(PublicUpgradeRoom room)
+    public PublicUpgradeRoom? Rename(SelectedSessionIdentity host, ReadOnlySpan<byte> title)
     {
-        if (room.WaitingUntil is not null && room.Selection is { } selection)
-            interrupted[room.Host.Session] = (selection, clock.GetUtcNow().AddSeconds(30));
-        room.WaitingUntil = null;
+        if (FindOwnedRoom(host) is not { } room) return null;
+        return room.State = room.State with { Title = [.. title] };
     }
 
-    public PublicUpgradeResult Complete(PublicUpgradeRoom room, int itemId, EquipmentReinforcementReceipt receipt)
+    public PublicUpgradeRoom? Start(SelectedSessionIdentity host)
     {
-        room.WaitingUntil = null;
+        if (FindOwnedRoom(host) is not { } room || room.State.Selection is null || room.State.WaitingUntil is not null)
+            return null;
+        interrupted.Remove(host);
+        return room.State = room.State with { LastResult = null, WaitingUntil = rules.AttemptDeadline(clock.GetUtcNow()) };
+    }
+
+    public PublicUpgradeRoom? Cancel(SelectedSessionIdentity host, bool clearResult = false) =>
+        FindOwnedRoom(host) is { } room ? CancelRoom(room, clearResult) : null;
+
+    private PublicUpgradeRoom CancelRoom(Room room, bool clearResult = false)
+    {
+        var state = room.State;
+        if (state.WaitingUntil is not null && state.Selection is { } selection)
+            interrupted[state.Host.Session] = (selection, rules.InterruptionDeadline(clock.GetUtcNow()));
+        return room.State = state with { WaitingUntil = null, LastResult = clearResult ? null : state.LastResult };
+    }
+
+    public PublicUpgradeRoom? Complete(SelectedSessionIdentity host, int itemId, EquipmentReinforcementReceipt receipt)
+    {
+        if (FindOwnedRoom(host) is not { } room || room.State.Selection is not { } selection
+            || room.State.WaitingUntil is null || receipt.Session != host) return null;
         var outcome = receipt.Outcome switch
         {
             EquipmentReinforcementOutcome.Succeeded => (byte)0,
             EquipmentReinforcementOutcome.Destroyed => (byte)2,
             _ => (byte)1,
         };
-        var result = new PublicUpgradeResult(outcome, itemId, receipt.NewLevel);
-        room.LastResult = result;
-        room.Selection = receipt.Changes.FirstOrDefault(change => change.Slot == receipt.TargetSlot)?.Core is { } item
-            ? new(room.Selection!.Slot, item)
-            : null;
-        return result;
+        return room.State = room.State with
+        {
+            WaitingUntil = null,
+            LastResult = new(outcome, itemId, receipt.NewLevel),
+            Selection = receipt.Changes.FirstOrDefault(change => change.Slot == receipt.TargetSlot)?.Core is { } item
+                ? new(selection.Slot, item)
+                : null,
+        };
     }
 
     public IReadOnlyList<PublicUpgradeRoom> CancelExpired()
@@ -152,8 +183,6 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeOptions options, ITownArea
         var now = clock.GetUtcNow();
         foreach (var actor in interrupted.Where(entry => entry.Value.Until <= now).Select(entry => entry.Key).ToArray())
             interrupted.Remove(actor);
-        var expired = rooms.Values.Where(room => room.WaitingUntil <= now).ToArray();
-        foreach (var room in expired) Cancel(room);
-        return expired;
+        return rooms.Values.Where(room => room.State.WaitingUntil <= now).Select(room => CancelRoom(room)).ToArray();
     }
 }

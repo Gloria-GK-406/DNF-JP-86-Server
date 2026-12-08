@@ -104,8 +104,8 @@ internal static class PublicUpgradePackets
             writer.Write(room.Id);
             writer.Write((byte)0);
             writer.Write(room.Host.Session.WireUserId);
-            WriteText(writer, room.Title);
-            writer.Write((ushort)room.Spectators.Count);
+            WriteText(writer, room.Title.AsSpan());
+            writer.Write((ushort)room.Spectators.Length);
             foreach (var viewer in room.Spectators) writer.Write(viewer.Session.WireUserId);
         });
 
@@ -153,7 +153,7 @@ internal static class PublicUpgradePackets
 
     internal static PublicUpgradeNotice Member(ServerMessageType type, ushort uid) => Write(type, writer => writer.Write(uid));
     internal static PublicUpgradeNotice Title(PublicUpgradeRoom room) =>
-        Write(ServerMessageType.GamePublicUpgradeTitleChanged, writer => WriteText(writer, room.Title));
+        Write(ServerMessageType.GamePublicUpgradeTitleChanged, writer => WriteText(writer, room.Title.AsSpan()));
 
     private static void WriteAddress(BinaryWriter writer, PublicUpgradeRoom room)
     {
@@ -165,7 +165,7 @@ internal static class PublicUpgradePackets
         writer.Write(room.Y);
     }
 
-    private static void WriteText(BinaryWriter writer, byte[] bytes)
+    private static void WriteText(BinaryWriter writer, ReadOnlySpan<byte> bytes)
     {
         writer.Write(bytes.Length);
         writer.Write(bytes);

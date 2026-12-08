@@ -152,6 +152,15 @@ public sealed class PublicUpgradeWireTests
         await FenceAllAsync(ct, viewer, host);
         Assert.Contains(host.Frames, frame => frame.Is(0, 0x020B));
 
+        byte[] title = "Second round"u8.ToArray();
+        byte[] titleRequest = [.. U32((uint)title.Length), .. title];
+        var beforeTitle = viewer.Frames.Count();
+        await host.SendAsync(0x0250, titleRequest, ct);
+        await FenceAllAsync(ct, host, viewer, onlooker);
+        Assert.Equal(1, host.Frames.Last(frame => frame.Is(1, 0x0250)).Body[0]);
+        Assert.True(Assert.Single(viewer.Frames.Skip(beforeTitle), frame => frame.Is(0, 0x020F)).Body.SequenceEqual(titleRequest));
+        Assert.DoesNotContain(onlooker.Frames, frame => frame.Is(0, 0x020F));
+
         byte[] line = "upgrade-room"u8.ToArray();
         byte[] chat = [48, .. U16(0), .. U32(room), .. U32((uint)line.Length), .. line];
         await viewer.SendAsync(0x0011, chat, ct);

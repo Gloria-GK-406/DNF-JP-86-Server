@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -16,28 +17,27 @@ public interface IPublicUpgradeRoomDomainService
     bool IsHere(TownAreaMember member);
     PublicUpgradeDeparture? Leave(SelectedSessionIdentity actor);
     IReadOnlyList<PublicUpgradeDeparture> RemoveDeparted();
-    bool CanDonate(PublicUpgradeRoom room, int gold, int cubes);
-    void AddDonationAfterCommit(PublicUpgradeRoom room, int gold, int cubes);
-    void SpendDonationAfterCommit(PublicUpgradeRoom room, ReinforcementContribution used);
-    bool TryStart(PublicUpgradeRoom room);
-    void Cancel(PublicUpgradeRoom room);
-    PublicUpgradeResult Complete(PublicUpgradeRoom room, int itemId, EquipmentReinforcementReceipt receipt);
+    bool CanDonate(SelectedSessionIdentity donor, int gold, int cubes);
+    void AddDonationAfterCommit(SelectedSessionIdentity donor, int gold, int cubes);
+    void SpendDonationAfterCommit(SelectedSessionIdentity host, ReinforcementContribution used);
+    PublicUpgradeRoom? Select(SelectedSessionIdentity host, PublicUpgradeSelection selection);
+    PublicUpgradeRoom? Rename(SelectedSessionIdentity host, ReadOnlySpan<byte> title);
+    PublicUpgradeRoom? Start(SelectedSessionIdentity host);
+    PublicUpgradeRoom? Cancel(SelectedSessionIdentity host, bool clearResult = false);
+    PublicUpgradeRoom? Complete(SelectedSessionIdentity host, int itemId, EquipmentReinforcementReceipt receipt);
     IReadOnlyList<PublicUpgradeRoom> CancelExpired();
 }
 
-public sealed class PublicUpgradeRoom(ushort id, TownAreaMember host, ushort x, ushort y)
+/// <summary>An immutable projection of the room at the time of the domain operation.</summary>
+public sealed record PublicUpgradeRoom(ushort Id, TownAreaMember Host, ushort X, ushort Y)
 {
-    public ushort Id { get; } = id;
-    public TownAreaMember Host { get; } = host;
-    public ushort X { get; } = x;
-    public ushort Y { get; } = y;
-    public List<TownAreaMember> Spectators { get; } = [];
-    public byte[] Title { get; set; } = [];
-    public PublicUpgradeSelection? Selection { get; set; }
-    public DateTimeOffset? WaitingUntil { get; set; }
-    public PublicUpgradeResult? LastResult { get; set; }
-    public int Gold { get; set; }
-    public int Cubes { get; set; }
+    public ImmutableArray<TownAreaMember> Spectators { get; init; } = [];
+    public ImmutableArray<byte> Title { get; init; } = [];
+    public PublicUpgradeSelection? Selection { get; init; }
+    public DateTimeOffset? WaitingUntil { get; init; }
+    public PublicUpgradeResult? LastResult { get; init; }
+    public int Gold { get; init; }
+    public int Cubes { get; init; }
     public ReinforcementContribution Contribution => new(Gold, Cubes);
 }
 

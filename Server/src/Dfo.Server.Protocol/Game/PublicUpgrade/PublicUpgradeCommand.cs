@@ -88,29 +88,29 @@ internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainServic
                 var picked = (await units.WriteAsync(context, new("public-upgrade-select", [recipient]),
                     async (_, token) => ValueTuple.Create(await ReadSelectionAsync(actor, request, token).ConfigureAwait(false)),
                     ct).ConfigureAwait(false)).Item1;
-                await ReplyAsync(actor, replyType, picked is not null, ct).ConfigureAwait(false);
-                if (picked is null) return false;
-                room.Selection = picked;
-                room.LastResult = null;
-                await projection.AreaAsync(room, PublicUpgradePackets.Selected(room, picked), ct).ConfigureAwait(false);
-                await projection.MembersAsync(room, PublicUpgradePackets.Preview(picked, clock.GetUtcNow()), ct).ConfigureAwait(false);
+                var selected = picked is null ? null : rooms.Select(actor, picked);
+                await ReplyAsync(actor, replyType, selected is not null, ct).ConfigureAwait(false);
+                if (selected?.Selection is not { } selection) return false;
+                await projection.AreaAsync(selected, PublicUpgradePackets.Selected(selected, selection), ct).ConfigureAwait(false);
+                await projection.MembersAsync(selected, PublicUpgradePackets.Preview(selection, clock.GetUtcNow()), ct).ConfigureAwait(false);
                 return true;
             case ClientMessageType.GamePublicUpgradeStart when isHost:
-                var started = rooms.TryStart(room);
-                await ReplyAsync(actor, replyType, started, ct).ConfigureAwait(false);
-                if (started)
-                    await projection.MembersAsync(room, new PublicUpgradeNotice(ServerMessageType.GamePublicUpgradeStarted, []), ct).ConfigureAwait(false);
-                return started;
+                var started = rooms.Start(actor);
+                await ReplyAsync(actor, replyType, started is not null, ct).ConfigureAwait(false);
+                if (started is null) return false;
+                await projection.MembersAsync(started, new PublicUpgradeNotice(ServerMessageType.GamePublicUpgradeStarted, []), ct).ConfigureAwait(false);
+                return true;
             case ClientMessageType.GamePublicUpgradeCancel when isHost:
-                rooms.Cancel(room);
-                room.LastResult = null;
-                await ReplyAsync(actor, replyType, true, ct).ConfigureAwait(false);
-                await projection.CancelAsync(room, ct).ConfigureAwait(false);
+                var cancelled = rooms.Cancel(actor, clearResult: true);
+                await ReplyAsync(actor, replyType, cancelled is not null, ct).ConfigureAwait(false);
+                if (cancelled is null) return false;
+                await projection.CancelAsync(cancelled, ct).ConfigureAwait(false);
                 return true;
             case ClientMessageType.GamePublicUpgradeTitle when isHost:
-                room.Title = request.Title!;
-                await ReplyAsync(actor, replyType, true, ct).ConfigureAwait(false);
-                await projection.MembersAsync(room, PublicUpgradePackets.Title(room), ct).ConfigureAwait(false);
+                var renamed = rooms.Rename(actor, request.Title);
+                await ReplyAsync(actor, replyType, renamed is not null, ct).ConfigureAwait(false);
+                if (renamed is null) return false;
+                await projection.MembersAsync(renamed, PublicUpgradePackets.Title(renamed), ct).ConfigureAwait(false);
                 return true;
             case ClientMessageType.GamePublicUpgradeDonate when !isHost:
                 return await DonateAsync(context, recipient, room, request, replyType, ct).ConfigureAwait(false);
@@ -135,8 +135,8 @@ internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainServic
         PublicUpgradeRequest request, ServerMessageType replyType, CancellationToken ct)
     {
         var host = room.Host.Session;
-        if (host.AccountId == donor.Session.AccountId || !rooms.CanDonate(room, request.Gold, request.Cubes)
-            || !rooms.IsHere(room.Host) || sessions.StandingOf(host) is not { Fenced: false })
+        if (!rooms.CanDonate(donor.Session, request.Gold, request.Cubes)
+            || sessions.StandingOf(host) is not { Fenced: false })
         {
             await ReplyAsync(donor.Session, replyType, false, ct).ConfigureAwait(false);
             return false;
@@ -155,7 +155,7 @@ internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainServic
                 }
                 var names = await identities.ReadAsync([donor.Session.CharacterId], token).ConfigureAwait(false);
                 var changes = await WalletAsync(donor.Session, request, token).ConfigureAwait(false);
-                rooms.AddDonationAfterCommit(room, request.Gold, request.Cubes);
+                rooms.AddDonationAfterCommit(donor.Session, request.Gold, request.Cubes);
                 return ValueTuple.Create<GiftReceipt?>(new(names[donor.Session.CharacterId].Name, changes));
             }, ct).ConfigureAwait(false)).Item1;
         await ReplyAsync(donor.Session, replyType, receipt is not null, ct).ConfigureAwait(false);
@@ -166,7 +166,8 @@ internal sealed class PublicUpgradeCommandHandler(IPublicUpgradeRoomDomainServic
             await projection.MembersAsync(room, PublicUpgradePackets.Gift(room.Id, receipt.Name, 0, request.Gold), ct).ConfigureAwait(false);
         if (request.Cubes > 0)
             await projection.MembersAsync(room, PublicUpgradePackets.Gift(room.Id, receipt.Name, Cube.ItemId, request.Cubes), ct).ConfigureAwait(false);
-        await projection.MembersAsync(room, PublicUpgradePackets.Totals(room), ct).ConfigureAwait(false);
+        if (rooms.Find(donor.Session) is { } funded)
+            await projection.MembersAsync(funded, PublicUpgradePackets.Totals(funded), ct).ConfigureAwait(false);
         return true;
     }
 

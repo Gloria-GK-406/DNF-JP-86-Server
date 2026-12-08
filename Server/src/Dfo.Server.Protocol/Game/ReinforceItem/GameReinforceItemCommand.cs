@@ -77,7 +77,7 @@ public sealed class GameReinforceItemCommandHandler(
                             material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method,
                             room?.Contribution ?? default).ConfigureAwait(false);
                         if (room is not null)
-                            publicRooms.SpendDonationAfterCommit(room, settlement.ContributionUsed);
+                            publicRooms.SpendDonationAfterCommit(session, settlement.ContributionUsed);
                         if (settlement.Receipt is { } upgraded
                             && upgraded.Changes.FirstOrDefault(change => change.Slot == target)?.Core is { } item
                             && await phoenix.ObserveUpgradeRewardAsync(session, item, upgraded.OldLevel, upgraded.PreparedAt, token)
@@ -94,12 +94,9 @@ public sealed class GameReinforceItemCommandHandler(
             }
         }
 
-        PublicUpgradeResult? shown = null;
+        PublicUpgradeRoom? updatedRoom = null;
         if (pending)
-        {
-            if (receipt is null) publicRooms.Cancel(room!);
-            else shown = publicRooms.Complete(room!, message.ExpectedItemId, receipt);
-        }
+            updatedRoom = receipt is null ? publicRooms.Cancel(session) : publicRooms.Complete(session, message.ExpectedItemId, receipt);
 
         // The pipeline records the primary settlement before these notifications.
         if (receipt is not null)
@@ -117,14 +114,14 @@ public sealed class GameReinforceItemCommandHandler(
         }
         else await outbox.RegisterCmdAsync(command.Dispatch.Connection.ConnectionId, response, ct)
             .ConfigureAwait(false);
-        if (shown is not null)
+        if (updatedRoom is not null && receipt is not null && updatedRoom.LastResult is { } shown)
         {
-            await publicProjection.ShowResultAsync(room!, shown, ct).ConfigureAwait(false);
+            await publicProjection.ShowResultAsync(updatedRoom, shown, ct).ConfigureAwait(false);
             if (result.ContributionUsed != default)
-                await publicProjection.MembersAsync(room!, PublicUpgradePackets.Totals(room!), ct).ConfigureAwait(false);
+                await publicProjection.MembersAsync(updatedRoom, PublicUpgradePackets.Totals(updatedRoom), ct).ConfigureAwait(false);
         }
-        else if (pending)
-            await publicProjection.CancelAsync(room!, ct).ConfigureAwait(false);
+        else if (updatedRoom is not null)
+            await publicProjection.CancelAsync(updatedRoom, ct).ConfigureAwait(false);
         return result;
     }
 

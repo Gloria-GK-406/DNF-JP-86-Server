@@ -133,9 +133,10 @@ public sealed class ApplicationModule : IServerModule
             configuration.GetValue("PublicUpgrade:Enabled", false),
             configuration.GetValue<byte>("PublicUpgrade:TownId", 2),
             configuration.GetValue<byte>("PublicUpgrade:AreaId", 2),
-            Math.Clamp(configuration.GetValue("PublicUpgrade:MaxSpectators", 100), 1, 100),
-            Math.Clamp(configuration.GetValue("PublicUpgrade:MaxGoldPerGift", 5_000_000), 0, 5_000_000),
-            Math.Clamp(configuration.GetValue("PublicUpgrade:MaxCubesPerGift", 1000), 0, 1000)));
+            configuration.GetValue("PublicUpgrade:MaxSpectators", 100),
+            configuration.GetValue("PublicUpgrade:MaxGoldPerGift", 5_000_000),
+            configuration.GetValue("PublicUpgrade:MaxCubesPerGift", 1000)));
+        services.AddSingleton<Dfo.Server.Application.World.PublicUpgradeRuleService>();
         services.AddSingleton<Dfo.Server.Abstractions.World.IPublicUpgradeRoomDomainService, Dfo.Server.Application.World.PublicUpgradeRooms>();
         services.AddIllusionTower();
         services.AddDungeonDrops(configuration);
