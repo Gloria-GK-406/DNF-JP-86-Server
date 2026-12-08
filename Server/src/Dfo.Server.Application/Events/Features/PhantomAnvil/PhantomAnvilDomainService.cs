@@ -23,8 +23,15 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
     public bool Enabled => rules.Enabled;
 
     public async ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct) =>
-        uid is { } identity && await OpenSeasonAsync(ct).ConfigureAwait(false) is { } season
+        uid is { } identity && await OpenSeasonAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is { } season
         && await progress.ReadAsync(account, season, WeaponKey, ct) == identity.Value;
+
+    public async ValueTask<PhantomAnvilClaimState?> ClaimStateAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
+    {
+        if (await OpenSeasonAsync(at, ct).ConfigureAwait(false) is not { } season) return null;
+        return new(await progress.ReadAsync(account, season, WeaponKey, ct) is not null,
+            await progress.ReadAsync(account, season, DailyKey(at), ct) is not null, rules.MaximumLevel);
+    }
 
     public ValueTask<PhantomAnvilResult> UseAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
         int argument, CancellationToken ct) => UseCoreAsync(session, action, argument, null, null, ct);
@@ -43,16 +50,17 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
     private async ValueTask<PhantomAnvilResult> UseCoreAsync(SelectedSessionIdentity session, PhantomAnvilAction action,
         int argument, BusinessSlot? requiredTarget, BusinessSlot? requiredMaterial, CancellationToken ct)
     {
-        if (await OpenSeasonAsync(ct).ConfigureAwait(false) is not { } season) return new(PhantomAnvilOutcome.Closed);
-        if (!sessions.IsInWorld(session) || towns.Find(session.CharacterId) is null)
-            return new(PhantomAnvilOutcome.NotInTown);
         var now = clock.GetUtcNow();
-        if (action == PhantomAnvilAction.Daily)
+        if (await OpenSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return new(PhantomAnvilOutcome.Closed);
+        if (!sessions.IsInWorld(session) || towns.Find(session.CharacterId)?.Session != session)
+            return new(PhantomAnvilOutcome.NotInTown);
+        if (action is PhantomAnvilAction.Daily or PhantomAnvilAction.NativeDaily)
         {
-            var day = reset.PeriodDay(now).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-            if (!await progress.TryRecordAsync(session.AccountId, season, $"daily:{day}", 1, ct))
+            if (!await progress.TryRecordAsync(session.AccountId, season, DailyKey(now), 1, ct))
                 return new(PhantomAnvilOutcome.AlreadyClaimed);
-            var grant = new ItemDeliveryGrant(PhantomAnvilRuleService.HammerItemId, rules.DailyHammers);
+            var grant = action == PhantomAnvilAction.NativeDaily
+                ? new ItemDeliveryGrant(PhantomAnvilRuleService.DailyBoxItemId, 1)
+                : new ItemDeliveryGrant(PhantomAnvilRuleService.HammerItemId, rules.DailyHammers);
             await MailAsync(session, grant, ct);
             return new(PhantomAnvilOutcome.DailyGranted, Mailed: grant);
         }
@@ -60,7 +68,7 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         var uid = await progress.ReadAsync(session.AccountId, season, WeaponKey, ct);
         if (uid is null)
             return await ClaimWeaponAsync(session, season, action, argument, ct);
-        if (action == PhantomAnvilAction.Weapon)
+        if (action is PhantomAnvilAction.Weapon or PhantomAnvilAction.NativeWeapon)
             return new(PhantomAnvilOutcome.AlreadyClaimed);
         var instance = await equipment.Of(session.CharacterId).FindAsync(uid.Value, ct);
         var target = instance is null ? null : await instance.ReadAsync(ct);
@@ -123,9 +131,15 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
     {
         var identity = await characters.Get(session.CharacterId).IdentityAsync(ct);
         var choices = identity is null ? [] : rules.Choices(identity.Job);
-        if (action != PhantomAnvilAction.Weapon || choice <= 0 || choice > choices.Count)
+        var itemId = action switch
+        {
+            PhantomAnvilAction.NativeWeapon when choice >= 0 && choice < choices.Count => choices[choice],
+            PhantomAnvilAction.Weapon when choice > 0 && choice <= choices.Count => choices[choice - 1],
+            _ => 0,
+        };
+        if (itemId == 0)
             return new(PhantomAnvilOutcome.ChooseWeapon, WeaponChoices: choices);
-        var grant = new ItemDeliveryGrant(choices[choice - 1], 1);
+        var grant = new ItemDeliveryGrant(itemId, 1);
         var receipt = await MailAsync(session, grant, ct);
         var uid = receipt.MailedItems.Single().ItemUid
             ?? throw new InvalidOperationException("Phantom weapon mail must contain an equipment instance.");
@@ -134,9 +148,12 @@ internal sealed class PhantomAnvilDomainService(PhantomAnvilRuleService rules, I
         return new(PhantomAnvilOutcome.WeaponGranted, Mailed: grant);
     }
 
-    private async ValueTask<string?> OpenSeasonAsync(CancellationToken ct)
+    private string DailyKey(DateTimeOffset at) =>
+        "daily:" + reset.PeriodDay(at).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+
+    private async ValueTask<string?> OpenSeasonAsync(DateTimeOffset at, CancellationToken ct)
     {
-        if (!rules.Enabled || !await events.IsOpenAsync<PhantomAnvilEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!rules.Enabled || !await events.IsOpenAsync<PhantomAnvilEvent>(at, ct).ConfigureAwait(false))
             return null;
         return (await configurations.ConfigurationAsync(PhantomAnvilEvent.Definition.EventId, ct).ConfigureAwait(false))?.SeasonId;
     }

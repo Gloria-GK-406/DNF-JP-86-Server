@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
@@ -87,30 +88,52 @@ public sealed class PhantomAnvilWireTests
         var ct = timeout.Token;
         await using var server = await StartAsync("12", ct, enable: false);
         var content = server.Services.GetRequiredService<IPhantomAnvilContentSource>().Load();
+        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
         using var client = await server.EnterWorldAsync("anvil-scene", "anvil-scene-wire", "Cupon", ct,
-            () => server.ExecuteSqlAsync("UPDATE characters SET tutorial_completed=1,last_inn_town_id=2;", ct));
+            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86,exp={experience},tutorial_completed=1,last_inn_town_id=2;", ct));
         var move = new byte[15];
         move[0] = 2;
         move[1] = 2;
-        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(2), 1855);
-        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(4), 203);
+        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(2), 2440);
+        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(4), 260);
         Assert.Equal(content.HasNpc ? [2] : Array.Empty<int>(), Modes(await RequestAsync(client, 0x0024, move, ct)));
-        Assert.Contains("未开放", Notice(await ChatAsync(client, "!anvil", ct)));
-        Assert.Equal(content.HasNpc ? [2, 1] : Array.Empty<int>(), await RefreshAsync("enable", 1));
-        Assert.Equal(content.HasNpc ? [2] : Array.Empty<int>(), await RefreshAsync("disable", 2));
-        Assert.Equal(content.HasNpc ? [2, 1] : Array.Empty<int>(), await RefreshAsync("enable", 3));
+        var dailyRequest = new byte[8];
+        BinaryPrimitives.WriteInt32LittleEndian(dailyRequest, 234);
+        BinaryPrimitives.WriteInt32LittleEndian(dailyRequest.AsSpan(4), 2);
+        Assert.DoesNotContain(await RequestAsync(client, 0x02B1, dailyRequest, ct), frame => frame.Is(0, 0x0271));
+        Assert.Empty(await server.QueryAsync("SELECT * FROM mailbox_attachments WHERE item_template_id=490000659;", ct));
+        Assert.Equal(content.HasNpc ? [2, 1] : Array.Empty<int>(), await RefreshAsync("enable", 1, open: true));
+        Assert.Equal(content.HasNpc ? [2] : Array.Empty<int>(), await RefreshAsync("disable", 2, open: false));
+        Assert.Equal(content.HasNpc ? [2, 1] : Array.Empty<int>(), await RefreshAsync("enable", 3, open: true));
 
-        await ChatAsync(client, "!anvil weapon 1", ct);
-        await ChatAsync(client, "!anvil daily", ct);
+        var weaponRequest = new byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest, 234);
+        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), 101030624);
+        await ClaimStateAsync(weaponRequest, 0, 0);
+        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), 0);
+        await ClaimStateAsync(weaponRequest, 1, 0);
+        BinaryPrimitives.WriteInt32LittleEndian(weaponRequest.AsSpan(8), 1);
+        await ClaimStateAsync(weaponRequest, 1, 0);
+        await ClaimStateAsync(dailyRequest, 1, 1);
+        await ClaimStateAsync(dailyRequest, 1, 1);
         var weapon = await AttachmentAsync(server, 101030624, ct);
         await ClaimAsync(client, weapon.Id, ct);
-        await ClaimAsync(client, (await AttachmentAsync(server, 490000660, ct)).Id, ct);
+        await ClaimAsync(client, (await AttachmentAsync(server, 490000659, ct)).Id, ct);
+        var boxSlot = Assert.Single(await server.QueryAsync("SELECT slot_index FROM item_slots WHERE id=490000659 AND owner_scope='character';", ct));
+        var box = new byte[2];
+        BinaryPrimitives.WriteInt16LittleEndian(box, checked((short)(long)boxSlot[0]!));
+        await RequestAsync(client, 0x00A0, box, ct);
+        var hammerStack = Assert.Single(await server.QueryAsync("SELECT slot_index, count FROM item_slots WHERE id=490000660 AND owner_scope='character';", ct));
+        Assert.Equal(5L, hammerStack[1]);
+        const string potionQuery = "SELECT slot_index, count FROM item_slots WHERE id=490000661 AND owner_scope='character';";
+        var potion = Assert.Single(await server.QueryAsync(potionQuery, ct));
+        Assert.Equal(3L, potion[1]);
         var weaponSlot = Assert.Single(await server.QueryAsync($"SELECT slot_index FROM item_slots WHERE kind='world' AND id={weapon.Uid};", ct));
-        var hammerSlot = Assert.Single(await server.QueryAsync("SELECT slot_index FROM item_slots WHERE id=490000660 AND owner_scope='character';", ct));
         var body = new byte[16];
         BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(2), checked((short)(long)weaponSlot[0]!));
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), 101030624);
-        BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(8), checked((short)(long)hammerSlot[0]!));
+        BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(8), checked((short)(long)hammerStack[0]!));
         BinaryPrimitives.WriteInt16LittleEndian(body.AsSpan(10), -1);
         await RequestAsync(client, 0x02B0, [1, 0], ct);
         await RequestAsync(client, 0x02B0, [2, 3], ct);
@@ -118,20 +141,67 @@ public sealed class PhantomAnvilWireTests
         Assert.Equal(content.HasNpc ? 1 : 0, Assert.Single(frames, frame => frame.Is(1, 0x0050)).Body[0]);
         Assert.Equal(content.HasNpc ? 1 : 0, await LevelAsync(server, weapon.Uid, ct));
         if (content.HasNpc)
+        {
             Assert.Equal(1L, (await AttachmentAsync(server, 490000662, ct)).Count);
+            Assert.Equal(4L, Assert.Single(await server.QueryAsync("SELECT count FROM item_slots WHERE id=490000660 AND owner_scope='character';", ct))[0]);
+        }
 
-        async Task<int[]> RefreshAsync(string action, int revision)
+        move[1] = 4;
+        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(2), 1245);
+        BinaryPrimitives.WriteInt16LittleEndian(move.AsSpan(4), 145);
+        await RequestAsync(client, 0x0024, move, ct);
+        var teleport = new byte[13];
+        BinaryPrimitives.WriteInt16LittleEndian(teleport, checked((short)(long)potion[0]!));
+        BinaryPrimitives.WriteInt32LittleEndian(teleport.AsSpan(2), 490000661);
+        teleport[7] = 2;
+        teleport[8] = 2;
+        BinaryPrimitives.WriteInt16LittleEndian(teleport.AsSpan(9), 2440);
+        BinaryPrimitives.WriteInt16LittleEndian(teleport.AsSpan(11), 290);
+        await ChangeAsync(server, new(2453, 4, "disable"), ct);
+        Assert.Contains(await RequestAsync(client, 0x00ED, teleport, ct), frame => frame.Is(1, 0x00ED) && frame.Body[0] == 0);
+        Assert.Equal(3L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
+        await ChangeAsync(server, new(2453, 5, "enable"), ct);
+        var transfer = await RequestAsync(client, 0x00ED, teleport, ct);
+        if (content.HasNpc)
+        {
+            Assert.DoesNotContain(transfer, frame => frame.Is(1, 0x00ED));
+            Assert.Contains(transfer, frame => frame.Is(0, 0x0017));
+            Assert.Contains(transfer, frame => frame.Is(0, 0x00AC));
+            Assert.Equal(2L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
+            Assert.Equal(new CharacterPositionState(2, 2, 2440, 290, 0),
+                server.Services.GetRequiredService<ITownAreaDomainService>().Find(new CharacterId(1))!.Position);
+        }
+        else
+        {
+            Assert.Contains(transfer, frame => frame.Is(1, 0x00ED) && frame.Body[0] == 0);
+            Assert.Equal(3L, Assert.Single(await server.QueryAsync(potionQuery, ct))[1]);
+        }
+
+        async Task ClaimStateAsync(byte[] request, byte weaponClaimed, byte dailyClaimed)
+        {
+            var frames = await RequestAsync(client, 0x02B1, request, ct);
+            Assert.DoesNotContain(frames, frame => frame.Is(1, 0x02B1));
+            Assert.Equal(new byte[] { weaponClaimed, dailyClaimed, 20 },
+                Assert.Single(frames, frame => frame.Is(0, 0x0271)).Body.ToArray());
+        }
+
+        async Task<int[]> RefreshAsync(string action, int revision, bool open)
         {
             var before = client.Frames.Count();
             await ChangeAsync(server, new EventChange(2453, revision, action), ct);
             await client.ReadUntilAsync(frame => frame.Is(0, 0x006C), ct);
             await client.FenceAsync(ct);
-            return Modes(client.Frames.Skip(before));
+            var refresh = client.Frames.Skip(before).ToArray();
+            var calendar = Assert.Single(refresh, frame => frame.Is(0, 0x006C));
+            byte[] calendarEntry = [234, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 5];
+            Assert.Equal(open, calendar.Body.IndexOf(calendarEntry) >= 0);
+            Assert.Equal(open, refresh.Any(frame => frame.Is(0, 0x0271)));
+            return Modes(refresh);
         }
 
         static int[] Modes(IEnumerable<WireFrame> frames) => frames
             .Where(frame => frame.Is(0, 0x027F) && Encoding.ASCII.GetString(frame.Body[5..]) ==
-                "[map]2 2[/map][npc]367 `left` 1855 203 0[/npc]")
+                "[map]2 2[/map][npc]367 `left` 2440 260 0[/npc]")
             .Select(frame => (int)frame.Body[0]).ToArray();
     }
 

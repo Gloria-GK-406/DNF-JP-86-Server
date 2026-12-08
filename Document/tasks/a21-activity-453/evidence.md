@@ -2,7 +2,7 @@
 
 [Issue #453](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/453) · [#547 第 41 项](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547)
 
-当前工作树已接入城镇聊天候选。[首版规则与实机演练](candidate.md)
+当前工作树通过原生城镇活动按钮领取，并在铁砧窗口提交强化。[候选规则与实机演练](candidate.md)
 
 ## 当前验收边界
 
@@ -18,7 +18,9 @@
 | **A21 ContentStatic** | ClientStore dev、release 和 `DNFClient-A21-upstream/Script.pvf`，身份见下表。比较 `npc/npc.lst`、`town/underfoot.twn` 关联的 13 个 Map 路径及可用地区变体，并对照活动与商店脚本。 | 三份都没有 NPC `367` 的登记或这组暗黑城地图中的 `[NPC]` 行。四份关键声明逐份对比相同。活动资源和静态动作仍在。 |
 | **70Reference** | `Research/1995chen-dnf@504b4a3` 中的 `other/等级补丁/70/df_game_r` 和仓库脚本，另查 `Research/tw70-pvf-archive/extracted-0704` 的装备、配置和怪物摘录。ELF SHA-256 为 `CF45F4E8514C3BF560DD322C146F8441249F6C28246EC8566DCF9EBC4E1B2EB7`。 | 70 ELF 有普通 `CItemUpgrade`、普通升级枚举和幻影塔字符串。未找到 `illusion_upgrade`、`PhantomOfUpgrade`、活动键或锤子模板对应的幻影强化入口、奖励逻辑。仅可作早期普通强化参照。 |
 | **UpstreamReference** | `ServerS4A21@5ea893b` 的 `Server/`、`Docs/`，旧 `86JP@25e6f0af` 的 `Server/`，以及 `Research/third-party-s4a21-v3.3/decompiled/DfoServer` 和 `MySql`。 | 幻影专用号在 `PacketTypesA21.cs`、`PacketTypes.cs` 及 v3.3 枚举中有名称。按名称、活动键及锤子 ID 查找没有命中本活动 handler、调度或落库。可查业务是普通强化、增幅和公开强化。上游客户端 PVF 同样没有铁砧登记。 |
-| **WireCaptured / ClientVerified** | 检查工作区 `ClientEvidence/traces`、协议样本目录、协议追踪档和既有活动盘点。 | 未找到可以按动作归因到本活动的双向帧或实机验收记录。 |
+| **WireCaptured / ClientVerified** | 2026-12-08 用户留在暗黑城活动广场，GM 停用活动时铁砧原地消失，开启时回到原地且只有一个。两次点击旧点位均观察到开窗与关窗帧紧邻，用户报告窗口打不开。 | 显隐已实机确认。旧点位 X=1855 违反原生窗口的坐标要求。新点位、领取和强化画面继续实机复测。 |
+
+同日更新隔离服后，实机账号 `1123` 从原生面板领签到盒并开箱。服务端只读核对只有一份签到领取记录和一份箱子附件，背包含 5 把锤子、3 个瞬移药。
 
 | PVF | SHA-256 |
 | --- | --- |
@@ -33,16 +35,14 @@
 | 阶段 | A21 已确认与待证 |
 | --- | --- |
 | 开放与出现 | `event/illusionupgradeevent.evt` 有 `[control panel] 10 event_1507_illusion_upgrade`，已核的七份 `eventlist`／`ingameeventlist` 入口文件无幻影条目。`npc/event_npc_illusion.npc` 有铁砧强化和商店两个动作。`itemshop/event_npc_illusion.shp` 与 `490000661` 的 `[npc teleport potion]` 都指向 `367`。RVA `0x021A8990` 的 NPC 动作 `0xB3` 创建窗口 `0x337`。现行运营排期、出场配置和潜在动态登记来源仍为 **Unknown**。 |
-| 领武器与日常箱 | `etc/illusion_upgrade_rental.etc` 按职业给出武器选项。A21 [CMD `0x02B1`](../../../protocol/game/client-to-server/0x02B1.md#幻影强化活动请求453) 有 `(234,1,选择值)` 和 `(234,2)` 候选。`[daily reward]` 为箱子 `490000659 × 1`，箱子声明出锤 `490000660 × 5`、瞬移药 `490000661 × 3`。药剂最低等级 20，不能用它推断活动整体准入等级。实际领取入口、账户位及日切时间待证。 |
+| 领武器与日常箱 | `etc/illusion_upgrade_rental.etc` 按职业给出武器选项。A21 日历查 `234` 后出现按钮 `0x5D`，按钮打开窗口 `0x338`。[CMD `0x02B1`](../../../protocol/game/client-to-server/0x02B1.md#幻影强化活动请求453) 发送 `(234,1,零基选项)` 和 `(234,2)`。`[daily reward]` 为箱子 `490000659 × 1`，箱子声明出锤 `490000660 × 5`、瞬移药 `490000661 × 3`。[药剂](../../../protocol/game/client-to-server/0x00ED.md#幻影铁砧瞬移药453) 按小地图 NPC 目的地构包。 |
 | 开窗与选中 | [CMD `0x02B0`](../../../protocol/game/client-to-server/0x02B0.md) 上报开窗 `(1,0)`、关窗 `(0,0)`，确认前检查选中装备及可用锤子。`0x00271490` 从装备等级算下一档，确认路径拒绝超过 20 的目标档。 |
 | 动画与提交 | 先发送 `0x02B0 (2,n)`，`n` 是动画重播次数。客户端在动画耗尽后重新查找锤子槽，才通过 [CMD `0x0050` method 0](../../../protocol/game/client-to-server/0x0050.md#幻影强化铁砧453) 发送目标装备和材料槽。`etc/upgrade.etc` 专用 `illusion_upgrade_event` 含 20 行、每行 19 数值。按普通表现有列定义解释时，材料 ID 列为 `10148812`，客户端实际在活动窗口查找的锤子是 `490000660`。两者的覆盖关系、实际扣量和成功率输入需要证据。 |
-| 结果与关闭 | [NOTI `0x0271`](../../../protocol/game/server-to-client/NOTI-0x0271.md) 消费三个活动信息字节。[NOTI `0x0272`](../../../protocol/game/server-to-client/NOTI-0x0272.md) 以角色号派发场景动作，同时保留另一个活动对象字段。它可以辅助观察强化状态，装备实例强化值仍应从 `0x0050` 回执、背包投影及重登交叉核查。EVT 定义各档成功奖及失败返锤。高档奖励的实际去重口径、发放时机、广播受众和离场清理线序仍为 **Unknown**。 |
+| 结果与关闭 | [NOTI `0x0271`](../../../protocol/game/server-to-client/NOTI-0x0271.md) 分别投影已领武器、今日已领和强化档数上界。[NOTI `0x0272`](../../../protocol/game/server-to-client/NOTI-0x0272.md) 以角色号派发场景动作，同时保留另一个活动对象字段。装备实例强化值通过 `0x0050` 回执、背包投影及重登交叉核查。EVT 定义各档成功奖及失败返锤。高档奖励的原服去重时机、同屏广播和离场清理线序仍为 **Unknown**。 |
 
 ## 原生路径的可复用边界
 
-**CurrentImplementation**。`GameReinforceItemCommandHandler` 接收共用 `0x0050`，`EquipmentUpgradeRuleService` 与 `EquipmentReinforcementDomainService` 负责报价、校验实际材料、原子写入装备并登记投影。`PvfEquipmentReinforcementDefinitionSource` 目前选择普通、增幅和勋章表。活动 `234`、`0x02B0` 以及两个幻影 NOTI 没有注册，活动锤也没有专用结算分流。按现有规则读取普通强化表会得到普通材料、金币及失败处罚，无法交付幻影活动。
-
-在合法入口、活动身份及材料实扣规则明确后，活动启停和期次复用 [托管活动](../../ManagedEvents.md)。经服务端确认的开放期、铁砧上下文、武器和锤子组合进入独立强化规则，共用 `0x0050` 解包和资产事务。`0x02B0` 只随会话管理窗口和动画态。装备实例强化级留在装备快照，账号领取和奖励去重按确认后的期次／日切键归活动。扣锤、写等级、落奖励资格需同一事务，回执、背包、场景状态和邮件按实测线序在提交后投影。现有普通强化及直播保留各自准入和效果。当前缺合法出场、专用表材料换算和领取／结果字段，现行开关、协议注册和结算逻辑都待取证后确定。
+**CurrentImplementation**。活动启停和期次复用 [托管活动](../../ManagedEvents.md)，通过 `0x006C` 发布城镇活动入口。领取和开箱走已有活动账本、邮件和物品使用路径。匹配当前活动武器和锤子的 `0x0050` 进入幻影强化，使用活动材料、强化表及装备实例；扣锤、改级、登记发奖资格和寄送邮件在同一事务完成。客户端自己播放强化动画，同屏 `0x0272` 与旁观者状态还未接入。
 
 ## 前一轮自动验证与原生取证步骤
 

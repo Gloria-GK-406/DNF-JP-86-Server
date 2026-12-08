@@ -70,7 +70,7 @@ internal sealed partial class GameSendChatCommandHandler(
     ISeriaDecorationDomainService decoration,
     DungeonEntryCoordinator dungeonEntry,
     IYundyRunDomainService yundyRun,
-    PhantomAnvilChat phantomAnvil,
+    IPhantomAnvilDomainService anvil,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -78,6 +78,7 @@ internal sealed partial class GameSendChatCommandHandler(
 {
     private readonly GuildDailyContributionDelivery guildDailyContribution = new(contributions, units, sessions, outbox, clock, logger);
     private readonly PhoenixWeaponChatEntry phoenixWeapon = new(phoenixWeapons, units, outbox, clock);
+    private readonly PhantomAnvilChat phantomAnvil = new(anvil, units, outbox, clock);
 
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
     {

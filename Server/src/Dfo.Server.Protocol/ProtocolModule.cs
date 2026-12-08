@@ -220,6 +220,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddEventDispatching();
         services.AddJoustSlice();
         services.AddManagedEventsSlice();
+        Game.EventReward.EventRewardRegistration.AddEventRewardSlice(services);
         services.AddSeriaDecorationSlice();
         services.AddWeeklyAttendanceSlice();
         Game.FourDayChallenge.FourDayChallengeRegistration.AddFourDayChallengeSlice(services);

@@ -9,6 +9,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class PhantomAnvilRuleService(IConfigurationSection configuration, IPhantomAnvilContentSource content,
     ITownDefinitionSource towns)
 {
+    public const int DailyBoxItemId = 490000659;
     public const int HammerItemId = 490000660;
     public const string RewardSource = "幻影强化铁砧";
     public const int OncePerTierFrom = 10;
@@ -36,6 +37,8 @@ internal sealed class PhantomAnvilRuleService(IConfigurationSection configuratio
         content.Load().Weapons.GetValueOrDefault(CharacterJobFamilies.Resolve(job)) ?? [];
 
     public bool IsPhantomWeapon(int itemId) => content.Load().Weapons.Values.Any(choices => choices.Contains(itemId));
+
+    public byte MaximumLevel => checked((byte)content.Load().Tiers.Count);
 
     public PhantomAnvilTier? Tier(byte currentLevel) => currentLevel < content.Load().Tiers.Count
         ? content.Load().Tiers[currentLevel] : null;

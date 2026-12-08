@@ -9,7 +9,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Inventory;
 
-public sealed record TeleportConsumableDefinition(IReadOnlyList<int> TownIds);
+public sealed record TeleportConsumableDefinition(IReadOnlyList<int> TownIds, int? NpcId = null);
 public interface ITeleportConsumableDefinitionSource
 {
     ValueTask<TeleportConsumableDefinition?> GetAsync(int itemId, CancellationToken ct);

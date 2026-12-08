@@ -22,7 +22,17 @@ public interface IPhantomAnvilProgress
     ValueTask<bool> TryRecordAsync(AccountId account, string season, string key, int value, CancellationToken ct);
 }
 
-public enum PhantomAnvilAction { View, Weapon, Daily, Upgrade }
+public enum PhantomAnvilAction { View, Weapon, Daily, Upgrade, NativeWeapon, NativeDaily }
+
+public static class PhantomAnvilClient
+{
+    public const int EventId = 234;
+    public const int TeleportItemId = 490000661;
+    public const byte TownId = 2;
+    public const byte AreaId = 2;
+}
+
+public sealed record PhantomAnvilClaimState(bool WeaponClaimed, bool DailyClaimed, byte MaximumLevel);
 
 public enum PhantomAnvilOutcome
 {
@@ -37,6 +47,7 @@ public sealed record PhantomAnvilResult(PhantomAnvilOutcome Outcome, int Level =
 public interface IPhantomAnvilDomainService
 {
     bool Enabled { get; }
+    ValueTask<PhantomAnvilClaimState?> ClaimStateAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
     ValueTask<bool> OwnsWeaponAsync(AccountId account, ItemIdentity? uid, CancellationToken ct);
     ValueTask<PhantomAnvilResult> ReinforceAtNpcAsync(SelectedSessionIdentity session, BusinessSlot target,
         BusinessSlot material, int currentLevel, CancellationToken ct);

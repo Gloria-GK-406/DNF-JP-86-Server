@@ -33,6 +33,7 @@ using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Effects;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.OnlineUsers;
@@ -55,9 +56,10 @@ public sealed record TeleportRequest(GameMessageMetadata Metadata, short SourceS
 {
     public ClientMessageType MessageType => ClientMessageType.GameTeleport;
     public ReplayProjectionNeeds MinimumReplayNeeds => ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.TownLocation;
-    // Current town-selection UI sends area 0 and default-position sentinels. The server derives the gate.
-    public bool IsSupported => SourceSlot >= 0 && ItemId > 0 && Reserved == 0 && AreaId == 0
-        && X == short.MaxValue && Y == short.MaxValue;
+    public bool IsSupported => SourceSlot >= 0 && ItemId > 0 && Reserved == 0
+        && (ItemId == PhantomAnvilClient.TeleportItemId
+            ? TownId == PhantomAnvilClient.TownId && AreaId == PhantomAnvilClient.AreaId
+            : AreaId == 0 && X == short.MaxValue && Y == short.MaxValue);
 }
 internal sealed class TeleportDecoder : IGameMessageDecoder
 {
