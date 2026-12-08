@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 80;
+    public const int Version = 81;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -184,6 +184,7 @@ internal static class CharacterDatabaseSchema
         DeclarePhoenixClearRewards(connection, transaction);
         DeclareGrowthEquipment(connection, transaction);
         DeclarePhantomAnvilProgress(connection, transaction);
+        DeclareSnorkelingAccounts(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -519,6 +520,21 @@ internal static class CharacterDatabaseSchema
             """,
         ]);
     }
+
+    internal static void DeclareSnorkelingAccounts(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction, ["""
+            CREATE TABLE IF NOT EXISTS event_snorkeling_accounts (
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                game_day INTEGER NOT NULL,
+                dives_today INTEGER NOT NULL CHECK (dives_today BETWEEN 0 AND 6),
+                recommended_clears INTEGER NOT NULL CHECK (recommended_clears BETWEEN 0 AND 6),
+                ticket_used INTEGER NOT NULL CHECK (ticket_used IN (0, 1)),
+                total_dives INTEGER NOT NULL CHECK (total_dives >= dives_today),
+                equipment_level INTEGER NOT NULL CHECK (equipment_level BETWEEN 0 AND 4),
+                PRIMARY KEY(account_id, season_id)
+            );
+            """]);
 
     internal static void DeclareMainHudSettings(SqliteConnection connection, SqliteTransaction? transaction = null)
     {

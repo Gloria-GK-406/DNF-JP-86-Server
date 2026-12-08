@@ -162,6 +162,7 @@ using Dfo.Server.Protocol.Game.StoryPause;
 using Dfo.Server.Protocol.Game.EntranceSummon;
 using Dfo.Server.Protocol.Game.UseStackable;
 using Dfo.Server.Protocol.Game.QuestClearCoupon;
+using Dfo.Server.Protocol.Game.Snorkeling;
 using Dfo.Server.Protocol.Game.LevelUpTicket;
 using Dfo.Server.Protocol.Game.AuraSkinSlot;
 using Dfo.Server.Protocol.Game.DungeonSelection;
@@ -232,6 +233,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddHugePumpkinSlice();
         services.AddGrowthCapsuleWishSlice();
         Game.GrowthEquipment.GrowthEquipmentRegistration.AddGrowthEquipmentSlice(services);
+        services.AddSnorkelingSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();

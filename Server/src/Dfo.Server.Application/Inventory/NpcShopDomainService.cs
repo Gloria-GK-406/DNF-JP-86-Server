@@ -37,7 +37,8 @@ internal sealed class NpcShopDomainService(
     ICaptureAntonieDomainService captureAntonie,
     Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleDomainService growthSupport,
-    YundyRunShopAccessDomainService yundyShop) : INpcShopDomainService
+    YundyRunShopAccessDomainService yundyShop,
+    ISnorkelingDomainService snorkeling) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -60,7 +61,8 @@ internal sealed class NpcShopDomainService(
             || !await hugePumpkin.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
@@ -143,7 +145,7 @@ internal sealed class NpcShopDomainService(
         NpcShopPurchaseCount? purchaseCount = null;
         if (quote.Definition.Limit is { } limit)
         {
-            purchaseKey = Key(session, npcId, itemId, limit, now);
+            purchaseKey = await KeyAsync(session, npcId, itemId, limit, now, cancellationToken).ConfigureAwait(false);
             var bought = await purchases.ReadAsync(purchaseKey, cancellationToken).ConfigureAwait(false);
             if (quote.Count > limit.Count - bought)
                 return NpcShopPurchaseResult.Refused(NpcShopRejection.PurchaseLimitReached);
@@ -207,7 +209,8 @@ internal sealed class NpcShopDomainService(
             || !await hugePumpkin.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var identity = await characters.Get(session.CharacterId).IdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)
@@ -222,7 +225,8 @@ internal sealed class NpcShopDomainService(
         var result = new List<NpcShopPurchaseCount>();
         foreach (var item in limited)
         {
-            var bought = await purchases.ReadAsync(Key(session, npcId, item.ItemId, item.Limit!, now), cancellationToken)
+            var key = await KeyAsync(session, npcId, item.ItemId, item.Limit!, now, cancellationToken).ConfigureAwait(false);
+            var bought = await purchases.ReadAsync(key, cancellationToken)
                 .ConfigureAwait(false);
             if (bought > 0)
                 result.Add(new(item.ItemId, bought));
@@ -251,10 +255,10 @@ internal sealed class NpcShopDomainService(
         return (access.AllowsVariant(shopId, variant), variant);
     }
 
-    private NpcShopPurchaseKey Key(SelectedSessionIdentity session, int npcId, int itemId,
-        NpcShopPurchaseLimit limit, DateTimeOffset now) =>
-        new(limit.Scope == NpcShopLimitScope.Account ? "account" : "character",
+    private ValueTask<NpcShopPurchaseKey> KeyAsync(SelectedSessionIdentity session, int npcId, int itemId,
+        NpcShopPurchaseLimit limit, DateTimeOffset now, CancellationToken ct) =>
+        snorkeling.ScopePurchaseCounterAsync(new(limit.Scope == NpcShopLimitScope.Account ? "account" : "character",
             limit.Scope == NpcShopLimitScope.Account ? session.AccountId.Value : session.CharacterId.Value,
-            RoundTableQuestPolicy.PurchaseCounterNpc(npcId, itemId), itemId, rules.PurchasePeriod(limit, now));
+            RoundTableQuestPolicy.PurchaseCounterNpc(npcId, itemId), itemId, rules.PurchasePeriod(limit, now)), ct);
 
 }

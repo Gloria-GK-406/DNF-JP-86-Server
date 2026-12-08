@@ -7,6 +7,7 @@ import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter 
 import { LuckyBalloonParameters, initialLuckyBalloon } from './LuckyBalloonParameters';
 import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } from './GrowthSupportParameters';
 import { initialPhoenixWeapon, PhoenixWeaponParameters } from './PhoenixWeaponParameters';
+import { SnorkelingParameters, initialSnorkelingPhase } from './SnorkelingParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
 
 type ActivityView = {
@@ -50,6 +51,11 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
       enable: '在配置有效期内，奖励绑定账号首个完成达档结算的新角色。',
       disable: '暂停等级奖励，已经发出的邮件仍可领取。',
     },
+  },
+  snorkeling: {
+    label: '夏日海底大冒险',
+    parameters: { Editor: SnorkelingParameters, initialValue: initialSnorkelingPhase },
+    configureNotice: '选择与当前客户端及服务端 PVF 一致的期次。换期保留账号累计次数和浮潜设备等级。',
   },
   joust: {
     label: '骑士马战大竞猜',

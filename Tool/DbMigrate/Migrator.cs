@@ -104,6 +104,7 @@ public static class Migrator
             [77] = connection => CharacterDatabaseSchema.DeclarePhoenixClearRewards(connection),
             [78] = AllowIndependentGrowthEquipmentRewards,
             [79] = connection => CharacterDatabaseSchema.DeclarePhantomAnvilProgress(connection),
+            [80] = connection => CharacterDatabaseSchema.DeclareSnorkelingAccounts(connection),
         };
 
     private static void AllowIndependentGrowthEquipmentRewards(SqliteConnection connection)

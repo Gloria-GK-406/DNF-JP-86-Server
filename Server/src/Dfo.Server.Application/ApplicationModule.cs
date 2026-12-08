@@ -50,6 +50,7 @@ using Dfo.Server.Data.Channel;
 using Dfo.Server.Application.Sessions.Lifecycle;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Abstractions.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application;
@@ -110,6 +111,9 @@ public sealed class ApplicationModule : IServerModule
         services.AddGrowthSupport(configuration);
         PhoenixWeaponEvent.Register(services);
         GrowthEquipmentEvent.Register(services);
+        services.TryAddSingleton<SnorkelingRuleService>();
+        services.AddManagedEvent<SnorkelingEvent>();
+        services.TryAddSingleton<ISnorkelingDomainService, SnorkelingDomainService>();
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

@@ -35,6 +35,8 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
     internal const uint GuildDungeonExtensionAction = 0x90;
     internal const uint LuckyBalloonBoxAction = 149;
     internal const uint DimensionEntryAction = 151;
+    internal const uint SnorkelingChanceAction = 154;
+    internal const uint SnorkelingUpgradeAction = 155;
 
     public ReplayProjectionNeeds MinimumReplayNeeds => ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.ItemUsage | (Action switch
     {
