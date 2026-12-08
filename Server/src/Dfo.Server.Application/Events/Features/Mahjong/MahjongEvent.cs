@@ -20,7 +20,7 @@ internal sealed class MahjongEvent(MahjongRuleService rules)
         }, SupportsNewSeason: true);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-        [Definition.DetailedInfo(configuration, "") with { HasDetail = false }];
+        [Definition.DetailedInfo(configuration, "chn mahjong event window/0/0")];
 
     public JsonElement ConfigureParameters(JsonElement? submitted)
     {

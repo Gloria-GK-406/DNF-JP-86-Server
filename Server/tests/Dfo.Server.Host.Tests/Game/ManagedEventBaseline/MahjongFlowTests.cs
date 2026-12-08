@@ -8,6 +8,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,6 +21,9 @@ public sealed class MahjongFlowTests
     public async Task Native_entry_and_all_four_rounds_deliver_each_reward_once()
     {
         await using var server = await StartAsync();
+        var info = Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>());
+        Assert.Contains(info.Information, entry => entry is
+            { EventId: MahjongDefinition.EventId, HasDetail: true, LinkKey: "chn mahjong event window/0/0" });
         Assert.Equal(new byte[] { 1, 0 }, Assert.Single(server.SelectedFrames, frame => Type(frame) == 0x0445)[15..]);
         Assert.Empty(await server.MahjongDispatchAsync(0x0456, 1, bodyLength: 14));
         Assert.Empty(await server.MahjongDispatchAsync(0x0456, 1, fresh: false));

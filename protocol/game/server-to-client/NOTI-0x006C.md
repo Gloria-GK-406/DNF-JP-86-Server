@@ -1,5 +1,9 @@
 # NOTI `0x006C` `EVENT_INFO`
 
+## 麻将挑战（#535）
+
+**ClientStatic / CurrentImplementation。** A21 的日历链接解析器在 VA `0x01410A6C` 引用 `chn mahjong event window`，已初始化时从 VA `0x01412D1C` 返回麻将窗口 `0x01E2`。托管活动 2248 开放时随详细条目发送 `chn mahjong event window/0/0`。此前无详情条目只投影了活动身份。1123 实机进入暗黑城活动区后点击「参加」没有生成牌局，详细链接修复仍待原生入口复测。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
+
 ## 限时特卖（#540）
 
 **ClientStatic / Confirmed。** 特卖面板的购买按钮在 RVA `0x002CDFB7` 将 `2290`（`0x08F2`）交给客户端活动身份查询（VA `0x0141A170` → `0x014172D0`）。查询为假时不发送购买请求。日历解析器 RVA `0x01011758–0x01011788` 把字符串 `hot deal event window` 登记到标识 `0x04E2`，在 `0x01012E3C` 解为弹窗类型 `0x02E4`。按照日历链接共同的两处斜杠语法，服务端发送 `hot deal event window/0/0`。
