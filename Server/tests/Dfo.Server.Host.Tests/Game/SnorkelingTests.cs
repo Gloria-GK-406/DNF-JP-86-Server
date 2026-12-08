@@ -305,7 +305,7 @@ public sealed class SnorkelingTests
             await snorkeling.RecordClearAsync(account, run, 100, level, clock.Now, default);
             return true;
         });
-        ValueTask<SnorkelingProgress?> Read(AccountId who) => snorkeling.ReadAsync(who, clock.Now, default);
+        ValueTask<SnorkelingState?> Read(AccountId who) => snorkeling.ReadAsync(who, clock.Now, default);
 
         Assert.Null(await Read(account));
         await Write(() => management.ChangeAsync(changes, "test", clock.Now, default));
@@ -435,12 +435,13 @@ public sealed class SnorkelingTests
         var reply = Assert.Single(new SnorkelingResponseEncoder().Encode(new SnorkelingResponse(true, 0)));
         Assert.Equal(1, reply[15 + 9]);
         Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(reply.AsSpan(15 + 10)));
-        var state = new SnorkelingStateMessage(new(0, 2, 4, true, 8, 0)).EncodeBody();
+        var state = new SnorkelingStateMessage(new(TotalDives: 8, Remaining: 3, RecommendedClears: 4, DivesToday: 2, EquipmentLevel: 0)).EncodeBody();
         Assert.Equal(37, state.Length);
         Assert.Equal(SnorkelingEvent.Definition.EventId, BinaryPrimitives.ReadInt32LittleEndian(state));
         Assert.Equal(0, state[4]);
         Assert.Equal(8, BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(5)));
         Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(9)));
+        Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(13)));
         Assert.Equal(4, BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(21)));
     }
 

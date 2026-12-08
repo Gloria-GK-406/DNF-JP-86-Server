@@ -12,7 +12,7 @@ public interface ISnorkelingDomainService
     bool IsShopNpc(int npcId);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<NpcShopPurchaseKey> ScopePurchaseCounterAsync(NpcShopPurchaseKey key, CancellationToken ct);
-    ValueTask<SnorkelingProgress?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
+    ValueTask<SnorkelingState?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
     ValueTask<SnorkelingResult?> DiveAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
     ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct);
     ValueTask<OpeningInventoryReceipt> UseTicketAsync(SelectedSessionIdentity session, BusinessSlot slot,

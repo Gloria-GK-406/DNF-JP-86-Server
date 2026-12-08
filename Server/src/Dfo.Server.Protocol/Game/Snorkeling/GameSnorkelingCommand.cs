@@ -55,4 +55,4 @@ public sealed class GameSnorkelingCommandHandler(ISelectedSessionDomainService s
     private sealed record DiveOutcome(SnorkelingResult? Result);
 }
 
-internal sealed record SnorkelingSnapshot(SnorkelingProgress? State);
+internal sealed record SnorkelingSnapshot(SnorkelingState? State);

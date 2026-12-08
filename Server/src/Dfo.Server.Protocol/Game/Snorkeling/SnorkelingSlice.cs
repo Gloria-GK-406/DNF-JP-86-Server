@@ -52,7 +52,7 @@ internal sealed class SnorkelingResponseEncoder : GameCmdMessageEncoder<Snorkeli
     }
 }
 
-internal sealed record SnorkelingStateMessage(SnorkelingProgress State) : GameStateSynchronizationMessage, IGameNotiMessage
+internal sealed record SnorkelingStateMessage(SnorkelingState State) : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => GameWireKey.TypeOf(ServerMessageType.GameIntegratedEventData);
 

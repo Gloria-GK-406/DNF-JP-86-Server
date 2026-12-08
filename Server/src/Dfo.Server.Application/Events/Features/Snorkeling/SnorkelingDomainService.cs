@@ -34,10 +34,12 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
         return SnorkelingRuleService.ScopePurchaseCounter(key, season.SeasonId, SnorkelingEvent.Phase(season));
     }
 
-    public async ValueTask<SnorkelingProgress?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
+    public async ValueTask<SnorkelingState?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         var season = await OpenSeasonAsync(now, ct).ConfigureAwait(false);
-        return season is null ? null : await ReadDayAsync(account, season.SeasonId, now, ct).ConfigureAwait(false);
+        if (season is null) return null;
+        var current = await ReadDayAsync(account, season.SeasonId, now, ct).ConfigureAwait(false);
+        return SnorkelingRuleService.Snapshot(current);
     }
 
     public async ValueTask<SnorkelingResult?> DiveAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct)
@@ -57,7 +59,7 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
             {
                 MailExpiresAt = now + SnorkelingRuleService.RewardMailLifetime,
             }).ConfigureAwait(false);
-        return new(next, caught);
+        return new(SnorkelingRuleService.Snapshot(next), caught);
     }
 
     public async ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct)
@@ -96,5 +98,6 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
             ? await configuration.ConfigurationAsync(SnorkelingEvent.Definition.EventId, ct).ConfigureAwait(false) : null;
 
     private async ValueTask<SnorkelingProgress> ReadDayAsync(AccountId account, string season, DateTimeOffset now, CancellationToken ct) =>
-        (await progress.ReadAsync(account, season, ct).ConfigureAwait(false)).ForDay(days.PeriodStart(now).ToUnixTimeSeconds());
+        SnorkelingRuleService.ForDay(await progress.ReadAsync(account, season, ct).ConfigureAwait(false),
+            days.PeriodStart(now).ToUnixTimeSeconds());
 }

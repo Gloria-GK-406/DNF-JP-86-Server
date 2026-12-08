@@ -28,14 +28,10 @@ public static class SnorkelingContent
 }
 
 public sealed record SnorkelingProgress(long GameDay, int DivesToday, int RecommendedClears,
-    bool TicketUsed, int TotalDives, int EquipmentLevel)
-{
-    public int Remaining => Math.Clamp(2 + RecommendedClears / 2 + (TicketUsed ? 1 : 0) - DivesToday, 0, SnorkelingContent.MaxDives);
+    bool TicketUsed, int TotalDives, int EquipmentLevel);
 
-    public SnorkelingProgress ForDay(long gameDay) => GameDay == gameDay ? this
-        : this with { GameDay = gameDay, DivesToday = 0, RecommendedClears = 0, TicketUsed = false };
-}
+public sealed record SnorkelingState(int TotalDives, int Remaining, int RecommendedClears, int DivesToday, int EquipmentLevel);
 
 public enum SnorkelingCatch { Coral, FirstFish, SecondFish, ThirdFish, FourthFish }
 
-public sealed record SnorkelingResult(SnorkelingProgress State, SnorkelingCatch Catch);
+public sealed record SnorkelingResult(SnorkelingState State, SnorkelingCatch Catch);

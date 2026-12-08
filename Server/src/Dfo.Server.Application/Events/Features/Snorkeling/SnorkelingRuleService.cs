@@ -73,8 +73,19 @@ public sealed class SnorkelingRuleService(INpcShopDefinitionSource shops, IDunge
         };
     }
 
+    internal static SnorkelingProgress ForDay(SnorkelingProgress current, long gameDay) =>
+        current.GameDay == gameDay ? current
+            : current with { GameDay = gameDay, DivesToday = 0, RecommendedClears = 0, TicketUsed = false };
+
+    internal static SnorkelingState Snapshot(SnorkelingProgress current) =>
+        new(current.TotalDives, RemainingDives(current), current.RecommendedClears, current.DivesToday, current.EquipmentLevel);
+
+    private static int RemainingDives(SnorkelingProgress current) =>
+        Math.Clamp(2 + current.RecommendedClears / 2 + (current.TicketUsed ? 1 : 0) - current.DivesToday,
+            0, SnorkelingContent.MaxDives);
+
     internal static SnorkelingProgress? AdvanceDive(SnorkelingProgress current) =>
-        current.Remaining == 0 ? null
+        RemainingDives(current) == 0 ? null
             : current with { DivesToday = current.DivesToday + 1, TotalDives = checked(current.TotalDives + 1) };
 
     internal static SnorkelingProgress? AdvanceRecommendedClear(SnorkelingProgress current) =>
