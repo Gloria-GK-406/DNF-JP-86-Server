@@ -69,7 +69,7 @@ internal static class YundyRunRegistration
         services.AddManagedEventClientParticipant<YundyRunClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterSchedules, 65),
             new(ManagedEventClientAnchor.RefreshTail, 65),
-            new(ManagedEventClientAnchor.AfterTownReturn, 65),
+            new(ManagedEventClientAnchor.AfterTownReturn, 66),
             new(ManagedEventClientAnchor.AfterTownAreaArrival, 65));
         services.AddProtocolCommandHandler<GameYundyRunCommand, bool, YundyRunCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameYundyRunReport, typeof(YundyRunRequest)));
