@@ -89,8 +89,8 @@ internal static class SnorkelingRegistration
     internal static IServiceCollection AddSnorkelingSlice(this IServiceCollection services)
     {
         services.AddManagedEventClientParticipant<SnorkelingClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 30),
-            new(ManagedEventClientAnchor.RefreshAfterInformation, 30),
+            new(ManagedEventClientAnchor.EntryAfterInformation, 35),
+            new(ManagedEventClientAnchor.RefreshAfterInformation, 35),
             new(ManagedEventClientAnchor.AfterTownReturn, 45));
         services.RegisterProtocolMessageHandler<SnorkelingHandler, SnorkelingRequest, GameSnorkelingCommand>(ClientMessageType.GameSnorkeling);
         services.AddProtocolCommandHandler<GameSnorkelingCommand, bool, GameSnorkelingCommandHandler>(

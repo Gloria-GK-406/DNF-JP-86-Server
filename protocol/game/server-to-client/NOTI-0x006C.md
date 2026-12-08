@@ -40,7 +40,7 @@ A21 VA `01419A31` 读取详情开关，零值跳至 `01419CBC`，之后公共路
 
 ## A21 浮潜活动入口（#510）
 
-- **ClientStatic / Confirmed**。使用 [#510 的 A21 RVA 镜像](../../../Document/tasks/a21-activity-510/README.md#隔离验证)。城镇 HUD 更新 VA `0x0139E337–0x0139E387` 查询日历身份 `2361`，同时检查游戏状态等于 1、频道判定 `0x0163D0C0` 为假，通过时显示 HUD 项 `0x465`，否则隐藏。HUD 分派 `0x0139AE8B–0x0139AE99` 给该项登记回调 `0x0138DA60`，回调切换原生窗口 `0x387`，窗口初始化发送 [CMD `0x04DF`](../client-to-server/0x04DF.md)。正常 JP86 频道的显示仍待实机。
+- **ClientStatic / Confirmed**。使用 [#510 的 A21 RVA 镜像](../../../Document/tasks/a21-activity-510/README.md#隔离验证)。城镇 HUD 更新 VA `0x0139E337–0x0139E387` 查询日历身份 `2361`，同时检查游戏状态等于 1、频道判定 `0x0163D0C0` 为假，通过时显示 HUD 项 `0x465`，否则隐藏。HUD 分派 `0x0139AE8B–0x0139AE99` 给该项登记回调 `0x0138DA60`，回调切换原生窗口 `0x387`，窗口初始化发送 [CMD `0x04DF`](../client-to-server/0x04DF.md)。[一期实机记录](../../../Document/tasks/a21-activity-510/user-test.md#2026-12-08-一期验收)
 - **ClientStatic / Confirmed**。extra reader 在 `0x01417768` 读计数、在 `0x014177A7–0x01417812` 读每项 `u16 eventId + 12×u32`。VA `0x0141802C–0x01418078` 对 2361 把头三个值传给窗口 `0x387`。窗口 VA `0x005013B0` 保存第一个值、将第二个减 1 后保存，并把第三个交给子控件。第三方 S4A21 v3.3 将三者投影为累计目标、期次和累计奖品 ID，字段语义待实机差分。
 - **CurrentImplementation（#510 工作树）**。活动 2361 开放时写入额外条目，前三个 u32 为累计目标 10、当前期次 1–3、累积奖励 490002424，后九个补零。国服历史窗口和说明支持目标与奖励语义，三期切换及计数显示待本分支实机。
 - **ClientVerified（一期寂静城显隐）**。萌萌鲨 `20184` 的地图点位由 PVF 提供。NPC 脚本按 `[open visible event] 2361` 读取活动状态。1123 在 `22:0` 同一会话内验证停用即隐藏，重新启用在原位显示一个。[#510 显隐记录](../../../Document/tasks/a21-activity-510/implementation.md#萌萌鲨显隐)

@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
@@ -15,6 +16,29 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
     IOnlineCharacterRuntimeDomainService characters, IOpeningInventoryDomainService inventory,
     IItemDeliveryDomainService delivery) : ISnorkelingDomainService
 {
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId,
+        DateTimeOffset now, CancellationToken ct) =>
+        npcId != SnorkelingContent.NpcId
+        || (characters.StandingOf(session)?.Position is { TownId: var town, AreaId: var area }
+            && SnorkelingContent.IsShopArea(town, area)
+            && await events.IsOpenAsync<SnorkelingEvent>(now, ct).ConfigureAwait(false));
+
+    public async ValueTask<NpcShopPurchaseKey> ScopePurchaseCounterAsync(NpcShopPurchaseKey key, CancellationToken ct)
+    {
+        if (key.NpcId != SnorkelingContent.NpcId
+            || await configuration.ConfigurationAsync(SnorkelingEvent.Definition.EventId, ct).ConfigureAwait(false) is not { } season)
+            return key;
+
+        // The upgrade tiers span the season, and all chance-ticket templates share the daily limit.
+        var chanceTicket = SnorkelingContent.IsChanceTicket(key.ItemId);
+        var phase = chanceTicket || key.ItemId == SnorkelingContent.UpgradeTicket ? 0 : SnorkelingEvent.Phase(season);
+        return key with
+        {
+            ItemId = chanceTicket ? SnorkelingContent.ChanceTicket(1) : key.ItemId,
+            Period = $"{season.SeasonId}:{phase}:{key.Period}",
+        };
+    }
+
     public async ValueTask<SnorkelingProgress?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         var season = await OpenSeasonAsync(now, ct).ConfigureAwait(false);

@@ -12,9 +12,7 @@ using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.OnlineUsers;
 using Dfo.Server.Data.World;
@@ -40,7 +38,7 @@ internal sealed class NpcShopDomainService(
     Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleDomainService growthSupport,
     YundyRunShopAccessDomainService yundyShop,
-    IEventManagementDomainService events, IEventPersistence eventConfiguration) : INpcShopDomainService
+    ISnorkelingDomainService snorkeling) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -64,7 +62,7 @@ internal sealed class NpcShopDomainService(
             || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await CanAccessSharkShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
@@ -212,7 +210,7 @@ internal sealed class NpcShopDomainService(
             || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await CanAccessSharkShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var identity = await characters.Get(session.CharacterId).IdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)
@@ -257,30 +255,10 @@ internal sealed class NpcShopDomainService(
         return (access.AllowsVariant(shopId, variant), variant);
     }
 
-    private async ValueTask<bool> CanAccessSharkShopAsync(SelectedSessionIdentity session, int npcId,
-        DateTimeOffset now, CancellationToken ct) =>
-        npcId != SnorkelingContent.NpcId
-        || (onlineCharacters.StandingOf(session)?.Position is { TownId: var town, AreaId: var area }
-            && SnorkelingContent.IsShopArea(town, area)
-            && await events.IsOpenAsync<SnorkelingEvent>(now, ct).ConfigureAwait(false));
-
-    private async ValueTask<NpcShopPurchaseKey> KeyAsync(SelectedSessionIdentity session, int npcId, int itemId,
-        NpcShopPurchaseLimit limit, DateTimeOffset now, CancellationToken ct)
-    {
-        var period = rules.PurchasePeriod(limit, now);
-        if (npcId == SnorkelingContent.NpcId
-            && await eventConfiguration.ConfigurationAsync(SnorkelingEvent.Definition.EventId, ct).ConfigureAwait(false) is { } configuration)
-        {
-            // The four equipment upgrades span all three phases, like the equipment progress itself.
-            var chanceTicket = SnorkelingContent.IsChanceTicket(itemId);
-            var scope = chanceTicket || itemId == SnorkelingContent.UpgradeTicket ? 0 : SnorkelingEvent.Phase(configuration);
-            period = $"{configuration.SeasonId}:{scope}:{period}";
-            // All three templates share the same daily purchase slot for the account.
-            if (chanceTicket) itemId = SnorkelingContent.ChanceTicket(1);
-        }
-        return new(limit.Scope == NpcShopLimitScope.Account ? "account" : "character",
+    private ValueTask<NpcShopPurchaseKey> KeyAsync(SelectedSessionIdentity session, int npcId, int itemId,
+        NpcShopPurchaseLimit limit, DateTimeOffset now, CancellationToken ct) =>
+        snorkeling.ScopePurchaseCounterAsync(new(limit.Scope == NpcShopLimitScope.Account ? "account" : "character",
             limit.Scope == NpcShopLimitScope.Account ? session.AccountId.Value : session.CharacterId.Value,
-            RoundTableQuestPolicy.PurchaseCounterNpc(npcId, itemId), itemId, period);
-    }
+            RoundTableQuestPolicy.PurchaseCounterNpc(npcId, itemId), itemId, rules.PurchasePeriod(limit, now)), ct);
 
 }

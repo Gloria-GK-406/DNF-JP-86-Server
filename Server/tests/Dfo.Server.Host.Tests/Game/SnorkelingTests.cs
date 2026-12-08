@@ -26,7 +26,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Host.Tests.Game;
 
-[Trait("Category", "Unit")]
 public sealed class SnorkelingTests
 {
     [Fact]
@@ -430,6 +429,7 @@ public sealed class SnorkelingTests
     }
 
     [Fact]
+    [Trait("Category", "Unit")]
     public void Native_open_ack_forces_outfit_and_state_has_the_captured_layout()
     {
         var reply = Assert.Single(new SnorkelingResponseEncoder().Encode(new SnorkelingResponse(true, 0)));
