@@ -45,6 +45,7 @@ public sealed class OnlineTicketRefillRegistrationTests
         services.AddSingleton(Unused<IKronosTicketRefillDomainService>());
         services.AddSingleton(Unused<ITownDefinitionSource>());
         services.AddSingleton(Unused<IItemPlacementRuleService>());
+        services.AddSingleton(Unused<IDungeonDefinitionSource>());
         await using var provider = services.BuildServiceProvider();
 
         var jobs = provider.GetServices<ScheduledTaskRegistration>()
