@@ -8,7 +8,7 @@ namespace Dfo.Server.Application.World;
 
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
     bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled, bool GrowthSupportEnabled = false,
-    bool GuessNumberEnabled = false);
+    bool GuessNumberEnabled = false, bool TerraRaceEnabled = false);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
@@ -18,7 +18,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     HotDealRuleService hotDeal, YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
     PhantomAnvilRuleService phantomAnvil,
     GuessNumberRuleService guessNumber,
-    IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle) : IActivityTownNpcDomainService
+    IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle,
+    TerraRaceTownRuleService terraRaceTown) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -84,6 +85,9 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         var cashy = JewelryBattleTownNpcRuleService.Entrance;
         if (Matches<JewelryBattleEvent>(cashy) && await jewelryBattle.CanPlaceAsync(ct).ConfigureAwait(false))
             displays.Add(new(cashy, await events.IsOpenAsync<JewelryBattleEvent>(now, ct).ConfigureAwait(false)));
+        if (options.TerraRaceEnabled && (changedEventId is null || changedEventId == TerraRaceEvent.Definition.EventId)
+            && await terraRaceTown.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } dimensionGate)
+            displays.Add(new(dimensionGate, await events.IsOpenAsync<TerraRaceEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

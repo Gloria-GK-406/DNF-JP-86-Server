@@ -75,6 +75,7 @@ public enum ClientMessageType
     GameEquipmentSynthesizer = 0x0001_0145,
     GameSeriaDecoration = 0x0001_0201,
     GameCargoTransportStone = 0x0001_022E,
+    GameTerraRaceRank = 0x0001_0268,
     GameUpgradeChronicle = 0x0001_010F,
     GameAvatarCompound = 0x0001_0063,
     GameAvatarCompoundPlus = 0x0001_0447,
@@ -743,6 +744,8 @@ public enum ServerMessageType
     GameCaptureAntonieStarted = 0x0000_0266,
     GameCaptureAntonieResult = 0x0000_0267,
     GameGiantDragonClearCard = 0x0000_0268,
+    GameTerraRaceEntrance = 0x0000_0222,
+    GameTerraRaceRank = 0x0000_0225,
     GameGuildApplicationStatus = 0x0000_0134,
     GameGuildDonateGold = 0x0001_015A,
     GameGuildApply = 0x0001_015C,
@@ -930,7 +933,7 @@ public enum ServerMessageType
     // The dungeon-entry answer: the run's shape, the room it opens in, and the support
     // roster. See Game/DungeonEntry.
     GameBossTowerInfo = 0x0000_0333,
-    GameYundyRunRemainingEntries = 0x0000_049A,
+    GameAccountDungeonRemainingEntries = 0x0000_049A,
     GameBossTowerMap = 0x0000_0334,
     GameBossTowerReward = 0x0000_0335,
     GameBossTowerContinue = 0x0000_0336,

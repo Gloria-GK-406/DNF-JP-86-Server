@@ -76,3 +76,7 @@ BodyLength = 未知（字段集合已知不完整）
 ## 逆向工作日志
 
 <!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
+
+## 泰拉遗迹每日入场次数（#546）
+
+NPC 207 的 `[account dungeon incount display] 3524` 读取此帧更新的账号次数表。托管活动将同一份每日余额发送给此帧和 `0x0227`。 [规则与复测](../../../Document/tasks/a21-activity-546/implementation.md#入场次数显示)

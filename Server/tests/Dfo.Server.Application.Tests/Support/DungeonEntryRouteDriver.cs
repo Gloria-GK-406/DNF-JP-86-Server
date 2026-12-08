@@ -55,7 +55,8 @@ internal static class DungeonEntryRouteDriver
             p.GetService<IThreeKingdomsDungeonDomainService>() ?? ProtocolAlgorithmFixture.Default<IThreeKingdomsDungeonDomainService>(),
             ProtocolAlgorithmFixture.Default<IGothicPartyDungeonDomainService>(),
             p.GetService<IKronosDungeonDomainService>() ?? ProtocolAlgorithmFixture.Default<IKronosDungeonDomainService>(),
-            p.GetService<IYundyRunDomainService>() ?? ProtocolAlgorithmFixture.Default<IYundyRunDomainService>());
+            p.GetService<IYundyRunDomainService>() ?? ProtocolAlgorithmFixture.Default<IYundyRunDomainService>(),
+            p.GetService<ITerraRaceDomainService>() ?? ProtocolAlgorithmFixture.Default<ITerraRaceDomainService>());
         internal ValueTask<DungeonEntryAttempt> Enter(DungeonEntryContext entry, CancellationToken token) => router.EnterAsync(entry, token);
     }
 

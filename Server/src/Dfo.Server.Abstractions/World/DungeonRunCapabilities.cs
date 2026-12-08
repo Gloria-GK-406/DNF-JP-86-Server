@@ -97,6 +97,12 @@ public sealed record DungeonRunCapabilities(
             PresentsEmptyClearCards = true,
             QuotaFamily = UsageQuotaFamily.ThreeKingdoms,
         },
+
+        DungeonRunKind.TerraRace => OrdinaryRun with
+        {
+            AppliesFailureWeakness = false, DrawsClearCards = false, PresentsEmptyClearCards = true, UnlocksDifficulty = false,
+            AllowsOrdinaryRechallenge = false, Revival = DungeonRevivalPolicy.Forbidden,
+        },
         DungeonRunKind.Hell => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
         DungeonRunKind.GothicParty => OrdinaryRun with
         {

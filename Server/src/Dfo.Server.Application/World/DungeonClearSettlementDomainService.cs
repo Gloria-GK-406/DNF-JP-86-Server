@@ -39,7 +39,7 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
-    ISnorkelingDomainService snorkeling) : IDungeonClearSettlementDomainService
+    ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -188,6 +188,9 @@ internal sealed class DungeonClearSettlementDomainService(
         ItemDeliveryReceipt? contribution = null;
         ItemDeliveryReceipt? pumpkinAxe = null;
         var growthEquipmentChanged = false;
+        TerraRaceResult? raceResult = null;
+        if (runs.Find(characterId) is { Layout.Mode: DungeonRunMode.TerraRace } race && race.RunId.Value == runId)
+            raceResult = await terraRace.SettleAsync(characterId, race, cancellationToken).ConfigureAwait(false);
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
             growthEquipmentChanged = await growthEquipment.RecordClearAsync(accountId, characterId,
@@ -249,6 +252,7 @@ internal sealed class DungeonClearSettlementDomainService(
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed,unlocked)
         {
             Despair = tower,
+            TerraRace = raceResult,
             ItemRewards = [.. new[] { contribution, pumpkinAxe }.OfType<ItemDeliveryReceipt>()],
             FourDayChallengeChanged = fourDayChanged,
             CaptureAntonie = capture,

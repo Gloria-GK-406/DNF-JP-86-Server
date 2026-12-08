@@ -581,6 +581,7 @@ internal static class StateSynchronizationEncoderRegistration
         AddNoti<MirrorDungeonQuotaMessage>(services);
         AddNoti<GoldSilverHornQuotaMessage>(services);
         AddNoti<DungeonRemainingEntriesMessage>(services);
+        services.AddGameNotiMessageEncoder<AccountDungeonRemainingEntries, AccountDungeonRemainingEntriesEncoder>();
         AddNoti<DungeonClearTimeLimitMessage>(services);
         AddNoti<DungeonFeverGaugeMessage>(services);
         AddNoti<DimensionDungeonQuotaMessage>(services);

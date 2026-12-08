@@ -13,7 +13,7 @@ internal sealed class MonsterKillDomainService : IMonsterKillDomainService
 
         var cell = run.CurrentCellState;
         var actor = cell.FindActor(actorSequence);
-        return ValueTask.FromResult(actor is null
+        return ValueTask.FromResult(actor is null || !AcceptsKill(run, actor.Actor.Code)
             ? new KillIdentification(null, cell.Actors.Count)
             : new KillIdentification(
                 new IdentifiedKill(
@@ -22,6 +22,13 @@ internal sealed class MonsterKillDomainService : IMonsterKillDomainService
                     (MonsterRank)actor.Actor.ActorType,
                     actor.IsMonster, actor.IsNamedMonster),
                 cell.Actors.Count));
+    }
+
+    private static bool AcceptsKill(DungeonRunState run, int code)
+    {
+        var order = run.Layout.OrderedCombatantCodes;
+        return !order.Contains(code)
+            || order.FirstOrDefault(target => !run.KillSummary.ByMonsterCode.ContainsKey(target)) == code;
     }
 
     public ValueTask<bool> IsCurrentRoomClearedAsync(

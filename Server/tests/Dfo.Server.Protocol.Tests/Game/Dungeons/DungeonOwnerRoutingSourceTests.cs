@@ -162,6 +162,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x04B4 rejects stale progress and results before updating an active Yundy Run"),
         new(Rule.Stale, "Game/Mahjong/MahjongCommand.cs", "HandleAsync", 1,
             "Mahjong drops stale requests before a new attempt, tile change, or reward can be committed."),
+        new(Rule.Stale, "Game/TerraRace/TerraRaceSlice.cs", "HandleAsync", 1,
+            "0x0268 discards a replay before sending the current season's rankings"),
         new(Rule.Stale, "Game/CharacterMood/CharacterMoodSlice.cs", "HandleAsync", 1,
             "0x00FE character mood: an old selection cannot overwrite the current setting"),
         new(Rule.Stale, "Game/TownDisguise/TownDisguiseSlice.cs",

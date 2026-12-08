@@ -30,6 +30,7 @@ internal static class DungeonContentsRegistration
 {
     internal static IServiceCollection AddDungeonContents(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddTerraRace(configuration);
         services.AddManagedEvent<SouthernDaleEntranceEvent>();
         services.AddManagedEvent<BattleshipGraciaEvent>();
         services.TryAddSingleton(new BattleshipGraciaRuleService(configuration));
@@ -57,7 +58,8 @@ internal static class DungeonContentsRegistration
             configuration.GetValue("LuckyBalloon:EnableTownNpc", false),
             configuration.GetValue("HugePumpkin:EnableTownNpc", false),
             configuration.GetValue("GrowthSupport:EnableTownNpc", false),
-            configuration.GetValue("GuessNumber:EnableTownNpc", false)));
+            configuration.GetValue("GuessNumber:EnableTownNpc", false),
+            configuration.GetValue("TerraRace:EnableTownNpc", false)));
         services.TryAddSingleton<IActivityTownNpcDomainService, ActivityTownNpcDomainService>();
         var testCharacter = configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId
             ? new CharacterId(testCharacterId) : (CharacterId?)null;
@@ -165,9 +167,9 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<YundyRunShopAccessDomainService>();
         if (yundy.GetValue<bool>("Enabled"))
         {
-            services.AddScoped<YundyRunDailyRefresh>();
+            services.AddScoped<DailyDungeonEntryRefresh<YundyRunEvent>>();
             services.AddScheduledTaskFactory(sp => new("yundy-run.daily-refresh",
-                new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(YundyRunDailyRefresh)));
+                new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(DailyDungeonEntryRefresh<YundyRunEvent>)));
         }
         services.TryAddSingleton<IHerasDungeonDomainService, HerasDungeonDomainService>();
         services.TryAddSingleton<IHerasQuotaDomainService, HerasQuotaDomainService>();

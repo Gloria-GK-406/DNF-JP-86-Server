@@ -116,3 +116,7 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 ## 宝石争夺战卡西（#515）
 
 **ContentStatic / CurrentImplementation。** 卡西 `20208` 的候选配置随活动 `2380` 在暗黑城赛丽亚房间 `2:0` 刷新，关闭只发模式 2，开放发模式 2、1。配套 PVF 移除原有静态点位，`0x006C` 仍同步原生菜单需要的活动键。实际显示与交互等待 A21 实机。[#515 显隐与测试步骤](../../../Document/tasks/a21-activity-515/verification.md#卡西显隐)
+
+## 泰拉遗迹竞速 NPC 207（#546）
+
+**CurrentImplementation。** 现行 PVF 保留 NPC 207「异次元空间」及 DGN3524 的原生入场菜单。隔离服开启 `TerraRace:EnableTownNpc` 后，托管活动 139 控制赛丽亚房间点位。开启时先撤后摆，停用时仅撤下。选角入城、回城、切入房间和在线活动变更复用此协议的既有投影。**ClientVerified（入口）**。用户已从赛丽亚房间的原生菜单进入 DGN3524。[入口证据](../../../Document/tasks/a21-activity-546/evidence.md#入口-npc)
