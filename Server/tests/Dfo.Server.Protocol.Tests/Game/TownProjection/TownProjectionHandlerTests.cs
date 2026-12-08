@@ -276,29 +276,12 @@ public sealed class TownProjectionHandlerTests
                 notifications.Published.Where(item => item.Notification is not (PrivateStoreArrival or ExpertStoreArrival)),
                 item =>
                 {
-                    Assert.Equal(
-                        [oldPeer.CharacterId],
-                        Assert.IsType<NotificationAudience.TheseSessions>(item.Audience).Sessions
-                            .Select(value => value.CharacterId));
-                    var roster = Assert.IsType<TownAreaRosterReconciled>(item.Notification);
-                    Assert.Equal(WalkedTownId, roster.TownId);
-                    Assert.Equal(WalkedAreaId, roster.AreaId);
-                    Assert.Equal(
-                        [oldPeer.WireUserId, secondOldPeer.WireUserId],
-                        roster.RemainingUsers.Select(user => user.WireUserId));
-                },
-                item =>
-                {
-                    Assert.Equal(
-                        [secondOldPeer.CharacterId],
-                        Assert.IsType<NotificationAudience.TheseSessions>(item.Audience).Sessions
-                            .Select(value => value.CharacterId));
-                    var roster = Assert.IsType<TownAreaRosterReconciled>(item.Notification);
-                    Assert.Equal(WalkedTownId, roster.TownId);
-                    Assert.Equal(WalkedAreaId, roster.AreaId);
-                    Assert.Equal(
-                        [secondOldPeer.WireUserId, oldPeer.WireUserId],
-                        roster.RemainingUsers.Select(user => user.WireUserId));
+                    Assert.Equal([oldPeer.CharacterId, secondOldPeer.CharacterId],
+                        Assert.IsType<NotificationAudience.TheseSessions>(item.Audience).Sessions.Select(value => value.CharacterId));
+                    var moved = Assert.IsType<TownParticipantTransferred>(item.Notification).Destination;
+                    Assert.Equal(identity.WireUserId, moved.WireUserId);
+                    Assert.Equal(CrossedTownId, moved.Spawn.TownId);
+                    Assert.Equal(CrossedAreaId, moved.AreaId);
                 },
                 item =>
                 {
@@ -307,6 +290,7 @@ public sealed class TownProjectionHandlerTests
                         Assert.IsType<NotificationAudience.TheseSessions>(item.Audience).Sessions
                             .Select(value => value.CharacterId));
                     var published = Assert.IsType<TownParticipantPublished>(item.Notification);
+                    Assert.True(published.IsAreaTransfer);
                     Assert.Equal(identity.CharacterId, published.State.Newcomer.Character.Identity.CharacterId);
                     Assert.Equal(
                         newPeer.CharacterId,
@@ -328,8 +312,7 @@ public sealed class TownProjectionHandlerTests
                     // The newcomer's own town frames are out before it hears of the stalls there.
                     "notify:PrivateStoreArrival",
                     "notify:ExpertStoreArrival",
-                    "notify:TownAreaRosterReconciled",
-                    "notify:TownAreaRosterReconciled",
+                    "notify:TownParticipantTransferred",
                     "notify:TownParticipantPublished",
                     "party:62",
                     "party:60",

@@ -151,7 +151,7 @@ public sealed class TownPresenceNotificationTests
     [Fact]
     public async Task Area_roster_reconciliation_composes_the_scoped_authoritative_roster()
     {
-        var messages = await new TownAreaRosterReconciledHandler(NoStreetAssaultFlags(), TestRequired.DisabledPublicUpgrade).ComposeAsync(
+        var messages = await new TownAreaRosterReconciledHandler(NoStreetAssaultFlags()).ComposeAsync(
             new NotificationRecipient(new CharacterId(61), new NetworkConnectionId("Game:61")),
             new TownAreaRosterReconciled(
                 1,

@@ -12,7 +12,23 @@ namespace Dfo.Server.Protocol.Game.TownProjection;
 
 /// <summary>A character has become visible in the recipients' town area.</summary>
 public sealed record TownParticipantPublished(TownPresenceSynchronizationState State)
-    : INotification<TownParticipantPublished>;
+    : INotification<TownParticipantPublished>
+{
+    internal bool IsAreaTransfer { get; init; }
+}
+
+/// <summary>A character left the recipients' area while remaining in town.</summary>
+internal sealed record TownParticipantTransferred(UserAreaNotification Destination)
+    : INotification<TownParticipantTransferred>;
+
+internal sealed class TownParticipantTransferredHandler : INotificationHandler<TownParticipantTransferred>
+{
+    public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
+        NotificationRecipient recipient,
+        TownParticipantTransferred notification,
+        CancellationToken cancellationToken) =>
+        ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>([notification.Destination]);
+}
 
 /// <summary>A visible character changed position inside the recipients' town area.</summary>
 public sealed record TownPositionChanged(
@@ -24,19 +40,14 @@ public sealed record TownPositionChanged(
 
 /// <summary>The authoritative occupants left in one area after its membership changed.</summary>
 /// <remarks>
-/// An area crossing must not be projected as USER_LEAVE. That notification removes the user by
-/// its global wire ID and A21 also drops the party/P2P member object attached to it. AREA_USERS is
-/// scoped by town and area, so it can remove only the old town actor while preserving the selected
-/// session, party membership and UDP endpoint.
+/// Full reconciliation is used when there is no simple town-to-town transfer to publish.
+/// AREA_USERS also resets transient windows on the A21 client.
 /// </remarks>
 public sealed record TownAreaRosterReconciled(
     byte TownId,
     byte AreaId,
     IReadOnlyList<AreaUserPresence> RemainingUsers)
-    : INotification<TownAreaRosterReconciled>
-{
-    internal UserAreaNotification? MovingUser { get; init; }
-}
+    : INotification<TownAreaRosterReconciled>;
 
 internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservationQueryDomainService observation,
     IPublicUpgradeRoomDomainService publicUpgrade)
@@ -49,7 +60,7 @@ internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservat
     {
         ArgumentNullException.ThrowIfNull(notification);
         var messages = TownPresenceMessages.ForExistingCharacter(notification.State, recipient.CharacterId,
-            includeRoster: !TownPresenceMessages.IsInPublicUpgrade(publicUpgrade, recipient));
+            includeRoster: !notification.IsAreaTransfer && !TownPresenceMessages.IsInPublicUpgrade(publicUpgrade, recipient));
         return ValueTask.FromResult(TownPresenceMessages.PreserveObservedFighters(observation, recipient, messages));
     }
 }
@@ -72,8 +83,7 @@ public sealed class TownPositionChangedHandler : INotificationHandler<TownPositi
     }
 }
 
-internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservationQueryDomainService observation,
-    IPublicUpgradeRoomDomainService publicUpgrade)
+internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservationQueryDomainService observation)
     : INotificationHandler<TownAreaRosterReconciled>
 {
     public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
@@ -82,8 +92,6 @@ internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservat
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        if (notification.MovingUser is { } mover && TownPresenceMessages.IsInPublicUpgrade(publicUpgrade, recipient))
-            return ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>([mover]);
         IReadOnlyList<IServerNetworkMessage> messages =
             [new AreaUsersNotification(notification.TownId, notification.AreaId, notification.RemainingUsers)];
         return ValueTask.FromResult(TownPresenceMessages.PreserveObservedFighters(observation, recipient, messages));

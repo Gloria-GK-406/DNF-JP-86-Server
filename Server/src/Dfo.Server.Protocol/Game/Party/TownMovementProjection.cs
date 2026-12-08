@@ -93,7 +93,7 @@ internal static class TownMovementProjection
             if (changedArea
                 && previousMember.SharesTownPresence)
             {
-                await TownArrivalProjection.TownPublishCurrentRosterCoreAsync(sessions, townAreas, projections, currentViews, previousMember.Area, cancellationToken, moved)
+                await PublishPeerTransferAsync(sessions, townAreas, projections, previousMember, moved, cancellationToken)
                     .ConfigureAwait(false);
             }
             return false;
@@ -142,9 +142,10 @@ internal static class TownMovementProjection
         }
 
         if (changedArea && previousMember.SharesTownPresence)
-            await TownArrivalProjection.TownPublishCurrentRosterCoreAsync(sessions, townAreas, projections, currentViews, previousMember.Area, cancellationToken, moved).ConfigureAwait(false);
+            await PublishPeerTransferAsync(sessions, townAreas, projections, previousMember, moved, cancellationToken)
+                .ConfigureAwait(false);
         if (changedArea && peerSessions.Length > 0 && state is not null)
-            await TownArrivalProjection.TownPublishArrivalCoreAsync(townAreas, projections, partyTown, session, state, peerSessions, cancellationToken)
+            await TownArrivalProjection.TownPublishArrivalCoreAsync(townAreas, projections, partyTown, session, state, peerSessions, cancellationToken, isAreaTransfer: true)
                 .ConfigureAwait(false);
         if (peerSessions.Length > 0)
         {
@@ -159,6 +160,19 @@ internal static class TownMovementProjection
         var marriageFrames = await HousingCurrentProjection.ReadAsync(housing, session, cancellationToken).ConfigureAwait(false);
         if (marriageFrames.Count > 0) await outbox.RegisterExplicitAsync(connectionId, new(marriageFrames, []), cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    private static async ValueTask PublishPeerTransferAsync(ISelectedSessionDomainService sessions,
+        ITownAreaDomainService towns, ICommandProjections projections, TownAreaMember oldMember,
+        UserAreaNotification destination, CancellationToken cancellationToken)
+    {
+        if (towns.Find(oldMember.Area) is not { } oldArea) return;
+        var audience = oldArea.Members.Where(peer => peer.SharesTownPresence && peer.Session != oldMember.Session)
+            .Select(peer => TownArrivalProjection.TownExactSession(sessions, peer))
+            .OfType<SelectedSessionIdentity>().ToArray();
+        if (audience.Length != 0)
+            await projections.ProjectAsync(new NotificationAudience.TheseSessions(audience),
+                new TownParticipantTransferred(destination), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Projects an in-area step the caller has already made.</summary>

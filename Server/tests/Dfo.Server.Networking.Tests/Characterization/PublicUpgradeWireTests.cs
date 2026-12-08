@@ -79,14 +79,22 @@ public sealed class PublicUpgradeWireTests
 
         hostBefore = host.Frames.Count();
         var passerbyBefore = passerby.Frames.Count();
+        viewerBefore = viewer.Frames.Count();
         await CrossToPrivateGateAsync(viewer);
         await FenceAllAsync(ct, viewer, host, passerby);
         AssertPeerArea(host, hostBefore, viewer.WireUserId, area: 0);
         Assert.Contains(host.Frames.Skip(hostBefore), frame => frame.Is(0, 0x020C)
             && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body) == viewer.WireUserId);
-        Assert.Contains(passerby.Frames.Skip(passerbyBefore), frame => frame.Is(0, 0x0018));
+        AssertPeerArea(passerby, passerbyBefore, viewer.WireUserId, area: 0);
+        Assert.Contains(viewer.Frames.Skip(viewerBefore), frame => frame.Is(0, 0x0018));
 
+        passerbyBefore = passerby.Frames.Count();
+        viewerBefore = viewer.Frames.Count();
         await viewer.MoveToSharedAreaAsync(ct);
+        await FenceAllAsync(ct, viewer, passerby);
+        AssertPeerArea(passerby, passerbyBefore, viewer.WireUserId, area: 1);
+        var roster = Assert.Single(viewer.Frames.Skip(viewerBefore), frame => frame.Is(0, 0x0018));
+        Assert.Equal(3, BinaryPrimitives.ReadUInt16LittleEndian(roster.Body[2..]));
         await viewer.SendAsync(0x0243, join, ct);
         await FenceAllAsync(ct, viewer, host);
         Assert.Equal(1, viewer.Frames.Last(frame => frame.Is(1, 0x0243)).Body[0]);
@@ -277,10 +285,10 @@ public sealed class PublicUpgradeWireTests
         await host.SendAsync(0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct);
         await FenceAllAsync(ct, host, viewer, onlooker);
         Assert.Collection(viewer.Frames.Skip(beforeMove)
-                .Where(frame => frame.Is(0, 0x020E) || frame.Is(0, 0x020C) || frame.Is(0, 0x0018)),
+                .Where(frame => frame.Is(0, 0x020E) || frame.Is(0, 0x020C) || frame.Is(0, 0x0017)),
             closed => Assert.True(closed.Is(0, 0x020E)),
             left => Assert.True(left.Is(0, 0x020C)),
-            roster => Assert.True(roster.Is(0, 0x0018)));
+            moved => Assert.True(moved.Is(0, 0x0017)));
 
         await host.MoveToSharedAreaAsync(ct);
         await host.SendAsync(0x0241, [10, 0, 20, 0], ct);

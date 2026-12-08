@@ -223,12 +223,13 @@ internal static class TownArrivalProjection
         SelectedSessionIdentity newcomer,
         TownPresenceSynchronizationState state,
         IReadOnlyList<SelectedSessionIdentity> peerSessions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isAreaTransfer = false)
     {
         var publication = await PartyExactNotificationDelivery.PublishWithRetryAsync(
             projections,
             peerSessions,
-            new TownParticipantPublished(state),
+            new TownParticipantPublished(state) { IsAreaTransfer = isAreaTransfer },
             cancellationToken).ConfigureAwait(false);
         if (!publication.Registered.IsEmpty)
         {
@@ -239,8 +240,7 @@ internal static class TownArrivalProjection
 
     internal static async ValueTask TownPublishCurrentRosterCoreAsync(ISelectedSessionDomainService sessions, ITownAreaDomainService townAreas, ICommandProjections projections, ISelectedCharacterCurrentViewDomainService currentViews, 
         TownAreaKey key,
-        CancellationToken cancellationToken,
-        UserAreaNotification? movingUser = null)
+        CancellationToken cancellationToken)
     {
         var snapshot = townAreas.Find(key);
         if (snapshot is null)
@@ -297,7 +297,7 @@ internal static class TownArrivalProjection
 
             await projections.ProjectAsync(
                 new NotificationAudience.TheseSessions([recipient]),
-                new TownAreaRosterReconciled(key.TownId, key.AreaId, users) { MovingUser = movingUser },
+                new TownAreaRosterReconciled(key.TownId, key.AreaId, users),
                 cancellationToken).ConfigureAwait(false);
         }
     }
