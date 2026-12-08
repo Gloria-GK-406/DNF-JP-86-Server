@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 
@@ -8,6 +9,9 @@ namespace Dfo.Server.Application.Events;
 public sealed class SnorkelingRuleService(INpcShopDefinitionSource shops, IDungeonDefinitionSource dungeons,
     ITownDefinitionSource towns)
 {
+    internal const int DrawRange = 1000;
+    internal static readonly TimeSpan RewardMailLifetime = TimeSpan.FromDays(15);
+
     internal async ValueTask<ManagedEventAvailability> CheckContentAsync(int phase, CancellationToken ct)
     {
         try
@@ -45,14 +49,30 @@ public sealed class SnorkelingRuleService(INpcShopDefinitionSource shops, IDunge
         await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
         && DungeonRecommendation.IsRecommended(dungeon, level);
 
-    // Cumulative outfit-group weights in chn_snorkeling.evt, at equipment levels 1–4.
-    internal static int Draw(int level, int roll) => level switch
+    internal static (SnorkelingCatch Catch, IReadOnlyList<ItemDeliveryGrant> Grants) DrawReward(
+        int phase, int level, int totalDives, int roll)
     {
-        0 => 0,
-        1 => 1,
-        2 => roll < 700 ? 1 : 2,
-        3 => roll < 400 ? 1 : roll < 980 ? 2 : 3,
-        4 => roll < 350 ? 1 : roll < 950 ? 2 : roll < 995 ? 3 : 4,
-        _ => throw new ArgumentOutOfRangeException(nameof(level)),
-    };
+        // Cumulative outfit-group weights in chn_snorkeling.evt, at equipment levels 1–4.
+        var caught = level switch
+        {
+            0 => SnorkelingCatch.Coral,
+            1 => SnorkelingCatch.FirstFish,
+            2 => roll < 700 ? SnorkelingCatch.FirstFish : SnorkelingCatch.SecondFish,
+            3 => roll < 400 ? SnorkelingCatch.FirstFish : roll < 980 ? SnorkelingCatch.SecondFish : SnorkelingCatch.ThirdFish,
+            4 => roll < 350 ? SnorkelingCatch.FirstFish : roll < 950 ? SnorkelingCatch.SecondFish
+                : roll < 995 ? SnorkelingCatch.ThirdFish : SnorkelingCatch.FourthFish,
+            _ => throw new ArgumentOutOfRangeException(nameof(level)),
+        };
+        ItemDeliveryGrant reward = caught switch
+        {
+            SnorkelingCatch.Coral => new(SnorkelingContent.Coral(phase), 3),
+            SnorkelingCatch.FirstFish => new(490002350, 1),
+            SnorkelingCatch.SecondFish => new(490002351, 1),
+            SnorkelingCatch.ThirdFish => new(490002352, 1),
+            SnorkelingCatch.FourthFish => new(490002353, 1),
+            _ => throw new ArgumentOutOfRangeException(nameof(caught)),
+        };
+        return (caught, totalDives == SnorkelingContent.Milestone
+            ? [reward, new(SnorkelingContent.MilestoneItem, 1)] : [reward]);
+    }
 }

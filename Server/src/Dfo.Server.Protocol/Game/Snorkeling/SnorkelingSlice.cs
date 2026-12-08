@@ -23,7 +23,7 @@ internal sealed class SnorkelingDecoder : IGameMessageDecoder
         body.Length == 18 ? new SnorkelingRequest(metadata, BinaryPrimitives.ReadUInt32LittleEndian(body[14..])) : null;
 }
 
-internal sealed record SnorkelingResponse(bool Succeeded, uint Action, int Animation = 0) : IGameCmdMessage
+internal sealed record SnorkelingResponse(bool Succeeded, uint Action, SnorkelingCatch? Catch = null) : IGameCmdMessage
 {
     public ServerMessageType MessageType => ServerMessageType.GameSnorkeling;
 }
@@ -38,7 +38,16 @@ internal sealed class SnorkelingResponseEncoder : GameCmdMessageEncoder<Snorkeli
         BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(5), message.Action);
         // The open reply's avatar indicator is enabled for every participant.
         body[9] = 1;
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(10), message.Animation);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(10), message.Catch switch
+        {
+            null => 0,
+            SnorkelingCatch.Coral => 5,
+            SnorkelingCatch.FirstFish => 6,
+            SnorkelingCatch.SecondFish => 7,
+            SnorkelingCatch.ThirdFish => 8,
+            SnorkelingCatch.FourthFish => 9,
+            _ => throw new ArgumentOutOfRangeException(nameof(message)),
+        });
         return OnePayload(message, body);
     }
 }

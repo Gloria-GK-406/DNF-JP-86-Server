@@ -44,7 +44,7 @@ public sealed class GameSnorkelingCommandHandler(ISelectedSessionDomainService s
             new SnorkelingSnapshot(await snorkeling.ReadAsync(session.AccountId, now, token).ConfigureAwait(false)), ct)
             .ConfigureAwait(false)).State;
         var succeeded = input.Action == 0 ? state is not null : result is not null;
-        var response = new SnorkelingResponse(succeeded, input.Action, result?.Animation ?? 0);
+        var response = new SnorkelingResponse(succeeded, input.Action, result?.Catch);
         if (state is null)
             await outbox.RegisterCmdAsync(connection.ConnectionId, response, ct).ConfigureAwait(false);
         else

@@ -33,8 +33,6 @@ public static class SnorkelingContent
         3 => 490002344,
         _ => throw new ArgumentOutOfRangeException(nameof(phase)),
     };
-
-    public static int Fish(int result) => 490002349 + result;
 }
 
 public sealed record SnorkelingProgress(long GameDay, int DivesToday, int RecommendedClears,
@@ -46,4 +44,6 @@ public sealed record SnorkelingProgress(long GameDay, int DivesToday, int Recomm
         : this with { GameDay = gameDay, DivesToday = 0, RecommendedClears = 0, TicketUsed = false };
 }
 
-public sealed record SnorkelingResult(SnorkelingProgress State, int Animation);
+public enum SnorkelingCatch { Coral, FirstFish, SecondFish, ThirdFish, FourthFish }
+
+public sealed record SnorkelingResult(SnorkelingProgress State, SnorkelingCatch Catch);

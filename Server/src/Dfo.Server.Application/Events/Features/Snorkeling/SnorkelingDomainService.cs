@@ -55,19 +55,15 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
         if (current.Remaining == 0) return null;
         var next = current with { DivesToday = current.DivesToday + 1, TotalDives = checked(current.TotalDives + 1) };
 
-        var phase = SnorkelingEvent.Phase(season);
-        var result = SnorkelingRuleService.Draw(current.EquipmentLevel, Random.Shared.Next(1000));
-        var grant = result == 0 ? new ItemDeliveryGrant(SnorkelingContent.Coral(phase), 3)
-            : new ItemDeliveryGrant(SnorkelingContent.Fish(result), 1);
-        ItemDeliveryGrant[] grants = next.TotalDives == SnorkelingContent.Milestone
-            ? [grant, new(SnorkelingContent.MilestoneItem, 1)] : [grant];
+        var (caught, grants) = SnorkelingRuleService.DrawReward(SnorkelingEvent.Phase(season), current.EquipmentLevel,
+            next.TotalDives, Random.Shared.Next(SnorkelingRuleService.DrawRange));
         await progress.SaveAsync(session.AccountId, season.SeasonId, next, ct).ConfigureAwait(false);
         await delivery.GrantByMailAsync(session.AccountId, session.CharacterId, grants, season.Title, ct,
             new(null, $"snorkeling:{session.AccountId.Value}:{season.SeasonId}:{next.TotalDives}")
             {
-                MailExpiresAt = now.AddDays(15),
+                MailExpiresAt = now + SnorkelingRuleService.RewardMailLifetime,
             }).ConfigureAwait(false);
-        return new(next, result + 5);
+        return new(next, caught);
     }
 
     public async ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct)

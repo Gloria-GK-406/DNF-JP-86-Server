@@ -434,8 +434,7 @@ public sealed class SnorkelingTests
     {
         var reply = Assert.Single(new SnorkelingResponseEncoder().Encode(new SnorkelingResponse(true, 0)));
         Assert.Equal(1, reply[15 + 9]);
-        var animation = Assert.Single(new SnorkelingResponseEncoder().Encode(new SnorkelingResponse(true, 1, 9)));
-        Assert.Equal(9, BinaryPrimitives.ReadInt32LittleEndian(animation.AsSpan(15 + 10)));
+        Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(reply.AsSpan(15 + 10)));
         var state = new SnorkelingStateMessage(new(0, 2, 4, true, 8, 0)).EncodeBody();
         Assert.Equal(37, state.Length);
         Assert.Equal(SnorkelingEvent.Definition.EventId, BinaryPrimitives.ReadInt32LittleEndian(state));
@@ -443,6 +442,37 @@ public sealed class SnorkelingTests
         Assert.Equal(8, BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(5)));
         Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(9)));
         Assert.Equal(4, BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(21)));
+    }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData(SnorkelingCatch.Coral, 5)]
+    [InlineData(SnorkelingCatch.FirstFish, 6)]
+    [InlineData(SnorkelingCatch.SecondFish, 7)]
+    [InlineData(SnorkelingCatch.ThirdFish, 8)]
+    [InlineData(SnorkelingCatch.FourthFish, 9)]
+    public void Dive_ack_maps_the_catch_to_its_client_animation(SnorkelingCatch caught, int expected)
+    {
+        var frame = Assert.Single(new SnorkelingResponseEncoder().Encode(new SnorkelingResponse(true, 1, caught)));
+        Assert.Equal(expected, BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(15 + 10)));
+    }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData(2, 0, 999, 9, SnorkelingCatch.Coral, 490002345, 3)]
+    [InlineData(1, 4, 349, 9, SnorkelingCatch.FirstFish, 490002350, 1)]
+    [InlineData(1, 4, 350, 10, SnorkelingCatch.SecondFish, 490002351, 1)]
+    [InlineData(1, 4, 950, 11, SnorkelingCatch.ThirdFish, 490002352, 1)]
+    [InlineData(1, 4, 995, 11, SnorkelingCatch.FourthFish, 490002353, 1)]
+    public void Dive_rules_choose_catch_and_rewards(int phase, int level, int roll, int totalDives,
+        SnorkelingCatch expectedCatch, int itemId, int quantity)
+    {
+        var (caught, grants) = SnorkelingRuleService.DrawReward(phase, level, totalDives, roll);
+        Assert.Equal(expectedCatch, caught);
+        Assert.Equal(new ItemDeliveryGrant(itemId, quantity), grants[0]);
+        Assert.Equal(totalDives == 10 ? 2 : 1, grants.Count);
+        if (totalDives == 10)
+            Assert.Equal(new ItemDeliveryGrant(490002424, 1), grants[1]);
     }
 
     private sealed class TestClock(DateTimeOffset now) : TimeProvider
