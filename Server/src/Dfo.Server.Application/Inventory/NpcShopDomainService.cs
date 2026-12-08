@@ -39,7 +39,8 @@ internal sealed class NpcShopDomainService(
     IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleDomainService growthSupport,
     YundyRunShopAccessDomainService yundyShop,
     ISnorkelingDomainService snorkeling,
-    IGuessNumberDomainService guessNumber) : INpcShopDomainService
+    IGuessNumberDomainService guessNumber,
+    IMahjongDomainService mahjong) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -64,7 +65,8 @@ internal sealed class NpcShopDomainService(
             || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await mahjong.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))

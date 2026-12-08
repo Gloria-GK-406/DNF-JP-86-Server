@@ -70,6 +70,7 @@ public sealed class ManagedEventConfigurationMigrationTests
                 DROP TABLE event_snorkeling_accounts;
                 DROP TABLE event_configuration;
                 DROP TABLE event_guess_number;
+                DROP TABLE event_mahjong_day;
                 CREATE TABLE event_configuration(event_id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,input TEXT NOT NULL);
                 INSERT INTO event_configuration VALUES(7,3,'{"DrawMultipliers":{"world":2}}'),(2208,4,'{"RuleDefinition":"frozen"}');
                 INSERT INTO event_activation_state VALUES(7,1,3,100),(2208,0,4,200);
@@ -202,7 +203,7 @@ public sealed class ManagedEventConfigurationMigrationTests
     {
         var schema = Rows(connection, """
             SELECT type,name,tbl_name,sql FROM sqlite_schema
-            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon','event_growth_equipment','event_snorkeling_accounts','event_guess_number')
+            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon','event_growth_equipment','event_snorkeling_accounts','event_guess_number','event_mahjong_day')
             ORDER BY type,name
             """);
         var snapshot = schema.Select(row => JsonSerializer.Serialize(row)).ToList();
