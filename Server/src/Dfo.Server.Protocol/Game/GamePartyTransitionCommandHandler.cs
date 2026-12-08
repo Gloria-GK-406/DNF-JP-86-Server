@@ -46,6 +46,7 @@ using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.Party;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Weakness;
+using Dfo.Server.Protocol.Game.YundyRunActivity;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 internal sealed partial class GamePartyTransitionCommandHandler :
@@ -442,8 +443,11 @@ internal sealed partial class GamePartyTransitionCommandHandler :
             cancellationToken).ConfigureAwait(false);
         if (currentRun?.Layout.Mode is DungeonRunMode.Guardian)
             await GuardianAltar.GuardianAltarProjection.RestoreInventoryAsync(session, sessions, currentViews, currentState, outbox, cancellationToken).ConfigureAwait(false);
-        await ReturnTownAsync(
+        var returned = await ReturnTownAsync(
             [new TownAreaEntry(session, result, position, ProjectWeaknessBeforeTown: true)],
             cancellationToken).ConfigureAwait(false);
+        if (ended && returned > 0 && currentRun?.ModeState is DungeonRunModeState.YundyRun { Result: { } yundy })
+            await outbox.RegisterSessionNotiAsync(session, YundyRunResultNotice.AfterTownReturn(yundy), cancellationToken)
+                .ConfigureAwait(false);
     }
 }

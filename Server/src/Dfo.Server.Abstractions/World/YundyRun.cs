@@ -27,7 +27,7 @@ public interface IYundyRunDomainService
 {
     ValueTask<byte?> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
     ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct);
-    ValueTask<YundyRunResult?> ReportAsync(SelectedSessionIdentity session, YundyRunReport report, CancellationToken ct);
+    ValueTask ReportAsync(SelectedSessionIdentity session, YundyRunReport report, CancellationToken ct);
     ValueTask<NpcShopPurchaseResult> ExchangeAsync(SelectedSessionIdentity session, int offer, IEffectFootprintRecorder footprint,
         CancellationToken ct);
 }

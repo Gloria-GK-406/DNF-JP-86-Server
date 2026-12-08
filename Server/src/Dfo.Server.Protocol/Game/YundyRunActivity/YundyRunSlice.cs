@@ -42,33 +42,36 @@ internal sealed class YundyRunHandler(ICommandBus commands) : ClientMessageHandl
 }
 
 internal sealed class YundyRunCommandHandler(ISelectedSessionDomainService sessions, ICommandWorkUnits units,
-    IYundyRunDomainService activity, IGameCommandOutbox outbox) : ICommandHandler<GameYundyRunCommand, bool>
+    IYundyRunDomainService activity) : ICommandHandler<GameYundyRunCommand, bool>
 {
-    private sealed record ReportOutcome(YundyRunResult? Result);
-
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameYundyRunCommand command, CancellationToken ct)
     {
         if (GameRequestFreshness.IsStale(command.Input.Metadata)
             || sessions.FindByConnection(command.Dispatch.Connection.ConnectionId) is not { } session
             || !sessions.IsInWorld(session) || command.Input.Report.Kind == YundyRunReportKind.Signal)
             return false;
-        var outcome = await units.WriteAsync(execution, new("yundy-run.report",
+        return await units.WriteAsync(execution, new("yundy-run.report",
             [new(session, command.Dispatch.Connection, command.Input.Metadata)]),
-            async (_, token) => new ReportOutcome(await activity.ReportAsync(session, command.Input.Report, token).ConfigureAwait(false)),
-            ct).ConfigureAwait(false);
-        if (outcome.Result is not { } result)
-            return true;
+            async (_, token) =>
+            {
+                await activity.ReportAsync(session, command.Input.Report, token).ConfigureAwait(false);
+                return true;
+            }, ct).ConfigureAwait(false);
+    }
+}
 
+internal static class YundyRunResultNotice
+{
+    internal static GameServerNoticeMessage AfterTownReturn(YundyRunResult result)
+    {
         var status = result.Finished ? "到达终点" : "本次挑战结束";
         var seconds = (int)result.Duration.TotalSeconds;
-        var reward = result.Awarded > 0 ? $"，已发放 {result.Awarded} 枚碎片" : "";
+        var inBag = result.Awarded - result.Mailed;
+        var reward = inBag > 0 ? $" 获得策划书碎片 ×{inBag}。" : "";
         if (result.Mailed > 0)
-            reward += $"（其中 {result.Mailed} 枚请查收邮件）";
-        await outbox.RegisterSessionNotiAsync(session,
-            new GameServerNoticeMessage($"勇士酷跑：{status}，收集 {result.Collected} 枚碎片，耗时 {seconds} 秒{reward}。",
-                GameServerNoticeModes.ChatLine),
-            ct).ConfigureAwait(false);
-        return true;
+            reward += $" {result.Mailed} 枚策划书碎片已寄到邮箱。";
+        return new($"勇士酷跑：{status}，收集 {result.Collected} 枚碎片，耗时 {seconds} 秒。{reward}",
+            GameServerNoticeModes.ChatLine);
     }
 }
 

@@ -246,7 +246,7 @@ public abstract record DungeonRunModeState
             BuffExpiresAt is { } expires && at < expires ? ExperienceBonusPercent : 0;
     }
 
-    public sealed record YundyRun(DateTimeOffset StartedAt, int ReportedPickups = 0, bool Settled = false) : DungeonRunModeState;
+    public sealed record YundyRun(DateTimeOffset StartedAt, int ReportedPickups = 0, YundyRunResult? Result = null) : DungeonRunModeState;
 
     /// <summary>The epic piece shop outcome once the Hell room has settled.</summary>
     public sealed record Hell(bool EpicPieceShopSpawned) : DungeonRunModeState;

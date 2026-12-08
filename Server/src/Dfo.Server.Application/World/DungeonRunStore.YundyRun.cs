@@ -13,15 +13,15 @@ internal sealed partial class DungeonRunStore
         private static readonly TimeSpan ReportGrace = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan MinimumFinishTime = TimeSpan.FromSeconds(5);
 
-        public (DungeonRunId RunId, YundyRunResult Result)? StageReport(
+        public (DungeonRunId RunId, DungeonRunModeState.YundyRun Expected, YundyRunResult Result)? PrepareReport(
             SelectedSessionIdentity session, YundyRunReport report, DateTimeOffset now)
         {
-            GameplayWriteAssertion.Writing(nameof(YundyRunService) + "." + nameof(StageReport));
+            GameplayWriteAssertion.Writing(nameof(YundyRunService) + "." + nameof(PrepareReport));
             lock (store.gate)
             {
                 if (store.RunOf(session.CharacterId) is not { } run
                     || run.Layout.Mode is not DungeonRunMode.YundyRun { Rules: var rules }
-                    || run.ModeState is not DungeonRunModeState.YundyRun { Settled: false } state
+                    || run.ModeState is not DungeonRunModeState.YundyRun { Result: null } state
                     || !run.ReadyParticipants.Contains(session.CharacterId)
                     || run.Leader.AccountId != session.AccountId)
                     return null;
@@ -50,8 +50,17 @@ internal sealed partial class DungeonRunStore
                     ? (int)Math.Min(report.Total - report.Bonus, Math.Min(rules.MaxPickups, corroborated))
                     : 0;
                 var awarded = rules.GrantRewards ? collected + (finished ? rules.FinishBonus : 0) : 0;
-                Stage(run, state, state with { Settled = true });
-                return (run.RunId, new(finished, collected, awarded, elapsed));
+                return (run.RunId, state, new(finished, collected, awarded, elapsed));
+            }
+        }
+
+        public void StageSettlement(DungeonRunId runId, DungeonRunModeState.YundyRun expected, YundyRunResult result)
+        {
+            lock (store.gate)
+            {
+                if (!store.runsById.TryGetValue(runId, out var run) || run.ModeState != expected)
+                    throw new InvalidOperationException("The YundyRun report no longer belongs to the active run.");
+                Stage(run, expected, expected with { Result = result });
             }
         }
 

@@ -67,24 +67,25 @@ internal sealed class YundyRunDomainService(YundyRunOptions options, IDungeonAdm
         }, ct).ConfigureAwait(false);
     }
 
-    public async ValueTask<YundyRunResult?> ReportAsync(SelectedSessionIdentity session, YundyRunReport report, CancellationToken ct)
+    public async ValueTask ReportAsync(SelectedSessionIdentity session, YundyRunReport report, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (runs.StageReport(session, report, now) is not { } settlement)
-            return null;
-        if (settlement.Result.Awarded > 0)
+        if (runs.PrepareReport(session, report, now) is not { } settlement)
+            return;
+        var result = settlement.Result;
+        if (result.Awarded > 0)
         {
             var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
-                [new(YundyRun.RewardItemId, settlement.Result.Awarded)], "勇士酷跑", ct, mailOverflow: true,
+                [new(YundyRun.RewardItemId, result.Awarded)], "勇士酷跑", ct, mailOverflow: true,
                 new(MailDeliveryKey: $"yundy-run:{settlement.RunId.Value:N}")
                 {
                     MailExpiresAt = now.AddDays(15),
                     NotifyOnline = true,
                 })
                 .ConfigureAwait(false);
-            return settlement.Result with { Mailed = checked((int)receipt.MailedCount) };
+            result = result with { Mailed = checked((int)receipt.MailedCount) };
         }
-        return settlement.Result;
+        runs.StageSettlement(settlement.RunId, settlement.Expected, result);
     }
 
     public ValueTask<NpcShopPurchaseResult> ExchangeAsync(SelectedSessionIdentity session, int offer,

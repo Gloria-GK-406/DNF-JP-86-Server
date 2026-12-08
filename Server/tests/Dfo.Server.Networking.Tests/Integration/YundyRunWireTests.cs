@@ -63,11 +63,15 @@ public sealed class YundyRunWireTests
         clock.Advance(TimeSpan.FromSeconds(30));
         // The cumulative total is corroborated by ten prior pickups and three still pending.
         await player.SendAsync(0x04B4, Report(2, 3, 400, 50), ct);
-        var result = await ReadNoticeAsync(player, "到达终点", ct);
-        Assert.Contains("63", result);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames, frame => IsNotice(frame, "获得策划书碎片"));
+        Assert.Equal(63L, await InventoryRewardAsync(server, 1, ct));
         await player.SendAsync(0x04B4, Report(2, 3, 63, 50), ct);
         await ReturnAsync(player, ct);
         Assert.Contains(player.Frames, frame => HasRemaining(frame, 1));
+        var returned = player.Frames.SkipWhile(frame => !HasRemaining(frame, 1)).ToArray();
+        Assert.Single(returned, frame => IsNotice(frame, "获得策划书碎片 ×63"));
+        Assert.Single(player.Frames, frame => IsNotice(frame, "到达终点"));
         Assert.Null(runs.Find(owner));
         if (!player.Frames.Any(HasFragmentUpdate))
             await player.ReadUntilAsync(HasFragmentUpdate, ct);
@@ -89,9 +93,11 @@ public sealed class YundyRunWireTests
         // Abandoning a loaded run charges an entry and does not turn interim pickups into mail.
         await StartAsync(player, ct);
         await LoadAsync(player, ct);
+        var beforeAbandon = player.Frames.Count();
         await player.SendAsync(0x04B4, Report(1, 5), ct);
         await ReturnAsync(player, ct);
         Assert.Contains(player.Frames, frame => HasRemaining(frame, 0));
+        Assert.DoesNotContain(player.Frames.Skip(beforeAbandon), frame => IsNotice(frame, "勇士酷跑：本次挑战结束"));
         Assert.Equal(53L, await InventoryRewardAsync(server, 1, ct));
         Assert.Empty(await RewardsAsync(server, ct));
         await player.SendAsync(0x0011, EntryChat(), ct);
@@ -117,17 +123,17 @@ public sealed class YundyRunWireTests
         await LoadAsync(other, ct);
         clock.Advance(TimeSpan.FromSeconds(76));
         await other.SendAsync(0x04B4, Report(2, 16, 66, 50), ct);
-        await ReadNoticeAsync(other, "收集 0 枚", ct);
         await ReturnAsync(other, ct);
+        Assert.Single(other.Frames, frame => IsNotice(frame, "收集 0 枚"));
         Assert.Empty(await RewardsAsync(server, ct));
 
         await StartAsync(other, ct);
         await LoadAsync(other, ct);
         clock.Advance(TimeSpan.FromSeconds(20));
         await other.SendAsync(0x04B4, Report(2, 7, 7), ct);
-        var overflow = await ReadNoticeAsync(other, "本次挑战结束，收集 7 枚", ct);
-        Assert.Contains("其中 7 枚请查收邮件", overflow);
         await ReturnAsync(other, ct);
+        Assert.Single(other.Frames, frame => IsNotice(frame, "7 枚策划书碎片已寄到邮箱"));
+        Assert.DoesNotContain(other.Frames, frame => IsNotice(frame, "获得策划书碎片"));
         Assert.Equal(0L, await InventoryRewardAsync(server, 2, ct));
         Assert.Equal(7L, Assert.Single(await RewardsAsync(server, ct))[0]);
     }
@@ -274,10 +280,12 @@ public sealed class YundyRunWireTests
 
     private static async Task<string> ReadNoticeAsync(WireClient player, string phrase, CancellationToken ct)
     {
-        var frame = await player.ReadUntilAsync(value => value.Is(0, 0x01F7) && value.Body.Length > 5
-            && Encoding.UTF8.GetString(value.Body[5..]).Contains(phrase, StringComparison.Ordinal), ct);
+        var frame = await player.ReadUntilAsync(value => IsNotice(value, phrase), ct);
         return Encoding.UTF8.GetString(frame.Body[5..]);
     }
+
+    private static bool IsNotice(WireFrame frame, string phrase) => frame.Is(0, 0x01F7) && frame.Body.Length > 5
+        && frame.Body[0] == 2 && Encoding.UTF8.GetString(frame.Body[5..]).Contains(phrase, StringComparison.Ordinal);
 
     private static Task<IReadOnlyList<object?[]>> RewardsAsync(CharacterizationHost server, CancellationToken ct) =>
         server.QueryAsync("SELECT item_count FROM mailbox_attachments WHERE item_template_id=490003423;", ct);
