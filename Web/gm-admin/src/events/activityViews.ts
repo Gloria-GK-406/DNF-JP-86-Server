@@ -9,6 +9,7 @@ import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } f
 import { initialPhoenixWeapon, PhoenixWeaponParameters } from './PhoenixWeaponParameters';
 import { SnorkelingParameters, initialSnorkelingPhase } from './SnorkelingParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
+import { GuessNumberParameters, initialGuessNumber } from './GuessNumberParameters';
 
 type ActivityView = {
   label: string;
@@ -37,6 +38,7 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
     label: '灵跃武器活动',
     parameters: { Editor: GrowthEquipmentParameters, initialValue: initialGrowthEquipment },
   },
+  'guess-number': { label: '猜数小游戏', parameters: { Editor: GuessNumberParameters, initialValue: initialGuessNumber } },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {
     label: '幸运气球',

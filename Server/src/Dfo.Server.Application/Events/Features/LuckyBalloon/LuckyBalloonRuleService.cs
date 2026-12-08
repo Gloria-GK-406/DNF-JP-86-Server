@@ -20,7 +20,7 @@ internal sealed class LuckyBalloonRuleService(IDungeonDefinitionSource dungeons,
     private const int DartColorCount = 4;
 
     internal bool CanDrawBox(MonsterDropContext context) =>
-        context.AllowsLuckyBalloonBoxes && context.RandomDropCount != 0 && context.MonsterRank is >= 0 and <= 3;
+        context.AllowsActivityMonsterDrops && context.RandomDropCount != 0 && context.MonsterRank is >= 0 and <= 3;
 
     internal RolledDrop? RollBox(MonsterDropContext context, EventConfiguration configuration)
     {

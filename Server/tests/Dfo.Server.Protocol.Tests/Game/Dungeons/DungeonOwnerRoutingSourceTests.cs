@@ -161,6 +161,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x00D4 cannot cancel a disguise applied after a replayed frame"),
         new(Rule.Stale, "Game/Snorkeling/GameSnorkelingCommand.cs", "HandleAsync", 1,
             "0x04DF cannot award another dive for a replayed frame"),
+        new(Rule.Stale, "Game/GuessNumber/GuessNumberSlice.cs", "HandleAsync", 1,
+            "0x04D5 rejects replayed guesses and claims before changing the account's progress"),
         new(Rule.Stale, "Game/BuyItem/GameBuyItemCommand.cs", "HandleAsync", 1,
             "0x0015 refuses an old shark purchase before it spends seasonal coral"),
         new(Rule.ParticipationLookup, "Game/LuckyCharacter/LuckyCharacterClientParticipant.cs",

@@ -108,6 +108,15 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             else
                 unreadable = true;
         }
+        int? guessNumberDigit = null;
+        if (actionName == StackableActionDefinition.GuessNumberAction)
+        {
+            var operands = document.Read(Fields.ActionTypeField);
+            if (operands is [_, { Kind: PvfTokenKind.Int32, Value: >= -1 and <= 9 } digit, { Kind: PvfTokenKind.Int32, Value: 1 }])
+                guessNumberDigit = digit.Value;
+            else
+                unreadable = true;
+        }
         var increase = 1;
         var extensionCost = 0;
         if (actionName == GuildDungeonExtensionTicket.Action)
@@ -178,6 +187,7 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             EntryDungeonId = entryDungeon, EntryIncrease = entryIncrease, ListedQuestClear = listedQuestClear,
             GuildDungeonExtensionCost = extensionCost,
             StoryBookChapter = storyBookChapter,
+            GuessNumberDigit = guessNumberDigit,
         };
     }
 

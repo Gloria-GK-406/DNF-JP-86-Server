@@ -58,6 +58,7 @@ public sealed class PersistenceModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IGrowthEquipmentPersistence, Dfo.Server.Persistence.Events.SqliteGrowthEquipmentPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.World.IYundyRunAdmissionStore, Dfo.Server.Persistence.Events.SqliteYundyRunAdmissionStore>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.ISnorkelingPersistence, Dfo.Server.Persistence.Events.SqliteSnorkelingPersistence>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IGuessNumberPersistence, Dfo.Server.Persistence.Events.SqliteGuessNumberPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IManagedEventActivationPersistence, Dfo.Server.Persistence.Events.SqliteManagedEventActivationPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.DomainEvents.IDomainEventPersistence,
             Dfo.Server.Persistence.DomainEvents.SqliteDomainEventPersistence>();

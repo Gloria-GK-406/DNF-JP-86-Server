@@ -74,6 +74,16 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / ContentStatic**。`runninggameevent.evt` 绑定 DGN6001。[CMD `0x04B4`](game/client-to-server/0x04B4.md#504-勇士酷跑结果上报) 三个分支均为 13 字节，结果路径随后发送通用 `0x002A`。**CurrentImplementation**。同一个 GM 活动投影[川师兄显隐](game/server-to-client/NOTI-0x027F.md#勇士酷跑川师兄504)、[原生事件 270](game/server-to-client/NOTI-0x006C.md#勇士酷跑原生入场504)及[账号余次](game/server-to-client/NOTI-0x049A.md#504-勇士酷跑余次候选)。隔离 TCP 覆盖定向选图、赛道、单次入包、满包转邮件、兑换及账号日限。[实机步骤](../Document/tasks/a21-activity-504/README.md)
 
+## 猜数小游戏（#541，隔离候选）
+
+**ClientStatic / CurrentImplementation（候选）。** 活动身份 `2359` 对应窗口 `0x381`。应用可选用 [NOTI 0x027F](game/server-to-client/NOTI-0x027F.md#猜数小游戏金刚-go541) 控制暗黑城活动广场的金刚 GO 显隐。账号用 [CMD 0x0204 动作 150](game/client-to-server/0x0204.md#a21-猜数道具活动门槛541) 入账数字，用 [CMD 0x04D5](game/client-to-server/0x04D5.md#a21-猜数请求与结果541) 提交或领取，[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-猜数窗口的状态投影541) 投影余额和进度。**ClientVerified（入口）。** 用户从底部活动入口打开「决战人工智能」原生窗口。实际用道具、提交和领奖的双向帧待采。[候选与验收路径](../Document/tasks/a21-activity-541/evidence-and-acceptance.md)
+
+| Command | Type | 当前代码入口 | 验证 | 文档 |
+|---|---|---|---|---|
+| `0x01` | `0x04D5` | `GuessNumberDecoder` / `GameGuessNumberCommandHandler` | 隔离 TCP | [提交与领奖](game/client-to-server/0x04D5.md) |
+| `0x01` CMD | `0x04D5` | `GuessNumberReply` | 隔离 TCP | [回执](game/client-to-server/0x04D5.md) |
+| `0x00` NOTI | `0x049D` | `GuessNumberStateMessage` | 隔离 TCP | [状态](game/server-to-client/NOTI-0x049D.md) |
+
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 
 **WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)。普通 `0x0040` 两笔付款和账号限购已对账。用户确认 [0x0040 赠礼](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 成功，`635020` 扣款 2,640 点券，收件人从邮箱领取永久装扮。**CurrentImplementation** 固定回已收数 `0`，服务端不实施月度额度。**ClientStatic** 已复核 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)，现行活动货单和赠礼双向原始帧待取证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)

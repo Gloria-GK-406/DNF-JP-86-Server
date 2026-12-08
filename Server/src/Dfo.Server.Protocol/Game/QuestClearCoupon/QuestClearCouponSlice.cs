@@ -37,6 +37,7 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
     internal const uint DimensionEntryAction = 151;
     internal const uint SnorkelingChanceAction = 154;
     internal const uint SnorkelingUpgradeAction = 155;
+    internal const uint GuessNumberDigitAction = 150;
 
     public ReplayProjectionNeeds MinimumReplayNeeds => ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.ItemUsage | (Action switch
     {

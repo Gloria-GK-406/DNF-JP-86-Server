@@ -28,7 +28,8 @@ internal sealed partial class MonsterDropDomainService(
     IIndependentDropRuleService independentDrops,
     GameplayBenefitsQuery<MonsterDropContext> dropBenefits, ICharacterDomainService characters,
     IDimensionDungeonRuleService dimensions,
-    IDropMaterializationRuleService materialization, ILuckyBalloonDomainService luckyBalloon) : IMonsterDropDomainService
+    IDropMaterializationRuleService materialization, ILuckyBalloonDomainService luckyBalloon,
+    IEnumerable<IWorldDropContribution> worldDropContributions) : IMonsterDropDomainService
 {
     public async ValueTask<IReadOnlyList<RolledDrop>> GenerateGroundAsync(
         int monsterId, MonsterDropContext context, CancellationToken cancellationToken)
@@ -42,7 +43,7 @@ internal sealed partial class MonsterDropDomainService(
                 await IndependentAsync(request, 0, cancellationToken).ConfigureAwait(false));
         result.AddRange(this.GenerateRandomDrops(request, multipliers, out var includeOrdinaryItems));
         result.AddRange(GenerateMonsterDeclared(request, multipliers));
-        if (context.AllowsLuckyBalloonBoxes
+        if (context.AllowsActivityMonsterDrops
             && await luckyBalloon.DrawBoxAsync(context, cancellationToken).ConfigureAwait(false) is { } box)
             result.Add(box);
         if (!context.DeferIndependentDropsToDeath)
@@ -58,6 +59,9 @@ internal sealed partial class MonsterDropDomainService(
             result.AddRange(await IndependentAsync(request, bossEquipmentBonus, cancellationToken).ConfigureAwait(false));
         }
         result.AddRange(Rounds(request, DropDrawEntry.World, multipliers, worldDrops.Draw));
+        if (context.AllowsActivityMonsterDrops)
+            foreach (var contribution in worldDropContributions)
+                result.AddRange(await contribution.DrawAsync(request, cancellationToken).ConfigureAwait(false));
         result.AddRange(GenerateSpecialMode(request));
         if (includeOrdinaryItems && !context.SharedEquipmentBonuses.IsDefaultOrEmpty)
             result.AddRange(GenerateSharedEquipmentBonuses(request));
