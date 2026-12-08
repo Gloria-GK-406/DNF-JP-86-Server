@@ -45,6 +45,7 @@ public sealed class TerraRaceWireTests
         DungeonRunState? Current() => runs.Find(new CharacterId(racer.WireUserId));
 
         Assert.Equal(new byte[] { 2 }, EntranceOperations(racer.Frames));
+        AssertRemaining(racer.Frames, 0);
         Assert.Contains(racer.Frames, frame => frame.Is(0, 0x0222) && frame.Body.SequenceEqual(new byte[] { 0 }));
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
         await AssertRefusedAsync();
@@ -53,12 +54,15 @@ public sealed class TerraRaceWireTests
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
         var at = clock.GetUtcNow();
         await ChangeAndAssertEntranceAsync(Configure(0, "configure"), 0);
+        var beforeEnable = racer.Frames.Count();
         await ChangeAndAssertEntranceAsync(new(0x8B, 1, "enable"), 1);
+        AssertRemaining(racer.Frames.Skip(beforeEnable), 1);
         Assert.Equal(new byte[] { 0, 0 }, (await RankAsync()).Body.ToArray());
 
         Assert.Empty(await server.QueryAsync($"SELECT count FROM item_slots WHERE owner_id=1 AND id={TicketItem};", ct));
         await AssertRefusedAsync();
         await ReturnToTownAsync();
+        Assert.Empty(await AdmissionsAsync());
 
         await SeedTicketAsync();
         await OpenAndSelectAsync();
@@ -67,13 +71,34 @@ public sealed class TerraRaceWireTests
         var beforeReturn = racer.Frames.Count();
         await ReturnToTownAsync();
         Assert.Equal(new byte[] { 2, 1 }, EntranceOperations(racer.Frames.Skip(beforeReturn)));
+        AssertRemaining(racer.Frames.Skip(beforeReturn), 0);
         Assert.Empty(await server.QueryAsync("SELECT elapsed_ms FROM terra_race_best;", ct));
 
-        await RaceAsync(TimeSpan.FromSeconds(190), checkEarlyResult: true);
+        await SeedTicketAsync();
+        await AssertRefusedAsync();
+        await ReturnToTownAsync();
+        Assert.Single(await AdmissionsAsync());
+        Assert.Equal(1L, Assert.Single(await server.QueryAsync(
+            $"SELECT count FROM item_slots WHERE owner_id=1 AND id={TicketItem};", ct))[0]);
+
+        var activity = server.Services.GetRequiredService<ITerraRaceDomainService>();
+        var reset = server.Services.GetRequiredService<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>();
+        var nextDay = reset.PeriodStart(clock.GetUtcNow()).AddDays(1);
+        Assert.Equal(0, await activity.ReadRemainingEntriesAsync(new(1), nextDay.AddTicks(-1), ct));
+        Assert.Equal(1, await activity.ReadRemainingEntriesAsync(new(1), nextDay, ct));
+        await racer.FenceAsync(ct);
+        var beforeReset = racer.Frames.Count();
+        clock.Advance(nextDay - clock.GetUtcNow());
+        await racer.ReadUntilAsync(frame => IsRemaining(frame, 0x049A, 1), ct);
+        await racer.ReadUntilAsync(frame => IsRemaining(frame, 0x0227, 1), ct);
+        AssertRemaining(racer.Frames.Skip(beforeReset), 1);
+
+        await RaceAsync(TimeSpan.FromSeconds(190), checkEarlyResult: true, seedTicket: false);
         Assert.Empty(await server.QueryAsync("SELECT elapsed_ms FROM terra_race_best;", ct));
         Assert.Contains(racer.Frames, frame => NoticeContains(frame, "超过限时"));
         await ReturnToTownAsync();
 
+        clock.Advance(TimeSpan.FromDays(1));
         await RaceAsync(TimeSpan.FromSeconds(20));
         Assert.Equal(20000L, Assert.Single(await server.QueryAsync("SELECT elapsed_ms FROM terra_race_best;", ct))[0]);
         Assert.Single(await RewardMailsAsync());
@@ -110,6 +135,7 @@ public sealed class TerraRaceWireTests
             Assert.Contains(viewer.Frames, frame => NoticeContains(frame, "尚无个人成绩"));
         }
 
+        clock.Advance(TimeSpan.FromDays(1));
         await RaceAsync(TimeSpan.FromSeconds(12));
         Assert.Equal(12000L, Assert.Single(await server.QueryAsync("SELECT elapsed_ms FROM terra_race_best;", ct))[0]);
         Assert.Single(await RewardMailsAsync());
@@ -129,11 +155,11 @@ public sealed class TerraRaceWireTests
         Assert.Single(await server.QueryAsync("SELECT elapsed_ms FROM terra_race_best;", ct));
 
         EventChange Configure(long revision, string action) => new(0x8B, revision, action, "Terra race", "Terra",
-            "", "", "", at.AddMinutes(-1), at.AddHours(2));
+            "", "", "", at.AddMinutes(-1), at.AddDays(7));
 
-        async Task RaceAsync(TimeSpan elapsed, bool checkEarlyResult = false)
+        async Task RaceAsync(TimeSpan elapsed, bool checkEarlyResult = false, bool seedTicket = true)
         {
-            await SeedTicketAsync();
+            if (seedTicket) await SeedTicketAsync();
             await OpenAndSelectAsync();
             var run = Assert.IsType<DungeonRunState>(Current());
             Assert.IsType<DungeonRunMode.TerraRace>(run.Layout.Mode);
@@ -260,8 +286,21 @@ public sealed class TerraRaceWireTests
         async Task<long> CarriedGoldAsync() => Assert.IsType<long>(Assert.Single(await server.QueryAsync(
             "SELECT carried_gold FROM character_stats WHERE character_id=1;", ct))[0]);
 
+        Task<IReadOnlyList<object?[]>> AdmissionsAsync() => server.QueryAsync(
+            $"SELECT season_id FROM event_consumed_runs WHERE event_id={DungeonId} AND account_id=1;", ct);
+
         Task<IReadOnlyList<object?[]>> RewardMailsAsync() => server.QueryAsync(
             $"SELECT item_count FROM mailbox_attachments WHERE item_template_id={RewardItem};", ct);
+    }
+
+    private static bool IsRemaining(WireFrame frame, ushort type, byte count) =>
+        frame.Is(0, type) && frame.Body.Length == 5
+        && BinaryPrimitives.ReadInt32LittleEndian(frame.Body) == DungeonId && frame.Body[4] == count;
+
+    private static void AssertRemaining(IEnumerable<WireFrame> frames, byte expected)
+    {
+        Assert.Contains(frames, frame => IsRemaining(frame, 0x049A, expected));
+        Assert.Contains(frames, frame => IsRemaining(frame, 0x0227, expected));
     }
 
     private static bool IsEntrancePlacement(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length > 5

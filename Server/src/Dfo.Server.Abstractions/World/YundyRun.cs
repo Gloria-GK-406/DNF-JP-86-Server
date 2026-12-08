@@ -29,9 +29,3 @@ public interface IYundyRunDomainService
     ValueTask<NpcShopPurchaseResult> ExchangeAsync(SelectedSessionIdentity session, int offer, IEffectFootprintRecorder footprint,
         CancellationToken ct);
 }
-
-public interface IYundyRunAdmissionStore
-{
-    ValueTask<int> ReadConsumedAsync(AccountId account, DateOnly day, CancellationToken ct);
-    ValueTask<bool> TryConsumeAsync(AccountId account, DateOnly day, DungeonRunId run, int limit, CancellationToken ct);
-}

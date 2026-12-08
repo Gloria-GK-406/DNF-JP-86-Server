@@ -1,8 +1,11 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
@@ -10,12 +13,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Dfo.Server.Application.Events;
+using Dfo.Server.Application.Inventory;
+using Dfo.Server.Application.Scheduling;
 
 namespace Dfo.Server.Application.World;
 
 internal sealed class TerraRaceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
 {
-    public static ManagedEventDefinition Definition { get; } = new(0x8B, "terra-race",
+    public static ManagedEventDefinition Definition { get; } = new(ITerraRaceDomainService.EventId, "terra-race",
         new(0, "initial", false, "泰拉遗迹竞速", "泰拉遗迹竞速",
             "单人限时击破遗迹目标，个人最佳成绩进入本期排行榜。", "", "", null, null), SupportsNewSeason: true);
 
@@ -59,9 +64,10 @@ internal sealed record TerraRaceOptions(TimeSpan Limit, int EntryItem, int Rewar
 internal sealed class TerraRaceDomainService(TerraRaceOptions options, IEventManagementDomainService activities,
     IEventPersistence configurations, ITerraRaceDomainStore standings, IDungeonStructureRuleService layouts,
     IDungeonRoomActorSource actors, IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits,
-    IItemDeliveryDomainService delivery, TimeProvider clock) : ITerraRaceDomainService
+    IItemDeliveryDomainService delivery, IDailyDungeonEntryLedger entries, IDailyResetRuleService days, TimeProvider clock) : ITerraRaceDomainService
 {
-    internal const int DungeonId = 3524;
+    private const int DailyEntries = 1;
+    internal const int DungeonId = ITerraRaceDomainService.DungeonId;
     private const int MapId = 11016;
     // One arena and the same nine destruction stages for every competitor in the first season.
     private static readonly ImmutableHashSet<int> Targets = Enumerable.Range(64707, 9).ToImmutableHashSet();
@@ -79,8 +85,13 @@ internal sealed class TerraRaceDomainService(TerraRaceOptions options, IEventMan
     public ValueTask<bool> IsOpenAsync(DateTimeOffset at, CancellationToken ct) =>
         activities.IsOpenAsync<TerraRaceEvent>(at, ct);
 
-    private async ValueTask<EventConfiguration?> OpenConfigurationAsync(CancellationToken ct) =>
-        await IsOpenAsync(clock.GetUtcNow(), ct).ConfigureAwait(false)
+    public async ValueTask<byte> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset at, CancellationToken ct) =>
+        await IsOpenAsync(at, ct).ConfigureAwait(false)
+            ? (byte)Math.Max(0, DailyEntries - await entries.ReadConsumedAsync(DungeonId, account, days.PeriodDay(at), ct).ConfigureAwait(false))
+            : (byte)0;
+
+    private async ValueTask<EventConfiguration?> OpenConfigurationAsync(DateTimeOffset at, CancellationToken ct) =>
+        await IsOpenAsync(at, ct).ConfigureAwait(false)
             ? await configurations.ConfigurationAsync(TerraRaceEvent.Definition.EventId, ct).ConfigureAwait(false)
             : null;
 
@@ -90,8 +101,14 @@ internal sealed class TerraRaceDomainService(TerraRaceOptions options, IEventMan
             || context.RequestMode != 0 || context.MirrorQuestId is not null
             || context.Facts.Intent.Kind is not (DungeonEntryIntentKind.Directed or DungeonEntryIntentKind.Interactive))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (await OpenConfigurationAsync(ct).ConfigureAwait(false) is not { } period)
+        var now = clock.GetUtcNow();
+        if (await OpenConfigurationAsync(now, ct).ConfigureAwait(false) is not { } period)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
+
+        var account = context.Participants[0].AccountId;
+        var day = days.PeriodDay(now);
+        if (await entries.ReadConsumedAsync(DungeonId, account, day, ct).ConfigureAwait(false) >= DailyEntries)
+            return DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);
 
         var facts = context.Facts with { Difficulty = DungeonDifficulty.Normal };
         DungeonLayout? layout;
@@ -126,12 +143,19 @@ internal sealed class TerraRaceDomainService(TerraRaceOptions options, IEventMan
             ConsumesFatigue = false,
             RequiredItemsOverride = options.EntryItem == 0
                 ? [] : [new(options.EntryItem, 1, Consume: true) { AllowSharedMaterial = false }],
-        }, (receipt, token) => visits.EnterGrantedPartyAsync(context.Participants, layout, facts, receipt, token), ct)
-            .ConfigureAwait(false);
+        }, async (receipt, token) =>
+        {
+            var attempt = await visits.EnterGrantedPartyAsync(context.Participants, layout, facts, receipt, token)
+                .ConfigureAwait(false);
+            if (attempt.Entry?.Change is not { } change)
+                return attempt;
+            return await entries.TryConsumeAsync(DungeonId, account, day, change.Run.RunId, DailyEntries, token)
+                .ConfigureAwait(false) ? attempt : DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);
+        }, ct).ConfigureAwait(false);
     }
 
     public async ValueTask<TerraRaceBoard?> QueryAsync(CharacterId character, CancellationToken ct) =>
-        await OpenConfigurationAsync(ct).ConfigureAwait(false) is { } period
+        await OpenConfigurationAsync(clock.GetUtcNow(), ct).ConfigureAwait(false) is { } period
             ? await standings.ReadAsync(period.SeasonId, character, ct).ConfigureAwait(false)
             : null;
 
@@ -171,5 +195,8 @@ internal static class TerraRaceRegistration
         services.TryAddSingleton(TerraRaceOptions.From(configuration));
         services.TryAddSingleton<ITerraRaceDomainService, TerraRaceDomainService>();
         services.TryAddSingleton<TerraRaceTownRuleService>();
+        services.AddScoped<DailyDungeonEntryRefresh<TerraRaceEvent>>();
+        services.AddScheduledTaskFactory(sp => new("terra-race.daily-refresh",
+            new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(DailyDungeonEntryRefresh<TerraRaceEvent>)));
     }
 }

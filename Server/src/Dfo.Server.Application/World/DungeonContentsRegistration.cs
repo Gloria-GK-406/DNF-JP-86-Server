@@ -167,9 +167,9 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<YundyRunShopAccessDomainService>();
         if (yundy.GetValue<bool>("Enabled"))
         {
-            services.AddScoped<YundyRunDailyRefresh>();
+            services.AddScoped<DailyDungeonEntryRefresh<YundyRunEvent>>();
             services.AddScheduledTaskFactory(sp => new("yundy-run.daily-refresh",
-                new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(YundyRunDailyRefresh)));
+                new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(DailyDungeonEntryRefresh<YundyRunEvent>)));
         }
         services.TryAddSingleton<IHerasDungeonDomainService, HerasDungeonDomainService>();
         services.TryAddSingleton<IHerasQuotaDomainService, HerasQuotaDomainService>();

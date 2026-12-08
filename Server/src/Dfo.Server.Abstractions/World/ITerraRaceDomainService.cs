@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Abstractions.World;
@@ -12,6 +13,9 @@ public sealed record TerraRaceResult(int Milliseconds, TerraRaceBoard? Board, bo
 
 public interface ITerraRaceDomainService
 {
+    const int EventId = 0x8B;
+    const int DungeonId = 3524;
+    ValueTask<byte> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
     ValueTask<bool> IsOpenAsync(DateTimeOffset at, CancellationToken ct);
     ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct);
     ValueTask<TerraRaceBoard?> QueryAsync(CharacterId character, CancellationToken ct);

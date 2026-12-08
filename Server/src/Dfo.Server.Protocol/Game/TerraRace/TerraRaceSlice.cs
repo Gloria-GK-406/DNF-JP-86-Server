@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
@@ -65,11 +66,25 @@ internal sealed class TerraRaceClientParticipant(ITerraRaceDomainService race) :
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
         CancellationToken ct)
     {
-        var open = await race.IsOpenAsync(context.At, ct).ConfigureAwait(false);
-        var anchor = context.Moment == ManagedEventClientMoment.Entry
-            ? ManagedEventClientAnchor.EntryAfterSchedules
-            : ManagedEventClientAnchor.RefreshAfterSchedules;
-        return [new(anchor, [new TerraRaceEntranceNotice(open)])];
+        var anchor = context switch
+        {
+            ManagedEventClientContext.Entry => ManagedEventClientAnchor.EntryAfterSchedules,
+            ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged { EventId: ITerraRaceDomainService.EventId }
+                or EventRefreshReason.EventSignal { EventId: ITerraRaceDomainService.EventId } } => ManagedEventClientAnchor.RefreshAfterSchedules,
+            ManagedEventClientContext.TownReturn { OwnState: true } => ManagedEventClientAnchor.AfterTownReturn,
+            ManagedEventClientContext.TownAreaArrival => ManagedEventClientAnchor.AfterTownAreaArrival,
+            _ => (ManagedEventClientAnchor?)null,
+        };
+        if (anchor is null) return [];
+
+        var count = await race.ReadRemainingEntriesAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
+        List<IGameServerMessage> messages = [
+            new AccountDungeonRemainingEntries(ITerraRaceDomainService.DungeonId, count),
+            new DungeonRemainingEntriesMessage(ITerraRaceDomainService.DungeonId, count),
+        ];
+        if (context.Moment is ManagedEventClientMoment.Entry or ManagedEventClientMoment.Refresh)
+            messages.Add(new TerraRaceEntranceNotice(await race.IsOpenAsync(context.At, ct).ConfigureAwait(false)));
+        return [new(anchor.Value, messages)];
     }
 }
 
@@ -139,6 +154,8 @@ internal static class TerraRaceRegistration
         services.AddGameNotiMessageEncoder<TerraRaceRankNotice, TerraRaceRankEncoder>();
         services.AddGameNotiMessageEncoder<TerraRaceEntranceNotice, GameNotiStateSynchronizationEncoder<TerraRaceEntranceNotice>>();
         services.AddManagedEventClientParticipant<TerraRaceClientParticipant>(new(ManagedEventClientAnchor.EntryAfterSchedules, 20),
-            new(ManagedEventClientAnchor.RefreshAfterSchedules, 20));
+            new(ManagedEventClientAnchor.RefreshAfterSchedules, 20),
+            new(ManagedEventClientAnchor.AfterTownReturn, 18),
+            new(ManagedEventClientAnchor.AfterTownAreaArrival, 18));
     }
 }

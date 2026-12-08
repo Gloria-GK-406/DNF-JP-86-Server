@@ -11,7 +11,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonAdmissionDomainService admission,
-    IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits, IYundyRunAdmissionStore entries,
+    IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits, IDailyDungeonEntryLedger entries,
     DungeonRunStore.YundyRunService runs, IItemDeliveryDomainService delivery,
     IDailyResetRuleService days, TimeProvider clock, IEventManagementDomainService events,
     INpcShopDomainService shops) : IYundyRunDomainService
@@ -20,7 +20,7 @@ internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonA
     {
         if (!rules.Enabled) return null;
         if (!await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false)) return 0;
-        var consumed = await entries.ReadConsumedAsync(account, days.PeriodDay(now), ct).ConfigureAwait(false);
+        var consumed = await entries.ReadConsumedAsync(YundyRun.DungeonId, account, days.PeriodDay(now), ct).ConfigureAwait(false);
         return rules.RemainingEntries(consumed);
     }
 
@@ -54,7 +54,7 @@ internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonA
                 .ConfigureAwait(false);
             if (attempt.Entry?.Change is not { } change)
                 return attempt;
-            return await entries.TryConsumeAsync(context.Participants[0].AccountId, day, change.Run.RunId, plan.DailyLimit, token)
+            return await entries.TryConsumeAsync(YundyRun.DungeonId, context.Participants[0].AccountId, day, change.Run.RunId, plan.DailyLimit, token)
                 .ConfigureAwait(false) ? attempt : DungeonEntryAttempt.Refused(DungeonEntryFailure.DailyEntryLimitReached);
         }, ct).ConfigureAwait(false);
     }

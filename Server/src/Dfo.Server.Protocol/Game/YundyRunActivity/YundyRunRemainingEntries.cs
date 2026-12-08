@@ -1,27 +1,9 @@
-using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.StateSynchronization;
 
 namespace Dfo.Server.Protocol.Game.YundyRunActivity;
-
-internal sealed record YundyRunRemainingEntries(byte Count) : IGameNotiMessage
-{
-    public ServerMessageType MessageType => ServerMessageType.GameYundyRunRemainingEntries;
-}
-
-internal sealed class YundyRunRemainingEntriesEncoder : GameNotiMessageEncoder<YundyRunRemainingEntries>
-{
-    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(YundyRunRemainingEntries message)
-    {
-        var body = new byte[5];
-        BinaryPrimitives.WriteInt32LittleEndian(body, YundyRun.DungeonId);
-        body[4] = message.Count;
-        return OnePayload(message, body);
-    }
-}
 
 internal sealed class YundyRunClientParticipant(IYundyRunDomainService activity) : IManagedEventClientParticipant
 {
@@ -39,6 +21,6 @@ internal sealed class YundyRunClientParticipant(IYundyRunDomainService activity)
         };
         if (anchor is null || await activity.ReadRemainingEntriesAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false) is not { } count)
             return [];
-        return [new(anchor.Value, [new YundyRunRemainingEntries(count)])];
+        return [new(anchor.Value, [new AccountDungeonRemainingEntries(YundyRun.DungeonId, count)])];
     }
 }

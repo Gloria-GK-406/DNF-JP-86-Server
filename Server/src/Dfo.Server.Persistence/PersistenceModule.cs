@@ -56,7 +56,7 @@ public sealed class PersistenceModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.ISeriaDecorationPersistence, Dfo.Server.Persistence.Events.SqliteSeriaDecorationPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IGrowthSupportPersistence, Dfo.Server.Persistence.Events.SqliteGrowthSupportPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IGrowthEquipmentPersistence, Dfo.Server.Persistence.Events.SqliteGrowthEquipmentPersistence>();
-        services.TryAddSingleton<Dfo.Server.Abstractions.World.IYundyRunAdmissionStore, Dfo.Server.Persistence.Events.SqliteYundyRunAdmissionStore>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.World.IDailyDungeonEntryLedger, Dfo.Server.Persistence.Events.SqliteDailyDungeonEntryLedger>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.ISnorkelingPersistence, Dfo.Server.Persistence.Events.SqliteSnorkelingPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IGuessNumberPersistence, Dfo.Server.Persistence.Events.SqliteGuessNumberPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IMahjongPersistence, Dfo.Server.Persistence.Events.SqliteMahjongPersistence>();

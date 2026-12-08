@@ -65,7 +65,6 @@ internal static class YundyRunRegistration
     internal static void AddYundyRunSlice(this IServiceCollection services)
     {
         services.AddGameCmdMessageDecoder<YundyRunDecoder>(ClientMessageType.GameYundyRunReport);
-        services.AddGameNotiMessageEncoder<YundyRunRemainingEntries, YundyRunRemainingEntriesEncoder>();
         services.AddManagedEventClientParticipant<YundyRunClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterSchedules, 65),
             new(ManagedEventClientAnchor.RefreshTail, 65),

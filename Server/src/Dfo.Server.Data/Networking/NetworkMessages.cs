@@ -933,7 +933,7 @@ public enum ServerMessageType
     // The dungeon-entry answer: the run's shape, the room it opens in, and the support
     // roster. See Game/DungeonEntry.
     GameBossTowerInfo = 0x0000_0333,
-    GameYundyRunRemainingEntries = 0x0000_049A,
+    GameAccountDungeonRemainingEntries = 0x0000_049A,
     GameBossTowerMap = 0x0000_0334,
     GameBossTowerReward = 0x0000_0335,
     GameBossTowerContinue = 0x0000_0336,
