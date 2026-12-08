@@ -7,6 +7,8 @@ public interface IEquipmentUpgradeRuleService
     ValueTask<EquipmentReinforcementQuote> QuoteReinforcementAsync(ItemSnapshot core, CancellationToken ct,
         EquipmentUpgradeKind kind = EquipmentUpgradeKind.Reinforcement, int? materialItemId = null,
         bool hasProtection = false);
+    EquipmentReinforcementPayment PriceReinforcement(EquipmentReinforcementQuote quote,
+        EquipmentUpgradeKind kind, ReinforcementContribution available);
     /// <summary>The archive table's <c>[notice]</c> level from which an upgrade is announced; null when none is declared.</summary>
     ValueTask<int?> NoticeLevelAsync(EquipmentUpgradeKind kind, CancellationToken ct) =>
         ValueTask.FromResult<int?>(null);

@@ -129,6 +129,16 @@ public sealed class ApplicationModule : IServerModule
         services.AddDungeonClearRewards(configuration);
         services.AddChannel();
         services.AddTowns();
+        services.AddSingleton(new Dfo.Server.Application.World.PublicUpgradeOptions(
+            configuration.GetValue("PublicUpgrade:Enabled", false),
+            configuration.GetValue<byte>("PublicUpgrade:TownId", 2),
+            configuration.GetValue<byte>("PublicUpgrade:AreaId", 2),
+            configuration.GetValue("PublicUpgrade:MaxSpectators", 100),
+            configuration.GetValue("PublicUpgrade:MaxGoldPerGift", 5_000_000),
+            configuration.GetValue("PublicUpgrade:MaxCubesPerGift", 1000)));
+        services.AddSingleton<Dfo.Server.Application.World.PublicUpgradeRuleService>();
+        services.AddSingleton<Dfo.Server.Abstractions.World.IPublicUpgradeRoomDomainService, Dfo.Server.Application.World.PublicUpgradeRooms>();
+        services.AddSessionDepartureParticipant<Dfo.Server.Application.World.PublicUpgradeDepartureParticipant>();
         services.AddIllusionTower();
         services.AddDungeonDrops(configuration);
         services.AddCreatures();

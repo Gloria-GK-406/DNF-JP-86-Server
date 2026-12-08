@@ -138,6 +138,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / Content / CurrentImplementation。** [CMD 0x0474](game/client-to-server/0x0474.md#原生许愿接线) 读取胶囊碎片的背包位置，按开发 PVF 门槛升级或邮寄袖珍罐，胶囊爸爸的兑换继续走通用 NPC 商店。A21 已确认广场 NPC 在线显隐，原生菜单和结果画面待测。[NOTI 0x045F](game/server-to-client/NOTI-0x045F.md#全民成长窗口数据531) 与 [CMD 0x0477](game/client-to-server/0x0477.md#全民成长窗口操作531) 仍缺本版预约窗口的双向线证，等级达成奖励通过 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md) 公布并走原邮箱。 [版本对照与实机步骤](../Document/tasks/a21-activity-531/README.md)
 
+### 公开强化及观众捐赠（#452，任务工作树候选）
+
+**ContentStatic / ClientStatic。** 候选入口为暗黑城活动区 `2/2` 的凯丽（NPC 17）。客户端菜单动作可进入 [CMD `0x0241` 建房](game/client-to-server/0x0241.md)。房主 [CMD `0x024E`](game/client-to-server/0x024E.md) 启动动画后，计时回调走 `0x0050` 提交。**CurrentImplementation（任务分支）** 接入房间发现、观战、[观众捐赠](game/client-to-server/0x0245.md)、开始、取消、结果和关房。捐赠原子转给房主，开关默认关闭。普通账号原生菜单、窗口表现与同代资产规则待实机。[候选规则与实机步骤](../Document/tasks/a21-activity-452/user-test.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)
@@ -1504,7 +1508,7 @@ CMD `0x01DE` / NOTI `0x01A1` = Primary；CMD `0x01F8` / NOTI `0x01B9` = Secondar
 | `0x00` NOTI | `0x000D` | `ITEM_LIST` | Notification / 入场背包快照 | ClientVerified（A21 101 字节条目及虚拟材料槽；本服账号材料在同账号换角后余额一致；本次换角 S2C body 未归档） | [NOTI-0x000D.md](game/server-to-client/NOTI-0x000D.md) |
 | `0x00` NOTI | `0x000E` | `UPDATE_ITEM_LIST` | Notification | ClientVerified（A21 随身金币绝对值及已观察分解刷新；分解 S2C body 未归档）；2026-10-15 同格不同 ID 替换限制为 ClientStatic，先清后填修复为 CurrentImplementation、待实机 | [NOTI-0x000E.md](game/server-to-client/NOTI-0x000E.md) |
 | `0x00` NOTI | `0x0016` | `USER_POSITION` | Notification / 兼作 `0x0023` 的应答 | 实现服务端功能 | [NOTI-0x0016.md](game/server-to-client/NOTI-0x0016.md) |
-| `0x00` NOTI | `0x0018` | `AREA_USERS` | Notification | ClientVerified（A21 `[gate]` 私有、`[normal]` 共享投影；旧区权威移除待复验） | [NOTI-0x0018.md](game/server-to-client/NOTI-0x0018.md) |
+| `0x00` NOTI | `0x0018` | `AREA_USERS` | Notification | ClientVerified（A21 `[gate]` 私有、`[normal]` 共享投影；旧区权威移除待复验）；ClientStatic（批量关闭直播窗口） | [NOTI-0x0018.md](game/server-to-client/NOTI-0x0018.md) |
 | `0x00` NOTI | `0x00CA` | `VILLAGE_OBJECT_LIST` | Notification | 实现服务端功能 | [NOTI-0x00CA.md](game/server-to-client/NOTI-0x00CA.md) |
 | `0x00` NOTI | `0x0165` | `CHARAC_INVISIBLE_FALGS` | Notification | 实现服务端功能 | [NOTI-0x0165.md](game/server-to-client/NOTI-0x0165.md) |
 | `0x00` NOTI | `0x021E` | `SET_USABLE_COUNT_INFO` | Notification | 实现服务端功能 | [NOTI-0x021E.md](game/server-to-client/NOTI-0x021E.md) |

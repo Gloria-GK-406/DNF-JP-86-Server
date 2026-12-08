@@ -95,6 +95,7 @@ public sealed class TownAreaProjectionDelivery
         _ = await notifications.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]),
             new PrivateStoreArrival(session), cancellationToken).ConfigureAwait(false);
         await ExpertStoreProjection.ArrivedAsync(notifications, session, cancellationToken).ConfigureAwait(false);
+        await PublicUpgradeArrival.PublishAsync(notifications, session, cancellationToken).ConfigureAwait(false);
         if (!selectedSessions.IsInWorld(session))
             return;
         await partyTownProjection.RefreshObservedPartiesAsync(

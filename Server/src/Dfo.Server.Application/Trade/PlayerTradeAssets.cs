@@ -30,19 +30,23 @@ public sealed class PlayerTradeAssets(
     }
 
     internal async ValueTask<bool> ExchangeAsync(PlayerTradeSession trade, CancellationToken ct)
+        => await ExchangeAsync(trade.Inviter, trade.Invitee, trade.Left, trade.Right, ct).ConfigureAwait(false);
+
+    private async ValueTask<bool> ExchangeAsync(SelectedSessionIdentity giver, SelectedSessionIdentity receiver,
+        TradeSide leftSide, TradeSide rightSide, CancellationToken ct)
     {
-        var left = await PrepareAsync(trade.Inviter, trade.Left, trade.Right, ct).ConfigureAwait(false);
-        var right = await PrepareAsync(trade.Invitee, trade.Right, trade.Left, ct).ConfigureAwait(false);
+        var left = await PrepareAsync(giver, leftSide, rightSide, ct).ConfigureAwait(false);
+        var right = await PrepareAsync(receiver, rightSide, leftSide, ct).ConfigureAwait(false);
         if (left is null || right is null || left.Items.Count + right.Items.Count == 0
-            && !trade.Left.Offers.ContainsKey(0) && !trade.Right.Offers.ContainsKey(0)) return false;
+            && !leftSide.Offers.ContainsKey(0) && !rightSide.Offers.ContainsKey(0)) return false;
 
         // Both removals happen before placement so each player can use the slots just vacated.
         var toRight = await TakeAsync(left.Items, ct).ConfigureAwait(false);
         var toLeft = await TakeAsync(right.Items, ct).ConfigureAwait(false);
-        await PlaceAsync(trade.Inviter, toLeft, ct).ConfigureAwait(false);
-        await PlaceAsync(trade.Invitee, toRight, ct).ConfigureAwait(false);
-        return await WriteGoldAsync(trade.Inviter, left, ct).ConfigureAwait(false)
-            && await WriteGoldAsync(trade.Invitee, right, ct).ConfigureAwait(false);
+        await PlaceAsync(giver, toLeft, ct).ConfigureAwait(false);
+        await PlaceAsync(receiver, toRight, ct).ConfigureAwait(false);
+        return await WriteGoldAsync(giver, left, ct).ConfigureAwait(false)
+            && await WriteGoldAsync(receiver, right, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<SettlementSide?> PrepareAsync(SelectedSessionIdentity actor, TradeSide own,

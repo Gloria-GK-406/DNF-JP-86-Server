@@ -7,8 +7,8 @@ public sealed record EquipmentEffectPlan<TDecision>(TDecision Decision, IReadOnl
 public interface IEquipmentEffectPlanRuleService
 {
     ValueTask<EquipmentEffectPlan<EquipmentReinforcementFailureResult>> ReinforcementAsync(ItemReference target,
-        IEquipmentReinforcementRule rule, MaterialCost material, MaterialCost? protection,
-        EquipmentReinforcementFailureContext failure, bool succeeded, CancellationToken ct);
+        IEquipmentReinforcementRule rule, MaterialCost? material, MaterialCost? protection,
+        EquipmentReinforcementFailureContext failure, bool succeeded, CancellationToken ct, int? carriedGoldCost = null);
     ValueTask<EquipmentEffectPlan<int?>> EnchantAsync(ItemReference target, BusinessSlot source,
         ItemSnapshot bead, CancellationToken ct);
     ValueTask<EquipmentEffectPlan<EquipmentOutworldDecision>> OutworldAsync(ItemReference target,

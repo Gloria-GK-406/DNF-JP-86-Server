@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Pvp;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
@@ -11,7 +12,23 @@ namespace Dfo.Server.Protocol.Game.TownProjection;
 
 /// <summary>A character has become visible in the recipients' town area.</summary>
 public sealed record TownParticipantPublished(TownPresenceSynchronizationState State)
-    : INotification<TownParticipantPublished>;
+    : INotification<TownParticipantPublished>
+{
+    internal bool IsAreaTransfer { get; init; }
+}
+
+/// <summary>A character left the recipients' area while remaining in town.</summary>
+internal sealed record TownParticipantTransferred(UserAreaNotification Destination)
+    : INotification<TownParticipantTransferred>;
+
+internal sealed class TownParticipantTransferredHandler : INotificationHandler<TownParticipantTransferred>
+{
+    public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
+        NotificationRecipient recipient,
+        TownParticipantTransferred notification,
+        CancellationToken cancellationToken) =>
+        ValueTask.FromResult<IReadOnlyList<IServerNetworkMessage>>([notification.Destination]);
+}
 
 /// <summary>A visible character changed position inside the recipients' town area.</summary>
 public sealed record TownPositionChanged(
@@ -23,10 +40,8 @@ public sealed record TownPositionChanged(
 
 /// <summary>The authoritative occupants left in one area after its membership changed.</summary>
 /// <remarks>
-/// An area crossing must not be projected as USER_LEAVE. That notification removes the user by
-/// its global wire ID and A21 also drops the party/P2P member object attached to it. AREA_USERS is
-/// scoped by town and area, so it can remove only the old town actor while preserving the selected
-/// session, party membership and UDP endpoint.
+/// Full reconciliation is used when there is no simple town-to-town transfer to publish.
+/// AREA_USERS also resets transient windows on the A21 client.
 /// </remarks>
 public sealed record TownAreaRosterReconciled(
     byte TownId,
@@ -34,7 +49,8 @@ public sealed record TownAreaRosterReconciled(
     IReadOnlyList<AreaUserPresence> RemainingUsers)
     : INotification<TownAreaRosterReconciled>;
 
-internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservationQueryDomainService observation)
+internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservationQueryDomainService observation,
+    IPublicUpgradeRoomDomainService publicUpgrade)
     : INotificationHandler<TownParticipantPublished>
 {
     public ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(
@@ -43,7 +59,8 @@ internal sealed class TownParticipantPublishedHandler(IStreetAssaultTownObservat
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        var messages = TownPresenceMessages.ForExistingCharacter(notification.State, recipient.CharacterId);
+        var messages = TownPresenceMessages.ForExistingCharacter(notification.State, recipient.CharacterId,
+            includeRoster: !notification.IsAreaTransfer && !TownPresenceMessages.IsInPublicUpgrade(publicUpgrade, recipient));
         return ValueTask.FromResult(TownPresenceMessages.PreserveObservedFighters(observation, recipient, messages));
     }
 }
@@ -83,6 +100,10 @@ internal sealed class TownAreaRosterReconciledHandler(IStreetAssaultTownObservat
 
 internal static class TownPresenceMessages
 {
+    // Keep the town scene behind an active reinforcement window. A21 can redraw it on AREA_USERS.
+    internal static bool IsInPublicUpgrade(IPublicUpgradeRoomDomainService rooms, NotificationRecipient recipient) =>
+        recipient.ExpectedSession is { } session && rooms.Find(session) is { } room && rooms.IsHere(room.Host);
+
     internal static IReadOnlyList<IServerNetworkMessage> PreserveObservedFighters(
         IStreetAssaultTownObservationQueryDomainService observation, NotificationRecipient recipient,
         IReadOnlyList<IServerNetworkMessage> messages)
@@ -121,11 +142,12 @@ internal static class TownPresenceMessages
 
     public static IReadOnlyList<IServerNetworkMessage> ForExistingCharacter(
         TownPresenceSynchronizationState state,
-        CharacterId recipientCharacterId)
+        CharacterId recipientCharacterId,
+        bool includeRoster = true)
     {
         var messages = new List<IGameServerMessage>(5);
         AddCharacter(messages, state.Newcomer);
-        messages.Add(AreaRoster(state, recipientCharacterId));
+        if (includeRoster) messages.Add(AreaRoster(state, recipientCharacterId));
         AddActiveAppearanceRefresh(messages, state.Newcomer);
         return messages;
     }

@@ -6,9 +6,11 @@ using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Commands;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.PhoenixWeapon;
+using Dfo.Server.Protocol.Game.PublicUpgrade;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.ReinforceItem;
@@ -23,7 +25,9 @@ public sealed class GameReinforceItemCommandHandler(
     IOnlineUserQueryDomainService onlineUsers,
     ISelectedSessionDomainService sessions,
     IEquipmentReinforcementDomainService reinforcement, ICommandWorkUnits units, ICommandProjections projections,
-    IGameCommandOutbox outbox, ILogger<GameReinforceItemCommandHandler> logger, IPhoenixWeaponDomainService phoenix)
+    IGameCommandOutbox outbox, ILogger<GameReinforceItemCommandHandler> logger,
+    IPublicUpgradeRoomDomainService publicRooms, PublicUpgradeProjection publicProjection,
+    IBusinessInventorySlotDomainService inventorySlots, IPhoenixWeaponDomainService phoenix)
     : ICommandHandler<GameReinforceItemCommand, EquipmentReinforcementResult>
 {
     public async ValueTask<EquipmentReinforcementResult> HandleAsync(CommandExecutionContext context, GameReinforceItemCommand command, CancellationToken ct)
@@ -41,9 +45,18 @@ public sealed class GameReinforceItemCommandHandler(
         ReinforceItemResponse response;
         EquipmentReinforcementReceipt? receipt = null;
         PhoenixWeaponPanel? phoenixPanel = null;
-        if (message.Method is not (0 or 1 or 5))
+        var room = publicRooms.OwnedBy(session);
+        var pending = room?.WaitingUntil is not null;
+        var validSlots = TrySlots(message, out var target, out var material, out var ticket);
+        if (room is not null && (!publicRooms.IsAwaitingCompletion(room) || !publicRooms.IsHere(room.Host) || message.Method != 0
+                || message.TargetList != InventoryContainerType.Main || !validSlots || room.Selection?.Slot != target
+                || room.Selection?.Item.ItemId != message.ExpectedItemId)
+            || room is null && message.Method == 0 && message.TargetList == InventoryContainerType.Main
+                && validSlots && publicRooms.IsInterrupted(session, target, message.ExpectedItemId))
+            response = new(false, 0x04);
+        else if (message.Method is not (0 or 1 or 5))
             response = new(false, 0x17);
-        else if (!TrySlots(message, out var target, out var material, out var ticket))
+        else if (!validSlots)
             response = new(false, 0x04);
         else
         {
@@ -58,14 +71,20 @@ public sealed class GameReinforceItemCommandHandler(
                     new("reinforce-item", [selected.Recipient], CommandWorkUnitKind.MainSettlement),
                     async (unit, token) =>
                     {
-                        var settled = await reinforcement.ReinforceAsync(session, target, message.ExpectedItemId,
-                            material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method).ConfigureAwait(false);
-                        if (settled.Receipt is { } upgraded
+                        if (pending && (inventorySlots.Find(session.CharacterId, target) is not { } slot
+                            || (await slot.Container.GetAsync(target.Index, token).ConfigureAwait(false))?.Snapshot != room!.Selection!.Item))
+                            return new EquipmentReinforcementResult(EquipmentReinforcementRejection.WrongItem);
+                        var settlement = await reinforcement.ReinforceAsync(session, target, message.ExpectedItemId,
+                            material, ticket, unit.Footprint, token, (EquipmentUpgradeKind)message.Method,
+                            room?.Contribution ?? default).ConfigureAwait(false);
+                        if (room is not null)
+                            publicRooms.SpendDonationAfterCommit(session, settlement.ContributionUsed);
+                        if (settlement.Receipt is { } upgraded
                             && upgraded.Changes.FirstOrDefault(change => change.Slot == target)?.Core is { } item
                             && await phoenix.ObserveUpgradeRewardAsync(session, item, upgraded.OldLevel, upgraded.PreparedAt, token)
                                 .ConfigureAwait(false))
                             phoenixPanel = await phoenix.ReadPanelAsync(session, upgraded.PreparedAt, token).ConfigureAwait(false);
-                        return settled;
+                        return settlement;
                     }, ct).ConfigureAwait(false);
                 if (result.Receipt is { } committed)
                 {
@@ -75,6 +94,10 @@ public sealed class GameReinforceItemCommandHandler(
                 else response = new(false, ErrorCode(result.Rejection));
             }
         }
+
+        PublicUpgradeRoom? updatedRoom = null;
+        if (pending)
+            updatedRoom = receipt is null ? publicRooms.Cancel(session) : publicRooms.Complete(session, message.ExpectedItemId, receipt);
 
         // The pipeline records the primary settlement before these notifications.
         if (receipt is not null)
@@ -92,6 +115,14 @@ public sealed class GameReinforceItemCommandHandler(
         }
         else await outbox.RegisterCmdAsync(command.Dispatch.Connection.ConnectionId, response, ct)
             .ConfigureAwait(false);
+        if (updatedRoom is not null && receipt is not null && updatedRoom.LastResult is { } shown)
+        {
+            await publicProjection.ShowResultAsync(updatedRoom, shown, ct).ConfigureAwait(false);
+            if (result.ContributionUsed != default)
+                await publicProjection.MembersAsync(updatedRoom, PublicUpgradePackets.Totals(updatedRoom), ct).ConfigureAwait(false);
+        }
+        else if (updatedRoom is not null)
+            await publicProjection.CancelAsync(updatedRoom, ct).ConfigureAwait(false);
         return result;
     }
 

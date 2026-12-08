@@ -88,6 +88,7 @@ internal static class TownArrivalProjection
             _ = await projections.ProjectAsync(new NotificationAudience.TheseCharacters([delivery.Admission.Entry.Session.CharacterId]),
                 new PrivateStoreArrival(delivery.Admission.Entry.Session), token).ConfigureAwait(false);
             await ExpertStoreProjection.ArrivedAsync(projections, delivery.Admission.Entry.Session, token).ConfigureAwait(false);
+            await PublicUpgradeArrival.PublishAsync(projections, delivery.Admission.Entry.Session, token).ConfigureAwait(false);
         }
         await TownProjectPreviousAreasAsync(sessions, townAreas, projections, currentViews, admissions, token).ConfigureAwait(false);
         await TownProjectPeersAsync(sessions, townAreas, projections, partyTown, admissions, deliveries, token).ConfigureAwait(false);
@@ -222,12 +223,13 @@ internal static class TownArrivalProjection
         SelectedSessionIdentity newcomer,
         TownPresenceSynchronizationState state,
         IReadOnlyList<SelectedSessionIdentity> peerSessions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isAreaTransfer = false)
     {
         var publication = await PartyExactNotificationDelivery.PublishWithRetryAsync(
             projections,
             peerSessions,
-            new TownParticipantPublished(state),
+            new TownParticipantPublished(state) { IsAreaTransfer = isAreaTransfer },
             cancellationToken).ConfigureAwait(false);
         if (!publication.Registered.IsEmpty)
         {

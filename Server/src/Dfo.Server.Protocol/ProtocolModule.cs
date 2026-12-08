@@ -458,6 +458,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddNotificationHandler<RecentPartnerPresenceChanged, RecentPartnerPresenceHandler>();
         Dfo.Server.Protocol.Game.Auction.AuctionRegistration.AddAuctionSlice(services);
         Dfo.Server.Protocol.Game.PrivateStore.PrivateStoreRegistration.AddPrivateStoreSlice(services);
+        Dfo.Server.Protocol.Game.PublicUpgrade.PublicUpgradeRegistration.AddPublicUpgradeSlice(services, configuration);
         Dfo.Server.Protocol.Game.Trade.TradeRegistration.AddPlayerTradeSlice(services);
         Dfo.Server.Protocol.Game.GuildCreation.GuildCreationRegistration.AddGuildCreationSlice(services);
         Dfo.Server.Protocol.Game.GuildMemberInfo.GuildMemberInfoRegistration.AddGuildMemberInfoSlice(services);

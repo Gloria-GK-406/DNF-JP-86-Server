@@ -23,4 +23,12 @@ internal sealed class AccountMaterialRuleService : IAccountMaterialRuleService
         ByKind.TryGetValue(kind, out var definition)
             ? definition
             : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown account material kind.");
+
+    public MaterialCost CostFor(AccountMaterialKind kind, int count)
+    {
+        var material = Get(kind);
+        if (!AccountMaterialCatalog.TryGetSlotIndex(material.ItemId, out var slot))
+            throw new InvalidOperationException($"Account material {material.ItemId} has no shared slot.");
+        return new(new(BusinessInventorySpace.SharedMaterial, slot), material.ItemId, count);
+    }
 }

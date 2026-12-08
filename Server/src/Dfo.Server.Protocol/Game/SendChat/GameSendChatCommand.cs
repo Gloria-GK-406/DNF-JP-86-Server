@@ -9,6 +9,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Relations;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Chat;
@@ -51,6 +52,7 @@ internal sealed partial class GameSendChatCommandHandler(
     ISelectedSessionDomainService sessions,
     IChatScopeDomainService scopes,
     IChatConversationDomainService conversations,
+    IPublicUpgradeRoomDomainService publicUpgrade,
     IChatItemLinkDomainService itemLinks,
     ICharacterDomainService characters,
     IMailboxQueryDomainService directory,
@@ -94,7 +96,7 @@ internal sealed partial class GameSendChatCommandHandler(
             return false;
         if (ChatWireModes.Route(request.Mode) is not { } route)
             return await RefuseAsync(speaker, request, isItemLink, "UnsupportedMode", ct).ConfigureAwait(false);
-        if (isItemLink && (route.Kind == ChatKind.Conversation || request.TargetServerGroup > GameProtocol.ServerIndex))
+        if (isItemLink && (route.Kind is ChatKind.Conversation or ChatKind.PublicUpgrade || request.TargetServerGroup > GameProtocol.ServerIndex))
             return await RefuseAsync(speaker, request, true, "UnsupportedLinkRoute", ct).ConfigureAwait(false);
         // Refused rather than cut: a cut line is not what the player wrote.
         if (request.Text.Length == 0 || request.Text.Length > route.TextLimit)
@@ -113,6 +115,19 @@ internal sealed partial class GameSendChatCommandHandler(
         }
 
         var recipient = new SelectedSessionRecipient(speaker, connection, request.Metadata);
+        if (route.Kind == ChatKind.PublicUpgrade)
+        {
+            if (publicUpgrade.Find(speaker) is not { } room || request.Aux != room.Id || !publicUpgrade.IsHere(room.Host)
+                || !room.Spectators.Prepend(room.Host).Any(member => member.Session == speaker && publicUpgrade.IsHere(member)))
+                return await DeclineAsync(speaker, route, request, false, "NotInPublicUpgrade", ct).ConfigureAwait(false);
+            var blockers = await units.ReadOnlyAsync(execution, new("ChatBlockers", [recipient]),
+                token => BlockersAsync(speaker, token), ct).ConfigureAwait(false);
+            var line = new ChatLineMessage(request.Mode, speaker.WireUserId, request.Text);
+            foreach (var member in room.Spectators.Prepend(room.Host))
+                if (publicUpgrade.IsHere(member) && !blockers.Contains(member.CharacterId))
+                    await outbox.RegisterSessionNotiAsync(member.Session, line, ct).ConfigureAwait(false);
+            return true;
+        }
         if (!isItemLink && route.Kind == ChatKind.Area
             && LuckyBalloonPlayerProjection.TryParseChat(request.Text, out var action, out var openWindow))
             return await PlayLuckyBalloonAsync(execution, recipient, request.Metadata, action, openWindow, ct).ConfigureAwait(false);

@@ -27,6 +27,8 @@ namespace Dfo.Server.Testing;
 /// </remarks>
 internal static class TestRequired
 {
+    public static IPublicUpgradeRoomDomainService DisabledPublicUpgrade { get; } =
+        Absent<IPublicUpgradeRoomDomainService>((method, _) => method.Name == "get_Enabled" ? false : null);
     public static IAccountHonorDomainService InitialHonor { get; } = new FreshAccountHonor();
     public static IExperienceCapsuleDomainService EmptyGrowthCapsule { get; } = new NoCapsuleExperience();
     public static IPartyAncientGateInterestDomainService NoAncientGateInterest { get; } =

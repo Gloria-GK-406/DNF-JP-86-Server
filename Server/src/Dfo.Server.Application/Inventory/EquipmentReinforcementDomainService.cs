@@ -36,7 +36,8 @@ internal sealed class EquipmentReinforcementDomainService(
         SelectedSessionIdentity session, BusinessSlot targetSlot, int expectedItemId,
         BusinessSlot? materialSlot,
         BusinessSlot? protectionSlot,
-        IEffectFootprintRecorder footprint, CancellationToken ct, EquipmentUpgradeKind kind = EquipmentUpgradeKind.Reinforcement)
+        IEffectFootprintRecorder footprint, CancellationToken ct, EquipmentUpgradeKind kind = EquipmentUpgradeKind.Reinforcement,
+        ReinforcementContribution contribution = default)
     {
         footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
         if (!sessions.IsInWorld(session))
@@ -69,26 +70,28 @@ internal sealed class EquipmentReinforcementDomainService(
         var rule = quote.Rule ?? throw new InvalidOperationException("Reinforcement quote lacks its rule.");
         var resolvedKind = quote.ResolvedKind ?? kind;
         var oldLevel = target.Snapshot.ReinforcementLevel;
-        var goldCost = rule.GoldCost;
+        var payment = rules.PriceReinforcement(quote, kind, contribution);
         if ((quote.IsTicket || quote.IsPortable) && (source is null || source.Count < 1 || source.Snapshot.SortLockFlag != 0
             || source.Snapshot.EquipmentLockId != 0
             || source.Snapshot.Lifetime.IsExpired(timeProvider.GetUtcNow())
             || await itemUse.CanUseAsync(session.CharacterId, source.ItemId, ct).ConfigureAwait(false) != ItemUsability.Allowed))
             return new(EquipmentReinforcementRejection.InvalidRequest);
 
-        BusinessSlot materialLocation;
-        if (materialSlot is { } sourceSlot)
+        MaterialCost? materialCost = null;
+        if (payment.FullyFundedMaterialSlot is { } fundedSlot)
         {
-            var materialBound = slots.Find(session.CharacterId, sourceSlot);
-            var material = materialBound is null ? null
-                : await materialBound.Container.GetAsync(materialBound.Slot.Index, ct).ConfigureAwait(false);
-            if (material is not { IsPile: true } || material.ItemId != rule.MaterialItemId
-                || !EquipmentUpgradeRuleService.AcceptsMaterial(target.Snapshot, material.Snapshot, timeProvider.GetUtcNow())
-                || material.Count < rule.MaterialCount)
+            if (materialSlot is { } supplied && supplied != fundedSlot)
                 return new(EquipmentReinforcementRejection.InsufficientMaterial);
-            materialLocation = sourceSlot;
         }
-        else return new(EquipmentReinforcementRejection.InsufficientMaterial);
+        else
+        {
+            if (materialSlot is not { } sourceSlot
+                || source is not { IsPile: true } || source.ItemId != rule.MaterialItemId
+                || !EquipmentUpgradeRuleService.AcceptsMaterial(target.Snapshot, source.Snapshot, timeProvider.GetUtcNow())
+                || source.Count < payment.CarriedMaterials)
+                return new(EquipmentReinforcementRejection.InsufficientMaterial);
+            materialCost = new(sourceSlot, rule.MaterialItemId, payment.CarriedMaterials);
+        }
 
         EquipmentReinforcementProtectionDefinition? protectionDefinition = null;
         ItemReference? protectionItem = null;
@@ -109,7 +112,7 @@ internal sealed class EquipmentReinforcementDomainService(
         var character = characters.Get(session.CharacterId);
         if (await character.IdentityAsync(ct).ConfigureAwait(false) is null)
             return new(EquipmentReinforcementRejection.NoSession);
-        if (await character.GoldAsync(ct).ConfigureAwait(false) < goldCost)
+        if (await character.GoldAsync(ct).ConfigureAwait(false) < payment.CarriedGold)
             return new(EquipmentReinforcementRejection.InsufficientGold);
 
         if (rule.CanUseAutomaticProtection && protectionSlot is null)
@@ -133,9 +136,9 @@ internal sealed class EquipmentReinforcementDomainService(
         rule = rule.ResolveRoll(draw);
         var succeeded = rule.TryReinforce(draw, chanceBenefits);
         var plan = await plans.ReinforcementAsync(target, rule,
-            new(materialLocation, rule.MaterialItemId, rule.MaterialCount),
+            materialCost,
             protectionSlot is { } ticket ? new(ticket, protectionItem!.ItemId, 1) : null,
-            new(protectionDefinition, succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), resolvedKind), succeeded, ct).ConfigureAwait(false);
+            new(protectionDefinition, succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), succeeded || quote.IsTicket ? 0 : rolls.Next(10_000), resolvedKind), succeeded, ct, payment.CarriedGold).ConfigureAwait(false);
         var decision = plan.Decision;
         if (decision.Rejection != EquipmentReinforcementRejection.None) return new(decision.Rejection);
         var context = new EffectExecutionContext(session.AccountId, session.CharacterId, timeProvider.GetUtcNow(), footprint, session);
@@ -158,8 +161,10 @@ internal sealed class EquipmentReinforcementDomainService(
                 new EquipmentReinforcementReward(reward.Slot, reward.ItemId, reward.Count)),
             _ => Enumerable.Empty<EquipmentReinforcementReward>(),
         }).ToArray();
-        var materialRemaining = final.First(change => change.Slot == materialLocation).Core is { } remaining
-            && remaining.ItemId == rule.MaterialItemId ? remaining.Count : 0;
+        var materialRemaining = materialCost is { } spent
+            ? final.First(change => change.Slot == spent.Slot).Core is { } remaining && remaining.ItemId == spent.ItemId
+                ? remaining.Count : 0
+            : source?.Count ?? 0;
         var receipt = new EquipmentReinforcementReceipt(session, targetSlot, materialSlot,
             decision.ConsumeProtection ? protectionSlot : null, oldLevel, decision.NewLevel,
             decision.Outcome, materialRemaining, applied.Changes<GoldEffectChange>().LastOrDefault()?.Remaining
@@ -168,7 +173,7 @@ internal sealed class EquipmentReinforcementDomainService(
         if (await AnnouncedLevelAsync(resolvedKind, quote.IsTicket, oldLevel, decision, ct).ConfigureAwait(false) is { } announced)
             await events.EnqueueAsync(new EquipmentUpgradeAnnounced(session.CharacterId, target.Snapshot.ItemId, resolvedKind,
                 announced, decision.Outcome == EquipmentReinforcementOutcome.Succeeded), ct).ConfigureAwait(false);
-        return new(EquipmentReinforcementRejection.None, receipt);
+        return new(EquipmentReinforcementRejection.None, receipt, payment.ContributionUsed);
     }
 
     /// <summary>

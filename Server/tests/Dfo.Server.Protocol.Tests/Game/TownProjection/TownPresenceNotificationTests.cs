@@ -56,7 +56,7 @@ public sealed class TownPresenceNotificationTests
         var existing = Participant(source, new CharacterId(61), x: 300);
         var state = new TownPresenceSynchronizationState(1, 0, newcomer, [existing]);
 
-        var messages = await new TownParticipantPublishedHandler(NoStreetAssaultFlags()).ComposeAsync(
+        var messages = await new TownParticipantPublishedHandler(NoStreetAssaultFlags(), TestRequired.DisabledPublicUpgrade).ComposeAsync(
             new NotificationRecipient(new CharacterId(61), new NetworkConnectionId("Game:61")),
             new TownParticipantPublished(state),
             CancellationToken.None);

@@ -9,4 +9,6 @@ public interface IAccountMaterialRuleService
     bool TryGetByItemId(int itemId, out AccountMaterialDefinition definition);
 
     AccountMaterialDefinition Get(AccountMaterialKind kind);
+
+    MaterialCost CostFor(AccountMaterialKind kind, int count);
 }

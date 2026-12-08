@@ -57,6 +57,9 @@ public sealed record EquipmentReinforcementReceipt(
     IReadOnlyList<EquipmentReinforcementReward> DestroyRewards,
     DateTimeOffset PreparedAt);
 
+public readonly record struct ReinforcementContribution(int Gold, int ClearCubes);
+
 public sealed record EquipmentReinforcementResult(
     EquipmentReinforcementRejection Rejection,
-    EquipmentReinforcementReceipt? Receipt = null);
+    EquipmentReinforcementReceipt? Receipt = null,
+    ReinforcementContribution ContributionUsed = default);

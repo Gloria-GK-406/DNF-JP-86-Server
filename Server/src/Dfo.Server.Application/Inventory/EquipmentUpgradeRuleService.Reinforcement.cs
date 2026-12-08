@@ -8,6 +8,29 @@ namespace Dfo.Server.Application.Inventory;
 
 internal sealed partial class EquipmentUpgradeRuleService
 {
+    private static readonly AccountMaterialDefinition ClearCube =
+        AccountMaterialCatalog.Definitions.Single(definition => definition.Kind == AccountMaterialKind.ClearCube);
+
+    public EquipmentReinforcementPayment PriceReinforcement(EquipmentReinforcementQuote quote,
+        EquipmentUpgradeKind kind, ReinforcementContribution available)
+    {
+        var rule = quote.Rule ?? throw new InvalidOperationException("Reinforcement quote lacks its rule.");
+        if ((quote.ResolvedKind ?? kind) != EquipmentUpgradeKind.Reinforcement || quote.IsTicket || quote.IsPortable)
+            return new(rule.GoldCost, rule.MaterialCount, default);
+
+        var donatedGold = Math.Min(rule.GoldCost, available.Gold);
+        var donatedCubes = rule.MaterialItemId == ClearCube.ItemId ? Math.Min(rule.MaterialCount, available.ClearCubes) : 0;
+        var carriedMaterials = rule.MaterialCount - donatedCubes;
+        BusinessSlot? fullyFundedSlot = null;
+        if (donatedCubes > 0 && carriedMaterials == 0)
+        {
+            if (!AccountMaterialCatalog.TryGetSlotIndex(ClearCube.ItemId, out var index))
+                throw new InvalidOperationException("Clear cube lacks its shared material slot.");
+            fullyFundedSlot = new BusinessSlot(BusinessInventorySpace.SharedMaterial, index);
+        }
+        return new(rule.GoldCost - donatedGold, carriedMaterials, new(donatedGold, donatedCubes), fullyFundedSlot);
+    }
+
     private static bool AllowsMedalUpgrade(EquipmentUpgradeKind kind, bool hasProtection) =>
         kind == EquipmentUpgradeKind.Reinforcement && !hasProtection;
 
