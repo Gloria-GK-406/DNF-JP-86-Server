@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.BossTower;
@@ -7,7 +8,8 @@ using Dfo.Server.Application.Events.Features.HotDeal;
 namespace Dfo.Server.Application.World;
 
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
-    bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled, bool GrowthSupportEnabled = false);
+    bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled, bool GrowthSupportEnabled = false,
+    bool GuessNumberEnabled = false);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
@@ -15,7 +17,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
     HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
     HotDealRuleService hotDeal, YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
-    PhantomAnvilRuleService phantomAnvil) : IActivityTownNpcDomainService
+    PhantomAnvilRuleService phantomAnvil,
+    ITownDefinitionSource towns) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -73,6 +76,11 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         var anvil = PhantomAnvilEvent.Entrance;
         if (Matches<PhantomAnvilEvent>(anvil) && await phantomAnvil.CanPlaceNpcAsync(ct).ConfigureAwait(false))
             displays.Add(new(anvil, await events.IsOpenAsync<PhantomAnvilEvent>(now, ct).ConfigureAwait(false)));
+        var robot = GuessNumberEvent.Guide;
+        if (options.GuessNumberEnabled && Matches<GuessNumberEvent>(robot)
+            && (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is { } robotArea
+            && !(await towns.GetNpcIdsAsync(robotArea.MapPath, ct).ConfigureAwait(false)).Contains(robot.Position.NpcId))
+            displays.Add(new(robot, await events.IsOpenAsync<GuessNumberEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

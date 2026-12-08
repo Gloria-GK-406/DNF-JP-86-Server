@@ -304,12 +304,12 @@ internal sealed partial class ManagedEventBaselineHost
     {
         var context = new MonsterDropContext(new(Guid.NewGuid()), 1, 19, new(0, 0), 1, DungeonDifficulty.Normal,
             1, 85, 3, Session.CharacterId, [new(Session.AccountId, Session.CharacterId)], DropDrawMultipliers.Default)
-            { AllowsLuckyBalloonBoxes = true };
+            { AllowsActivityMonsterDrops = true };
         var balloons = Get<ILuckyBalloonDomainService>();
         var box = await balloons.DrawBoxAsync(context, default);
         Assert.Equal(490002057, box?.ItemId);
         Assert.Null(await balloons.DrawBoxAsync(context with { MonsterRank = 0 }, default));
-        Assert.Null(await balloons.DrawBoxAsync(context with { AllowsLuckyBalloonBoxes = false }, default));
+        Assert.Null(await balloons.DrawBoxAsync(context with { AllowsActivityMonsterDrops = false }, default));
         Assert.Null(await balloons.DrawBoxAsync(context with { DungeonId = 999 }, default));
         return true;
     });

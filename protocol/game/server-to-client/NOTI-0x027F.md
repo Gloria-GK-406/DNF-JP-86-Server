@@ -108,3 +108,7 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 **CurrentImplementation（#453，候选）。** 活动 `2453` 在暗黑城活动广场 `2:2` 控制铁砧 `367`，开放时先撤下再显示，关闭时只撤下。隔离 TCP 核对了进场、在线启停及重启用帧序。**ClientVerified（显隐）**。2026-12-08 用户在广场原地确认停用后铁砧消失、重新开启后只出现一个。现行点位按 [原生窗口站位要求](../client-to-server/0x02B0.md#待实机补全) 调整，菜单与窗口继续复测。[候选实机步骤](../../../Document/tasks/a21-activity-453/candidate.md#隔离演练)
 
 **RuntimeObserved / CurrentImplementation。** A21 使用幻影瞬移药后，服务器记录已扣药并到达 `2:2 (2440,290)`，用户报告落地无铁砧。药剂传送投影原先漏掉步行切区已有的 `TownAreaEntered`。现在幻影瞬移和重发后的城镇重绘都在 `0x0017` 后经该触发刷新，TCP 核对了先撤后显且重发不重复扣药。
+
+## 猜数小游戏金刚 GO（#541）
+
+**ContentStatic / CurrentImplementation。** dev PVF 的 NPC `20157` 声明显隐活动 `2359`，暗黑城活动广场 `2:2` 未放置该 NPC。启用 `GuessNumber:EnableTownNpc` 后，服务端在 `(650,208)` 开放时下发撤下、显示，关闭时只下发撤下。目标地图已有静态点位时不重复投影。客户端画面和原生菜单待 A21 验收。[规则与验收](../../../Document/tasks/a21-activity-541/evidence-and-acceptance.md#金刚-go-显隐)

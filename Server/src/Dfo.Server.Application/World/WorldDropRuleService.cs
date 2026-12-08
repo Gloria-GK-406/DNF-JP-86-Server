@@ -5,6 +5,11 @@ using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.World;
 
+internal interface IWorldDropContribution
+{
+    ValueTask<IReadOnlyList<RolledDrop>> DrawAsync(MonsterDropRequest request, CancellationToken ct);
+}
+
 internal sealed class WorldDropRuleService(IWorldDropTableSource source, WorldDropOptions options) : IWorldDropRuleService
 {
     private readonly Lock gate = new();

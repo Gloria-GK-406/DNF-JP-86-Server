@@ -60,6 +60,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "guess-number",
+    "hasParameters": true
+  },
+  {
     "typeKey": "guild-red-packet-entrance",
     "hasParameters": false
   },

@@ -21,6 +21,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.Fatigue;
 using Dfo.Server.Protocol.Game.Snorkeling;
+using Dfo.Server.Protocol.Game.GuessNumber;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.Logging;
 
@@ -44,7 +45,7 @@ public sealed class GameQuestClearCouponCommandHandler(
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
     IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks,
     IBeanstalkDomainService beanstalk, ILuckyBalloonDomainService luckyBalloon, IGrowthEquipmentDomainService growthEquipment,
-    ISnorkelingDomainService snorkeling)
+    ISnorkelingDomainService snorkeling, IGuessNumberDomainService guessNumber)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -82,6 +83,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             {
                 QuestClearCouponRequest.StoryBookAction => Branch.StoryBook,
                 QuestClearCouponRequest.GrowthWeaponDurationAction => Branch.GrowthWeaponDuration,
+                QuestClearCouponRequest.GuessNumberDigitAction => Branch.GuessNumberDigit,
                 QuestClearCouponRequest.LuckyStarAction => Branch.LuckyStar,
                 QuestClearCouponRequest.RandomFatiguePotionAction => Branch.Fatigue,
                 QuestClearCouponRequest.AuraSkinSlotAction => Branch.AuraSkinSlot,
@@ -153,6 +155,12 @@ public sealed class GameQuestClearCouponCommandHandler(
                     if (branch == Branch.StoryBook)
                         return new ActionOutcome(null, null, null, StoryBook: await storyBooks.PrepareAsync(
                             session, slot, (int)message.Reserved2, clock.GetUtcNow(), token).ConfigureAwait(false));
+                    if (branch == Branch.GuessNumberDigit)
+                    {
+                        var used = await guessNumber.UseDigitAsync(session, slot, clock.GetUtcNow(), footprint, token)
+                            .ConfigureAwait(false);
+                        return new ActionOutcome(used.Inventory, null, null, GuessNumber: used);
+                    }
                     if (branch == Branch.LostLand)
                     {
                         var used = await lostLandItems.UseAsync(session, slot,
@@ -242,7 +250,13 @@ public sealed class GameQuestClearCouponCommandHandler(
             return true;
         }
         var receipt = action.Inventory ?? throw new InvalidOperationException("Stackable action returned no inventory receipt.");
-        if (action.BalloonBox is { } boxResult)
+        if (action.GuessNumber is { } digitUse)
+        {
+            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
+                    FollowingMessages: [new GuessNumberStateMessage(digitUse.State), GuessNumberNotice.OpenedDigit(digitUse.Digit)]), ct).ConfigureAwait(false);
+        }
+        else if (action.BalloonBox is { } boxResult)
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
@@ -378,8 +392,8 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action, ErrorCode = error }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling, GuessNumberDigit }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
         DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null,
-        LuckyBalloonBoxOpened? BalloonBox = null);
+        LuckyBalloonBoxOpened? BalloonBox = null, GuessNumberDigitUse? GuessNumber = null);
 }

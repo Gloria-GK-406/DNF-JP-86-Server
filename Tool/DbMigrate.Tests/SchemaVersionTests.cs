@@ -298,6 +298,31 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_eighty_one_adds_guess_number_progress_and_preserves_snorkeling_progress()
+    {
+        var path = Unversioned.NewPath("guess-number-v81");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_guess_number;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_snorkeling_accounts VALUES(7,'summer',100,2,3,1,9,2);
+                PRAGMA user_version=81;
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((81L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_guess_number"));
+            Assert.Equal(9, Scalar(path, "SELECT total_dives FROM event_snorkeling_accounts WHERE account_id=7 AND season_id='summer'"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_five_adds_starter_mail_ledger_without_changing_phoenix_claims()
     {
         var path = Unversioned.NewPath("phoenix-starter-v75");
