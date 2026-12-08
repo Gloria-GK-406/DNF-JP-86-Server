@@ -54,6 +54,32 @@ public sealed class EquipmentUpgradeRuleServiceTests
     }
 
     [Theory]
+    [InlineData(3037, 4, EquipmentUpgradeKind.Reinforcement, false, false, 100, 4, false)]
+    [InlineData(3037, 12, EquipmentUpgradeKind.Reinforcement, false, false, 100, 10, true)]
+    [InlineData(3033, 12, EquipmentUpgradeKind.Reinforcement, false, false, 100, 0, false)]
+    [InlineData(3037, 12, EquipmentUpgradeKind.Amplification, false, false, 0, 0, false)]
+    [InlineData(3037, 12, EquipmentUpgradeKind.Reinforcement, true, false, 0, 0, false)]
+    [InlineData(3037, 12, EquipmentUpgradeKind.Reinforcement, false, true, 0, 0, false)]
+    public async Task Contribution_only_covers_ordinary_reinforcement_and_clear_cube_costs(
+        int recipeMaterial, int offeredCubes, EquipmentUpgradeKind resolvedKind, bool isTicket, bool isPortable,
+        int usedGold, int usedCubes, bool fullyFunded)
+    {
+        var rules = Rules(new(80, 82, 2, "ring", null), recipeMaterial: recipeMaterial);
+        var quote = await rules.QuoteReinforcementAsync(Piece(), default);
+        var rule = Assert.IsAssignableFrom<IEquipmentReinforcementRule>(quote.Rule);
+
+        var payment = rules.PriceReinforcement(
+            quote with { ResolvedKind = resolvedKind, IsTicket = isTicket, IsPortable = isPortable },
+            EquipmentUpgradeKind.Reinforcement, new(100, offeredCubes));
+
+        Assert.Equal(new ReinforcementContribution(usedGold, usedCubes), payment.ContributionUsed);
+        Assert.Equal(rule.GoldCost - usedGold, payment.CarriedGold);
+        Assert.Equal(rule.MaterialCount - usedCubes, payment.CarriedMaterials);
+        Assert.Equal(fullyFunded ? new BusinessSlot(BusinessInventorySpace.SharedMaterial, 4) : (BusinessSlot?)null,
+            payment.FullyFundedMaterialSlot);
+    }
+
+    [Theory]
     [InlineData(false, EquipmentReinforcementRejection.None)]
     [InlineData(true, EquipmentReinforcementRejection.InvalidRequest)]
     public async Task Ordinary_equipment_can_use_a_ticket_without_protection(
@@ -205,13 +231,13 @@ public sealed class EquipmentUpgradeRuleServiceTests
     private static ItemSnapshot Piece() => ItemSnapshot.FromCore(StackableItemCore.Create(1, 3000, 1000)
         with { Durability = 45, AmplifyValue = 5 }, false);
 
-    private static EquipmentUpgradeRuleService Rules(EquipmentDefinition definition, int failureWeight = 0)
+    private static EquipmentUpgradeRuleService Rules(EquipmentDefinition definition, int failureWeight = 0, int recipeMaterial = 3037)
     {
-        var content = new Content(definition, failureWeight);
+        var content = new Content(definition, failureWeight, recipeMaterial);
         return new(content, content, content, content, NullLogger<EquipmentUpgradeRuleService>.Instance);
     }
 
-    private sealed class Content(EquipmentDefinition definition, int failureWeight) : IEquipmentDefinitionSource,
+    private sealed class Content(EquipmentDefinition definition, int failureWeight, int recipeMaterial) : IEquipmentDefinitionSource,
         IEquipmentReinforcementDefinitionSource, IEquipmentOutworldContentSource, IEquipmentForgingContentSource
     {
         public ValueTask<int> InitializeAsync(CancellationToken ct) => ValueTask.FromResult(1);
@@ -260,7 +286,7 @@ public sealed class EquipmentUpgradeRuleServiceTests
             (await GetNormalTableAsync(ct))! with { MedalMaterialWeights = [1, 1, 1] };
 
         public ValueTask<EquipmentReinforcementTable?> GetNormalTableAsync(CancellationToken ct) =>
-            ValueTask.FromResult<EquipmentReinforcementTable?>(new([new(1, new double[19], failureWeight, 1, 0, 3037, 10)],
+            ValueTask.FromResult<EquipmentReinforcementTable?>(new([new(1, new double[19], failureWeight, 1, 0, recipeMaterial, 10)],
                 Enumerable.Repeat(100, 100).ToArray(), [1, 1, 1], Enumerable.Range(0, 12).Select(x => (double)x).ToArray(),
                 new Dictionary<int, double> { [0] = 1 }, new Dictionary<int, int>(), new Dictionary<int, int>(),
                 new(3243, 40, 10, new Dictionary<int, double>(), new Dictionary<int, int>()), 12));

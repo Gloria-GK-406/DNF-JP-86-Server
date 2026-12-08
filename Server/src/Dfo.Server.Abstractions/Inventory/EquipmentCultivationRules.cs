@@ -8,6 +8,9 @@ public sealed record EquipmentReinforcementQuote(EquipmentReinforcementRejection
     IEquipmentReinforcementRule? Rule = null, bool IsTicket = false, EquipmentUpgradeKind? ResolvedKind = null,
     bool IsPortable = false);
 
+public readonly record struct EquipmentReinforcementPayment(int CarriedGold, int CarriedMaterials,
+    ReinforcementContribution ContributionUsed, BusinessSlot? FullyFundedMaterialSlot = null);
+
 public sealed record EquipmentProtectionCandidate(BusinessSlot Slot, int ItemId);
 
 public sealed record EquipmentProtectionChoice(BusinessSlot Slot,
