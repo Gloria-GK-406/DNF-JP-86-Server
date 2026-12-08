@@ -261,6 +261,7 @@ public sealed class PhantomAnvilWireTests
         byte[] weapon = [234, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0];
         Assert.Contains(client.Frames, frame => IsClaimState(frame, 0, 0));
         Assert.Contains(await RequestAsync(client, 0x02B1, weapon, ct), frame => IsClaimState(frame, 1, 0));
+        var yesterdayDailySequence = checked((ushort)(client.LastOutboundSequence + 1));
         Assert.Contains(await RequestAsync(client, 0x02B1, daily, ct), frame => IsClaimState(frame, 1, 1));
 
         var reset = server.Services.GetRequiredService<IDailyResetRuleService>();
@@ -277,6 +278,10 @@ public sealed class PhantomAnvilWireTests
                 $"timer:ScheduledTaskHostedService/{registration.Id}", InternalCommandCancellation.BodyOnly), ct);
         await client.ReadUntilAsync(frame => IsClaimState(frame, 1, 0), ct);
 
+        Assert.DoesNotContain(await RequestAsync(client, 0x02B1, daily, ct, yesterdayDailySequence),
+            frame => IsClaimState(frame, 1, 1));
+        Assert.Equal(1L, Assert.Single(await server.QueryAsync(
+            "SELECT COUNT(*) FROM mailbox_attachments WHERE item_template_id=490000659;", ct))[0]);
         Assert.Contains(await RequestAsync(client, 0x02B1, weapon, ct), frame => IsClaimState(frame, 1, 0));
         Assert.Contains(await RequestAsync(client, 0x02B1, daily, ct), frame => IsClaimState(frame, 1, 1));
         Assert.Equal(1L, Assert.Single(await server.QueryAsync(

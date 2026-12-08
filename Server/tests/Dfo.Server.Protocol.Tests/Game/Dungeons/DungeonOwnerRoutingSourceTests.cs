@@ -260,6 +260,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "An old trade command cannot advance or settle the current trade."),
         new(Rule.Stale, "Game/PublicUpgrade/PublicUpgradeCommand.cs", "HandleAsync", 1,
             "A replayed room command cannot alter a newer room or transfer the same donation again."),
+        new(Rule.Stale, "Game/EventReward/EventRewardRegistration.cs", "HandleAsync", 1,
+            "An old phantom-anvil claim cannot grant the reward of the next game day or activity season."),
 
         .. Routes.Select(route => new Site(Rule.Locate, route.Path, route.Member, 1, route.Commands + ": the one locate")),
         new(Rule.Locate, PartyStages, "LocatePartyOf", 1,

@@ -97,7 +97,7 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.Auction.AuctionRegistration.AddAuction(services, configuration);
         Dfo.Server.Application.PrivateStore.PrivateStoreRegistration.AddPrivateStore(services);
         Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
-        services.AddEvents(configuration);
+        services.AddEvents();
         Events.Features.HotDeal.HotDealRegistration.AddHotDeal(services, configuration);
         services.AddJoust();
         services.AddSeriaDecoration();
@@ -106,6 +106,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddCardGame(configuration);
         services.AddLuckyBalloon();
         services.AddHugePumpkin(configuration);
+        services.AddPhantomAnvil(configuration);
         services.AddGrowthSupport(configuration);
         PhoenixWeaponEvent.Register(services);
         GrowthEquipmentEvent.Register(services);
