@@ -39,19 +39,15 @@ internal sealed class SlotMachineEncoder : GameCmdMessageEncoder<SlotMachineResp
         if (result.Status == SlotMachineStatus.Ready) return [1];
         if (result is not { Status: SlotMachineStatus.Settled, View: { } view, Payout: { } payout }) return [0, 2];
 
-        // Candidate display record: resolved reward, daily ordinal, template, quantity.
-        var body = new byte[17];
+        // The client queues these records for window 0x2F2. This activity delivers rewards by mail.
+        var body = new byte[8];
         body[0] = 1;
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(1), (ushort)view.Remaining);
-        body[3] = 1;
-        body[4] = 1;
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(5), (ushort)view.Settled);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), payout.ItemId);
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(11), (ushort)payout.Count);
-        body[13] = 3;
-        body[14] = payout.Reels.First;
-        body[15] = payout.Reels.Second;
-        body[16] = payout.Reels.Third;
+        body[3] = 0;
+        body[4] = 3;
+        body[5] = payout.Reels.First;
+        body[6] = payout.Reels.Second;
+        body[7] = payout.Reels.Third;
         return body;
     }
 }

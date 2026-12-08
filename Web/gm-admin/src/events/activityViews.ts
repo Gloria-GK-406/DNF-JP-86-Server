@@ -40,7 +40,7 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
     parameters: { Editor: GrowthEquipmentParameters, initialValue: initialGrowthEquipment },
   },
   'guess-number': { label: '猜数小游戏', parameters: { Editor: GuessNumberParameters, initialValue: initialGuessNumber } },
-  'slot-machine': { label: '老虎机' },
+  'slot-machine': { label: '好运袖珍罐' },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {
     label: '幸运气球',

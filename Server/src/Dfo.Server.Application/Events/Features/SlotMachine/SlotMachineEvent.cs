@@ -11,7 +11,7 @@ internal sealed class SlotMachineEvent(SlotMachineRules defaults, IItemPlacement
     : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(SlotMachineActivity.EventId, "slot-machine",
-        new(0, "initial", false, "老虎机", "老虎机", "在普通城镇用 !slot 查看次数，开始后停止三轴，奖励通过邮箱领取。",
+        new(0, "initial", false, "疯狂拼图玩转袖珍罐", "好运袖珍罐", "开始拼图后点击组合图案，奖励通过邮箱领取。",
             "", "", null, null), SupportsNewSeason: true);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
@@ -24,13 +24,13 @@ internal sealed class SlotMachineEvent(SlotMachineRules defaults, IItemPlacement
         EventConfiguration configuration, bool prepareState, CancellationToken ct)
     {
         var rules = FrozenRules(configuration) ?? defaults;
-        if (!rules.IsValid) return new("老虎机次数、图案或奖励配置无效。");
+        if (!rules.IsValid) return new("袖珍罐拼图次数、图案或奖励配置无效。");
         foreach (var item in rules.Reels.Select(row => row.ItemId).Append(rules.FallbackItemId).Distinct())
         {
             var placement = await items.PlacementForAsync(item, ct).ConfigureAwait(false);
             if (placement is not { WorldClass: ItemWorldClass.Interchangeable }
                 || placement.Destination.Space is BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot)
-                return new($"老虎机奖励 {item} 不是可邮寄的堆叠物品。");
+                return new($"袖珍罐拼图奖励 {item} 不是可邮寄的堆叠物品。");
         }
         return new(null, prepareState ? JsonSerializer.SerializeToElement(rules) : null);
     }
