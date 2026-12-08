@@ -72,7 +72,6 @@ internal sealed partial class GameSendChatCommandHandler(
     IYundyRunDomainService yundyRun,
     IPhantomAnvilDomainService anvil,
     ISlotMachineDomainService slotMachine,
-    IAdventurerTrainingDomainService adventurerTraining,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -168,17 +167,6 @@ internal sealed partial class GameSendChatCommandHandler(
             && await slotChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
             return true;
 
-        if (!isItemLink && route.Kind == ChatKind.Area && AdventurerTrainingChat.TryParse(request.Text) is { } training)
-        {
-            if (GameRequestFreshness.IsStale(request.Metadata)) return false;
-            var result = await units.WriteAsync(execution, new("AdventurerTraining", [recipient]),
-                (_, token) => adventurerTraining.PlayAsync(speaker, training, token), ct).ConfigureAwait(false);
-            if (sessions.IsInWorld(speaker))
-                await outbox.RegisterExplicitAsync(connection.ConnectionId,
-                    new([new GameServerNoticeMessage("[养成] " + result, GameServerNoticeModes.ChatLine)], []), ct)
-                    .ConfigureAwait(false);
-            return true;
-        }
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)
         {

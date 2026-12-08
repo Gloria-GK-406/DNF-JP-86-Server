@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Raids;
 using Dfo.Server.Abstractions.Guilds;
 
@@ -30,7 +31,7 @@ public sealed class DungeonEntryRoutingDomainService(
     IBeanstalkDungeonDomainService beanstalk, IBattleshipGraciaDomainService carrier,
     IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty, IKronosDungeonDomainService kronos,
     IYundyRunDomainService yundyRun,
-    ITerraRaceDomainService terraRace) : IDungeonEntryRoutingDomainService
+    ITerraRaceDomainService terraRace, IAdventurerTrainingDomainService training) : IDungeonEntryRoutingDomainService
 {
     public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct) =>
         entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
@@ -47,6 +48,7 @@ public sealed class DungeonEntryRoutingDomainService(
         : kronos.Supports(entry.DungeonId) ? kronos.EnterAsync(entry, ct)
         : entry.DungeonId == YundyRun.DungeonId ? yundyRun.EnterAsync(entry, ct)
         : entry.DungeonId == ITerraRaceDomainService.DungeonId ? terraRace.EnterAsync(entry, ct)
+        : entry.DungeonId == IAdventurerTrainingDomainService.VacationDungeon ? training.EnterVacationAsync(entry, ct)
         : ruins.Supports(entry.DungeonId) ? ruins.EnterAsync(entry, ct)
         : lostLand.Supports(entry.DungeonId) ? lostLand.EnterAsync(entry, ct)
         : guardian.Supports(entry.DungeonId) ? guardian.EnterAsync(entry, ct)

@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
@@ -186,6 +187,7 @@ internal sealed partial class GameTownMovementCommandHandler :
                     TownCrossingRefusal.RoundTableEntry => "圆桌活动开放期间，请先完成赛丽亚房间梅林的引导任务。",
                     TownCrossingRefusal.ThreeKingdomsCampEntry => "活动开放时，50级及以上角色可从赛丽亚房间进入三国营地。",
                     TownCrossingRefusal.KronosClosed => "众神之墓活动尚未开放。",
+                    TownCrossingRefusal.AdventurerTrainingEntry => "活动开放时，请由符合等级要求的角色从赛丽亚房间的「我的幸福小家」进入。",
                     _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
                 }, cancellationToken).ConfigureAwait(false);
             return false;
@@ -208,7 +210,9 @@ internal sealed partial class GameTownMovementCommandHandler :
         }
         // Persist accepted area crossings before publishing memory state or client projections.
         // A failed write leaves the old town intact; transient channels retain the home position.
-        if (!channel.IsTransient && (standing.TownId != message.TownId || standing.AreaId != message.AreaId))
+        // The activity house and town share one departure point kept in the saved town position.
+        if (!channel.IsTransient && message.TownId != IAdventurerTrainingDomainService.ActivityTown
+            && (standing.TownId != message.TownId || standing.AreaId != message.AreaId))
         {
             var destination = standing with
             {

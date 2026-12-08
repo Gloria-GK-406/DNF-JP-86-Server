@@ -1,36 +1,58 @@
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.World;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Abstractions.Events;
 
 public enum AdventurerTrainingAction
 {
-    Help,
     Name,
-    Supply,
     Work,
     Hobby,
-    Vacation,
-    Swim,
-    Cancel,
     Restart,
+    Visit,
 }
 
-public sealed record AdventurerTrainingInput(AdventurerTrainingAction Action, string? Name = null,
-    int Round = 0, int Step = 0, int Lane = 0);
+public sealed record AdventurerTrainingInput(AdventurerTrainingAction Action, string? Name = null, int Lane = 0);
 
 public interface IAdventurerTrainingDomainService
 {
-    ValueTask<string> PlayAsync(SelectedSessionIdentity player, AdventurerTrainingInput input, CancellationToken ct);
+    const byte ActivityTown = 29;
+    const short VacationDungeon = 6005;
+    const int EventId = 60502;
+    const int ShopNpc = 3094;
+    const int CoinItem = 490002636;
+    const int LegacyCoinItem = 10157966;
+    ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npc, DateTimeOffset now, CancellationToken ct);
+    ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct);
+    ValueTask<DungeonEntryAttempt> EnterVacationAsync(DungeonEntryContext entry, CancellationToken ct);
+    ValueTask<AdventurerTrainingResult> ScoreVacationAsync(SelectedSessionIdentity player, AdventurerVacationReport report, CancellationToken ct);
+    ValueTask<bool> RecordOnlineAsync(SelectedSessionIdentity player, DateTimeOffset now, CancellationToken ct);
+    ValueTask<AdventurerTrainingState?> ReadAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct);
+    ValueTask<AdventurerTrainingResult> PlayNativeAsync(SelectedSessionIdentity player, AdventurerTrainingInput input, CancellationToken ct);
 }
 
-public sealed record AdventurerTrainingProgress(
-    string? Name = null, int Experience = 0, int Mood = 10, int Points = 0, int Coins = 0,
-    int LastSupplyDay = -1, int Completions = 0, int Work = 0, int Hobbies = 0, int Vacations = 0,
-    string? LastEnding = null, int RoundNumber = 0, AdventurerTrainingRound? Round = null);
+public sealed record AdventurerVacationReport(int Delta, int Elapsed, byte Phase);
+public sealed record AdventurerVacationProgress(Guid Run, int Score, long LastReportAt, bool Settled = false);
 
-public sealed record AdventurerTrainingRound(int Step, int Score, int Air, int PearlLane, int FishLane,
-    DateTimeOffset ExpiresAt);
+public sealed record AdventurerTrainingState(AdventurerTrainingProgress Progress, byte Age, int CarriedCoins);
+public sealed record AdventurerTrainingResult(AdventurerTrainingState? State, bool Success, bool Aged,
+    IReadOnlyList<MaterialDebit>? Debits = null, ItemDeliveryReceipt? Delivery = null);
+
+public sealed record AdventurerTrainingProgress(
+    string? Name = null, int Experience = 0, int Mood = 10, int Points = 0, int Completions = 0,
+    int Work = 0, int Hobbies = 0, int Vacations = 0)
+{
+    public bool NativeRules { get; init; }
+    public ushort[] Affinity { get; init; } = new ushort[11];
+    public Dictionary<byte, string> Endings { get; init; } = [];
+    public long? LastVisitAt { get; init; }
+    public string? OnlineSession { get; init; }
+    public long OnlineSampleAt { get; init; }
+    public int OnlineSeconds { get; init; }
+    public AdventurerVacationProgress? Vacation { get; init; }
+}
 
 public interface IAdventurerTrainingPersistence
 {

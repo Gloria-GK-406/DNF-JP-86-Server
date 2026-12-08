@@ -40,7 +40,7 @@ internal sealed partial class DungeonRunStore
                 if (this.store.RunOf(characterId) is not { } aggregate)
                     return null;
 
-                if (aggregate.Layout.Mode.Kind is DungeonRunKind.HalloweenTrain or DungeonRunKind.YundyRun
+                if (aggregate.Layout.Mode.Kind is DungeonRunKind.HalloweenTrain or DungeonRunKind.YundyRun or DungeonRunKind.AdventurerVacation
                     || aggregate.LostLandExploration?.HasExpired(this.clock.GetUtcNow()) == true) return null;
                 if (aggregate.ModeState is DungeonRunModeState.MoroLaboratory { Won: not null }) return null;
                 var actor = new RoomActorId(aggregate.CurrentCell, actorSequence);

@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
@@ -56,7 +57,9 @@ internal sealed class NpcShopRuleService(
         var unitGold = definition.GoldPrice is { } price ? Math.Max(0L, (long)price + definition.AddPrice) : 0L;
         var totalGold = unitGold * count;
         var materials = new List<NpcShopMaterialCost>();
-        foreach (var group in definition.Materials.GroupBy(cost => cost.ItemId))
+        foreach (var group in definition.Materials.GroupBy(cost =>
+            npcId == IAdventurerTrainingDomainService.ShopNpc && shopId == 175 && cost.ItemId == IAdventurerTrainingDomainService.LegacyCoinItem
+                ? IAdventurerTrainingDomainService.CoinItem : cost.ItemId))
         {
             var cost = group.Sum(value => (long)value.Count) * count;
             if (group.Key <= 0 || cost is <= 0 or > int.MaxValue)

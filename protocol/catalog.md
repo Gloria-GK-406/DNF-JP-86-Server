@@ -209,7 +209,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **CurrentImplementation（本地候选）**。托管活动 60502 从 [区域聊天 `!raise`](game/client-to-server/0x0011.md#冒险家养成入口502) 进入，使用现有活动列表、系统聊天和邮件。隔离 TCP 已验证养成、专属采集、重登续玩和成年金币领取，真实 A21 测试待安排。 [规则和测试步骤](../Document/tasks/a21-activity-502/README.md)
 
-**ClientStatic / ContentStatic。** A21 原生使用活动 ID 284，dev 和 upstream PVF 均有活动镇 29、NPC 3093/3094 及休假副本 6005。请求为 [创建 0x0352](game/client-to-server/0x0352.md) 的单 DSTR、[养成 0x0353](game/client-to-server/0x0353.md) 的两个 `u8`、[重置 0x0354](game/client-to-server/0x0354.md) 与 [访客 0x0356](game/client-to-server/0x0356.md) 的零正文，以及 [休假 0x0355](game/client-to-server/0x0355.md) 的两阶段 13 B 上报。[全量 0x0315](game/server-to-client/NOTI-0x0315.md) 消费姓名和结局记录，[升级 0x0316](game/server-to-client/NOTI-0x0316.md) 消费 28 B。原生入口、货币和结算仍待采样。 [三方对照](../Document/tasks/a21-activity-502/README.md#三方证据)
+**ClientStatic / ContentStatic。** A21 原生使用活动 ID 284，dev 和 upstream PVF 均有活动镇 29、NPC 3093/3094 及休假副本 6005。请求为 [创建 0x0352](game/client-to-server/0x0352.md) 的单 DSTR、[养成 0x0353](game/client-to-server/0x0353.md) 的两个 `u8`、[重置 0x0354](game/client-to-server/0x0354.md) 与 [访客 0x0356](game/client-to-server/0x0356.md) 的零正文，以及 [休假 0x0355](game/client-to-server/0x0355.md) 的两阶段 13 B 上报。[全量 0x0315](game/server-to-client/NOTI-0x0315.md) 消费姓名和结局记录，[升级 0x0316](game/server-to-client/NOTI-0x0316.md) 消费 28 B。**CurrentImplementation。** #502 本地候选已接镇 29 和独立 6005 回合，隔离 TCP 经同一角色验证状态、库存和结算。A21 真实入口、冰冰兑换界面及成年演出仍待客户端复测。 [三方对照](../Document/tasks/a21-activity-502/README.md#三方证据)
 
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 

@@ -202,6 +202,7 @@ internal static class ProtocolAlgorithmFixture
             Default<IOnlineCharacterRuntimeDomainService>(), Default<ISelectedSessionDomainService>(), TimeProvider.System),
         values.OfType<IEventManagementDomainService>().LastOrDefault() ?? Default<IEventManagementDomainService>(),
         values.OfType<ICharacterDomainService>().LastOrDefault() ?? Default<ICharacterDomainService>(),
+        new(0, 17, 0, 0, 1, 15),
         values.OfType<TimeProvider>().LastOrDefault() ?? TimeProvider.System,
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 

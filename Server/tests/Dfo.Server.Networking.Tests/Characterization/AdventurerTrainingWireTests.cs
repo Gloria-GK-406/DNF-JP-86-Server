@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
-using System.Text;
-using System.Text.RegularExpressions;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.World;
@@ -49,7 +51,7 @@ public sealed class AdventurerTrainingWireTests
         frame.Is(0, 0x027F) && frame.Body.IndexOf("[npc]3093 "u8) >= 0;
 
     [PvfFact]
-    public async Task Town_chat_raises_an_adventurer_across_relogin_and_settles_one_completion_mail()
+    public async Task Native_house_activity_town_and_vacation_settle_only_once()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
@@ -59,161 +61,181 @@ public sealed class AdventurerTrainingWireTests
             Clock = clock,
             Settings = new Dictionary<string, string?>
             {
+                ["AdventurerTraining:CoinDropPercent"] = "100",
                 ["AdventurerTraining:CompletionGold"] = "321",
                 ["AdventurerTraining:CompletionItemId"] = "490002636",
                 ["AdventurerTraining:CompletionItemCount"] = "3",
             },
         }, ct);
-        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(17);
+        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(55);
         using var player = await server.EnterWorldAsync("trainer", "training", "Trainer", ct,
-            () => server.ExecuteSqlAsync($"UPDATE characters SET level=17, exp={experience} WHERE character_id=1;", ct));
-        using var guest = await server.EnterWorldAsync("guest", "training-guest", "Guest", ct);
-        await player.MoveToSharedAreaAsync(ct);
-        await guest.MoveToSharedAreaAsync(ct);
+            () => server.ExecuteSqlAsync($"UPDATE characters SET tutorial_completed=1, last_inn_town_id=2, level=55, exp={experience};", ct));
 
-        Assert.Contains("未开放", await ChatAsync(player, "!raise", ct));
+        await MoveAsync(player, 29, 0, ct);
+        Assert.DoesNotContain(player.Frames, IsState);
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
-        var id = (await events.ListAsync(clock.Now, ct)).Entries.Single(entry => entry.Type == "adventurer-training").EventId;
+        const int id = IAdventurerTrainingDomainService.EventId;
         await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
         {
             await events.ChangeAsync(new EventChange(id, 0, "configure", Title: "Training", ShortName: "Train",
-                Description: "Public area chat !raise", StartNotice: "", EndNotice: "",
+                Description: "", StartNotice: "", EndNotice: "",
                 StartsAt: clock.Now.AddDays(-1), EndsAt: clock.Now.AddDays(3)), "fixture", clock.Now, ct);
             await events.ChangeAsync(new EventChange(id, 1, "enable"), "fixture", clock.Now, ct);
         }));
-        await guest.FenceAsync(ct);
-        Assert.DoesNotContain(guest.Frames, IsTrainingLine);
-        Assert.Contains("17 级", await ChatAsync(guest, "!raise name Guest", ct));
-        Assert.Empty(await server.QueryAsync("SELECT account_id FROM event_adventurer_training;", ct));
 
-        Assert.Contains("!raise name", await ChatAsync(player, "!raise", ct));
-        Assert.Contains("名字须", await ChatAsync(player, "!raise name Invalid_1", ct));
-        Assert.Contains("已为 小海 命名", await ChatAsync(player, "!raise name 小海", ct));
-        Assert.Contains("需要 5 岁", await ChatAsync(player, "!raise work", ct));
-        Assert.Contains("当前活动积分 24、活动币 6", await ChatAsync(player, "!raise supply", ct));
-        Assert.Contains("已领过", await ChatAsync(player, "!raise supply", ct));
-        for (var i = 0; i < 3; i++)
-            Assert.Contains("兴趣活动完成", await ChatAsync(player, "!raise hobby", ct));
-        Assert.Contains("经验 26/76", await ChatAsync(player, "!raise work", ct));
+        var training = server.Services.GetRequiredService<IAdventurerTrainingDomainService>();
+        Assert.True(server.Services.GetRequiredService<ISelectedSessionDomainService>()
+            .TryGetInWorld(new CharacterId(player.WireUserId), out var session));
+        var selected = session!;
+        Task Mutate(Func<ValueTask> action) =>
+            TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, action));
+        await Mutate(async () =>
+        {
+            var run = Guid.NewGuid();
+            for (var i = 0; i < 5; i++)
+                await training.RecordClearAsync(selected.AccountId, Guid.NewGuid(), 4, 55, clock.Now, ct);
+            await training.RecordClearAsync(selected.AccountId, run, 4, 55, clock.Now, ct);
+            await training.RecordClearAsync(selected.AccountId, run, 4, 55, clock.Now, ct);
+            await training.RecordClearAsync(selected.AccountId, Guid.NewGuid(), 4, 86, clock.Now, ct);
+            var inventory = server.Services.GetRequiredService<IItemDeliveryDomainService>();
+            var generator = server.Services.GetRequiredService<IMonsterDropDomainService>();
+            var context = new MonsterDropContext(new(run), 4, 35, new(0, 0), 101, DungeonDifficulty.Normal,
+                1, 55, 0, selected.CharacterId, [new(selected.AccountId, selected.CharacterId)], DropDrawMultipliers.Default)
+            { AllowsActivityMonsterDrops = true };
+            var drops = await generator.GenerateGroundAsync(1, context, ct);
+            Assert.Single(drops, drop => drop.ItemId == 490002636 && drop.Count == 1);
+            Assert.DoesNotContain(await generator.GenerateGroundAsync(1, context with { AllowsActivityMonsterDrops = false }, ct),
+                drop => drop.ItemId == 490002636);
+            await inventory.GrantToInventoryAsync(selected.AccountId, selected.CharacterId, [new(490002636, 6)], "test", ct, mailOverflow: false);
+        });
+        for (var i = 0; i <= 40; i++)
+        {
+            clock.Now = CharacterizationHost.Now.AddSeconds(i * 30);
+            await Mutate(async () => { await training.RecordOnlineAsync(selected, clock.Now, ct); });
+        }
 
-        var first = await ChatAsync(player, "!raise vacation", ct);
-        Assert.Equal(first, await ChatAsync(player, "!raise vacation", ct));
-        var initialAction = Move(first, pearl: true);
-        var second = await ChatAsync(player, initialAction, ct);
-        Assert.Contains("1-2，气量 1，得分 3", second);
-        var expectedSequence = player.LastOutboundSequence;
-        var beforeReplay = player.Frames.Count();
-        await SendChatAsync(player, initialAction, ct, expectedSequence);
+        var before = player.Frames.Count();
+        await MoveAsync(player, 29, 1, ct);
+        Assert.DoesNotContain(player.Frames.Skip(before), IsState);
+        await MoveAsync(player, 29, 0, ct);
+        Assert.Equal((Age: 0, Experience: 0, Mood: 10, Points: 13, Coins: 6), ReadState(player.Frames.Last(IsState)));
+
+        Assert.Equal(1, (await ActionAsync(player, 0x0352, WireClient.DStrings("Sea"), ct)).Body[0]);
+        Assert.Equal(0, (await ActionAsync(player, 0x0352, WireClient.DStrings("Again"), ct)).Body[0]);
+        await MoveAsync(player, 29, 1, ct);
+        Assert.Equal(0, (await ActionAsync(player, 0x0353, [0, 1], ct)).Body[0]);
+        Assert.Equal(1, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
+        Assert.Equal((1, 3, 10, 12, 5), ReadState(player.Frames.Last(IsState)));
+
+        await server.ExecuteSqlAsync("""
+            UPDATE event_adventurer_training SET progress=json_set(progress,'$.Experience',90,'$.Mood',0);
+            """, ct);
+        Assert.Equal(0, (await ActionAsync(player, 0x0353, [0, 1], ct)).Body[0]);
+        await server.ExecuteSqlAsync("""
+            UPDATE event_adventurer_training SET progress=json_set(progress,'$.Mood',1);
+            """, ct);
+        Assert.Equal(1, (await ActionAsync(player, 0x0353, [0, 1], ct)).Body[0]);
+        Assert.Equal((5, 100, 0, 9, 6), ReadState(player.Frames.Last(IsState)));
+
+        await player.SendAsync(0x0010, [.. CharacterizationSteps.U32(6005), 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0], ct);
         await player.FenceAsync(ct);
-        Assert.DoesNotContain(player.Frames.Skip(beforeReplay), IsTrainingLine);
-        Assert.Equal(second, await ChatAsync(player, initialAction, ct));
+        var run = server.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(selected.CharacterId);
+        Assert.Equal(DungeonRunKind.AdventurerVacation, run?.Layout.Mode.Kind);
+        await player.SendAsync(0x0025, new byte[8], ct);
+        await player.FenceAsync(ct);
+        await ReportAsync(player, 10, 0, 1, ct);
+        await ReportAsync(player, 10, 0, 1, ct);
+        await ReportAsync(player, 60, 0, 2, ct);
+        Assert.Equal((100L, 4L, 4L), await StoredAsync(server, ct));
 
-        var (mid, ticket) = await server.IssueTicketAsync("training", ct);
-        using var next = await server.ConnectAsync("second-character", ct);
-        await next.LoginAsync(mid, ticket, ct);
-        await next.CreateCharacterAsync("TrainerNext", ct);
-        await server.ExecuteSqlAsync($"UPDATE characters SET level=17, exp={experience} WHERE character_id=3;", ct);
-        await next.SelectCharacterAsync(ct, rosterIndex: 1);
-        Assert.Contains(next.Frames, frame => frame.Is(0, 0x006C) && frame.Body.IndexOf("!raise"u8) >= 0);
-        await next.MoveToSharedAreaAsync(ct);
-        Assert.Equal(second, await ChatAsync(next, "!raise", ct));
-        Assert.Contains("经验 55/76", await FinishDiveAsync(next, second, start: 2, ct));
+        clock.Now = clock.Now.AddSeconds(11);
+        await ReportAsync(player, 60, 11000, 2, ct);
+        Assert.Equal((5, 135, 6, 4, 5), ReadState(player.Frames.Last(IsState)));
+        await ReportAsync(player, 60, 11000, 2, ct);
+        Assert.Equal((135L, 4L, 5L), await StoredAsync(server, ct));
 
-        Assert.Contains("2-1", await ChatAsync(next, "!raise vacation", ct));
-        clock.Now = clock.Now.AddSeconds(121);
-        Assert.Contains("已超时", await ChatAsync(next, "!raise swim 2 1 1", ct));
-        var lastDive = await ChatAsync(next, "!raise vacation", ct);
-        Assert.Contains("3-1", lastDive);
-        var ending = await FinishDiveAsync(next, lastDive, start: 1, ct);
-        Assert.Contains("20 岁", ending);
-        Assert.Contains("成年奖励已寄给当前角色", ending);
-        Assert.Contains("已完成 1/5 轮", ending);
-        Assert.Contains("没有进行中", await ChatAsync(next, "!raise swim 3 4 1", ct));
-        Assert.Contains("本轮已完成", await ChatAsync(next, "!raise hobby", ct));
-
+        await player.SendAsync(0x002A, [], ct);
+        await player.FenceAsync(ct);
+        await MoveAsync(player, 29, 0, ct);
+        await MoveAsync(player, 29, 1, ct);
+        await server.ExecuteSqlAsync("""
+            UPDATE event_adventurer_training SET progress=json_set(progress,'$.Experience',2410);
+            """, ct);
+        Assert.Equal(1, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
+        Assert.Equal((20, 2412, 9, 3, 4), ReadState(player.Frames.Last(IsState)));
+        Assert.Equal(0, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
         var mail = Assert.Single(await server.QueryAsync("""
-            SELECT COUNT(DISTINCT m.message_id), SUM(a.gold_amount), MAX(m.receiver_character_id),
-                MAX(CASE WHEN a.asset_kind='gold' THEN a.attachment_id END),
+            SELECT COUNT(DISTINCT m.message_id), SUM(a.gold_amount),
                 MAX(CASE WHEN a.item_template_id=490002636 AND a.item_count=3 THEN a.attachment_id END)
             FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
             WHERE m.delivery_key LIKE 'adventurer-training:%';
             """, ct));
-        Assert.Equal(new object[] { 1L, 321L, 3L }, mail.Take(3));
-        var attachment = checked(0x40000000u + Convert.ToUInt32(mail[3]));
-        var beforeClaim = Assert.Single(await server.QueryAsync("SELECT carried_gold FROM character_stats WHERE character_id=3;", ct));
-        await next.SendAsync(0x005F, BitConverter.GetBytes(attachment), ct);
-        var claim = await next.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct);
-        Assert.Equal(1, claim.Body[0]);
-        await next.SendAsync(0x005F, BitConverter.GetBytes(attachment), ct);
-        var duplicate = await next.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct);
-        Assert.Equal(0, duplicate.Body[0]);
-        var afterClaim = Assert.Single(await server.QueryAsync("SELECT carried_gold FROM character_stats WHERE character_id=3;", ct));
-        Assert.Equal(321, Convert.ToInt64(afterClaim[0]) - Convert.ToInt64(beforeClaim[0]));
-        Assert.NotNull(mail[4]);
-        var itemAttachment = checked(0x40000000u + Convert.ToUInt32(mail[4]));
-        await next.SendAsync(0x005F, BitConverter.GetBytes(itemAttachment), ct);
-        var itemClaim = await next.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct);
-        Assert.Equal(1, itemClaim.Body[0]);
-        await next.SendAsync(0x005F, BitConverter.GetBytes(itemAttachment), ct);
-        Assert.Equal(0, (await next.ReadUntilAsync(frame => frame.Is(1, 0x005F), ct)).Body[0]);
-        var itemState = Assert.Single(await server.QueryAsync(
-            "SELECT claimed_flag, item_count FROM mailbox_attachments WHERE attachment_id=" + mail[4], ct));
-        Assert.Equal(new object[] { 1L, 3L }, itemState);
-        var bag = Assert.Single(await server.QueryAsync("""
-            SELECT COALESCE(SUM(count),0) FROM item_slots
-            WHERE owner_scope='character' AND owner_id=3 AND kind='template' AND id=490002636;
-            """, ct));
-        Assert.Equal(3L, bag[0]);
-        Assert.Contains("已开启下一轮", await ChatAsync(next, "!raise restart", ct));
-        Assert.Contains("已为 次轮 命名", await ChatAsync(next, "!raise name 次轮", ct));
-        Assert.Contains("已领过", await ChatAsync(next, "!raise supply", ct));
-        clock.Now = clock.Now.AddDays(1);
-        Assert.Contains("补给已领取", await ChatAsync(next, "!raise supply", ct));
-        Assert.Contains("4-1", await ChatAsync(next, "!raise vacation", ct));
-        Assert.Contains("本局没有结算奖励", await ChatAsync(next, "!raise cancel 4", ct));
-        Assert.Contains("没有进行中", await ChatAsync(next, "!raise cancel 4", ct));
-        Assert.Contains("次轮 1 岁", await ChatAsync(next, "!raise", ct));
-        await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
+        Assert.Equal(new object[] { 1L, 321L }, mail.Take(2));
+        var attachment = checked(0x40000000u + Convert.ToUInt32(mail[2]));
+        Assert.Equal(1, (await ActionAsync(player, 0x005F, BitConverter.GetBytes(attachment), ct)).Body[0]);
+        Assert.Equal(0, (await ActionAsync(player, 0x005F, BitConverter.GetBytes(attachment), ct)).Body[0]);
+        Assert.Equal((2412L, 3L, 7L), await StoredAsync(server, ct));
+        Assert.Equal(1, (await ActionAsync(player, 0x0354, [], ct)).Body[0]);
+        Assert.Equal((0, 0, 10, 3, 7), ReadState(player.Frames.Last(IsState)));
+        byte[] purchase = [.. CharacterizationSteps.U32(10157957), .. CharacterizationSteps.U32(1),
+            .. CharacterizationSteps.U32(175), .. CharacterizationSteps.U32(3094)];
+        Assert.Equal(0, (await ActionAsync(player, 0x0015, purchase, ct)).Body[0]);
+        await Mutate(async () =>
         {
-            await events.ChangeAsync(new EventChange(id, 2, "disable"), "fixture", clock.Now, ct);
-        }));
-        Assert.Contains("未开放", await ChatAsync(next, "!raise vacation", ct));
+            var inventory = server.Services.GetRequiredService<IItemDeliveryDomainService>();
+            await inventory.GrantToInventoryAsync(selected.AccountId, selected.CharacterId,
+                [new(490002636, 8)], "test", ct, mailOverflow: false);
+        });
+        Assert.Equal(1, (await ActionAsync(player, 0x0015, purchase, ct)).Body[0]);
+        Assert.Equal((0L, 3L, 0L), await StoredAsync(server, ct));
+        Assert.Equal(0, (await ActionAsync(player, 0x0015, purchase, ct)).Body[0]);
+        await MoveAsync(player, 2, 0, ct);
+        Assert.Equal(0, (await ActionAsync(player, 0x0352, WireClient.DStrings("Outside"), ct)).Body[0]);
     }
 
-    private static async Task<string> FinishDiveAsync(WireClient player, string prompt, int start, CancellationToken ct)
+    private static bool IsState(WireFrame frame) => frame.Is(0, 0x0315);
+
+    private static (int Age, int Experience, int Mood, int Points, int Coins) ReadState(WireFrame frame)
     {
-        for (var step = start; step <= 4; step++)
-            prompt = await ChatAsync(player, Move(prompt, pearl: step != 3), ct);
-        Assert.Contains("海底采集结束，得分 10", prompt);
-        return prompt;
+        var body = frame.Body;
+        var nameLength = BinaryPrimitives.ReadInt32LittleEndian(body[1..]);
+        var status = body[(5 + nameLength)..];
+        return (status[0], BinaryPrimitives.ReadInt32LittleEndian(status[1..]), status[5],
+            BinaryPrimitives.ReadInt32LittleEndian(status[6..]), BinaryPrimitives.ReadInt32LittleEndian(status[14..]));
     }
 
-    private static string Move(string prompt, bool pearl)
+    private static async Task MoveAsync(WireClient player, byte town, byte area, CancellationToken ct)
     {
-        var match = Regex.Match(prompt, @"海底采集 (\d+)-(\d+).*鱼群在 ([1-3])，珍珠在 ([1-3])");
-        Assert.True(match.Success, prompt);
-        return $"!raise swim {match.Groups[1].Value} {match.Groups[2].Value} {match.Groups[pearl ? 4 : 3].Value}";
+        var body = Convert.FromHexString("01013E07FF00050100000000000000");
+        body[0] = town;
+        body[1] = area;
+        await player.SendAsync(0x0024, body, ct);
+        await player.FenceAsync(ct);
     }
 
-    private static async Task<string> ChatAsync(WireClient client, string text, CancellationToken ct)
+    private static async Task<WireFrame> ActionAsync(WireClient player, ushort type, byte[] body, CancellationToken ct)
     {
-        await SendChatAsync(client, text, ct);
-        var reply = await client.ReadUntilAsync(IsTrainingLine, ct);
-        return Encoding.UTF8.GetString(reply.Body[5..]);
+        await player.SendAsync(type, body, ct);
+        var reply = await player.ReadUntilAsync(frame => frame.Is(1, type), ct);
+        await player.FenceAsync(ct);
+        return reply;
     }
 
-    private static Task SendChatAsync(WireClient client, string text, CancellationToken ct, ushort? replay = null)
+    private static async Task ReportAsync(WireClient player, int score, int elapsed, byte phase, CancellationToken ct)
     {
-        var utf8 = Encoding.UTF8.GetBytes(text);
-        var body = new byte[11 + utf8.Length];
-        body[0] = 3;
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(7), utf8.Length);
-        utf8.CopyTo(body, 11);
-        return client.SendAsync(0x0011, body, ct, replaySequence: replay);
+        await player.SendAsync(0x0355, [.. BitConverter.GetBytes(score), .. BitConverter.GetBytes(elapsed), 0, 0, 0, 0, phase], ct);
+        await player.FenceAsync(ct);
     }
 
-    private static bool IsTrainingLine(WireFrame frame) =>
-        frame.Is(0, 0x01F7) && frame.Body.Length >= 5 && frame.Body[5..].StartsWith("[养成] "u8);
+    private static async Task<(long Experience, long Points, long Coins)> StoredAsync(CharacterizationHost server, CancellationToken ct)
+    {
+        var row = Assert.Single(await server.QueryAsync("""
+            SELECT json_extract(progress,'$.Experience'),json_extract(progress,'$.Points'),
+                (SELECT COALESCE(SUM(count),0) FROM item_slots WHERE owner_scope='character' AND kind='template' AND id=490002636)
+            FROM event_adventurer_training;
+            """, ct));
+        return (Convert.ToInt64(row[0]), Convert.ToInt64(row[1]), Convert.ToInt64(row[2]));
+    }
 
     private sealed class TrainingClock : TimeProvider
     {

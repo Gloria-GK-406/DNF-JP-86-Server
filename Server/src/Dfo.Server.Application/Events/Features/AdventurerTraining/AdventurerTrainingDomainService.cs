@@ -1,206 +1,216 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.World;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class AdventurerTrainingDomainService(AdventurerTrainingRules rules,
+internal sealed partial class AdventurerTrainingDomainService(AdventurerTrainingRules rules,
     IEventManagementDomainService events, IEventPersistence configurations, IAdventurerTrainingPersistence progress,
-    IDailyResetRuleService days, IOnlineCharacterRuntimeDomainService runtime, ICharacterDomainService characters,
-    ICharacterActivityAdmission admission, IItemDeliveryDomainService delivery, TimeProvider clock)
+    IOnlineCharacterRuntimeDomainService runtime, ICharacterDomainService characters,
+    ICharacterActivityAdmission admission, IItemDeliveryDomainService delivery, TimeProvider clock,
+    ICharacterBusinessInventoryDomainService carried, IMaterialConsumptionDomainService materials,
+    IDungeonDefinitionSource dungeons, ISelectedSessionDomainService sessions,
+    IDungeonAdmissionDomainService dungeonAdmission, IDungeonVisitDomainService visits,
+    IDungeonStructureRuleService layouts, IDungeonRunQueryDomainService runs)
     : IAdventurerTrainingDomainService
 {
     private const int MaximumCompletions = 5;
-    private const int MaximumExperience = 76;
     private const int MaximumPoints = 200;
-    private const int MaximumCoins = 100;
+    private const int CoinItemId = IAdventurerTrainingDomainService.CoinItem;
+    private static readonly int[] AgeThresholds =
+        [0, 15, 30, 60, 90, 150, 210, 270, 330, 483, 637, 790, 943, 1097, 1250, 1469, 1688, 1907, 2127, 2412];
 
-    public async ValueTask<string> PlayAsync(SelectedSessionIdentity player, AdventurerTrainingInput input,
+    public async ValueTask<AdventurerTrainingState?> ReadAsync(SelectedSessionIdentity player, DateTimeOffset at,
         CancellationToken ct)
     {
-        var now = clock.GetUtcNow();
-        await configurations.AcquireWriteAsync(ct);
-        if (!await events.IsOpenAsync<AdventurerTrainingEvent>(now, ct))
-            return "冒险家养成活动未开放。";
-
-        if (runtime.StandingOf(player) is not { Area.Instance: 0 } standing
-            || (rules.TownId != 0 && standing.Area.TownId != rules.TownId)
-            || admission.Conflict(ActivityAdmission.AdventurerTraining, player) is not null)
-            return "请在允许参与的公共城镇区域操作。";
-        if (await characters.Get(player.CharacterId).ProgressAsync(ct) is not { } character
-            || character.Level < rules.MinimumLevel)
-            return $"冒险家养成需要角色等级达到 {rules.MinimumLevel} 级。";
-
-        var configuration = await configurations.ConfigurationAsync(AdventurerTrainingEvent.Definition.EventId, ct)
-            ?? AdventurerTrainingEvent.Definition.InitialConfiguration;
-        var original = await progress.ReadAsync(player.AccountId, configuration.SeasonId, ct) ?? new();
-        var state = original;
-        var expired = state.Round is { } round && round.ExpiresAt <= now;
-        if (expired)
-            state = state with { Round = null };
-
-        var (next, message) = Apply(state, input, days.PeriodDay(now).DayNumber, now);
-        if (next.Experience == MaximumExperience && state.Experience < MaximumExperience)
-        {
-            var ending = Ending(next);
-            next = next with { Completions = next.Completions + 1, LastEnding = ending };
-            if (rules.CompletionGold > 0 || rules.CompletionItemId > 0)
-            {
-                ItemDeliveryGrant[] items = rules.CompletionItemId == 0 ? []
-                    : [new(rules.CompletionItemId, rules.CompletionItemCount)];
-                var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, items, "冒险家养成奖励", ct,
-                    new(MailDeliveryKey: $"adventurer-training:{configuration.SeasonId}:{player.AccountId.Value}:{next.Completions}")
-                    {
-                        MailBody = $"{next.Name} 已成长到 20 岁，达成「{ending}」。",
-                        MailExpiresAt = now.AddDays(15),
-                        MailGold = rules.CompletionGold,
-                    }).ConfigureAwait(false);
-                if (receipt.MailIds.Count != 1 || receipt.MailedCount != items.Sum(item => item.Count))
-                    throw new InvalidOperationException("The training completion reward was not fully delivered.");
-                message += $" 达成「{ending}」，成年奖励已寄给当前角色。";
-            }
-            else
-                message += $" 达成「{ending}」。";
-        }
-        if (next != original)
-            await progress.SaveAsync(player.AccountId, configuration.SeasonId, next, ct);
-        if (next.Experience > state.Experience)
-            message += " " + Status(next);
-        if (expired)
-            message = "上次海底采集已超时。 " + message;
-        return message;
+        if (await TrainingSeasonAsync(at, ct).ConfigureAwait(false) is not { } season) return null;
+        return await ViewAsync(player, await ReadNativeProgressAsync(player.AccountId, season, ct).ConfigureAwait(false), at, ct)
+            .ConfigureAwait(false);
     }
 
-    private (AdventurerTrainingProgress State, string Reply) Apply(AdventurerTrainingProgress state,
-        AdventurerTrainingInput input, int day, DateTimeOffset now)
+    public async ValueTask<AdventurerTrainingResult> PlayNativeAsync(SelectedSessionIdentity player,
+        AdventurerTrainingInput input, CancellationToken ct)
     {
-        if (input.Action == AdventurerTrainingAction.Help)
-        {
-            var status = Status(state);
-            if (state.Completions >= MaximumCompletions)
-                return (state, status + " 本期养成已完成。");
-            if (state.Experience == MaximumExperience)
-                return (state, status + " 输入 !raise restart 开启下一轮。");
-            if (state.Name is not null && state.Round is null)
-                status += " 可用 !raise supply、!raise work、!raise hobby、!raise vacation。";
-            return (state, status);
-        }
-        if (state.Round is { } round)
-            return InDive(state, round, input);
-        if (input.Action is AdventurerTrainingAction.Swim or AdventurerTrainingAction.Cancel)
-            return (state, "没有进行中的海底采集。");
-        if (state.Completions >= MaximumCompletions)
-            return (state, $"本期已完成 {MaximumCompletions} 轮，结局「{state.LastEnding}」。");
-        if (state.Name is null)
-            return Create(state, input);
-        if (state.Experience == MaximumExperience)
-            return Restart(state, input);
+        var now = clock.GetUtcNow();
+        if (runtime.StandingOf(player) is not { Area.TownId: AdventurerTrainingEvent.ActivityTown }
+            || admission.Conflict(ActivityAdmission.AdventurerTraining, player) is not null
+            || await characters.Get(player.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { } character
+            || character.Level < rules.MinimumLevel)
+            return new(null, false, false);
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is not { } season)
+            return new(null, false, false);
 
-        return input.Action switch
+        var state = await ReadNativeProgressAsync(player.AccountId, season, ct).ConfigureAwait(false);
+        var before = await ViewAsync(player, state, now, ct).ConfigureAwait(false);
+        var next = state;
+        MaterialConsumptionResult? debit = null;
+        ItemDeliveryReceipt? receipt = null;
+
+        if (input.Action == AdventurerTrainingAction.Name && state.Name is null && state.Completions < MaximumCompletions
+            && input.Name is { Length: >= 1 and <= 8 } name && name.All(char.IsLetterOrDigit))
+            next = state with { Name = name, LastVisitAt = now.ToUnixTimeSeconds() };
+        else if (input.Action == AdventurerTrainingAction.Restart && before.Age == 20 && state.Completions < MaximumCompletions)
+            next = state with { Name = null, Experience = 0, Mood = 10, Work = 0, Hobbies = 0, Vacations = 0,
+                LastVisitAt = null, Affinity = new ushort[11] };
+        else if (before.Age is > 0 and < 20)
         {
-            AdventurerTrainingAction.Supply => Supply(state, day),
-            AdventurerTrainingAction.Work => Work(state),
-            AdventurerTrainingAction.Hobby => Hobby(state),
-            AdventurerTrainingAction.Vacation => Vacation(state, now),
-            _ => (state, "本轮养成还在进行。输入 !raise 查看状态。"),
+            switch (input.Action)
+            {
+                case AdventurerTrainingAction.Work when before.Age >= 5 && state.Points >= 3 && state.Mood >= 1
+                    && input.Lane is >= 1 and <= 10:
+                    next = AddExperience(state with { Work = state.Work + 1, Points = state.Points - 3,
+                        Mood = Math.Max(0, state.Mood - 2), Affinity = IncreasedAffinity(state, input.Lane) }, 10);
+                    receipt = await delivery.GrantToInventoryAsync(player.AccountId, player.CharacterId, [new(CoinItemId, 1)],
+                        season.Title, ct, mailOverflow: true).ConfigureAwait(false);
+                    break;
+                case AdventurerTrainingAction.Hobby when state.Points >= 1 && before.CarriedCoins >= 1:
+                    var slot = (await CoinStacksAsync(player, now, ct).ConfigureAwait(false)).First().BusinessSlot!.Value;
+                    debit = await materials.ConsumeAsync(player, [new(slot, CoinItemId, 1)], ct).ConfigureAwait(false);
+                    if (debit.Success)
+                        next = AddExperience(state with { Hobbies = state.Hobbies + 1, Points = state.Points - 1,
+                            Mood = Math.Min(10, state.Mood + 3), Affinity = IncreasedAffinity(state, 0) }, 3);
+                    break;
+                case AdventurerTrainingAction.Visit when state.LastVisitAt is { } visit && now.ToUnixTimeSeconds() - visit >= 600:
+                    next = AddExperience(state with { LastVisitAt = now.ToUnixTimeSeconds() }, 1);
+                    break;
+            }
+        }
+
+        if (ReferenceEquals(state, next)) return new(before, false, false);
+        return await SaveActionAsync(player, season, before.Age, next, now, ct, debit?.Debits, receipt).ConfigureAwait(false);
+    }
+
+    private async ValueTask<AdventurerTrainingResult> SaveActionAsync(SelectedSessionIdentity player, EventConfiguration season,
+        byte oldAge, AdventurerTrainingProgress next, DateTimeOffset now, CancellationToken ct,
+        IReadOnlyList<MaterialDebit>? debits = null, ItemDeliveryReceipt? receipt = null)
+    {
+        var age = NativeAge(next);
+        if (oldAge < 20 && age == 20)
+        {
+            var highest = Enumerable.Range(0, next.Affinity.Length).MaxBy(i => next.Affinity[i]);
+            var ending = highest == 0 ? 0 : (highest - 1) * 2 + (next.Mood >= 7 ? 1 : 2);
+            var endings = new Dictionary<byte, string>(next.Endings);
+            endings.TryAdd((byte)ending, next.Name!);
+            next = next with { Completions = next.Completions + 1, Endings = endings };
+            await SendCompletionAsync(player, season, next, now, ct).ConfigureAwait(false);
+        }
+
+        await progress.SaveAsync(player.AccountId, season.SeasonId, next, ct).ConfigureAwait(false);
+        return new(await ViewAsync(player, next, now, ct).ConfigureAwait(false), true, age > oldAge, debits, receipt);
+    }
+
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npc, DateTimeOffset now,
+        CancellationToken ct) =>
+        npc != IAdventurerTrainingDomainService.ShopNpc
+        || runtime.StandingOf(player) is { Area.TownId: AdventurerTrainingEvent.ActivityTown, Area.AreaId: 1 }
+            && await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is not null;
+
+    public async ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (level < rules.MinimumLevel || await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is null
+            || await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is not { } dungeon
+            || !DungeonRecommendation.IsRecommended(dungeon, level))
+            return;
+
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return;
+        var current = await ReadNativeProgressAsync(account, season, ct).ConfigureAwait(false);
+        if (current.Points >= MaximumPoints
+            || !await configurations.TryRecordConsumedRunAsync(AdventurerTrainingEvent.Definition.EventId,
+                season.SeasonId, account, run, ct).ConfigureAwait(false)) return;
+        await progress.SaveAsync(account, season.SeasonId, current with { Points = Math.Min(MaximumPoints, current.Points + 2) }, ct)
+            .ConfigureAwait(false);
+    }
+
+    public async ValueTask<bool> RecordOnlineAsync(SelectedSessionIdentity player, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!sessions.IsInWorld(player) || await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is null
+            || await characters.Get(player.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { } character
+            || character.Level < rules.MinimumLevel)
+            return false;
+
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (!sessions.IsInWorld(player) || await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is not { } season)
+            return false;
+        var current = await ReadNativeProgressAsync(player.AccountId, season, ct).ConfigureAwait(false);
+        var seconds = now.ToUnixTimeSeconds();
+        if (seconds <= current.OnlineSampleAt) return false;
+        var session = $"{player.ConnectionId.Value}:{player.ConnectionGeneration}";
+        var delta = seconds - current.OnlineSampleAt;
+        var elapsed = current.OnlineSeconds + (current.OnlineSession == session && delta <= 45 ? (int)delta : 0);
+        var earned = elapsed >= 1200 && current.Points < MaximumPoints;
+        await progress.SaveAsync(player.AccountId, season.SeasonId, current with
+        {
+            OnlineSession = session,
+            OnlineSampleAt = seconds,
+            OnlineSeconds = elapsed % 1200,
+            Points = current.Points + (earned ? 1 : 0),
+        }, ct).ConfigureAwait(false);
+        return earned;
+    }
+
+    private async ValueTask SendCompletionAsync(SelectedSessionIdentity player, EventConfiguration season,
+        AdventurerTrainingProgress state, DateTimeOffset now, CancellationToken ct)
+    {
+        if (rules.CompletionGold == 0 && rules.CompletionItemId == 0) return;
+        ItemDeliveryGrant[] items = rules.CompletionItemId == 0 ? [] : [new(rules.CompletionItemId, rules.CompletionItemCount)];
+        var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, items, "冒险家养成奖励", ct,
+            new(MailDeliveryKey: $"adventurer-training:{season.SeasonId}:{player.AccountId.Value}:{state.Completions}")
+            { MailBody = $"{state.Name} 已成长到 20 岁。", MailExpiresAt = now.AddDays(15), MailGold = rules.CompletionGold })
+            .ConfigureAwait(false);
+        if (receipt.MailIds.Count != 1 || receipt.MailedCount != items.Sum(item => item.Count))
+            throw new InvalidOperationException("The training completion reward was not fully delivered.");
+    }
+
+    private async ValueTask<EventConfiguration?> TrainingSeasonAsync(DateTimeOffset at, CancellationToken ct) =>
+        await events.IsOpenAsync<AdventurerTrainingEvent>(at, ct).ConfigureAwait(false)
+            ? await configurations.ConfigurationAsync(AdventurerTrainingEvent.Definition.EventId, ct).ConfigureAwait(false) : null;
+
+    private async ValueTask<AdventurerTrainingProgress> ReadNativeProgressAsync(AccountId account,
+        EventConfiguration season, CancellationToken ct)
+    {
+        var saved = await progress.ReadAsync(account, season.SeasonId, ct).ConfigureAwait(false);
+        return saved switch
+        {
+            null => new() { NativeRules = true },
+            { NativeRules: true } => saved,
+            _ => saved with { NativeRules = true, Experience = AgeThresholds[Math.Clamp(saved.Experience / 4, 0, 19)],
+                Points = 0 },
         };
     }
 
-    private static (AdventurerTrainingProgress, string) Create(AdventurerTrainingProgress state,
-        AdventurerTrainingInput input)
+    private async ValueTask<AdventurerTrainingState> ViewAsync(SelectedSessionIdentity player,
+        AdventurerTrainingProgress state, DateTimeOffset now, CancellationToken ct) =>
+        new(state, NativeAge(state), (await CoinStacksAsync(player, now, ct).ConfigureAwait(false)).Sum(item => item.Count));
+
+    private async ValueTask<ItemReference[]> CoinStacksAsync(SelectedSessionIdentity player, DateTimeOffset at,
+        CancellationToken ct) =>
+        (await carried.FindCarriedItemsAsync(player.CharacterId, CoinItemId, ct).ConfigureAwait(false) ?? [])
+            .Where(item => item.BusinessSlot is { } slot && slot.Space.IsCarriedItemSpace() && item.IsPile
+                && !item.Snapshot.IsMirror && item.Snapshot.EquipmentLockId == 0 && item.Snapshot.SortLockFlag == 0
+                && !item.Snapshot.Lifetime.IsExpired(at)).ToArray();
+
+    private static AdventurerTrainingProgress AddExperience(AdventurerTrainingProgress state, int experience) =>
+        state with { Experience = Math.Min(AgeThresholds[^1], state.Experience + experience) };
+
+    private static byte NativeAge(AdventurerTrainingProgress state) =>
+        state.Name is null ? (byte)0 : (byte)AgeThresholds.Count(threshold => state.Experience >= threshold);
+
+    private static ushort[] IncreasedAffinity(AdventurerTrainingProgress state, int index)
     {
-        if (input.Action != AdventurerTrainingAction.Name)
-            return (state, "请先输入 !raise name 名字。");
-        if (input.Name is not { Length: >= 1 and <= 8 } name || !name.All(char.IsLetterOrDigit))
-            return (state, "名字须为 1 至 8 个字母、汉字或数字。");
-        return (state with { Name = name }, $"已为 {name} 命名。输入 !raise supply 领取当日补给。");
-    }
-
-    private static (AdventurerTrainingProgress, string) Restart(AdventurerTrainingProgress state,
-        AdventurerTrainingInput input) =>
-        input.Action == AdventurerTrainingAction.Restart
-            ? (state with { Name = null, Experience = 0, Mood = 10, Work = 0, Hobbies = 0, Vacations = 0 },
-                "已开启下一轮。保留本期积分、活动币和已用补给次数，请重新命名。")
-            : (state, $"本轮已完成，结局「{state.LastEnding}」。输入 !raise restart 开启下一轮。");
-
-    private (AdventurerTrainingProgress, string) Supply(AdventurerTrainingProgress state, int day)
-    {
-        if (state.LastSupplyDay >= day)
-            return (state, "本账号已领过今日补给。");
-        var points = Math.Min(MaximumPoints, state.Points + rules.DailyPoints);
-        var coins = Math.Min(MaximumCoins, state.Coins + rules.DailyCoins);
-        return (state with { LastSupplyDay = day, Points = points, Coins = coins },
-            $"补给已领取，当前活动积分 {points}、活动币 {coins}。");
-    }
-
-    private static (AdventurerTrainingProgress, string) Work(AdventurerTrainingProgress state)
-    {
-        if (Age(state) < 5 || state.Points < 3 || state.Mood < 2)
-            return (state, "打工需要 5 岁、3 活动积分和至少 2 点心情。");
-        var next = Grow(state with { Work = state.Work + 1, Points = state.Points - 3,
-            Mood = state.Mood - 2, Coins = Math.Min(MaximumCoins, state.Coins + 1) }, 8);
-        return (next, "打工完成。");
-    }
-
-    private static (AdventurerTrainingProgress, string) Hobby(AdventurerTrainingProgress state)
-    {
-        if (state.Points < 1 || state.Coins < 1)
-            return (state, "兴趣活动需要 1 活动积分和 1 活动币。");
-        var next = Grow(state with { Hobbies = state.Hobbies + 1, Points = state.Points - 1,
-            Coins = state.Coins - 1, Mood = Math.Min(10, state.Mood + 3) }, 6);
-        return (next, "兴趣活动完成。");
-    }
-
-    private (AdventurerTrainingProgress, string) Vacation(AdventurerTrainingProgress state, DateTimeOffset now)
-    {
-        if (state.Points < 5 || state.Coins < 2)
-            return (state, "休假需要 5 活动积分和 2 活动币。");
-        var number = state.RoundNumber + 1;
-        var round = AdventurerTrainingDive.Start(now.AddSeconds(rules.RoundSeconds));
-        return (state with { Points = state.Points - 5, Coins = state.Coins - 2, RoundNumber = number, Round = round },
-            AdventurerTrainingDive.Prompt(number, round));
-    }
-
-    private static (AdventurerTrainingProgress, string) InDive(AdventurerTrainingProgress state,
-        AdventurerTrainingRound round, AdventurerTrainingInput input)
-    {
-        var prompt = AdventurerTrainingDive.Prompt(state.RoundNumber, round);
-        if (input.Round != state.RoundNumber)
-            return (state, prompt);
-        if (input.Action == AdventurerTrainingAction.Cancel)
-            return (state with { Round = null }, "已结束海底采集，本局没有结算奖励。");
-        if (input.Action != AdventurerTrainingAction.Swim || input.Step != round.Step || input.Lane is < 1 or > 3)
-            return (state, prompt);
-
-        var nextRound = AdventurerTrainingDive.Swim(round, input.Lane);
-        if (nextRound.Step <= AdventurerTrainingDive.Steps)
-            return (state with { Round = nextRound }, AdventurerTrainingDive.Prompt(state.RoundNumber, nextRound));
-        var next = Grow(state with { Vacations = state.Vacations + 1, Round = null,
-            Coins = Math.Min(MaximumCoins, state.Coins + 1 + nextRound.Score / 4),
-            Mood = Math.Min(10, state.Mood + 5) }, 9 + nextRound.Score * 2);
-        return (next, $"海底采集结束，得分 {nextRound.Score}。");
-    }
-
-    private static AdventurerTrainingProgress Grow(AdventurerTrainingProgress state, int experience) =>
-        state with { Experience = Math.Min(MaximumExperience, state.Experience + experience) };
-
-    private static int Age(AdventurerTrainingProgress state) => 1 + state.Experience / 4;
-
-    private static string Ending(AdventurerTrainingProgress state) =>
-        state.Vacations >= state.Work && state.Vacations >= state.Hobbies ? "海湾探索者"
-        : state.Work >= state.Hobbies ? "城镇工匠" : "生活艺术家";
-
-    private static string Status(AdventurerTrainingProgress state)
-    {
-        if (state.Round is { } round)
-            return AdventurerTrainingDive.Prompt(state.RoundNumber, round);
-        if (state.Name is null)
-            return "输入 !raise name 名字 开始养成。";
-        var result = $"{state.Name} {Age(state)} 岁，经验 {state.Experience}/{MaximumExperience}，心情 {state.Mood}，"
-            + $"活动积分 {state.Points}，活动币 {state.Coins}，已完成 {state.Completions}/{MaximumCompletions} 轮。";
-        return state.LastEnding is { } last ? result + $" 最近结局「{last}」。" : result;
+        var affinity = (ushort[])state.Affinity.Clone();
+        if (affinity[index] < ushort.MaxValue) affinity[index]++;
+        return affinity;
     }
 }
