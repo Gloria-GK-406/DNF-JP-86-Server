@@ -1,12 +1,14 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Application.Sessions;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
@@ -15,8 +17,21 @@ internal sealed class JewelryBattleDomainService(IEventManagementDomainService e
     IJewelryBattlePersistence progress, IDailyResetRuleService days, ISelectedSessionDomainService sessions,
     ICharacterItemUseDomainService places, ICharacterBusinessInventoryDomainService inventory,
     IMaterialConsumptionDomainService materials, IItemDeliveryDomainService delivery,
+    IOpeningInventoryDomainService opening, IRecipeCraftDomainService recipes,
     JewelryBattleRuleService rules, TimeProvider clock) : IJewelryBattleDomainService
 {
+    public bool SupportsFragmentUse(int itemId) => rules.IsFragment(itemId);
+
+    public async ValueTask<OpeningInventoryReceipt> UseFragmentAsync(SelectedSessionIdentity session, BusinessSlot slot,
+        DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)
+    {
+        var material = await opening.SourceAsync(session, slot, now, ct).ConfigureAwait(false);
+        if (!rules.IsFragment(material.ItemId))
+            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The selected material changed.");
+        var crafted = await recipes.CraftAsync(session, slot, 1, now, footprint, ct).ConfigureAwait(false);
+        return crafted.Inventory;
+    }
+
     public async ValueTask<JewelryBattleView?> ViewAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         var season = await OpenSeasonAsync(now, ct).ConfigureAwait(false);

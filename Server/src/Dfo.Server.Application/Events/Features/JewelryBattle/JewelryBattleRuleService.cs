@@ -28,6 +28,7 @@ internal sealed class JewelryBattleRuleService(JewelryBattleOptions options, IIt
     public int TicketItemId => Ticket;
     internal bool SendsDailyTicket => options.DailyTicketMail;
     internal bool OwnsShop(int npcId) => npcId == NpcId;
+    internal bool IsFragment(int itemId) => itemId == JewelryBattleView.FragmentItemId;
     internal bool SupportsDifficulty(uint difficulty) => difficulty <= 2;
     internal bool AllowsPlayAt(ItemUsePlace? place) => place == ItemUsePlace.SeriaRoom;
     internal bool SupportsReport(uint finish) => finish <= 1;

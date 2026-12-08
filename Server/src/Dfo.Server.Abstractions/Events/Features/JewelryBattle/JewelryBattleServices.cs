@@ -1,6 +1,8 @@
+using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Events;
@@ -22,6 +24,9 @@ public sealed record JewelryBattleResult(JewelryBattleView? View = null, uint? S
 
 public interface IJewelryBattleDomainService : IOnlineTicketRefillDomainService
 {
+    bool SupportsFragmentUse(int itemId);
+    ValueTask<OpeningInventoryReceipt> UseFragmentAsync(SelectedSessionIdentity session, BusinessSlot slot,
+        DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct);
     ValueTask<JewelryBattleView?> ViewAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<JewelryBattleAdmission> StartAsync(SelectedSessionIdentity session, uint difficulty,

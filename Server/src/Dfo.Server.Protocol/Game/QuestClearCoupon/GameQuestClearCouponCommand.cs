@@ -16,7 +16,6 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.Dungeons;
@@ -46,7 +45,7 @@ public sealed class GameQuestClearCouponCommandHandler(
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
     IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks,
     IBeanstalkDomainService beanstalk, ILuckyBalloonDomainService luckyBalloon, IGrowthEquipmentDomainService growthEquipment,
-    ISnorkelingDomainService snorkeling, IGuessNumberDomainService guessNumber, IRecipeCraftDomainService recipes)
+    ISnorkelingDomainService snorkeling, IGuessNumberDomainService guessNumber, IJewelryBattleDomainService jewelryBattle)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -89,7 +88,7 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.RandomFatiguePotionAction => Branch.Fatigue,
                 QuestClearCouponRequest.AuraSkinSlotAction => Branch.AuraSkinSlot,
                 QuestClearCouponRequest.ListedQuestClearAction => Branch.ListedTicket,
-                QuestClearCouponRequest.BeanstalkStackableAction when sourceItemId == JewelryBattleView.FragmentItemId
+                QuestClearCouponRequest.BeanstalkStackableAction when source is not null && jewelryBattle.SupportsFragmentUse(source.ItemId)
                     => Branch.MaterialCompound,
                 QuestClearCouponRequest.BeanstalkStackableAction => Branch.Beanstalk,
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
@@ -152,14 +151,8 @@ public sealed class GameQuestClearCouponCommandHandler(
                         };
                     }
                     if (branch == Branch.MaterialCompound)
-                    {
-                        var now = clock.GetUtcNow();
-                        var material = await inventory.SourceAsync(session, slot, now, token).ConfigureAwait(false);
-                        if (material.ItemId != JewelryBattleView.FragmentItemId)
-                            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "The selected material changed.");
-                        var crafted = await recipes.CraftAsync(session, slot, 1, now, footprint, token).ConfigureAwait(false);
-                        return new ActionOutcome(crafted.Inventory, null, null);
-                    }
+                        return new ActionOutcome(await jewelryBattle.UseFragmentAsync(session, slot, clock.GetUtcNow(),
+                            footprint, token).ConfigureAwait(false), null, null);
                     if (branch == Branch.Snorkeling)
                         return new ActionOutcome(await snorkeling.UseTicketAsync(session, slot,
                             message.Action == QuestClearCouponRequest.SnorkelingUpgradeAction, clock.GetUtcNow(), footprint, token)
