@@ -50,7 +50,9 @@ dotnet test Server/tests/Dfo.Server.Host.Tests/Dfo.Server.Host.Tests.csproj -c R
 
 1123 实机首次点击 NPC「参加」后未生成牌局。服务端已发送计次和麻将桌显隐，同段日志里的 `0x02CC` 是商店限购查询。补发详细活动链接后，同账号实机触发了 `0x0456`、`0x0457`、`0x0458` 并存至第 3 轮。当时 GM 窗口唤起仍开启，服务器日志无法确定本次窗口由哪个入口打开。验收 NPC 时关闭自动唤起，请有剩余机会的角色直接点麻将桌「参加」，观察开窗及窗口内的开局操作。[活动链接证据](../../../protocol/game/server-to-client/NOTI-0x006C.md#麻将挑战535)
 
-本次服务端按 PVF 分开发送麻将桌活动开关 `2248` 和原生窗口条目 `458`，原有 NPC 角色参数仍为 `[open event popupwindow] 0`。自动回归验证两个条目、无提示的次数帧以及四轮牌局。客户端点击到开窗需按下列步骤实测。
+服务端按 PVF 分开发送活动开关 `2248` 和窗口条目 `458`。1123 复测仍无窗口。现场只读检查确认 A21 已将 `458` 解析为麻将窗口 `0x01E2`，却没有在 `chn_mahjong.npc` 的脚本缓存填入窗口绑定。缓存已读取「商店」和「参加」，而脚本后段的 `[field name]`、`[click area]` 和 `[event open]` 均未载入。同环境的 `chn_epic_tomb.npc` 缓存有一项绑定 `2210 280 187`，与该脚本的 `[event open]` 相同。
+
+A21 点击处理在 `VA 0x025A7950` 分派「参加」动作 `0x95` 到 `VA 0x02593450`。该函数按 NPC 编号取缓存，遍历其 `+0x1240` 的 `[event open]` 条目，再由客户端活动管理器打开窗口。这一分支没有独立的开窗请求。隔离 PVF 将麻将桌的 `[event open] 458 50 40` 提前到 `[role]` 之前，沿用已有「参加」和商店项。自动回归验证两个服务端条目、无提示的次数帧以及四轮牌局。
 
 1. 准备独立 Host、临时 SQLite、空闲端口和 ClientStore 客户端。在两端使用同一份独立测试 PVF，由 ClientStore 登记并绑定测试客户端。
 2. 普通频道登录一个至少 20 级的角色。在 GM 活动页配置包含当前时间的有效期，关闭自动唤起并启用活动。到暗黑城活动广场点击 NPC `20066` 的「参加」，预期打开原生麻将窗口并显示 1 次机会。「商店」应进入兑换商店 `1236`。另用 17 至 19 级对照。
@@ -58,7 +60,7 @@ dotnet test Server/tests/Dfo.Server.Host.Tests/Dfo.Server.Host.Tests.csproj -c R
 4. 分别记录一次中途失败和完整四轮，核对邮件凭证增量。领取后重登，核对邮箱、背包及未消耗机会。用 NPC Shop 兑换一项可负担商品，核对材料扣除。
 5. 在新的游戏日做一次初始机会对照，之后完成三次适正普通副本回城，观察追加机会。加非适正副本、同账号角色切换、人工关闭窗口和下线重进等对照。留存五条协议的帧顺序和可见动画。
 
-隔离 NPC PVF 可复用 `artifacts/a21-activity-535/live/Script.pvf`，SHA-256 为 `CDF4D2398601B9559856843B94F4A7A256FEB30AE3428847F4711C823D266452`。需要复建时将下例最后一个参数指向新的测试文件。补丁只给已有 NPC 加目录入口，保留地图、活动标志、窗口和商店原样。
+隔离 NPC PVF 可复用 `artifacts/a21-activity-535/live/Script-native-entry.pvf`，SHA-256 为 `05BB5E6D0F3FFEF31DD6F7DCA3C9CE968B6B0FBC65A58EE3C78934C61502C3A9`。需要复建时将下例最后一个参数指向新的测试文件。工具补 NPC 目录和菜单绑定，去掉活动广场的静态桌位以使用服务端显隐。
 
 ```powershell
 dotnet run --project Tool/PvfMahjongNpcPatch -c Release -- 'E:/Project/DNF/ClientStore/mounts/dev/content/Script.pvf' 'D:/test/a21-mahjong/Script.pvf'

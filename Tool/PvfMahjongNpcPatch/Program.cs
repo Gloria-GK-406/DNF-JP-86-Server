@@ -11,21 +11,35 @@ if (args is not [var source, var output])
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 const int npcId = 20066;
 const int eventId = 2248;
+const int windowEventId = 458;
 const int shopId = 1236;
 const string npcName = "chn_mahjong.npc";
+const string npcPath = "npc/" + npcName;
 const string indexPath = "npc/npc.lst";
 using var patch = new Engine(source);
-var npc = patch.Read("npc/" + npcName);
+var npc = patch.Read(npcPath);
 var map = patch.Read("map/town/underfoot/underfoot_event.map");
 var shop = patch.Read("itemshop/event_npc_majhong.shp");
 var shopList = patch.Read("itemshop/itemshop.lst");
 var mapStart = map.FindIndex(token => Is(token, "[npc]"));
 var mapEnd = mapStart < 0 ? -1 : map.FindIndex(mapStart + 1, token => Is(token, "[/npc]"));
+var eventOpen = npc.FindIndex(token => Is(token, "[event open]"));
+var role = npc.FindIndex(token => Is(token, "[role]"));
 if (mapEnd < 0 || (mapEnd - mapStart - 1) % 5 != 0
-    || !Declares(npc, "[event open]", eventId) || !Declares(npc, "[item shop]", shopId)
+    || role < 0 || eventOpen <= role || eventOpen + 3 >= npc.Count
+    || npc[eventOpen + 1] != Sym.Int(eventId)
+    || npc[eventOpen + 2].Kind != PvfTokenKind.Int32 || npc[eventOpen + 3].Kind != PvfTokenKind.Int32
+    || !Declares(npc, "[item shop]", shopId)
     || !Declares(shop, "[npc]", npcId)
     || !shopList.Chunk(2).Any(pair => pair.Length == 2 && pair[0] == Sym.Int(shopId) && Is(pair[1], "event_npc_majhong.shp")))
     throw new InvalidDataException("Input is missing the matching Mahjong town, NPC, or shop declarations.");
+
+// A21 read the role, but stopped before the original event declaration in the tail.
+var windowBinding = npc.GetRange(eventOpen, 4);
+windowBinding[1] = Sym.Int(windowEventId);
+npc.RemoveRange(eventOpen, 4);
+npc.InsertRange(role, windowBinding);
+patch.Replace(npcPath, npc, "Bind the native Participate menu to the Mahjong window before the role");
 
 var list = patch.Read(indexPath);
 if (list.Chunk(2).Any(pair => pair is not [{ Kind: PvfTokenKind.Int32 }, { Kind: PvfTokenKind.QuotedString }]))
