@@ -108,7 +108,7 @@ internal sealed class GameGuessNumberCommandHandler(ISelectedSessionDomainServic
         var input = command.Input;
         var played = GuessNumberResult.Refused;
         var session = sessions.FindByConnection(id);
-        if (session is not null && sessions.IsInWorld(session) && input.Metadata.SequenceIsFresh && input.Action is >= 0 and <= 4)
+        if (session is not null && sessions.IsInWorld(session) && !GameRequestFreshness.IsStale(input.Metadata) && input.Action is >= 0 and <= 4)
         {
             played = await units.WriteAsync(execution, new("GuessNumber", [new(session, command.Dispatch.Connection, input.Metadata)]),
                 (_, token) => game.PlayAsync(session, input.Action, input.Number, clock.GetUtcNow(), token), ct);

@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World.BossTower;
@@ -18,7 +17,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
     HotDealRuleService hotDeal, YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
     PhantomAnvilRuleService phantomAnvil,
-    ITownDefinitionSource towns) : IActivityTownNpcDomainService
+    GuessNumberRuleService guessNumber) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -76,10 +75,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         var anvil = PhantomAnvilEvent.Entrance;
         if (Matches<PhantomAnvilEvent>(anvil) && await phantomAnvil.CanPlaceNpcAsync(ct).ConfigureAwait(false))
             displays.Add(new(anvil, await events.IsOpenAsync<PhantomAnvilEvent>(now, ct).ConfigureAwait(false)));
-        var robot = GuessNumberEvent.Guide;
-        if (options.GuessNumberEnabled && Matches<GuessNumberEvent>(robot)
-            && (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is { } robotArea
-            && !(await towns.GetNpcIdsAsync(robotArea.MapPath, ct).ConfigureAwait(false)).Contains(robot.Position.NpcId))
+        if (options.GuessNumberEnabled && (changedEventId is null || changedEventId == GuessNumberEvent.Definition.EventId)
+            && await guessNumber.ReadGuidePlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } robot)
             displays.Add(new(robot, await events.IsOpenAsync<GuessNumberEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
