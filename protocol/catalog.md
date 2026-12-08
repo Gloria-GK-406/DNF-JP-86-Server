@@ -161,6 +161,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ContentStatic / ClientStatic。** 候选入口为暗黑城活动区 `2/2` 的凯丽（NPC 17）。客户端菜单动作可进入 [CMD `0x0241` 建房](game/client-to-server/0x0241.md)。房主 [CMD `0x024E`](game/client-to-server/0x024E.md) 启动动画后，计时回调走 `0x0050` 提交。**CurrentImplementation（任务分支）** 接入房间发现、观战、[观众捐赠](game/client-to-server/0x0245.md)、开始、取消、结果和关房。捐赠原子转给房主，开关默认关闭。普通账号原生菜单、窗口表现与同代资产规则待实机。[候选规则与实机步骤](../Document/tasks/a21-activity-452/user-test.md)
 
+### 三人竞速、追逐与海战取证（#98，暂不实现）
+
+**ClientStatic / ContentStatic。** [CMD `0x0215`](game/client-to-server/0x0215.md) 在客户端状态门后发空正文。[NOTI `0x01D7`](game/server-to-client/NOTI-0x01D7.md) 显示失败提示，[`0x01D8`](game/server-to-client/NOTI-0x01D8.md)、[`0x01D9`](game/server-to-client/NOTI-0x01D9.md)、[`0x01DA`](game/server-to-client/NOTI-0x01DA.md) 的消费路径已复核。当前 PVF 保留国服三人竞速配置，旧赛道未进入正常副本登记。A21 日服入口、加入上行、开赛投影、过线同步及发奖仍缺原生样本。[版本对照与取证路径](../Document/tasks/a21-activity-98/README.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)
