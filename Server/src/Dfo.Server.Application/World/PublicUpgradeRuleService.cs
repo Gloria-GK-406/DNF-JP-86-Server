@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 
@@ -6,7 +7,7 @@ namespace Dfo.Server.Application.World;
 internal sealed record PublicUpgradeOptions(bool Enabled, byte TownId, byte AreaId, int MaxSpectators,
     int MaxGoldPerGift, int MaxCubesPerGift);
 
-internal sealed class PublicUpgradeRuleService(PublicUpgradeOptions options)
+internal sealed class PublicUpgradeRuleService(PublicUpgradeOptions options, IAccountMaterialRuleService materials)
 {
     private static readonly TimeSpan AttemptDuration = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan InterruptionDuration = TimeSpan.FromSeconds(30);
@@ -27,6 +28,8 @@ internal sealed class PublicUpgradeRuleService(PublicUpgradeOptions options)
         !sameAccount && gold >= 0 && cubes >= 0 && (gold > 0 || cubes > 0)
         && gold <= maxGold && cubes <= maxCubes
         && balance.Gold <= int.MaxValue - gold && balance.ClearCubes <= int.MaxValue - cubes;
+
+    public MaterialCost CubeDonationCost(int count) => materials.CostFor(AccountMaterialKind.ClearCube, count);
 
     public DateTimeOffset AttemptDeadline(DateTimeOffset now) => now + AttemptDuration;
 

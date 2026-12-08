@@ -1,3 +1,5 @@
+using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
@@ -7,7 +9,7 @@ namespace Dfo.Server.Application.World;
 
 /// <summary>Transient rooms and memberships, owned by the gameplay executor.</summary>
 internal sealed class PublicUpgradeRooms(PublicUpgradeRuleService rules, ITownAreaDomainService towns, TimeProvider clock,
-    IDomainTransactionAccessor transactions)
+    IDomainTransactionAccessor transactions, ICharacterDomainService characters, IMaterialConsumptionDomainService materials)
     : IPublicUpgradeRoomDomainService
 {
     private sealed class Room(PublicUpgradeRoom state)
@@ -92,19 +94,29 @@ internal sealed class PublicUpgradeRooms(PublicUpgradeRuleService rules, ITownAr
         return stale.Select(Leave).OfType<PublicUpgradeDeparture>().ToArray();
     }
 
-    public bool CanDonate(SelectedSessionIdentity donor, int gold, int cubes) =>
-        FindDonationRoom(donor, gold, cubes) is not null;
-
-    private Room? FindDonationRoom(SelectedSessionIdentity donor, int gold, int cubes) =>
-        memberships.GetValueOrDefault(donor) is { } room && IsHere(room.State.Host)
-        && rules.CanDonate(room.State.Contribution, donor.AccountId == room.State.Host.Session.AccountId, gold, cubes)
-            ? room : null;
-
-    public void AddDonationAfterCommit(SelectedSessionIdentity donor, int gold, int cubes)
+    public async ValueTask<PublicUpgradeDonationReceipt?> DonateAsync(SelectedSessionIdentity donor,
+        int gold, int cubes, CancellationToken ct)
     {
-        var room = FindDonationRoom(donor, gold, cubes)
-            ?? throw new InvalidOperationException("A donation requires a current spectator and an admissible gift.");
+        if (memberships.GetValueOrDefault(donor) is not { } room || !IsHere(room.State.Host)
+            || !rules.CanDonate(room.State.Contribution, donor.AccountId == room.State.Host.Session.AccountId, gold, cubes))
+            return null;
+
+        var carriedGold = gold > 0
+            ? await characters.Get(donor.CharacterId).TrySpendGoldAsync(gold, ct).ConfigureAwait(false)
+            : null;
+        if (gold > 0 && carriedGold is null) return null;
+
+        MaterialDebit? debit = null;
+        if (cubes > 0)
+        {
+            var cost = rules.CubeDonationCost(cubes);
+            var result = await materials.ConsumeAsync(donor, [cost], ct).ConfigureAwait(false);
+            if (!result.Success) return null;
+            debit = result.Debits.Single();
+        }
+
         ChangeBalanceAfterCommit(room, gold, cubes);
+        return new(carriedGold, debit);
     }
 
     public void SpendDonationAfterCommit(SelectedSessionIdentity host, ReinforcementContribution used)

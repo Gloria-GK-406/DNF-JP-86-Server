@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
@@ -17,8 +18,8 @@ public interface IPublicUpgradeRoomDomainService
     bool IsHere(TownAreaMember member);
     PublicUpgradeDeparture? Leave(SelectedSessionIdentity actor);
     IReadOnlyList<PublicUpgradeDeparture> RemoveDeparted();
-    bool CanDonate(SelectedSessionIdentity donor, int gold, int cubes);
-    void AddDonationAfterCommit(SelectedSessionIdentity donor, int gold, int cubes);
+    ValueTask<PublicUpgradeDonationReceipt?> DonateAsync(SelectedSessionIdentity donor,
+        int gold, int cubes, CancellationToken ct);
     void SpendDonationAfterCommit(SelectedSessionIdentity host, ReinforcementContribution used);
     PublicUpgradeRoom? Select(SelectedSessionIdentity host, PublicUpgradeSelection selection);
     PublicUpgradeRoom? Rename(SelectedSessionIdentity host, ReadOnlySpan<byte> title);
@@ -40,6 +41,8 @@ public sealed record PublicUpgradeRoom(ushort Id, TownAreaMember Host, ushort X,
     public int Cubes { get; init; }
     public ReinforcementContribution Contribution => new(Gold, Cubes);
 }
+
+public sealed record PublicUpgradeDonationReceipt(int? CarriedGold, MaterialDebit? Cubes);
 
 public sealed record PublicUpgradeSelection(BusinessSlot Slot, ItemSnapshot Item);
 

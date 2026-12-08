@@ -188,9 +188,12 @@ public sealed class PublicUpgradeWireTests
         Assert.Contains(viewer.Frames, frame => frame.Is(1, 0x0245) && frame.Body[0] == 0);
         byte[] gift = [2, .. U32(0), .. U32(200), .. U32(cube), .. U32(4)];
         var sequence = checked((ushort)(viewer.LastOutboundSequence + 1));
+        var beforeGift = viewer.Frames.Count();
         await viewer.SendAsync(0x0245, gift, ct);
         await FenceAllAsync(ct, viewer, host, onlooker);
         Assert.Contains(viewer.Frames, frame => frame.Is(1, 0x0245) && frame.Body[0] == 1);
+        AssertWalletSlot(beforeGift, 0, 0, 99800);
+        AssertWalletSlot(beforeGift, 358, cube, 396);
         await viewer.SendAsync(0x0245, gift, ct, sequence);
         await FenceAllAsync(ct, viewer, host);
         Assert.Equal(100000, await GoldAsync(host.WireUserId));
@@ -290,6 +293,13 @@ public sealed class PublicUpgradeWireTests
         await viewer.SendAsync(0x0243, [.. U16(reopened), .. U16(host.WireUserId)], ct);
         await FenceAllAsync(ct, viewer, host);
         Assert.Equal((0, 0), Balance(viewer));
+        var remainingCubes = 396 - extraCubes;
+        var beforeFinalGift = viewer.Frames.Count();
+        await viewer.SendAsync(0x0245, [1, .. U32(cube), .. U32((uint)remainingCubes)], ct);
+        await FenceAllAsync(ct, viewer, host);
+        Assert.Equal((0, remainingCubes), Balance(viewer));
+        AssertWalletSlot(beforeFinalGift, 358, -1, 0);
+
         var beforeMove = viewer.Frames.Count();
         await host.SendAsync(0x0024, Convert.FromHexString("01003E07FF00050100000000000000"), ct);
         await FenceAllAsync(ct, host, viewer, onlooker);
@@ -319,8 +329,8 @@ public sealed class PublicUpgradeWireTests
             left => Assert.True(left.Is(0, 0x020C)),
             despawn => Assert.True(despawn.Is(0, 0x0006)));
         Assert.Equal(99800 - extraGold, await GoldAsync(viewer.WireUserId));
-        Assert.Equal(396 - extraCubes, (await accounts.LoadAsync(viewerSession.AccountId, viewerSession.CharacterId, ct))
-            .VirtualResources.Single(value => value.SlotIndex == 358).Value);
+        Assert.DoesNotContain((await accounts.LoadAsync(viewerSession.AccountId, viewerSession.CharacterId, ct))
+            .VirtualResources, value => value.SlotIndex == 358);
 
         Task<IEquipmentReinforcementRule> PriceAsync() => TestGameplay.RunAsync(server.Services, () =>
             TestUseCase.RunAsync(server.Services, async () =>
@@ -336,6 +346,16 @@ public sealed class PublicUpgradeWireTests
         {
             var body = recipient.Frames.Last(frame => frame.Is(0, 0x0205)).Body;
             return (BinaryPrimitives.ReadInt32LittleEndian(body[7..]), BinaryPrimitives.ReadInt32LittleEndian(body[15..]));
+        }
+
+        void AssertWalletSlot(int since, ushort index, int itemId, int value)
+        {
+            var update = Assert.Single(viewer.Frames.Skip(since), frame => frame.Is(0, 0x000E)
+                && frame.Body.Length >= 13 && frame.Body[0] == (byte)InventoryContainerType.Main
+                && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body[1..]) == 1
+                && BinaryPrimitives.ReadUInt16LittleEndian(frame.Body[3..]) == index);
+            Assert.Equal(itemId, BinaryPrimitives.ReadInt32LittleEndian(update.Body[5..]));
+            Assert.Equal(value, BinaryPrimitives.ReadInt32LittleEndian(update.Body[9..]));
         }
 
         void AssertChat(WireClient recipient, ushort sender) =>
