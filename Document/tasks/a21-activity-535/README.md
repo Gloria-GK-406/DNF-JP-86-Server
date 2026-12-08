@@ -16,6 +16,8 @@
 
 同期体验服试玩还记录了登录首送一次、每三次推荐地下城追加一次，以及摸弃牌后凑顺子或对子。其体验服轮数和回合限额与 A21 PVF 不一致。2016 国服复刻记录的四回合奖励为逐轮 1、2、3、4 张，和 A21 PVF 相符。[2015 体验服实战说明](https://ol.gamersky.com/z/dnf/201503/531512.shtml) · [2016 国服维护活动报道](https://dnf.17173.com/content/05182016/101424268_all.shtml)
 
+2016 年的玩法说明把点击暗黑城土豪金麻将桌列为参与方式。1123 的 A21 截图确认本候选的同名 NPC 菜单显示「商店」和「参加」。测试档案与 upstream-ref 的 `npc/chn_mahjong.npc` 均保留 `[item shop] 1236`、`[open event popupwindow] 0` 和 `[event open] 2248 50 40`。据此采用「麻将桌 → 参加 → 原生窗口 → 开局」作为入口验收路径。[同期玩法说明](https://www.ctmanga.com/a/dnfti-yan-fu-huo-dong-qiang-xian-kan-ma-jiang-da-tiao-zhan-huo-dong-wan-fa-gong-lue.html) · [2016 国服维护活动报道](https://dnf.17173.com/content/05182016/101424268_all.shtml)
+
 ## PVF 入口及玩家流程
 
 以 ClientStore dev 挂载 `content:0.3.3-dev.1` 为本任务内容基线。档案 SHA-256 为 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`。上游参照客户端 `content:upstream-ref` 的档案为 `8FA275A3FC91B482D66A2DCD744ACF3D309BA95EADC23BBBB0C209E9C2DEDFD7`，上游服务端随附档案为 `E0F24B1C7F33E6DF1CD82CFA4A709A2CDF4EF9D44BB30BF21277760C34CFB3F4`。
@@ -46,7 +48,7 @@ dotnet test Server/tests/Dfo.Server.Host.Tests/Dfo.Server.Host.Tests.csproj -c R
 
 本轮隔离客户端使用 `Client-535` 的 `DfoLauncherLocal.exe`，连接 `127.0.0.1:53580`。测试库保留 1123 的原有登录和 86 级角色，GM 地址为 `http://127.0.0.1:53581/gm/`。进入普通频道后，先到暗黑城活动广场核对桌子和兑换菜单。若要单独验证显隐，保持角色在场，通过 GM 停用再启用，观察同一位置的麻将桌消失再出现。重新启用后，打一个回合，领邮件并查看凭证入包。
 
-1123 实机首次点击「参加」后未生成牌局。复核时确认服务端已发送计次和麻将桌显隐。活动信息原先只发无详情身份 2248，现补上客户端已登记的 `chn mahjong event window/0/0` 入口。复测时在活动日历点「参加」，确认原生麻将窗口可以打开，再分别从麻将桌入口和原生窗口按钮对照。 [活动链接证据](../../../protocol/game/server-to-client/NOTI-0x006C.md#麻将挑战535)
+1123 实机首次点击 NPC「参加」后未生成牌局。服务端已发送计次和麻将桌显隐，同段日志里的 `0x02CC` 是商店限购查询。补发详细活动链接后，同账号实机触发了 `0x0456`、`0x0457`、`0x0458` 并存至第 3 轮。当时 GM 窗口唤起仍开启，服务器日志无法确定本次窗口由哪个入口打开。验收 NPC 时关闭自动唤起，请有剩余机会的角色直接点麻将桌「参加」，观察开窗及窗口内的开局操作。[活动链接证据](../../../protocol/game/server-to-client/NOTI-0x006C.md#麻将挑战535)
 
 1. 准备独立 Host、临时 SQLite、空闲端口和 ClientStore trace 客户端。新库建为 v64，复制的 v63 测试库用 `dotnet run --project Tool/DbMigrate -- <测试库绝对路径>` 升级。两端 PVF 一致。先用 dev PVF 核窗口唤起。验证正常 NPC 点击和兑换时，在两端使用独立测试 PVF，由 ClientStore 登记、绑定测试客户端。
 2. 普通频道登录一个至少 20 级的角色。在 GM 活动页配置包含当前时间的有效期，保留两个参数开启并启用活动。重进城镇，预期原生麻将窗口出现并显示 1 次机会。关闭唤起配置后，在暗黑城活动广场点击 NPC `20066`，对照窗口与兑换商店 `1236`。另用 17 至 19 级对照。
