@@ -10,18 +10,21 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Inventory;
 
-internal sealed class CraneMinigameDomainService(CraneMinigameRules rules,
+internal sealed class CraneMinigameDomainService(CraneMinigameRuleService rules,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService charactersInWorld,
     ICharacterDomainService characters, IMaterialConsumptionDomainService inventory, IItemDeliveryDomainService items,
     IDomainTransactionAccessor transactions, TimeProvider clock) : ICraneMinigameDomainService, ITownAreaChangeObserver
 {
     private readonly Dictionary<SelectedSessionIdentity, MachineState> rounds = [];
 
+    public byte? ReadExchangeIndex() => rules.Exchange()?.Index;
+
     public async ValueTask<CraneStartResult?> StartAsync(SelectedSessionIdentity session, BusinessSlot source, CancellationToken ct)
     {
         GameplayWriteAssertion.Writing(nameof(StartAsync));
         var now = clock.GetUtcNow();
-        if (!AtCrane(session) || await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { Level: >= 79 })
+        if (!AtCrane(session) || !CraneMinigameRuleService.AllowsLevel(
+            (await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false))?.Level))
             return null;
 
         var current = rounds.GetValueOrDefault(session);
@@ -37,8 +40,8 @@ internal sealed class CraneMinigameDomainService(CraneMinigameRules rules,
         if (!debit.Success) return null;
 
         // Freeze the chance rolls inside the paid round so a failed delivery can retry without rerolling.
-        var winningIndices = offer.Board.Where(CraneMinigameRules.Hit).Select(prize => prize.Index).ToHashSet();
-        Stage(session, new(new(Guid.NewGuid(), offer.Board, winningIndices, now + CraneMinigameRules.RoundLifetime), retired));
+        var winningIndices = offer.Board.Where(CraneMinigameRuleService.Hit).Select(prize => prize.Index).ToHashSet();
+        Stage(session, new(new(Guid.NewGuid(), offer.Board, winningIndices, now + CraneMinigameRuleService.RoundLifetime), retired));
         return new(debit.Debits.Single(), offer.Board);
     }
 
@@ -70,9 +73,8 @@ internal sealed class CraneMinigameDomainService(CraneMinigameRules rules,
         return new(new(prize.ItemId, prize.Count));
     }
 
-    private bool AtCrane(SelectedSessionIdentity session) =>
-        sessions.IsInWorld(session) && charactersInWorld.StandingOf(session) is { } standing
-        && CraneMinigameLocation.Allows(standing.Area);
+    private bool AtCrane(SelectedSessionIdentity session) => sessions.IsInWorld(session)
+        && CraneMinigameRuleService.AllowsArea(charactersInWorld.StandingOf(session)?.Area);
 
     private static Dictionary<ushort, DateTimeOffset> LiveRetired(MachineState? state, DateTimeOffset now) =>
         state?.Retired.Where(entry => entry.Value > now).ToDictionary() ?? [];

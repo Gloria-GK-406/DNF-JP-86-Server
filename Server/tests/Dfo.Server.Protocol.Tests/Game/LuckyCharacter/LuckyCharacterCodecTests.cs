@@ -43,7 +43,7 @@ public sealed class LuckyCharacterCodecTests
         var seed = SelectCharacterPayloadTestData.CreateComplete();
         var configured = seed with { Events = EventPlayerSnapshot.Empty };
         var body = new SelectedCharacterEntryBody(LuckyClients(new(new(2, lucky ? [seed.Character.Identity.Job] : []), burning)),
-            TestRequired.Absent<ICraneExchangeRuleService>((_, _) => null));
+            TestRequired.Absent<ICraneMinigameDomainService>((_, _) => null));
         var baseline = EntryBatchComposition.Body(seed, FriendListRefresh.None, body);
         var entry = EntryBatchComposition.Body(configured, FriendListRefresh.None, body);
         Assert.Empty(baseline.OfType<LuckyCharacterListMessage>());
@@ -69,7 +69,7 @@ public sealed class LuckyCharacterCodecTests
             Events = Dfo.Server.Data.Events.EventPlayerSnapshot.Empty,
         };
         var body = new SelectedCharacterEntryBody(LuckyClients(new(LuckyCharacterPeriod.Closed, null)),
-            TestRequired.Absent<ICraneExchangeRuleService>((_, _) => null));
+            TestRequired.Absent<ICraneMinigameDomainService>((_, _) => null));
         var entry = EntryBatchComposition.Body(seed, FriendListRefresh.None, body);
 
         Assert.Equal(new byte[] { 0x2C, 0x01, 1 }, Assert.Single(entry.OfType<FatigueAccelerationStateMessage>()).EncodeBody());

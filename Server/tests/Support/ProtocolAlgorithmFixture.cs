@@ -37,7 +37,7 @@ namespace Dfo.Server.Testing;
 internal static class ProtocolAlgorithmFixture
 {
     internal static SelectedCharacterEntryBody EntryBody(Action<IServiceCollection>? configure = null) =>
-        new(ManagedEventClients(configure), TestRequired.Absent<ICraneExchangeRuleService>((_, _) => null));
+        new(ManagedEventClients(configure), TestRequired.Absent<ICraneMinigameDomainService>((_, _) => null));
 
     internal static ManagedEventClientProjection ManagedEventClients(Action<IServiceCollection>? configure = null)
     {

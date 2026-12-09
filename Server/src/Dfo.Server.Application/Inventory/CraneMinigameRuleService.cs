@@ -1,17 +1,26 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.Inventory;
 
 internal sealed record CraneMinigameOptions(bool Enabled, byte ExchangeIndex);
 
-internal sealed class CraneMinigameRules(CraneMinigameOptions options, ICraneMinigameDefinitionSource source,
+internal sealed class CraneMinigameRuleService(CraneMinigameOptions options, ICraneMinigameDefinitionSource source,
     IItemPlacementRuleService placements) : ICraneExchangeRuleService
 {
     internal const int BoardSize = 6;
     // Settlement grace, not a cooldown. The client may finish a miss locally before this expires.
     internal static readonly TimeSpan RoundLifetime = TimeSpan.FromSeconds(30);
+
+    internal static bool AllowsArea(TownAreaKey? area) => area is { TownId: 14, AreaId: 0 };
+    internal static bool AllowsLevel(byte? level) => level is >= 79;
+
+    public bool RestrictsShopAccess(int npcId, int shopId, TownAreaKey? area) =>
+        ExchangeForShop(npcId, shopId) is not null && !AllowsArea(area);
+
+    public CraneExchange? ExchangeForShop(int npcId, int shopId) => npcId == 79 && shopId == 60 ? Exchange() : null;
 
     public CraneExchange? Exchange()
     {

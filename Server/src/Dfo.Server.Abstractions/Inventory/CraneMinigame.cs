@@ -1,7 +1,7 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
-using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Abstractions.Inventory;
 
@@ -19,13 +19,8 @@ public sealed record CraneExchange(byte Index, int CoinId, NpcShopMaterialCost C
 public interface ICraneExchangeRuleService
 {
     CraneExchange? Exchange();
-}
-
-public static class CraneMinigameLocation
-{
-    public const int NpcId = 79;
-    public const int ShopId = 60;
-    public static bool Allows(TownAreaKey area) => area is { TownId: 14, AreaId: 0 };
+    CraneExchange? ExchangeForShop(int npcId, int shopId);
+    bool RestrictsShopAccess(int npcId, int shopId, TownAreaKey? area);
 }
 
 public sealed record CraneStartResult(MaterialDebit Debit, IReadOnlyList<CranePrize> Board);
@@ -34,6 +29,7 @@ public readonly record struct CranePickupAttempt(CranePickupResult? Prize, bool 
 
 public interface ICraneMinigameDomainService
 {
+    byte? ReadExchangeIndex();
     ValueTask<CraneStartResult?> StartAsync(SelectedSessionIdentity session, BusinessSlot source, CancellationToken ct);
     ValueTask<CranePickupAttempt> PickupAsync(SelectedSessionIdentity session, ushort prizeIndex, uint itemId, CancellationToken ct);
 }

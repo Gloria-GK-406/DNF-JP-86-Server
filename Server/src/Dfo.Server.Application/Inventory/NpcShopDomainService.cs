@@ -72,8 +72,7 @@ internal sealed class NpcShopDomainService(
             || !await mahjong.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        if (npcId == CraneMinigameLocation.NpcId && shopId == CraneMinigameLocation.ShopId && crane.Exchange() is not null
-            && (onlineCharacters.StandingOf(session) is not { } standing || !CraneMinigameLocation.Allows(standing.Area)))
+        if (crane.RestrictsShopAccess(npcId, shopId, onlineCharacters.StandingOf(session)?.Area))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
         if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))

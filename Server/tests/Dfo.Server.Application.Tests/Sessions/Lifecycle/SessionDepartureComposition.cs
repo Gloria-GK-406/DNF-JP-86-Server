@@ -27,6 +27,7 @@ using Dfo.Server.Application.Chat;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Creatures;
 using Dfo.Server.Application.Guilds;
+using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Marriage;
 using Dfo.Server.Application.Parties;
 using Dfo.Server.Application.PrivateStore;
@@ -104,6 +105,12 @@ internal sealed class SessionDepartureDomain
     public IAuraPartyTeleportDomainService AuraTeleports { get; init; } = TestRequired.Absent<IAuraPartyTeleportDomainService>();
     public IPrivateStoreDomainService PrivateStores { get; init; } = TestRequired.Absent<IPrivateStoreDomainService>();
     public IPrivateStoreQueryDomainService PrivateStoreQuery { get; init; } = TestRequired.Absent<IPrivateStoreQueryDomainService>();
+
+    private CraneMinigameDomainService? crane;
+    internal CraneMinigameDomainService Crane => crane ??= new(
+        new(new(false, 0), TestRequired.Absent<ICraneMinigameDefinitionSource>(), TestRequired.Absent<IItemPlacementRuleService>()),
+        Sessions, Runtime, TestRequired.Absent<ICharacterDomainService>(), TestRequired.Absent<IMaterialConsumptionDomainService>(),
+        TestRequired.Absent<IItemDeliveryDomainService>(), Scope, TimeProvider.System);
 }
 
 /// <summary>Where the production participant set is assembled for tests; also the departure's projections.</summary>
@@ -138,6 +145,7 @@ internal static class SessionDepartureComposition
         new StreetAssaultBattleDepartureParticipant(domain.StreetAssaultBattles),
         new AuraPartyTeleportDepartureParticipant(domain.AuraTeleports, domain.TownAreas),
         new PrivateStoreDepartureParticipant(domain.PrivateStores, domain.PrivateStoreQuery),
+        new CraneMinigameDepartureParticipant(domain.Crane),
     ];
 
     /// <summary>Every production projection, over what <paramref name="supplied"/> holds.</summary>
