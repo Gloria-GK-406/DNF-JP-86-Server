@@ -281,8 +281,20 @@ public sealed class AdventurerTrainingWireTests
         await MoveAsync(player, 2, 0, ct);
         Assert.Equal(1, (await ActionAsync(player, 0x0354, [], ct)).Body[0]);
         Assert.Equal((0, 0, 10, 5, 4), ReadState(player.Frames.Last(IsState)));
-        Assert.True(player.Frames.Last(IsState).Body.EndsWith(new byte[] { 1, 0, 3, 0, 0, 0, (byte)'S', (byte)'e', (byte)'a' }));
+        var ending = new byte[] { 1, 0, 3, 0, 0, 0, (byte)'S', (byte)'e', (byte)'a' };
+        Assert.True(player.Frames.Last(IsState).Body.EndsWith(ending));
+        var secondRoundArrival = player.Frames.Count();
         await MoveAsync(player, 29, 0, ct);
+        var secondRoundFrames = player.Frames.Skip(secondRoundArrival)
+            .Where(frame => frame.Is(0, 0x0017) || IsState(frame)).ToArray();
+        Assert.Collection(secondRoundFrames, AssertUnnamedSecondRound,
+            frame => Assert.True(frame.Is(0, 0x0017)), AssertUnnamedSecondRound);
+        Assert.Equal(1, (await ActionAsync(player, 0x0352, WireClient.DStrings("Bay"), ct)).Body[0]);
+        var renamed = player.Frames.Last(IsState);
+        Assert.Equal((1, 0, 10, 5, 4), ReadState(renamed));
+        Assert.Equal(1, renamed.Body[0]);
+        Assert.True(renamed.Body[5..8].SequenceEqual("Bay"u8));
+        Assert.True(renamed.Body.EndsWith(ending));
         await MoveAsync(player, 29, 1, ct);
         byte[] purchase = [.. CharacterizationSteps.U32(10157957), .. CharacterizationSteps.U32(1),
             .. CharacterizationSteps.U32(175), .. CharacterizationSteps.U32(3094)];
@@ -312,6 +324,15 @@ public sealed class AdventurerTrainingWireTests
         Assert.Equal(1, (await ActionAsync(player, 0x002C, use, ct)).Body[0]);
         Assert.Equal(souvenir, await FindSlotAsync(10158026));
         Assert.Equal(0, (await ActionAsync(player, 0x002C, use, ct)).Body[0]);
+
+        void AssertUnnamedSecondRound(WireFrame frame)
+        {
+            Assert.True(IsState(frame));
+            Assert.Equal((0, 0, 10, 5, 4), ReadState(frame));
+            Assert.Equal(1, frame.Body[0]);
+            Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]));
+            Assert.True(frame.Body.EndsWith(ending));
+        }
 
         async Task OpenRewardAsync(int item)
         {

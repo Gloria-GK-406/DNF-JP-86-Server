@@ -191,9 +191,9 @@ internal sealed class TrainingTownParticipant(IAdventurerTrainingDomainService t
         if (anchor is not { } placement
             || await training.ReadAsync(context.Session, context.At, ct).ConfigureAwait(false) is not { } state)
             return [];
-        // The house initializes its naming UI when USER_AREA is handled and reads the cached daughter then.
-        // On the first visit leave the empty-state projection after the area so native creation still runs.
-        if (context is ManagedEventClientContext.TownAreaEntering && state.Age == 0)
+        // USER_AREA checks the cached age to open the naming flow. Only the first round can
+        // leave the empty state until after arrival; a restarted round must clear the old age first.
+        if (context is ManagedEventClientContext.TownAreaEntering && state.Age == 0 && state.Progress.Completions == 0)
             return [];
         return [new(placement, [new TrainingStateMessage(state)])];
     }
