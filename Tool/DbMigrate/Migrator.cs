@@ -109,7 +109,20 @@ public static class Migrator
             [82] = connection => CharacterDatabaseSchema.DeclareMahjong(connection),
             [83] = connection => CharacterDatabaseSchema.DeclareJewelryBattle(connection),
             [84] = connection => CharacterDatabaseSchema.DeclareTerraRaceStandings(connection),
+            [85] = connection => CharacterDatabaseSchema.DeclareSlotMachineDays(connection),
+            [86] = AddSlotMachineRecommendedClears,
         };
+
+    private static void AddSlotMachineRecommendedClears(SqliteConnection connection)
+    {
+        if (Shape.HasColumn(connection, null, "event_slot_machine_day", "recommended_clears")) return;
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            ALTER TABLE event_slot_machine_day ADD COLUMN recommended_clears
+                INTEGER NOT NULL DEFAULT 0 CHECK(recommended_clears BETWEEN 0 AND 24);
+            """;
+        command.ExecuteNonQuery();
+    }
 
     private static void AllowIndependentGrowthEquipmentRewards(SqliteConnection connection)
     {

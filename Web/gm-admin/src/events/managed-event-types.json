@@ -136,6 +136,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "slot-machine",
+    "hasParameters": false
+  },
+  {
     "typeKey": "snorkeling",
     "hasParameters": true
   },

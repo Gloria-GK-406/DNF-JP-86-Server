@@ -51,7 +51,7 @@ public sealed class SchemaOwnershipTests
 
         // Counted rather than sampled: naming a handful of tables would stay green while forty of
         // the declarations went missing.
-        Assert.Equal(183, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(195, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Contains("hot_deal_purchases(account_id:INTEGER,activation_id:TEXT,game_day:INTEGER,slot:INTEGER)",
             shape, StringComparison.Ordinal);
         Assert.Contains("event_seria_decoration(character_id:INTEGER,issued:INTEGER,last_grant_day:INTEGER,season_id:TEXT,stage:INTEGER)",
@@ -67,6 +67,8 @@ public sealed class SchemaOwnershipTests
         Assert.Contains("event_growth_support_rewards(account_id:INTEGER,character_id:INTEGER,level:INTEGER,season_id:TEXT)",
             shape, StringComparison.Ordinal);
         Assert.Contains("event_huge_pumpkin_daily_hits(character_id:INTEGER,period_day:INTEGER,remaining_hp:INTEGER,season_id:TEXT)",
+            shape, StringComparison.Ordinal);
+        Assert.Contains("event_slot_machine_day(account_id:INTEGER,game_day:INTEGER,pending_reels:INTEGER,recommended_clears:INTEGER,season_id:TEXT,settled:INTEGER)",
             shape, StringComparison.Ordinal);
         Assert.Contains("guilds(", shape, StringComparison.Ordinal);
         Assert.Contains("character_consumable_cooldowns(character_id:INTEGER,cooldown_key:INTEGER,expires_at_utc_ticks:INTEGER,is_shared:INTEGER,item_id:INTEGER)", shape, StringComparison.Ordinal);

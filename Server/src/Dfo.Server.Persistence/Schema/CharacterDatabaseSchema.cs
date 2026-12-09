@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 85;
+    public const int Version = 87;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -188,6 +188,7 @@ internal static class CharacterDatabaseSchema
         DeclareGuessNumber(connection, transaction);
         DeclareMahjong(connection, transaction);
         DeclareJewelryBattle(connection, transaction);
+        DeclareSlotMachineDays(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -467,6 +468,20 @@ internal static class CharacterDatabaseSchema
                 day_start INTEGER NOT NULL,
                 state TEXT NOT NULL,
                 PRIMARY KEY(season_id,account_id,day_start)
+            );
+            """]);
+
+    internal static void DeclareSlotMachineDays(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_slot_machine_day(
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                game_day INTEGER NOT NULL,
+                settled INTEGER NOT NULL CHECK(settled BETWEEN 0 AND 20),
+                pending_reels INTEGER CHECK(pending_reels BETWEEN 0 AND 215),
+                recommended_clears INTEGER NOT NULL DEFAULT 0 CHECK(recommended_clears BETWEEN 0 AND 24),
+                PRIMARY KEY(account_id,season_id,game_day)
             );
             """]);
 

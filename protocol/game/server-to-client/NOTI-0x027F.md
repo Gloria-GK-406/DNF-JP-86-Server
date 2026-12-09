@@ -120,3 +120,7 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 ## 泰拉遗迹竞速 NPC 207（#546）
 
 **CurrentImplementation。** 现行 PVF 保留 NPC 207「异次元空间」及 DGN3524 的原生入场菜单。隔离服开启 `TerraRace:EnableTownNpc` 后，托管活动 139 控制赛丽亚房间点位。开启时先撤后摆，停用时仅撤下。选角入城、回城、切入房间和在线活动变更复用此协议的既有投影。**ClientVerified（入口）**。用户已从赛丽亚房间的原生菜单进入 DGN3524。[入口证据](../../../Document/tasks/a21-activity-546/evidence.md#入口-npc)
+
+## 老虎机（#522）
+
+**ContentStatic / CurrentImplementation。** dev PVF 的 NPC `20188` 声明显隐活动 `184`、动作 `[slot machine event chn] 1048` 和商店 `1232`。启用 `SlotMachine:EnableTownNpc` 后，服务器将候选点位 `(100,245)` 投影到 PVF 标记为 `[gate]` 的赛丽亚房间。任一地图变体已有静态点位时跳过动态投影。隔离 TCP 在暗黑城 `2:0` 核对在线启用先撤下再显示、停用只撤下。位置、客户端渲染及原生菜单待 A21 验收。 [实机步骤](../../../Document/tasks/a21-activity-522/README.md#1123-隔离服复测)
