@@ -53,8 +53,8 @@ internal sealed class CraneMinigameDomainService(CraneMinigameRules rules,
             return null;
         }
 
-        await items.DeliverAsync(session.AccountId, session.CharacterId, [new(prize.ItemId, prize.Count)],
-            "娃娃机奖励", ct, ItemDeliveryMode.MailOnly, new(null, $"crane:{round.Id:N}")).ConfigureAwait(false);
+        await items.GrantByMailAsync(session.AccountId, session.CharacterId, [new(prize.ItemId, prize.Count)],
+            "娃娃机奖励", ct, new(MailDeliveryKey: $"crane:{round.Id:N}") { NotifyOnline = true }).ConfigureAwait(false);
         Stage(session, null);
         return new(prize.ItemId, prize.Count);
     }

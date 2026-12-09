@@ -75,3 +75,10 @@ dotnet test Server/tests/Dfo.Server.Application.Tests --filter 'FullyQualifiedNa
 扩展回归中有 1 个既有商店断言失败，`PvfNpcShopDefinitionSourceTests.The_two_sampled_npcs_resolve_their_actual_shop_pages` 在同一 dev PVF 的基线独立构建中同样失败于赛丽亚商品 `490003532`。静态协议对账工具无法解析位于 Data 的入站枚举。两条新增命令因此各新增 2 条诊断，输出由 833 变为 837。真实注册表的 opcode 测试和从注册解码器进入的玩法测试均通过。
 
 本轮使用隔离测试数据，真实 A21 客户端留待验收。
+
+## 2026-12-09 主线变基及实机准备
+
+- 基线更新至 `b6e6574a4`。保留主线既有活动的 NPC 投影及商店分支。
+- **ContentStatic / Confirmed**：当前 dev PVF 中 `map/slough/slough_down_street.map` 和 `map/town/slough/slough_down_street.map` 的 NPC 列表均包含 `79`。该 NPC 同时承担普通商店和任务功能，不是活动专用动态 NPC。启用和关闭抓娃娃不应额外发送动态 NPC 添加/移除；应保留原生地图放置，只由服务端活动开关控制抓取及兑换规则。新增真实 PVF 城镇入口回归，实机菜单显示仍待确认。
+- **CurrentImplementation**：命中奖励改用变基后主线 `GrantByMailAsync` 的物品写入边界，并显式开启在线投递通知；继续使用局 ID 对应的唯一邮件投递键，邮件和局面结算同一事务。不开直接物品表写入旁路。
+- 隔离 dev PVF 验证：玩法 5 项、协议 3 项、原生 NPC 内容 1 项均通过；发布 Host 成功。测试库从独立 1123 快照复制并经 `DbMigrate` 升至 v87，隔离 Host 只监听回环地址，登录 HTTP 200，GM 正常邮件接口成功发放测试材料且数据库读回一致。未启动游戏客户端，未取得新的 ClientVerified 证据。

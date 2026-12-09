@@ -6,6 +6,20 @@ namespace Dfo.Server.Infrastructure.Tests.Content;
 public sealed class PvfTownDefinitionSourceTests
 {
     [SkippableFact]
+    public async Task Slough_crane_vendor_is_a_native_npc_not_an_activity_spawn()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var source = new PvfTownDefinitionSource(provider);
+
+        var town = await source.GetAsync(14, default);
+        Assert.NotNull(town);
+        var area = town!.AreaAt(0);
+        Assert.NotNull(area);
+        Assert.Contains(79, await source.GetNpcIdsAsync(area!.MapPath, default));
+    }
+
+    [SkippableFact]
     public async Task The_town_list_resolves_to_town_files()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
