@@ -4,7 +4,7 @@ using System.Text;
 using Dfo.Pvf.Codec;
 using Dfo.Pvf.Container;
 
-// Preserve existing string offsets, file identities and body chunks while appending one script.
+// Preserve file identities, string offsets and existing body chunks while replacing one script.
 internal static class PvfStringScriptWriter
 {
     internal static (byte[] Bytes, int StringOffset, byte[] Script) Append(
@@ -34,9 +34,27 @@ internal static class PvfStringScriptWriter
         pool.Write((wide ? Encoding.Unicode : Encoding.UTF8).GetBytes(strings + "\0"));
         var newPool = Compress(pool.ToArray());
         PvfCipher.DecryptStringTable(key, newPool);
-        var namesLength = checked(names.Length - compressedLength + newPool.Length);
+        var updatedNames = new byte[checked(names.Length - compressedLength + newPool.Length)];
+        names[..poolHeader].CopyTo(updatedNames);
+        var newPoolHeader = updatedNames.AsSpan(poolHeader, 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(newPoolHeader, (uint)newPool.Length ^ mask);
+        BinaryPrimitives.WriteInt32LittleEndian(newPoolHeader[4..], checked((int)pool.Length) ^ newPool.Length);
+        newPool.CopyTo(updatedNames.AsSpan(poolHeader + 8));
+        names[(poolHeader + 8 + compressedLength)..].CopyTo(updatedNames.AsSpan(poolHeader + 8 + newPool.Length));
 
         var script = buildScript(stringOffset);
+        return (ReplaceScript(source, entry, script, updatedNames), stringOffset, script);
+    }
+
+    internal static byte[] ReplaceScript(byte[] source, int entry, byte[] script, ReadOnlySpan<byte> replacementNames = default)
+    {
+        var headerBytes = source.AsSpan(0, PvfHeader.Size).ToArray();
+        PvfCipher.DecryptSection("HeaD", headerBytes);
+        var header = PvfHeader.Read(headerBytes, source.Length);
+        var layout = new SectionLayout(header);
+        if (replacementNames.IsEmpty)
+            replacementNames = source.AsSpan((int)layout.NameTableOffset, header.NameTableSize);
+
         var chunk = Compress(script);
         PvfCipher.DecryptSection("BodY", chunk);
         var chunks = new byte[checked(layout.ChunkTableLength + PvfHeader.ChunkEntrySize)];
@@ -55,25 +73,19 @@ internal static class PvfStringScriptWriter
         BinaryPrimitives.WriteInt32LittleEndian(row[16..], script.Length);
         BinaryPrimitives.WriteInt32LittleEndian(headerBytes.AsSpan(32), bodyLength);
         BinaryPrimitives.WriteInt32LittleEndian(headerBytes.AsSpan(36), checked(header.ChunkCount + 1));
-        BinaryPrimitives.WriteInt32LittleEndian(headerBytes.AsSpan(44), namesLength);
+        BinaryPrimitives.WriteInt32LittleEndian(headerBytes.AsSpan(44), replacementNames.Length);
         PvfCipher.DecryptSection("HeaD", headerBytes);
 
         using var output = new MemoryStream();
         output.Write(headerBytes);
         output.Write(entries);
         output.Write(source.AsSpan((int)layout.HashTableOffset, header.HashTableSize));
-        output.Write(names[..poolHeader]);
-        Span<byte> newPoolHeader = stackalloc byte[8];
-        BinaryPrimitives.WriteUInt32LittleEndian(newPoolHeader, (uint)newPool.Length ^ mask);
-        BinaryPrimitives.WriteInt32LittleEndian(newPoolHeader[4..], checked((int)pool.Length) ^ newPool.Length);
-        output.Write(newPoolHeader);
-        output.Write(newPool);
-        output.Write(names[(poolHeader + 8 + compressedLength)..]);
+        output.Write(replacementNames);
         output.Write(chunks);
         output.Write(source.AsSpan((int)layout.BodyOffset, header.BodySize));
         output.Write(chunk);
         output.Write(source.AsSpan((int)layout.BodyOffset + header.BodySize));
-        return (output.ToArray(), stringOffset, script);
+        return output.ToArray();
     }
 
     private static byte[] Compress(byte[] bytes)
