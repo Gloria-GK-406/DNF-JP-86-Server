@@ -1,17 +1,16 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Mail;
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
-using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
 internal sealed class DiceBoardDomainService(IEventPersistence events, IEventManagementDomainService management,
     IDiceBoardPersistence store, ITownAreaDomainService towns, ICharacterRosterDomainService characters,
-    ICharacterFatigueDomainService fatigue, IDailyResetRuleService days, IMailboxDomainService mailbox, TimeProvider clock)
+    ICharacterFatigueDomainService fatigue, IDailyResetRuleService days, IItemDeliveryDomainService delivery, TimeProvider clock)
     : IDiceBoardDomainService
 {
     public async ValueTask<DiceBoardResult> PlayAsync(SelectedSessionIdentity player, DiceBoardAction action,
@@ -20,8 +19,8 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         if (action == DiceBoardAction.Help) return new(DiceBoardStatus.Help);
         if (towns.Find(player.CharacterId)?.Session != player) return new(DiceBoardStatus.TownOnly);
 
-        var now = clock.GetUtcNow();
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
         if (!await management.IsOpenAsync<DiceBoardEvent>(now, ct).ConfigureAwait(false)) return new(DiceBoardStatus.Closed);
         var configuration = (await events.ConfigurationAsync(DiceBoardEvent.Definition.EventId, ct).ConfigureAwait(false))!;
         var day = days.PeriodDay(now);
@@ -70,9 +69,11 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         if (result.MailedGold > 0)
         {
             var key = FormattableString.Invariant($"dice-board:{season}:{account.Value}:{next.Turn}");
-            var reward = MailBuilder.FromSystem(player.CharacterId).WithText("骰子棋盘奖励", "本次投骰获得的金币。")
-                .ExpiresAt(now.AddDays(7)).WithDeliveryKey(key).AddGold(result.MailedGold).Build();
-            await mailbox.SendAsync(reward, ct).ConfigureAwait(false);
+            var receipt = await delivery.GrantByMailAsync(account, player.CharacterId, [], "骰子棋盘奖励", ct,
+                new(MailDeliveryKey: key) { MailBody = "本次投骰获得的金币。", MailExpiresAt = now.AddDays(7), MailGold = result.MailedGold })
+                .ConfigureAwait(false);
+            if (receipt.MailIds.Count != 1)
+                throw new InvalidDataException("Dice board payout was not delivered in one mail.");
         }
         await store.SaveAsync(account, season, next, ct).ConfigureAwait(false);
         return new(DiceBoardStatus.Rolled, View(next), result);
