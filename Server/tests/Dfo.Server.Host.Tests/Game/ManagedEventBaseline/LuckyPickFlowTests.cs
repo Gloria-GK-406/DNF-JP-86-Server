@@ -41,6 +41,29 @@ public sealed class LuckyPickFlowTests
     }
 
     [Fact]
+    public async Task Legacy_frozen_season_keeps_fixed_chances_and_its_own_prizes()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+            services.AddSingleton(Rules with { EarnedChances = true });
+            services.AddSingleton<ILotteryRandomSource>(new FixedRoll(0));
+        });
+        await server.SeedPlayerAsync();
+        await EnableAsync(server, server.Now);
+        await server.ExecutePickSqlAsync("""
+            UPDATE event_configuration
+            SET state = '{"DailyDraws":2,"GuaranteedDraw":4,"Prizes":[{"ItemId":3034,"Count":2,"Weight":1},{"ItemId":3033,"Count":8,"Weight":9}]}'
+            WHERE event_id = 129;
+            """);
+
+        await server.SelectCharacterAsync();
+        AssertBoard(Assert.Single(server.SelectedFrames, frame => Is(frame, Board)), 2);
+        AssertDraw(Assert.Single(await server.SendPickAsync(Draw, [1, 0])), 1, 1, 3034);
+        Assert.Equal(["3034:2"], await server.PickMailAsync(1));
+    }
+
+    [Fact]
     public async Task Native_board_awards_once_per_cell_keeps_account_progress_and_resets_on_game_calendar()
     {
         var random = new FixedRoll(0);

@@ -14,7 +14,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class LuckyPickDomainService(IEventPersistence events, IEventManagementDomainService management,
     ILuckyPickPersistence store, IDailyResetRuleService reset, ILotteryRandomSource random,
     IItemDeliveryDomainService delivery, ISelectedSessionDomainService sessions, IChannelEntryDomainService channels,
-    ICharacterActivityAdmission admission, LuckyPickRuleService contentRules) : ILuckyPickDomainService
+    ICharacterActivityAdmission admission, LuckyPickRuleService ruleService) : ILuckyPickDomainService
 {
     public async ValueTask RecordLoginAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {
@@ -35,7 +35,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
     {
         if (account.Value <= 0 || runId == Guid.Empty
             || (await ActiveAsync(at, ct).ConfigureAwait(false))?.Rules.EarnedChances != true
-            || !await contentRules.IsRecommendedAsync(dungeonId, level, ct).ConfigureAwait(false))
+            || !await ruleService.IsRecommendedAsync(dungeonId, level, ct).ConfigureAwait(false))
             return;
 
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
@@ -100,7 +100,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
     {
         if (!await management.IsOpenAsync<LuckyPickEvent>(at, ct).ConfigureAwait(false)) return null;
         var c = await events.ConfigurationAsync(LuckyPickEvent.Definition.EventId, ct).ConfigureAwait(false);
-        return c is not null && LuckyPickEvent.FrozenRules(c) is { IsValid: true } rules
+        return c is not null && ruleService.ReadSeason(c) is { } rules
             ? (c, rules)
             : null;
     }
@@ -118,7 +118,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
         var progress = rules.EarnedChances ? await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) : null;
         var remaining = rules.Allowance(day, progress) - rows.Count(r => r.Day == day);
         var clears = progress?.RecommendedClears ?? 0;
-        var display = contentRules.ProjectProgress(rules, day, clears);
+        var display = ruleService.ProjectProgress(rules, day, clears);
         return new(Math.Min(LuckyPickRules.CellCount - rows.Count, Math.Max(0, remaining)),
             rows.Select(r => r.Cell).ToArray(), display);
     }
