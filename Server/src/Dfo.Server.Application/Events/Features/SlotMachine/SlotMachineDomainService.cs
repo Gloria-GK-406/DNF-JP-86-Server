@@ -54,9 +54,13 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
         if (channel.Kind != ChannelEntryKind.General || admission.Conflict(ActivityAdmission.TownItemAction, session) is not null)
             return new(SlotMachineStatus.UnavailableHere);
 
-        if (action == SlotMachineAction.Status)
-            return await ReadAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false) is { } status
-                ? new(SlotMachineStatus.Open, status) : new(SlotMachineStatus.Closed);
+        if (action is SlotMachineAction.Status or SlotMachineAction.OpenWindow)
+        {
+            var status = await ReadAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false);
+            if (status is null) return new(SlotMachineStatus.Closed);
+            if (action == SlotMachineAction.Status) return new(SlotMachineStatus.Open, status);
+            return new(status.Remaining > 0 ? SlotMachineStatus.Ready : SlotMachineStatus.NoRounds, status);
+        }
 
         // Serialize both account progress and period changes before choosing the current game day.
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
@@ -77,9 +81,12 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
             return new(SlotMachineStatus.Ready, View(active.Rules, day, state));
         }
 
-        if (action != SlotMachineAction.Stop || state.Pending is not { } reels)
+        if (action == SlotMachineAction.Execute && view.Remaining == 0)
+            return new(SlotMachineStatus.NoRounds, view);
+        if (action != SlotMachineAction.Execute && (action != SlotMachineAction.Stop || state.Pending is null))
             return new(SlotMachineStatus.NoPendingRound, view);
 
+        var reels = state.Pending ?? active.Rules.Spin(random);
         var payout = active.Rules.Payout(reels);
         var ordinal = state.Settled + 1;
         if (payout.ItemId > 0)

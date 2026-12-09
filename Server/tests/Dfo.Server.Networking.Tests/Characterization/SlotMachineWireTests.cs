@@ -64,6 +64,46 @@ public sealed class SlotMachineWireTests
         && frame.Body[5..].IndexOf("[map]2 0[/map][npc]20188 "u8) == 0;
 
     [PvfFact]
+    public async Task Native_window_opens_once_and_settles_each_fresh_execute()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var clock = new SlotClock();
+        await using var server = await CharacterizationHost.StartAsync(new()
+        {
+            Clock = clock,
+            Settings = new Dictionary<string, string?> { ["SlotMachine:MissWeight"] = "0" },
+        }, ct);
+        using var player = await server.EnterWorldAsync("slot-native", "native", "SlotNative", ct);
+        await player.MoveToSharedAreaAsync(ct);
+        await SetEnabledAsync(server, clock.Now, ct);
+
+        Assert.Equal(new byte[] { 1 }, await NativeAsync(player, 0x02A9, ct));
+        Assert.Empty(await RewardsAsync(server, ct));
+        Assert.Empty(await server.QueryAsync("SELECT * FROM event_slot_machine_day;", ct));
+
+        await Settle(2);
+        var firstSequence = player.LastOutboundSequence;
+        await player.SendAsync(0x02AA, [], ct, replaySequence: firstSequence);
+        await player.FenceAsync(ct);
+        Assert.Single(await RewardsAsync(server, ct));
+        await Settle(1);
+        await Settle(0);
+        Assert.Equal(new byte[] { 0, 2 }, await NativeAsync(player, 0x02AA, ct));
+        Assert.Equal(3, (await RewardsAsync(server, ct)).Count);
+
+        async Task Settle(int remaining)
+        {
+            var reply = await NativeAsync(player, 0x02AA, ct);
+            Assert.Equal(8, reply.Length);
+            Assert.Equal(1, reply[0]);
+            Assert.Equal(remaining, BinaryPrimitives.ReadUInt16LittleEndian(reply.AsSpan(1)));
+            Assert.Equal(0, reply[3]);
+            Assert.Equal(3, reply[4]);
+        }
+    }
+
+    [PvfFact]
     public async Task Chat_and_native_rounds_share_account_quota_and_pay_only_once()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
@@ -76,8 +116,8 @@ public sealed class SlotMachineWireTests
         Assert.Contains("closed", await ChatAsync(player, "!slot", ct));
         await SetEnabledAsync(server, clock.Now, ct);
         Assert.Contains("3/3", await ChatAsync(player, "!slot", ct));
-        Assert.Equal(new byte[] { 0, 2 }, await NativeAsync(player, 0x02AA, ct));
         Assert.Equal(new byte[] { 1 }, await NativeAsync(player, 0x02A9, ct));
+        Assert.Contains("Start a round", await ChatAsync(player, "!slot stop", ct));
         Assert.Contains("ready", await ChatAsync(player, "!slot start", ct));
         Assert.Empty(await RewardsAsync(server, ct));
 
@@ -99,7 +139,6 @@ public sealed class SlotMachineWireTests
         Assert.Equal(2L, reward[0]);
         Assert.Equal(490002896L, reward[1]);
         Assert.Equal(1L, reward[2]);
-        Assert.Equal(new byte[] { 0, 2 }, await NativeAsync(next, 0x02AA, ct));
         Assert.Contains("Start a round", await ChatAsync(next, "!slot stop", ct));
         Assert.Single(await RewardsAsync(server, ct));
 

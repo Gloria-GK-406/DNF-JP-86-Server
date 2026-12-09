@@ -5,7 +5,7 @@ public static class SlotMachineActivity
     public const int EventId = 184;
 }
 
-public enum SlotMachineAction { Status, Start, Stop }
+public enum SlotMachineAction { Status, Start, Stop, OpenWindow, Execute }
 
 public enum SlotMachineStatus { Open, Closed, UnavailableHere, Ready, NoRounds, NoPendingRound, Settled }
 

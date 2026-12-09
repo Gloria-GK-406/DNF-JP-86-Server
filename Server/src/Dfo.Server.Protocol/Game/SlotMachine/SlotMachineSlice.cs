@@ -25,7 +25,7 @@ internal sealed class SlotMachineDecoder : IGameMessageDecoder
 
 internal sealed record SlotMachineResponse(SlotMachineAction Action, SlotMachineResult Result) : IGameCmdMessage
 {
-    public ServerMessageType MessageType => Action == SlotMachineAction.Start
+    public ServerMessageType MessageType => Action == SlotMachineAction.OpenWindow
         ? ServerMessageType.GameSlotMachineStart : ServerMessageType.GameSlotMachineExecute;
 }
 
@@ -88,9 +88,12 @@ internal sealed class SlotMachineCommandHandler(ISelectedSessionDomainService se
         if (GameRequestFreshness.IsStale(command.Input.Metadata)
             || !sessions.TryGetInWorld(connection.ConnectionId, out var session)) return false;
 
-        var action = command.Input.MessageType == ClientMessageType.GameSlotMachineStart ? SlotMachineAction.Start : SlotMachineAction.Stop;
-        var result = await units.WriteAsync(execution, new("SlotMachine", [new(session, connection, command.Input.Metadata)]),
-            (_, token) => game.PlayAsync(session, action, token), ct).ConfigureAwait(false);
+        var opening = command.Input.MessageType == ClientMessageType.GameSlotMachineStart;
+        var action = opening ? SlotMachineAction.OpenWindow : SlotMachineAction.Execute;
+        var work = new CommandWorkUnitDeclaration("SlotMachine", [new(session, connection, command.Input.Metadata)]);
+        var result = opening
+            ? await units.ReadOnlyAsync(execution, work, token => game.PlayAsync(session, action, token), ct).ConfigureAwait(false)
+            : await units.WriteAsync(execution, work, (_, token) => game.PlayAsync(session, action, token), ct).ConfigureAwait(false);
         IReadOnlyList<IGameServerMessage> frames = result.View is { } view
             ? [new SlotMachineResponse(action, result), new SlotMachineStateMessage(view)]
             : [new SlotMachineResponse(action, result)];
