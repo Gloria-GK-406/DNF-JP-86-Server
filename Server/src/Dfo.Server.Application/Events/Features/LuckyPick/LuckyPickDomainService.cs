@@ -16,7 +16,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class LuckyPickDomainService(IEventPersistence events, IEventManagementDomainService management,
     ILuckyPickPersistence store, IDailyResetRuleService reset, ILotteryRandomSource random,
     IItemDeliveryDomainService delivery, ISelectedSessionDomainService sessions, IChannelEntryDomainService channels,
-    ICharacterActivityAdmission admission, IDungeonDefinitionSource dungeons) : ILuckyPickDomainService
+    ICharacterActivityAdmission admission, IDungeonDefinitionSource dungeons, ILuckyPickProgressContentSource content) : ILuckyPickDomainService
 {
     public async ValueTask RecordLoginAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {
@@ -95,7 +95,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
             throw new InvalidDataException("Lucky pick prize was not delivered in one mail.");
 
         await store.InsertAsync(season, account, week, new(cell, day, rows.Count + 1, missesAfter), ct).ConfigureAwait(false);
-        return new(new(board.Remaining - 1, [.. board.Revealed, cell]), cell, true);
+        return new(board with { Remaining = board.Remaining - 1, Revealed = [.. board.Revealed, cell] }, cell, true);
     }
 
     private async ValueTask<(EventConfiguration Configuration, LuckyPickRules Rules)?> ActiveAsync(
@@ -120,7 +120,11 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
     {
         var progress = rules.EarnedChances ? await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) : null;
         var remaining = rules.Allowance(day, progress) - rows.Count(r => r.Day == day);
+        var clears = progress?.RecommendedClears ?? 0;
+        LuckyPickRecommendedProgress? display = rules.EarnedChances && content.HasRecommendedClearMilestones
+            ? new(clears, clears >= rules.ClearLimit(day))
+            : null;
         return new(Math.Min(LuckyPickRules.CellCount - rows.Count, Math.Max(0, remaining)),
-            rows.Select(r => r.Cell).ToArray());
+            rows.Select(r => r.Cell).ToArray(), display);
     }
 }

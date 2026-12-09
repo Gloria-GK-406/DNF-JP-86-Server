@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Events;
@@ -57,6 +58,7 @@ public sealed class LuckyPickFlowTests
         await server.SelectCharacterAsync();
         var entryBoard = Assert.Single(server.SelectedFrames, frame => Is(frame, Board));
         AssertBoard(entryBoard, 3);
+        AssertProgress(entryBoard, 0, complete: true);
         Assert.Contains(server.SelectedMessages.OfType<Dfo.Server.Protocol.Game.ManagedEvents.EventInformationMessage>()
             .SelectMany(message => message.Information), entry => entry.EventId == EventId);
 
@@ -115,6 +117,7 @@ public sealed class LuckyPickFlowTests
                 ManagedEventBaselineHost.RegisterIsolatedSelection(services);
                 services.AddSessionEntryParticipant<LuckyPickLoginParticipant>();
                 services.AddSingleton(Rules with { EarnedChances = true });
+                services.AddSingleton<ILuckyPickProgressContentSource>(new MatchingProgressContent());
                 services.AddSingleton<ILotteryRandomSource>(random);
             });
         await server.SeedPlayerAsync();
@@ -122,39 +125,45 @@ public sealed class LuckyPickFlowTests
         server.Now = wednesday;
         await EnableAsync(server, wednesday);
         await server.ConnectPlayerAsync();
-        await ExpectBoardAsync(0);
+        await ExpectBoardAsync(0, 0, false);
 
         await server.ReselectPickCharacterAsync();
-        AssertBoard(Assert.Single(server.SelectedFrames, frame => Is(frame, Board)), 1);
+        var entry = Assert.Single(server.SelectedFrames, frame => Is(frame, Board));
+        AssertBoard(entry, 1);
+        AssertProgress(entry, 0, complete: false);
         AssertDraw(Assert.Single(await server.SendPickAsync(Draw, [1, 0])), 0, 1, 3033);
         await server.ReselectPickCharacterAsync();
-        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await ExpectBoardAsync(0, 0, false, new LuckyPickCell(1, 3033));
         await server.SendClearResultAsync(dungeonId: recommendedDungeon, practice: true);
         await server.SendClearResultAsync(dungeonId: 3);
-        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await ExpectBoardAsync(0, 0, false, new LuckyPickCell(1, 3033));
         await server.SettleAndReplayPickClearAsync(recommendedDungeon);
-        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await ExpectBoardAsync(0, 1, false, new LuckyPickCell(1, 3033));
         await server.SendClearResultAsync(dungeonId: recommendedDungeon);
-        await ExpectBoardAsync(1, new LuckyPickCell(1, 3033));
+        await ExpectBoardAsync(1, 2, false, new LuckyPickCell(1, 3033));
         Assert.Contains(await server.TownReturnAsync(), frame => frame.Contains(" 1:0254 ", StringComparison.Ordinal));
 
         server.Now = wednesday.AddDays(3);
-        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await ExpectBoardAsync(0, 0, false, new LuckyPickCell(1, 3033));
         await server.ReselectPickCharacterAsync();
-        await ExpectBoardAsync(2, new LuckyPickCell(1, 3033));
+        await ExpectBoardAsync(2, 0, false, new LuckyPickCell(1, 3033));
         for (var i = 0; i < 12; i++)
             await server.SendClearResultAsync(dungeonId: recommendedDungeon);
-        await ExpectBoardAsync(12, new LuckyPickCell(1, 3033));
+        await ExpectBoardAsync(12, 10, true, new LuckyPickCell(1, 3033));
 
         server.Now = wednesday.AddDays(7);
-        await ExpectBoardAsync(0);
+        await ExpectBoardAsync(0, 0, false);
         await server.ReselectPickCharacterAsync();
-        await ExpectBoardAsync(1);
+        await ExpectBoardAsync(1, 0, false);
         Assert.Equal(1, random.Calls);
         Assert.Equal(["3033:8"], await server.PickMailAsync(1));
 
-        async Task ExpectBoardAsync(int remaining, params LuckyPickCell[] cells) =>
-            AssertBoard(Assert.Single(await server.SendPickAsync(Board, [])), remaining, cells);
+        async Task ExpectBoardAsync(int remaining, int clears, bool complete, params LuckyPickCell[] cells)
+        {
+            var frame = Assert.Single(await server.SendPickAsync(Board, []));
+            AssertBoard(frame, remaining, cells);
+            AssertProgress(frame, clears, complete);
+        }
     }
 
     [Fact]
@@ -225,6 +234,19 @@ public sealed class LuckyPickFlowTests
             Assert.Equal(cells[i].Key, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(5 + 6 * i)));
             Assert.Equal(cells[i].ItemId, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(7 + 6 * i)));
         }
+    }
+
+    private static void AssertProgress(byte[] frame, int clears, bool complete)
+    {
+        var body = Body(frame, Board);
+        Assert.Equal(clears, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(body.Length - 5)));
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(body.Length - 3)));
+        Assert.Equal(complete ? (byte)1 : (byte)0, body[^1]);
+    }
+
+    private sealed class MatchingProgressContent : ILuckyPickProgressContentSource
+    {
+        public bool HasRecommendedClearMilestones => true;
     }
 
     private static void AssertDraw(byte[] frame, int remaining, ushort cell, int item)

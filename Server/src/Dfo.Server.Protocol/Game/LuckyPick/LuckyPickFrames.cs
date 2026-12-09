@@ -42,8 +42,16 @@ internal sealed record LuckyPickBoardMessage(LuckyPickBoard? Board) : GameStateS
             BinaryPrimitives.WriteUInt16LittleEndian(row, cell.Key);
             BinaryPrimitives.WriteInt32LittleEndian(row[2..], cell.ItemId);
         }
-        // No separate client milestone or timed reward is awarded by this board.
-        body[^1] = 1;
+        // The client looks up the next clear threshold in its paired PVF. Online stages stay untouched.
+        if (Board.RecommendedProgress is { } progress)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(body.Length - 5), checked((ushort)progress.Clears));
+            body[^1] = progress.Complete ? (byte)1 : (byte)0;
+        }
+        else
+        {
+            body[^1] = 1;
+        }
         return body;
     }
 }

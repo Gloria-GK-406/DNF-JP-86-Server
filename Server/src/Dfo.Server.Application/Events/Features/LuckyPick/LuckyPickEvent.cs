@@ -12,19 +12,18 @@ internal sealed record LuckyPickPrize(int ItemId, int Count, int Weight);
 internal sealed record LuckyPickRules(int DailyDraws, int GuaranteedDraw, LuckyPickPrize[] Prizes)
 {
     internal const int CellCount = 100;
-    private const int ClearsPerChance = 2;
-    private const int DungeonChanceCap = 10;
 
     // Missing in already frozen seasons; those continue to use the original fixed daily allowance.
     public bool EarnedChances { get; init; }
 
     private static int Multiplier(DateOnly day) => day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? 2 : 1;
 
-    internal int ClearLimit(DateOnly day) => ClearsPerChance * DungeonChanceCap / Multiplier(day);
+    internal int ClearLimit(DateOnly day) => LuckyPickActivity.MaximumRecommendedClears / Multiplier(day);
 
     internal int Allowance(DateOnly day, LuckyPickDay? progress) => EarnedChances
         ? (progress?.LoggedIn == true ? Multiplier(day) : 0)
-            + Math.Min(DungeonChanceCap, (progress?.RecommendedClears ?? 0) / ClearsPerChance * Multiplier(day))
+            + Math.Min(LuckyPickActivity.DailyDungeonChanceCap,
+                (progress?.RecommendedClears ?? 0) / LuckyPickActivity.ClearsPerChance * Multiplier(day))
         : DailyDraws;
 
     internal static LuckyPickRules Defaults() => new(3, 4,
