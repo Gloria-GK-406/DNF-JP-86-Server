@@ -101,7 +101,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
                 for (var stage = state.ClaimedThrough + 1; stage <= rewardThrough; stage++)
                 {
                     var key = $"bingo-native:{config.SeasonId}:{player.AccountId.Value}:{BingoNativeRules.Week(day)}:{(state.ResetUsed ? 1 : 0)}:{stage}";
-                    var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, [], "宾果奖励", ct,
+                    var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, [], "数字揭秘赢好礼奖励", ct,
                         new(MailDeliveryKey: key) { MailGold = reward, MailExpiresAt = at.AddDays(15), AllowEmptyMail = true })
                         .ConfigureAwait(false);
                     if (receipt.MailIds.Count != 1) throw new InvalidDataException("Bingo reward mail was not delivered.");
@@ -145,23 +145,15 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
         return new(ItemUsability.Allowed, item.ItemId, item.Count - 1) { BingoNative = opened };
     }
 
-    internal async ValueTask AwardClearAsync(AccountId account, CharacterId character, EventConfiguration config,
+    internal async ValueTask RecordClearAsync(AccountId account, EventConfiguration config,
         DateTimeOffset at, CancellationToken ct)
     {
         if (await content.ReadAsync(ct).ConfigureAwait(false) is null) return;
         var day = days.PeriodDay(at);
         var state = await LoadAsync(account, config.SeasonId, day, ct).ConfigureAwait(false);
-        var next = state with { Clears = Math.Min(BingoNativeRules.ResetClears, state.Clears + 1) };
-        if (state.Awarded < BingoRules.Read(config.Parameters).DailyCubes)
-        {
-            var item = BingoNativeRules.FirstBox + Random.Shared.Next(BingoNativeRules.BoxBands);
-            var receipt = await delivery.GrantToInventoryAsync(account, character, [new(item, 1)], "宾果通关箱", ct,
-                mailOverflow: false, new(ExpiresAt: days.PeriodStart(at).AddDays(1)) { NotifyOnline = true })
-                .ConfigureAwait(false);
-            if (receipt.Inventory.Count != 0) next = next with { Awarded = state.Awarded + 1 };
-        }
-        if (next != state)
-            await persistence.SaveAsync(account, config.SeasonId, BingoNativeRules.Week(day), next, ct).ConfigureAwait(false);
+        if (!state.ResetUsed && state.Clears < BingoNativeRules.ResetClears)
+            await persistence.SaveAsync(account, config.SeasonId, BingoNativeRules.Week(day),
+                state with { Clears = state.Clears + 1 }, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<BingoNativeResult> OpenAsync(SelectedSessionIdentity player, EventConfiguration config,
@@ -197,7 +189,8 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
             counts[band] = (ushort)Math.Min(ushort.MaxValue,
                 items?.Where(item => IsUsableBox(item, at)).Sum(item => (long)item.Count) ?? 0);
         }
-        return new(state, counts, BingoNativeRules.Lines(state.Marks));
+        return new(state, counts, BingoNativeRules.Lines(state.Marks), BingoNativeRules.ResetClears,
+            !state.ResetUsed && state.Clears >= BingoNativeRules.ResetClears ? (byte)1 : (byte)0);
     }
 
     private async ValueTask<BingoNativeProgress> LoadAsync(AccountId account, string season, DateOnly day, CancellationToken ct)

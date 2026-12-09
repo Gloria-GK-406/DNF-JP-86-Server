@@ -52,10 +52,10 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
             else if (BingoBoard.CountLines(progress.Marks) < number) status = BingoStatus.NotEarned;
             else
             {
-                var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, [], "宾果奖励", ct,
+                var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, [], "数字揭秘赢好礼奖励", ct,
                     new(MailDeliveryKey: $"bingo:{configuration.SeasonId}:{player.AccountId.Value}:{week}:{number}")
                     {
-                        MailBody = $"已完成宾果第 {number} 档。",
+                        MailBody = $"已完成数字揭秘赢好礼第 {number} 档。",
                         MailGold = rules.GoldPerLine,
                         MailExpiresAt = now.AddDays(15),
                         AllowEmptyMail = true,
@@ -85,7 +85,7 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
             return;
         if (nativeSettings.Enabled)
         {
-            await native.AwardClearAsync(account, character, configuration, at, ct).ConfigureAwait(false);
+            await native.RecordClearAsync(account, configuration, at, ct).ConfigureAwait(false);
             return;
         }
         var day = days.PeriodDay(at);

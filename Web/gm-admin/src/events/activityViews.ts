@@ -49,7 +49,7 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
   'pcroom-time-point': { label: '网吧在线点数' },
   'sheep-farm': { label: '小羊牧场' },
   bingo: {
-    label: '宾果',
+    label: '数字揭秘赢好礼',
     parameters: { Editor: BingoParameters, initialValue: initialBingoRules },
   },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },

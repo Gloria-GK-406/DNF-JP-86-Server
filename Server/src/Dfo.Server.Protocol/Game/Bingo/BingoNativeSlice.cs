@@ -66,7 +66,7 @@ internal sealed class BingoNativeReplyEncoder : GameCmdMessageEncoder<BingoNativ
                 BingoNativeFrames.WriteMarks(quiz.AsSpan(1), view.Progress.Marks);
                 return quiz;
             case BingoNativeAction.Reset:
-                return [1, 0, 0];
+                return [1, view.AvailableResets, 0];
             default:
                 return [1];
         }
@@ -82,7 +82,10 @@ internal sealed record BingoNativeSnapshotMessage(BingoNativeView State) : GameS
         var body = new byte[103];
         body[0] = State.Progress.BoardKey;
         BingoNativeFrames.WriteMarks(body.AsSpan(1), State.Progress.Marks);
-        // Reserved as neutral candidate values until role of both u16 and two u8 fields is verified.
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(86), State.ResetClearRequirement);
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(88), (ushort)State.Progress.Clears);
+        body[90] = State.AvailableResets;
+        // Offset 91 is still unassigned.
         body[92] = State.Lines > 0 && State.Progress.ClaimedThrough >= Math.Min(State.Lines, 8) ? (byte)1 : (byte)0;
         BingoNativeFrames.WriteCounts(body.AsSpan(93), State.BoxCounts);
         return body;

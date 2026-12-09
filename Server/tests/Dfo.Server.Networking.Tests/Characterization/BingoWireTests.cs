@@ -1,14 +1,17 @@
 using System.Buffers.Binary;
-using Dfo.Server.Abstractions.DomainEvents;
 using System.Text;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
-using Dfo.Server.Data.Inventory;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -189,29 +192,57 @@ public sealed class BingoWireTests
             Assert.True(entry.Available, entry.UnavailableReason);
             await events.EnqueueAsync(new ManagedEventConfigurationChanged(id, entry.Revision), ct);
         }));
-        await SetAsync(new(id, 0, "configure", "Bingo", "Bingo", "", "", "", clock.Now.AddDays(-1), clock.Now.AddDays(8)));
+        const string title = "数字揭秘赢好礼";
+        await SetAsync(new(id, 0, "configure", title, title, "", "", "", clock.Now.AddDays(-1), clock.Now.AddDays(8),
+            JsonSerializer.SerializeToElement(new { dailyCubes = 3, goldPerLine = 1000, boxDropPercent = 100 })));
         var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(55);
         using var player = await server.EnterWorldAsync("native-bingo", "native-bingo", "NativeBingo", ct,
             () => server.ExecuteSqlAsync($"UPDATE characters SET level=55,exp={experience},tutorial_completed=1;", ct));
         await player.MoveToSharedAreaAsync(ct);
         Assert.DoesNotContain(player.Frames, frame => frame.Is(0, 0x01C5));
+        var loot = server.Services.GetRequiredService<IMonsterDropDomainService>();
+        var dropContext = new MonsterDropContext(DungeonRunId.New(), 3, 9, new(0, 0), 4801,
+            DungeonDifficulty.Normal, 1, 55, 3, new(1), [new(new(1), new(1))], DropDrawMultipliers.Default)
+        { AllowsActivityMonsterDrops = true };
+        async Task<RolledDrop[]> CubesAsync(MonsterDropContext context) =>
+            (await loot.GenerateGroundAsync(1, context, ct)).Where(drop => drop.ItemId is >= 10000104 and <= 10000108).ToArray();
+        Assert.Empty(await CubesAsync(dropContext));
         await SetAsync(new(id, 1, "enable"));
         var calendar = await player.ReadUntilAsync(IsEventInfo, ct);
-        Assert.True(HasBingoCalendar(calendar));
+        Assert.True(calendar.Body.IndexOf(Convert.FromHexString("E0250000000000000000000000000100")) >= 0);
+        Assert.True(calendar.Body.IndexOf(Encoding.UTF8.GetBytes(title)) >= 0);
         byte[] nativeEntry = [106, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         Assert.True(calendar.Body.IndexOf(nativeEntry) >= 0);
         var snapshot = await player.ReadUntilAsync(IsNativeSnapshot, ct);
         Assert.True(snapshot.Body[5..86].SequenceEqual(new string('0', 81).Select(c => (byte)c).ToArray()));
         Assert.Equal(0, BoxCounts(snapshot.Body[93..]).Sum());
+        AssertResetProgress(snapshot, clears: 0, resets: 0);
         var day = server.Services.GetRequiredService<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>().PeriodDay(clock.Now);
         Assert.Equal((byte)day.Day, snapshot.Body[0]);
 
-        // Award through the real settlement pipeline, then use that physical box through the panel request.
+        // Real world-roll contribution: gates, independent repetitions, then TCP kill -> floor -> pickup.
+        Assert.Empty(await CubesAsync(dropContext with { AllowsActivityMonsterDrops = false }));
+        Assert.Empty(await CubesAsync(dropContext with { RandomDropCount = 0 }));
+        Assert.Empty(await CubesAsync(dropContext with { DungeonId = int.MaxValue }));
+        Assert.Equal(2, (await CubesAsync(dropContext with
+        {
+            DrawMultipliers = new(new Dictionary<DropDrawEntry, int> { [DropDrawEntry.World] = 2 })
+        })).Length);
+
         await SettleAsync(server, player, clock.Now, practice: true, ct);
         Assert.Empty(await server.QueryAsync("SELECT * FROM event_bingo_native;", ct));
         await SettleAsync(server, player, clock.Now, practice: false, ct);
-        Assert.Equal(new object[] { 1L, 1L }, Assert.Single(await server.QueryAsync(
+        Assert.Equal(new object[] { 0L, 1L }, Assert.Single(await server.QueryAsync(
             "SELECT awarded, cleared_runs FROM event_bingo_native;", ct)));
+        Assert.Empty(await server.QueryAsync("SELECT id FROM item_slots WHERE id BETWEEN 10000104 AND 10000108;", ct));
+
+        async Task SettleWithDropAsync()
+        {
+            var drop = Assert.Single(await CubesAsync(dropContext));
+            Assert.Equal(RolledDropDelivery.Ground, drop.Delivery);
+            await SettleAsync(server, player, clock.Now, practice: false, ct, drop);
+        }
+        await SettleWithDropAsync();
         var contents = server.Services.GetRequiredService<ICharacterBusinessInventoryDomainService>();
         async Task<(int Band, ItemReference Item)> BoxAsync()
         {
@@ -221,16 +252,19 @@ public sealed class BingoWireTests
                     () => contents.FindCarriedItemsAsync(new(1), 10000104 + band, ct)));
                 if (item is { Count: > 0 }) return (band, Assert.Single(item));
             }
-            throw new InvalidOperationException("No physical Bingo box was awarded.");
+            throw new InvalidOperationException("No physical Bingo box was picked up.");
         }
         var box = await BoxAsync();
-        Assert.False(box.Item.Snapshot.Lifetime.IsPermanent);
+        var period = server.Services.GetRequiredService<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>();
+        Assert.True(box.Item.Snapshot.Lifetime.IsExpired(period.PeriodStart(clock.Now).AddDays(1)));
+        Assert.False(box.Item.Snapshot.Lifetime.IsExpired(clock.Now));
         await player.SendAsync(0x034F, [(byte)box.Band], ct);
         var sequence = player.LastOutboundSequence;
         var ack = await player.ReadUntilAsync(frame => frame.Is(1, 0x034F), ct);
         Assert.Equal(11, ack.Body.Length);
         Assert.Equal(1, ack.Body[0]);
         Assert.Equal(0, BoxCounts(ack.Body[1..]).Sum());
+        AssertResetProgress(await player.ReadUntilAsync(IsNativeSnapshot, ct), clears: 2, resets: 0);
         var mark = await player.ReadUntilAsync(frame => frame.Is(0, 0x01C6), ct);
         var definition = await server.Services.GetRequiredService<IBingoNativeDefinitionSource>().ReadAsync(ct);
         Assert.NotNull(definition);
@@ -242,8 +276,8 @@ public sealed class BingoWireTests
         Assert.Equal(0, (await player.ReadUntilAsync(frame => frame.Is(1, 0x034F), ct)).Body[0]);
         Assert.DoesNotContain(player.Frames.Skip(count), frame => frame.Is(0, 0x01C6));
 
-        // Reuse the normal bag-use action on another real award, without a second deduction.
-        await SettleAsync(server, player, clock.Now, practice: false, ct);
+        // Reuse the normal bag-use action on a picked-up cube, without a second deduction.
+        await SettleWithDropAsync();
         box = await BoxAsync();
         var slot = A21InventoryLayout.ToGameSlot(box.Item.BusinessSlot!.Value);
         var use = new byte[11];
@@ -258,7 +292,7 @@ public sealed class BingoWireTests
         Assert.Empty(empty!);
 
         // The A21 client's real right-click emits the 19-byte stackable action 55.
-        await SettleAsync(server, player, clock.Now, practice: false, ct);
+        await SettleWithDropAsync();
         box = await BoxAsync();
         slot = A21InventoryLayout.ToGameSlot(box.Item.BusinessSlot!.Value);
         var rightClick = new byte[19];
@@ -297,12 +331,17 @@ public sealed class BingoWireTests
         Array.Fill(marks, (byte)1, 0, 9);
         await server.ExecuteSqlAsync($"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(marks)}',cleared_runs=100;", ct);
         Assert.Equal(1, (await SendAsync(0x0202, [])).Body[0]);
+        AssertResetProgress(await player.ReadUntilAsync(IsNativeSnapshot, ct), clears: 100, resets: 1);
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
         Assert.Equal(new object[] { 1L, 1000L }, Assert.Single(await server.QueryAsync("""
             SELECT COUNT(*), SUM(a.gold_amount)
             FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id) WHERE m.delivery_key LIKE 'bingo-native:%';
             """, ct)));
-        Assert.Equal(1, (await SendAsync(0x02AB, [])).Body[0]);
+        Assert.Equal(new byte[] { 1, 0, 0 }, (await SendAsync(0x02AB, [])).Body.ToArray());
+        var reset = await player.ReadUntilAsync(IsNativeSnapshot, ct);
+        AssertResetProgress(reset, clears: 100, resets: 0);
+        Assert.NotEqual((byte)day.Day, reset.Body[0]);
+        Assert.All(reset.Body[5..86].ToArray(), mark => Assert.Equal((byte)'0', mark));
         Assert.Equal(0, (await SendAsync(0x02AB, [])).Body[0]);
         Assert.Equal(new object[] { 1L, 0L }, Assert.Single(await server.QueryAsync(
             "SELECT reset_used,claimed_through FROM event_bingo_native;", ct)));
@@ -313,6 +352,14 @@ public sealed class BingoWireTests
         Assert.False(HasBingoCalendar(calendar));
         Assert.True(calendar.Body.IndexOf(nativeEntry) < 0);
         Assert.Equal(0, (await SendAsync(0x034F, [0])).Body[0]);
+        Assert.Empty(await CubesAsync(dropContext));
+    }
+
+    private static void AssertResetProgress(WireFrame snapshot, ushort clears, byte resets)
+    {
+        Assert.Equal(100, BinaryPrimitives.ReadUInt16LittleEndian(snapshot.Body[86..]));
+        Assert.Equal(clears, BinaryPrimitives.ReadUInt16LittleEndian(snapshot.Body[88..]));
+        Assert.Equal(resets, snapshot.Body[90]);
     }
 
     private static bool IsNativeSnapshot(WireFrame frame) => frame.Is(0, 0x01C5)
@@ -337,7 +384,7 @@ public sealed class BingoWireTests
     }
 
     private static async Task SettleAsync(CharacterizationHost server, WireClient player, DateTimeOffset now,
-        bool practice, CancellationToken ct)
+        bool practice, CancellationToken ct, RolledDrop? drop = null)
     {
         var runs = server.Services.GetRequiredService<IDungeonRunEntryDomainService>();
         var settlement = server.Services.GetRequiredService<IDungeonRunSettlementDomainService>();
@@ -348,14 +395,43 @@ public sealed class BingoWireTests
             new Dictionary<MazeCell, DungeonCellDefinition> { [cell] = DungeonCellDefinition.Fixed(4801) }, BasisLevel: 55)
         { IsPractice = practice };
         var runId = DungeonRunId.New();
+        var actor = drop is { } cube
+            ? new DungeonCellActorState(1, new(1, 55, 3), false, false, [cube])
+            : null;
         await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, () =>
             ValueTask.FromResult(runs.PreparePartyEntry([new(new(1), character, 0, true)], layout, 0,
-                new DungeonCellSeed(cell, 4801, 1, [], []), runId, now))));
-        await TestGameplay.RunAsync(server.Services, () =>
+                new DungeonCellSeed(cell, 4801, 1, actor is null ? [] : [actor], []), runId, now))));
+        if (actor is null)
         {
-            Assert.NotNull(settlement.TryOpenClear(character, runId, 0));
-            return Task.CompletedTask;
-        });
+            await TestGameplay.RunAsync(server.Services, () =>
+            {
+                Assert.NotNull(settlement.TryOpenClear(character, runId, 0));
+                return Task.CompletedTask;
+            });
+        }
+        else
+        {
+            var selected = server.Services.GetRequiredService<ISelectedSessionDomainService>().FindByCharacter(character);
+            Assert.NotNull(selected);
+            await TestGameplay.RunAsync(server.Services, () =>
+            {
+                server.Services.GetRequiredService<DungeonRunDeliveryRegistry>().Register(runId, [selected]);
+                return Task.CompletedTask;
+            });
+            await player.SendAsync(0x0025, new byte[8], ct);
+            await player.FenceAsync(ct);
+            var death = new byte[62];
+            BinaryPrimitives.WriteUInt32LittleEndian(death, actor.Sequence);
+            BinaryPrimitives.WriteUInt16LittleEndian(death.AsSpan(4), player.WireUserId);
+            await player.SendAsync(0x0027, death, ct);
+            await player.FenceAsync(ct);
+            var floor = Assert.Single(settlement.Find(character)!.CurrentCellState.GroundItems,
+                item => item.ItemId == drop!.Value.ItemId);
+            var pickup = new byte[2];
+            BinaryPrimitives.WriteUInt16LittleEndian(pickup, floor.Number);
+            await player.SendAsync(0x002B, pickup, ct);
+            Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002B), ct)).Body[0]);
+        }
         var result = Convert.FromHexString("0000000101000000000032320200000001000000000000002E6E0000302000002E6E0000483D0000090000000000000000EA8508F3");
         await player.SendAsync(0x002E, result, ct);
         await player.ReadUntilAsync(frame => frame.Is(0, 0x0023), ct);
