@@ -17,6 +17,8 @@
 
 `29530`、日常档位与奖励数量均为本服候选参数。打开日历不用专用事件窗口链接。A21 `0x0103`、`0x00EA`、`0x02CD`、`0x0310` 保留在原生取证范围。
 
+本候选未使用活动 NPC，按[城镇活动 NPC 显隐规范](../../TownEventNpcVisibility.md) 保留现有城镇放置。活动入口和显示由既有 GM 活动日历投影控制。奖励使用现行统一 `GrantByMailAsync`，只有邮件和附件数量完整写入才完成可靠投递。
+
 ## 本地配置和演练
 
 1. 用本工作树的 Release Host 和独立临时数据库建立测试环境。使用旧库副本时，先对副本运行 `dotnet run --project Tool/DbMigrate -- <副本路径>`，升级至该分支的 v88。独立设置 `Database:Path`、监听端口和日志目录，PVF 使用同版 ClientStore 的 dev 挂载。 [构建与运行](../../BuildAndTest.md)
