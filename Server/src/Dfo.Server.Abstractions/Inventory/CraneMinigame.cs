@@ -30,9 +30,10 @@ public static class CraneMinigameLocation
 
 public sealed record CraneStartResult(MaterialDebit Debit, IReadOnlyList<CranePrize> Board);
 public sealed record CranePickupResult(int ItemId, short Count);
+public readonly record struct CranePickupAttempt(CranePickupResult? Prize, bool Superseded = false);
 
 public interface ICraneMinigameDomainService
 {
     ValueTask<CraneStartResult?> StartAsync(SelectedSessionIdentity session, BusinessSlot source, CancellationToken ct);
-    ValueTask<CranePickupResult?> PickupAsync(SelectedSessionIdentity session, ushort prizeIndex, uint itemId, CancellationToken ct);
+    ValueTask<CranePickupAttempt> PickupAsync(SelectedSessionIdentity session, ushort prizeIndex, uint itemId, CancellationToken ct);
 }

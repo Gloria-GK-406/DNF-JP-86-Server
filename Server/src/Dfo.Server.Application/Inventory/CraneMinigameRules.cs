@@ -10,7 +10,7 @@ internal sealed class CraneMinigameRules(CraneMinigameOptions options, ICraneMin
     IItemPlacementRuleService placements) : ICraneExchangeRuleService
 {
     internal const int BoardSize = 6;
-    // The client handles the 20-second animation. Allow its automatic drop packet time to arrive.
+    // Settlement grace, not a cooldown. The client may finish a miss locally before this expires.
     internal static readonly TimeSpan RoundLifetime = TimeSpan.FromSeconds(30);
 
     public CraneExchange? Exchange()
@@ -22,14 +22,16 @@ internal sealed class CraneMinigameRules(CraneMinigameOptions options, ICraneMin
         return new(options.ExchangeIndex, definition.CoinId, definition.ExchangeMaterials[options.ExchangeIndex]);
     }
 
-    internal async ValueTask<(CraneDefinition Definition, CranePrize[] Board)?> CreateBoardAsync(CancellationToken ct)
+    internal async ValueTask<(CraneDefinition Definition, CranePrize[] Board)?> CreateBoardAsync(
+        IReadOnlyDictionary<ushort, DateTimeOffset> retired, CancellationToken ct)
     {
         if (Exchange() is null) return null;
         var definition = source.Read();
         var available = new List<CranePrize>();
         foreach (var prize in definition.Prizes)
         {
-            if (prize.ViewWeight > 0 && await placements.PlacementForAsync(prize.ItemId, ct).ConfigureAwait(false) is
+            if (!retired.ContainsKey(prize.Index) && prize.ViewWeight > 0
+                && await placements.PlacementForAsync(prize.ItemId, ct).ConfigureAwait(false) is
                 { WorldClass: ItemWorldClass.Equipment or ItemWorldClass.Interchangeable, Destination.Space: not BusinessInventorySpace.VirtualResource })
                 available.Add(prize);
         }

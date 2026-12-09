@@ -66,11 +66,12 @@ internal sealed class GameCranePickupCommandHandler(ISelectedSessionDomainServic
             return false;
 
         var recipient = new SelectedSessionRecipient(session, connection, input.Metadata);
-        var response = await units.WriteAsync(context, new("crane.pickup", [recipient]),
-            async (_, token) => new CranePickupResponse(
-                await crane.PickupAsync(session, input.Index, input.ItemId, token).ConfigureAwait(false)), ct).ConfigureAwait(false);
-        await outbox.RegisterSessionCmdAsync(session, response, ct).ConfigureAwait(false);
-        return response.Prize is not null;
+        var attempt = await units.WriteAsync(context, new("crane.pickup", [recipient]),
+            (_, token) => crane.PickupAsync(session, input.Index, input.ItemId, token), ct).ConfigureAwait(false);
+        // Even a failure ACK advances the A21 window, so stale pickups must not finish its new animation.
+        if (attempt.Superseded) return false;
+        await outbox.RegisterSessionCmdAsync(session, new CranePickupResponse(attempt.Prize), ct).ConfigureAwait(false);
+        return attempt.Prize is not null;
     }
 }
 

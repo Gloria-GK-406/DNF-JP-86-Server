@@ -58,7 +58,6 @@ public sealed class CraneMinigameTests
         fixture.Sender.Messages.Clear();
         await EffectRequestTransport.SendRaw(fixture, new(1, 0x01E6, 0, startSeq), SlotBytes(slot));
         Assert.Empty(fixture.Sender.Messages);
-        Assert.Null((await Start(fixture, slot)).Round);
         Assert.Equal(1, fixture.Count(Coin));
         Assert.Null((await Pick(fixture, board[0].Index, Prize + 1)).Prize);
 
@@ -91,6 +90,34 @@ public sealed class CraneMinigameTests
     }
 
     [Fact]
+    public async Task A_fresh_start_after_a_local_miss_replaces_the_paid_round_without_accepting_its_pickup()
+    {
+        using var fixture = Fixture(wins: true, exchangeIndex: 0);
+        Move(fixture, 14, 0);
+        await fixture.Seed(66, Coin, 3);
+        var first = Assert.IsType<CraneStartResult>((await Start(fixture, 66)).Round);
+
+        // In the A21 repro the second start arrived 9.5 seconds after the first ACK, without a pickup.
+        fixture.Clock.Advance(TimeSpan.FromSeconds(9.5));
+        var second = Assert.IsType<CraneStartResult>((await Start(fixture, 66)).Round);
+        Assert.Equal(1, fixture.Count(Coin));
+        Assert.All(first.Board, prize => Assert.Null(second.Board.SingleOrDefault(p => p.Index == prize.Index)));
+        await SendPickup(fixture, first.Board[0].Index, Prize);
+        Assert.Empty(fixture.Sender.Messages);
+        Assert.NotNull((await Pick(fixture, second.Board[0].Index, Prize)).Prize);
+
+        // Completing the second round must not make a late pickup from the abandoned first round valid.
+        var third = Assert.IsType<CraneStartResult>((await Start(fixture, 66)).Round);
+        Assert.Equal(0, fixture.Count(Coin));
+        Assert.All(first.Board, prize => Assert.Null(third.Board.SingleOrDefault(p => p.Index == prize.Index)));
+        await SendPickup(fixture, first.Board[1].Index, Prize);
+        Assert.Empty(fixture.Sender.Messages);
+        Assert.Null((await Start(fixture, 66)).Round);
+        Assert.NotNull((await Pick(fixture, third.Board[0].Index, Prize)).Prize);
+        Assert.Equal(2, fixture.Scalar("SELECT COUNT(*) FROM mailbox_messages"));
+    }
+
+    [Fact]
     public async Task Rolling_back_a_pickup_leaves_the_paid_round_and_no_mail()
     {
         using var fixture = Fixture(wins: true, exchangeIndex: 0);
@@ -102,7 +129,7 @@ public sealed class CraneMinigameTests
         await TestGameplay.RunAsync(fixture.Services, async () =>
         {
             await using var rollback = scope.Begin();
-            Assert.NotNull(await crane.PickupAsync(fixture.Session, board[0].Index, Prize, default));
+            Assert.NotNull((await crane.PickupAsync(fixture.Session, board[0].Index, Prize, default)).Prize);
         });
         Assert.Equal(0, fixture.Scalar("SELECT COUNT(*) FROM mailbox_messages"));
         Assert.Equal(0, fixture.Count(Coin));
@@ -221,17 +248,22 @@ public sealed class CraneMinigameTests
 
     private static async Task<CranePickupResponse> Pick(ShopFixture fixture, ushort index, uint item)
     {
+        await SendPickup(fixture, index, item);
+        return Assert.Single(fixture.Sender.Messages.OfType<CranePickupResponse>());
+    }
+
+    private static async Task SendPickup(ShopFixture fixture, ushort index, uint item)
+    {
         var body = new byte[6];
         BinaryPrimitives.WriteUInt16LittleEndian(body, index);
         BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(2), item);
         fixture.Sender.Messages.Clear();
         await EffectRequestTransport.SendRaw(fixture, new(1, 0x01E7, 0, EffectRequestTransport.FreshSequence(fixture)), body);
-        return Assert.Single(fixture.Sender.Messages.OfType<CranePickupResponse>());
     }
 
     private sealed class FixedPool(bool wins) : ICraneMinigameDefinitionSource
     {
         public CraneDefinition Read() => new(Coin, 1, [new(1000, 1), new(5000, 2)],
-            Enumerable.Range(0, 6).Select(index => new CranePrize((ushort)index, Prize, 2, 1, wins ? 100 : 0)).ToArray());
+            Enumerable.Range(0, 18).Select(index => new CranePrize((ushort)index, Prize, 2, 1, wins ? 100 : 0)).ToArray());
     }
 }
