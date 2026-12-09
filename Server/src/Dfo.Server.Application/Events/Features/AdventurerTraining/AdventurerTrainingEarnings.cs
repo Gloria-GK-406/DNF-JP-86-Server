@@ -13,23 +13,23 @@ using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class AdventurerTrainingWorldDrop(AdventurerTrainingRules rules, IEventManagementDomainService events,
-    ICharacterDomainService characters, AdventurerTrainingDungeonRuleService dungeonRules, TimeProvider clock) : IWorldDropContribution
+internal sealed class AdventurerTrainingWorldDrop(AdventurerTrainingRuleService rules, IEventManagementDomainService events,
+    ICharacterDomainService characters, TimeProvider clock) : IWorldDropContribution
 {
     public async ValueTask<IReadOnlyList<RolledDrop>> DrawAsync(MonsterDropRequest request, CancellationToken ct)
     {
         var context = request.Context;
-        if (rules.CoinDropPercent == 0 || context.RandomDropCount == 0 || context.MonsterRank is < 0 or > 3
+        if (!rules.CanConsiderCoinDrop(context.RandomDropCount, context.MonsterRank)
             || !await events.IsOpenAsync<AdventurerTrainingEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false)
             || await characters.Get(context.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { } character
-            || character.Level < rules.MinimumLevel
-            || !await dungeonRules.IsRecommendedAsync(context.DungeonId, character.Level, ct).ConfigureAwait(false))
+            || !rules.MeetsMinimumLevel(character.Level)
+            || !await rules.IsRecommendedAsync(context.DungeonId, character.Level, ct).ConfigureAwait(false))
             return [];
 
         var seed = DropRandom.SeedFor(context.Seed, context.MapId, context.Cell.X, context.Cell.Y, context.ActorSequence)
             ^ 0x4144_5645_4E54_5552UL;
         var draw = new DropRandom(DropRandom.ForRound(seed, new(DropDrawEntry.World, 0)));
-        return draw.Next(100) <= rules.CoinDropPercent
+        return rules.EarnsCoin(draw.Next(100))
             ? [new(IAdventurerTrainingDomainService.CoinItem, 1, DropRarity.Rare, DropItemKind.Stackable)]
             : [];
     }

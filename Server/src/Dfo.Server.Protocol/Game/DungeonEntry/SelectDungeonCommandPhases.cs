@@ -5,7 +5,6 @@ using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Parties;
@@ -89,15 +88,7 @@ internal sealed partial class DungeonEntryCoordinator
         var intent = entryIntents.Authorize(session, message.DungeonId, message.MirrorQuestId is not null);
         if (raidChannel && message.MirrorQuestId is null)
             intent ??= antonRaid.HatcherySelection(session, message.DungeonId);
-        if (!raidChannel && message.DungeonId == IAdventurerTrainingDomainService.VacationDungeon
-            && message.MirrorQuestId is null)
-        {
-            var origin = intent?.SelectionOrigin;
-            if (townAreas.Find(session.CharacterId) is { Session: var owner, Area: var standing } && owner == session)
-                origin = standing;
-            if (origin is { TownId: IAdventurerTrainingDomainService.ActivityTown })
-                intent = DungeonEntryIntent.Directed(message.DungeonId) with { SelectionOrigin = origin };
-        }
+        intent = entries.AuthorizeTownSelection(session, message.DungeonId, raidChannel, message.MirrorQuestId is not null, intent);
         if (intent is null || raidChannel != (intent.Value.Kind == DungeonEntryIntentKind.AntonRaid))
         {
             logger.LogWarning(

@@ -394,6 +394,9 @@ public sealed class DungeonDepartureCommandFinishCharacterizationTests
 
         private sealed class Routing(PreparedEntries owner, IServiceProvider provider) : IDungeonEntryRoutingDomainService
         {
+            public DungeonEntryIntent? AuthorizeTownSelection(SelectedSessionIdentity session, int dungeonId,
+                bool raidChannel, bool mirror, DungeonEntryIntent? selection) => selection;
+
             public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct)
             {
                 var cell = new Content.MazeCell(0, 0);

@@ -1,3 +1,5 @@
+using Dfo.Server.Data.World;
+
 namespace Dfo.Server.Abstractions.World;
 
 /// <summary>
@@ -10,5 +12,7 @@ namespace Dfo.Server.Abstractions.World;
 /// </remarks>
 public interface IDungeonEntryRoutingDomainService
 {
+    DungeonEntryIntent? AuthorizeTownSelection(SelectedSessionIdentity session, int dungeonId,
+        bool raidChannel, bool mirror, DungeonEntryIntent? selection);
     ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct);
 }

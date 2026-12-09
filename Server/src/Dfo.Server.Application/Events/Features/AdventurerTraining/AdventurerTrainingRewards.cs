@@ -36,36 +36,25 @@ internal sealed partial class AdventurerTrainingDomainService
         if (state.DailyRewardDay >= day) return;
         await SendTrainingMailAsync(player, [new(CoinItemId, 1)], "每日活动奖励",
             $"adventurer-training-daily:{season.SeasonId}:{player.AccountId.Value}:{day}", now, ct).ConfigureAwait(false);
-        var pending = state.Name is null;
-        await progress.SaveAsync(player.AccountId, season.SeasonId, state with
-        {
-            DailyRewardDay = day,
-            DailyPointsPending = pending,
-            Points = pending ? state.Points : AddPoints(state.Points, 3),
-        }, ct).ConfigureAwait(false);
+        await progress.SaveAsync(player.AccountId, season.SeasonId, rules.RecordDailyPoints(state, day), ct).ConfigureAwait(false);
     }
 
     private async ValueTask<AdventurerTrainingProgress> AwardGrowthAsync(SelectedSessionIdentity player,
-        EventConfiguration season, byte oldAge, byte age, AdventurerTrainingProgress state, DateTimeOffset now, CancellationToken ct)
+        EventConfiguration season, AdventurerTrainingProgress state, int lastMilestone, int quantity, DateTimeOffset now, CancellationToken ct)
     {
-        var lastMilestone = Math.Min((int)age, 19);
-        if (lastMilestone <= oldAge) return state;
-        var quantity = Enumerable.Range(oldAge + 1, lastMilestone - oldAge).Sum(AdventurerTrainingRewards.GrowthAmount);
         await SendTrainingMailAsync(player, [new(AdventurerTrainingRewards.GrowthBox, quantity)], "成长奖励",
             $"adventurer-training-growth:{season.SeasonId}:{player.AccountId.Value}:{state.Completions}:{lastMilestone}",
             now, ct).ConfigureAwait(false);
-        return state with { Points = AddPoints(state.Points, quantity) };
+        return state with { Points = rules.AddPoints(state.Points, quantity) };
     }
 
     private ValueTask SendCompletionAsync(SelectedSessionIdentity player, EventConfiguration season,
         AdventurerTrainingProgress state, byte ending, DateTimeOffset now, CancellationToken ct)
     {
-        List<ItemDeliveryGrant> items = [new(AdventurerTrainingRewards.EndingBox(ending), 1)];
-        if (rules.CompletionItemId != 0)
-            items.Add(new(rules.CompletionItemId, rules.CompletionItemCount));
-        return SendTrainingMailAsync(player, items, "成年奖励",
+        var reward = rules.CompletionReward(ending);
+        return SendTrainingMailAsync(player, reward.Items, "成年奖励",
             $"adventurer-training:{season.SeasonId}:{player.AccountId.Value}:{state.Completions}", now, ct,
-            gold: rules.CompletionGold);
+            gold: reward.Gold);
     }
 
     private async ValueTask SendTrainingMailAsync(SelectedSessionIdentity player, IReadOnlyList<ItemDeliveryGrant> items,

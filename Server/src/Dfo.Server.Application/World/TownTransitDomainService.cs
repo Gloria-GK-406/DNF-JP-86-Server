@@ -33,7 +33,7 @@ internal sealed class TownTransitDomainService(
     RoundTableQuestPolicy roundTable,
     IEventManagementDomainService events,
     ICharacterDomainService characters,
-    AdventurerTrainingRules training,
+    AdventurerTrainingRuleService training,
     TimeProvider clock,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
@@ -49,11 +49,11 @@ internal sealed class TownTransitDomainService(
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(standing);
         if (townId == AdventurerTrainingEvent.ActivityTown && standing.TownId != townId
-            && (areaId != 0 || (training.TownId != 0 && standing.TownId != training.TownId)
+            && (areaId != 0 || !training.IsEntrySourceTown(standing.TownId)
                 || !await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
                 || !await events.IsOpenAsync<AdventurerTrainingEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
                 || await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false) is not { } character
-                || character.Level < training.MinimumLevel))
+                || !training.MeetsMinimumLevel(character.Level)))
             return TownCrossingRefusal.AdventurerTrainingEntry;
         if (standing.TownId == AdventurerTrainingEvent.ActivityTown && townId != standing.TownId
             && (await positions.ReadAsync(session.AccountId, session.CharacterId, cancellationToken).ConfigureAwait(false)
