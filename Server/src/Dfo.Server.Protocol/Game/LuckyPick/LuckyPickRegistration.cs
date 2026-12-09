@@ -24,7 +24,7 @@ internal static class LuckyPickRegistration
 
         services.AddGameCmdMessageEncoder<LuckyPickBoardMessage, GameCmdStateSynchronizationEncoder<LuckyPickBoardMessage>>();
         services.AddGameCmdMessageEncoder<LuckyPickDrawMessage, GameCmdStateSynchronizationEncoder<LuckyPickDrawMessage>>();
-        services.AddGameCmdMessageEncoder<LuckyPickChanceMessage, GameCmdStateSynchronizationEncoder<LuckyPickChanceMessage>>();
+        services.AddGameCmdMessageEncoder<LuckyPickChanceNotGrantedMessage, GameCmdStateSynchronizationEncoder<LuckyPickChanceNotGrantedMessage>>();
         services.AddManagedEventClientParticipant<LuckyPickClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 129), new(ManagedEventClientAnchor.RefreshAfterInformation, 129));
     }

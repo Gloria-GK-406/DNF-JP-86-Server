@@ -62,6 +62,12 @@ Issue 时间线只见父任务交叉引用。以活动名、`roulette`、`fukubi
 - **UpstreamReference，ServerS4A21。** `5ea893b6056426d3e0167963d229a2a7efb7376c` 的 `Network/Core/PacketTypesA21.cs` 有幸运签、选择转盘和抽签棋盘相关身份。检索 `Network/Handlers`、`Network/Protocol`、`Game` 和旧 `86JP` 后，能落到处理器的近邻是 `LotteryItemHandler` 与 `Game/Lottery` 的开罐及概率递增道具，带账号奖励索引进度和重置。未见该参照为专用轮盘或快凪福引发奖。
 - **UpstreamReference，第三方 v3.3。** `Research/third-party-s4a21-v3.3` 发布版本 `2026.11.11.4` 的反编译 `LuckyRouletteRequest`、`InventoryHandler.TryHandleLuckyRouletteAsync`、`LuckyRouletteService` 和 `LuckyRouletteNotifier` 提供可对照的具体活动。使用活动 ID 10974，城镇持有效券，消费一张并在同一 MySQL 事务提交角色 Buff、次数和重放凭据。进不同副本实例扣一次，回城清显示。登录可另有礼盒来源。其结算回复为普通使用 ACK、库存刷新、Buff 投影和文字消息，所查结算路径没有 `0x0435`。10974、3 秒冷却、礼盒、覆盖旧 Buff 及回城投影属于参照做法，实际 A21 开窗条件和包序须另取证。`A21 NUT/分享包` 的 EventHud 资料提供原生窗口地址线索，所述插件只修 UI。已有插件或它的验证无法提供本服活动结算实帧。
 
+## 实机跟进：点机器不等于领取机会
+
+日服 [2015 年公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=6244) 与 [2016 年 5 月公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=7258) 把获取次数、点击 NPC／活动图标开棋盘、点击隐藏格消耗次数明确分开。2015 年适级图每 4 次通关给机会，并有追加机会券；2016 年改为每 2 次适级通关给机会，周末翻倍。不同期次规则不能混同。
+
+1123 在赛丽亚房间点 NPC 3017 观察到机会增加弹窗。A21 开窗前会发 `0256`；原生成功回包会触发该提示，哪怕余额不变。候选改为通过 `0254` 刷新现有棋盘，`0256` 只返回静默未获得机会。保留当前日额度、奖池及邮件写入，本次不加入旧期次通关、周末翻倍或道具追加规则，不改客户端资源。复验顺序：点机器和活动图标开棋盘 → 关窗重开确认无额外弹窗或增次 → 点一格扣一次并收一封邮件。
+
 ## 自动演练
 
 从仓库根设置 `PVF_ARCHIVE_PATH` 指向 dev PVF，再运行以下命令。Host 测试使用独立临时 SQLite 与本地临时 HTTP 端口，通过 GM 配置和启用活动，以真实解码、分发与编码运行选格，再核对数据库及邮箱。用例包含同格并发、换角色重连、游戏日和周重置、保底、奖池边界、停用拒绝、注入邮件写入故障后回滚，以及真实 PVF 奖励投递。

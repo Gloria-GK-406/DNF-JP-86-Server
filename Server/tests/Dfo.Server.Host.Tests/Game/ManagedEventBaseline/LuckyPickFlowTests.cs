@@ -56,9 +56,10 @@ public sealed class LuckyPickFlowTests
         Assert.Contains(server.SelectedMessages.OfType<Dfo.Server.Protocol.Game.ManagedEvents.EventInformationMessage>()
             .SelectMany(message => message.Information), entry => entry.EventId == EventId);
 
-        Assert.Collection(await server.SendPickAsync(Chance, []),
-            frame => AssertBoard(frame, 3),
-            frame => Assert.Equal(new byte[] { 1, 3, 0 }, Body(frame, Chance)));
+        await AssertOpenWithoutGrantAsync(3);
+        await AssertOpenWithoutGrantAsync(3);
+        Assert.Empty(await server.PickMailAsync(1));
+        Assert.Equal(0, random.Calls);
         Assert.Empty(await server.SendPickAsync(Draw, [1]));
         Assert.Equal(new byte[] { 0, 2 }, Body(Assert.Single(await server.SendPickAsync(Draw, [100, 0])), Draw));
         Assert.Equal(new byte[] { 0, 2 }, Body(Assert.Single(await server.SendPickAsync(Draw, [1, 0], dungeon: true)), Draw));
@@ -67,6 +68,7 @@ public sealed class LuckyPickFlowTests
         await Task.WhenAll(Enumerable.Range(0, 4).Select(i => server.DispatchPickAsync(Draw, [1, 0], (ushort)(5 + i))));
         Assert.Equal(1, random.Calls);
         AssertDraw(Assert.Single(await server.SendPickAsync(Draw, [1, 0], sequence: 5)), 2, 1, 3033);
+        await AssertOpenWithoutGrantAsync(2, new LuckyPickCell(1, 3033));
         AssertDraw(Assert.Single(await server.SendPickAsync(Draw, [2, 0])), 1, 2, 3033);
         AssertDraw(Assert.Single(await server.SendPickAsync(Draw, [3, 0])), 0, 3, 3033);
         Assert.Collection(await server.SendPickAsync(Draw, [4, 0]),
@@ -91,6 +93,12 @@ public sealed class LuckyPickFlowTests
         await server.SetAsync("lucky-pick", EventOperation.Disable);
         Assert.Equal(new byte[] { 0, 2 }, Body(Assert.Single(await server.SendPickAsync(Draw, [9, 0])), Draw));
         Assert.Equal(["3034:2", "3033:8"], await server.PickMailAsync(47));
+        Assert.Equal(new byte[] { 0, 2 }, Body(Assert.Single(await server.SendPickAsync(Chance, [])), Chance));
+
+        async Task AssertOpenWithoutGrantAsync(int remaining, params LuckyPickCell[] cells) =>
+            Assert.Collection(await server.SendPickAsync(Chance, []),
+                frame => AssertBoard(frame, remaining, cells),
+                frame => Assert.Equal(new byte[] { 0, 2 }, Body(frame, Chance)));
     }
 
     [Fact]

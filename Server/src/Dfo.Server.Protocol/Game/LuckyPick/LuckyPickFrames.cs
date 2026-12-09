@@ -65,16 +65,8 @@ internal sealed record LuckyPickDrawMessage(LuckyPickDraw Result) : GameStateSyn
     }
 }
 
-internal sealed record LuckyPickChanceMessage(LuckyPickBoard? Board) : GameStateSynchronizationMessage, IGameCmdMessage
+internal sealed record LuckyPickChanceNotGrantedMessage : GameStateSynchronizationMessage, IGameCmdMessage
 {
     internal override ushort Type => GameWireKey.TypeOf(ClientMessageType.GameRefreshLuckyPickChance);
-
-    internal override byte[] EncodeBody()
-    {
-        if (Board is null) return [0, 2];
-        var body = new byte[3];
-        body[0] = 1;
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(1), checked((ushort)Board.Remaining));
-        return body;
-    }
+    internal override byte[] EncodeBody() => [0, 2];
 }

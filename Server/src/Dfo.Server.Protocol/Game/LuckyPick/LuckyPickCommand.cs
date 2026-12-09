@@ -44,10 +44,11 @@ internal sealed class LuckyPickCommandHandler(ISelectedSessionDomainService sess
         else
         {
             var board = await picks.ReadAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false);
-            // The native window-open path can send the chance request without a separate board query.
+            // Opening the board invokes the native chance-grant request. A success response
+            // shows the grant popup even if the balance is unchanged; only the snapshot is a refresh.
             frames = kind == ClientMessageType.GameRefreshLuckyPickChance
-                ? board is null ? [new LuckyPickChanceMessage(null)]
-                    : [new LuckyPickBoardMessage(board), new LuckyPickChanceMessage(board)]
+                ? board is null ? [new LuckyPickChanceNotGrantedMessage()]
+                    : [new LuckyPickBoardMessage(board), new LuckyPickChanceNotGrantedMessage()]
                 : [new LuckyPickBoardMessage(board)];
         }
         if (sessions.IsInWorld(session))
