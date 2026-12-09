@@ -90,9 +90,14 @@ internal sealed partial class DungeonEntryCoordinator
         if (raidChannel && message.MirrorQuestId is null)
             intent ??= antonRaid.HatcherySelection(session, message.DungeonId);
         if (!raidChannel && message.DungeonId == IAdventurerTrainingDomainService.VacationDungeon
-            && message.MirrorQuestId is null && townAreas.Find(session.CharacterId) is { Session: var owner, Area: var origin }
-            && owner == session && origin.TownId == IAdventurerTrainingDomainService.ActivityTown)
-            intent = DungeonEntryIntent.Directed(message.DungeonId) with { SelectionOrigin = origin };
+            && message.MirrorQuestId is null)
+        {
+            var origin = intent?.SelectionOrigin;
+            if (townAreas.Find(session.CharacterId) is { Session: var owner, Area: var standing } && owner == session)
+                origin = standing;
+            if (origin is { TownId: IAdventurerTrainingDomainService.ActivityTown })
+                intent = DungeonEntryIntent.Directed(message.DungeonId) with { SelectionOrigin = origin };
+        }
         if (intent is null || raidChannel != (intent.Value.Kind == DungeonEntryIntentKind.AntonRaid))
         {
             logger.LogWarning(

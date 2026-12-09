@@ -11,6 +11,7 @@ using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -159,6 +160,14 @@ internal sealed class TrainingHandler(ICommandBus commands) : ClientMessageHandl
         _ = await commands.SendAsync(new TrainingCommand(context, message), ct).ConfigureAwait(false);
 }
 
+internal sealed class TrainingLoginParticipant(IAdventurerTrainingDomainService training) : ISessionEntryParticipant
+{
+    public SessionEntrySlot Slot => SessionEntrySlots.AdventurerTrainingLogin;
+
+    public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
+        training.RecordLoginAsync(context.Session, ct);
+}
+
 internal sealed class TrainingTownParticipant(IAdventurerTrainingDomainService training,
     Dfo.Server.Abstractions.Characters.IOnlineCharacterRuntimeDomainService characters) : IManagedEventClientParticipant
 {
@@ -169,6 +178,9 @@ internal sealed class TrainingTownParticipant(IAdventurerTrainingDomainService t
         {
             ManagedEventClientContext.TownAreaArrival { TownId: IAdventurerTrainingDomainService.ActivityTown }
                 => ManagedEventClientAnchor.AfterTownAreaArrival,
+            ManagedEventClientContext.TownReturn { OwnState: true }
+                when characters.StandingOf(context.Session) is { Area.TownId: IAdventurerTrainingDomainService.ActivityTown }
+                => ManagedEventClientAnchor.AfterTownReturn,
             ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal { EventId: IAdventurerTrainingDomainService.EventId } }
                 when characters.StandingOf(context.Session) is { Area.TownId: IAdventurerTrainingDomainService.ActivityTown }
                 => ManagedEventClientAnchor.RefreshTail,
@@ -194,6 +206,9 @@ internal static class AdventurerTrainingRegistration
         }
         services.AddGameCmdMessageEncoder<TrainingResponse, TrainingResponseEncoder>();
         services.AddGameNotiMessageEncoder<TrainingStateMessage, GameNotiStateSynchronizationEncoder<TrainingStateMessage>>();
-        services.AddManagedEventClientParticipant<TrainingTownParticipant>(new(ManagedEventClientAnchor.AfterTownAreaArrival, 502), new(ManagedEventClientAnchor.RefreshTail, 502));
+        services.AddSessionEntryParticipant<TrainingLoginParticipant>();
+        services.AddManagedEventClientParticipant<TrainingTownParticipant>(
+            new(ManagedEventClientAnchor.AfterTownAreaArrival, 502), new(ManagedEventClientAnchor.AfterTownReturn, 502),
+            new(ManagedEventClientAnchor.RefreshTail, 502));
     }
 }

@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
@@ -20,12 +21,15 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
     ICharacterBusinessInventoryDomainService carried, IMaterialConsumptionDomainService materials,
     IDungeonDefinitionSource dungeons, ISelectedSessionDomainService sessions,
     IDungeonAdmissionDomainService dungeonAdmission, IDungeonVisitDomainService visits,
-    IDungeonStructureRuleService layouts, IDungeonRunQueryDomainService runs)
+    IDungeonStructureRuleService layouts, IDungeonRunQueryDomainService runs, IDailyResetRuleService days,
+    IEntryPlacementRuleService entryPlacement)
     : IAdventurerTrainingDomainService
 {
     private const int MaximumCompletions = 5;
     private const int MaximumPoints = 200;
     private const int CoinItemId = IAdventurerTrainingDomainService.CoinItem;
+    private const int LegacyCoinItemId = IAdventurerTrainingDomainService.LegacyCoinItem;
+    private const int VisitInterval = 600;
     private static readonly int[] AgeThresholds =
         [0, 15, 30, 60, 90, 150, 210, 270, 330, 483, 637, 790, 943, 1097, 1250, 1469, 1688, 1907, 2127, 2412];
 
@@ -41,7 +45,9 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         AdventurerTrainingInput input, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (runtime.StandingOf(player) is not { Area.TownId: AdventurerTrainingEvent.ActivityTown }
+        if (runtime.StandingOf(player) is not { Area: var area }
+            || (area.TownId != AdventurerTrainingEvent.ActivityTown && (input.Action != AdventurerTrainingAction.Restart
+                || !await entryPlacement.IsSeriaRoomAsync(area.TownId, area.AreaId, ct).ConfigureAwait(false)))
             || admission.Conflict(ActivityAdmission.AdventurerTraining, player) is not null
             || await characters.Get(player.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { } character
             || character.Level < rules.MinimumLevel)
@@ -58,10 +64,16 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
 
         if (input.Action == AdventurerTrainingAction.Name && state.Name is null && state.Completions < MaximumCompletions
             && input.Name is { Length: >= 1 and <= 8 } name && name.All(char.IsLetterOrDigit))
-            next = state with { Name = name, LastVisitAt = now.ToUnixTimeSeconds() };
+            next = state with
+            {
+                Name = name,
+                VisitOnlineSeconds = 0,
+                Points = state.DailyPointsPending ? AddPoints(state.Points, 3) : state.Points,
+                DailyPointsPending = false,
+            };
         else if (input.Action == AdventurerTrainingAction.Restart && before.Age == 20 && state.Completions < MaximumCompletions)
             next = state with { Name = null, Experience = 0, Mood = 10, Work = 0, Hobbies = 0, Vacations = 0,
-                LastVisitAt = null, Affinity = new ushort[11] };
+                VisitOnlineSeconds = 0, Vacation = null, Affinity = new ushort[11] };
         else if (before.Age is > 0 and < 20)
         {
             switch (input.Action)
@@ -74,14 +86,15 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
                         season.Title, ct, mailOverflow: true).ConfigureAwait(false);
                     break;
                 case AdventurerTrainingAction.Hobby when state.Points >= 1 && before.CarriedCoins >= 1:
-                    var slot = (await CoinStacksAsync(player, now, ct).ConfigureAwait(false)).First().BusinessSlot!.Value;
-                    debit = await materials.ConsumeAsync(player, [new(slot, CoinItemId, 1)], ct).ConfigureAwait(false);
+                    var coin = (await CoinStacksAsync(player, now, ct).ConfigureAwait(false)).First();
+                    debit = await materials.ConsumeAsync(player, [new(coin.BusinessSlot!.Value, coin.Snapshot.ItemId, 1)], ct)
+                        .ConfigureAwait(false);
                     if (debit.Success)
                         next = AddExperience(state with { Hobbies = state.Hobbies + 1, Points = state.Points - 1,
                             Mood = Math.Min(10, state.Mood + 3), Affinity = IncreasedAffinity(state, 0) }, 3);
                     break;
-                case AdventurerTrainingAction.Visit when state.LastVisitAt is { } visit && now.ToUnixTimeSeconds() - visit >= 600:
-                    next = AddExperience(state with { LastVisitAt = now.ToUnixTimeSeconds() }, 1);
+                case AdventurerTrainingAction.Visit when state.VisitOnlineSeconds >= VisitInterval:
+                    next = AddExperience(state with { VisitOnlineSeconds = 0 }, 1);
                     break;
             }
         }
@@ -95,6 +108,8 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         IReadOnlyList<MaterialDebit>? debits = null, ItemDeliveryReceipt? receipt = null)
     {
         var age = NativeAge(next);
+        if (oldAge > 0 && age > oldAge)
+            next = await AwardGrowthAsync(player, season, oldAge, age, next, now, ct).ConfigureAwait(false);
         if (oldAge < 20 && age == 20)
         {
             var highest = Enumerable.Range(0, next.Affinity.Length).MaxBy(i => next.Affinity[i]);
@@ -102,7 +117,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
             var endings = new Dictionary<byte, string>(next.Endings);
             endings.TryAdd((byte)ending, next.Name!);
             next = next with { Completions = next.Completions + 1, Endings = endings };
-            await SendCompletionAsync(player, season, next, now, ct).ConfigureAwait(false);
+            await SendCompletionAsync(player, season, next, (byte)ending, now, ct).ConfigureAwait(false);
         }
 
         await progress.SaveAsync(player.AccountId, season.SeasonId, next, ct).ConfigureAwait(false);
@@ -129,7 +144,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         if (current.Points >= MaximumPoints
             || !await configurations.TryRecordConsumedRunAsync(AdventurerTrainingEvent.Definition.EventId,
                 season.SeasonId, account, run, ct).ConfigureAwait(false)) return;
-        await progress.SaveAsync(account, season.SeasonId, current with { Points = Math.Min(MaximumPoints, current.Points + 2) }, ct)
+        await progress.SaveAsync(account, season.SeasonId, current with { Points = AddPoints(current.Points, 2) }, ct)
             .ConfigureAwait(false);
     }
 
@@ -148,7 +163,8 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         if (seconds <= current.OnlineSampleAt) return false;
         var session = $"{player.ConnectionId.Value}:{player.ConnectionGeneration}";
         var delta = seconds - current.OnlineSampleAt;
-        var elapsed = current.OnlineSeconds + (current.OnlineSession == session && delta <= 45 ? (int)delta : 0);
+        var creditedSeconds = current.OnlineSession == session && delta <= 45 ? (int)delta : 0;
+        var elapsed = current.OnlineSeconds + creditedSeconds;
         var earned = elapsed >= 1200 && current.Points < MaximumPoints;
         await progress.SaveAsync(player.AccountId, season.SeasonId, current with
         {
@@ -156,21 +172,10 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
             OnlineSampleAt = seconds,
             OnlineSeconds = elapsed % 1200,
             Points = current.Points + (earned ? 1 : 0),
+            VisitOnlineSeconds = current.Name is not null && current.Experience < AgeThresholds[^1]
+                ? Math.Min(VisitInterval, current.VisitOnlineSeconds + creditedSeconds) : 0,
         }, ct).ConfigureAwait(false);
         return earned;
-    }
-
-    private async ValueTask SendCompletionAsync(SelectedSessionIdentity player, EventConfiguration season,
-        AdventurerTrainingProgress state, DateTimeOffset now, CancellationToken ct)
-    {
-        if (rules.CompletionGold == 0 && rules.CompletionItemId == 0) return;
-        ItemDeliveryGrant[] items = rules.CompletionItemId == 0 ? [] : [new(rules.CompletionItemId, rules.CompletionItemCount)];
-        var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, items, "冒险家养成奖励", ct,
-            new(MailDeliveryKey: $"adventurer-training:{season.SeasonId}:{player.AccountId.Value}:{state.Completions}")
-            { MailBody = $"{state.Name} 已成长到 20 岁。", MailExpiresAt = now.AddDays(15), MailGold = rules.CompletionGold })
-            .ConfigureAwait(false);
-        if (receipt.MailIds.Count != 1 || receipt.MailedCount != items.Sum(item => item.Count))
-            throw new InvalidOperationException("The training completion reward was not fully delivered.");
     }
 
     private async ValueTask<EventConfiguration?> TrainingSeasonAsync(DateTimeOffset at, CancellationToken ct) =>
@@ -195,11 +200,17 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         new(state, NativeAge(state), (await CoinStacksAsync(player, now, ct).ConfigureAwait(false)).Sum(item => item.Count));
 
     private async ValueTask<ItemReference[]> CoinStacksAsync(SelectedSessionIdentity player, DateTimeOffset at,
-        CancellationToken ct) =>
-        (await carried.FindCarriedItemsAsync(player.CharacterId, CoinItemId, ct).ConfigureAwait(false) ?? [])
+        CancellationToken ct)
+    {
+        var legacy = await carried.FindCarriedItemsAsync(player.CharacterId, LegacyCoinItemId, ct).ConfigureAwait(false);
+        var primary = await carried.FindCarriedItemsAsync(player.CharacterId, CoinItemId, ct).ConfigureAwait(false);
+        return (legacy ?? []).Concat(primary ?? [])
             .Where(item => item.BusinessSlot is { } slot && slot.Space.IsCarriedItemSpace() && item.IsPile
                 && !item.Snapshot.IsMirror && item.Snapshot.EquipmentLockId == 0 && item.Snapshot.SortLockFlag == 0
                 && !item.Snapshot.Lifetime.IsExpired(at)).ToArray();
+    }
+
+    private static int AddPoints(int points, int earned) => Math.Min(MaximumPoints, points + earned);
 
     private static AdventurerTrainingProgress AddExperience(AdventurerTrainingProgress state, int experience) =>
         state with { Experience = Math.Min(AgeThresholds[^1], state.Experience + experience) };

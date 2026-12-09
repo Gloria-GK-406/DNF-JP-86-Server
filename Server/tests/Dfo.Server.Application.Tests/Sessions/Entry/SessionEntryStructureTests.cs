@@ -72,6 +72,7 @@ public sealed class SessionEntryStructureTests
             ["Dfo.Server.Protocol.Game.DarkElfRuins.DarkElfRuinsEntryParticipant"] = SessionEntrySlots.Ruins,
             ["Dfo.Server.Protocol.Game.OnlineTicketRefill.OnlineTicketRefillEntryParticipant"] = SessionEntrySlots.TicketRefill,
             ["Dfo.Server.Protocol.Game.SeriaDecoration.SeriaDecorationLoginParticipant"] = SessionEntrySlots.SeriaDecorationLogin,
+            ["Dfo.Server.Protocol.Game.AdventurerTraining.TrainingLoginParticipant"] = SessionEntrySlots.AdventurerTrainingLogin,
             ["Dfo.Server.Protocol.Game.PhoenixWeapon.PhoenixStarterEntryParticipant"] = SessionEntrySlots.PhoenixStarterMail,
             ["Dfo.Server.Protocol.Game.SaveHotkeys.HotkeyProfileEntryParticipant"] = SessionEntrySlots.Hotkeys,
             ["Dfo.Server.Protocol.Game.TownProjection.TownPresenceEntryParticipant"] = SessionEntrySlots.Town,

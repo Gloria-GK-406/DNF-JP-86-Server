@@ -27,9 +27,10 @@ internal sealed class AdventurerTrainingEvent(AdventurerTrainingRules rules, IIt
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct)
     {
-        if (await items.PlacementForAsync(IAdventurerTrainingDomainService.CoinItem, ct).ConfigureAwait(false)
-            is not { WorldClass: ItemWorldClass.Interchangeable })
-            return new("Invalid Adventurer Training coin definition.");
+        foreach (var itemId in AdventurerTrainingRewards.RequiredItems)
+            if (await items.PlacementForAsync(itemId, ct).ConfigureAwait(false)
+                is not { WorldClass: ItemWorldClass.Interchangeable })
+                return new($"冒险家养成道具 {itemId} 缺少堆叠物品定义。");
         if (!rules.IsValid) return new("冒险家养成参数超出允许范围。");
         if (rules.CompletionItemId != 0
             && (await items.PlacementForAsync(rules.CompletionItemId, ct).ConfigureAwait(false) is not { } item

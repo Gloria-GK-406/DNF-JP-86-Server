@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.DomainEvents;
@@ -49,6 +50,52 @@ public sealed class AdventurerTrainingWireTests
 
     private static bool IsHouse(WireFrame frame) =>
         frame.Is(0, 0x027F) && frame.Body.IndexOf("[npc]3093 "u8) >= 0;
+
+    [PvfFact]
+    public async Task Login_grants_one_coin_per_game_day_and_naming_applies_pending_points()
+    {
+        using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
+        var ct = timeout.Token;
+        var clock = new TrainingClock();
+        await using var server = await CharacterizationHost.StartAsync(new() { Clock = clock }, ct);
+        var events = server.Services.GetRequiredService<IEventManagementDomainService>();
+        const int id = IAdventurerTrainingDomainService.EventId;
+        await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
+        {
+            await events.ChangeAsync(new EventChange(id, 0, "configure", Title: "Training", ShortName: "Train",
+                Description: "", StartNotice: "", EndNotice: "",
+                StartsAt: clock.Now.AddDays(-1), EndsAt: clock.Now.AddDays(3)), "fixture", clock.Now, ct);
+            await events.ChangeAsync(new EventChange(id, 1, "enable"), "fixture", clock.Now, ct);
+        }));
+
+        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(17);
+        using (var player = await server.EnterWorldAsync("trainer", "training", "Trainer", ct,
+            () => server.ExecuteSqlAsync($"UPDATE characters SET tutorial_completed=1, last_inn_town_id=2, level=17, exp={experience};", ct)))
+        {
+            Assert.Equal(1L, await MailedAsync(server, 490002636, "daily", ct));
+            await MoveAsync(player, 29, 0, ct);
+            Assert.Equal((0, 0, 10, 0, 0), ReadState(player.Frames.Last(IsState)));
+            Assert.Equal(1, (await ActionAsync(player, 0x0352, WireClient.DStrings("Sea"), ct)).Body[0]);
+            Assert.Equal((1, 0, 10, 3, 0), ReadState(player.Frames.Last(IsState)));
+        }
+
+        var (mid, ticket) = await server.IssueTicketAsync("training", ct);
+        using (var sameDay = await server.ConnectAsync("same-day", ct))
+        {
+            await sameDay.LoginAsync(mid, ticket, ct);
+            await sameDay.SelectCharacterAsync(ct);
+            Assert.Equal(1L, await MailedAsync(server, 490002636, "daily", ct));
+        }
+
+        clock.Now = clock.Now.AddDays(1);
+        var (nextMid, nextTicket) = await server.IssueTicketAsync("training", ct);
+        using var nextDay = await server.ConnectAsync("next-day", ct);
+        await nextDay.LoginAsync(nextMid, nextTicket, ct);
+        await nextDay.SelectCharacterAsync(ct);
+        Assert.Equal(2L, await MailedAsync(server, 490002636, "daily", ct));
+        await MoveAsync(nextDay, 29, 0, ct);
+        Assert.Equal((1, 0, 10, 6, 0), ReadState(nextDay.Frames.Last(IsState)));
+    }
 
     [PvfFact]
     public async Task Native_house_activity_town_and_vacation_settle_only_once()
@@ -106,7 +153,8 @@ public sealed class AdventurerTrainingWireTests
             Assert.Single(drops, drop => drop.ItemId == 490002636 && drop.Count == 1);
             Assert.DoesNotContain(await generator.GenerateGroundAsync(1, context with { AllowsActivityMonsterDrops = false }, ct),
                 drop => drop.ItemId == 490002636);
-            await inventory.GrantToInventoryAsync(selected.AccountId, selected.CharacterId, [new(490002636, 6)], "test", ct, mailOverflow: false);
+            await inventory.GrantToInventoryAsync(selected.AccountId, selected.CharacterId,
+                [new(490002636, 4), new(10157966, 2)], "test", ct, mailOverflow: false);
         });
         for (var i = 0; i <= 40; i++)
         {
@@ -126,6 +174,15 @@ public sealed class AdventurerTrainingWireTests
         Assert.Equal(0, (await ActionAsync(player, 0x0353, [0, 1], ct)).Body[0]);
         Assert.Equal(1, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
         Assert.Equal((1, 3, 10, 12, 5), ReadState(player.Frames.Last(IsState)));
+        Assert.Equal(0, (await ActionAsync(player, 0x0356, [], ct)).Body[0]);
+        for (var pulse = 0; pulse < 20; pulse++)
+        {
+            clock.Now = clock.Now.AddSeconds(30);
+            await Mutate(async () => { await training.RecordOnlineAsync(selected, clock.Now, ct); });
+        }
+        Assert.Equal(1, (await ActionAsync(player, 0x0356, [], ct)).Body[0]);
+        Assert.Equal(0, (await ActionAsync(player, 0x0356, [], ct)).Body[0]);
+        Assert.Equal((1, 4, 10, 12, 5), ReadState(player.Frames.Last(IsState)));
 
         await server.ExecuteSqlAsync("""
             UPDATE event_adventurer_training SET progress=json_set(progress,'$.Experience',90,'$.Mood',0);
@@ -137,7 +194,11 @@ public sealed class AdventurerTrainingWireTests
         Assert.Equal(1, (await ActionAsync(player, 0x0353, [0, 1], ct)).Body[0]);
         Assert.Equal((5, 100, 0, 9, 6), ReadState(player.Frames.Last(IsState)));
 
-        await player.SendAsync(0x0010, [.. CharacterizationSteps.U32(6005), 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0], ct);
+        await server.ExecuteSqlAsync("""
+            UPDATE event_adventurer_training SET progress=json_set(progress,'$.Experience',14);
+            """, ct);
+        byte[] vacationSelection = [.. CharacterizationSteps.U32(6005), 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0];
+        await player.SendAsync(0x0010, vacationSelection, ct);
         await player.FenceAsync(ct);
         var run = server.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(selected.CharacterId);
         Assert.Equal(DungeonRunKind.AdventurerVacation, run?.Layout.Mode.Kind);
@@ -146,37 +207,66 @@ public sealed class AdventurerTrainingWireTests
         await ReportAsync(player, 10, 0, 1, ct);
         await ReportAsync(player, 10, 0, 1, ct);
         await ReportAsync(player, 60, 0, 2, ct);
-        Assert.Equal((100L, 4L, 4L), await StoredAsync(server, ct));
+        Assert.Equal((14L, 4L, 4L), await StoredAsync(server, ct));
 
         clock.Now = clock.Now.AddSeconds(11);
         await ReportAsync(player, 60, 11000, 2, ct);
-        Assert.Equal((5, 135, 6, 4, 5), ReadState(player.Frames.Last(IsState)));
+        Assert.Equal((3, 49, 6, 7, 5), ReadState(player.Frames.Last(IsState)));
         await ReportAsync(player, 60, 11000, 2, ct);
-        Assert.Equal((135L, 4L, 5L), await StoredAsync(server, ct));
+        Assert.Equal((49L, 7L, 5L), await StoredAsync(server, ct));
+        Assert.Equal(1L, await MailedAsync(server, 10157967, "vacation", ct));
 
+        var beforeReturn = player.Frames.Count();
         await player.SendAsync(0x002A, [], ct);
         await player.FenceAsync(ct);
+        Assert.Equal((3, 49, 6, 7, 5), ReadState(Assert.Single(player.Frames.Skip(beforeReturn), IsState)));
         await MoveAsync(player, 29, 0, ct);
         await MoveAsync(player, 29, 1, ct);
+        await player.SendAsync(0x000F, new byte[4], ct);
+        await player.FenceAsync(ct);
+        await player.SendAsync(0x0010, vacationSelection, ct);
+        await player.FenceAsync(ct);
+        var abandoned = server.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(selected.CharacterId);
+        Assert.Equal(DungeonRunKind.AdventurerVacation, abandoned?.Layout.Mode.Kind);
+        Assert.NotEqual(run?.RunId, abandoned?.RunId);
+        await player.SendAsync(0x002A, [], ct);
+        await player.FenceAsync(ct);
+        await ReportAsync(player, 60, 11000, 2, ct);
+        Assert.Equal(1L, await MailedAsync(server, 10157967, "vacation", ct));
+        Assert.Equal((49L, 2L, 3L), await StoredAsync(server, ct));
+        await MoveAsync(player, 29, 0, ct);
+        await MoveAsync(player, 29, 1, ct);
+        await server.ExecuteSqlAsync("""
+            UPDATE event_adventurer_training SET progress=json_set(progress,'$.Experience',147);
+            """, ct);
+        Assert.Equal(1, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
+        Assert.Equal((6, 150, 9, 6, 2), ReadState(player.Frames.Last(IsState)));
+        Assert.Equal(8L, await MailedAsync(server, 10157972, "growth", ct));
         await server.ExecuteSqlAsync("""
             UPDATE event_adventurer_training SET progress=json_set(progress,'$.Experience',2410);
             """, ct);
         Assert.Equal(1, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
-        Assert.Equal((20, 2412, 9, 3, 4), ReadState(player.Frames.Last(IsState)));
+        Assert.Equal((20, 2412, 10, 5, 1), ReadState(player.Frames.Last(IsState)));
         Assert.Equal(0, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
         var mail = Assert.Single(await server.QueryAsync("""
             SELECT COUNT(DISTINCT m.message_id), SUM(a.gold_amount),
-                MAX(CASE WHEN a.item_template_id=490002636 AND a.item_count=3 THEN a.attachment_id END)
+                MAX(CASE WHEN a.item_template_id=490002636 AND a.item_count=3 THEN a.attachment_id END),
+                SUM(CASE WHEN a.item_template_id=10158047 THEN a.item_count ELSE 0 END)
             FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
             WHERE m.delivery_key LIKE 'adventurer-training:%';
             """, ct));
         Assert.Equal(new object[] { 1L, 321L }, mail.Take(2));
+        Assert.Equal(1L, mail[3]);
         var attachment = checked(0x40000000u + Convert.ToUInt32(mail[2]));
         Assert.Equal(1, (await ActionAsync(player, 0x005F, BitConverter.GetBytes(attachment), ct)).Body[0]);
         Assert.Equal(0, (await ActionAsync(player, 0x005F, BitConverter.GetBytes(attachment), ct)).Body[0]);
-        Assert.Equal((2412L, 3L, 7L), await StoredAsync(server, ct));
+        Assert.Equal((2412L, 5L, 4L), await StoredAsync(server, ct));
+        await MoveAsync(player, 2, 0, ct);
         Assert.Equal(1, (await ActionAsync(player, 0x0354, [], ct)).Body[0]);
-        Assert.Equal((0, 0, 10, 3, 7), ReadState(player.Frames.Last(IsState)));
+        Assert.Equal((0, 0, 10, 5, 4), ReadState(player.Frames.Last(IsState)));
+        Assert.True(player.Frames.Last(IsState).Body.EndsWith(new byte[] { 1, 0, 3, 0, 0, 0, (byte)'S', (byte)'e', (byte)'a' }));
+        await MoveAsync(player, 29, 0, ct);
+        await MoveAsync(player, 29, 1, ct);
         byte[] purchase = [.. CharacterizationSteps.U32(10157957), .. CharacterizationSteps.U32(1),
             .. CharacterizationSteps.U32(175), .. CharacterizationSteps.U32(3094)];
         Assert.Equal(0, (await ActionAsync(player, 0x0015, purchase, ct)).Body[0]);
@@ -184,13 +274,43 @@ public sealed class AdventurerTrainingWireTests
         {
             var inventory = server.Services.GetRequiredService<IItemDeliveryDomainService>();
             await inventory.GrantToInventoryAsync(selected.AccountId, selected.CharacterId,
-                [new(490002636, 8)], "test", ct, mailOverflow: false);
+                [new(490002636, 7), new(10157966, 4)], "test", ct, mailOverflow: false);
         });
         Assert.Equal(1, (await ActionAsync(player, 0x0015, purchase, ct)).Body[0]);
-        Assert.Equal((0L, 3L, 0L), await StoredAsync(server, ct));
+        Assert.Equal((0L, 5L, 0L), await StoredAsync(server, ct));
         Assert.Equal(0, (await ActionAsync(player, 0x0015, purchase, ct)).Body[0]);
         await MoveAsync(player, 2, 0, ct);
         Assert.Equal(0, (await ActionAsync(player, 0x0352, WireClient.DStrings("Outside"), ct)).Body[0]);
+
+        await OpenRewardAsync(10157972);
+        Assert.Equal(1L, (await StoredAsync(server, ct)).Coins);
+        await OpenRewardAsync(10157967);
+        await OpenRewardAsync(10158047);
+        _ = await FindSlotAsync(10157999);
+        var souvenir = await FindSlotAsync(10158026);
+        var use = new byte[11];
+        BinaryPrimitives.WriteInt16LittleEndian(use, checked((short)souvenir.Index));
+        use[2] = (byte)souvenir.Space;
+        BinaryPrimitives.WriteInt32LittleEndian(use.AsSpan(7), 10158026);
+        Assert.Equal(1, (await ActionAsync(player, 0x002C, use, ct)).Body[0]);
+        Assert.Equal(souvenir, await FindSlotAsync(10158026));
+        Assert.Equal(0, (await ActionAsync(player, 0x002C, use, ct)).Body[0]);
+
+        async Task OpenRewardAsync(int item)
+        {
+            var rows = await server.QueryAsync($"SELECT attachment_id FROM mailbox_attachments WHERE item_template_id={item} ORDER BY attachment_id LIMIT 1;", ct);
+            var id = checked(0x40000000u + Convert.ToUInt32(Assert.Single(rows)[0]));
+            Assert.Equal(1, (await ActionAsync(player, 0x005F, BitConverter.GetBytes(id), ct)).Body[0]);
+            var reward = await FindSlotAsync(item);
+            Assert.Equal(1, (await ActionAsync(player, 0x00A0, BitConverter.GetBytes(checked((short)reward.Index)), ct)).Body[0]);
+        }
+
+        async Task<GameSlot> FindSlotAsync(int item)
+        {
+            var inventory = server.Services.GetRequiredService<ICharacterBusinessInventoryDomainService>();
+            var found = await inventory.FindCarriedItemsAsync(selected.CharacterId, item, ct);
+            return A21InventoryLayout.ToGameSlot(Assert.Single(found!).BusinessSlot!.Value);
+        }
     }
 
     private static bool IsState(WireFrame frame) => frame.Is(0, 0x0315);
@@ -227,11 +347,21 @@ public sealed class AdventurerTrainingWireTests
         await player.FenceAsync(ct);
     }
 
+    private static async Task<long> MailedAsync(CharacterizationHost server, int item, string source, CancellationToken ct)
+    {
+        var row = Assert.Single(await server.QueryAsync($"""
+            SELECT COALESCE(SUM(a.item_count), 0)
+              FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
+              WHERE m.delivery_key LIKE 'adventurer-training-{source}:%' AND a.item_template_id={item};
+            """, ct));
+        return Convert.ToInt64(row[0]);
+    }
+
     private static async Task<(long Experience, long Points, long Coins)> StoredAsync(CharacterizationHost server, CancellationToken ct)
     {
         var row = Assert.Single(await server.QueryAsync("""
             SELECT json_extract(progress,'$.Experience'),json_extract(progress,'$.Points'),
-                (SELECT COALESCE(SUM(count),0) FROM item_slots WHERE owner_scope='character' AND kind='template' AND id=490002636)
+                (SELECT COALESCE(SUM(count),0) FROM item_slots WHERE owner_scope='character' AND kind='template' AND id IN (490002636,10157966))
             FROM event_adventurer_training;
             """, ct));
         return (Convert.ToInt64(row[0]), Convert.ToInt64(row[1]), Convert.ToInt64(row[2]));

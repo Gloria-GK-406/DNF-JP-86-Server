@@ -57,14 +57,14 @@ internal sealed class NpcShopRuleService(
         var unitGold = definition.GoldPrice is { } price ? Math.Max(0L, (long)price + definition.AddPrice) : 0L;
         var totalGold = unitGold * count;
         var materials = new List<NpcShopMaterialCost>();
-        foreach (var group in definition.Materials.GroupBy(cost =>
-            npcId == IAdventurerTrainingDomainService.ShopNpc && shopId == 175 && cost.ItemId == IAdventurerTrainingDomainService.LegacyCoinItem
-                ? IAdventurerTrainingDomainService.CoinItem : cost.ItemId))
+        foreach (var group in definition.Materials.GroupBy(cost => cost.ItemId))
         {
             var cost = group.Sum(value => (long)value.Count) * count;
             if (group.Key <= 0 || cost is <= 0 or > int.MaxValue)
                 return new(NpcShopRejection.UnsupportedItem, null);
-            materials.Add(new(group.Key, (int)cost));
+            var alternative = npcId == IAdventurerTrainingDomainService.ShopNpc && shopId == 175
+                && group.Key == IAdventurerTrainingDomainService.LegacyCoinItem ? IAdventurerTrainingDomainService.CoinItem : (int?)null;
+            materials.Add(new(group.Key, (int)cost) { AlternativeItemId = alternative });
         }
         if (totalGold > int.MaxValue)
             return new(NpcShopRejection.InvalidCount, null);
@@ -131,8 +131,10 @@ internal sealed class NpcShopRuleService(
         var materialChanges = new List<NpcShopSlotChange>();
         foreach (var cost in quote.Materials)
         {
-            var available = standing.Where(entry => entry.Value.ItemId == cost.ItemId && entry.Value.IsPile)
-                .OrderBy(entry => entry.Key.Space).ThenBy(entry => entry.Key.Index).ToArray();
+            var available = standing.Where(entry => entry.Value.IsPile
+                    && (entry.Value.ItemId == cost.ItemId || entry.Value.ItemId == cost.AlternativeItemId))
+                .OrderByDescending(entry => entry.Value.ItemId == cost.ItemId)
+                .ThenBy(entry => entry.Key.Space).ThenBy(entry => entry.Key.Index).ToArray();
             if (available.Sum(entry => (long)entry.Value.Count) < cost.Count)
                 return new(NpcShopRejection.InsufficientMaterials, null);
             var remaining = cost.Count;

@@ -125,9 +125,11 @@ internal sealed class NpcShopDomainService(
         var spaces = new HashSet<BusinessInventorySpace> { quote.Placement.Destination.Space };
         if (quote.Placement.Destination.Space != BusinessInventorySpace.SharedMaterial && ItemSlotRuleService.AllowsQuickSlot(quote.Placement))
             spaces.Add(BusinessInventorySpace.QuickSlot);
-        foreach (var cost in quote.Materials)
+        var materialIds = quote.Materials.SelectMany(cost => cost.AlternativeItemId is { } alternative
+            ? new[] { cost.ItemId, alternative } : [cost.ItemId]).Distinct();
+        foreach (var materialId in materialIds)
         {
-            var material = await placements.PlacementForAsync(cost.ItemId, cancellationToken).ConfigureAwait(false);
+            var material = await placements.PlacementForAsync(materialId, cancellationToken).ConfigureAwait(false);
             if (material is null) return NpcShopPurchaseResult.Refused(NpcShopRejection.UnsupportedItem);
             spaces.Add(material.Destination.Space);
             if (material.Destination.Space != BusinessInventorySpace.SharedMaterial && ItemSlotRuleService.AllowsQuickSlot(material))

@@ -28,6 +28,7 @@ public interface IAdventurerTrainingDomainService
     ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct);
     ValueTask<DungeonEntryAttempt> EnterVacationAsync(DungeonEntryContext entry, CancellationToken ct);
     ValueTask<AdventurerTrainingResult> ScoreVacationAsync(SelectedSessionIdentity player, AdventurerVacationReport report, CancellationToken ct);
+    ValueTask RecordLoginAsync(SelectedSessionIdentity player, CancellationToken ct);
     ValueTask<bool> RecordOnlineAsync(SelectedSessionIdentity player, DateTimeOffset now, CancellationToken ct);
     ValueTask<AdventurerTrainingState?> ReadAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct);
     ValueTask<AdventurerTrainingResult> PlayNativeAsync(SelectedSessionIdentity player, AdventurerTrainingInput input, CancellationToken ct);
@@ -47,7 +48,9 @@ public sealed record AdventurerTrainingProgress(
     public bool NativeRules { get; init; }
     public ushort[] Affinity { get; init; } = new ushort[11];
     public Dictionary<byte, string> Endings { get; init; } = [];
-    public long? LastVisitAt { get; init; }
+    public int DailyRewardDay { get; init; } = -1;
+    public bool DailyPointsPending { get; init; }
+    public int VisitOnlineSeconds { get; init; }
     public string? OnlineSession { get; init; }
     public long OnlineSampleAt { get; init; }
     public int OnlineSeconds { get; init; }

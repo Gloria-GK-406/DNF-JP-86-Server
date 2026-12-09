@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.World;
@@ -32,6 +33,13 @@ internal sealed partial class AdventurerTrainingDomainService
         var state = await ReadNativeProgressAsync(member.AccountId, season, ct).ConfigureAwait(false);
         if (NativeAge(state) is not (> 0 and < 20) || state.Points < 5)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
+        var coins = await CoinStacksAsync(selected, now, ct).ConfigureAwait(false);
+        if (coins.Sum(coin => coin.Count) < 2)
+            return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingRequiredItem);
+        var legacy = Math.Min(2, coins.Where(coin => coin.Snapshot.ItemId == LegacyCoinItemId).Sum(coin => coin.Count));
+        List<DungeonRequiredItem> costs = [];
+        if (legacy > 0) costs.Add(new(LegacyCoinItemId, legacy, Consume: true) { AllowSharedMaterial = false });
+        if (legacy < 2) costs.Add(new(CoinItemId, 2 - legacy, Consume: true) { AllowSharedMaterial = false });
 
         var facts = entry.Facts with { Difficulty = DungeonDifficulty.Adventure };
         entry = entry with { Facts = facts };
@@ -39,7 +47,7 @@ internal sealed partial class AdventurerTrainingDomainService
         {
             RequireMinimumLevel = true,
             ConsumesFatigue = false,
-            RequiredItemsOverride = [new(CoinItemId, 2, true) { AllowSharedMaterial = false }],
+            RequiredItemsOverride = costs,
         };
         return await dungeonAdmission.ExecuteAsync(entry, admissionOptions, async (payment, token) =>
         {
@@ -112,6 +120,8 @@ internal sealed partial class AdventurerTrainingDomainService
             ? await delivery.GrantToInventoryAsync(player.AccountId, player.CharacterId, [new(CoinItemId, tier.Coins)],
                 season.Title, ct, mailOverflow: true).ConfigureAwait(false)
             : null;
+        await SendTrainingMailAsync(player, [new(AdventurerTrainingRewards.VacationBox, 1)],
+            "度假奖励", $"adventurer-training-vacation:{season.SeasonId}:{run.RunId.Value:N}", now, ct).ConfigureAwait(false);
         return await SaveActionAsync(player, season, age, next, now, ct, receipt: receipt).ConfigureAwait(false);
     }
 }

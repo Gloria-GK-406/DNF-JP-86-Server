@@ -13,7 +13,10 @@ public sealed record NpcShopDefinition(int NpcId, int ShopId, IReadOnlyList<NpcS
     public bool VisibleOnDungeonClear { get; init; }
 }
 
-public sealed record NpcShopMaterialCost(int ItemId, int Count);
+public sealed record NpcShopMaterialCost(int ItemId, int Count)
+{
+    public int? AlternativeItemId { get; init; }
+}
 
 public enum NpcShopLimitScope { Account, Character }
 
