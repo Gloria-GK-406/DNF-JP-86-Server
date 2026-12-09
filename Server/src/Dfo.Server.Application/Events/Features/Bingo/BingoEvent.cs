@@ -5,11 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoEvent : IManagedEventDeclaration, IManagedEventParameters
+internal sealed class BingoEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution
 {
     public static ManagedEventDefinition Definition { get; } = new(9696, "bingo",
         new(0, "initial", false, "宾果", "宾果", "在普通聊天输入 !bingo 查看棋盘。", "", "", null, null)
         { Parameters = BingoRules.ToParameters(BingoRules.Default) }, SupportsNewSeason: true);
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => BingoRules.ToParameters(BingoRules.Read(submitted));
 

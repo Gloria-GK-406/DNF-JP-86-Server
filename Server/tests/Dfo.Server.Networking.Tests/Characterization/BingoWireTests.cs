@@ -16,7 +16,7 @@ namespace Dfo.Server.Networking.Tests.Characterization;
 public sealed class BingoWireTests
 {
     [PvfFact]
-    public async Task Seria_room_refresh_replaces_npc_only_while_activity_is_open()
+    public async Task Calendar_and_Seria_room_refresh_follow_the_activity_period()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
@@ -39,6 +39,8 @@ public sealed class BingoWireTests
         using var player = await server.EnterWorldAsync("bingo-npc", "bingo-npc", "BingoNpc", ct,
             () => server.ExecuteSqlAsync("UPDATE characters SET level=30,exp=50000000,tutorial_completed=1;", ct));
 
+        Assert.False(HasBingoCalendar(Assert.Single(player.Frames, IsEventInfo)));
+
         var outside = new byte[16];
         outside[0] = 102;
         BinaryPrimitives.WriteInt16LittleEndian(outside.AsSpan(2), 1150);
@@ -53,15 +55,23 @@ public sealed class BingoWireTests
 
         Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
         await SetAsync(new(9696, revision, "enable"));
+        Assert.True(HasBingoCalendar(await player.ReadUntilAsync(IsEventInfo, ct)));
         Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
         Assert.Equal(1, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
         await SetAsync(new(9696, revision, "disable"));
+        Assert.False(HasBingoCalendar(await player.ReadUntilAsync(IsEventInfo, ct)));
         Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
         var seen = player.Frames.Count();
         await player.SendAsync(0x0024, outside, ct);
         await player.FenceAsync(ct);
         Assert.DoesNotContain(player.Frames.Skip(seen), IsBingoNpc);
     }
+
+    private static bool IsEventInfo(WireFrame frame) => frame.Is(0, 0x006C);
+
+    private static bool HasBingoCalendar(WireFrame frame) =>
+        frame.Body.IndexOf(Convert.FromHexString("E025000000000000000000000000010005")) >= 0
+        && frame.Body.IndexOf("Bingo"u8) >= 0;
 
     private static bool IsBingoNpc(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length > 5
         && frame.Body[5..].IndexOf("[map]2 0[/map][npc]3022 "u8) == 0;
@@ -188,14 +198,15 @@ public sealed class BingoWireTests
     {
         await SendChatAsync(client, text, ct);
         var frame = await client.ReadUntilAsync(IsBingoLine, ct);
-        return Encoding.ASCII.GetString(frame.Body[8..]);
+        Assert.Equal(frame.Body.Length - 5, BinaryPrimitives.ReadInt32LittleEndian(frame.Body[1..]));
+        return Encoding.UTF8.GetString(frame.Body[5..]);
     }
 
     private static Task SendChatAsync(WireClient client, string text, CancellationToken ct, ushort? replay = null) =>
         client.SendAsync(0x0011, [3, 0, 0, 0, 0, 0, 0, .. WireClient.DStrings(text)], ct, replaySequence: replay);
 
     private static bool IsBingoLine(WireFrame frame) =>
-        frame.Is(0x00, 0x000C) && frame.Body.Length >= 15 && frame.Body[8..].StartsWith("[Bingo]"u8);
+        frame.Is(0x00, 0x01F7) && frame.Body.Length >= 12 && frame.Body[0] == 2 && frame.Body[5..].StartsWith("[Bingo]"u8);
 
     private sealed class BingoClock : TimeProvider
     {

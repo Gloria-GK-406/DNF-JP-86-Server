@@ -29,7 +29,7 @@ internal sealed class BingoChat(IBingoDomainService bingo, ICommandWorkUnits uni
 
         var result = await units.WriteAsync(execution, new("BingoChat", [recipient]),
             (_, token) => bingo.PlayAsync(recipient.Session, action, number, token), ct).ConfigureAwait(false);
-        var line = new ChatLineMessage(request.Mode, recipient.Session.WireUserId, Encoding.ASCII.GetBytes(Format(result)));
+        var line = new GameServerNoticeMessage(Format(result), GameServerNoticeModes.ChatLine);
         await outbox.RegisterExplicitAsync(recipient.Session.ConnectionId, new([line], []), ct).ConfigureAwait(false);
         return true;
     }

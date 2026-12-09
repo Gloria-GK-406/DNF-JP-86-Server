@@ -1,5 +1,9 @@
 # NOTI `0x006C` `EVENT_INFO`
 
+## 宾果（#96）
+
+**CurrentImplementation（候选）。** 托管活动 9696 启用且在有效期内时，选角及活动刷新投影详细条目；关闭时移除。标题、活动期和说明来自 GM 配置，LinkKey 留空。此活动身份为本服候选，不声明为 A21 原生宾果入口；dev PVF 的 event/eventlistwindow.evt 未检出宾果链接。隔离 TCP 验证了条目启停，实际客户端列表渲染仍待确认。[活动验收](../../../Document/tasks/a21-activity-96/README.md)
+
 ## 麻将挑战（#535）
 
 **ClientStatic / CurrentImplementation。** A21 dev 与 upstream-ref 的 `event/eventlistwindow.evt` 均将 `chn mahjong event window 0 0` 登记为活动索引 `458`。活动链接解析器在 VA `0x01410A6C` 引用该名称，已初始化时从 VA `0x01412D1C` 返回麻将窗口 `0x01E2`。原麻将桌脚本另用 `[event open] 2248 50 40`。托管活动开放时同时发出 `2248` 的无详情启用条目与 `458` 的详细窗口条目，复用原生链接 `chn mahjong event window/0/0`。同期活动说明的参与入口为暗黑城土豪金麻将桌。[活动验收](../../../Document/tasks/a21-activity-535/README.md)
