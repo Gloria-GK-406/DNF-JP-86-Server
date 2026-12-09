@@ -104,6 +104,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddJoust();
         services.AddSeriaDecoration();
         services.AddWeeklyAttendance();
+        services.AddRecommendedClear(configuration);
         services.AddFourDayChallenge();
         services.AddCardGame(configuration);
         services.AddLuckyBalloon();

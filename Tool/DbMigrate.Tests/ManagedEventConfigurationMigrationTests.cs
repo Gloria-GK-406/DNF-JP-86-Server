@@ -203,6 +203,38 @@ public sealed class ManagedEventConfigurationMigrationTests
         }
     }
 
+    [Fact]
+    public void Version_eighty_eight_adds_empty_recommended_clear_ledger_and_keeps_prior_events()
+    {
+        var path = Unversioned.NewPath("recommended-clear-v88");
+        try
+        {
+            _ = Unversioned.Open(path);
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+            connection.Open();
+            using var seed = connection.CreateCommand();
+            seed.CommandText = """
+                DROP TABLE event_recommended_clear_runs;
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,4,'old-config');
+                INSERT INTO event_attendance_week VALUES(2208,'previous',7,100,4,1);
+                PRAGMA user_version=88;
+                """;
+            seed.ExecuteNonQuery();
+
+            var migrated = Migrator.Migrate(path, backup: false);
+            Assert.Equal((88L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Empty(Rows(connection, "SELECT * FROM event_recommended_clear_runs"));
+            Assert.Equal("old-config", Assert.Single(Rows(connection, "SELECT input FROM event_configuration"))[0]);
+            Assert.Equal(4L, Assert.Single(Rows(connection, "SELECT clears FROM event_attendance_week"))[0]);
+            _ = Unversioned.Open(path);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
     private static string[] UnaffectedRows(SqliteConnection connection, bool beforeUpgrade = false)
     {
         var schema = Rows(connection, """

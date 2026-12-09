@@ -51,5 +51,8 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 条件活动进度
+
+**ClientStatic / Confirmed。** RVA `0x00D61370–0x00D613F5` 读 `u16 conditionType + u8 attainedTier + u8 claimedTier`。类型 `1–6` 时，将后两项分别零扩展到以类型为键的相邻槽位，之后调用窗口 `0xD5` 相关路径。该窗口在 `0x020D3F1C` 用第一槽与档位比较，在 `0x020D4A5A` 读取第二槽。[CMD 0x0103 成功回执](../client-to-server/0x0103.md) 更新第二槽。70 `CUser::SendConditionEventInfo` 的同号消息也采用这三项。
+
+静态镜像身份、日服适用条件及待采时序见 [#530 取证和验收](../../../Document/tasks/a21-activity-530/evidence-and-acceptance.md)。

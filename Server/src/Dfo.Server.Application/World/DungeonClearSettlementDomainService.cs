@@ -39,7 +39,8 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
-    ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training) : IDungeonClearSettlementDomainService
+    ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
+    IRecommendedClearDomainService recommendedClear) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -193,6 +194,7 @@ internal sealed class DungeonClearSettlementDomainService(
             raceResult = await terraRace.SettleAsync(characterId, race, cancellationToken).ConfigureAwait(false);
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
+            await recommendedClear.RecordAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken).ConfigureAwait(false);
             growthEquipmentChanged = await growthEquipment.RecordClearAsync(accountId, characterId,
                 completed, settlementLevel, now, cancellationToken).ConfigureAwait(false);
             if (hellRules.FriendshipClearReward(completed, accountId, characterId) is { } grant)

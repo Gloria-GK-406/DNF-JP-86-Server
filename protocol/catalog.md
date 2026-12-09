@@ -88,6 +88,12 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x01` CMD | `0x04D5` | `GuessNumberReply` | 隔离 TCP | [回执](game/client-to-server/0x04D5.md) |
 | `0x00` NOTI | `0x049D` | `GuessNumberStateMessage` | 隔离 TCP | [状态](game/server-to-client/NOTI-0x049D.md) |
 
+## 适正地下城通关条件活动（#530）
+
+**ClientStatic**。原生条件窗口 `0xD5` 使用类型 `6`、[CMD `0x0103`](game/client-to-server/0x0103.md) 逐档领奖和 [NOTI `0x00EA`](game/server-to-client/NOTI-0x00EA.md) 同步达成及已领档位。另有 [计数 `0x010C`](game/server-to-client/NOTI-0x010C.md)、[动态排除 `0x0274`](game/server-to-client/NOTI-0x0274.md)、[活动信息 `0x02CD`](game/server-to-client/NOTI-0x02CD.md)、[信号 `0x0310`](game/server-to-client/NOTI-0x0310.md)。[原生证据](../Document/tasks/a21-activity-530/evidence-and-acceptance.md)
+
+**CurrentImplementation（本地候选）**。使用活动日历 [NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md)、邮箱提醒 [NOTI `0x0063`](game/server-to-client/NOTI-0x0063.md) 以及现有 [开邮箱 CMD `0x0060`](game/client-to-server/0x0060.md) 和 [取件 CMD `0x005F`](game/client-to-server/0x005F.md) 提供发奖和实际领取。原生条件活动专用协议待实机补证。 [首版规则与实机步骤](../Document/tasks/a21-activity-530/README.md)
+
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 
 **WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)。普通 `0x0040` 两笔付款和账号限购已对账。用户确认 [0x0040 赠礼](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 成功，`635020` 扣款 2,640 点券，收件人从邮箱领取永久装扮。**CurrentImplementation** 固定回已收数 `0`，服务端不实施月度额度。**ClientStatic** 已复核 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)，现行活动货单和赠礼双向原始帧待取证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
