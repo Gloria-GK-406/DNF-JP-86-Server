@@ -44,7 +44,12 @@ internal sealed partial class DungeonRunStore
             this.parties = parties;
             this.entryParticipants = participants;
             this.Layout = layout;
-            this.ModeState = layout.Mode is DungeonRunMode.LostLand ? new DungeonRunModeState.LostLand(new()) : null;
+            this.ModeState = layout.Mode switch
+            {
+                DungeonRunMode.LostLand => new DungeonRunModeState.LostLand(new()),
+                DungeonRunMode.AdventurerVacation => new DungeonRunModeState.AdventurerVacation(),
+                _ => null,
+            };
             this.Difficulty = difficulty;
             this.StartedAt = startedAt;
             this.CurrentCell = layout.StartCell;

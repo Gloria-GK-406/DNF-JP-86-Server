@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
@@ -100,8 +101,10 @@ internal sealed class EntryPlacementRuleService(
 
     public TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts) => CoupleRoomRules.RefuseCrossing(facts);
 
-    public CharacterPositionState StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        CoupleRoomRules.StoredPositionAfter(standing, destination);
+    public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
+        // Both areas share the original return point; even an internal crossing must not replace it.
+        destination.TownId == IAdventurerTrainingDomainService.ActivityTown
+            ? null : CoupleRoomRules.StoredPositionAfter(standing, destination);
 
     public TownHousingChange HousingChangeOf(int fromTownId, int toTownId) =>
         CoupleRoomRules.HousingChangeOf(fromTownId, toTownId);

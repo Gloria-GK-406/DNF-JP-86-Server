@@ -29,6 +29,7 @@ internal sealed class ItemUseEffectRuleService(IItemUseRuleService judgement, IS
     {
         "[hp recovery]", "[mp recovery]", "[active status recovery]", "[except status recovery]",
         "[stat change]", "[my status]", "[buff]", "[appendage group]", "[element attack posion]", "[summon apc]",
+        "[change ultimate skill cutscene]",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     public async ValueTask<ItemUseRule?> RuleForAsync(int itemId, CancellationToken ct)

@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.Inventory;
@@ -61,7 +62,9 @@ internal sealed class NpcShopRuleService(
             var cost = group.Sum(value => (long)value.Count) * count;
             if (group.Key <= 0 || cost is <= 0 or > int.MaxValue)
                 return new(NpcShopRejection.UnsupportedItem, null);
-            materials.Add(new(group.Key, (int)cost));
+            var alternative = npcId == IAdventurerTrainingDomainService.ShopNpc && shopId == 175
+                && group.Key == IAdventurerTrainingDomainService.LegacyCoinItem ? IAdventurerTrainingDomainService.CoinItem : (int?)null;
+            materials.Add(new(group.Key, (int)cost) { AlternativeItemId = alternative });
         }
         if (totalGold > int.MaxValue)
             return new(NpcShopRejection.InvalidCount, null);
@@ -128,8 +131,10 @@ internal sealed class NpcShopRuleService(
         var materialChanges = new List<NpcShopSlotChange>();
         foreach (var cost in quote.Materials)
         {
-            var available = standing.Where(entry => entry.Value.ItemId == cost.ItemId && entry.Value.IsPile)
-                .OrderBy(entry => entry.Key.Space).ThenBy(entry => entry.Key.Index).ToArray();
+            var available = standing.Where(entry => entry.Value.IsPile
+                    && (entry.Value.ItemId == cost.ItemId || entry.Value.ItemId == cost.AlternativeItemId))
+                .OrderByDescending(entry => entry.Value.ItemId == cost.ItemId)
+                .ThenBy(entry => entry.Key.Space).ThenBy(entry => entry.Key.Index).ToArray();
             if (available.Sum(entry => (long)entry.Value.Count) < cost.Count)
                 return new(NpcShopRejection.InsufficientMaterials, null);
             var remaining = cost.Count;

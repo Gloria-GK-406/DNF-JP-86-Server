@@ -202,6 +202,9 @@ internal static class ProtocolAlgorithmFixture
             Default<IOnlineCharacterRuntimeDomainService>(), Default<ISelectedSessionDomainService>(), TimeProvider.System),
         values.OfType<IEventManagementDomainService>().LastOrDefault() ?? Default<IEventManagementDomainService>(),
         values.OfType<ICharacterDomainService>().LastOrDefault() ?? Default<ICharacterDomainService>(),
+        new(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build().GetSection("AdventurerTraining"),
+            Default<Dfo.Server.Abstractions.Content.IDungeonDefinitionSource>(),
+            Default<Dfo.Server.Abstractions.Inventory.IItemPlacementRuleService>()),
         values.OfType<TimeProvider>().LastOrDefault() ?? TimeProvider.System,
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 

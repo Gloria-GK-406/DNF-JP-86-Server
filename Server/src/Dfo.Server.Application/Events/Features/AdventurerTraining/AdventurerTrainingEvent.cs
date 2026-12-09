@@ -1,0 +1,54 @@
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Scheduling;
+using Dfo.Server.Application.World;
+using Dfo.Server.Data.Events;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Dfo.Server.Application.Events;
+
+internal sealed class AdventurerTrainingEvent(AdventurerTrainingRuleService rules)
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution
+{
+    internal const int NativeEventId = 284;
+    internal const byte ActivityTown = IAdventurerTrainingDomainService.ActivityTown;
+    // Local calendar entry. Native event 284 has a separate client flow.
+    public static ManagedEventDefinition Definition { get; } = new(IAdventurerTrainingDomainService.EventId, "adventurer-training",
+        new(0, "initial", false, "冒险家养成", "冒险家养成", "从赛丽亚房间的「我的幸福小家」进入。",
+            "", "", null, null), SupportsNewSeason: true);
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
+        [Definition.DetailedInfo(configuration, "") with { EventId = NativeEventId }];
+
+    public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
+        bool prepareState, CancellationToken ct) => rules.CheckAvailabilityAsync(ct);
+}
+
+internal sealed class AdventurerTrainingTownNpcRuleService(AdventurerTrainingRuleService rules, IEntryPlacementRuleService rooms)
+{
+    internal async ValueTask<TownNpcPlacement?> ReadPlacementAsync(byte townId, byte areaId, CancellationToken ct) =>
+        rules.IsEntrySourceTown(townId) && await rooms.IsSeriaRoomAsync(townId, areaId, ct).ConfigureAwait(false)
+            ? new TownNpcPlacement(townId, areaId, new(600, 300) { NpcId = 3093 }, FacesLeft: true)
+            : null;
+}
+
+internal static class AdventurerTrainingRegistration
+{
+    internal static IServiceCollection AddAdventurerTraining(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection("AdventurerTraining");
+        services.TryAddSingleton(provider => new AdventurerTrainingRuleService(section,
+            provider.GetRequiredService<Dfo.Server.Abstractions.Content.IDungeonDefinitionSource>(),
+            provider.GetRequiredService<Dfo.Server.Abstractions.Inventory.IItemPlacementRuleService>()));
+        services.AddManagedEvent<AdventurerTrainingEvent>();
+        services.TryAddSingleton<AdventurerTrainingTownNpcRuleService>();
+        services.TryAddSingleton<IAdventurerTrainingDomainService, AdventurerTrainingDomainService>();
+        services.AddSingleton<IWorldDropContribution, AdventurerTrainingWorldDrop>();
+        services.AddScoped<AdventurerTrainingOnlineTask>();
+        services.AddScheduledTask(new(AdventurerTrainingOnlineTask.TaskId,
+            new IntervalTaskSchedule(TimeSpan.FromSeconds(30)), typeof(AdventurerTrainingOnlineTask)));
+        return services;
+    }
+}

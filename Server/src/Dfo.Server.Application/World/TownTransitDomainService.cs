@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Guilds;
 using Dfo.Server.Data.World;
@@ -32,6 +33,7 @@ internal sealed class TownTransitDomainService(
     RoundTableQuestPolicy roundTable,
     IEventManagementDomainService events,
     ICharacterDomainService characters,
+    AdventurerTrainingRuleService training,
     TimeProvider clock,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
@@ -46,6 +48,17 @@ internal sealed class TownTransitDomainService(
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(standing);
+        if (townId == AdventurerTrainingEvent.ActivityTown && standing.TownId != townId
+            && (areaId != 0 || !training.IsEntrySourceTown(standing.TownId)
+                || !await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
+                || !await events.IsOpenAsync<AdventurerTrainingEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+                || await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false) is not { } character
+                || !training.MeetsMinimumLevel(character.Level)))
+            return TownCrossingRefusal.AdventurerTrainingEntry;
+        if (standing.TownId == AdventurerTrainingEvent.ActivityTown && townId != standing.TownId
+            && (await positions.ReadAsync(session.AccountId, session.CharacterId, cancellationToken).ConfigureAwait(false)
+                is not { } homePosition || homePosition.TownId != townId || homePosition.AreaId != areaId))
+            return TownCrossingRefusal.AdventurerTrainingEntry;
         if (KronosDungeonRuleService.RequiresTownAdmission(standing.TownId, townId)
             && !await events.IsOpenAsync<KronosEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
             return TownCrossingRefusal.KronosClosed;
@@ -97,7 +110,7 @@ internal sealed class TownTransitDomainService(
             leaving ? housingSessions.ReturnFor(session) : null));
     }
 
-    public CharacterPositionState StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
+    public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
         placement.StoredPositionAfter(standing, destination);
 
     public async ValueTask<TownAreaMembershipChange?> CrossAsync(

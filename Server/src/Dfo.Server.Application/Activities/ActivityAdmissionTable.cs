@@ -91,6 +91,8 @@ internal static class ActivityAdmissionTable
         { ActivityAdmission.RunKindEntry, new("P27", [OrdinaryRun]) },
         // GuardianAltarDomainService inside its selection window: only the run.
         { ActivityAdmission.GuardianAltarProgress, new("P28", [OrdinaryRun]) },
+        { ActivityAdmission.AdventurerTraining, new("P29", [OrdinaryRun, OrdinaryDungeon, IllusionTowerDungeon,
+            BossTowerDungeon, DuelSeat, StreetAssaultBattle, TradeAccepted, PrivateStall, ExpertStoreOfSession]) },
         // Party request and answer: either side's seat, practice rooms included.
         { ActivityAdmission.PartyDuelSeat, new("Q1, Q5", [DuelSeat]) },
         // Party request, answer, settings, leaving, removal and leader change: the raid recruitment, held places excluded.

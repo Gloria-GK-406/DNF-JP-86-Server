@@ -83,6 +83,7 @@ internal sealed partial class GameTownMovementCommandHandler :
     private readonly TimeProvider clock;
     private readonly IPublicUpgradeRoomDomainService publicUpgradeRooms;
     private readonly PublicUpgradeProjection publicUpgrade;
+    private readonly TownReturnProjection arrivalFrames;
     public GameTownMovementCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         IOnlineCharacterRuntimeDomainService onlineCharacters, ITownAreaDomainService townAreas, IChannelEntryDomainService channels,
         ITownMovementDomainService towns, ICharacterLocationDomainService persistence, ICommandWorkUnits units,
@@ -92,7 +93,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         ITownTransitDomainService transit, ITownEntryReadinessDomainService townReadiness,
         ICharacterDomainService characters, IExperienceCapsuleDomainService growthCapsules,
         IAccountHonorDomainService honor, TimeProvider clock, IPublicUpgradeRoomDomainService publicUpgradeRooms,
-        PublicUpgradeProjection publicUpgrade)
+        PublicUpgradeProjection publicUpgrade, TownReturnProjection arrivalFrames)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.onlineCharacters = onlineCharacters; this.towns = towns; this.housing = housing; this.parties = parties; this.channels = channels; this.persistence = persistence; this.units = units; this.outbox = outbox; this.marriage = marriage; this.transit = transit;
@@ -103,6 +104,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         this.clock = clock;
         this.publicUpgradeRooms = publicUpgradeRooms;
         this.publicUpgrade = publicUpgrade;
+        this.arrivalFrames = arrivalFrames;
     }
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetUserAreaCommand command, CancellationToken cancellationToken) =>
         AreaAsync(execution, command.Dispatch, command.Input, cancellationToken);
@@ -186,6 +188,7 @@ internal sealed partial class GameTownMovementCommandHandler :
                     TownCrossingRefusal.RoundTableEntry => "圆桌活动开放期间，请先完成赛丽亚房间梅林的引导任务。",
                     TownCrossingRefusal.ThreeKingdomsCampEntry => "活动开放时，50级及以上角色可从赛丽亚房间进入三国营地。",
                     TownCrossingRefusal.KronosClosed => "众神之墓活动尚未开放。",
+                    TownCrossingRefusal.AdventurerTrainingEntry => "活动开放时，请由符合等级要求的角色从赛丽亚房间的「我的幸福小家」进入。",
                     _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
                 }, cancellationToken).ConfigureAwait(false);
             return false;
@@ -214,17 +217,24 @@ internal sealed partial class GameTownMovementCommandHandler :
             {
                 TownId = message.TownId, AreaId = message.AreaId, X = message.X, Y = message.Y,
             };
-            await PersistAsync(execution, session, transit.StoredPositionAfter(standing, destination), cancellationToken)
-                .ConfigureAwait(false);
+            if (transit.StoredPositionAfter(standing, destination) is { } stored)
+                await PersistAsync(execution, session, stored, cancellationToken).ConfigureAwait(false);
         }
         var weddingAppearance = marriage is null ? null : await marriage.AppearanceAsync(session, cancellationToken).ConfigureAwait(false);
         var crossing = await transit.CrossAsync(session, channel.ChannelId, message.TownId, message.AreaId,
             message.X, message.Y, sharesTownPresence, cancellationToken).ConfigureAwait(false);
         if (crossing is { Kind: not TownAreaMembershipChangeKind.Unchanged } && publicUpgradeRooms.Enabled)
             await publicUpgrade.SweepAsync(publicUpgradeRooms.RemoveDeparted(), [], cancellationToken).ConfigureAwait(false);
+        DateTimeOffset? activityArrivalAt = crossing is not null && !channel.IsTransient
+            && (standing.TownId != message.TownId || standing.AreaId != message.AreaId) ? clock.GetUtcNow() : null;
+        var beforeArea = activityArrivalAt is { } at
+            ? await arrivalFrames.BeforeAreaArrivalAsync(session, at, message.TownId, message.AreaId, cancellationToken)
+                .ConfigureAwait(false)
+            : [];
         if (crossing is null || !await TownMovementProjection.TownProjectTransferAsync(sessions, townAreas, projections,
                 new PartyTownProjectionDelivery(parties, townAreas, sessions, projections, projectionState), currentViews, housing, outbox,
-                context.Connection.ConnectionId, session, result, standingMember, cancellationToken, crossing.ClosedExpertStore).ConfigureAwait(false))
+                context.Connection.ConnectionId, session, result, standingMember, cancellationToken,
+                crossing.ClosedExpertStore, beforeArea: beforeArea).ConfigureAwait(false))
         {
             logger.LogWarning(
                 "Set user area {ConnectionId}: area membership generation changed while moving",
@@ -232,9 +242,9 @@ internal sealed partial class GameTownMovementCommandHandler :
             return false;
         }
 
-        if (!channel.IsTransient && (standing.TownId != message.TownId || standing.AreaId != message.AreaId))
+        if (activityArrivalAt is { } arrivedAt)
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
-                new TownAreaEntered(message.TownId, message.AreaId, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+                new TownAreaEntered(message.TownId, message.AreaId, arrivedAt), cancellationToken).ConfigureAwait(false);
 
         if (weddingAppearance is not null
             && (message.TownId != weddingAppearance.Room.TownId || message.AreaId != weddingAppearance.Room.AreaId)

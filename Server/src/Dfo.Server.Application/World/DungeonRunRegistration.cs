@@ -32,6 +32,7 @@ internal static class DungeonRunRegistration
         services.TryAddSingleton<IMoroLaboratoryDefenseDomainService, MoroLaboratoryDefenseDomainService>();
         services.TryAddSingleton<IDungeonRunDepartureDomainService, DungeonRunStore.DepartureService>();
         services.TryAddSingleton<DungeonRunStore.YundyRunService>();
+        services.TryAddSingleton<DungeonRunStore.AdventurerVacationService>();
         services.AddSessionDepartureParticipant<DungeonRunDepartureParticipant>();
         services.TryAddSingleton<DungeonRunStore.SkillPaymentService>();
         return services;

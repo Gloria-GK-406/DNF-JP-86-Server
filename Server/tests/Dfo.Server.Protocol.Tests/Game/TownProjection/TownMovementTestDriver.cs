@@ -43,7 +43,8 @@ internal static class TownMovementTestDriver
             TestRequired.Absent<ITownEntryReadinessDomainService>((_, _) => false),
             ProtocolAlgorithmFixture.Default<ICharacterDomainService>(),
             TestRequired.EmptyGrowthCapsule, TestRequired.InitialHonor, TimeProvider.System, TestRequired.DisabledPublicUpgrade,
-            new PublicUpgradeProjection(TestRequired.DisabledPublicUpgrade, areas, new Outbox(input.Sender), TimeProvider.System));
+            new PublicUpgradeProjection(TestRequired.DisabledPublicUpgrade, areas, new Outbox(input.Sender), TimeProvider.System),
+            new(new([], TestRequired.TransactionScope())));
     private sealed class Driver(GameTownMovementCommandHandler handler):ICommandBus
     {
         public ValueTask<TInternal> SendInternalAsync<TInternal>(ICommand<TInternal> command, InternalCommandOrigin origin, CancellationToken ct = default) where TInternal : notnull =>

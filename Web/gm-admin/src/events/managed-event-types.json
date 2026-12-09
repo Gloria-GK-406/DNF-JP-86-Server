@@ -1,5 +1,9 @@
 [
   {
+    "typeKey": "adventurer-training",
+    "hasParameters": false
+  },
+  {
     "typeKey": "battleship-gracia",
     "hasParameters": false
   },

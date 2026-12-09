@@ -111,6 +111,7 @@ public sealed class ManagedEventConfigurationMigrationTests
             Assert.Empty(Rows(connection, "SELECT * FROM event_guess_number"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_jewelry_battle"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_slot_machine_day"));
+            Assert.Empty(Rows(connection, "SELECT * FROM event_adventurer_training"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_configuration"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_activation_state"));
             Assert.Equal(new[] { "event_id", "revision", "input", "parameters", "state" },

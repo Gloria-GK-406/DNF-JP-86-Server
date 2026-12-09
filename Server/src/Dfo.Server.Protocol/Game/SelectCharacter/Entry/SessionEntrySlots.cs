@@ -201,6 +201,9 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot SeriaDecorationLogin { get; } = new(nameof(SeriaDecorationLogin), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Write, SessionEntryProtection.Recipient, tolerant: true);
 
+    public static SessionEntrySlot AdventurerTrainingLogin { get; } = new(nameof(AdventurerTrainingLogin), SessionEntryStage.PostPublication,
+        SessionEntryBoundary.Write, SessionEntryProtection.Recipient, tolerant: true);
+
     public static SessionEntrySlot PhoenixStarterMail { get; } = new(nameof(PhoenixStarterMail), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Write, SessionEntryProtection.Session, tolerant: true);
     public static SessionEntrySlot Hotkeys { get; } = new(nameof(Hotkeys), SessionEntryStage.PostPublication);
@@ -266,6 +269,7 @@ internal static class SessionEntrySlots
         Ruins,
         TicketRefill,
         SeriaDecorationLogin,
+        AdventurerTrainingLogin,
         PhoenixStarterMail,
         Hotkeys,
         Town,

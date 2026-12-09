@@ -209,8 +209,8 @@ internal sealed class GameGuildPartyTeleportCommandHandler(
             }
 
             foreach (var (member, _) in priorViews)
-                await locations.PersistAsync(member.Session.AccountId, member.CharacterId,
-                    transit.StoredPositionAfter(member.Position, plan.Position), token).ConfigureAwait(false);
+                if (transit.StoredPositionAfter(member.Position, plan.Position) is { } stored)
+                    await locations.PersistAsync(member.Session.AccountId, member.CharacterId, stored, token).ConfigureAwait(false);
 
             var panel = invite is null
                 ? await GuildInfoPanel.ReadAsync(overviews, leader.CharacterId, token).ConfigureAwait(false)

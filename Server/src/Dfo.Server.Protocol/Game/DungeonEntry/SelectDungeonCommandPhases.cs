@@ -88,6 +88,7 @@ internal sealed partial class DungeonEntryCoordinator
         var intent = entryIntents.Authorize(session, message.DungeonId, message.MirrorQuestId is not null);
         if (raidChannel && message.MirrorQuestId is null)
             intent ??= antonRaid.HatcherySelection(session, message.DungeonId);
+        intent = entries.AuthorizeTownSelection(session, message.DungeonId, raidChannel, message.MirrorQuestId is not null, intent);
         if (intent is null || raidChannel != (intent.Value.Kind == DungeonEntryIntentKind.AntonRaid))
         {
             logger.LogWarning(

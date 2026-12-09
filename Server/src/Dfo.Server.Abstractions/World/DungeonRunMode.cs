@@ -52,6 +52,7 @@ public enum DungeonRunKind : byte
 
     YundyRun,
     TerraRace,
+    AdventurerVacation,
 }
 
 /// <summary>
@@ -92,7 +93,7 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
-                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun or DungeonRunKind.TerraRace => throw new ArgumentException(
+                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun or DungeonRunKind.TerraRace or DungeonRunKind.AdventurerVacation => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -152,6 +153,11 @@ public abstract record DungeonRunMode
     public sealed record TerraRace(TerraRacePlan Plan) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.TerraRace;
+    }
+
+    public sealed record AdventurerVacation(string SeasonId) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.AdventurerVacation;
     }
 
     public sealed record Hell(HellEntryPlan Plan) : DungeonRunMode
@@ -258,6 +264,8 @@ public abstract record DungeonRunModeState
         public bool Settled { get; init; }
         public ImmutableArray<BusinessSlot> RewardSlots { get; init; } = [];
     }
+
+    public sealed record AdventurerVacation(int Score = 0, long LastReportAt = 0, bool Settled = false) : DungeonRunModeState;
 
     /// <summary>The epic piece shop outcome once the Hell room has settled.</summary>
     public sealed record Hell(bool EpicPieceShopSpawned) : DungeonRunModeState;

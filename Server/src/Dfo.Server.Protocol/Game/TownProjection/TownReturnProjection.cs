@@ -9,7 +9,7 @@ using Dfo.Server.Protocol.Game.StateSynchronization;
 namespace Dfo.Server.Protocol.Game.TownProjection;
 
 /// <summary>
-/// The frames that put a character back in the town they are standing in.
+/// The frames that return a character to town, and the managed-event prefix for an area crossing.
 /// </summary>
 /// <remarks>
 /// Two things arrive here from two directions and mean the same thing: cancelling out of the
@@ -33,6 +33,11 @@ internal sealed class TownReturnProjection(ManagedEventClientProjection managedE
 {
     /// <summary>The user's state byte for standing in a town, which is where this puts them.</summary>
     internal const byte StandingInTown = 0x00;
+
+    internal async ValueTask<IReadOnlyList<IGameServerMessage>> BeforeAreaArrivalAsync(
+        SelectedSessionIdentity session, DateTimeOffset at, byte townId, byte areaId, CancellationToken ct) =>
+        (await managedEvents.ComposeAsync(new ManagedEventClientContext.TownAreaEntering(session, at, townId, areaId), ct)
+            .ConfigureAwait(false)).At(ManagedEventClientAnchor.BeforeTownAreaArrival);
 
     /// <param name="ownState">
     /// Whether the frames open with the character's own USER_STATE 0. A dungeon return does; leaving a duel room does

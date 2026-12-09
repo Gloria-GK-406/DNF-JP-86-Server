@@ -39,6 +39,7 @@ internal sealed class NpcShopDomainService(
     IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleDomainService growthSupport,
     YundyRunShopAccessDomainService yundyShop,
     ISnorkelingDomainService snorkeling,
+    IAdventurerTrainingDomainService training,
     IGuessNumberDomainService guessNumber,
     IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle) : INpcShopDomainService
 {
@@ -65,6 +66,7 @@ internal sealed class NpcShopDomainService(
             || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await mahjong.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
@@ -123,9 +125,11 @@ internal sealed class NpcShopDomainService(
         var spaces = new HashSet<BusinessInventorySpace> { quote.Placement.Destination.Space };
         if (quote.Placement.Destination.Space != BusinessInventorySpace.SharedMaterial && ItemSlotRuleService.AllowsQuickSlot(quote.Placement))
             spaces.Add(BusinessInventorySpace.QuickSlot);
-        foreach (var cost in quote.Materials)
+        var materialIds = quote.Materials.SelectMany(cost => cost.AlternativeItemId is { } alternative
+            ? new[] { cost.ItemId, alternative } : [cost.ItemId]).Distinct();
+        foreach (var materialId in materialIds)
         {
-            var material = await placements.PlacementForAsync(cost.ItemId, cancellationToken).ConfigureAwait(false);
+            var material = await placements.PlacementForAsync(materialId, cancellationToken).ConfigureAwait(false);
             if (material is null) return NpcShopPurchaseResult.Refused(NpcShopRejection.UnsupportedItem);
             spaces.Add(material.Destination.Space);
             if (material.Destination.Space != BusinessInventorySpace.SharedMaterial && ItemSlotRuleService.AllowsQuickSlot(material))
@@ -216,6 +220,7 @@ internal sealed class NpcShopDomainService(
             || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);

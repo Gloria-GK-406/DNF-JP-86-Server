@@ -10,6 +10,20 @@ namespace Dfo.Server.Application.Tests.World;
 
 public sealed class EntryPlacementTests
 {
+    [Fact]
+    [Trait("Category", "Unit")]
+    public void Crossing_into_or_within_the_training_town_keeps_the_original_saved_position()
+    {
+        var placement = Placement();
+        var home = new CharacterPositionState(2, 0, 300, 400, 5);
+        var house = new CharacterPositionState(29, 0, 600, 300, 5);
+        var activityTown = house with { AreaId = 1, X = 700 };
+        Assert.Null(placement.StoredPositionAfter(home, house));
+        Assert.Null(placement.StoredPositionAfter(house, activityTown));
+        Assert.Null(placement.StoredPositionAfter(activityTown, house));
+        Assert.Equal(home, placement.StoredPositionAfter(house, home));
+    }
+
     [Theory]
     [InlineData(1, true)]
     [InlineData(2, true)]

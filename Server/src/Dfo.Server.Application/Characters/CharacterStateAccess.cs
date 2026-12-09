@@ -141,7 +141,8 @@ internal sealed class SelectedSessionPositionPersistence(
     {
         ArgumentNullException.ThrowIfNull(position);
         // Instance towns are runtime-only. Teardown also retains the ordinary return position.
-        if (CoupleRoomTown.Is(position.TownId) || GuildHallTown.Is(position.TownId)) return;
+        if (CoupleRoomTown.Is(position.TownId) || GuildHallTown.Is(position.TownId)
+            || placement.StoredPositionAfter(position, position) is null) return;
         var owned = new OwnedCharacterId(accountId, characterId);
         byte? innTown = await placement.CanRememberInnAsync(position.TownId, cancellationToken).ConfigureAwait(false)
             ? position.TownId : null;

@@ -19,7 +19,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     PhantomAnvilRuleService phantomAnvil,
     GuessNumberRuleService guessNumber,
     IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle,
-    TerraRaceTownRuleService terraRaceTown, SlotMachineTownNpcRuleService slotMachine) : IActivityTownNpcDomainService
+    TerraRaceTownRuleService terraRaceTown, SlotMachineTownNpcRuleService slotMachine,
+    AdventurerTrainingTownNpcRuleService adventurerTraining) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -91,6 +92,10 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.SlotMachineEnabled && (changedEventId is null || changedEventId == SlotMachineEvent.Definition.EventId)
             && await slotMachine.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } machine)
             displays.Add(new(machine, await events.IsOpenAsync<SlotMachineEvent>(now, ct).ConfigureAwait(false)));
+        if ((changedEventId is null || changedEventId == AdventurerTrainingEvent.Definition.EventId)
+            && await configurations.ConfigurationAsync(AdventurerTrainingEvent.Definition.EventId, ct).ConfigureAwait(false) is not null
+            && await adventurerTraining.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } house)
+            displays.Add(new(house, await events.IsOpenAsync<AdventurerTrainingEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>
