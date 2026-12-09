@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
@@ -12,7 +13,7 @@ using Microsoft.Extensions.Configuration;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class LuckyPickRuleService(LuckyPickRules configured, IItemPlacementRuleService items,
-    IDungeonDefinitionSource dungeons, ILuckyPickProgressContentSource content)
+    IDungeonDefinitionSource dungeons, ILuckyPickProgressContentSource content, IDailyResetRuleService reset)
 {
     internal LuckyPickRules? ReadSeason(EventConfiguration configuration) =>
         ReadFrozen(configuration) is { IsValid: true } rules ? rules : null;
@@ -36,10 +37,27 @@ internal sealed class LuckyPickRuleService(LuckyPickRules configured, IItemPlace
         await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
         && DungeonRecommendation.IsRecommended(dungeon, level);
 
-    internal LuckyPickRecommendedProgress? ProjectProgress(LuckyPickRules rules, DateOnly day, int clears) =>
-        rules.EarnedChances && content.HasRecommendedClearMilestones
-            ? new(clears, clears >= rules.ClearLimit(day))
+    internal DateOnly GameDay(DateTimeOffset at) => reset.PeriodDay(at);
+
+    internal (DateOnly Day, DateOnly Week) Calendar(DateTimeOffset at)
+    {
+        var day = GameDay(at);
+        var daysSinceThursday = ((int)day.DayOfWeek - (int)DayOfWeek.Thursday + 7) % 7;
+        return (day, day.AddDays(-daysSinceThursday));
+    }
+
+    internal bool IsCellOnBoard(ushort key) => key < LuckyPickRules.CellCount;
+
+    internal LuckyPickBoard ProjectBoard(LuckyPickRules rules, DateOnly day, LuckyPickDay? progress,
+        IReadOnlyList<LuckyPickDrawRecord> rows)
+    {
+        var remaining = rules.Remaining(day, progress, rows.Count(row => row.Day == day), rows.Count);
+        var clears = progress?.RecommendedClears ?? 0;
+        LuckyPickRecommendedProgress? display = rules.EarnedChances && content.HasRecommendedClearMilestones
+            ? new(clears, !rules.CanEarnFromClear(day, clears))
             : null;
+        return new(remaining, rows.Select(row => row.Cell).ToArray(), display);
+    }
 
     internal static LuckyPickRules ReadDefaults(IConfigurationSection section)
     {

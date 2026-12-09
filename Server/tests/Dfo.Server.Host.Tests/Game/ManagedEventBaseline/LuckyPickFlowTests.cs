@@ -34,9 +34,13 @@ public sealed class LuckyPickFlowTests
     public void Default_weights_have_exact_bucket_edges(int roll, int item)
     {
         var random = new FixedRoll(roll);
-        Assert.Equal(item, LuckyPickRules.Defaults().Draw(0, random).ItemId);
+        var (prize, missesAfter) = LuckyPickRules.Defaults().Draw(2, random);
+        Assert.Equal(item, prize.ItemId);
+        Assert.Equal(item == 3031 ? 0 : 3, missesAfter);
         Assert.Equal(1, random.Calls);
-        Assert.Equal(3031, LuckyPickRules.Defaults().Draw(3, random).ItemId);
+        var guaranteed = LuckyPickRules.Defaults().Draw(3, random);
+        Assert.Equal(3031, guaranteed.Prize.ItemId);
+        Assert.Equal(0, guaranteed.MissesAfter);
         Assert.Equal(1, random.Calls);
     }
 

@@ -14,9 +14,13 @@ internal sealed record LuckyPickRules(int DailyDraws, int GuaranteedDraw, LuckyP
 
     private static int Multiplier(DateOnly day) => day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? 2 : 1;
 
-    internal int ClearLimit(DateOnly day) => LuckyPickActivity.MaximumRecommendedClears / Multiplier(day);
+    internal bool CanEarnFromClear(DateOnly day, int clears) =>
+        clears < LuckyPickActivity.MaximumRecommendedClears / Multiplier(day);
 
-    internal int Allowance(DateOnly day, LuckyPickDay? progress) => EarnedChances
+    internal int Remaining(DateOnly day, LuckyPickDay? progress, int usedToday, int revealed) =>
+        Math.Min(CellCount - revealed, Math.Max(0, Allowance(day, progress) - usedToday));
+
+    private int Allowance(DateOnly day, LuckyPickDay? progress) => EarnedChances
         ? (progress?.LoggedIn == true ? Multiplier(day) : 0)
             + Math.Min(LuckyPickActivity.DailyDungeonChanceCap,
                 (progress?.RecommendedClears ?? 0) / LuckyPickActivity.ClearsPerChance * Multiplier(day))
@@ -32,13 +36,14 @@ internal sealed record LuckyPickRules(int DailyDraws, int GuaranteedDraw, LuckyP
         && Prizes.Select(p => p.ItemId).Distinct().Count() == Prizes.Length;
 
     // The final prize is the guaranteed tier; a natural hit also resets the streak.
-    internal LuckyPickPrize Draw(int misses, ILotteryRandomSource random)
+    internal (LuckyPickPrize Prize, int MissesAfter) Draw(int misses, ILotteryRandomSource random)
     {
-        if (misses >= GuaranteedDraw - 1) return Prizes[^1];
+        var guaranteed = Prizes[^1];
+        if (misses >= GuaranteedDraw - 1) return (guaranteed, 0);
         var roll = random.NextInt64(Prizes.Sum(p => (long)p.Weight));
         foreach (var prize in Prizes)
         {
-            if (roll < prize.Weight) return prize;
+            if (roll < prize.Weight) return (prize, prize == guaranteed ? 0 : misses + 1);
             roll -= prize.Weight;
         }
         throw new InvalidOperationException("Lucky pick roll exceeded its prize pool.");

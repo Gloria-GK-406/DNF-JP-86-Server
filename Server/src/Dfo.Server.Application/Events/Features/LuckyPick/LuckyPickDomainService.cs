@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
-using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -12,7 +11,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class LuckyPickDomainService(IEventPersistence events, IEventManagementDomainService management,
-    ILuckyPickPersistence store, IDailyResetRuleService reset, ILotteryRandomSource random,
+    ILuckyPickPersistence store, ILotteryRandomSource random,
     IItemDeliveryDomainService delivery, ISelectedSessionDomainService sessions, IChannelEntryDomainService channels,
     ICharacterActivityAdmission admission, LuckyPickRuleService ruleService) : ILuckyPickDomainService
 {
@@ -23,7 +22,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
 
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { Rules.EarnedChances: true } active) return;
-        var day = reset.PeriodDay(at);
+        var day = ruleService.GameDay(at);
         var season = active.Configuration.SeasonId;
         var state = await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) ?? new(false, 0);
         if (!state.LoggedIn)
@@ -40,10 +39,10 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
 
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { Rules.EarnedChances: true } active) return;
-        var day = reset.PeriodDay(at);
+        var day = ruleService.GameDay(at);
         var season = active.Configuration.SeasonId;
         var state = await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) ?? new(false, 0);
-        if (state.RecommendedClears >= active.Rules.ClearLimit(day)
+        if (!active.Rules.CanEarnFromClear(day, state.RecommendedClears)
             || !await events.TryRecordConsumedRunAsync(LuckyPickActivity.EventId, season, account, runId, ct).ConfigureAwait(false))
             return;
 
@@ -55,14 +54,14 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
     {
         var configuration = await ActiveAsync(at, ct).ConfigureAwait(false);
         if (account.Value <= 0 || configuration is not { } active) return null;
-        var (day, week) = Calendar(at);
+        var (day, week) = ruleService.Calendar(at);
         var rows = await store.ReadAsync(active.Configuration.SeasonId, account, week, ct).ConfigureAwait(false);
         return await BoardAsync(active.Rules, active.Configuration.SeasonId, account, day, rows, ct).ConfigureAwait(false);
     }
 
     public async ValueTask<LuckyPickDraw> PickAsync(SelectedSessionIdentity session, ushort key, DateTimeOffset at, CancellationToken ct)
     {
-        if (key >= LuckyPickRules.CellCount || !sessions.IsInWorld(session))
+        if (!ruleService.IsCellOnBoard(key) || !sessions.IsInWorld(session))
             return new(null, null, false);
         var channel = await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false);
         if (channel.Kind != ChannelEntryKind.General || admission.Conflict(ActivityAdmission.TownItemAction, session) is not null)
@@ -72,7 +71,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
         var configuration = await ActiveAsync(at, ct).ConfigureAwait(false);
         if (configuration is not { } active) return new(null, null, false);
-        var (day, week) = Calendar(at);
+        var (day, week) = ruleService.Calendar(at);
         var season = active.Configuration.SeasonId;
         var account = session.AccountId;
         var rows = await store.ReadAsync(season, account, week, ct).ConfigureAwait(false);
@@ -82,9 +81,8 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
         if (board.Remaining == 0) return new(board, null, false);
 
         var misses = rows.LastOrDefault()?.MissesAfter ?? 0;
-        var prize = active.Rules.Draw(misses, random);
+        var (prize, missesAfter) = active.Rules.Draw(misses, random);
         var cell = new LuckyPickCell(key, prize.ItemId);
-        var missesAfter = prize == active.Rules.Prizes[^1] ? 0 : misses + 1;
         var mailKey = FormattableString.Invariant($"lucky-pick:{season}:{account.Value}:{week.DayNumber}:{key}");
         var receipt = await delivery.GrantByMailAsync(account, session.CharacterId, [new(prize.ItemId, prize.Count)],
             active.Configuration.Title, ct, new(MailDeliveryKey: mailKey)).ConfigureAwait(false);
@@ -105,21 +103,10 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
             : null;
     }
 
-    private (DateOnly Day, DateOnly Week) Calendar(DateTimeOffset at)
-    {
-        var day = reset.PeriodDay(at);
-        var daysSinceThursday = ((int)day.DayOfWeek - (int)DayOfWeek.Thursday + 7) % 7;
-        return (day, day.AddDays(-daysSinceThursday));
-    }
-
     private async ValueTask<LuckyPickBoard> BoardAsync(LuckyPickRules rules, string season, AccountId account,
         DateOnly day, IReadOnlyList<LuckyPickDrawRecord> rows, CancellationToken ct)
     {
         var progress = rules.EarnedChances ? await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) : null;
-        var remaining = rules.Allowance(day, progress) - rows.Count(r => r.Day == day);
-        var clears = progress?.RecommendedClears ?? 0;
-        var display = ruleService.ProjectProgress(rules, day, clears);
-        return new(Math.Min(LuckyPickRules.CellCount - rows.Count, Math.Max(0, remaining)),
-            rows.Select(r => r.Cell).ToArray(), display);
+        return ruleService.ProjectBoard(rules, day, progress, rows);
     }
 }
