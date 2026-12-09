@@ -1,11 +1,9 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Configuration;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
-using Dfo.Server.Application.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Events;
@@ -16,7 +14,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class LuckyPickDomainService(IEventPersistence events, IEventManagementDomainService management,
     ILuckyPickPersistence store, IDailyResetRuleService reset, ILotteryRandomSource random,
     IItemDeliveryDomainService delivery, ISelectedSessionDomainService sessions, IChannelEntryDomainService channels,
-    ICharacterActivityAdmission admission, IDungeonDefinitionSource dungeons, ILuckyPickProgressContentSource content) : ILuckyPickDomainService
+    ICharacterActivityAdmission admission, LuckyPickRuleService contentRules) : ILuckyPickDomainService
 {
     public async ValueTask RecordLoginAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {
@@ -37,8 +35,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
     {
         if (account.Value <= 0 || runId == Guid.Empty
             || (await ActiveAsync(at, ct).ConfigureAwait(false))?.Rules.EarnedChances != true
-            || await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is not { } dungeon
-            || !DungeonRecommendation.IsRecommended(dungeon, level))
+            || !await contentRules.IsRecommendedAsync(dungeonId, level, ct).ConfigureAwait(false))
             return;
 
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
@@ -121,9 +118,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
         var progress = rules.EarnedChances ? await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) : null;
         var remaining = rules.Allowance(day, progress) - rows.Count(r => r.Day == day);
         var clears = progress?.RecommendedClears ?? 0;
-        LuckyPickRecommendedProgress? display = rules.EarnedChances && content.HasRecommendedClearMilestones
-            ? new(clears, clears >= rules.ClearLimit(day))
-            : null;
+        var display = contentRules.ProjectProgress(rules, day, clears);
         return new(Math.Min(LuckyPickRules.CellCount - rows.Count, Math.Max(0, remaining)),
             rows.Select(r => r.Cell).ToArray(), display);
     }

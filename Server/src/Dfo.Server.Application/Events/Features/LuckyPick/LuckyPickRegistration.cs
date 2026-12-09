@@ -22,6 +22,7 @@ internal static class LuckyPickRegistration
         };
         services.TryAddSingleton(rules);
         services.AddManagedEvent<LuckyPickEvent>();
+        services.TryAddSingleton<LuckyPickRuleService>();
         services.TryAddSingleton<LuckyPickTownNpcRuleService>();
         services.TryAddSingleton<ILuckyPickDomainService, LuckyPickDomainService>();
     }
