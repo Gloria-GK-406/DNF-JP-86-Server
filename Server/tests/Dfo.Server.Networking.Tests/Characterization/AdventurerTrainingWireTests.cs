@@ -221,9 +221,15 @@ public sealed class AdventurerTrainingWireTests
         Assert.Equal((14L, 4L, 4L), await StoredAsync(server, ct));
 
         clock.Now = clock.Now.AddSeconds(11);
+        // The second int in the final report is the displayed total, not a clock reading.
+        var beforeFinal = player.Frames.Count();
         await ReportAsync(player, 60, 11000, 2, ct);
+        Assert.Equal((14L, 4L, 4L), await StoredAsync(server, ct));
+        Assert.Equal(0L, await MailedAsync(server, 10157967, "vacation", ct));
+        await ReportAsync(player, 60, 70, 2, ct);
         Assert.Equal((3, 49, 6, 7, 5), ReadState(player.Frames.Last(IsState)));
-        await ReportAsync(player, 60, 11000, 2, ct);
+        await ReportAsync(player, 60, 70, 2, ct);
+        Assert.DoesNotContain(player.Frames.Skip(beforeFinal), frame => frame.Is(1, 0x0355));
         Assert.Equal((49L, 7L, 5L), await StoredAsync(server, ct));
         Assert.Equal(1L, await MailedAsync(server, 10157967, "vacation", ct));
 
@@ -242,7 +248,7 @@ public sealed class AdventurerTrainingWireTests
         Assert.NotEqual(run?.RunId, abandoned?.RunId);
         await player.SendAsync(0x002A, [], ct);
         await player.FenceAsync(ct);
-        await ReportAsync(player, 60, 11000, 2, ct);
+        await ReportAsync(player, 60, 60, 2, ct);
         Assert.Equal(1L, await MailedAsync(server, 10157967, "vacation", ct));
         Assert.Equal((49L, 2L, 3L), await StoredAsync(server, ct));
         await MoveAsync(player, 29, 0, ct);
@@ -352,9 +358,9 @@ public sealed class AdventurerTrainingWireTests
         return reply;
     }
 
-    private static async Task ReportAsync(WireClient player, int score, int elapsed, byte phase, CancellationToken ct)
+    private static async Task ReportAsync(WireClient player, int delta, int total, byte phase, CancellationToken ct)
     {
-        await player.SendAsync(0x0355, [.. BitConverter.GetBytes(score), .. BitConverter.GetBytes(elapsed), 0, 0, 0, 0, phase], ct);
+        await player.SendAsync(0x0355, [.. BitConverter.GetBytes(delta), .. BitConverter.GetBytes(total), 0, 0, 0, 0, phase], ct);
         await player.FenceAsync(ct);
     }
 

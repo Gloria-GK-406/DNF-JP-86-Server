@@ -79,7 +79,7 @@ internal sealed partial class AdventurerTrainingDomainService
         AdventurerVacationReport report, CancellationToken ct)
     {
         if (report.Phase is not (1 or 2) || report.Delta is < -MaximumVacationScore or > MaximumVacationScore
-            || report.Elapsed is < 0 or > 3_600_000 || report.Phase == 1 && report.Elapsed != 0)
+            || report.ReportedTotal is < 0 or > MaximumVacationScore || report.Phase == 1 && report.ReportedTotal != 0)
             return new(null, false, false);
 
         var now = clock.GetUtcNow();
@@ -100,6 +100,7 @@ internal sealed partial class AdventurerTrainingDomainService
             || report.Phase == 2 && elapsed < TimeSpan.FromSeconds(11))
             return new(null, false, false);
 
+        // The terminal HUD total is informational; rewards use the deltas accepted for this run.
         var score = Math.Max(0, vacation.Score + report.Delta);
         var round = vacation with { Score = score, LastReportAt = stamp, Settled = report.Phase == 2 };
         if (report.Phase == 1)

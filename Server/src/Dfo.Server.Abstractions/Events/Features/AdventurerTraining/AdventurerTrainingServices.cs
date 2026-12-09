@@ -34,7 +34,7 @@ public interface IAdventurerTrainingDomainService
     ValueTask<AdventurerTrainingResult> PlayNativeAsync(SelectedSessionIdentity player, AdventurerTrainingInput input, CancellationToken ct);
 }
 
-public sealed record AdventurerVacationReport(int Delta, int Elapsed, byte Phase);
+public sealed record AdventurerVacationReport(int Delta, int ReportedTotal, byte Phase);
 public sealed record AdventurerVacationProgress(Guid Run, int Score, long LastReportAt, bool Settled = false);
 
 public sealed record AdventurerTrainingState(AdventurerTrainingProgress Progress, byte Age, int CarriedCoins);
