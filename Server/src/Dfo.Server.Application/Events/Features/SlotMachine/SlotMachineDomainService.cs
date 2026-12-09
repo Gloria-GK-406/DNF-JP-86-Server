@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Configuration;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -9,14 +8,13 @@ using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
-using Dfo.Server.Application.World;
 
 namespace Dfo.Server.Application.Events;
 
 internal sealed class SlotMachineDomainService(IEventPersistence events, IEventManagementDomainService management,
     ISlotMachinePersistence store, IDailyResetRuleService reset, TimeProvider clock, ILotteryRandomSource random,
     IItemDeliveryDomainService delivery, ISelectedSessionDomainService sessions, IChannelEntryDomainService channels,
-    ICharacterActivityAdmission admission, IDungeonDefinitionSource dungeons) : ISlotMachineDomainService
+    ICharacterActivityAdmission admission, SlotMachineRuleService ruleService) : ISlotMachineDomainService
 {
     public async ValueTask<SlotMachineView?> ReadAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {
@@ -30,15 +28,14 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
         DateTimeOffset at, CancellationToken ct)
     {
         if (runId == Guid.Empty || await ActiveAsync(at, ct).ConfigureAwait(false) is null
-            || await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is not { } dungeon
-            || !DungeonRecommendation.IsRecommended(dungeon, level)) return false;
+            || !await ruleService.IsRecommendedAsync(dungeonId, level, ct).ConfigureAwait(false)) return false;
 
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { } active) return false;
         var season = active.Configuration.SeasonId;
         var day = reset.PeriodDay(at);
         var state = await store.ReadAsync(account, season, day, ct).ConfigureAwait(false) ?? new(0, null);
-        if (state.RecommendedClears >= SlotMachineRules.RecommendedClearLimit
+        if (!active.Rules.CanCountClear(state.RecommendedClears)
             || !await events.TryRecordConsumedRunAsync(SlotMachineActivity.EventId, season, account, runId, ct)
                 .ConfigureAwait(false)) return false;
 
@@ -107,7 +104,7 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
     {
         if (!await management.IsOpenAsync<SlotMachineEvent>(at, ct).ConfigureAwait(false)) return null;
         var configuration = await events.ConfigurationAsync(SlotMachineEvent.Definition.EventId, ct).ConfigureAwait(false);
-        return configuration is not null && SlotMachineEvent.FrozenRules(configuration) is { IsValid: true } rules
+        return configuration is not null && ruleService.ReadSeason(configuration) is { } rules
             ? (configuration, rules) : null;
     }
 

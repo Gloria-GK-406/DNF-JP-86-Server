@@ -9,7 +9,7 @@ internal sealed record SlotMachineRules(int WeekdayRounds, int WeekendRounds, in
     int FallbackCount, SlotMachineSymbol[] Reels, int DailyCap = 12, int MissWeight = 1500)
 {
     internal const int SymbolCount = 6;
-    internal const int RecommendedClearLimit = 24;
+    private const int RecommendedClearLimit = 24;
 
     // Symbol order follows [image index] in event/slotmachineevent.evt.
     internal static SlotMachineRules Defaults() => new(3, 5, 0, 0,
@@ -21,6 +21,8 @@ internal sealed record SlotMachineRules(int WeekdayRounds, int WeekendRounds, in
         && ((FallbackItemId == 0 && FallbackCount == 0) || (FallbackItemId > 0 && FallbackCount is >= 1 and <= 100))
         && Reels is { Length: SymbolCount }
         && Reels.All(row => row is { ItemId: > 0, Count: >= 1 and <= 100, Weight: >= 1 and <= 100_000 });
+
+    internal bool CanCountClear(int recommendedClears) => recommendedClears < RecommendedClearLimit;
 
     internal int RoundsOn(DateOnly day, int recommendedClears)
     {
