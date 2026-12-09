@@ -89,6 +89,10 @@ public sealed class SlotMachineWireTests
         Assert.Single(await RewardsAsync(server, ct));
         await Settle(1);
         await Settle(0);
+        await player.FenceAsync(ct);
+        Assert.Equal(new byte[] { 1 }, await NativeAsync(player, 0x02A9, ct));
+        var exhausted = await player.ReadUntilAsync(frame => frame.Is(0, 0x03F6), ct);
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(exhausted.Body));
         Assert.Equal(new byte[] { 0, 2 }, await NativeAsync(player, 0x02AA, ct));
         Assert.Equal(3, (await RewardsAsync(server, ct)).Count);
 

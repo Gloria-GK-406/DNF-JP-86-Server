@@ -58,8 +58,7 @@ internal sealed class SlotMachineDomainService(IEventPersistence events, IEventM
         {
             var status = await ReadAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false);
             if (status is null) return new(SlotMachineStatus.Closed);
-            if (action == SlotMachineAction.Status) return new(SlotMachineStatus.Open, status);
-            return new(status.Remaining > 0 ? SlotMachineStatus.Ready : SlotMachineStatus.NoRounds, status);
+            return new(action == SlotMachineAction.Status ? SlotMachineStatus.Open : SlotMachineStatus.Ready, status);
         }
 
         // Serialize both account progress and period changes before choosing the current game day.
