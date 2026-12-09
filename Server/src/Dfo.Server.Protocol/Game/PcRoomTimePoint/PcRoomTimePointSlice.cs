@@ -110,7 +110,7 @@ internal static class PcRoomTimePointProtocolRegistration
     internal static void AddPcRoomTimePointSlice(this IServiceCollection services)
     {
         services.AddManagedEventClientParticipant<PcRoomTimePointClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 30), new(ManagedEventClientAnchor.RefreshAfterInformation, 30));
+            new(ManagedEventClientAnchor.EntryAfterInformation, 503), new(ManagedEventClientAnchor.RefreshAfterInformation, 503));
         services.RegisterProtocolMessageHandler<PcRoomTimePointHandler, PcRoomTimePointMessage, PcRoomTimePointCommand>(
             ClientMessageType.GamePcRoomTimePoint);
         services.AddProtocolCommandHandler<PcRoomTimePointCommand, bool, PcRoomTimePointCommandHandler>(

@@ -84,6 +84,6 @@ internal sealed class DailyAttendanceDomainService(IEventPersistence events, IDa
 
     private async ValueTask SendRewardAsync(AccountId account, CharacterId character, AttendanceReward reward, string title,
         CancellationToken ct) =>
-        await delivery.DeliverAsync(account, character, [new ItemDeliveryGrant(reward.ItemId, reward.Count)],
-            title, ct, ItemDeliveryMode.MailOnly);
+        await delivery.GrantByMailAsync(account, character, [new ItemDeliveryGrant(reward.ItemId, reward.Count)],
+            title, ct);
 }

@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 91;
+    public const int Version = 92;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (

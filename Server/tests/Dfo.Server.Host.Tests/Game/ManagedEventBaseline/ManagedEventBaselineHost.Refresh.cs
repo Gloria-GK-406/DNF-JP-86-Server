@@ -112,7 +112,15 @@ internal sealed partial class ManagedEventBaselineHost
         return run;
     }
 
-        return run;
+    private Task<DungeonRunState> PrepareClearAsync(int dungeonId = 1, bool practice = false, bool cleared = true, bool consumesFatigue = false) =>
+        PrepareSettlingRunAsync(dungeonId: dungeonId, practice: practice, consumesFatigue: consumesFatigue, cleared: cleared);
+
+    private Task SubmitClearAsync() => SendPreparedClearResultAsync();
+
+    internal async Task RunClearCommandAsync(bool consumesFatigue)
+    {
+        await PrepareClearAsync(consumesFatigue: consumesFatigue);
+        await SubmitClearAsync();
     }
 
     private sealed class NoGuildContributions : IGuildRedPacketRuleSource

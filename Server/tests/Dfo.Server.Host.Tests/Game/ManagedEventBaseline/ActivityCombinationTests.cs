@@ -25,7 +25,7 @@ public sealed class ActivityCombinationTests
             ["OnlineTimeReward:TokenCera"] = "30",
             ["OnlineTimeReward:Notice"] = "true",
         };
-        await using var server = await ManagedEventBaselineHost.StartAsync(settings: settings);
+        await using var server = await ManagedEventBaselineHost.StartAsync(overrides: settings);
         await server.SeedPlayerAsync();
         var hotWindowEnd = server.Now.AddMinutes(3);
         var hotParameters = JsonSerializer.SerializeToElement(new

@@ -47,5 +47,5 @@ internal static class HotTimeProtocolRegistration
 {
     public static void AddHotTimeSlice(this IServiceCollection services) =>
         services.AddManagedEventClientParticipant<HotTimeClientProjection>(
-            new(ManagedEventClientAnchor.RefreshTail, 30), new(ManagedEventClientAnchor.AfterTownReturn, 30));
+            new(ManagedEventClientAnchor.RefreshTail, 509), new(ManagedEventClientAnchor.AfterTownReturn, 509));
 }

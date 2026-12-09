@@ -45,8 +45,8 @@ internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEv
         var mailScope = request.Action == PcRoomTimePointAction.Period ? -1 : day;
         var deliveryKey = FormattableString.Invariant(
             $"pcroom-time-point:{active.Configuration.SeasonId}:{account.Value}:{mailScope}:{request.Index}");
-        await delivery.DeliverAsync(account, session.CharacterId, [new ItemDeliveryGrant(reward.ItemId, reward.Count)],
-            active.Configuration.Title, ct, ItemDeliveryMode.MailOnly, new(null, deliveryKey));
+        await delivery.GrantByMailAsync(account, session.CharacterId, [new ItemDeliveryGrant(reward.ItemId, reward.Count)],
+            active.Configuration.Title, ct, new(null, deliveryKey));
         return new(Project(active.Rules, await ReadAsync(active, account, day, ct)), Claimed: true);
     }
 

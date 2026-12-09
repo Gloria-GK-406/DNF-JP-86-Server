@@ -1014,7 +1014,6 @@ public enum ServerMessageType
     GameLoadCooltimeItems = 0x0000_00AC,
     GameQuestClearCoupon = 0x0001_0204,
     GameSnorkeling = 0x0001_04DF,
-    GameIntegratedEventData = 0x0000_049D,
     GameLevelUpTicket = 0x0001_01A2,
     GameGrowthCapsuleClaim = 0x0001_025B,
     GameOpenAuraSkinSlot = 0x0001_0357,
