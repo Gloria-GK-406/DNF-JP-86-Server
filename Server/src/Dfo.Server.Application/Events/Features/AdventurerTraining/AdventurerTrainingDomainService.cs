@@ -19,7 +19,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
     IOnlineCharacterRuntimeDomainService runtime, ICharacterDomainService characters,
     ICharacterActivityAdmission admission, IItemDeliveryDomainService delivery, TimeProvider clock,
     ICharacterBusinessInventoryDomainService carried, IMaterialConsumptionDomainService materials,
-    IDungeonDefinitionSource dungeons, ISelectedSessionDomainService sessions,
+    AdventurerTrainingDungeonRuleService dungeonRules, ISelectedSessionDomainService sessions,
     IDungeonAdmissionDomainService dungeonAdmission, IDungeonVisitDomainService visits,
     IDungeonStructureRuleService layouts, IDungeonRunQueryDomainService runs, IDailyResetRuleService days,
     IEntryPlacementRuleService entryPlacement)
@@ -133,8 +133,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         DateTimeOffset now, CancellationToken ct)
     {
         if (level < rules.MinimumLevel || await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is null
-            || await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is not { } dungeon
-            || !DungeonRecommendation.IsRecommended(dungeon, level))
+            || !await dungeonRules.IsRecommendedAsync(dungeonId, level, ct).ConfigureAwait(false))
             return;
 
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);

@@ -23,7 +23,6 @@ using Dfo.Server.Protocol.Game.IllusionTowerMap;
 using Dfo.Server.Protocol.Game.IllusionTowerRanking;
 using Dfo.Server.Protocol.Game.IllusionTowerReward;
 using Dfo.Server.Protocol.Game.MonsterDeath;
-using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Protocol.Game.TownProjection;
 using Dfo.Server.Protocol.Game.Weakness;
@@ -85,7 +84,7 @@ internal sealed partial class GameTownMovementCommandHandler :
     private readonly TimeProvider clock;
     private readonly IPublicUpgradeRoomDomainService publicUpgradeRooms;
     private readonly PublicUpgradeProjection publicUpgrade;
-    private readonly ManagedEventClientProjection eventFrames;
+    private readonly TownReturnProjection arrivalFrames;
     public GameTownMovementCommandHandler(ISelectedSessionDomainService sessions, ISelectedCharacterCurrentViewDomainService currentViews,
         IOnlineCharacterRuntimeDomainService onlineCharacters, ITownAreaDomainService townAreas, IChannelEntryDomainService channels,
         ITownMovementDomainService towns, ICharacterLocationDomainService persistence, ICommandWorkUnits units,
@@ -95,7 +94,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         ITownTransitDomainService transit, ITownEntryReadinessDomainService townReadiness,
         ICharacterDomainService characters, IExperienceCapsuleDomainService growthCapsules,
         IAccountHonorDomainService honor, TimeProvider clock, IPublicUpgradeRoomDomainService publicUpgradeRooms,
-        PublicUpgradeProjection publicUpgrade, ManagedEventClientProjection eventFrames)
+        PublicUpgradeProjection publicUpgrade, TownReturnProjection arrivalFrames)
 
     {
         this.sessions = sessions; this.townAreas = townAreas; this.projections = projections; this.projectionState = projectionState; this.logger = logger; this.currentViews = currentViews; this.onlineCharacters = onlineCharacters; this.towns = towns; this.housing = housing; this.parties = parties; this.channels = channels; this.persistence = persistence; this.units = units; this.outbox = outbox; this.marriage = marriage; this.transit = transit;
@@ -106,7 +105,7 @@ internal sealed partial class GameTownMovementCommandHandler :
         this.clock = clock;
         this.publicUpgradeRooms = publicUpgradeRooms;
         this.publicUpgrade = publicUpgrade;
-        this.eventFrames = eventFrames;
+        this.arrivalFrames = arrivalFrames;
     }
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSetUserAreaCommand command, CancellationToken cancellationToken) =>
         AreaAsync(execution, command.Dispatch, command.Input, cancellationToken);
@@ -232,8 +231,8 @@ internal sealed partial class GameTownMovementCommandHandler :
         DateTimeOffset? activityArrivalAt = crossing is not null && !channel.IsTransient
             && (standing.TownId != message.TownId || standing.AreaId != message.AreaId) ? clock.GetUtcNow() : null;
         var beforeArea = activityArrivalAt is { } at
-            ? (await eventFrames.ComposeAsync(new ManagedEventClientContext.TownAreaEntering(session, at,
-                message.TownId, message.AreaId), cancellationToken).ConfigureAwait(false)).At(ManagedEventClientAnchor.BeforeTownAreaArrival)
+            ? await arrivalFrames.BeforeAreaArrivalAsync(session, at, message.TownId, message.AreaId, cancellationToken)
+                .ConfigureAwait(false)
             : [];
         if (crossing is null || !await TownMovementProjection.TownProjectTransferAsync(sessions, townAreas, projections,
                 new PartyTownProjectionDelivery(parties, townAreas, sessions, projections, projectionState), currentViews, housing, outbox,

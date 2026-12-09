@@ -44,7 +44,7 @@ internal static class TownMovementTestDriver
             ProtocolAlgorithmFixture.Default<ICharacterDomainService>(),
             TestRequired.EmptyGrowthCapsule, TestRequired.InitialHonor, TimeProvider.System, TestRequired.DisabledPublicUpgrade,
             new PublicUpgradeProjection(TestRequired.DisabledPublicUpgrade, areas, new Outbox(input.Sender), TimeProvider.System),
-            new([], TestRequired.TransactionScope()));
+            new(new([], TestRequired.TransactionScope())));
     private sealed class Driver(GameTownMovementCommandHandler handler):ICommandBus
     {
         public ValueTask<TInternal> SendInternalAsync<TInternal>(ICommand<TInternal> command, InternalCommandOrigin origin, CancellationToken ct = default) where TInternal : notnull =>

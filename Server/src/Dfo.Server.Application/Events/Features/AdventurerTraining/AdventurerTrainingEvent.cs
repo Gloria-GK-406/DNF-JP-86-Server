@@ -56,6 +56,13 @@ internal sealed class AdventurerTrainingTownNpcRuleService(AdventurerTrainingRul
             : null;
 }
 
+internal sealed class AdventurerTrainingDungeonRuleService(IDungeonDefinitionSource dungeons)
+{
+    internal async ValueTask<bool> IsRecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
+        await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
+        && DungeonRecommendation.IsRecommended(dungeon, level);
+}
+
 internal static class AdventurerTrainingRegistration
 {
     internal static IServiceCollection AddAdventurerTraining(this IServiceCollection services, IConfiguration configuration)
@@ -67,6 +74,7 @@ internal static class AdventurerTrainingRegistration
             section.GetValue("CoinDropPercent", 15), section.GetValue("MaximumPoints", 200)));
         services.AddManagedEvent<AdventurerTrainingEvent>();
         services.TryAddSingleton<AdventurerTrainingTownNpcRuleService>();
+        services.TryAddSingleton<AdventurerTrainingDungeonRuleService>();
         services.TryAddSingleton<IAdventurerTrainingDomainService, AdventurerTrainingDomainService>();
         services.AddSingleton<IWorldDropContribution, AdventurerTrainingWorldDrop>();
         services.AddScoped<AdventurerTrainingOnlineTask>();

@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
@@ -15,7 +14,7 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class AdventurerTrainingWorldDrop(AdventurerTrainingRules rules, IEventManagementDomainService events,
-    ICharacterDomainService characters, IDungeonDefinitionSource dungeons, TimeProvider clock) : IWorldDropContribution
+    ICharacterDomainService characters, AdventurerTrainingDungeonRuleService dungeonRules, TimeProvider clock) : IWorldDropContribution
 {
     public async ValueTask<IReadOnlyList<RolledDrop>> DrawAsync(MonsterDropRequest request, CancellationToken ct)
     {
@@ -24,8 +23,7 @@ internal sealed class AdventurerTrainingWorldDrop(AdventurerTrainingRules rules,
             || !await events.IsOpenAsync<AdventurerTrainingEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false)
             || await characters.Get(context.CharacterId).ProgressAsync(ct).ConfigureAwait(false) is not { } character
             || character.Level < rules.MinimumLevel
-            || await dungeons.GetAsync(context.DungeonId, ct).ConfigureAwait(false) is not { } dungeon
-            || !DungeonRecommendation.IsRecommended(dungeon, character.Level))
+            || !await dungeonRules.IsRecommendedAsync(context.DungeonId, character.Level, ct).ConfigureAwait(false))
             return [];
 
         var seed = DropRandom.SeedFor(context.Seed, context.MapId, context.Cell.X, context.Cell.Y, context.ActorSequence)

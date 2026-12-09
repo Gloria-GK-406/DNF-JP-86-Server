@@ -1,6 +1,6 @@
 # #502 冒险家养成小游戏
 
-[Issue #502](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/502) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 的第 28 项。工作树已变基到 `main@849300361`，复用 [#553](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/553) 托管活动。
+[Issue #502](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/502) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 的第 28 项。复用 [#553](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/553) 托管活动。
 
 ## 按实测截图校准的原生流程
 
@@ -34,7 +34,9 @@ GM 使用 `60502/adventurer-training` 管理开关和期次。A21 活动表使�
 | `CompletionItemId` | 0 | 非零须有 PVF 堆叠物品定义 |
 | `CompletionItemCount` | 1 | 1–99 |
 
-成交、扣料和发奖沿用通用背包、邮件和开盒事务。PVF 成年礼盒始终发放，可选金币或物品随成年邮件发放。礼盒附件通过 `0x005F` 收取，再走 `0x00A0` 开盒。成年纪念道具可走原生物品使用事务，按 PVF 保留道具并校验冷却，插画显示由客户端负责。配置键位于 Host 的 `AdventurerTraining` 节点。SQLite 表沿用 v83。
+成交、扣料和发奖沿用通用背包、邮件和开盒事务。PVF 成年礼盒始终发放，可选金币或物品随成年邮件发放。礼盒附件通过 `0x005F` 收取，再走 `0x00A0` 开盒。成年纪念道具可走原生物品使用事务，按 PVF 保留道具并校验冷却，插画显示由客户端负责。配置键位于 Host 的 `AdventurerTraining` 节点。数据库从主线 v87 升到 v88，增加账号、期次进度表，按[数据库升级流程](../../DatabaseSchemaMigration.md)迁移。
+
+客户端交付需在打包时另外接上捕鱼 PVF 工具的输出和 [ClientHack 取名补丁](https://github.com/Gloria-GK-406/DNF-JP-86-ClientHack/pull/14)，服务端 PR 不包含游戏资源，不修改默认通道。后续轮次用可选取名补丁，不采用前期「补对白档」的 PVF 对照候选。
 
 ### 1123 实机接手
 
@@ -132,6 +134,8 @@ GM 使用 `60502/adventurer-training` 管理开关和期次。A21 活动表使�
 - **剩余验收**：在此补丁上提交有效名字后确认升到 1 岁，出入小家或重登确认不再弹框，并复查冰冰仍能回放上轮结局。用无领养历史的隔离账号另验首轮仍出现原开场。取名窗口的文字乱码按用户要求暂缓，不在本措施内处理。
 
 ## 本地验证
+
+- PR 变基后：Release 构建 0 警告、0 错误；服务端 `Category=Unit` 共 3059 项通过，养成与开盒隔离 TCP 回归 7 项通过，迁移测试 113 项通过（含 v87→v88 保留既有活动和账号资料）。使用隔离测试库或测试夹具，不更新 1123 当前运行中的数据库和服务。
 
 - dev PVF 隔离 TCP 与开盒回归 7 项通过，覆盖 3093 显隐、房间路径、每日首登去重及日切、积分、访客等待时间、历练与休闲、6005 两种入场方式、分数拒绝与中途返回、跨级奖励、成年邮件防重、重置后回放记录、混合币兑换、三种礼盒的领取和开启、纪念道具无消耗与冷却。
 - 解决方案构建零警告、零错误。应用层筛选 224 项通过、10 项跳过，协议层筛选 205 项通过、1 项跳过。
