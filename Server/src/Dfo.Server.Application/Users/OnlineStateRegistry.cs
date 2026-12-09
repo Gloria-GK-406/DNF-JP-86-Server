@@ -192,7 +192,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
             // generation it was selected under.
             owner.Advance();
             bindings.Bind(owner.Connection, selection.Session);
-            selection.EnterWorld(owner.Id, owner.Connection, clock.GetTimestamp(), clock.GetUtcNow());
+            selection.EnterWorld(owner.Id, owner.Connection, clock.GetUtcNow());
         }
     }
 
@@ -285,15 +285,6 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
 
     public bool IsInWorld(SelectedSessionIdentity session) =>
         IsInWorld(session, out _);
-
-    public long? WorldEntryTimestamp(SelectedSessionIdentity session)
-    {
-        lock (sync)
-        {
-            var selection = FindExact(session);
-            return selection is not null && InWorld(selection) ? selection.WorldEntryTimestamp : null;
-        }
-    }
 
     public bool IsInWorld(SelectedSessionIdentity session, out bool missing)
     {
@@ -517,16 +508,14 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         public bool Fenced { get; private set; }
 
         public NetworkConnectionContext? Connection { get; private set; }
-        public long WorldEntryTimestamp { get; private set; }
 
         public DateTimeOffset? WorldStartedAt { get; private set; }
         public DateTimeOffset? WorldEndedAt { get; private set; }
 
-        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection, long timestamp, DateTimeOffset now)
+        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection, DateTimeOffset now)
         {
             Owner = owner;
             Connection = connection;
-            WorldEntryTimestamp = timestamp;
             WorldStartedAt = now;
         }
 

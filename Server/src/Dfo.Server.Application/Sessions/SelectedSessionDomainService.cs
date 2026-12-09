@@ -8,12 +8,6 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Sessions;
 
-/// <summary>The monotonic publication time of the exact, still-valid world session.</summary>
-internal interface ISelectedSessionWorldEntryQuery
-{
-    long? WorldEntryTimestamp(SelectedSessionIdentity session);
-}
-
 /// <summary>The selected-session responsibility of the online identity.</summary>
 /// <remarks>
 /// Holds nothing of its own: a selection lives in <see cref="OnlineStateRegistry"/> beside the
@@ -21,10 +15,9 @@ internal interface ISelectedSessionWorldEntryQuery
 /// one record and are never read from two places.
 /// </remarks>
 internal sealed class SelectedSessionDomainService(OnlineStateRegistry state)
-    : ISelectedSessionDomainService, ISelectedSessionSnapshotQuery, ISelectedSessionWorldEntryQuery, IInWorldSessionSnapshotQuery
+    : ISelectedSessionDomainService, ISelectedSessionSnapshotQuery, IInWorldSessionSnapshotQuery
 {
     public IReadOnlyList<SelectedSessionIdentity> Snapshot() => state.SnapshotSelections();
-    public long? WorldEntryTimestamp(SelectedSessionIdentity session) => state.WorldEntryTimestamp(session);
 
     internal (DateTimeOffset Start, DateTimeOffset? End)? WorldInterval(SelectedSessionIdentity session) =>
         state.WorldInterval(session);

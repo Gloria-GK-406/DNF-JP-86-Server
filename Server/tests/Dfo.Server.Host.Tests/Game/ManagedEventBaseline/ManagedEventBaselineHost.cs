@@ -317,8 +317,6 @@ internal sealed partial class ManagedEventBaselineHost : IAsyncDisposable
             set => Interlocked.Exchange(ref utcTicks, value.UtcTicks);
         }
         public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref utcTicks), TimeSpan.Zero);
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-        public override long GetTimestamp() => Interlocked.Read(ref utcTicks);
     }
 
     private static Dictionary<string, string?> Channels(bool raidChannel)

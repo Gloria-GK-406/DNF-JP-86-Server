@@ -58,4 +58,3 @@ BodyLength = 未知（字段集合已知不完整）
 **ClientVerified（#102）**：固定 A21 在普通选图被拒后，队长和未开图队员均看到 `mode 2` 的点名聊天系统行。未归档实帧。`mode 3` 的浮动提示本轮未实测。[双人实机记录](../../../Document/tasks/a21-issue-102/verification.md)。
 
 **CurrentImplementation（#541）。** 开启数字礼盒或使用定值数字道具成功后，复用 `mode 2` 发送本人可见的系统聊天行。两种道具使用同一格式，例如「开出数字 7」。拒绝使用时没有获得数字提示。
-**CurrentImplementation（#321）**。泡点在奖励提交且 [钱包刷新](NOTI-0x0035.md) 已登记后，可向同一精确会话追加 mode 0，正文展示该周期实际入账的币种和数量。泡点活动的弹窗和线样本待实机验收。[泡点验收](../../../Document/tasks/a21-activity-321/README.md)。
