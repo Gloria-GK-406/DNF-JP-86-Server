@@ -110,7 +110,7 @@ internal sealed class TownTransitDomainService(
             leaving ? housingSessions.ReturnFor(session) : null));
     }
 
-    public CharacterPositionState StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
+    public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
         placement.StoredPositionAfter(standing, destination);
 
     public async ValueTask<TownAreaMembershipChange?> CrossAsync(

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Characters;
@@ -145,6 +146,9 @@ public sealed class AdventurerTrainingWireTests
         Assert.True(server.Services.GetRequiredService<ISelectedSessionDomainService>()
             .TryGetInWorld(new CharacterId(player.WireUserId), out var session));
         var selected = session!;
+        var locations = server.Services.GetRequiredService<ICharacterLocationDomainService>();
+        ValueTask<CharacterPositionState?> ReadSavedPositionAsync() =>
+            locations.ReadAsync(selected.AccountId, selected.CharacterId, ct);
         Task Mutate(Func<ValueTask> action) =>
             TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, action));
         await Mutate(async () =>
@@ -176,12 +180,16 @@ public sealed class AdventurerTrainingWireTests
         var before = player.Frames.Count();
         await MoveAsync(player, 29, 1, ct);
         Assert.DoesNotContain(player.Frames.Skip(before), IsState);
+        var home = Assert.IsType<CharacterPositionState>(await ReadSavedPositionAsync());
+        Assert.Equal(2, home.TownId);
         await MoveAsync(player, 29, 0, ct);
+        Assert.Equal(home, await ReadSavedPositionAsync());
         Assert.Equal((Age: 0, Experience: 0, Mood: 10, Points: 13, Coins: 6), ReadState(player.Frames.Last(IsState)));
 
         Assert.Equal(1, (await ActionAsync(player, 0x0352, WireClient.DStrings("Sea"), ct)).Body[0]);
         Assert.Equal(0, (await ActionAsync(player, 0x0352, WireClient.DStrings("Again"), ct)).Body[0]);
         await MoveAsync(player, 29, 1, ct);
+        Assert.Equal(home, await ReadSavedPositionAsync());
         Assert.Equal(0, (await ActionAsync(player, 0x0353, [0, 1], ct)).Body[0]);
         Assert.Equal(1, (await ActionAsync(player, 0x0353, [1, 0], ct)).Body[0]);
         Assert.Equal((1, 3, 10, 12, 5), ReadState(player.Frames.Last(IsState)));
@@ -342,6 +350,16 @@ public sealed class AdventurerTrainingWireTests
         Assert.Equal(1, (await ActionAsync(player, 0x002C, use, ct)).Body[0]);
         Assert.Equal(souvenir, await FindSlotAsync(10158026));
         Assert.Equal(0, (await ActionAsync(player, 0x002C, use, ct)).Body[0]);
+
+        var beforeRelog = Assert.IsType<CharacterPositionState>(await ReadSavedPositionAsync());
+        Assert.Equal(2, beforeRelog.TownId);
+        await MoveAsync(player, 29, 0, ct);
+        await MoveAsync(player, 29, 1, ct);
+        await player.SendAsync(0x0007, [], ct);
+        await player.ReadUntilAsync(frame => frame.Is(1, 0x0007), ct);
+        await player.FenceAsync(ct);
+        Assert.False(server.Services.GetRequiredService<ISelectedSessionDomainService>().IsInWorld(selected));
+        Assert.Equal(beforeRelog, await ReadSavedPositionAsync());
 
         void AssertUnnamedSecondRound(WireFrame frame)
         {

@@ -42,10 +42,9 @@ public interface ITownTransitDomainService
 
     /// <summary>
     /// The position to store for a crossing from <paramref name="standing"/> to
-    /// <paramref name="destination"/>. A couple-room position is never stored: a character inside
-    /// keeps the place it entered from, so the next login lands there.
+    /// <paramref name="destination"/>, or null when the saved position is to be left unchanged.
     /// </summary>
-    CharacterPositionState StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination);
+    CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination);
 
     /// <summary>Crosses a character standing in town into another area of the channel.</summary>
     /// <returns>Null when the character is not standing in town, has no couple room to enter, or nothing changed.</returns>

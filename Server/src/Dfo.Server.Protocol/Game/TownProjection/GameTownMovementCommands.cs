@@ -1,4 +1,3 @@
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
@@ -212,16 +211,14 @@ internal sealed partial class GameTownMovementCommandHandler :
         }
         // Persist accepted area crossings before publishing memory state or client projections.
         // A failed write leaves the old town intact; transient channels retain the home position.
-        // The activity house and town share one departure point kept in the saved town position.
-        if (!channel.IsTransient && message.TownId != IAdventurerTrainingDomainService.ActivityTown
-            && (standing.TownId != message.TownId || standing.AreaId != message.AreaId))
+        if (!channel.IsTransient && (standing.TownId != message.TownId || standing.AreaId != message.AreaId))
         {
             var destination = standing with
             {
                 TownId = message.TownId, AreaId = message.AreaId, X = message.X, Y = message.Y,
             };
-            await PersistAsync(execution, session, transit.StoredPositionAfter(standing, destination), cancellationToken)
-                .ConfigureAwait(false);
+            if (transit.StoredPositionAfter(standing, destination) is { } stored)
+                await PersistAsync(execution, session, stored, cancellationToken).ConfigureAwait(false);
         }
         var weddingAppearance = marriage is null ? null : await marriage.AppearanceAsync(session, cancellationToken).ConfigureAwait(false);
         var crossing = await transit.CrossAsync(session, channel.ChannelId, message.TownId, message.AreaId,

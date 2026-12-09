@@ -133,10 +133,11 @@ public interface IEntryPlacementRuleService
     TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts);
 
     /// <summary>
-    /// The position to store for a crossing. A couple-room position is never stored: a character
-    /// inside keeps the place it entered from, so the next login lands there.
+    /// The position to store for a crossing, or null to keep the existing saved position.
+    /// The couple room stores its point of entry rather than its own position.
+    /// A snapshot without a crossing supplies the same position for both arguments.
     /// </summary>
-    CharacterPositionState StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination);
+    CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination);
 
     /// <summary>What crossing from one town to another does to the session's household lease.</summary>
     TownHousingChange HousingChangeOf(int fromTownId, int toTownId);
