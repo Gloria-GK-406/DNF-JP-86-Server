@@ -29,6 +29,7 @@ GM 使用 `60502/adventurer-training` 管理开关和期次。A21 活动表使�
 | `TownId` | 0 | 0 表示所有赛丽亚房间，1–254 限定镇 |
 | `MinimumLevel` | 17 | 1–86 |
 | `CoinDropPercent` | 15 | 0–100 |
+| `MaximumPoints` | 200 | 5–9999；只在需要高额测试资源的隔离服调整 |
 | `CompletionGold` | 0 | 0–100000 |
 | `CompletionItemId` | 0 | 非零须有 PVF 堆叠物品定义 |
 | `CompletionItemCount` | 1 | 1–99 |

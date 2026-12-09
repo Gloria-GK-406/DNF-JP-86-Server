@@ -40,10 +40,11 @@ internal sealed class AdventurerTrainingEvent(AdventurerTrainingRules rules, IIt
     }
 }
 
-internal sealed record AdventurerTrainingRules(int TownId, int MinimumLevel, int CompletionGold, int CompletionItemId, int CompletionItemCount, int CoinDropPercent)
+internal sealed record AdventurerTrainingRules(int TownId, int MinimumLevel, int CompletionGold, int CompletionItemId, int CompletionItemCount, int CoinDropPercent, int MaximumPoints = 200)
 {
     internal bool IsValid => TownId is >= 0 and < 255 && MinimumLevel is >= 1 and <= 86
         && CompletionGold is >= 0 and <= 100_000 && CoinDropPercent is >= 0 and <= 100
+        && MaximumPoints is >= 5 and <= 9_999
         && CompletionItemId >= 0 && CompletionItemCount is >= 1 and <= 99;
 }
 
@@ -63,7 +64,7 @@ internal static class AdventurerTrainingRegistration
         services.TryAddSingleton(new AdventurerTrainingRules(section.GetValue("TownId", 0),
             section.GetValue("MinimumLevel", 17), section.GetValue("CompletionGold", 0),
             section.GetValue("CompletionItemId", 0), section.GetValue("CompletionItemCount", 1),
-            section.GetValue("CoinDropPercent", 15)));
+            section.GetValue("CoinDropPercent", 15), section.GetValue("MaximumPoints", 200)));
         services.AddManagedEvent<AdventurerTrainingEvent>();
         services.TryAddSingleton<AdventurerTrainingTownNpcRuleService>();
         services.TryAddSingleton<IAdventurerTrainingDomainService, AdventurerTrainingDomainService>();

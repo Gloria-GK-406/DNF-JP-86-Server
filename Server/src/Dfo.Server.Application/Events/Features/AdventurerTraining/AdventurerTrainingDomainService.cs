@@ -26,7 +26,6 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
     : IAdventurerTrainingDomainService
 {
     private const int MaximumCompletions = 5;
-    private const int MaximumPoints = 200;
     private const int CoinItemId = IAdventurerTrainingDomainService.CoinItem;
     private const int LegacyCoinItemId = IAdventurerTrainingDomainService.LegacyCoinItem;
     private const int VisitInterval = 600;
@@ -141,7 +140,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is not { } season) return;
         var current = await ReadNativeProgressAsync(account, season, ct).ConfigureAwait(false);
-        if (current.Points >= MaximumPoints
+        if (current.Points >= rules.MaximumPoints
             || !await configurations.TryRecordConsumedRunAsync(AdventurerTrainingEvent.Definition.EventId,
                 season.SeasonId, account, run, ct).ConfigureAwait(false)) return;
         await progress.SaveAsync(account, season.SeasonId, current with { Points = AddPoints(current.Points, 2) }, ct)
@@ -165,7 +164,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
         var delta = seconds - current.OnlineSampleAt;
         var creditedSeconds = current.OnlineSession == session && delta <= 45 ? (int)delta : 0;
         var elapsed = current.OnlineSeconds + creditedSeconds;
-        var earned = elapsed >= 1200 && current.Points < MaximumPoints;
+        var earned = elapsed >= 1200 && current.Points < rules.MaximumPoints;
         await progress.SaveAsync(player.AccountId, season.SeasonId, current with
         {
             OnlineSession = session,
@@ -210,7 +209,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
                 && !item.Snapshot.Lifetime.IsExpired(at)).ToArray();
     }
 
-    private static int AddPoints(int points, int earned) => Math.Min(MaximumPoints, points + earned);
+    private int AddPoints(int points, int earned) => Math.Min(rules.MaximumPoints, points + earned);
 
     private static AdventurerTrainingProgress AddExperience(AdventurerTrainingProgress state, int experience) =>
         state with { Experience = Math.Min(AgeThresholds[^1], state.Experience + experience) };
