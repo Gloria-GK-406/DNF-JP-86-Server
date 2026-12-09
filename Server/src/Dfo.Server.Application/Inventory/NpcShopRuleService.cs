@@ -11,7 +11,8 @@ internal sealed class NpcShopRuleService(
     INpcShopDefinitionSource content,
     IItemPlacementRuleService placementRules,
     IItemArrivalRuleService arrivals,
-    IDailyRefillRuleService days, IItemExpirationRuleService expiration, TimeProvider clock) : INpcShopRuleService
+    IDailyRefillRuleService days, IItemExpirationRuleService expiration, TimeProvider clock,
+    ICraneExchangeRuleService crane) : INpcShopRuleService
 {
     public static GuildShopAccess? AccessFor(int npcId, int? itemId)
     {
@@ -48,6 +49,9 @@ internal sealed class NpcShopRuleService(
             || placement.WorldClass is not (ItemWorldClass.Equipment or ItemWorldClass.Interchangeable)
             || definition.GoldPrice is null && definition.Materials.Count == 0)
             return new(NpcShopRejection.UnsupportedItem, null);
+
+        if (crane.ExchangeForShop(npcId, shopId) is { } exchange && itemId == exchange.CoinId)
+            definition = definition with { GoldPrice = null, Materials = [exchange.Cost] };
 
         // A21 sends zero for a single non-stackable item. Negative counts have no observed meaning.
         var count = rawCount == 0 && placement.WorldClass == ItemWorldClass.Equipment ? 1 : rawCount;

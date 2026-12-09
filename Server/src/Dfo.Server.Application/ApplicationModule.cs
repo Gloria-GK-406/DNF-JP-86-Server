@@ -83,6 +83,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddAltarDungeons(configuration);
         services.AddMarriage(configuration);
         services.AddInventory();
+        services.AddCraneMinigame(configuration);
         services.AddMirrorAradQuests();
         services.AddDungeonContents(configuration);
         services.AddMapClearQuests();
