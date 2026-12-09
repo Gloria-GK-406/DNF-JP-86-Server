@@ -73,8 +73,11 @@ public sealed class AdventurerTrainingWireTests
             () => server.ExecuteSqlAsync($"UPDATE characters SET tutorial_completed=1, last_inn_town_id=2, level=17, exp={experience};", ct)))
         {
             Assert.Equal(1L, await MailedAsync(server, 490002636, "daily", ct));
+            var firstArrival = player.Frames.Count();
             await MoveAsync(player, 29, 0, ct);
-            Assert.Equal((0, 0, 10, 0, 0), ReadState(player.Frames.Last(IsState)));
+            var firstFrames = player.Frames.Skip(firstArrival).Where(frame => frame.Is(0, 0x0017) || IsState(frame)).ToArray();
+            Assert.Collection(firstFrames, frame => Assert.True(frame.Is(0, 0x0017)),
+                frame => Assert.Equal((0, 0, 10, 0, 0), ReadState(frame)));
             Assert.Equal(1, (await ActionAsync(player, 0x0352, WireClient.DStrings("Sea"), ct)).Body[0]);
             Assert.Equal((1, 0, 10, 3, 0), ReadState(player.Frames.Last(IsState)));
         }
@@ -93,8 +96,16 @@ public sealed class AdventurerTrainingWireTests
         await nextDay.LoginAsync(nextMid, nextTicket, ct);
         await nextDay.SelectCharacterAsync(ct);
         Assert.Equal(2L, await MailedAsync(server, 490002636, "daily", ct));
+        var reentry = nextDay.Frames.Count();
         await MoveAsync(nextDay, 29, 0, ct);
-        Assert.Equal((1, 0, 10, 6, 0), ReadState(nextDay.Frames.Last(IsState)));
+        var resumeFrames = nextDay.Frames.Skip(reentry).Where(frame => frame.Is(0, 0x0017) || IsState(frame)).ToArray();
+        Assert.Collection(resumeFrames, frame =>
+        {
+            Assert.True(IsState(frame));
+            Assert.Equal((1, 0, 10, 6, 0), ReadState(frame));
+            Assert.True(frame.Body[5..8].SequenceEqual("Sea"u8));
+        }, frame => Assert.True(frame.Is(0, 0x0017)),
+            frame => Assert.Equal((1, 0, 10, 6, 0), ReadState(frame)));
     }
 
     [PvfFact]

@@ -176,6 +176,8 @@ internal sealed class TrainingTownParticipant(IAdventurerTrainingDomainService t
     {
         var anchor = context switch
         {
+            ManagedEventClientContext.TownAreaEntering { TownId: IAdventurerTrainingDomainService.ActivityTown, AreaId: 0 }
+                => ManagedEventClientAnchor.BeforeTownAreaArrival,
             ManagedEventClientContext.TownAreaArrival { TownId: IAdventurerTrainingDomainService.ActivityTown }
                 => ManagedEventClientAnchor.AfterTownAreaArrival,
             ManagedEventClientContext.TownReturn { OwnState: true }
@@ -186,8 +188,14 @@ internal sealed class TrainingTownParticipant(IAdventurerTrainingDomainService t
                 => ManagedEventClientAnchor.RefreshTail,
             _ => (ManagedEventClientAnchor?)null,
         };
-        return anchor is { } placement && await training.ReadAsync(context.Session, context.At, ct).ConfigureAwait(false) is { } state
-            ? [new(placement, [new TrainingStateMessage(state)])] : [];
+        if (anchor is not { } placement
+            || await training.ReadAsync(context.Session, context.At, ct).ConfigureAwait(false) is not { } state)
+            return [];
+        // The house initializes its naming UI when USER_AREA is handled and reads the cached daughter then.
+        // On the first visit leave the empty-state projection after the area so native creation still runs.
+        if (context is ManagedEventClientContext.TownAreaEntering && state.Age == 0)
+            return [];
+        return [new(placement, [new TrainingStateMessage(state)])];
     }
 }
 
@@ -208,7 +216,7 @@ internal static class AdventurerTrainingRegistration
         services.AddGameNotiMessageEncoder<TrainingStateMessage, GameNotiStateSynchronizationEncoder<TrainingStateMessage>>();
         services.AddSessionEntryParticipant<TrainingLoginParticipant>();
         services.AddManagedEventClientParticipant<TrainingTownParticipant>(
-            new(ManagedEventClientAnchor.AfterTownAreaArrival, 502), new(ManagedEventClientAnchor.AfterTownReturn, 502),
+            new(ManagedEventClientAnchor.BeforeTownAreaArrival, 502), new(ManagedEventClientAnchor.AfterTownAreaArrival, 502), new(ManagedEventClientAnchor.AfterTownReturn, 502),
             new(ManagedEventClientAnchor.RefreshTail, 502));
     }
 }
