@@ -169,7 +169,7 @@ public sealed class BingoWireTests
     }
 
     [PvfFact]
-    public async Task Native_calendar_snapshot_clear_two_box_paths_quiz_claim_and_reset()
+    public async Task Native_calendar_snapshot_clear_box_paths_quiz_claim_and_reset()
     {
         using var timeout = new CancellationTokenSource(CharacterizationCollection.Budget);
         var ct = timeout.Token;
@@ -254,6 +254,27 @@ public sealed class BingoWireTests
         Assert.Equal(1, (await player.ReadUntilAsync(frame => frame.Is(1, 0x002C), ct)).Body[0]);
         await player.ReadUntilAsync(frame => frame.Is(0, 0x01C6), ct);
         var empty = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
+            () => contents.FindCarriedItemsAsync(new(1), box.Item.ItemId, ct)));
+        Assert.Empty(empty!);
+
+        // The A21 client's real right-click emits the 19-byte stackable action 55.
+        await SettleAsync(server, player, clock.Now, practice: false, ct);
+        box = await BoxAsync();
+        slot = A21InventoryLayout.ToGameSlot(box.Item.BusinessSlot!.Value);
+        var rightClick = new byte[19];
+        BinaryPrimitives.WriteInt16LittleEndian(rightClick, (short)slot.Index);
+        rightClick[2] = (byte)slot.Space;
+        BinaryPrimitives.WriteUInt32LittleEndian(rightClick.AsSpan(7), 55);
+        await player.SendAsync(0x0204, rightClick, ct);
+        var rightClickSequence = player.LastOutboundSequence;
+        var rightClickAck = await player.ReadUntilAsync(frame => frame.Is(1, 0x0204), ct);
+        Assert.Equal(1, rightClickAck.Body[0]);
+        Assert.Equal(8, rightClickAck.Body.Length);
+        Assert.Equal(55U, BinaryPrimitives.ReadUInt32LittleEndian(rightClickAck.Body[4..]));
+        await player.ReadUntilAsync(frame => frame.Is(0, 0x01C6), ct);
+        await player.SendAsync(0x0204, rightClick, ct, replaySequence: rightClickSequence);
+        await player.FenceAsync(ct);
+        empty = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
             () => contents.FindCarriedItemsAsync(new(1), box.Item.ItemId, ct)));
         Assert.Empty(empty!);
 
