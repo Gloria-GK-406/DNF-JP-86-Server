@@ -50,7 +50,7 @@ internal sealed partial class AdventurerTrainingDomainService
                 if (await layouts.ResolveTopologyAsync(entry.DungeonId, entry.Facts, Random.Shared.Next(), token)
                     .ConfigureAwait(false) is not { } topology)
                     return DungeonEntryAttempt.Refused(DungeonEntryFailure.DungeonNotFound);
-                layout = await layouts.PrepareLayoutAsync(topology with { Mode = new DungeonRunMode.Plain(DungeonRunKind.AdventurerVacation) }, token)
+                layout = await layouts.PrepareLayoutAsync(topology with { Mode = new DungeonRunMode.AdventurerVacation(season.SeasonId) }, token)
                     .ConfigureAwait(false);
             }
             catch (InvalidDataException error)
@@ -60,9 +60,8 @@ internal sealed partial class AdventurerTrainingDomainService
 
             var attempt = await visits.EnterGrantedPartyAsync(entry.Participants, layout, entry.Facts, payment, token)
                 .ConfigureAwait(false);
-            if (attempt.Entry?.Change is { } change)
-                await progress.SaveAsync(member.AccountId, season.SeasonId,
-                    AdventurerTrainingRuleService.StartVacation(state, change.Run.RunId.Value), token)
+            if (attempt.Entry?.Change is not null)
+                await progress.SaveAsync(member.AccountId, season.SeasonId, AdventurerTrainingRuleService.PayVacationPoints(state), token)
                     .ConfigureAwait(false);
             return attempt;
         }, ct).ConfigureAwait(false);
@@ -78,17 +77,17 @@ internal sealed partial class AdventurerTrainingDomainService
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await TrainingSeasonAsync(now, ct).ConfigureAwait(false) is not { } season
             || !sessions.IsInWorld(player)
-            || runs.Find(player.CharacterId) is not { Layout.Mode.Kind: DungeonRunKind.AdventurerVacation } run
+            || runs.Find(player.CharacterId) is not { Layout.Mode: DungeonRunMode.AdventurerVacation mode,
+                ModeState: DungeonRunModeState.AdventurerVacation { Settled: false } vacation } run
+            || mode.SeasonId != season.SeasonId
             || !run.ReadyParticipants.Contains(player.CharacterId))
             return new(null, false, false);
         var state = await ReadNativeProgressAsync(player.AccountId, season, ct).ConfigureAwait(false);
-        if (AdventurerTrainingRuleService.PlanVacationReport(state, report, run.RunId.Value, run.StartedAt, now) is not { } plan)
+        if (AdventurerTrainingRuleService.PlanVacationReport(state, vacation, report, run.StartedAt, now) is not { } plan
+            || !vacationRuns.TryStageReport(player, run.RunId, vacation, plan.Run))
             return new(null, false, false);
-        if (!plan.Settled)
-        {
-            await progress.SaveAsync(player.AccountId, season.SeasonId, plan.Next, ct).ConfigureAwait(false);
+        if (plan.Next is not { } next)
             return new(null, true, false);
-        }
 
         var receipt = plan.Coins > 0
             ? await delivery.GrantToInventoryAsync(player.AccountId, player.CharacterId, [new(CoinItemId, plan.Coins)],
@@ -96,6 +95,6 @@ internal sealed partial class AdventurerTrainingDomainService
             : null;
         await SendTrainingMailAsync(player, [new(AdventurerTrainingRewards.VacationBox, 1)],
             "度假奖励", $"adventurer-training-vacation:{season.SeasonId}:{run.RunId.Value:N}", now, ct).ConfigureAwait(false);
-        return await SaveActionAsync(player, season, AdventurerTrainingRuleService.Age(state), plan.Next, now, ct, receipt: receipt).ConfigureAwait(false);
+        return await SaveActionAsync(player, season, AdventurerTrainingRuleService.Age(state), next, now, ct, receipt: receipt).ConfigureAwait(false);
     }
 }

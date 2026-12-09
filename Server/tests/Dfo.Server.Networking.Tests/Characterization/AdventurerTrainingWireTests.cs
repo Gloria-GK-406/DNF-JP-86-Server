@@ -206,24 +206,39 @@ public sealed class AdventurerTrainingWireTests
         Assert.Equal((5, 100, 0, 9, 6), ReadState(player.Frames.Last(IsState)));
 
         await server.ExecuteSqlAsync("""
-            UPDATE event_adventurer_training SET progress=json_set(progress,'$.Experience',14);
+            UPDATE event_adventurer_training
+            SET progress=json_set(progress,'$.Experience',14,'$.Vacation',json('{"Score":1083,"Settled":true}'));
             """, ct);
         byte[] vacationSelection = [.. CharacterizationSteps.U32(6005), 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0];
         await player.SendAsync(0x0010, vacationSelection, ct);
         await player.FenceAsync(ct);
-        var run = server.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(selected.CharacterId);
-        Assert.Equal(DungeonRunKind.AdventurerVacation, run?.Layout.Mode.Kind);
+        var runs = server.Services.GetRequiredService<IDungeonRunQueryDomainService>();
+        var run = Assert.IsType<DungeonRunState>(runs.Find(selected.CharacterId));
+        Assert.IsType<DungeonRunMode.AdventurerVacation>(run.Layout.Mode);
+        Assert.Equal(new DungeonRunModeState.AdventurerVacation(), run.ModeState);
         await player.SendAsync(0x0025, new byte[8], ct);
         await player.FenceAsync(ct);
         await ReportAsync(player, 10, 0, 1, ct);
         await ReportAsync(player, 10, 0, 1, ct);
         await ReportAsync(player, 60, 0, 2, ct);
         Assert.Equal((14L, 4L, 4L), await StoredAsync(server, ct));
+        Assert.Equal(10, Assert.IsType<DungeonRunModeState.AdventurerVacation>(runs.Find(selected.CharacterId)?.ModeState).Score);
+        Assert.Null(Assert.Single(await server.QueryAsync(
+            "SELECT json_type(progress, '$.Vacation') FROM event_adventurer_training;", ct))[0]);
 
         clock.Now = clock.Now.AddSeconds(11);
         // The second int in the final report is the displayed total, not a clock reading.
         var beforeFinal = player.Frames.Count();
         await ReportAsync(player, 60, 11000, 2, ct);
+        Assert.Equal((14L, 4L, 4L), await StoredAsync(server, ct));
+        Assert.Equal(0L, await MailedAsync(server, 10157967, "vacation", ct));
+        var rollback = new IOException("Force the vacation reward transaction to roll back after staging.");
+        Assert.Same(rollback, await Assert.ThrowsAsync<IOException>(() => Mutate(async () =>
+        {
+            Assert.True((await training.ScoreVacationAsync(selected, new(60, 70, 2), ct)).Success);
+            throw rollback;
+        })));
+        Assert.False(Assert.IsType<DungeonRunModeState.AdventurerVacation>(runs.Find(selected.CharacterId)?.ModeState).Settled);
         Assert.Equal((14L, 4L, 4L), await StoredAsync(server, ct));
         Assert.Equal(0L, await MailedAsync(server, 10157967, "vacation", ct));
         await ReportAsync(player, 60, 70, 2, ct);
@@ -232,6 +247,8 @@ public sealed class AdventurerTrainingWireTests
         Assert.DoesNotContain(player.Frames.Skip(beforeFinal), frame => frame.Is(1, 0x0355));
         Assert.Equal((49L, 7L, 5L), await StoredAsync(server, ct));
         Assert.Equal(1L, await MailedAsync(server, 10157967, "vacation", ct));
+        Assert.Equal(new DungeonRunModeState.AdventurerVacation(70, clock.Now.ToUnixTimeMilliseconds(), true),
+            runs.Find(selected.CharacterId)?.ModeState);
 
         var beforeReturn = player.Frames.Count();
         await player.SendAsync(0x002A, [], ct);
@@ -243,9 +260,10 @@ public sealed class AdventurerTrainingWireTests
         await player.FenceAsync(ct);
         await player.SendAsync(0x0010, vacationSelection, ct);
         await player.FenceAsync(ct);
-        var abandoned = server.Services.GetRequiredService<IDungeonRunQueryDomainService>().Find(selected.CharacterId);
+        var abandoned = runs.Find(selected.CharacterId);
         Assert.Equal(DungeonRunKind.AdventurerVacation, abandoned?.Layout.Mode.Kind);
-        Assert.NotEqual(run?.RunId, abandoned?.RunId);
+        Assert.NotEqual(run.RunId, abandoned?.RunId);
+        Assert.Equal(new DungeonRunModeState.AdventurerVacation(), abandoned?.ModeState);
         await player.SendAsync(0x002A, [], ct);
         await player.FenceAsync(ct);
         await ReportAsync(player, 60, 60, 2, ct);

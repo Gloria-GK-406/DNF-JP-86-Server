@@ -98,7 +98,7 @@ internal sealed class AdventurerTrainingRuleService(IConfigurationSection config
                 Points = state.DailyPointsPending ? AddPoints(state.Points, 3) : state.Points }, 0, 0);
         if (input.Action == AdventurerTrainingAction.Restart && age == AdultAge && state.Completions < MaximumCompletions)
             return (state with { Name = null, Experience = 0, Mood = 10, Work = 0, Hobbies = 0, Vacations = 0,
-                VisitOnlineSeconds = 0, Vacation = null, Affinity = new ushort[11] }, 0, 0);
+                VisitOnlineSeconds = 0, Affinity = new ushort[11] }, 0, 0);
         if (age is not (> 0 and < AdultAge)) return null;
         return input.Action switch
         {
@@ -153,30 +153,31 @@ internal sealed class AdventurerTrainingRuleService(IConfigurationSection config
     internal static bool CanStartVacation(AdventurerTrainingProgress state) =>
         Age(state) is > 0 and < AdultAge && state.Points >= VacationPointCost;
 
-    internal static AdventurerTrainingProgress StartVacation(AdventurerTrainingProgress state, Guid run) =>
-        state with { Points = state.Points - VacationPointCost, Vacation = new(run, 0, 0) };
+    internal static AdventurerTrainingProgress PayVacationPoints(AdventurerTrainingProgress state) =>
+        state with { Points = state.Points - VacationPointCost };
 
     internal static bool IsValidVacationReport(AdventurerVacationReport report) =>
         report.Phase is 1 or 2 && report.Delta is >= -MaximumVacationScore and <= MaximumVacationScore
         && report.ReportedTotal is >= 0 and <= MaximumVacationScore && (report.Phase != 1 || report.ReportedTotal == 0);
 
-    internal static (AdventurerTrainingProgress Next, int Coins, bool Settled)? PlanVacationReport(
-        AdventurerTrainingProgress state, AdventurerVacationReport report, Guid run, DateTimeOffset startedAt, DateTimeOffset now)
+    internal static (DungeonRunModeState.AdventurerVacation Run, AdventurerTrainingProgress? Next, int Coins)? PlanVacationReport(
+        AdventurerTrainingProgress state, DungeonRunModeState.AdventurerVacation vacation, AdventurerVacationReport report,
+        DateTimeOffset startedAt, DateTimeOffset now)
     {
         var elapsed = now - startedAt;
         var stamp = now.ToUnixTimeMilliseconds();
-        if (state.Vacation is not { Settled: false } vacation || vacation.Run != run || Age(state) is not (> 0 and < AdultAge)
+        if (vacation.Settled || Age(state) is not (> 0 and < AdultAge)
             || elapsed > TimeSpan.FromMinutes(10) || vacation.Score + report.Delta > MaximumVacationScore
             || report.Phase == 1 && stamp - vacation.LastReportAt < 2500 || report.Phase == 2 && elapsed < TimeSpan.FromSeconds(11))
             return null;
         // Only accepted deltas count; the terminal HUD total is informational.
         var score = Math.Max(0, vacation.Score + report.Delta);
         var round = vacation with { Score = score, LastReportAt = stamp, Settled = report.Phase == 2 };
-        if (!round.Settled) return (state with { Vacation = round }, 0, false);
+        if (!round.Settled) return (round, null, 0);
         var tier = VacationTiers.First(value => score <= value.Through);
-        return (AddExperience(state with { Vacation = round, Vacations = state.Vacations + 1,
+        return (round, AddExperience(state with { Vacations = state.Vacations + 1,
             Mood = Math.Min(10, state.Mood + 5 + tier.Mood), Affinity = IncreasedAffinity(state, 0) },
-            30 + tier.Experience), tier.Coins, true);
+            30 + tier.Experience), tier.Coins);
     }
 
     private static AdventurerTrainingProgress AddExperience(AdventurerTrainingProgress state, int amount) =>

@@ -35,7 +35,6 @@ public interface IAdventurerTrainingDomainService
 }
 
 public sealed record AdventurerVacationReport(int Delta, int ReportedTotal, byte Phase);
-public sealed record AdventurerVacationProgress(Guid Run, int Score, long LastReportAt, bool Settled = false);
 
 public sealed record AdventurerTrainingState(AdventurerTrainingProgress Progress, byte Age, int CarriedCoins);
 public sealed record AdventurerTrainingResult(AdventurerTrainingState? State, bool Success, bool Aged,
@@ -54,7 +53,6 @@ public sealed record AdventurerTrainingProgress(
     public string? OnlineSession { get; init; }
     public long OnlineSampleAt { get; init; }
     public int OnlineSeconds { get; init; }
-    public AdventurerVacationProgress? Vacation { get; init; }
 }
 
 public interface IAdventurerTrainingPersistence

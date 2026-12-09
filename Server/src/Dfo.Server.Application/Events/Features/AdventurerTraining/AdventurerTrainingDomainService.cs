@@ -22,7 +22,7 @@ internal sealed partial class AdventurerTrainingDomainService(AdventurerTraining
     ISelectedSessionDomainService sessions,
     IDungeonAdmissionDomainService dungeonAdmission, IDungeonVisitDomainService visits,
     IDungeonStructureRuleService layouts, IDungeonRunQueryDomainService runs, IDailyResetRuleService days,
-    IEntryPlacementRuleService entryPlacement)
+    IEntryPlacementRuleService entryPlacement, DungeonRunStore.AdventurerVacationService vacationRuns)
     : IAdventurerTrainingDomainService
 {
     private const int CoinItemId = IAdventurerTrainingDomainService.CoinItem;
