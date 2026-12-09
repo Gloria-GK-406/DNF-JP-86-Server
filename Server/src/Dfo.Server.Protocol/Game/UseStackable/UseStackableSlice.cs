@@ -217,6 +217,7 @@ public sealed record ItemUseResult(ItemUseStatus Status, int ItemId, int Remaini
     CreatureRuntimeChange? CreatureChange = null)
 {
     public Dfo.Server.Abstractions.Events.LuckyBalloonBoxOpened? LuckyBalloon { get; init; }
+    public Dfo.Server.Abstractions.Events.BingoNativeResult? BingoNative { get; init; }
     public ItemUseSlotState? InventoryState { get; init; }
     public OpeningInventoryReceipt? OpeningReceipt { get; init; }
     public ExperienceAward? ExperienceAward { get; init; }

@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 97;
+    public const int Version = 98;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -213,6 +213,7 @@ internal static class CharacterDatabaseSchema
         DeclareDailyAttendance(connection, transaction);
         DeclareOnTimeRewardOccurrences(connection, transaction);
         DeclareBingoProgress(connection, transaction);
+        DeclareBingoNative(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -796,6 +797,28 @@ internal static class CharacterDatabaseSchema
                 game_day INTEGER NOT NULL,
                 earned INTEGER NOT NULL CHECK(earned BETWEEN 0 AND 30),
                 cubes INTEGER NOT NULL CHECK(cubes BETWEEN 0 AND earned),
+                PRIMARY KEY (account_id, season_id, week_day)
+            );
+            """,
+        ]);
+    }
+
+    internal static void DeclareBingoNative(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS event_bingo_native (
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                week_day INTEGER NOT NULL,
+                board_key INTEGER NOT NULL CHECK(board_key BETWEEN 1 AND 31),
+                marks BLOB NOT NULL CHECK(length(marks)=81),
+                game_day INTEGER NOT NULL,
+                awarded INTEGER NOT NULL CHECK(awarded BETWEEN 0 AND 30),
+                cleared_runs INTEGER NOT NULL CHECK(cleared_runs BETWEEN 0 AND 100),
+                reset_used INTEGER NOT NULL CHECK(reset_used IN (0,1)),
+                claimed_through INTEGER NOT NULL CHECK(claimed_through BETWEEN 0 AND 8),
                 PRIMARY KEY (account_id, season_id, week_day)
             );
             """,

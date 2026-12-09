@@ -48,6 +48,7 @@ internal sealed class BingoChat(IBingoDomainService bingo, ICommandWorkUnits uni
             BingoStatus.NotEarned => "That stage is not earned yet.",
             BingoStatus.AlreadyClaimed => "That stage was already claimed.",
             BingoStatus.Help => Instructions,
+            BingoStatus.NativeBoard => "Use the native Bingo event icon.",
             _ => "",
         };
         if (result.View is not { } view) return $"[Bingo] {action}";

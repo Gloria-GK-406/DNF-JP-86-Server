@@ -10,7 +10,8 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class BingoDomainService(IEventPersistence events, IBingoPersistence store, IEventPeriodRuleService periods,
-    IDailyResetRuleService days, BingoDungeonRuleService dungeons, IItemDeliveryDomainService delivery, TimeProvider clock)
+    IDailyResetRuleService days, BingoDungeonRuleService dungeons, IItemDeliveryDomainService delivery, TimeProvider clock,
+    BingoNativeSettings nativeSettings, BingoNativeDomainService native)
     : IBingoDomainService
 {
     private static int EventId => BingoEvent.Definition.EventId;
@@ -21,6 +22,7 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
         await events.AcquireWriteAsync(ct);
         var configuration = await events.ConfigurationAsync(EventId, ct);
         if (configuration is null || !periods.IsActive(configuration, now)) return new(BingoStatus.Closed);
+        if (nativeSettings.Enabled) return new(BingoStatus.NativeBoard);
         if (action == BingoAction.Help || action == BingoAction.Open && number is < 1 or > 5
             || action == BingoAction.Claim && number is < 1 or > 8)
             return new(BingoStatus.Help);
@@ -81,6 +83,11 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
             || !await dungeons.IsRecommendedAsync(run.Layout.DungeonId, level, ct)
             || !await events.TryRecordConsumedRunAsync(EventId, configuration.SeasonId, account, run.RunId.Value, ct))
             return;
+        if (nativeSettings.Enabled)
+        {
+            await native.AwardClearAsync(account, character, configuration, at, ct).ConfigureAwait(false);
+            return;
+        }
         var day = days.PeriodDay(at);
         var week = WeekOf(day);
         var progress = ForDay(await store.ReadAsync(account, configuration.SeasonId, week, ct), day);
@@ -96,5 +103,5 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
         { } old => old with { Day = day.DayNumber, Earned = 0, Cubes = 0 },
     };
 
-    private static int WeekOf(DateOnly day) => day.DayNumber - (((int)day.DayOfWeek + 4) % 7);
+    private static int WeekOf(DateOnly day) => BingoNativeRules.Week(day);
 }

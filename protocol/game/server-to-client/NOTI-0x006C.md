@@ -2,7 +2,7 @@
 
 ## 宾果（#96）
 
-**CurrentImplementation（候选）。** 托管活动 9696 启用且在有效期内时，选角及活动刷新投影详细条目；关闭时移除。标题、活动期和说明来自 GM 配置，LinkKey 留空。此活动身份为本服候选，不声明为 A21 原生宾果入口；dev PVF 的 event/eventlistwindow.evt 未检出宾果链接。隔离 TCP 验证了条目启停，实际客户端列表渲染仍待确认。[活动验收](../../../Document/tasks/a21-activity-96/README.md)
+**CurrentImplementation（候选）。** 托管活动 9696 启用且在有效期内时，选角及活动刷新投影详细条目；关闭时移除。标题、活动期和说明来自 GM 配置，LinkKey 留空。9696 不是 A21 原生宾果入口。启用原生候选时附加无详情、空启停提示的身份 106。A21 b1 VA 0x0139D331 查询 106 并控制 HUD 0x4C；VA 0x013991B7 检查 0x4C 后可打开 0xD8。1123 实机确认原生棋盘打开；开箱与发奖尚待实机。[活动验收](../../../Document/tasks/a21-activity-96/README.md)
 
 ## 麻将挑战（#535）
 

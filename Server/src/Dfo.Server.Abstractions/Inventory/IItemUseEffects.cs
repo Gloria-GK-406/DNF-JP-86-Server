@@ -41,6 +41,7 @@ public sealed record ItemUsePlan(ItemUsability Status, IReadOnlyList<DomainEffec
 public sealed record ItemUseApplication(ItemUsability Status, int ItemId, int RemainingCount, ApplyEffectsResult? Applied = null)
 {
     public Dfo.Server.Abstractions.Events.LuckyBalloonBoxOpened? LuckyBalloon { get; init; }
+    public Dfo.Server.Abstractions.Events.BingoNativeResult? BingoNative { get; init; }
     public OpeningInventoryReceipt? OpeningReceipt { get; init; }
     public Dfo.Server.Abstractions.World.ExperienceAward? ExperienceAward { get; init; }
     public CharacterSkillProtocolMirrorState? SkillPoints { get; init; }

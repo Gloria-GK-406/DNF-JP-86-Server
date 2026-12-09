@@ -1,17 +1,41 @@
 using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Content;
+using Microsoft.Extensions.Configuration;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution
+internal sealed class BingoEvent(BingoNativeSettings native, IBingoNativeDefinitionSource content, IStackableActionDefinitionSource actions)
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(9696, "bingo",
         new(0, "initial", false, "宾果", "宾果", "在普通聊天输入 !bingo 查看棋盘。", "", "", null, null)
         { Parameters = BingoRules.ToParameters(BingoRules.Default) }, SupportsNewSeason: true);
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
+    private const int NativeHudEventId = 106;
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    {
+        var calendar = Definition.DetailedInfo(configuration, "");
+        return native.Enabled
+            ? [calendar, calendar with { EventId = NativeHudEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
+            : [calendar];
+    }
+
+    public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
+        bool prepareState, CancellationToken ct)
+    {
+        if (!native.Enabled) return new(null);
+        if (await content.ReadAsync(ct).ConfigureAwait(false) is null) return new("PVF is missing the native Bingo board.");
+        for (var band = 0; band < BingoNativeRules.BoxBands; band++)
+            if (await actions.GetAsync(BingoNativeRules.FirstBox + band, ct).ConfigureAwait(false)
+                is not { Action: StackableActionDefinition.BingoAction, IsReadable: true, BingoMaximumNumber: { } maximum }
+                || maximum != (band + 1) * BingoNativeRules.NumberBandWidth)
+                return new("PVF is missing a native Bingo cube.");
+        return new(null);
+    }
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => BingoRules.ToParameters(BingoRules.Read(submitted));
 
@@ -41,8 +65,11 @@ internal sealed record BingoRules(int DailyCubes, int GoldPerLine)
 
 internal static class BingoRegistration
 {
-    internal static IServiceCollection AddBingo(this IServiceCollection services)
+    internal static IServiceCollection AddBingo(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton(new BingoNativeSettings(configuration.GetValue("Bingo:EnableNativeBoard", false)));
+        services.AddSingleton<BingoNativeDomainService>();
+        services.AddSingleton<IBingoNativeDomainService>(sp => sp.GetRequiredService<BingoNativeDomainService>());
         services.AddManagedEvent<BingoEvent>();
         services.AddSingleton<BingoDungeonRuleService>();
         services.AddSingleton<BingoTownNpcRuleService>();

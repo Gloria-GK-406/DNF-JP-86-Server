@@ -95,6 +95,8 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
                     [new(item.ItemUid, response.Slot.Index, item.ToCore(), item.AvatarDetail)], state.PreparedAt))
                 : GameInventoryDelivery.ClearedSlotNotification(response.Slot.Space, response.Slot.Index, state.PreparedAt));
         }
+        if (result.BingoNative is { } bingo)
+            messages.AddRange(Bingo.BingoNativeFrames.Opened(bingo));
         if (response.ExperienceAward is { } award && response.SkillPoints is { } points)
         {
             messages.Add(GameExperienceDelivery.Notification(award, points));
@@ -186,6 +188,7 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             SkillPoints = applied.SkillPoints,
             OpeningReceipt = applied.OpeningReceipt,
             LuckyBalloon = applied.LuckyBalloon,
+            BingoNative = applied.BingoNative,
             TownDisguiseChanged = applied.Applied?.Changes<TownDisguiseChange>().Any() == true,
         };
     }

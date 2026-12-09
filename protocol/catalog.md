@@ -257,7 +257,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / Confirmed**。已复核 [NOTI 0x01C5 快照](game/server-to-client/NOTI-0x01C5.md#a21-棋盘快照) 的 103 字节接受分支、[NOTI 0x01C6 标记刷新](game/server-to-client/NOTI-0x01C6.md#a21-标记刷新) 及 [NOTI 0x030F 开盒结果](game/server-to-client/NOTI-0x030F.md#a21-开盒结果消费者)。另确认 [领奖 0x0202](game/client-to-server/0x0202.md#a21-领奖回调)、[猜数 0x0203](game/client-to-server/0x0203.md#a21-猜数回调)、[重置 0x02AB](game/client-to-server/0x02AB.md#a21-重置回调)、[标记 0x034F](game/client-to-server/0x034F.md#a21-标记请求回调) 和 [印章 0x0410](game/client-to-server/0x0410.md#a21-印章回调) 的客户端回调。
 
-**CurrentImplementation（本地候选）**。`!bingo` 走既有 [CMD 0x0011](game/client-to-server/0x0011.md)，只向请求者发 [NOTI 0x000C](game/server-to-client/NOTI-0x000C.md)。副本结算、账号棋盘和邮件形成候选闭环。原生宾果专用消息的启用条件及双向线证待补。 [首版规则、三方证据与验收路径](../Document/tasks/a21-activity-96/README.md)
+**CurrentImplementation / ClientVerified（开窗）**。原生候选启用时通过 [0x006C](game/server-to-client/NOTI-0x006C.md#宾果96) 投影客户端身份 106，已实机见 HUD 和 0xD8 的 9×9 棋盘。TCP 回归覆盖实体箱使用、猜数、领取和重置，原生操作实机结果待确认。关闭原生模式时仍可用 `!bingo`，仅向本人发 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md)。[原生接入和复验路径](../Document/tasks/a21-activity-96/native.md)
 
 ### 小羊牧场（#508）
 

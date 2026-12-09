@@ -117,6 +117,15 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             else
                 unreadable = true;
         }
+        int? bingoMaximumNumber = null;
+        if (actionName == StackableActionDefinition.BingoAction)
+        {
+            var operands = document.Read(Fields.ActionTypeField);
+            if (operands is [_, { Kind: PvfTokenKind.Int32, Value: > 0 and <= 100 } maximum])
+                bingoMaximumNumber = maximum.Value;
+            else
+                unreadable = true;
+        }
         var increase = 1;
         var extensionCost = 0;
         if (actionName == GuildDungeonExtensionTicket.Action)
@@ -188,6 +197,7 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
             GuildDungeonExtensionCost = extensionCost,
             StoryBookChapter = storyBookChapter,
             GuessNumberDigit = guessNumberDigit,
+            BingoMaximumNumber = bingoMaximumNumber,
         };
     }
 

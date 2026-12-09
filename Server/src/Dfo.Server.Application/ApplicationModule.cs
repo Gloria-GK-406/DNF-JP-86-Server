@@ -130,7 +130,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddOnTimeReward(configuration);
         services.AddFatigueReward();
         services.AddFarm();
-        services.AddBingo();
+        services.AddBingo(configuration);
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

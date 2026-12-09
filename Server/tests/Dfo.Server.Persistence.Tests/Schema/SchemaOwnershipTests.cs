@@ -51,7 +51,7 @@ public sealed class SchemaOwnershipTests
 
         // Counted rather than sampled: naming a handful of tables would stay green while forty of
         // the declarations went missing.
-        Assert.Equal(209, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(210, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Contains("event_fatigue_reward(account_id:INTEGER,day:INTEGER,points:INTEGER,recipient_id:INTEGER,season_id:TEXT)", shape, StringComparison.Ordinal);
         Assert.Contains("event_lucky_pick_draws(", shape, StringComparison.Ordinal);
         Assert.Contains("event_lucky_pick_day(", shape, StringComparison.Ordinal);
@@ -113,6 +113,7 @@ public sealed class SchemaOwnershipTests
         Assert.Contains("account_epic_pieces(account_id:INTEGER,count:INTEGER,piece_id:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("account_dungeon_permissions(account_id:INTEGER,clear_state:INTEGER,dungeon_id:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("event_joust_result(odds:TEXT,result_index:INTEGER,round_id:TEXT,starts_at:INTEGER,winner_index:INTEGER)", shape, StringComparison.Ordinal);
+        Assert.Contains("event_bingo_native(account_id:INTEGER,awarded:INTEGER,board_key:INTEGER,claimed_through:INTEGER,cleared_runs:INTEGER,game_day:INTEGER,marks:BLOB,reset_used:INTEGER,season_id:TEXT,week_day:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("event_bingo_progress(account_id:INTEGER,board:BLOB,claimed_stages:INTEGER,cubes:INTEGER,earned:INTEGER,game_day:INTEGER,marks:INTEGER,season_id:TEXT,week_day:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("daily_refill_settings(id:INTEGER,input:TEXT,revision:INTEGER,updated_at:INTEGER,updated_by:TEXT)", shape, StringComparison.Ordinal);
         Assert.Contains("initialization_settings(input:TEXT,kind:TEXT,revision:INTEGER,updated_at:INTEGER,updated_by:TEXT)", shape, StringComparison.Ordinal);
@@ -204,6 +205,7 @@ public sealed class SchemaOwnershipTests
                 command.CommandText = """
                     ALTER TABLE character_relations DROP COLUMN dungeon_id;
                     DROP TABLE event_bingo_progress;
+                    DROP TABLE event_bingo_native;
                     INSERT INTO characters(character_id,account_id,name) VALUES(1,1,'owner'),(2,2,'friend');
                     INSERT INTO character_relations(owner_id,target_id,kind,created_at) VALUES(1,2,1,1234);
                     PRAGMA user_version=61;
