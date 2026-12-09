@@ -52,7 +52,7 @@ public sealed class LuckyPickFlowTests
         });
         await server.SeedPlayerAsync();
 
-        var at = server.Now.AddDays(((int)DayOfWeek.Wednesday - (int)server.Now.DayOfWeek + 7) % 7);
+        var at = server.Now.AddDays(((int)DayOfWeek.Thursday - (int)server.Now.DayOfWeek + 7) % 7);
         server.Now = at;
         await EnableAsync(server, at);
         await server.SelectCharacterAsync();
@@ -105,6 +105,38 @@ public sealed class LuckyPickFlowTests
             Assert.Equal(new byte[] { 0, 2 }, Body(Assert.Single(await server.SendPickAsync(Chance, [])), Chance));
     }
 
+    [Fact]
+    public async Task Weekly_board_survives_wednesday_reset_and_clears_at_thursday_0600()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            services.AddSingleton(Rules);
+            services.AddSingleton<ILotteryRandomSource>(new FixedRoll(0));
+        });
+        await server.SeedPlayerAsync();
+        await server.ConnectPlayerAsync();
+        await EnableAsync(server, server.Now);
+
+        var gameTime = server.Now.ToOffset(TimeSpan.FromHours(8));
+        var daysToWednesday = ((int)DayOfWeek.Wednesday - (int)gameTime.DayOfWeek + 7) % 7;
+        var wednesdayReset = new DateTimeOffset(gameTime.Date.AddDays(daysToWednesday).AddHours(6), gameTime.Offset);
+        var thursdayReset = wednesdayReset.AddDays(1);
+        var cell = new LuckyPickCell(1, 3033);
+
+        await AssertSnapshotAsync(wednesdayReset.AddSeconds(-1), 3);
+        AssertDraw(Assert.Single(await server.SendPickAsync(Draw, [1, 0])), 2, 1, 3033);
+        await AssertSnapshotAsync(wednesdayReset, 3, cell);
+        await AssertSnapshotAsync(thursdayReset.AddSeconds(-1), 3, cell);
+        await AssertSnapshotAsync(thursdayReset, 3);
+        Assert.Equal(["3033:8"], await server.PickMailAsync(1));
+
+        async Task AssertSnapshotAsync(DateTimeOffset at, int remaining, params LuckyPickCell[] cells)
+        {
+            server.Now = at;
+            AssertBoard(Assert.Single(await server.SendPickAsync(Board, [])), remaining, cells);
+        }
+    }
+
     [PvfFact]
     public async Task Earned_chances_use_real_entry_and_clear_settlement_with_account_daily_reset_and_weekend_cap()
     {
@@ -121,9 +153,9 @@ public sealed class LuckyPickFlowTests
                 services.AddSingleton<ILotteryRandomSource>(random);
             });
         await server.SeedPlayerAsync();
-        var wednesday = server.Now.AddDays(((int)DayOfWeek.Wednesday - (int)server.Now.DayOfWeek + 7) % 7);
-        server.Now = wednesday;
-        await EnableAsync(server, wednesday);
+        var thursday = server.Now.AddDays(((int)DayOfWeek.Thursday - (int)server.Now.DayOfWeek + 7) % 7);
+        server.Now = thursday;
+        await EnableAsync(server, thursday);
         await server.ConnectPlayerAsync();
         await ExpectBoardAsync(0, 0, false);
 
@@ -143,7 +175,7 @@ public sealed class LuckyPickFlowTests
         await ExpectBoardAsync(1, 2, false, new LuckyPickCell(1, 3033));
         Assert.Contains(await server.TownReturnAsync(), frame => frame.Contains(" 1:0254 ", StringComparison.Ordinal));
 
-        server.Now = wednesday.AddDays(3);
+        server.Now = thursday.AddDays(2);
         await ExpectBoardAsync(0, 0, false, new LuckyPickCell(1, 3033));
         await server.ReselectPickCharacterAsync();
         await ExpectBoardAsync(2, 0, false, new LuckyPickCell(1, 3033));
@@ -151,7 +183,7 @@ public sealed class LuckyPickFlowTests
             await server.SendClearResultAsync(dungeonId: recommendedDungeon);
         await ExpectBoardAsync(12, 10, true, new LuckyPickCell(1, 3033));
 
-        server.Now = wednesday.AddDays(7);
+        server.Now = thursday.AddDays(7);
         await ExpectBoardAsync(0, 0, false);
         await server.ReselectPickCharacterAsync();
         await ExpectBoardAsync(1, 0, false);

@@ -111,8 +111,8 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
     private (DateOnly Day, DateOnly Week) Calendar(DateTimeOffset at)
     {
         var day = reset.PeriodDay(at);
-        var daysSinceWednesday = ((int)day.DayOfWeek - (int)DayOfWeek.Wednesday + 7) % 7;
-        return (day, day.AddDays(-daysSinceWednesday));
+        var daysSinceThursday = ((int)day.DayOfWeek - (int)DayOfWeek.Thursday + 7) % 7;
+        return (day, day.AddDays(-daysSinceThursday));
     }
 
     private async ValueTask<LuckyPickBoard> BoardAsync(LuckyPickRules rules, string season, AccountId account,
