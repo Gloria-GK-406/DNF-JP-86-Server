@@ -132,6 +132,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<ICharacterSupportWeaponDefinitionSource, PvfCharacterSupportWeaponDefinitionSource>();
         services.TryAddSingleton<IKnightShieldDefinitionSource, PvfKnightShieldDefinitionSource>();
         services.TryAddSingleton<IDailyActivityDefinitionSource, PvfDailyActivityDefinitionSource>();
+        services.TryAddSingleton<ILuckyPickProgressContentSource, PvfLuckyPickProgressContentSource>();
         services.TryAddSingleton<ICreatureDefinitionSource, PvfCreatureDefinitionSource>();
         services.TryAddSingleton<ICreatureRuleSource, PvfCreatureRuleSource>();
         services.TryAddSingleton<ICreatureEquipmentLifetimeSource, PvfCreatureEquipmentLifetimeSource>();

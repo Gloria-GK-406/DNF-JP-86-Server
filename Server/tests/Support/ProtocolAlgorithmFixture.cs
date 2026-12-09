@@ -323,6 +323,15 @@ internal static class ProtocolAlgorithmFixture
                     or nameof(IGrowthEquipmentDomainService.RecordClearAsync) => ValueTask.FromResult(false),
                 _ => null,
             });
+        // The component world has no active Lucky Pick season. Only its passive hooks are available.
+        if (type == typeof(ILuckyPickDomainService))
+            return TestRequired.Absent<ILuckyPickDomainService>((method, _) => method.Name switch
+            {
+                nameof(ILuckyPickDomainService.RecordLoginAsync)
+                    or nameof(ILuckyPickDomainService.RecordClearAsync) => ValueTask.CompletedTask,
+                nameof(ILuckyPickDomainService.ReadAsync) => ValueTask.FromResult<LuckyPickBoard?>(null),
+                _ => null,
+            });
         if (type == typeof(Dfo.Server.Abstractions.Raids.IAntonRaidDomainService))
             return TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>();
         if (type == typeof(Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService))

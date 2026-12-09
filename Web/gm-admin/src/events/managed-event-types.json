@@ -108,6 +108,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "lucky-pick",
+    "hasParameters": false
+  },
+  {
     "typeKey": "mahjong",
     "hasParameters": true
   },

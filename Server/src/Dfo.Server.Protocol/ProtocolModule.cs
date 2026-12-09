@@ -9,6 +9,7 @@ using Dfo.Server.Protocol.Game.GuessNumber;
 using Dfo.Server.Protocol.Game.Mahjong;
 using Dfo.Server.Protocol.Game.SlotMachine;
 using Dfo.Server.Protocol.Game.AdventurerTraining;
+using Dfo.Server.Protocol.Game.LuckyPick;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
@@ -247,6 +248,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddMahjongSlice();
         services.AddSlotMachineSlice();
         services.AddAdventurerTrainingSlice();
+        services.AddLuckyPickSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();

@@ -60,7 +60,8 @@ internal static class DungeonContentsRegistration
             configuration.GetValue("GrowthSupport:EnableTownNpc", false),
             configuration.GetValue("GuessNumber:EnableTownNpc", false),
             configuration.GetValue("TerraRace:EnableTownNpc", false),
-            configuration.GetValue("SlotMachine:EnableTownNpc", false)));
+            configuration.GetValue("SlotMachine:EnableTownNpc", false),
+            configuration.GetValue("LuckyPick:EnableTownNpc", false)));
         services.TryAddSingleton<IActivityTownNpcDomainService, ActivityTownNpcDomainService>();
         var testCharacter = configuration.GetValue<int?>("MoroLaboratory:TestEntranceCharacterId") is > 0 and var testCharacterId
             ? new CharacterId(testCharacterId) : (CharacterId?)null;

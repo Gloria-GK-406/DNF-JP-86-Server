@@ -7,6 +7,91 @@ namespace DbMigrate.Tests;
 public sealed class ManagedEventConfigurationMigrationTests
 {
     [Fact]
+    public void Version_ninety_adds_empty_lucky_pick_day_without_resetting_the_frozen_board()
+    {
+        var path = Unversioned.NewPath("lucky-pick-v90");
+        string? backup = null;
+        try
+        {
+            _ = Unversioned.Open(path);
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Pooling = false,
+            }.ToString());
+            connection.Open();
+            using var seed = connection.CreateCommand();
+            seed.CommandText = """
+                DROP TABLE event_lucky_pick_day;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_configuration(event_id,revision,input,state) VALUES(129,2,'{}','{"DailyDraws":3}');
+                INSERT INTO event_lucky_pick_draws VALUES('kept',7,100,43,3030,100,1,1);
+                PRAGMA user_version=90;
+                """;
+            seed.ExecuteNonQuery();
+
+            var migrated = Migrator.Migrate(path);
+            backup = migrated.Backup;
+            Assert.Equal((90L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.True(File.Exists(backup));
+            Assert.Empty(Rows(connection, "SELECT * FROM event_lucky_pick_day"));
+            Assert.Equal(43L, Assert.Single(Rows(connection, "SELECT cell_key FROM event_lucky_pick_draws"))[0]);
+            Assert.Equal("{\"DailyDraws\":3}", Assert.Single(Rows(connection, "SELECT state FROM event_configuration WHERE event_id=129"))[0]);
+            Assert.Empty(Rows(connection, "PRAGMA foreign_key_check"));
+            _ = Unversioned.Open(path);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+            if (backup is not null) File.Delete(backup);
+        }
+    }
+
+    [Fact]
+    public void Version_eighty_nine_adds_empty_lucky_pick_storage_and_keeps_the_managed_event_configuration()
+    {
+        var path = Unversioned.NewPath("lucky-pick-v89");
+        string? backup = null;
+        try
+        {
+            _ = Unversioned.Open(path);
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Pooling = false,
+            }.ToString());
+            connection.Open();
+            using var seed = connection.CreateCommand();
+            seed.CommandText = """
+                DROP TABLE event_lucky_pick_day;
+                DROP TABLE event_lucky_pick_draws;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,2,'{"seasonId":"kept"}');
+                PRAGMA user_version=89;
+                """;
+            seed.ExecuteNonQuery();
+
+            var migrated = Migrator.Migrate(path);
+            backup = migrated.Backup;
+            Assert.Equal((89L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.True(File.Exists(backup));
+            Assert.Equal((long)CharacterDatabaseSchema.Version, Rows(connection, "PRAGMA user_version").Single()[0]);
+            Assert.Empty(Rows(connection, "SELECT * FROM event_lucky_pick_draws"));
+            Assert.Equal("kept", Assert.Single(Rows(connection, "SELECT m_id FROM accounts WHERE account_id=7"))[0]);
+            Assert.Equal(2L, Assert.Single(Rows(connection, "SELECT revision FROM event_configuration WHERE event_id=2208"))[0]);
+            Assert.Empty(Rows(connection, "PRAGMA foreign_key_check"));
+            _ = Unversioned.Open(path);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+            if (backup is not null) File.Delete(backup);
+        }
+    }
+
+    [Fact]
     public void Version_seventy_eight_adds_growth_equipment_without_rewriting_managed_events()
     {
         var path = Unversioned.NewPath("events-v78");
