@@ -12,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 
-[Trait("Category", "Unit")]
 public sealed class RecommendedClearHostTests
 {
     private const string Type = "recommended-clear";
