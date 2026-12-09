@@ -1,10 +1,14 @@
 using System.Buffers.Binary;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game;
+using Dfo.Server.Protocol.Game.LuckyPick;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
+using Dfo.Server.Infrastructure.Content;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -101,6 +105,60 @@ public sealed class LuckyPickFlowTests
                 frame => Assert.Equal(new byte[] { 0, 2 }, Body(frame, Chance)));
     }
 
+    [PvfFact]
+    public async Task Earned_chances_use_real_entry_and_clear_settlement_with_account_daily_reset_and_weekend_cap()
+    {
+        const int recommendedDungeon = 104;
+        var random = new FixedRoll(0);
+        await using var server = await ManagedEventBaselineHost.StartAsync(
+            realArchive: new PvfContentOptions().ResolveArchivePath()!,
+            configureServices: services =>
+            {
+                ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+                services.AddSessionEntryParticipant<LuckyPickLoginParticipant>();
+                services.AddSingleton(Rules with { EarnedChances = true });
+                services.AddSingleton<ILotteryRandomSource>(random);
+            });
+        await server.SeedPlayerAsync();
+        var wednesday = server.Now.AddDays(((int)DayOfWeek.Wednesday - (int)server.Now.DayOfWeek + 7) % 7);
+        server.Now = wednesday;
+        await EnableAsync(server, wednesday);
+        await server.ConnectPlayerAsync();
+        await ExpectBoardAsync(0);
+
+        await server.ReselectPickCharacterAsync();
+        AssertBoard(Assert.Single(server.SelectedFrames, frame => Is(frame, Board)), 1);
+        AssertDraw(Assert.Single(await server.SendPickAsync(Draw, [1, 0])), 0, 1, 3033);
+        await server.ReselectPickCharacterAsync();
+        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await server.SendClearResultAsync(dungeonId: recommendedDungeon, practice: true);
+        await server.SendClearResultAsync(dungeonId: 3);
+        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await server.SettleAndReplayPickClearAsync(recommendedDungeon);
+        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await server.SendClearResultAsync(dungeonId: recommendedDungeon);
+        await ExpectBoardAsync(1, new LuckyPickCell(1, 3033));
+        Assert.Contains(await server.TownReturnAsync(), frame => frame.Contains(" 1:0254 ", StringComparison.Ordinal));
+
+        server.Now = wednesday.AddDays(3);
+        await ExpectBoardAsync(0, new LuckyPickCell(1, 3033));
+        await server.ReselectPickCharacterAsync();
+        await ExpectBoardAsync(2, new LuckyPickCell(1, 3033));
+        for (var i = 0; i < 12; i++)
+            await server.SendClearResultAsync(dungeonId: recommendedDungeon);
+        await ExpectBoardAsync(12, new LuckyPickCell(1, 3033));
+
+        server.Now = wednesday.AddDays(7);
+        await ExpectBoardAsync(0);
+        await server.ReselectPickCharacterAsync();
+        await ExpectBoardAsync(1);
+        Assert.Equal(1, random.Calls);
+        Assert.Equal(["3033:8"], await server.PickMailAsync(1));
+
+        async Task ExpectBoardAsync(int remaining, params LuckyPickCell[] cells) =>
+            AssertBoard(Assert.Single(await server.SendPickAsync(Board, [])), remaining, cells);
+    }
+
     [Fact]
     public async Task Mail_failure_rolls_back_revealed_cell_and_chance()
     {
@@ -129,7 +187,8 @@ public sealed class LuckyPickFlowTests
     [PvfFact]
     public async Task Default_pvf_prizes_can_be_activated_and_delivered_to_mail()
     {
-        await using var host = await GmTestHost.StartAsync(realContent: true);
+        await using var host = await GmTestHost.StartAsync(realContent: true,
+            configureServices: services => services.AddSingleton(LuckyPickRules.Defaults() with { EarnedChances = false }));
         await GmTestPlayers.SeedAsync(host);
         var csrf = await host.SignInAsync();
         var at = DateTimeOffset.UtcNow;
@@ -211,6 +270,24 @@ internal sealed partial class ManagedEventBaselineHost
         """);
 
     public Task ExecutePickSqlAsync(string sql) => host.ExecuteAsync(sql);
+
+    public async Task ReselectPickCharacterAsync()
+    {
+        GmTestPlayers.Cleanup(host, Session);
+        outbound.Clear();
+        await SelectCharacterAsync();
+    }
+
+    public async Task SettleAndReplayPickClearAsync(int dungeonId)
+    {
+        var run = await PrepareSettlingRunAsync(dungeonId: dungeonId);
+        await SendPreparedClearResultAsync();
+        await WriteAsync(async () =>
+        {
+            await Get<ILuckyPickDomainService>().RecordClearAsync(Session.AccountId, run.RunId.Value, dungeonId, 86, Now, default);
+            return true;
+        });
+    }
 
     public async Task ConnectOtherPickCharacterAsync()
     {

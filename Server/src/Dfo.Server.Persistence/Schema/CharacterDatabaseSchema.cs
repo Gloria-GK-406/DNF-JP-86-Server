@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 90;
+    public const int Version = 91;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -192,6 +192,7 @@ internal static class CharacterDatabaseSchema
         DeclareSlotMachineDays(connection, transaction);
         DeclareAdventurerTraining(connection, transaction);
         DeclareLuckyPickDraws(connection, transaction);
+        DeclareLuckyPickDay(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -495,6 +496,19 @@ internal static class CharacterDatabaseSchema
                 day_start INTEGER NOT NULL,
                 state TEXT NOT NULL,
                 PRIMARY KEY(season_id,account_id,day_start)
+            );
+            """]);
+
+    internal static void DeclareLuckyPickDay(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_lucky_pick_day(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                game_day INTEGER NOT NULL,
+                logged_in INTEGER NOT NULL CHECK(logged_in IN (0,1)),
+                recommended_clears INTEGER NOT NULL CHECK(recommended_clears BETWEEN 0 AND 20),
+                PRIMARY KEY(season_id, account_id, game_day)
             );
             """]);
 

@@ -2,6 +2,8 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
+using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,8 +28,20 @@ internal static class LuckyPickRegistration
         services.AddGameCmdMessageEncoder<LuckyPickDrawMessage, GameCmdStateSynchronizationEncoder<LuckyPickDrawMessage>>();
         services.AddGameCmdMessageEncoder<LuckyPickChanceNotGrantedMessage, GameCmdStateSynchronizationEncoder<LuckyPickChanceNotGrantedMessage>>();
         services.AddManagedEventClientParticipant<LuckyPickClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 129), new(ManagedEventClientAnchor.RefreshAfterInformation, 129));
+            new(ManagedEventClientAnchor.EntryAfterInformation, 129), new(ManagedEventClientAnchor.RefreshAfterInformation, 129),
+            new(ManagedEventClientAnchor.AfterTownReturn, 129));
+        services.AddSessionEntryParticipant<LuckyPickLoginParticipant>();
     }
+}
+
+internal sealed class LuckyPickLoginParticipant(ILuckyPickDomainService picks, TimeProvider clock) : ISessionEntryParticipant
+{
+    public SessionEntrySlot Slot => SessionEntrySlots.LuckyPickLogin;
+
+    public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
+        context.Channel.Kind == ChannelEntryKind.General
+            ? picks.RecordLoginAsync(context.Account, clock.GetUtcNow(), ct)
+            : ValueTask.CompletedTask;
 }
 
 internal sealed class LuckyPickClientParticipant(ILuckyPickDomainService picks) : IManagedEventClientParticipant
@@ -42,8 +56,12 @@ internal sealed class LuckyPickClientParticipant(ILuckyPickDomainService picks) 
 
         var board = await picks.ReadAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
         if (board is null) return [];
-        var anchor = context.Moment == ManagedEventClientMoment.Entry
-            ? ManagedEventClientAnchor.EntryAfterInformation : ManagedEventClientAnchor.RefreshAfterInformation;
+        var anchor = context.Moment switch
+        {
+            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
+            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
+            _ => ManagedEventClientAnchor.RefreshAfterInformation,
+        };
         return [new(anchor, [new LuckyPickBoardMessage(board)])];
     }
 }

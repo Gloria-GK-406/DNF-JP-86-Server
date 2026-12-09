@@ -161,6 +161,7 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot AchievementPreparation { get; } = new(nameof(AchievementPreparation), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot TitlePreparation { get; } = new(nameof(TitlePreparation), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot DailyChallengePreparation { get; } = new(nameof(DailyChallengePreparation), SessionEntryStage.BeforeSnapshot);
+    public static SessionEntrySlot LuckyPickLogin { get; } = new(nameof(LuckyPickLogin), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot GrowthEquipmentLogin { get; } = new(nameof(GrowthEquipmentLogin), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot ExpertSkillReconciliation { get; } = new(nameof(ExpertSkillReconciliation), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot SkillGroupInitialization { get; } = new(nameof(SkillGroupInitialization), SessionEntryStage.BeforeSnapshot);
@@ -247,6 +248,7 @@ internal static class SessionEntrySlots
         TitlePreparation,
         DailyChallengePreparation,
         GrowthEquipmentLogin,
+        LuckyPickLogin,
         ExpertSkillReconciliation,
         SkillGroupInitialization,
 

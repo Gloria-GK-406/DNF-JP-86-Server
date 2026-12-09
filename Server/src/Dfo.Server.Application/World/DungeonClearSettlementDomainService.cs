@@ -40,7 +40,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
     ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
-    IRecommendedClearDomainService recommendedClear) : IDungeonClearSettlementDomainService
+    IRecommendedClearDomainService recommendedClear, ILuckyPickDomainService luckyPick) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -211,6 +211,8 @@ internal sealed class DungeonClearSettlementDomainService(
                     await slotMachine.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
                         .ConfigureAwait(false);
                     await training.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
+                        .ConfigureAwait(false);
+                    await luckyPick.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
                         .ConfigureAwait(false);
             }
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })

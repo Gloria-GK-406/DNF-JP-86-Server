@@ -114,6 +114,7 @@ public static class Migrator
             [87] = connection => CharacterDatabaseSchema.DeclareAdventurerTraining(connection),
             [88] = connection => CharacterDatabaseSchema.DeclareRecommendedClears(connection),
             [89] = connection => CharacterDatabaseSchema.DeclareLuckyPickDraws(connection),
+            [90] = connection => CharacterDatabaseSchema.DeclareLuckyPickDay(connection),
         };
 
     private static void AddSlotMachineRecommendedClears(SqliteConnection connection)

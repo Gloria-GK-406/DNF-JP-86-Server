@@ -16,7 +16,10 @@ internal static class LuckyPickRegistration
         var rules = new LuckyPickRules(Read(section["DailyDraws"], defaults.DailyDraws),
             Read(section["GuaranteedDraw"], defaults.GuaranteedDraw),
             prizes.Length == 0 ? defaults.Prizes
-                : prizes.Select(p => new LuckyPickPrize(Read(p["ItemId"], 0), Read(p["Count"], 0), Read(p["Weight"], 0))).ToArray());
+                : prizes.Select(p => new LuckyPickPrize(Read(p["ItemId"], 0), Read(p["Count"], 0), Read(p["Weight"], 0))).ToArray())
+        {
+            EarnedChances = section.GetValue("EarnedChances", defaults.EarnedChances),
+        };
         services.TryAddSingleton(rules);
         services.AddManagedEvent<LuckyPickEvent>();
         services.TryAddSingleton<LuckyPickTownNpcRuleService>();

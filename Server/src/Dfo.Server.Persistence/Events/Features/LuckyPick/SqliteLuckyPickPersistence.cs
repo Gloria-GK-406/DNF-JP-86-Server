@@ -8,6 +8,34 @@ namespace Dfo.Server.Persistence.Events;
 
 internal sealed class SqliteLuckyPickPersistence(SqliteDatabase database) : ILuckyPickPersistence
 {
+    public ValueTask<LuckyPickDay?> ReadDayAsync(string season, AccountId account, DateOnly day, CancellationToken ct) =>
+        database.ReadFirstAsync("""
+            SELECT logged_in,recommended_clears FROM event_lucky_pick_day
+            WHERE season_id=@season AND account_id=@account AND game_day=@day;
+            """, p => BindDay(p, season, account, day), r => new LuckyPickDay(r.GetBoolean(0), r.GetInt32(1)), ct);
+
+    public async ValueTask SaveDayAsync(string season, AccountId account, DateOnly day, LuckyPickDay progress, CancellationToken ct)
+    {
+        await database.ExecuteAsync("""
+            INSERT INTO event_lucky_pick_day(season_id,account_id,game_day,logged_in,recommended_clears)
+            VALUES(@season,@account,@day,@login,@clears)
+            ON CONFLICT(season_id,account_id,game_day) DO UPDATE SET
+                logged_in=excluded.logged_in,recommended_clears=excluded.recommended_clears;
+            """, p =>
+        {
+            BindDay(p, season, account, day);
+            p.AddWithValue("@login", progress.LoggedIn);
+            p.AddWithValue("@clears", progress.RecommendedClears);
+        }, ct).ConfigureAwait(false);
+    }
+
+    private static void BindDay(SqliteParameterCollection p, string season, AccountId account, DateOnly day)
+    {
+        p.AddWithValue("@season", season);
+        p.AddWithValue("@account", account.Value);
+        p.AddWithValue("@day", day.DayNumber);
+    }
+
     public ValueTask<IReadOnlyList<LuckyPickDrawRecord>> ReadAsync(
         string season, AccountId account, DateOnly week, CancellationToken ct) =>
         database.ReadAllAsync("""

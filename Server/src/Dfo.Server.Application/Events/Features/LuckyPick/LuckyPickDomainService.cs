@@ -1,9 +1,11 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Events;
@@ -14,15 +16,51 @@ namespace Dfo.Server.Application.Events;
 internal sealed class LuckyPickDomainService(IEventPersistence events, IEventManagementDomainService management,
     ILuckyPickPersistence store, IDailyResetRuleService reset, ILotteryRandomSource random,
     IItemDeliveryDomainService delivery, ISelectedSessionDomainService sessions, IChannelEntryDomainService channels,
-    ICharacterActivityAdmission admission) : ILuckyPickDomainService
+    ICharacterActivityAdmission admission, IDungeonDefinitionSource dungeons) : ILuckyPickDomainService
 {
+    public async ValueTask RecordLoginAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
+    {
+        if (account.Value <= 0 || (await ActiveAsync(at, ct).ConfigureAwait(false))?.Rules.EarnedChances != true)
+            return;
+
+        await events.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { Rules.EarnedChances: true } active) return;
+        var day = reset.PeriodDay(at);
+        var season = active.Configuration.SeasonId;
+        var state = await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) ?? new(false, 0);
+        if (!state.LoggedIn)
+            await store.SaveDayAsync(season, account, day, state with { LoggedIn = true }, ct).ConfigureAwait(false);
+    }
+
+    public async ValueTask RecordClearAsync(AccountId account, Guid runId, int dungeonId, int level,
+        DateTimeOffset at, CancellationToken ct)
+    {
+        if (account.Value <= 0 || runId == Guid.Empty
+            || (await ActiveAsync(at, ct).ConfigureAwait(false))?.Rules.EarnedChances != true
+            || await dungeons.GetAsync(dungeonId, ct).ConfigureAwait(false) is not { } dungeon
+            || !DungeonRecommendation.IsRecommended(dungeon, level))
+            return;
+
+        await events.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { Rules.EarnedChances: true } active) return;
+        var day = reset.PeriodDay(at);
+        var season = active.Configuration.SeasonId;
+        var state = await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) ?? new(false, 0);
+        if (state.RecommendedClears >= active.Rules.ClearLimit(day)
+            || !await events.TryRecordConsumedRunAsync(LuckyPickActivity.EventId, season, account, runId, ct).ConfigureAwait(false))
+            return;
+
+        await store.SaveDayAsync(season, account, day, state with { RecommendedClears = state.RecommendedClears + 1 }, ct)
+            .ConfigureAwait(false);
+    }
+
     public async ValueTask<LuckyPickBoard?> ReadAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {
         var configuration = await ActiveAsync(at, ct).ConfigureAwait(false);
         if (account.Value <= 0 || configuration is not { } active) return null;
         var (day, week) = Calendar(at);
         var rows = await store.ReadAsync(active.Configuration.SeasonId, account, week, ct).ConfigureAwait(false);
-        return Board(active.Rules, day, rows);
+        return await BoardAsync(active.Rules, active.Configuration.SeasonId, account, day, rows, ct).ConfigureAwait(false);
     }
 
     public async ValueTask<LuckyPickDraw> PickAsync(SelectedSessionIdentity session, ushort key, DateTimeOffset at, CancellationToken ct)
@@ -41,7 +79,7 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
         var season = active.Configuration.SeasonId;
         var account = session.AccountId;
         var rows = await store.ReadAsync(season, account, week, ct).ConfigureAwait(false);
-        var board = Board(active.Rules, day, rows);
+        var board = await BoardAsync(active.Rules, season, account, day, rows, ct).ConfigureAwait(false);
         var existing = board.Revealed.FirstOrDefault(cell => cell.Key == key);
         if (existing is not null) return new(board, existing, false);
         if (board.Remaining == 0) return new(board, null, false);
@@ -77,7 +115,12 @@ internal sealed class LuckyPickDomainService(IEventPersistence events, IEventMan
         return (day, day.AddDays(-daysSinceWednesday));
     }
 
-    private static LuckyPickBoard Board(LuckyPickRules rules, DateOnly day, IReadOnlyList<LuckyPickDrawRecord> rows) =>
-        new(Math.Min(LuckyPickRules.CellCount - rows.Count, Math.Max(0, rules.DailyDraws - rows.Count(r => r.Day == day))),
+    private async ValueTask<LuckyPickBoard> BoardAsync(LuckyPickRules rules, string season, AccountId account,
+        DateOnly day, IReadOnlyList<LuckyPickDrawRecord> rows, CancellationToken ct)
+    {
+        var progress = rules.EarnedChances ? await store.ReadDayAsync(season, account, day, ct).ConfigureAwait(false) : null;
+        var remaining = rules.Allowance(day, progress) - rows.Count(r => r.Day == day);
+        return new(Math.Min(LuckyPickRules.CellCount - rows.Count, Math.Max(0, remaining)),
             rows.Select(r => r.Cell).ToArray());
+    }
 }
