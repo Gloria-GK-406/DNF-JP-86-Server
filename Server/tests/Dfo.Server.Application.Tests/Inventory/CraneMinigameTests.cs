@@ -18,7 +18,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Tests.Inventory;
 
-[Trait("Category", "Unit")]
 public sealed class CraneMinigameTests
 {
     private const int Coin = 2000;

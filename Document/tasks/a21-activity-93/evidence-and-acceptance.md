@@ -33,6 +33,7 @@
 - **ClientVerified 与服务端出站编码日志（非 WireCaptured）**：2026-12-09 22:54:14.747 第一次 `01:01E6` 成功（46 B 帧）；22:54:24.292 第二次 `01:01E6` 被拒（17 B 帧），中间无 `01:01E7` 响应。窗口倒计时停在 `0`，两按钮置灰，仍显示四枚硬币。证据位于隔离目录 `artifacts/a21-activity-93/live/crane-225424-repro.log`。
 - **ClientStatic**：`0x011025F0–0x01102660` 无抓取目标时只更新本地文案，不发抓取请求；`0x011033ED–0x0110341D` 发开局后禁用按钮；开局失败分支 `0x0110375B–0x011037CD` 只报告失败，不走成功分支的界面状态切换。
 - **CurrentImplementation**：新开局只在扣币成功后替换旧局。抓取协议没有局 ID，在被替换局的原结算期内，新局不抽取其条目，晚到的旧抓取也不发会推进界面状态的应答；扣币失败不破坏旧局。回归以实测 9.5 秒时差模拟重开，覆盖扣币和后续发奖，保留实机复测。
+- **ClientVerified（用户复测）**：用户使用隔离服 1123 在斯曼工业基地找到原生马蒂亚斯 NPC，进入抓娃娃窗口并复现上述卡窗。应用重开修复后重新启动同一隔离服和免登录客户端；用户回复「ok，符合预期」，同意创建 PR 并合并。确认范围为原生入口和卡窗复测；三档轮换时序、独立多人对照及所有失败动画未逐项实测，不据此标记通过。
 
 本轮由 `PvfProbe` 只读核对 `content:0.3.3-dev.1`（SHA-256 `A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`）及 `content:upstream-ref`（`8FA275A3FC91B482D66A2DCD744ACF3D309BA95EADC23BBBB0C209E9C2DEDFD7`）。两者已核字段一致，release `content:0.3.2` 的抓取材料及兑换档对照一致。可复核命令为 `lst npc/npc.lst 79`、`dump town/slough.twn`、`dump map/town/slough/slough_down_street.map`、`lst itemshop/itemshop.lst 60`、`lst stackable/stackable.lst 2660547` 和 `dump etc/craneminigameitem.etc 2000`。
 
