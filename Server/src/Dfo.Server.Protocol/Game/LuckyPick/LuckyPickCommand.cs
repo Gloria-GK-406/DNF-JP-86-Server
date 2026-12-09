@@ -30,29 +30,28 @@ internal sealed class LuckyPickCommandHandler(ISelectedSessionDomainService sess
         var connection = command.Dispatch.Connection;
         if (!sessions.TryGetInWorld(connection.ConnectionId, out var session)) return false;
         var kind = command.Input.MessageType;
-        IReadOnlyList<IGameServerMessage> frames;
+        IGameServerMessage frame;
         var awarded = false;
         if (kind == ClientMessageType.GameDrawLuckyPick)
         {
             var result = await units.WriteAsync(context, new("lucky-pick", [new(session, connection, command.Input.Metadata)]),
                 (_, token) => picks.PickAsync(session, command.Input.Cell, clock.GetUtcNow(), token), ct).ConfigureAwait(false);
             awarded = result.Awarded;
-            frames = result.Board is { } board && result.Revealed is null
-                ? [new LuckyPickDrawMessage(result), new LuckyPickBoardMessage(board)]
-                : [new LuckyPickDrawMessage(result)];
+            frame = new LuckyPickDrawMessage(result);
+        }
+        else if (kind == ClientMessageType.GameRefreshLuckyPickChance)
+        {
+            // The native UI opens locally and sends 0256 to request extra chances.
+            // A 0254 snapshot here would put the newly opened window into the close queue.
+            frame = new LuckyPickChanceNotGrantedMessage();
         }
         else
         {
             var board = await picks.ReadAsync(session.AccountId, clock.GetUtcNow(), ct).ConfigureAwait(false);
-            // Opening the board invokes the native chance-grant request. A success response
-            // shows the grant popup even if the balance is unchanged; only the snapshot is a refresh.
-            frames = kind == ClientMessageType.GameRefreshLuckyPickChance
-                ? board is null ? [new LuckyPickChanceNotGrantedMessage()]
-                    : [new LuckyPickBoardMessage(board), new LuckyPickChanceNotGrantedMessage()]
-                : [new LuckyPickBoardMessage(board)];
+            frame = new LuckyPickBoardMessage(board);
         }
         if (sessions.IsInWorld(session))
-            await outbox.RegisterSessionExplicitAsync(session, new(frames, []), ct).ConfigureAwait(false);
+            await outbox.RegisterSessionExplicitAsync(session, new([frame], []), ct).ConfigureAwait(false);
         return awarded;
     }
 }
