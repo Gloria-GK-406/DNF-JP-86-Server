@@ -61,7 +61,7 @@ internal sealed record SlotMachineStateMessage(SlotMachineView? View) : GameStat
         var body = new byte[6];
         BinaryPrimitives.WriteUInt16LittleEndian(body, (ushort)(View?.Remaining ?? 0));
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), (ushort)(View?.Settled ?? 0));
-        // The third client field is unconfirmed; this candidate has no additional milestone.
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(4), (ushort)(View?.RecommendedClears ?? 0));
         return body;
     }
 }

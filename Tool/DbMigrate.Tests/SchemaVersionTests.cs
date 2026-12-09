@@ -6,6 +6,33 @@ namespace DbMigrate.Tests;
 public sealed class SchemaVersionTests
 {
     [Fact]
+    public void Version_eighty_six_adds_clear_progress_without_changing_pending_rounds()
+    {
+        var path = Unversioned.NewPath("slot-machine-v86");
+        try
+        {
+            _ = Unversioned.Open(path);
+            Execute(path, """
+                ALTER TABLE event_slot_machine_day DROP COLUMN recommended_clears;
+                PRAGMA user_version=86;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_slot_machine_day(account_id, season_id, game_day, settled, pending_reels)
+                VALUES(7,'existing',42,2,9);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((86L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM event_slot_machine_day
+                WHERE account_id=7 AND season_id='existing' AND game_day=42
+                    AND settled=2 AND pending_reels=9 AND recommended_clears=0;
+                """));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_eighty_five_adds_empty_slot_machine_progress_and_preserves_accounts_and_periods()
     {
         var path = Unversioned.NewPath("slot-machine-v85");

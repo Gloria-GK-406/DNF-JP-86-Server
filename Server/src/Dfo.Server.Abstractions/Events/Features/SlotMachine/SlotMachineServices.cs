@@ -8,6 +8,8 @@ public interface ISlotMachineDomainService
 {
     ValueTask<SlotMachineView?> ReadAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
     ValueTask<SlotMachineResult> PlayAsync(SelectedSessionIdentity session, SlotMachineAction action, CancellationToken ct);
+    ValueTask<bool> RecordClearAsync(AccountId account, Guid runId, int dungeonId, int level, DateTimeOffset at,
+        CancellationToken ct);
 }
 
 public interface ISlotMachinePersistence

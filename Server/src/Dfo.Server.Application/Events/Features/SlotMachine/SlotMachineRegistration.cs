@@ -19,7 +19,8 @@ internal static class SlotMachineRegistration
             Read(section["FallbackItemId"], defaults.FallbackItemId),
             Read(section["FallbackCount"], defaults.FallbackCount),
             symbols.Length == 0 ? defaults.Reels
-                : symbols.Select(row => new SlotMachineSymbol(Read(row["ItemId"], 0), Read(row["Count"], 0), Read(row["Weight"], 0))).ToArray()));
+                : symbols.Select(row => new SlotMachineSymbol(Read(row["ItemId"], 0), Read(row["Count"], 0), Read(row["Weight"], 0))).ToArray(),
+            Read(section["DailyCap"], defaults.DailyCap), Read(section["MissWeight"], defaults.MissWeight)));
         services.AddManagedEvent<SlotMachineEvent>();
         services.TryAddSingleton<SlotMachineTownNpcRuleService>();
         services.TryAddSingleton<ISlotMachineDomainService, SlotMachineDomainService>();

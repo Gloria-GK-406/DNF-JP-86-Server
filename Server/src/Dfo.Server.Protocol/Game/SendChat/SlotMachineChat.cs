@@ -43,11 +43,13 @@ internal sealed class SlotMachineChat(ISlotMachineDomainService slotMachine, ICo
             SlotMachineStatus.Ready or SlotMachineStatus.Open when result.View is { Pending: true } => "Round ready. Use !slot stop.",
             SlotMachineStatus.NoPendingRound => "Start a round with !slot start.",
             SlotMachineStatus.NoRounds => "No rounds left today.",
-            SlotMachineStatus.Settled when result.Payout is { } payout =>
+            SlotMachineStatus.Settled when result.Payout is { ItemId: > 0 } payout =>
                 $"Reels {payout.Reels.First + 1}-{payout.Reels.Second + 1}-{payout.Reels.Third + 1}. Item {payout.ItemId} x{payout.Count} sent to mail.",
+            SlotMachineStatus.Settled => "Pieces did not match.",
             _ => "Use !slot start to begin.",
         };
-        var quota = result.View is { } view ? $" Remaining {view.Remaining}/{view.DailyRounds}." : "";
+        var quota = result.View is { } view
+            ? $" Remaining {view.Remaining}/{view.DailyRounds}. Recommended clears {view.RecommendedClears}." : "";
         return "[Slot] " + text + quota;
     }
 }

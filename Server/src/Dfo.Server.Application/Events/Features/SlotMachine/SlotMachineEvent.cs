@@ -25,7 +25,7 @@ internal sealed class SlotMachineEvent(SlotMachineRules defaults, IItemPlacement
     {
         var rules = FrozenRules(configuration) ?? defaults;
         if (!rules.IsValid) return new("袖珍罐拼图次数、图案或奖励配置无效。");
-        foreach (var item in rules.Reels.Select(row => row.ItemId).Append(rules.FallbackItemId).Distinct())
+        foreach (var item in rules.Reels.Select(row => row.ItemId).Append(rules.FallbackItemId).Where(id => id > 0).Distinct())
         {
             var placement = await items.PlacementForAsync(item, ct).ConfigureAwait(false);
             if (placement is not { WorldClass: ItemWorldClass.Interchangeable }

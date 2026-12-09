@@ -14,9 +14,9 @@ public readonly record struct SlotMachineReels(byte First, byte Second, byte Thi
     public bool IsMatch => First == Second && First == Third;
 }
 
-public sealed record SlotMachineDay(int Settled, SlotMachineReels? Pending);
+public sealed record SlotMachineDay(int Settled, SlotMachineReels? Pending, int RecommendedClears = 0);
 
-public sealed record SlotMachineView(int DailyRounds, int Settled, bool Pending)
+public sealed record SlotMachineView(int DailyRounds, int Settled, bool Pending, int RecommendedClears)
 {
     public int Remaining => Math.Max(0, DailyRounds - Settled);
 }

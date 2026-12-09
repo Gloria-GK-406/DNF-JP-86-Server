@@ -90,36 +90,58 @@ public sealed class SlotMachineWireTests
         Assert.Equal(3, BinaryPrimitives.ReadUInt16LittleEndian(state.Body));
         await next.MoveToSharedAreaAsync(ct);
         Assert.Contains("ready", await ChatAsync(next, "!slot", ct));
-        // Seed 0/1/2 in the base-six storage so the first result always misses.
-        await server.ExecuteSqlAsync("UPDATE event_slot_machine_day SET pending_reels=8;", ct);
+        // Seed 0/0/0 so the mail write failure can be exercised deterministically.
+        await server.ExecuteSqlAsync("UPDATE event_slot_machine_day SET pending_reels=0;", ct);
         await VerifyFailedMailKeepsPendingRoundAsync(server, next, ct);
 
-        Assert.Equal(new byte[] { 1, 2, 0, 0, 3, 0, 1, 2 }, await NativeAsync(next, 0x02AA, ct));
+        Assert.Equal(new byte[] { 1, 2, 0, 0, 3, 0, 0, 0 }, await NativeAsync(next, 0x02AA, ct));
         var reward = Assert.Single(await RewardsAsync(server, ct));
         Assert.Equal(2L, reward[0]);
-        Assert.Equal(1000L, reward[1]);
+        Assert.Equal(490002896L, reward[1]);
         Assert.Equal(1L, reward[2]);
         Assert.Equal(new byte[] { 0, 2 }, await NativeAsync(next, 0x02AA, ct));
         Assert.Contains("Start a round", await ChatAsync(next, "!slot stop", ct));
         Assert.Single(await RewardsAsync(server, ct));
 
         Assert.Contains("ready", await ChatAsync(next, "!slot start", ct));
-        await server.ExecuteSqlAsync("UPDATE event_slot_machine_day SET pending_reels=0;", ct);
-        Assert.Equal(new byte[] { 1, 1, 0, 0, 3, 0, 0, 0 }, await NativeAsync(next, 0x02AA, ct));
-        var matched = (await RewardsAsync(server, ct))[1];
-        Assert.Equal(new object?[] { 2L, 490002896L, 1L }, matched);
+        // Base-six 0/1/2 is a miss. It spends a chance and produces no item mail.
+        await server.ExecuteSqlAsync("UPDATE event_slot_machine_day SET pending_reels=8;", ct);
+        Assert.Equal(new byte[] { 1, 1, 0, 0, 3, 0, 1, 2 }, await NativeAsync(next, 0x02AA, ct));
+        Assert.Single(await RewardsAsync(server, ct));
 
         Assert.Contains("ready", await ChatAsync(next, "!slot start", ct));
+        await server.ExecuteSqlAsync("UPDATE event_slot_machine_day SET pending_reels=43;", ct);
         Assert.Contains("mail", await ChatAsync(next, "!slot stop", ct));
         Assert.Contains("No rounds", await ChatAsync(next, "!slot start", ct));
-        Assert.Equal(3, (await RewardsAsync(server, ct)).Count);
+        Assert.Equal(2, (await RewardsAsync(server, ct)).Count);
+
+        var game = server.Services.GetRequiredService<ISlotMachineDomainService>();
+        var session = Assert.IsType<Dfo.Server.Data.World.SelectedSessionIdentity>(
+            server.Services.GetRequiredService<ISelectedSessionDomainService>().FindByWireUserId(next.WireUserId));
+        Task<bool> RecordClear(Guid runId, int level) => TestGameplay.RunAsync(server.Services, () =>
+            TestUseCase.RunAsync(server.Services, () => game.RecordClearAsync(session.AccountId, runId, 3, level, clock.Now, ct)));
+        var firstRun = Guid.NewGuid();
+        Assert.False(await RecordClear(Guid.NewGuid(), 86));
+        Assert.True(await RecordClear(firstRun, 55));
+        Assert.False(await RecordClear(firstRun, 55));
+        Assert.Contains("0/3. Recommended clears 1", await ChatAsync(next, "!slot", ct));
+        Assert.True(await RecordClear(Guid.NewGuid(), 55));
+        Assert.Contains("1/4. Recommended clears 2", await ChatAsync(next, "!slot", ct));
+        Assert.Equal(new byte[] { 1 }, await NativeAsync(next, 0x02A9, ct));
+        var projected = await next.ReadUntilAsync(frame => frame.Is(0, 0x03F6)
+            && frame.Body.Length == 6 && frame.Body[4] == 2, ct);
+        Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(projected.Body));
+        for (var i = 2; i < 24; i++)
+            Assert.True(await RecordClear(Guid.NewGuid(), 55));
+        Assert.False(await RecordClear(Guid.NewGuid(), 55));
+        Assert.Contains("9/12. Recommended clears 24", await ChatAsync(next, "!slot", ct));
 
         clock.Now = clock.Now.AddDays(2);
-        Assert.Contains("5/5", await ChatAsync(next, "!slot", ct));
+        Assert.Contains("5/5. Recommended clears 0", await ChatAsync(next, "!slot", ct));
         Assert.Contains("ready", await ChatAsync(next, "!slot start", ct));
         clock.Now = clock.Now.AddDays(1);
         Assert.Contains("Start a round", await ChatAsync(next, "!slot stop", ct));
-        Assert.Equal(3, (await RewardsAsync(server, ct)).Count);
+        Assert.Equal(2, (await RewardsAsync(server, ct)).Count);
         await SetEnabledAsync(server, clock.Now, ct, enabled: false);
         Assert.Contains("closed", await ChatAsync(next, "!slot", ct));
 
