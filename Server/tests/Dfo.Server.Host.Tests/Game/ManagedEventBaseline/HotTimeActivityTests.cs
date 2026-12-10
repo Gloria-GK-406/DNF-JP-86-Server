@@ -11,6 +11,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,6 +23,73 @@ public sealed class HotTimeActivityTests
 {
     private const int Id = 509;
     private const string Type = "hot-time";
+
+    [Fact]
+    public async Task Native_display_requires_matching_content_and_tracks_entry_stage_cap_and_disable()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+            ManagedEventBaselineHost.RegisterEmptyDungeonCells(services);
+            services.RemoveAll<IHotTimeNativeContentSource>();
+            services.AddSingleton<IHotTimeNativeContentSource, NativeLabContent>();
+        });
+        await server.SeedPlayerAsync();
+        var change = new EventChange(Id, 0, "configure", "疲劳燃烧", "热时", "本期测试说明", "", "",
+            server.Now.AddMinutes(-1), server.Now.AddHours(1), Parameters(7));
+        await Change(change);
+        using (var unmatched = await server.ChangeAsGmAsync(new(Id, 1, "enable")))
+            Assert.Equal(HttpStatusCode.BadRequest, unmatched.StatusCode);
+        await Change(change with { ExpectedRevision = 1, Parameters = Parameters(6) });
+        await Change(new(Id, 2, "enable"));
+        await server.SelectCharacterAsync();
+        AssertNative(true, 0);
+        var description = server.SelectedMessages.OfType<EventInformationMessage>().Single().Information
+            .Single(info => info.EventId == Id).Description;
+        Assert.Contains("屏幕底部疲劳条", description);
+        Assert.Contains("本段离下一阶段还差 X 点", description);
+        Assert.Contains("累计超过 6 点", description);
+        Assert.Contains("第 5 段（累计 5 点） 通关经验 +20%", description);
+        Assert.DoesNotContain("四维", description);
+        Assert.Contains("本期测试说明", description);
+
+        await server.EnterFatigueRewardDungeonAsync(consumes: true);
+        Assert.Equal((ushort)1, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        await server.SpendForHotTimeAsync(5);
+        Assert.Equal(5, (await server.ReadHotTimeAsync()).Stage);
+        Assert.Equal((ushort)6, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        await server.SpendForHotTimeAsync(2);
+        Assert.Equal(0, (await server.ReadHotTimeAsync()).Stage);
+        Assert.Equal((ushort)7, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+
+        await Change(new(Id, 3, "disable"));
+        AssertNative(false, 0);
+        await Change(new(Id, 4, "enable"));
+        AssertNative(true, 7);
+        await server.ReconcileAsync(Type, server.Now.AddHours(2));
+        AssertNative(false, 0);
+
+        void AssertNative(bool displayed, ushort consumed)
+        {
+            var calendar = Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>());
+            Assert.Equal(displayed, calendar.Information.Any(info => info.EventId == 15 && !info.HasDetail));
+            var fatigue = Assert.Single(server.SelectedFrames, frame => IsNoti(frame, 0x0024));
+            Assert.Equal(consumed, BinaryPrimitives.ReadUInt16LittleEndian(fatigue.AsSpan(15 + 8)));
+        }
+
+        async Task Change(EventChange update)
+        {
+            using var response = await server.ChangeAsGmAsync(update);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+        }
+
+        static JsonElement Parameters(int limit) => JsonSerializer.SerializeToElement(new
+        {
+            limit, nativeProgress = true,
+            stages = Enumerable.Range(1, 5).Select(threshold => new { threshold, experiencePercent = 20, restore = 0 }),
+        });
+    }
 
     [Fact]
     public async Task A_scheduled_season_pays_each_stage_once_and_projects_clear_experience_and_buffs()
@@ -62,6 +130,10 @@ public sealed class HotTimeActivityTests
         Assert.Null(await server.ReadHotTimeProgressAsync());
         await server.ReconcileAsync(Type, start);
         Assert.Equal("active", (await server.ReadAsync(Type)).Status);
+        var description = server.SelectedMessages.OfType<EventInformationMessage>().Single().Information
+            .Single(info => info.EventId == Id).Description;
+        Assert.Contains("第 5 段（累计 211 点） 通关经验 +100%，四维 +100，技能等级 +2，技能冷却 −30%，达到时恢复 112 点疲劳",
+            description);
 
         await server.SpendForHotTimeAsync(8);
         Assert.Equal(0, (await server.ReadHotTimeAsync()).Stage);
@@ -166,6 +238,12 @@ public sealed class HotTimeActivityTests
     private static (int, int) Stage(HotTimePlayerState state) => (state.Stage, state.ExperiencePercent);
     private static bool IsNoti(byte[] frame, ushort type) =>
         frame[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == type;
+
+    private sealed class NativeLabContent : IHotTimeNativeContentSource
+    {
+        public bool Matches(IReadOnlyList<int> thresholds, IReadOnlyList<int> experiencePercents, int limit) =>
+            limit == 6 && thresholds.SequenceEqual([1, 2, 3, 4, 5]) && experiencePercents.All(percent => percent == 20);
+    }
 
     private sealed class FixedExperience : IExperienceValuationDomainService
     {

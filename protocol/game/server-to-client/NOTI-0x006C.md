@@ -1,5 +1,9 @@
 # NOTI `0x006C` `EVENT_INFO`
 
+## 分段热时（#509）
+
+**ClientStatic / CurrentImplementation。** 身份 `15` 在 A21 RVA `0x0101A3F3` 开启热时模式，关闭路径移除该模式。服务端在原生显示已启用、PVF 阶段表与期次一致且活动有效时投影无详情身份 `15`。阶段数据沿用 [NOTI `0x0024`](NOTI-0x0024.md#509-原生热时阶段消费者clientstatic)。[原生提示与角色着色](../../patterns/a21-hot-time.md#原生阶段提示与角色着色)
+
 ## 宾果（#96）
 
 **CurrentImplementation（候选）。** 托管活动 9696 启用且在有效期内时，选角及活动刷新投影详细条目；关闭时移除。标题、活动期和说明来自 GM 配置，LinkKey 留空。9696 不是 A21 原生宾果入口。启用原生候选时附加无详情、空启停提示的身份 106。A21 b1 VA 0x0139D331 查询 106 并控制 HUD 0x4C；VA 0x013991B7 检查 0x4C 后可打开 0xD8。1123 实机确认原生棋盘打开；开箱与发奖尚待实机。[活动验收](../../../Document/tasks/a21-activity-96/README.md)

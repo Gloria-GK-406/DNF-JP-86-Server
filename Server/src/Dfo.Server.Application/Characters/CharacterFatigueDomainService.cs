@@ -30,7 +30,11 @@ internal sealed class CharacterFatigueDomainService(ICharacterTable characters,
     {
         var total = await TotalAsync(id, token).ConfigureAwait(false);
         var row = Current(await table.ReadAsync(id, token).ConfigureAwait(false), at);
-        return new(total, checked((ushort)Math.Min(total, row.Used))) { ConsumedToday = row.ConsumedToday };
+        return new(total, checked((ushort)Math.Min(total, row.Used)))
+        {
+            ConsumedToday = row.ConsumedToday,
+            HotTimeConsumed = await hotTime.ReadNativeConsumedAsync(id, at, token).ConfigureAwait(false),
+        };
     }
     public async ValueTask<int> ConsumedOnAsync(CharacterId id, DateOnly day, CancellationToken token) =>
         await table.ReadAsync(id, token).ConfigureAwait(false) is { } row && days.PeriodDay(row.UpdatedAt) == day

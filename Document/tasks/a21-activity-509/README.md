@@ -1,6 +1,6 @@
 # #509 分段热时与活动 Buff
 
-候选在 GM 托管活动启用后，经普通地下城入场、首次换房、疲劳结算和通关结算运行。默认期内五段数值沿用 Act21 上线当天的日服公告。原生热时专用界面待实机取证。 [#509](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/509) · [Act21 更新](https://arad.nexon.co.jp/news/update_view.aspx?no=7822) · [日服当期活动](https://arad.nexon.co.jp/news/notice_view.aspx?no=7798)
+候选在 GM 托管活动启用后，经普通地下城入场、首次换房、疲劳结算和通关结算运行。默认期内五段数值沿用 Act21 上线当天的日服公告。配套 PVF 的原生疲劳条阶段提示已通过隔离实机验收。 [#509](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/509) · [Act21 更新](https://arad.nexon.co.jp/news/update_view.aspx?no=7822) · [日服当期活动](https://arad.nexon.co.jp/news/notice_view.aspx?no=7798)
 
 ## GM 配置与已接线的候选
 
@@ -15,7 +15,19 @@
 - GM「活动」中的「疲劳燃烧」出厂停用。配置起止时间、五段递增阈值、通关经验百分比、每段恢复量和累计上限（默认 390），再启用。窗口包含开始时间，截止时立即失去服务端待遇，在线客户端由活动对账刷新。第一次启用冻结期次配置，停用后可按原配置恢复。下一次运营窗口或参数变化使用「新建期次」。本服的每一期是单个窗口，周末和节假日排期由 GM 配置。
 - 按角色、期次和服务器疲劳日界累计窗口内成功实扣。练习、专属副本、免扣和重复进同一房间不计。恢复不降低累计值，也不会囤到超过角色疲劳上限。跨多个阶段时分别结算本次跨到的恢复，阶段进度与疲劳写入同一 SQLite 事务。390 仍处于有效区间，超过后保留已入账的恢复并结束待遇。本期停用期间停计，重开恢复相同疲劳日的进度。换角独立，重登、换线和重启读取同一角色的持久记录。默认业务日界为北京时间 06:00。
 - 通关时按当前有效阶段计算，加成独立于经验药等来源。击杀及任务没有本活动经验。结算复用 `NOTI 0x0023` 疲劳燃烧栏，恢复余额复用 `NOTI 0x0024`，活动日历复用 `NOTI 0x006C`。疲劳恢复直接入账，无领取按钮。
-- 四维、技能等级和冷却由 A21 的通用角色 Buff 消费。使用热时 PVF 的客户端可以在 GM 勾选「启用属性 Buff」，普通副本内依据当前阶段替换 29051–29055 的其中一项，回城、跨日、停用或结束撤掉。原 PVF 客户端使用默认的服务端经验和恢复路径。通用帧和候选内容的客户端表现待 A21 实机确认。 [协议记录](../../../protocol/patterns/a21-hot-time.md)
+- 四维、技能等级和冷却配置在 A21 通用角色 Buff 中。使用热时 PVF 的客户端可以在 GM 勾选「启用属性 Buff」，普通副本内依据当前阶段替换 29051–29055 的其中一项，回城、跨日、停用或结束撤掉。原 PVF 客户端使用默认的服务端经验和恢复路径。 [协议记录](../../../protocol/patterns/a21-hot-time.md)
+
+## 原生阶段提示
+
+在 GM 中勾选「显示原生热时阶段」后，服务端要求 PVF 的三份 `[burning fatigue event param]` 表和期次的五段疲劳阈值、经验百分比及结束点匹配。客户端用同一份 PVF。同步沿用日历身份 `15` 和疲劳通知尾字段。1123 实机已确认提示出现在屏幕底部疲劳条附近。活动日历说明自动展示本期的累计方式、重置、各阶段门槛、经验以及适用的属性和疲劳恢复。 [协议与实机证据](../../../protocol/patterns/a21-hot-time.md#原生阶段提示与角色着色)
+
+将该期次的 `parameters` JSON 保存为单独的文件，作为 PVF 工具的第三个参数。两参数用法仍可用于只验证属性 Buff。变更阈值、经验百分比或上限时需重生成配套 PVF。
+
+```powershell
+dotnet run --project Tool/PvfHotTimePatch -- <源PVF> <新PVF> <期次参数JSON>
+```
+
+快速期次的疲劳阈值为 `1,2,3,4,8`，上限 `12`。进普通图扣疲劳后核对疲劳条附近的阶段。提示的分子是距离下一段还缺多少点，分母是本段区间共需多少点。累计正好 `8` 点时，第五段提示预期为 `5/5`，结束点为 `13`。重复进同一房间不推进，第四、第五段恢复 `2、4` 点。回城和重登核对进度，超过 `12` 点或 GM 停用后核对提示退出。
 
 ## 隔离实机演练
 
@@ -38,7 +50,11 @@
 3. GM 配一个短窗口并启用。先用阈值 `1,2,3,4,8`、恢复 `0,0,0,2,4`、上限 `12` 快速演练，经验保持默认。窗口外对照疲劳、四维和结算。窗口内进入普通图，再首次进入几个房间。确认属性阶段随扣点更新，第四、第五段各回一次疲劳，重走已访问房间无额外恢复。按相同难度和评级通关，对照燃烧 EXP 和到账。普通原 PVF 的演练可直接查看疲劳和 EXP。
 4. 回城观察属性撤掉，重进、断线重登或换线后进入普通图，检查恢复到同一阶段。用第二角色确认累计独立。用练习或免扣作对照。到达上限仍有效，超 1 点后回到基线。
 5. 让角色留在副本，分别跨日界和窗口截止，等待一次活动刷新（最长约一分钟），核对 Buff 撤掉和之后的结算不再计热时加成。可另测手动停用、恢复同一期及新建期次。最终新建窗口使用默认阈值复验 44／112，预先保证有足够的疲劳（基础上限 156 加第四段 44 后仍需额外 11 点才能到达第五段）。
-6. 留存 `0x0024`、`0x0023`、`0x01E8`、`0x01E9` 的原始帧，配对属性面板、冷却和余额观察。客户端是否把五段作为原生热时显示、属性及冷却的实际适用范围、进出房时点和节假日原生排程仍需验证。
+6. 留存 `0x0024`、`0x0023`、`0x01E8`、`0x01E9` 的原始帧，配对属性面板、冷却和余额观察。默认期次下逐项测量属性与冷却以及日服原有节假日排程仍可单独复验。
+
+### A21 用户实测结果
+
+使用隔离快速期次（门槛 `1,2,3,4,8`，上限 `12`）和配套 14 token 行宽的 PVF。用户操作 1123 的角色在副本内确认疲劳条显示第五段、第五段 Buff 可见，超过累计疲劳上限后 Buff 消失，结果符合预期。这个结果覆盖第五段的显示和撤销。各阶段的四维、技能等级和冷却实测数值，以及默认期次逐阶段通关对账，仍缺对应实机样本。
 
 ## 日服 A21 当期的玩家流程
 
@@ -57,7 +73,7 @@
 
 **ContentStatic · Confirmed。** dev `content:0.3.3-dev.1`（`A97132DD…`）、release `content:0.3.2`（`E1F3A25C…`）和上游客户端档案（`8FA275A3…`）均有 `event/chn_event/chn_burningtimebuff.evt`。三份的解码 token 序列一致，单个 `[burning time event param]` 段内有 60 个 Int32，可按首列 0–4 分成五组，每组 12 个整数。第二列依次为 1800、900、1500、1800、0。单位、末行 0、后续列及触发器均待消费代码证明。同批 PVF 有 `ui/event/burningfatiqueevent.xui`、`ui/event/burningfatiqueevent_chn.xui` 和 `ui/event/burningevent.xui`，界面文件和 CHN EVT 的互相调用仍待证。另有 `chn_burninguptospecificlevel.evt`，其同名协议为另一个升到指定等级的活动。
 
-**ClientStatic / WireCaptured / ClientVerified。** 复跑身份普查未发现上游枚举所列扩展热时号的收发路径。原生 A21 有经过改值验证的通用经验分项，尚未采到该活动从开启到结算的双向帧或真实生效记录。在 `ClientEvidence/traces`、仓内 `protocol/patterns/data/traces` 的文本和日志中按候选号及枚举名检索，无可用活动样本。两种资料支持的边界见 [A21 协议记录](../../../protocol/patterns/a21-hot-time.md)。
+**ClientStatic / WireCaptured / ClientVerified。** 复跑身份普查未发现上游枚举所列扩展热时号的收发路径。原生 A21 有经过改值验证的通用经验分项。在 `ClientEvidence/traces`、仓内 `protocol/patterns/data/traces` 的文本和日志中按候选号及枚举名检索，尚无当期官方服从开启到结算的双向帧。当前候选的实机结果见上面的用户实测记录。 [A21 协议记录](../../../protocol/patterns/a21-hot-time.md)
 
 ### 70 服务端参照
 
@@ -71,9 +87,9 @@
 
 ## 主线与参照分支
 
-**CurrentImplementation。** 本轮核对远端 `main@6352d39b21a419f3f3a3a1788d1590beac0ec2b0`，与任务基线一致。活动框架现有 GM 启停、期次、有效期和入场／在线刷新投影。无限疲劳、掉率、幸运角色及后者使用的疲劳加速各有独立规则。经验模型有 `FatigueBuff` 明细槽，但无按本活动期次和阶段计算该收益的来源。当前找不到 #509 的活动登记、阶段状态、属性投影、疲劳恢复或验收。 [托管活动](../../ManagedEvents.md) · [经验模型](../../../Server/src/Dfo.Server.Abstractions/World/ExperienceBreakdown.cs) · [疲劳扣点和加速](../../../Server/src/Dfo.Server.Application/World/DungeonFatigueCosts.cs)
+**CurrentImplementation。** 基线 `6352d39b2` 已有 GM 活动框架和独立的无限疲劳、掉率、幸运角色规则。合入 [#604](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/604) 后，主线含 #509 的五段服务端规则、疲劳账本、恢复、经验及可选通用 Buff。原生疲劳条阶段同步与配套 PVF 阶段表由本分支补齐。 [托管活动](../../ManagedEvents.md) · [经验模型](../../../Server/src/Dfo.Server.Abstractions/World/ExperienceBreakdown.cs) · [疲劳扣点和加速](../../../Server/src/Dfo.Server.Application/World/DungeonFatigueCosts.cs)
 
-#509 的 GitHub 阻塞依赖列表为空，时间线关联总单 #547，父范围 #100 已合入的 PR #139 是周签到子项。检查 #509 关联、Git refs 及热时命名，未找到专用候选或已合入 PR。前序 #503 在核网吧资格与点数，现有 `task/online-time-reward-321@8ef4d3cb4` 发在线点券／代币，均无本活动可合入的专用交付。 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) · [#100 交付记录](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/100#issuecomment-6022150192) · [#503](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/503) · [#321](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/321)
+#509 的 GitHub 阻塞依赖列表为空，时间线关联总单 #547。网吧资格与点数 #503、在线点券和代币 #321 分别交付，与本活动的阶段推进独立。 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) · [#503](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/503) · [#321](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/321)
 
 ## 验证记录
 

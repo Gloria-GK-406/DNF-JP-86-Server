@@ -20,6 +20,15 @@ internal sealed class HotTimeProgressService(IEventPersistence events, IEventPer
         return rules.Read(configuration).State(active, consumed, stored?.HasAttributeProgress == true);
     }
 
+    public async ValueTask<ushort?> ReadNativeConsumedAsync(CharacterId character, DateTimeOffset at, CancellationToken ct)
+    {
+        var configuration = await ConfigurationAsync(ct).ConfigureAwait(false);
+        if (!rules.SupportsNativeProgress(rules.Read(configuration))) return null;
+        if (!periods.IsActive(configuration, at)) return 0;
+        var stored = await store.ReadAsync(character, ct).ConfigureAwait(false);
+        return checked((ushort)Current(stored, configuration, days.PeriodDay(at)));
+    }
+
     // The caller supplies the successful debit, including partial debits at the fatigue floor.
     // Both the progress and the resulting recharge join that same SQLite write transaction.
     public async ValueTask<int> AdvanceAsync(CharacterId character, int actuallySpent, DateTimeOffset at, CancellationToken ct)
