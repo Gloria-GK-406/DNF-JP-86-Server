@@ -29,5 +29,7 @@ internal sealed class TreasureCityRuleService(ITreasureCityContentSource content
         await layouts.GetDefinitionAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
         && DungeonRecommendation.IsRecommended(dungeon, level);
 
+    public static bool IsRoomShop(int shopId) => shopId is >= 1226 and <= 1230;
+
     public static bool IsRoomMerchant(int npcId) => npcId is >= 1103 and <= 1107;
 }

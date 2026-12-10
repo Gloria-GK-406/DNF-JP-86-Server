@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Inventory;
 
 namespace Dfo.Server.Abstractions.World;
 
@@ -24,5 +23,3 @@ public interface ITreasureCityDomainService : IDungeonBossClearHook
     ValueTask RecordRecommendedClearAsync(DungeonRunState run, DungeonClearParticipant player,
         int level, DateTimeOffset clearedAt, CancellationToken ct);
 }
-
-public sealed record TreasureCityInventoryChanged(CharacterId CharacterId, ImmutableArray<BusinessSlot> Slots) : IDomainEvent;

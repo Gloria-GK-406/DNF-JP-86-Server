@@ -101,10 +101,11 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
     private async ValueTask DeliverAsync(AccountId account, CharacterId character, ItemDeliveryGrant grant,
         string reason, CancellationToken ct)
     {
-        var receipt = await delivery.DeliverAsync(account, character, [grant], reason, ct,
-            ItemDeliveryMode.InventoryThenMail).ConfigureAwait(false);
-        if (receipt.Inventory.Count > 0)
-            await events.EnqueueAsync(new TreasureCityInventoryChanged(character,
-                [.. receipt.Inventory.Select(x => x.Slot).Distinct()]), ct).ConfigureAwait(false);
+        var receipt = await delivery.GrantToInventoryAsync(account, character, [grant], reason, ct,
+            mailOverflow: true, new ItemDeliveryOptions { NotifyOnline = true }).ConfigureAwait(false);
+        if (receipt.Allocations is not [var allocation] || allocation.ItemId != grant.ItemId
+            || allocation.Discarded != 0 || allocation.InInventory + allocation.Mailed != grant.Count
+            || (allocation.Mailed > 0 && receipt.MailIds.Count == 0))
+            throw new InvalidOperationException("Treasure City could not deliver the full reward.");
     }
 }

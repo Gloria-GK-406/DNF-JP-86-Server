@@ -43,7 +43,8 @@ internal sealed class NpcShopDomainService(
     IAdventurerTrainingDomainService training,
     IGuessNumberDomainService guessNumber,
     IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle, IFishingDomainService fishing,
-    ICraneExchangeRuleService crane, IFarmDomainService farm, IBingoDomainService bingo) : INpcShopDomainService
+    ICraneExchangeRuleService crane, IFarmDomainService farm, IBingoDomainService bingo,
+    TreasureCityExchange treasureCityExchange) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -53,13 +54,25 @@ internal sealed class NpcShopDomainService(
         if (!sessions.IsInWorld(session))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.NoSession);
         if (TreasureCityRuleService.IsRoomMerchant(npcId))
-            return await PurchaseTreasureCityAsync(session, itemId, rawCount, shopId, npcId, now, footprint,
-                cancellationToken).ConfigureAwait(false);
+        {
+            if (dungeonRuns.Find(session.CharacterId) is
+                { Layout.Mode: DungeonRunMode.TreasureCity, ModeState: DungeonRunModeState.TreasureCity } treasureCityRun)
+                return await PurchaseTreasureCityAsync(session, treasureCityRun, itemId, rawCount, shopId, npcId, now,
+                    footprint, cancellationToken).ConfigureAwait(false);
+            if (TreasureCityRuleService.IsRoomShop(shopId))
+                return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
+        }
         var inBossTower = bossTower.Find(session) is not null;
         if (inBossTower ? !bossTower.CanShop(session, npcId, shopId)
             : activityAdmission.Conflict(ActivityAdmission.NpcShop, session) is not null
                 || onlineCharacters.StandingOf(session) is null)
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
+        if (npcId == TreasureCityExchange.NpcId || shopId == TreasureCityExchange.ShopId)
+        {
+            if (npcId != TreasureCityExchange.NpcId || shopId != TreasureCityExchange.ShopId
+                || !await CanUseTreasureCityExchangeAsync(session, now, cancellationToken).ConfigureAwait(false))
+                return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
+        }
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
             || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await gothicParty.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
@@ -101,11 +114,11 @@ internal sealed class NpcShopDomainService(
             .ConfigureAwait(false);
     }
 
-    private async ValueTask<NpcShopPurchaseResult> PurchaseTreasureCityAsync(SelectedSessionIdentity session, int itemId,
-        int rawCount, int shopId, int npcId, DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)
+    private async ValueTask<NpcShopPurchaseResult> PurchaseTreasureCityAsync(SelectedSessionIdentity session,
+        DungeonRunState run, int itemId, int rawCount, int shopId, int npcId, DateTimeOffset now,
+        IEffectFootprintRecorder footprint, CancellationToken ct)
     {
-        if (dungeonRuns.Find(session.CharacterId) is not
-                { Layout.Mode: DungeonRunMode.TreasureCity mode, ModeState: DungeonRunModeState.TreasureCity state } run
+        if (run is not { Layout.Mode: DungeonRunMode.TreasureCity mode, ModeState: DungeonRunModeState.TreasureCity state }
             || !run.ReadyParticipants.Contains(session.CharacterId) || run.DeadParticipants.Contains(session.CharacterId)
             || !mode.Merchants.TryGetValue(run.CurrentRoomMapId, out var merchant)
             || merchant.ShopId != shopId || (merchant.NpcId != npcId && merchant.CatalogNpcId != npcId))
@@ -248,6 +261,9 @@ internal sealed class NpcShopDomainService(
     {
         if (!sessions.IsInWorld(session))
             return new(NpcShopRejection.NoSession, []);
+        if (npcId == TreasureCityExchange.NpcId
+            && !await CanUseTreasureCityExchangeAsync(session, now, cancellationToken).ConfigureAwait(false))
+            return new(NpcShopRejection.ShopUnavailable, []);
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
             || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
@@ -285,6 +301,11 @@ internal sealed class NpcShopDomainService(
         }
         return new(NpcShopRejection.None, result);
     }
+
+    private async ValueTask<bool> CanUseTreasureCityExchangeAsync(SelectedSessionIdentity session, DateTimeOffset now,
+        CancellationToken ct) => onlineCharacters.StandingOf(session)?.Position is { } position
+        && await treasureCityExchange.ReadDisplayAsync(position.TownId, position.AreaId, now, ct).ConfigureAwait(false)
+            is { Visible: true };
 
     private async ValueTask<NpcShopExpertJob> ReadExpertJobAsync(CharacterId owner, CancellationToken ct)
     {
