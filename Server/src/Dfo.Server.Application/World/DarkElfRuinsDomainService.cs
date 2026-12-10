@@ -162,9 +162,13 @@ internal sealed class DarkElfRuinsDomainService(IDarkElfRuinsRuleService rules, 
         if (!await store.ClaimRewardAsync(session.CharacterId, id, ct).ConfigureAwait(false)) return false;
         try
         {
-            await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
-                reward.Clear.Concat([reward.Daily]).Concat(reward.Guardian).ToArray(), "暗精灵遗迹通关奖励", ct,
+            var grants = reward.Clear.Concat([reward.Daily]).Concat(reward.Guardian).ToArray();
+            var receipt = await delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId,
+                grants, "暗精灵遗迹通关奖励", ct,
                 mailOverflow: true, options: new() { NotifyOnline = true }).ConfigureAwait(false);
+            if (receipt.Inventory.Sum(item => (long)item.Count) + receipt.MailedCount != grants.Sum(item => (long)item.Count)
+                || (receipt.MailedCount > 0 && receipt.MailIds.Count == 0))
+                throw new InvalidOperationException("Ruins reward delivery is incomplete.");
             return true;
         }
         catch { transactions.Current!.RequireRollback(); throw; }

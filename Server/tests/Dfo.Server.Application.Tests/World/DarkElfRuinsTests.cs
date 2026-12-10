@@ -515,7 +515,15 @@ public sealed class DarkElfRuinsTests
                 Assert.Equal(2, (await domain.ResultAsync(f.Session, default))!.PresentationStage);
                 await tx.CommitAsync(default);
             }
-            await using (var tx = f.Scope.Begin()) Assert.True(await domain.ClaimAsync(f.Session, default));
+            f.Sql("""
+                CREATE TRIGGER fail_ruins_reward_write BEFORE INSERT ON item_slots
+                WHEN NEW.owner_scope='character' AND NEW.owner_id=71
+                BEGIN SELECT RAISE(ABORT, 'ruins reward slot write failed'); END;
+                """);
+            await using (var tx = f.Scope.Begin())
+                await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
+                    () => domain.ClaimAsync(f.Session, default).AsTask());
+            f.Sql("DROP TRIGGER fail_ruins_reward_write;");
             Assert.False((await store.RewardAsync(Character, run.RunId.Value, default))!.Claimed);
             Assert.Equal(0, await Count(f, 10155143));
             await using (var tx = f.Scope.Begin())

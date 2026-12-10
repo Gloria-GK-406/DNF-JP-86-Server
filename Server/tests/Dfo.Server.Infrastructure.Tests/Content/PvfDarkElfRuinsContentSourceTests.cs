@@ -11,6 +11,18 @@ namespace Dfo.Server.Infrastructure.Tests.Content;
 public sealed class PvfDarkElfRuinsContentSourceTests
 {
     [SkippableFact]
+    public async Task Alicia_and_the_ruins_gate_share_the_native_underfoot_area()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var towns = new PvfTownDefinitionSource(provider);
+        var town = Assert.IsType<TownDefinition>(await towns.GetAsync(2, default));
+        var gate = Assert.Single(town.Areas, area => area.Kind == TownAreaKind.DungeonGate && area.Operand1 == 38);
+        Assert.Equal(5, gate.AreaId);
+        Assert.Contains(385, await towns.GetNpcIdsAsync(gate.MapPath, default));
+    }
+
+    [SkippableFact]
     public void Rotation_cost_tiers_and_rewards_stay_bound_to_their_archive_rows()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
