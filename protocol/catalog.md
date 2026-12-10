@@ -259,7 +259,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **CurrentImplementation / ClientVerified（开窗）**。原生候选启用时通过 [0x006C](game/server-to-client/NOTI-0x006C.md#宾果96) 投影客户端身份 106，已实机见 HUD 和 0xD8 的 9×9 棋盘。原生五档箱走全局怪物掉落；TCP 回归覆盖击杀拾取、实体箱使用、猜数、领取和重置。已静态确认重置页通关目标、当前进度和可用次数字段，原生操作实机结果待确认。关闭原生模式时仍可用 `!bingo`，仅向本人发 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md)。[原生接入和复验路径](../Document/tasks/a21-activity-96/native.md)
 
-**ClientStatic（未开窗的领奖路径）。** [0x01C6 会先写盘面，再初始化未打开的窗口](game/server-to-client/NOTI-0x01C6.md#棋盘未打开时的领奖分支)。如果初始化时已达八线，客户端会把本地标志置为已处理，完成动画结束后仍无领取按钮。先以八线前标记创建窗口的发包顺序待实机差分。
+**ClientStatic / ClientVerified（未开窗的领奖路径）。** [0x01C6 会先写盘面，再初始化未打开的窗口](game/server-to-client/NOTI-0x01C6.md#棋盘未打开时的领奖分支)。如果初始化时已达八线，客户端会把本地标志置为已处理，完成动画结束后仍无领取按钮。改为先以八线前标记创建窗口后，1123 的已完成棋盘能从原生按钮领取，存档读回八档道具邮件和领取结果。
 
 ### 小羊牧场（#508）
 
