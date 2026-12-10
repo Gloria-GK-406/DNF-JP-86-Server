@@ -15,14 +15,12 @@ namespace Dfo.Server.Application.Sessions;
 /// one record and are never read from two places.
 /// </remarks>
 internal sealed class SelectedSessionDomainService(OnlineStateRegistry state)
-    : ISelectedSessionDomainService, ISelectedSessionSnapshotQuery, IInWorldSessionSnapshotQuery
+    : ISelectedSessionDomainService, ISelectedSessionSnapshotQuery
 {
     public IReadOnlyList<SelectedSessionIdentity> Snapshot() => state.SnapshotSelections();
 
     internal (DateTimeOffset Start, DateTimeOffset? End)? WorldInterval(SelectedSessionIdentity session) =>
         state.WorldInterval(session);
-
-    public IReadOnlyList<SelectedSessionIdentity> EnteredBy(DateTimeOffset cutoff) => state.SnapshotInWorldEnteredBy(cutoff);
 
     public SelectedSessionIdentity? Select(SelectedSessionIdentity session) => state.Select(session);
 

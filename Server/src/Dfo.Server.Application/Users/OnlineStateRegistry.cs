@@ -261,13 +261,6 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         lock (sync) return selections.Values.Select(value => value.Session).ToArray();
     }
 
-    public IReadOnlyList<SelectedSessionIdentity> SnapshotInWorldEnteredBy(DateTimeOffset cutoff)
-    {
-        lock (sync)
-            return selections.Values.Where(value => !value.Fenced && value.WorldStartedAt <= cutoff && InWorld(value))
-                .Select(value => value.Session).ToArray();
-    }
-
     public SelectedSessionStanding? StandingOf(SelectedSessionIdentity session)
     {
         ArgumentNullException.ThrowIfNull(session);
