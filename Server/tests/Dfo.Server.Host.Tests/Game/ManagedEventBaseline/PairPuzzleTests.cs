@@ -181,7 +181,10 @@ public sealed class PairPuzzleTests
         using var enable = await host.PostAsync("/api/gm/v1/events", csrf, new EventChange(Activity, 1, "enable"));
         Assert.True(enable.IsSuccessStatusCode, await enable.Content.ReadAsStringAsync());
         var definition = await host.Services.GetRequiredService<IPairPuzzleDefinitionSource>().ReadAsync(default);
-        Assert.Equal(14, definition.Boards.Length);
+        // The bundled A21 card.img has nine zero-based frames; zero is not a playable face.
+        var board = Assert.Single(definition.Boards);
+        Assert.Equal(1, board.Id);
+        Assert.All(board.Cards, face => Assert.InRange(face, 1, 8));
         Assert.Equal(new PairPuzzleReward[] { new(30, 490000684), new(150, 490000685) }, definition.Rewards);
     }
 
