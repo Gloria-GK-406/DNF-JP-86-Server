@@ -2,7 +2,6 @@ using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.Events.Features.HotTime;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -10,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Dfo.Server.Application.Events.Features.HotTime;
 
 internal sealed class HotTimePlayerDomainService(HotTimeProgressService progress, IChannelEntryDomainService channels,
-    IDungeonRunQueryDomainService runs) : IHotTimePlayerDomainService
+    IDungeonRunQueryDomainService runs, HotTimeRuleService rules) : IHotTimePlayerDomainService
 {
     public ValueTask<HotTimePlayerState> ReadAsync(CharacterId character, DateTimeOffset at, CancellationToken ct) =>
         progress.ReadAsync(character, at, ct);
@@ -19,11 +18,11 @@ internal sealed class HotTimePlayerDomainService(HotTimeProgressService progress
         CancellationToken ct, bool returningToTown = false)
     {
         var state = await progress.ReadAsync(session.CharacterId, at, ct).ConfigureAwait(false);
-        if (!state.HasAttributeProgress || (await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false)).IsPvp)
-            return default;
-        var buff = !returningToTown && state.AttributeStage > 0 && runs.Find(session.CharacterId) is { } run
-            && HotTimeRuleService.AppliesTo(run.Layout) ? HotTimeAttributes.Stages[state.AttributeStage - 1].BuffId : 0;
-        return new(buff, Reconcile: true);
+        if (!state.HasAttributeProgress) return default;
+        var channel = await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false);
+        var layout = channel.IsPvp || returningToTown || state.AttributeStage == 0
+            ? null : runs.Find(session.CharacterId)?.Layout;
+        return rules.AttributeBuffFor(state, channel.IsPvp, returningToTown, layout);
     }
 }
 

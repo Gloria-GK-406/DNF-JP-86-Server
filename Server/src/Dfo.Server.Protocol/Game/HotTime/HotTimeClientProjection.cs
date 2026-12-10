@@ -2,7 +2,6 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Application.Events.Features.HotTime;
 using Dfo.Server.Data.Events;
-using Dfo.Server.Data.Events.Features.HotTime;
 using Dfo.Server.Protocol.Game.CharacterBuffs;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,12 +32,12 @@ internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTim
 
     internal static IReadOnlyList<CharacterBuffStateMessage> Frames(HotTimeBuffState state)
     {
-        if (!state.Reconcile) return [];
-        var buff = state.ActiveBuffId;
-        // Reconcile only the reserved hot-time IDs. Existing client records update by ID.
-        var frames = HotTimeAttributes.Stages.Where(stage => stage.BuffId != buff)
-            .Select(stage => (CharacterBuffStateMessage)new CharacterBuffRemoved(stage.BuffId)).ToList();
-        if (buff != 0) frames.Add(new CharacterBuffAdded(buff, State1: 1));
+        if (state.ActiveBuffId == 0 && state.RemovedBuffIds.IsDefaultOrEmpty) return [];
+        var frames = new List<CharacterBuffStateMessage>();
+        if (!state.RemovedBuffIds.IsDefaultOrEmpty)
+            foreach (var buff in state.RemovedBuffIds)
+                frames.Add(new CharacterBuffRemoved(buff));
+        if (state.ActiveBuffId != 0) frames.Add(new CharacterBuffAdded(state.ActiveBuffId, State1: 1));
         return frames;
     }
 }

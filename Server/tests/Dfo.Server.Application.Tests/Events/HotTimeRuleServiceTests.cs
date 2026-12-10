@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events.Features.HotTime;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Events.Features.HotTime;
 
 namespace Dfo.Server.Application.Tests.Events;
@@ -6,6 +9,26 @@ namespace Dfo.Server.Application.Tests.Events;
 [Trait("Category", "Unit")]
 public sealed class HotTimeRuleServiceTests
 {
+    [Fact]
+    public void Attribute_rule_selects_one_buff_and_reconciles_only_its_own_ids()
+    {
+        var rules = new HotTimeRuleService();
+        var layout = new DungeonLayout(1, 0, 1, 1, new(0, 0), new(0, 0), 1, 0,
+            new Dictionary<MazeCell, DungeonCellDefinition>());
+        var state = new HotTimePlayerState(3, 75, 3, true);
+
+        var active = rules.AttributeBuffFor(state, isPvp: false, returningToTown: false, layout);
+        Assert.Equal(29053, active.ActiveBuffId);
+        Assert.Equal<int>([29051, 29052, 29054, 29055], active.RemovedBuffIds);
+
+        var town = rules.AttributeBuffFor(state, isPvp: false, returningToTown: true, layout);
+        Assert.Equal(0, town.ActiveBuffId);
+        Assert.Equal<int>([29051, 29052, 29053, 29054, 29055], town.RemovedBuffIds);
+        Assert.Equal(default, rules.AttributeBuffFor(state, isPvp: true, returningToTown: false, layout));
+        Assert.Equal(default, rules.AttributeBuffFor(default, isPvp: false, returningToTown: false, layout));
+        Assert.Equal(0, rules.AttributeBuffFor(state, isPvp: false, returningToTown: false, layout with { IsPractice = true }).ActiveBuffId);
+    }
+
     [Fact]
     public void Frozen_rules_win_and_a_single_debit_recharges_each_crossed_stage_only_once()
     {

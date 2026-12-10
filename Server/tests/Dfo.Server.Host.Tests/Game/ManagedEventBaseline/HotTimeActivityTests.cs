@@ -101,6 +101,8 @@ public sealed class HotTimeActivityTests
         Assert.Equal((5, 100), Stage(await server.ReadHotTimeAsync()));
         var added = Assert.Single(server.SelectedFrames, frame => IsNoti(frame, 0x01E8));
         Assert.Equal(29055, BinaryPrimitives.ReadInt32LittleEndian(added.AsSpan(16)));
+        Assert.Equal([29051, 29052, 29053, 29054], server.SelectedFrames
+            .Where(frame => IsNoti(frame, 0x01E9)).Select(frame => BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(16))));
 
         await server.ReconcileAsync(Type, end);
         Assert.Equal("expired", (await server.ReadAsync(Type)).Status);

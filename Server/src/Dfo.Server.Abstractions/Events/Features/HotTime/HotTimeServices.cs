@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
 
@@ -13,7 +14,7 @@ public interface IHotTimeProgressStore
 
 public readonly record struct HotTimePlayerState(int Stage, int ExperiencePercent, int AttributeStage, bool HasAttributeProgress);
 
-public readonly record struct HotTimeBuffState(int ActiveBuffId, bool Reconcile);
+public readonly record struct HotTimeBuffState(int ActiveBuffId, ImmutableArray<int> RemovedBuffIds);
 
 public interface IHotTimePlayerDomainService
 {

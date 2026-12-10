@@ -3,12 +3,14 @@ using System.Text.Json;
 using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Events.Features.HotTime;
 
 namespace Dfo.Server.Application.Events.Features.HotTime;
 
 internal sealed class HotTimeRuleService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly ImmutableArray<int> BuffIds = [.. HotTimeAttributes.Stages.Select(stage => stage.BuffId)];
     private static readonly HotTimeRule Default = new(390, false,
         [new(9, 20, 0), new(25, 50, 0), new(65, 75, 0), new(121, 100, 44), new(211, 100, 112)]);
 
@@ -32,6 +34,15 @@ internal sealed class HotTimeRuleService
 
     internal static bool AppliesTo(DungeonLayout layout) =>
         layout is { IsPractice: false, ConsumesFatigue: true, Mode.Kind: DungeonRunKind.Ordinary };
+
+    internal HotTimeBuffState AttributeBuffFor(HotTimePlayerState state, bool isPvp, bool returningToTown, DungeonLayout? layout)
+    {
+        if (!state.HasAttributeProgress || isPvp) return default;
+        var active = !returningToTown && (uint)(state.AttributeStage - 1) < (uint)BuffIds.Length
+            && layout is not null && AppliesTo(layout) ? BuffIds[state.AttributeStage - 1] : 0;
+        // Reconcile only the reserved hot-time IDs; the active one is replaced by ID on the client.
+        return new(active, active == 0 ? BuffIds : [.. BuffIds.Where(id => id != active)]);
+    }
 }
 
 internal sealed record HotTimeRule(int Limit, bool AttributeBuffs, ImmutableArray<HotTimeStage> Stages)
