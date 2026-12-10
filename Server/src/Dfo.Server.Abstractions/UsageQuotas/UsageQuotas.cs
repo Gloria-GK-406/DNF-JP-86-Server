@@ -7,7 +7,7 @@ using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Abstractions.UsageQuotas;
 
-public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms, DailyBossTower, GothicParty }
+public enum UsageQuotaFamily { Consumable, Premium, MirrorDungeon, DimensionDungeon, DespairTower, AltarDungeon, TournamentDungeon, HerasDungeon, GoldSilverHorn, ReviveCoin, GiantDragonCrystalExchange, LostLand, AncientGate, MoroLaboratory, RoundTable, BattleshipGracia, ThreeKingdoms, DailyBossTower, GothicParty, EpicRoad }
 
 /// <summary>Storage identity, independent of limits and reset rules owned by each domain.</summary>
 public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnly? Day = null)
@@ -23,6 +23,7 @@ public sealed record UsageQuotaKey(UsageQuotaFamily Family, string Name, DateOnl
         new(UsageQuotaFamily.BattleshipGracia, FormattableString.Invariant($"{counter}.{dungeonId}"), period);
 
     public static UsageQuotaKey GothicParty(DateOnly period) => new(UsageQuotaFamily.GothicParty, "entries", period);
+    public static UsageQuotaKey EpicRoad(string counter, DateOnly period) => new(UsageQuotaFamily.EpicRoad, counter, period);
     public static UsageQuotaKey LostLand(DateOnly period) => new(UsageQuotaFamily.LostLand, "entries", period);
     public static UsageQuotaKey ThreeKingdoms(int dungeonId, DateOnly period) => new(UsageQuotaFamily.ThreeKingdoms,
         dungeonId.ToString(System.Globalization.CultureInfo.InvariantCulture), period);
@@ -56,6 +57,7 @@ public sealed record UsageQuotaWrite(CharacterId CharacterId, UsageQuotaKey Key,
 /// <summary>Compatibility storage for existing quota rows; writes are CAS inside the ambient transaction.</summary>
 public interface IUsageQuotaStore
 {
+    ValueTask<UsageQuotaValue?> ReadAccountAsync(AccountId account, UsageQuotaKey key, CancellationToken ct);
     ValueTask<UsageQuotaValue?> ReadAsync(CharacterId character, UsageQuotaKey key, CancellationToken ct);
     ValueTask<IReadOnlyDictionary<int, UsageQuotaValue>> ReadConsumablesAsync(CharacterId character, CancellationToken ct);
     ValueTask<MirrorDailyQuota> ReadMirrorAsync(CharacterId character, DateOnly day, CancellationToken ct);
@@ -65,6 +67,7 @@ public interface IUsageQuotaStore
 /// <summary>Authoritative read surface. Quota mutations are handled only by direct business-fact subscriptions.</summary>
 public interface IUsageQuotaDomainService
 {
+    ValueTask<UsageQuotaValue?> ReadAccountAsync(AccountId account, UsageQuotaKey key, CancellationToken ct);
     ValueTask<UsageQuotaValue?> ReadAsync(CharacterId character, UsageQuotaKey key, CancellationToken ct);
     ValueTask<IReadOnlyDictionary<int, ConsumableUsageRow>> ReadConsumablesAsync(CharacterId character, CancellationToken ct);
     ValueTask<MirrorDailyQuota> ReadMirrorAsync(CharacterId character, DateOnly day, CancellationToken ct);
@@ -110,6 +113,7 @@ public sealed record ReviveCoinClaimRecorded(CharacterId CharacterId, DateOnly P
 public sealed record GiantDragonCrystalExchangeRecorded(CharacterId CharacterId, DateTimeOffset Period, UsageQuotaValue? Expected) : IDomainEvent;
 public sealed record MoroLaboratoryEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;
 public sealed record GothicPartyEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;
+public sealed record EpicRoadQuotaRecorded(AccountId AccountId, DateOnly Period, string Counter, UsageQuotaValue? Expected, int Value) : IDomainEvent;
 public sealed record LostLandEntryRecorded(CharacterId CharacterId, DateOnly Period, UsageQuotaValue? Expected, int Used) : IDomainEvent;
 public sealed record RoundTableEntryRecorded(CharacterId CharacterId, int DungeonId, DateOnly Period,
     UsageQuotaValue? Expected, int Used) : IDomainEvent;

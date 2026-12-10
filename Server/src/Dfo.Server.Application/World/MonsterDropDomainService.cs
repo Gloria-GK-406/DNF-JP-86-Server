@@ -38,6 +38,12 @@ internal sealed partial class MonsterDropDomainService(
         var request = new MonsterDropRequest(monsterId, context);
         var result = new List<RolledDrop>();
         var multipliers = context.DrawMultipliers;
+        if (context.EpicRoadEquipmentDrops is { } equipment)
+        {
+            if (EpicRoadRuleService.PrepareIndependentRewards(request) is not { } rewardRequest) return [];
+            var drops = await IndependentAsync(rewardRequest, 0, cancellationToken).ConfigureAwait(false);
+            return EpicRoadRuleService.EligibleGroundRewards(drops, equipment);
+        }
         if (context.SourceType == IndependentDropSourceType.APC)
             return context.DeferIndependentDropsToDeath ? [] : ApplyDimensionEquipmentEligibility(context,
                 await IndependentAsync(request, 0, cancellationToken).ConfigureAwait(false));

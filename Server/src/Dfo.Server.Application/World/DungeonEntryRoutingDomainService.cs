@@ -34,7 +34,7 @@ public sealed class DungeonEntryRoutingDomainService(
     IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty, IKronosDungeonDomainService kronos,
     IYundyRunDomainService yundyRun,
     ITerraRaceDomainService terraRace, IAdventurerTrainingDomainService training,
-    ITownAreaDomainService townAreas) : IDungeonEntryRoutingDomainService
+    ITownAreaDomainService townAreas, IEpicRoadDomainService epicRoad) : IDungeonEntryRoutingDomainService
 {
     public DungeonEntryIntent? AuthorizeTownSelection(SelectedSessionIdentity session, int dungeonId,
         bool raidChannel, bool mirror, DungeonEntryIntent? selection)
@@ -47,7 +47,8 @@ public sealed class DungeonEntryRoutingDomainService(
     }
 
     public ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct) =>
-        entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
+        entry.DungeonId == IEpicRoadDomainService.DungeonId ? epicRoad.EnterAsync(entry, ct)
+        : entry.IsRaidChannel || entry.Facts.Intent.Kind == DungeonEntryIntentKind.AntonRaid
             || raids.SupportsDungeon(entry.DungeonId)
             ? raids.EnterAsync(entry, ct)
         : threeKingdoms.Supports(entry.DungeonId) ? threeKingdoms.EnterAsync(entry, ct)

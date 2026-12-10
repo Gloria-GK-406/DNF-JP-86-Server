@@ -80,6 +80,12 @@ public sealed record DungeonRunCapabilities(
             EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false,
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.LostLand,
         },
+        DungeonRunKind.EpicRoad => OrdinaryRun with
+        {
+            DrawsClearCards = false, PresentsEmptyClearCards = true, UnlocksDifficulty = false,
+            AllowsOrdinaryRechallenge = false,
+            QuotaFamily = UsageQuotaFamily.EpicRoad,
+        },
         DungeonRunKind.MoroLaboratory => OrdinaryRun with
         {
             EndsOnBossClear = false, AppliesFailureWeakness = false, DrawsClearCards = false, PresentsEmptyClearCards = true,

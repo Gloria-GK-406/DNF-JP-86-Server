@@ -42,7 +42,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
             or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.LostLand or UsageQuotaFamily.MoroLaboratory or UsageQuotaFamily.RoundTable
             or UsageQuotaFamily.BattleshipGracia or UsageQuotaFamily.ThreeKingdoms or UsageQuotaFamily.GothicParty => true,
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
-            or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower => false,
+            or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower or UsageQuotaFamily.EpicRoad => false,
     };
 
     /// <summary>The stored counter an entry of this family charges.</summary>
@@ -63,7 +63,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
         UsageQuotaFamily.ThreeKingdoms => UsageQuotaKey.ThreeKingdoms(DungeonId
             ?? throw new InvalidDataException("Three Kingdoms quota requires dungeon id."), Period),
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
-            or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower
+            or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower or UsageQuotaFamily.EpicRoad
             => throw new InvalidOperationException($"{Family} is not an entry quota."),
     };
 

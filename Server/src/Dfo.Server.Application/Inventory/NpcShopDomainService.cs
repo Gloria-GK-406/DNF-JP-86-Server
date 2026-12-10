@@ -38,7 +38,7 @@ internal sealed class NpcShopDomainService(
     ICaptureAntonieDomainService captureAntonie,
     Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleDomainService growthSupport,
-    YundyRunShopAccessDomainService yundyShop,
+    YundyRunShopAccessDomainService yundyShop, IEpicRoadAccessDomainService epicRoad,
     ISnorkelingDomainService snorkeling,
     IAdventurerTrainingDomainService training,
     IGuessNumberDomainService guessNumber,
@@ -75,6 +75,9 @@ internal sealed class NpcShopDomainService(
             || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await fishing.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
             || !await farm.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
+        if (EpicRoadRuleService.ShopLocationAllows(npcId, shopId, onlineCharacters.StandingOf(session)?.Area) is { } epicRoadShop
+            && (!epicRoadShop || !await epicRoad.IsOpenAsync(now, cancellationToken).ConfigureAwait(false)))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         if (crane.RestrictsShopAccess(npcId, shopId, onlineCharacters.StandingOf(session)?.Area))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);

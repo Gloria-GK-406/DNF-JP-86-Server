@@ -5,6 +5,8 @@ public sealed record ItemSnapshot
 {
     /// <summary>Server-only disposable equipment projection; never part of the client item core.</summary>
     public bool IsMirror { get; init; }
+    /// <summary>Server-only restriction attached to an individual equipment drop.</summary>
+    public bool DisjointProhibited { get; init; }
     public ItemIdentity? MirrorSourceUid { get; init; }
     public int ItemId { get; init; }
     /// <summary>Optional appearance override. Avatar zero means transparent; null means unbound. Never part of the item wire core.</summary>

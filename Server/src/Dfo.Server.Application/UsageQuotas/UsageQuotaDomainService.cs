@@ -6,6 +6,7 @@ using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Application.World;
 using Dfo.Server.Application.World.BossTower;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Accounts;
 
 namespace Dfo.Server.Application.UsageQuotas;
 
@@ -19,8 +20,17 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
     IDomainEventSubscriber<MirrorEntryRecorded>, IDomainEventSubscriber<MirrorRewardRecorded>,
     IDomainEventSubscriber<ThreeKingdomsEntryRecorded>, IDomainEventSubscriber<ThreeKingdomsStageCleared>,
     IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DimensionBonusRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>,
-    IDomainEventSubscriber<DailyBossTowerProgressRecorded>
+    IDomainEventSubscriber<DailyBossTowerProgressRecorded>, IDomainEventSubscriber<EpicRoadQuotaRecorded>
 {
+    public ValueTask<UsageQuotaValue?> ReadAccountAsync(AccountId account, UsageQuotaKey key, CancellationToken ct) =>
+        store.ReadAccountAsync(account, key, ct);
+
+    public ValueTask HandleAsync(DomainEventEnvelope<EpicRoadQuotaRecorded> message, CancellationToken ct)
+    {
+        var p = message.Payload;
+        return ApplyAsync([new(default, UsageQuotaKey.EpicRoad(p.Counter, p.Period), p.Expected, new(p.Value, null), p.AccountId)], ct);
+    }
+
     public ValueTask<UsageQuotaValue?> ReadAsync(CharacterId character, UsageQuotaKey key, CancellationToken ct) =>
         store.ReadAsync(character, key, ct);
     public ValueTask HandleAsync(DomainEventEnvelope<GiantDragonCrystalExchangeRecorded> message, CancellationToken ct)
@@ -183,6 +193,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.ReviveCoin => Daily(key, value) && key.Name == "claim" && value.UsedCount == 1,
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.GothicParty =>
             Daily(key, value) && key.Name == "entries",
+        UsageQuotaFamily.EpicRoad => Daily(key, value) && key.Name is "entries" or "bonus" && value.UsedCount <= byte.MaxValue,
         UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.HerasDungeon => Daily(key, value) && key.Name is "entries" or "bonus",
         UsageQuotaFamily.DespairTower => Daily(key, value) && key.Name is "entries" or "clears",
         UsageQuotaFamily.TournamentDungeon => Daily(key, value) && key.Name is "120" or "121" or "122",
@@ -208,13 +219,16 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
                 || write.Expected?.UsedCount < 0 || string.IsNullOrWhiteSpace(write.Key.Name)
                 || !Enum.IsDefined(write.Key.Family) || !Accepts(write.Key, write.Value))
                 throw new InvalidDataException("Invalid or duplicate quota change.");
-            if (await store.ReadAsync(write.CharacterId, write.Key, ct).ConfigureAwait(false) != write.Expected)
+            var current = write.Key.Family == UsageQuotaFamily.EpicRoad
+                ? await store.ReadAccountAsync(write.Owner ?? throw new InvalidDataException("Epic Road quota needs its account."), write.Key, ct).ConfigureAwait(false)
+                : await store.ReadAsync(write.CharacterId, write.Key, ct).ConfigureAwait(false);
+            if (current != write.Expected)
                 throw new InvalidOperationException("Quota changed since the business decision.");
         }
         foreach (var write in writes)
             if (!await store.CompareExchangeAsync(write, ct).ConfigureAwait(false))
                 throw new InvalidOperationException("Quota changed during settlement.");
-        foreach (var identity in writes.Where(x => x.Key.Family is not (UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower))
+        foreach (var identity in writes.Where(x => x.Key.Family is not (UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower or UsageQuotaFamily.EpicRoad))
             .Select(x => (x.CharacterId, x.Key.Family)).Distinct())
             _ = await events.EnqueueAsync(new UsageQuotaChanged(identity.CharacterId, identity.Family), ct).ConfigureAwait(false);
     }

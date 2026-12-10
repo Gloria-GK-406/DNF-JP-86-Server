@@ -115,6 +115,7 @@ internal sealed class DungeonCellFactory(
                         && described.Actor.IsBoss && context.Layout.KindOf(context.Cell) == DungeonRoomKind.Boss
                             ? giantDragons.ResolveOrbDropBonus(context.Layout.DungeonId, described.Actor.Code,
                                 context.Layout.GiantDragonCardsAtEntry.Values) : 0,
+                    EpicRoadEquipmentDrops = (context.Layout.Mode as DungeonRunMode.EpicRoad)?.DropsEquipment,
                     DeferIndependentDropsToDeath = ancientGateRules.IsGuardian(context.Layout, context.MapId, described.Actor.Code),
                     SharedEquipmentBonuses = sharedEquipmentBonuses,
                     DimensionOrdinaryEntrants = (context.Layout.Mode as DungeonRunMode.Dimension)?.OrdinaryEntrants,

@@ -220,10 +220,12 @@ internal sealed class GroundPickupDomainService(
             return;
 
         var instance = GroundDropInstance.For(run, piece);
+        var disjointProhibited = EpicRoadRuleService.ProhibitsDisjoint(run.Layout.Mode, piece);
         await container.UpdateAsync(landed, current => current with
         {
             InstanceValue = current.Type is ItemTraits.Avatar or ItemTraits.Creature ? current.InstanceValue : checked((int)instance),
             Durability = piece.Durability,
+            DisjointProhibited = current.DisjointProhibited || disjointProhibited,
         }, cancellationToken).ConfigureAwait(false);
     }
 }

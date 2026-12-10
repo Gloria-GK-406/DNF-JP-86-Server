@@ -125,7 +125,19 @@ public static class Migrator
             [98] = connection => CharacterDatabaseSchema.DeclarePairPuzzle(connection),
             [99] = connection => CharacterDatabaseSchema.DeclareSeriaCommission(connection),
             [100] = connection => CharacterDatabaseSchema.DeclareDiceBoard(connection),
+            [101] = connection => CharacterDatabaseSchema.DeclareAccountDailyCounters(connection, null),
+            [102] = AddEquipmentDisjointRestriction,
         };
+
+    private static void AddEquipmentDisjointRestriction(SqliteConnection connection)
+    {
+        if (Shape.HasColumn(connection, null, "items", "disjoint_prohibited")) return;
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            ALTER TABLE items ADD COLUMN disjoint_prohibited INTEGER NOT NULL DEFAULT 0 CHECK (disjoint_prohibited IN (0,1));
+            """;
+        command.ExecuteNonQuery();
+    }
 
     private static void CompleteActivitySchema(SqliteConnection connection)
     {

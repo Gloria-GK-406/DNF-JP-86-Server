@@ -154,6 +154,7 @@ public sealed class ManagedEventConfigurationMigrationTests
                 DROP TABLE event_phoenix_weapon;
                 DROP TABLE event_snorkeling_accounts;
                 DROP TABLE event_jewelry_battle;
+                DROP TABLE account_daily_counters;
                 DROP TABLE event_configuration;
                 DROP TABLE event_fatigue_reward;
                 DROP TABLE event_guess_number;
@@ -198,6 +199,7 @@ public sealed class ManagedEventConfigurationMigrationTests
             Assert.Empty(Rows(connection, "SELECT * FROM event_jewelry_battle"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_slot_machine_day"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_adventurer_training"));
+            Assert.Empty(Rows(connection, "SELECT * FROM account_daily_counters"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_configuration"));
             Assert.Empty(Rows(connection, "SELECT * FROM event_activation_state"));
             Assert.Equal(new[] { "event_id", "revision", "input", "parameters", "state" },
@@ -325,7 +327,7 @@ public sealed class ManagedEventConfigurationMigrationTests
     {
         var schema = Rows(connection, """
             SELECT type,name,tbl_name,sql FROM sqlite_schema
-            WHERE tbl_name NOT IN ('event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon','event_growth_equipment','event_snorkeling_accounts','event_guess_number','event_mahjong_day','event_jewelry_battle','event_slot_machine_day','event_fatigue_reward')
+            WHERE tbl_name NOT IN ('account_daily_counters','event_configuration','event_activation_state','event_huge_pumpkin','event_huge_pumpkin_daily_hits','event_seria_decoration','event_phoenix_weapon','event_growth_equipment','event_snorkeling_accounts','event_guess_number','event_mahjong_day','event_jewelry_battle','event_slot_machine_day','event_fatigue_reward')
             ORDER BY type,name
             """);
         var snapshot = schema.Select(row => JsonSerializer.Serialize(row)).ToList();

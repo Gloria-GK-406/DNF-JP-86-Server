@@ -47,6 +47,21 @@ public sealed class EquipmentDisjointRuleServiceTests
             (await rules.ResolveAsync(unidentified, EquipmentDisjointSettings.System, 1, default)).Rejection);
     }
 
+    [Fact]
+    public async Task Instance_restriction_blocks_system_and_expert_disjoint()
+    {
+        var rules = new EquipmentDisjointRuleService(new Content());
+        var ordinary = Piece();
+        var limited = ordinary with { Core = ordinary.Core with { DisjointProhibited = true } };
+
+        Assert.Equal(EquipmentDisjointRejection.None,
+            (await rules.ResolveAsync(ordinary, EquipmentDisjointSettings.System, 17, default)).Rejection);
+        Assert.NotNull(await rules.ExpertTargetAsync(ordinary.Core, default));
+        Assert.Equal(EquipmentDisjointRejection.CannotDisjoint,
+            (await rules.ResolveAsync(limited, EquipmentDisjointSettings.System, 17, default)).Rejection);
+        Assert.Null(await rules.ExpertTargetAsync(limited.Core, default));
+    }
+
     private static EquipmentDisjointCandidate Piece() =>
         new(3000, ItemSnapshot.FromCore(StackableItemCore.Create(1, 3000, 1234), false));
 
@@ -54,7 +69,7 @@ public sealed class EquipmentDisjointRuleServiceTests
     {
         public ValueTask<EquipmentDisjointDefinition?> GetEquipmentAsync(
             int itemId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<EquipmentDisjointDefinition?>(new(150, 10, 1, true));
+            ValueTask.FromResult<EquipmentDisjointDefinition?>(new(150, 10, 1, true) { Grade = 10 });
 
         public ValueTask<PortableDisjointMachineDefinition?> GetPortableMachineAsync(
             int itemId, CancellationToken cancellationToken) =>

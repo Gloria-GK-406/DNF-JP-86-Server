@@ -41,6 +41,11 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton(new HalloweenTrainOptions(configuration.GetValue("HalloweenTrain:MaxCandyCartBonus", 10)));
         services.TryAddSingleton<HalloweenTrainRuleService>();
         services.TryAddSingleton<IHalloweenTrainDomainService, HalloweenTrainDomainService>();
+        services.AddManagedEvent<EpicRoadEvent>();
+        services.TryAddSingleton(new EpicRoadLootOptions(configuration.GetValue("EpicRoad:EquipmentDrops", true)));
+        services.TryAddSingleton<EpicRoadRuleService>();
+        services.TryAddSingleton<IEpicRoadDomainService, EpicRoadDomainService>();
+        services.TryAddSingleton<IEpicRoadAccessDomainService, EpicRoadAccessDomainService>();
         services.AddManagedEvent<HerasEntranceEvent>();
         services.AddManagedEvent<MoroLaboratoryEvent>();
         var defenseSeconds = configuration.GetValue("MoroLaboratory:DefenseSeconds", 120);

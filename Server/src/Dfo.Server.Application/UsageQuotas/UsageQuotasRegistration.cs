@@ -7,6 +7,8 @@ using Dfo.Server.Application.Sessions;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
+using Dfo.Server.Abstractions.UsageQuotas;
+
 namespace Dfo.Server.Application.UsageQuotas;
 
 /// <summary>What the UsageQuotas domain registers; called once from <see cref="Dfo.Server.Application.ApplicationModule"/>.</summary>
@@ -47,6 +49,7 @@ internal static class UsageQuotasRegistration
             Dfo.Server.Application.UsageQuotas.UsageQuotaDomainService>();
         services.AddRuntimeEventSubscriber<Dfo.Server.Abstractions.UsageQuotas.LostLandEntryRecorded,
             Dfo.Server.Application.UsageQuotas.UsageQuotaDomainService>();
+        services.AddRuntimeEventSubscriber<EpicRoadQuotaRecorded, UsageQuotaDomainService>();
         services.AddRuntimeEventSubscriber<Dfo.Server.Abstractions.UsageQuotas.HerasQuotaRecorded,
             Dfo.Server.Application.UsageQuotas.UsageQuotaDomainService>();
         services.AddRuntimeEventSubscriber<Dfo.Server.Abstractions.UsageQuotas.GoldSilverHornEntryRecorded,

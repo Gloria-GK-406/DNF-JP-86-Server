@@ -35,6 +35,7 @@ internal sealed class TownTransitDomainService(
     ICharacterDomainService characters,
     AdventurerTrainingRuleService training,
     TimeProvider clock,
+    IEpicRoadAccessDomainService epicRoad,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
 {
     private readonly ITownAreaChangeObserver[] areaObservers = [.. areaObservers];
@@ -48,6 +49,11 @@ internal sealed class TownTransitDomainService(
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(standing);
+        if (townId == IEpicRoadDomainService.TownId && standing.TownId != townId
+            && (areaId != 0 || !await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
+                || !await epicRoad.CanEnterTownAsync(session, cancellationToken).ConfigureAwait(false)))
+            return TownCrossingRefusal.EpicRoadEntry;
+
         if (townId == AdventurerTrainingEvent.ActivityTown && standing.TownId != townId
             && (areaId != 0 || !training.IsEntrySourceTown(standing.TownId)
                 || !await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
@@ -125,8 +131,8 @@ internal sealed class TownTransitDomainService(
     }
 
     public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        destination.TownId == FarmEvent.TownId
-            ? (standing.TownId == FarmEvent.TownId ? null : standing)
+        destination.TownId is FarmEvent.TownId or IEpicRoadDomainService.TownId
+            ? (standing.TownId == destination.TownId ? null : standing)
             : placement.StoredPositionAfter(standing, destination);
 
     public async ValueTask<TownAreaMembershipChange?> CrossAsync(

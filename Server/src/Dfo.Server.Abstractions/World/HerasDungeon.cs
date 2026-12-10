@@ -42,6 +42,9 @@ public interface IHerasQuotaDomainService
 }
 public interface IEntryAllowanceItemDomainService
 {
+    bool IsEpicRoadTicket(int itemId);
+    ValueTask<OpeningInventoryReceipt> UseEpicRoadTicketAsync(SelectedSessionIdentity session, BusinessSlot source,
+        DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct);
     ValueTask<OpeningInventoryReceipt> UseDimensionTicketAsync(SelectedSessionIdentity session, BusinessSlot source,
         DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct);
     bool Supports(int itemId);
@@ -51,5 +54,6 @@ public interface IEntryAllowanceItemRuleService
 {
     bool Supports(int itemId);
     ValueTask<StackableActionDefinition?> DefinitionAsync(int itemId, CancellationToken ct);
+    ValueTask<StackableActionDefinition?> EpicRoadDefinitionAsync(int itemId, CancellationToken ct);
     ValueTask<StackableActionDefinition?> DimensionDefinitionAsync(int itemId, CancellationToken ct);
 }

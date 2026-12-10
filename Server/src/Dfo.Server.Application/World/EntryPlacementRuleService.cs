@@ -29,7 +29,7 @@ internal sealed class EntryPlacementRuleService(
     private const byte ArrivalAreaState = 3;
 
     public async ValueTask<bool> CanRememberInnAsync(int townId, CancellationToken cancellationToken) =>
-        !CoupleRoomTown.Is(townId) && !IsSpecialTown(townId)
+        CanUseInn(townId)
         && await TryResolveTownGateSpawnAsync(townId, cancellationToken).ConfigureAwait(false) is not null;
 
     public async ValueTask<ChannelEntryPolicyState> ResolveAsync(
@@ -104,8 +104,8 @@ internal sealed class EntryPlacementRuleService(
     public TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts) => CoupleRoomRules.RefuseCrossing(facts);
 
     public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        // Both areas share the original return point; even an internal crossing must not replace it.
-        destination.TownId == IAdventurerTrainingDomainService.ActivityTown
+        // Event towns retain the original return point, including on disconnect or movement inside.
+        destination.TownId is IAdventurerTrainingDomainService.ActivityTown or IEpicRoadDomainService.TownId
             ? null : CoupleRoomRules.StoredPositionAfter(standing, destination);
 
     public TownHousingChange HousingChangeOf(int fromTownId, int toTownId) =>
@@ -115,9 +115,8 @@ internal sealed class EntryPlacementRuleService(
         int persistedTownId,
         CancellationToken cancellationToken)
     {
-        // Historical saves may contain the special town; a general channel must not restore it.
-        var townId = persistedTownId > 0 && !CoupleRoomTown.Is(persistedTownId) && !IsSpecialTown(persistedTownId)
-            ? persistedTownId : options.DefaultTownId;
+        // A historical save may point to a temporary town that has no ordinary login scene.
+        var townId = CanUseInn(persistedTownId) ? persistedTownId : options.DefaultTownId;
         var spawn = await TryResolveTownGateSpawnAsync(townId, cancellationToken).ConfigureAwait(false);
         if (spawn is not null)
             return spawn;
@@ -157,6 +156,9 @@ internal sealed class EntryPlacementRuleService(
             IsTransient: false,
             SharesTownPresence: SharesTownPresence(gate));
     }
+
+    private bool CanUseInn(int townId) =>
+        townId > 0 && townId != IEpicRoadDomainService.TownId && !CoupleRoomTown.Is(townId) && !IsSpecialTown(townId);
 
     private bool IsSpecialTown(int townId) =>
         townId == options.SaintHornTownId || townId == options.PvpTownId || townId == options.RaidTownId;
