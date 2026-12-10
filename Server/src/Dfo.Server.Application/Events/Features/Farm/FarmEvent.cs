@@ -31,6 +31,7 @@ internal static class FarmRegistration
         services.TryAddSingleton<FarmRuleService>();
         services.TryAddSingleton<FarmTownNpcRuleService>();
         services.TryAddSingleton<IFarmDomainService, FarmDomainService>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonClearRewardContribution, FarmClearReward>());
         return services;
     }
 }

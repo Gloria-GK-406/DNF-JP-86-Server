@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Scheduling;
@@ -21,6 +22,7 @@ internal static class HugePumpkinRegistration
         services.AddManagedEvent<HugePumpkinEvent>();
         services.TryAddSingleton<HugePumpkinRuleService>();
         services.TryAddSingleton<IHugePumpkinDomainService, HugePumpkinDomainService>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonClearRewardContribution, HugePumpkinClearReward>());
         services.AddScoped<HugePumpkinDailyRefresh>();
         services.AddScheduledTaskFactory(sp => new("huge-pumpkin.daily-refresh",
             new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(HugePumpkinDailyRefresh)));

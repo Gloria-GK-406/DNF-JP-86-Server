@@ -25,7 +25,6 @@ internal sealed class DungeonClearSettlementDomainService(
     ICardRewardDomainService cardRewards,
     ICharacterExperienceAwardDomainService experience,
     ICharacterDungeonDifficultyDomainService difficulties,
-    IHugePumpkinDomainService hugePumpkin,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -35,7 +34,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IHellDungeonEntryRuleService hellRules,
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie,
     ITerraRaceDomainService terraRace,
-    IFarmDomainService farm, ITreasureCityDomainService treasureCity,
+    ITreasureCityDomainService treasureCity,
     IEnumerable<IDungeonClearRewardContribution> rewardContributions) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
@@ -183,8 +182,6 @@ internal sealed class DungeonClearSettlementDomainService(
             await events.EnqueueAsync(ClearSettled(accountId, characterId, settledRun, clear, award is not null,
                 settlementLevel, now), cancellationToken).ConfigureAwait(false);
         ItemDeliveryReceipt? contribution = null;
-        ItemDeliveryReceipt? pumpkinAxe = null;
-        ItemDeliveryReceipt? farmCotton = null;
         List<ItemDeliveryReceipt?> contributedRewards = [];
         TerraRaceResult? raceResult = null;
         if (runs.Find(characterId) is { Layout.Mode: DungeonRunMode.TerraRace } race && race.RunId.Value == runId)
@@ -204,8 +201,6 @@ internal sealed class DungeonClearSettlementDomainService(
 
             if (session is not null)
             {
-                pumpkinAxe = await hugePumpkin.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
-                farmCotton = await farm.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
                 foreach (var reward in rewardContributions.OrderBy(reward => reward.Order))
                     contributedRewards.Add(await reward.AwardAsync(completed, session, settlementLevel, now, cancellationToken)
                         .ConfigureAwait(false));
@@ -227,13 +222,6 @@ internal sealed class DungeonClearSettlementDomainService(
                 && member.AccountId == accountId) is { } participant)
                 await treasureCity.RecordRecommendedClearAsync(run, participant, settlementLevel, clearedAt, cancellationToken)
                     .ConfigureAwait(false);
-            var allRoomsCleared = run.Layout.Cells.Where(x => x.Value.MapCandidates.Count > 0)
-                .All(x => run.ClearedCells.Contains(x.Key));
-            var elapsed = (int)Math.Clamp(Math.Ceiling((clearedAt - run.StartedAt).TotalSeconds), 0, int.MaxValue);
-            await events.EnqueueAsync(new DailyChallengeDungeonSettled(characterId, runId, dungeonId, (int)run.Difficulty,
-                clearedAt, elapsed, Math.Max(1, run.ClearParticipants.Length), clear.ClientRankPoint,
-                run.RevivalCoinPayments.ContainsKey(characterId), allRoomsCleared)
-                { HellPartyDefeated = run.HellPartyDefeated }, cancellationToken).ConfigureAwait(false);
             if (run.Layout.CaptureAntonie is not null)
                 capture = await captureAntonie.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
         }
@@ -241,7 +229,7 @@ internal sealed class DungeonClearSettlementDomainService(
         {
             Despair = tower,
             TerraRace = raceResult,
-            ItemRewards = [.. new[] { contribution, pumpkinAxe, farmCotton }.Concat(contributedRewards).OfType<ItemDeliveryReceipt>()],
+            ItemRewards = [.. new[] { contribution }.Concat(contributedRewards).OfType<ItemDeliveryReceipt>()],
             CaptureAntonie = capture,
         };
     }

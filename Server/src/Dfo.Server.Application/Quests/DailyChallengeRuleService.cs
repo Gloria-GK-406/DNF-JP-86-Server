@@ -92,7 +92,7 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
         _ => 0,
     };
 
-    internal async ValueTask<bool> MatchesClearAsync(QuestDefinition quest, DailyChallengeDungeonSettled clear, byte level,
+    internal async ValueTask<bool> MatchesClearAsync(QuestDefinition quest, DungeonClearSettled clear, byte level,
         CancellationToken ct)
     {
         var args = quest.ObjectiveArguments;
@@ -100,17 +100,17 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
         {
             var declared = false;
             for (var i = 0; i + 1 < args.Count; i += 2)
-                declared |= args[i] == clear.DungeonId && clear.Difficulty >= args[i + 1];
+                declared |= args[i] == clear.DungeonId && (int)clear.Difficulty >= args[i + 1];
             if (!declared) return false;
             return quest.ObjectiveSubType switch
             {
                 5 when quest.DungeonClearSubArguments.Count == 2 => clear.PartySize >= quest.DungeonClearSubArguments[0],
                 6 => true,
-                7 when quest.DungeonClearSubArguments.Count == 1 => clear.Score >= quest.DungeonClearSubArguments[0],
+                7 when quest.DungeonClearSubArguments.Count == 1 => clear.ClientRankPoint >= quest.DungeonClearSubArguments[0],
                 _ => false,
             };
         }
-        if (quest.ObjectiveTypeCode != "condition under clear" || args.Count < 2 || clear.Difficulty < args[1]
+        if (quest.ObjectiveTypeCode != "condition under clear" || args.Count < 2 || (int)clear.Difficulty < args[1]
             || !await MatchesDungeonAsync(args[0], clear.DungeonId, level, ct).ConfigureAwait(false))
             return false;
         return quest.ObjectiveSubType switch
@@ -119,7 +119,7 @@ internal sealed class DailyChallengeRuleService(IDailyActivityDefinitionSource a
             4 => !clear.UsedReviveCoin,
             5 when args.Count == 4 => clear.PartySize >= args[2],
             6 => true,
-            7 when args.Count == 4 => clear.Score >= args[2],
+            7 when args.Count == 4 => clear.ClientRankPoint >= args[2],
             11 => clear.AllRoomsCleared,
             23 => clear.HellPartyDefeated,
             _ => false,

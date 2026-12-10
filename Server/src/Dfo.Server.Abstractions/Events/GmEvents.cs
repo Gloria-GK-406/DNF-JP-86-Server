@@ -15,6 +15,5 @@ public abstract record EventRefreshReason
     public abstract record ManagedEventChanged(int EventId) : EventRefreshReason;
     public sealed record ConfigurationChanged(int EventId) : ManagedEventChanged(EventId);
     public sealed record ActivationChanged(int EventId) : ManagedEventChanged(EventId);
-    public sealed record DungeonClear : EventRefreshReason;
     public sealed record EventSignal(int EventId, string Kind) : EventRefreshReason;
 }

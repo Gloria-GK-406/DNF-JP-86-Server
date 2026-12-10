@@ -9,6 +9,7 @@ using Dfo.Server.Application.Quests;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Dfo.Server.Testing;
 using Microsoft.Data.Sqlite;
@@ -249,9 +250,13 @@ public sealed class DailyChallengeCharacterizationTests
         Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(echo.Body[3..]));
 
         var events = server.Services.GetRequiredService<IEventService>();
-        var clear = new DailyChallengeDungeonSettled(new CharacterId(1), Guid.NewGuid(), 5040, 0,
-            CharacterizationHost.Now, 80, 1, 100, false, false);
-        Task RecordAsync(DailyChallengeDungeonSettled fact) =>
+        var clear = new DungeonClearSettled(new AccountId(1), new CharacterId(1), new DungeonRunId(Guid.NewGuid()), 5040,
+            DungeonDifficulty.Normal, DungeonRunKind.Ordinary, 60, CharacterizationHost.Now)
+        {
+            ClearOpen = true, ClearedAt = CharacterizationHost.Now, Participated = true, Awarded = true,
+            PartySize = 1, ElapsedSeconds = 80, ClientRankPoint = 100,
+        };
+        Task RecordAsync(DungeonClearSettled fact) =>
             TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, () => events.EnqueueAsync(fact, ct)));
         await RecordAsync(clear);
         await player.ReadUntilAsync(frame => frame.Is(0, 0x0286), ct);
@@ -259,7 +264,7 @@ public sealed class DailyChallengeCharacterizationTests
         await RecordAsync(clear);
         for (var index = 1; index < 4; index++)
         {
-            await RecordAsync(clear with { RunId = Guid.NewGuid(), DungeonId = 5040 + index });
+            await RecordAsync(clear with { RunId = new DungeonRunId(Guid.NewGuid()), DungeonId = 5040 + index });
             await player.ReadUntilAsync(frame => frame.Is(0, 0x0287), ct);
         }
         Assert.Equal(4, await ReadAsync(server, "SELECT COUNT(*) FROM character_daily_challenge_entries WHERE character_id=1 AND group_index=2 AND value_b=0;", ct));
