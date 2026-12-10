@@ -10,8 +10,8 @@ internal sealed class TreasureCityRuleService(ITreasureCityContentSource content
 {
     internal const int DungeonId = 4107;
     internal const int TownId = 2;
-    internal const int ExchangeNpcId = 20061;
-    internal const int ExchangeShopId = 1231;
+    private const int ExchangeNpcId = 20061;
+    private const int ExchangeShopId = 1231;
     private const int WorldMapId = 14;
     private const byte ExchangeAreaId = 2;
 
@@ -35,7 +35,7 @@ internal sealed class TreasureCityRuleService(ITreasureCityContentSource content
 
     internal async ValueTask<TownNpcPlacement?> ReadExchangePlacementAsync(byte townId, byte areaId, CancellationToken ct)
     {
-        if (!Enabled || townId != TownId || areaId != ExchangeAreaId
+        if (!Enabled || !IsExchangeArea(townId, areaId)
             || (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is not { } area)
             return null;
 
@@ -49,6 +49,13 @@ internal sealed class TreasureCityRuleService(ITreasureCityContentSource content
 
         return new(townId, areaId, new(560, 265) { NpcId = ExchangeNpcId }, FacesLeft: true);
     }
+
+    internal static bool UsesExchangeShop(int npcId, int? shopId) => npcId == ExchangeNpcId || shopId == ExchangeShopId;
+
+    internal static bool MatchesExchangeShop(int npcId, int? shopId) =>
+        npcId == ExchangeNpcId && (shopId is null || shopId == ExchangeShopId);
+
+    internal static bool IsExchangeArea(byte townId, byte areaId) => townId == TownId && areaId == ExchangeAreaId;
 
     public static bool IsRoomShop(int shopId) => shopId is >= 1226 and <= 1230;
 

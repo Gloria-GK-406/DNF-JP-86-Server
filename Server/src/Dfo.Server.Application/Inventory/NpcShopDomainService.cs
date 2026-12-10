@@ -67,13 +67,8 @@ internal sealed class NpcShopDomainService(
             : activityAdmission.Conflict(ActivityAdmission.NpcShop, session) is not null
                 || onlineCharacters.StandingOf(session) is null)
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        if (npcId == TreasureCityRuleService.ExchangeNpcId || shopId == TreasureCityRuleService.ExchangeShopId)
-        {
-            if (npcId != TreasureCityRuleService.ExchangeNpcId || shopId != TreasureCityRuleService.ExchangeShopId
-                || !await CanUseTreasureCityExchangeAsync(session, now, cancellationToken).ConfigureAwait(false))
-                return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        }
-        if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
+        if (!await treasureCityExchange.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
+            || !await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
             || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await gothicParty.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
             || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
@@ -261,10 +256,8 @@ internal sealed class NpcShopDomainService(
     {
         if (!sessions.IsInWorld(session))
             return new(NpcShopRejection.NoSession, []);
-        if (npcId == TreasureCityRuleService.ExchangeNpcId
-            && !await CanUseTreasureCityExchangeAsync(session, now, cancellationToken).ConfigureAwait(false))
-            return new(NpcShopRejection.ShopUnavailable, []);
-        if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
+        if (!await treasureCityExchange.CanAccessShopAsync(session, npcId, null, now, cancellationToken).ConfigureAwait(false)
+            || !await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
             || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await luckyBalloon.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
@@ -301,11 +294,6 @@ internal sealed class NpcShopDomainService(
         }
         return new(NpcShopRejection.None, result);
     }
-
-    private async ValueTask<bool> CanUseTreasureCityExchangeAsync(SelectedSessionIdentity session, DateTimeOffset now,
-        CancellationToken ct) => onlineCharacters.StandingOf(session)?.Position is { } position
-        && await treasureCityExchange.ReadDisplayAsync(position.TownId, position.AreaId, now, ct).ConfigureAwait(false)
-            is { Visible: true };
 
     private async ValueTask<NpcShopExpertJob> ReadExpertJobAsync(CharacterId owner, CancellationToken ct)
     {

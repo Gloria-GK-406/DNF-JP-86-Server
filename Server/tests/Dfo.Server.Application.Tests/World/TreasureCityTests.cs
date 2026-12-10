@@ -140,12 +140,22 @@ public sealed class TreasureCityTests
             fixture.Session, new(1, 2, 11), new CharacterPositionState(2, 11, 0, 0, 0), true, 100);
     }
 
-    [SkippableFact]
-    public async Task Calendar_and_exchange_follow_the_same_switch_and_period()
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Calendar_and_exchange_follow_the_same_switch_for_both_placement_sources(bool staticPlacement)
     {
         await TestGameplay.RunAsync(async () =>
         {
-            await using var f = await CreateFixtureAsync(open: false);
+            const int exchangeNpc = 20061;
+            const int exchangeShop = 1231;
+            await using var f = await CreateFixtureAsync(staticPlacement ? services =>
+                services.AddSingleton<ITownDefinitionSource>(sp => ProtocolAlgorithmFixture.Decorate<ITownDefinitionSource>(
+                    ActivatorUtilities.CreateInstance<PvfTownDefinitionSource>(sp), (method, args) =>
+                        method.Name == nameof(ITownDefinitionSource.GetNpcIdsAsync)
+                            && args[0] is string path && path.EndsWith("/Underfoot_Event.map", StringComparison.OrdinalIgnoreCase)
+                            ? (true, ValueTask.FromResult<IReadOnlyList<int>>([exchangeNpc])) : (false, null))) : null,
+                open: false);
             var now = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.FromHours(8));
             var visibility = f.Services.GetRequiredService<IActivityTownNpcDomainService>();
             var management = f.Services.GetRequiredService<IEventManagementDomainService>();
@@ -156,22 +166,28 @@ public sealed class TreasureCityTests
             var eventId = TreasureCityEvent.Definition.EventId;
             runtime.Begin(f.Session, new(1, 2, 2), new(2, 2, 560, 265, 0), true, 100);
 
-            async Task<NpcShopPurchaseResult> BuyAsync()
+            async Task<NpcShopPurchaseResult> BuyAsync(int npcId = exchangeNpc, int shopId = exchangeShop)
             {
                 await using var tx = f.Scope.Begin();
                 var purchase = await TestEffectFootprints.Run(f.Session, effects => shop.PurchaseAsync(
-                    f.Session, product, 1, TreasureCityRuleService.ExchangeShopId, TreasureCityRuleService.ExchangeNpcId, now, effects, default));
+                    f.Session, product, 1, shopId, npcId, now, effects, default));
                 await tx.CommitAsync(default);
                 return purchase;
             }
 
-            async Task<bool> IsVisibleAsync() => Assert.Single(
-                await visibility.ReadDisplaysAsync(2, 2, eventId, now, default),
-                display => display.Placement.Position.NpcId == TreasureCityRuleService.ExchangeNpcId).Visible;
+            async Task CheckProjectionAsync(bool visible)
+            {
+                var displays = await visibility.ReadDisplaysAsync(2, 2, eventId, now, default);
+                if (staticPlacement)
+                    Assert.Empty(displays);
+                else
+                    Assert.Equal(visible, Assert.Single(displays, display => display.Placement.Position.NpcId == exchangeNpc).Visible);
+            }
 
-            Assert.False(await IsVisibleAsync());
+            await CheckProjectionAsync(false);
             Assert.DoesNotContain(await management.GetEventInfoListAsync(Player.AccountId, now, default), info => info.EventId == eventId);
             Assert.Equal(NpcShopRejection.ShopUnavailable, (await BuyAsync()).Rejection);
+            Assert.Equal(NpcShopRejection.ShopUnavailable, (await shop.PurchaseCountsAsync(f.Session, exchangeNpc, now, default)).Rejection);
             await using (var tx = f.Scope.Begin())
             {
                 await EnableAsync(management, now);
@@ -179,7 +195,7 @@ public sealed class TreasureCityTests
                     .GrantAllPersistentAsync(Character, RewardId, bags, default);
                 await tx.CommitAsync(default);
             }
-            Assert.True(await IsVisibleAsync());
+            await CheckProjectionAsync(true);
             var row = Assert.Single(await management.GetEventInfoListAsync(Player.AccountId, now, default), info => info.EventId == eventId);
             Assert.True(row.HasDetail);
             Assert.Equal("壕罐的财宝之城", row.Title);
@@ -187,6 +203,9 @@ public sealed class TreasureCityTests
             Assert.DoesNotContain(await management.GetEventInfoListAsync(Player.AccountId, row.EndsAt, default), info => info.EventId == eventId);
             Assert.Empty(await visibility.ReadDisplaysAsync(2, 11, eventId, now, default));
             Assert.Empty(await visibility.ReadDisplaysAsync(2, 2, eventId + 1, now, default));
+            Assert.Equal(NpcShopRejection.ShopUnavailable, (await BuyAsync(npcId: 1)).Rejection);
+            Assert.Equal(NpcShopRejection.ShopUnavailable, (await BuyAsync(shopId: 1)).Rejection);
+            Assert.Equal(NpcShopRejection.None, (await shop.PurchaseCountsAsync(f.Session, exchangeNpc, now, default)).Rejection);
             Assert.NotNull((await BuyAsync()).Receipt);
             Assert.Equal(0, await CountAsync(f, RewardId));
             Assert.Equal(1, await CountAsync(f, product));
@@ -197,7 +216,7 @@ public sealed class TreasureCityTests
                 await management.ChangeAsync(new(eventId, 2, "disable"), "test", now, default);
                 await tx.CommitAsync(default);
             }
-            Assert.False(await IsVisibleAsync());
+            await CheckProjectionAsync(false);
             Assert.DoesNotContain(await management.GetEventInfoListAsync(Player.AccountId, now, default), info => info.EventId == eventId);
             Assert.Equal(NpcShopRejection.ShopUnavailable, (await BuyAsync()).Rejection);
         });
