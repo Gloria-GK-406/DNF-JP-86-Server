@@ -158,12 +158,13 @@ public sealed class DiceBoardWireTests
         await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
         {
             var saved = Assert.IsType<DiceBoardProgress>(await store.ReadAsync(owner.AccountId, "initial", ct));
-            await store.SaveAsync(owner.AccountId, "initial", saved with { Position = 26 }, ct);
+            await store.SaveAsync(owner.AccountId, "initial", saved with { Position = 26, Laps = 1 }, ct);
         }));
 
         await player.SendAsync(0x0276, [], ct);
         var before = await player.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct);
         Assert.Equal(26, BinaryPrimitives.ReadUInt16LittleEndian(before.Body[7..]));
+        Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(before.Body[13..]));
 
         var beforeMalformed = player.Frames.Count();
         await player.SendAsync(0x0277, [0, 0], ct);
@@ -181,6 +182,7 @@ public sealed class DiceBoardWireTests
         var position = landing == 4 ? 21 : landing;
         var remaining = landing == 7 ? 2 : 1;
         Assert.Equal(remaining, BinaryPrimitives.ReadUInt16LittleEndian(roll.Body[3..]));
+        Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(roll.Body[5..]));
 
         var sequence = player.LastOutboundSequence;
         var frameCount = player.Frames.Count();
@@ -192,8 +194,9 @@ public sealed class DiceBoardWireTests
         await player.SendAsync(0x0276, [], ct);
         var reopened = await player.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct);
         Assert.Equal(position, BinaryPrimitives.ReadUInt16LittleEndian(reopened.Body[7..]));
+        Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(reopened.Body[13..]));
         var view = await ChatAsync(player, "!dice", ct);
-        Assert.Contains($"spot {position}/27 | laps 1 | rolls {remaining}", view);
+        Assert.Contains($"spot {position}/27 | laps 2 | rolls {remaining}", view);
         Assert.DoesNotContain("+ bonus", view);
         var mail = Assert.Single(await server.QueryAsync("""
             SELECT a.gold_amount, m.receiver_character_id FROM mailbox_messages m

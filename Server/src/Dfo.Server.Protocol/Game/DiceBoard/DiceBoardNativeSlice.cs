@@ -41,14 +41,14 @@ internal sealed class DiceBoardNativeEncoder : GameCmdMessageEncoder<DiceBoardNa
     {
         if (result is { Status: DiceBoardStatus.Ready, View: { } view })
         {
-            // A21 query reads four u16 and two u32 fields. The candidate leaves the
-            // ancillary counters at zero instead of claiming native milestone rewards.
             var body = new byte[17];
             body[0] = 1;
             BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(1), (ushort)Math.Min(view.Laps, ushort.MaxValue));
             BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(3), (ushort)view.Allowance);
             BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(5), (ushort)view.Rolls);
             BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(7), (ushort)view.Position);
+            // The final u32 drives the native milestone display.
+            BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(13), (uint)view.Laps);
             return body;
         }
 
@@ -59,7 +59,7 @@ internal sealed class DiceBoardNativeEncoder : GameCmdMessageEncoder<DiceBoardNa
             body[1] = (byte)roll.First;
             body[2] = (byte)roll.Second;
             BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(3), (ushort)after.Rolls);
-            // Assets are delivered through mail. The inline reward field remains zero.
+            BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(5), (uint)after.Laps);
             return body;
         }
 
