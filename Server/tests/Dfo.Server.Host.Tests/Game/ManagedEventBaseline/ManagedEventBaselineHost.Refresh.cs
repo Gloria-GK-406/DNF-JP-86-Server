@@ -100,6 +100,7 @@ internal sealed partial class ManagedEventBaselineHost
             .PreparePartyEntry([new(Session.AccountId, Session.CharacterId, 0, true)], layout,
                 DungeonDifficulty.Normal, DungeonCellSeed.CompleteEmpty(cell, mapId), DungeonRunId.New(), Now).Run));
         if (!cleared) return run;
+
         TestGameplay.Run(Services, () =>
         {
             Assert.NotNull(Get<IDungeonRunSettlementDomainService>().TryOpenClear(
@@ -108,8 +109,18 @@ internal sealed partial class ManagedEventBaselineHost
             Assert.NotNull(Get<IDungeonRunCardDomainService>().FixClearRewardCards(Session.CharacterId, run.RunId,
                 new(ClearRewardCardKind.Free, slots, 0), new(ClearRewardCardKind.Paid, slots, 0), paidFlipCost: null));
         });
-
         return run;
+    }
+
+    private Task<DungeonRunState> PrepareClearAsync(int dungeonId = 1, bool practice = false, bool cleared = true, bool consumesFatigue = false) =>
+        PrepareSettlingRunAsync(dungeonId: dungeonId, practice: practice, consumesFatigue: consumesFatigue, cleared: cleared);
+
+    private Task SubmitClearAsync() => SendPreparedClearResultAsync();
+
+    internal async Task RunClearCommandAsync(bool consumesFatigue)
+    {
+        await PrepareClearAsync(consumesFatigue: consumesFatigue);
+        await SubmitClearAsync();
     }
 
     private sealed class NoGuildContributions : IGuildRedPacketRuleSource

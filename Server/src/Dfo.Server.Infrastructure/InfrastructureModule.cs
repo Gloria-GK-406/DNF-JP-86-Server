@@ -107,6 +107,8 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IMahjongDefinitionSource, PvfMahjongDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IPhoenixWeaponDefinitionSource, PvfPhoenixWeaponDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.ICardGameDefinitionSource, PvfCardGameDefinitionSource>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IDailyAttendanceDefinitionSource, PvfDailyAttendanceDefinitionSource>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IPcRoomTimePointDefinitionSource, PvfPcRoomTimePointDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IJoustDefinitionSource, PvfJoustDefinitionSource>();
         services.TryAddSingleton<IQuestDefinitionSource, PvfQuestDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.World.ICycleDungeonDefinitionSource, PvfCycleDungeonDefinitionSource>();

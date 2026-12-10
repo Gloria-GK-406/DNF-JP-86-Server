@@ -29,7 +29,7 @@ namespace Dfo.Server.Application.Users;
 /// not a disagreement between stores: <see cref="StandingOf"/> reports it.
 /// </para>
 /// </remarks>
-internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transactions, SelectedSessionBindings bindings)
+internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transactions, SelectedSessionBindings bindings, TimeProvider clock)
 {
     private static long lastGeneration;
     private readonly object sync = new();
@@ -38,7 +38,10 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
     private readonly Dictionary<AccountId, Selection> selections = [];
     private readonly Dictionary<GameSessionIdentity, SessionEndpoint> endpoints = [];
 
-    internal OnlineStateRegistry(IDomainTransactionAccessor transactions) : this(transactions, new()) { }
+    internal OnlineStateRegistry(IDomainTransactionAccessor transactions) : this(transactions, new(), TimeProvider.System) { }
+
+    internal OnlineStateRegistry(IDomainTransactionAccessor transactions, SelectedSessionBindings bindings)
+        : this(transactions, bindings, TimeProvider.System) { }
 
     public void PrepareAuthentication(OnlineUserId onlineUserId, AccountId accountId)
     {
@@ -189,7 +192,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
             // generation it was selected under.
             owner.Advance();
             bindings.Bind(owner.Connection, selection.Session);
-            selection.EnterWorld(owner.Id, owner.Connection);
+            selection.EnterWorld(owner.Id, owner.Connection, clock.GetUtcNow());
         }
     }
 
@@ -200,9 +203,16 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
         lock (sync)
         {
             if (FindExact(session) is not { } selection) return false;
-            selection.Fence();
+            selection.Fence(clock.GetUtcNow());
             return true;
         }
+    }
+
+    internal (DateTimeOffset Start, DateTimeOffset? End)? WorldInterval(SelectedSessionIdentity session)
+    {
+        lock (sync)
+            return FindExact(session) is { WorldStartedAt: { } start } selection
+                ? (start, selection.WorldEndedAt) : null;
     }
 
     public bool ReleaseExact(SelectedSessionIdentity session)
@@ -249,6 +259,13 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
     public IReadOnlyList<SelectedSessionIdentity> SnapshotSelections()
     {
         lock (sync) return selections.Values.Select(value => value.Session).ToArray();
+    }
+
+    public IReadOnlyList<SelectedSessionIdentity> SnapshotInWorldEnteredBy(DateTimeOffset cutoff)
+    {
+        lock (sync)
+            return selections.Values.Where(value => !value.Fenced && value.WorldStartedAt <= cutoff && InWorld(value))
+                .Select(value => value.Session).ToArray();
     }
 
     public SelectedSessionStanding? StandingOf(SelectedSessionIdentity session)
@@ -483,7 +500,7 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
     {
         public SelectedSessionIdentity Session { get; } = session;
 
-        public SelectedSessionPhase Phase { get; private set; } = SelectedSessionPhase.Selected;
+        public SelectedSessionPhase Phase => WorldStartedAt.HasValue ? SelectedSessionPhase.InWorld : SelectedSessionPhase.Selected;
 
         /// <summary>The online user the session entered the world through.</summary>
         public OnlineUserId? Owner { get; private set; }
@@ -492,14 +509,21 @@ internal sealed class OnlineStateRegistry(IDomainTransactionAccessor transaction
 
         public NetworkConnectionContext? Connection { get; private set; }
 
-        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection)
+        public DateTimeOffset? WorldStartedAt { get; private set; }
+        public DateTimeOffset? WorldEndedAt { get; private set; }
+
+        public void EnterWorld(OnlineUserId owner, NetworkConnectionContext connection, DateTimeOffset now)
         {
-            Phase = SelectedSessionPhase.InWorld;
             Owner = owner;
             Connection = connection;
+            WorldStartedAt = now;
         }
 
-        public void Fence() => Fenced = true;
+        public void Fence(DateTimeOffset now)
+        {
+            Fenced = true;
+            WorldEndedAt ??= now;
+        }
     }
 
     private sealed class OnlineUser(OnlineUserId id, NetworkConnectionContext connection)

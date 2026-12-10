@@ -31,6 +31,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IHugePumpkinDomainService hugePumpkin,
     IPhoenixWeaponDomainService phoenixWeapon,
     IMahjongDomainService mahjong,
+    IDailyAttendanceDomainService dailyAttendance,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
     IAccountLuckyStarDomainService luckyStars,
@@ -189,6 +190,7 @@ internal sealed class DungeonClearSettlementDomainService(
         ItemDeliveryReceipt? contribution = null;
         ItemDeliveryReceipt? pumpkinAxe = null;
         var growthEquipmentChanged = false;
+        var dailyAttendanceChanged = false;
         TerraRaceResult? raceResult = null;
         if (runs.Find(characterId) is { Layout.Mode: DungeonRunMode.TerraRace } race && race.RunId.Value == runId)
             raceResult = await terraRace.SettleAsync(characterId, race, cancellationToken).ConfigureAwait(false);
@@ -201,6 +203,9 @@ internal sealed class DungeonClearSettlementDomainService(
                 await itemDelivery.GrantByMailAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
                     new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
                     .ConfigureAwait(false);
+            if (completed.Layout.DungeonId == dungeonId && completed.ClearOpen && !completed.Layout.IsPractice && completed.Layout.Mode.Kind == DungeonRunKind.Ordinary
+                && completed.ClearParticipants.Any(member => member.CharacterId == characterId && member.AccountId == accountId))
+                dailyAttendanceChanged = await dailyAttendance.RecordClearAsync(accountId, characterId, runId, dungeonId, settlementLevel, now, cancellationToken).ConfigureAwait(false);
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
             {
                     fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
@@ -257,7 +262,7 @@ internal sealed class DungeonClearSettlementDomainService(
             if (run.Layout.CaptureAntonie is not null)
                 capture = await captureAntonie.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
         }
-        return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed,unlocked)
+        return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed || dailyAttendanceChanged,unlocked)
         {
             Despair = tower,
             TerraRace = raceResult,

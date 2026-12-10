@@ -9,6 +9,7 @@ import { GrowthSupportParameters, initialGrowthSupport, prepareGrowthSupport } f
 import { initialPhoenixWeapon, PhoenixWeaponParameters } from './PhoenixWeaponParameters';
 import { SnorkelingParameters, initialSnorkelingPhase } from './SnorkelingParameters';
 import { MahjongParameters, initialMahjong } from './MahjongParameters';
+import { HotTimeParameters, hotTimeParameters } from './HotTimeParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
 import { GuessNumberParameters, initialGuessNumber } from './GuessNumberParameters';
 
@@ -43,6 +44,7 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
   'guess-number': { label: '猜数小游戏', parameters: { Editor: GuessNumberParameters, initialValue: initialGuessNumber } },
   'slot-machine': { label: '好运袖珍罐' },
   'lucky-pick': { label: '幸运抽签' },
+  'pcroom-time-point': { label: '网吧在线点数' },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {
     label: '幸运气球',
@@ -97,6 +99,11 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
       enable: '有效期内为所选职业开启幸运角色福利。',
       disable: '停用后，新进副本和之后提交的任务取消幸运收益；进行中的副本按入场资格结算。',
     },
+  },
+  'hot-time': {
+    label: '疲劳燃烧',
+    parameters: { Editor: HotTimeParameters, initialValue: value => value, prepare: hotTimeParameters },
+    configureNotice: '本期首次启用后锁定参数及有效期。需要调整时，请新建期次。',
   },
 };
 

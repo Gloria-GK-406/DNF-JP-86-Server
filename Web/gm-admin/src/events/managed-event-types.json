@@ -28,6 +28,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "daily-attendance",
+    "hasParameters": false
+  },
+  {
     "typeKey": "daily-boss-tower",
     "hasParameters": false
   },
@@ -84,6 +88,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "hot-time",
+    "hasParameters": true
+  },
+  {
     "typeKey": "huge-pumpkin",
     "hasParameters": false
   },
@@ -117,6 +125,10 @@
   },
   {
     "typeKey": "moro-laboratory",
+    "hasParameters": false
+  },
+  {
+    "typeKey": "pcroom-time-point",
     "hasParameters": false
   },
   {

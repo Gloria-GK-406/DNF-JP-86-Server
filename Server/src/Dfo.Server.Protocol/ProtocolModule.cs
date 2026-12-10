@@ -10,7 +10,10 @@ using Dfo.Server.Protocol.Game.Mahjong;
 using Dfo.Server.Protocol.Game.SlotMachine;
 using Dfo.Server.Protocol.Game.AdventurerTraining;
 using Dfo.Server.Protocol.Game.LuckyPick;
+using Dfo.Server.Protocol.Game.DailyAttendance;
+using Dfo.Server.Protocol.Game.PcRoomTimePoint;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.HotTime;
 using Dfo.Server.Protocol.Game.Altar;
 using Dfo.Server.Protocol.Game.GuardianAltar;
 using Dfo.Server.Protocol.Game.MarriageProposal;
@@ -233,6 +236,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddManagedEventsSlice();
         Game.EventReward.EventRewardRegistration.AddEventRewardSlice(services);
         services.AddSeriaDecorationSlice();
+        services.AddHotTimeSlice();
         services.AddWeeklyAttendanceSlice();
         Game.FourDayChallenge.FourDayChallengeRegistration.AddFourDayChallengeSlice(services);
         Game.Beanstalk.BeanstalkRegistration.AddBeanstalkSlice(services);
@@ -249,6 +253,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddSlotMachineSlice();
         services.AddAdventurerTrainingSlice();
         services.AddLuckyPickSlice();
+        services.AddDailyAttendanceSlice();
+        services.AddPcRoomTimePointSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();

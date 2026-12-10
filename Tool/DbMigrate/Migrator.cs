@@ -115,7 +115,23 @@ public static class Migrator
             [88] = connection => CharacterDatabaseSchema.DeclareRecommendedClears(connection),
             [89] = connection => CharacterDatabaseSchema.DeclareLuckyPickDraws(connection),
             [90] = connection => CharacterDatabaseSchema.DeclareLuckyPickDay(connection),
+            [91] = CompleteActivitySchema,
         };
+
+    private static void CompleteActivitySchema(SqliteConnection connection)
+    {
+        using var transaction = connection.BeginTransaction();
+        // The earlier #100 lab also stamped v88, but predated the mainline v88 adventurer table.
+        CharacterDatabaseSchema.DeclareAdventurerTraining(connection, transaction);
+        CharacterDatabaseSchema.DeclareDailyAttendance(connection, transaction);
+        CharacterDatabaseSchema.DeclareHotTimeProgress(connection, transaction);
+        CharacterDatabaseSchema.DeclareOnTimeRewardOccurrences(connection, transaction);
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = CharacterDatabaseSchema.PcRoomTimePointDeclaration;
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
 
     private static void AddSlotMachineRecommendedClears(SqliteConnection connection)
     {

@@ -1,4 +1,4 @@
-# NOTI `0x03A4` `PHOENIX_WEAPON_EVENT_DATA`
+# NOTI `0x03A4` `EVENT_ATTENDANCE_DATA`
 
 <!-- rks:machine:begin -->
 
@@ -51,5 +51,13 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 签到窗口
+
+**ClientStatic / Confirmed**。RVA `0x00851110–0x00851131` 依次读取 `u32, u8, u8`。
+RVA `0x00851167–0x0085116D` 将第一个数乘 1000 后传给计时对象，`0x00851172–0x00851178`
+将第一个字节加 1 后写入活动对象。随后 `0x00851184–0x00851195` 查找并刷新窗口 `0x01B1`，
+与 [CMD 0x03C2](../client-to-server/0x03C2.md#a21-签到窗口) 的响应入口一致。
+
+**Unknown**。尚无该窗口的正常开窗样本、三个字段的业务命名或对照实帧，也未将其与 2016 年日服
+公告的签到期次绑定。国服「随时出席」活动 2370 使用 [NOTI 0x049D](NOTI-0x049D.md#a21-随时出席活动-2370)
+和窗口 `0x01FD`。采样条件见 [#544 取证路径](../../../Document/tasks/a21-activity-544/user-test.md)。

@@ -94,6 +94,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **CurrentImplementation（本地候选）**。使用活动日历 [NOTI `0x006C`](game/server-to-client/NOTI-0x006C.md)、邮箱提醒 [NOTI `0x0063`](game/server-to-client/NOTI-0x0063.md) 以及现有 [开邮箱 CMD `0x0060`](game/client-to-server/0x0060.md) 和 [取件 CMD `0x005F`](game/client-to-server/0x005F.md) 提供发奖和实际领取。原生条件活动专用协议待实机补证。 [首版规则与实机步骤](../Document/tasks/a21-activity-530/README.md)
 
+## #509 分段热时与活动 Buff（候选待实机）
+
+**ClientStatic / CurrentImplementation（任务分支）。** JP A21 身份普查未发现上游枚举所列热时专用收发。候选通过普通进图和首次换房结算疲劳阶段，复用日历、疲劳余额、通关经验和通用 Buff。原生入口及候选属性效果待实机。[协议记录](patterns/a21-hot-time.md) · [三方证据与验收](../Document/tasks/a21-activity-509/README.md)
+
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 
 **WireCaptured / ClientVerified（限定）**。已记录 A21 [CMD 0x0088 收件人查询](game/client-to-server/0x0088.md#2026-12-01-原生收件人查询实帧)。普通 `0x0040` 两笔付款和账号限购已对账。用户确认 [0x0040 赠礼](game/client-to-server/0x0040.md#456-赠礼购物车clientstatic) 成功，`635020` 扣款 2,640 点券，收件人从邮箱领取永久装扮。**CurrentImplementation** 固定回已收数 `0`，服务端不实施月度额度。**ClientStatic** 已复核 [CMD 0x00FC 活动商品分流](game/client-to-server/0x00FC.md#456-限量活动商品的购买分流)，现行活动货单和赠礼双向原始帧待取证。[实机记录](../Document/tasks/a21-issue-456/user-test.md)
@@ -214,6 +218,13 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x01` CMD | `0x0268` | 活动排行窗模式 0 的空查询 | [请求](game/client-to-server/0x0268.md) |
 | `0x00` NOTI | `0x0225` | 排行两段候选记录 | [榜单](game/server-to-client/NOTI-0x0225.md) |
 | `0x00` NOTI | `0x0222` | 活动启停时的入口提示状态 | [入口](game/server-to-client/NOTI-0x0222.md) |
+### 准点在线奖励（#513，中国区 HUD 静态定位）
+
+**ClientStatic。** [NOTI `0x0329`](game/server-to-client/NOTI-0x0329.md#a21-中国区准点活动-hud) 进入中国区准点活动 HUD，
+受当前活动树中 ID 79 控制。已确认三个字段的客户端调试名和提示分支，原生日服入口与结算仍待线证。
+**CurrentImplementation（#513 候选）** 通过固定时刻的在线快照自动送达系统邮件，
+复用 [NOTI `0x0063`](game/server-to-client/NOTI-0x0063.md) 及原生邮箱列表和附件领取。
+[候选规则和实机流程](../Document/tasks/a21-activity-513/README.md)
 
 ### 冒险家养成小游戏（#502）
 
@@ -2542,9 +2553,28 @@ CMD [0012](game/client-to-server/0x0012.md)增加operation=3特效消费；晶�
 
 | 族 | Type | 本服映射 | 证据边界 | 记录 |
 |---|---|---|---|---|
-| NOTI | 0x042D | WeeklyAttendanceStateMessage | ClientStatic 450B及偏移；CurrentImplementation 状态刷新，未ClientVerified | [042D](game/server-to-client/NOTI-0x042D.md) |
+| NOTI | 0x042D | WeeklyAttendanceStateMessage | ClientStatic 450B及偏移；CurrentImplementation 状态刷新及推荐次数封顶，未ClientVerified | [042D](game/server-to-client/NOTI-0x042D.md) |
 | CMD | 0x0441 | WeeklyAttendanceRequest / WeeklyAttendanceResponse | ClientStatic 请求14B opaque / 响应4B；CurrentImplementation 原子奖励，未ClientVerified | [0441](game/client-to-server/0x0441.md) |
 | CMD | 0x0447 | AvatarCompoundPlusRequest / AvatarCompoundPlusResponse | WireCaptured 两种请求145B；两种成功及 10007246 通用拒绝 ClientVerified | [0447](game/client-to-server/0x0447.md) |
+
+### 随时出席活动 2370（#544）
+
+**ClientStatic**。国服「随时出席」活动 2370 的 `0x01FD` 窗口由
+[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-随时出席活动-2370) 推进，
+累计奖励请求为 [CMD 0x04E9](game/client-to-server/0x04E9.md#a21-随时出席累计领奖)。
+旧 [NOTI 0x03A4](game/server-to-client/NOTI-0x03A4.md#a21-签到窗口) 和
+[CMD 0x03C2](game/client-to-server/0x03C2.md#a21-签到窗口) 共用另一窗口 `0x01B1`。
+**CurrentImplementation / WireTest**。2370 独立启用，推荐图达标自动发日奖，累计档通过
+`0x04E9` 领取。 [活动扩展行](game/server-to-client/NOTI-0x006C.md#随时出席活动扩展行)
+提供当日目标，`0x049D` 投影账号累计天数和领取情况。正常进城的原生图标、领奖实帧及显示均待实机。
+日服旧日签与补签规则仍为 **Unknown**。
+见 [活动版本与验收路径](../Document/tasks/a21-activity-544/README.md)。
+
+| 协议族 | Type | 本服映射 | 证据 | 记录 |
+|---|---|---|---|---|
+| `0x01` | `0x04E9` | `DailyAttendanceClaimDecoder` | ClientStatic 14B，CurrentImplementation | [请求](game/client-to-server/0x04E9.md) |
+| `0x01` CMD | `0x04E9` | `DailyAttendanceClaimResponse` | CurrentImplementation 空 ACK | [回执](game/client-to-server/0x04E9.md) |
+| `0x00` NOTI | `0x049D` | `DailyAttendanceStateMessage` | ClientStatic 短形，CurrentImplementation 2370 状态 | [状态](game/server-to-client/NOTI-0x049D.md) |
 
 ## 2026-10-10 配额职责与镜像次数同步
 
@@ -2635,6 +2665,15 @@ CurrentImplementation + 自动测试，待实机。
 2026-12-05 实机菜单提示材料不足后，复核 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 的 extra 数据流并纠正药剂和副本顺序。豆藤菜单已实机确认，配套新版 PVF 的背包使用走 [CMD 0x0204 动作 0x83](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)，待实机复测。
 
 `ClientStatic` / `ContentStatic` / `CurrentImplementation`。活动 2334 以 [NOTI 0x006C extra 行](game/server-to-client/NOTI-0x006C.md#勇士与魔豆-extra-行534) 配置 DGN4122 和咻咻药剂，使用 [CMD 0x0019](game/client-to-server/0x0019.md#勇士与魔豆材料合成534) 合药、[CMD 0x04C5](game/client-to-server/0x04C5.md#a21-魔豆藤培育534) 培育、[NOTI 0x049D](game/server-to-client/NOTI-0x049D.md#a21-魔豆藤阶段534) 同步阶段，成熟后走现有选图和副本流程。奖励由本地规则和 PVF 商店承接。A21 背包右键魔豆藤叶实收 [CMD 0x0204 动作 0x83](game/client-to-server/0x0204.md#魔豆藤叶合成动作-0x83)，接入同一配方，成功显示待实机复验。见 [首版规则及实机步骤](../Document/tasks/a21-activity-534/README.md)。
+## 原生网吧在线点数（#503，静态取证）
+## 原生网吧在线点数（#503，候选实机待验）
+
+| 消息族 | Type | 候选接线 | 记录 |
+|---|---|---|---|
+| `0x01` | `0x0279` | 活动 228 状态查询及已配置日内／周期档领奖 | [CMD 0x0279](game/client-to-server/0x0279.md) |
+| `0x00` NOTI | `0x0232` | 活动 228 累计、状态及档位掩码 | [NOTI 0x0232](game/server-to-client/NOTI-0x0232.md) |
+
+现行 PVF 只列四个周期档，候选拒绝第五个周期请求。`ClientStatic`、`ContentStatic`、`CurrentImplementation` 与隔离回归。JP A21 正常入口、资格及实际窗口显示仍待实机。[玩法规则与验收步骤](../Document/tasks/a21-activity-503/README.md)
 
 ## 完整人物刷新与换房状态（#285，单人普通副本有限验收）
 

@@ -33,6 +33,7 @@ public interface IWeeklyAttendancePersistence
 {
     ValueTask<bool> HasProgressAsync(int eventId, string season, CancellationToken ct);
     ValueTask<AttendanceProgress> ProgressAsync(int eventId, string season, AccountId account, DateTimeOffset week, CancellationToken ct);
-    ValueTask<bool> CountClearAsync(int eventId, string season, AccountId account, DateTimeOffset week, Guid run, CancellationToken ct);
+    ValueTask<bool> CountClearAsync(int eventId, string season, AccountId account, DateTimeOffset week, Guid run,
+        int target, CancellationToken ct);
     ValueTask<bool> MarkClaimedAsync(int eventId, string season, AccountId account, DateTimeOffset week, int required, int maximum, CancellationToken ct);
 }

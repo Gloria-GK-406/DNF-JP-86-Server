@@ -92,6 +92,12 @@ public interface ISelectedSessionSnapshotQuery
     IReadOnlyList<SelectedSessionIdentity> Snapshot();
 }
 
+public interface IInWorldSessionSnapshotQuery
+{
+    /// <summary>Current unfenced game sessions published into the world at or before the cutoff.</summary>
+    IReadOnlyList<SelectedSessionIdentity> EnteredBy(DateTimeOffset cutoff);
+}
+
 /// <summary>
 /// Narrow peripheral seam that stores where a character is standing, at the two moments a session
 /// has that to store.

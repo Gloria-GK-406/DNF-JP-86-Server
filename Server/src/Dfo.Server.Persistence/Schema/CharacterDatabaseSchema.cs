@@ -19,7 +19,20 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 91;
+    public const int Version = 92;
+
+    internal const string PcRoomTimePointDeclaration = """
+        CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
+            season_id TEXT NOT NULL,
+            account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+            day_start INTEGER NOT NULL,
+            online_ms INTEGER NOT NULL DEFAULT 0 CHECK(online_ms >= 0),
+            credited_until INTEGER NOT NULL DEFAULT 0,
+            claimed INTEGER NOT NULL DEFAULT 0 CHECK(claimed BETWEEN 0 AND 15),
+            CHECK (day_start <> -1 OR (online_ms = 0 AND credited_until = 0)),
+            PRIMARY KEY(season_id, account_id, day_start)
+        );
+        """;
 
     internal const string PvpTotalMatchTeamsDeclaration = """
         CREATE TABLE IF NOT EXISTS account_pvp_total_match_teams (
@@ -117,7 +130,7 @@ internal static class CharacterDatabaseSchema
 
     private static readonly string[] Tables = (TableDeclarations + "\n" + PvpTotalMatchTeamsDeclaration + "\n"
         + PvpMatchRatingResultsDeclaration + "\n" + PvpTotalMatchRatingResultsDeclaration + "\n" + PvpDailyMissionsDeclaration
-        + "\n" + PvpDailyMissionMetricsDeclaration + "\n" + PvpColosseumDeclaration)
+        + "\n" + PvpDailyMissionMetricsDeclaration + "\n" + PvpColosseumDeclaration + "\n" + PcRoomTimePointDeclaration)
         .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static readonly string[] Indexes = (IndexDeclarations + "\n" + PvpMatchRatingResultsIndexDeclaration + "\n"
@@ -193,6 +206,8 @@ internal static class CharacterDatabaseSchema
         DeclareAdventurerTraining(connection, transaction);
         DeclareLuckyPickDraws(connection, transaction);
         DeclareLuckyPickDay(connection, transaction);
+        DeclareDailyAttendance(connection, transaction);
+        DeclareOnTimeRewardOccurrences(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -201,6 +216,7 @@ internal static class CharacterDatabaseSchema
         DeclareMercenaryExpeditions(connection, transaction);
         DeclareDailyChallengePeriods(connection, transaction);
         DeclareTerraRaceStandings(connection, transaction);
+        DeclareHotTimeProgress(connection, transaction);
         DeclareCharacterRenames(connection, transaction);
         DeclareMarriageDivorce(connection, transaction);
         DeclareAntonRaidRewards(connection, transaction);
@@ -542,6 +558,38 @@ internal static class CharacterDatabaseSchema
                 PRIMARY KEY(account_id,season_id,game_day)
             );
             """]);
+    internal static void DeclareDailyAttendance(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            [
+                """
+                CREATE TABLE IF NOT EXISTS event_attendance_day(
+                    event_id INTEGER NOT NULL,
+                    season_id TEXT NOT NULL,
+                    account_id INTEGER NOT NULL,
+                    business_day INTEGER NOT NULL,
+                    clears INTEGER NOT NULL,
+                    attended INTEGER NOT NULL CHECK(attended IN (0, 1)),
+                    PRIMARY KEY(event_id, season_id, account_id, business_day)
+                );
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS event_attendance_stage(
+                    event_id INTEGER NOT NULL,
+                    season_id TEXT NOT NULL,
+                    account_id INTEGER NOT NULL,
+                    stage INTEGER NOT NULL CHECK(stage BETWEEN 0 AND 2),
+                    PRIMARY KEY(event_id, season_id, account_id, stage)
+                );
+                """,
+            ]);
+    internal static void DeclareOnTimeRewardOccurrences(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS on_time_reward_occurrences(
+                scheduled_at INTEGER PRIMARY KEY,
+                recipient_count INTEGER NOT NULL CHECK(recipient_count >= 0)
+            );
+            """]);
 
     internal static void DeclareMarriageDivorce(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
@@ -707,6 +755,22 @@ internal static class CharacterDatabaseSchema
             );
             """,
         ]);
+    }
+
+    internal static void DeclareHotTimeProgress(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS hot_time_progress(
+                character_id INTEGER PRIMARY KEY REFERENCES characters(character_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                game_day INTEGER NOT NULL,
+                consumed INTEGER NOT NULL CHECK(consumed BETWEEN 1 AND 65536),
+                has_attribute_progress INTEGER NOT NULL CHECK(has_attribute_progress IN (0,1))
+            );
+            """;
+        command.ExecuteNonQuery();
     }
 
     internal static void DeclareDailyChallengePeriods(SqliteConnection connection, SqliteTransaction? transaction = null)

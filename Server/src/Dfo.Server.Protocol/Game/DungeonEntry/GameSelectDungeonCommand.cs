@@ -27,6 +27,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Marriage;
@@ -89,6 +90,7 @@ internal sealed partial class DungeonEntryCoordinator
     private readonly IDungeonEntryIntentDomainService entryIntents;
     private readonly ICharacterQuestLogDomainService questLogs;
     private readonly ICharacterFatigueDomainService fatigue;
+    private readonly IHotTimePlayerDomainService hotTime;
     private readonly IWeaknessDomainService weakness;
     private readonly IOutboundOrdering ordering;
     private readonly IDespairTowerDomainService despair;
@@ -105,7 +107,7 @@ internal sealed partial class DungeonEntryCoordinator
         IDungeonRunEntryDomainService runs,
         IDungeonEntryIntentDomainService entryIntents,
         ICharacterQuestLogDomainService questLogs,
-        ICharacterFatigueDomainService fatigue,
+        ICharacterFatigueDomainService fatigue, IHotTimePlayerDomainService hotTime,
         IOutboundOrdering ordering,
         IDespairTowerDomainService despair,
         IDungeonEntryRoutingDomainService entries, Dfo.Server.Abstractions.Raids.IAntonRaidDomainService antonRaid,
@@ -120,6 +122,7 @@ internal sealed partial class DungeonEntryCoordinator
         this.entryIntents = entryIntents;
         this.questLogs = questLogs;
         this.fatigue = fatigue;
+        this.hotTime = hotTime;
         this.ordering = ordering;
         this.despair = despair;
         this.entries = entries;

@@ -319,7 +319,10 @@ internal sealed partial class DungeonEntryCoordinator
                 if (CharacterBuffs.DungeonBuffProjection.GiantDragonEntry(visit.Run, receiver.Session.CharacterId) is { } spentCard)
                     frames.Add(spentCard);
                 if (HellPartyProjection.For(visit.Run) is { } hellInfo) frames.Add(hellInfo);
+                var at = clock.GetUtcNow();
                 frames.Add(new Fatigue.FatigueNotification(await fatigue.BalanceOfAsync(receiver.Session.CharacterId, cancellationToken).ConfigureAwait(false)));
+                frames.AddRange(HotTime.HotTimeClientProjection.Frames(
+                    await hotTime.ReadBuffAsync(receiver.Session, at, cancellationToken).ConfigureAwait(false)));
                 deliveries.Add((receiver.Session, frames));
             }
 

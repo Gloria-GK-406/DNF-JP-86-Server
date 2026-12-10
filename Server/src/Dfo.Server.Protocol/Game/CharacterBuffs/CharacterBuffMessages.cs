@@ -6,14 +6,33 @@ using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 
 namespace Dfo.Server.Protocol.Game.CharacterBuffs;
 
-internal sealed record CharacterBuffAdded(int BuffId, int State1) : IGameNotiMessage
+internal abstract record CharacterBuffStateMessage : GameStateSynchronizationMessage, IGameNotiMessage;
+
+internal sealed record CharacterBuffAdded(int BuffId, int State1) : CharacterBuffStateMessage
 {
-    public ServerMessageType MessageType => ServerMessageType.GameCharacterBuffAdded;
+    public override ServerMessageType MessageType => ServerMessageType.GameCharacterBuffAdded;
+    internal override ushort Type => 0x01E8;
+    internal override byte[] EncodeBody()
+    {
+        var body = new byte[17];
+        body[0] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), BuffId);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(5), State1);
+        return body;
+    }
 }
 
-internal sealed record CharacterBuffRemoved(int BuffId) : IGameNotiMessage
+internal sealed record CharacterBuffRemoved(int BuffId) : CharacterBuffStateMessage
 {
-    public ServerMessageType MessageType => ServerMessageType.GameCharacterBuffRemoved;
+    public override ServerMessageType MessageType => ServerMessageType.GameCharacterBuffRemoved;
+    internal override ushort Type => 0x01E9;
+    internal override byte[] EncodeBody()
+    {
+        var body = new byte[5];
+        body[0] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), BuffId);
+        return body;
+    }
 }
 
 internal sealed record CharacterDungeonBuffs(IReadOnlyList<int> BuffIds) : IGameNotiMessage
@@ -23,25 +42,14 @@ internal sealed record CharacterDungeonBuffs(IReadOnlyList<int> BuffIds) : IGame
 
 internal sealed class CharacterBuffAddedEncoder : GameNotiMessageEncoder<CharacterBuffAdded>
 {
-    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(CharacterBuffAdded message)
-    {
-        var body = new byte[17];
-        body[0] = 1;
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), message.BuffId);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(5), message.State1);
-        return OnePayload(message, body);
-    }
+    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(CharacterBuffAdded message) =>
+        OnePayload(message, message.EncodeBody());
 }
 
 internal sealed class CharacterBuffRemovedEncoder : GameNotiMessageEncoder<CharacterBuffRemoved>
 {
-    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(CharacterBuffRemoved message)
-    {
-        var body = new byte[5];
-        body[0] = 1;
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(1), message.BuffId);
-        return OnePayload(message, body);
-    }
+    protected override IReadOnlyList<GameMessagePayload> EncodePayloads(CharacterBuffRemoved message) =>
+        OnePayload(message, message.EncodeBody());
 }
 
 internal sealed class CharacterDungeonBuffsEncoder : GameNotiMessageEncoder<CharacterDungeonBuffs>

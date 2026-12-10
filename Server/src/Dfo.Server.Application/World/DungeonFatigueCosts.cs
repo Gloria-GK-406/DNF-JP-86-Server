@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Benefits;
+using Dfo.Server.Application.Events.Features.HotTime;
 
 namespace Dfo.Server.Application.World;
 
@@ -39,7 +40,7 @@ internal sealed class DungeonFatigueCosts(
             ushort? remaining = null;
             if (chargeRule.FullCost.HasValue && (shouldConsume ??= await consumption.ShouldConsumeAsync(ct).ConfigureAwait(false)))
                 remaining = (await fatigue.BalanceAtAsync(character, at, ct).ConfigureAwait(false)).Remaining;
-            var charge = chargeRule.Resolve(character, remaining);
+            var charge = chargeRule.Resolve(character, remaining) with { CountsForHotTime = HotTimeRuleService.AppliesTo(layout) };
             payments.Add(new(charge, LuckyCharacterBenefitRuleService.BurningWasCharged(snapshot, charge)));
         }
         return payments;

@@ -160,6 +160,7 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineStateRegistry.Authenticate(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.EnterWorld(SelectedSessionIdentity)"] = W,
         ["OnlineStateRegistry.Fence(SelectedSessionIdentity)"] = W,
+        ["OnlineStateRegistry.WorldInterval(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.Find(AccountId)"] = R,
         ["OnlineStateRegistry.FindByCharacter(CharacterId)"] = R,
         ["OnlineStateRegistry.FindByConnection(NetworkConnectionId)"] = R,
@@ -169,6 +170,7 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity, Boolean&)"] = R,
         ["OnlineStateRegistry.IsSelected(SelectedSessionIdentity)"] = R,
+        ["OnlineStateRegistry.SnapshotInWorldEnteredBy(DateTimeOffset)"] = R,
         ["OnlineStateRegistry.PrepareAuthentication(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.RegisterConnection(NetworkConnectionContext)"] = W,
         ["OnlineStateRegistry.ReleaseExact(SelectedSessionIdentity)"] = W,
@@ -345,6 +347,7 @@ public sealed class GameplayWriteEntryTableTests
         ["PrivateStoreDomainService.Visiting(SelectedSessionIdentity)"] = R,
         ["PrivateStoreDomainService.VisitorsOf(SelectedSessionIdentity)"] = R,
         ["PrivateStoreDomainService.Withdraw(SelectedSessionIdentity)"] = W,
+
 
         // ChatConversationDomainService
         ["ChatConversationDomainService.EndAllOf(SelectedSessionIdentity)"] = W,
