@@ -75,6 +75,6 @@ internal sealed class FatigueRewardDomainService(IEventPersistence configuration
         var rules = FatigueRewardParameters.Read(configuration.Parameters);
         var current = await progress.ReadAsync(account, configuration.SeasonId, day, ct).ConfigureAwait(false);
         // The client loads its displayed threshold and reward directly from the PVF.
-        return new(true, rules == FatigueRewardParameters.Default, rules.RequiredFatigue, current ?? new(0, false));
+        return new(true, rules.MatchesNativeContent, rules.RequiredFatigue, current ?? new(0, false));
     }
 }

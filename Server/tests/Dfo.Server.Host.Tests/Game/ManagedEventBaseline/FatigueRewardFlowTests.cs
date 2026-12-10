@@ -27,6 +27,72 @@ namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 public sealed class FatigueRewardFlowTests
 {
     [Fact]
+    public async Task Native_hud_marker_is_sent_only_while_default_fatigue_reward_is_open()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(
+            configureServices: ManagedEventBaselineHost.RegisterIsolatedSelection);
+        await server.SeedPlayerAsync();
+        var activity = Assert.Single((await server.ListAsGmAsync()).Entries, entry => entry.Type == "fatigue-reward");
+        Assert.Equal(30523, activity.EventId);
+        var configuration = new EventChange(activity.EventId, 0, "configure", activity.Title, activity.ShortName,
+            "", "", "", server.Now.AddMinutes(-1), server.Now.AddHours(1), Parameters(80, 10089840, 1));
+        await Change(configuration);
+        await Change(new(activity.EventId, 1, "enable"));
+        await server.SelectCharacterAsync();
+
+        Assert.Contains((156, false), CalendarRows(server));
+        Assert.Contains((30523, true), CalendarRows(server));
+
+        await Change(configuration with { ExpectedRevision = 2, Parameters = Parameters(80, 10089840, 2) });
+        Assert.DoesNotContain(CalendarRows(server), row => row.Id == 156);
+        Assert.Contains((30523, true), CalendarRows(server));
+
+        await Change(configuration with { ExpectedRevision = 3 });
+        Assert.Contains((156, false), CalendarRows(server));
+
+        await Change(new(activity.EventId, 4, "disable"));
+        Assert.DoesNotContain(CalendarRows(server), row => row.Id is 156 or 30523);
+
+        async Task Change(EventChange change)
+        {
+            using var response = await server.ChangeAsGmAsync(change);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+        }
+
+        static JsonElement Parameters(int requiredFatigue, int itemId, int count) =>
+            JsonSerializer.SerializeToElement(new { requiredFatigue, itemId, count });
+    }
+
+    private static (int Id, bool HasDetail)[] CalendarRows(ManagedEventBaselineHost server)
+    {
+        var frame = Assert.Single(server.SelectedFrames, frame => frame[0] == 0 && frame[1] == 0x6C && frame[2] == 0);
+        using var reader = new BinaryReader(new MemoryStream(frame[15..]));
+        var entries = new (int Id, bool HasDetail)[reader.ReadUInt16()];
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var id = reader.ReadUInt16();
+            _ = reader.ReadUInt32();
+            SkipText();
+            SkipText();
+            var hasDetail = reader.ReadBoolean();
+            entries[i] = (id, hasDetail);
+            if (!hasDetail) continue;
+            _ = reader.ReadUInt16();
+            SkipText();
+            SkipText();
+            SkipText();
+            _ = reader.ReadUInt64();
+            SkipText();
+            SkipText();
+            _ = reader.ReadByte();
+        }
+        return entries;
+
+        void SkipText() => reader.BaseStream.Seek(reader.ReadUInt32(), SeekOrigin.Current);
+    }
+
+    [Fact]
     public async Task Native_and_chat_share_the_dungeon_progress_and_one_account_claim_across_characters()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>

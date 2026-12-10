@@ -11,7 +11,9 @@ namespace Dfo.Server.Application.Events;
 public sealed class FatigueRewardEvent(IItemPlacementRuleService placement)
     : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck
 {
-    // This is a local calendar ID. No original EVENT_INFO id has been established.
+    // A21 maps this EVENT_INFO identity to HUD button 0x42. The managed entry remains separate.
+    private const int NativeHudEventId = 156;
+
     public static ManagedEventDefinition Definition { get; } = new(30523, "fatigue-reward",
         new(0, "initial", false, "消耗疲劳累计领奖", "疲劳奖励", "", "", "", null, null)
         {
@@ -22,8 +24,13 @@ public sealed class FatigueRewardEvent(IItemPlacementRuleService placement)
     {
         var rules = FatigueRewardParameters.Read(configuration.Parameters);
         var play = $"账号每日实际消耗 {rules.RequiredFatigue} 点疲劳后，可在城镇普通聊天输入 !fatigue claim，奖励寄给当前角色。输入 !fatigue 查询进度。";
+        if (rules.MatchesNativeContent)
+            play = $"可点击底部活动图标查看进度。{play}";
         var details = string.IsNullOrEmpty(configuration.Description) ? play : $"{play}\n{configuration.Description}";
-        return [Definition.DetailedInfo(configuration, "") with { Description = details }];
+        var calendar = Definition.DetailedInfo(configuration, "") with { Description = details };
+        return rules.MatchesNativeContent
+            ? [calendar, calendar with { EventId = NativeHudEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
+            : [calendar];
     }
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>
@@ -50,6 +57,9 @@ internal sealed record FatigueRewardParameters(
     [property: JsonPropertyName("count"), JsonRequired] int Count)
 {
     public static FatigueRewardParameters Default { get; } = new(80, 10089840, 1);
+
+    [JsonIgnore]
+    public bool MatchesNativeContent => this == Default;
 
     public static FatigueRewardParameters Read(JsonElement? value)
     {
