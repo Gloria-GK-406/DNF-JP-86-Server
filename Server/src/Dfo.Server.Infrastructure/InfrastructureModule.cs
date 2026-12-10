@@ -172,6 +172,7 @@ public sealed class InfrastructureModule : IServerModule
         services.TryAddSingleton<IPremiumServiceDefinitionSource, PvfPremiumServiceDefinitionSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Rental.ILuckyStarRentalContentSource, PvfLuckyStarRentalContentSource>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IPhantomAnvilContentSource, PvfPhantomAnvilContentSource>();
+        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IFarmContentSource, PvfFarmContentSource>();
         services.TryAddSingleton<IQuestHelperPuppetDefinitionSource, PvfPremiumServiceDefinitionSource>();
         services.TryAddSingleton<IExpertSkillContractDefinitionSource,
             PvfExpertSkillContractDefinitionSource>();

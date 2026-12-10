@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 95;
+    public const int Version = 96;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -185,6 +185,7 @@ internal static class CharacterDatabaseSchema
         DeclareFishingNative(connection, transaction);
         DeclareFatigueRewards(connection, transaction);
         DeclareRecommendedClears(connection, transaction);
+        DeclareFarmGrowth(connection, transaction);
         DeclareFourDayChallenge(connection, transaction);
         DeclareBeanstalk(connection, transaction);
         DeclareCardGameProgress(connection, transaction);
@@ -810,6 +811,26 @@ internal static class CharacterDatabaseSchema
             );
             """;
         command.ExecuteNonQuery();
+    }
+
+    internal static void DeclareFarmGrowth(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS event_farm_growth (
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 4),
+                score INTEGER NOT NULL CHECK(score>=0),
+                timer_seconds INTEGER NOT NULL CHECK(timer_seconds>=0),
+                plots BLOB NOT NULL CHECK(length(plots)=8),
+                day INTEGER NOT NULL,
+                feed_claims INTEGER NOT NULL CHECK(feed_claims BETWEEN 0 AND 18),
+                PRIMARY KEY (account_id, season_id)
+            );
+            """,
+        ]);
     }
 
     internal static void DeclareDailyChallengePeriods(SqliteConnection connection, SqliteTransaction? transaction = null)

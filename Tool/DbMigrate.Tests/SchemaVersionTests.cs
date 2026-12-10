@@ -304,6 +304,32 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_ninety_five_adds_empty_farm_growth_and_preserves_existing_character_gold()
+    {
+        var path = Unversioned.NewPath("farm-v95");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_farm_growth;
+                PRAGMA user_version=95;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'farmer');
+                INSERT INTO character_stats(character_id,carried_gold) VALUES(71,897);
+                """);
+
+            var migrated = Migrator.Migrate(path, backup: false);
+
+            Assert.Equal((95L, (long)CharacterDatabaseSchema.Version), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_farm_growth"));
+            Assert.Equal(897, Scalar(path, "SELECT carried_gold FROM character_stats WHERE character_id=71"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_eight_preserves_rewards_and_allows_claiming_permanence_first()
     {
         var path = Unversioned.NewPath("growth-equipment-v78");

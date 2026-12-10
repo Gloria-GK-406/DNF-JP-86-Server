@@ -187,6 +187,8 @@ internal sealed partial class GameTownMovementCommandHandler :
                     TownCrossingRefusal.GuildHallExit => "请从公会基地出口返回赛丽亚房间。",
                     TownCrossingRefusal.RoundTableEntry => "圆桌活动开放期间，请先完成赛丽亚房间梅林的引导任务。",
                     TownCrossingRefusal.ThreeKingdomsCampEntry => "活动开放时，50级及以上角色可从赛丽亚房间进入三国营地。",
+                    TownCrossingRefusal.FarmEntry => "活动开放时从赛丽亚房间进入牧场。",
+                    TownCrossingRefusal.FarmExit => "请从牧场返回赛丽亚房间。",
                     TownCrossingRefusal.KronosClosed => "众神之墓活动尚未开放。",
                     TownCrossingRefusal.AdventurerTrainingEntry => "活动开放时，请由符合等级要求的角色从赛丽亚房间的「我的幸福小家」进入。",
                     _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),

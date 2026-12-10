@@ -35,6 +35,8 @@ public enum TownCrossingRefusal
     KronosClosed,
     /// <summary>The adventurer training house is restricted to the active event.</summary>
     AdventurerTrainingEntry,
+    FarmEntry,
+    FarmExit,
 }
 
 /// <summary>What crossing between two towns does to the session's household lease.</summary>

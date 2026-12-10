@@ -41,7 +41,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
     ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
-    IRecommendedClearDomainService recommendedClear, ILuckyPickDomainService luckyPick) : IDungeonClearSettlementDomainService
+    IRecommendedClearDomainService recommendedClear, ILuckyPickDomainService luckyPick, IFarmDomainService farm) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -189,6 +189,7 @@ internal sealed class DungeonClearSettlementDomainService(
         var fourDayChanged = false;
         ItemDeliveryReceipt? contribution = null;
         ItemDeliveryReceipt? pumpkinAxe = null;
+        ItemDeliveryReceipt? farmCotton = null;
         var growthEquipmentChanged = false;
         var dailyAttendanceChanged = false;
         TerraRaceResult? raceResult = null;
@@ -231,7 +232,10 @@ internal sealed class DungeonClearSettlementDomainService(
                     completed.Layout.DungeonId, partyClearedAt, cancellationToken).ConfigureAwait(false);
 
             if (session is not null)
+            {
                 pumpkinAxe = await hugePumpkin.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
+                farmCotton = await farm.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
+            }
             await phoenixWeapon.RecordClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
                 .ConfigureAwait(false);
             await monthlyContributions.RecordClearAsync(characterId, completed, settlementLevel, cancellationToken).ConfigureAwait(false);
@@ -266,7 +270,7 @@ internal sealed class DungeonClearSettlementDomainService(
         {
             Despair = tower,
             TerraRace = raceResult,
-            ItemRewards = [.. new[] { contribution, pumpkinAxe }.OfType<ItemDeliveryReceipt>()],
+            ItemRewards = [.. new[] { contribution, pumpkinAxe, farmCotton }.OfType<ItemDeliveryReceipt>()],
             FourDayChallengeChanged = fourDayChanged,
             CaptureAntonie = capture,
             GrowthEquipmentChanged = growthEquipmentChanged,

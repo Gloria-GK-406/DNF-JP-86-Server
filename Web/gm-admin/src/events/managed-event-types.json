@@ -168,6 +168,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "sheep-farm",
+    "hasParameters": false
+  },
+  {
     "typeKey": "slot-machine",
     "hasParameters": false
   },

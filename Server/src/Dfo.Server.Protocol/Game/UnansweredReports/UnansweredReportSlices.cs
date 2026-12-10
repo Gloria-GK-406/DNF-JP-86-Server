@@ -104,14 +104,6 @@ public sealed record CharacterStatisticReport(GameMessageMetadata Metadata, byte
     public ClientMessageType MessageType => ClientMessageType.GameCharacterStatistic;
 }
 
-/// <summary>CMD 0x02BE <c>FARM_EVENT_ACTION</c>: one byte, sent once on arriving in town.</summary>
-/// <remarks>A working A21 session received one and answered none.</remarks>
-public sealed record FarmEventActionReport(GameMessageMetadata Metadata, byte[] Body)
-    : IUnansweredReport
-{
-    public ClientMessageType MessageType => ClientMessageType.GameFarmEventAction;
-}
-
 /// <summary>CMD 0x011B <c>PI</c>: eight bytes, and <b>no reference frame behind it</b>.</summary>
 /// <remarks>
 /// Sent once as a room finished loading. The captured A21 session never sent it, so "the reference
@@ -202,12 +194,6 @@ internal sealed class CharacterStatisticDecoder : IGameMessageDecoder
 {
     public IClientNetworkMessage? Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
         new CharacterStatisticReport(metadata, body.ToArray());
-}
-
-internal sealed class FarmEventActionDecoder : IGameMessageDecoder
-{
-    public IClientNetworkMessage? Decode(GameMessageMetadata metadata, ReadOnlySpan<byte> body) =>
-        new FarmEventActionReport(metadata, body.ToArray());
 }
 
 internal sealed class PiDecoder : IGameMessageDecoder
