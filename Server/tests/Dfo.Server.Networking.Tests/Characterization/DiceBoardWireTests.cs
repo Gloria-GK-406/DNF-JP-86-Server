@@ -49,7 +49,10 @@ public sealed class DiceBoardWireTests
         var firstCommand = RollCommand(initial);
         var current = await ChatAsync(player, firstCommand, ct);
         Assert.Contains("Rolled", current);
-        Assert.Contains("rolls 1", current);
+        var landedOnRollAgain = current.Contains("spot 7/27", StringComparison.Ordinal);
+        var remaining = landedOnRollAgain ? 2 : 1;
+        Assert.Equal(landedOnRollAgain, current.Contains("Extra roll +1", StringComparison.Ordinal));
+        Assert.Contains($"rolls {remaining}", current);
         var sequence = player.LastOutboundSequence;
         var frameCount = player.Frames.Count();
         await SendAsync(player, firstCommand, ct, sequence);
@@ -59,16 +62,16 @@ public sealed class DiceBoardWireTests
         Assert.Contains("Board closed", await ChatAsync(player, "!dice leave", ct));
         current = await ChatAsync(player, "!dice", ct);
         Assert.DoesNotContain("+ bonus", current);
-        Assert.Contains("rolls 1", current);
+        Assert.Contains($"rolls {remaining}", current);
 
         var fatigue = server.Services.GetRequiredService<ICharacterFatigueDomainService>();
         var character = new CharacterId(player.WireUserId);
         await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
             () => fatigue.SpendAsync(character, 90, ct)));
         current = await ChatAsync(player, "!dice", ct);
-        Assert.Contains("rolls 7", current);
+        Assert.Contains($"rolls {remaining + 6}", current);
         var paidLaps = 0;
-        for (var attempt = 0; attempt < 16; attempt++)
+        for (var attempt = 0; attempt < 64; attempt++)
         {
             var command = RollCommand(current);
             current = await ChatAsync(player, command, ct);
@@ -162,23 +165,31 @@ public sealed class DiceBoardWireTests
         var before = await player.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct);
         Assert.Equal(26, BinaryPrimitives.ReadUInt16LittleEndian(before.Body[7..]));
 
-        await player.SendAsync(0x0277, [0], ct);
+        var beforeMalformed = player.Frames.Count();
+        await player.SendAsync(0x0277, [0, 0], ct);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(beforeMalformed), frame => frame.Is(1, 0x0277));
+
+        byte[] rollRequest = [2];
+        await player.SendAsync(0x0277, rollRequest, ct);
         var roll = await player.ReadUntilAsync(frame => frame.Is(1, 0x0277), ct);
         Assert.Equal(9, roll.Body.Length);
         Assert.Equal(1, roll.Body[0]);
         Assert.InRange(roll.Body[1], 1, 6);
         Assert.InRange(roll.Body[2], 1, 6);
-        Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(roll.Body[3..]));
+        var position = (26 + roll.Body[1] + roll.Body[2]) % 28;
+        var remaining = position == 7 ? 2 : 1;
+        Assert.Equal(remaining, BinaryPrimitives.ReadUInt16LittleEndian(roll.Body[3..]));
 
         var sequence = player.LastOutboundSequence;
         var frameCount = player.Frames.Count();
-        await player.SendAsync(0x0277, [0], ct, replaySequence: sequence);
+        await player.SendAsync(0x0277, rollRequest, ct, replaySequence: sequence);
         await player.FenceAsync(ct);
         Assert.DoesNotContain(player.Frames.Skip(frameCount), frame => frame.Is(1, 0x0277));
 
         await player.SendAsync(0x0282, [], ct);
         var view = await ChatAsync(player, "!dice", ct);
-        Assert.Contains($"spot {(26 + roll.Body[1] + roll.Body[2]) % 28}/27 | laps 1 | rolls 1", view);
+        Assert.Contains($"spot {position}/27 | laps 1 | rolls {remaining}", view);
         Assert.DoesNotContain("+ bonus", view);
         var mail = Assert.Single(await server.QueryAsync("""
             SELECT a.gold_amount, m.receiver_character_id FROM mailbox_messages m

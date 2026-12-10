@@ -22,7 +22,8 @@ internal sealed class DiceBoardNativeDecoder : IGameMessageDecoder
         var valid = type switch
         {
             ClientMessageType.GameDiceBoardInfo or ClientMessageType.GameDiceBoardExit => body.IsEmpty,
-            ClientMessageType.GameDiceBoardRoll => body.Length == 1 && body[0] <= 1,
+            // A21 sends a byte from the dice UI. The server decides which roll allowance to consume.
+            ClientMessageType.GameDiceBoardRoll => body.Length == 1,
             _ => false,
         };
         return valid ? new DiceBoardNativeRequest(metadata, type) : null;

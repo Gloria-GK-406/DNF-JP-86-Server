@@ -23,6 +23,19 @@ public sealed class DiceBoardRulesTests
         Assert.Equal(new DiceBoardRoll(first, second, tile, laps == 1, gold), result);
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public void Landing_on_roll_again_returns_one_chance_even_after_the_last_daily_roll(bool usingBonus, int usedRolls)
+    {
+        var progress = new DiceBoardProgress(1, 0, 0, 1, 0, usingBonus ? "session" : null);
+        var (next, result) = DiceBoardDomainService.Advance(progress, "session", DiceBoardRewards.Default, 3, 4);
+
+        Assert.Equal((7, usedRolls, 1L), (next.Position, next.UsedRolls, next.Turn));
+        Assert.Null(next.BonusSession);
+        Assert.Equal(0, result.MailedGold);
+    }
+
     [Fact]
     public void Bonus_roll_does_not_consume_the_regular_allowance_or_generate_another_bonus()
     {

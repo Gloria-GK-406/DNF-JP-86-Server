@@ -89,11 +89,18 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         var gold = (tile == DiceBoardTile.Gold ? rewards.TileGold : 0) + (completedLap ? rewards.LapGold : 0);
         var usingBonus = progress.BonusSession is not null;
         var additionalRoll = !usingBonus && first == second;
+        var usedRolls = progress.UsedRolls + (usingBonus ? 0 : 1);
+        if (tile == DiceBoardTile.ExtraRoll)
+        {
+            // Return a daily roll when possible. If there is nothing to refund, keep the bonus.
+            if (usedRolls > 0) usedRolls--;
+            else additionalRoll = true;
+        }
         var next = progress with
         {
             Position = position,
             Laps = progress.Laps + (completedLap ? 1 : 0),
-            UsedRolls = progress.UsedRolls + (usingBonus ? 0 : 1),
+            UsedRolls = usedRolls,
             BonusSession = additionalRoll ? session : null,
             Turn = progress.Turn + 1,
         };

@@ -16,6 +16,7 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
         DiceBoardTile.Start => 'S',
         DiceBoardTile.Ordinary => '.',
         DiceBoardTile.Gold => 'G',
+        DiceBoardTile.ExtraRoll => 'R',
         _ => throw new ArgumentOutOfRangeException(nameof(tile)),
     }));
 
@@ -52,7 +53,7 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
     {
         var action = result.Status switch
         {
-            DiceBoardStatus.Ready => $"Board: {Board} (G: gold).",
+            DiceBoardStatus.Ready => $"Board: {Board} (G: gold, R: extra roll).",
             DiceBoardStatus.Closed => "Event closed.",
             DiceBoardStatus.TownOnly => "Enter town to play.",
             DiceBoardStatus.StaleTurn => "Turn expired. Use the current code.",
@@ -69,7 +70,12 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
 
     internal static string FormatRoll(DiceBoardRoll roll)
     {
-        var effect = roll.Tile == DiceBoardTile.Gold ? " Gold tile." : "";
+        var effect = roll.Tile switch
+        {
+            DiceBoardTile.Gold => " Gold tile.",
+            DiceBoardTile.ExtraRoll => " Extra roll +1.",
+            _ => "",
+        };
         var lap = roll.CompletedLap ? " Lap completed." : "";
         var mail = roll.MailedGold > 0 ? FormattableString.Invariant($" Mailed {roll.MailedGold} gold.") : "";
         return FormattableString.Invariant($"Rolled {roll.First}+{roll.Second}.{effect}{lap}{mail}");
