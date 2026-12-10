@@ -1,5 +1,16 @@
 # 协议清单
 
+## 消耗疲劳累计领奖（#523，首版候选）
+
+**ClientStatic**。底部图标检查活动身份 `156`，点击打开窗口 `0xE4`；确认回调发送空体，成功回执刷新活动窗，进度通知读取 `u32 + u8`。**ClientVerified**。隔离服 1123 确认未达标可开窗、待领取时图标显示感叹号、领取后图标消失，数据库核对一封奖励邮件及已取出附件。原服线序待采。[任务证据与验收](../Document/tasks/a21-activity-523/README.md)
+
+| 族 | Type | 服务端注册 | 协议页 |
+| --- | --- | --- | --- |
+| `0x01` | `0x0281` | `ClaimFatigueRewardDecoder` | [领取请求](game/client-to-server/0x0281.md) |
+| `0x01` CMD | `0x0281` | `ClaimFatigueRewardResponse` | [领取应答](game/client-to-server/0x0281.md#a21-原生领取请求与应答) |
+| `0x00` NOTI | `0x0239` | `FatigueRewardProgressMessage` | [进度和领取状态](game/server-to-client/NOTI-0x0239.md#a21-累计进度与领取状态) |
+| `0x00` NOTI | `0x006C` | `EventInformationMessage` | [底部图标身份](game/server-to-client/NOTI-0x006C.md#疲劳累计领奖-hud523) |
+
 ## 2026-12-04 抓娃娃（#93，候选待实机）
 
 **ClientStatic**。A21 [CMD `0x01E6`](game/client-to-server/0x01E6.md#a21-开局与应答) 从背包定位抓取材料，成功应答读取六个展示条目值。[CMD `0x01E7`](game/client-to-server/0x01E7.md#a21-抓取结果) 接收结果后推进窗口状态。**WireCaptured（入场）**。[NOTI `0x01A8`](game/server-to-client/NOTI-0x01A8.md#a21-娃娃机兑换材料档位) 有 1 字节、值 0 的 A21 样本。**CurrentImplementation（候选）**。开局和抓取分别接入 `CraneStartDecoder`／`CraneStartEncoder` 与 `CranePickupDecoder`／`CranePickupEncoder`。启用后按槽位扣币、匹配当局奖池、以邮件发放命中奖品，兑换档位与商店报价共用。原生动画、兑换界面和邮件提示待实机。 [流程、三方证据与验收](../Document/tasks/a21-activity-93/evidence-and-acceptance.md)

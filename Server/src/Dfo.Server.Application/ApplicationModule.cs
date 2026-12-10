@@ -128,6 +128,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddDailyAttendance();
         services.AddPcRoomTimePoint();
         services.AddOnTimeReward(configuration);
+        services.AddFatigueReward();
         Dfo.Server.Application.GameplayParameters.GameplayParametersRegistration.AddGameplayParameters(services);
         services.TryAddSingleton(new ChannelListenerOptions(
             configuration.GetSection("Networking:GamePorts")

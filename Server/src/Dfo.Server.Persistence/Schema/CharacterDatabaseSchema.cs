@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 94;
+    public const int Version = 95;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -183,6 +183,7 @@ internal static class CharacterDatabaseSchema
         DeclareEventConfiguration(connection, transaction);
         DeclareFishing(connection, transaction);
         DeclareFishingNative(connection, transaction);
+        DeclareFatigueRewards(connection, transaction);
         DeclareRecommendedClears(connection, transaction);
         DeclareFourDayChallenge(connection, transaction);
         DeclareBeanstalk(connection, transaction);
@@ -436,6 +437,17 @@ internal static class CharacterDatabaseSchema
                 progress TEXT NOT NULL,
                 PRIMARY KEY(account_id,season_id,day)
             );
+            """]);
+
+    internal static void DeclareFatigueRewards(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction, ["""
+            CREATE TABLE IF NOT EXISTS event_fatigue_reward(
+              account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+              season_id TEXT NOT NULL,
+              day INTEGER NOT NULL,
+              points INTEGER NOT NULL CHECK(points > 0),
+              recipient_id INTEGER,
+              PRIMARY KEY(account_id, season_id, day));
             """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>

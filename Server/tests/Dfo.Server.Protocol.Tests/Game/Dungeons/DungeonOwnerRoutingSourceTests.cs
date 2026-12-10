@@ -294,6 +294,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "A replayed room command cannot alter a newer room or transfer the same donation again."),
         new(Rule.Stale, "Game/EventReward/EventRewardRegistration.cs", "HandleAsync", 1,
             "An old phantom-anvil claim cannot grant the reward of the next game day or activity season."),
+        new(Rule.Stale, "Game/FatigueReward/FatigueRewardPlayerAction.cs", "ClaimAsync", 1,
+            "A replayed native or chat claim cannot consume the next game's daily fatigue reward."),
 
         .. Routes.Select(route => new Site(Rule.Locate, route.Path, route.Member, 1, route.Commands + ": the one locate")),
         new(Rule.Locate, PartyStages, "LocatePartyOf", 1,
