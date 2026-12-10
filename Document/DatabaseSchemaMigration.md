@@ -100,8 +100,6 @@ dotnet run --project Tool/DbMigrate -- <数据库路径>
 - 版本 61 → 62 为 `character_relations` 增加可空的 `dungeon_id`，由近期同玩关系保存最近共同通关的地下城。好友、黑名单及原时间字段保持原值，新列初始化为 NULL。
 - 版本 62 → 63（`ManagedEventConfigurationUpgrade.cs`）重建活动配置 `event_configuration` 并清空 `event_activation_state`。
 - 版本 63 → 64 为分段热时创建空的 `hot_time_progress`，保留现有疲劳账本和活动配置。
-- 版本 99 → 100 新增 `account_daily_counters`，按账号、计数键和游戏日记录史诗之路的入场与券加成。新表初始为空，现行账号、角色、活动配置及装备数据保持原样。
-- 版本 102 → 103 在 `items` 增加 `disjoint_prohibited`。现有装备沿用原分解资格，新拾取的史诗之路史诗装备按实例保存限制。
   旧 `activity.configuration-changed`、`activity.activation-changed` 依赖已重置的配置，先删除它们在
   `domain_event_deliveries` 中的投递记录，再删除对应 `domain_events` 行。其他领域事件和投递记录、周签到进度及通关去重原样保留。
   调度运行时间只存于进程内，任务注册改名无需迁移。
@@ -140,6 +138,8 @@ dotnet run --project Tool/DbMigrate -- <数据库路径>
 - 版本 98 → 99 新增 `event_pair_puzzle`，按账号与期次保存翻牌进度，保留既有活动数据。
 - 版本 99 → 100 新增赛丽亚特殊委托的个人进度、已结算副本和账号抽签日三张表。升级保留已有角色、资产和活动配置。
 - 版本 100 → 101 新增 `event_dice_board`，按账号与期次保存 28 格棋盘的棋位、圈数、当日普通用量及投骰序号。
+- 版本 101 → 102 新增 `account_daily_counters`，按账号、计数键和游戏日记录史诗之路的入场与券加成。新表初始为空，现行账号、角色、活动配置及装备数据保持原样。
+- 版本 102 → 103 在 `items` 增加 `disjoint_prohibited`。现有装备沿用原分解资格，新拾取的史诗之路史诗装备按实例保存限制。
 
 ## 早期公会分支数据库
 
