@@ -25,5 +25,5 @@ public sealed record BingoNativeView(BingoNativeProgress Progress, ushort[] BoxC
         && Progress.ClaimedThrough < BingoNativeContent.RewardStages;
 }
 
-public enum BingoNativeAction { Open, Quiz, Claim, Reset }
+public enum BingoNativeAction { Open, Quiz, Claim, Reset, ClaimCompleted }
 public enum BingoNativeStatus { Ok, Unavailable, NoBox, WrongAnswer, NotEarned, AlreadyDone, ResetUnavailable }

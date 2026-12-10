@@ -23,12 +23,17 @@ internal sealed class BingoChat(IBingoDomainService bingo, IBingoNativeDomainSer
         if (GameRequestFreshness.IsStale(request.Metadata)) return true;
 
         var args = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (args.Length == 2 && args[1].Equals("claim", StringComparison.OrdinalIgnoreCase))
+        {
+            await ClaimCompletedAsync(execution, recipient, ct).ConfigureAwait(false);
+            return true;
+        }
         if (args.Length == 1 && await nativeBingo.ViewAsync(recipient.Session, clock.GetUtcNow(), ct).ConfigureAwait(false)
             is { RewardPending: true } pending)
         {
             await outbox.RegisterExplicitAsync(recipient.Session.ConnectionId, new(
                 [.. BingoNativeFrames.Synchronize(pending),
-                    new GameServerNoticeMessage("[Bingo] 已恢复领奖，请点击棋盘的领取按钮。", GameServerNoticeModes.ChatLine)], []), ct)
+                    new GameServerNoticeMessage(BingoNativeFrames.ClaimHint, GameServerNoticeModes.ChatLine)], []), ct)
                 .ConfigureAwait(false);
             return true;
         }
@@ -44,6 +49,25 @@ internal sealed class BingoChat(IBingoDomainService bingo, IBingoNativeDomainSer
         var line = new GameServerNoticeMessage(Format(result), GameServerNoticeModes.ChatLine);
         await outbox.RegisterExplicitAsync(recipient.Session.ConnectionId, new([line], []), ct).ConfigureAwait(false);
         return true;
+    }
+
+    private async ValueTask ClaimCompletedAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
+        CancellationToken ct)
+    {
+        var result = await units.WriteAsync(execution, new("BingoChatClaim", [recipient], Footprint: CommandFootprintMode.NonRequest),
+            (unit, token) => nativeBingo.PlayAsync(recipient.Session, BingoNativeAction.ClaimCompleted, 0, unit.Footprint, token), ct)
+            .ConfigureAwait(false);
+        var text = result.Status switch
+        {
+            BingoNativeStatus.Ok => "数字解密奖励已发到邮箱。",
+            BingoNativeStatus.AlreadyDone => "本轮数字解密奖励已领取。",
+            BingoNativeStatus.NotEarned => "集齐八条解密线后即可领取。",
+            _ => "当前无法领取原生棋盘奖励。文字版使用 !bingo claim <1-8>。",
+        };
+        List<IGameServerMessage> frames = [new GameServerNoticeMessage(text, GameServerNoticeModes.ChatLine)];
+        if (result.View is { } view)
+            frames.Add(new BingoNativeSnapshotMessage(view));
+        await outbox.RegisterSessionExplicitAsync(recipient.Session, new(frames, []), ct).ConfigureAwait(false);
     }
 
     private const string Instructions = "!bingo open <1-5> | !bingo claim <1-8>";

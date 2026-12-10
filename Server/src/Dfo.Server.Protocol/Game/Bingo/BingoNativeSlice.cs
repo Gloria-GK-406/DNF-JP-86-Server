@@ -109,6 +109,8 @@ internal sealed record BingoNativeMarkMessage(byte Drawn, byte[] Marks, bool Sho
 
 internal static class BingoNativeFrames
 {
+    internal const string ClaimHint = "数字解密已达成八线。请领取棋盘奖励，也可在附近聊天输入 !bingo claim。";
+
     internal static IGameServerMessage[] Opened(BingoNativeResult result) =>
         result is { View: { } state, Status: BingoNativeStatus.Ok, Drawn: > 0 }
             ? result.CompletionStart is not null ? Completion(result)
@@ -121,7 +123,8 @@ internal static class BingoNativeFrames
             return [];
         // A full-board snapshot marks the A21 window finished before its animation can offer the claim.
         // Send the actual pre-completion board with current box counts, then introduce the new marks.
-        return PresentCompletion(state with { Progress = start.Progress, Lines = start.Lines }, state, result.Drawn);
+        return [.. PresentCompletion(state with { Progress = start.Progress, Lines = start.Lines }, state, result.Drawn),
+            new GameServerNoticeMessage(ClaimHint, GameServerNoticeModes.ChatLine)];
     }
 
     internal static IGameServerMessage[] Synchronize(BingoNativeView state)

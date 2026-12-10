@@ -93,8 +93,11 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
                 state = state with { Marks = quiz };
                 break;
             case BingoNativeAction.Claim:
+            case BingoNativeAction.ClaimCompleted:
                 var rewardThrough = Math.Min(BingoNativeRules.Lines(state.Marks), BingoNativeContent.RewardStages);
-                if (rewardThrough == 0) return new(BingoNativeStatus.NotEarned);
+                if (rewardThrough == 0
+                    || action == BingoNativeAction.ClaimCompleted && rewardThrough < BingoNativeContent.RewardStages)
+                    return new(BingoNativeStatus.NotEarned);
                 if (rewardThrough <= state.ClaimedThrough) return new(BingoNativeStatus.AlreadyDone);
                 for (var stage = state.ClaimedThrough + 1; stage <= rewardThrough; stage++)
                 {

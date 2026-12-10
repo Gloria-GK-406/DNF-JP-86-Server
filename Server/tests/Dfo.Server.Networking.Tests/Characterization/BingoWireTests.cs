@@ -65,9 +65,15 @@ public sealed class BingoWireTests
         Assert.True(HasBingoCalendar(await player.ReadUntilAsync(IsEventInfo, ct)));
         Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
         Assert.Equal(1, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
+        var npcDisplays = server.Services.GetRequiredService<IActivityTownNpcDomainService>();
+        Assert.Contains(await npcDisplays.ReadDisplaysAsync(22, 0, 9696, now, ct),
+            npc => npc.Visible && npc.Placement.Position.NpcId == 3022);
+        Assert.Empty(await npcDisplays.ReadDisplaysAsync(22, 1, 9696, now, ct));
         await SetAsync(new(9696, revision, "disable"));
         Assert.False(HasBingoCalendar(await player.ReadUntilAsync(IsEventInfo, ct)));
         Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
+        Assert.Contains(await npcDisplays.ReadDisplaysAsync(22, 0, 9696, now, ct),
+            npc => !npc.Visible && npc.Placement.Position.NpcId == 3022);
         var seen = player.Frames.Count();
         await player.SendAsync(0x0024, outside, ct);
         await player.FenceAsync(ct);
@@ -379,6 +385,12 @@ public sealed class BingoWireTests
             almostComplete[i] = i < 45 && i != 40 || i % 9 < 3 ? (byte)1 : (byte)0;
         await server.ExecuteSqlAsync($"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(almostComplete)}';", ct);
         var beforeCompletion = player.Frames.Count();
+        await SendChatAsync(player, "!bingo claim", ct);
+        await player.FenceAsync(ct);
+        Assert.Contains(player.Frames.Skip(beforeCompletion), frame => IsNotice(frame, "集齐八条解密线后即可领取。"));
+        Assert.Equal(0L, Assert.Single(await server.QueryAsync("SELECT claimed_through FROM event_bingo_native;", ct))[0]);
+
+        beforeCompletion = player.Frames.Count();
         var finalQuiz = await SendAsync(0x0203, answer);
         Assert.Equal(1, finalQuiz.Body[0]);
         await player.FenceAsync(ct);
@@ -390,6 +402,7 @@ public sealed class BingoWireTests
         Assert.Equal((byte)'1', animation.Body[45]);
         Assert.Equal(1U, BinaryPrimitives.ReadUInt32LittleEndian(animation.Body[^4..]));
         Assert.True(Array.IndexOf(completion, beforeMark) < Array.IndexOf(completion, animation));
+        Assert.Contains(completion, frame => IsNotice(frame, "!bingo claim"));
 
         // A rapid click arriving after the eighth line must neither spend a box nor supersede the claim animation.
         var beforeExtraOpen = player.Frames.Count();
@@ -428,10 +441,16 @@ public sealed class BingoWireTests
         Assert.Equal(full, (byte[])Assert.Single(await server.QueryAsync("SELECT marks FROM event_bingo_native;", ct))[0]!);
         Assert.Equal(0L, Assert.Single(await server.QueryAsync("SELECT claimed_through FROM event_bingo_native;", ct))[0]);
 
-        Assert.Equal(1, (await SendAsync(0x0202, [])).Body[0]);
+        var beforeClaim = player.Frames.Count();
+        await SendChatAsync(player, "!bingo claim", ct);
         var claimed = await player.ReadUntilAsync(IsNativeSnapshot, ct);
         Assert.Equal(1, claimed.Body[92]);
+        Assert.Contains(player.Frames.Skip(beforeClaim), frame => IsNotice(frame, "数字解密奖励已发到邮箱。"));
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
+        var beforeDuplicate = player.Frames.Count();
+        await SendChatAsync(player, "!bingo claim", ct);
+        await player.FenceAsync(ct);
+        Assert.Contains(player.Frames.Skip(beforeDuplicate), frame => IsNotice(frame, "本轮数字解密奖励已领取。"));
         var afterClaim = player.Frames.Count();
         await SendChatAsync(player, "!bingo", ct);
         await player.FenceAsync(ct);
@@ -487,6 +506,9 @@ public sealed class BingoWireTests
         Assert.Equal(0, (await SendAsync(0x0015, buy)).Body[0]);
         Assert.Empty(await CubesAsync(dropContext));
     }
+
+    private static bool IsNotice(WireFrame frame, string text) => frame.Is(0, 0x01F7)
+        && frame.Body.IndexOf(Encoding.UTF8.GetBytes(text)) >= 0;
 
     private static void AssertPendingRecovery(WireFrame[] frames)
     {

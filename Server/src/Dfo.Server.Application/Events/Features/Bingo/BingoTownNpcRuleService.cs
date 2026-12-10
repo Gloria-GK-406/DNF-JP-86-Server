@@ -7,7 +7,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class BingoTownNpcRuleService(ITownDefinitionSource towns, ActivityTownNpcOptions options,
-    ITownAreaDomainService location, IEventManagementDomainService events)
+    ITownAreaDomainService location, IEventManagementDomainService events, IEntryPlacementRuleService rooms)
 {
     private const int NpcId = 3022;
 
@@ -15,13 +15,12 @@ internal sealed class BingoTownNpcRuleService(ITownDefinitionSource towns, Activ
         npcId != NpcId
         || (options.BingoEnabled
             && location.Find(player.CharacterId) is { } member && member.Session == player
-            && IsSeriaRoom(member.Area.TownId, member.Area.AreaId)
+            && await rooms.IsSeriaRoomAsync(member.Area.TownId, member.Area.AreaId, ct).ConfigureAwait(false)
             && await events.IsOpenAsync<BingoEvent>(at, ct).ConfigureAwait(false));
 
     internal async ValueTask<TownNpcPlacement?> ReadPlacementAsync(byte town, byte area, CancellationToken ct)
     {
-        if (!IsSeriaRoom(town, area)
-            || (await towns.GetAsync(town, ct).ConfigureAwait(false))?.AreaAt(area) is not { Kind: TownAreaKind.Gate } target)
+        if ((await towns.GetAsync(town, ct).ConfigureAwait(false))?.AreaAt(area) is not { Kind: TownAreaKind.Gate } target)
             return null;
         var path = target.MapPath.Replace('\\', '/');
         var nameStart = path.LastIndexOf('/') + 1;
@@ -30,6 +29,4 @@ internal sealed class BingoTownNpcRuleService(ITownDefinitionSource towns, Activ
                 return null;
         return new(town, area, new(330, 245) { NpcId = NpcId }, FacesLeft: true);
     }
-
-    private static bool IsSeriaRoom(byte town, byte area) => town == 2 && area == 0;
 }
