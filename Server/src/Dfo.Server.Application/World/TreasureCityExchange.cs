@@ -1,4 +1,3 @@
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
@@ -21,28 +20,14 @@ internal sealed class TreasureCityEvent(TreasureCityRuleService rules)
             new ManagedEventAvailability(rules.Enabled ? null : "此服务端未启用财宝之城。"));
 }
 
-internal sealed class TreasureCityExchange(TreasureCityRuleService rules, ITownDefinitionSource towns,
-    IEventManagementDomainService events)
+internal sealed class TreasureCityExchange(TreasureCityRuleService rules, IEventManagementDomainService events)
 {
-    internal const int NpcId = 20061;
-    internal const int ShopId = 1231;
-    private const byte AreaId = 2;
-
     internal async ValueTask<TownNpcDisplay?> ReadDisplayAsync(byte townId, byte areaId, DateTimeOffset now, CancellationToken ct)
     {
-        if (!rules.Enabled || townId != TreasureCityRuleService.TownId || areaId != AreaId
-            || (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is not { } area)
+        if (await rules.ReadExchangePlacementAsync(townId, areaId, ct).ConfigureAwait(false) is not { } placement)
             return null;
 
-        var path = area.MapPath.Replace('\\', '/');
-        var split = path.LastIndexOf('/') + 1;
-        foreach (var variant in new[] { path, path.Insert(split, "(r)"), path.Insert(split, "(f)") })
-        {
-            if ((await towns.GetNpcIdsAsync(variant, ct).ConfigureAwait(false)).Contains(NpcId))
-                return null;
-        }
-
         var visible = await events.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false);
-        return new(new(townId, areaId, new(560, 265) { NpcId = NpcId }, FacesLeft: true), visible);
+        return new(placement, visible);
     }
 }

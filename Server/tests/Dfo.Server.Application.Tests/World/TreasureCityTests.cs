@@ -160,14 +160,14 @@ public sealed class TreasureCityTests
             {
                 await using var tx = f.Scope.Begin();
                 var purchase = await TestEffectFootprints.Run(f.Session, effects => shop.PurchaseAsync(
-                    f.Session, product, 1, TreasureCityExchange.ShopId, TreasureCityExchange.NpcId, now, effects, default));
+                    f.Session, product, 1, TreasureCityRuleService.ExchangeShopId, TreasureCityRuleService.ExchangeNpcId, now, effects, default));
                 await tx.CommitAsync(default);
                 return purchase;
             }
 
             async Task<bool> IsVisibleAsync() => Assert.Single(
                 await visibility.ReadDisplaysAsync(2, 2, eventId, now, default),
-                display => display.Placement.Position.NpcId == TreasureCityExchange.NpcId).Visible;
+                display => display.Placement.Position.NpcId == TreasureCityRuleService.ExchangeNpcId).Visible;
 
             Assert.False(await IsVisibleAsync());
             Assert.DoesNotContain(await management.GetEventInfoListAsync(Player.AccountId, now, default), info => info.EventId == eventId);

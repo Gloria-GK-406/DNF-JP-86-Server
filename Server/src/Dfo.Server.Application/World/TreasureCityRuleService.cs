@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.World;
@@ -5,11 +6,14 @@ namespace Dfo.Server.Application.World;
 internal sealed record TreasureCityOptions(bool Enabled, int DailyEntries, IReadOnlyList<int> TicketMilestones);
 
 internal sealed class TreasureCityRuleService(ITreasureCityContentSource content, IDungeonStructureRuleService layouts,
-    TreasureCityOptions options)
+    ITownDefinitionSource towns, TreasureCityOptions options)
 {
     internal const int DungeonId = 4107;
     internal const int TownId = 2;
+    internal const int ExchangeNpcId = 20061;
+    internal const int ExchangeShopId = 1231;
     private const int WorldMapId = 14;
+    private const byte ExchangeAreaId = 2;
 
     private TreasureCityDefinition? definition;
 
@@ -28,6 +32,23 @@ internal sealed class TreasureCityRuleService(ITreasureCityContentSource content
     public async ValueTask<bool> IsRecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
         await layouts.GetDefinitionAsync(dungeonId, ct).ConfigureAwait(false) is { } dungeon
         && DungeonRecommendation.IsRecommended(dungeon, level);
+
+    internal async ValueTask<TownNpcPlacement?> ReadExchangePlacementAsync(byte townId, byte areaId, CancellationToken ct)
+    {
+        if (!Enabled || townId != TownId || areaId != ExchangeAreaId
+            || (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is not { } area)
+            return null;
+
+        var path = area.MapPath.Replace('\\', '/');
+        var split = path.LastIndexOf('/') + 1;
+        foreach (var variant in new[] { path, path.Insert(split, "(r)"), path.Insert(split, "(f)") })
+        {
+            if ((await towns.GetNpcIdsAsync(variant, ct).ConfigureAwait(false)).Contains(ExchangeNpcId))
+                return null;
+        }
+
+        return new(townId, areaId, new(560, 265) { NpcId = ExchangeNpcId }, FacesLeft: true);
+    }
 
     public static bool IsRoomShop(int shopId) => shopId is >= 1226 and <= 1230;
 

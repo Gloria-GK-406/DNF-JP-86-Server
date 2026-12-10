@@ -67,9 +67,9 @@ internal sealed class NpcShopDomainService(
             : activityAdmission.Conflict(ActivityAdmission.NpcShop, session) is not null
                 || onlineCharacters.StandingOf(session) is null)
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        if (npcId == TreasureCityExchange.NpcId || shopId == TreasureCityExchange.ShopId)
+        if (npcId == TreasureCityRuleService.ExchangeNpcId || shopId == TreasureCityRuleService.ExchangeShopId)
         {
-            if (npcId != TreasureCityExchange.NpcId || shopId != TreasureCityExchange.ShopId
+            if (npcId != TreasureCityRuleService.ExchangeNpcId || shopId != TreasureCityRuleService.ExchangeShopId
                 || !await CanUseTreasureCityExchangeAsync(session, now, cancellationToken).ConfigureAwait(false))
                 return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         }
@@ -261,7 +261,7 @@ internal sealed class NpcShopDomainService(
     {
         if (!sessions.IsInWorld(session))
             return new(NpcShopRejection.NoSession, []);
-        if (npcId == TreasureCityExchange.NpcId
+        if (npcId == TreasureCityRuleService.ExchangeNpcId
             && !await CanUseTreasureCityExchangeAsync(session, now, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         if (!await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
