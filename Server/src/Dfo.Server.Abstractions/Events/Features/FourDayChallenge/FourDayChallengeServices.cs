@@ -26,6 +26,9 @@ public interface IFourDayChallengePersistence
 
 public interface IFourDayChallengeDomainService
 {
+    /// <summary>The client's event number; the managed event declaration and the client refresh share it.</summary>
+    const int EventId = 220;
+
     ValueTask<FourDayChallengeSnapshot?> StateAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
     ValueTask<FourDayChallengeSnapshot?> SelectAsync(AccountId account, byte id, DateTimeOffset at, CancellationToken ct);
     ValueTask<FourDayChallengeSnapshot?> ClaimAsync(AccountId account, CharacterId recipient, byte id, DateTimeOffset at, CancellationToken ct);

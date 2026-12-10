@@ -37,7 +37,7 @@ public interface ILuckyBalloonDomainService
     ValueTask<LuckyBalloonState?> StateAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct);
     ValueTask<LuckyBalloonResult> PlayAsync(SelectedSessionIdentity player, LuckyBalloonAction action, DateTimeOffset at,
         IEffectFootprintRecorder? footprint, CancellationToken ct);
-    ValueTask RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset at, CancellationToken ct);
+    ValueTask<bool> RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset at, CancellationToken ct);
 }
 
 public interface ILuckyBalloonPersistence

@@ -200,7 +200,7 @@ internal sealed partial class GameSetPlayResultCommandHandler(
 
             settlements.Finish(attempt);
             settlementCommitted = true;
-            if (paid.FourDayChallengeChanged || paid.GrowthEquipmentChanged || paid.PairPuzzleChanged)
+            if (paid.GrowthEquipmentChanged)
                 await eventNotices.ProjectAsync(new Dfo.Server.Abstractions.Notifications.NotificationAudience.TheseSessions([session]),
                     new Dfo.Server.Abstractions.Events.EventsChanged(new Dfo.Server.Abstractions.Events.EventRefreshReason.DungeonClear()),cancellationToken);
             var level = currentProgress.Level;

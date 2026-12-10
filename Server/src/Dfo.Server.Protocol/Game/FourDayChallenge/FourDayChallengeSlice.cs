@@ -131,8 +131,10 @@ internal sealed class FourDayChallengeParticipant(IFourDayChallengeDomainService
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context, CancellationToken ct)
     {
-        if (context is ManagedEventClientContext.TownAreaEntering or ManagedEventClientContext.TownAreaArrival
-            or ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal }) return [];
+        if (context is ManagedEventClientContext.TownAreaEntering or ManagedEventClientContext.TownAreaArrival) return [];
+        if (context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal signal }
+            && (signal.EventId != IFourDayChallengeDomainService.EventId || signal.Kind != ManagedEventProgressChanged.DungeonClearKind))
+            return [];
         var state = await challenge.StateAsync(context.Session.AccountId, context.At, ct);
         if (state is null) return [];
         var anchor = context.Moment switch

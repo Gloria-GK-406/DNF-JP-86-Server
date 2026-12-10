@@ -4,20 +4,12 @@ using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.Events;
 
-/// <summary>
-/// Counts a paid clear toward the account's weekly attendance. The record is keyed by the run, so a redelivered
-/// settlement fact finds the run already consumed and changes nothing.
-/// </summary>
+/// <summary>Any paid clear counts toward the account's weekly attendance; the rules decide whether it is recommended.</summary>
 internal sealed class WeeklyAttendanceClearSubscriber(IWeeklyAttendanceDomainService attendance, IEventService events)
-    : IDomainEventSubscriber<DungeonClearSettled>
+    : ManagedEventClearProgressSubscriber<WeeklyAttendanceEvent>(events)
 {
-    public async ValueTask HandleAsync(DomainEventEnvelope<DungeonClearSettled> message, CancellationToken ct)
-    {
-        var clear = message.Payload;
-        if (!clear.Awarded) return;
-        if (await attendance.RecordClearAsync(clear.Account, clear.RunId.Value, clear.DungeonId, clear.SettlementLevel,
-                clear.SettledAt, ct).ConfigureAwait(false))
-            await events.EnqueueAsync(new ManagedEventProgressChanged(clear.Character,
-                WeeklyAttendanceEvent.Definition.EventId, ManagedEventProgressChanged.DungeonClearKind), ct).ConfigureAwait(false);
-    }
+    protected override bool Accepts(DungeonClearSettled clear) => clear.Awarded;
+
+    protected override ValueTask<bool> RecordAsync(DungeonClearSettled clear, CancellationToken ct) =>
+        attendance.RecordClearAsync(clear.Account, clear.RunId.Value, clear.DungeonId, clear.SettlementLevel, clear.SettledAt, ct);
 }
