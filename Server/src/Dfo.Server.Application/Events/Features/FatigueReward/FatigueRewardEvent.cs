@@ -13,6 +13,7 @@ public sealed class FatigueRewardEvent(IItemPlacementRuleService placement)
 {
     // A21 maps this EVENT_INFO identity to HUD button 0x42. The managed entry remains separate.
     private const int NativeHudEventId = 156;
+    private const string NativeCalendarLink = "fatigue use reward window/0/0";
 
     public static ManagedEventDefinition Definition { get; } = new(30523, "fatigue-reward",
         new(0, "initial", false, "消耗疲劳累计领奖", "疲劳奖励", "", "", "", null, null)
@@ -25,11 +26,12 @@ public sealed class FatigueRewardEvent(IItemPlacementRuleService placement)
         var rules = FatigueRewardParameters.Read(configuration.Parameters);
         var play = $"账号每日实际消耗 {rules.RequiredFatigue} 点疲劳后，可在城镇普通聊天输入 !fatigue claim，奖励寄给当前角色。输入 !fatigue 查询进度。";
         if (rules.MatchesNativeContent)
-            play = $"可点击底部活动图标查看进度。{play}";
+            play = $"在活动日历点击本活动可打开领奖窗口。未达标时也可点击底部疲劳活动图标。{play}";
         var details = string.IsNullOrEmpty(configuration.Description) ? play : $"{play}\n{configuration.Description}";
-        var calendar = Definition.DetailedInfo(configuration, "") with { Description = details };
+        var calendar = Definition.DetailedInfo(configuration, rules.MatchesNativeContent ? NativeCalendarLink : "")
+            with { Description = details };
         return rules.MatchesNativeContent
-            ? [calendar, calendar with { EventId = NativeHudEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
+            ? [calendar, calendar with { EventId = NativeHudEventId, HasDetail = false, LinkKey = "", StartNotice = "", EndNotice = "" }]
             : [calendar];
     }
 

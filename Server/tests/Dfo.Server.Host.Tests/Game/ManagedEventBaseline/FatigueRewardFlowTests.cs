@@ -40,15 +40,16 @@ public sealed class FatigueRewardFlowTests
         await Change(new(activity.EventId, 1, "enable"));
         await server.SelectCharacterAsync();
 
-        Assert.Contains((156, false), CalendarRows(server));
-        Assert.Contains((30523, true), CalendarRows(server));
+        Assert.Contains((156, false, ""), CalendarRows(server));
+        Assert.Contains((30523, true, "fatigue use reward window/0/0"), CalendarRows(server));
 
         await Change(configuration with { ExpectedRevision = 2, Parameters = Parameters(80, 10089840, 2) });
         Assert.DoesNotContain(CalendarRows(server), row => row.Id == 156);
-        Assert.Contains((30523, true), CalendarRows(server));
+        Assert.Contains((30523, true, ""), CalendarRows(server));
 
         await Change(configuration with { ExpectedRevision = 3 });
-        Assert.Contains((156, false), CalendarRows(server));
+        Assert.Contains((156, false, ""), CalendarRows(server));
+        Assert.Contains((30523, true, "fatigue use reward window/0/0"), CalendarRows(server));
 
         await Change(new(activity.EventId, 4, "disable"));
         Assert.DoesNotContain(CalendarRows(server), row => row.Id is 156 or 30523);
@@ -64,11 +65,11 @@ public sealed class FatigueRewardFlowTests
             JsonSerializer.SerializeToElement(new { requiredFatigue, itemId, count });
     }
 
-    private static (int Id, bool HasDetail)[] CalendarRows(ManagedEventBaselineHost server)
+    private static (int Id, bool HasDetail, string LinkKey)[] CalendarRows(ManagedEventBaselineHost server)
     {
         var frame = Assert.Single(server.SelectedFrames, frame => frame[0] == 0 && frame[1] == 0x6C && frame[2] == 0);
         using var reader = new BinaryReader(new MemoryStream(frame[15..]));
-        var entries = new (int Id, bool HasDetail)[reader.ReadUInt16()];
+        var entries = new (int Id, bool HasDetail, string LinkKey)[reader.ReadUInt16()];
         for (var i = 0; i < entries.Length; i++)
         {
             var id = reader.ReadUInt16();
@@ -76,14 +77,15 @@ public sealed class FatigueRewardFlowTests
             SkipText();
             SkipText();
             var hasDetail = reader.ReadBoolean();
-            entries[i] = (id, hasDetail);
+            entries[i] = (id, hasDetail, "");
             if (!hasDetail) continue;
             _ = reader.ReadUInt16();
             SkipText();
             SkipText();
             SkipText();
             _ = reader.ReadUInt64();
-            SkipText();
+            var linkLength = checked((int)reader.ReadUInt32());
+            entries[i].LinkKey = System.Text.Encoding.UTF8.GetString(reader.ReadBytes(linkLength));
             SkipText();
             _ = reader.ReadByte();
         }

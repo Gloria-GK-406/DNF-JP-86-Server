@@ -96,7 +96,7 @@ internal sealed class FatigueRewardClientParticipant(IFatigueRewardDomainService
             && !state.Progress.Claimed && state.Progress.Points >= state.Required)
         {
             return [new(anchor, [progress, new GameServerNoticeMessage(
-                "疲劳奖励已达标。如果没有出现领奖窗口，请在城镇聊天输入 !fatigue claim。",
+                "疲劳奖励已达标。请在活动日历打开「消耗疲劳累计领奖」，或在城镇聊天输入 !fatigue claim。",
                 GameServerNoticeModes.ChatLine)])];
         }
         return [new(anchor, [progress])];
