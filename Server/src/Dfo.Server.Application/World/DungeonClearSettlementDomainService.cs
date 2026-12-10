@@ -44,7 +44,8 @@ internal sealed class DungeonClearSettlementDomainService(
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
     ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
     IRecommendedClearDomainService recommendedClear, ILuckyPickDomainService luckyPick, IFarmDomainService farm,
-    ISeriaCommissionDomainService seriaCommission, ITreasureCityDomainService treasureCity) : IDungeonClearSettlementDomainService
+    ISeriaCommissionDomainService seriaCommission, ITreasureCityDomainService treasureCity,
+    IEnumerable<IDungeonClearRewardContribution> rewardContributions) : IDungeonClearSettlementDomainService
 {
     public async ValueTask<ClearSettlementStart> BeginAsync(SelectedSessionIdentity session, DungeonRunState run, CancellationToken cancellationToken)
     {
@@ -187,6 +188,9 @@ internal sealed class DungeonClearSettlementDomainService(
                 new ExperienceOccasion(ExperienceEvent.DungeonClear, accountId,
                     characterId, dungeonId, RunId: runId == Guid.Empty ? null : new(runId)), clear), now, session,
             footprint, cancellationToken).ConfigureAwait(false);
+        if (runId != Guid.Empty && runs.Find(characterId) is { } settledRun && settledRun.RunId.Value == runId)
+            await events.EnqueueAsync(ClearSettled(accountId, characterId, settledRun, clear, award is not null,
+                settlementLevel, now), cancellationToken).ConfigureAwait(false);
         var changed = award is not null && runId != Guid.Empty
             && await attendance.RecordClearAsync(accountId,runId,dungeonId,settlementLevel,now,cancellationToken);
         var fourDayChanged = false;
@@ -194,6 +198,7 @@ internal sealed class DungeonClearSettlementDomainService(
         ItemDeliveryReceipt? contribution = null;
         ItemDeliveryReceipt? pumpkinAxe = null;
         ItemDeliveryReceipt? farmCotton = null;
+        List<ItemDeliveryReceipt?> contributedRewards = [];
         var growthEquipmentChanged = false;
         var dailyAttendanceChanged = false;
         TerraRaceResult? raceResult = null;
@@ -244,6 +249,9 @@ internal sealed class DungeonClearSettlementDomainService(
             {
                 pumpkinAxe = await hugePumpkin.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
                 farmCotton = await farm.AwardClearAsync(completed, session, settlementLevel, now, cancellationToken).ConfigureAwait(false);
+                foreach (var reward in rewardContributions.OrderBy(reward => reward.Order))
+                    contributedRewards.Add(await reward.AwardAsync(completed, session, settlementLevel, now, cancellationToken)
+                        .ConfigureAwait(false));
             }
             await phoenixWeapon.RecordClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
                 .ConfigureAwait(false);
@@ -283,11 +291,30 @@ internal sealed class DungeonClearSettlementDomainService(
         {
             Despair = tower,
             TerraRace = raceResult,
-            ItemRewards = [.. new[] { contribution, pumpkinAxe, farmCotton }.OfType<ItemDeliveryReceipt>()],
+            ItemRewards = [.. new[] { contribution, pumpkinAxe, farmCotton }.Concat(contributedRewards).OfType<ItemDeliveryReceipt>()],
             FourDayChallengeChanged = fourDayChanged,
             CaptureAntonie = capture,
             GrowthEquipmentChanged = growthEquipmentChanged,
             PairPuzzleChanged = pairPuzzleChanged,
         };
     }
+
+    private static DungeonClearSettled ClearSettled(AccountId account, CharacterId character, DungeonRunState run,
+        ClearCircumstances clear, bool awarded, int settlementLevel, DateTimeOffset settledAt) =>
+        new(account, character, run.RunId, run.Layout.DungeonId, run.Difficulty, run.Layout.Mode.Kind, settlementLevel, settledAt)
+        {
+            ClearOpen = run.ClearOpen,
+            ClearedAt = run.ClearedAt,
+            IsPractice = run.Layout.IsPractice,
+            ConsumesFatigue = run.Layout.ConsumesFatigue,
+            Participated = run.ClearParticipants.Any(member => member.CharacterId == character && member.AccountId == account),
+            Awarded = awarded,
+            PartySize = Math.Max(1, run.ClearParticipants.Length),
+            ElapsedSeconds = run.ClearedAt is { } clearedAt
+                ? (int)Math.Clamp(Math.Ceiling((clearedAt - run.StartedAt).TotalSeconds), 0, int.MaxValue) : 0,
+            ClientRankPoint = clear.ClientRankPoint,
+            UsedReviveCoin = run.RevivalCoinPayments.ContainsKey(character),
+            AllRoomsCleared = run.Layout.Cells.Where(x => x.Value.MapCandidates.Count > 0).All(x => run.ClearedCells.Contains(x.Key)),
+            HellPartyDefeated = run.HellPartyDefeated,
+        };
 }

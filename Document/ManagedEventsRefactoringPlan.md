@@ -70,7 +70,8 @@
 - Disposition: return home（E6a 发布事实，活动订阅）
 - Target:
   - E6a 在通关事务内统一判定一次“有效通关”，发布通用事件 `DungeonClearSettled`（稳定名 `dungeon.clear-settled` v1）。字段：账号、角色、副本、难度、runId、结算等级、通关时刻、`IsPractice`、`IsOrdinary`、`ConsumedFatigue`、通关成员。
-  - 各活动以 `AddDomainSubscriber<DungeonClearSettled, …>(…, Reliable)` 订阅，在独立事务内按 runId 幂等记进度，按通关时刻判断活动开放，完成后发 `EventSignal` 刷新。
+  - 各活动以 `AddDomainSubscriber<DungeonClearSettled, …>(…, Reliable)` 订阅，在独立事务内按 runId 幂等记进度，按通关时刻判断活动开放。进度变化时记录 `ManagedEventProgressChanged`，由框架的 LiveOnly 订阅者在提交后向该角色投影 `EventSignal`（可靠订阅者在未提交事务内不能投影）。
+  - 事件携带原始通关事实与共同基础判定 `IsOrdinaryClear`；本人参与、消耗疲劳、推荐等级等仍是各活动自己的条件，迁移时逐个保持现有口径。
   - 结算画面奖励（南瓜斧头、牧场棉花）改走新增的贡献型 `IDungeonClearRewardContribution`（同事务、显式顺序、返回物品回执）。
   - `ClearExperienceResult` 删去活动字段，协议的 OR 链与回执数组改为遍历通用贡献结果。
 - Variation shape: shared flow with variation points（每活动的附加条件不同，基础判定相同）
@@ -79,15 +80,18 @@
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
-| 1 | expand | 定义 `DungeonClearSettled` 与有效通关判定（单处），通关事务内与 `DailyChallengeDungeonSettled` 并行发布 | 现有结算不变 | Unit：判定口径表驱动测试，覆盖 D-07 所列 5 种写法的差异；Host：发布一次且同事务 | 回退提交 |
+| 1 | expand | 定义 `DungeonClearSettled` 与有效通关判定（单处），通关事务内与 `DailyChallengeDungeonSettled` 并行发布；建立 `ManagedEventProgressChanged` 刷新通道 | 现有结算不变 | Unit：判定口径表驱动测试，覆盖 D-07 所列 5 种写法的差异；Host：发布一次且同事务 | 回退提交 |
 | 2 | expand | 定义 `IDungeonClearRewardContribution`，结算遍历已登记贡献（初始为空） | 不变 | Unit | 回退提交 |
 | 3 | migrate | 分组迁移（每组 3～4 个活动）：活动订阅事件，删除结算中的对应调用与结果字段，活动客户端参与者改由 `EventSignal` 刷新。顺序：周签到/每日签到 → 四日/拼图/气球/浮潜 → 老虎机/训练/幸运抽取/麻将 → 宾果/塞丽亚委托/凤凰/推荐通关/成长装备/魔豆/每日领主塔 | 每组活动的进度值与最终帧内容（允许从结算 CMD 移到随后的活动作业） | 每组：本包开头补齐的特征测试、对应 Host 流程测试、`ManagedEventBaselineTests` | 该组提交 |
 | 4 | migrate | 南瓜斧头、牧场棉花改为结算奖励贡献 | 结算画面回执内容与顺序 | Host 结算流程测试 + 录制 | 该提交 |
 | 5 | migrate | 每日挑战订阅改到 `DungeonClearSettled` | 每日挑战进度 | Host 测试 | 该提交 |
 | 6 | contract | 停止发布 `DailyChallengeDungeonSettled`，删除类型与登记；删除 OR 链、回执数组、结果记录活动字段；结算构造函数不再含活动服务；删 W0 对应白名单 | — | W0 守护、全量 Unit、Host | 该提交 |
 
+按 PR 拆分：W2a 为第 1、2 步；第 3 步每组一个 PR；第 4～6 步一个 PR。
+
 Risks:
 - **线上时序变化**：活动刷新帧从结算 CMD 移到随后的活动作业，录制中通关场景的帧顺序会变化。按 `ManagedEvents.md` 重录，逐行审阅，只允许“同内容、后移”。
+- **通关后的日历重发**：每次 `EventsChanged` 刷新都重发日历与定时行；LiveOnly 合并键只在同一事务批次内生效，而各活动订阅者事务独立，一次通关推进几个活动就刷新几次。重发内容与已有的签到领取、每日重置等活动信号同类，不改变客户端读到的状态；录制按此审阅。各活动参与者改为响应本活动的 `EventSignal(活动 ID, "dungeon-clear")`；迁移每组时核对哪些参与者原本只是顺带响应全局 `DungeonClear` 刷新。
 - **已持久化的旧事件投递**：部署时库里可能残留未处理的 `quest.daily-challenge-dungeon-settled` 投递。收缩步骤前，用当前主干库确认无待处理投递；否则保留旧订阅者一个版本。
 - **重试导致重复**：订阅者必须以 runId 幂等。每个订阅者都要有一个“同事实投递两次只记一次”的测试。
 

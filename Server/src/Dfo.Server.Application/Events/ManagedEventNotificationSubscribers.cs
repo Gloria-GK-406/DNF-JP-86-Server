@@ -20,3 +20,11 @@ internal sealed class ManagedEventConfigurationNotificationSubscriber(IEventServ
         await events.ProjectAsync(new NotificationAudience.TheseSessions(online.Snapshot()),
             new EventsChanged(new EventRefreshReason.ConfigurationChanged(message.Payload.EventId)), cancellationToken);
 }
+
+internal sealed class ManagedEventProgressNotificationSubscriber(IEventService events)
+    : IDomainEventSubscriber<ManagedEventProgressChanged>
+{
+    public async ValueTask HandleAsync(DomainEventEnvelope<ManagedEventProgressChanged> message, CancellationToken ct) =>
+        await events.ProjectAsync(new NotificationAudience.TheseCharacters([message.Payload.Character]),
+            new EventsChanged(new EventRefreshReason.EventSignal(message.Payload.EventId, message.Payload.Kind)), ct);
+}

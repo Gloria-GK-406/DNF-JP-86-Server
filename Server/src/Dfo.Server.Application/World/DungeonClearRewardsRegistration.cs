@@ -64,6 +64,7 @@ internal static class DungeonClearRewardsRegistration
         services.TryAddSingleton<ICardRewardDomainService, CardRewardDomainService>();
         services.TryAddSingleton<ICardFlipCostDomainService, CardFlipCostDomainService>();
         services.TryAddSingleton<IDungeonClearSettlementDomainService, DungeonClearSettlementDomainService>();
+        services.AddDomainEvent<DungeonClearSettled>("dungeon.clear-settled", 1);
         // Runtime kill interpretation reads only the published Cell snapshot.
         services.TryAddSingleton<IMonsterKillDomainService, MonsterKillDomainService>();
         services.TryAddSingleton<ICardFlipDomainService, CardFlipDomainService>();

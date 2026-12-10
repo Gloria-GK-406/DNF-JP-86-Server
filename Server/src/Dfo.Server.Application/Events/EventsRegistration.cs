@@ -39,6 +39,10 @@ internal static class EventsRegistration
         services.AddDomainSubscriber<ManagedEventConfigurationChanged, ManagedEventConfigurationNotificationSubscriber>(
             "managed-event.refresh", DomainEventDeliveryPolicy.LiveOnly,
             fact => fact.EventId.ToString(CultureInfo.InvariantCulture));
+        services.AddDomainEvent<ManagedEventProgressChanged>("managed-event.progress-changed", 1);
+        services.AddDomainSubscriber<ManagedEventProgressChanged, ManagedEventProgressNotificationSubscriber>(
+            "managed-event.progress-refresh", DomainEventDeliveryPolicy.LiveOnly,
+            fact => FormattableString.Invariant($"{fact.Character.Value}:{fact.EventId}:{fact.Kind}"));
         return services;
     }
 }
