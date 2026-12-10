@@ -1,6 +1,6 @@
 # #95 钓鱼取证与验收
 
-[Issue #95](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/95) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 24 项，归属 M27。基线为远端 `main@14472bf09ee7bda54f96ac360ee38f67a522d783`，工作树分支为 `task/a21-activity-95`。首版走 A21 区域聊天和系统消息，开放后可实际领饵、抛竿、收获鱼获及兑换。当前测试路径见[原生制饵和池塘](native-ui.md)；本页下方保留聊天候选证据和用法。
+[Issue #95](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/95) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 24 项，归属 M27。PR 基线为远端 `main@46185ee23`，工作树分支为 `task/a21-activity-95`。首版走 A21 区域聊天和系统消息，开放后可实际领饵、抛竿、收获鱼获及兑换。当前测试路径见[原生制饵和池塘](native-ui.md)；本页下方保留聊天候选证据和用法。
 
 ## 聊天候选规则（关闭原生模式时才适用）
 
