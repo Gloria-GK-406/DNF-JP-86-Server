@@ -1,7 +1,10 @@
 using System.Text.Json;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Application.Inventory;
+using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
@@ -37,6 +40,9 @@ internal sealed class PairPuzzleEvent(PairPuzzleRuleService rules, IPairPuzzlePe
         services.AddManagedEvent<PairPuzzleEvent>();
         services.AddSingleton<PairPuzzleRuleService>();
         services.AddSingleton<IPairPuzzleDomainService, PairPuzzleDomainService>();
+        services.AddScoped<PairPuzzleDailyRefresh>();
+        services.AddScheduledTaskFactory(sp => new(PairPuzzleDailyRefresh.TaskId,
+            new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(PairPuzzleDailyRefresh)));
     }
 }
 

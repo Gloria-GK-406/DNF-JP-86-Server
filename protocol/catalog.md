@@ -17,7 +17,7 @@
 
 ## A21 拼块放置与翻牌配对（#516，翻牌首版待实机）
 
-**CurrentImplementation（候选）**。活动 `2200` 在启用期发布活动条目与 [NOTI 0x0420](game/server-to-client/NOTI-0x0420.md#516-翻牌配对盘面)，按 [CMD 0x0436](game/client-to-server/0x0436.md#516-翻牌选择) 结算配对，按 [CMD 0x0437](game/client-to-server/0x0437.md#516-配对奖励按钮) 扣点和寄信。隔离宿主通过，窗口及字段表现待 A21 实机。**ClientStatic**。活动 `229` 的物品窗口对应 [CMD 0x02EE](game/client-to-server/0x02EE.md#516-拼块放置入口与提交) 和 [NOTI 0x02C1](game/server-to-client/NOTI-0x02C1.md#516-拼块板序与进度)，未接入。[NOTI 0x0393](game/server-to-client/NOTI-0x0393.md#516-独立拼图状态候选) 归属待定。 [候选规则与取证](../Document/tasks/a21-activity-516/README.md)
+**CurrentImplementation（候选）**。活动 `2200` 在启用期发布活动条目与 [NOTI 0x0420](game/server-to-client/NOTI-0x0420.md#516-翻牌配对盘面)，游戏日切换向在线玩家刷新盘面，按 [CMD 0x0436](game/client-to-server/0x0436.md#516-翻牌选择) 结算配对，按 [CMD 0x0437](game/client-to-server/0x0437.md#516-配对奖励按钮) 扣点和寄信。隔离宿主通过，用户已打开 A21 窗口，翻牌效果及邮件待实机。**ClientStatic**。活动 `229` 的物品窗口对应 [CMD 0x02EE](game/client-to-server/0x02EE.md#516-拼块放置入口与提交) 和 [NOTI 0x02C1](game/server-to-client/NOTI-0x02C1.md#516-拼块板序与进度)，未接入。[NOTI 0x0393](game/server-to-client/NOTI-0x0393.md#516-独立拼图状态候选) 归属待定。 [候选规则与取证](../Document/tasks/a21-activity-516/README.md)
 
 ## 限时特卖（#540，本地候选）
 

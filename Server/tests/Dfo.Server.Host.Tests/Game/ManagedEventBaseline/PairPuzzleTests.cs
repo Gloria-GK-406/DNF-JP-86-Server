@@ -1,6 +1,10 @@
 using System.Buffers.Binary;
+using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Execution;
 using Dfo.Server.Abstractions.Networking;
+using Dfo.Server.Application.Commands;
+using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Mail;
@@ -100,6 +104,69 @@ public sealed class PairPuzzleTests
         }
     }
 
+    [Fact]
+    public async Task Full_board_rolls_over_online_at_six_and_points_can_buy_the_150_point_reward()
+    {
+        await using var host = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+        {
+            ManagedEventBaselineHost.RegisterIsolatedSelection(services);
+            services.AddSingleton<IPairPuzzleDefinitionSource, PuzzleContent>();
+        }, overrides: new Dictionary<string, string?> { ["Game:DailyResetTime"] = "06:00:00" });
+        await host.SeedPlayerAsync();
+        await host.ConnectPlayerAsync();
+        using (var configure = await host.ChangeAsGmAsync(new(Activity, 0, "configure", "Pair puzzle", "Puzzle", "", "", "",
+            host.Now, host.Now.AddDays(2))))
+            Assert.True(configure.IsSuccessStatusCode, await configure.Content.ReadAsStringAsync());
+        using (var enable = await host.ChangeAsGmAsync(new(Activity, 1, "enable")))
+            Assert.True(enable.IsSuccessStatusCode, await enable.Content.ReadAsStringAsync());
+
+        for (var run = 0; run < 20; run++)
+            Assert.True(await host.CreditPairPuzzleAsync(Guid.NewGuid()));
+        Assert.False(await host.CreditPairPuzzleAsync(Guid.NewGuid()));
+
+        for (var pair = 0; pair < 8; pair++)
+            await Match(pair, board: 1, chances: (ushort)(19 - pair), points: (ushort)((pair + 1) * 10),
+                matched: [.. Enumerable.Range(1, pair + 1).Select(i => (byte)i)]);
+
+        var full = await host.DispatchPairPuzzleAsync(0x0436, Choice(3, 2, 3, 3));
+        Assert.Equal(new byte[] { 0, 19 }, Assert.Single(full, frame => frame[0] == 1)[15..]);
+        AssertState(State(full), board: 1, chances: 12, points: 80, matched: [1, 2, 3, 4, 5, 6, 7, 8]);
+
+        var gameTime = host.Now.ToOffset(IDailyResetRuleService.BusinessOffset);
+        var nextReset = new DateTimeOffset(gameTime.AddDays(1).Date.AddHours(6), gameTime.Offset);
+        host.Now = nextReset.AddTicks(-1);
+        AssertState(State(await host.DispatchPairPuzzleAsync(0x0437, Redeem(150))), board: 1, chances: 12,
+            points: 80, matched: [1, 2, 3, 4, 5, 6, 7, 8]);
+        host.Now = host.Now.AddTicks(1);
+        var reset = State(await host.RefreshPairPuzzleAsync());
+        Assert.Equal(1, reset[0]);
+        AssertState(reset, board: 2, chances: 0, points: 80);
+
+        for (var pair = 0; pair < 7; pair++)
+        {
+            Assert.True(await host.CreditPairPuzzleAsync(Guid.NewGuid()));
+            await Match(pair, board: 2, chances: 0, points: (ushort)(90 + pair * 10),
+                matched: [.. Enumerable.Range(8 - pair, pair + 1).Select(i => (byte)i)]);
+        }
+
+        var redeemed = await host.DispatchPairPuzzleAsync(0x0437, Redeem(150));
+        Assert.Equal(new byte[] { 1, 0, 0, 0, 0 }, Assert.Single(redeemed, frame => frame[0] == 1)[15..]);
+        AssertState(State(redeemed), board: 2, chances: 0, points: 0, matched: [2, 3, 4, 5, 6, 7, 8]);
+        var duplicate = await host.DispatchPairPuzzleAsync(0x0437, Redeem(150));
+        Assert.Equal(new byte[] { 0, 19 }, Assert.Single(duplicate, frame => frame[0] == 1)[15..]);
+        var mail = Assert.Single(await host.PairPuzzleMailAsync());
+        Assert.Equal(3033, Assert.IsType<MailAsset.Stackable>(Assert.Single(mail.Attachments).Asset).ItemId);
+
+        async Task Match(int pair, byte board, ushort chances, ushort points, byte[] matched)
+        {
+            var row = (byte)(pair / 2);
+            var column = (byte)(pair % 2 * 2);
+            var frames = await host.DispatchPairPuzzleAsync(0x0436, Choice(row, column, row, (byte)(column + 1)));
+            Assert.Equal(new byte[] { 1, 0, 0, 0, 0 }, Assert.Single(frames, frame => frame[0] == 1)[15..]);
+            AssertState(State(frames), board, chances, points, matched);
+        }
+    }
+
     [PvfFact]
     public async Task Actual_archive_can_activate_and_has_both_mail_reward_boxes()
     {
@@ -175,6 +242,16 @@ internal sealed partial class ManagedEventBaselineHost
 
     internal ValueTask<IReadOnlyList<MailView>> PairPuzzleMailAsync() =>
         TestUseCase.Mailbox(Services).InboxAsync(Session.CharacterId);
+
+    internal async Task<IReadOnlyList<byte[]>> RefreshPairPuzzleAsync()
+    {
+        const string task = "pair-puzzle.daily-refresh";
+        outbound.Clear();
+        await Get<ICommandBus>().SendInternalAsync(new ScheduledGameplayTaskCommand(task, new() { Requested = Now }, 1),
+            new(GameplayCallSource.Timer, GameplayCallChain.NewRoot(GameplayCallSource.Timer),
+                $"timer:ScheduledTaskHostedService/{task}", InternalCommandCancellation.BodyOnly), default);
+        return SelectedFrames;
+    }
 
     internal async Task RenewPairPuzzleGmAsync() => csrf = await host.SignInAsync();
 
