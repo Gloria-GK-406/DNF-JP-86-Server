@@ -55,7 +55,9 @@ BodyLength = 未知（字段集合已知不完整）
 
 ## 财宝之城兑换（#532）
 
-**ContentStatic / CurrentImplementation**。dev PVF 的 `20061` 壕罐有原生货单 `1231`，暗黑城活动广场 `2:2` 没有该 NPC 的静态点位。候选使用本服 GM 活动 `10532` 启停兑换，并沿用本协议的撤下、显示顺序。A21 画面和原生菜单待实机。[财宝之城验收](../../../Document/tasks/a21-activity-532/user-test.md)
+**ContentStatic / CurrentImplementation**。dev PVF 的 `20061` 壕罐有原生货单 `1231`，暗黑城活动广场 `2:2` 没有该 NPC 的静态点位。候选使用本服 GM 活动 `10532` 启停兑换，并沿用本协议的撤下、显示顺序。
+
+**ClientVerified（在线撤下）**。2026-12-11，1123 在线时停用隔离服的 GM 活动 `10532`，用户确认广场上的壕罐消失。[财宝之城验收](../../../Document/tasks/a21-activity-532/user-test.md)
 
 ## 巨型南瓜活动广场（#520）
 

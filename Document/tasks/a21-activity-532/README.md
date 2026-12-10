@@ -2,7 +2,7 @@
 
 [Issue #532](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/532) · [排期 #547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547)
 
-主线已能按 PVF 每日补券，并以普通入场路径加载 DGN4107。本地候选增加专属入场、计次、推荐图补券、房内交易与清场奖励。Issue 保持开放，A21 首版待实机。见 [首版规则](candidate.md) 和 [实机演练](user-test.md)。
+主线基线已能按 PVF 每日补券，并以普通入场路径加载 DGN4107。本地分支增加专属入场、计次、推荐图补券、房内交易、清场奖励、城镇兑换及活动日历。2026-12-11 用户确认本轮验收通过，DGN4107 选图图标随活动启停的 PVF 调度调整暂缓。见 [首版规则](candidate.md) 和 [实机记录](user-test.md)。
 
 ## 主线与前置项
 
@@ -20,7 +20,7 @@
 
 **ClientStatic / Confirmed（公共请求）**。ClientStore dev 和 upstream-ref 使用同一 `DNF.exe`，SHA-256 `1F8244D3F7309BBE2FDE4299E1863A894F6B28D5707BF01732980585B20B00DD`。在证据库 b1 full `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8` 复核通用选图构包入口 RVA `0232DF3A`。原有静态记录确认普通选图写入 15B，offset 6 为练习开关。按 ASCII 和 UTF-16LE 搜索该二进制中的 `chn_floatingcastle`、`rich_dungeon` 和事件怪、奖励标签，未定位到这些字面量的活动处理器。此检索不能排除动态内容加载或按编号分派。参见 [CMD 0x0010](../../../protocol/game/client-to-server/0x0010.md)。
 
-**WireCaptured / ClientVerified（DGN4107）**。在仓内协议 traces、`ClientEvidence/traces` 和 ClientHack 静态笔记中检索活动名、DGN、邀请函、袋子及内容路径，未找到可归属这条活动路径的帧或已验收记录。普通地下城的既有链路作为采样对照。参见 [普通入口流程](../../../protocol/patterns/flow-dungeon-entry.md)。
+**实机证据**。A21 开放日历与停用时城镇兑换壕罐消失已确认，见 [实机记录](user-test.md)。在仓内协议 traces、`ClientEvidence/traces` 和 ClientHack 静态笔记中检索活动名、DGN、邀请函、袋子及内容路径，未定位到财宝之城专属进图和结算抓包。普通地下城的既有链路作为采样对照。参见 [普通入口流程](../../../protocol/patterns/flow-dungeon-entry.md)。
 
 **内容身份与检索范围**。dev `A97132DD…CFCD2`、release `E1F3A25C…C123F2`、upstream-ref `8FA275A3…DEDFD7`、ServerS4A21 服务端 PVF `E0F24B1C…CFB3F4`。用 PvfProbe 的 `lst`、`dump`、`files` 交叉验证 DGN、WDM、城镇、补发、NPC 及物品注册。扫描 dev 69,982 份 ETC、QST、SHP、DGN、WDM、TWN、MAP、NPC、STK、LST 和 AIC 类型脚本的整数 token，邀请函命中 DGN、日志配置、日补及物品列表。未发现用该模板号直接声明的推荐图发券规则。
 
