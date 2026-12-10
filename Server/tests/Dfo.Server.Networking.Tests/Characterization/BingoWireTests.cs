@@ -33,6 +33,9 @@ public sealed class BingoWireTests
         }, ct);
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
         var domainEvents = server.Services.GetRequiredService<IEventService>();
+        var towns = server.Services.GetRequiredService<ITownDefinitionSource>();
+        var darkCityStatic = await HasStaticBingoNpcAsync(towns, 2, ct);
+        var kronosStatic = await HasStaticBingoNpcAsync(towns, 22, ct);
         long revision = 0;
         Task SetAsync(EventChange change) => TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services, async () =>
         {
@@ -60,20 +63,38 @@ public sealed class BingoWireTests
         await player.SendAsync(0x0024, inside, ct);
         await player.FenceAsync(ct);
 
-        Assert.Equal(2, Assert.Single(player.Frames.Skip(beforeEntry), IsBingoNpc).Body[0]);
+        AssertBingoNpcActions(player.Frames.Skip(beforeEntry), darkCityStatic ? [] : [2]);
+        var experience = server.Services.GetRequiredService<IExperienceRuleService>().CharacterScale().ExperienceForLevel(86);
+        using var alternate = await server.EnterWorldAsync("bingo-jelva", "bingo-jelva", "BingoJelva", ct,
+            () => server.ExecuteSqlAsync($"UPDATE characters SET level=86,exp={experience},tutorial_completed=1,last_inn_town_id=22 WHERE character_id=2;", ct));
+        await alternate.FenceAsync(ct);
+        AssertBingoNpcActions(alternate.Frames, kronosStatic ? [] : [2], townId: 22);
+
+        var beforeEnable = player.Frames.Count();
+        var beforeAlternateEnable = alternate.Frames.Count();
         await SetAsync(new(9696, revision, "enable"));
-        Assert.True(HasBingoCalendar(await player.ReadUntilAsync(IsEventInfo, ct)));
-        Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
-        Assert.Equal(1, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
-        var npcDisplays = server.Services.GetRequiredService<IActivityTownNpcDomainService>();
-        Assert.Contains(await npcDisplays.ReadDisplaysAsync(22, 0, 9696, now, ct),
-            npc => npc.Visible && npc.Placement.Position.NpcId == 3022);
-        Assert.Empty(await npcDisplays.ReadDisplaysAsync(22, 1, 9696, now, ct));
+        var opened = await player.ReadUntilAsync(IsEventInfo, ct);
+        Assert.True(HasBingoCalendar(opened));
+        Assert.True(HasBingoNativeIdentity(opened));
+        await player.FenceAsync(ct);
+        AssertBingoNpcActions(player.Frames.Skip(beforeEnable), darkCityStatic ? [] : [2, 1]);
+        var alternateOpened = await alternate.ReadUntilAsync(IsEventInfo, ct);
+        Assert.True(HasBingoNativeIdentity(alternateOpened));
+        await alternate.FenceAsync(ct);
+        AssertBingoNpcActions(alternate.Frames.Skip(beforeAlternateEnable), kronosStatic ? [] : [2, 1], townId: 22);
+
+        var beforeDisable = player.Frames.Count();
+        var beforeAlternateDisable = alternate.Frames.Count();
         await SetAsync(new(9696, revision, "disable"));
-        Assert.False(HasBingoCalendar(await player.ReadUntilAsync(IsEventInfo, ct)));
-        Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
-        Assert.Contains(await npcDisplays.ReadDisplaysAsync(22, 0, 9696, now, ct),
-            npc => !npc.Visible && npc.Placement.Position.NpcId == 3022);
+        var closed = await player.ReadUntilAsync(IsEventInfo, ct);
+        Assert.False(HasBingoCalendar(closed));
+        Assert.False(HasBingoNativeIdentity(closed));
+        await player.FenceAsync(ct);
+        AssertBingoNpcActions(player.Frames.Skip(beforeDisable), darkCityStatic ? [] : [2]);
+        var alternateClosed = await alternate.ReadUntilAsync(IsEventInfo, ct);
+        Assert.False(HasBingoNativeIdentity(alternateClosed));
+        await alternate.FenceAsync(ct);
+        AssertBingoNpcActions(alternate.Frames.Skip(beforeAlternateDisable), kronosStatic ? [] : [2], townId: 22);
         var seen = player.Frames.Count();
         await player.SendAsync(0x0024, outside, ct);
         await player.FenceAsync(ct);
@@ -87,7 +108,26 @@ public sealed class BingoWireTests
         && frame.Body.IndexOf("Bingo"u8) >= 0;
 
     private static bool IsBingoNpc(WireFrame frame) => frame.Is(0, 0x027F) && frame.Body.Length > 5
-        && frame.Body[5..].IndexOf("[map]2 0[/map][npc]3022 "u8) == 0;
+        && frame.Body[5..].IndexOf("[/map][npc]3022 "u8) >= 0;
+
+    private static bool HasBingoNativeIdentity(WireFrame frame) =>
+        frame.Body.IndexOf(new byte[] { 106, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) >= 0;
+
+    private static void AssertBingoNpcActions(IEnumerable<WireFrame> frames, byte[] expected, int townId = 2)
+    {
+        var actual = frames.Where(IsBingoNpc).ToArray();
+        Assert.Equal(expected, actual.Select(frame => frame.Body[0]).ToArray());
+        var map = Encoding.ASCII.GetBytes(FormattableString.Invariant($"[map]{townId} 0[/map]"));
+        Assert.All(actual, frame => Assert.True(frame.Body[5..].StartsWith(map)));
+    }
+
+    private static async Task<bool> HasStaticBingoNpcAsync(ITownDefinitionSource towns, byte townId, CancellationToken ct)
+    {
+        var area = (await towns.GetAsync(townId, ct))?.AreaAt(0);
+        Assert.NotNull(area);
+        // The unqualified map lookup requires the NPC to be present in both regional variants.
+        return (await towns.GetNpcIdsAsync(area.MapPath, ct)).Contains(3022);
+    }
 
     [PvfFact]
     public async Task Recommended_clear_supplies_cubes_and_chat_claim_pays_once_across_character_changes()
@@ -483,7 +523,8 @@ public sealed class BingoWireTests
         var beforeRoom = player.Frames.Count();
         await player.SendAsync(0x0024, inside, ct);
         await player.FenceAsync(ct);
-        Assert.Equal(1, player.Frames.Skip(beforeRoom).Count(frame => IsBingoNpc(frame) && frame.Body[0] == 1));
+        var towns = server.Services.GetRequiredService<ITownDefinitionSource>();
+        AssertBingoNpcActions(player.Frames.Skip(beforeRoom), await HasStaticBingoNpcAsync(towns, 2, ct) ? [] : [2, 1]);
         Assert.Equal(1, (await SendAsync(0x0015, buy)).Body[0]);
         var grant = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
             () => contents.FindCarriedItemsAsync(new(1), 490002724, ct)));
