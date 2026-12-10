@@ -95,9 +95,10 @@ GM 配置事务提交 `ManagedEventConfigurationChanged`（`managed-event.config
 通关结算在发放事务内为每个结算角色记录一次 `DungeonClearSettled`（`dungeon.clear-settled`），带运行的通关事实、
 结算等级与时刻。`IsOrdinaryClear` 是共同的基础判定（通关有效、非练习、普通副本）；本人参与、消耗疲劳、推荐等级等
 是各订阅者自己的条件。订阅者在独立事务中按 `RunId` 幂等记录，用 `SettledAt` 判断活动开放。活动统一继承
-`ManagedEventClearProgressSubscriber<TEvent>`，只给出接受条件（`Accepts`）和记录调用（`RecordAsync`，返回进度是否变化），
+`ManagedEventClearProgressSubscriber<TEvent>`，只给出接受条件（`Accepts`）和记录调用（`RecordAsync`，返回是否要立即刷新结算角色的客户端；
+状态在自身时机送达客户端的活动只记录并返回 `false`），
 由 `AddManagedEventClearProgress<TEvent, TSubscriber>()` 登记为可靠订阅者 `<活动 TypeKey>.dungeon-clear`；
-进度变化时基类记录本活动的 `ManagedEventProgressChanged(角色, 活动 ID, "dungeon-clear")`。
+需要刷新时基类记录本活动的 `ManagedEventProgressChanged(角色, 活动 ID, "dungeon-clear")`。
 结算画面上随通关发放的物品由 `IDungeonClearRewardContribution` 按 `Order` 在发放事务内提供，回执随结算帧发送。
 
 ## 消费边界

@@ -43,6 +43,7 @@ internal static class AdventurerTrainingRegistration
             provider.GetRequiredService<Dfo.Server.Abstractions.Content.IDungeonDefinitionSource>(),
             provider.GetRequiredService<Dfo.Server.Abstractions.Inventory.IItemPlacementRuleService>()));
         services.AddManagedEvent<AdventurerTrainingEvent>();
+        services.AddManagedEventClearProgress<AdventurerTrainingEvent, AdventurerTrainingClearSubscriber>();
         services.TryAddSingleton<AdventurerTrainingTownNpcRuleService>();
         services.TryAddSingleton<IAdventurerTrainingDomainService, AdventurerTrainingDomainService>();
         services.AddSingleton<IWorldDropContribution, AdventurerTrainingWorldDrop>();

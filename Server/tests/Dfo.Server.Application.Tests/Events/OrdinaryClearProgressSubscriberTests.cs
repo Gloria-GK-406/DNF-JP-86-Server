@@ -16,7 +16,12 @@ public sealed class OrdinaryClearProgressSubscriberTests
 {
     private static readonly DateTimeOffset At = DateTimeOffset.Parse("2026-12-01T12:00:00Z");
 
-    public static TheoryData<string> Activities => new() { "four-day", "pair-puzzle", "lucky-balloon", "snorkeling" };
+    private static readonly string[] Signalling = ["four-day", "pair-puzzle", "lucky-balloon", "snorkeling"];
+    private static readonly string[] RecordOnly = ["slot-machine", "adventurer-training", "lucky-pick", "mahjong"];
+
+    public static TheoryData<string> Activities => new(Signalling);
+
+    public static TheoryData<string> RecordOnlyActivities => new(RecordOnly);
 
     [Theory]
     [MemberData(nameof(Activities))]
@@ -44,10 +49,23 @@ public sealed class OrdinaryClearProgressSubscriberTests
         Assert.Empty(events.Enqueued);
     }
 
+    [Theory]
+    [MemberData(nameof(RecordOnlyActivities))]
+    public async Task Activities_shown_at_their_own_moment_record_without_a_refresh(string activity)
+    {
+        var (subscriber, calls, events, _) = Create(activity, recorded: true);
+        var clear = Accepted();
+
+        await subscriber.HandleAsync(Envelope(clear), default);
+
+        Assert.Equal([(clear.Account, clear.RunId.Value, clear.DungeonId, clear.SettlementLevel, At)], calls);
+        Assert.Empty(events.Enqueued);
+    }
+
     public static TheoryData<string, string> Rejections()
     {
         var data = new TheoryData<string, string>();
-        foreach (var activity in new[] { "four-day", "pair-puzzle", "lucky-balloon", "snorkeling" })
+        foreach (var activity in Signalling.Concat(RecordOnly))
             foreach (var rejection in new[] { "unpaid", "practice", "closed", "special" })
                 data.Add(activity, rejection);
         return data;
@@ -81,7 +99,7 @@ public sealed class OrdinaryClearProgressSubscriberTests
         {
             if (method.Name != "RecordClearAsync") return null;
             calls.Add(((AccountId)args![0]!, (Guid)args[1]!, (int)args[2]!, (int)args[3]!, (DateTimeOffset)args[4]!));
-            return ValueTask.FromResult(recorded);
+            return method.ReturnType == typeof(ValueTask) ? ValueTask.CompletedTask : ValueTask.FromResult(recorded);
         };
         return activity switch
         {
@@ -91,8 +109,17 @@ public sealed class OrdinaryClearProgressSubscriberTests
                 calls, events, PairPuzzleEvent.Definition.EventId),
             "lucky-balloon" => (new LuckyBalloonClearSubscriber(TestRequired.Absent<ILuckyBalloonDomainService>(answer), events),
                 calls, events, LuckyBalloonEvent.Definition.EventId),
-            _ => (new SnorkelingClearSubscriber(TestRequired.Absent<ISnorkelingDomainService>(answer), events),
+            "snorkeling" => (new SnorkelingClearSubscriber(TestRequired.Absent<ISnorkelingDomainService>(answer), events),
                 calls, events, SnorkelingEvent.Definition.EventId),
+            "slot-machine" => (new SlotMachineClearSubscriber(TestRequired.Absent<ISlotMachineDomainService>(answer), events),
+                calls, events, SlotMachineEvent.Definition.EventId),
+            "adventurer-training" => (new AdventurerTrainingClearSubscriber(
+                TestRequired.Absent<IAdventurerTrainingDomainService>(answer), events), calls, events,
+                AdventurerTrainingEvent.Definition.EventId),
+            "lucky-pick" => (new LuckyPickClearSubscriber(TestRequired.Absent<ILuckyPickDomainService>(answer), events),
+                calls, events, LuckyPickEvent.Definition.EventId),
+            _ => (new MahjongClearSubscriber(TestRequired.Absent<IMahjongDomainService>(answer), events),
+                calls, events, MahjongEvent.Definition.EventId),
         };
     }
 

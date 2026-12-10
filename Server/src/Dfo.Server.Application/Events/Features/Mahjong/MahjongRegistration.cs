@@ -11,5 +11,6 @@ internal static class MahjongRegistration
         services.TryAddSingleton<MahjongRuleService>();
         services.TryAddSingleton<IMahjongDomainService, MahjongDomainService>();
         services.AddManagedEvent<MahjongEvent>();
+        services.AddManagedEventClearProgress<MahjongEvent, MahjongClearSubscriber>();
     }
 }
