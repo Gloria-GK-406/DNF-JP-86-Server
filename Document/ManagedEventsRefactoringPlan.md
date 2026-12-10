@@ -1,0 +1,262 @@
+# Refactoring Plan: 托管活动模块
+
+- Baseline map: [ManagedEventsArchitectureBaseline.md](ManagedEventsArchitectureBaseline.md)（base `221e58376`）
+- Deviation report: [ManagedEventsArchitectureDeviations.md](ManagedEventsArchitectureDeviations.md)
+- Selected findings: D-01～D-17 全部；D-18 随相关工作包处理
+
+已定决策（2026-12-11，用户）：
+- 通关观察型进度改为订阅可靠领域事件，各活动独立事务；结算画面奖励留在通关事务内，走贡献型登记。
+- 扩展点按四类处理：事件吸收（观察型）、登记贡献型、登记认领型（按键唯一）、纯声明。
+- 活动声明分“受控内容”（服务端通用开放门唯一权威）与“客户端开放表现”（定时行、日历标记编号、NPC，可选，带证据等级）。客户端信号对照表另立后续任务。
+- 线上字节以 `ManagedEventBaselineTests` 录制为准。除通关后活动刷新时序（见 W2 风险）外，保持不变。
+
+通用规则：
+- 每个工作包按“扩展 → 迁移 → 收缩”执行，收缩必做；每步一个检查点提交，失败按检查点回退。
+- 迁移以活动为单位分小组，每组跑：Unit、对应活动的 Host 流程测试、`ManagedEventBaselineTests`。
+- W0 的棘轮守护贯穿全程：主干对具体活动的引用只减不增，最终清零。
+
+## Order
+
+| Order | Work package | Findings | Disposition | Depends on | Reason for position |
+|---|---|---|---|---|---|
+| W0 | 棘轮守护与特征检查 | 全部 | — | — | 先锁住现状，防止迁移期间再长出新引用 |
+| W1 | 声明模型扩展 | D-03、D-06、D-12、D-13、D-17 的扩展部分 | create a home | W0 | 表层与受控内容都依赖新的声明结构 |
+| W2 | 通关事实与观察型订阅 | D-01、D-07、D-18b | return home | W0 | 最高严重度；只复用现有事件机制，先做能确立模式 |
+| W3 | 商店认领与贡献 | D-02 | create a home（E6c 登记点） | W0 | 高严重度，两份名单已漂移 |
+| W4 | 聊天指令认领 | D-04 | create a home（E6d 登记点） | W0 | 高严重度，持续增长 |
+| W5 | 道具、完成券、传送认领 | D-05、D-08 的传送部分 | create a home（E6e）+ 复用 `IPackageOpeningParticipant` 形态 | W0 | 已有键冲突 0x83 |
+| W6 | NPC 与日历表层声明化 | D-03、D-12、D-13、D-17 | return home（A 层 + E2/E3） | W1 | 每个带 NPC 的活动都要改主干 |
+| W7 | 受控内容与通用开放门 | D-06、D-10 的 Kronos/三国部分 | return home（A 层 + E1） | W1 | 同一事实两处存放 |
+| W8 | 效果贡献：疲劳、经验、强化、buff、结算奖励、掉落 | D-08、D-11、D-16 | create a home（E6b/E6h 贡献点） | W2 | 结算奖励贡献在 W2 预留 |
+| W9 | 任务与城镇认领 | D-09、D-10 | create a home（E6f/E6g 按任务 ID、城镇 ID 登记） | W7 | 城镇准入的一部分先由 W7 承接 |
+| W10 | 安放与登记收敛 | D-14、D-15、D-18a/c/d | return home（E4/E7） | W2～W9 | 搬文件放最后，避免与迁移改动相互冲突 |
+| W11 | 文档与基线收尾 | Baseline Issues | change the baseline（文档同步） | W10 | 规则落定后一次写准 |
+
+## W0 棘轮守护与特征检查
+
+- Disposition: 守护先行，不改行为
+- Target: 新增架构测试“主干不得引用具体活动”。具体活动 = 实现 `IManagedEventDeclaration` 的类型，及 `Events/Features/<活动>` 与 `Abstractions/Events/Features` 下的公开类型。主干 = 活动目录、活动协议切片、组合登记以外的生产代码。沿用 `ManagedEventFrameworkArchitectureTests` 的扫描方式
+- Variation shape: not applicable
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 新测试把当前违例列为显式白名单（文件 → 被引用的活动类型）；新增引用即失败，白名单项消失而未删条目也失败 | 无行为变化 | Unit 通过 | 删测试 |
+| 2 | expand | 补特征检查：通关后各活动进度变化（签到、宾果、四日挑战、拼图、麻将、老虎机等）、商店活动准入与限购计数、聊天各指令、开盒与完成券动作码的现状断言；缺 Host 流程覆盖的先补 | 现有行为 | 新测试在 HEAD 通过 | 删新测试 |
+| 3 | contract | 每个后续工作包收缩时删去对应白名单条目；W10 结束时白名单为空，测试转为纯禁止 | — | Unit | — |
+
+## W1 声明模型扩展
+
+- Disposition: create a home（A 层声明结构）
+- Target: `ManagedEventDefinition` 增加四项：
+  - 受控内容：副本、地图、任务、城镇 ID 列表。
+  - 客户端开放表现：定时行引用受控内容并带排序、日历标记编号、NPC 点位（城镇、区域、坐标、朝向、放置方式），每项带证据等级。
+  - 日历详细行：链接键、客户端编号改写、附加设置。
+  - 部署开关键：统一为 `<TypeKey>:Enable<表层>`。
+  动态部分通过可选接口 `IManagedEventDynamicSurface`（日历附加行、NPC 动态点位）提供。现有 `ScheduledTargets` 改为客户端表现的一项。
+- Variation shape: data-only 为主；约 27% 日历、少数 NPC 需要动态（见 D-12、D-03）
+- Change closure after refactoring: 新增带 NPC 与底部图标的活动只写声明；从声明类型即可找到全部表层
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 新增声明字段与动态接口；宿主构建时校验：编号唯一、NPC 点位唯一、受控内容引用合法、开关键命名 | 现有声明不填新字段，行为不变 | Unit + `ManagedEventRegistrationTests` 扩展 | 回退提交 |
+| 2 | expand | 框架执行器：按开放状态从声明生成日历条目、定时行、NPC 显示集合，与现有手写路径并存、尚无活动使用 | 无变化 | 单元测试：声明 → 帧与手写实现逐字节相同（用 2～3 个活动做对照） | 回退提交 |
+
+收缩在 W6、W7 中完成。
+
+## W2 通关事实与观察型订阅（D-01、D-07）
+
+- Disposition: return home（E6a 发布事实，活动订阅）
+- Target:
+  - E6a 在通关事务内统一判定一次“有效通关”，发布通用事件 `DungeonClearSettled`（稳定名 `dungeon.clear-settled` v1）。字段：账号、角色、副本、难度、runId、结算等级、通关时刻、`IsPractice`、`IsOrdinary`、`ConsumedFatigue`、通关成员。
+  - 各活动以 `AddDomainSubscriber<DungeonClearSettled, …>(…, Reliable)` 订阅，在独立事务内按 runId 幂等记进度，按通关时刻判断活动开放，完成后发 `EventSignal` 刷新。
+  - 结算画面奖励（南瓜斧头、牧场棉花）改走新增的贡献型 `IDungeonClearRewardContribution`（同事务、显式顺序、返回物品回执）。
+  - `ClearExperienceResult` 删去活动字段，协议的 OR 链与回执数组改为遍历通用贡献结果。
+- Variation shape: shared flow with variation points（每活动的附加条件不同，基础判定相同）
+- Change closure after refactoring: 新增通关记进度的活动只改活动目录（订阅者 + 登记一行）；主干零改动，可由 W0 守护证明
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 定义 `DungeonClearSettled` 与有效通关判定（单处），通关事务内与 `DailyChallengeDungeonSettled` 并行发布 | 现有结算不变 | Unit：判定口径表驱动测试，覆盖 D-07 所列 5 种写法的差异；Host：发布一次且同事务 | 回退提交 |
+| 2 | expand | 定义 `IDungeonClearRewardContribution`，结算遍历已登记贡献（初始为空） | 不变 | Unit | 回退提交 |
+| 3 | migrate | 分组迁移（每组 3～4 个活动）：活动订阅事件，删除结算中的对应调用与结果字段，活动客户端参与者改由 `EventSignal` 刷新。顺序：周签到/每日签到 → 四日/拼图/气球/浮潜 → 老虎机/训练/幸运抽取/麻将 → 宾果/塞丽亚委托/凤凰/推荐通关/成长装备/魔豆/每日领主塔 | 每组活动的进度值与最终帧内容（允许从结算 CMD 移到随后的活动作业） | 每组：W0-2 特征测试、对应 Host 流程测试、`ManagedEventBaselineTests` | 该组提交 |
+| 4 | migrate | 南瓜斧头、牧场棉花改为结算奖励贡献 | 结算画面回执内容与顺序 | Host 结算流程测试 + 录制 | 该提交 |
+| 5 | migrate | 每日挑战订阅改到 `DungeonClearSettled` | 每日挑战进度 | Host 测试 | 该提交 |
+| 6 | contract | 停止发布 `DailyChallengeDungeonSettled`，删除类型与登记；删除 OR 链、回执数组、结果记录活动字段；结算构造函数不再含活动服务；删 W0 对应白名单 | — | W0 守护、全量 Unit、Host | 该提交 |
+
+Risks:
+- **线上时序变化**：活动刷新帧从结算 CMD 移到随后的活动作业，录制中通关场景的帧顺序会变化。按 `ManagedEvents.md` 重录，逐行审阅，只允许“同内容、后移”。
+- **已持久化的旧事件投递**：部署时库里可能残留未处理的 `quest.daily-challenge-dungeon-settled` 投递。收缩步骤前，用当前主干库确认无待处理投递；否则保留旧订阅者一个版本。
+- **重试导致重复**：订阅者必须以 runId 幂等。每个订阅者都要有一个“同事实投递两次只记一次”的测试。
+
+## W3 商店认领与贡献（D-02）
+
+- Disposition: create a home（E6c 登记点）
+- Target:
+  - 认领型 `INpcShopParticipant`，按商店 ID 或 NPC ID 登记，宿主构建时校验唯一，回答准入。购买准入与查询准入由同一登记回答，消除两份名单。
+  - 贡献型 `INpcShopCounterScope`（限购计数范围）、`INpcShopPriceContribution`（替代货币），按商店 ID 登记。
+- Variation shape: shared flow with variation points
+- Change closure after refactoring: 新商店活动只在活动目录登记参与者
+- Decision needed before starting: crane 不是托管活动，按同一登记点接入（主干领域也可登记）
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 定义三个登记接口与按键分派器；商店服务先查登记、未命中再走旧链 | 不变 | Unit：键冲突在构建时失败 | 回退 |
+| 2 | migrate | 逐个活动迁移准入（17 个，分 4 组），浮潜计数范围与训练替代货币迁为贡献 | 各活动商店准入、限购计数键、价格 | W0-2 商店特征测试；mahjong 查询差异按“查询与购买同口径”修正并在测试中显式断言 | 每组提交 |
+| 3 | contract | 删除 `||` 链、查询名单、`snorkeling` 计数调用与 `GameBuyItemCommand` 的浮潜判定；删白名单 | — | W0、Unit、Host | 该提交 |
+
+Risks: mahjong 查询结果会从“多返回计数”变为与购买一致。这是唯一的有意行为修正，在提交说明中写明。
+
+## W4 聊天指令认领（D-04）
+
+- Disposition: create a home（E6d 登记点）
+- Target: `IChatCommandParticipant`，按“频道范围 + 指令前缀”登记，构建时校验前缀不重叠。登记时声明截获阶段（通用检查之前或之后），由聊天 CMD 在固定阶段统一分派。删除活动 partial 与散落的 `*Chat.cs` 入口，它们移入各活动协议切片。
+- Variation shape: shared flow with variation points
+- Change closure after refactoring: 新指令只在活动切片登记，截获阶段在登记处可见
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 定义登记接口、前缀冲突校验、按阶段分派；未命中走旧链 | 不变 | Unit | 回退 |
+| 2 | migrate | 逐个迁移 13 个活动，保留各自当前的截获阶段 | 各指令行为、截获位置 | W0-2 聊天特征测试、Host 流程 | 每组提交 |
+| 3 | contract | 删除 if 链、活动服务注入、partial 与 `*Chat.cs`；删白名单 | — | W0、Unit | 该提交 |
+
+## W5 道具、完成券、传送认领（D-05、D-08 传送部分）
+
+- Disposition: create a home（E6e 登记点，形态同 `IPackageOpeningParticipant`）
+- Target:
+  - `IStackableUseParticipant` 按物品 ID 登记。
+  - `IQuestClearCouponParticipant` 按动作码登记，构建时校验唯一；0x83 拆成按物品 ID 的二级键，由登记表达。
+  - `ITeleportConsumableParticipant` 按物品 ID 登记。
+  - 主干结果改为通用回执加“需刷新的活动 ID”，活动帧由活动参与者发出。
+  - 内容记录中的 `BingoMaximumNumber`、`"[bingo]"` 移入活动内容源。
+- Variation shape: different behavior（每个道具效果不同），按键分派
+- Change closure after refactoring: 新道具或动作码只在活动目录登记
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 三个登记接口与分派器，未命中走旧路径 | 不变 | Unit：键冲突 | 回退 |
+| 2 | migrate | 气球、宾果开盒；完成券 7 个活动；幻影铁砧传送 | 道具效果、扣除、回包与刷新帧 | W0-2 特征测试、Host、录制 | 每组提交 |
+| 3 | contract | 删除串行尝试、主干结果活动字段、完成券 switch 活动分支与常量、内容记录活动字段；删白名单 | — | W0、Unit | 该提交 |
+
+## W6 NPC 与日历表层声明化（D-03、D-12、D-13、D-17）
+
+- Disposition: return home（A 层声明 + E2/E3 框架）
+- Target:
+  - 23 段 NPC 判断迁为声明点位；部署开关统一键，旧键作为兼容别名读取一个版本，见 Decision。
+  - 51 处 `ProjectInfo` 中可纯数据的约 37 处迁为声明，其余实现动态接口。
+  - 标题与说明只来自 GM 配置，按参数拼接的走动态接口并在接口名上标明。
+  - `IEventInfoEntryDomainService` 的活动用法（PcRoomTimePoint）并入动态接口。AntonRaid 非活动，保留但改名为主干日历条目源。
+  - 客户端编号统一用声明中的命名字段。
+- Variation shape: data-only 为主，少数动态
+- Change closure after refactoring: 新活动的 NPC、图标、日历只写声明
+- Decision needed before starting: 部署开关键改名会影响现有部署配置。推荐：新键为准、旧键兼容读取一个版本并在启动日志告警
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | migrate | NPC 分 5 组迁移到声明，`ActivityTownNpcDomainService` 改为框架执行器 | `0x027F` 帧、区域过滤、刷新去重 | 录制 + NPC 显隐 Host 测试 | 每组提交 |
+| 2 | migrate | 日历分 6 组迁移到声明或动态接口 | `0x006C` 字节 | 录制逐字节不变 | 每组提交 |
+| 3 | migrate | 8 处标题改写迁到动态接口；客户端编号字段改名 | 日历文本 | 录制 | 提交 |
+| 4 | contract | 删除手写名册、`ActivityTownNpcOptions`、已迁移的 `ProjectInfo`、`SharedEntranceEventInfo` 的手写调用；删白名单 | — | W0、录制、Unit | 提交 |
+
+Risks: 部署开关改名。以录制和启动告警兜底。
+
+## W7 受控内容与通用开放门（D-06）
+
+- Disposition: return home（A 层受控内容 + E1 开放门）
+- Target:
+  - 新增 `IContentGate.IsOpenAsync(kind, id, at)`：内容未受控即开放，受控则任一控制活动开放即开放。启动诊断列出共享关系。
+  - 16 个调用点改为查开放门。为三国、云迪跑、捕获安东、战舰、万圣节列车、友情深渊、圆桌、每日领主塔等补受控内容声明，不加定时行，字节不变。
+  - 定时行引用受控内容，副本 ID 只写一处。
+- Variation shape: data-only
+- Change closure after refactoring: 新活动副本只在声明写受控内容；副本服务不认识活动
+- Decision needed before starting: none（规则已定）
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 开放门服务 + 受控内容声明，暂无调用者 | 不变 | Unit：共享、未受控、时刻边界 | 回退 |
+| 2 | migrate | 补声明后逐服务替换调用（5 组） | 各副本、补券、切区、测试入口的准入结果 | 各副本 Host 准入测试、录制 | 每组提交 |
+| 3 | contract | 删除副本服务对具体活动的引用；`ScheduledTargets.Dungeons` 改为引用受控内容；删白名单 | — | W0、录制 | 提交 |
+
+## W8 效果贡献：疲劳、经验、强化、buff、结算奖励、掉落（D-08、D-11、D-16）
+
+- Disposition: create a home（E6h、E6b 贡献点）
+- Target:
+  - `IFatigueCostContribution`（HotTime 疲劳替代），疲劳结果去掉 `HotTimeConsumed`，改为通用贡献明细。
+  - 经验来源实现移到活动目录，仍登记 `IGameplayBenefitSource`。
+  - `IReinforcementContribution`（幻影铁砧、成长装备，按物品或模式登记）；凤凰强化后观察改为订阅新事件 `EquipmentReinforced`。
+  - E2 增加“疲劳变化”锚点，HotTime 帧离开地图载入、刷新、选择地下城、入场阶段四处协议代码。
+  - `IWorldDropContribution` 改为公开契约，补顺序与合成规则；气球迁入。
+  - 入场槽位目录按活动命名的 10 个槽位改为通用命名的登记槽位；展示帧改走 E2 锚点。
+  - buff 贡献：先核实现有活动 buff 下发路径，有共同时机再建登记点，否则记为观察项。
+- Variation shape: shared flow with variation points
+- Change closure after refactoring: 新加成或掉落活动只在活动目录登记贡献
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 新贡献接口、新事件、新锚点，旧路径并存 | 不变 | Unit | 回退 |
+| 2 | migrate | 疲劳与 HotTime → 强化三项 → 掉落气球 → 入场槽位改名 | 疲劳消耗值、经验、强化结果、掉落、入场帧 | 对应 Host 测试、录制 | 每组提交 |
+| 3 | contract | 删除主干对 HotTime、FourDayChallenge、PhantomAnvil、GrowthEquipment、Phoenix、LuckyBalloon 的引用与结果字段；删白名单 | — | W0、录制 | 提交 |
+
+## W9 任务与城镇认领（D-09、D-10）
+
+- Disposition: create a home（E6f 按任务 ID、E6g 按城镇 ID 登记）
+- Target:
+  - `IQuestRuleParticipant`：按任务 ID 回答接受、可见、目标、触发与完成结算的特殊规则。成长支援救援迁入。
+  - 主干任务进度类型与世界入场记录中的活动字段移出。
+  - `ITownAccessParticipant`：按城镇 ID 回答进出准入与落点。牧场、冒险训练迁入。
+  - 入场落点拒绝原因改为通用原因 + 参与者提供的说明。
+  - `DungeonEntryRouting:64` 把副本运行交还副本机制，活动只经事件观察。
+- Variation shape: different behavior，按键分派
+- Change closure after refactoring: 新活动任务或活动城镇只在活动目录登记
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | expand | 两个登记接口与分派 | 不变 | Unit | 回退 |
+| 2 | migrate | 成长支援救援、牧场、冒险训练、训练假期入场 | 任务流程、城镇进出、落点 | Host 流程测试 | 每组提交 |
+| 3 | contract | 删除 5 处任务 ID 比对、记录字段、切区与落点活动分支；删白名单 | — | W0 | 提交 |
+
+## W10 安放与登记收敛（D-14、D-15、D-18）
+
+- Disposition: return home（E4 活动目录、E7 单一登记入口）
+- Target:
+  - 21 个 World 声明、2 个 Characters、1 个 Guilds 的活动外壳移入 `Events/Features/<活动>`；副本机制留在 `World/`。
+  - 4 个与副本机制同文件的声明拆开。
+  - `Abstractions/Events` 根下的活动契约移入 `Abstractions/Events/Features/<活动>`。
+  - 每个活动一个 `<活动>Registration.AddXxx()`，`ApplicationModule` 与 `DungeonContentsRegistration` 只调用。
+  - 顺带处理：刷新信号种类改为活动内常量（统一 day-reset）；锚点重复计算去除；配置键 `SheepFarm` 等统一；删除无调用者的 `GetEventInfoListAsync`。
+- Variation shape: not applicable（移动与改名）
+- Change closure after refactoring: 一个活动的所有代码位于其活动目录与协议切片
+- Decision needed before starting: none
+
+| Step | Phase | Change | Protected behavior | Check | Rollback point |
+|---|---|---|---|---|---|
+| 1 | migrate | 逐活动移动与拆分（纯移动提交，不夹带逻辑变化） | 全部 | 全量 Unit、Host、录制 | 每组提交 |
+| 2 | contract | W0 白名单清零，守护改为纯禁止；新增守护“活动声明只能位于活动目录” | — | W0 | 提交 |
+
+## W11 文档与基线收尾
+
+| Step | Change | Check |
+|---|---|---|
+| 1 | 更新 `ManagedEvents.md`：新增活动步骤改为声明 + 订阅 + 登记，补“扩展点四类”与各登记点索引；同步 `TownEventNpcVisibility.md`、`EventsAndNotifications.md` | 文档规范自查 |
+| 2 | 更新基线（见下） | — |
+| 3 | 另立后续任务：客户端信号对照表（内容 → 客户端实际读取的门 → 证据等级），认定冗余信号后改声明数据合并 | 任务登记 |
+
+## Baseline Map Update
+
+| Map section | Change | Decision log entry |
+|---|---|---|
+| Layers | B 层列出全部登记点与事件；A 层声明结构定稿 | D-ME5 扩展点四类与登记点清单 |
+| Components | E3 改为框架执行器；E6a～E6k 的 Suspected 全部移除；E6i 的 Suspected 删除（属副本机制） | — |
+| Trunk Paths | “活动参与主干时机”“日历”“NPC”“新增活动接入”由 migrating 改为 stable | D-ME6 迁移完成 |
+| Information Authorities | 新增：受控内容 → 活动声明经通用开放门；有效通关 → E6a；标题与说明 → GM 配置 | D-ME7 |
+| Evidence | 修正日历 51 处、开关来源 5 种、入场参与者 10 个等数字 | — |
+
+## After Execution
+
+每个工作包合并后，以 diff 模式重跑 `detecting-architecture-deviations`，对照更新后的基线确认偏离消除、未出现新偏离；W10 后做一次全量复查。
