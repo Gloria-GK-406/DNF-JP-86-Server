@@ -11,11 +11,21 @@ internal sealed class DiceBoardEvent : IManagedEventDeclaration, IManagedEventPa
         new(0, "initial", false, "骰子棋盘", "骰子棋盘", "在城镇普通聊天输入 !dice 查看棋盘。", "", "", null, null)
         { Parameters = DiceBoardRewards.Default.ToParameters() }, SupportsNewSeason: true);
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-        [Definition.DetailedInfo(configuration, "") with
-        {
-            Description = $"{configuration.Description} 在城镇普通聊天输入 !dice open 打开棋盘。".Trim(),
-        }];
+    // A21 lazily registers the native board handlers when EVENT_INFO includes this identity.
+    private const int NativeEventId = 0x91;
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    {
+        var info = Definition.DetailedInfo(configuration, "");
+        return
+        [
+            info with { EventId = NativeEventId, HasDetail = false, StartNotice = "", EndNotice = "" },
+            info with
+            {
+                Description = $"{configuration.Description} 点击疲劳值上方的骰子图标，也可在城镇输入 !dice open。".Trim(),
+            },
+        ];
+    }
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => DiceBoardRewards.Read(submitted).ToParameters();
 

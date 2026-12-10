@@ -163,7 +163,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 [逐号分类与 GitHub 功能任务](../Document/tasks/a21-protocol-backlog/README.md) 按方向、族与类型保留本轮初筛的 1,437 个身份。来源包含 ClientStatic、原有线证、同版参照与主线源码对账。本文的注册覆盖与各实际玩家操作的进度分别判读。
 
-**#97 大富翁／骰子（CurrentImplementation，本地候选待实机）**。个人棋盘发布活动日历条目，城镇 `!dice open` 打开 A21 窗口 `0x59`，接通 [查询](game/client-to-server/0x0276.md#a21-查询请求与成功应答)、[投骰](game/client-to-server/0x0277.md#a21-投骰成功应答) 和 [额外机会退出](game/client-to-server/0x0282.md)。窗口加载现有多尼尔主题 PVF，服务端维护 28 格候选规则及邮件交付。[候选规则、三方证据与实机步骤](../Document/tasks/a21-activity-97/README.md)
+**#97 大富翁／骰子（CurrentImplementation / ClientVerified 开窗）**。个人棋盘发布活动日历条目，通过 [NOTI 0x006C](game/server-to-client/NOTI-0x006C.md#骰子棋盘97) 的客户端身份 145 初始化骰子模块。骰子图标和城镇 `!dice open` 打开 A21 窗口 `0x59`，接通 [查询](game/client-to-server/0x0276.md#a21-查询请求与成功应答)、[投骰](game/client-to-server/0x0277.md#a21-投骰成功应答) 和 [额外机会退出](game/client-to-server/0x0282.md)。窗口加载现有多尼尔主题 PVF，服务端维护 28 格候选规则及邮件交付。[候选规则、三方证据与实机步骤](../Document/tasks/a21-activity-97/README.md)
 
 初始待取证队列的 392 个身份已逐条完成静态复核。各项复核结论及剩余证据见[待取证条目静态复核](../Document/tasks/a21-protocol-backlog/README.md#待取证条目静态复核)。
 

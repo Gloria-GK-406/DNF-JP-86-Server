@@ -142,6 +142,8 @@ public sealed class DiceBoardWireTests
         var calendar = Assert.Single(player.Frames, frame => frame.Is(0, 0x006C)
             && frame.Body.IndexOf("Native Dice Board"u8) >= 0);
         Assert.True(calendar.Body.IndexOf("!dice open"u8) >= 0);
+        // Identity-only EVENT_INFO row: id 145, reserved/dstring lengths and detail flag all zero.
+        Assert.True(calendar.Body.IndexOf(new byte[] { 0x91, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }) >= 0);
 
         await SendAsync(player, "!dice open", ct);
         var opened = await player.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct);
