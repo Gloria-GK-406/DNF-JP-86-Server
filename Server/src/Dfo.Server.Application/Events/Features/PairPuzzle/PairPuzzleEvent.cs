@@ -49,9 +49,65 @@ internal sealed class PairPuzzleEvent(PairPuzzleRuleService rules, IPairPuzzlePe
 internal sealed class PairPuzzleRuleService(IPairPuzzleDefinitionSource source, IItemPlacementRuleService items,
     IDungeonDefinitionSource dungeons)
 {
-    internal const int LoginChances = 5;
-    internal const int PointsPerPair = 10;
-    internal const int Side = 4;
+    private const int LoginChances = 5;
+    private const int PointsPerPair = 10;
+    private const int Side = 4;
+
+    // The managed event has already validated the content against the frozen definition.
+    internal ValueTask<PairPuzzleDefinition> ReadOpenDefinitionAsync(EventConfiguration configuration, CancellationToken ct) =>
+        configuration.State is { } frozen
+            ? ValueTask.FromResult(frozen.Deserialize<PairPuzzleDefinition>()
+                ?? throw new InvalidDataException("The frozen pair puzzle definition is missing."))
+            : source.ReadAsync(ct);
+
+    internal static PairPuzzleProgress? ApplyLogin(PairPuzzleProgress progress) => progress.LoginClaimed ? null : progress with
+    {
+        Granted = checked(progress.Granted + LoginChances),
+        LoginClaimed = true,
+    };
+
+    internal static PairPuzzleProgress ApplyClear(PairPuzzleProgress progress) =>
+        progress with { Granted = checked(progress.Granted + 1) };
+
+    internal static (PairPuzzleProgress Progress, bool Matched)? Choose(PairPuzzleBoard board, PairPuzzleProgress progress,
+        PairPuzzleSelection selection)
+    {
+        if (selection.FirstRow >= Side || selection.FirstColumn >= Side || selection.SecondRow >= Side
+            || selection.SecondColumn >= Side || progress.Used >= progress.Granted) return null;
+
+        var first = selection.FirstRow * Side + selection.FirstColumn;
+        var second = selection.SecondRow * Side + selection.SecondColumn;
+        var selected = (1 << first) | (1 << second);
+        if (first == second || (progress.Matched & selected) != 0) return null;
+
+        var next = progress with { Used = progress.Used + 1 };
+        if (board.Cards[first] != board.Cards[second]) return (next, false);
+        return (next with
+        {
+            Points = (ushort)Math.Min(ushort.MaxValue, progress.Points + PointsPerPair),
+            Matched = (ushort)(progress.Matched | selected),
+        }, true);
+    }
+
+    internal static (PairPuzzleProgress Progress, ItemDeliveryGrant Grant)? Redeem(PairPuzzleDefinition definition,
+        PairPuzzleProgress progress, ushort points)
+    {
+        var reward = definition.Rewards.SingleOrDefault(reward => reward.Points == points);
+        return reward is null || progress.Points < points ? null
+            : (progress with { Points = (ushort)(progress.Points - points) }, new ItemDeliveryGrant(reward.ItemId, 1));
+    }
+
+    internal static (PairPuzzleBoard Board, PairPuzzleProgress Progress) ForDay(PairPuzzleDefinition definition,
+        DateTimeOffset firstDay, DateTimeOffset period, PairPuzzleProgress? saved)
+    {
+        var day = period.ToUnixTimeSeconds();
+        var board = definition.Boards[(period - firstDay).Days % definition.Boards.Length];
+        return (board, saved?.Day == day ? saved : new(day, definition.DailyFreeChances, 0, saved?.Points ?? 0, 0));
+    }
+
+    internal static PairPuzzleState Project(PairPuzzleBoard board, PairPuzzleProgress progress) => new(board.Id,
+        [.. board.Cards.Where((_, index) => (progress.Matched & (1 << index)) != 0).Distinct().Order()],
+        (ushort)Math.Min(ushort.MaxValue, progress.Granted - progress.Used), progress.Points);
 
     internal async ValueTask<(PairPuzzleDefinition? Definition, string? Error)> ReadAsync(EventConfiguration configuration,
         CancellationToken ct)
