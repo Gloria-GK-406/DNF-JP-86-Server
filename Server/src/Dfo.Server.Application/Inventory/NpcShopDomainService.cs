@@ -76,11 +76,8 @@ internal sealed class NpcShopDomainService(
             || !await fishing.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
             || !await farm.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        if ((npcId == IEpicRoadDomainService.ShopNpcId || shopId == IEpicRoadDomainService.ShopId)
-            && (npcId != IEpicRoadDomainService.ShopNpcId || shopId != IEpicRoadDomainService.ShopId
-                || onlineCharacters.StandingOf(session)?.Area is not
-                    { TownId: IEpicRoadDomainService.TownId, AreaId: IEpicRoadDomainService.GateArea }
-                || !await epicRoad.IsOpenAsync(now, cancellationToken).ConfigureAwait(false)))
+        if (EpicRoadRuleService.ShopLocationAllows(npcId, shopId, onlineCharacters.StandingOf(session)?.Area) is { } epicRoadShop
+            && (!epicRoadShop || !await epicRoad.IsOpenAsync(now, cancellationToken).ConfigureAwait(false)))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         if (crane.RestrictsShopAccess(npcId, shopId, onlineCharacters.StandingOf(session)?.Area))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
