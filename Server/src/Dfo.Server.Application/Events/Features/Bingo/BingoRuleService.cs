@@ -2,7 +2,10 @@ using System.Text.Json;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
@@ -14,8 +17,64 @@ internal sealed class BingoRuleService(IDungeonDefinitionSource dungeons)
     internal static JsonElement DefaultParameters => Serialize(Default);
 
     internal JsonElement Configure(JsonElement? submitted) => Serialize(ReadParameters(submitted));
-    internal BingoParameters Read(EventConfiguration configuration) => ReadParameters(configuration.Parameters);
     internal JsonElement Describe(EventConfiguration configuration) => Serialize(Read(configuration));
+
+    internal int WeekOf(DateOnly day) => BingoNativeRules.Week(day);
+
+    internal bool IsTextActionValid(BingoAction action, int number) => action switch
+    {
+        BingoAction.Help => false,
+        BingoAction.Open => number is >= 1 and <= 5,
+        BingoAction.Claim => number is >= 1 and <= 8,
+        _ => true,
+    };
+
+    internal BingoProgress ForTextDay(BingoProgress? saved, DateOnly day) => saved switch
+    {
+        null => BingoBoard.Create(day.DayNumber),
+        { } current when current.Day == day.DayNumber => current,
+        { } old => old with { Day = day.DayNumber, Earned = 0, Cubes = 0 },
+    };
+
+    internal (BingoStatus Status, BingoView View, int Drawn) PlayText(BingoProgress progress, EventConfiguration configuration,
+        BingoAction action, int number)
+    {
+        var parameters = Read(configuration);
+        var status = BingoStatus.Ready;
+        var drawn = 0;
+        if (action == BingoAction.Open)
+        {
+            if (progress.Cubes == 0) status = BingoStatus.NoCube;
+            else if (BingoBoard.DrawIndex(progress, number) is var index && index >= 0)
+            {
+                drawn = progress.Board[index];
+                progress = progress with { Cubes = progress.Cubes - 1, Marks = progress.Marks | (1 << index) };
+                status = BingoStatus.Opened;
+            }
+            else status = BingoStatus.EmptyBand;
+        }
+        else if (action == BingoAction.Claim)
+        {
+            var stage = 1 << (number - 1);
+            if ((progress.ClaimedStages & stage) != 0) status = BingoStatus.AlreadyClaimed;
+            else if (BingoBoard.CountLines(progress.Marks) < number) status = BingoStatus.NotEarned;
+            else
+            {
+                progress = progress with { ClaimedStages = progress.ClaimedStages | stage };
+                status = BingoStatus.Claimed;
+            }
+        }
+        return (status, new(progress, BingoBoard.CountLines(progress.Marks), parameters.DailyCubes, parameters.GoldPerLine), drawn);
+    }
+
+    internal BingoProgress? CountTextClear(BingoProgress progress, EventConfiguration configuration) =>
+        progress.Earned >= Read(configuration).DailyCubes ? null
+            : progress with { Earned = progress.Earned + 1, Cubes = progress.Cubes + 1 };
+
+    internal bool IsEligibleClear(DungeonRunState run, AccountId account, CharacterId character) =>
+        run.RunId.Value != Guid.Empty && run.ClearOpen
+        && run.Layout is { ConsumesFatigue: true, IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary }
+        && run.ClearParticipants.Any(member => member.AccountId == account && member.CharacterId == character);
 
     public async ValueTask<bool> IsRecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
         await dungeons.GetAsync(dungeonId, ct) is { } dungeon && DungeonRecommendation.IsRecommended(dungeon, level);
@@ -42,6 +101,8 @@ internal sealed class BingoRuleService(IDungeonDefinitionSource dungeons)
         }
         return result;
     }
+
+    private static BingoParameters Read(EventConfiguration configuration) => ReadParameters(configuration.Parameters);
 
     private static JsonElement Serialize(BingoParameters rules) =>
         JsonSerializer.SerializeToElement(new { dailyCubes = rules.DailyCubes, goldPerLine = rules.GoldPerLine, boxDropPercent = rules.BoxDropPercent });

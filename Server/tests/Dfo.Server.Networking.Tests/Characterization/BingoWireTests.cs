@@ -374,10 +374,11 @@ public sealed class BingoWireTests
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
         Assert.Equal(0, (await SendAsync(0x02AB, [])).Body[0]);
 
-        // Complete a line and the reset threshold in the disposable fixture, leaving protocol settlement real.
+        // Use the last board to exercise wraparound at the reset threshold through the real protocol.
         var marks = (byte[])Assert.Single(await server.QueryAsync("SELECT marks FROM event_bingo_native;", ct))[0]!;
         Array.Fill(marks, (byte)1, 0, 9);
-        await server.ExecuteSqlAsync($"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(marks)}',cleared_runs=100;", ct);
+        await server.ExecuteSqlAsync(
+            $"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(marks)}',cleared_runs=100,board_key=31;", ct);
         Assert.Equal(1, (await SendAsync(0x0202, [])).Body[0]);
         AssertResetProgress(await player.ReadUntilAsync(IsNativeSnapshot, ct), clears: 100, resets: 1);
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
@@ -388,7 +389,7 @@ public sealed class BingoWireTests
         Assert.Equal(new byte[] { 1, 0, 0 }, (await SendAsync(0x02AB, [])).Body.ToArray());
         var reset = await player.ReadUntilAsync(IsNativeSnapshot, ct);
         AssertResetProgress(reset, clears: 100, resets: 0);
-        Assert.NotEqual((byte)day.Day, reset.Body[0]);
+        Assert.Equal(1, reset.Body[0]);
         Assert.All(reset.Body[5..86].ToArray(), mark => Assert.Equal((byte)'0', mark));
         Assert.Equal(0, (await SendAsync(0x02AB, [])).Body[0]);
         Assert.Equal(new object[] { 1L, 0L }, Assert.Single(await server.QueryAsync(

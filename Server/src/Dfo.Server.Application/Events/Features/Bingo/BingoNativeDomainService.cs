@@ -12,43 +12,12 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed record BingoNativeSettings(bool Enabled);
-
-internal static class BingoNativeRules
-{
-    public const int NumberBandWidth = 10;
-    public const int ResetClears = 100;
-    public static int Week(DateOnly day) => day.DayNumber - (((int)day.DayOfWeek + 4) % 7);
-
-    public static int Lines(byte[] marks)
-    {
-        const int width = BingoNativeContent.Width;
-        var lines = 0;
-        for (var i = 0; i < width; i++)
-        {
-            var horizontal = true;
-            var vertical = true;
-            for (var j = 0; j < width; j++)
-            {
-                horizontal &= marks[i * width + j] != 0;
-                vertical &= marks[j * width + i] != 0;
-            }
-            lines += (horizontal ? 1 : 0) + (vertical ? 1 : 0);
-        }
-        if (Enumerable.Range(0, width).All(i => marks[i * width + i] != 0)) lines++;
-        if (Enumerable.Range(0, width).All(i => marks[i * width + width - 1 - i] != 0)) lines++;
-        return lines;
-    }
-}
-
 internal sealed class BingoNativeDomainService(BingoNativeSettings settings, BingoNativeRuleService rules,
     IBingoNativePersistence persistence, IEventPersistence events, IEventPeriodRuleService periods,
     IDailyResetRuleService days, ICharacterBusinessInventoryDomainService inventory, IOpeningInventoryDomainService opening,
     IItemDeliveryDomainService delivery, ITownAreaDomainService town, ICharacterActivityAdmission admission, TimeProvider clock)
     : IBingoNativeDomainService
 {
-    private const int Cells = BingoNativeContent.CellCount;
-
     public async ValueTask<BingoNativeView?> ViewAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct)
     {
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { } configuration) return null;
@@ -70,8 +39,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
             return new(BingoNativeStatus.Unavailable);
         if (action == BingoNativeAction.Open)
         {
-            if (operand >= BingoNativeContent.BoxBands) return new(BingoNativeStatus.NoBox);
-            var itemId = BingoNativeContent.FirstBoxItemId + (int)operand;
+            if (rules.BoxItemFor(operand) is not { } itemId) return new(BingoNativeStatus.NoBox);
             var item = (await inventory.FindCarriedItemsAsync(player.CharacterId, itemId, ct).ConfigureAwait(false))
                 ?.FirstOrDefault(item => IsUsableBox(item, at));
             return item?.BusinessSlot is { } slot
@@ -80,61 +48,32 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
         }
 
         var day = days.PeriodDay(at);
-        var state = await LoadAsync(player.AccountId, config.SeasonId, day, ct).ConfigureAwait(false);
-        var before = state;
-        switch (action)
+        var week = rules.WeekOf(day);
+        var before = await LoadAsync(player.AccountId, config.SeasonId, day, ct).ConfigureAwait(false);
+        var decision = round.Play(before, action, day, operand);
+        if (decision.Progress is not { } state) return new(decision.Status);
+
+        foreach (var grant in decision.Rewards ?? [])
         {
-            case BingoNativeAction.Quiz:
-                if (state.Marks[BingoNativeContent.Center] != 0 || RoundComplete(state))
-                    return new(BingoNativeStatus.AlreadyDone);
-                if (!round.MatchesAnswer(day, operand)) return new(BingoNativeStatus.WrongAnswer);
-                var quiz = (byte[])state.Marks.Clone();
-                quiz[BingoNativeContent.Center] = 1;
-                state = state with { Marks = quiz };
-                break;
-            case BingoNativeAction.Claim:
-            case BingoNativeAction.ClaimCompleted:
-                var rewardThrough = Math.Min(BingoNativeRules.Lines(state.Marks), BingoNativeContent.RewardStages);
-                if (rewardThrough == 0
-                    || action == BingoNativeAction.ClaimCompleted && rewardThrough < BingoNativeContent.RewardStages)
-                    return new(BingoNativeStatus.NotEarned);
-                if (rewardThrough <= state.ClaimedThrough) return new(BingoNativeStatus.AlreadyDone);
-                for (var stage = state.ClaimedThrough + 1; stage <= rewardThrough; stage++)
-                {
-                    var reward = round.RewardForStage(stage);
-                    var key = $"bingo-native:{config.SeasonId}:{player.AccountId.Value}:{BingoNativeRules.Week(day)}:{(state.ResetUsed ? 1 : 0)}:{stage}";
-                    var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId,
-                        [new(reward.ItemId, reward.Count)], "数字揭秘赢好礼奖励", ct,
-                        new(MailDeliveryKey: key) { MailExpiresAt = at.AddDays(15) })
-                        .ConfigureAwait(false);
-                    if (receipt.MailIds.Count != 1) throw new InvalidDataException("Bingo reward mail was not delivered.");
-                }
-                state = state with { ClaimedThrough = rewardThrough };
-                break;
-            case BingoNativeAction.Reset:
-                if (state.ResetUsed || state.Clears < BingoNativeRules.ResetClears)
-                    return new(BingoNativeStatus.ResetUnavailable);
-                state = state with
-                {
-                    BoardKey = (byte)(state.BoardKey % 31 + 1),
-                    Marks = new byte[Cells],
-                    ResetUsed = true,
-                    ClaimedThrough = 0,
-                };
-                break;
-            default: throw new ArgumentOutOfRangeException(nameof(action));
+            var reward = grant.Reward;
+            var key = $"bingo-native:{config.SeasonId}:{player.AccountId.Value}:{week}:{(before.ResetUsed ? 1 : 0)}:{grant.Stage}";
+            var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId,
+                [new(reward.ItemId, reward.Count)], "数字揭秘赢好礼奖励", ct,
+                new(MailDeliveryKey: key) { MailExpiresAt = at.AddDays(15) })
+                .ConfigureAwait(false);
+            if (receipt.MailIds.Count != 1) throw new InvalidDataException("Bingo reward mail was not delivered.");
         }
-        await persistence.SaveAsync(player.AccountId, config.SeasonId, BingoNativeRules.Week(day), state, ct)
+        await persistence.SaveAsync(player.AccountId, config.SeasonId, week, state, ct)
             .ConfigureAwait(false);
         var view = await BuildViewAsync(player.CharacterId, state, at, ct).ConfigureAwait(false);
         return new(BingoNativeStatus.Ok, view, CompletionStart: action == BingoNativeAction.Quiz
-            ? CompletionStart(before, view) : null);
+            ? rules.CompletionStart(before, view) : null);
     }
 
     public async ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
-        if (!BingoNativeContent.IsBox(item.ItemId))
+        if (!rules.IsBox(item.ItemId))
             return null;
         var at = clock.GetUtcNow();
         if (!CanPlay(player) || !IsUsableBox(item, at))
@@ -156,9 +95,8 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
         if (!await rules.HasBoardAsync(ct).ConfigureAwait(false)) return;
         var day = days.PeriodDay(at);
         var state = await LoadAsync(account, config.SeasonId, day, ct).ConfigureAwait(false);
-        if (!state.ResetUsed && state.Clears < BingoNativeRules.ResetClears)
-            await persistence.SaveAsync(account, config.SeasonId, BingoNativeRules.Week(day),
-                state with { Clears = state.Clears + 1 }, ct).ConfigureAwait(false);
+        if (rules.CountClear(state) is { } progressed)
+            await persistence.SaveAsync(account, config.SeasonId, rules.WeekOf(day), progressed, ct).ConfigureAwait(false);
     }
 
     private async ValueTask<BingoNativeResult> OpenAsync(SelectedSessionIdentity player, EventConfiguration config,
@@ -167,55 +105,38 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
     {
         // The item and account board are settled in the caller's one write work unit.
         var day = days.PeriodDay(at);
-        var state = await LoadAsync(player.AccountId, config.SeasonId, day, ct).ConfigureAwait(false);
+        var before = await LoadAsync(player.AccountId, config.SeasonId, day, ct).ConfigureAwait(false);
         // The native board freezes at eight lines. Late clicks must not spend boxes or reset the
         // client's completion animation with a new snapshot.
-        if (RoundComplete(state)) return new(BingoNativeStatus.AlreadyDone);
-        var (drawn, marks) = round.OpenBox(state, item.ItemId);
+        if (round.OpenBox(before, item.ItemId, Random.Shared.Next) is not { } opened)
+            return new(BingoNativeStatus.AlreadyDone);
         var debit = await opening.ApplyAsync(player, [new ConsumeFromContainerEffect(slot, item.ItemId, 1)], at, footprint, ct)
             .ConfigureAwait(false);
-        var before = state;
-        state = state with { Marks = marks };
-        await persistence.SaveAsync(player.AccountId, config.SeasonId, BingoNativeRules.Week(day), state, ct)
+        await persistence.SaveAsync(player.AccountId, config.SeasonId, rules.WeekOf(day), opened.Progress, ct)
             .ConfigureAwait(false);
-        var view = await BuildViewAsync(player.CharacterId, state, at, ct).ConfigureAwait(false);
-        return new(BingoNativeStatus.Ok, view, drawn, debit.Inventory, CompletionStart(before, view));
+        var view = await BuildViewAsync(player.CharacterId, opened.Progress, at, ct).ConfigureAwait(false);
+        return new(BingoNativeStatus.Ok, view, opened.Drawn, debit.Inventory, rules.CompletionStart(before, view));
     }
-
-    private static BingoNativeCompletionStart? CompletionStart(BingoNativeProgress before, BingoNativeView after)
-    {
-        if (!after.RewardPending) return null;
-        var beforeLines = BingoNativeRules.Lines(before.Marks);
-        return beforeLines < BingoNativeContent.RewardStages ? new(before, beforeLines) : null;
-    }
-
-    private static bool RoundComplete(BingoNativeProgress state) =>
-        BingoNativeRules.Lines(state.Marks) >= BingoNativeContent.RewardStages;
 
     private async ValueTask<BingoNativeView> BuildViewAsync(CharacterId character, BingoNativeProgress state,
         DateTimeOffset at, CancellationToken ct)
     {
-        var counts = new ushort[BingoNativeContent.BoxBands];
+        var itemIds = rules.BoxItemIds;
+        var counts = new ushort[itemIds.Count];
         for (var band = 0; band < counts.Length; band++)
         {
-            var items = await inventory.FindCarriedItemsAsync(character, BingoNativeContent.FirstBoxItemId + band, ct)
+            var items = await inventory.FindCarriedItemsAsync(character, itemIds[band], ct)
                 .ConfigureAwait(false);
             counts[band] = (ushort)Math.Min(ushort.MaxValue,
                 items?.Where(item => IsUsableBox(item, at)).Sum(item => (long)item.Count) ?? 0);
         }
-        return new(state, counts, BingoNativeRules.Lines(state.Marks), BingoNativeRules.ResetClears,
-            !state.ResetUsed && state.Clears >= BingoNativeRules.ResetClears ? (byte)1 : (byte)0);
+        return rules.BuildView(state, counts);
     }
 
     private async ValueTask<BingoNativeProgress> LoadAsync(AccountId account, string season, DateOnly day, CancellationToken ct)
     {
-        var progress = await persistence.ReadAsync(account, season, BingoNativeRules.Week(day), ct).ConfigureAwait(false);
-        return progress switch
-        {
-            null => new((byte)day.Day, new byte[Cells], day.DayNumber, 0, 0, false, 0),
-            { } current when current.Day == day.DayNumber => current,
-            { } old => old with { Day = day.DayNumber, Awarded = 0 },
-        };
+        var progress = await persistence.ReadAsync(account, season, rules.WeekOf(day), ct).ConfigureAwait(false);
+        return rules.ForDay(progress, day);
     }
 
     private bool CanPlay(SelectedSessionIdentity player) => settings.Enabled
