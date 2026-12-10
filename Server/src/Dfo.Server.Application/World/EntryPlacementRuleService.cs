@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Channel;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
@@ -85,6 +86,7 @@ internal sealed class EntryPlacementRuleService(
         int areaId,
         CancellationToken cancellationToken)
     {
+        if (townId == FarmEvent.TownId) return false;
         if (CoupleRoomTown.Is(townId))
             return true;
         if (townId <= 0 || areaId < 0)

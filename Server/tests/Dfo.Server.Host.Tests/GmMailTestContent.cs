@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Administration;
 using Dfo.Server.Data.Inventory;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +11,7 @@ namespace Dfo.Server.Host.Tests;
 internal sealed class GmMailTestContent : IPackageOpeningDefinitionSource, IItemPlacementDefinitionSource,
     IItemCatalogSource, IEquipmentDefinitionSource, IEquipmentReinforcementDefinitionSource,
     IEquipmentOutworldContentSource, IGoldCarryLimitSource, IInventoryExpansionDefinitionSource, IEntryLifecycleContentSource,
-    IEquipmentForgingContentSource, IItemSocketDefinitionSource
+    IEquipmentForgingContentSource, IItemSocketDefinitionSource, IFarmContentSource
 {
     private static readonly ItemCatalogEntry[] Items = [
         new(3, "测试消耗品", "consumable", null, 1, 1),
@@ -36,8 +37,11 @@ internal sealed class GmMailTestContent : IPackageOpeningDefinitionSource, IItem
         services.AddSingleton<IEntryLifecycleContentSource>(content);
         services.AddSingleton<IEquipmentForgingContentSource>(content);
         services.AddSingleton<IItemSocketDefinitionSource>(content);
+        services.AddSingleton<IFarmContentSource>(content);
         services.AddSingleton<IDungeonExperienceProgressionPolicySource, Dfo.Server.Application.Tests.Support.TestProgressionSource>();
     }
+
+    public int? FeedSeconds() => 600;
 
     public ValueTask<ItemCatalogEntry?> FindAsync(int itemId, CancellationToken token) =>
         ValueTask.FromResult(Items.SingleOrDefault(item => item.ItemId == itemId));
@@ -59,7 +63,7 @@ internal sealed class GmMailTestContent : IPackageOpeningDefinitionSource, IItem
         10005151 or 10005152 or 10005153 or 10005169 or 10005170 or 10005171 or 10005172 => new(2, 1, new(BusinessInventorySpace.Consumable, 0, 47)),
         27312 or 100310498 or 100330502 or 100330538 => new(1, 1, new(BusinessInventorySpace.CarriedEquipment, 0, 55)) { WorldClass = ItemWorldClass.Equipment },
         3 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 47)),
-        3033 or 3034 or 3035 or 3037 or 490002056 or 10006460 or 10006464 or 10089840 => new(11, 1000, new(BusinessInventorySpace.Material, 0, 55)),
+        3033 or 3034 or 3035 or 3037 or 490002056 or 10006460 or 10006464 or 10089840 or 10005976 => new(11, 1000, new(BusinessInventorySpace.Material, 0, 55)),
         10006461 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 47)),
         1 => new(2, 1000, new(BusinessInventorySpace.VirtualResource, 0, 0)),
         33 or 42 => new(2, 1000, new(BusinessInventorySpace.Consumable, 0, 47)),

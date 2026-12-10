@@ -46,6 +46,7 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
   'slot-machine': { label: '好运袖珍罐' },
   'lucky-pick': { label: '幸运抽签' },
   'pcroom-time-point': { label: '网吧在线点数' },
+  'sheep-farm': { label: '小羊牧场' },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {
     label: '幸运气球',

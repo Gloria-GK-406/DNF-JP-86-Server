@@ -79,6 +79,20 @@ internal sealed class TownTransitDomainService(
                 return refusal;
         }
 
+        if (townId == FarmEvent.TownId)
+        {
+            if (areaId != 0 || (standing.TownId != FarmEvent.TownId
+                && (!await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
+                    || !await events.IsOpenAsync<FarmEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))))
+                return TownCrossingRefusal.FarmEntry;
+        }
+        else if (standing.TownId == FarmEvent.TownId)
+        {
+            var home = await positions.ReadAsync(session.AccountId, session.CharacterId, cancellationToken).ConfigureAwait(false);
+            if (home is null || home.TownId != townId || home.AreaId != areaId)
+                return TownCrossingRefusal.FarmExit;
+        }
+
         if (GuildHallTown.Is(townId))
         {
             if (GuildHallTown.Is(standing.TownId))
@@ -111,7 +125,9 @@ internal sealed class TownTransitDomainService(
     }
 
     public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        placement.StoredPositionAfter(standing, destination);
+        destination.TownId == FarmEvent.TownId
+            ? (standing.TownId == FarmEvent.TownId ? null : standing)
+            : placement.StoredPositionAfter(standing, destination);
 
     public async ValueTask<TownAreaMembershipChange?> CrossAsync(
         SelectedSessionIdentity session,
@@ -258,6 +274,7 @@ internal sealed class TownTransitDomainService(
     private async ValueTask<int?> AreaInstanceAsync(
         SelectedSessionIdentity session, int townId, CancellationToken cancellationToken)
     {
+        if (townId == FarmEvent.TownId) return session.AccountId.Value;
         if (GuildHallTown.Is(townId))
             return await halls.InstanceForAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
 

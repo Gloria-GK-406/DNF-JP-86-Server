@@ -75,6 +75,7 @@ internal sealed partial class GameSendChatCommandHandler(
     IPhantomAnvilDomainService anvil,
     ISlotMachineDomainService slotMachine,
     IFishingDomainService fishing,
+    IFarmDomainService farm,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -84,6 +85,7 @@ internal sealed partial class GameSendChatCommandHandler(
     private readonly PhoenixWeaponChatEntry phoenixWeapon = new(phoenixWeapons, units, outbox, clock);
     private readonly PhantomAnvilChat phantomAnvil = new(anvil, units, outbox, clock);
     private readonly SlotMachineChat slotChat = new(slotMachine, units, outbox);
+    private readonly FarmChat farmChat = new(farm, units, outbox, clock);
 
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
     {
@@ -190,6 +192,9 @@ internal sealed partial class GameSendChatCommandHandler(
         }
         if (!isItemLink && route.Kind == ChatKind.Area
             && await slotChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
+            return true;
+        if (!isItemLink && route.Kind == ChatKind.Area
+            && await farmChat.TryHandleAsync(execution, recipient, request, ct).ConfigureAwait(false))
             return true;
 
         if (!isItemLink && route.Kind == ChatKind.Area

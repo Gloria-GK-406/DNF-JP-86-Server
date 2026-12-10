@@ -262,3 +262,6 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 **ClientVerified（达标显隐）**。1123 在派生 PVF 下从 HUD 打开原生窗，看到 79 点及禁用的领取按钮。再耗 2 点回城后，服务端和客户端均为 81 点，HUD 对象 `66` 的可见标记被清零。日历开窗显示「您已参与过今天的活动」，数据库仍为未领取。旧服务器投影误在达标待领取时发了状态 `0`，触发 `0x00F9CAFD–0x00F9CB06` 的隐藏分支。修正后的三态投影见 [0x0239](NOTI-0x0239.md#a21-累计进度与领取状态)。
 
 **ClientStatic / CurrentImplementation（日历入口）**。RVA `0x0100FEC3–0x0100FEEE` 注册 `fatigue use reward window` 到内部键 `0x222`，后续查找由 `0x01012C28` 经跳表回到 `0x0100FEB2`，完成初始化后转向 `0x01012C68` 返回窗口 `0xE4`。默认参数的活动条目 `30523` 发送 `fatigue use reward window/0/0`，用于达标后从日历重新打开窗口。领取状态和 HUD 原生条件不变，日历点击效果待实机。
+## #508 牧场公共活动信息
+
+**CurrentImplementation（候选）**：托管活动 9508 开放时由 `FarmEvent.ProjectInfo` 投递已有公共详细活动项，停用或到期时不再投递。隔离宿主验证首次选角、在线停用、重开。9508 为本服管理编号，原生牧场日历身份及其对入场的影响仍为 Unknown，不能据此认为原生入场条件已通过。见[牧场候选](../../../Document/tasks/a21-activity-508/README.md#入场活动信息投影)。

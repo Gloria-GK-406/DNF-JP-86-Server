@@ -253,6 +253,10 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientVerified（用户实测）。** A21 池塘可完成钓鱼，隔离库确认扣饵、易拉罐入库及前两档制饵记录。逐竿鱼种和协议原帧待补。[原生验收](../Document/tasks/a21-activity-95/native-ui.md)
 
+### 小羊牧场（#508）
+
+**ClientStatic / WireCaptured。** [CMD 0x02BE](game/client-to-server/0x02BE.md#a21-农场动作) 有 `0–4` 五种动作，既有抓包覆盖回城 `00`。[NOTI 0x028B](game/server-to-client/NOTI-0x028B.md#a21-农场面板状态) 的读路径为 `9 + 3n` 字节。**CurrentImplementation。** 配套 PVF 登记 `23:0`、原生入口和成长动物；计时条投影实际秒数，计时奖励的时长从客户端使用的 PVF 读取。**ClientVerified（隔离服）** 已从寂静城进入，羊可见且能培养，未复现原闲置闪退。[规则和实机步骤](../Document/tasks/a21-activity-508/README.md)
+
 ### 双底材装备合成器（#372，已采 1252 确认请求）
 
 [CMD `0x0145`](game/client-to-server/0x0145.md) 已实机采到 1252、两件封装传承和默认选项的 7 字节确认。绝望塔固定发放 1252。任务分支实机确认传承成功，传承和神器两笔的扣料及成品入库均已对账。用户接受现行候选池随机抽取。A21 同版原始回应、原版费用和等级概率仍待证。 [内容证据与验收](../Document/tasks/a21-followup-372/evidence.md#实机结算记录)
@@ -2050,7 +2054,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x02B3` | `RuntimeTingStatisticDecoder` | 仅证明 decoder 已注册 | [0x02B3](game/client-to-server/0x02B3.md) |
 | `0x01` | `0x02B5` | `CheckCharacterNameMessageDecoder` | 仅证明 decoder 已注册 | [0x02B5](game/client-to-server/0x02B5.md) |
 | `0x01` | `0x02B6` | `MirrorDungeonEntryDecoder` | 仅证明 decoder 已注册 | [0x02B6](game/client-to-server/0x02B6.md) |
-| `0x01` | `0x02BE` | `FarmEventActionDecoder` | 仅证明 decoder 已注册 | [0x02BE](game/client-to-server/0x02BE.md) |
+| `0x01` | `0x02BE` | `FarmDecoder` | CurrentImplementation，候选动作闭环，待实机 | [0x02BE](game/client-to-server/0x02BE.md) |
 | `0x01` | `0x02C1` | `ContentsPlayInfoMessageDecoder` | 仅证明 decoder 已注册 | [0x02C1](game/client-to-server/0x02C1.md) |
 | `0x01` | `0x02CA` | `SortLockDecoder` | 仅证明 decoder 已注册 | [0x02CA](game/client-to-server/0x02CA.md) |
 | `0x01` | `0x02CB` | `SortUnlockDecoder` | 仅证明 decoder 已注册 | [0x02CB](game/client-to-server/0x02CB.md) |
