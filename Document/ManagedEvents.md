@@ -51,6 +51,20 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 
 `IEventPeriodRuleService` 计算包含开始、排除结束的有效区间。开放判断还检查声明是否可用。通知协调进度与玩法实际生效分开，见 [托管活动通知](EventsAndNotifications.md#托管活动通知)。
 
+## 借用原生机制的登记点
+
+活动借用原生机制时，在该机制提供的登记点上声明自己的部分，原生机制不引用具体活动。登记写在活动自己的 `*Registration.cs` 中，与活动服务的登记放在一起。
+
+| 机制 | 登记点 | 键与唯一性 | 活动提供 |
+|---|---|---|---|
+| 通关结算奖励 | `IDungeonClearRewardContribution` | 按 `Order` 排序 | 结算事务内发放并返回物品回执 |
+| 通关后进度 | `AddManagedEventClearProgress<TEvent, TSubscriber>()` | 每个活动一个可靠订阅者 | 接受条件与记录，见 [托管活动通知](EventsAndNotifications.md#托管活动通知) |
+| NPC 商店准入 | `AddNpcShopParticipant<TOwner>(npcIds, shopIds, admits)`，或实现 `INpcShopParticipant` | NPC ID 与商店 ID 各自全局唯一，重复登记在构建登记表时失败 | 准入判定；需要时声明拒绝过期请求 |
+| NPC 商店限购计数 | `INpcShopCounterScope` | 按 NPC ID 唯一 | 改写计数键，例如按期次分开 |
+| NPC 商店替代货币 | `INpcShopPriceContribution` | 按 NPC ID 与商店 ID 唯一 | 某种材料可由另一物品代付 |
+
+商店准入同时用于购买和限购查询。一次访问交给拥有该 NPC 和该商店的登记方，每一方都准入才放行。限购查询不带商店 ID，只交给 NPC 的拥有方；需要商店 ID 才能判定的登记方按自己的商店回答。主干领域（如宝藏城、圆桌、娃娃机兑换）使用同一登记点。
+
 ## 客户端组帧
 
 参与者接受精确会话、同一时机采样的时间及相应上下文，只读取领域事实并返回帧。禁止参与者写状态、开启自己的事务或直接发包，外层负责组帧与登记。锚点顺序沿用协议流程，每次登记只允许一个相同锚点和顺序组合，回传的锚点必须已登记。

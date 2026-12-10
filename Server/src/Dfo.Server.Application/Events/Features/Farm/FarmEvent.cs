@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
@@ -11,6 +12,7 @@ internal sealed class FarmEvent(FarmRuleService rules)
     : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution
 {
     internal const int TownId = 23;
+    internal const int ShopNpcId = 3036;
 
     public static ManagedEventDefinition Definition { get; } = new(9508, "sheep-farm",
         new(0, "initial", false, "小羊牧场", "牧场", "从赛丽亚房间进入牧场，培养小羊并累计积分。", "", "", null, null),
@@ -31,6 +33,8 @@ internal static class FarmRegistration
         services.TryAddSingleton<FarmRuleService>();
         services.TryAddSingleton<FarmTownNpcRuleService>();
         services.TryAddSingleton<IFarmDomainService, FarmDomainService>();
+        services.AddNpcShopParticipant<IFarmDomainService>([FarmEvent.ShopNpcId], [],
+            (farm, visit, ct) => farm.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonClearRewardContribution, FarmClearReward>());
         return services;
     }

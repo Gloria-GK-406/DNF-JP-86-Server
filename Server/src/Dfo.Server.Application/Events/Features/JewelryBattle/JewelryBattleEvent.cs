@@ -36,6 +36,8 @@ internal static class JewelryBattleRegistration
         services.AddManagedEvent<JewelryBattleEvent>();
         services.AddSingleton<JewelryBattleRuleService>();
         services.AddSingleton<IJewelryBattleDomainService, JewelryBattleDomainService>();
+        services.AddNpcShopParticipant<IJewelryBattleDomainService>([JewelryBattleRuleService.NpcId], [],
+            (jewelry, visit, ct) => jewelry.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddSingleton<JewelryBattleTownNpcRuleService>();
         services.AddSingleton<IWorldDropContribution, JewelryBattleWorldDrop>();
         services.AddOnlineTicketRefill<IJewelryBattleDomainService, JewelryBattleRuleService>(

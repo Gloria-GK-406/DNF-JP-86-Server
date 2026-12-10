@@ -16,7 +16,7 @@ internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, II
     private const int Axe = 10006460;
     private const int Fragment = 10006464;
     private const int Candy = 10006461;
-    private const int FarmerNpcId = 20108;
+    internal const int FarmerNpcId = 20108;
     private const byte PlazaTown = 2;
     private const byte PlazaArea = 2;
     private const CharacterActivity TownMutationConflicts = CharacterActivity.TradeAccepted

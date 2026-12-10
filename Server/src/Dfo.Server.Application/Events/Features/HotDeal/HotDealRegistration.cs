@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events.Features.HotDeal;
 
@@ -13,6 +14,8 @@ internal static class HotDealRegistration
         services.AddSingleton(HotDealRuleService.ReadSettings(configuration));
         services.AddSingleton<HotDealRuleService>();
         services.AddSingleton<IHotDealDomainService, HotDealDomainService>();
+        services.AddNpcShopParticipant<IHotDealDomainService>([HotDealRuleService.EntranceNpcId], [],
+            (deals, visit, ct) => deals.CanAccessNpcShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddManagedEvent<HotDealEvent>();
     }
 }

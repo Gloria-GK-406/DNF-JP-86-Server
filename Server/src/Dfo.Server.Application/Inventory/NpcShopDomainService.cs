@@ -11,7 +11,6 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -32,19 +31,7 @@ internal sealed class NpcShopDomainService(
     Dfo.Server.Abstractions.World.BossTower.IBossTowerDomainService bossTower, ICharacterActivityAdmission activityAdmission,
     IGuildHallAccessDomainService halls, IGuildDungeonDomainService guildDungeons,
     IExpertJobQueryDomainService expertJobs, IDungeonRunSettlementDomainService dungeonRuns,
-    RoundTableQuestPolicy roundTable, IHotDealDomainService hotDeals,
-    Dfo.Server.Abstractions.Events.IBeanstalkDomainService beanstalk,
-    IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty,
-    ICaptureAntonieDomainService captureAntonie,
-    Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon,
-    IHugePumpkinDomainService hugePumpkin, IGrowthSupportCapsuleDomainService growthSupport,
-    YundyRunShopAccessDomainService yundyShop, IEpicRoadAccessDomainService epicRoad,
-    ISnorkelingDomainService snorkeling,
-    IAdventurerTrainingDomainService training,
-    IGuessNumberDomainService guessNumber,
-    IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle, IFishingDomainService fishing,
-    ICraneExchangeRuleService crane, IFarmDomainService farm, IBingoDomainService bingo,
-    TreasureCityExchange treasureCityExchange) : INpcShopDomainService
+    NpcShopParticipants participants) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -67,32 +54,10 @@ internal sealed class NpcShopDomainService(
             : activityAdmission.Conflict(ActivityAdmission.NpcShop, session) is not null
                 || onlineCharacters.StandingOf(session) is null)
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        if (!await treasureCityExchange.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
-            || !await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
-            || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await gothicParty.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
-            || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await luckyBalloon.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await hugePumpkin.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await mahjong.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await bingo.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await fishing.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
-            || !await farm.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
-            return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        if (EpicRoadRuleService.ShopLocationAllows(npcId, shopId, onlineCharacters.StandingOf(session)?.Area) is { } epicRoadShop
-            && (!epicRoadShop || !await epicRoad.IsOpenAsync(now, cancellationToken).ConfigureAwait(false)))
-            return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
-        if (crane.RestrictsShopAccess(npcId, shopId, onlineCharacters.StandingOf(session)?.Area))
+        if (!await participants.AdmitsAsync(new(session, npcId, shopId, now), cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var access = await GuildAccessAsync(session, npcId, itemId, shopId, now, cancellationToken).ConfigureAwait(false);
-        if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
+        if (!access.Allowed)
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         var character = characters.Get(session.CharacterId);
         var identity = await character.IdentityAsync(cancellationToken).ConfigureAwait(false);
@@ -251,33 +216,20 @@ internal sealed class NpcShopDomainService(
             cera, quote.GoldCost > 0, plan.MaterialChanges, plan.GrantedSlots, now) { PurchaseCount = purchaseCount });
     }
 
+    public bool RefusesStaleRequests(int npcId) => participants.RefusesStaleRequests(npcId);
+
     public async ValueTask<NpcShopPurchaseCountsResult> PurchaseCountsAsync(
         SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (!sessions.IsInWorld(session))
             return new(NpcShopRejection.NoSession, []);
-        if (!await treasureCityExchange.CanAccessShopAsync(session, npcId, null, now, cancellationToken).ConfigureAwait(false)
-            || !await roundTable.CanShopAsync(session, npcId, cancellationToken).ConfigureAwait(false)
-            || !await threeKingdoms.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await captureAntonie.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await luckyBalloon.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await hugePumpkin.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await hotDeals.CanAccessNpcShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await growthSupport.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await yundyShop.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await bingo.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await fishing.CanAccessShopAsync(session, npcId, null, now, cancellationToken).ConfigureAwait(false)
-            || !await farm.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+        if (!await participants.AdmitsAsync(new(session, npcId, null, now), cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var identity = await characters.Get(session.CharacterId).IdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)
             return new(NpcShopRejection.NoSession, []);
         var access = await GuildAccessAsync(session, npcId, null, null, now, cancellationToken).ConfigureAwait(false);
-        if (!access.Allowed || !await beanstalk.CanAccessShopAsync(session, npcId, cancellationToken).ConfigureAwait(false))
+        if (!access.Allowed)
             return new(NpcShopRejection.ShopUnavailable, []);
         var expertJob = await ReadExpertJobAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
         var limited = await rules.LimitedItemsAsync(npcId, identity.Job, cancellationToken, access.ActiveVariant, expertJob).ConfigureAwait(false);
@@ -318,7 +270,7 @@ internal sealed class NpcShopDomainService(
 
     private ValueTask<NpcShopPurchaseKey> KeyAsync(SelectedSessionIdentity session, int npcId, int itemId,
         NpcShopPurchaseLimit limit, DateTimeOffset now, CancellationToken ct) =>
-        snorkeling.ScopePurchaseCounterAsync(new(limit.Scope == NpcShopLimitScope.Account ? "account" : "character",
+        participants.ScopeAsync(new(limit.Scope == NpcShopLimitScope.Account ? "account" : "character",
             limit.Scope == NpcShopLimitScope.Account ? session.AccountId.Value : session.CharacterId.Value,
             RoundTableQuestPolicy.PurchaseCounterNpc(npcId, itemId), itemId, rules.PurchasePeriod(limit, now)), ct);
 

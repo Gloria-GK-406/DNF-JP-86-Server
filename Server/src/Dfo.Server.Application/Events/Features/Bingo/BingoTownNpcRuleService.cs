@@ -8,7 +8,7 @@ namespace Dfo.Server.Application.Events;
 internal sealed class BingoTownNpcRuleService(ITownDefinitionSource towns, ActivityTownNpcOptions options,
     IEntryPlacementRuleService rooms)
 {
-    private const int NpcId = 3022;
+    internal const int NpcId = 3022;
 
     internal bool IsGuide(int npcId) => npcId == NpcId;
     internal bool Enabled => options.BingoEnabled;

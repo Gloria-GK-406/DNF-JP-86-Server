@@ -13,6 +13,8 @@ internal sealed class CraneMinigameRuleService(CraneMinigameOptions options, ICr
     internal const int BoardSize = 6;
     // Settlement grace, not a cooldown. The client may finish a miss locally before this expires.
     internal static readonly TimeSpan RoundLifetime = TimeSpan.FromSeconds(30);
+    internal const int ExchangeNpcId = 79;
+    internal const int ExchangeShopId = 60;
 
     internal static bool AllowsArea(TownAreaKey? area) => area is { TownId: 14, AreaId: 0 };
     internal static bool AllowsLevel(byte? level) => level is >= 79;
@@ -20,7 +22,7 @@ internal sealed class CraneMinigameRuleService(CraneMinigameOptions options, ICr
     public bool RestrictsShopAccess(int npcId, int shopId, TownAreaKey? area) =>
         ExchangeForShop(npcId, shopId) is not null && !AllowsArea(area);
 
-    public CraneExchange? ExchangeForShop(int npcId, int shopId) => npcId == 79 && shopId == 60 ? Exchange() : null;
+    public CraneExchange? ExchangeForShop(int npcId, int shopId) => npcId == ExchangeNpcId && shopId == ExchangeShopId ? Exchange() : null;
 
     public CraneExchange? Exchange()
     {

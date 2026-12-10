@@ -100,7 +100,7 @@ Risks:
 - Disposition: create a home（E6c 登记点）
 - Target:
   - 认领型 `INpcShopParticipant`，按商店 ID 或 NPC ID 登记，宿主构建时校验唯一，回答准入。购买准入与查询准入由同一登记回答，消除两份名单。
-  - 贡献型 `INpcShopCounterScope`（限购计数范围）、`INpcShopPriceContribution`（替代货币），按商店 ID 登记。
+  - 贡献型 `INpcShopCounterScope`（限购计数范围，按 NPC ID 登记，与计数键一致）、`INpcShopPriceContribution`（替代货币，按 NPC ID 与商店 ID 登记）。
 - Variation shape: shared flow with variation points
 - Change closure after refactoring: 新商店活动只在活动目录登记参与者
 - Decision needed before starting: crane 不是托管活动，按同一登记点接入（主干领域也可登记）
@@ -111,7 +111,7 @@ Risks:
 | 2 | migrate | 逐个活动迁移准入（17 个，分 4 组），浮潜计数范围与训练替代货币迁为贡献 | 各活动商店准入、限购计数键、价格 | 本包开头补齐的商店特征测试；mahjong 查询差异按“查询与购买同口径”修正并在测试中显式断言 | 每组提交 |
 | 3 | contract | 删除 `||` 链、查询名单、`snorkeling` 计数调用与 `GameBuyItemCommand` 的浮潜判定；删白名单 | — | W0、Unit、Host | 该提交 |
 
-Risks: mahjong 查询结果会从“多返回计数”变为与购买一致。这是唯一的有意行为修正，在提交说明中写明。
+Risks: 限购查询改为与购买同口径。原查询链缺少麻将、哥特派对、史诗之路，这三家的查询结果从“直接返回计数”变为按购买准入拒绝；娃娃机兑换只按商店 ID 判定，查询不带商店 ID，行为不变。这是有意的行为修正，在提交说明中写明。
 
 ## W4 聊天指令认领（D-04）
 

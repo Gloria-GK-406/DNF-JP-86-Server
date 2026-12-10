@@ -12,7 +12,7 @@ internal sealed class NpcShopRuleService(
     IItemPlacementRuleService placementRules,
     IItemArrivalRuleService arrivals,
     IDailyRefillRuleService days, IItemExpirationRuleService expiration, TimeProvider clock,
-    ICraneExchangeRuleService crane) : INpcShopRuleService
+    ICraneExchangeRuleService crane, NpcShopParticipants participants) : INpcShopRuleService
 {
     public static GuildShopAccess? AccessFor(int npcId, int? itemId)
     {
@@ -66,9 +66,7 @@ internal sealed class NpcShopRuleService(
             var cost = group.Sum(value => (long)value.Count) * count;
             if (group.Key <= 0 || cost is <= 0 or > int.MaxValue)
                 return new(NpcShopRejection.UnsupportedItem, null);
-            var alternative = npcId == IAdventurerTrainingDomainService.ShopNpc && shopId == 175
-                && group.Key == IAdventurerTrainingDomainService.LegacyCoinItem ? IAdventurerTrainingDomainService.CoinItem : (int?)null;
-            materials.Add(new(group.Key, (int)cost) { AlternativeItemId = alternative });
+            materials.Add(new(group.Key, (int)cost) { AlternativeItemId = participants.AlternativeMaterial(npcId, shopId, group.Key) });
         }
         if (totalGold > int.MaxValue)
             return new(NpcShopRejection.InvalidCount, null);

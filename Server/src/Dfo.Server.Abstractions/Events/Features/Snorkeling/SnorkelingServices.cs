@@ -9,7 +9,6 @@ namespace Dfo.Server.Abstractions.Events;
 
 public interface ISnorkelingDomainService
 {
-    bool IsShopNpc(int npcId);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset now, CancellationToken ct);
     ValueTask<NpcShopPurchaseKey> ScopePurchaseCounterAsync(NpcShopPurchaseKey key, CancellationToken ct);
     ValueTask<SnorkelingState?> ReadAsync(AccountId account, DateTimeOffset now, CancellationToken ct);

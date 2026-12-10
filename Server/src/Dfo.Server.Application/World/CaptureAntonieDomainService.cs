@@ -31,7 +31,7 @@ internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, I
     IItemPlacementRuleService items, IEntryPlacementRuleService placement)
 {
     private const int OfferSalt = -0x414E544F;
-    private const int EggJarNpcId = 3018;
+    internal const int EggJarNpcId = 3018;
 
     internal bool OwnsShop(int npcId) => npcId == EggJarNpcId;
 

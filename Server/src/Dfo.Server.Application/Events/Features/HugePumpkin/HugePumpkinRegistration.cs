@@ -22,6 +22,8 @@ internal static class HugePumpkinRegistration
         services.AddManagedEvent<HugePumpkinEvent>();
         services.TryAddSingleton<HugePumpkinRuleService>();
         services.TryAddSingleton<IHugePumpkinDomainService, HugePumpkinDomainService>();
+        services.AddNpcShopParticipant<IHugePumpkinDomainService>([HugePumpkinRuleService.FarmerNpcId], [],
+            (pumpkin, visit, ct) => pumpkin.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonClearRewardContribution, HugePumpkinClearReward>());
         services.AddScoped<HugePumpkinDailyRefresh>();
         services.AddScheduledTaskFactory(sp => new("huge-pumpkin.daily-refresh",
