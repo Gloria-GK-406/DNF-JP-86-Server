@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.World;
 
@@ -8,8 +9,8 @@ internal sealed record TreasureCityOptions(bool Enabled, int DailyEntries, IRead
 internal sealed class TreasureCityRuleService(ITreasureCityContentSource content, IDungeonStructureRuleService layouts,
     ITownDefinitionSource towns, TreasureCityOptions options)
 {
-    internal const int DungeonId = 4107;
-    internal const int TownId = 2;
+    private const int DungeonId = 4107;
+    private const int TownId = 2;
     private const int ExchangeNpcId = 20061;
     private const int ExchangeShopId = 1231;
     private const int WorldMapId = 14;
@@ -21,6 +22,21 @@ internal sealed class TreasureCityRuleService(ITreasureCityContentSource content
     public int DailyEntries => options.DailyEntries;
     public int LastMilestone => options.TicketMilestones.LastOrDefault();
     public bool GrantsTicketAt(int clears) => options.TicketMilestones.Contains(clears);
+
+    internal bool Supports(int dungeonId) => dungeonId == DungeonId;
+
+    internal bool AcceptsEntryRequest(DungeonEntryContext context)
+    {
+        var intent = context.Facts.Intent;
+        var selectedFromGate = intent.Kind == DungeonEntryIntentKind.Interactive
+            || intent.Kind == DungeonEntryIntentKind.Directed && intent.DirectedDungeonId == context.DungeonId;
+        return Supports(context.DungeonId) && context.RequestMode == 0 && context.PracticeMode == 0
+            && !context.Facts.IsPractice && context.MirrorQuestId is null && selectedFromGate
+            && context.Participants.Count == 1;
+    }
+
+    internal static bool IsEntryGate(TreasureCityDefinition content, CharacterPositionState? position) =>
+        position is { TownId: TownId } && content.GateAreas.Contains(position.AreaId);
 
     public async ValueTask<TreasureCityDefinition?> DefinitionAsync(CancellationToken ct) =>
         definition ??= await content.ReadAsync(DungeonId, TownId, WorldMapId, ct).ConfigureAwait(false);

@@ -20,16 +20,11 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
     TimeProvider clock) : ITreasureCityDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.TreasureCity;
-    public bool Supports(int dungeonId) => dungeonId == TreasureCityRuleService.DungeonId;
+    public bool Supports(int dungeonId) => rules.Supports(dungeonId);
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
-        var intent = context.Facts.Intent;
-        var selectedFromGate = intent.Kind == DungeonEntryIntentKind.Interactive
-            || intent.Kind == DungeonEntryIntentKind.Directed && intent.DirectedDungeonId == context.DungeonId;
-        if (!Supports(context.DungeonId) || context.RequestMode != 0 || context.PracticeMode != 0 || context.Facts.IsPractice
-            || context.MirrorQuestId is not null || !selectedFromGate
-            || context.Participants.Count != 1)
+        if (!rules.AcceptsEntryRequest(context))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var now = clock.GetUtcNow();
         if (!await management.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false))
@@ -42,8 +37,7 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
 
         var player = context.Participants[0];
         if (!sessions.TryGetInWorld(player.CharacterId, out var session) || session.AccountId != player.AccountId
-            || runtime.PositionOf(session) is not { TownId: TreasureCityRuleService.TownId } position
-            || !content.GateAreas.Contains(position.AreaId))
+            || !TreasureCityRuleService.IsEntryGate(content, runtime.PositionOf(session)))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
 
         return await admission.ExecuteAsync(context, new()
