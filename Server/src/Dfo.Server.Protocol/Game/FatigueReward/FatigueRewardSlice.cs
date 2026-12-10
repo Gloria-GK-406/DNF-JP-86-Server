@@ -44,7 +44,9 @@ internal sealed record FatigueRewardProgressMessage(FatigueRewardState State) : 
         if (State.NativeWindow)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(body, checked((uint)State.Progress.Points));
-            body[4] = State.Progress.Claimed ? (byte)1 : (byte)0;
+            // At the threshold, zero selects the client's already-participated branch.
+            if (!State.Progress.Claimed && State.Progress.Points >= State.Required)
+                body[4] = 1;
         }
         return body;
     }
@@ -96,7 +98,7 @@ internal sealed class FatigueRewardClientParticipant(IFatigueRewardDomainService
             && !state.Progress.Claimed && state.Progress.Points >= state.Required)
         {
             return [new(anchor, [progress, new GameServerNoticeMessage(
-                "疲劳奖励已达标。请在活动日历打开「消耗疲劳累计领奖」，或在城镇聊天输入 !fatigue claim。",
+                "疲劳奖励已达标。点击底部疲劳活动图标领取，也可从活动日历打开领奖窗口。",
                 GameServerNoticeModes.ChatLine)])];
         }
         return [new(anchor, [progress])];

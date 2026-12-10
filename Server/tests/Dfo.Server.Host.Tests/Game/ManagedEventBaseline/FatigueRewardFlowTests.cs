@@ -114,7 +114,10 @@ public sealed class FatigueRewardFlowTests
         await server.SpendForFatigueRewardAsync(1, 79);
         await server.RollBackFatigueRewardSpendingAsync(1);
         Assert.Equal(new FatigueRewardProgress(79, false), await server.RewardProgressAsync(1));
-        Assert.DoesNotContain(await server.TownReturnAsync(), IsReadyNotice);
+        var beforeThreshold = await server.TownReturnAsync();
+        Assert.Contains(beforeThreshold, line => line.Contains(" 0:0239 ", StringComparison.Ordinal)
+            && line.EndsWith("4F00000000", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(beforeThreshold, IsReadyNotice);
         var early = await server.DispatchNativeRewardClaimAsync();
         Assert.Contains(early, frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
         Assert.Empty(await server.RewardMailAsync(1));
@@ -123,11 +126,12 @@ public sealed class FatigueRewardFlowTests
         Assert.Equal(new FatigueRewardProgress(80, false), await server.RewardProgressAsync(1));
         var town = await server.TownReturnAsync();
         Assert.Contains(town, line => line.Contains(" 0:0239 ", StringComparison.Ordinal)
-            && line.EndsWith("5000000000", StringComparison.Ordinal));
+            && line.EndsWith("5000000001", StringComparison.Ordinal));
         Assert.Single(town, IsReadyNotice);
         Assert.Empty(await server.RewardMailAsync(1));
         var outside = await server.DispatchNativeRewardClaimAsync();
         Assert.Contains(outside, frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
+        Assert.Contains(outside, frame => ManagedEventBaselineHost.IsRewardProgress(frame, [80, 0, 0, 0, 1]));
         Assert.Empty(await server.RewardMailAsync(1));
 
         await server.ConnectFatigueRewardRecipientAsync();
@@ -136,7 +140,7 @@ public sealed class FatigueRewardFlowTests
         Assert.Equal(new FatigueRewardProgress(80, false), await server.RewardProgressAsync(1));
         Assert.Empty(await server.RewardMailAsync(49));
         var success = await server.DispatchNativeRewardClaimAsync();
-        var notified = Array.FindIndex(success, frame => ManagedEventBaselineHost.IsRewardProgress(frame, [80, 0, 0, 0, 1]));
+        var notified = Array.FindIndex(success, frame => ManagedEventBaselineHost.IsRewardProgress(frame, [80, 0, 0, 0, 0]));
         var answered = Array.FindIndex(success, frame => ManagedEventBaselineHost.IsRewardReply(frame, [1]));
         Assert.True(notified >= 0 && notified < answered);
         Assert.Equal(new MailAsset.Stackable(10089840, 1), Assert.Single(await server.RewardMailAsync(49)));
