@@ -18,7 +18,6 @@ internal static class BingoNativeRules
 {
     public const int NumberBandWidth = 10;
     public const int ResetClears = 100;
-    public const int RewardStages = 8;
     public static int Week(DateOnly day) => day.DayNumber - (((int)day.DayOfWeek + 4) % 7);
 
     public static int Lines(byte[] marks)
@@ -82,6 +81,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
 
         var day = days.PeriodDay(at);
         var state = await LoadAsync(player.AccountId, config.SeasonId, day, ct).ConfigureAwait(false);
+        var before = state;
         switch (action)
         {
             case BingoNativeAction.Quiz:
@@ -92,7 +92,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
                 state = state with { Marks = quiz };
                 break;
             case BingoNativeAction.Claim:
-                var rewardThrough = Math.Min(BingoNativeRules.Lines(state.Marks), BingoNativeRules.RewardStages);
+                var rewardThrough = Math.Min(BingoNativeRules.Lines(state.Marks), BingoNativeContent.RewardStages);
                 if (rewardThrough == 0) return new(BingoNativeStatus.NotEarned);
                 if (rewardThrough <= state.ClaimedThrough) return new(BingoNativeStatus.AlreadyDone);
                 var reward = BingoRules.Read(config.Parameters).GoldPerLine;
@@ -121,7 +121,9 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
         }
         await persistence.SaveAsync(player.AccountId, config.SeasonId, BingoNativeRules.Week(day), state, ct)
             .ConfigureAwait(false);
-        return new(BingoNativeStatus.Ok, await BuildViewAsync(player.CharacterId, state, at, ct).ConfigureAwait(false));
+        var view = await BuildViewAsync(player.CharacterId, state, at, ct).ConfigureAwait(false);
+        return new(BingoNativeStatus.Ok, view, CompletionStart: action == BingoNativeAction.Quiz
+            ? CompletionStart(before, view) : null);
     }
 
     public async ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot,
@@ -169,11 +171,20 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
             if (board[index] == drawn) marks[index] = 1;
         var debit = await opening.ApplyAsync(player, [new ConsumeFromContainerEffect(slot, item.ItemId, 1)], at, footprint, ct)
             .ConfigureAwait(false);
+        var before = state;
         state = state with { Marks = marks };
         await persistence.SaveAsync(player.AccountId, config.SeasonId, BingoNativeRules.Week(day), state, ct)
             .ConfigureAwait(false);
         var view = await BuildViewAsync(player.CharacterId, state, at, ct).ConfigureAwait(false);
-        return new(BingoNativeStatus.Ok, view, drawn, debit.Inventory);
+        return new(BingoNativeStatus.Ok, view, drawn, debit.Inventory, CompletionStart(before, view));
+    }
+
+    private static BingoNativeCompletionStart? CompletionStart(BingoNativeProgress before, BingoNativeView after)
+    {
+        if (after.Lines < BingoNativeContent.RewardStages || after.Progress.ClaimedThrough >= BingoNativeContent.RewardStages)
+            return null;
+        var beforeLines = BingoNativeRules.Lines(before.Marks);
+        return beforeLines < BingoNativeContent.RewardStages ? new(before, beforeLines) : null;
     }
 
     private async ValueTask<BingoNativeView> BuildViewAsync(CharacterId character, BingoNativeProgress state,

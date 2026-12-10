@@ -19,8 +19,10 @@ public interface IBingoNativePersistence
     ValueTask SaveAsync(AccountId account, string season, int week, BingoNativeProgress progress, CancellationToken ct);
 }
 
+public sealed record BingoNativeCompletionStart(BingoNativeProgress Progress, int Lines);
+
 public sealed record BingoNativeResult(BingoNativeStatus Status, BingoNativeView? View = null, byte Drawn = 0,
-    OpeningInventoryReceipt? Inventory = null);
+    OpeningInventoryReceipt? Inventory = null, BingoNativeCompletionStart? CompletionStart = null);
 
 public interface IBingoNativeDomainService
 {

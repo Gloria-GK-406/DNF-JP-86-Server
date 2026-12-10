@@ -86,13 +86,13 @@ internal sealed record BingoNativeSnapshotMessage(BingoNativeView State) : GameS
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(88), (ushort)State.Progress.Clears);
         body[90] = State.AvailableResets;
         // Offset 91 is still unassigned.
-        body[92] = State.Lines > 0 && State.Progress.ClaimedThrough >= Math.Min(State.Lines, 8) ? (byte)1 : (byte)0;
+        body[92] = State.Progress.ClaimedThrough >= BingoNativeContent.RewardStages ? (byte)1 : (byte)0;
         BingoNativeFrames.WriteCounts(body.AsSpan(93), State.BoxCounts);
         return body;
     }
 }
 
-internal sealed record BingoNativeMarkMessage(byte Drawn, byte[] Marks) : GameStateSynchronizationMessage, IGameNotiMessage
+internal sealed record BingoNativeMarkMessage(byte Drawn, byte[] Marks, bool ShowCompletion = false) : GameStateSynchronizationMessage, IGameNotiMessage
 {
     internal override ushort Type => 0x01C6;
 
@@ -101,7 +101,8 @@ internal sealed record BingoNativeMarkMessage(byte Drawn, byte[] Marks) : GameSt
         var body = new byte[1 + sizeof(uint) + BingoNativeContent.CellCount + sizeof(uint)];
         body[0] = Drawn;
         BingoNativeFrames.WriteMarks(body.AsSpan(1), Marks);
-        // Zero selects the ordinary mark branch rather than the special animation.
+        // A21's post-mark animation needs this flag to enter the final reward state.
+        if (ShowCompletion) BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(body.Length - sizeof(uint)), 1);
         return body;
     }
 }
@@ -110,8 +111,19 @@ internal static class BingoNativeFrames
 {
     internal static IGameServerMessage[] Opened(BingoNativeResult result) =>
         result is { View: { } state, Status: BingoNativeStatus.Ok, Drawn: > 0 }
-            ? [new BingoNativeSnapshotMessage(state), new BingoNativeMarkMessage(result.Drawn, state.Progress.Marks)]
+            ? result.CompletionStart is not null ? Completion(result)
+                : [new BingoNativeSnapshotMessage(state), new BingoNativeMarkMessage(result.Drawn, state.Progress.Marks)]
             : [];
+
+    internal static IGameServerMessage[] Completion(BingoNativeResult result)
+    {
+        if (result is not { View: { } state, Status: BingoNativeStatus.Ok, CompletionStart: { } start })
+            return [];
+        // A full-board snapshot marks the A21 window finished before its animation can offer the claim.
+        // Send the actual pre-completion board with current box counts, then introduce the new marks.
+        return [new BingoNativeSnapshotMessage(state with { Progress = start.Progress, Lines = start.Lines }),
+            new BingoNativeMarkMessage(result.Drawn, state.Progress.Marks, ShowCompletion: true)];
+    }
 
     internal static void WriteMarks(Span<byte> target, byte[] marks)
     {
@@ -181,6 +193,8 @@ internal sealed class BingoNativeCommandHandler(ISelectedSessionDomainService se
             frames.AddRange(GameInventoryDelivery.Notifications(inventory));
         if (input.Action == BingoNativeAction.Open)
             frames.AddRange(BingoNativeFrames.Opened(result));
+        else if (result.CompletionStart is not null)
+            frames.AddRange(BingoNativeFrames.Completion(result));
         else if (result.View is { } view)
             frames.Add(new BingoNativeSnapshotMessage(view));
         if (sessions.IsInWorld(session))

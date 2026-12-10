@@ -371,6 +371,32 @@ public sealed class BingoWireTests
             < Array.FindIndex(claimFrames, IsNativeSnapshot));
         Assert.DoesNotContain(await ClaimAttachmentAsync(10000104, accepted: false), IsNativeSnapshot);
 
+        // Seven completed lines, plus one line missing only the quiz cell. The quiz crosses the real A21 threshold.
+        var almostComplete = new byte[81];
+        for (var i = 0; i < almostComplete.Length; i++)
+            almostComplete[i] = i < 45 && i != 40 || i % 9 < 3 ? (byte)1 : (byte)0;
+        await server.ExecuteSqlAsync($"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(almostComplete)}';", ct);
+        var beforeCompletion = player.Frames.Count();
+        var finalQuiz = await SendAsync(0x0203, answer);
+        Assert.Equal(1, finalQuiz.Body[0]);
+        await player.FenceAsync(ct);
+        var completion = player.Frames.Skip(beforeCompletion).ToArray();
+        var beforeMark = Assert.Single(completion, IsNativeSnapshot);
+        Assert.Equal((byte)'0', beforeMark.Body[45]);
+        Assert.Equal(0, beforeMark.Body[92]);
+        var animation = Assert.Single(completion, frame => frame.Is(0, 0x01C6));
+        Assert.Equal((byte)'1', animation.Body[45]);
+        Assert.Equal(1U, BinaryPrimitives.ReadUInt32LittleEndian(animation.Body[^4..]));
+        Assert.True(Array.IndexOf(completion, beforeMark) < Array.IndexOf(completion, animation));
+        Assert.Equal(1, (await SendAsync(0x0202, [])).Body[0]);
+        var claimed = await player.ReadUntilAsync(IsNativeSnapshot, ct);
+        Assert.Equal(1, claimed.Body[92]);
+        Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
+        Assert.Equal(new object[] { 9L, 9000L }, Assert.Single(await server.QueryAsync("""
+            SELECT COUNT(*), SUM(a.gold_amount)
+            FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id) WHERE m.delivery_key LIKE 'bingo-native:%';
+            """, ct)));
+
         await SetAsync(new(id, 2, "disable"));
         calendar = await player.ReadUntilAsync(IsEventInfo, ct);
         Assert.False(HasBingoCalendar(calendar));
