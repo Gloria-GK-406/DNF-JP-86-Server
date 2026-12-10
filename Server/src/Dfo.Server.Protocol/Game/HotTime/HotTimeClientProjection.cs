@@ -1,14 +1,16 @@
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Application.Events.Features.HotTime;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Protocol.Game.CharacterBuffs;
+using Dfo.Server.Protocol.Game.Fatigue;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.HotTime;
 
-internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTime)
+internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTime, ICharacterFatigueDomainService fatigue)
     : IManagedEventClientParticipant
 {
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
@@ -16,6 +18,8 @@ internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTim
     {
         var anchor = context switch
         {
+            ManagedEventClientContext.Entry entry when entry.Snapshot.Events?.Information
+                .Any(info => info.EventId == HotTimeEvent.NativeBurningEventId) == true => ManagedEventClientAnchor.EntryAfterInformation,
             ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged change }
                 when change.EventId == HotTimeEvent.Definition.EventId => ManagedEventClientAnchor.RefreshTail,
             ManagedEventClientContext.TownReturn { OwnState: true } =>
@@ -23,10 +27,18 @@ internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTim
             _ => (ManagedEventClientAnchor?)null,
         };
         if (anchor is null) return [];
-        var state = await hotTime.ReadBuffAsync(context.Session, context.At, ct,
-            returningToTown: context.Moment == ManagedEventClientMoment.TownReturn)
-            .ConfigureAwait(false);
-        var frames = Frames(state);
+        var frames = new List<IGameServerMessage>();
+        if (context.Moment is ManagedEventClientMoment.Entry or ManagedEventClientMoment.Refresh)
+        {
+            var balance = await fatigue.BalanceAtAsync(context.Session.CharacterId, context.At, ct).ConfigureAwait(false);
+            if (balance.HotTimeConsumed.HasValue) frames.Add(new FatigueNotification(balance));
+        }
+        if (context.Moment != ManagedEventClientMoment.Entry)
+        {
+            var state = await hotTime.ReadBuffAsync(context.Session, context.At, ct,
+                returningToTown: context.Moment == ManagedEventClientMoment.TownReturn).ConfigureAwait(false);
+            frames.AddRange(Frames(state));
+        }
         return frames.Count == 0 ? [] : [new(anchor.Value, frames)];
     }
 
@@ -46,5 +58,6 @@ internal static class HotTimeProtocolRegistration
 {
     public static void AddHotTimeSlice(this IServiceCollection services) =>
         services.AddManagedEventClientParticipant<HotTimeClientProjection>(
-            new(ManagedEventClientAnchor.RefreshTail, 509), new(ManagedEventClientAnchor.AfterTownReturn, 509));
+            new(ManagedEventClientAnchor.EntryAfterInformation, 509), new(ManagedEventClientAnchor.RefreshTail, 509),
+            new(ManagedEventClientAnchor.AfterTownReturn, 509));
 }

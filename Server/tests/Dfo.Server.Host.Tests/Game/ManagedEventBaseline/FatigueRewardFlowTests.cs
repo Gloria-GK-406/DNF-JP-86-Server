@@ -100,7 +100,7 @@ public sealed class FatigueRewardFlowTests
         await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
         {
             ManagedEventBaselineHost.RegisterIsolatedSelection(services);
-            services.AddSingleton<IDungeonCellFactory, EmptyCells>();
+            ManagedEventBaselineHost.RegisterEmptyDungeonCells(services);
         });
         await server.SeedPlayerAsync();
         await server.SeedFatigueRewardRecipientAsync();
@@ -163,7 +163,7 @@ public sealed class FatigueRewardFlowTests
     public async Task Configured_chat_reward_counts_positive_debits_and_stops_at_the_end()
     {
         await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
-            services.AddSingleton<IDungeonCellFactory, EmptyCells>());
+            ManagedEventBaselineHost.RegisterEmptyDungeonCells(services));
         await server.SeedPlayerAsync();
         await server.ConfigureFatigueRewardAsync(2, 3033, 3);
         await server.ConnectPlayerAsync();
@@ -192,15 +192,19 @@ public sealed class FatigueRewardFlowTests
     private static bool IsReadyNotice(string line) => line.Contains(" 0:01F7 ", StringComparison.Ordinal)
         && line.Contains(Convert.ToHexString("疲劳奖励已达标"u8), StringComparison.OrdinalIgnoreCase);
 
+}
+
+internal sealed partial class ManagedEventBaselineHost
+{
+    internal static void RegisterEmptyDungeonCells(IServiceCollection services) =>
+        services.AddSingleton<IDungeonCellFactory, EmptyCells>();
+
     private sealed class EmptyCells : IDungeonCellFactory
     {
         public ValueTask<DungeonCellSeed> CreateAsync(DungeonCellCreationContext context, CancellationToken token) =>
             ValueTask.FromResult(DungeonCellSeed.CompleteEmpty(context.Cell, context.MapId));
     }
-}
 
-internal sealed partial class ManagedEventBaselineHost
-{
     internal async Task ConfigureFatigueRewardAsync(int required, int itemId, int count)
     {
         var id = FatigueRewardEvent.Definition.EventId;

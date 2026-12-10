@@ -12,7 +12,7 @@ public sealed class HotTimeRuleServiceTests
     [Fact]
     public void Attribute_rule_selects_one_buff_and_reconciles_only_its_own_ids()
     {
-        var rules = new HotTimeRuleService();
+        var rules = new HotTimeRuleService(new NoNativeContent());
         var layout = new DungeonLayout(1, 0, 1, 1, new(0, 0), new(0, 0), 1, 0,
             new Dictionary<MazeCell, DungeonCellDefinition>());
         var state = new HotTimePlayerState(3, 75, 3, true);
@@ -41,7 +41,8 @@ public sealed class HotTimeRuleServiceTests
                 threshold, experiencePercent = threshold * 20, restore = threshold >= 4 ? 2 : 0,
             }),
         }));
-        var rule = new HotTimeRuleService().Read(HotTimeEvent.Definition.InitialConfiguration with { State = frozen });
+        var rule = new HotTimeRuleService(new NoNativeContent())
+            .Read(HotTimeEvent.Definition.InitialConfiguration with { State = frozen });
 
         Assert.Equal(new HotTimeAdvance(6, true, 4), rule.Advance(3, 3, false));
         Assert.Equal(new HotTimeAdvance(7, true, 0), rule.Advance(6, 2, true));
@@ -50,5 +51,10 @@ public sealed class HotTimeRuleServiceTests
         Assert.Equal((5, 100, 5), (atLimit.Stage, atLimit.ExperiencePercent, atLimit.AttributeStage));
         Assert.Equal(0, rule.State(true, 7, true).Stage);
         Assert.True(rule.State(false, 6, true).HasAttributeProgress);
+    }
+
+    private sealed class NoNativeContent : IHotTimeNativeContentSource
+    {
+        public bool Matches(IReadOnlyList<int> thresholds, IReadOnlyList<int> experiencePercents, int limit) => false;
     }
 }

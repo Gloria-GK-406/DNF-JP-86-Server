@@ -7,7 +7,7 @@ using Dfo.Server.Data.Events.Features.HotTime;
 
 namespace Dfo.Server.Application.Events.Features.HotTime;
 
-internal sealed class HotTimeRuleService
+public sealed class HotTimeRuleService(IHotTimeNativeContentSource nativeContent)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly ImmutableArray<int> BuffIds = [.. HotTimeAttributes.Stages.Select(stage => stage.BuffId)];
@@ -21,7 +21,8 @@ internal sealed class HotTimeRuleService
         HotTimeRule? rule;
         try { rule = submitted?.Deserialize<HotTimeRule>(Json) ?? (submitted is null ? Default : null); }
         catch (JsonException error) { throw new ArgumentException("热时参数格式无效。", error); }
-        if (rule is not { Limit: > 0 and <= ushort.MaxValue } || rule.Stages.IsDefaultOrEmpty || rule.Stages.Length != 5
+        if (rule is not { Limit: > 0 and <= ushort.MaxValue } || rule.NativeProgress && rule.Limit == ushort.MaxValue
+            || rule.Stages.IsDefaultOrEmpty || rule.Stages.Length != 5
             || rule.Stages.Any(stage => stage.Threshold <= 0 || stage.Threshold > rule.Limit
                 || stage.ExperiencePercent is < 0 or > 1000 || stage.Restore < 0 || stage.Restore > stage.Threshold)
             || rule.Stages.Zip(rule.Stages.Skip(1)).Any(pair => pair.First.Threshold >= pair.Second.Threshold))
@@ -31,6 +32,10 @@ internal sealed class HotTimeRuleService
 
     internal HotTimeRule Read(EventConfiguration configuration) =>
         (configuration.State ?? configuration.Parameters)?.Deserialize<HotTimeRule>(Json) ?? Default;
+
+    internal bool SupportsNativeProgress(HotTimeRule rule) => rule.NativeProgress
+        && nativeContent.Matches(rule.Stages.Select(stage => stage.Threshold).ToArray(),
+            rule.Stages.Select(stage => stage.ExperiencePercent).ToArray(), rule.Limit);
 
     internal static bool AppliesTo(DungeonLayout layout) =>
         layout is { IsPractice: false, ConsumesFatigue: true, Mode.Kind: DungeonRunKind.Ordinary };
@@ -45,7 +50,7 @@ internal sealed class HotTimeRuleService
     }
 }
 
-internal sealed record HotTimeRule(int Limit, bool AttributeBuffs, ImmutableArray<HotTimeStage> Stages)
+internal sealed record HotTimeRule(int Limit, bool AttributeBuffs, ImmutableArray<HotTimeStage> Stages, bool NativeProgress = false)
 {
     internal HotTimePlayerState State(bool active, int consumed, bool hasAttributeProgress)
     {

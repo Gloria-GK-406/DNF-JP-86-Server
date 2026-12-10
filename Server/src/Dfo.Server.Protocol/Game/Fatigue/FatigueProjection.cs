@@ -23,7 +23,7 @@ internal sealed class FatigueEncoder : GameNotiMessageEncoder<FatigueNotificatio
         BinaryPrimitives.WriteUInt16LittleEndian(body, balance.Used);
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), balance.Total);
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(4), checked((ushort)Math.Min(ushort.MaxValue, balance.ConsumedToday)));
-        // The two A21-specific trailing fields remain zero until their semantics are verified.
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(8), balance.HotTimeConsumed ?? 0);
         return body;
     }
     protected override IReadOnlyList<GameMessagePayload> EncodePayloads(FatigueNotification message) =>

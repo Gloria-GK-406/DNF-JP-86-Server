@@ -26,5 +26,7 @@ public sealed class FatigueTests
             FatigueEncoder.Body(new CharacterFatigueBalance(188, 138) { ConsumedToday = 188 }));
         Assert.Equal(new byte[] { 0, 0, 188, 0, 255, 255, 0, 0, 0, 0 },
             FatigueEncoder.Body(new CharacterFatigueBalance(188, 0) { ConsumedToday = 70000 }));
+        Assert.Equal(new byte[] { 138, 0, 188, 0, 188, 0, 0, 0, 25, 0 },
+            FatigueEncoder.Body(new CharacterFatigueBalance(188, 138) { ConsumedToday = 188, HotTimeConsumed = 25 }));
     }
 }

@@ -7,6 +7,7 @@ namespace Dfo.Server.Abstractions.Characters;
 public readonly record struct CharacterFatigueBalance(ushort Total, ushort Used)
 {
     public int ConsumedToday { get; init; }
+    public ushort? HotTimeConsumed { get; init; }
     public ushort Remaining => Used >= Total ? (ushort)0 : (ushort)(Total - Used);
 }
 
