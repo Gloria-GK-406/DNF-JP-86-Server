@@ -118,26 +118,20 @@ public sealed class SeriaCommissionTests
     [InlineData(-1)]
     [InlineData(101)]
     public void Rejects_invalid_draw_percentages(int percent) =>
-        Assert.Throws<ArgumentException>(() => SeriaCommissionEvent.Rules(SeriaCommissionEvent.Definition.InitialConfiguration with
+        Assert.Throws<ArgumentException>(() => SeriaCommissionRuleService.ConfigureParameters(JsonSerializer.SerializeToElement(new
         {
-            Parameters = JsonSerializer.SerializeToElement(new
-            {
-                durationSeconds = 86400, minimumLevel = 1, welcomeItemId = 7833, completionItemId = 7834,
-                drawProbabilityPercent = percent,
-            }),
-        }));
+            durationSeconds = 86400, minimumLevel = 1, welcomeItemId = 7833, completionItemId = 7834,
+            drawProbabilityPercent = percent,
+        })));
 
     [Fact]
     public void Old_parameters_use_the_default_draw_probability()
     {
-        var configuration = SeriaCommissionEvent.Definition.InitialConfiguration with
+        var parameters = JsonSerializer.SerializeToElement(new
         {
-            Parameters = JsonSerializer.SerializeToElement(new
-            {
-                durationSeconds = 86400, minimumLevel = 1, welcomeItemId = 7833, completionItemId = 7834,
-            }),
-        };
-        Assert.Equal(5, SeriaCommissionEvent.Rules(configuration).DrawProbabilityPercent);
+            durationSeconds = 86400, minimumLevel = 1, welcomeItemId = 7833, completionItemId = 7834,
+        });
+        Assert.Equal(5, SeriaCommissionRuleService.ConfigureParameters(parameters).GetProperty("drawProbabilityPercent").GetInt32());
     }
 
     [Fact]
