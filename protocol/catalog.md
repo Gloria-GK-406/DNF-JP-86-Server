@@ -261,6 +261,8 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientStatic / ClientVerified（未开窗的领奖路径）。** [0x01C6 会先写盘面，再初始化未打开的窗口](game/server-to-client/NOTI-0x01C6.md#棋盘未打开时的领奖分支)。如果初始化时已达八线，客户端会把本地标志置为已处理，完成动画结束后仍无领取按钮。改为先以八线前标记创建窗口后，1123 的已完成棋盘能从原生按钮领取，存档读回八档道具邮件和领取结果。
 
+**ClientVerified（解密灵犬显示）。** 1123 在双端加载相同派生 PVF 时通过跨城镇显示复验。共用及独立房间地图放置原生点位，通过活动身份 106 控制显隐。[配套 PVF 和验收记录](../Document/tasks/a21-activity-96/native.md#解密灵犬跨城镇显示)
+
 ### 小羊牧场（#508）
 
 **ClientStatic / WireCaptured。** [CMD 0x02BE](game/client-to-server/0x02BE.md#a21-农场动作) 有 `0–4` 五种动作，既有抓包覆盖回城 `00`。[NOTI 0x028B](game/server-to-client/NOTI-0x028B.md#a21-农场面板状态) 的读路径为 `9 + 3n` 字节。**CurrentImplementation。** 配套 PVF 登记 `23:0`、原生入口和成长动物；计时条投影实际秒数，计时奖励的时长从客户端使用的 PVF 读取。**ClientVerified（隔离服）** 已从寂静城进入，羊可见且能培养，未复现原闲置闪退。[规则和实机步骤](../Document/tasks/a21-activity-508/README.md)
