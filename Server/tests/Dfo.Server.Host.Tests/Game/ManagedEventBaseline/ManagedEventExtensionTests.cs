@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
@@ -21,6 +22,45 @@ public sealed class ManagedEventExtensionTests
 {
     private const int DungeonId = 29001;
     private const ushort Marker = 0xF007;
+
+    [Fact]
+    public async Task Treasure_city_calendar_is_sent_on_selection_and_tracks_online_toggles()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices:
+            ManagedEventBaselineHost.RegisterIsolatedSelection);
+        var activity = Assert.Single((await server.ListAsGmAsync()).Entries, entry => entry.Type == "treasure-city-exchange");
+        Assert.False(activity.Enabled);
+        await Change(new(activity.EventId, 0, "configure", activity.Title, activity.ShortName, activity.Description,
+            "", "", server.Now.AddHours(-1), server.Now.AddHours(1)));
+        await Change(new(activity.EventId, 1, "enable"));
+        await server.SeedPlayerAsync();
+        await server.SelectCharacterAsync();
+        AssertOpenCalendar();
+
+        await Change(new(activity.EventId, 2, "disable"));
+        Assert.DoesNotContain(Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>()).Information,
+            entry => entry.EventId == activity.EventId);
+        await Change(new(activity.EventId, 3, "enable"));
+        AssertOpenCalendar();
+
+        void AssertOpenCalendar()
+        {
+            var row = Assert.Single(Assert.Single(server.SelectedMessages.OfType<EventInformationMessage>()).Information,
+                entry => entry.EventId == activity.EventId);
+            Assert.True(row.HasDetail);
+            Assert.Equal("壕罐的财宝之城", row.Title);
+            Assert.Contains(server.SelectedFrames, frame => frame[0] == 0
+                && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(1)) == 0x006C
+                && frame.AsSpan().IndexOf(Encoding.UTF8.GetBytes(row.Title)) >= 0);
+        }
+
+        async Task Change(EventChange change)
+        {
+            using var response = await server.ChangeAsGmAsync(change);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            Assert.Equal(1, await server.DrainConfigurationRefreshAsync());
+        }
+    }
 
     [Fact]
     public async Task Friendship_hell_is_configurable_and_projects_only_during_its_open_period()

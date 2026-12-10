@@ -203,6 +203,7 @@ internal abstract class DungeonRunServiceStub : IDungeonRunDomainService
         throw new NotSupportedException("TrySettle is not part of this stub.");
 
     public virtual bool TryStageSecretShopPurchase(CharacterId characterId, DungeonRunId runId, int itemId, int count) => false;
+    public virtual bool TryStageTreasureCityPurchase(CharacterId characterId, DungeonRunId runId, long roomVersion, int itemId) => false;
 
     public virtual DungeonSettlementClaim? TryClaimSettlement(CharacterId characterId) =>
         TrySettle(characterId) is { } run

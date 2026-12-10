@@ -129,6 +129,10 @@ public sealed record DungeonRunCapabilities(
             QuotaFamily = UsageQuotaFamily.BattleshipGracia,
         },
         DungeonRunKind.Sao => OrdinaryRun with { AllowsOrdinaryRechallenge = false },
+        DungeonRunKind.TreasureCity => OrdinaryRun with
+        {
+            UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,
+        },
         DungeonRunKind.Mirror => OrdinaryRun with
         {
             UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false, QuotaFamily = UsageQuotaFamily.MirrorDungeon,

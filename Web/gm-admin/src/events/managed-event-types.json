@@ -216,6 +216,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "treasure-city-exchange",
+    "hasParameters": false
+  },
+  {
     "typeKey": "unlimited-fatigue",
     "hasParameters": false
   },

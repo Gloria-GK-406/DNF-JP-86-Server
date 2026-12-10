@@ -48,6 +48,7 @@ internal sealed partial class DungeonRunStore
             {
                 DungeonRunMode.LostLand => new DungeonRunModeState.LostLand(new()),
                 DungeonRunMode.AdventurerVacation => new DungeonRunModeState.AdventurerVacation(),
+                DungeonRunMode.TreasureCity => new DungeonRunModeState.TreasureCity([]),
                 _ => null,
             };
             this.Difficulty = difficulty;

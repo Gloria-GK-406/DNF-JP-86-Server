@@ -51,8 +51,8 @@
 | `EndsOnBossClear` | 首领房清场是否开普通 clear、发首领通关奖励 | 比武大会、祭坛（各自按轮次结算） |
 | `AppliesFailureWeakness` | 失败是否施加虚弱（再叠加内容的 `NoGiveupPenalty` 豁免） | 祭坛 |
 | `DrawsClearCards` | 通关是否展示并发放翻牌 | 绝望之塔、遗忘之地、暗精灵遗迹 |
-| `UnlocksDifficulty` | 通关是否提升记录难度 | 镜像、绝望之塔、遗忘之地、暗精灵遗迹 |
-| `AllowsOrdinaryRechallenge` | 通关离开后能否恢复普通迷宫的重挑意图 | 地狱、镜像、SAO、绝望之塔、比武大会、祭坛、守护者祭坛、遗忘之地、暗精灵遗迹 |
+| `UnlocksDifficulty` | 通关是否提升记录难度 | 镜像、绝望之塔、遗忘之地、暗精灵遗迹、财宝之城 |
+| `AllowsOrdinaryRechallenge` | 通关离开后能否恢复普通迷宫的重挑意图 | 地狱、镜像、SAO、绝望之塔、比武大会、祭坛、守护者祭坛、遗忘之地、暗精灵遗迹、财宝之城 |
 | `Revival` | 复活币是否可用、需要谁同意 | 守护者祭坛禁止；比武大会、祭坛、暗精灵遗迹询问各自生命周期 |
 | `PartyWipe` | 团灭由谁结算 | 祭坛失败、比武大会淘汰、守护者祭坛自管 50 秒返回 |
 | `QuotaFamily` | 房间加载完成时刷新哪个次数族 | 镜像、祭坛、比武大会、赫拉斯 |
@@ -62,7 +62,7 @@
 
 ## 行为钩子与入场路由
 
-- **首领房清场**：`IDungeonBossClearHook` 按种类注册（SAO、南部溪谷、暗精灵遗迹），在击杀的同一事务内执行，与击杀一起提交或回滚。
+- **首领房清场**：`IDungeonBossClearHook` 按种类注册（SAO、南部溪谷、暗精灵遗迹、财宝之城），在击杀的同一事务内执行，与击杀一起提交或回滚。
   同一种类最多一个钩子；`DungeonMapCleared` 订阅者在之后的作业里执行，给不了这个保证。
 - **入场路由**：`IDungeonEntryRoutingDomainService` 持有特殊入场的先后顺序。专属玩法认得的副本不会落到镜像、循环或地狱／普通判断；
   两塔在此之前由 Protocol 按引擎分流。新增玩法时在这里登记顺序，Protocol 的 `GameSelectDungeonCommandHandler` 不感知具体玩法。

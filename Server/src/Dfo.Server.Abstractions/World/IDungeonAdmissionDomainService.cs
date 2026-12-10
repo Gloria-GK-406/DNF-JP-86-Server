@@ -40,7 +40,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
         UsageQuotaFamily.MirrorDungeon or UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.DespairTower
             or UsageQuotaFamily.AltarDungeon or UsageQuotaFamily.TournamentDungeon or UsageQuotaFamily.HerasDungeon
             or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.LostLand or UsageQuotaFamily.MoroLaboratory or UsageQuotaFamily.RoundTable
-            or UsageQuotaFamily.BattleshipGracia or UsageQuotaFamily.ThreeKingdoms or UsageQuotaFamily.GothicParty => true,
+            or UsageQuotaFamily.BattleshipGracia or UsageQuotaFamily.ThreeKingdoms or UsageQuotaFamily.GothicParty or UsageQuotaFamily.TreasureCity => true,
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
             or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower or UsageQuotaFamily.EpicRoad => false,
     };
@@ -62,6 +62,7 @@ public sealed record DungeonAdmissionQuota(UsageQuotaFamily Family, DateOnly Per
         UsageQuotaFamily.BattleshipGracia => UsageQuotaKey.BattleshipGraciaEntry(DungeonId ?? throw new InvalidDataException("Battleship quota requires dungeon id."), Period),
         UsageQuotaFamily.ThreeKingdoms => UsageQuotaKey.ThreeKingdoms(DungeonId
             ?? throw new InvalidDataException("Three Kingdoms quota requires dungeon id."), Period),
+        UsageQuotaFamily.TreasureCity => UsageQuotaKey.TreasureCity("entries", Period),
         UsageQuotaFamily.Consumable or UsageQuotaFamily.Premium or UsageQuotaFamily.ReviveCoin
             or UsageQuotaFamily.GiantDragonCrystalExchange or UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower or UsageQuotaFamily.EpicRoad
             => throw new InvalidOperationException($"{Family} is not an entry quota."),

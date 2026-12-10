@@ -34,7 +34,8 @@ public sealed class DungeonEntryRoutingDomainService(
     IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty, IKronosDungeonDomainService kronos,
     IYundyRunDomainService yundyRun,
     ITerraRaceDomainService terraRace, IAdventurerTrainingDomainService training,
-    ITownAreaDomainService townAreas, IEpicRoadDomainService epicRoad) : IDungeonEntryRoutingDomainService
+    ITownAreaDomainService townAreas, IEpicRoadDomainService epicRoad,
+    ITreasureCityDomainService treasureCity) : IDungeonEntryRoutingDomainService
 {
     public DungeonEntryIntent? AuthorizeTownSelection(SelectedSessionIdentity session, int dungeonId,
         bool raidChannel, bool mirror, DungeonEntryIntent? selection)
@@ -70,6 +71,7 @@ public sealed class DungeonEntryRoutingDomainService(
         : couples.Supports(entry.DungeonId) ? couples.EnterAsync(entry, ct)
         : goldSilverHorn.Supports(entry.DungeonId) ? goldSilverHorn.EnterAsync(entry, ct)
         : sealedTreasure.Supports(entry.DungeonId) ? sealedTreasure.EnterAsync(entry, ct)
+        : treasureCity.Supports(entry.DungeonId) ? treasureCity.EnterAsync(entry, ct)
         : southern.Supports(entry.DungeonId) ? southern.EnterAsync(entry, ct)
         : heras.Supports(entry.DungeonId) ? heras.EnterAsync(entry, ct)
         : halloweenTrain.Supports(entry.DungeonId) ? halloweenTrain.EnterAsync(entry, ct)

@@ -119,11 +119,12 @@ public sealed class DungeonEntryMaterialTests
         services.AddSingleton<ICharacterStatDefinitionSource>(new Dfo.Server.Application.Tests.Support.TestCharacterContent());
     });
     private static ICharacterFatigueDomainService Fatigue(LearningFixture f) => f.Services.GetRequiredService<ICharacterFatigueDomainService>();
-    private static (DungeonVisitDomainService Visits, IDungeonRunDomainService Runs) Service(LearningFixture f, bool throwCell = false,
-        DungeonLayout? layout = null)
+    private static (DungeonVisitDomainService Visits, IDungeonRunDomainService Runs) Service(LearningFixture f,
+        bool throwCell = false, bool prohibitsPractice = false, DungeonLayout? layout = null)
     {
         var runs = TestParties.Runs(f.Scope);
-        return (Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.Create(new Structures(layout: layout), runs, new Selection(), new Cells(throwCell),
+        return (Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.Create(
+            new Structures(prohibitsPractice: prohibitsPractice, layout: layout), runs, new Selection(), new Cells(throwCell),
             f.Services.GetRequiredService<ICharacterDungeonDifficultyDomainService>(), new DungeonDifficultyRuleService(TestRequired.NoDungeonAdmissions), Fatigue(f),
             materials: f.Services.GetRequiredService<IDungeonEntryMaterialsDomainService>(),
             characters: f.Services.GetRequiredService<ICharacterDomainService>(), transactions: f.Scope), runs);
@@ -135,6 +136,30 @@ public sealed class DungeonEntryMaterialTests
         await SeedTicket(f, character, 6337, 8, 1);
         if (enough) await SeedTicket(f, character, 3332, 1, 2);
         await SeedTicket(f, character, 5555, 1, 3);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Ordinary_entry_enforces_the_content_practice_rule(bool prohibited)
+    {
+        await TestGameplay.RunAsync(async () =>
+        {
+            await using var f = Fixture();
+            await f.SeedAsync();
+            await SeedMember(f, Party[0].CharacterId);
+            var (visits, runs) = Service(f, prohibitsPractice: prohibited);
+            TestParties.EnsureEntryParty(runs, [Party[0]]);
+
+            await using var tx = f.Scope.Begin();
+            var result = await visits.TryEnterPartyAsync([Party[0]], 1500, DungeonEntryFacts.None with { IsPractice = true }, default);
+            if (prohibited)
+                Assert.Equal(DungeonEntryFailure.MissingPrerequisite, result.Failure);
+            else
+                Assert.True(result.Entry!.Layout.IsPractice);
+            await tx.CommitAsync(default);
+            Assert.Equal(prohibited ? 15 : 3, await Count(f, Party[0].CharacterId, 6337));
+        });
     }
 
     [Fact]
@@ -550,11 +575,13 @@ public sealed class DungeonEntryMaterialTests
     }
 
     private sealed class Structures(IReadOnlyList<DungeonRequiredItem>? requirements = null,
-        IReadOnlyList<DungeonRequiredItem>? eventRequirements = null, DungeonLayout? layout = null) : IDungeonStructureRuleService
+        IReadOnlyList<DungeonRequiredItem>? eventRequirements = null, bool prohibitsPractice = false,
+        DungeonLayout? layout = null) : IDungeonStructureRuleService
     {
         public ValueTask<DungeonDefinition?> GetDefinitionAsync(int id, CancellationToken token) =>
             ValueTask.FromResult<DungeonDefinition?>(new(id, "test", 85, true, []) {
-                RequiredItems = requirements ?? Requirements, EventRequiredItems = eventRequirements ?? [] });
+                RequiredItems = requirements ?? Requirements, EventRequiredItems = eventRequirements ?? [],
+                ProhibitsPractice = prohibitsPractice });
         public ValueTask<DungeonLayout?> ResolveAsync(int id, DungeonEntryFacts facts, int seed, CancellationToken token) =>
             ValueTask.FromResult<DungeonLayout?>(layout ?? Layout);
         public ValueTask<DungeonMapSelection> SelectMapAsync(DungeonLayout layout, MazeCell? from, MazeCell target, CancellationToken token) => ValueTask.FromResult(DungeonMapSelection.Selected(800));

@@ -697,6 +697,8 @@ public interface IDungeonRunSettlementDomainService : IDungeonRunQueryDomainServ
 
     /// <summary>Enlists the participant's current stock debit in the purchase transaction.</summary>
     bool TryStageSecretShopPurchase(CharacterId characterId, DungeonRunId runId, int itemId, int count);
+
+    bool TryStageTreasureCityPurchase(CharacterId characterId, DungeonRunId runId, long roomVersion, int itemId);
 }
 
 /// <summary>Lays out a clear's reward cards and claims their positions.</summary>

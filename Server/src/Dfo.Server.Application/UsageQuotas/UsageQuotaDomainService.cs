@@ -18,6 +18,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
     IDomainEventSubscriber<RoundTableEntryRecorded>, IDomainEventSubscriber<RoundTableStageCleared>,
     IDomainEventSubscriber<AncientGateEquipmentAttemptRecorded>, IDomainEventSubscriber<BattleshipGraciaQuotaRecorded>, IDomainEventSubscriber<ConsumableUsageRecorded>, IDomainEventSubscriber<PremiumUsageRecorded>,
     IDomainEventSubscriber<MirrorEntryRecorded>, IDomainEventSubscriber<MirrorRewardRecorded>,
+    IDomainEventSubscriber<TreasureCityQuotaRecorded>,
     IDomainEventSubscriber<ThreeKingdomsEntryRecorded>, IDomainEventSubscriber<ThreeKingdomsStageCleared>,
     IDomainEventSubscriber<GoldSilverHornEntryRecorded>, IDomainEventSubscriber<AltarEntryRecorded>, IDomainEventSubscriber<TournamentEntryRecorded>, IDomainEventSubscriber<DimensionEntryRecorded>, IDomainEventSubscriber<DimensionBonusRecorded>, IDomainEventSubscriber<DespairQuotaRecorded>, IDomainEventSubscriber<HerasQuotaRecorded>,
     IDomainEventSubscriber<DailyBossTowerProgressRecorded>, IDomainEventSubscriber<EpicRoadQuotaRecorded>
@@ -177,6 +178,14 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         return ApplyAsync([new(p.CharacterId, UsageQuotaKey.DailyBossTower(p.Counter, p.Day), p.Expected, new(p.Count, null))], ct);
     }
 
+    public ValueTask HandleAsync(DomainEventEnvelope<TreasureCityQuotaRecorded> message, CancellationToken ct)
+    {
+        var p = message.Payload;
+        if (p.Key.Family != UsageQuotaFamily.TreasureCity)
+            throw new InvalidDataException("Not a Treasure City quota.");
+        return ApplyAsync([new(p.CharacterId, p.Key, p.Expected, new(p.Used, null))], ct);
+    }
+
     /// <summary>The stored shape each family allows: its reset day, counter names and value form.</summary>
     /// <remarks>The altar and tournament names are their dungeon ids in the legacy counter table.</remarks>
     private static bool Accepts(UsageQuotaKey key, UsageQuotaValue value) => key.Family switch
@@ -194,6 +203,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         UsageQuotaFamily.LostLand or UsageQuotaFamily.GoldSilverHorn or UsageQuotaFamily.GothicParty =>
             Daily(key, value) && key.Name == "entries",
         UsageQuotaFamily.EpicRoad => Daily(key, value) && key.Name is "entries" or "bonus" && value.UsedCount <= byte.MaxValue,
+        UsageQuotaFamily.TreasureCity => Daily(key, value) && key.Name is "entries" or "recommended-clears",
         UsageQuotaFamily.DimensionDungeon or UsageQuotaFamily.HerasDungeon => Daily(key, value) && key.Name is "entries" or "bonus",
         UsageQuotaFamily.DespairTower => Daily(key, value) && key.Name is "entries" or "clears",
         UsageQuotaFamily.TournamentDungeon => Daily(key, value) && key.Name is "120" or "121" or "122",
@@ -228,7 +238,7 @@ internal sealed class UsageQuotaDomainService(IUsageQuotaStore store, IDomainTra
         foreach (var write in writes)
             if (!await store.CompareExchangeAsync(write, ct).ConfigureAwait(false))
                 throw new InvalidOperationException("Quota changed during settlement.");
-        foreach (var identity in writes.Where(x => x.Key.Family is not (UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower or UsageQuotaFamily.EpicRoad))
+        foreach (var identity in writes.Where(x => x.Key.Family is not (UsageQuotaFamily.AncientGate or UsageQuotaFamily.DailyBossTower or UsageQuotaFamily.EpicRoad or UsageQuotaFamily.TreasureCity))
             .Select(x => (x.CharacterId, x.Key.Family)).Distinct())
             _ = await events.EnqueueAsync(new UsageQuotaChanged(identity.CharacterId, identity.Family), ct).ConfigureAwait(false);
     }
