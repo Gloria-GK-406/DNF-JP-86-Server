@@ -46,12 +46,18 @@ public sealed class FatigueRewardFlowTests
         await server.SpendForFatigueRewardAsync(1, 79);
         await server.RollBackFatigueRewardSpendingAsync(1);
         Assert.Equal(new FatigueRewardProgress(79, false), await server.RewardProgressAsync(1));
+        Assert.DoesNotContain(await server.TownReturnAsync(), IsReadyNotice);
         var early = await server.DispatchNativeRewardClaimAsync();
         Assert.Contains(early, frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
         Assert.Empty(await server.RewardMailAsync(1));
 
         await server.EnterFatigueRewardDungeonAsync(consumes: true);
         Assert.Equal(new FatigueRewardProgress(80, false), await server.RewardProgressAsync(1));
+        var town = await server.TownReturnAsync();
+        Assert.Contains(town, line => line.Contains(" 0:0239 ", StringComparison.Ordinal)
+            && line.EndsWith("5000000000", StringComparison.Ordinal));
+        Assert.Single(town, IsReadyNotice);
+        Assert.Empty(await server.RewardMailAsync(1));
         var outside = await server.DispatchNativeRewardClaimAsync();
         Assert.Contains(outside, frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
         Assert.Empty(await server.RewardMailAsync(1));
@@ -70,6 +76,7 @@ public sealed class FatigueRewardFlowTests
         Assert.Contains(await server.DispatchNativeRewardClaimAsync(), frame => ManagedEventBaselineHost.IsRewardReply(frame, [0, 1]));
         Assert.Contains("今日已领取", await server.DispatchRewardChatAsync("!fatigue claim"));
         Assert.Single(await server.RewardMailAsync(49));
+        Assert.DoesNotContain(await server.TownReturnAsync(), IsReadyNotice);
 
         server.Now = new(2035, 6, 13, 5, 59, 59, TimeSpan.FromHours(8));
         Assert.Equal(new FatigueRewardProgress(80, true), await server.RewardProgressAsync(1));
@@ -109,6 +116,9 @@ public sealed class FatigueRewardFlowTests
         var duplicate = await server.ClaimAttachmentAsync(attachment.Id);
         Assert.NotEqual(0, Assert.IsType<MailboxClaimResponse>(duplicate.Reply).Error);
     }
+
+    private static bool IsReadyNotice(string line) => line.Contains(" 0:01F7 ", StringComparison.Ordinal)
+        && line.Contains(Convert.ToHexString("疲劳奖励已达标"u8), StringComparison.OrdinalIgnoreCase);
 
     private sealed class EmptyCells : IDungeonCellFactory
     {

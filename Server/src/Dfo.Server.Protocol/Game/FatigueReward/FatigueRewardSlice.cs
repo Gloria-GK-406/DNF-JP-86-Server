@@ -91,7 +91,15 @@ internal sealed class FatigueRewardClientParticipant(IFatigueRewardDomainService
             ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
             _ => throw new ArgumentOutOfRangeException(nameof(context)),
         };
-        return [new(anchor, [new FatigueRewardProgressMessage(state)])];
+        var progress = new FatigueRewardProgressMessage(state);
+        if (anchor == ManagedEventClientAnchor.AfterTownReturn && state.Active
+            && !state.Progress.Claimed && state.Progress.Points >= state.Required)
+        {
+            return [new(anchor, [progress, new GameServerNoticeMessage(
+                "疲劳奖励已达标。如果没有出现领奖窗口，请在城镇聊天输入 !fatigue claim。",
+                GameServerNoticeModes.ChatLine)])];
+        }
+        return [new(anchor, [progress])];
     }
 }
 
