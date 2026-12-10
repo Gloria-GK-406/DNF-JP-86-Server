@@ -169,7 +169,7 @@ public sealed class PairPuzzleTests
     }
 
     [Fact]
-    public async Task Successful_selection_grants_ten_once_per_account_and_game_day()
+    public async Task Successful_selection_grants_five_once_per_account_and_game_day()
     {
         await using var host = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
         {
@@ -186,18 +186,18 @@ public sealed class PairPuzzleTests
             Assert.True(enable.IsSuccessStatusCode, await enable.Content.ReadAsStringAsync());
 
         await host.SelectCharacterAsync();
-        AssertState(State(host.SelectedFrames), board: 1, chances: 10, points: 0);
+        AssertState(State(host.SelectedFrames), board: 1, chances: 5, points: 0);
         await host.ConnectPlayerAsync();
         var match = await host.DispatchPairPuzzleAsync(0x0436, Choice(0, 0, 0, 1));
-        AssertState(State(match), board: 1, chances: 9, points: 10, matched: [1]);
+        AssertState(State(match), board: 1, chances: 4, points: 10, matched: [1]);
         await host.ReselectPairPuzzleAsync(rosterIndex: 1, characterId: 47);
-        AssertState(State(host.SelectedFrames), board: 1, chances: 9, points: 10, matched: [1]);
+        AssertState(State(host.SelectedFrames), board: 1, chances: 4, points: 10, matched: [1]);
 
         host.Now = host.Now.AddDays(1);
         await host.ReselectPairPuzzleAsync();
-        AssertState(State(host.SelectedFrames), board: 2, chances: 10, points: 10);
+        AssertState(State(host.SelectedFrames), board: 2, chances: 5, points: 10);
         await host.ReselectPairPuzzleAsync();
-        AssertState(State(host.SelectedFrames), board: 2, chances: 10, points: 10);
+        AssertState(State(host.SelectedFrames), board: 2, chances: 5, points: 10);
     }
 
     [PvfFact]

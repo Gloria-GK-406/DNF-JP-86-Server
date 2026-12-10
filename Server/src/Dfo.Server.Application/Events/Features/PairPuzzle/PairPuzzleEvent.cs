@@ -49,7 +49,7 @@ internal sealed class PairPuzzleEvent(PairPuzzleRuleService rules, IPairPuzzlePe
 internal sealed class PairPuzzleRuleService(IPairPuzzleDefinitionSource source, IItemPlacementRuleService items,
     IDungeonDefinitionSource dungeons)
 {
-    internal const int LoginChances = 10;
+    internal const int LoginChances = 5;
     internal const int PointsPerPair = 10;
     internal const int Side = 4;
 
