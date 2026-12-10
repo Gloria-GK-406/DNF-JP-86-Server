@@ -40,15 +40,15 @@
     "hasParameters": true
   },
   {
+    "typeKey": "fishing",
+    "hasParameters": false
+  },
+  {
     "typeKey": "four-day-challenge",
     "hasParameters": false
   },
   {
     "typeKey": "friendship-hell",
-    "hasParameters": false
-  },
-  {
-    "typeKey": "fishing",
     "hasParameters": false
   },
   {

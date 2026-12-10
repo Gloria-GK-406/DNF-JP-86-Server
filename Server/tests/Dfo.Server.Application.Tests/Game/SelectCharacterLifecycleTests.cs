@@ -1256,7 +1256,8 @@ public sealed partial class SelectCharacterLifecycleTests
         {
             if (declaration.Name != SessionEntrySlots.SeriaDecorationLogin.UnitName
                 && declaration.Name != SessionEntrySlots.PhoenixStarterMail.UnitName
-                && declaration.Name != SessionEntrySlots.AdventurerTrainingLogin.UnitName)
+                && declaration.Name != SessionEntrySlots.AdventurerTrainingLogin.UnitName
+                && declaration.Name != SessionEntrySlots.FishingLogin.UnitName)
                 throw new InvalidOperationException($"Unexpected tolerant selection unit {declaration.Name}.");
             var result = await actual.WriteAsync(context, declaration, action, ct);
             return new CommandWriteResult<T>.Returned(result);
