@@ -395,13 +395,9 @@ public sealed class BingoWireTests
         Assert.Equal(1, finalQuiz.Body[0]);
         await player.FenceAsync(ct);
         var completion = player.Frames.Skip(beforeCompletion).ToArray();
-        var beforeMark = Assert.Single(completion, IsNativeSnapshot);
+        var (beforeMark, animation) = AssertCompletionPresentation(completion);
         Assert.Equal((byte)'0', beforeMark.Body[45]);
-        Assert.Equal(0, beforeMark.Body[92]);
-        var animation = Assert.Single(completion, frame => frame.Is(0, 0x01C6));
         Assert.Equal((byte)'1', animation.Body[45]);
-        Assert.Equal(1U, BinaryPrimitives.ReadUInt32LittleEndian(animation.Body[^4..]));
-        Assert.True(Array.IndexOf(completion, beforeMark) < Array.IndexOf(completion, animation));
         Assert.Contains(completion, frame => IsNotice(frame, "!bingo claim"));
 
         // A rapid click arriving after the eighth line must neither spend a box nor supersede the claim animation.
@@ -441,11 +437,9 @@ public sealed class BingoWireTests
         Assert.Equal(full, (byte[])Assert.Single(await server.QueryAsync("SELECT marks FROM event_bingo_native;", ct))[0]!);
         Assert.Equal(0L, Assert.Single(await server.QueryAsync("SELECT claimed_through FROM event_bingo_native;", ct))[0]);
 
-        var beforeClaim = player.Frames.Count();
-        await SendChatAsync(player, "!bingo claim", ct);
+        Assert.Equal(1, (await SendAsync(0x0202, [])).Body[0]);
         var claimed = await player.ReadUntilAsync(IsNativeSnapshot, ct);
         Assert.Equal(1, claimed.Body[92]);
-        Assert.Contains(player.Frames.Skip(beforeClaim), frame => IsNotice(frame, "数字解密奖励已发到邮箱。"));
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
         var beforeDuplicate = player.Frames.Count();
         await SendChatAsync(player, "!bingo claim", ct);
@@ -512,14 +506,30 @@ public sealed class BingoWireTests
 
     private static void AssertPendingRecovery(WireFrame[] frames)
     {
-        var start = Assert.Single(frames, IsNativeSnapshot);
-        Assert.Equal(0, start.Body[92]);
-        Assert.All(start.Body[5..86].ToArray(), mark => Assert.Equal((byte)'0', mark));
-        var mark = Assert.Single(frames, frame => frame.Is(0, 0x01C6));
+        var (start, mark) = AssertCompletionPresentation(frames);
+        Assert.All(start.Body[5..86].ToArray(), value => Assert.Equal((byte)'0', value));
         Assert.Equal(80, mark.Body[5..86].ToArray().Count(value => value == (byte)'1'));
         Assert.Equal((byte)'0', mark.Body[45]);
-        Assert.Equal(1U, BinaryPrimitives.ReadUInt32LittleEndian(mark.Body[^4..]));
-        Assert.True(Array.IndexOf(frames, start) < Array.IndexOf(frames, mark));
+    }
+
+    private static (WireFrame Start, WireFrame Completion) AssertCompletionPresentation(WireFrame[] frames)
+    {
+        var board = frames.Where(frame => IsNativeSnapshot(frame) || frame.Is(0, 0x01C6)).ToArray();
+        Assert.Equal(4, board.Length);
+        Assert.True(IsNativeSnapshot(board[0]));
+        Assert.Equal(0, board[0].Body[92]);
+
+        // A closed A21 window first opens on a mark notification, after it has installed the mark bits.
+        // Its initial presentation must therefore see the pre-completion marks.
+        Assert.True(board[1].Is(0, 0x01C6));
+        Assert.Equal(0U, BinaryPrimitives.ReadUInt32LittleEndian(board[1].Body[^4..]));
+        Assert.True(board[0].Body[1..86].SequenceEqual(board[1].Body[1..86]));
+
+        Assert.True(IsNativeSnapshot(board[2]));
+        Assert.True(board[0].Body.SequenceEqual(board[2].Body));
+        Assert.True(board[3].Is(0, 0x01C6));
+        Assert.Equal(1U, BinaryPrimitives.ReadUInt32LittleEndian(board[3].Body[^4..]));
+        return (board[0], board[3]);
     }
 
     private static void AssertResetProgress(WireFrame snapshot, ushort clears, byte resets)

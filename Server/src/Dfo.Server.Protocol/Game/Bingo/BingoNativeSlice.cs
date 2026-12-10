@@ -136,9 +136,14 @@ internal static class BingoNativeFrames
         return PresentCompletion(start, state, drawn: 0);
     }
 
-    private static IGameServerMessage[] PresentCompletion(BingoNativeView start, BingoNativeView completed, byte drawn) =>
-        [new BingoNativeSnapshotMessage(start),
+    private static IGameServerMessage[] PresentCompletion(BingoNativeView start, BingoNativeView completed, byte drawn)
+    {
+        // A21 installs a mark's bits before opening a closed window. Open below eight lines,
+        // then restore the idle state so the final mark starts a fresh completion animation.
+        var before = new BingoNativeSnapshotMessage(start);
+        return [before, new BingoNativeMarkMessage(0, start.Progress.Marks), before,
             new BingoNativeMarkMessage(drawn, completed.Progress.Marks, ShowCompletion: true)];
+    }
 
     internal static void WriteMarks(Span<byte> target, byte[] marks)
     {
