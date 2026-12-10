@@ -16,8 +16,14 @@
 | `IManagedEventParameters` | 校验、规范化提交的 JSON，定义向 GM 返回的参数。默认值存于初始配置 |
 | `IManagedEventActivationCheck` | 解释本活动能否启用，可提供启用时冻结的内部状态 |
 | `IManagedEventConfigurationConstraint` | 在当前期次改期前执行专属约束。可读取世界状态，例如签到进度 |
-| `IManagedEventInfoContribution` | 开放时提供 EVENT_INFO 条目 |
+| `Definition.Calendar` | 开放时由框架生成 EVENT_INFO 条目：详细行可改写客户端编号、带链接键和客户端设置；标记行（`ManagedEventCalendarRow.Marker`）只告诉客户端该编号开放，默认清空公告。详细行编号只属于一个活动，标记行编号可由多个活动共用 |
+| `IManagedEventInfoContribution` | 开放时在代码中提供 EVENT_INFO 条目。与 `Calendar` 二选一，宿主构建时拒绝同时使用 |
 | `Definition.ScheduledTargets` | 按独立顺序声明定时副本、玩法或任务。关闭时仍发送关闭状态 |
+| `Definition.TownNpcs` | 由框架经 `0x027F` 放置的城镇 NPC，按活动开放状态显隐。地图或其 `(r)`／`(f)` 变体已有同一静态点位时不放置。同一城镇区域的同一 NPC 只属于一个活动 |
+| `Definition.ControlledContent` | 随活动开放的副本、任务和城镇 ID。每个 ID 只属于一个活动；声明后，定时副本与定时任务必须在其中。目前只在宿主构建时校验归属 |
+| `Definition.Deployment` | 部署分节名（PascalCase，全局唯一）及可单独关闭的表层，开关键为 `<分节>:Enable<表层>`，未配置时关闭 |
+| `IManagedEventDynamicSurface` | 依赖配置或内容的表层部分：调整或追加声明的日历行，城镇 NPC 的额外内容前提，以及从内容解析出的额外点位 |
+| `ManagedEventEvidence` | 日历行、NPC 点位可选登记所依赖客户端信号的证据等级，等级定义见 [协议知识库](../protocol/README.md#证据等级)；未登记时为空 |
 
 ## 城镇活动 NPC 显隐
 

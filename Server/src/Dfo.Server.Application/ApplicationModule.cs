@@ -100,7 +100,7 @@ public sealed class ApplicationModule : IServerModule
         Dfo.Server.Application.Auction.AuctionRegistration.AddAuction(services, configuration);
         Dfo.Server.Application.PrivateStore.PrivateStoreRegistration.AddPrivateStore(services);
         Dfo.Server.Application.Trade.PlayerTradeRegistration.AddPlayerTrade(services);
-        services.AddEvents();
+        services.AddEvents(configuration);
         Events.Features.HotDeal.HotDealRegistration.AddHotDeal(services, configuration);
         services.AddHotTime();
         services.AddJoust();

@@ -15,6 +15,11 @@ public sealed record ManagedEventDefinition(int EventId, string TypeKey, EventCo
 {
     public ManagedEventScheduledTargets? ScheduledTargets { get; init; }
     public int? DefaultNewSeasonDurationDays { get; init; }
+    public ManagedEventControlledContent? ControlledContent { get; init; }
+    /// <summary>Replaces <see cref="IManagedEventInfoContribution"/>; an event uses one or the other.</summary>
+    public ImmutableArray<ManagedEventCalendarRow> Calendar { get; init; } = [];
+    public ImmutableArray<ManagedEventTownNpc> TownNpcs { get; init; } = [];
+    public ManagedEventDeployment? Deployment { get; init; }
 
     public EventInfo DetailedInfo(EventConfiguration configuration, string linkKey) =>
         new(EventId, configuration.Title, configuration.ShortName, configuration.Description,

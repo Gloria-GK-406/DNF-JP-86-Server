@@ -48,12 +48,12 @@
 ## W1 声明模型扩展
 
 - Disposition: create a home（A 层声明结构）
-- Target: `ManagedEventDefinition` 增加四项：
-  - 受控内容：副本、地图、任务、城镇 ID 列表。
-  - 客户端开放表现：定时行引用受控内容并带排序、日历标记编号、NPC 点位（城镇、区域、坐标、朝向、放置方式），每项带证据等级。
-  - 日历详细行：链接键、客户端编号改写、附加设置。
-  - 部署开关键：统一为 `<TypeKey>:Enable<表层>`。
-  动态部分通过可选接口 `IManagedEventDynamicSurface`（日历附加行、NPC 动态点位）提供。现有 `ScheduledTargets` 改为客户端表现的一项。
+- Target: `ManagedEventDefinition` 平铺增加四项，与现有 `ScheduledTargets` 并列组成客户端表现：
+  - `ControlledContent`：副本、任务、城镇 ID 列表，每个 ID 只属于一个活动；声明后定时副本与定时任务必须在其中。
+  - `Calendar`：日历详细行（客户端编号改写、链接键、客户端设置）与标记行，标记行编号可由多个活动共用。
+  - `TownNpcs`：框架经 `0x027F` 放置的点位（城镇、区域、坐标、朝向），框架统一做地图及 `(r)`／`(f)` 变体的静态点位冲突检查。原生静态点位仍由定时行或标记行驱动，不在此登记。
+  - `Deployment`：部署分节名与可关闭表层，开关键 `<分节>:Enable<表层>`，与现有 `MoroLaboratory:EnableTownNpc` 等键同形。
+  日历行与 NPC 点位可选登记证据等级 `ManagedEventEvidence`，未登记为空。动态部分通过可选接口 `IManagedEventDynamicSurface`（日历调整或追加、NPC 内容前提、内容解析出的点位）提供。
 - Variation shape: data-only 为主；约 27% 日历、少数 NPC 需要动态（见 D-12、D-03）
 - Change closure after refactoring: 新增带 NPC 与底部图标的活动只写声明；从声明类型即可找到全部表层
 - Decision needed before starting: none
@@ -162,7 +162,7 @@ Risks: mahjong 查询结果会从“多返回计数”变为与购买一致。�
 | 3 | migrate | 8 处标题改写迁到动态接口；客户端编号字段改名 | 日历文本 | 录制 | 提交 |
 | 4 | contract | 删除手写名册、`ActivityTownNpcOptions`、已迁移的 `ProjectInfo`、`SharedEntranceEventInfo` 的手写调用；删白名单 | — | W0、录制、Unit | 提交 |
 
-Risks: 部署开关改名。以录制和启动告警兜底。
+Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点位冲突检查同时看地图和 `(r)`／`(f)` 变体，而莫妮、赫尔墨斯、成长引导、幻影铁砧等手写检查只看所在地图；迁移这些 NPC 前用目标 PVF 核对变体中没有同一点位。框架点位追加在手写点位之后，迁移会改变同区域 `0x027F` 的发送顺序，录制按此审阅。
 
 ## W7 受控内容与通用开放门（D-06）
 
