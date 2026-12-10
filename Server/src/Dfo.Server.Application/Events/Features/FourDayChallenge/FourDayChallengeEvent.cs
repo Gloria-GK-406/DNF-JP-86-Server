@@ -10,7 +10,7 @@ internal sealed class FourDayChallengeEvent(FourDayChallengeRuleService rules, I
 {
     private const int MaxDurationDays = FourDayChallengeRule.RoundDays * 7;
 
-    public static ManagedEventDefinition Definition { get; } = new(220, "four-day-challenge",
+    public static ManagedEventDefinition Definition { get; } = new(IFourDayChallengeDomainService.EventId, "four-day-challenge",
         new(0, "initial", false, "四天一挑战", "四天一挑战", "每四天可选一个目标，账号角色共享进度。", "", "", null, null),
         SupportsNewSeason: true)
     {
@@ -45,6 +45,7 @@ internal static class FourDayChallengeRegistration
         services.AddManagedEvent<FourDayChallengeEvent>();
         services.AddSingleton<FourDayChallengeRuleService>();
         services.AddSingleton<IFourDayChallengeDomainService, FourDayChallengeDomainService>();
+        services.AddManagedEventClearProgress<FourDayChallengeEvent, FourDayChallengeClearSubscriber>();
         return services;
     }
 }

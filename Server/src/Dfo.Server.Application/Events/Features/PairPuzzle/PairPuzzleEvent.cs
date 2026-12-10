@@ -40,6 +40,7 @@ internal sealed class PairPuzzleEvent(PairPuzzleRuleService rules, IPairPuzzlePe
         services.AddManagedEvent<PairPuzzleEvent>();
         services.AddSingleton<PairPuzzleRuleService>();
         services.AddSingleton<IPairPuzzleDomainService, PairPuzzleDomainService>();
+        services.AddManagedEventClearProgress<PairPuzzleEvent, PairPuzzleClearSubscriber>();
         services.AddScoped<PairPuzzleDailyRefresh>();
         services.AddScheduledTaskFactory(sp => new(PairPuzzleDailyRefresh.TaskId,
             new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(PairPuzzleDailyRefresh)));

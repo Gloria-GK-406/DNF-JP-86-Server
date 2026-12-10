@@ -94,6 +94,7 @@ internal static class LuckyBalloonRegistration
         services.AddManagedEvent<LuckyBalloonEvent>();
         services.AddSingleton<LuckyBalloonRuleService>();
         services.AddSingleton<ILuckyBalloonDomainService, LuckyBalloonDomainService>();
+        services.AddManagedEventClearProgress<LuckyBalloonEvent, LuckyBalloonClearSubscriber>();
         return services;
     }
 }

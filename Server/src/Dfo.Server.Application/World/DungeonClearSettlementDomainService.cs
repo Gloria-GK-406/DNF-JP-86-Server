@@ -25,9 +25,6 @@ internal sealed class DungeonClearSettlementDomainService(
     ICardRewardDomainService cardRewards,
     ICharacterExperienceAwardDomainService experience,
     ICharacterDungeonDifficultyDomainService difficulties,
-    IPairPuzzleDomainService pairPuzzle,
-    IFourDayChallengeDomainService fourDayChallenge,
-    ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin,
     IPhoenixWeaponDomainService phoenixWeapon,
     IMahjongDomainService mahjong,
@@ -40,7 +37,7 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
-    ISnorkelingDomainService snorkeling, ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
+    ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
     IRecommendedClearDomainService recommendedClear, ILuckyPickDomainService luckyPick, IFarmDomainService farm,
     ISeriaCommissionDomainService seriaCommission, ITreasureCityDomainService treasureCity,
     IEnumerable<IDungeonClearRewardContribution> rewardContributions) : IDungeonClearSettlementDomainService
@@ -189,8 +186,6 @@ internal sealed class DungeonClearSettlementDomainService(
         if (runId != Guid.Empty && runs.Find(characterId) is { } settledRun && settledRun.RunId.Value == runId)
             await events.EnqueueAsync(ClearSettled(accountId, characterId, settledRun, clear, award is not null,
                 settlementLevel, now), cancellationToken).ConfigureAwait(false);
-        var fourDayChanged = false;
-        var pairPuzzleChanged = false;
         ItemDeliveryReceipt? contribution = null;
         ItemDeliveryReceipt? pumpkinAxe = null;
         ItemDeliveryReceipt? farmCotton = null;
@@ -210,13 +205,6 @@ internal sealed class DungeonClearSettlementDomainService(
                     .ConfigureAwait(false);
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
             {
-                    fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
-                    pairPuzzleChanged = await pairPuzzle.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
-                        .ConfigureAwait(false);
-                    await luckyBalloon.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
-                        .ConfigureAwait(false);
-                    await snorkeling.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
-                        .ConfigureAwait(false);
                     await slotMachine.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
                         .ConfigureAwait(false);
                     await training.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
@@ -284,10 +272,8 @@ internal sealed class DungeonClearSettlementDomainService(
             Despair = tower,
             TerraRace = raceResult,
             ItemRewards = [.. new[] { contribution, pumpkinAxe, farmCotton }.Concat(contributedRewards).OfType<ItemDeliveryReceipt>()],
-            FourDayChallengeChanged = fourDayChanged,
             CaptureAntonie = capture,
             GrowthEquipmentChanged = growthEquipmentChanged,
-            PairPuzzleChanged = pairPuzzleChanged,
         };
     }
 
