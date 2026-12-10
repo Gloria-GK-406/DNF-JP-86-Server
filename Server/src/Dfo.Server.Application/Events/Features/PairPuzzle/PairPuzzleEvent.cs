@@ -49,7 +49,7 @@ internal sealed class PairPuzzleEvent(PairPuzzleRuleService rules, IPairPuzzlePe
 internal sealed class PairPuzzleRuleService(IPairPuzzleDefinitionSource source, IItemPlacementRuleService items,
     IDungeonDefinitionSource dungeons)
 {
-    internal const int DailyLimit = 20;
+    internal const int LoginChances = 10;
     internal const int PointsPerPair = 10;
     internal const int Side = 4;
 
@@ -60,7 +60,7 @@ internal sealed class PairPuzzleRuleService(IPairPuzzleDefinitionSource source, 
         {
             var definition = await source.ReadAsync(ct).ConfigureAwait(false);
             if (definition.MinimumLevel <= 0 || definition.MaximumLevel < definition.MinimumLevel
-                || definition.DailyFreeChances is < 0 or > DailyLimit || definition.Boards.Length == 0
+                || definition.DailyFreeChances < 0 || definition.Boards.Length == 0
                 || definition.Boards.Select(board => board.Id).Distinct().Count() != definition.Boards.Length
                 || definition.Boards.Any(board => board.Id == 0 || board.Cards.Length != Side * Side
                     || board.Cards.GroupBy(card => card).Any(pair => pair.Key == 0 || pair.Count() != 2))

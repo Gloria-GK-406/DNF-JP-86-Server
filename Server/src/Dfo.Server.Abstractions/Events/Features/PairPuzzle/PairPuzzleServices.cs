@@ -19,6 +19,7 @@ public interface IPairPuzzlePersistence
 public interface IPairPuzzleDomainService
 {
     ValueTask<PairPuzzleState?> StateAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
+    ValueTask RecordLoginAsync(AccountId account, int level, DateTimeOffset now, CancellationToken ct);
     ValueTask<bool> RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now, CancellationToken ct);
     ValueTask<PairPuzzleResult> ChooseAsync(SelectedSessionIdentity session, PairPuzzleSelection selection, DateTimeOffset now, CancellationToken ct);
     ValueTask<PairPuzzleResult> RedeemAsync(SelectedSessionIdentity session, ushort points, DateTimeOffset now, CancellationToken ct);

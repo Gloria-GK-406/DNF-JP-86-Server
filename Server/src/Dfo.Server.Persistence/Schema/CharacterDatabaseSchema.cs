@@ -553,10 +553,11 @@ internal static class CharacterDatabaseSchema
                 season_id TEXT NOT NULL,
                 account_id INTEGER NOT NULL,
                 day_start INTEGER NOT NULL,
-                granted INTEGER NOT NULL CHECK(granted BETWEEN 0 AND 65535),
+                granted INTEGER NOT NULL CHECK(granted >= 0),
                 used INTEGER NOT NULL CHECK(used BETWEEN 0 AND granted),
                 points INTEGER NOT NULL CHECK(points BETWEEN 0 AND 65535),
                 matched INTEGER NOT NULL CHECK(matched BETWEEN 0 AND 65535),
+                login_claimed INTEGER NOT NULL DEFAULT 0 CHECK(login_claimed IN (0, 1)),
                 PRIMARY KEY(season_id, account_id)
             );
             """]);

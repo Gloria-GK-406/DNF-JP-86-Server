@@ -59,6 +59,7 @@ public sealed class SessionEntryStructureTests
             ["Dfo.Server.Protocol.Game.StateSynchronization.DailyChallengeEntryParticipant"] = SessionEntrySlots.DailyChallengePreparation,
             ["Dfo.Server.Protocol.Game.LuckyPick.LuckyPickLoginParticipant"] = SessionEntrySlots.LuckyPickLogin,
             ["Dfo.Server.Protocol.Game.GrowthEquipment.GrowthEquipmentLoginParticipant"] = SessionEntrySlots.GrowthEquipmentLogin,
+            ["Dfo.Server.Protocol.Game.PairPuzzle.PairPuzzleLoginParticipant"] = SessionEntrySlots.PairPuzzleLogin,
             ["Dfo.Server.Protocol.Game.LearnSkill.ExpertSkillEntryParticipant"] = SessionEntrySlots.ExpertSkillReconciliation,
             ["Dfo.Server.Protocol.Game.LearnSkill.SkillGroupEntryParticipant"] = SessionEntrySlots.SkillGroupInitialization,
             ["Dfo.Server.Protocol.Game.TownProjection.SpawnPlacementEntryParticipant"] = SessionEntrySlots.SpawnPlacement,

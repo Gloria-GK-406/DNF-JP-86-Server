@@ -9,6 +9,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Protocol.Game.PairPuzzle;
@@ -73,6 +74,14 @@ internal sealed record PairPuzzleStateMessage(PairPuzzleState State, bool Refres
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(12), State.Points);
         return body;
     }
+}
+
+internal sealed class PairPuzzleLoginParticipant(IPairPuzzleDomainService puzzle, TimeProvider clock) : ISessionEntryParticipant
+{
+    public SessionEntrySlot Slot => SessionEntrySlots.PairPuzzleLogin;
+
+    public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
+        puzzle.RecordLoginAsync(context.Account, context.Character.Progression.Level, clock.GetUtcNow(), ct);
 }
 
 internal sealed class PairPuzzleClientParticipant(IPairPuzzleDomainService puzzle) : IManagedEventClientParticipant
@@ -141,6 +150,7 @@ internal static class PairPuzzleRegistration
 {
     internal static void AddPairPuzzleSlice(this IServiceCollection services)
     {
+        services.AddSessionEntryParticipant<PairPuzzleLoginParticipant>();
         services.AddGameCmdMessageDecoder<PairPuzzleChoiceDecoder>(ClientMessageType.GamePairPuzzleChoice);
         services.AddGameCmdMessageDecoder<PairPuzzleRedeemDecoder>(ClientMessageType.GamePairPuzzleRedeem);
         services.AddGameCmdMessageEncoder<PairPuzzleReply, PairPuzzleReplyEncoder>();

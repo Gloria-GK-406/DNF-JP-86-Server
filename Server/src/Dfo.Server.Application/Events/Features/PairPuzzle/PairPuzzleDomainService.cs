@@ -17,6 +17,22 @@ internal sealed class PairPuzzleDomainService(IEventPersistence events, IPairPuz
     public async ValueTask<PairPuzzleState?> StateAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct) =>
         await ReadPlayerAsync(session, now, ct).ConfigureAwait(false) is { } play ? Project(play.Board, play.Progress) : null;
 
+    public async ValueTask RecordLoginAsync(AccountId account, int level, DateTimeOffset now, CancellationToken ct)
+    {
+        if (account.Value <= 0 || await ReadEventAsync(now, ct).ConfigureAwait(false) is null) return;
+        await events.AcquireWriteAsync(ct).ConfigureAwait(false);
+        if (await ReadEventAsync(now, ct).ConfigureAwait(false) is not { } active
+            || !PairPuzzleRuleService.Eligible(active.Definition, level)) return;
+
+        var play = await ReadProgressAsync(active, account, now, ct).ConfigureAwait(false);
+        if (play.Progress.LoginClaimed) return;
+        await store.SaveAsync(play.Season, account, play.Progress with
+        {
+            Granted = checked(play.Progress.Granted + PairPuzzleRuleService.LoginChances),
+            LoginClaimed = true,
+        }, ct).ConfigureAwait(false);
+    }
+
     public async ValueTask<bool> RecordClearAsync(AccountId account, Guid run, int dungeonId, int level, DateTimeOffset now,
         CancellationToken ct)
     {
@@ -28,11 +44,10 @@ internal sealed class PairPuzzleDomainService(IEventPersistence events, IPairPuz
             || !await rules.RecommendedAsync(dungeonId, level, ct).ConfigureAwait(false)) return false;
 
         var play = await ReadProgressAsync(active, account, now, ct).ConfigureAwait(false);
-        if (!await events.TryRecordConsumedRunAsync(PairPuzzleEvent.Definition.EventId, play.Season, account, run, ct).ConfigureAwait(false)
-            || play.Progress.Granted >= PairPuzzleRuleService.DailyLimit)
+        if (!await events.TryRecordConsumedRunAsync(PairPuzzleEvent.Definition.EventId, play.Season, account, run, ct).ConfigureAwait(false))
             return false;
 
-        await store.SaveAsync(play.Season, account, play.Progress with { Granted = play.Progress.Granted + 1 }, ct).ConfigureAwait(false);
+        await store.SaveAsync(play.Season, account, play.Progress with { Granted = checked(play.Progress.Granted + 1) }, ct).ConfigureAwait(false);
         return true;
     }
 
@@ -110,7 +125,7 @@ internal sealed class PairPuzzleDomainService(IEventPersistence events, IPairPuz
 
     private static PairPuzzleState Project(PairPuzzleBoard board, PairPuzzleProgress progress) => new(board.Id,
         [.. board.Cards.Where((_, index) => (progress.Matched & (1 << index)) != 0).Distinct().Order()],
-        (ushort)(progress.Granted - progress.Used), progress.Points);
+        (ushort)Math.Min(ushort.MaxValue, progress.Granted - progress.Used), progress.Points);
 
     private sealed record OpenEvent(string Season, DateTimeOffset FirstDay, PairPuzzleDefinition Definition);
     private sealed record Play(string Season, PairPuzzleDefinition Definition, PairPuzzleBoard Board, PairPuzzleProgress Progress);

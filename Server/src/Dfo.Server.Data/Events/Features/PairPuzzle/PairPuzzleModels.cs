@@ -7,7 +7,7 @@ public sealed record PairPuzzleReward(ushort Points, int ItemId);
 public sealed record PairPuzzleDefinition(int MinimumLevel, int MaximumLevel, int DailyFreeChances,
     PairPuzzleBoard[] Boards, PairPuzzleReward[] Rewards);
 
-public sealed record PairPuzzleProgress(long Day, int Granted, int Used, ushort Points, ushort Matched);
+public sealed record PairPuzzleProgress(long Day, long Granted, long Used, ushort Points, ushort Matched, bool LoginClaimed = false);
 
 public sealed record PairPuzzleState(byte Board, byte[] MatchedCards, ushort Chances, ushort Points);
 

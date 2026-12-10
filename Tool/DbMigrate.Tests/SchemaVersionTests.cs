@@ -330,6 +330,35 @@ public sealed class SchemaVersionTests
     }
 
     [Fact]
+    public void Version_ninety_eight_adds_pair_puzzle_login_and_large_chance_counts()
+    {
+        var path = Unversioned.NewPath("pair-puzzle-v98");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_pair_puzzle;
+                INSERT INTO accounts(account_id,m_id) VALUES(4,'puzzle-test');
+                PRAGMA user_version=98;
+                """);
+
+            var result = Migrator.Migrate(path, backup: false);
+            Assert.Equal((98L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Execute(path, """
+                INSERT INTO event_pair_puzzle (season_id,account_id,day_start,granted,used,points,matched)
+                    SELECT 'test',account_id,1000,65536,3,30,7 FROM accounts WHERE account_id=4 AND m_id='puzzle-test';
+                """);
+            Assert.Equal(1, Scalar(path, """
+                SELECT COUNT(*) FROM event_pair_puzzle WHERE season_id='test' AND account_id=4
+                    AND granted=65536 AND used=3 AND points=30 AND matched=7 AND login_claimed=0;
+                """));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public void Version_seventy_eight_preserves_rewards_and_allows_claiming_permanence_first()
     {
         var path = Unversioned.NewPath("growth-equipment-v78");
