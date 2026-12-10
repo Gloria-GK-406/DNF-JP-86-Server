@@ -14,6 +14,7 @@ internal static class SlotMachineRegistration
         services.TryAddSingleton(provider => new SlotMachineRuleService(configuration.GetSection("SlotMachine"),
             provider.GetRequiredService<IItemPlacementRuleService>(), provider.GetRequiredService<IDungeonDefinitionSource>()));
         services.AddManagedEvent<SlotMachineEvent>();
+        services.AddManagedEventClearProgress<SlotMachineEvent, SlotMachineClearSubscriber>();
         services.TryAddSingleton<SlotMachineTownNpcRuleService>();
         services.TryAddSingleton<ISlotMachineDomainService, SlotMachineDomainService>();
     }

@@ -11,6 +11,7 @@ internal static class LuckyPickRegistration
     {
         services.TryAddSingleton(LuckyPickRuleService.ReadDefaults(configuration.GetSection("LuckyPick")));
         services.AddManagedEvent<LuckyPickEvent>();
+        services.AddManagedEventClearProgress<LuckyPickEvent, LuckyPickClearSubscriber>();
         services.TryAddSingleton<LuckyPickRuleService>();
         services.TryAddSingleton<LuckyPickTownNpcRuleService>();
         services.TryAddSingleton<ILuckyPickDomainService, LuckyPickDomainService>();

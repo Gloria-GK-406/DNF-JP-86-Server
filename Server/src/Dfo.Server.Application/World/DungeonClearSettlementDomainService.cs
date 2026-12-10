@@ -27,7 +27,6 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterDungeonDifficultyDomainService difficulties,
     IHugePumpkinDomainService hugePumpkin,
     IPhoenixWeaponDomainService phoenixWeapon,
-    IMahjongDomainService mahjong,
     IBingoDomainService bingo,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
@@ -37,8 +36,8 @@ internal sealed class DungeonClearSettlementDomainService(
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay, IBeanstalkDomainService beanstalk,
     IDailyBossTowerDomainService dailyBossTower, IHellDungeonEntryRuleService hellRules,
     IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie, IGrowthEquipmentDomainService growthEquipment,
-    ITerraRaceDomainService terraRace, ISlotMachineDomainService slotMachine, IAdventurerTrainingDomainService training,
-    IRecommendedClearDomainService recommendedClear, ILuckyPickDomainService luckyPick, IFarmDomainService farm,
+    ITerraRaceDomainService terraRace,
+    IRecommendedClearDomainService recommendedClear, IFarmDomainService farm,
     ISeriaCommissionDomainService seriaCommission, ITreasureCityDomainService treasureCity,
     IEnumerable<IDungeonClearRewardContribution> rewardContributions) : IDungeonClearSettlementDomainService
 {
@@ -203,18 +202,6 @@ internal sealed class DungeonClearSettlementDomainService(
                 await itemDelivery.GrantByMailAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
                     new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
                     .ConfigureAwait(false);
-            if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
-            {
-                    await slotMachine.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
-                        .ConfigureAwait(false);
-                    await training.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
-                        .ConfigureAwait(false);
-                    await luckyPick.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken)
-                        .ConfigureAwait(false);
-            }
-            if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
-                await mahjong.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken).ConfigureAwait(false);
-
             await bingo.RecordClearAsync(accountId, characterId, completed, settlementLevel, now, cancellationToken)
                 .ConfigureAwait(false);
             await seriaCommission.RecordClearAsync(accountId, characterId, completed, now, cancellationToken).ConfigureAwait(false);
