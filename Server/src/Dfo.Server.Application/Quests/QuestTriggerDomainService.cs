@@ -4,7 +4,6 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
-using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Quests;
 
@@ -84,32 +83,8 @@ internal sealed class QuestTriggerDomainService(
         }
 
         var targets = QuestKillObjectiveRules.Select(definition.KillObjectives, selector);
-        if (targets is null)
-            return false;
-        foreach (var target in targets)
-        {
-            var inScope = target.Scope.Kind switch
-            {
-                QuestKillScopeKind.Dungeon => target.Scope.Id == run.Layout.DungeonId,
-                // Valid in any dungeon: only the quest's own maze binds it.
-                QuestKillScopeKind.AnyDungeon => questBound,
-                _ => false,
-            };
-            // The express side quest declares exact tier 0 while DGN2006 fixes entry to tier 1.
-            // Only this quest's native passive-object reports in a Sea Chase run use that pairing.
-            var seaChaseTier = definition.QuestId == 12687 && run.Layout.Mode is DungeonRunMode.SeaChase
-                && run.Layout.DungeonId == 2006 && target.Difficulty == 0
-                && target.Target is { Kind: QuestKillTargetKind.Exact, Code: 19000 }
-                && run.Difficulty == DungeonDifficulty.Adventure;
-            if (target.Target.EnemyType != HuntEnemyTargetTypes.PassiveObject
-                || !inScope
-                || (!seaChaseTier && !QuestKillObjectiveRules.MatchesDifficulty(target, (int)run.Difficulty)))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return targets is not null && targets.All(target =>
+            QuestKillObjectiveRules.MatchesPassiveObjectReport(definition.QuestId, target, run, questBound));
     }
 
     private static bool IsHuntEnemy(QuestDefinition definition) =>

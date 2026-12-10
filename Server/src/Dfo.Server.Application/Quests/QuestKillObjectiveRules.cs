@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Quests;
 
@@ -45,7 +46,30 @@ internal static class QuestKillObjectiveRules
         };
     }
 
-    public static bool MatchesDifficulty(QuestKillObjective target, int difficulty) =>
+    public static bool MatchesPassiveObjectReport(int questId, QuestKillObjective target, DungeonRunState run,
+        bool questBound)
+    {
+        if (target.Target.EnemyType != HuntEnemyTargetTypes.PassiveObject)
+            return false;
+
+        var inScope = target.Scope.Kind switch
+        {
+            QuestKillScopeKind.Dungeon => target.Scope.Id == run.Layout.DungeonId,
+            QuestKillScopeKind.AnyDungeon => questBound,
+            _ => false,
+        };
+        if (!inScope)
+            return false;
+
+        // The express side quest declares exact tier 0 while DGN2006 fixes entry to Adventure.
+        return MatchesDifficulty(target, (int)run.Difficulty)
+            || (questId == 12687 && run.Layout.Mode is DungeonRunMode.SeaChase
+                && run.Layout.DungeonId == 2006 && target.Difficulty == 0
+                && target.Target is { Kind: QuestKillTargetKind.Exact, Code: 19000 }
+                && run.Difficulty == DungeonDifficulty.Adventure);
+    }
+
+    private static bool MatchesDifficulty(QuestKillObjective target, int difficulty) =>
         target.Difficulty < 0 || (target.DifficultyMatch == QuestKillDifficultyMatch.Exact
             ? difficulty == target.Difficulty : difficulty >= target.Difficulty);
 
