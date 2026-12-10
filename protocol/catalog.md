@@ -233,13 +233,11 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x01` CMD | `0x0268` | 活动排行窗模式 0 的空查询 | [请求](game/client-to-server/0x0268.md) |
 | `0x00` NOTI | `0x0225` | 排行两段候选记录 | [榜单](game/server-to-client/NOTI-0x0225.md) |
 | `0x00` NOTI | `0x0222` | 活动启停时的入口提示状态 | [入口](game/server-to-client/NOTI-0x0222.md) |
-### 准点在线奖励（#513，中国区 HUD 静态定位）
+### 整点豪礼大派送（#513，外部联动归档）
 
 **ClientStatic。** [NOTI `0x0329`](game/server-to-client/NOTI-0x0329.md#a21-中国区准点活动-hud) 进入中国区准点活动 HUD，
-受当前活动树中 ID 79 控制。已确认三个字段的客户端调试名和提示分支，原生日服入口与结算仍待线证。
-**CurrentImplementation（#513 候选）** 通过固定时刻的在线快照自动送达系统邮件，
-复用 [NOTI `0x0063`](game/server-to-client/NOTI-0x0063.md) 及原生邮箱列表和附件领取。
-[候选规则和实机流程](../Document/tasks/a21-activity-513/README.md)
+受当前活动树中 ID 79 控制。A21 PVF 对应「整点豪礼大派送」。已确认的国服流程按账号记录在线资格，官网专题选区选角领奖。
+本服已撤掉定时邮件候选，保留客户端和历史运营证据。 [取证归档](../Document/tasks/a21-activity-513/README.md)
 
 ### 冒险家养成小游戏（#502）
 

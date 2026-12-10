@@ -70,7 +70,6 @@ public sealed class PersistenceModule : IServerModule
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IPcRoomTimePointPersistence, Dfo.Server.Persistence.Events.SqlitePcRoomTimePointPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.Features.HotTime.IHotTimeProgressStore,
             Dfo.Server.Persistence.Events.Features.HotTime.SqliteHotTimeProgressStore>();
-        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IOnTimeRewardLedger, Dfo.Server.Persistence.Events.SqliteOnTimeRewardLedger>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IFatigueRewardPersistence, Dfo.Server.Persistence.Events.SqliteFatigueRewardPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IFarmPersistence, Dfo.Server.Persistence.Events.SqliteFarmPersistence>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Events.IBingoNativePersistence, Dfo.Server.Persistence.Events.SqliteBingoNativePersistence>();

@@ -170,7 +170,6 @@ public sealed class GameplayWriteEntryTableTests
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity)"] = R,
         ["OnlineStateRegistry.IsInWorld(SelectedSessionIdentity, Boolean&)"] = R,
         ["OnlineStateRegistry.IsSelected(SelectedSessionIdentity)"] = R,
-        ["OnlineStateRegistry.SnapshotInWorldEnteredBy(DateTimeOffset)"] = R,
         ["OnlineStateRegistry.PrepareAuthentication(OnlineUserId, AccountId)"] = W,
         ["OnlineStateRegistry.RegisterConnection(NetworkConnectionContext)"] = W,
         ["OnlineStateRegistry.ReleaseExact(SelectedSessionIdentity)"] = W,

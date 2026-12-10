@@ -128,7 +128,6 @@ public sealed class ApplicationModule : IServerModule
         services.AddLuckyPick(configuration);
         services.AddDailyAttendance();
         services.AddPcRoomTimePoint();
-        services.AddOnTimeReward(configuration);
         services.AddFatigueReward();
         services.AddFarm();
         services.AddBingo(configuration);
