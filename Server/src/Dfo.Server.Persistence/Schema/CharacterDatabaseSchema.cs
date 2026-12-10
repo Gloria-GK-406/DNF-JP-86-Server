@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 99;
+    public const int Version = 100;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -215,6 +215,7 @@ internal static class CharacterDatabaseSchema
         DeclareBingoProgress(connection, transaction);
         DeclareBingoNative(connection, transaction);
         DeclarePairPuzzle(connection, transaction);
+        DeclareSeriaCommission(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -649,6 +650,39 @@ internal static class CharacterDatabaseSchema
                 recipient_count INTEGER NOT NULL CHECK(recipient_count >= 0)
             );
             """]);
+    internal static void DeclareSeriaCommission(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS seria_commission(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                character_id INTEGER NOT NULL,
+                deadline_ms INTEGER NOT NULL,
+                completion_item_id INTEGER NOT NULL,
+                clears INTEGER NOT NULL CHECK(clears BETWEEN 0 AND 3),
+                expiry_acknowledged INTEGER NOT NULL CHECK(expiry_acknowledged IN (0, 1)),
+                PRIMARY KEY(season_id, account_id)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS seria_commission_clear(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                run_id TEXT NOT NULL,
+                PRIMARY KEY(season_id, account_id, run_id),
+                FOREIGN KEY(season_id, account_id) REFERENCES seria_commission(season_id, account_id) ON DELETE CASCADE
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS seria_commission_draw(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                game_day INTEGER NOT NULL,
+                PRIMARY KEY(season_id,account_id)
+            );
+            """,
+        ]);
 
     internal static void DeclareMarriageDivorce(SqliteConnection connection, SqliteTransaction? transaction = null)
     {

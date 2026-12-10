@@ -123,6 +123,7 @@ public static class Migrator
             [96] = connection => CharacterDatabaseSchema.DeclareBingoProgress(connection),
             [97] = connection => CharacterDatabaseSchema.DeclareBingoNative(connection),
             [98] = connection => CharacterDatabaseSchema.DeclarePairPuzzle(connection),
+            [99] = connection => CharacterDatabaseSchema.DeclareSeriaCommission(connection),
         };
 
     private static void CompleteActivitySchema(SqliteConnection connection)

@@ -55,6 +55,7 @@ public sealed class SessionEntryStructureTests
             ["Dfo.Server.Protocol.Game.Dungeons.DungeonEffectRecoveryEntryParticipant"] = SessionEntrySlots.DungeonEffectRecovery,
             ["Dfo.Server.Protocol.Game.EquipmentLocks.EquipmentLockEntryParticipant"] = SessionEntrySlots.EquipmentLockCompletion,
             ["Dfo.Server.Protocol.Game.Achievements.AchievementEntryParticipant"] = SessionEntrySlots.AchievementPreparation,
+            ["Dfo.Server.Protocol.Game.SeriaCommission.SeriaCommissionEntryParticipant"] = SessionEntrySlots.SeriaCommission,
             ["Dfo.Server.Protocol.Game.TitleBook.TitleBookEntryParticipant"] = SessionEntrySlots.TitlePreparation,
             ["Dfo.Server.Protocol.Game.StateSynchronization.DailyChallengeEntryParticipant"] = SessionEntrySlots.DailyChallengePreparation,
             ["Dfo.Server.Protocol.Game.LuckyPick.LuckyPickLoginParticipant"] = SessionEntrySlots.LuckyPickLogin,

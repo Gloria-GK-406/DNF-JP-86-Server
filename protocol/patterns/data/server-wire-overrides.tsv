@@ -1,4 +1,7 @@
 family	symbol	type	source	reason
+CMD	SeriaCommissionCheckResponse	0x016C	Game/SeriaCommission/SeriaCommissionSlice.cs	wire type uses ServerMessageType.GameSeriaCommissionCheck
+NOTI	SeriaCommissionStateMessage	0x0139	Game/SeriaCommission/SeriaCommissionSlice.cs	wire type uses ServerMessageType.GameSeriaCommissionState
+NOTI	SeriaCommissionWelcomeMessage	0x0114	Game/SeriaCommission/SeriaCommissionSlice.cs	wire type uses ServerMessageType.GameSeriaCommissionWelcome
 CMD	HalloweenTrainResultAck	0x04EB	Game/HalloweenTrain/HalloweenTrainSlice.cs	wire type uses ServerMessageType.GameHalloweenTrainResultAck
 CMD	MahjongResponse	0x0456	Game/Mahjong/MahjongMessages.cs	response uses the request type for the start action
 CMD	MahjongResponse	0x0457	Game/Mahjong/MahjongMessages.cs	response uses the request type for the draw action

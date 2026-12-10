@@ -172,6 +172,10 @@
     "hasParameters": false
   },
   {
+    "typeKey": "seria-commission",
+    "hasParameters": true
+  },
+  {
     "typeKey": "seria-decoration",
     "hasParameters": false
   },
