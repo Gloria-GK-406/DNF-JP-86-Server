@@ -44,7 +44,6 @@ public interface IDarkElfRuinsRuleService
     System.Collections.Immutable.ImmutableHashSet<int> RequiredCombatantCodes { get; }
     int MaximumParticipants { get; }
     ValueTask<DarkElfRuinsEntryRule> EntryAsync(int dungeonId, DayOfWeek day, CancellationToken ct);
-    int GuardianRate(int monthlyEntryOrdinal);
     DarkElfRuinsProgress Advance(DarkElfRuinsProgress progress, int clearedLicense, bool revived);
     DarkElfRuinsMazeChoice ChooseMaze(DarkElfRuinsEntryRule rule, IReadOnlyList<DarkElfRuinsProgress> participants, int seed);
     ItemDeliveryGrant? GuardianDrop(DarkElfRuinsTierReward rewards, int ticket);

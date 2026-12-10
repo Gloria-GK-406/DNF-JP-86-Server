@@ -66,12 +66,20 @@ public sealed class DarkElfRuinsTests
         {
             var rules = f.Services.GetRequiredService<IDarkElfRuinsRuleService>();
             var entry = await rules.EntryAsync(5008, DayOfWeek.Monday, default);
-            var maze = rules.ChooseMaze(entry, [new(License: 3, MonthlyEntries: 24)], 1);
+            int SeedForTicket(int ticket) => Enumerable.Range(0, 100_000)
+                .First(seed => new Random(seed).Next(10000) == ticket);
+            var hitSeed = SeedForTicket(1499);
+            var missSeed = SeedForTicket(1500);
+            var firstEntry = new DarkElfRuinsProgress(License: 3);
+            var laterEntry = firstEntry with { MonthlyEntries = 24 };
+            var maze = rules.ChooseMaze(entry, [firstEntry, laterEntry], hitSeed);
             Assert.True(maze.Guardian);
             Assert.False(rules.ChooseMaze(entry,
-                [new(License: 3, MonthlyEntries: 24), new(License: 3, MonthlyEntries: 24, Guardians: 2)], 1).Guardian);
+                [firstEntry, laterEntry with { Guardians = 2 }], hitSeed).Guardian);
             Assert.False(rules.ChooseMaze(entry,
-                [new(License: 3, MonthlyEntries: 24), new(License: 3, MonthlyEntries: 0)], 1).Guardian);
+                [laterEntry, laterEntry], missSeed).Guardian);
+            var twoStar = await rules.EntryAsync(5007, DayOfWeek.Monday, default);
+            Assert.False(rules.ChooseMaze(twoStar, [firstEntry], hitSeed).Guardian);
             var layout = await f.Services.GetRequiredService<IDungeonStructureRuleService>().ResolveAsync(5008,
                 DungeonEntryFacts.None with { RequiredMazeIndex = maze.Index, Difficulty = DungeonDifficulty.Tier2 }, 1, default);
             layout = rules.PrepareLayout(layout!, 85, new(new(2026, 10, 26), true, 3));

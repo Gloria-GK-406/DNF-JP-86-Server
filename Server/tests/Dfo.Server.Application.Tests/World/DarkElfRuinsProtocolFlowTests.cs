@@ -8,6 +8,7 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Transactions;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.Parties;
@@ -29,6 +30,7 @@ public sealed class DarkElfRuinsProtocolFlowTests
         using var fixture = new ShopFixture(useArchive: true, configure: services =>
         {
             services.AddSingleton(new PvfContentOptions { ArchivePath = ContentArchive.Path });
+            services.AddSingleton(new DarkElfRuinsOptions(100));
             services.AddSingleton<ISelectedCharacterCurrentViewDomainService, EntryFailureProbe.CompleteView>();
             services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>();
             services.AddSingleton<ICharacterSkillPointDomainService, Dfo.Server.Application.Characters.CharacterSkillPointDomainService>();

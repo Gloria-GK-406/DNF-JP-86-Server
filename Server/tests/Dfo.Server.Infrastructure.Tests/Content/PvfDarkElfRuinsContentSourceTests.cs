@@ -55,7 +55,7 @@ public sealed class PvfDarkElfRuinsContentSourceTests
         using var provider = ContentArchive.CreateProvider();
         var content = new PvfDarkElfRuinsContentSource(provider);
         var dungeons = new PvfDungeonDefinitionSource(provider);
-        var rules = new DarkElfRuinsRuleService(content, dungeons);
+        var rules = new DarkElfRuinsRuleService(content, dungeons, new());
         var layouts = new DungeonStructureRuleService(dungeons, new PvfDungeonMapDefinitionSource(provider), TestRequired.NoQuests);
         const int ruinsTicket = 490002384;
         var usesRuinsTicket = false;

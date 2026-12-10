@@ -180,6 +180,8 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IGiantDragonRuleService, GiantDragonRuleService>();
         services.TryAddSingleton<IGiantDragonDomainService, GiantDragonDomainService>();
         services.TryAddSingleton<ISouthernDaleRuleService, SouthernDaleRuleService>();
+        services.TryAddSingleton(new DarkElfRuinsOptions(configuration.GetValue("DarkElfRuins:GuardianAppearancePercent",
+            DarkElfRuinsOptions.DefaultGuardianAppearancePercent)));
         services.TryAddSingleton<IDarkElfRuinsRuleService, DarkElfRuinsRuleService>();
         services.TryAddSingleton<IDarkElfRuinsDomainService, DarkElfRuinsDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IDarkElfRuinsDomainService>());
