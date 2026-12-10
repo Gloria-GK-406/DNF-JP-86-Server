@@ -10,11 +10,22 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class BingoDomainService(IEventPersistence events, IBingoPersistence store, IEventPeriodRuleService periods,
-    IDailyResetRuleService days, BingoDungeonRuleService dungeons, IItemDeliveryDomainService delivery, TimeProvider clock,
-    BingoNativeSettings nativeSettings, BingoNativeDomainService native)
+    IDailyResetRuleService days, BingoRuleService rules, IItemDeliveryDomainService delivery, TimeProvider clock,
+    BingoNativeSettings nativeSettings, BingoNativeDomainService native, BingoTownNpcRuleService npcRules,
+    ITownAreaDomainService location, IEventManagementDomainService management)
     : IBingoDomainService
 {
     private static int EventId => BingoEvent.Definition.EventId;
+
+    public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npcId, DateTimeOffset at,
+        CancellationToken ct)
+    {
+        if (!npcRules.IsGuide(npcId)) return true;
+        if (!npcRules.Enabled || location.Find(player.CharacterId) is not { } member || member.Session != player)
+            return false;
+        var eventOpen = await management.IsOpenAsync<BingoEvent>(at, ct).ConfigureAwait(false);
+        return await npcRules.AllowsShopAsync(member.Area.TownId, member.Area.AreaId, eventOpen, ct).ConfigureAwait(false);
+    }
 
     public async ValueTask<BingoResult> PlayAsync(SelectedSessionIdentity player, BingoAction action, int number, CancellationToken ct)
     {
@@ -27,7 +38,7 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
             || action == BingoAction.Claim && number is < 1 or > 8)
             return new(BingoStatus.Help);
 
-        var rules = BingoRules.Read(configuration.Parameters);
+        var parameters = rules.Read(configuration);
         var day = days.PeriodDay(now);
         var week = WeekOf(day);
         var saved = await store.ReadAsync(player.AccountId, configuration.SeasonId, week, ct);
@@ -56,7 +67,7 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
                     new(MailDeliveryKey: $"bingo:{configuration.SeasonId}:{player.AccountId.Value}:{week}:{number}")
                     {
                         MailBody = $"已完成数字揭秘赢好礼第 {number} 档。",
-                        MailGold = rules.GoldPerLine,
+                        MailGold = parameters.GoldPerLine,
                         MailExpiresAt = now.AddDays(15),
                         AllowEmptyMail = true,
                     });
@@ -67,7 +78,7 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
             }
         }
         if (progress != saved) await store.SaveAsync(player.AccountId, configuration.SeasonId, week, progress, ct);
-        return new(status, new(progress, BingoBoard.CountLines(progress.Marks), rules.DailyCubes, rules.GoldPerLine), drawn);
+        return new(status, new(progress, BingoBoard.CountLines(progress.Marks), parameters.DailyCubes, parameters.GoldPerLine), drawn);
     }
 
     public async ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
@@ -80,7 +91,7 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
         await events.AcquireWriteAsync(ct);
         var configuration = await events.ConfigurationAsync(EventId, ct);
         if (configuration is null || !periods.IsActive(configuration, at)
-            || !await dungeons.IsRecommendedAsync(run.Layout.DungeonId, level, ct)
+            || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct)
             || !await events.TryRecordConsumedRunAsync(EventId, configuration.SeasonId, account, run.RunId.Value, ct))
             return;
         if (nativeSettings.Enabled)
@@ -91,7 +102,7 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
         var day = days.PeriodDay(at);
         var week = WeekOf(day);
         var progress = ForDay(await store.ReadAsync(account, configuration.SeasonId, week, ct), day);
-        if (progress.Earned >= BingoRules.Read(configuration.Parameters).DailyCubes) return;
+        if (progress.Earned >= rules.Read(configuration).DailyCubes) return;
         await store.SaveAsync(account, configuration.SeasonId, week,
             progress with { Earned = progress.Earned + 1, Cubes = progress.Cubes + 1 }, ct);
     }

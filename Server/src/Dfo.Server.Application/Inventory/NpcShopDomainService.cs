@@ -43,7 +43,7 @@ internal sealed class NpcShopDomainService(
     IAdventurerTrainingDomainService training,
     IGuessNumberDomainService guessNumber,
     IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle, IFishingDomainService fishing,
-    ICraneExchangeRuleService crane, IFarmDomainService farm, BingoTownNpcRuleService bingo) : INpcShopDomainService
+    ICraneExchangeRuleService crane, IFarmDomainService farm, IBingoDomainService bingo) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,

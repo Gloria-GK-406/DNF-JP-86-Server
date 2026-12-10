@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.World;
@@ -7,16 +6,15 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class BingoTownNpcRuleService(ITownDefinitionSource towns, ActivityTownNpcOptions options,
-    ITownAreaDomainService location, IEventManagementDomainService events, IEntryPlacementRuleService rooms)
+    IEntryPlacementRuleService rooms)
 {
     private const int NpcId = 3022;
 
-    internal async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npcId, DateTimeOffset at, CancellationToken ct) =>
-        npcId != NpcId
-        || (options.BingoEnabled
-            && location.Find(player.CharacterId) is { } member && member.Session == player
-            && await rooms.IsSeriaRoomAsync(member.Area.TownId, member.Area.AreaId, ct).ConfigureAwait(false)
-            && await events.IsOpenAsync<BingoEvent>(at, ct).ConfigureAwait(false));
+    internal bool IsGuide(int npcId) => npcId == NpcId;
+    internal bool Enabled => options.BingoEnabled;
+
+    internal async ValueTask<bool> AllowsShopAsync(byte town, byte area, bool eventOpen, CancellationToken ct) =>
+        eventOpen && await rooms.IsSeriaRoomAsync(town, area, ct).ConfigureAwait(false);
 
     internal async ValueTask<TownNpcPlacement?> ReadPlacementAsync(byte town, byte area, CancellationToken ct)
     {

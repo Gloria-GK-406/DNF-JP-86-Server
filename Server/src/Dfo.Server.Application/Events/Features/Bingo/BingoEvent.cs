@@ -7,12 +7,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleService rules)
+internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleService nativeRules, BingoRuleService rules)
     : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(9696, "bingo",
         new(0, "initial", false, "数字揭秘赢好礼", "数字揭秘赢好礼", "在活动图标打开数字棋盘；文字模式可在普通聊天输入 !bingo。", "", "", null, null)
-        { Parameters = BingoRules.ToParameters(BingoRules.Default) }, SupportsNewSeason: true);
+        { Parameters = BingoRuleService.DefaultParameters }, SupportsNewSeason: true);
 
     private const int NativeHudEventId = 106;
 
@@ -26,38 +26,12 @@ internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleServ
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => native.Enabled
-        ? rules.CheckAvailabilityAsync(ct)
+        ? nativeRules.CheckAvailabilityAsync(ct)
         : ValueTask.FromResult(new ManagedEventAvailability(null));
 
-    public JsonElement ConfigureParameters(JsonElement? submitted) => BingoRules.ToParameters(BingoRules.Read(submitted));
+    public JsonElement ConfigureParameters(JsonElement? submitted) => rules.Configure(submitted);
 
-    public JsonElement? DescribeParameters(EventConfiguration configuration) => BingoRules.ToParameters(BingoRules.Read(configuration.Parameters));
-}
-
-internal sealed record BingoRules(int DailyCubes, int GoldPerLine, int BoxDropPercent)
-{
-    public static BingoRules Default { get; } = new(3, 1_000, 5);
-
-    public static JsonElement ToParameters(BingoRules rules) =>
-        JsonSerializer.SerializeToElement(new { dailyCubes = rules.DailyCubes, goldPerLine = rules.GoldPerLine, boxDropPercent = rules.BoxDropPercent });
-
-    public static BingoRules Read(JsonElement? submitted)
-    {
-        if (submitted is not { } value) return Default;
-        if (value.ValueKind != JsonValueKind.Object
-            || value.EnumerateObject().Any(property => property.Name is not ("dailyCubes" or "goldPerLine" or "boxDropPercent"))
-            || value.EnumerateObject().Select(property => property.Name).Distinct().Count() != value.EnumerateObject().Count()
-            || !value.TryGetProperty("dailyCubes", out var daily) || daily.ValueKind != JsonValueKind.Number
-            || !daily.TryGetInt32(out var limit) || limit is < 1 or > 30
-            || !value.TryGetProperty("goldPerLine", out var gold) || gold.ValueKind != JsonValueKind.Number
-            || !gold.TryGetInt32(out var amount) || amount is < 1 or > 100_000)
-            throw new ArgumentException("宾果每日箱数需为 1–30，单档金币需为 1–100000。");
-        var chance = Default.BoxDropPercent;
-        if (value.TryGetProperty("boxDropPercent", out var box)
-            && (box.ValueKind != JsonValueKind.Number || !box.TryGetInt32(out chance) || chance is < 0 or > 100))
-            throw new ArgumentException("数字揭秘赢好礼的箱子掉率须为 0–100 的整数。");
-        return new(limit, amount, chance);
-    }
+    public JsonElement? DescribeParameters(EventConfiguration configuration) => rules.Describe(configuration);
 }
 
 internal static class BingoRegistration
@@ -69,7 +43,7 @@ internal static class BingoRegistration
         services.AddSingleton<BingoNativeDomainService>();
         services.AddSingleton<IBingoNativeDomainService>(sp => sp.GetRequiredService<BingoNativeDomainService>());
         services.AddManagedEvent<BingoEvent>();
-        services.AddSingleton<BingoDungeonRuleService>();
+        services.AddSingleton<BingoRuleService>();
         services.AddSingleton<IWorldDropContribution, BingoWorldDrop>();
         services.AddSingleton<BingoTownNpcRuleService>();
         services.AddSingleton<IBingoDomainService, BingoDomainService>();
