@@ -136,9 +136,15 @@ public sealed class GmEventsHttpTests
             return result;
         }
     }
+    public sealed record Settle(DungeonClearSettled Clear) : ICommand<bool>;
+    public sealed class SettleHandler(Dfo.Server.Abstractions.DomainEvents.IEventService events) : ICommandHandler<Settle,bool>
+    {
+        public async ValueTask<bool> HandleAsync(CommandExecutionContext c,Settle q,CancellationToken ct)
+        { await events.EnqueueAsync(q.Clear,ct);return true; }
+    }
     private static void Content(IServiceCollection services,Rules? rules=null)
     {
-        services.AddFixtureCommand<ClearExperienceAlgorithmInput, ClearExperienceResult, ClearExperienceAlgorithmDriver>(FixtureUnitKind.Transactional);
+        services.AddFixtureCommand<Settle,bool,SettleHandler>(FixtureUnitKind.Transactional);
         services.AddSingleton<IWeeklyAttendanceDefinitionSource>(rules ?? new Rules());ConfigureDungeons(services);
         services.AddFixtureCommand<Act,bool,ActHandler>(FixtureUnitKind.Transactional);
     }
@@ -452,8 +458,14 @@ public sealed class GmEventsHttpTests
         await host.Services.GetRequiredService<Dfo.Server.Application.DomainEvents.DomainEventDispatcher>().DrainOnceAsync();await Settled(host);
         var user=await GmPlayerDirectoryHttpTests.ConnectAsync(host,1,21011);var session=GmPlayerDirectoryHttpTests.Publish(host,user,1,1,21011);
         var bus=DomainCommandFixture.Bus(host.Services);var run=Guid.NewGuid();
-        var clear=new ClearExperienceAlgorithmInput(new(1),new(1),1,new(86,0,1,50,1,1),Session:session,RunId:run,SettlementLevel:86);
-        Assert.True((await bus.SendAsync(clear)).AttendanceChanged);Assert.False((await bus.SendAsync(clear)).AttendanceChanged);await Clears(host,3);
+        // The settlement fact is delivered twice; the subscriber counts the run once and the direct record then finds it spent.
+        var settledClear=new DungeonClearSettled(new(1),new(1),new(run),1,Dfo.Server.Data.World.DungeonDifficulty.Normal,DungeonRunKind.Ordinary,86,
+            host.Services.GetRequiredService<TimeProvider>().GetUtcNow()){Awarded=true};
+        Assert.True(await bus.SendAsync(new Settle(settledClear)));Assert.True(await bus.SendAsync(new Settle(settledClear)));
+        await host.Services.GetRequiredService<Dfo.Server.Application.DomainEvents.DomainEventDispatcher>().DrainOnceAsync();await Settled(host);
+        Assert.Equal(1,(await host.Services.GetRequiredService<IWeeklyAttendanceDomainService>().StateAsync(new(1),
+            host.Services.GetRequiredService<TimeProvider>().GetUtcNow(),default)).RecommendedClears);
+        Assert.False(await bus.SendAsync(new Act(new(1),RunId:run)));await Clears(host,3);
         var decoderInfo=host.Services.GetServices<GameMessageDecoderRegistration>().Single(r=>r.Selector==1 && r.Type==0x0441);
         var request=((IGameMessageDecoder)host.Services.GetRequiredService(decoderInfo.DecoderType)).Decode(new(1,0x0441,0,1),Enumerable.Repeat((byte)0xFE,14).ToArray())!;
         sender.Messages.Clear();await host.Services.GetRequiredService<INetworkMessageDispatcher>().DispatchAsync(new(user.Connection),request,default);

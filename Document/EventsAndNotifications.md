@@ -85,7 +85,7 @@ GM 配置事务提交 `ManagedEventConfigurationChanged`（`managed-event.config
 
 `managed-event.refresh` 和 `managed-event.activation-refresh` 是仅当前实例投递的订阅者。
 各自向精确在线会话投影 `EventsChanged`，通过 `EventRefreshReason.ConfigurationChanged` 或 `ActivationChanged`
-携带活动 ID。通关使用全局原因 `DungeonClear`。签到领取等活动专属触发使用 `EventSignal`，携带活动 ID 和由活动解释的种类。通用处理器读取一次活动投影并调用活动
+携带活动 ID。签到领取等活动专属触发使用 `EventSignal`，携带活动 ID 和由活动解释的种类；订阅通关事实的活动以种类 `dungeon-clear` 刷新。尚在结算中直接记录的活动仍由结算 CMD 以全局原因 `DungeonClear` 刷新。通用处理器读取一次活动投影并调用活动
 注册的参与者，参与者自行解释原因及会话；比武轮次等专用状态广播由玩法处理。
 
 可靠订阅者在未提交事务内不能投影。活动在自己的事务里改变某角色的进度后，记录
@@ -94,7 +94,7 @@ GM 配置事务提交 `ManagedEventConfigurationChanged`（`managed-event.config
 
 通关结算在发放事务内为每个结算角色记录一次 `DungeonClearSettled`（`dungeon.clear-settled`），带运行的通关事实、
 结算等级与时刻。`IsOrdinaryClear` 是共同的基础判定（通关有效、非练习、普通副本）；本人参与、消耗疲劳、推荐等级等
-是各订阅者自己的条件。订阅者在独立事务中按 `RunId` 幂等记录，用 `SettledAt` 判断活动开放。
+是各订阅者自己的条件。订阅者在独立事务中按 `RunId` 幂等记录，用 `SettledAt` 判断活动开放；周签到与每日签到已按此订阅。
 结算画面上随通关发放的物品由 `IDungeonClearRewardContribution` 按 `Order` 在发放事务内提供，回执随结算帧发送。
 
 ## 消费边界

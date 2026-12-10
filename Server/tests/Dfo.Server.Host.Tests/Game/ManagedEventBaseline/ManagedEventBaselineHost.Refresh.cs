@@ -94,6 +94,20 @@ internal sealed partial class ManagedEventBaselineHost
         outbound.Clear();
         var request = new SetPlayResultRequest(new(1, 0x002E, 0, 1), ClientRankPoint: 80);
         Assert.True(await Get<ICommandBus>().SendAsync(new GameSetPlayResultCommand(new(Connection), request)));
+        await DeliverClearFactsAsync();
+    }
+
+    /// <summary>
+    /// Runs what follows a committed settlement: every subscriber of <see cref="DungeonClearSettled"/> in its own
+    /// transaction, then the progress refresh those subscribers recorded.
+    /// </summary>
+    internal async Task DeliverClearFactsAsync()
+    {
+        var dispatcher = Get<DomainEventDispatcher>();
+        foreach (var (group, subscribers) in Get<DomainEventRegistry>().Groups)
+            if (subscribers.Any(subscriber => subscriber.PayloadType == typeof(DungeonClearSettled)))
+                await dispatcher.DrainOnceAsync(group);
+        await dispatcher.DrainOnceAsync("managed-event.progress-refresh");
     }
 
     private async Task<DungeonRunState> PrepareSettlingRunAsync(byte basisLevel = 86, int dungeonId = 1, bool practice = false, bool consumesFatigue = false, bool cleared = true)

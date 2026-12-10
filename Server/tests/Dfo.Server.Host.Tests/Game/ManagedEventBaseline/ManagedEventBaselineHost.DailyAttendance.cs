@@ -56,13 +56,15 @@ internal sealed partial class ManagedEventBaselineHost
     {
         var run = await PrepareClearAsync();
         await SetDailyAttendanceMailFailureAsync(true);
-        var failure = await Record.ExceptionAsync(SubmitClearAsync);
-        Assert.NotNull(failure);
-        Assert.Contains("fixture mail failure", failure.ToString());
+        // The settlement commits by itself; the attendance subscriber's failed mail rolls back only its own
+        // transaction and leaves the delivery for retry.
+        await SubmitClearAsync();
+        Assert.Contains(host.Logs.Messages, message => message.Contains("daily-attendance.dungeon-clear"));
         Assert.Empty((await DailyAttendanceInboxAsync(Session.CharacterId)).SelectMany(mail => mail.Attachments));
         Assert.Equal(1, (await ReadDailyAttendanceAsync())!.RecommendedClears);
         await SetDailyAttendanceMailFailureAsync(false);
-        await SubmitClearAsync();
+        Now = Now.AddSeconds(1);
+        await DeliverClearFactsAsync();
         await WriteAsync(() => Get<IDungeonRunDepartureDomainService>().EndAsync(Session.CharacterId, run.RunId));
     }
 
