@@ -74,6 +74,7 @@ public sealed class HellDungeonEntryTests
             await using (var tx = f.Scope.Begin())
                 await Grant(f.Session);
             Assert.Empty(await mailbox.InboxAsync(f.Session.CharacterId));
+            Assert.Equal(0, f.Scalar("SELECT COUNT(*) FROM domain_events WHERE event_type='dungeon.clear-settled'"));
             Assert.True(runs.ReleaseSettlement(failed));
 
             foreach (var session in new[] { f.Session, second })
@@ -84,6 +85,18 @@ public sealed class HellDungeonEntryTests
                 Assert.NotNull(runs.CommitSettlement(claim));
                 Assert.Null(runs.TryClaimSettlement(session.CharacterId, run.RunId));
             }
+
+            // One fact per paid settlement, with the run's facts fixed at settlement.
+            Assert.Equal(2, f.Scalar("SELECT COUNT(*) FROM domain_events WHERE event_type='dungeon.clear-settled'"));
+            foreach (var member in Party)
+                Assert.Equal(1, f.Scalar($"""
+                    SELECT COUNT(*) FROM domain_events WHERE event_type='dungeon.clear-settled'
+                    AND json_extract(payload_json,'$.Character.Value')={member.CharacterId.Value}
+                    AND json_extract(payload_json,'$.Kind')={(int)DungeonRunKind.Hell}
+                    AND json_extract(payload_json,'$.SettlementLevel')=85 AND json_extract(payload_json,'$.ClientRankPoint')=99
+                    AND json_extract(payload_json,'$.Participated')=1 AND json_extract(payload_json,'$.Awarded')=1
+                    AND json_extract(payload_json,'$.HellPartyDefeated')=1 AND json_extract(payload_json,'$.PartySize')=2
+                    """));
 
             foreach (var member in Party)
             {

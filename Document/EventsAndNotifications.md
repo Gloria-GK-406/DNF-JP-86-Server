@@ -88,6 +88,15 @@ GM 配置事务提交 `ManagedEventConfigurationChanged`（`managed-event.config
 携带活动 ID。通关使用全局原因 `DungeonClear`。签到领取等活动专属触发使用 `EventSignal`，携带活动 ID 和由活动解释的种类。通用处理器读取一次活动投影并调用活动
 注册的参与者，参与者自行解释原因及会话；比武轮次等专用状态广播由玩法处理。
 
+可靠订阅者在未提交事务内不能投影。活动在自己的事务里改变某角色的进度后，记录
+`ManagedEventProgressChanged`（`managed-event.progress-changed`），由仅当前实例投递的 `managed-event.progress-refresh`
+在提交后向该角色投影同一活动 ID 和种类的 `EventSignal`，按角色、活动与种类合并。
+
+通关结算在发放事务内为每个结算角色记录一次 `DungeonClearSettled`（`dungeon.clear-settled`），带运行的通关事实、
+结算等级与时刻。`IsOrdinaryClear` 是共同的基础判定（通关有效、非练习、普通副本）；本人参与、消耗疲劳、推荐等级等
+是各订阅者自己的条件。订阅者在独立事务中按 `RunId` 幂等记录，用 `SettledAt` 判断活动开放。
+结算画面上随通关发放的物品由 `IDungeonClearRewardContribution` 按 `Order` 在发放事务内提供，回执随结算帧发送。
+
 ## 消费边界
 
 - 人群通知用于 PvP 大厅公示、会话清理以及队伍城镇投影等路径；
