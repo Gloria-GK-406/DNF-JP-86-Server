@@ -1,6 +1,6 @@
 # A21 拼块放置与翻牌配对（#516）
 
-[Issue #516](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/516) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 30 项。候选基于 `main@849300361`，数据库迁移为 v82 → v84。
+[Issue #516](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/516) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 30 项。合入候选基于 `main@906ced4c3`，主线数据库迁移为 v98 → v99。
 
 ## 首版玩家流程
 
@@ -42,5 +42,5 @@
 
 - `dotnet build Tool/PvfProbe/PvfProbe.csproj --no-restore --nologo` 通过。两份 PVF 的独立断言均通过，覆盖 10 板各 30 格、随机箱的等权拼块池、11 个未登记奖励、`3047 → 124 → 3044` 的索引冲突，以及 14 套翻牌盘面和两档奖励。
 - 隔离宿主覆盖 GM 配置、原生状态投影、真实结算命令、错配、重传和重连。翻满八对后旧盘面不可再翻，06:00 的在线刷新将剩余机会和已匹配记录清零并推送下一板，点数跨日保留。30 点和 150 点领取均核对扣点、单封邮件及余额不足时拒绝。现行真实 PVF 通过两档奖励的启用检查。
-- 迁移套件 107 项通过。1123 的隔离快照由 SQLite backup API 创建，从 v71 迁移到 v83，完整性检查、客户端版本校验、Gate 登录及活动启用读回通过。
+- 1123 的隔离快照由 SQLite backup API 创建，沿候选分支迁移至实验服 v84，完整性检查、客户端版本校验、Gate 登录及活动启用读回通过。实验服版本号与后续主线同号版本的结构不同，合入版验收使用主线基线的独立数据库。
 - 拼块放置 `229` 的专用提交、板完成与兑换尚未接入。首版的真实 A21 玩家操作见 [实机用例](user-test.md)。
