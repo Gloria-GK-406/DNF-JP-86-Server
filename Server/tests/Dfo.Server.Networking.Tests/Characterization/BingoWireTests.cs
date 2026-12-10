@@ -346,7 +346,31 @@ public sealed class BingoWireTests
         Assert.Equal(new object[] { 1L, 0L }, Assert.Single(await server.QueryAsync(
             "SELECT reset_used,claimed_through FROM event_bingo_native;", ct)));
 
-        await player.FenceAsync(ct);
+        var delivery = server.Services.GetRequiredService<IItemDeliveryDomainService>();
+        var receipt = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
+            () => delivery.GrantByMailAsync(new(1), new(1), [new(10000104, 100), new(3037, 1)], "Bingo mail fixture", ct)));
+        var mail = Assert.Single(receipt.MailIds);
+
+        async Task<WireFrame[]> ClaimAttachmentAsync(int itemId, bool accepted)
+        {
+            var attachment = (long)Assert.Single(await server.QueryAsync(
+                $"SELECT attachment_id FROM mailbox_attachments WHERE message_id={mail} AND item_template_id={itemId};", ct))[0]!;
+            var start = player.Frames.Count();
+            var body = new byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(body, checked((uint)attachment + 0x40000000));
+            Assert.Equal(accepted ? 1 : 0, (await SendAsync(0x005F, body)).Body[0]);
+            await player.FenceAsync(ct);
+            return player.Frames.Skip(start).ToArray();
+        }
+        Assert.DoesNotContain(await ClaimAttachmentAsync(3037, accepted: true), IsNativeSnapshot);
+        var claimFrames = await ClaimAttachmentAsync(10000104, accepted: true);
+        var refreshed = Assert.Single(claimFrames, IsNativeSnapshot);
+        Assert.True(reset.Body[..93].SequenceEqual(refreshed.Body[..93]));
+        Assert.Equal(new[] { 100, 0, 0, 0, 0 }, BoxCounts(refreshed.Body[93..]));
+        Assert.True(Array.FindIndex(claimFrames, frame => frame.Is(1, 0x005F))
+            < Array.FindIndex(claimFrames, IsNativeSnapshot));
+        Assert.DoesNotContain(await ClaimAttachmentAsync(10000104, accepted: false), IsNativeSnapshot);
+
         await SetAsync(new(id, 2, "disable"));
         calendar = await player.ReadUntilAsync(IsEventInfo, ct);
         Assert.False(HasBingoCalendar(calendar));

@@ -30,8 +30,8 @@ internal sealed class BingoEvent(BingoNativeSettings native, IBingoNativeDefinit
     {
         if (!native.Enabled) return new(null);
         if (await content.ReadAsync(ct).ConfigureAwait(false) is null) return new("PVF is missing the native Bingo board.");
-        for (var band = 0; band < BingoNativeRules.BoxBands; band++)
-            if (await actions.GetAsync(BingoNativeRules.FirstBox + band, ct).ConfigureAwait(false)
+        for (var band = 0; band < BingoNativeContent.BoxBands; band++)
+            if (await actions.GetAsync(BingoNativeContent.FirstBoxItemId + band, ct).ConfigureAwait(false)
                 is not { Action: StackableActionDefinition.BingoAction, IsReadable: true, BingoMaximumNumber: { } maximum }
                 || maximum != (band + 1) * BingoNativeRules.NumberBandWidth)
                 return new("PVF is missing a native Bingo cube.");

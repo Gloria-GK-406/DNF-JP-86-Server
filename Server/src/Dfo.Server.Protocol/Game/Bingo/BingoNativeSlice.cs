@@ -133,6 +133,8 @@ internal sealed class BingoNativeClientParticipant(IBingoNativeDomainService gam
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
         CancellationToken ct)
     {
+        if (context is ManagedEventClientContext.CarriedItemsChanged items && !items.ItemIds.Any(BingoNativeContent.IsBox))
+            return [];
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }
             || await game.ViewAsync(context.Session, context.At, ct).ConfigureAwait(false) is not { } state)
             return [];
@@ -141,6 +143,7 @@ internal sealed class BingoNativeClientParticipant(IBingoNativeDomainService gam
             ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
             ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
             ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
+            ManagedEventClientMoment.CarriedItemsChanged => ManagedEventClientAnchor.AfterCarriedItemsChanged,
             _ => throw new ArgumentOutOfRangeException(nameof(context)),
         };
         return [new(anchor, [new BingoNativeSnapshotMessage(state)])];
@@ -207,6 +210,6 @@ internal static class BingoNativeRegistration
         services.AddGameNotiMessageEncoder<BingoNativeMarkMessage, GameNotiStateSynchronizationEncoder<BingoNativeMarkMessage>>();
         services.AddManagedEventClientParticipant<BingoNativeClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 96), new(ManagedEventClientAnchor.RefreshAfterInformation, 96),
-            new(ManagedEventClientAnchor.AfterTownReturn, 96));
+            new(ManagedEventClientAnchor.AfterTownReturn, 96), new(ManagedEventClientAnchor.AfterCarriedItemsChanged, 96));
     }
 }

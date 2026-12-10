@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
+using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Events;
 
@@ -30,7 +31,7 @@ internal sealed class BingoWorldDrop(BingoNativeSettings native, ManagedEventCon
         {
             var random = new DropRandom(DropRandom.ForRound(seed, new(DropDrawEntry.World, round)));
             if (!random.Hits(chance, 100)) continue;
-            var item = BingoNativeRules.FirstBox + random.Next(BingoNativeRules.BoxBands) - 1;
+            var item = BingoNativeContent.FirstBoxItemId + random.Next(BingoNativeContent.BoxBands) - 1;
             result.Add(new(item, 1, DropRarity.Rare, DropItemKind.Stackable));
         }
         return result;

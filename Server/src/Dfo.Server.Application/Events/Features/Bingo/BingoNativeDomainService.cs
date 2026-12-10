@@ -16,8 +16,6 @@ internal sealed record BingoNativeSettings(bool Enabled);
 
 internal static class BingoNativeRules
 {
-    public const int FirstBox = 10000104;
-    public const int BoxBands = 5;
     public const int NumberBandWidth = 10;
     public const int ResetClears = 100;
     public const int RewardStages = 8;
@@ -73,8 +71,8 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
             return new(BingoNativeStatus.Unavailable);
         if (action == BingoNativeAction.Open)
         {
-            if (operand >= BingoNativeRules.BoxBands) return new(BingoNativeStatus.NoBox);
-            var itemId = BingoNativeRules.FirstBox + (int)operand;
+            if (operand >= BingoNativeContent.BoxBands) return new(BingoNativeStatus.NoBox);
+            var itemId = BingoNativeContent.FirstBoxItemId + (int)operand;
             var item = (await inventory.FindCarriedItemsAsync(player.CharacterId, itemId, ct).ConfigureAwait(false))
                 ?.FirstOrDefault(item => IsUsableBox(item, at));
             return item?.BusinessSlot is { } slot
@@ -129,7 +127,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
     public async ValueTask<ItemUseApplication?> TryOpenBoxAsync(SelectedSessionIdentity player, BusinessSlot slot,
         ItemReference item, IEffectFootprintRecorder footprint, CancellationToken ct)
     {
-        if (item.ItemId < BingoNativeRules.FirstBox || item.ItemId >= BingoNativeRules.FirstBox + BingoNativeRules.BoxBands)
+        if (!BingoNativeContent.IsBox(item.ItemId))
             return null;
         var at = clock.GetUtcNow();
         if (!CanPlay(player) || !IsUsableBox(item, at))
@@ -163,7 +161,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
         // The item and account board are settled in the caller's one write work unit.
         var day = days.PeriodDay(at);
         var state = await LoadAsync(player.AccountId, config.SeasonId, day, ct).ConfigureAwait(false);
-        var band = item.ItemId - BingoNativeRules.FirstBox;
+        var band = item.ItemId - BingoNativeContent.FirstBoxItemId;
         var drawn = (byte)(band * BingoNativeRules.NumberBandWidth + Random.Shared.Next(1, BingoNativeRules.NumberBandWidth + 1));
         var board = definition.Boards[state.BoardKey];
         var marks = (byte[])state.Marks.Clone();
@@ -181,10 +179,10 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
     private async ValueTask<BingoNativeView> BuildViewAsync(CharacterId character, BingoNativeProgress state,
         DateTimeOffset at, CancellationToken ct)
     {
-        var counts = new ushort[BingoNativeRules.BoxBands];
+        var counts = new ushort[BingoNativeContent.BoxBands];
         for (var band = 0; band < counts.Length; band++)
         {
-            var items = await inventory.FindCarriedItemsAsync(character, BingoNativeRules.FirstBox + band, ct)
+            var items = await inventory.FindCarriedItemsAsync(character, BingoNativeContent.FirstBoxItemId + band, ct)
                 .ConfigureAwait(false);
             counts[band] = (ushort)Math.Min(ushort.MaxValue,
                 items?.Where(item => IsUsableBox(item, at)).Sum(item => (long)item.Count) ?? 0);

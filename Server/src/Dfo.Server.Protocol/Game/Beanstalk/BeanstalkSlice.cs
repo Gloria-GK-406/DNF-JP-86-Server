@@ -105,7 +105,8 @@ internal sealed class BeanstalkParticipant(IBeanstalkDomainService beanstalk) : 
             ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
             ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
             ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            ManagedEventClientMoment.TownAreaEntering or ManagedEventClientMoment.TownAreaArrival => throw new InvalidOperationException(),
+            ManagedEventClientMoment.TownAreaEntering or ManagedEventClientMoment.TownAreaArrival
+                or ManagedEventClientMoment.CarriedItemsChanged => throw new InvalidOperationException(),
         };
         return [new(anchor, [new BeanstalkStageMessage(stage.Value)])];
     }

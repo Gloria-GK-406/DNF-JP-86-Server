@@ -5,6 +5,10 @@ public sealed record BingoNativeContent(IReadOnlyDictionary<byte, byte[]> Boards
     public const int Width = 9;
     public const int CellCount = Width * Width;
     public const int Center = CellCount / 2;
+    public const int FirstBoxItemId = 10000104;
+    public const int BoxBands = 5;
+
+    public static bool IsBox(int itemId) => itemId is >= FirstBoxItemId and < FirstBoxItemId + BoxBands;
 }
 
 public sealed record BingoNativeProgress(byte BoardKey, byte[] Marks, int Day, int Awarded, int Clears, bool ResetUsed,
