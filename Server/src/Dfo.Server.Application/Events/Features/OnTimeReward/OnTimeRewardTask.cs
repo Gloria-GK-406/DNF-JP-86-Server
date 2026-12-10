@@ -33,21 +33,22 @@ internal sealed class OnTimeRewardTask(OnTimeRewardDomainService rewards, IComma
 }
 
 internal sealed class OnTimeRewardDomainService(IInWorldSessionSnapshotQuery sessions, IOnTimeRewardLedger ledger,
-    IMailboxDomainService mailbox, OnTimeRewardOptions reward)
+    IMailboxDomainService mailbox, OnTimeRewardRuleService rules)
 {
     internal async ValueTask<(bool Recorded, int RecipientCount)> DeliverAsync(DateTimeOffset scheduledAt, CancellationToken ct)
     {
         var eligible = sessions.EnteredBy(scheduledAt);
         if (!await ledger.TryRecordAsync(scheduledAt, eligible.Count, ct).ConfigureAwait(false)) return (false, 0);
 
+        var reward = rules.MailAt(scheduledAt);
         foreach (var recipient in eligible)
         {
             var letter = MailBuilder.FromSystem(recipient.CharacterId)
                 .WithText("准点在线奖励", "感谢准点在线，请查收本期奖励。")
                 .WithDeliveryKey(FormattableString.Invariant($"on-time-reward:{scheduledAt.ToUnixTimeSeconds()}:{recipient.AccountId.Value}"))
-                .ExpiresAt(scheduledAt.AddDays(30));
-            if (reward.Gold > 0) letter.AddGold(reward.Gold);
-            if (reward.ItemId > 0) letter.AddStackable(reward.ItemId, reward.ItemCount);
+                .ExpiresAt(reward.ExpiresAt);
+            if (reward.Gold is { } gold) letter.AddGold(gold.Amount);
+            if (reward.Item is { } item) letter.AddStackable(item.ItemId, item.Count);
             await mailbox.SendAsync(letter.Build(), ct).ConfigureAwait(false);
         }
         return (true, eligible.Count);

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
@@ -22,7 +21,7 @@ internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEv
     public async ValueTask<PcRoomTimePointState?> StateAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         if (await ActiveAsync(account, now, ct) is not { } active) return null;
-        return Project(active.Rules, await ReadAsync(active, account, Day(now), ct));
+        return active.Rules.Project(await ReadAsync(active, account, Day(now), ct));
     }
 
     public async ValueTask<PcRoomTimePointResult> ProcessAsync(SelectedSessionIdentity session, DateTimeOffset now,
@@ -37,17 +36,17 @@ internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEv
         await AccrueAsync(active, account, interval.Start, now, ct);
         var day = Day(now);
         var progress = await ReadAsync(active, account, day, ct);
-        var reward = Claimable(request, active.Rules, progress);
+        var reward = active.Rules.Claimable(request, progress);
         if (reward is null || !await store.MarkClaimedAsync(active.Configuration.SeasonId, account, day,
                 1 << request.Index, request.Action == PcRoomTimePointAction.Period, ct))
-            return new(Project(active.Rules, progress));
+            return new(active.Rules.Project(progress));
 
         var mailScope = request.Action == PcRoomTimePointAction.Period ? -1 : day;
         var deliveryKey = FormattableString.Invariant(
             $"pcroom-time-point:{active.Configuration.SeasonId}:{account.Value}:{mailScope}:{request.Index}");
         await delivery.GrantByMailAsync(account, session.CharacterId, [new ItemDeliveryGrant(reward.ItemId, reward.Count)],
             active.Configuration.Title, ct, new(null, deliveryKey));
-        return new(Project(active.Rules, await ReadAsync(active, account, day, ct)), Claimed: true);
+        return new(active.Rules.Project(await ReadAsync(active, account, day, ct)), Claimed: true);
     }
 
     public (DateTimeOffset Start, DateTimeOffset End)? DepartureInterval(SelectedSessionIdentity session, DateTimeOffset now) =>
@@ -70,9 +69,9 @@ internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEv
         if (!eligibility.IsEligible(account)) return null;
         var configuration = await events.ConfigurationAsync(PcRoomTimePointEvent.Definition.EventId, ct);
         if (configuration?.State is not { } frozen || !periods.IsActive(configuration, now)
-            || (await rules.CheckAvailabilityAsync(configuration, prepareState: false, ct)).UnavailableReason is not null)
+            || rules.Effective(frozen) is not { } effective)
             return null;
-        return new(configuration, frozen.Deserialize<PcRoomTimePointDefinition>()!);
+        return new(configuration, effective);
     }
 
     private async ValueTask AccrueAsync(ActivePeriod active, AccountId account, DateTimeOffset entered, DateTimeOffset ended,
@@ -93,7 +92,7 @@ internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEv
             var day = Day(DateTimeOffset.FromUnixTimeMilliseconds(from));
             var endOfDay = DateTimeOffset.FromUnixTimeMilliseconds(day).AddDays(1).ToUnixTimeMilliseconds();
             var segmentEnd = Math.Min(until, endOfDay);
-            await store.AccrueAsync(configuration.SeasonId, account, day, from, segmentEnd, active.Rules.Daily[^1].Required, ct);
+            await store.AccrueAsync(configuration.SeasonId, account, day, from, segmentEnd, active.Rules.DailyLimit, ct);
             from = segmentEnd;
         }
     }
@@ -101,32 +100,7 @@ internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEv
     private long Day(DateTimeOffset now) => reset.PeriodStart(now).ToUnixTimeMilliseconds();
 
     private ValueTask<PcRoomTimePointProgress> ReadAsync(ActivePeriod active, AccountId account, long day, CancellationToken ct) =>
-        store.ProgressAsync(active.Configuration.SeasonId, account, day, active.Rules.Daily[^1].Required, ct);
+        store.ProgressAsync(active.Configuration.SeasonId, account, day, active.Rules.DailyLimit, ct);
 
-    private static PcRoomTimePointReward? Claimable(PcRoomTimePointRequest request, PcRoomTimePointDefinition rules,
-        PcRoomTimePointProgress progress)
-    {
-        var (stages, value, claimed) = request.Action switch
-        {
-            PcRoomTimePointAction.Daily => (rules.Daily, progress.DailyMilliseconds, progress.DailyClaimed),
-            PcRoomTimePointAction.Period => (rules.Period, (long)progress.CompletedDays, progress.PeriodClaimed),
-            _ => (Array.Empty<PcRoomTimePointReward>(), 0L, (byte)0),
-        };
-
-        if ((uint)request.Index >= (uint)stages.Length || value < stages[request.Index].Required
-            || (claimed & (1 << request.Index)) != 0) return null;
-        return stages[request.Index];
-    }
-
-    private static PcRoomTimePointState Project(PcRoomTimePointDefinition rules, PcRoomTimePointProgress progress)
-    {
-        uint gray = 0;
-        for (var index = 0; index < rules.Period.Length; index++)
-            if (progress.CompletedDays >= rules.Period[index].Required && (progress.PeriodClaimed & (1 << index)) != 0)
-                gray |= 1u << index;
-
-        return new((uint)(progress.DailyMilliseconds / 1000), progress.CompletedDays, progress.DailyClaimed, gray);
-    }
-
-    private sealed record ActivePeriod(EventConfiguration Configuration, PcRoomTimePointDefinition Rules);
+    private sealed record ActivePeriod(EventConfiguration Configuration, PcRoomTimePointRule Rules);
 }

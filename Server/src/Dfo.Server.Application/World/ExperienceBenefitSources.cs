@@ -118,7 +118,7 @@ internal sealed class HotTimeExperienceBenefits(IDungeonRunQueryDomainService ru
         var percent = 0;
         if (occasion.Event == ExperienceEvent.DungeonClear && occasion.RunId is { } runId
             && runs.Find(occasion.Character) is { } run && run.RunId == runId
-            && run.Layout.DungeonId == occasion.DungeonId && HotTimeEvent.AppliesTo(run.Layout))
+            && run.Layout.DungeonId == occasion.DungeonId && HotTimeRuleService.AppliesTo(run.Layout))
             percent = (await hotTime.ReadAsync(occasion.Character, at, ct).ConfigureAwait(false)).ExperiencePercent;
         return new("hot-time", GameplayBenefitScope.For(occasion.Character),
             percent == 0 ? [] : [DungeonExperienceBenefits.Entry("experience", "疲劳燃烧", 710,

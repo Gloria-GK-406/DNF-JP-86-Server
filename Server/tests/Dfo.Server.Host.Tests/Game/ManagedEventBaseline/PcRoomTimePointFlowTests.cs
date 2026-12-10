@@ -7,7 +7,6 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Scheduling;
-using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.ManagedEvents;
@@ -147,8 +146,7 @@ public sealed class PcRoomTimePointFlowTests
             services.AddSingleton<IDailyAttendanceDefinitionSource, DailyAttendanceTests.FixtureRewards>();
             services.AddSingleton<IItemUseRuleDefinitionSource, NoItemUseRules>();
             services.AddSingleton<ITownDefinitionSource, NoTownContent>();
-            if (eligible) services.AddSingleton<IPcRoomTimePointEligibility, TestEligibility>();
-        });
+        }, overrides: new Dictionary<string, string?> { ["PcRoomTimePoint:EligibleAccountIds"] = eligible ? " 1, 1, 7 " : "7" });
 
     private static async Task EnableAsync(ManagedEventBaselineHost server)
     {
@@ -160,11 +158,6 @@ public sealed class PcRoomTimePointFlowTests
     private sealed class Content : IPcRoomTimePointDefinitionSource
     {
         public PcRoomTimePointDefinition Read() => new([new(60_000, 3, 1), new(120_000, 3, 2)], [new(1, 3, 3)]);
-    }
-
-    private sealed class TestEligibility : IPcRoomTimePointEligibility
-    {
-        public bool IsEligible(AccountId account) => account.Value == 1;
     }
 
     private sealed class NoItemUseRules : IItemUseRuleDefinitionSource

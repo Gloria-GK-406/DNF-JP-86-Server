@@ -22,7 +22,7 @@ internal sealed class HotTimePlayerDomainService(HotTimeProgressService progress
         if (!state.HasAttributeProgress || (await channels.ResolveAsync(session.ListenerPort, ct).ConfigureAwait(false)).IsPvp)
             return default;
         var buff = !returningToTown && state.AttributeStage > 0 && runs.Find(session.CharacterId) is { } run
-            && HotTimeEvent.AppliesTo(run.Layout) ? HotTimeAttributes.Stages[state.AttributeStage - 1].BuffId : 0;
+            && HotTimeRuleService.AppliesTo(run.Layout) ? HotTimeAttributes.Stages[state.AttributeStage - 1].BuffId : 0;
         return new(buff, Reconcile: true);
     }
 }
@@ -32,6 +32,7 @@ internal static class HotTimeRegistration
     public static void AddHotTime(this IServiceCollection services)
     {
         services.AddManagedEvent<HotTimeEvent>();
+        services.TryAddSingleton<HotTimeRuleService>();
         services.TryAddSingleton<HotTimeProgressService>();
         services.TryAddSingleton<IHotTimePlayerDomainService, HotTimePlayerDomainService>();
     }

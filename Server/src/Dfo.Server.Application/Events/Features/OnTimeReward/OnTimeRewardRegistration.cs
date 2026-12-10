@@ -6,8 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed record OnTimeRewardOptions(int Gold, int ItemId, int ItemCount);
-
 internal static class OnTimeRewardRegistration
 {
     internal const string TaskId = "event.on-time-reward";
@@ -24,13 +22,7 @@ internal static class OnTimeRewardRegistration
         if (minutes is < -840 or > 840)
             throw new ArgumentOutOfRangeException("OnTimeReward:UtcOffsetMinutes", "The UTC offset must be between -840 and 840 minutes.");
 
-        var gold = settings.GetValue("Gold", 10_000);
-        var item = settings.GetValue<int>("ItemId");
-        var count = settings.GetValue<int>("ItemCount");
-        if (gold < 0 || item < 0 || count < 0 || (item == 0) != (count == 0) || gold == 0 && item == 0)
-            throw new ArgumentException("OnTimeReward requires positive Gold or both a positive ItemId and ItemCount.");
-
-        services.AddSingleton(new OnTimeRewardOptions(gold, item, count));
+        services.AddSingleton(OnTimeRewardRuleService.ReadSettings(settings));
         services.AddScoped<OnTimeRewardTask>();
         services.AddScoped<OnTimeRewardDomainService>();
         return services.AddScheduledTask(new(TaskId, new DailyTaskSchedule(at, TimeSpan.FromMinutes(minutes)), typeof(OnTimeRewardTask)));

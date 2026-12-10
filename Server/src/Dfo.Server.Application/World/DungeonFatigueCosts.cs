@@ -40,7 +40,7 @@ internal sealed class DungeonFatigueCosts(
             ushort? remaining = null;
             if (chargeRule.FullCost.HasValue && (shouldConsume ??= await consumption.ShouldConsumeAsync(ct).ConfigureAwait(false)))
                 remaining = (await fatigue.BalanceAtAsync(character, at, ct).ConfigureAwait(false)).Remaining;
-            var charge = chargeRule.Resolve(character, remaining) with { CountsForHotTime = HotTimeEvent.AppliesTo(layout) };
+            var charge = chargeRule.Resolve(character, remaining) with { CountsForHotTime = HotTimeRuleService.AppliesTo(layout) };
             payments.Add(new(charge, LuckyCharacterBenefitRuleService.BurningWasCharged(snapshot, charge)));
         }
         return payments;

@@ -62,7 +62,7 @@ internal static class PcRoomTimePointRegistration
     {
         services.AddManagedEvent<PcRoomTimePointEvent>();
         services.TryAddSingleton<PcRoomTimePointRuleService>();
-        services.TryAddSingleton<IPcRoomTimePointEligibility, PcRoomTimePointEligibility>();
+        services.TryAddSingleton<IPcRoomTimePointEligibility>(sp => sp.GetRequiredService<PcRoomTimePointRuleService>());
         services.TryAddSingleton<PcRoomTimePointDomainService>();
         services.TryAddSingleton<IPcRoomTimePointDomainService>(sp => sp.GetRequiredService<PcRoomTimePointDomainService>());
         services.AddSingleton<IEventInfoEntryDomainService>(sp => sp.GetRequiredService<PcRoomTimePointDomainService>());

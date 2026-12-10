@@ -1,22 +1,7 @@
-using System.Globalization;
-using System.Text.Json;
-using Dfo.Server.Abstractions.Configuration;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Inventory;
-using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Events;
-
-internal sealed class PcRoomTimePointEligibility(IServerConfigService configuration) : IPcRoomTimePointEligibility
-{
-    private readonly HashSet<int> eligible = configuration.GetConfig<string>("PcRoomTimePoint:EligibleAccountIds")
-        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Select(id => int.Parse(id, NumberStyles.None, CultureInfo.InvariantCulture)).ToHashSet();
-
-    public bool IsEligible(AccountId account) => account.Value > 0 && eligible.Contains(account.Value);
-}
 
 internal sealed class PcRoomTimePointEvent(PcRoomTimePointRuleService rules, IPcRoomTimePointPersistence progress)
     : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventConfigurationConstraint
@@ -34,44 +19,5 @@ internal sealed class PcRoomTimePointEvent(PcRoomTimePointRuleService rules, IPc
     {
         if ((current.StartsAt != startsAt || current.EndsAt != endsAt) && await progress.HasProgressAsync(current.SeasonId, ct))
             throw new ArgumentException("本期已有玩家进度。改期请新建期次。");
-    }
-}
-
-internal sealed class PcRoomTimePointRuleService(IPcRoomTimePointDefinitionSource source, IItemPlacementRuleService items)
-{
-    public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
-        bool prepareState, CancellationToken ct)
-    {
-        try
-        {
-            var rules = source.Read();
-            Validate(rules.Daily, 18000000);
-            Validate(rules.Period, 365);
-            var serialized = JsonSerializer.SerializeToElement(rules);
-            if (configuration.State is { } frozen && !JsonElement.DeepEquals(frozen, serialized))
-                return new("当前 PVF 与本期规则不同。请恢复原 PVF 或明确新建期次。");
-            if (prepareState)
-                foreach (var reward in rules.Daily.Concat(rules.Period))
-                    if (await items.PlacementForAsync(reward.ItemId, ct) is not { WorldClass: ItemWorldClass.Interchangeable })
-                        return new($"活动奖励 {reward.ItemId} 无可用的堆叠道具投递规则。");
-
-            return new(null, prepareState ? serialized : null);
-        }
-        catch (Exception error) when (error is not OperationCanceledException)
-        {
-            return new(error.Message);
-        }
-    }
-
-    private static void Validate(PcRoomTimePointReward[] rewards, int limit)
-    {
-        if (rewards.Length is < 1 or > 4) throw new InvalidDataException("活动必须有一至四档奖励。");
-        var previous = 0;
-        foreach (var reward in rewards)
-        {
-            if (reward.Required <= previous || reward.Required > limit || reward.ItemId <= 0 || reward.Count <= 0)
-                throw new InvalidDataException("活动档位阈值或奖励无效。");
-            previous = reward.Required;
-        }
     }
 }
