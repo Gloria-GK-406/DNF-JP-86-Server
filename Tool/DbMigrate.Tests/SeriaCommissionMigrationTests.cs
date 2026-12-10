@@ -1,3 +1,4 @@
+using Dfo.Server.Persistence.Schema;
 using Microsoft.Data.Sqlite;
 
 namespace DbMigrate.Tests;
@@ -18,6 +19,7 @@ public sealed class SeriaCommissionMigrationTests
                 DROP TABLE seria_commission_draw;
                 DROP TABLE seria_commission_clear;
                 DROP TABLE seria_commission;
+                DROP TABLE event_dice_board;
                 INSERT INTO accounts(account_id,m_id) VALUES(1,'retained');
                 INSERT INTO event_configuration(event_id,revision,input) VALUES(2208,1,'{}');
                 PRAGMA user_version=99;
@@ -25,7 +27,7 @@ public sealed class SeriaCommissionMigrationTests
             command.ExecuteNonQuery();
 
             var upgraded = Migrator.Migrate(path, backup: false);
-            Assert.Equal((99L, 100L), (upgraded.From, upgraded.To));
+            Assert.Equal((99L, (long)CharacterDatabaseSchema.Version), (upgraded.From, upgraded.To));
             command.CommandText = """
                 SELECT (SELECT COUNT(*) FROM seria_commission)
                      + (SELECT COUNT(*) FROM seria_commission_clear)

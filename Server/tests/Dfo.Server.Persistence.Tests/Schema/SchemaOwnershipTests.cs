@@ -51,7 +51,7 @@ public sealed class SchemaOwnershipTests
 
         // Counted rather than sampled: naming a handful of tables would stay green while forty of
         // the declarations went missing.
-        Assert.Equal(214, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(215, shape.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Contains("event_dice_board(account_id:INTEGER,bonus_session:TEXT,game_day:INTEGER,laps:INTEGER,position:INTEGER,season_id:TEXT,turn:INTEGER,used_rolls:INTEGER)", shape, StringComparison.Ordinal);
         Assert.Contains("event_fatigue_reward(account_id:INTEGER,day:INTEGER,points:INTEGER,recipient_id:INTEGER,season_id:TEXT)", shape, StringComparison.Ordinal);
         Assert.Contains("event_lucky_pick_draws(", shape, StringComparison.Ordinal);
