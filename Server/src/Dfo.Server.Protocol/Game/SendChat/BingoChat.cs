@@ -4,11 +4,13 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Protocol.Game.Bingo;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
 
 /// <summary>Private text entry for the bingo candidate through the existing area-chat route.</summary>
-internal sealed class BingoChat(IBingoDomainService bingo, ICommandWorkUnits units, IGameCommandOutbox outbox)
+internal sealed class BingoChat(IBingoDomainService bingo, IBingoNativeDomainService nativeBingo,
+    ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock)
 {
     public async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
         SendChatRequest request, CancellationToken ct)
@@ -21,6 +23,16 @@ internal sealed class BingoChat(IBingoDomainService bingo, ICommandWorkUnits uni
         if (GameRequestFreshness.IsStale(request.Metadata)) return true;
 
         var args = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (args.Length == 1 && await nativeBingo.ViewAsync(recipient.Session, clock.GetUtcNow(), ct).ConfigureAwait(false)
+            is { RewardPending: true } pending)
+        {
+            await outbox.RegisterExplicitAsync(recipient.Session.ConnectionId, new(
+                [.. BingoNativeFrames.Synchronize(pending),
+                    new GameServerNoticeMessage("[Bingo] 已恢复领奖，请点击棋盘的领取按钮。", GameServerNoticeModes.ChatLine)], []), ct)
+                .ConfigureAwait(false);
+            return true;
+        }
+
         var number = 0;
         var action = BingoAction.Help;
         if (args.Length == 1) action = BingoAction.Show;

@@ -65,7 +65,9 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
     [
         new(Rule.Stale, "Game/GameRequestFreshness.cs", "IsStale", 1, "the one definition of a stale frame"),
         new(Rule.Stale, "Game/SendChat/BingoChat.cs", "TryHandleAsync", 1,
-            "the bingo text entry cannot spend a new cube on a replayed area-chat frame"),
+            "the bingo text entry cannot spend a new cube or replay native claim presentation on a stale area-chat frame"),
+        new(Rule.Stale, "Game/Bingo/BingoNativeSlice.cs", "HandleAsync", 1,
+            "native bingo drops replays before consuming a box, resetting the board, or claiming rewards"),
         new(Rule.Stale, "Game/Party/PeerStreetAssaultCommands.cs", "InviteToStreetAssaultAsync", 1,
             "0x000A type 4 cannot reopen a street assault invitation from a stale frame"),
         new(Rule.Stale, "Game/Party/PeerStreetAssaultCommands.cs", "RespondToStreetAssaultAsync", 1,

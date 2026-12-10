@@ -121,9 +121,21 @@ internal static class BingoNativeFrames
             return [];
         // A full-board snapshot marks the A21 window finished before its animation can offer the claim.
         // Send the actual pre-completion board with current box counts, then introduce the new marks.
-        return [new BingoNativeSnapshotMessage(state with { Progress = start.Progress, Lines = start.Lines }),
-            new BingoNativeMarkMessage(result.Drawn, state.Progress.Marks, ShowCompletion: true)];
+        return PresentCompletion(state with { Progress = start.Progress, Lines = start.Lines }, state, result.Drawn);
     }
+
+    internal static IGameServerMessage[] Synchronize(BingoNativeView state)
+    {
+        if (!state.RewardPending) return [new BingoNativeSnapshotMessage(state)];
+        // A21 has no request when opening the HUD panel and treats a plain eight-line snapshot as claimed.
+        // For an already earned reward, reconstruct only the visual transition; never alter durable marks.
+        var start = state with { Progress = state.Progress with { Marks = new byte[BingoNativeContent.CellCount] }, Lines = 0 };
+        return PresentCompletion(start, state, drawn: 0);
+    }
+
+    private static IGameServerMessage[] PresentCompletion(BingoNativeView start, BingoNativeView completed, byte drawn) =>
+        [new BingoNativeSnapshotMessage(start),
+            new BingoNativeMarkMessage(drawn, completed.Progress.Marks, ShowCompletion: true)];
 
     internal static void WriteMarks(Span<byte> target, byte[] marks)
     {
@@ -158,7 +170,7 @@ internal sealed class BingoNativeClientParticipant(IBingoNativeDomainService gam
             ManagedEventClientMoment.CarriedItemsChanged => ManagedEventClientAnchor.AfterCarriedItemsChanged,
             _ => throw new ArgumentOutOfRangeException(nameof(context)),
         };
-        return [new(anchor, [new BingoNativeSnapshotMessage(state)])];
+        return [new(anchor, BingoNativeFrames.Synchronize(state))];
     }
 }
 

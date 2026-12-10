@@ -390,10 +390,52 @@ public sealed class BingoWireTests
         Assert.Equal((byte)'1', animation.Body[45]);
         Assert.Equal(1U, BinaryPrimitives.ReadUInt32LittleEndian(animation.Body[^4..]));
         Assert.True(Array.IndexOf(completion, beforeMark) < Array.IndexOf(completion, animation));
+
+        // A rapid click arriving after the eighth line must neither spend a box nor supersede the claim animation.
+        var beforeExtraOpen = player.Frames.Count();
+        Assert.Equal(0, (await SendAsync(0x034F, [0])).Body[0]);
+        var boxStock = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
+            () => contents.FindCarriedItemsAsync(new(1), 10000104, ct)));
+        var remaining = Assert.Single(boxStock!);
+        Assert.Equal(100, remaining.Count);
+        slot = A21InventoryLayout.ToGameSlot(remaining.BusinessSlot!.Value);
+        BinaryPrimitives.WriteInt16LittleEndian(rightClick, (short)slot.Index);
+        rightClick[2] = (byte)slot.Space;
+        Assert.Equal(0, (await SendAsync(0x0204, rightClick)).Body[0]);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(beforeExtraOpen),
+            frame => IsNativeSnapshot(frame) || frame.Is(0, 0x01C6));
+        Assert.Equal(100L, Assert.Single(await server.QueryAsync(
+            "SELECT SUM(count) FROM item_slots WHERE owner_scope='character' AND owner_id=1 AND id=10000104;", ct))[0]);
+
+        // Recover a fully marked legacy board without going backwards in storage or granting rewards early.
+        var full = Enumerable.Repeat((byte)1, 81).ToArray();
+        full[40] = 0; // Real client report: 16 lines from boxes; no central answer yet.
+        await server.ExecuteSqlAsync($"UPDATE event_bingo_native SET marks=X'{Convert.ToHexString(full)}';", ct);
+        var beforeRecovery = player.Frames.Count();
+        await SendChatAsync(player, "!bingo", ct);
+        await player.FenceAsync(ct);
+        AssertPendingRecovery(player.Frames.Skip(beforeRecovery).ToArray());
+
+        var lateDelivery = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
+            () => delivery.GrantByMailAsync(new(1), new(1), [new(10000105, 1)], "Late Bingo fixture", ct)));
+        AssertPendingRecovery(await ClaimAttachmentAsync(Assert.Single(lateDelivery.MailIds), 10000105, accepted: true));
+        var beforeLateQuiz = player.Frames.Count();
+        Assert.Equal(0, (await SendAsync(0x0203, answer)).Body[0]);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(beforeLateQuiz),
+            frame => IsNativeSnapshot(frame) || frame.Is(0, 0x01C6));
+        Assert.Equal(full, (byte[])Assert.Single(await server.QueryAsync("SELECT marks FROM event_bingo_native;", ct))[0]!);
+        Assert.Equal(0L, Assert.Single(await server.QueryAsync("SELECT claimed_through FROM event_bingo_native;", ct))[0]);
+
         Assert.Equal(1, (await SendAsync(0x0202, [])).Body[0]);
         var claimed = await player.ReadUntilAsync(IsNativeSnapshot, ct);
         Assert.Equal(1, claimed.Body[92]);
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
+        var afterClaim = player.Frames.Count();
+        await SendChatAsync(player, "!bingo", ct);
+        await player.FenceAsync(ct);
+        Assert.DoesNotContain(player.Frames.Skip(afterClaim), frame => frame.Is(0, 0x01C6));
         Assert.Collection(await server.QueryAsync("""
             SELECT a.item_template_id, a.item_count, a.gold_amount
             FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
@@ -444,6 +486,18 @@ public sealed class BingoWireTests
         Assert.Equal(0, (await SendAsync(0x034F, [0])).Body[0]);
         Assert.Equal(0, (await SendAsync(0x0015, buy)).Body[0]);
         Assert.Empty(await CubesAsync(dropContext));
+    }
+
+    private static void AssertPendingRecovery(WireFrame[] frames)
+    {
+        var start = Assert.Single(frames, IsNativeSnapshot);
+        Assert.Equal(0, start.Body[92]);
+        Assert.All(start.Body[5..86].ToArray(), mark => Assert.Equal((byte)'0', mark));
+        var mark = Assert.Single(frames, frame => frame.Is(0, 0x01C6));
+        Assert.Equal(80, mark.Body[5..86].ToArray().Count(value => value == (byte)'1'));
+        Assert.Equal((byte)'0', mark.Body[45]);
+        Assert.Equal(1U, BinaryPrimitives.ReadUInt32LittleEndian(mark.Body[^4..]));
+        Assert.True(Array.IndexOf(frames, start) < Array.IndexOf(frames, mark));
     }
 
     private static void AssertResetProgress(WireFrame snapshot, ushort clears, byte resets)

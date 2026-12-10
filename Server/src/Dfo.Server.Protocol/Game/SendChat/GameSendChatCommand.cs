@@ -77,6 +77,7 @@ internal sealed partial class GameSendChatCommandHandler(
     IFishingDomainService fishing,
     IFarmDomainService farm,
     IBingoDomainService bingo,
+    IBingoNativeDomainService nativeBingo,
     TimeProvider clock,
     IPhoenixWeaponDomainService phoenixWeapons,
     ILogger<GameSendChatCommandHandler> logger) : ICommandHandler<GameSendChatCommand, bool>,
@@ -87,7 +88,7 @@ internal sealed partial class GameSendChatCommandHandler(
     private readonly PhantomAnvilChat phantomAnvil = new(anvil, units, outbox, clock);
     private readonly SlotMachineChat slotChat = new(slotMachine, units, outbox);
     private readonly FarmChat farmChat = new(farm, units, outbox, clock);
-    private readonly BingoChat bingoChat = new(bingo, units, outbox);
+    private readonly BingoChat bingoChat = new(bingo, nativeBingo, units, outbox, clock);
 
     public ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSendChatCommand command, CancellationToken ct)
     {

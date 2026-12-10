@@ -19,7 +19,11 @@ public sealed record BingoNativeProgress(byte BoardKey, byte[] Marks, int Day, i
     int ClaimedThrough);
 
 public sealed record BingoNativeView(BingoNativeProgress Progress, ushort[] BoxCounts, int Lines, ushort ResetClearRequirement,
-    byte AvailableResets);
+    byte AvailableResets)
+{
+    public bool RewardPending => Lines >= BingoNativeContent.RewardStages
+        && Progress.ClaimedThrough < BingoNativeContent.RewardStages;
+}
 
 public enum BingoNativeAction { Open, Quiz, Claim, Reset }
 public enum BingoNativeStatus { Ok, Unavailable, NoBox, WrongAnswer, NotEarned, AlreadyDone, ResetUnavailable }

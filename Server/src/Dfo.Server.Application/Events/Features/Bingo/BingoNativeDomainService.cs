@@ -85,7 +85,8 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
         switch (action)
         {
             case BingoNativeAction.Quiz:
-                if (state.Marks[BingoNativeContent.Center] != 0) return new(BingoNativeStatus.AlreadyDone);
+                if (state.Marks[BingoNativeContent.Center] != 0 || RoundComplete(state))
+                    return new(BingoNativeStatus.AlreadyDone);
                 if (operand != definition.Answers[(byte)day.Day]) return new(BingoNativeStatus.WrongAnswer);
                 var quiz = (byte[])state.Marks.Clone();
                 quiz[BingoNativeContent.Center] = 1;
@@ -164,6 +165,9 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
         // The item and account board are settled in the caller's one write work unit.
         var day = days.PeriodDay(at);
         var state = await LoadAsync(player.AccountId, config.SeasonId, day, ct).ConfigureAwait(false);
+        // The native board freezes at eight lines. Late clicks must not spend boxes or reset the
+        // client's completion animation with a new snapshot.
+        if (RoundComplete(state)) return new(BingoNativeStatus.AlreadyDone);
         var band = item.ItemId - BingoNativeContent.FirstBoxItemId;
         var drawn = (byte)(band * BingoNativeRules.NumberBandWidth + Random.Shared.Next(1, BingoNativeRules.NumberBandWidth + 1));
         var board = definition.Boards[state.BoardKey];
@@ -182,11 +186,13 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
 
     private static BingoNativeCompletionStart? CompletionStart(BingoNativeProgress before, BingoNativeView after)
     {
-        if (after.Lines < BingoNativeContent.RewardStages || after.Progress.ClaimedThrough >= BingoNativeContent.RewardStages)
-            return null;
+        if (!after.RewardPending) return null;
         var beforeLines = BingoNativeRules.Lines(before.Marks);
         return beforeLines < BingoNativeContent.RewardStages ? new(before, beforeLines) : null;
     }
+
+    private static bool RoundComplete(BingoNativeProgress state) =>
+        BingoNativeRules.Lines(state.Marks) >= BingoNativeContent.RewardStages;
 
     private async ValueTask<BingoNativeView> BuildViewAsync(CharacterId character, BingoNativeProgress state,
         DateTimeOffset at, CancellationToken ct)
