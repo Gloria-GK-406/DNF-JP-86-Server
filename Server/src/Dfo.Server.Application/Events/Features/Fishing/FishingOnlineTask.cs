@@ -9,7 +9,7 @@ using Dfo.Server.Application.Scheduling;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class FishingOnlineTask(FishingRules rules, ISelectedSessionSnapshotQuery online,
+internal sealed class FishingOnlineTask(FishingRuleService rules, ISelectedSessionSnapshotQuery online,
     IOnlineUserQueryDomainService users, IEventManagementDomainService events, IFishingDomainService fishing,
     ICommandWorkUnits units, ICommandProjections projections, TimeProvider clock) : IScheduledGameplayTask
 {

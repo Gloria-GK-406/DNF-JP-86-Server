@@ -5,7 +5,7 @@ namespace Dfo.Server.Application.Events;
 
 internal sealed record FishingTownNpcOptions(bool Enabled);
 
-internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, FishingTownNpcOptions options, FishingRules rules)
+internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, FishingTownNpcOptions options, FishingRuleService rules)
 {
     internal const int VisibilityEventId = 2155;
     internal const byte TownId = 2;
