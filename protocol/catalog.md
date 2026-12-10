@@ -111,7 +111,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ## #509 分段热时与活动 Buff（候选待实机）
 
-**ClientStatic / CurrentImplementation。** A21 原生阶段提示和角色着色读取 `0x0024 +8` 更新的角色状态，`0x006C` 身份 `15` 开启热时模式。配套 PVF 与期次规则匹配时可启用原生显示。原生提示和着色待实机。[协议记录](patterns/a21-hot-time.md) · [三方证据与验收](../Document/tasks/a21-activity-509/README.md)
+**ClientStatic / CurrentImplementation / ClientVerified。** A21 原生阶段提示和角色着色读取 `0x0024 +8` 更新的角色状态，`0x006C` 身份 `15` 开启热时模式。配套 PVF 与期次规则匹配时可启用原生显示。隔离实机确认第五段提示和 Buff 可见，超限后 Buff 消失。当前配套 PVF 的着色字段为零。[协议记录](patterns/a21-hot-time.md) · [三方证据与验收](../Document/tasks/a21-activity-509/README.md)
 
 ## 2026-12-01 商城赠礼与活动单件购买（#456，赠礼成功路径 A21 实机通过）
 
