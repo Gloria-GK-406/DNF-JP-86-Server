@@ -152,7 +152,7 @@ internal sealed partial class GameSendChatCommandHandler(
             }, ct).ConfigureAwait(false);
             if (sessions.IsInWorld(speaker))
                 await outbox.RegisterExplicitAsync(connection.ConnectionId,
-                    new(FishingChat.Replies(result, fishingInput.Action, clock.GetUtcNow()), []), ct)
+                    new(FishingChat.Replies(result, clock.GetUtcNow()), []), ct)
                     .ConfigureAwait(false);
             return true;
         }

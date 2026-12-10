@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 93;
+    public const int Version = 94;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -182,6 +182,7 @@ internal static class CharacterDatabaseSchema
         Apply(connection, transaction, Tables);
         DeclareEventConfiguration(connection, transaction);
         DeclareFishing(connection, transaction);
+        DeclareFishingNative(connection, transaction);
         DeclareRecommendedClears(connection, transaction);
         DeclareFourDayChallenge(connection, transaction);
         DeclareBeanstalk(connection, transaction);
@@ -421,6 +422,18 @@ internal static class CharacterDatabaseSchema
                 bait_claimed INTEGER NOT NULL CHECK(bait_claimed IN (0,1)),
                 attempts INTEGER NOT NULL CHECK(attempts >= 0),
                 pending TEXT,
+                PRIMARY KEY(account_id,season_id,day)
+            );
+            """]);
+
+    internal static void DeclareFishingNative(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_fishing_native_day(
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                day INTEGER NOT NULL,
+                progress TEXT NOT NULL,
                 PRIMARY KEY(account_id,season_id,day)
             );
             """]);

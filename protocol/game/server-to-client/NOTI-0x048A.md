@@ -63,3 +63,7 @@ BodyLength = 未知（字段集合已知不完整）
 ## 逆向工作日志
 
 <!-- 走过的死胡同也要写：它能避免下一个人重复同样的尝试。 -->
+
+## #95 原生在线制饵候选
+
+**CurrentImplementation。** 跟随进世界活动表，活动刷新及阶段刚完成时下发 `u8 ready + u32 stageElapsedSeconds + i8 stage`。阶段 0/1/2 分别对应 PVF 的 900/900/1800 秒；`ready=1` 为领取状态，三档已领取用 `stage=-1, ready=0`。客户端 `0x002CA8A0` 写入就绪位并按非零弹提示，`0x002CA980` 按该位切换控件。客户端静态、服务端 TCP 已验，原生图标、渲染及收工画面待实机。[原生验收](../../../Document/tasks/a21-activity-95/native-ui.md)

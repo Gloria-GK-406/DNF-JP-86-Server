@@ -26,7 +26,7 @@ internal static class FishingChat
         };
     }
 
-    internal static IReadOnlyList<IGameServerMessage> Replies(FishingResult result, FishingAction action, DateTimeOffset at)
+    internal static IReadOnlyList<IGameServerMessage> Replies(FishingResult result, DateTimeOffset at)
     {
         var messages = new List<IGameServerMessage>();
         foreach (var debit in result.Debits ?? [])
@@ -40,10 +40,7 @@ internal static class FishingChat
             messages.Add(GameInventoryDelivery.Notification(new(group.Key,
                 [.. group.GroupBy(item => item.Slot).Select(items => new InventoryItemState(null,
                     A21InventoryLayout.ToGameSlot(items.Key).Index, items.Last().Snapshot.ToCore()))], at)));
-        var message = result.Message;
-        if (action == FishingAction.Help)
-            message += " !fish bait 领饵，!fish cast 1/2/3 抛竿，!fish reel 收竿，!fish cancel 取消，!fish exchange 2/3 兑换。";
-        messages.Add(new GameServerNoticeMessage(message, GameServerNoticeModes.ChatLine));
+        messages.Add(new GameServerNoticeMessage(result.Message, GameServerNoticeModes.ChatLine));
         return messages;
     }
 }

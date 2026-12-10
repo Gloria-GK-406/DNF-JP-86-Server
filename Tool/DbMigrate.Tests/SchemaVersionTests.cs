@@ -74,6 +74,7 @@ public sealed class SchemaVersionTests
             var freshShape = ShapeOf(path);
             Execute(path, """
                 DROP TABLE event_fishing_day;
+                DROP TABLE event_fishing_native_day;
                 PRAGMA user_version=92;
                 INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
                 INSERT INTO characters(character_id,account_id,name) VALUES(71,7,'member');
@@ -87,6 +88,30 @@ public sealed class SchemaVersionTests
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM characters WHERE character_id=71 AND account_id=7"));
             Assert.Equal(1, Scalar(path, "SELECT COUNT(*) FROM event_configuration WHERE event_id=7 AND revision=5"));
             Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_fishing_day"));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
+    public void Version_ninety_three_adds_native_fishing_and_keeps_the_candidate_ledger()
+    {
+        var path = Unversioned.NewPath("fishing-native-v93");
+        try
+        {
+            _ = Unversioned.Open(path);
+            var freshShape = ShapeOf(path);
+            Execute(path, """
+                DROP TABLE event_fishing_native_day;
+                PRAGMA user_version=93;
+                INSERT INTO accounts(account_id,m_id) VALUES(7,'kept');
+                INSERT INTO event_fishing_day(account_id,season_id,day,bait_claimed,attempts)
+                VALUES(7,'season',123,1,4);
+                """);
+            var migrated = Migrator.Migrate(path, backup: false);
+            Assert.Equal((93L, 94L), (migrated.From, migrated.To));
+            Assert.Equal(freshShape, ShapeOf(path));
+            Assert.Equal(4, Scalar(path, "SELECT attempts FROM event_fishing_day WHERE account_id=7"));
+            Assert.Equal(0, Scalar(path, "SELECT COUNT(*) FROM event_fishing_native_day"));
         }
         finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
     }

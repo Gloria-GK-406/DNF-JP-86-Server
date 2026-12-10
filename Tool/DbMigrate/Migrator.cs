@@ -117,6 +117,7 @@ public static class Migrator
             [90] = connection => CharacterDatabaseSchema.DeclareLuckyPickDay(connection),
             [91] = CompleteActivitySchema,
             [92] = connection => CharacterDatabaseSchema.DeclareFishing(connection),
+            [93] = connection => CharacterDatabaseSchema.DeclareFishingNative(connection),
         };
 
     private static void CompleteActivitySchema(SqliteConnection connection)

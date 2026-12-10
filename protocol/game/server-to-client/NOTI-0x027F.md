@@ -135,4 +135,4 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 
 ## 钓鱼池塘（#95）
 
-**ContentStatic / CurrentImplementation。** dev PVF 的池塘 NPC 20205 声明显隐事件 2155。隔离服开启 `Fishing:EnableTownNpc` 后，GM 活动 60095 控制暗黑城活动广场 `2:2` 的候选点位 `(2050,240)`。隔离 TCP 核对关闭只撤下、开放先撤后摆、离开不重发与重进再次投影，并校验 [NOTI 0x006C](NOTI-0x006C.md) 的 2155 开关。真实客户端渲染与点击结果仍待验收。见 [#95 实机步骤](../../../Document/tasks/a21-activity-95/README.md#1123-隔离服复测)。
+**ContentStatic / CurrentImplementation。** dev PVF 的池塘 NPC 20205 声明显隐事件 2155。隔离服开启 `Fishing:EnableTownNpc` 后，GM 活动 60095 控制暗黑城活动广场 `2:2` 的候选点位 `(2050,240)`。隔离 TCP 核对关闭只撤下、开放先撤后摆、离开不重发与重进再次投影，并校验 [NOTI 0x006C](NOTI-0x006C.md) 的 2155 开关。原生模式同时摆放钓鱼精灵 20204（候选坐标 1940,240），为制饵窗口和商店提供入口。真实客户端渲染与点击结果仍待验收。见 [#95 原生实机步骤](../../../Document/tasks/a21-activity-95/native-ui.md#1123-原生隔离服)。

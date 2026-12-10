@@ -101,8 +101,11 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             && await luckyPick.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } pickNpc)
             displays.Add(new(pickNpc, await events.IsOpenAsync<LuckyPickEvent>(now, ct).ConfigureAwait(false)));
         if ((changedEventId is null || changedEventId == FishingEvent.Definition.EventId)
-            && await fishing.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } pond)
-            displays.Add(new(pond, await events.IsOpenAsync<FishingEvent>(now, ct).ConfigureAwait(false)));
+            && await fishing.ReadPlacementsAsync(townId, areaId, ct).ConfigureAwait(false) is { Count: > 0 } fishingNpcs)
+        {
+            var open = await events.IsOpenAsync<FishingEvent>(now, ct).ConfigureAwait(false);
+            displays.AddRange(fishingNpcs.Select(npc => new TownNpcDisplay(npc, open)));
+        }
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

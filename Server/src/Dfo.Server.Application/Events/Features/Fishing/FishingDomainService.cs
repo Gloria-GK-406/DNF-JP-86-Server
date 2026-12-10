@@ -4,16 +4,18 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class FishingDomainService(FishingRules rules, IEventManagementDomainService events,
+internal sealed partial class FishingDomainService(FishingRules rules, IEventManagementDomainService events,
     IEventPersistence configurations, IFishingPersistence days, IDailyResetRuleService reset,
     IOnlineCharacterRuntimeDomainService runtime, ICharacterDomainService characters,
     ICharacterBusinessInventoryDomainService inventory, IMaterialConsumptionDomainService materials,
-    IItemDeliveryDomainService delivery, ICharacterActivityAdmission admission) : IFishingDomainService
+    IItemDeliveryDomainService delivery, ICharacterActivityAdmission admission,
+    ISelectedSessionDomainService sessions, FishingPondRewards pondRewards) : IFishingDomainService
 {
     private readonly Guid instanceId = Guid.NewGuid();
 
@@ -23,6 +25,8 @@ internal sealed class FishingDomainService(FishingRules rules, IEventManagementD
         await configurations.AcquireWriteAsync(ct);
         if (!await events.IsOpenAsync<FishingEvent>(now, ct))
             return new("钓鱼活动未开放。");
+        if (rules.Native)
+            return new("请在原生活动窗口领取鱼饵，在暗黑城的池塘钓鱼。");
         var configuration = await configurations.ConfigurationAsync(FishingEvent.Definition.EventId, ct)
             ?? FishingEvent.Definition.InitialConfiguration;
         var day = reset.PeriodDay(now);
@@ -51,7 +55,8 @@ internal sealed class FishingDomainService(FishingRules rules, IEventManagementD
         switch (action)
         {
             case FishingAction.Help:
-                return new($"今日已收竿 {state.Attempts}/{rules.DailyAttempts}。");
+                return new($"今日已收竿 {state.Attempts}/{rules.DailyAttempts}。"
+                    + " !fish bait 领饵，!fish cast 1/2/3 抛竿，!fish reel 收竿，!fish cancel 取消，!fish exchange 2/3 兑换。");
             case FishingAction.Bait:
                 if (state.BaitClaimed) return new("本账号已领过今日鱼饵。");
                 var bait = await Grant(session, FishingRules.Baits[0], rules.DailyBait, ct);

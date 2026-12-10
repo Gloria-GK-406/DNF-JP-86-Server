@@ -238,7 +238,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 ### 钓鱼（#95，聊天候选待实机）
 
-**ClientStatic。** [CMD 0x01B2](game/client-to-server/0x01B2.md) 的小池塘分支区分手动和自动，复用同号历史道具回执。[NOTI 0x03FD](game/server-to-client/NOTI-0x03FD.md) 更新窗口护符状态。[CMD 0x04B0](game/client-to-server/0x04B0.md) 和 [NOTI 0x048A](game/server-to-client/NOTI-0x048A.md) 更新另一鱼饵活动窗口。[NOTI 0x0019](game/server-to-client/NOTI-0x0019.md) 在 A21 为裸返回。主线尚无专用钓鱼接线、归档实帧或实机确认。[版本证据、实现边界及验收流程](../Document/tasks/a21-activity-95/README.md)
+**ClientStatic。** [CMD 0x01B2](game/client-to-server/0x01B2.md) 的小池塘分支区分手动和自动，复用同号历史道具回执。[NOTI 0x03FD](game/server-to-client/NOTI-0x03FD.md) 更新窗口护符状态。[CMD 0x04B0](game/client-to-server/0x04B0.md) 和 [NOTI 0x048A](game/server-to-client/NOTI-0x048A.md) 更新另一鱼饵活动窗口。[NOTI 0x0019](game/server-to-client/NOTI-0x0019.md) 在 A21 为裸返回。主线尚无专用钓鱼接线；本地 #95 候选已实现池塘和在线鱼饵原生请求与通知。无归档官方实帧或本候选实机确认；[原生验收](../Document/tasks/a21-activity-95/native-ui.md)。
 
 **CurrentImplementation。** 任务分支通过 [CMD 0x0011](game/client-to-server/0x0011.md#钓鱼候选95) 区域聊天接入领饵、抛竿、收竿及兑换，使用既有系统聊天和背包投影。原生池塘交互仍待实机取证。
 
