@@ -32,7 +32,8 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
     IInventoryCapacityRuleService capacityRules, ICharacterNameTagDomainService nameTags,
     IGuildRedPacketPurchasePolicy redPackets, ICharacterRenameDomainService renames,
     CharacterRenameRuleService renameRules, ICharacterIdentityQueryDomainService identities, ICharacterTable owners,
-    IItemLifecycleDomainService lifecycle, IMailboxDomainService mailbox) : ICeraShopDomainService
+    IItemLifecycleDomainService lifecycle, IMailboxDomainService mailbox,
+    ICharacterSkillStateDomainService skills) : ICeraShopDomainService
 {
     public async ValueTask<CeraShopPurchaseResult> PurchaseAsync(SelectedSessionIdentity session, CeraShopPurchaseInput input,
         DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken cancellationToken)
@@ -66,6 +67,12 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         if (renameCards.Length > 0 && (renameCards is not [1]
             || !await renames.CanPurchaseMallCardAsync(session, progress.Level, now, cancellationToken).ConfigureAwait(false)))
             return CeraShopPurchaseResult.Refused(CeraShopRejection.PurchaseRestricted, "Character rename card is unavailable.");
+        if (!quote.SkillBuilds.IsEmpty)
+        {
+            var builds = await skills.BuildsAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
+            if (quote.SkillBuilds.Any(builds.IsUnlocked))
+                return CeraShopPurchaseResult.Refused(CeraShopRejection.PurchaseRestricted, "Skill build is already unlocked.");
+        }
         quote = redPackets.Prepare(quote, now);
         IReadOnlyList<DomainEffect> restrictionEffects = [];
         if (!quote.Restrictions.IsEmpty)
@@ -135,6 +142,11 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
         if (!quote.NameTags.IsEmpty)
             await nameTags
                 .PurchaseAsync(session.AccountId, session.CharacterId, quote.NameTags, now, cancellationToken).ConfigureAwait(false);
+        foreach (var build in quote.SkillBuilds)
+        {
+            footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
+            await skills.UnlockAsync(session.CharacterId, build, cancellationToken).ConfigureAwait(false);
+        }
         foreach (var subscription in quote.Subscriptions)
         {
             footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
@@ -198,6 +210,7 @@ internal sealed class CeraShopDomainService(ISelectedSessionDomainService sessio
                     _ => InventoryContainerType.AccountCargo,
                 }).Distinct().ToArray(),
                 PremiumEntitlements = entitlements, PremiumUsageSlots = usage, NameTagChanged = !quote.NameTags.IsEmpty,
+                SkillBuildChanged = !quote.SkillBuilds.IsEmpty,
                 PurchaseRestrictions = quote.Restrictions.IsEmpty ? null
                     : (await restrictions.ReadAsync(session.AccountId, now, cancellationToken).ConfigureAwait(false)).Entries,
                 GrantedPremiums = entitlements?.Premiums.Where(p => rules.SellsPremium(p.PremiumType)

@@ -18,6 +18,8 @@ public sealed record CeraShopProductDefinition(int ProductId, int ItemId, int Co
     public ImmutableArray<int> ServiceSlots { get; init; } = [];
     public CeraShopPurchaseRestrictionDeclaration? PurchaseRestriction { get; init; }
     public bool GiftDisallowed { get; init; }
+    /// <summary>The catalog's <c>[not stackable buy]</c> list: at most one per purchase.</summary>
+    public bool NotStackableBuy { get; init; }
 }
 
 public sealed record CeraShopPurchaseRestrictionDeclaration(int RestrictionId, int CooldownDays, int InitialFlag);
@@ -37,4 +39,6 @@ public sealed record CeraShopItemDefinition(int ItemId, string Source, CeraShopI
     ImmutableArray<CeraShopDiagnostic> Diagnostics)
 {
     public bool IsNameTag { get; init; }
+    /// <summary>The account contract <c>etc/premiumlist_new.etc</c> declares for this item, if any.</summary>
+    public CeraShopPremiumDeclaration? Premium { get; init; }
 }

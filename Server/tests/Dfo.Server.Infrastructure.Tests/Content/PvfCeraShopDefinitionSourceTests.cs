@@ -281,7 +281,7 @@ public sealed class PvfCeraShopDefinitionSourceTests
     }
 
     [SkippableFact]
-    public async Task Mixed_package_exposes_service_components_and_unimplemented_purchase_restrictions_are_explicit()
+    public async Task Mixed_package_exposes_service_components_and_catalog_purchase_facts()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         using var provider = ContentArchive.CreateProvider();
@@ -291,9 +291,16 @@ public sealed class PvfCeraShopDefinitionSourceTests
         Assert.Contains(mixed.Components, x => x.ItemId == 33);
         Assert.Equal(CeraShopItemKind.Service, (await source.GetItemAsync(33, default))?.Kind);
         Assert.Equal(CeraShopItemKind.Stackable, (await source.GetItemAsync(2683470, default))?.Kind);
-        var restricted = await source.GetProductAsync(100494, default);
-        Assert.NotNull(restricted);
-        Assert.Contains(restricted.Diagnostics, x => x.Code == "PurchaseRestriction");
+        Assert.Equal(new CeraShopPremiumDeclaration(22, TimeSpan.FromDays(7)), (await source.GetItemAsync(33, default))?.Premium);
+        Assert.Null((await source.GetItemAsync(2683470, default))?.Premium);
+        // [not stackable buy] is a catalog fact the shop rule interprets, not an unexplained refusal.
+        var ticket = await source.GetProductAsync(100494, default);
+        Assert.NotNull(ticket);
+        Assert.True(ticket.NotStackableBuy);
+        Assert.Empty(ticket.Diagnostics);
+        Assert.False((await source.GetProductAsync(100039, default))!.NotStackableBuy);
+        // The NPC-shop daily counter does not restrict a cera purchase; the coin carries no diagnostic.
+        Assert.Empty((await source.GetItemAsync(42, default))!.Diagnostics);
         Assert.Null(await source.GetProductAsync(int.MaxValue, default));
         Assert.Null(await source.GetItemAsync(int.MaxValue, default));
     }
@@ -367,15 +374,18 @@ public sealed class PvfCeraShopDefinitionSourceTests
     {
         var errors = PvfCeraShopDefinitionSource.ParseInstanceDeclarations(
             [new("[expiration date]", [new(PvfTokenKind.QuotedString, 99)]),
-             new("[usable period]", [new(PvfTokenKind.Int32, 7)]),
+             new("[usable period]", [new(PvfTokenKind.QuotedString, 7)]),
+             new("[usable period]", Numbers(-1)),
+             new("[usable period]", Numbers(7, 1)),
              new("[trade limit]", [new(PvfTokenKind.Int32, 1)])], "synthetic");
-        Assert.Equal(3, errors.Length);
+        Assert.Equal(5, errors.Length);
         Assert.All(errors, x => Assert.Equal("UnsupportedInstanceDeclaration", x.Code));
         Assert.Empty(PvfCeraShopDefinitionSource.ParseInstanceDeclarations(
             [new("[usable period]", [new(PvfTokenKind.Int32, 0)])], "synthetic"));
+        // A single positive day count is a lifetime from acquisition, which placement already applies.
         Assert.Empty(PvfCeraShopDefinitionSource.ParseInstanceDeclarations(
-            [new("[usable period]", Numbers(10))], "synthetic", isGuildRedPacket: true));
-        Assert.NotEmpty(PvfCeraShopDefinitionSource.ParseInstanceDeclarations(
-            [new("[usable period]", Numbers(7))], "synthetic", isGuildRedPacket: true));
+            [new("[usable period]", Numbers(7))], "synthetic"));
+        Assert.Empty(PvfCeraShopDefinitionSource.ParseInstanceDeclarations(
+            [new("[usable period]", Numbers(10))], "synthetic"));
     }
 }

@@ -65,6 +65,8 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         internal static readonly PvfField<IReadOnlyList<PvfToken>> ExpirationDateField = PvfField.Tokens("[expiration date]", optional: true);
         internal static readonly PvfField<IReadOnlyList<PvfToken>> UsablePeriodField = PvfField.Tokens("[usable period]", optional: true);
         internal static readonly PvfField<int> TradeLimitField = PvfField.Int32("[trade limit]", optional: true);
+        // An NPC-shop counter (PvfNpcShopDefinitionSource); the A21 shop sells such items without it.
+        internal static readonly PvfField<IReadOnlyList<PvfToken>> DailyPurchaseLimitField = PvfField.Tokens("[daily purchase limit]", optional: true);
     }
 
     private const string CatalogPath = "etc/cerashop.etc";
@@ -72,7 +74,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
     private readonly Dictionary<int, CeraShopProductDefinition?> products = [];
     private readonly Dictionary<int, CeraShopItemDefinition?> items = [];
     private readonly Dictionary<int, (string Category, PvfToken[] Values, bool Malformed)> rows = [];
-    private readonly HashSet<int> serviceItems = [], serviceProducts = [], restricted = [], onlyCera = [], onlyPoint = [];
+    private readonly HashSet<int> serviceItems = [], serviceProducts = [], notStackableBuy = [], onlyCera = [], onlyPoint = [];
     private readonly HashSet<int> giftDisallowed = [];
     private readonly Dictionary<int, CeraShopPurchaseRestrictionDeclaration> purchaseRestrictions = [];
     private readonly List<CeraShopDiagnostic> contentDiagnostics = [];
@@ -163,7 +165,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
             if (section.Name == Fields.BuyOnlyCeraField.Name) AddIntegers(onlyCera, section, Fields.BuyOnlyCeraField);
             if (section.Name == Fields.GiftDisallowanceField.Name) AddIntegers(giftDisallowed, section, Fields.GiftDisallowanceField);
             if (section.Name == Fields.BuyOnlyCeraPointField.Name) AddIntegers(onlyPoint, section, Fields.BuyOnlyCeraPointField);
-            if (section.Name == Fields.NotStackableBuyField.Name) AddIntegers(restricted, section, Fields.NotStackableBuyField);
+            if (section.Name == Fields.NotStackableBuyField.Name) AddIntegers(notStackableBuy, section, Fields.NotStackableBuyField);
             if (section.Name == Fields.BuyRestrictItemField.Name)
             {
                 _ = Fields.BuyRestrictItemField.Decode(provider.Archive, section.Values, "Cera shop classification");
@@ -193,7 +195,6 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         var diagnostics = result.Diagnostics.ToBuilder();
         diagnostics.AddRange(contentDiagnostics);
         if (row.Malformed) diagnostics.Add(new("MalformedCatalog", CatalogPath, "Duplicate product or incomplete category row."));
-        if (restricted.Contains(id)) diagnostics.Add(new("PurchaseRestriction", CatalogPath, "Unimplemented catalog purchase restriction."));
         if (purchaseRestrictions.TryGetValue(id, out var restriction) && restriction.InitialFlag != 1)
             diagnostics.Add(new("PurchaseRestriction", CatalogPath, $"Unsupported initial purchase restriction flag {restriction.InitialFlag}."));
         if (item is null) diagnostics.Add(new("MissingItem", CatalogPath, $"Item {itemId} is not readable."));
@@ -218,6 +219,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         {
             PurchaseRestriction = restriction,
             GiftDisallowed = giftDisallowed.Contains(id),
+            NotStackableBuy = notStackableBuy.Contains(id),
             ServiceSlots = slots.ToImmutable(),
             // The declaration as the content states it; which premiums are on sale is the shop rule's to decide.
             Premium = row.Category == Fields.PremiumField.Name && premiumTerms.TryGetValue(itemId, out var premium)
@@ -321,7 +323,7 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
             if (depth == 0) top.Add(section);
         }
         if (depth != 0) Error("MalformedItem", "Unclosed booster section.");
-        errors.AddRange(ParseInstanceDeclarations(top, path, !isEquipment && id is >= 490003263 and <= 490003266));
+        errors.AddRange(ParseInstanceDeclarations(top, path));
         string? Text(PvfField<string> tag)
         {
             var matches = top.Where(section => tag.Matches(section.Name)).ToArray();
@@ -371,7 +373,8 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         if (minimum is < 0) Error("MalformedPurchaseLevel", "Negative purchase level.");
         foreach (var section in top)
             if ((section.Name.Contains("buy", StringComparison.Ordinal) || section.Name.Contains("purchase", StringComparison.Ordinal))
-                && section.Name != Fields.RestrictBuyLevelCashshopField.Name) Error("PurchaseRestriction", section.Name);
+                && section.Name != Fields.RestrictBuyLevelCashshopField.Name && section.Name != Fields.DailyPurchaseLimitField.Name)
+                Error("PurchaseRestriction", section.Name);
         var durability = Number(Fields.DurabilityField) ?? 0;
         if (durability is < 0 or > ushort.MaxValue) Error("MalformedItem", "Invalid durability.");
         var components = ImmutableArray.CreateBuilder<CeraShopComponent>();
@@ -467,7 +470,11 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         }
         return new(id, path, kind, (ushort)Math.Clamp(durability, 0, ushort.MaxValue), Text(Fields.AttachTypeField) == "[sealing]",
             minimum, components.ToImmutable(), selections.ToImmutable(), avatar, creature, errors.ToImmutable())
-            { IsNameTag = isEquipment && type == "[name tag]" };
+            {
+                IsNameTag = isEquipment && type == "[name tag]",
+                // As the content states it; whether a package may deliver it as a contract is the shop rule's call.
+                Premium = premiumTerms.TryGetValue(id, out var premium) ? new(premium.Type, premium.Duration) : null,
+            };
     }
 
     internal static (ImmutableArray<CeraShopComponent> Components, ImmutableArray<CeraShopDiagnostic> Diagnostics)
@@ -560,11 +567,11 @@ internal sealed class PvfCeraShopDefinitionSource(PvfArchiveProvider provider) :
         return offset == values.Count && abilities.Count > 0 ? (abilities.ToImmutable(), [])
             : ([], [new("UnsupportedAvatarAbilities", source, "Empty, malformed or duplicate avatar option.")]);
     }
-    internal static ImmutableArray<CeraShopDiagnostic> ParseInstanceDeclarations(IEnumerable<Section> sections, string source,
-        bool isGuildRedPacket = false) =>
+    // A single positive day count is the lifetime the placement reader already applies from the moment
+    // of acquisition (70 CStackableItem::make_item); other forms stay unexplained and refused.
+    internal static ImmutableArray<CeraShopDiagnostic> ParseInstanceDeclarations(IEnumerable<Section> sections, string source) =>
         sections.Where(s => (s.Name == Fields.ExpirationDateField.Name || s.Name == Fields.UsablePeriodField.Name || s.Name == Fields.TradeLimitField.Name))
-            .Where(s => !(isGuildRedPacket && s.Name == Fields.UsablePeriodField.Name
-                && s.Values is [{ Kind: PvfTokenKind.Int32, Value: 10 }]))
+            .Where(s => !(s.Name == Fields.UsablePeriodField.Name && s.Values is [{ Kind: PvfTokenKind.Int32, Value: > 0 }]))
             .Where(s => s.Values.Any(t => t.Kind != PvfTokenKind.Int32 || t.Value != 0))
             .Select(s => new CeraShopDiagnostic("UnsupportedInstanceDeclaration", source, s.Name))
             .ToImmutableArray();

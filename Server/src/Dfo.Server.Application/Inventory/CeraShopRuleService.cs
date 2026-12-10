@@ -35,6 +35,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
         var subscriptions = ImmutableArray.CreateBuilder<CeraShopSubscriptionGrant>();
         var nameTags = ImmutableArray.CreateBuilder<Dfo.Server.Abstractions.Characters.NameTagPurchase>();
         var restrictions = ImmutableArray.CreateBuilder<CeraShopPurchaseRestrictionDeclaration>();
+        var skillBuilds = ImmutableArray.CreateBuilder<Dfo.Server.Data.Characters.SkillBuildId>();
         try
         {
             foreach (var entry in input.Entries)
@@ -50,6 +51,10 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                     throw Refuse(CeraShopRejection.UnsupportedProduct, $"Product {entry.ProductId}: invalid quantity or price.");
                 if (gift && (product.GiftDisallowed || product.IsService))
                     throw Refuse(CeraShopRejection.UnsupportedProduct, $"Product {entry.ProductId} cannot be sent as a gift.");
+                var skillBuild = SkillBuildExpansionRule.Sells(product);
+                // Only the skill build ticket has a known one-per-purchase meaning; any other listed product stays refused.
+                if (product.NotStackableBuy && !skillBuild)
+                    throw Refuse(CeraShopRejection.UnsupportedProduct, $"Product {entry.ProductId}: unrecognized [not stackable buy] product.");
                 if (product.PurchaseRestriction is { } restriction)
                 {
                     if (restriction.RestrictionId <= 0 || restriction.CooldownDays < 0 || restriction.InitialFlag != 1)
@@ -69,6 +74,12 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                         product.ProductId, product.ItemId, cancellationToken).ConfigureAwait(false);
                     if (expansion is not null && product.Count == 1 && price.Period == 0)
                         expansions.Add(expansion);
+                    else if (skillBuild)
+                    {
+                        if (skillBuilds.Contains(SkillBuildExpansionRule.Unlocks))
+                            throw Refuse(CeraShopRejection.PurchaseRestricted, "A skill build can be unlocked only once.");
+                        skillBuilds.Add(SkillBuildExpansionRule.Unlocks);
+                    }
                     else if (product.Category == "[visual]" && product.Count == 1 && product.ServiceDays > 0)
                     {
                         var item = await content.GetItemAsync(product.ItemId, cancellationToken).ConfigureAwait(false);
@@ -112,7 +123,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                 if (root.Kind != CeraShopItemKind.Package && (!entry.AvatarChoices.IsEmpty || !entry.Selections.IsEmpty))
                     throw Refuse(CeraShopRejection.InvalidChoice, "Options lists require a package declaration.");
                 await ExpandAsync(root, product.Count, Expiration(price.Period, now), entry.Attribute,
-                    root.Kind == CeraShopItemKind.Package, choices, [], grants, characterLevel, now, cancellationToken)
+                    root.Kind == CeraShopItemKind.Package, choices, [], grants, subscriptions, characterLevel, now, cancellationToken)
                     .ConfigureAwait(false);
                 choices.RequireAllUsed();
                 products.Add(product.ProductId);
@@ -123,8 +134,12 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
             if (gift && grants.Any(grant => grant.Item.Kind == CeraShopItemKind.Avatar && !ItemLifetime.At(grant.ExpireDate).IsPermanent
                 || grant.Placement.Destination.Space is BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot))
                 throw Refuse(CeraShopRejection.UnsupportedProduct, "Cart contains items that cannot be delivered as gifts.");
+            // Contracts and skill builds belong to the buyer's own account and character.
+            if (gift && (subscriptions.Count > 0 || skillBuilds.Count > 0))
+                throw Refuse(CeraShopRejection.UnsupportedProduct, "Cart contains rights that cannot be delivered as gifts.");
             return new(CeraShopRejection.None, new(products.ToImmutable(), charges.ToImmutable(), grants.ToImmutable())
-                { Expansions = expansions.ToImmutable(), Subscriptions = subscriptions.ToImmutable(), NameTags = nameTags.ToImmutable(), Restrictions = restrictions.ToImmutable() }, null);
+                { Expansions = expansions.ToImmutable(), Subscriptions = subscriptions.ToImmutable(), NameTags = nameTags.ToImmutable(), Restrictions = restrictions.ToImmutable(),
+                    SkillBuilds = skillBuilds.ToImmutable() }, null);
         }
         catch (QuoteRefusal failure) { return new(failure.Reason, null, failure.Message); }
         catch (OverflowException) { return new(CeraShopRejection.UnsupportedProduct, null, "Purchase quantity or expiration cannot be represented."); }
@@ -232,13 +247,24 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
 
     private async ValueTask ExpandAsync(CeraShopItemDefinition item, int count, int expiration, byte directAbility,
         bool packageChoice, Choices choices, HashSet<int> ancestors, ImmutableArray<CeraShopGrant>.Builder grants,
+        ImmutableArray<CeraShopSubscriptionGrant>.Builder subscriptions,
         int level, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (count <= 0 || !item.Diagnostics.IsEmpty || item.Kind is CeraShopItemKind.Unknown
-            || item.Kind == CeraShopItemKind.Service && !await services.GrantsAsItemAsync(item.ItemId, cancellationToken).ConfigureAwait(false))
+        var serviceOnly = item.Kind == CeraShopItemKind.Service
+            && !await services.GrantsAsItemAsync(item.ItemId, cancellationToken).ConfigureAwait(false);
+        var contract = serviceOnly ? PackageContract(item, ancestors.Count > 0, expiration) : null;
+        if (count <= 0 || !item.Diagnostics.IsEmpty || item.Kind is CeraShopItemKind.Unknown || serviceOnly && contract is null)
             throw Refuse(CeraShopRejection.UnsupportedProduct, $"Item {item.ItemId}: service or {Diagnostics(item.Diagnostics)}.");
         if (item.MinimumPurchaseLevel is { } minimum && level < minimum)
             throw Refuse(CeraShopRejection.PurchaseLevel, $"Item {item.ItemId} requires purchase level {minimum}.");
+        if (contract is not null)
+        {
+            if (subscriptions.Count >= 1024)
+                throw Refuse(CeraShopRejection.UnsupportedProduct, "Too many expanded contracts.");
+            subscriptions.Add(new((PremiumServiceType)contract.PremiumType,
+                TimeSpan.FromTicks(checked(contract.Duration.Ticks * count))));
+            return;
+        }
         if (ancestors.Count >= 8 || !ancestors.Add(item.ItemId))
             throw Refuse(CeraShopRejection.UnsupportedProduct, "Cyclic or excessively nested package.");
         if (item.Kind == CeraShopItemKind.Package)
@@ -255,7 +281,7 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
                 var ownExpiry = Expiration(component.UsablePeriod, now);
                 var expiry = expiration == 0 ? ownExpiry : ownExpiry == 0 ? expiration : Math.Min(expiration, ownExpiry);
                 await ExpandAsync(child, checked(count * component.Count), expiry, 0, true, choices,
-                    ancestors, grants, level, now, cancellationToken).ConfigureAwait(false);
+                    ancestors, grants, subscriptions, level, now, cancellationToken).ConfigureAwait(false);
             }
         }
         else
@@ -361,6 +387,13 @@ internal sealed class CeraShopRuleService(ICeraShopDefinitionSource content,
         if (days < 0) throw Refuse(CeraShopRejection.UnsupportedProduct, "Negative item duration.");
         return days == 0 ? 0 : checked((int)(now.ToUnixTimeSeconds() + (long)days * 86400));
     }
+
+    // 70 _processItem applies a package component listed in the premium table at once instead of placing
+    // it (Document/tasks/package-opening-328/refs/70-server.md). Its term comes only from premiumlist_new.etc,
+    // so a package-declared period on a contract has no known meaning and stays refused.
+    private CeraShopPremiumDeclaration? PackageContract(CeraShopItemDefinition item, bool inPackage, int expiration) =>
+        inPackage && expiration == 0 && item.Premium is { } premium && SellsPremium(premium.PremiumType)
+            && premium.Duration > TimeSpan.Zero ? premium : null;
 
     public bool SellsPremium(int premiumType) => premiumType is (int)PremiumServiceType.PrivateStoreLicense
         or (int)PremiumServiceType.OverEquipmentContract

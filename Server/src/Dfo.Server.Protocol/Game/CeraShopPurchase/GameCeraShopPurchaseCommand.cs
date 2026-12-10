@@ -79,7 +79,8 @@ public sealed class GameCeraShopPurchaseCommandHandler(IOnlineUserQueryDomainSer
                 receipt.Balances.TokenCera, receipt.Balances.HappyTokenCera, receipt.Gold, receipt.Updates.Sum(update => update.Items.Count));
             await projections.ProjectAsync(new NotificationAudience.TheseCharacters([receipt.Session.CharacterId]),
                 new CeraShopPurchaseCompleted(receipt), ct).ConfigureAwait(false);
-            if (receipt.NameTagChanged)
+            // USERINFO carries the name tag and the skill build index nearby players and the owner see.
+            if (receipt.NameTagChanged || receipt.SkillBuildChanged)
                 await projections.ProjectAsync(new NotificationAudience.TheseSessions(visibility.Resolve(receipt.Session)),
                     new CharacterUserStateRefresh(receipt.Session), ct).ConfigureAwait(false);
         }

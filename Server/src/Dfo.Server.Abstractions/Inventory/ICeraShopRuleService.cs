@@ -20,6 +20,8 @@ public sealed record CeraShopQuote(ImmutableArray<int> ProductIds, ImmutableArra
     public ImmutableArray<CeraShopSubscriptionGrant> Subscriptions { get; init; } = [];
     public ImmutableArray<Dfo.Server.Abstractions.Characters.NameTagPurchase> NameTags { get; init; } = [];
     public ImmutableArray<CeraShopPurchaseRestrictionDeclaration> Restrictions { get; init; } = [];
+    /// <summary>Skill builds the purchase unlocks for the buying character.</summary>
+    public ImmutableArray<Dfo.Server.Data.Characters.SkillBuildId> SkillBuilds { get; init; } = [];
 }
 public sealed record CeraShopRestrictionPlanningResult(CeraShopRejection Rejection, IReadOnlyList<DomainEffect>? Effects, string? Detail);
 public sealed record CeraShopSubscriptionGrant(PremiumServiceType Service, TimeSpan Duration);
