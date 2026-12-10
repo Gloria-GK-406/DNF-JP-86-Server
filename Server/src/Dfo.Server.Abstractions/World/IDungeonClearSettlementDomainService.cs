@@ -16,7 +16,7 @@ namespace Dfo.Server.Abstractions.World;
 /// <param name="ClearBase">What the clear itself was worth, for the result screen to report.</param>
 /// <param name="RankBonus">What the run's rank added, likewise.</param>
 public sealed record ClearExperienceResult(
-    ExperienceAward? Award, uint ClearBase, uint RankBonus, bool AttendanceChanged = false,
+    ExperienceAward? Award, uint ClearBase, uint RankBonus,
     CharacterDungeonDifficulty? DifficultyUnlocked = null)
 {
     public DespairTowerSettlement? Despair { get; init; }

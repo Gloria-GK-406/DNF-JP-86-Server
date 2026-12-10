@@ -25,14 +25,12 @@ internal sealed class DungeonClearSettlementDomainService(
     ICardRewardDomainService cardRewards,
     ICharacterExperienceAwardDomainService experience,
     ICharacterDungeonDifficultyDomainService difficulties,
-    IWeeklyAttendanceDomainService attendance,
     IPairPuzzleDomainService pairPuzzle,
     IFourDayChallengeDomainService fourDayChallenge,
     ILuckyBalloonDomainService luckyBalloon,
     IHugePumpkinDomainService hugePumpkin,
     IPhoenixWeaponDomainService phoenixWeapon,
     IMahjongDomainService mahjong,
-    IDailyAttendanceDomainService dailyAttendance,
     IBingoDomainService bingo,
     IQuestProgressDomainService quests,
     IDespairTowerDomainService despair,
@@ -191,8 +189,6 @@ internal sealed class DungeonClearSettlementDomainService(
         if (runId != Guid.Empty && runs.Find(characterId) is { } settledRun && settledRun.RunId.Value == runId)
             await events.EnqueueAsync(ClearSettled(accountId, characterId, settledRun, clear, award is not null,
                 settlementLevel, now), cancellationToken).ConfigureAwait(false);
-        var changed = award is not null && runId != Guid.Empty
-            && await attendance.RecordClearAsync(accountId,runId,dungeonId,settlementLevel,now,cancellationToken);
         var fourDayChanged = false;
         var pairPuzzleChanged = false;
         ItemDeliveryReceipt? contribution = null;
@@ -200,7 +196,6 @@ internal sealed class DungeonClearSettlementDomainService(
         ItemDeliveryReceipt? farmCotton = null;
         List<ItemDeliveryReceipt?> contributedRewards = [];
         var growthEquipmentChanged = false;
-        var dailyAttendanceChanged = false;
         TerraRaceResult? raceResult = null;
         if (runs.Find(characterId) is { Layout.Mode: DungeonRunMode.TerraRace } race && race.RunId.Value == runId)
             raceResult = await terraRace.SettleAsync(characterId, race, cancellationToken).ConfigureAwait(false);
@@ -213,9 +208,6 @@ internal sealed class DungeonClearSettlementDomainService(
                 await itemDelivery.GrantByMailAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
                     new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
                     .ConfigureAwait(false);
-            if (completed.Layout.DungeonId == dungeonId && completed.ClearOpen && !completed.Layout.IsPractice && completed.Layout.Mode.Kind == DungeonRunKind.Ordinary
-                && completed.ClearParticipants.Any(member => member.CharacterId == characterId && member.AccountId == accountId))
-                dailyAttendanceChanged = await dailyAttendance.RecordClearAsync(accountId, characterId, runId, dungeonId, settlementLevel, now, cancellationToken).ConfigureAwait(false);
             if (completed is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } })
             {
                     fourDayChanged = await fourDayChallenge.RecordClearAsync(accountId, runId, dungeonId, settlementLevel, now, cancellationToken);
@@ -287,7 +279,7 @@ internal sealed class DungeonClearSettlementDomainService(
             if (run.Layout.CaptureAntonie is not null)
                 capture = await captureAntonie.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
         }
-        return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0,changed || dailyAttendanceChanged,unlocked)
+        return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0, unlocked)
         {
             Despair = tower,
             TerraRace = raceResult,

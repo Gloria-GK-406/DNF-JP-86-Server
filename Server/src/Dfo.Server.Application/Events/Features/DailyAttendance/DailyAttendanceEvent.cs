@@ -1,4 +1,7 @@
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -41,5 +44,7 @@ internal static class DailyAttendanceRegistration
         services.AddManagedEvent<DailyAttendanceEvent>();
         services.TryAddSingleton<DailyAttendanceRuleService>();
         services.TryAddSingleton<IDailyAttendanceDomainService, DailyAttendanceDomainService>();
+        services.AddDomainSubscriber<DungeonClearSettled, DailyAttendanceClearSubscriber>("daily-attendance.dungeon-clear",
+            DomainEventDeliveryPolicy.Reliable);
     }
 }

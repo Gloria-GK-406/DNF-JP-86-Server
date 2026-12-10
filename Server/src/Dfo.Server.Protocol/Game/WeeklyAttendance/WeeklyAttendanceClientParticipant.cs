@@ -10,7 +10,7 @@ internal sealed class WeeklyAttendanceClientParticipant(IWeeklyAttendanceDomainS
         CancellationToken cancellationToken)
     {
         if (context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal signal }
-            && (signal.EventId != WeeklyAttendanceEvent.Definition.EventId || signal.Kind != WeeklyAttendanceEvent.ClaimRefreshKind))
+            && (signal.EventId != WeeklyAttendanceEvent.Definition.EventId || signal.Kind is not (WeeklyAttendanceEvent.ClaimRefreshKind or ManagedEventProgressChanged.DungeonClearKind)))
             return [];
 
         var state = await attendance.StateAsync(context.Session.AccountId, context.At, cancellationToken).ConfigureAwait(false);
