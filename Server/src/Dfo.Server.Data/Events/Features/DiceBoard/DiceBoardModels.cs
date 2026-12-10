@@ -10,23 +10,8 @@ public enum DiceBoardStatus { Ready, Closed, TownOnly, StaleTurn, NoRolls, Rolle
 
 public enum DiceBoardTile { Start, Ordinary, Gold, ExtraRoll, KakunRequest }
 
-public static class DiceBoardLayout
-{
-    public const int FlowerShopPosition = 21;
-
-    public static ImmutableArray<DiceBoardTile> Tiles { get; } =
-    [
-        DiceBoardTile.Start, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Gold,
-        DiceBoardTile.KakunRequest, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.ExtraRoll,
-        DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
-        DiceBoardTile.KakunRequest, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
-        DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
-        DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
-        DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
-    ];
-}
-
-public sealed record DiceBoardView(int Position, int Laps, int Rolls, bool Bonus, string TurnCode, int Allowance);
+public sealed record DiceBoardView(int Position, int Laps, int Rolls, bool Bonus, string TurnCode, int Allowance,
+    ImmutableArray<DiceBoardTile> Tiles);
 
 public sealed record DiceBoardRoll(int First, int Second, DiceBoardTile Tile, bool CompletedLap, int MailedGold);
 

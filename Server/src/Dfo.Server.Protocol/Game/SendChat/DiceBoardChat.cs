@@ -11,16 +11,6 @@ namespace Dfo.Server.Protocol.Game.SendChat;
 /// <summary>Player entry for the candidate board through the existing ordinary chat messages.</summary>
 internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandWorkUnits units, IGameCommandOutbox outbox)
 {
-    private static readonly string Board = string.Join(' ', DiceBoardLayout.Tiles.Select(tile => tile switch
-    {
-        DiceBoardTile.Start => 'S',
-        DiceBoardTile.Ordinary => '.',
-        DiceBoardTile.Gold => 'G',
-        DiceBoardTile.ExtraRoll => 'R',
-        DiceBoardTile.KakunRequest => 'K',
-        _ => throw new ArgumentOutOfRangeException(nameof(tile)),
-    }));
-
     public async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
         SendChatRequest request, CancellationToken ct)
     {
@@ -54,7 +44,7 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
     {
         var action = result.Status switch
         {
-            DiceBoardStatus.Ready => $"Board: {Board} (G: gold, R: extra roll, K: flower shop).",
+            DiceBoardStatus.Ready when result.View is { } ready => FormatBoard(ready),
             DiceBoardStatus.Closed => "Event closed.",
             DiceBoardStatus.TownOnly => "Enter town to play.",
             DiceBoardStatus.StaleTurn => "Turn expired. Use the current code.",
@@ -66,7 +56,21 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
         };
         if (result.View is not { } view) return $"[Dice] {action}";
         var bonus = view.Bonus ? " + bonus" : "";
-        return FormattableString.Invariant($"[Dice] {action} | spot {view.Position}/{DiceBoardLayout.Tiles.Length - 1} | laps {view.Laps} | rolls {view.Rolls}{bonus} | !dice roll {view.TurnCode}");
+        return FormattableString.Invariant($"[Dice] {action} | spot {view.Position}/{view.Tiles.Length - 1} | laps {view.Laps} | rolls {view.Rolls}{bonus} | !dice roll {view.TurnCode}");
+    }
+
+    private static string FormatBoard(DiceBoardView view)
+    {
+        var board = string.Join(' ', view.Tiles.Select(tile => tile switch
+        {
+            DiceBoardTile.Start => 'S',
+            DiceBoardTile.Ordinary => '.',
+            DiceBoardTile.Gold => 'G',
+            DiceBoardTile.ExtraRoll => 'R',
+            DiceBoardTile.KakunRequest => 'K',
+            _ => throw new ArgumentOutOfRangeException(nameof(tile)),
+        }));
+        return $"Board: {board} (G: gold, R: extra roll, K: flower shop).";
     }
 
     internal static string FormatRoll(DiceBoardRoll roll)

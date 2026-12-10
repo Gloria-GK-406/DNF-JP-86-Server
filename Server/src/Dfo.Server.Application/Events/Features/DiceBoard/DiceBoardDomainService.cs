@@ -10,7 +10,8 @@ namespace Dfo.Server.Application.Events;
 
 internal sealed class DiceBoardDomainService(IEventPersistence events, IEventManagementDomainService management,
     IDiceBoardPersistence store, ITownAreaDomainService towns, ICharacterRosterDomainService characters,
-    ICharacterFatigueDomainService fatigue, IDailyResetRuleService days, IItemDeliveryDomainService delivery, TimeProvider clock)
+    ICharacterFatigueDomainService fatigue, IDailyResetRuleService days, IItemDeliveryDomainService delivery, TimeProvider clock,
+    DiceBoardRuleService rules, ILotteryRandomSource random)
     : IDiceBoardDomainService
 {
     public async ValueTask<DiceBoardResult> PlayAsync(SelectedSessionIdentity player, DiceBoardAction action,
@@ -47,12 +48,10 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         foreach (var character in roster.Characters)
         {
             consumed += await fatigue.ConsumedOnAsync(character.CharacterId, day, ct).ConfigureAwait(false);
-            if (consumed >= 90) break;
+            if (rules.HasEarnedAllFatigueRolls(consumed)) break;
         }
-        var allowance = 2 + 2 * (int)(Math.Clamp(consumed, 0, 90) / 30);
-        DiceBoardView View(DiceBoardProgress current) => new(current.Position, current.Laps,
-            Math.Max(0, allowance - current.UsedRolls), current.BonusSession is not null,
-            FormattableString.Invariant($"{configuration.Revision}.{current.GameDay}.{current.Turn}"), allowance);
+        var allowance = rules.Allowance(consumed);
+        DiceBoardView View(DiceBoardProgress current) => rules.View(current, configuration.Revision, allowance);
 
         var view = View(progress);
         if (action == DiceBoardAction.Show)
@@ -64,46 +63,17 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         if (action == DiceBoardAction.Roll && !string.Equals(turnCode, view.TurnCode, StringComparison.Ordinal)) return new(DiceBoardStatus.StaleTurn, view);
         if (view.Rolls == 0 && !view.Bonus) return new(DiceBoardStatus.NoRolls, view);
 
-        var rewards = DiceBoardRewards.Read(configuration.Parameters);
-        var (next, result) = Advance(progress, session, rewards, Random.Shared.Next(1, 7), Random.Shared.Next(1, 7));
+        var (next, result) = rules.Roll(configuration, progress, session, random);
         if (result.MailedGold > 0)
         {
             var key = FormattableString.Invariant($"dice-board:{season}:{account.Value}:{next.Turn}");
             var receipt = await delivery.GrantByMailAsync(account, player.CharacterId, [], "骰子棋盘奖励", ct,
-                new(MailDeliveryKey: key) { MailBody = "本次投骰获得的金币。", MailExpiresAt = now.AddDays(7), MailGold = result.MailedGold })
+                new(MailDeliveryKey: key) { MailBody = "本次投骰获得的金币。", MailExpiresAt = rules.MailExpiresAt(now), MailGold = result.MailedGold })
                 .ConfigureAwait(false);
             if (receipt.MailIds.Count != 1)
                 throw new InvalidDataException("Dice board payout was not delivered in one mail.");
         }
         await store.SaveAsync(account, season, next, ct).ConfigureAwait(false);
         return new(DiceBoardStatus.Rolled, View(next), result);
-    }
-
-    internal static (DiceBoardProgress Progress, DiceBoardRoll Result) Advance(DiceBoardProgress progress,
-        string session, DiceBoardRewards rewards, int first, int second)
-    {
-        var distance = progress.Position + first + second;
-        var completedLap = distance >= DiceBoardLayout.Tiles.Length;
-        var landing = distance % DiceBoardLayout.Tiles.Length;
-        var tile = DiceBoardLayout.Tiles[landing];
-        var gold = (tile == DiceBoardTile.Gold ? rewards.TileGold : 0) + (completedLap ? rewards.LapGold : 0);
-        var usingBonus = progress.BonusSession is not null;
-        var additionalRoll = !usingBonus && first == second;
-        var usedRolls = progress.UsedRolls + (usingBonus ? 0 : 1);
-        if (tile == DiceBoardTile.ExtraRoll)
-        {
-            // Return a daily roll when possible. If there is nothing to refund, keep the bonus.
-            if (usedRolls > 0) usedRolls--;
-            else additionalRoll = true;
-        }
-        var next = progress with
-        {
-            Position = tile == DiceBoardTile.KakunRequest ? DiceBoardLayout.FlowerShopPosition : landing,
-            Laps = progress.Laps + (completedLap ? 1 : 0),
-            UsedRolls = usedRolls,
-            BonusSession = additionalRoll ? session : null,
-            Turn = progress.Turn + 1,
-        };
-        return (next, new(first, second, tile, completedLap, gold));
     }
 }
