@@ -166,6 +166,20 @@ public sealed class EpicRoadAdmissionTests
             Assert.Equal(3, (await coinBag.GetAllAsync(default)).Where(x => x.ItemId == 490003519).Sum(x => x.Count));
             var cleared = runs.Find(session.CharacterId)!;
             Assert.True(cleared.ClearOpen);
+            var settlements = services.GetRequiredService<IDungeonClearSettlementDomainService>();
+            var start = await settlements.BeginAsync(session, cleared, default);
+            Assert.Equal(ClearSettlementStartKind.Claimed, start.Kind);
+            var attempt = Assert.IsType<ClearSettlementAttempt>(start.Attempt);
+            Assert.Equal(4, attempt.Cards.Cards.Free.Slots.Count);
+            Assert.All(attempt.Cards.Cards.Free.Slots, card => Assert.Null(card.Item));
+            Assert.Equal(0, attempt.Cards.Cards.Free.Gold);
+            Assert.Empty(attempt.Cards.Cards.Paid.Slots);
+            Assert.Null(attempt.Cards.PaidFlipCost);
+            Assert.Null(attempt.Cards.Cards.BlackDiamond);
+            settlements.Finish(attempt);
+            Assert.NotNull(runs.TryOpenCardLayout(session.CharacterId, cleared.RunId));
+            Assert.NotNull(runs.TryClaimClearRewardCard(session.CharacterId, ClearRewardCardKind.Free, 0));
+            Assert.Null(runs.TryClaimClearRewardCard(session.CharacterId, ClearRewardCardKind.Free, 0));
             Assert.Equal(3, (await services.GetRequiredService<ICharacterFatigueDomainService>()
                 .BalanceOfAsync(session.CharacterId, default)).Used);
             runs.End(session.CharacterId, cleared.RunId);

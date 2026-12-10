@@ -82,7 +82,8 @@ public sealed record DungeonRunCapabilities(
         },
         DungeonRunKind.EpicRoad => OrdinaryRun with
         {
-            DrawsClearCards = false, UnlocksDifficulty = false, AllowsOrdinaryRechallenge = false,
+            DrawsClearCards = false, PresentsEmptyClearCards = true, UnlocksDifficulty = false,
+            AllowsOrdinaryRechallenge = false,
             QuotaFamily = UsageQuotaFamily.EpicRoad,
         },
         DungeonRunKind.MoroLaboratory => OrdinaryRun with

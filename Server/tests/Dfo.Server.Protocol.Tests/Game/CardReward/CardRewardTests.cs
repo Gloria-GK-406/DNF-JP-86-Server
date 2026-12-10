@@ -251,13 +251,15 @@ public sealed class CardRewardTests
     /// run off the result screen; a layout arriving first would be a panel drawn over a screen that
     /// has not been dismissed.
     /// </remarks>
-    [Fact]
-    public async Task The_scroll_acknowledgement_is_followed_by_the_layout()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_scroll_acknowledgement_is_followed_by_the_layout(bool epicRoad)
     {
         await TestGameplay.RunAsync(async () =>
         {
             var sender = new RecordingSender();
-            var runs = SettledCardRun.Create(Identity);
+            var runs = SettledCardRun.Create(Identity, epicRoad ? new DungeonRunMode.EpicRoad(false) : null);
             var signals = new ProtocolAlgorithmFixture.CardSignals();
             var handler = new ScoreScrollDriver(
                 new OneSession(Identity), sender, NullLogger<ScoreScrollStateHandler>.Instance, signals, runs);
