@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text.Json;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Execution;
@@ -198,6 +199,10 @@ public sealed class PairPuzzleTests
         AssertState(State(host.SelectedFrames), board: 2, chances: 5, points: 10);
         await host.ReselectPairPuzzleAsync();
         AssertState(State(host.SelectedFrames), board: 2, chances: 5, points: 10);
+
+        host.Now = host.Now.AddDays(1);
+        await host.ReselectPairPuzzleAsync();
+        AssertState(State(host.SelectedFrames), board: 1, chances: 5, points: 10);
     }
 
     [PvfFact]
@@ -213,7 +218,11 @@ public sealed class PairPuzzleTests
         Assert.True(configure.IsSuccessStatusCode, await configure.Content.ReadAsStringAsync());
         using var enable = await host.PostAsync("/api/gm/v1/events", csrf, new EventChange(Activity, 1, "enable"));
         Assert.True(enable.IsSuccessStatusCode, await enable.Content.ReadAsStringAsync());
-        var definition = await host.Services.GetRequiredService<IPairPuzzleDefinitionSource>().ReadAsync(default);
+        var decoded = await host.Services.GetRequiredService<IPairPuzzleDefinitionSource>().ReadAsync(default);
+        Assert.Equal(14, decoded.Boards.Length);
+        var configuration = await host.Services.GetRequiredService<IEventPersistence>().ConfigurationAsync(Activity, default);
+        var definition = configuration?.State?.Deserialize<PairPuzzleDefinition>();
+        Assert.NotNull(definition);
         // The bundled A21 card.img has nine zero-based frames; zero is not a playable face.
         var board = Assert.Single(definition.Boards);
         Assert.Equal(1, board.Id);
@@ -250,7 +259,8 @@ public sealed class PairPuzzleTests
         public ValueTask<PairPuzzleDefinition> ReadAsync(CancellationToken ct) => ValueTask.FromResult(new PairPuzzleDefinition(
             17, 86, 0,
             [new(1, [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8]),
-             new(2, [8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1])],
+             new(2, [8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1]),
+             new(3, [9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16])],
             [new(30, 3), new(150, 3033)]));
     }
 }

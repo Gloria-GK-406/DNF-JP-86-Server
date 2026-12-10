@@ -52,13 +52,24 @@ internal sealed class PairPuzzleRuleService(IPairPuzzleDefinitionSource source, 
     private const int LoginChances = 5;
     private const int PointsPerPair = 10;
     private const int Side = 4;
+    // A21 uses each face ID as an index into card.img. Frame zero cannot represent a playable face.
+    private const byte LastCardFace = 8;
 
     // The managed event has already validated the content against the frozen definition.
     internal ValueTask<PairPuzzleDefinition> ReadOpenDefinitionAsync(EventConfiguration configuration, CancellationToken ct) =>
         configuration.State is { } frozen
             ? ValueTask.FromResult(frozen.Deserialize<PairPuzzleDefinition>()
                 ?? throw new InvalidDataException("The frozen pair puzzle definition is missing."))
-            : source.ReadAsync(ct);
+            : ReadPlayableDefinitionAsync(ct);
+
+    private async ValueTask<PairPuzzleDefinition> ReadPlayableDefinitionAsync(CancellationToken ct)
+    {
+        var definition = await source.ReadAsync(ct).ConfigureAwait(false);
+        var boards = definition.Boards.Where(board => board.Cards.All(face => face is > 0 and <= LastCardFace)).ToArray();
+        if (boards.Length == 0)
+            throw new InvalidDataException("No pair puzzle boards have all card faces in the bundled A21 card.img.");
+        return definition with { Boards = boards };
+    }
 
     internal static PairPuzzleProgress? ApplyLogin(PairPuzzleProgress progress) => progress.LoginClaimed ? null : progress with
     {
@@ -114,9 +125,9 @@ internal sealed class PairPuzzleRuleService(IPairPuzzleDefinitionSource source, 
     {
         try
         {
-            var definition = await source.ReadAsync(ct).ConfigureAwait(false);
+            var definition = await ReadPlayableDefinitionAsync(ct).ConfigureAwait(false);
             if (definition.MinimumLevel <= 0 || definition.MaximumLevel < definition.MinimumLevel
-                || definition.DailyFreeChances < 0 || definition.Boards.Length == 0
+                || definition.DailyFreeChances < 0
                 || definition.Boards.Select(board => board.Id).Distinct().Count() != definition.Boards.Length
                 || definition.Boards.Any(board => board.Id == 0 || board.Cards.Length != Side * Side
                     || board.Cards.GroupBy(card => card).Any(pair => pair.Key == 0 || pair.Count() != 2))

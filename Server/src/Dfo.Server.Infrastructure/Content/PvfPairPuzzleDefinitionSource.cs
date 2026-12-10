@@ -8,8 +8,6 @@ namespace Dfo.Server.Infrastructure.Content;
 internal sealed class PvfPairPuzzleDefinitionSource(PvfArchiveProvider provider) : IPairPuzzleDefinitionSource
 {
     private const string Path = "event/chn_event/chn_puzzleinfo.evt";
-    // The bundled A21 card.img has frames 0–8. The client passes each card ID directly to the frame lookup.
-    private const byte LastCardFace = 8;
 
     public ValueTask<PairPuzzleDefinition> ReadAsync(CancellationToken ct)
     {
@@ -40,9 +38,7 @@ internal sealed class PvfPairPuzzleDefinitionSource(PvfArchiveProvider provider)
         {
             if (row.Length != 17) throw new InvalidDataException($"{Path}: expected 16 cards on each board.");
             return new PairPuzzleBoard(checked((byte)row[0]), [.. row.Skip(1).Select(value => checked((byte)value))]);
-        }).Where(board => board.Cards.All(face => face is > 0 and <= LastCardFace)).ToArray();
-        if (boards.Length == 0)
-            throw new InvalidDataException($"{Path}: no boards have all card faces in the bundled A21 card.img.");
+        }).ToArray();
 
         return new PairPuzzleDefinition(level[0], level[1], freeChances, boards,
             [.. rewards.Chunk(2).Select(row => new PairPuzzleReward(checked((ushort)row[0]), row[1]))]);
