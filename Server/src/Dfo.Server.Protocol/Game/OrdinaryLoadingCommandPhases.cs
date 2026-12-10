@@ -23,6 +23,8 @@ using Dfo.Server.Protocol.Game.BossTowerMap;
 using Dfo.Server.Protocol.Game.IllusionTowerMap;
 using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.EpicPieceShop;
+using Dfo.Server.Protocol.Game.CharacterBuffs;
+using Dfo.Server.Protocol.Game.CharacterDeath;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 internal sealed partial class GameMapLoadingCommandHandler
@@ -210,6 +212,12 @@ internal sealed partial class GameMapLoadingCommandHandler
                 message.PathPositionX,
                 message.PathPositionY, visit.Run.RunId, visit.Run.RoomVersion, message.Metadata.Sequence);
 
+        await PublishRoomMoveAsync(session, current, visit, message.Metadata.Sequence, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask PublishRoomMoveAsync(SelectedSessionIdentity session, DungeonRunState previous,
+        DungeonRoomVisit visit, ushort sequence, CancellationToken cancellationToken)
+    {
         // A room walked into a second time is described as empty. The reference server has a
         // separate revisit builder that writes no actors and no drops at all, and it is right to:
         // the client already killed what was in there and still holds those identities. Sending
@@ -226,7 +234,7 @@ internal sealed partial class GameMapLoadingCommandHandler
         if (currentRecipients.Length == 0)
         {
             logger.LogWarning("Move map committed without recipients connection={ConnectionId} run={RunId} room={RoomId} version={RoomVersion} sequence={Sequence}",
-                context.Connection.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion, message.Metadata.Sequence);
+                session.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion, sequence);
             return;
         }
 
@@ -244,13 +252,22 @@ internal sealed partial class GameMapLoadingCommandHandler
             visit.FirstActorSequence,
             FloorPieceValues.Describe(run, visit.FloorDrops));
 
+        var chaseLanding = previous.Layout.IsSeaChaseOpening(previous.CurrentCell)
+            && visit.Run.ModeState is DungeonRunModeState.SeaChase;
+        var landingEffects = chaseLanding
+            ? currentRecipients.Where(member => previous.DeadParticipants.Contains(member.Session.CharacterId)
+                    && !visit.Run.DeadParticipants.Contains(member.Session.CharacterId))
+                .Select(member => (IGameServerMessage)new CharacterLifeStateNotification(member.Session.WireUserId, State: 1))
+                .Concat(DungeonBuffProjection.SeaChaseEntryFrames(visit.Run)).ToArray()
+            : [];
+
         IReadOnlyList<IGameServerMessage> FramesFor(DungeonRunState run) =>
             run.Layout.Mode is DungeonRunMode.Altar
                 ? run.IsCleared
                     ? [new Dfo.Server.Protocol.Game.Altar.AltarMapMessage(run), new Dfo.Server.Protocol.Game.Altar.AltarWaveMessage([], 0)]
                     : [new Dfo.Server.Protocol.Game.Altar.AltarMapMessage(run)]
                 : visit.FirstEntry && HellPartyProjection.For(run) is { } info
-                ? [RoomFor(run), info] : [RoomFor(run)];
+                ? [RoomFor(run), info] : [RoomFor(run), .. landingEffects];
 
         try
         {
@@ -266,7 +283,7 @@ internal sealed partial class GameMapLoadingCommandHandler
                 cancellationToken).ConfigureAwait(false);
             foreach (var receiver in currentRecipients)
                 await MoveFatigueAsync(receiver.Session, cancellationToken).ConfigureAwait(false);
-            if (current.ModeState is DungeonRunModeState.HerasTrial { Pending: { } trap }
+            if (previous.ModeState is DungeonRunModeState.HerasTrial { Pending: { } trap }
                 && visit.Run.Layout.Mode is DungeonRunMode.HerasTrial movedTrial)
                 await outbox.RegisterSessionNotiAsync(required.Session, new GameServerNoticeMessage(
                     $"转移完成。{movedTrial.Plan.BuffDuration.TotalSeconds:0} 秒内击杀经验 +{trap.Gate.ExperienceBonusPercent}%。",
@@ -275,23 +292,23 @@ internal sealed partial class GameMapLoadingCommandHandler
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             logger.LogDebug("Move map publication cancelled connection={ConnectionId} run={RunId} sequence={Sequence}",
-                context.Connection.ConnectionId, visit.Run.RunId, message.Metadata.Sequence);
+                session.ConnectionId, visit.Run.RunId, sequence);
             throw;
         }
         catch (Exception)
         {
             logger.LogWarning("Move map publication failed after commit connection={ConnectionId} run={RunId} room={RoomId} version={RoomVersion} sequence={Sequence}",
-                context.Connection.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion, message.Metadata.Sequence);
+                session.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion, sequence);
             throw;
         }
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Move map delivered connection={ConnectionId} run={RunId} room={RoomId} version={RoomVersion} sequence={Sequence} recipients={RecipientCount} actors={ActorCount} floorDrops={FloorDropCount}",
-                context.Connection.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion,
-                message.Metadata.Sequence, currentRecipients.Length, visit.Actors.Count, visit.FloorDrops.Count);
+                session.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion,
+                sequence, currentRecipients.Length, visit.Actors.Count, visit.FloorDrops.Count);
         if (visit.Run.Layout.Mode is DungeonRunMode.LostLand && logger.IsEnabled(LogLevel.Debug))
             foreach (var piece in FloorPieceValues.Describe(visit.Run, visit.FloorDrops))
                 logger.LogDebug("LostLand floor registered connection={ConnectionId} run={RunId} room={RoomId} version={RoomVersion} first={FirstEntry} number={Number} item={ItemId} count={ItemCount} wireValue={WireValue}",
-                    context.Connection.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion,
+                    session.ConnectionId, visit.Run.RunId, visit.Run.CurrentRoomMapId, visit.Run.RoomVersion,
                     visit.FirstEntry, piece.Number, piece.Drop.ItemId, piece.Drop.Count, piece.WireValue);
     }
 }

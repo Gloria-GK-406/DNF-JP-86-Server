@@ -509,6 +509,9 @@ public interface IDungeonRunQueryDomainService
 /// <summary>Starts a party's run, follows its members through loading, and moves the run between rooms.</summary>
 public interface IDungeonRunEntryDomainService : IDungeonRunQueryDomainService
 {
+    DungeonRunState? TryMoveBySeaChaseResult(CharacterId character, DungeonRunId run, long version,
+        MazeCell target, DungeonCellSeed? preparedCell) => throw new NotSupportedException();
+
     DungeonRunState? TryMoveByLostLandItem(CharacterId character, DungeonRunId run, long version,
         MazeCell target, DungeonCellSeed? preparedCell);
 

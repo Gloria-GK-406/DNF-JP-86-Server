@@ -281,7 +281,7 @@ internal sealed partial class DungeonRunStore
             DungeonRunId? expectedRunId,
             long? expectedRoomVersion,
             MazeCell target,
-            DungeonCellSeed? preparedCell = null, bool lostLandItem = false)
+            DungeonCellSeed? preparedCell = null, bool lostLandItem = false, bool seaChaseResult = false)
         {
             DungeonRunState? Refused(string reason, DungeonRunAggregate? run)
             {
@@ -336,10 +336,23 @@ internal sealed partial class DungeonRunStore
             if (!GothicPartyRuleService.AllowsNextRoom(aggregate.Layout, aggregate.CurrentCell, target,
                     aggregate.Cells[aggregate.CurrentCell].IsCleared))
                 return Refused("GothicPartyNextRoomNotReady", aggregate);
+            DungeonRunModeState.SeaChase? chaseOutcome = null;
+            var reviveOnLanding = false;
+            if (aggregate.Layout.IsSeaChaseOpening(aggregate.CurrentCell)
+                && aggregate.Layout.Mode is DungeonRunMode.SeaChase(var chase))
+            {
+                if (!seaChaseResult || aggregate.ModeState is not null || !aggregate.ReadyParticipants.Contains(characterId))
+                    return Refused("SeaChaseOpening", aggregate);
+                chaseOutcome = new(target == chase.SuccessCell);
+                reviveOnLanding = chase.ReviveOnLanding;
+            }
+            else if (seaChaseResult)
+                return Refused("OutsideSeaChaseOpening", aggregate);
+
             var warp = aggregate.Layout.IsWarp(aggregate.CurrentCell, target);
             if (warp && !aggregate.Cells[aggregate.CurrentCell].IsCleared)
                 return Refused("WarpRoomNotCleared", aggregate);
-            if (trialRun is null && !warp && aggregate.Layout.Mode is not DungeonRunMode.LostLand && Math.Abs(target.X - aggregate.CurrentCell.X)
+            if (trialRun is null && chaseOutcome is null && !warp && aggregate.Layout.Mode is not DungeonRunMode.LostLand && Math.Abs(target.X - aggregate.CurrentCell.X)
                     + Math.Abs(target.Y - aggregate.CurrentCell.Y) != 1)
                 return Refused("NotAdjacent", aggregate);
             if (lostLandItem && (aggregate.Layout.Mode is not DungeonRunMode.LostLand || !aggregate.Layout.Cells.TryGetValue(target, out var destination)
@@ -364,10 +377,12 @@ internal sealed partial class DungeonRunStore
                 return Refused("PreparedCellMismatch", aggregate);
             if (!aggregate.Cells.ContainsKey(target) && (preparedCell is null || !preparedCell.IsComplete))
                 return Refused("IncompleteCell", aggregate);
+            var nextModeState = (DungeonRunModeState?)nextTrapState ?? chaseOutcome;
             if (this.transactions.Current is { } transaction)
             {
                 var cell = aggregate.Cells.GetValueOrDefault(target) ?? aggregate.CreateCell(preparedCell!);
-                var movement = transaction.Enlist(new object(), () => new MoveCommit(this, aggregate, characterId, target, cell, nextTrapState));
+                var movement = transaction.Enlist(new object(), () => new MoveCommit(this, aggregate, characterId,
+                    target, cell, nextModeState, reviveOnLanding));
                 return movement.Preview;
             }
             if (!aggregate.Cells.ContainsKey(target))
@@ -378,14 +393,26 @@ internal sealed partial class DungeonRunStore
                     target,
                     aggregate.CreateCell(preparedCell));
             }
-            aggregate.CurrentCell = target;
-            if (nextTrapState is not null) aggregate.ModeState = nextTrapState;
-            aggregate.VisitedCells = aggregate.VisitedCells.Add(target);
-            aggregate.RoomVersion++;
-            aggregate.EntryRevision++;
-            aggregate.ReadyParticipants.Clear();
-            this.deadlines.Wake(DungeonDeadlineKind.RoomMechanism);
+            CommitMovement(aggregate, target, nextModeState, reviveOnLanding);
             return aggregate.ViewFor(characterId);
+        }
+
+        private void CommitMovement(DungeonRunAggregate run, MazeCell target,
+            DungeonRunModeState? nextModeState, bool reviveOnLanding)
+        {
+            run.CurrentCell = target;
+            run.VisitedCells = run.VisitedCells.Add(target);
+            run.RoomVersion++;
+            run.EntryRevision++;
+            run.ReadyParticipants.Clear();
+            if (nextModeState is not null) run.ModeState = nextModeState;
+            if (reviveOnLanding && run.DeadParticipants.Count != 0)
+            {
+                run.DeadParticipants.Clear();
+                run.Claims.WipeDeadline = null;
+                run.RuntimeRevision++;
+            }
+            deadlines.Wake(DungeonDeadlineKind.RoomMechanism);
         }
 
         private bool IsCurrentLeader(DungeonRunAggregate aggregate, CharacterId characterId)
@@ -433,30 +460,38 @@ internal sealed partial class DungeonRunStore
             private readonly long version;
             private readonly CharacterId leader;
             private readonly CharacterId[] members;
-            private readonly DungeonRunModeState? expectedTrapState;
-            private readonly DungeonRunModeState.HerasTrial? nextTrapState;
+            private readonly DungeonRunModeState? expectedModeState;
+            private readonly DungeonRunModeState? nextModeState;
+            private readonly bool reviveOnLanding;
             public DungeonRunState Preview { get; }
             public bool CommitCanFail => false;
             public MoveCommit(EntryService owner, DungeonRunAggregate run, CharacterId leader,
-                MazeCell target, DungeonCellAggregate cell, DungeonRunModeState.HerasTrial? nextTrapState)
+                MazeCell target, DungeonCellAggregate cell, DungeonRunModeState? nextModeState,
+                bool reviveOnLanding)
             {
                 this.owner = owner; this.run = run; this.target = target; this.cell = cell;
                 this.version = run.RoomVersion; this.leader = leader;
-                expectedTrapState = run.ModeState;
-                this.nextTrapState = nextTrapState;
-                members = run.ViewFor(leader).Participants.Select(x => x.CharacterId).ToArray();
-                Preview = run.ViewFor(leader) with {
+                expectedModeState = run.ModeState;
+                this.nextModeState = nextModeState;
+                this.reviveOnLanding = reviveOnLanding;
+                var current = run.ViewFor(leader);
+                members = current.Participants.Select(x => x.CharacterId).ToArray();
+                Preview = current with {
                     CurrentCell = target, CurrentRoomMapId = cell.MapId,
                     VisitedCells = run.VisitedCells.Add(target), RoomVersion = version + 1,
                     EntryRevision = run.EntryRevision + 1, ReadyParticipants = ImmutableHashSet<CharacterId>.Empty,
-                    CurrentCellState = cell.Snapshot(), ClearOpen = cell.ClearOpen, ModeState = nextTrapState ?? run.ModeState
+                    CurrentCellState = cell.Snapshot(), ClearOpen = cell.ClearOpen,
+                    ModeState = nextModeState ?? current.ModeState,
+                    DeadParticipants = reviveOnLanding ? [] : current.DeadParticipants,
+                    RuntimeRevision = reviveOnLanding && current.DeadParticipants.Count != 0
+                        ? current.RuntimeRevision + 1 : current.RuntimeRevision
                 };
             }
             public ValueTask PrepareAsync(CancellationToken token)
             {
                 lock (owner.store.gate)
                     if (owner.store.RunOf(leader) != run || run.RoomVersion != version
-                        || (nextTrapState is not null && run.ModeState != expectedTrapState)
+                        || (nextModeState is not null && run.ModeState != expectedModeState)
                         || !owner.IsCurrentLeader(run, leader)
                         || !run.ViewFor(leader).Participants.Select(x => x.CharacterId).ToHashSet().SetEquals(members))
                         throw new InvalidOperationException("Dungeon room changed before commit.");
@@ -466,11 +501,8 @@ internal sealed partial class DungeonRunStore
             {
                 lock (owner.store.gate)
                 {
-                    run.Cells.TryAdd(target, cell); run.CurrentCell = target;
-                    if (nextTrapState is not null) run.ModeState = nextTrapState;
-                    run.VisitedCells = run.VisitedCells.Add(target); run.RoomVersion++;
-                    run.EntryRevision++; run.ReadyParticipants.Clear();
-                    owner.deadlines.Wake(DungeonDeadlineKind.RoomMechanism);
+                    run.Cells.TryAdd(target, cell);
+                    owner.CommitMovement(run, target, nextModeState, reviveOnLanding);
                 }
                 return ValueTask.CompletedTask;
             }
@@ -481,6 +513,14 @@ internal sealed partial class DungeonRunStore
         {
             GameplayWriteAssertion.Writing(nameof(EntryService) + "." + nameof(TryMoveByLostLandItem));
             return TryMoveCore(character, id, version, target, preparedCell, lostLandItem: true);
+        }
+
+        public DungeonRunState? TryMoveBySeaChaseResult(CharacterId character,
+            DungeonRunId id, long version, MazeCell target, DungeonCellSeed? preparedCell)
+        {
+            GameplayWriteAssertion.Writing(nameof(EntryService) + "." + nameof(TryMoveBySeaChaseResult));
+            lock (store.gate)
+                return TryMoveCore(character, id, version, target, preparedCell, seaChaseResult: true);
         }
     }
 }

@@ -162,6 +162,10 @@ public interface IDungeonVisitDomainService
     ValueTask<DungeonRoomVisit?> MoveByLostLandItemAsync(CharacterId characterId, DungeonRunState current,
         MazeCell target, CancellationToken token) => throw new NotSupportedException();
 
+    /// <summary>An accepted repeat has no new visit and no failure.</summary>
+    ValueTask<DungeonMoveAttempt> FinishSeaChaseAsync(CharacterId characterId, DungeonRunState current,
+        uint participantCount, CancellationToken token) => throw new NotSupportedException();
+
     async ValueTask<DungeonMoveAttempt> TryMoveAsync(CharacterId characterId, DungeonRunState current,
         MazeCell target, CancellationToken cancellationToken)
     {

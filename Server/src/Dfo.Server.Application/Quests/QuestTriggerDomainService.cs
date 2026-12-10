@@ -83,26 +83,8 @@ internal sealed class QuestTriggerDomainService(
         }
 
         var targets = QuestKillObjectiveRules.Select(definition.KillObjectives, selector);
-        if (targets is null)
-            return false;
-        foreach (var target in targets)
-        {
-            var inScope = target.Scope.Kind switch
-            {
-                QuestKillScopeKind.Dungeon => target.Scope.Id == run.Layout.DungeonId,
-                // Valid in any dungeon: only the quest's own maze binds it.
-                QuestKillScopeKind.AnyDungeon => questBound,
-                _ => false,
-            };
-            if (target.Target.EnemyType != HuntEnemyTargetTypes.PassiveObject
-                || !inScope
-                || !QuestKillObjectiveRules.MatchesDifficulty(target, (int)run.Difficulty))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return targets is not null && targets.All(target =>
+            QuestKillObjectiveRules.MatchesPassiveObjectReport(definition.QuestId, target, run, questBound));
     }
 
     private static bool IsHuntEnemy(QuestDefinition definition) =>

@@ -23,7 +23,7 @@ internal sealed class LuckyDungeonEntryBenefits(ILuckyCharacterEventQuery events
         IReadOnlyList<DungeonRunParticipant> participants,
         DungeonLayout layout, DateTimeOffset now, CancellationToken ct)
     {
-        if (layout.Mode.Kind is not (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate))
+        if (layout.Mode.Kind is not (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase))
             return (participants, LuckyCharacterPeriod.Closed);
         var period = await events.ReadAtAsync(now, ct).ConfigureAwait(false);
         if (period.Jobs.IsEmpty)

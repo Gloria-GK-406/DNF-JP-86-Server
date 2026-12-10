@@ -39,43 +39,9 @@ internal sealed class PvfLostLandContentSource(PvfArchiveProvider provider,
         { FeverParameters = fever.ToImmutableArray() };
     }
 
-    internal static ImmutableArray<LostLandWarp> ReadWarps(IReadOnlyList<PvfSection> sections, byte width, byte height)
-    {
-        var result = ImmutableArray.CreateBuilder<LostLandWarp>();
-        var active = false;
-        var seen = false;
-        var pending = false;
-        MazeCell? source = null;
-        foreach (var section in sections)
-        {
-            switch (section.Name)
-            {
-                case "[warp map condition]":
-                    if (active || seen) throw new InvalidDataException("Repeated LostLand warp block.");
-                    active = seen = true;
-                    break;
-                case "[/warp map condition]" when active:
-                    if (pending) throw new InvalidDataException("LostLand warp has no destination.");
-                    active = false;
-                    break;
-                case "[source grid pos]" when active:
-                    if (pending) throw new InvalidDataException("LostLand warp has a second source before its destination.");
-                    source = Coordinate(section, width, height, wildcard: true);
-                    pending = true;
-                    break;
-                case "[dest grid pos]" when active:
-                    if (!pending) throw new InvalidDataException("LostLand warp has no source.");
-                    result.Add(new(source, Coordinate(section, width, height, wildcard: false)!.Value));
-                    pending = false;
-                    break;
-                default:
-                    if (active) throw new InvalidDataException($"Unknown LostLand warp declaration {section.Name}.");
-                    break;
-            }
-        }
-        if (active || pending || result.Count == 0) throw new InvalidDataException("Incomplete LostLand warp block.");
-        return result.ToImmutable();
-    }
+    internal static ImmutableArray<LostLandWarp> ReadWarps(IReadOnlyList<PvfSection> sections, byte width, byte height) =>
+        PvfDungeonWarpParser.Read(sections, width, height)
+            .Select(warp => new LostLandWarp(warp.Source, warp.Target)).ToImmutableArray();
 
     private ImmutableArray<LostLandPatrol> ReadPatrols(byte width, byte height, CancellationToken ct)
     {
@@ -129,11 +95,6 @@ internal sealed class PvfLostLandContentSource(PvfArchiveProvider provider,
         ? token.Value : throw new InvalidDataException($"LostLand {section.Name} requires integers.")).ToArray();
     private static int One(PvfSection section) => Ints(section) is [var value] ? value
         : throw new InvalidDataException($"LostLand {section.Name} requires one integer.");
-    private static MazeCell? Coordinate(PvfSection section, byte width, byte height, bool wildcard)
-    {
-        if (Ints(section) is not [var x, var y]) throw new InvalidDataException("LostLand grid position requires two integers.");
-        return wildcard && x == -1 && y == -1 ? null : CheckedCell(x, y, width, height);
-    }
     private static MazeCell CheckedCell(int x, int y, byte width, byte height) =>
         x >= 0 && x < width && y >= 0 && y < height ? new((byte)x, (byte)y)
             : throw new InvalidDataException($"LostLand coordinate ({x},{y}) is outside its maze.");

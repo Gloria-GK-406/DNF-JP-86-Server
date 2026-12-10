@@ -55,6 +55,7 @@ public enum DungeonRunKind : byte
     AdventurerVacation,
     EpicRoad,
     TreasureCity,
+    SeaChase,
 }
 
 /// <summary>
@@ -96,7 +97,7 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
                     or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun or DungeonRunKind.TerraRace or DungeonRunKind.AdventurerVacation or DungeonRunKind.EpicRoad
-                    or DungeonRunKind.TreasureCity => throw new ArgumentException(
+                    or DungeonRunKind.TreasureCity or DungeonRunKind.SeaChase => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -172,6 +173,11 @@ public abstract record DungeonRunMode
         ImmutableDictionary<int, TreasureCityMerchant> Merchants) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.TreasureCity;
+    }
+
+    public sealed record SeaChase(Dfo.Server.Abstractions.Content.SeaChasePlan Plan) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.SeaChase;
     }
 
     public sealed record Hell(HellEntryPlan Plan) : DungeonRunMode
@@ -260,6 +266,7 @@ public abstract record DungeonRunModeState
     public sealed record HalloweenTrain(DateTimeOffset LoadedAt, HalloweenTrainResult? Result = null) : DungeonRunModeState;
 
     public sealed record GiantDragon(int ClearCardId) : DungeonRunModeState;
+    public sealed record SeaChase(bool Succeeded) : DungeonRunModeState;
 
     public sealed record MoroLaboratory(DateTimeOffset EndsAt, DateTimeOffset? TowerDestroyedAt = null, bool? Won = null) : DungeonRunModeState;
 

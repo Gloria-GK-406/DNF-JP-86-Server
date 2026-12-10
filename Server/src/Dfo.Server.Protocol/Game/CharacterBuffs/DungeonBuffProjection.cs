@@ -21,6 +21,9 @@ internal static class DungeonBuffProjection
     {
         if (run.Layout.Mode is DungeonRunMode.GuildDungeon { PartyBuffId: { } guildBuff })
             return [new CharacterBuffRemoved(guildBuff), new CharacterDungeonBuffs([])];
+        var chaseBuffs = SeaChaseBuffs(run);
+        if (chaseBuffs.Count > 0)
+            return [.. chaseBuffs.Select(id => new CharacterBuffRemoved(id)), new CharacterDungeonBuffs([])];
         if (ActiveGiantDragonCard(run, characterId) is { } card)
         {
             List<IGameServerMessage> frames = [new CharacterBuffRemoved(card)];
@@ -34,6 +37,17 @@ internal static class DungeonBuffProjection
     internal static IGameServerMessage? GiantDragonEntry(DungeonRunState run, CharacterId characterId) =>
         run.Layout.GiantDragonCardsAtEntry.TryGetValue(characterId, out var consumed)
             ? new CharacterBuffRemoved(consumed.Id) : null;
+
+    internal static IReadOnlyList<IGameServerMessage> SeaChaseEntryFrames(DungeonRunState run)
+    {
+        var buffs = SeaChaseBuffs(run);
+        return buffs.Count == 0 ? [] : [.. buffs.Select(id => new CharacterBuffAdded(id, State1: 0)),
+            new CharacterDungeonBuffs(buffs)];
+    }
+
+    private static IReadOnlyList<int> SeaChaseBuffs(DungeonRunState run) =>
+        run is { Layout.Mode: DungeonRunMode.SeaChase(var plan), ModeState: DungeonRunModeState.SeaChase { Succeeded: true } }
+            ? plan.SuccessBuffs : [];
 
     internal static IReadOnlyList<IGameServerMessage> GiantDragonClear(DungeonRunState run, CharacterId characterId, int card)
     {

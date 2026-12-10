@@ -45,9 +45,9 @@ internal sealed class GuildContributionDomainService(IGuildDomainStore guilds, I
         var (kind, rule) = run.Layout.Mode.Kind switch
         {
             DungeonRunKind.GuildDungeon => (GuildClearContributionKind.GuildDungeon, config.GuildDungeonContribution),
-            DungeonRunKind.Ordinary or DungeonRunKind.AncientGate when run.Layout.ConsumesFatigue =>
+            DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase when run.Layout.ConsumesFatigue =>
                 (GuildClearContributionKind.PartyDungeon, config.PartyDungeonContribution),
-            DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror
+            DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase or DungeonRunKind.Dimension or DungeonRunKind.Hell or DungeonRunKind.Mirror
                 or DungeonRunKind.Sao or DungeonRunKind.Despair or DungeonRunKind.Tournament or DungeonRunKind.Altar
                 or DungeonRunKind.Guardian or DungeonRunKind.GiantDragon or DungeonRunKind.SouthernDale
                 or DungeonRunKind.TauKingdom or DungeonRunKind.SealedTreasure or DungeonRunKind.Heras

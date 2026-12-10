@@ -29,7 +29,7 @@ internal sealed class LuckyCharacterBenefitRuleService(IFatigueBurningDungeonCon
     public ImmutableArray<GameplayBenefit> RunExperience(ExperienceOccasion occasion, DungeonRunState? run)
     {
         if (occasion.RunId is not { } runId || run is not
-            { Layout.Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.AncientGate, Participant: { } participant } || run.RunId != runId)
+            { Layout.Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase, Participant: { } participant } || run.RunId != runId)
             return [];
 
         var found = ImmutableArray.CreateBuilder<GameplayBenefit>();

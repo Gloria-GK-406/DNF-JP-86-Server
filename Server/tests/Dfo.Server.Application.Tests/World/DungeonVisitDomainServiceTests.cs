@@ -18,6 +18,82 @@ namespace Dfo.Server.Application.Tests.World;
 
 public sealed class DungeonVisitDomainServiceTests
 {
+    [SkippableTheory]
+    [InlineData(2006, 17074, 17079)]
+    [InlineData(8002, 36299, 36304)]
+    public async Task Sea_chase_landing_is_a_shared_one_time_transaction(
+        int dungeonId, int failureMap, int successMap)
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        await TestGameplay.RunAsync(async () =>
+        {
+            using var content = ContentArchive.CreateContentProvider();
+            var structures = new DungeonStructureRuleService(content.GetRequiredService<IDungeonDefinitionSource>(),
+                content.GetRequiredService<IDungeonMapDefinitionSource>(), TestRequired.NoQuests);
+            var layout = Assert.IsType<DungeonLayout>(await structures.ResolveAsync(dungeonId, DungeonEntryFacts.None, 42, default));
+            var plan = Assert.IsType<DungeonRunMode.SeaChase>(layout.Mode).Plan;
+            Assert.Equal(new[] { 51, 52 }, plan.SuccessBuffs);
+            Assert.True(plan.ReviveOnLanding);
+
+            var scope = TestRequired.TransactionScope();
+            var runs = TestParties.Runs(scope);
+            var visits = DungeonVisitTestFactory.Create(structures, runs, new ImmediateSelection(), new RecordingCellFactory(),
+                new MaximumDifficulty(), new DungeonDifficultyRuleService(TestRequired.NoDungeonAdmissions), new TestFatigue());
+            CharacterId leader = new(71);
+            CharacterId member = new(72);
+            DungeonRunParticipant[] party = [new(new(1), leader, 0, true), new(new(2), member, 1, false)];
+            TestParties.EnsureEntryParty(runs, party);
+
+            DungeonRunState Open()
+            {
+                var runId = DungeonRunId.New();
+                runs.PreparePartyEntry(party, layout, 0,
+                    DungeonCellSeed.CompleteEmpty(layout.StartCell, layout.StartRoomMapId), runId, DateTimeOffset.UtcNow);
+                Assert.NotNull(runs.TryMarkParticipantReady(leader, runId, 0));
+                Assert.NotNull(runs.TryMarkParticipantReady(member, runId, 0));
+                return runs.Find(leader)!;
+            }
+
+            var start = Open();
+            Assert.NotNull(runs.TryMarkParticipantDead(member, start.RunId, start.RoomVersion));
+            Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.TryMoveAsync(leader, start, plan.SuccessCell, default)).Failure);
+            Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.TryMoveAsync(leader, start, plan.FailureCell, default)).Failure);
+            Assert.Equal(start.RoomVersion, runs.Find(leader)!.RoomVersion);
+            Assert.Null(runs.Find(leader)!.ModeState);
+            Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.FinishSeaChaseAsync(member, start, 1, default)).Failure);
+            Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.FinishSeaChaseAsync(leader, start, 3, default)).Failure);
+            await using (var tx = scope.Begin())
+            {
+                var staged = Assert.IsType<DungeonRoomVisit>((await visits.FinishSeaChaseAsync(leader, start, 1, default)).Visit);
+                Assert.Equal(successMap, staged.Run.CurrentRoomMapId);
+            }
+            Assert.Equal(start.CurrentRoomMapId, runs.Find(leader)!.CurrentRoomMapId);
+            Assert.Contains(member, runs.Find(member)!.DeadParticipants);
+            Assert.Null(runs.Find(leader)!.ModeState);
+
+            var success = await TestUseCase.RunAsync(scope, () => visits.FinishSeaChaseAsync(leader, start, 1, default));
+            Assert.Equal(successMap, success.Visit!.Run.CurrentRoomMapId);
+            var landed = runs.Find(leader)!;
+            Assert.Equal(successMap, runs.Find(member)!.CurrentRoomMapId);
+            Assert.Empty(landed.DeadParticipants);
+            Assert.Empty(landed.RevivalCoinPayments);
+            Assert.True(Assert.IsType<DungeonRunModeState.SeaChase>(landed.ModeState).Succeeded);
+            Assert.Equal(new DungeonMoveAttempt(null, null), await visits.FinishSeaChaseAsync(leader, landed, 1, default));
+            Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.FinishSeaChaseAsync(leader, landed, 0, default)).Failure);
+            Assert.Null((await visits.TryMoveAsync(leader, landed, layout.StartCell, default)).Visit);
+
+            var retry = Open();
+            Assert.NotNull(runs.TryMarkParticipantDead(leader, retry.RunId, retry.RoomVersion));
+            Assert.NotNull(runs.TryMarkParticipantDead(member, retry.RunId, retry.RoomVersion));
+            var failure = await TestUseCase.RunAsync(scope, () => visits.FinishSeaChaseAsync(leader, retry, 0, default));
+            Assert.Equal(failureMap, failure.Visit!.Run.CurrentRoomMapId);
+            var afterFailure = runs.Find(leader)!;
+            Assert.Empty(afterFailure.DeadParticipants);
+            Assert.False(Assert.IsType<DungeonRunModeState.SeaChase>(afterFailure.ModeState).Succeeded);
+            Assert.Equal(new DungeonMoveAttempt(null, null), await visits.FinishSeaChaseAsync(leader, afterFailure, 0, default));
+        });
+    }
+
     [Theory]
     [InlineData(false, true, null, 4, true, true, 1)]
     [InlineData(true, true, null, 2, false, false, 1)]

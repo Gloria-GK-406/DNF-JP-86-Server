@@ -49,11 +49,12 @@ using Dfo.Server.Protocol.Game.IllusionTowerStage;
 using Dfo.Server.Protocol.Game.BossTowerMap;
 using Dfo.Server.Protocol.Game.IllusionTowerMap;
 using Dfo.Server.Protocol.Game.Dungeons;
+using Dfo.Server.Protocol.Game.SeaChase;
 using Microsoft.Extensions.Logging;
 namespace Dfo.Server.Protocol.Game;
 internal sealed partial class GameMapLoadingCommandHandler :
     ICommandHandler<GameFinishLoadingCommand, bool>, ICommandHandler<GameMoveMapCommand, bool>,
-    ICommandHandler<GameIllusionTowerStageCommand, bool>
+    ICommandHandler<GameIllusionTowerStageCommand, bool>, ICommandHandler<GameSeaChaseResultCommand, bool>
 {
     private readonly ISelectedSessionDomainService sessions;
     private readonly ICommandProjections projections;
@@ -118,7 +119,7 @@ internal sealed partial class GameMapLoadingCommandHandler :
         var completed = await CompleteOrdinaryLoadingAsync(id, token).ConfigureAwait(false);
         var selected = sessions.FindByConnection(id);
         if (completed && selected is not null
-            && runs.Find(selected.CharacterId) is { Layout.Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.AncientGate, Layout.IsPractice: false, RoomVersion: 0 })
+            && runs.Find(selected.CharacterId) is { Layout.Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase, Layout.IsPractice: false, RoomVersion: 0 })
             await GuildVolunteerDelivery.SendAsync(volunteers, workUnits, outbox, execution, selected, clock.GetUtcNow(),
                 includeRoster: false, token).ConfigureAwait(false);
         if (completed && selected is not null
@@ -193,6 +194,35 @@ internal sealed partial class GameMapLoadingCommandHandler :
             _ = await StartIllusionAsync(execution, command.Dispatch.Connection.ConnectionId, command.Input.Metadata, token).ConfigureAwait(false);
         return true;
     }
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameSeaChaseResultCommand command,
+        CancellationToken token)
+    {
+        var input = command.Input;
+        if (GameRequestFreshness.IsStale(input.Metadata)) return false;
+        var connection = command.Dispatch.Connection.ConnectionId;
+        logger.LogDebug("Sea chase result connection={ConnectionId} sequence={Sequence} ordinal={Ordinal} participants={ParticipantCount}",
+            connection, input.Metadata.Sequence, input.Metadata.InboundOrdinal, input.ParticipantCount);
+        var session = sessions.FindByConnection(connection);
+        if (session is null || !sessions.IsInWorld(session)
+            || runs.Find(session.CharacterId) is not { Layout.Mode: DungeonRunMode.SeaChase } current
+            || !FindMoveRecipients(session, current.RunId).Contains(session)) return false;
+
+        var attempt = await workUnits.WriteAsync(execution, new("finish-sea-chase", []),
+            (_, ct) => visits.FinishSeaChaseAsync(session.CharacterId, current, input.ParticipantCount, ct), token)
+            .ConfigureAwait(false);
+        if (attempt.Failure is { } reason)
+        {
+            logger.LogDebug("Sea chase result refused run={RunId} room={RoomId} reason={Reason}",
+                current.RunId, current.CurrentRoomMapId, reason);
+            return false;
+        }
+        if (attempt.Visit is { } visit)
+            await PublishRoomMoveAsync(session, current, visit, input.Metadata.Sequence, token).ConfigureAwait(false);
+        if (sessions.IsInWorld(session))
+            await outbox.RegisterCmdAsync(connection, new SeaChaseResultAccepted(), token).ConfigureAwait(false);
+        return true;
+    }
+
     private ValueTask LoadingReadyAsync(SelectedSessionIdentity session, DungeonRunState expected, CancellationToken token)
     { _ = runs.TryMarkParticipantReady(session.CharacterId, expected.RunId, expected.RoomVersion); return ValueTask.CompletedTask; }
     private bool IsCurrentSession(SelectedSessionIdentity session, NetworkConnectionId id) => session.ConnectionId == id && sessions.IsInWorld(session);

@@ -207,9 +207,17 @@ public sealed record DungeonLayout(
 
     public bool IsWarp(MazeCell from, MazeCell target) => Warps.TryGetValue(from, out var destination) && destination == target;
 
+    public bool IsSeaChaseOpening(MazeCell cell) => Mode is DungeonRunMode.SeaChase && cell == StartCell;
+
     /// <summary>Both cells must expose the matching door, not just be adjacent on the grid.</summary>
     public bool CanTraverse(MazeCell from, MazeCell target)
     {
+        if (Mode is DungeonRunMode.SeaChase(var chase))
+        {
+            if (target == StartCell) return false;
+            if (from == StartCell)
+                return (target == chase.FailureCell || target == chase.SuccessCell) && Cells.ContainsKey(target);
+        }
         if (Mode is DungeonRunMode.LostLand { Plan: var exploration })
         {
             if (from == target || !Cells.TryGetValue(from, out var origin) || origin.MapCandidates.Count == 0

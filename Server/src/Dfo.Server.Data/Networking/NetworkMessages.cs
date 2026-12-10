@@ -403,6 +403,7 @@ public enum ClientMessageType
 
     // Walking through a door into an adjoining room. See Game/DungeonEntry.
     GameMoveMap = 0x0001_002D,
+    GameSeaChaseResult = 0x0001_026D,
 
     // The client reporting a room actor dead. See Game/MonsterDeath.
     GameMonsterDeath = 0x0001_0027,
@@ -1000,6 +1001,7 @@ public enum ServerMessageType
     // See Game/FinishLoading.
     GameFinishLoading = 0x0001_0025,
     GameLoadingComplete = 0x0000_001E,
+    GameSeaChaseResult = 0x0001_026D,
 
     // Acknowledges a tutorial flag change and carries what the step gave.
     // See Game/TaggedIdReport.

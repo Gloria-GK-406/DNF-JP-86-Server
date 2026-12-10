@@ -168,8 +168,27 @@ internal sealed class DungeonVisitDomainService(
         DungeonRunState current, MazeCell target, CancellationToken token) =>
         (await TryMoveCoreAsync(characterId, current, target, true, token).ConfigureAwait(false)).Visit;
 
+    public ValueTask<DungeonMoveAttempt> FinishSeaChaseAsync(CharacterId characterId,
+        DungeonRunState current, uint participantCount, CancellationToken token)
+    {
+        var latest = runs.Find(characterId);
+        if (latest is null || latest.RunId != current.RunId || latest.RoomVersion != current.RoomVersion)
+            return ValueTask.FromResult(new DungeonMoveAttempt(null, DungeonMoveFailure.StaleRun));
+        if (latest.Layout.Mode is not DungeonRunMode.SeaChase(var plan)
+            || latest.Participant is not { IsLeader: true } || participantCount > latest.Participants.Count)
+            return ValueTask.FromResult(new DungeonMoveAttempt(null, DungeonMoveFailure.StateRejected));
+        var succeeded = participantCount != 0;
+        if (latest.ModeState is DungeonRunModeState.SeaChase outcome)
+            return ValueTask.FromResult(new DungeonMoveAttempt(null,
+                outcome.Succeeded == succeeded ? null : DungeonMoveFailure.StateRejected));
+
+        return TryMoveCoreAsync(characterId, latest, succeeded ? plan.SuccessCell : plan.FailureCell,
+            itemWarp: false, token, seaChaseResult: true);
+    }
+
     private async ValueTask<DungeonMoveAttempt> TryMoveCoreAsync(CharacterId characterId,
-        DungeonRunState current, MazeCell target, bool itemWarp, CancellationToken cancellationToken)
+        DungeonRunState current, MazeCell target, bool itemWarp, CancellationToken cancellationToken,
+        bool seaChaseResult = false)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -214,6 +233,10 @@ internal sealed class DungeonVisitDomainService(
             return Refused(DungeonMoveFailure.StateRejected);
         if (!itemWarp && !trialWarp && !latest.Layout.CanTraverse(latest.CurrentCell, target))
             return Refused(DungeonMoveFailure.Disconnected);
+        // A21 can request the near room before reporting either outcome.
+        if (latest.Layout.IsSeaChaseOpening(latest.CurrentCell)
+            && (!seaChaseResult || !latest.ReadyParticipants.Contains(characterId)))
+            return Refused(DungeonMoveFailure.StateRejected);
 
         DungeonCellSeed? preparedCell = null;
         IReadOnlyList<DungeonFatiguePayment> payments = [];
@@ -242,7 +265,9 @@ internal sealed class DungeonVisitDomainService(
 
         var entered = itemWarp
             ? runs.TryMoveByLostLandItem(characterId, latest.RunId, latest.RoomVersion, target, preparedCell)
-            : runs.TryMove(characterId, latest.RunId, latest.RoomVersion, requested, preparedCell);
+            : seaChaseResult
+                ? runs.TryMoveBySeaChaseResult(characterId, latest.RunId, latest.RoomVersion, target, preparedCell)
+                : runs.TryMove(characterId, latest.RunId, latest.RoomVersion, requested, preparedCell);
         if (entered is null) return Refused(DungeonMoveFailure.StateRejected);
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Dungeon move accepted character={CharacterId} run={RunId} dungeon={DungeonId} room={RoomId} version={RoomVersion} firstEntry={FirstEntry} actors={ActorCount} objects={ObjectCount}",

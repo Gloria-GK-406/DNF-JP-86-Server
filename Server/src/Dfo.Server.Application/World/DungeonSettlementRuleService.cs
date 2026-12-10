@@ -24,7 +24,7 @@ internal sealed class DungeonSettlementRuleService
         AncientGateRules.ClearGain(layout, partyKind, participantCount);
 
     public bool CanEarnHellInterest(DungeonLayout layout, DungeonDifficulty difficulty, int participantCount) =>
-        layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate) && !layout.IsPractice && layout.ConsumesFatigue
+        layout.Mode.Kind is (DungeonRunKind.Ordinary or DungeonRunKind.AncientGate or DungeonRunKind.SeaChase) && !layout.IsPractice && layout.ConsumesFatigue
         && layout.BasisLevel >= RandomHellRules.MinimumDungeonLevel
         && RandomHellRules.Supports(layout.DungeonId, participantCount) && Enum.IsDefined(difficulty);
 
