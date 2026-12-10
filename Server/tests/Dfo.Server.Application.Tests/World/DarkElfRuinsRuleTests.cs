@@ -21,7 +21,7 @@ public sealed class DarkElfRuinsRuleTests
     [Fact]
     public void Guardian_equipment_distribution_keeps_the_empty_tail_instead_of_forcing_a_drop()
     {
-        var rules = new DarkElfRuinsRuleService(new Content(), new Dungeons());
+        var rules = new DarkElfRuinsRuleService(new Content(), new Dungeons(), new());
         var tier = new DarkElfRuinsTierReward(3, [], [new(100, 800), new(101, 5600)]);
         var draws = Enumerable.Range(0, 10000).Select(ticket => rules.GuardianDrop(tier, ticket)).ToArray();
         Assert.Equal(800, draws.Count(x => x?.ItemId == 100));
@@ -35,7 +35,7 @@ public sealed class DarkElfRuinsRuleTests
     [InlineData(3, 7)]
     public void Shared_tier_needs_the_completed_count_then_a_separate_no_revive_clear(int license, int required)
     {
-        var rules = new DarkElfRuinsRuleService(new Content(), new Dungeons());
+        var rules = new DarkElfRuinsRuleService(new Content(), new Dungeons(), new());
         var progress = new DarkElfRuinsProgress(License: license);
         for (var i = 0; i < required; i++)
         {
@@ -55,7 +55,7 @@ public sealed class DarkElfRuinsRuleTests
     [Fact]
     public void Early_clears_can_use_coins_and_do_not_require_a_consecutive_streak()
     {
-        var rules = new DarkElfRuinsRuleService(new Content(), new Dungeons());
+        var rules = new DarkElfRuinsRuleService(new Content(), new Dungeons(), new());
         var progress = new DarkElfRuinsProgress(License: 2);
         progress = rules.Advance(progress, 2, false);
         progress = rules.Advance(progress, 2, true);

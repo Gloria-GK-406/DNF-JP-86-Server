@@ -376,7 +376,7 @@ internal sealed partial class DungeonRunStore
 
         public bool CanClaimDeath(ushort sequence) =>
             this.actors.TryGetValue(sequence, out var actor) && !actor.IsDead
-                && actor.Actor.Declaration?.IsDummy != true;
+                && (actor.RequiredCombatant || actor.Actor.Declaration?.IsDummy != true);
 
         public IReadOnlyList<DungeonGroundItem>? CommitActorDeath(
             ushort sequence,

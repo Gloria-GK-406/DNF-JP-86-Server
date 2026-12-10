@@ -1014,7 +1014,7 @@ ClientStatic / Confirmed：[CMD002A](game/client-to-server/0x002A.md#遗忘之�
 
 ## 暗精灵遗迹专用流程（核心路径已获限定 A21 确认）
 
-CurrentImplementation / ClientStatic：遗迹使用专用成绩、奖励和状态流程；宽度、静态锚点、上游参照及未裁定字段见[流程记录](patterns/flow-darkelf-ruins.md)。有限ClientVerified包括首次打开与重开星级、累计2/3推进，以及满足3/3后另行无复活二星通关升三星；没有新增完整WireCaptured。守护者、组队、跨日／月、其他区域／曜日及异常恢复等未验范围见[验证记录](../Document/tasks/darkelf-ruins/verification.md)。升星及装备概率采用[本服规则](../Document/tasks/darkelf-ruins/README.md)，自动测试不扩大实机确认。
+CurrentImplementation / ClientStatic：遗迹使用专用成绩、奖励和状态流程。宽度、静态锚点、上游参照及未裁定字段见[流程记录](patterns/flow-darkelf-ruins.md)。有限 ClientVerified 包括首次打开与重开星级、累计 2/3 显示，以及满足 3/3 后另行无复活二星通关升三星。守护者、组队、跨日／月、其他区域／曜日及异常恢复待原生采样，见 [#521 验收说明](../Document/tasks/a21-activity-521/README.md)。升星及装备概率采用[本服规则](../Document/tasks/darkelf-ruins/README.md)。
 
 | 族 | Type | 名称/实现 | 当前证据 | 记录 |
 |---|---|---|---|---|

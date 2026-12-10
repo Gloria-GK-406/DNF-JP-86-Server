@@ -11,6 +11,18 @@ namespace Dfo.Server.Infrastructure.Tests.Content;
 public sealed class PvfDarkElfRuinsContentSourceTests
 {
     [SkippableFact]
+    public async Task Alicia_and_the_ruins_gate_share_the_native_underfoot_area()
+    {
+        Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
+        using var provider = ContentArchive.CreateProvider();
+        var towns = new PvfTownDefinitionSource(provider);
+        var town = Assert.IsType<TownDefinition>(await towns.GetAsync(2, default));
+        var gate = Assert.Single(town.Areas, area => area.Kind == TownAreaKind.DungeonGate && area.Operand1 == 38);
+        Assert.Equal(5, gate.AreaId);
+        Assert.Contains(385, await towns.GetNpcIdsAsync(gate.MapPath, default));
+    }
+
+    [SkippableFact]
     public void Rotation_cost_tiers_and_rewards_stay_bound_to_their_archive_rows()
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
@@ -43,14 +55,23 @@ public sealed class PvfDarkElfRuinsContentSourceTests
         using var provider = ContentArchive.CreateProvider();
         var content = new PvfDarkElfRuinsContentSource(provider);
         var dungeons = new PvfDungeonDefinitionSource(provider);
-        var rules = new DarkElfRuinsRuleService(content, dungeons);
+        var rules = new DarkElfRuinsRuleService(content, dungeons, new());
         var layouts = new DungeonStructureRuleService(dungeons, new PvfDungeonMapDefinitionSource(provider), TestRequired.NoQuests);
+        const int ruinsTicket = 490002384;
+        var usesRuinsTicket = false;
         foreach (var entry in content.Load().Dungeons)
         {
             var openDay = content.Load().OpenDungeons.First(x => x.Value.Contains(entry.DungeonId)).Key;
             var rule = await rules.EntryAsync(entry.DungeonId, (DayOfWeek)openDay, default);
             Assert.True(rule.Open);
-            Assert.Equal(new DungeonRequiredItem(3033, 10 << (entry.License - 1), true), Assert.Single(rule.Dungeon.RequiredItems));
+            // The current JP86 archive charges a dedicated ticket. Older archive fixtures charge cubes by tier.
+            var cost = Assert.Single(rule.Dungeon.RequiredItems);
+            Assert.Contains(cost, new DungeonRequiredItem[]
+            {
+                new(ruinsTicket, 1, true),
+                new(3033, 10 << (entry.License - 1), true),
+            });
+            usesRuinsTicket |= cost.ItemId == ruinsTicket;
             foreach (var maze in entry.OrdinaryMazes.Concat(entry.GuardianMazes))
             {
                 var facts = DungeonEntryFacts.None with { Difficulty = (DungeonDifficulty)rule.Difficulty, RequiredMazeIndex = maze };
@@ -74,6 +95,16 @@ public sealed class PvfDarkElfRuinsContentSourceTests
                     Assert.Empty(layout.Warps); Assert.Empty(layout.RandomObjects);
                 }
             }
+        }
+
+        if (usesRuinsTicket)
+        {
+            var refillSource = new PvfEntryLifecycleContentSource(provider);
+            var refill = Assert.Single(await refillSource.GetDailyRefillRulesAsync(
+                new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.FromHours(8)), default),
+                rule => rule.ItemId == ruinsTicket);
+            Assert.Equal(2, refill.Quantity);
+            Assert.Equal(DailyRefillMode.RefillToTarget, refill.Mode);
         }
     }
 }

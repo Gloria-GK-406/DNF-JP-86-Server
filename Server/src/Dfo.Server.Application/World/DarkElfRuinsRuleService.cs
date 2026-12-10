@@ -5,8 +5,22 @@ using System.Collections.Immutable;
 
 namespace Dfo.Server.Application.World;
 
+internal sealed class DarkElfRuinsOptions
+{
+    public const int DefaultGuardianAppearancePercent = 15;
+
+    public DarkElfRuinsOptions(int guardianAppearancePercent = DefaultGuardianAppearancePercent)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(guardianAppearancePercent);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(guardianAppearancePercent, 100);
+        GuardianAppearancePercent = guardianAppearancePercent;
+    }
+
+    public int GuardianAppearancePercent { get; }
+}
+
 internal sealed class DarkElfRuinsRuleService(IDarkElfRuinsContentSource source,
-    IDungeonDefinitionSource dungeons) : IDarkElfRuinsRuleService
+    IDungeonDefinitionSource dungeons, DarkElfRuinsOptions options) : IDarkElfRuinsRuleService
 {
     public DarkElfRuinsCatalog Catalog => source.Load();
     public int EntryQuestId => 2656;
@@ -32,20 +46,14 @@ internal sealed class DarkElfRuinsRuleService(IDarkElfRuinsContentSource source,
             Catalog.Rewards.Single(x => x.License == directory.License), Catalog.DailyRewards[dungeonId]);
     }
 
-    public int GuardianRate(int monthlyEntryOrdinal)
-    {
-        if (monthlyEntryOrdinal < 1) throw new ArgumentOutOfRangeException(nameof(monthlyEntryOrdinal));
-        return Catalog.GuardianRates.LastOrDefault(x => x.Entries <= monthlyEntryOrdinal)?.PerTenThousand ?? 0;
-    }
-
     public DarkElfRuinsMazeChoice ChooseMaze(DarkElfRuinsEntryRule rule, IReadOnlyList<DarkElfRuinsProgress> participants, int seed)
     {
         if (participants.Count == 0) throw new ArgumentException("Ruins entry requires participants.");
         var random = new Random(seed);
-        // One party receives one maze; every entrant must have room under the monthly cap.
+        // The server rolls once for the party after checking each member's monthly cap.
         var guardian = rule.Directory.GuardianMazes.Count > 0
             && participants.All(x => x.Guardians < Catalog.MonthlyGuardians)
-            && random.Next(10000) < participants.Min(x => GuardianRate(checked(x.MonthlyEntries + 1)));
+            && random.Next(10000) < options.GuardianAppearancePercent * 100;
         var candidates = guardian ? rule.Directory.GuardianMazes : rule.Directory.OrdinaryMazes;
         if (candidates.Count == 0) throw new InvalidDataException("Ruins maze candidates are empty.");
         return new(candidates[random.Next(candidates.Count)], guardian);
