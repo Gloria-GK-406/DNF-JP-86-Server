@@ -11,6 +11,7 @@ using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -42,7 +43,7 @@ internal sealed class NpcShopDomainService(
     IAdventurerTrainingDomainService training,
     IGuessNumberDomainService guessNumber,
     IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle, IFishingDomainService fishing,
-    ICraneExchangeRuleService crane, IFarmDomainService farm) : INpcShopDomainService
+    ICraneExchangeRuleService crane, IFarmDomainService farm, BingoTownNpcRuleService bingo) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
         SelectedSessionIdentity session, int itemId, int rawCount, int shopId, int npcId,
@@ -70,6 +71,7 @@ internal sealed class NpcShopDomainService(
             || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await mahjong.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await bingo.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await fishing.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false)
             || !await farm.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
@@ -227,6 +229,7 @@ internal sealed class NpcShopDomainService(
             || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await bingo.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await fishing.CanAccessShopAsync(session, npcId, null, now, cancellationToken).ConfigureAwait(false)
             || !await farm.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))

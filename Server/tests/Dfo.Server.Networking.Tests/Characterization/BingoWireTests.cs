@@ -29,7 +29,7 @@ public sealed class BingoWireTests
         await using var server = await CharacterizationHost.StartAsync(new()
         {
             Clock = TimeProvider.System,
-            Settings = new Dictionary<string, string?> { ["Bingo:EnableTownNpc"] = "true" },
+            Settings = new Dictionary<string, string?> { ["Bingo:EnableNativeBoard"] = "true" },
         }, ct);
         var events = server.Services.GetRequiredService<IEventManagementDomainService>();
         var domainEvents = server.Services.GetRequiredService<IEventService>();
@@ -56,9 +56,11 @@ public sealed class BingoWireTests
         inside[0] = 2;
         BinaryPrimitives.WriteInt16LittleEndian(inside.AsSpan(2), 450);
         BinaryPrimitives.WriteInt16LittleEndian(inside.AsSpan(4), 230);
+        var beforeEntry = player.Frames.Count();
         await player.SendAsync(0x0024, inside, ct);
+        await player.FenceAsync(ct);
 
-        Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
+        Assert.Equal(2, Assert.Single(player.Frames.Skip(beforeEntry), IsBingoNpc).Body[0]);
         await SetAsync(new(9696, revision, "enable"));
         Assert.True(HasBingoCalendar(await player.ReadUntilAsync(IsEventInfo, ct)));
         Assert.Equal(2, (await player.ReadUntilAsync(IsBingoNpc, ct)).Body[0]);
@@ -333,8 +335,8 @@ public sealed class BingoWireTests
         Assert.Equal(1, (await SendAsync(0x0202, [])).Body[0]);
         AssertResetProgress(await player.ReadUntilAsync(IsNativeSnapshot, ct), clears: 100, resets: 1);
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
-        Assert.Equal(new object[] { 1L, 1000L }, Assert.Single(await server.QueryAsync("""
-            SELECT COUNT(*), SUM(a.gold_amount)
+        Assert.Equal(new object[] { 490002717L, 1L, 0L }, Assert.Single(await server.QueryAsync("""
+            SELECT a.item_template_id, a.item_count, a.gold_amount
             FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id) WHERE m.delivery_key LIKE 'bingo-native:%';
             """, ct)));
         Assert.Equal(new byte[] { 1, 0, 0 }, (await SendAsync(0x02AB, [])).Body.ToArray());
@@ -351,10 +353,10 @@ public sealed class BingoWireTests
             () => delivery.GrantByMailAsync(new(1), new(1), [new(10000104, 100), new(3037, 1)], "Bingo mail fixture", ct)));
         var mail = Assert.Single(receipt.MailIds);
 
-        async Task<WireFrame[]> ClaimAttachmentAsync(int itemId, bool accepted)
+        async Task<WireFrame[]> ClaimAttachmentAsync(long messageId, int itemId, bool accepted)
         {
             var attachment = (long)Assert.Single(await server.QueryAsync(
-                $"SELECT attachment_id FROM mailbox_attachments WHERE message_id={mail} AND item_template_id={itemId};", ct))[0]!;
+                $"SELECT attachment_id FROM mailbox_attachments WHERE message_id={messageId} AND item_template_id={itemId};", ct))[0]!;
             var start = player.Frames.Count();
             var body = new byte[4];
             BinaryPrimitives.WriteUInt32LittleEndian(body, checked((uint)attachment + 0x40000000));
@@ -362,14 +364,14 @@ public sealed class BingoWireTests
             await player.FenceAsync(ct);
             return player.Frames.Skip(start).ToArray();
         }
-        Assert.DoesNotContain(await ClaimAttachmentAsync(3037, accepted: true), IsNativeSnapshot);
-        var claimFrames = await ClaimAttachmentAsync(10000104, accepted: true);
+        Assert.DoesNotContain(await ClaimAttachmentAsync(mail, 3037, accepted: true), IsNativeSnapshot);
+        var claimFrames = await ClaimAttachmentAsync(mail, 10000104, accepted: true);
         var refreshed = Assert.Single(claimFrames, IsNativeSnapshot);
         Assert.True(reset.Body[..93].SequenceEqual(refreshed.Body[..93]));
         Assert.Equal(new[] { 100, 0, 0, 0, 0 }, BoxCounts(refreshed.Body[93..]));
         Assert.True(Array.FindIndex(claimFrames, frame => frame.Is(1, 0x005F))
             < Array.FindIndex(claimFrames, IsNativeSnapshot));
-        Assert.DoesNotContain(await ClaimAttachmentAsync(10000104, accepted: false), IsNativeSnapshot);
+        Assert.DoesNotContain(await ClaimAttachmentAsync(mail, 10000104, accepted: false), IsNativeSnapshot);
 
         // Seven completed lines, plus one line missing only the quiz cell. The quiz crosses the real A21 threshold.
         var almostComplete = new byte[81];
@@ -392,16 +394,55 @@ public sealed class BingoWireTests
         var claimed = await player.ReadUntilAsync(IsNativeSnapshot, ct);
         Assert.Equal(1, claimed.Body[92]);
         Assert.Equal(0, (await SendAsync(0x0202, [])).Body[0]);
-        Assert.Equal(new object[] { 9L, 9000L }, Assert.Single(await server.QueryAsync("""
-            SELECT COUNT(*), SUM(a.gold_amount)
-            FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id) WHERE m.delivery_key LIKE 'bingo-native:%';
-            """, ct)));
+        Assert.Collection(await server.QueryAsync("""
+            SELECT a.item_template_id, a.item_count, a.gold_amount
+            FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
+            WHERE m.delivery_key LIKE 'bingo-native:%' ORDER BY m.message_id;
+            """, ct),
+            row => Assert.Equal(new object[] { 490002717L, 1L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002717L, 1L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002718L, 1L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002717L, 2L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002719L, 1L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002717L, 3L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002727L, 1L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002717L, 4L, 0L }, row),
+            row => Assert.Equal(new object[] { 490002720L, 1L, 0L }, row));
+
+        // Claim a material attachment from the actual reward mail and spend it at the event NPC.
+        var coins = (long)Assert.Single(await server.QueryAsync("""
+            SELECT m.message_id FROM mailbox_messages m JOIN mailbox_attachments a USING(message_id)
+            WHERE m.delivery_key LIKE 'bingo-native:%' AND a.item_template_id=490002717 AND a.item_count=4;
+            """, ct))[0]!;
+        Assert.DoesNotContain(await ClaimAttachmentAsync(coins, 490002717, accepted: true), IsNativeSnapshot);
+        var buy = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(buy, 490002724); // Remi's Aid pack, two decryption coins.
+        BinaryPrimitives.WriteInt32LittleEndian(buy.AsSpan(4), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(buy.AsSpan(8), 105);
+        BinaryPrimitives.WriteInt32LittleEndian(buy.AsSpan(12), 3022);
+        Assert.Equal(0, (await SendAsync(0x0015, buy)).Body[0]); // Not in Seria's room yet.
+        var inside = new byte[16];
+        inside[0] = 2;
+        BinaryPrimitives.WriteInt16LittleEndian(inside.AsSpan(2), 450);
+        BinaryPrimitives.WriteInt16LittleEndian(inside.AsSpan(4), 230);
+        var beforeRoom = player.Frames.Count();
+        await player.SendAsync(0x0024, inside, ct);
+        await player.FenceAsync(ct);
+        Assert.Equal(1, player.Frames.Skip(beforeRoom).Count(frame => IsBingoNpc(frame) && frame.Body[0] == 1));
+        Assert.Equal(1, (await SendAsync(0x0015, buy)).Body[0]);
+        var grant = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
+            () => contents.FindCarriedItemsAsync(new(1), 490002724, ct)));
+        Assert.Equal(1, Assert.Single(grant!).Count);
+        var remainingCoins = await TestGameplay.RunAsync(server.Services, () => TestUseCase.RunAsync(server.Services,
+            () => contents.FindCarriedItemsAsync(new(1), 490002717, ct)));
+        Assert.Equal(2, Assert.Single(remainingCoins!).Count);
 
         await SetAsync(new(id, 2, "disable"));
         calendar = await player.ReadUntilAsync(IsEventInfo, ct);
         Assert.False(HasBingoCalendar(calendar));
         Assert.True(calendar.Body.IndexOf(nativeEntry) < 0);
         Assert.Equal(0, (await SendAsync(0x034F, [0])).Body[0]);
+        Assert.Equal(0, (await SendAsync(0x0015, buy)).Body[0]);
         Assert.Empty(await CubesAsync(dropContext));
     }
 

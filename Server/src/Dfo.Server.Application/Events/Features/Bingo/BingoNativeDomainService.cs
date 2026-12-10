@@ -95,12 +95,13 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
                 var rewardThrough = Math.Min(BingoNativeRules.Lines(state.Marks), BingoNativeContent.RewardStages);
                 if (rewardThrough == 0) return new(BingoNativeStatus.NotEarned);
                 if (rewardThrough <= state.ClaimedThrough) return new(BingoNativeStatus.AlreadyDone);
-                var reward = BingoRules.Read(config.Parameters).GoldPerLine;
                 for (var stage = state.ClaimedThrough + 1; stage <= rewardThrough; stage++)
                 {
+                    var reward = definition.Rewards[stage - 1];
                     var key = $"bingo-native:{config.SeasonId}:{player.AccountId.Value}:{BingoNativeRules.Week(day)}:{(state.ResetUsed ? 1 : 0)}:{stage}";
-                    var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId, [], "数字揭秘赢好礼奖励", ct,
-                        new(MailDeliveryKey: key) { MailGold = reward, MailExpiresAt = at.AddDays(15), AllowEmptyMail = true })
+                    var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId,
+                        [new(reward.ItemId, reward.Count)], "数字揭秘赢好礼奖励", ct,
+                        new(MailDeliveryKey: key) { MailExpiresAt = at.AddDays(15) })
                         .ConfigureAwait(false);
                     if (receipt.MailIds.Count != 1) throw new InvalidDataException("Bingo reward mail was not delivered.");
                 }

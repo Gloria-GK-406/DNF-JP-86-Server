@@ -24,7 +24,7 @@ export function BingoParameters({ value, onChange, disabled }: ParameterEditorPr
         }} />
     </label>
     <label>
-      每档金币 <InputNumber aria-label="数字揭秘赢好礼每档金币" min={1} max={100000} precision={0} disabled={disabled}
+      文字版每档金币 <InputNumber aria-label="数字揭秘赢好礼文字版每档金币" min={1} max={100000} precision={0} disabled={disabled}
         value={rules.goldPerLine} onChange={amount => {
           if (amount !== null) onChange({ ...rules, goldPerLine: amount });
         }} />

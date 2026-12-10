@@ -1,6 +1,9 @@
 namespace Dfo.Server.Data.Events;
 
-public sealed record BingoNativeContent(IReadOnlyDictionary<byte, byte[]> Boards, IReadOnlyDictionary<byte, byte> Answers)
+public sealed record BingoNativeReward(int ItemId, int Count);
+
+public sealed record BingoNativeContent(IReadOnlyDictionary<byte, byte[]> Boards, IReadOnlyDictionary<byte, byte> Answers,
+    IReadOnlyList<BingoNativeReward> Rewards)
 {
     public const int Width = 9;
     public const int CellCount = Width * Width;
