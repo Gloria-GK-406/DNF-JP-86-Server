@@ -253,7 +253,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientVerified（用户实测）。** A21 池塘可完成钓鱼，隔离库确认扣饵、易拉罐入库及前两档制饵记录。逐竿鱼种和协议原帧待补。[原生验收](../Document/tasks/a21-activity-95/native-ui.md)
 
-### A21 宾果（#96，候选待实机）
+### A21 宾果（#96）
 
 **ClientStatic / Confirmed**。已复核 [NOTI 0x01C5 快照](game/server-to-client/NOTI-0x01C5.md#a21-棋盘快照) 的 103 字节接受分支、[NOTI 0x01C6 标记刷新](game/server-to-client/NOTI-0x01C6.md#a21-标记刷新) 及 [NOTI 0x030F 开盒结果](game/server-to-client/NOTI-0x030F.md#a21-开盒结果消费者)。另确认 [领奖 0x0202](game/client-to-server/0x0202.md#a21-领奖回调)、[猜数 0x0203](game/client-to-server/0x0203.md#a21-猜数回调)、[重置 0x02AB](game/client-to-server/0x02AB.md#a21-重置回调)、[标记 0x034F](game/client-to-server/0x034F.md#a21-标记请求回调) 和 [印章 0x0410](game/client-to-server/0x0410.md#a21-印章回调) 的客户端回调。
 

@@ -1,8 +1,8 @@
 # A21 宾果取证与验收
 
-[#96 宾果](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/96) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 25 项，属 M27。2026-12-04 读回为 OPEN，无评论、合入 PR 或登记的阻塞依赖。任务分支 `task/a21-activity-96` 原基于 `main@6352d39b2`，2026-12-09 变基到 `origin/main@b6e6574a4`。本地首版使用普通聊天作为玩家入口，真实 A21 测试待安排。
+[#96 宾果](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/96) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 25 项，属 M27。首版使用普通聊天作为玩家入口。2026-12-10，用户确认原生领奖及解密灵犬显示符合预期。
 
-原生棋盘候选、隔离实机状态和复验步骤见 [原生接入](native.md)。本页以下保留文字盘规则与版本取证。
+原生棋盘、隔离实机结果和复验步骤见 [原生接入](native.md)。本页以下保留文字盘规则与版本取证。
 
 ## 首版规则与入口
 
@@ -51,7 +51,7 @@ dotnet test Server/tests/Dfo.Server.Networking.Tests -c Release --artifacts-path
 ### A21 客户端与内容
 
 - **ClientStatic / Confirmed**。在 b1 PE `E5A34BBFCF5F7DA99A71CBE6C4A7D10DD8ED700C68059F2C7DDAFA3F141C0EE8` 中，以 RVA 对照 `dnf-dump-20260822-184128-028-16280/DNF-memory-rva.bin`（`9377C89C378751DD49D8B34DE71281B0885E3BEA6B2B00BA7859E30D9C2C0584`），14 个相关处理、转换和打开窗口代码段字节一致。窗口打开调用见 `0x00F9926A–0x00F99289` 和 `0x00EB9428–0x00EB943E`。另一条路径在 `0x012064B6–0x01206519` 设活动界面状态后打开同一窗口并设置模式。静态确认的是入口分支存在。图标绑定和正常服触发条件仍为 **Unknown**。
-- **ClientStatic / Confirmed**。见 [协议清单](../../../protocol/catalog.md#a21-宾果96候选待实机)。盘面快照在接受长度分支读取 103 字节，标记通知和猜数成功响应复用标记位转换。印章相关消息有独立状态变化。各消息归属哪一期、上线启用字段和失败协议仍需线证。
+- **ClientStatic / Confirmed**。见 [协议清单](../../../protocol/catalog.md#a21-宾果96)。盘面快照在接受长度分支读取 103 字节，标记通知和猜数成功响应复用标记位转换。印章相关消息有独立状态变化。各消息归属哪一期、上线启用字段和失败协议仍需线证。
 - **ContentStatic / Confirmed**。用 `PvfProbe files bingo` 和 `dump` 比对三个档案。每个档案都有 172 个路径命中，三个 EVT 的探针输出逐一相同。规则表的作用域仍需由运行时引用或线证确认。
 
   | 档案 | SHA-256 |
