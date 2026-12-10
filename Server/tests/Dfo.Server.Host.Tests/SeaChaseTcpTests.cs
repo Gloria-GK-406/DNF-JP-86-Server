@@ -28,15 +28,36 @@ internal sealed partial class EndToEndHostHarness
             await using var seed = db.CreateCommand();
             seed.CommandText = """
                 -- A21 ExpTable.tbl cumulative threshold for level 68.
-                UPDATE characters SET exp=261635160,level=68,highest_level=68,tutorial_completed=1 WHERE name='SeaChaser';
+                UPDATE characters SET exp=261635160,level=68,highest_level=68,tutorial_completed=1,
+                    town_id=9,area_id=1,pos_x=420,pos_y=150 WHERE name='SeaChaser';
                 """;
             Assert.Equal(1, await seed.ExecuteNonQueryAsync(timeout.Token));
+            if (success)
+            {
+                // The side quest has one native counter step left in this fixture.
+                seed.CommandText = """
+                    INSERT INTO character_active_quests(character_id,slot,quest_id,trigger_value)
+                    SELECT character_id,0,12687,1 FROM characters WHERE name='SeaChaser';
+                    """;
+                Assert.Equal(1, await seed.ExecuteNonQueryAsync(timeout.Token));
+            }
         }
         await SelectGuildFixtureCharacterAsync(stream, 0, 2);
 
         ushort sequence = 3;
         async Task SendAsync(ushort type, byte[] body) =>
             await stream.WriteAsync(EncodeGameClientFrame(1, type, body, sequence++), timeout.Token);
+
+        const ushort questId = 12687;
+        var trigger = new byte[6];
+        BinaryPrimitives.WriteUInt16LittleEndian(trigger, 0x0021);
+        BinaryPrimitives.WriteUInt16LittleEndian(trigger.AsSpan(2), questId);
+        trigger[4] = 0x10; // First passive-object counter.
+        if (success)
+        {
+            await SendAsync(0x0021, trigger);
+            Assert.Equal(0, (await ReadUntilAsync(stream, 1, 0x0021)).Body[0]);
+        }
 
         await SendAsync(0x000F, [0, 0]);
         Assert.Equal(new byte[] { 1 }, (await ReadUntilAsync(stream, 1, 0x000F)).Body);
@@ -85,6 +106,13 @@ internal sealed partial class EndToEndHostHarness
         for (var room = landing; ;)
         {
             await LoadAsync();
+            if (success && room.Body[0] == 6)
+            {
+                await SendAsync(0x0021, trigger);
+                var updated = (await ReadUntilAsync(stream, 1, 0x0021)).Body;
+                Assert.True(updated[0] == 1, $"Quest {questId} trigger refused: {Convert.ToHexString(updated)}");
+                Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(updated.AsSpan(3)));
+            }
             var actorCount = room.Body[18];
             for (var index = 0; index < actorCount; index++)
             {
@@ -116,6 +144,26 @@ internal sealed partial class EndToEndHostHarness
             Assert.Equal(new byte[2], (await ReadUntilAsync(stream, 0, 0x01EA)).Body);
         }
         Assert.Equal(new byte[] { 1 }, (await ReadUntilAsync(stream, 1, 0x002A)).Body);
+        if (success)
+        {
+            var finish = new byte[10];
+            BinaryPrimitives.WriteUInt16LittleEndian(finish, 0x0022);
+            BinaryPrimitives.WriteUInt16LittleEndian(finish.AsSpan(2), questId);
+            BinaryPrimitives.WriteUInt16LittleEndian(finish.AsSpan(4), ushort.MaxValue);
+            BinaryPrimitives.WriteUInt16LittleEndian(finish.AsSpan(6), 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(finish.AsSpan(8), ushort.MaxValue);
+            await SendAsync(0x0022, finish);
+            var completion = (await ReadUntilAsync(stream, 1, 0x0022)).Body;
+            Assert.True(completion[0] == 1, $"Quest {questId} completion refused: {Convert.ToHexString(completion)}");
+            await using var db = await OpenFixtureDatabaseAsync();
+            await using var readback = db.CreateCommand();
+            readback.CommandText = """
+                SELECT COALESCE(SUM(s.count), 0) FROM item_slots s
+                JOIN characters c ON s.owner_id=c.character_id
+                WHERE s.owner_scope='character' AND s.kind='template' AND s.id=7772 AND c.name='SeaChaser';
+                """;
+            Assert.Equal(1L, await readback.ExecuteScalarAsync(timeout.Token));
+        }
         return;
 
         async Task LoadAsync()

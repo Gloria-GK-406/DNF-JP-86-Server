@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Quests;
 
@@ -94,9 +95,15 @@ internal sealed class QuestTriggerDomainService(
                 QuestKillScopeKind.AnyDungeon => questBound,
                 _ => false,
             };
+            // The express side quest declares exact tier 0 while DGN2006 fixes entry to tier 1.
+            // Only this quest's native passive-object reports in a Sea Chase run use that pairing.
+            var seaChaseTier = definition.QuestId == 12687 && run.Layout.Mode is DungeonRunMode.SeaChase
+                && run.Layout.DungeonId == 2006 && target.Difficulty == 0
+                && target.Target is { Kind: QuestKillTargetKind.Exact, Code: 19000 }
+                && run.Difficulty == DungeonDifficulty.Adventure;
             if (target.Target.EnemyType != HuntEnemyTargetTypes.PassiveObject
                 || !inScope
-                || !QuestKillObjectiveRules.MatchesDifficulty(target, (int)run.Difficulty))
+                || (!seaChaseTier && !QuestKillObjectiveRules.MatchesDifficulty(target, (int)run.Difficulty)))
             {
                 return false;
             }

@@ -283,7 +283,7 @@ internal sealed partial class GameMapLoadingCommandHandler
                 cancellationToken).ConfigureAwait(false);
             foreach (var receiver in currentRecipients)
                 await MoveFatigueAsync(receiver.Session, cancellationToken).ConfigureAwait(false);
-            if (current.ModeState is DungeonRunModeState.HerasTrial { Pending: { } trap }
+            if (previous.ModeState is DungeonRunModeState.HerasTrial { Pending: { } trap }
                 && visit.Run.Layout.Mode is DungeonRunMode.HerasTrial movedTrial)
                 await outbox.RegisterSessionNotiAsync(required.Session, new GameServerNoticeMessage(
                     $"转移完成。{movedTrial.Plan.BuffDuration.TotalSeconds:0} 秒内击杀经验 +{trap.Gate.ExperienceBonusPercent}%。",

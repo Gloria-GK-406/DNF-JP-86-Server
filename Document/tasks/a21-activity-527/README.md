@@ -1,6 +1,6 @@
 # 特快列车追击战可玩首版
 
-范围为 [#527](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/527)，对应 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 10 项。核对基线为 `origin/main@6352d39b2`。[#459](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/459) 汇总多个普通及剧情副本机制。主线已包含 [PR #465](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/465) 的根特北门载具。旧本地分支 `task/a21-followup-459` 的 `b18d37352`、`d48a79d88` 同样属于载具交付。#527 当前无 GitHub 阻塞依赖。
+范围为 [#527](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/527)，对应 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 10 项。首轮取证基线为 `6352d39b2`，当前任务分支基于 `039eafa27`。[#459](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/459) 汇总多个普通及剧情副本机制。已合入的 [PR #465](https://github.com/Gloria-GK-406/DNF-JP-86-Server/pull/465) 负责根特北门载具。
 
 ## 玩家路径与证据
 
@@ -29,11 +29,14 @@ dev、release `E1F3A25C…` 和 upstream-ref `8FA275A3…` 均有 DGN8002 定义
 - 转移、开场结果和倒地成员的一次性免费扶起在同一局事务提交。开场禁止用复活币和普通团灭回城，后房恢复普通战斗规则。复用 `START_MAP` 和生命状态通知同步在局成员。有效报告回执 `01 00` 的尾字节是本服占位，参照 A21 读取后丢弃的行为。
 - 成功向每位在局成员投影 PVF `[success buff]` 中的 51（属性）和 52（速度），沿现有副本增益通知添加、离场移除。失败无开场增益。装备掉率 53、金币妖精的额外收益和小游戏资产奖励留待独立规则与实机确认。两条路线后续均可清最终 Boss，并沿用普通通关和任务奖励。
 - 首版围绕快艇成败闭环。APC 生存、隐藏 Boss 房及其额外掉落仍属独立机制，已有清图目标声明作为内容证据保留。
+- NPC 65 贝伦·博内哥特已静态摆放在鲁夫特悬空海港站台（城镇 9、区域 1），该站台同时放置普通地下城门。入口沿用客户端静态点位和原有任务投影，任务前置是 2304。源码不需要新增托管活动显隐或动态 NPC 点位。见 [城镇活动 NPC 显隐规范](../../TownEventNpcVisibility.md)。
+- 12687 的 PVF 目标是 DGN2006 的 `hunt enemy` 被动对象 19000，计数 100。任务目标声明精确难度 0，DGN2006 只允许指定难度 1。服务端仅对该任务、目标和当前列车局兼容这对值，沿现有 `0x0021` 任务报告链路推进。领取 `7772×1` 沿既有任务完成事务和 `IItemDeliveryDomainService` 入包或溢出邮件。
 
 ## 自动验证
 
 - 解决方案构建通过，零警告。使用同一 dev PVF，限定范围回归通过，Protocol 161 项、Application 95 项、Infrastructure 38 项。覆盖两版真实内容的布局和多人分房、队长校验、事务回滚、免费扶起和无额外复活币消耗，也复测了写入审计和共享传送解析。
 - `SeaChaseTcpTests` 三项通过。独立 Host、临时 SQLite 和回环端口从普通选图进入 DGN2006，覆盖正数报告成功、零报告直接失败，以及先 `MOVE_MAP` 后零报告。三路都断言后房、回执、重复报告、抵达并击杀普通 Boss、结算和离场。成功同时断言增益添加与移除，失败检查无开场增益。可设置 `PVF_ARCHIVE_PATH` 指向以上 dev 档案，再运行 `dotnet test Server/tests/Dfo.Server.Host.Tests --filter FullyQualifiedName~SeaChaseTcpTests` 演练。TCP 脚本发送模拟的客户端操作。原生快艇操控、任务入口表现和真实队员视图须使用 A21 复验。
+- 当前基线的三条 TCP 用例从 9:1 站台开始。成功用例给 12687 预置最后一点进度，验证城镇触发无效，在列车内通过 `0x0021` 归零，回城通过 `0x0022` 完成，最后从 SQLite `item_slots` 读到一份 7772。接任务与计数动画仍需在 A21 实机核对。
 - 全量 Protocol 的两项选角帧断言和全量 Application 的 33 项已有失败，用同一 dev PVF 在 `6352d39b2` 的独立导出树复现。Application 初跑另发现 `TryMoveBySeaChaseResult` 缺写入审计登记，已登记并纳入通过的 95 项复跑。
 - 此轮仅使用自动夹具启动短期测试宿主，未启动 A21 客户端或接触玩家库。
 
