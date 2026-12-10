@@ -137,7 +137,7 @@ internal static class DailyAttendanceRegistration
         services.AddManagedEventClientParticipant<DailyAttendanceClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 502),
             new(ManagedEventClientAnchor.RefreshAfterInformation, 502),
-            new(ManagedEventClientAnchor.AfterTownReturn, 502));
+            new(ManagedEventClientAnchor.AfterTownReturn, 504));
         services.RegisterProtocolMessageHandler<DailyAttendanceClaimHandler, DailyAttendanceClaimRequest, GameDailyAttendanceClaimCommand>(
             ClientMessageType.GameDailyAttendance);
         services.AddProtocolCommandHandler<GameDailyAttendanceClaimCommand, bool, GameDailyAttendanceClaimCommandHandler>(

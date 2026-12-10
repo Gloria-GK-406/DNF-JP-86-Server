@@ -121,6 +121,8 @@ public static class Migrator
     private static void CompleteActivitySchema(SqliteConnection connection)
     {
         using var transaction = connection.BeginTransaction();
+        // The earlier #100 lab also stamped v88, but predated the mainline v88 adventurer table.
+        CharacterDatabaseSchema.DeclareAdventurerTraining(connection, transaction);
         CharacterDatabaseSchema.DeclareDailyAttendance(connection, transaction);
         CharacterDatabaseSchema.DeclareHotTimeProgress(connection, transaction);
         CharacterDatabaseSchema.DeclareOnTimeRewardOccurrences(connection, transaction);

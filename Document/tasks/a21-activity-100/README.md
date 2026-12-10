@@ -26,7 +26,7 @@
 
 ## 数据库与普通账号演练
 
-1. 构建 GM 前端，再 Release 构建解决方案。新隔离库由 Host 直接创建为 **v88**。若使用已安排的旧库副本，离线运行 `dotnet run --project Tool/DbMigrate -- <隔离库绝对路径>`。沿用主线历史迁移至 v87，v87 到 v88 在一个事务中补齐四个候选的五张账本表，保留已有配置、签到、领档、热时、疲劳和邮件记录。[迁移规则](../../DatabaseSchemaMigration.md)
+1. 构建 GM 前端，再 Release 构建解决方案。新隔离库由 Host 直接创建为 **v92**。若使用旧库副本，离线运行 `dotnet run --project Tool/DbMigrate -- <隔离库绝对路径>`。沿用主线历史迁移至 v91，再补齐四个候选的五张账本表；此前 1123 测试环境的候选 v88 也可升级，原配置、签到、领档、热时、疲劳和邮件记录保留。不要迁移仍在使用的验收库。[迁移规则](../../DatabaseSchemaMigration.md)
 2. 使用独立配置、日志和端口启动本构建。设置 `Database__Path`、`PVF_ARCHIVE_PATH`、`LauncherAuth__ListenUrl`、`GmWeb__ListenUrl`、`Networking__ChannelPort` 和 `Networking__GamePorts__0`、`__1`、`__2`，确认对外宣告端口与隔离监听一致。开启 `LauncherAuth__Enabled`、`GmWeb__Enabled`、`Networking__Enabled`，注入测试 GateToken 和 GM 凭据。使用 dev PVF 并保持热时属性 Buff 关闭。在 ClientStore 目录运行 `python -m clientstore client new --channel dev --profile trace --server <隔离启动器地址>`。[构建与运行](../../BuildAndTest.md) · [登录配置](../../GateApi.md) · [GM 管理员](../../gm-web-admin.md)
 3. 在 GM 活动管理分别配置并启用 2208 和 509。周签到窗口跨多个业务周。热时先用阈值 `1,2,3,4,8`、恢复 `0,0,0,2,4`、消费上限 `12` 快速演练，经验保持默认。保留一组窗口外的疲劳和通关经验作为基线。新增活动各自默认关闭，第一轮只需这两个 GM 活动。
 4. 用普通账号选角进城，进入客户端标记为推荐、服务端也认定适正的普通地下城。入场及首访房间推进实际疲劳，重走同一房间应保持计数。观察第四和第五段仅各回一次疲劳，同评级通关对照燃烧 EXP。记录 `0x0023`、`0x0024`。
@@ -49,3 +49,9 @@ dotnet test Tool/DbMigrate.Tests -c Release
 - 隔离库取自此前 1123 验收库的 SQLite backup API 副本，v83 → v88，`quick_check=ok`。账号及角色均为 1123，角色 Lv86。独立客户端 `E:/Project/DNF/isolated-labs/a21-100/Client-100`，dev trace，ClientStore 校验通过。
 - 启动入口 `artifacts/a21-activity-100/live/Open-1123.bat`，GM `http://127.0.0.1:56081`，四个端口 56001、56011、56080、56081 均绑定回环。2208、2370、228、509 已启用。228 测试账号 ID 4 已加入资格列表。热时阈值 1/2/3/4/8，恢复 0/0/0/2/4，上限 12，属性 Buff 关闭。准点邮件另行安排时间窗口验收。
 - 首轮用 1123 进入世界，打开活动日历并做四次推荐图，核对每日／周签到、疲劳恢复和通关经验。实机由用户操作。
+
+## 1123 实机反馈（2026-12-10）
+
+用户在原隔离客户端核对活动日历及左上角在线进度，并用两项活动的界面校对文案。活动文案从测试初始化时的问号修复为 UTF-8，日历分别使用「每日签到得好礼」和「累积在线得好礼」。在线活动以保留当前已领记录的方式将当日进度设为 175 分钟，剩余时间由实际在线推进。用户确认本轮试玩结果符合预期，授权进入 PR 流程。只读核对：当天达到 180 分钟，日档已领位从 `0x07` 变为 `0x0F`；第 4 档对应一封系统邮件和一件正确附件，读回时尚未取出。
+
+该确认不外推到未逐项记录的跨日、补签、热时属性 Buff 或准点邮件实机；补签仍未实现。

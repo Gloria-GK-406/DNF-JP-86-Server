@@ -11,6 +11,8 @@ public sealed class SchemaVersionTests
     [InlineData(64, "pcroom")]
     [InlineData(64, "hot-time")]
     [InlineData(64, "on-time")]
+    [InlineData(88, "combined")]
+    [InlineData(91, "")]
     public void Activity_candidate_databases_upgrade_without_losing_progress(int version, string activity)
     {
         var path = Unversioned.NewPath("combined-activities");
@@ -33,10 +35,18 @@ public sealed class SchemaVersionTests
                 INSERT INTO event_attendance_week VALUES(2208,'weekly',7,100,4,1);
                 INSERT INTO character_fatigue VALUES(71,25,40,123456);
                 """);
+            bool HasLedger(string name) => activity == "combined" || name == activity;
             foreach (var ledger in ledgers)
-                Execute(path, ledger.Activity == activity
+                Execute(path, HasLedger(ledger.Activity)
                     ? $"INSERT INTO {ledger.Table} VALUES ({ledger.Values});"
                     : $"DROP TABLE {ledger.Table};");
+            if (activity == "combined")
+                Execute(path, """
+                    DROP TABLE event_adventurer_training;
+                    DROP TABLE event_recommended_clear_runs;
+                    DROP TABLE event_lucky_pick_draws;
+                    DROP TABLE event_lucky_pick_day;
+                    """);
             Execute(path, $"PRAGMA user_version={version};");
 
             var migrated = Migrator.Migrate(path, backup: false);
@@ -47,7 +57,7 @@ public sealed class SchemaVersionTests
             Assert.Equal(1, Scalar(path, "SELECT attendance_no FROM event_attendance_week WHERE account_id=7"));
             Assert.Equal(25, Scalar(path, "SELECT used FROM character_fatigue WHERE character_id=71"));
             foreach (var ledger in ledgers)
-                Assert.Equal(ledger.Activity == activity ? ledger.Expected : 0,
+                Assert.Equal(HasLedger(ledger.Activity) ? ledger.Expected : 0,
                     Scalar(path, $"SELECT COALESCE(SUM({ledger.CheckedColumn}), 0) FROM {ledger.Table}"));
             _ = Unversioned.Open(path);
         }
