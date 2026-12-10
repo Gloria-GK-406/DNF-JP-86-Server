@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { WeeklyAttendanceSettings, type ActivitySettingsProps } from './WeeklyAttendanceSettings';
 import { JoustSettings } from './JoustSettings';
+import { BingoParameters, initialBingoRules } from './BingoParameters';
 import { DropRateParameters, initialDropRates } from './DropRateParameters';
 import { GrowthEquipmentParameters, initialGrowthEquipment } from './GrowthEquipmentParameters';
 import { FatigueRewardParameters, initialFatigueReward } from './FatigueRewardParameters';
@@ -47,6 +48,10 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
   'lucky-pick': { label: '幸运抽签' },
   'pcroom-time-point': { label: '网吧在线点数' },
   'sheep-farm': { label: '小羊牧场' },
+  bingo: {
+    label: '数字揭秘赢好礼',
+    parameters: { Editor: BingoParameters, initialValue: initialBingoRules },
+  },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {
     label: '幸运气球',

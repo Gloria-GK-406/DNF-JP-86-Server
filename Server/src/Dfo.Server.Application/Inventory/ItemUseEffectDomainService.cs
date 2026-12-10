@@ -21,7 +21,8 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
     Dfo.Server.Abstractions.Rental.IAccountLuckyStarDomainService luckyStars,
     IOpeningInventoryDomainService openingInventory,
     IGuildDungeonDomainService guildDungeons, ITimedItemEffectTable itemEffects,
-    ITownDisguiseDomainService disguises, Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon) : IItemUseEffectDomainService
+    ITownDisguiseDomainService disguises, Dfo.Server.Abstractions.Events.ILuckyBalloonDomainService luckyBalloon,
+    Dfo.Server.Abstractions.Events.IBingoNativeDomainService bingo) : IItemUseEffectDomainService
 {
     private enum UsePath { Ordinary, SharedEffect, LuckyStarAction, GuildExtensionAction }
 
@@ -34,6 +35,8 @@ internal sealed class ItemUseEffectDomainService(ICharacterItemUseDomainService 
         footprint.DemandActive(session);
         if (await luckyBalloon.TryOpenBoxAsync(session, source, item, footprint, ct).ConfigureAwait(false) is { } balloon)
             return balloon;
+        if (await bingo.TryOpenBoxAsync(session, source, item, footprint, ct).ConfigureAwait(false) is { } bingoBox)
+            return bingoBox;
         if (await reviveCoins.TryUseAsync(session, source, item, footprint, ct).ConfigureAwait(false) is { } coin)
             return coin;
         footprint.DemandActive(session);

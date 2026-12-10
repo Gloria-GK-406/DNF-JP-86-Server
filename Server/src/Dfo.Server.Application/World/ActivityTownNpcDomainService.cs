@@ -8,7 +8,8 @@ namespace Dfo.Server.Application.World;
 
 internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
     bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled, bool GrowthSupportEnabled = false,
-    bool GuessNumberEnabled = false, bool TerraRaceEnabled = false, bool SlotMachineEnabled = false, bool LuckyPickEnabled = false, bool FarmEnabled = false);
+    bool GuessNumberEnabled = false, bool TerraRaceEnabled = false, bool SlotMachineEnabled = false, bool LuckyPickEnabled = false, bool FarmEnabled = false,
+    bool BingoEnabled = false);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
     IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
@@ -21,7 +22,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle,
     TerraRaceTownRuleService terraRaceTown, SlotMachineTownNpcRuleService slotMachine,
     AdventurerTrainingTownNpcRuleService adventurerTraining, LuckyPickTownNpcRuleService luckyPick,
-    FishingTownNpcRuleService fishing, FarmTownNpcRuleService farm) : IActivityTownNpcDomainService
+    FishingTownNpcRuleService fishing, FarmTownNpcRuleService farm,
+    BingoTownNpcRuleService bingo) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -109,6 +111,9 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.FarmEnabled && (changedEventId is null || changedEventId == FarmEvent.Definition.EventId)
             && await farm.ReadGuideAsync(townId, areaId, ct).ConfigureAwait(false) is { } shepherd)
             displays.Add(new(shepherd, await events.IsOpenAsync<FarmEvent>(now, ct).ConfigureAwait(false)));
+        if (options.BingoEnabled && (changedEventId is null || changedEventId == BingoEvent.Definition.EventId)
+            && await bingo.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } bingoNpc)
+            displays.Add(new(bingoNpc, await events.IsOpenAsync<BingoEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

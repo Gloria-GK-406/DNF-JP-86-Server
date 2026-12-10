@@ -2,11 +2,16 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Protocol.Game.ManagedEvents;
 
+internal sealed record ManagedEventCarriedItemsChanged(SelectedSessionIdentity Session, DateTimeOffset At, IReadOnlyList<int> ItemIds)
+    : INotification<ManagedEventCarriedItemsChanged>;
+
 internal sealed class EventsChangedHandler(ISelectedSessionDomainService sessions, IEventPlayerProjectionDomainService projection,
-    ManagedEventClientProjection clientFrames) : INotificationHandler<EventsChanged>, INotificationHandler<TownAreaEntered>
+    ManagedEventClientProjection clientFrames) : INotificationHandler<EventsChanged>, INotificationHandler<TownAreaEntered>,
+    INotificationHandler<ManagedEventCarriedItemsChanged>
 {
     public async ValueTask<IReadOnlyList<IServerNetworkMessage>> ComposeAsync(NotificationRecipient recipient, EventsChanged notice,
         CancellationToken cancellationToken)
@@ -35,5 +40,17 @@ internal sealed class EventsChangedHandler(ISelectedSessionDomainService session
         var frames = await clientFrames.ComposeAsync(new ManagedEventClientContext.TownAreaArrival(session,
             arrival.At, arrival.TownId, arrival.AreaId), cancellationToken).ConfigureAwait(false);
         return sessions.IsInWorld(session) ? frames.At(ManagedEventClientAnchor.AfterTownAreaArrival) : [];
+    }
+
+    async ValueTask<IReadOnlyList<IServerNetworkMessage>> INotificationHandler<ManagedEventCarriedItemsChanged>.ComposeAsync(
+        NotificationRecipient recipient, ManagedEventCarriedItemsChanged change, CancellationToken ct)
+    {
+        if (recipient.ExpectedSession != change.Session || recipient.ConnectionId != change.Session.ConnectionId
+            || !sessions.IsInWorld(change.Session))
+            return [];
+
+        var frames = await clientFrames.ComposeAsync(new ManagedEventClientContext.CarriedItemsChanged(change.Session,
+            change.At, change.ItemIds), ct).ConfigureAwait(false);
+        return sessions.IsInWorld(change.Session) ? frames.At(ManagedEventClientAnchor.AfterCarriedItemsChanged) : [];
     }
 }

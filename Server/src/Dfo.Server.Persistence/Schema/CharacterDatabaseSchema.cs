@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 96;
+    public const int Version = 98;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -212,6 +212,8 @@ internal static class CharacterDatabaseSchema
         DeclareLuckyPickDay(connection, transaction);
         DeclareDailyAttendance(connection, transaction);
         DeclareOnTimeRewardOccurrences(connection, transaction);
+        DeclareBingoProgress(connection, transaction);
+        DeclareBingoNative(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -776,6 +778,49 @@ internal static class CharacterDatabaseSchema
                 multiplier REAL NOT NULL CHECK (multiplier > 0)
             );
             CREATE INDEX IF NOT EXISTS idx_mercenary_expeditions_account ON character_mercenary_expeditions(account_id);
+            """,
+        ]);
+    }
+
+    internal static void DeclareBingoProgress(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS event_bingo_progress (
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                week_day INTEGER NOT NULL,
+                board BLOB NOT NULL CHECK(length(board)=9),
+                marks INTEGER NOT NULL CHECK(marks BETWEEN 0 AND 511),
+                claimed_stages INTEGER NOT NULL CHECK(claimed_stages BETWEEN 0 AND 255),
+                game_day INTEGER NOT NULL,
+                earned INTEGER NOT NULL CHECK(earned BETWEEN 0 AND 30),
+                cubes INTEGER NOT NULL CHECK(cubes BETWEEN 0 AND earned),
+                PRIMARY KEY (account_id, season_id, week_day)
+            );
+            """,
+        ]);
+    }
+
+    internal static void DeclareBingoNative(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        Apply(connection, transaction,
+        [
+            """
+            CREATE TABLE IF NOT EXISTS event_bingo_native (
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                season_id TEXT NOT NULL,
+                week_day INTEGER NOT NULL,
+                board_key INTEGER NOT NULL CHECK(board_key BETWEEN 1 AND 31),
+                marks BLOB NOT NULL CHECK(length(marks)=81),
+                game_day INTEGER NOT NULL,
+                awarded INTEGER NOT NULL CHECK(awarded BETWEEN 0 AND 30),
+                cleared_runs INTEGER NOT NULL CHECK(cleared_runs BETWEEN 0 AND 100),
+                reset_used INTEGER NOT NULL CHECK(reset_used IN (0,1)),
+                claimed_through INTEGER NOT NULL CHECK(claimed_through BETWEEN 0 AND 8),
+                PRIMARY KEY (account_id, season_id, week_day)
+            );
             """,
         ]);
     }

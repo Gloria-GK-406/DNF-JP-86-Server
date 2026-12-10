@@ -11,6 +11,7 @@ internal enum ManagedEventClientMoment
     TownReturn,
     TownAreaEntering,
     TownAreaArrival,
+    CarriedItemsChanged,
 }
 
 internal enum ManagedEventClientAnchor
@@ -26,6 +27,7 @@ internal enum ManagedEventClientAnchor
     AfterTownReturn,
     BeforeTownAreaArrival,
     AfterTownAreaArrival,
+    AfterCarriedItemsChanged,
 }
 
 internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAnchor Anchor, int Order)
@@ -40,6 +42,7 @@ internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAn
         ManagedEventClientAnchor.AfterTownReturn => ManagedEventClientMoment.TownReturn,
         ManagedEventClientAnchor.BeforeTownAreaArrival => ManagedEventClientMoment.TownAreaEntering,
         ManagedEventClientAnchor.AfterTownAreaArrival => ManagedEventClientMoment.TownAreaArrival,
+        ManagedEventClientAnchor.AfterCarriedItemsChanged => ManagedEventClientMoment.CarriedItemsChanged,
         _ => throw new ArgumentOutOfRangeException(nameof(Anchor)),
     };
 }
@@ -60,6 +63,9 @@ internal abstract record ManagedEventClientContext(SelectedSessionIdentity Sessi
 
     internal sealed record TownAreaArrival(SelectedSessionIdentity Session, DateTimeOffset At, byte TownId, byte AreaId)
         : ManagedEventClientContext(Session, At, ManagedEventClientMoment.TownAreaArrival);
+
+    internal sealed record CarriedItemsChanged(SelectedSessionIdentity Session, DateTimeOffset At, IReadOnlyList<int> ItemIds)
+        : ManagedEventClientContext(Session, At, ManagedEventClientMoment.CarriedItemsChanged);
 }
 
 internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor Anchor,

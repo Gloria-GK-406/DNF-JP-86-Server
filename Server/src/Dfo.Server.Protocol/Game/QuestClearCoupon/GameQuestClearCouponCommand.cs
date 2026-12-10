@@ -18,6 +18,7 @@ using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.Bingo;
 using Dfo.Server.Protocol.Game.Dungeons;
 using Dfo.Server.Protocol.Game.Fatigue;
 using Dfo.Server.Protocol.Game.Snorkeling;
@@ -45,7 +46,8 @@ public sealed class GameQuestClearCouponCommandHandler(
     ILostLandConsumableDomainService lostLandItems, IItemUseEffectDomainService itemUseEffects,
     IAuraSkinSlotDomainService auraSlots, IStoryBookDomainService storyBooks,
     IBeanstalkDomainService beanstalk, ILuckyBalloonDomainService luckyBalloon, IGrowthEquipmentDomainService growthEquipment,
-    ISnorkelingDomainService snorkeling, IGuessNumberDomainService guessNumber, IJewelryBattleDomainService jewelryBattle)
+    ISnorkelingDomainService snorkeling, IGuessNumberDomainService guessNumber, IJewelryBattleDomainService jewelryBattle,
+    IBingoNativeDomainService bingo)
     : ICommandHandler<GameQuestClearCouponCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext context, GameQuestClearCouponCommand command, CancellationToken ct)
@@ -93,6 +95,7 @@ public sealed class GameQuestClearCouponCommandHandler(
                 QuestClearCouponRequest.BeanstalkStackableAction => Branch.Beanstalk,
                 QuestClearCouponRequest.GuildDungeonExtensionAction => Branch.GuildDungeonExtension,
                 QuestClearCouponRequest.LuckyBalloonBoxAction => Branch.LuckyBalloonBox,
+                QuestClearCouponRequest.BingoBoxAction => Branch.BingoBox,
                 QuestClearCouponRequest.DimensionEntryAction => Branch.DimensionEntry,
                 QuestClearCouponRequest.SnorkelingChanceAction or QuestClearCouponRequest.SnorkelingUpgradeAction => Branch.Snorkeling,
                 _ => source is not null && message.Action is 99 or 101 && await lostLandItems.SupportsAsync(source.ItemId, ct).ConfigureAwait(false) ? Branch.LostLand
@@ -129,6 +132,14 @@ public sealed class GameQuestClearCouponCommandHandler(
                         var target = OpeningWireSlots.FromMain((int)message.Reserved3);
                         return new ActionOutcome(await growthEquipment.UsePermanentCouponAsync(session, slot, target,
                             clock.GetUtcNow(), token).ConfigureAwait(false), null, null);
+                    }
+                    if (branch == Branch.BingoBox)
+                    {
+                        var source = await inventory.SourceAsync(session, slot, clock.GetUtcNow(), token).ConfigureAwait(false);
+                        var used = await bingo.TryOpenBoxAsync(session, slot, source, footprint, token).ConfigureAwait(false);
+                        if (used?.BingoNative is not { Inventory: { } bingoReceipt } opened)
+                            throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Native Bingo cube use was rejected.");
+                        return new ActionOutcome(bingoReceipt, null, null, BingoBox: opened);
                     }
                     if (branch == Branch.LuckyBalloonBox)
                     {
@@ -261,6 +272,14 @@ public sealed class GameQuestClearCouponCommandHandler(
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
                     FollowingMessages: [new GuessNumberStateMessage(digitUse.State), GuessNumberNotice.OpenedDigit(digitUse.Digit)]), ct).ConfigureAwait(false);
+        }
+        else if (action.BingoBox is { } bingoBox)
+        {
+            await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }],
+                    FollowingMessages: BingoNativeFrames.Opened(bingoBox)), ct).ConfigureAwait(false);
+            logger.LogInformation("Bingo cube opened character={CharacterId} slot={Slot} item={ItemId} drawn={Drawn}",
+                session.CharacterId, message.SourceSlot, sourceItemId, bingoBox.Drawn);
         }
         else if (action.BalloonBox is { } boxResult)
         {
@@ -399,8 +418,8 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action, ErrorCode = error }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, MaterialCompound, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling, GuessNumberDigit }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, MaterialCompound, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling, GuessNumberDigit, BingoBox }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
         DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null,
-        LuckyBalloonBoxOpened? BalloonBox = null, GuessNumberDigitUse? GuessNumber = null);
+        LuckyBalloonBoxOpened? BalloonBox = null, GuessNumberDigitUse? GuessNumber = null, BingoNativeResult? BingoBox = null);
 }

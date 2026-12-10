@@ -6,6 +6,7 @@ using Dfo.Server.Protocol.Game.HotDeal;
 using Dfo.Server.Protocol.Game.HugePumpkin;
 using Dfo.Server.Protocol.Game.GrowthSupport;
 using Dfo.Server.Protocol.Game.GuessNumber;
+using Dfo.Server.Protocol.Game.Bingo;
 using Dfo.Server.Protocol.Game.Mahjong;
 using Dfo.Server.Protocol.Game.SlotMachine;
 using Dfo.Server.Protocol.Game.AdventurerTraining;
@@ -253,6 +254,7 @@ public sealed class ProtocolModule : IServerModule
         Game.GrowthEquipment.GrowthEquipmentRegistration.AddGrowthEquipmentSlice(services);
         services.AddSnorkelingSlice();
         services.AddGuessNumberSlice();
+        services.AddBingoNativeSlice();
         services.AddMahjongSlice();
         services.AddSlotMachineSlice();
         services.AddAdventurerTrainingSlice();

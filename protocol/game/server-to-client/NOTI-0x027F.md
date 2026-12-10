@@ -109,6 +109,10 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 
 **RuntimeObserved / CurrentImplementation。** A21 使用幻影瞬移药后，服务器记录已扣药并到达 `2:2 (2440,290)`，用户报告落地无铁砧。药剂传送投影原先漏掉步行切区已有的 `TownAreaEntered`。现在幻影瞬移和重发后的城镇重绘都在 `0x0017` 后经该触发刷新，TCP 核对了先撤后显且重发不重复扣药。
 
+## 解密灵犬（#96）
+
+**ContentStatic / CurrentImplementation。** A21 旧 PVF 缺少灵犬 3022 的房间静态位置。用户报告动态方案只在暗黑城显示。配套 PVF 为两套共用赛丽亚房间地图和两张有独立 NPC 列表的房间变体增加原生点位，保留 NPC 的 `[open visible event] 106`。服务端识别静态点位后跳过 `0x027F`，改由 `0x006C` 同步活动身份。[部署和验收](../../../Document/tasks/a21-activity-96/native.md#解密灵犬跨城镇显示)
+
 ## 猜数小游戏金刚 GO（#541）
 
 **ContentStatic / CurrentImplementation。** dev PVF 的 NPC `20157` 声明显隐活动 `2359`，暗黑城活动广场 `2:2` 未放置该 NPC。启用 `GuessNumber:EnableTownNpc` 后，服务端在 `(650,208)` 开放时下发撤下、显示，关闭时只下发撤下。目标地图已有静态点位时不重复投影。客户端画面和原生菜单待 A21 验收。[规则与验收](../../../Document/tasks/a21-activity-541/evidence-and-acceptance.md#金刚-go-显隐)

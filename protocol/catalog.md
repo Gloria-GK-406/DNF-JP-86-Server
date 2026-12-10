@@ -253,6 +253,16 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientVerified（用户实测）。** A21 池塘可完成钓鱼，隔离库确认扣饵、易拉罐入库及前两档制饵记录。逐竿鱼种和协议原帧待补。[原生验收](../Document/tasks/a21-activity-95/native-ui.md)
 
+### A21 宾果（#96）
+
+**ClientStatic / Confirmed**。已复核 [NOTI 0x01C5 快照](game/server-to-client/NOTI-0x01C5.md#a21-棋盘快照) 的 103 字节接受分支、[NOTI 0x01C6 标记刷新](game/server-to-client/NOTI-0x01C6.md#a21-标记刷新) 及 [NOTI 0x030F 开盒结果](game/server-to-client/NOTI-0x030F.md#a21-开盒结果消费者)。另确认 [领奖 0x0202](game/client-to-server/0x0202.md#a21-领奖回调)、[猜数 0x0203](game/client-to-server/0x0203.md#a21-猜数回调)、[重置 0x02AB](game/client-to-server/0x02AB.md#a21-重置回调)、[标记 0x034F](game/client-to-server/0x034F.md#a21-标记请求回调) 和 [印章 0x0410](game/client-to-server/0x0410.md#a21-印章回调) 的客户端回调。
+
+**CurrentImplementation / ClientVerified（开窗）**。原生候选启用时通过 [0x006C](game/server-to-client/NOTI-0x006C.md#宾果96) 投影客户端身份 106，已实机见 HUD 和 0xD8 的 9×9 棋盘。原生五档箱走全局怪物掉落；TCP 回归覆盖击杀拾取、实体箱使用、猜数、领取和重置。已静态确认重置页通关目标、当前进度和可用次数字段，原生操作实机结果待确认。关闭原生模式时仍可用 `!bingo`，仅向本人发 [NOTI 0x01F7](game/server-to-client/NOTI-0x01F7.md)。[原生接入和复验路径](../Document/tasks/a21-activity-96/native.md)
+
+**ClientStatic / ClientVerified（未开窗的领奖路径）。** [0x01C6 会先写盘面，再初始化未打开的窗口](game/server-to-client/NOTI-0x01C6.md#棋盘未打开时的领奖分支)。如果初始化时已达八线，客户端会把本地标志置为已处理，完成动画结束后仍无领取按钮。改为先以八线前标记创建窗口后，1123 的已完成棋盘能从原生按钮领取，存档读回八档道具邮件和领取结果。
+
+**ClientVerified（解密灵犬显示）。** 1123 在双端加载相同派生 PVF 时通过跨城镇显示复验。共用及独立房间地图放置原生点位，通过活动身份 106 控制显隐。[配套 PVF 和验收记录](../Document/tasks/a21-activity-96/native.md#解密灵犬跨城镇显示)
+
 ### 小羊牧场（#508）
 
 **ClientStatic / WireCaptured。** [CMD 0x02BE](game/client-to-server/0x02BE.md#a21-农场动作) 有 `0–4` 五种动作，既有抓包覆盖回城 `00`。[NOTI 0x028B](game/server-to-client/NOTI-0x028B.md#a21-农场面板状态) 的读路径为 `9 + 3n` 字节。**CurrentImplementation。** 配套 PVF 登记 `23:0`、原生入口和成长动物；计时条投影实际秒数，计时奖励的时长从客户端使用的 PVF 读取。**ClientVerified（隔离服）** 已从寂静城进入，羊可见且能培养，未复现原闲置闪退。[规则和实机步骤](../Document/tasks/a21-activity-508/README.md)

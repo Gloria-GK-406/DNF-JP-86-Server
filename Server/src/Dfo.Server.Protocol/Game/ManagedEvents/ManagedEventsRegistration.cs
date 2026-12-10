@@ -13,6 +13,7 @@ internal static class ManagedEventsRegistration
         services.TryAddSingleton<ManagedEventClientProjection>();
         services.AddNotificationHandler<EventsChanged, EventsChangedHandler>();
         services.AddNotificationHandler<TownAreaEntered, EventsChangedHandler>();
+        services.AddNotificationHandler<ManagedEventCarriedItemsChanged, EventsChangedHandler>();
         AddNoti<EventInformationMessage>(services);
         AddNoti<ServerEventBaselineMessage>(services);
         AddNoti<ScheduledDungeonStateMessage>(services);

@@ -1,0 +1,52 @@
+using System.Text.Json;
+using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Application.World;
+using Dfo.Server.Data.Events;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Application.Events;
+
+internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleService nativeRules, BingoRuleService rules)
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
+{
+    public static ManagedEventDefinition Definition { get; } = new(9696, "bingo",
+        new(0, "initial", false, "数字揭秘赢好礼", "数字揭秘赢好礼", "在活动图标打开数字棋盘；文字模式可在普通聊天输入 !bingo。", "", "", null, null)
+        { Parameters = BingoRuleService.DefaultParameters }, SupportsNewSeason: true);
+
+    private const int NativeHudEventId = 106;
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    {
+        var calendar = Definition.DetailedInfo(configuration, "");
+        return native.Enabled
+            ? [calendar, calendar with { EventId = NativeHudEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
+            : [calendar];
+    }
+
+    public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
+        bool prepareState, CancellationToken ct) => native.Enabled
+        ? nativeRules.CheckAvailabilityAsync(ct)
+        : ValueTask.FromResult(new ManagedEventAvailability(null));
+
+    public JsonElement ConfigureParameters(JsonElement? submitted) => rules.Configure(submitted);
+
+    public JsonElement? DescribeParameters(EventConfiguration configuration) => rules.Describe(configuration);
+}
+
+internal static class BingoRegistration
+{
+    internal static IServiceCollection AddBingo(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(new BingoNativeSettings(configuration.GetValue("Bingo:EnableNativeBoard", false)));
+        services.AddSingleton<BingoNativeRuleService>();
+        services.AddSingleton<BingoNativeDomainService>();
+        services.AddSingleton<IBingoNativeDomainService>(sp => sp.GetRequiredService<BingoNativeDomainService>());
+        services.AddManagedEvent<BingoEvent>();
+        services.AddSingleton<BingoRuleService>();
+        services.AddSingleton<IWorldDropContribution, BingoWorldDrop>();
+        services.AddSingleton<BingoTownNpcRuleService>();
+        services.AddSingleton<IBingoDomainService, BingoDomainService>();
+        return services;
+    }
+}

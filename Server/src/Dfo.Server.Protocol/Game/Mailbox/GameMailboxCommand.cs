@@ -8,9 +8,11 @@ using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Mail;
+using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Data.World;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.Logging;
 
 namespace Dfo.Server.Protocol.Game.Mailbox;
@@ -135,6 +137,14 @@ public sealed class GameMailboxCommandHandler(ISelectedSessionDomainService sess
         logger.LogInformation("Mailbox character={Character} operation={Operation} id={Id} action={Action} error={Error}", session.CharacterId, operation, wireId, action, error);
         if (error != 0) await outbox.RegisterCmdAsync(connection, reply, token);
         else await notifications.ProjectAsync(new NotificationAudience.TheseCharacters([session.CharacterId]), new MailboxCompleted(session, reply, result), token);
+        if (error == 0 && operation == MailboxOperation.Claim && result.Assets is { } claimedAssets)
+        {
+            var carriedIds = claimedAssets.Updates.Where(update => update.Slot.Space.IsCarriedItemSpace())
+                .Select(update => update.Core.ItemId).Distinct().ToArray();
+            if (carriedIds.Length != 0)
+                await notifications.ProjectAsync(new NotificationAudience.TheseSessions([session]),
+                    new ManagedEventCarriedItemsChanged(session, claimedAssets.PreparedAt, carriedIds), token);
+        }
         // A claimed token Cera voucher changed the account wallet: show it after the claim reply.
         if (error == 0 && result.WalletChanged)
             await notifications.ProjectAsync(new NotificationAudience.TheseSessions([session]),

@@ -54,6 +54,7 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 选角入场 | 使用选角快照及其 `PreparedAt`。`EntryBeforeSkills` 在技能帧之前，`EntryAfterInformation` 在日历之后，`EntryAfterSchedules` 在定时行之后，`EntryFatigueAcceleration` 可用一个加速状态帧覆盖默认帧 | 参与者随发布前写事务读取，框架事务栅栏跨异步调用，阻止参与者另开事务。提交后按入场槽位登记 |
 | 在线刷新 | 共享投影一次取时，传入精确会话及刷新原因。锚点是 `RefreshAfterInformation`、`RefreshAfterSchedules`、`RefreshTail` | 投递侧按收件人组帧，开始及返回前核对会话。通知处理遵循只读边界 |
 | 回城 | 用调用方交付的角色快照、其采样时间和会话。帧接在 `AfterTownReturn`，缺活动快照时跳过 | 复用回城命令的投影及交付边界 |
+| 随身库存变动 | 邮件附件成功入包后，按精确会话交付变动的物品 ID；活动按需在 `AfterCarriedItemsChanged` 补发自身帧 | 保持领取 ACK 在前，不重发活动日历 |
 | 城镇切区 | 切区成功后传入目的区域和本次切区时间，仅运行登记了 `AfterTownAreaArrival` 的参与者 | 共享显隐从 `IActivityTownNpcDomainService` 读取，玩法状态由对应参与者读取。通知按精确会话组帧 |
 
 活动可发出 `EventRefreshReason.EventSignal`，携带本活动 ID 和由活动定义的种类。处理该信号的参与者按 ID 与种类选择是否返回专属帧。刷新原因与全局通关触发见 [托管活动通知](EventsAndNotifications.md#托管活动通知)。
