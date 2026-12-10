@@ -36,6 +36,23 @@ public sealed class DiceBoardRulesTests
         Assert.Equal(0, result.MailedGold);
     }
 
+    [Theory]
+    [InlineData(0, 1, 0)]
+    [InlineData(8, 1, 0)]
+    [InlineData(24, 5, 1)]
+    public void Kakun_jumps_from_the_dice_landing_and_the_next_roll_starts_at_the_flower_shop(int origin, int second, int laps)
+    {
+        var progress = new DiceBoardProgress(1, origin, 0, 0, 0, null);
+        var (jumped, roll) = DiceBoardDomainService.Advance(progress, "session", DiceBoardRewards.Default, 3, second);
+
+        Assert.Equal((21, laps, 1, 1L), (jumped.Position, jumped.Laps, jumped.UsedRolls, jumped.Turn));
+        Assert.Equal(laps > 0, roll.CompletedLap);
+        Assert.Equal(laps * DiceBoardRewards.Default.LapGold, roll.MailedGold);
+
+        var (next, _) = DiceBoardDomainService.Advance(jumped, "session", DiceBoardRewards.Default, 2, 5);
+        Assert.Equal((0, laps + 1, 2, 2L), (next.Position, next.Laps, next.UsedRolls, next.Turn));
+    }
+
     [Fact]
     public void Bonus_roll_does_not_consume_the_regular_allowance_or_generate_another_bonus()
     {

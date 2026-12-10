@@ -177,8 +177,9 @@ public sealed class DiceBoardWireTests
         Assert.Equal(1, roll.Body[0]);
         Assert.InRange(roll.Body[1], 1, 6);
         Assert.InRange(roll.Body[2], 1, 6);
-        var position = (26 + roll.Body[1] + roll.Body[2]) % 28;
-        var remaining = position == 7 ? 2 : 1;
+        var landing = (26 + roll.Body[1] + roll.Body[2]) % 28;
+        var position = landing == 4 ? 21 : landing;
+        var remaining = landing == 7 ? 2 : 1;
         Assert.Equal(remaining, BinaryPrimitives.ReadUInt16LittleEndian(roll.Body[3..]));
 
         var sequence = player.LastOutboundSequence;
@@ -188,6 +189,9 @@ public sealed class DiceBoardWireTests
         Assert.DoesNotContain(player.Frames.Skip(frameCount), frame => frame.Is(1, 0x0277));
 
         await player.SendAsync(0x0282, [], ct);
+        await player.SendAsync(0x0276, [], ct);
+        var reopened = await player.ReadUntilAsync(frame => frame.Is(1, 0x0276), ct);
+        Assert.Equal(position, BinaryPrimitives.ReadUInt16LittleEndian(reopened.Body[7..]));
         var view = await ChatAsync(player, "!dice", ct);
         Assert.Contains($"spot {position}/27 | laps 1 | rolls {remaining}", view);
         Assert.DoesNotContain("+ bonus", view);

@@ -17,6 +17,7 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
         DiceBoardTile.Ordinary => '.',
         DiceBoardTile.Gold => 'G',
         DiceBoardTile.ExtraRoll => 'R',
+        DiceBoardTile.KakunRequest => 'K',
         _ => throw new ArgumentOutOfRangeException(nameof(tile)),
     }));
 
@@ -53,7 +54,7 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
     {
         var action = result.Status switch
         {
-            DiceBoardStatus.Ready => $"Board: {Board} (G: gold, R: extra roll).",
+            DiceBoardStatus.Ready => $"Board: {Board} (G: gold, R: extra roll, K: flower shop).",
             DiceBoardStatus.Closed => "Event closed.",
             DiceBoardStatus.TownOnly => "Enter town to play.",
             DiceBoardStatus.StaleTurn => "Turn expired. Use the current code.",
@@ -74,6 +75,7 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
         {
             DiceBoardTile.Gold => " Gold tile.",
             DiceBoardTile.ExtraRoll => " Extra roll +1.",
+            DiceBoardTile.KakunRequest => " Moved to the flower shop.",
             _ => "",
         };
         var lap = roll.CompletedLap ? " Lap completed." : "";

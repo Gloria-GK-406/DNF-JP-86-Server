@@ -84,8 +84,8 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
     {
         var distance = progress.Position + first + second;
         var completedLap = distance >= DiceBoardLayout.Tiles.Length;
-        var position = distance % DiceBoardLayout.Tiles.Length;
-        var tile = DiceBoardLayout.Tiles[position];
+        var landing = distance % DiceBoardLayout.Tiles.Length;
+        var tile = DiceBoardLayout.Tiles[landing];
         var gold = (tile == DiceBoardTile.Gold ? rewards.TileGold : 0) + (completedLap ? rewards.LapGold : 0);
         var usingBonus = progress.BonusSession is not null;
         var additionalRoll = !usingBonus && first == second;
@@ -98,7 +98,7 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         }
         var next = progress with
         {
-            Position = position,
+            Position = tile == DiceBoardTile.KakunRequest ? DiceBoardLayout.FlowerShopPosition : landing,
             Laps = progress.Laps + (completedLap ? 1 : 0),
             UsedRolls = usedRolls,
             BonusSession = additionalRoll ? session : null,

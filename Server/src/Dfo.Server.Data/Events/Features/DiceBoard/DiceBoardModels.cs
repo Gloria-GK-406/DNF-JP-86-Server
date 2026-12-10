@@ -8,16 +8,18 @@ public enum DiceBoardAction { Show, Roll, NativeRoll, Leave, Help }
 
 public enum DiceBoardStatus { Ready, Closed, TownOnly, StaleTurn, NoRolls, Rolled, Left, Help }
 
-public enum DiceBoardTile { Start, Ordinary, Gold, ExtraRoll }
+public enum DiceBoardTile { Start, Ordinary, Gold, ExtraRoll, KakunRequest }
 
 public static class DiceBoardLayout
 {
+    public const int FlowerShopPosition = 21;
+
     public static ImmutableArray<DiceBoardTile> Tiles { get; } =
     [
         DiceBoardTile.Start, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Gold,
-        DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.ExtraRoll,
+        DiceBoardTile.KakunRequest, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.ExtraRoll,
         DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
-        DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
+        DiceBoardTile.KakunRequest, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
         DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
         DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
         DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
