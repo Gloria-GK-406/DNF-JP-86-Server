@@ -21,7 +21,7 @@ internal sealed class EquipmentDisjointRuleService(IEquipmentDisjointDefinitionS
         ArgumentNullException.ThrowIfNull(settings);
         if (settings.Method != EquipmentDisjointMethod.SystemNpc)
             return new(EquipmentDisjointRejection.UnsupportedMethod);
-        if (equipment.Core.EquipmentLockId != 0
+        if (equipment.Core.DisjointProhibited || equipment.Core.EquipmentLockId != 0
             || IsUnpurified(equipment.Core.AmplifyType))
             return new(EquipmentDisjointRejection.CannotDisjoint);
 
@@ -53,6 +53,7 @@ internal sealed class EquipmentDisjointRuleService(IEquipmentDisjointDefinitionS
     internal async ValueTask<(EquipmentDisjointDefinition Definition, int Grade, int State)?> ExpertTargetAsync(
         ItemSnapshot item, CancellationToken ct)
     {
+        if (item.DisjointProhibited) return null;
         var definition = await definitions.GetEquipmentAsync(item.ItemId, ct).ConfigureAwait(false);
         return definition is { CanDisjoint: true, Grade: { } grade }
             ? (definition, grade, EquipmentState(item)) : null;

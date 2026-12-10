@@ -42,7 +42,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<HalloweenTrainRuleService>();
         services.TryAddSingleton<IHalloweenTrainDomainService, HalloweenTrainDomainService>();
         services.AddManagedEvent<EpicRoadEvent>();
-        services.TryAddSingleton(new EpicRoadLootOptions(configuration.GetValue<bool>("EpicRoad:EquipmentDrops")));
+        services.TryAddSingleton(new EpicRoadLootOptions(configuration.GetValue("EpicRoad:EquipmentDrops", true)));
         services.TryAddSingleton<IEpicRoadDomainService, EpicRoadDomainService>();
         services.TryAddSingleton<IEpicRoadAccessDomainService, EpicRoadAccessDomainService>();
         services.AddManagedEvent<HerasEntranceEvent>();

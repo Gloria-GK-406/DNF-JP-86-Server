@@ -6,7 +6,6 @@ using Dfo.Server.Protocol.Game.ManagedEvents;
 
 namespace Dfo.Server.Host.Tests.Game.ManagedEventBaseline;
 
-[Trait("Category", "Unit")]
 public sealed class EpicRoadEventInfoTests
 {
     [Fact]

@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Characters;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Quests;
@@ -220,10 +221,14 @@ internal sealed class GroundPickupDomainService(
             return;
 
         var instance = GroundDropInstance.For(run, piece);
+        // DGN6004 declares [no disjoint drop rarity] epic. Preserve the restriction on this item instance.
+        var disjointProhibited = run.Layout.Mode is DungeonRunMode.EpicRoad
+            && piece.Rarity == DropRarity.Epic && piece.FromKillActorSequence is not null;
         await container.UpdateAsync(landed, current => current with
         {
             InstanceValue = current.Type is ItemTraits.Avatar or ItemTraits.Creature ? current.InstanceValue : checked((int)instance),
             Durability = piece.Durability,
+            DisjointProhibited = current.DisjointProhibited || disjointProhibited,
         }, cancellationToken).ConfigureAwait(false);
     }
 }

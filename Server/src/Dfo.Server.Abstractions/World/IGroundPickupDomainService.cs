@@ -1,4 +1,5 @@
 using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -36,6 +37,7 @@ public sealed record GroundPiece(
     CharacterId? OwnerCharacterId = null)
 {
     public bool RequiresOrdinaryDimensionEntry { get; init; }
+    public DropRarity Rarity { get; init; }
 }
 
 /// <summary>What a character can take off the floor of the room they are standing in.</summary>

@@ -10,6 +10,7 @@ using Dfo.Server.Application.Tests.Characters;
 using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.Transactions;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
@@ -83,10 +84,24 @@ public sealed class EpicRoadAdmissionTests
         {
             services.AddSingleton(new PvfContentOptions { ArchivePath = ContentArchive.Path });
             services.AddSingleton<TimeProvider>(clock);
+            services.AddSingleton<IIndependentDropRuleService>(provider =>
+                new EpicRoadEpicDropFixture(ActivatorUtilities.CreateInstance<IndependentDropRuleService>(provider)));
         });
         await fixture.SeedAsync();
         var services = fixture.Services;
         services.GetRequiredService<IIndependentDropRuleService>().Initialize();
+        var table = services.GetRequiredService<IIndependentDropTableSource>().Load();
+        foreach (var bossCode in new[] { 140019, 140020, 140021 })
+        {
+            var rows = table.Rows.Where(row => row.SourceType == (int)IndependentDropSourceType.Monster && row.SourceId == bossCode).ToArray();
+            Assert.Equal(3, rows.Count(row => row.ItemId == 490003519 && row.Fields[3] == 1_000_000 && row.Fields[8] == 1));
+            var epicPool = Assert.Single(rows, row => row.PoolMode == 1);
+            Assert.Equal(100_000, epicPool.Fields[3]);
+            Assert.Equal(1, epicPool.Fields[8]);
+            Assert.Equal(235, epicPool.Choices.Length);
+            Assert.All(epicPool.Choices, choice => Assert.True(table.Items[choice.ItemId] is
+                { Kind: DropItemKind.Equipment, Rarity: DropRarity.Epic }, $"Unexpected template {choice.ItemId}"));
+        }
         var session = fixture.Session;
         var domain = services.GetRequiredService<IEpicRoadAccessDomainService>();
         var management = services.GetRequiredService<IEventManagementDomainService>();
@@ -125,7 +140,7 @@ public sealed class EpicRoadAdmissionTests
 
             var accepted = await Enter();
             Assert.True(accepted.Entry is not null, accepted.ToString());
-            Assert.Equal(DungeonRunKind.EpicRoad, accepted.Entry.Layout.Mode.Kind);
+            Assert.True(Assert.IsType<DungeonRunMode.EpicRoad>(accepted.Entry.Layout.Mode).DropsEquipment);
             Assert.Equal(DungeonEntryFailure.AlreadyInDungeon, (await Enter()).Failure);
             Assert.Equal((byte)9, await domain.RemainingAsync(session.AccountId, clock.Now, default));
             Assert.Equal((byte)10, await domain.RemainingAsync(new(2), clock.Now, default));
@@ -147,8 +162,11 @@ public sealed class EpicRoadAdmissionTests
 
             var boss = Assert.Single(run.CurrentCellState!.Actors, x => x.BlocksClear);
             var death = await Kill(run, boss);
-            var coins = death.Death!.Change!.AddedGroundItems.Where(x => x.ItemId == 490003519).ToArray();
+            var drops = death.Death!.Change!.AddedGroundItems;
+            var coins = drops.Where(x => x.ItemId == 490003519).ToArray();
             Assert.Equal(3, coins.Sum(x => x.Count));
+            var epic = Assert.Single(drops, x => x.Rarity == DropRarity.Epic);
+            Assert.True(epic.IsEquipment);
             Assert.Null((await Kill(run, boss)).Death);
             var clear = services.GetRequiredService<IDungeonClearDomainService>();
             Assert.NotNull(await clear.TryOpenClearAsync(session.AccountId, session.CharacterId, run.RunId, run.RoomVersion, default));
@@ -160,6 +178,16 @@ public sealed class EpicRoadAdmissionTests
                 Assert.Equal(GroundPickupStatus.PickedUp, (await InTransaction(() => pickup.PickUpAsync(request, default))).Status);
                 Assert.Equal(GroundPickupStatus.NothingThere, (await InTransaction(() => pickup.PickUpAsync(request, default))).Status);
             }
+            var epicPickup = new GroundPickupRequest(session.AccountId, session.CharacterId, epic.Number, run.RunId, run.RoomVersion);
+            var picked = await InTransaction(() => pickup.PickUpAsync(epicPickup, default));
+            Assert.Equal(GroundPickupStatus.PickedUp, picked.Status);
+            var awarded = await picked.Granted!.Container.GetAsync(picked.SlotIndex, default);
+            Assert.NotNull(awarded);
+            Assert.Equal(epic.ItemId, awarded.ItemId);
+            Assert.Equal(epic.Durability, awarded.Snapshot.Durability);
+            Assert.True(awarded.Snapshot.DisjointProhibited);
+            Assert.Equal(GroundPickupStatus.NothingThere, (await InTransaction(() => pickup.PickUpAsync(epicPickup, default))).Status);
+
             var coinPlacement = await services.GetRequiredService<IItemPlacementRuleService>().PlacementForAsync(490003519, default);
             Assert.NotNull(coinPlacement);
             var coinSpace = coinPlacement.Destination.Space;
@@ -217,6 +245,28 @@ public sealed class EpicRoadAdmissionTests
             var value = await apply();
             await tx.CommitAsync(default);
             return value;
+        }
+    }
+
+    // The fixture chooses a real hit without changing the production row or drawing again per kill.
+    private sealed class EpicRoadEpicDropFixture(IIndependentDropRuleService actual) : IIndependentDropRuleService
+    {
+        public int Initialize() => actual.Initialize();
+        public bool Covers(MonsterDropRequest request) => actual.Covers(request);
+
+        public IReadOnlyList<RolledDrop> Draw(MonsterDropRequest request, int playerLevel, int growthBonusPercent)
+        {
+            if (request.Context.DungeonId != IEpicRoadDomainService.DungeonId
+                || request.MonsterCode is not (140019 or 140020 or 140021))
+                return actual.Draw(request, playerLevel, growthBonusPercent);
+
+            for (var seed = 0; seed < 256; seed++)
+            {
+                var drops = actual.Draw(request with { Context = request.Context with { Seed = seed } }, playerLevel, growthBonusPercent);
+                if (drops.Any(drop => drop.Rarity == DropRarity.Epic))
+                    return drops;
+            }
+            throw new InvalidDataException("No deterministic Epic Road equipment hit for this boss.");
         }
     }
 

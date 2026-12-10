@@ -52,7 +52,7 @@ public sealed record DungeonGroundItem(
         this.Source.ObjectIndex,
         this.Source.ActorSequence,
         this.OwnerCharacterId)
-        { RequiresOrdinaryDimensionEntry = this.RequiresOrdinaryDimensionEntry };
+        { RequiresOrdinaryDimensionEntry = this.RequiresOrdinaryDimensionEntry, Rarity = this.Rarity };
 
     public MonsterDrop ToMonsterDrop() => new(
         this.Number,
