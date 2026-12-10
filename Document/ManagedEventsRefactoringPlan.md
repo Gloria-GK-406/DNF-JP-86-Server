@@ -19,7 +19,7 @@
 
 | Order | Work package | Findings | Disposition | Depends on | Reason for position |
 |---|---|---|---|---|---|
-| W0 | 棘轮守护与特征检查 | 全部 | — | — | 先锁住现状，防止迁移期间再长出新引用 |
+| W0 | 棘轮守护 | 全部 | — | — | 先锁住现状，防止迁移期间再长出新引用；特征检查放到各工作包开头 |
 | W1 | 声明模型扩展 | D-03、D-06、D-12、D-13、D-17 的扩展部分 | create a home | W0 | 表层与受控内容都依赖新的声明结构 |
 | W2 | 通关事实与观察型订阅 | D-01、D-07、D-18b | return home | W0 | 最高严重度；只复用现有事件机制，先做能确立模式 |
 | W3 | 商店认领与贡献 | D-02 | create a home（E6c 登记点） | W0 | 高严重度，两份名单已漂移 |
@@ -32,17 +32,17 @@
 | W10 | 安放与登记收敛 | D-14、D-15、D-18a/c/d | return home（E4/E7） | W2～W9 | 搬文件放最后，避免与迁移改动相互冲突 |
 | W11 | 文档与基线收尾 | Baseline Issues | change the baseline（文档同步） | W10 | 规则落定后一次写准 |
 
-## W0 棘轮守护与特征检查
+## W0 棘轮守护
 
 - Disposition: 守护先行，不改行为
-- Target: 新增架构测试“主干不得引用具体活动”。具体活动 = 实现 `IManagedEventDeclaration` 的类型，及 `Events/Features/<活动>` 与 `Abstractions/Events/Features` 下的公开类型。主干 = 活动目录、活动协议切片、组合登记以外的生产代码。沿用 `ManagedEventFrameworkArchitectureTests` 的扫描方式
+- Target: 新增架构测试“主干不得引用具体活动”。具体活动 = 实现 `IManagedEventDeclaration` 的类型，及活动归属文件中的顶层类型（名字在主干另有同名声明的除外）。活动归属 = Application／Abstractions／Persistence 的 `Events/Features/**`、`GmWeb/ManagedEvents/Features/**`、与活动目录同名的 `Protocol/Game/<活动>/` 与 `Infrastructure/Content/Pvf<活动>*`，以及测试中显式列出的、暂放在框架根目录的活动文件（W10 归位）。主干 = 活动归属、`Dfo.Server.Host` 与 `*Registration.cs`／`*Module.cs` 组合登记以外的生产代码。按标识符 token 扫描，沿用 `ManagedEventFrameworkArchitectureTests` 的解析方式
 - Variation shape: not applicable
 - Decision needed before starting: none
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
-| 1 | expand | 新测试把当前违例列为显式白名单（文件 → 被引用的活动类型）；新增引用即失败，白名单项消失而未删条目也失败 | 无行为变化 | Unit 通过 | 删测试 |
-| 2 | expand | 补特征检查：通关后各活动进度变化（签到、宾果、四日挑战、拼图、麻将、老虎机等）、商店活动准入与限购计数、聊天各指令、开盒与完成券动作码的现状断言；缺 Host 流程覆盖的先补 | 现有行为 | 新测试在 HEAD 通过 | 删新测试 |
+| 1 | expand | `ManagedEventTrunkIsolationArchitectureTests` 把当前违例列入 `ManagedEventTrunkReferences.allowlist.txt`（文件 → 被引用的活动类型）；新增引用即失败，引用消失而条目未删也失败。`UPDATE_MANAGED_EVENT_TRUNK_ALLOWLIST=1` 只能删去已消失的条目，不能接纳新引用 | 无行为变化 | Unit 通过 | 删测试 |
+| 2 | expand | 特征检查不在 W0 集中补，改在每个工作包第 1 步补齐本包要迁移的行为（通关进度、商店准入与限购计数、聊天指令、开盒与完成券动作码等）；缺 Host 流程覆盖的先补 | 现有行为 | 新测试在该包起点通过 | 删新测试 |
 | 3 | contract | 每个后续工作包收缩时删去对应白名单条目；W10 结束时白名单为空，测试转为纯禁止 | — | Unit | — |
 
 ## W1 声明模型扩展
@@ -81,7 +81,7 @@
 |---|---|---|---|---|---|
 | 1 | expand | 定义 `DungeonClearSettled` 与有效通关判定（单处），通关事务内与 `DailyChallengeDungeonSettled` 并行发布 | 现有结算不变 | Unit：判定口径表驱动测试，覆盖 D-07 所列 5 种写法的差异；Host：发布一次且同事务 | 回退提交 |
 | 2 | expand | 定义 `IDungeonClearRewardContribution`，结算遍历已登记贡献（初始为空） | 不变 | Unit | 回退提交 |
-| 3 | migrate | 分组迁移（每组 3～4 个活动）：活动订阅事件，删除结算中的对应调用与结果字段，活动客户端参与者改由 `EventSignal` 刷新。顺序：周签到/每日签到 → 四日/拼图/气球/浮潜 → 老虎机/训练/幸运抽取/麻将 → 宾果/塞丽亚委托/凤凰/推荐通关/成长装备/魔豆/每日领主塔 | 每组活动的进度值与最终帧内容（允许从结算 CMD 移到随后的活动作业） | 每组：W0-2 特征测试、对应 Host 流程测试、`ManagedEventBaselineTests` | 该组提交 |
+| 3 | migrate | 分组迁移（每组 3～4 个活动）：活动订阅事件，删除结算中的对应调用与结果字段，活动客户端参与者改由 `EventSignal` 刷新。顺序：周签到/每日签到 → 四日/拼图/气球/浮潜 → 老虎机/训练/幸运抽取/麻将 → 宾果/塞丽亚委托/凤凰/推荐通关/成长装备/魔豆/每日领主塔 | 每组活动的进度值与最终帧内容（允许从结算 CMD 移到随后的活动作业） | 每组：本包开头补齐的特征测试、对应 Host 流程测试、`ManagedEventBaselineTests` | 该组提交 |
 | 4 | migrate | 南瓜斧头、牧场棉花改为结算奖励贡献 | 结算画面回执内容与顺序 | Host 结算流程测试 + 录制 | 该提交 |
 | 5 | migrate | 每日挑战订阅改到 `DungeonClearSettled` | 每日挑战进度 | Host 测试 | 该提交 |
 | 6 | contract | 停止发布 `DailyChallengeDungeonSettled`，删除类型与登记；删除 OR 链、回执数组、结果记录活动字段；结算构造函数不再含活动服务；删 W0 对应白名单 | — | W0 守护、全量 Unit、Host | 该提交 |
@@ -104,7 +104,7 @@ Risks:
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
 | 1 | expand | 定义三个登记接口与按键分派器；商店服务先查登记、未命中再走旧链 | 不变 | Unit：键冲突在构建时失败 | 回退 |
-| 2 | migrate | 逐个活动迁移准入（17 个，分 4 组），浮潜计数范围与训练替代货币迁为贡献 | 各活动商店准入、限购计数键、价格 | W0-2 商店特征测试；mahjong 查询差异按“查询与购买同口径”修正并在测试中显式断言 | 每组提交 |
+| 2 | migrate | 逐个活动迁移准入（17 个，分 4 组），浮潜计数范围与训练替代货币迁为贡献 | 各活动商店准入、限购计数键、价格 | 本包开头补齐的商店特征测试；mahjong 查询差异按“查询与购买同口径”修正并在测试中显式断言 | 每组提交 |
 | 3 | contract | 删除 `||` 链、查询名单、`snorkeling` 计数调用与 `GameBuyItemCommand` 的浮潜判定；删白名单 | — | W0、Unit、Host | 该提交 |
 
 Risks: mahjong 查询结果会从“多返回计数”变为与购买一致。这是唯一的有意行为修正，在提交说明中写明。
@@ -120,7 +120,7 @@ Risks: mahjong 查询结果会从“多返回计数”变为与购买一致。�
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
 | 1 | expand | 定义登记接口、前缀冲突校验、按阶段分派；未命中走旧链 | 不变 | Unit | 回退 |
-| 2 | migrate | 逐个迁移 13 个活动，保留各自当前的截获阶段 | 各指令行为、截获位置 | W0-2 聊天特征测试、Host 流程 | 每组提交 |
+| 2 | migrate | 逐个迁移 13 个活动，保留各自当前的截获阶段 | 各指令行为、截获位置 | 本包开头补齐的聊天特征测试、Host 流程 | 每组提交 |
 | 3 | contract | 删除 if 链、活动服务注入、partial 与 `*Chat.cs`；删白名单 | — | W0、Unit | 该提交 |
 
 ## W5 道具、完成券、传送认领（D-05、D-08 传送部分）
@@ -139,7 +139,7 @@ Risks: mahjong 查询结果会从“多返回计数”变为与购买一致。�
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
 | 1 | expand | 三个登记接口与分派器，未命中走旧路径 | 不变 | Unit：键冲突 | 回退 |
-| 2 | migrate | 气球、宾果开盒；完成券 7 个活动；幻影铁砧传送 | 道具效果、扣除、回包与刷新帧 | W0-2 特征测试、Host、录制 | 每组提交 |
+| 2 | migrate | 气球、宾果开盒；完成券 7 个活动；幻影铁砧传送 | 道具效果、扣除、回包与刷新帧 | 本包开头补齐的特征测试、Host、录制 | 每组提交 |
 | 3 | contract | 删除串行尝试、主干结果活动字段、完成券 switch 活动分支与常量、内容记录活动字段；删白名单 | — | W0、Unit | 该提交 |
 
 ## W6 NPC 与日历表层声明化（D-03、D-12、D-13、D-17）

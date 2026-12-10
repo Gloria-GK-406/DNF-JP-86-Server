@@ -1,0 +1,86 @@
+# 主干文件对具体活动的现存引用。只减不增，重构完成时为空。见 Document/ManagedEventsRefactoringPlan.md W0。
+Dfo.Server.Abstractions/Inventory/IItemUseEffects.cs: BingoNativeResult, LuckyBalloonBoxOpened
+Dfo.Server.Application/Characters/CharacterExperienceAwardDomainService.cs: IFourDayChallengeDomainService
+Dfo.Server.Application/Characters/CharacterFatigueDomainService.cs: HotTimeProgressService
+Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEvent
+Dfo.Server.Application/Effects/ReplayStateDomainService.cs: GrowthSupportRescueQuest, IJoustProjectionDomainService
+Dfo.Server.Application/GameplayParameters/GameplayParameterRuleService.cs: DropRateEvent, UnlimitedFatigueEvent
+Dfo.Server.Application/Inventory/EquipmentReinforcementDomainService.cs: GrowthEquipmentRuleService, IGrowthEquipmentDomainService, IPhantomAnvilDomainService, PhantomAnvilOutcome
+Dfo.Server.Application/Inventory/ItemUseEffectDomainService.cs: IBingoNativeDomainService, ILuckyBalloonDomainService
+Dfo.Server.Application/Inventory/NpcShopDomainService.cs: IAdventurerTrainingDomainService, IBeanstalkDomainService, IBingoDomainService, IFarmDomainService, IFishingDomainService, IGrowthSupportCapsuleDomainService, IGuessNumberDomainService, IHotDealDomainService, IHugePumpkinDomainService, IJewelryBattleDomainService, ILuckyBalloonDomainService, IMahjongDomainService, ISnorkelingDomainService
+Dfo.Server.Application/Inventory/NpcShopRuleService.cs: IAdventurerTrainingDomainService
+Dfo.Server.Application/Inventory/TeleportConsumableDomainService.cs: IPhantomAnvilDomainService
+Dfo.Server.Application/Quests/QuestAcceptanceDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
+Dfo.Server.Application/Quests/QuestAvailabilityRuleService.cs: GrowthSupportRescueRuleService
+Dfo.Server.Application/Quests/QuestFactsDomainService.cs: GrowthSupportRescueQuest
+Dfo.Server.Application/Quests/QuestObjectiveAuthority.cs: GrowthSupportRescueRuleService
+Dfo.Server.Application/Quests/QuestProgressDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
+Dfo.Server.Application/Quests/QuestTriggerDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
+Dfo.Server.Application/Settlement/QuestCompletionSettlementService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
+Dfo.Server.Application/World/ActivityTownNpcDomainService.cs: AdventurerTrainingEvent, AdventurerTrainingTownNpcRuleService, BingoEvent, BingoTownNpcRuleService, CaptureAntonieEvent, DailyBossTowerEvent, FarmEvent, FarmTownNpcRuleService, FishingEvent, FishingTownNpcRuleService, GothicPartyEntranceEvent, GrowthSupportEvent, GrowthSupportTownNpcRuleService, GuessNumberEvent, GuessNumberRuleService, HotDealEvent, HotDealRuleService, HugePumpkinEvent, HugePumpkinRuleService, ICardGameDomainService, IMahjongDomainService, JewelryBattleEvent, JewelryBattleTownNpcRuleService, KronosEntranceEvent, LuckyBalloonEvent, LuckyBalloonRuleService, LuckyPickEvent, LuckyPickTownNpcRuleService, MoroLaboratoryEvent, PhantomAnvilEvent, PhantomAnvilRuleService, RoundTableEntranceEvent, SlotMachineEvent, SlotMachineTownNpcRuleService, TerraRaceEvent, TreasureCityEvent, YundyRunEvent
+Dfo.Server.Application/World/BattleshipGraciaDomainService.cs: BattleshipGraciaEvent
+Dfo.Server.Application/World/BeanstalkDungeonDomainService.cs: BeanstalkDomainService, BeanstalkRuleService, IBeanstalkPersistence
+Dfo.Server.Application/World/BossTower/BossTowerDomainService.cs: BossTowerEntranceEvent
+Dfo.Server.Application/World/BossTower/DailyBossTowerDomainService.cs: DailyBossTowerEvent
+Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
+Dfo.Server.Application/World/DungeonClearSettlementDomainService.cs: IAdventurerTrainingDomainService, IBeanstalkDomainService, IBingoDomainService, IDailyAttendanceDomainService, IFarmDomainService, IFourDayChallengeDomainService, IGrowthEquipmentDomainService, IHugePumpkinDomainService, ILuckyBalloonDomainService, ILuckyPickDomainService, IMahjongDomainService, IPairPuzzleDomainService, IPhoenixWeaponDomainService, IRecommendedClearDomainService, ISeriaCommissionDomainService, ISlotMachineDomainService, ISnorkelingDomainService, IWeeklyAttendanceDomainService
+Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs: AdventurerTrainingRuleService, IAdventurerTrainingDomainService
+Dfo.Server.Application/World/DungeonFatigueCosts.cs: HotTimeRuleService
+Dfo.Server.Application/World/EntryPlacementRuleService.cs: FarmEvent, IAdventurerTrainingDomainService
+Dfo.Server.Application/World/EpicRoadAccessDomainService.cs: EpicRoadEvent
+Dfo.Server.Application/World/ExperienceBenefitSources.cs: HotTimeProgressService, HotTimeRuleService
+Dfo.Server.Application/World/GoldSilverHornDomainService.cs: GoldSilverHornEntranceEvent
+Dfo.Server.Application/World/GuardianAltarDomainService.cs: GuardianAltarEntranceEvent
+Dfo.Server.Application/World/HalloweenTrainDomainService.cs: HalloweenTrainEvent
+Dfo.Server.Application/World/HellDungeonEntryDomainService.cs: FriendshipHellEvent
+Dfo.Server.Application/World/HerasDungeonDomainService.cs: HerasEntranceEvent
+Dfo.Server.Application/World/HerasRuleService.cs: HerasEntranceEvent
+Dfo.Server.Application/World/KronosDungeonDomainService.cs: KronosEntranceEvent
+Dfo.Server.Application/World/KronosTicketRefillDomainService.cs: KronosEntranceEvent
+Dfo.Server.Application/World/MonsterDeathDomainService.cs: GrowthSupportRescueRuleService
+Dfo.Server.Application/World/MonsterDropDomainService.cs: ILuckyBalloonDomainService
+Dfo.Server.Application/World/MoroLaboratoryEntryDomainService.cs: MoroLaboratoryEvent
+Dfo.Server.Application/World/MoroLaboratoryTestEntrance.cs: MoroLaboratoryEvent
+Dfo.Server.Application/World/RoundTableDungeonDomainService.cs: RoundTableEntranceEvent
+Dfo.Server.Application/World/RoundTableQuestPolicy.cs: RoundTableEntranceEvent
+Dfo.Server.Application/World/SaoTowerDomainService.cs: SaoTowerEntranceEvent
+Dfo.Server.Application/World/SealedTreasureDomainService.cs: SealedTreasureEntranceEvent
+Dfo.Server.Application/World/SouthernDaleDomainService.cs: SouthernDaleEntranceEvent
+Dfo.Server.Application/World/SouthernDaleQuestDomainService.cs: SouthernDaleEntranceEvent
+Dfo.Server.Application/World/SouthernDaleRuleService.cs: SouthernDaleEntranceEvent
+Dfo.Server.Application/World/TauKingdomDomainService.cs: TauKingdomEntranceEvent
+Dfo.Server.Application/World/ThreeKingdomsDungeonDomainService.cs: ThreeKingdomsEntranceEvent
+Dfo.Server.Application/World/TownTransitDomainService.cs: AdventurerTrainingEvent, AdventurerTrainingRuleService, FarmEvent, KronosEntranceEvent, ThreeKingdomsEntranceEvent
+Dfo.Server.Application/World/TreasureCityDomainService.cs: TreasureCityEvent
+Dfo.Server.Application/World/WorldContentEntryDomainService.cs: GrowthSupportRescueQuest
+Dfo.Server.Application/World/YundyRunDomainService.cs: YundyRunEvent
+Dfo.Server.Application/World/YundyRunShopAccessDomainService.cs: YundyRunEvent
+Dfo.Server.Data/Networking/NetworkMessages.cs: GameGrowthCapsuleWish
+Dfo.Server.Infrastructure/Content/PvfEquipmentReinforcementDefinitionSource.Portable.cs: PvfPhoenixWeaponDefinitionSource
+Dfo.Server.Infrastructure/Content/PvfTeleportConsumableDefinitionSource.cs: PhantomAnvilClient
+Dfo.Server.Protocol/Game/BuyItem/GameBuyItemCommand.cs: ISnorkelingDomainService
+Dfo.Server.Protocol/Game/DungeonEntry/DungeonEntryCommandPhases.cs: HotTimeClientProjection
+Dfo.Server.Protocol/Game/DungeonEntry/GameSelectDungeonCommand.cs: IHotTimePlayerDomainService
+Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent
+Dfo.Server.Protocol/Game/GameMapLoadingCommandHandler.cs: HotTimeClientProjection, IHotTimePlayerDomainService
+Dfo.Server.Protocol/Game/LuckyCharacter/LuckyCharacterClientParticipant.cs: LuckyCharacterEvent
+Dfo.Server.Protocol/Game/QuestClearCoupon/GameQuestClearCouponCommand.cs: BeanstalkFeedProjection, BeanstalkFeedResult, BeanstalkStackableResult, BingoNativeFrames, BingoNativeResult, GuessNumberDigitUse, GuessNumberNotice, GuessNumberStateMessage, IBeanstalkDomainService, IBingoNativeDomainService, IGrowthEquipmentDomainService, IGuessNumberDomainService, IJewelryBattleDomainService, ILuckyBalloonDomainService, ISnorkelingDomainService, LuckyBalloonBoardMessage, LuckyBalloonBoxOpened, SnorkelingSnapshot, SnorkelingStateMessage
+Dfo.Server.Protocol/Game/ReinforceItem/GameReinforceItemCommand.cs: IPhoenixWeaponDomainService, PhoenixWeaponPanel, PhoenixWeaponPanelMessage
+Dfo.Server.Protocol/Game/ReplayStateProjectionDelivery.cs: JoustPayloadCodec
+Dfo.Server.Protocol/Game/SelectCharacter/Entry/SessionEntrySlots.cs: HotDealAnnouncement
+Dfo.Server.Protocol/Game/SendChat/BingoChat.cs: BingoNativeFrames, BingoNativeSnapshotMessage, IBingoDomainService, IBingoNativeDomainService
+Dfo.Server.Protocol/Game/SendChat/DiceBoardChat.cs: DiceBoardNativeReply, IDiceBoardDomainService
+Dfo.Server.Protocol/Game/SendChat/FarmChat.cs: FarmProjection, IFarmDomainService
+Dfo.Server.Protocol/Game/SendChat/FishingChat.cs: FishingAction, FishingResult
+Dfo.Server.Protocol/Game/SendChat/GameSendChatCommand.HotDeal.cs: HotDealPurchaseExecution, HotDealStatus
+Dfo.Server.Protocol/Game/SendChat/GameSendChatCommand.SeriaDecoration.cs: SeriaDecorationOutcome, SeriaDecorationProjection, SeriaDecorationResult
+Dfo.Server.Protocol/Game/SendChat/GameSendChatCommand.cs: FatigueRewardPlayerAction, FishingResult, HugePumpkinCommandFlow, IBingoDomainService, IBingoNativeDomainService, IDiceBoardDomainService, IFarmDomainService, IFatigueRewardDomainService, IFishingDomainService, IHotDealDomainService, IHugePumpkinDomainService, ILuckyBalloonDomainService, IPhantomAnvilDomainService, IPhoenixWeaponDomainService, ISeriaDecorationDomainService, ISlotMachineDomainService, LuckyBalloonAction, LuckyBalloonActionKind, LuckyBalloonBoardMessage, LuckyBalloonOutcome, LuckyBalloonPlayerProjection, LuckyBalloonResult
+Dfo.Server.Protocol/Game/SendChat/PhantomAnvilChat.cs: IPhantomAnvilDomainService, PhantomAnvilAction, PhantomAnvilOutcome, PhantomAnvilResult
+Dfo.Server.Protocol/Game/SendChat/PhoenixWeaponChatEntry.cs: IPhoenixWeaponDomainService, PhoenixWeaponAction, PhoenixWeaponResult
+Dfo.Server.Protocol/Game/SendChat/SlotMachineChat.cs: ISlotMachineDomainService
+Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: SouthernDaleEntranceEvent
+Dfo.Server.Protocol/Game/StateSynchronization/SelectedSessionRefreshCommands.cs: HotTimeClientProjection, IHotTimePlayerDomainService
+Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationMessages.cs: BeanstalkStageMessage
+Dfo.Server.Protocol/Game/Teleport/TeleportSlice.cs: PhantomAnvilClient
+Dfo.Server.Protocol/Game/UseStackable/GameUseStackableCommand.cs: BingoNativeFrames, LuckyBalloonBoardMessage
+Dfo.Server.Protocol/Game/UseStackable/UseStackableSlice.cs: BingoNativeResult, LuckyBalloonBoxOpened
