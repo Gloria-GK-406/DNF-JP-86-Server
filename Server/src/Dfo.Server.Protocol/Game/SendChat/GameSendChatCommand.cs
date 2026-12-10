@@ -64,7 +64,7 @@ internal sealed partial class GameSendChatCommandHandler(
     ICommandWorkUnits units,
     ICommandProjections projections,
     IGameCommandOutbox outbox,
-    FatigueRewardPlayerAction fatigueReward,
+    IFatigueRewardDomainService fatigueReward,
     IGuildContributionDomainService contributions,
     ILuckyBalloonDomainService balloons,
     IHugePumpkinDomainService pumpkin,
@@ -193,7 +193,8 @@ internal sealed partial class GameSendChatCommandHandler(
             return true;
 
         if (!isItemLink && route.Kind == ChatKind.Area
-            && await fatigueReward.TryHandleChatAsync(execution, recipient, request.Text, ct).ConfigureAwait(false))
+            && await FatigueRewardPlayerAction.TryHandleChatAsync(execution, recipient, request.Text, fatigueReward,
+                units, outbox, clock, ct).ConfigureAwait(false))
             return true;
         IReadOnlyList<ChatItemDisplay>? items = null;
         if (links is not null)

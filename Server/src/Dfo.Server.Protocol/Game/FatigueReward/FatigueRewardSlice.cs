@@ -58,14 +58,16 @@ public sealed record ClaimFatigueRewardCommand(NetworkDispatchContext Dispatch, 
     public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
 }
 
-internal sealed class ClaimFatigueRewardCommandHandler(ISelectedSessionDomainService sessions, FatigueRewardPlayerAction action)
+internal sealed class ClaimFatigueRewardCommandHandler(ISelectedSessionDomainService sessions, IFatigueRewardDomainService rewards,
+    ICommandWorkUnits units, IGameCommandOutbox outbox)
     : ICommandHandler<ClaimFatigueRewardCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, ClaimFatigueRewardCommand command, CancellationToken ct)
     {
         var connection = command.Dispatch.Connection;
         if (!sessions.TryGetInWorld(connection.ConnectionId, out var session)) return false;
-        return await action.ClaimAsync(execution, new(session, connection, command.Input.Metadata), native: true, ct)
+        return await FatigueRewardPlayerAction.ClaimAsync(execution, new(session, connection, command.Input.Metadata), native: true,
+            rewards, units, outbox, ct)
             .ConfigureAwait(false);
     }
 }
@@ -110,7 +112,6 @@ internal static class FatigueRewardRegistration
     internal static void AddFatigueRewardSlice(this IServiceCollection services)
     {
         const ClientMessageType type = ClientMessageType.GameClaimFatigueReward;
-        services.AddSingleton<FatigueRewardPlayerAction>();
         services.AddGameCmdMessageDecoder<ClaimFatigueRewardDecoder>(type);
         services.AddGameCmdMessageEncoder<ClaimFatigueRewardResponse, ClaimFatigueRewardEncoder>();
         services.AddGameNotiMessageEncoder<FatigueRewardProgressMessage, GameNotiStateSynchronizationEncoder<FatigueRewardProgressMessage>>();

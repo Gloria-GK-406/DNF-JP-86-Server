@@ -6,15 +6,15 @@ using Dfo.Server.Data.Networking;
 namespace Dfo.Server.Protocol.Game.FatigueReward;
 
 /// <summary>The native button and the chat entry share the same transactional claim.</summary>
-internal sealed class FatigueRewardPlayerAction(IFatigueRewardDomainService rewards, ICommandWorkUnits units,
-    IGameCommandOutbox outbox, TimeProvider clock)
+internal static class FatigueRewardPlayerAction
 {
-    public async ValueTask<bool> TryHandleChatAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
-        ReadOnlyMemory<byte> text, CancellationToken ct)
+    public static async ValueTask<bool> TryHandleChatAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
+        ReadOnlyMemory<byte> text, IFatigueRewardDomainService rewards, ICommandWorkUnits units, IGameCommandOutbox outbox,
+        TimeProvider clock, CancellationToken ct)
     {
         if (text.Span.SequenceEqual("!fatigue claim"u8))
         {
-            await ClaimAsync(execution, recipient, native: false, ct).ConfigureAwait(false);
+            await ClaimAsync(execution, recipient, native: false, rewards, units, outbox, ct).ConfigureAwait(false);
             return true;
         }
         if (!text.Span.SequenceEqual("!fatigue"u8)) return false;
@@ -23,14 +23,14 @@ internal sealed class FatigueRewardPlayerAction(IFatigueRewardDomainService rewa
         var textStatus = state.Active
             ? $"疲劳奖励 {state.Progress.Points}/{state.Required}。{(state.Progress.Claimed ? "今日已领取。" : "达标后回城输入 !fatigue claim 领取。")}"
             : "疲劳奖励活动当前未开放。";
-        await NotifyAsync(recipient, textStatus, ct).ConfigureAwait(false);
+        await NotifyAsync(outbox, recipient, textStatus, ct).ConfigureAwait(false);
         if (state.NativeWindow)
             await outbox.RegisterSessionNotiAsync(recipient.Session, new FatigueRewardProgressMessage(state), ct).ConfigureAwait(false);
         return true;
     }
 
-    public async ValueTask<bool> ClaimAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient, bool native,
-        CancellationToken ct)
+    public static async ValueTask<bool> ClaimAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient, bool native,
+        IFatigueRewardDomainService rewards, ICommandWorkUnits units, IGameCommandOutbox outbox, CancellationToken ct)
     {
         if (recipient.Metadata is { } meta && GameRequestFreshness.IsStale(meta)) return false;
         var result = await units.WriteAsync(execution, new("fatigue-reward-claim", [recipient]),
@@ -49,10 +49,10 @@ internal sealed class FatigueRewardPlayerAction(IFatigueRewardDomainService rewa
             FatigueRewardClaimStatus.ChatOnly => "本期疲劳奖励请在城镇输入 !fatigue claim 领取。",
             _ => "疲劳奖励活动当前未开放。",
         };
-        await NotifyAsync(recipient, notice, ct).ConfigureAwait(false);
+        await NotifyAsync(outbox, recipient, notice, ct).ConfigureAwait(false);
         return result.Status == FatigueRewardClaimStatus.Claimed;
     }
 
-    private ValueTask NotifyAsync(SelectedSessionRecipient recipient, string text, CancellationToken ct) =>
+    private static ValueTask NotifyAsync(IGameCommandOutbox outbox, SelectedSessionRecipient recipient, string text, CancellationToken ct) =>
         outbox.RegisterSessionNotiAsync(recipient.Session, new GameServerNoticeMessage(text, GameServerNoticeModes.ChatLine), ct);
 }
