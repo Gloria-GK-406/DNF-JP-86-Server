@@ -108,8 +108,8 @@ internal static class FatigueRewardRegistration
             new ProtocolCommandMessageBinding(type, typeof(ClaimFatigueRewardRequest)));
         services.RegisterProtocolMessageHandler<ClaimFatigueRewardHandler, ClaimFatigueRewardRequest, ClaimFatigueRewardCommand>(type);
         services.AddManagedEventClientParticipant<FatigueRewardClientParticipant>(
-            new(ManagedEventClientAnchor.EntryAfterInformation, 30),
-            new(ManagedEventClientAnchor.RefreshAfterInformation, 30),
-            new(ManagedEventClientAnchor.AfterTownReturn, 30));
+            new(ManagedEventClientAnchor.EntryAfterInformation, 523),
+            new(ManagedEventClientAnchor.RefreshAfterInformation, 523),
+            new(ManagedEventClientAnchor.AfterTownReturn, 523));
     }
 }

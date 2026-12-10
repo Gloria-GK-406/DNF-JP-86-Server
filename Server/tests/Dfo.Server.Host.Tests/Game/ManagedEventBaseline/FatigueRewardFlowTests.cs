@@ -16,6 +16,7 @@ using Dfo.Server.Data.World;
 using Dfo.Server.Protocol.Game;
 using Dfo.Server.Protocol.Game.FatigueReward;
 using Dfo.Server.Protocol.Game.ManagedEvents;
+using Dfo.Server.Protocol.Game.Mailbox;
 using Dfo.Server.Protocol.Game.SendChat;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -99,6 +100,14 @@ public sealed class FatigueRewardFlowTests
         server.Now = ManagedEventBaselineHost.At.AddDays(2);
         Assert.Contains("未开放", await server.DispatchRewardChatAsync("!fatigue claim"));
         Assert.Single(await server.RewardMailAsync(1));
+        var opened = await server.OpenMailboxAsync();
+        Assert.Null(opened.Failure);
+        var attachment = Assert.Single(Assert.Single(await server.InboxAsync()).Attachments);
+        var claimed = await server.ClaimAttachmentAsync(attachment.Id);
+        Assert.Equal(0, Assert.IsType<MailboxClaimResponse>(claimed.Reply).Error);
+        Assert.NotNull(claimed.Result.Assets);
+        var duplicate = await server.ClaimAttachmentAsync(attachment.Id);
+        Assert.NotEqual(0, Assert.IsType<MailboxClaimResponse>(duplicate.Reply).Error);
     }
 
     private sealed class EmptyCells : IDungeonCellFactory

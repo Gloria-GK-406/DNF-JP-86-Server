@@ -53,8 +53,11 @@ internal sealed class FatigueRewardDomainService(IEventPersistence configuration
             return new(FatigueRewardClaimStatus.AlreadyClaimed, await ReadActiveAsync(account, configuration, day, ct).ConfigureAwait(false));
 
         var rules = FatigueRewardParameters.Read(configuration.Parameters);
-        await delivery.DeliverAsync(account, session.CharacterId, [new(rules.ItemId, rules.Count)], "消耗疲劳累计领奖",
-            ct, ItemDeliveryMode.MailOnly).ConfigureAwait(false);
+        var receipt = await delivery.GrantByMailAsync(account, session.CharacterId, [new(rules.ItemId, rules.Count)],
+            "消耗疲劳累计领奖", ct, new(MailDeliveryKey: $"fatigue-reward:{configuration.SeasonId}:{account.Value}:{day.DayNumber}",
+                ExpiresAt: null)).ConfigureAwait(false);
+        if (receipt.MailIds.Count == 0 || receipt.MailedCount != rules.Count)
+            throw new InvalidOperationException("Incomplete fatigue reward delivery.");
         return new(FatigueRewardClaimStatus.Claimed, state with { Progress = state.Progress with { Claimed = true } });
     }
 
