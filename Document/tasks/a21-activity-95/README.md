@@ -1,6 +1,6 @@
 # #95 钓鱼取证与验收
 
-[Issue #95](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/95) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 24 项，归属 M27。基线为远端 `main@6352d39b21a419f3f3a3a1788d1590beac0ec2b0`，工作树分支为 `task/a21-activity-95`。首版走 A21 区域聊天和系统消息，开放后可实际领饵、抛竿、收获鱼获及兑换。原生池塘入口与实机验收仍待安排。
+[Issue #95](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/95) 是 [#547](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/547) 第 24 项，归属 M27。基线为远端 `main@14472bf09ee7bda54f96ac360ee38f67a522d783`，工作树分支为 `task/a21-activity-95`。首版走 A21 区域聊天和系统消息，开放后可实际领饵、抛竿、收获鱼获及兑换。本地候选已接上池塘显隐，真实客户端画面与原生入口仍待验收。
 
 ## 首版规则
 
@@ -21,14 +21,25 @@
 
 ## 运行与验证
 
-1. 本地构建 `dotnet build Server/86JP.Server.slnx`。用户指定隔离端口、日志和数据库，Host 的 `PVF_ARCHIVE_PATH` 使用前述 dev 档。新库自动建 v64，若用了 v63 测试副本，先离线执行 `dotnet run --project Tool/DbMigrate -- <隔离数据库路径>`。[数据库迁移约定](../../DatabaseSchemaMigration.md)
+1. 本地构建 `dotnet build Server/86JP.Server.slnx`。用户指定隔离端口、日志和数据库，Host 的 `PVF_ARCHIVE_PATH` 使用前述 dev 档。新库自动建 v92，若用旧版测试副本，先离线执行 `dotnet run --project Tool/DbMigrate -- <隔离数据库路径>`。[数据库迁移约定](../../DatabaseSchemaMigration.md)
 2. GM 托管活动页面根据名称选择「钓鱼」，设置覆盖测试时间的有效期并启用。连接隔离端点的 A21 客户端，使用 17 级及以上角色到暗黑城。发 `!fish`，预期在系统聊天中看到规则和次数。
 3. 发 `!fish bait` 两次，对账只有第一次入包 5 个饵。发 `!fish cast 1`，立即发 `!fish reel` 应提示等待。3 秒后再发，应扣 1 饵并入包 1 件鱼获。重复收竿无后续结算。共收满 3 件鱼获后发 `!fish exchange 2`，应扣 3 件并入包 1 份 2 档饵，再用 `!fish cast 2` 检查升档循环。
 4. 验证无饵、满包、取消、超时、跨区域收竿、切角色或断线重进、同账号重复领饵、业务日切换、次数用尽和活动关闭。满包时应验证背包没有可堆叠槽，且扣除一份饵也不会空出槽位。投影应显示已提交的绝对库存量。短时返回原区域且会话未变时，候选规则允许在原窗口内继续收竿。
 
-持久状态由 `event_fishing_day` 保存。领饵、收竿和兑换走现有玩法工作单元。发货容量失败触发回滚，鱼饵、鱼获与账本进度一起撤销。同一竿重试保留已抽定的鱼获。待收记录绑定原宿主、角色、连接、会话代次、区域和活动修订，重登或宿主重启后需要重新抛竿。同账号共用当天领饵和结算次数，其他玩家不参与结算。
+持久状态由 `event_fishing_day` 保存。领饵、收竿和兑换均在现有玩法工作单元内使用主线的全量入包选项，不允许转邮。容量失败触发回滚，鱼饵、鱼获与账本进度一起撤销。同一竿重试保留已抽定的鱼获。待收记录绑定原宿主、角色、连接、会话代次、区域和活动修订，重登或宿主重启后需要重新抛竿。同账号共用当天领饵和结算次数，其他玩家不参与结算。
 
-隔离 TCP 测试 `Fishing_chat_pays_bait_once_and_only_settles_a_cast_once` 用 dev PVF 和私有 SQLite 从真实聊天帧驱动流程。覆盖活动关闭、库存更新、日领饵、提前与超时收竿、取消、容量失败回滚、重发旧帧、到限、兑换、日切和重新登录。测试将活动城镇设为夹具当前城镇、每日结算上限设为 3，以受控时钟推进等待和日切。游戏活动日历和系统聊天均按出站帧验证。TCP 测试 6 项、Application 定向测试 220 项、协议定向测试 46 项、托管活动测试 34 项、迁移测试 88 项、GM 前端测试 202 项通过。服务端解决方案和 GM 前端均已构建通过。
+隔离 TCP 测试 `Fishing_chat_pays_bait_once_and_only_settles_a_cast_once` 用 dev PVF 和私有 SQLite 从真实聊天帧驱动流程。覆盖活动关闭、库存更新、日领饵、提前与超时收竿、取消、容量失败回滚、重发旧帧、到限、兑换、日切和重新登录。测试将活动城镇设为夹具当前城镇、每日结算上限设为 3，以受控时钟推进等待和日切。游戏活动日历和系统聊天均按出站帧验证。首版变基前曾验证 TCP 测试 6 项、Application 定向测试 220 项、协议定向测试 46 项、托管活动测试 34 项、迁移测试 88 项、GM 前端测试 202 项通过。服务端解决方案和 GM 前端均已构建通过。
+
+## 1123 隔离服复测
+
+1. 测试服已开启「钓鱼」活动。双击本工作树的本机产物 `artifacts/a21-activity-95/live/Open-1123.bat` 启动隔离 trace 客户端（`E:/Project/DNF/isolated-labs/a21-95/Client-95`），进入账号 `1123` 的 86 级角色。脚本只使用本机测试凭据。隔离库为同目录 `fishing-1123.db`，Channel / Game / Gate / GM 分别监听回环端口 39500–39503。
+2. 进入暗黑城**活动广场** `2:2`，到候选坐标 `(2050,240)` 附近确认是否显示唯一一个池塘。想验证在线启停时，角色留在广场，再从 [本机 GM](http://127.0.0.1:39503/gm/) 用同目录测试凭据的 GM 账号登录，对「钓鱼」停用、启用一次，观察池塘消失、再出现；走出广场再回来，应显示一次。关闭期也应拒绝 `!fish bait`。如果画面不符合预期，记下区域、操作时间与可见结果，保留该 trace 和 Host 日志。
+3. 不依赖池塘点击，在区域聊天发 `!fish bait` → `!fish cast 1` → 等 3 秒后发 `!fish reel`。看背包饵料减 1、鱼获增 1；再发 `!fish reel` 不应产生第二笔。收满 3 件后发 `!fish exchange 2`，看鱼获减 3、二档饵增 1。切角色或重登检查库存仍在。另可记录点击池塘的表现，但本轮不以原生窗口发奖。
+4. 容量复测仅在隔离角色进行。确认材料栏无空位、候选鱼获无可堆叠槽、同一槽鱼饵有至少 2 份，避免扣饵后空出槽位；先抛竿再收竿。预期提示空间不足，不扣饵、不发鱼、不累加次数；在收竿窗口内腾出格子重试，只应成功一次。
+
+**CurrentImplementation。** `Fishing:EnableTownNpc` 默认关闭。开启此配置后，活动启停同步 `0x006C` 的原生可见键 2155，以及 `0x027F` 的动态池塘 20205；活动开放时先撤下再摆放，关闭只撤下。PVF 任一候选地图变体已有该 NPC 静态点位就跳过动态摆放。商人 20204 和原生 CMD `0x01B2` 不在本轮新增范围，PVF 未改。
+
+**本轮自动验证。** 两个钓鱼 TCP 用例通过：池塘首进、离开/重进、在线启停及 2155 投影；区域聊天领饵、等待、收竿、模拟容量不足回滚、重复结算拒绝、扣除与新增物品落库、跨日重登和兑换。相邻 Lucky Pick 显隐 TCP 回归通过；迁移测试 117 项通过（含钓鱼 v91→v92）；本次隔离副本实际从 v89 迁到 v92，`quick_check=ok`。Release Host 已发布，GM API 读回 60095 生效，`1123` 已通过启动脚本的仅校验模式，验证资源挂载、启动参数及隔离登录票据。客户端未启动，以上均非 **ClientVerified**。
 
 ## 日服历史流程
 
@@ -43,7 +54,7 @@
 - **ClientStatic / Confirmed。** 小池塘发包已定位至 [CMD 0x01B2](../../../protocol/game/client-to-server/0x01B2.md)。定时结算发送鱼饵槽和手动／自动位。客户端成功回执消费一件并读取变长物品更新，失败走提示及窗口状态处理。自动确认回调和 [NOTI 0x03FD](../../../protocol/game/server-to-client/NOTI-0x03FD.md) 共同引用窗口 `0x1CB` 的护符状态。DSTR 日文表的 `0x11EE8` 自动确认与 `0x11CF5/0x11CF6` 护符计时证明这部分行为已有日文本地化。镜像、字符串表 SHA-256 和 RVA 见协议页。
 - **ClientStatic / ContentStatic。** 鱼饵制作／领取提示属于另一个窗口 `0x352`，可由 [CMD 0x04B0](../../../protocol/game/client-to-server/0x04B0.md) 应答或 [NOTI 0x048A](../../../protocol/game/server-to-client/NOTI-0x048A.md) 更新。dev `event/chn_event/chn_fishing2nd.evt` 还定义了 `900/900/1800` 秒阶段时长及鱼饵奖励，简中 DSTR 有鱼饵完成提示，日文同号为空。2016 日服公告的账号日首登邮件与这条进度链分别取证。[日服 2016 官方公告](https://arad.nexon.co.jp/news/notice_view.aspx?no=7467)
 - **ContentStatic。** dev PVF（`A97132DDA0970B3E0CE7C3DE8052ACF0BE2664F52E26C819B1D8CB6D427CFCD2`）和 upstream 客户端 PVF（`8FA275A3FC91B482D66A2DCD744ACF3D309BA95EADC23BBBB0C209E9C2DEDFD7`）含同一 `chn_fishing2nd.evt`，有鱼饵 490003446–449、关联池 490003475–478、特殊鱼 490003454 和 300 秒音乐盒加速。dev 的 490003451–454 对应青花鱼、黑鲷、鲨鱼、鲸鲨，前三档鱼饵的物品价格为 2000/5000/10000。日服公告列另一组鱼种与前三档价格 3000/7000/12000。目前不能用这些道具和奖池 ID 指定日服 2016 结算。
-- **ContentStatic。** dev `npc/npc.lst` 中的 20205 为池塘候选（`[event fishing] 0`），20204 为商人候选（`[fishing info] 0`、商店 101215）。二者均带 `[open visible event] 2155`。商店脚本的 NPC 是 20204。乔安是 146，常规商店 71，在本次读到的货单上没有该组鱼获。暗黑城 2 号城镇的活动区域 2 与 NPC 广场区域 4 有 17 级通行门槛。所查地图中 `Underfoot_Event.map` 的 20204/20205 数字命中属于 `[day specific attacked monster info]`，不能据此当作同 ID 的 NPC 放置。没有查到 2155 已在现服给玩家开放的证据。
+- **ContentStatic。** dev `npc/npc.lst` 中的 20205 为池塘候选（`[event fishing] 0`），20204 为商人候选（`[fishing info] 0`、商店 101215）。二者均带 `[open visible event] 2155`。商店脚本的 NPC 是 20204。乔安是 146，常规商店 71，在本次读到的货单上没有该组鱼获。暗黑城 2 号城镇的活动区域 2 与 NPC 广场区域 4 有 17 级通行门槛。所查地图中 `Underfoot_Event.map` 的 20204/20205 数字命中属于 `[day specific attacked monster info]`，不能据此当作同 ID 的 NPC 放置。未发现主线向玩家开放 2155 的证据；本分支在池塘候选启用时才投影该 ID。
 - **ContentStatic / CurrentImplementation。** [#340 的 PVF 修订](../pvf-package-content-340/README.md#第-12-类过期奖励6-个物品去掉到期时间)去除了 490003449、490003451–454 原 2016-12-15 的道具期限。这次修订涉及物品自身。490003450 是鱼饵礼包，顶层 `[need material]` 记录兑换成本，包内产物另由 `[booster info]` 指定。
 - **WireCaptured / ClientVerified。** 在协议页、同目录样本、`ClientEvidence/index.md` 和 `traces/` 查找钓鱼主题及四条现行候选身份，未找到能对应玩家钓鱼动作的完整样本。从归档缺失无法判定运行时从未发送。尤其 `0x03FD` 要验帧族，CMD 属婚房。
 
@@ -73,4 +84,4 @@
 - `PvfProbe` 构建通过，0 警告、0 错误。dev、upstream 两套 PVF 均通过只读文件表和钓鱼脚本抽查。A21 登记 RVA 镜像复核了小池塘构包、回执、两种活动窗口及旧通知裸返回。70 二进制和配套台服 PVF 均使用只读工具。
 - 使用 dev PVF 跑 Application 的 `NpcShop|PackageOpeningTests` 筛选，79 项通过。Infrastructure 的 `PvfNpcShopDefinitionSourceTests|PvfPackageOpeningParseTests` 在 dev 下 16 通过、1 失败。失败是赛丽亚商店 15 的测试硬编码商品 490003532，当前 dev `itemshop/(r)equipmentshop7.shp` 的实际货单不含该项。上游客户端 PVF 含该项，相同筛选 17 项通过。[既有基线记录](../consumable-actions-371/investigation.md)
 - 新增相对链接及标题锚点检查通过。`check-server-documentation-sync.py` 的全量对账在工作树和基线 catalog 上均报相同的 833 项，完整输出相同。检查器扫描 Protocol 源码，未解析出 Data 中的 `ClientMessageType`，此处保留基线结果。
-- 自动化覆盖通用容器和商店能力。无钓鱼实现测试、客户端实测或玩家数据库操作。
+- 取证阶段的自动化仅覆盖通用容器和商店能力，未进行客户端实测或操作玩家数据库。新候选测试见上文。

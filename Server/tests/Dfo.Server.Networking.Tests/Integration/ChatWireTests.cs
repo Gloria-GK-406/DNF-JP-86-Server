@@ -60,6 +60,9 @@ public sealed class ChatWireTests
             VALUES(60095,1,'{System.Text.Json.JsonSerializer.Serialize(config)}');
             """, ct);
 
+        async Task<long> Attempts() => Assert.IsType<long>(Assert.Single(await server.QueryAsync(
+            "SELECT attempts FROM event_fishing_day WHERE account_id=1 AND season_id='test';", ct))[0]);
+
         var framesBeforeClaim = player.Frames.Count();
         Assert.Contains("鱼饵 ×5", await Fish("!fish bait"));
         Assert.Contains(player.Frames.Skip(framesBeforeClaim), frame =>
@@ -73,10 +76,13 @@ public sealed class ChatWireTests
         fit = false;
         Assert.Contains("空间不足", await Fish("!fish reel"));
         Assert.Equal(5, await Count("id=490003446"));
+        Assert.Equal(0, await Attempts());
+        Assert.Equal(0, await Count("id IN (490003451,490003452,490003453,490003454,490003474)"));
         fit = true;
         Assert.Contains("收获", await Fish("!fish reel"));
         var settledSequence = player.LastOutboundSequence;
         Assert.Contains("没有待收", await Fish("!fish reel"));
+        Assert.Equal(1, await Attempts());
         Assert.Equal(4, await Count("id=490003446"));
         Assert.Equal(1, await Count("id IN (490003451,490003452,490003453,490003454,490003474)"));
         Assert.Contains("不足", await Fish("!fish exchange"));
@@ -133,13 +139,22 @@ public sealed class ChatWireTests
         public ValueTask<long> PendingQuantityAsync(CharacterId character, int itemId, CancellationToken ct) =>
             inner.PendingQuantityAsync(character, itemId, ct);
 
-        public ValueTask<ItemDeliveryReceipt> DeliverAsync(AccountId account, CharacterId character,
+        public ValueTask<ItemDeliveryReceipt> GrantToInventoryAsync(AccountId account, CharacterId character,
             IReadOnlyList<ItemDeliveryGrant> items, string source, CancellationToken ct,
-            ItemDeliveryMode mode, ItemDeliveryOptions? options = null)
+            bool mailOverflow, ItemDeliveryOptions? options = null)
         {
-            if (source == "钓鱼" && !fits()) throw new ContainerAdditionException(ContainerAdditionFailure.NoRoom);
-            return inner.DeliverAsync(account, character, items, source, ct, mode, options);
+            if (source == "钓鱼")
+            {
+                Assert.False(mailOverflow);
+                Assert.Equal(ItemDeliveryOptions.FullInventory, options);
+                if (!fits()) throw new ContainerAdditionException(ContainerAdditionFailure.NoRoom);
+            }
+            return inner.GrantToInventoryAsync(account, character, items, source, ct, mailOverflow, options);
         }
+
+        public ValueTask<ItemDeliveryReceipt> GrantByMailAsync(AccountId account, CharacterId character,
+            IReadOnlyList<ItemDeliveryGrant> items, string subject, CancellationToken ct, ItemDeliveryOptions? options = null) =>
+            inner.GrantByMailAsync(account, character, items, subject, ct, options);
     }
 
     [PvfFact]

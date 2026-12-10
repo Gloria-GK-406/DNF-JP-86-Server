@@ -20,7 +20,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     GuessNumberRuleService guessNumber,
     IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle,
     TerraRaceTownRuleService terraRaceTown, SlotMachineTownNpcRuleService slotMachine,
-    AdventurerTrainingTownNpcRuleService adventurerTraining, LuckyPickTownNpcRuleService luckyPick) : IActivityTownNpcDomainService
+    AdventurerTrainingTownNpcRuleService adventurerTraining, LuckyPickTownNpcRuleService luckyPick,
+    FishingTownNpcRuleService fishing) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -99,6 +100,9 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.LuckyPickEnabled && (changedEventId is null || changedEventId == LuckyPickEvent.Definition.EventId)
             && await luckyPick.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } pickNpc)
             displays.Add(new(pickNpc, await events.IsOpenAsync<LuckyPickEvent>(now, ct).ConfigureAwait(false)));
+        if ((changedEventId is null || changedEventId == FishingEvent.Definition.EventId)
+            && await fishing.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } pond)
+            displays.Add(new(pond, await events.IsOpenAsync<FishingEvent>(now, ct).ConfigureAwait(false)));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

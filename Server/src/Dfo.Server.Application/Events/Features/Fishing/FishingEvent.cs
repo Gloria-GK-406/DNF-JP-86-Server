@@ -9,15 +9,18 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class FishingEvent(FishingRules rules, IItemPlacementRuleService placements, TimeProvider clock)
+internal sealed class FishingEvent(FishingRules rules, FishingTownNpcRuleService pond, IItemPlacementRuleService placements, TimeProvider clock)
     : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution
 {
-    // Local GM/event calendar identity. Independent of the unverified client flag 2155.
+    // GM owns this local identity. The client-visible flag is the one declared in the pond NPC script.
     public static ManagedEventDefinition Definition { get; } = new(60095, "fishing",
         new(0, "initial", false, "钓鱼", "钓鱼", "在活动城镇的区域聊天输入 !fish 查看玩法。",
             "", "", null, null), SupportsNewSeason: true);
 
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "")];
+    public EventInfo[] ProjectInfo(EventConfiguration c) => pond.Enabled
+        ? [Definition.DetailedInfo(c, ""), Definition.DetailedInfo(c, "") with
+            { EventId = FishingTownNpcRuleService.VisibilityEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
+        : [Definition.DetailedInfo(c, "")];
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(
         EventConfiguration configuration, bool prepareState, CancellationToken ct)
@@ -59,6 +62,8 @@ internal static class FishingRegistration
         services.TryAddSingleton(new FishingRules(section.GetValue("TownId", 2), section.GetValue("MinimumLevel", 17),
             section.GetValue("WaitSeconds", 3), section.GetValue("ReelSeconds", 30), section.GetValue("DailyBait", 5),
             section.GetValue("DailyAttempts", 20), section.GetValue("ExchangeCost", 3), section.GetValue("ExchangeBait", 1)));
+        services.TryAddSingleton(new FishingTownNpcOptions(section.GetValue("EnableTownNpc", false)));
+        services.TryAddSingleton<FishingTownNpcRuleService>();
         services.AddManagedEvent<FishingEvent>();
         services.TryAddSingleton<IFishingDomainService, FishingDomainService>();
         return services;

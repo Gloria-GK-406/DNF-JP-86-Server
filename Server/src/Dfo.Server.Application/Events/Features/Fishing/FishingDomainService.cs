@@ -103,7 +103,8 @@ internal sealed class FishingDomainService(FishingRules rules, IEventManagementD
     }
 
     private ValueTask<ItemDeliveryReceipt> Grant(SelectedSessionIdentity session, int item, int count, CancellationToken ct) =>
-        delivery.DeliverAsync(session.AccountId, session.CharacterId, [new(item, count)], "钓鱼", ct, ItemDeliveryMode.InventoryOnly);
+        delivery.GrantToInventoryAsync(session.AccountId, session.CharacterId, [new(item, count)], "钓鱼", ct,
+            mailOverflow: false, ItemDeliveryOptions.FullInventory);
 
     private async ValueTask<IReadOnlyList<MaterialCost>> Costs(SelectedSessionIdentity session,
         IReadOnlyList<int> itemIds, int count, DateTimeOffset now, CancellationToken ct)
