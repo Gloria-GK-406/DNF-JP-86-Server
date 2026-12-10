@@ -337,6 +337,14 @@ internal static class ProtocolAlgorithmFixture
                 nameof(ILuckyPickDomainService.ReadAsync) => ValueTask.FromResult<LuckyPickBoard?>(null),
                 _ => null,
             });
+        if (type == typeof(IPairPuzzleDomainService))
+            return TestRequired.Absent<IPairPuzzleDomainService>((method, _) => method.Name switch
+            {
+                nameof(IPairPuzzleDomainService.RecordLoginAsync) => ValueTask.CompletedTask,
+                nameof(IPairPuzzleDomainService.RecordClearAsync) => ValueTask.FromResult(false),
+                nameof(IPairPuzzleDomainService.StateAsync) => ValueTask.FromResult<PairPuzzleState?>(null),
+                _ => null,
+            });
         if (type == typeof(Dfo.Server.Abstractions.Raids.IAntonRaidDomainService))
             return TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidDomainService>();
         if (type == typeof(Dfo.Server.Abstractions.Guilds.IGuildDungeonDomainService))

@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 98;
+    public const int Version = 99;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -214,6 +214,7 @@ internal static class CharacterDatabaseSchema
         DeclareOnTimeRewardOccurrences(connection, transaction);
         DeclareBingoProgress(connection, transaction);
         DeclareBingoNative(connection, transaction);
+        DeclarePairPuzzle(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -542,6 +543,22 @@ internal static class CharacterDatabaseSchema
                 claim_key TEXT NOT NULL,
                 value INTEGER NOT NULL CHECK(value > 0),
                 PRIMARY KEY(account_id, season, claim_key)
+            );
+            """]);
+
+    internal static void DeclarePairPuzzle(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS event_pair_puzzle(
+                season_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                day_start INTEGER NOT NULL,
+                granted INTEGER NOT NULL CHECK(granted >= 0),
+                used INTEGER NOT NULL CHECK(used BETWEEN 0 AND granted),
+                points INTEGER NOT NULL CHECK(points BETWEEN 0 AND 65535),
+                matched INTEGER NOT NULL CHECK(matched BETWEEN 0 AND 65535),
+                login_claimed INTEGER NOT NULL DEFAULT 0 CHECK(login_claimed IN (0, 1)),
+                PRIMARY KEY(season_id, account_id)
             );
             """]);
 

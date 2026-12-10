@@ -79,6 +79,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x01E5 drops stale requests before resolving the current roster"),
         new(Rule.Stale, "Game/AccountStriker/AccountStrikerSelectSlice.cs", "HandleAsync", 1,
             "0x01E8 drops stale requests before they can replace the current selection"),
+        new(Rule.Stale, "Game/PairPuzzle/PairPuzzleSlice.cs", "HandleAsync", 1,
+            "0x0436 and 0x0437 cannot replay a spent choice or points redemption"),
         new(Rule.Stale, "Game/Beanstalk/BeanstalkSlice.cs", "HandleAsync", 1,
             "0x04C5 drops stale requests before they can consume another potion"),
         new(Rule.Stale, "Game/HalloweenTrain/HalloweenTrainSlice.cs", "HandleAsync", 1,

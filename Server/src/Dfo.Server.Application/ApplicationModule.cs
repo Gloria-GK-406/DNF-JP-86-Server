@@ -108,6 +108,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddWeeklyAttendance();
         services.AddFishing(configuration);
         services.AddRecommendedClear(configuration);
+        PairPuzzleEvent.Register(services);
         services.AddFourDayChallenge();
         services.AddCardGame(configuration);
         services.AddLuckyBalloon();
