@@ -24,13 +24,6 @@ public sealed record DailyChallengeChanged(CharacterId Character, long Period, G
     public bool QuestVisibilityChanged { get; init; }
 }
 
-public sealed record DailyChallengeDungeonSettled(CharacterId Character, Guid RunId, int DungeonId, int Difficulty,
-    DateTimeOffset ClearedAt, int ElapsedSeconds, int PartySize, int Score, bool UsedReviveCoin, bool AllRoomsCleared)
-    : IDomainEvent
-{
-    public bool HellPartyDefeated { get; init; }
-}
-
 public sealed record EquipmentDisjointedAtMachine(CharacterId Character) : IDomainEvent;
 public sealed record ColorlessSkillCostPaid(CharacterId Character) : IDomainEvent;
 public sealed record FirstAwakeningUsed(CharacterId Character) : IDomainEvent;

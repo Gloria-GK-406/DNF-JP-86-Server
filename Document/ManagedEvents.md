@@ -63,7 +63,7 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 随身库存变动 | 邮件附件成功入包后，按精确会话交付变动的物品 ID；活动按需在 `AfterCarriedItemsChanged` 补发自身帧 | 保持领取 ACK 在前，不重发活动日历 |
 | 城镇切区 | 切区成功后传入目的区域和本次切区时间，仅运行登记了 `AfterTownAreaArrival` 的参与者 | 共享显隐从 `IActivityTownNpcDomainService` 读取，玩法状态由对应参与者读取。通知按精确会话组帧 |
 
-活动可发出 `EventRefreshReason.EventSignal`，携带本活动 ID 和由活动定义的种类。处理该信号的参与者按 ID 与种类选择是否返回专属帧。刷新原因与全局通关触发见 [托管活动通知](EventsAndNotifications.md#托管活动通知)。
+活动可发出 `EventRefreshReason.EventSignal`，携带本活动 ID 和由活动定义的种类。处理该信号的参与者按 ID 与种类选择是否返回专属帧。刷新原因与通关后的刷新见 [托管活动通知](EventsAndNotifications.md#托管活动通知)。
 
 入场栅栏保护发布前事务和快照一致性。刷新、回城与城镇切区是只读投影，允许领域读口使用自己的读快照，沿用参与者依赖守护检查事务和出站接口。
 
