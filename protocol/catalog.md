@@ -287,7 +287,7 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 
 **ClientVerified。** DGN88 普通与任务 `2159` 的 [AT-5T 初生投影](game/server-to-client/NOTI-0x001D.md#根特北门-at-5t-初生459) 通过单人实机。[0x013C](game/client-to-server/0x013C.md) 已取得挂载与离车原生正文，销毁、组队同步和重访待补。[0x0265 黄金洞穴](game/client-to-server/0x0265.md)、[0x026B 四塔](game/client-to-server/0x026B.md)、[0x026D 列车](game/client-to-server/0x026D.md)、[0x0315 快捷结案](game/client-to-server/0x0315.md)、[0x02DE 难度引导](game/server-to-client/NOTI-0x02DE.md) 和 [0x036E 冠军结算](game/server-to-client/NOTI-0x036E.md) 的原生线序仍待实机。[取证矩阵与验收](../Document/tasks/a21-dungeon-mechanisms-459/verification.md)
 
-**列车 #527 / ClientStatic + CurrentImplementation。** 单人 A21 实机接收日志中，成功和失败均先请求近端房，再发 [CMD 0x026D](game/client-to-server/0x026D.md) 结果。候选服按结果分房、复活并投影成功增益，修正后的跳房待实机复测。[列车规则和验收步骤](../Document/tasks/a21-activity-527/README.md)
+**列车 #527 / ClientVerified（DGN2006 单人分房）。** 实机中成功和失败均先请求近端房，再发 [CMD 0x026D](game/client-to-server/0x026D.md)。修正后沉船进 `17074`，成功直达 `17079` 并走完 Boss 结算。组队、任务入口与循环版待实机补验。[列车规则和验收步骤](../Document/tasks/a21-activity-527/README.md)
 
 ### 组队史诗装备归属（#458）
 
