@@ -515,6 +515,7 @@ public sealed class ExplicitEffectExecutionTests
     }
     private sealed class QuotaGate(IUsageQuotaDomainService inner) : Pause, IUsageQuotaDomainService
     {
+        public ValueTask<UsageQuotaValue?> ReadAccountAsync(Dfo.Server.Data.Accounts.AccountId account, UsageQuotaKey key, CancellationToken ct) => inner.ReadAccountAsync(account, key, ct);
         private int bonusReads;
         public async ValueTask<UsageQuotaValue?> ReadAsync(CharacterId character, UsageQuotaKey key, CancellationToken ct)
         {

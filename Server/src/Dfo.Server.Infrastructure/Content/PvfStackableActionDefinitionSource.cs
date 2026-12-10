@@ -84,7 +84,7 @@ internal sealed class PvfStackableActionDefinitionSource(PvfArchiveProvider prov
         }
         var entryDungeon = 0;
         var entryIncrease = 0;
-        if (actionName == "[add enter limit dungeonincount]")
+        if (actionName is "[add enter limit dungeonincount]" or StackableActionDefinition.AccountEntryAction)
         {
             var operands = document.Read(Fields.ActionTypeField);
             if (operands.Count != 3 || !operands[0].IsString || operands[1].Kind != PvfTokenKind.Int32

@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.Persistence;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Data.Characters;
+using Dfo.Server.Data.Accounts;
 
 namespace Dfo.Server.Persistence.Accounts;
 
@@ -11,6 +12,13 @@ namespace Dfo.Server.Persistence.Accounts;
 internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
     IPremiumServiceUsageTable premiums, IMirrorAradQuestDomainStore mirror, SqliteDatabase database) : IUsageQuotaStore
 {
+    public async ValueTask<UsageQuotaValue?> ReadAccountAsync(AccountId account, UsageQuotaKey key, CancellationToken ct) =>
+        (await database.ReadAllAsync("""
+                SELECT value FROM account_daily_counters WHERE account_id=@id AND counter_key=@key AND period=@period
+                """, p => { p.AddWithValue("@id", account.Value); p.AddWithValue("@key", AccountKey(key));
+                    p.AddWithValue("@period", Day(key).DayNumber); },
+            r => new UsageQuotaValue(r.GetInt32(0), null), ct).ConfigureAwait(false)).SingleOrDefault();
+
     public async ValueTask<UsageQuotaValue?> ReadAsync(CharacterId character, UsageQuotaKey key, CancellationToken ct)
     {
         switch (key.Family)
@@ -71,6 +79,23 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
         var (character, key, expected, value, owner) = write;
         switch (key.Family)
         {
+            case UsageQuotaFamily.EpicRoad:
+                return await database.ExecuteAsync("""
+                    INSERT INTO account_daily_counters(account_id,counter_key,period,value)
+                    SELECT @id,@key,@period,@value
+                    WHERE @exists=0 OR EXISTS(SELECT 1 FROM account_daily_counters
+                        WHERE account_id=@id AND counter_key=@key AND period=@period AND value=@old)
+                    ON CONFLICT(account_id,counter_key,period) DO UPDATE SET value=excluded.value
+                    WHERE @exists=1 AND value=@old
+                    """, p =>
+                {
+                    p.AddWithValue("@id", (owner ?? throw new InvalidOperationException("Account quota requires an owner.")).Value);
+                    p.AddWithValue("@key", AccountKey(key));
+                    p.AddWithValue("@period", Day(key).DayNumber);
+                    p.AddWithValue("@value", value.UsedCount);
+                    p.AddWithValue("@exists", expected is null ? 0 : 1);
+                    p.AddWithValue("@old", expected?.UsedCount ?? 0);
+                }, ct).ConfigureAwait(false) == 1;
             case UsageQuotaFamily.GiantDragonCrystalExchange:
                 // Retain the fixed legacy key and its Unix-period field. A stale null claim
                 // may replace an older period, but cannot overwrite this period's winning claim.
@@ -137,6 +162,9 @@ internal sealed class LegacyUsageQuotaStore(IConsumableUsageTable consumables,
             default: throw new ArgumentOutOfRangeException(nameof(write));
         }
     }
+    private static string AccountKey(UsageQuotaKey key) => key.Family == UsageQuotaFamily.EpicRoad && key.Name is "entries" or "bonus"
+        ? "epic-road.6004." + key.Name : throw new InvalidDataException("Invalid account quota key.");
+
     private static string DimensionKey(UsageQuotaKey key) => key.Family == UsageQuotaFamily.BattleshipGracia
         ? "battleship-gracia." + key.Name + (key.Day is DateOnly day ? ":" + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "")
         : key.Family == UsageQuotaFamily.ReviveCoin

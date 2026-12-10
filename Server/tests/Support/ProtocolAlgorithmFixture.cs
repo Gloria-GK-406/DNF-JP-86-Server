@@ -211,6 +211,7 @@ internal static class ProtocolAlgorithmFixture
             Default<Dfo.Server.Abstractions.Content.IDungeonDefinitionSource>(),
             Default<Dfo.Server.Abstractions.Inventory.IItemPlacementRuleService>()),
         values.OfType<TimeProvider>().LastOrDefault() ?? TimeProvider.System,
+        values.OfType<IEpicRoadAccessDomainService>().LastOrDefault() ?? Default<IEpicRoadAccessDomainService>(),
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
 
     private static IExpertStoreDomainService Stores(List<object> values)

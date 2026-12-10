@@ -4,6 +4,7 @@ namespace Dfo.Server.Abstractions.Content;
 public sealed record StackableActionDefinition(
     string Action, int MinimumLevel, int MaximumLevel, long ExpiresAtUnixSeconds, bool IsReadable)
 {
+    public const string AccountEntryAction = "[add account enter limit dungeonincount]";
     public const string DimensionEntryAction = "[add dimension dungeon enter count]";
     public const string PartnerTeleportAction = "[teleport to partner]";
     public const string StoryBookAction = "[story book]";

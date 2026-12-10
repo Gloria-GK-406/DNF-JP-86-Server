@@ -81,7 +81,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             var slot = OpeningWireSlots.FromMain(message.SourceSlot);
             var source = await slots.Get(session.CharacterId, slot).Container.GetAsync(slot.Index, ct).ConfigureAwait(false);
             sourceItemId = source?.ItemId;
-            branch = message.Action switch
+            branch = source is not null && entryAllowances.IsEpicRoadTicket(source.ItemId) ? Branch.EpicRoad : message.Action switch
             {
                 QuestClearCouponRequest.StoryBookAction => Branch.StoryBook,
                 QuestClearCouponRequest.GrowthWeaponDurationAction => Branch.GrowthWeaponDuration,
@@ -185,6 +185,9 @@ public sealed class GameQuestClearCouponCommandHandler(
                             footprint, token).ConfigureAwait(false);
                         return new ActionOutcome(used.Inventory, null, null, used.Movement);
                     }
+                    if (branch == Branch.EpicRoad)
+                        return new ActionOutcome(await entryAllowances.UseEpicRoadTicketAsync(session, slot,
+                            clock.GetUtcNow(), footprint, token).ConfigureAwait(false), null, null);
                     if (branch == Branch.DimensionEntry)
                         return new ActionOutcome(await entryAllowances.UseDimensionTicketAsync(session, slot,
                             clock.GetUtcNow(), footprint, token).ConfigureAwait(false), null, null);
@@ -295,13 +298,14 @@ public sealed class GameQuestClearCouponCommandHandler(
             logger.LogInformation("LostLand consumable accepted character={CharacterId} slot={Slot} action={Action}",
                 session.CharacterId, message.SourceSlot, message.Action);
         }
-        else if (branch is Branch.Entry or Branch.DimensionEntry)
+        else if (branch is Branch.Entry or Branch.DimensionEntry or Branch.EpicRoad)
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new OpeningCompleted(receipt, [new QuestClearCouponResponse(true, message.SourceSlot, message.Container) { Action = message.Action }]), ct).ConfigureAwait(false);
             await projections.ProjectAsync(new NotificationAudience.TheseSessions([session]),
                 new UsageQuotaViewChanged(session.CharacterId, branch == Branch.DimensionEntry
-                    ? UsageQuotaFamily.DimensionDungeon : UsageQuotaFamily.HerasDungeon), ct).ConfigureAwait(false);
+                    ? UsageQuotaFamily.DimensionDungeon : branch == Branch.EpicRoad
+                        ? UsageQuotaFamily.EpicRoad : UsageQuotaFamily.HerasDungeon), ct).ConfigureAwait(false);
             if (branch == Branch.DimensionEntry)
                 await SendItemUsageAsync(context, session, ct).ConfigureAwait(false);
         }
@@ -418,7 +422,7 @@ public sealed class GameQuestClearCouponCommandHandler(
             sanitize && request.SourceSlot < 0 ? (short)0 : request.SourceSlot, sanitize && request.Container != 0 ? (byte)0 : request.Container)
         { Action = request.Action, ErrorCode = error }, ct);
     private static bool CanRefuse(Exception failure) => failure is not OperationCanceledException && !TransactionOutcomeUncertainException.Contains(failure);
-    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, MaterialCompound, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling, GuessNumberDigit, BingoBox }
+    private enum Branch { Entry, Fatigue, Coupon, LostLand, LuckyStar, AuraSkinSlot, ListedTicket, GuildDungeonExtension, DimensionEntry, StoryBook, Beanstalk, MaterialCompound, LuckyBalloonBox, GrowthWeaponDuration, Snorkeling, GuessNumberDigit, BingoBox, EpicRoad }
     private sealed record ActionOutcome(OpeningInventoryReceipt? Inventory, QuestClearCouponResult? Coupon, Exception? Failure,
         DungeonRoomVisit? Movement = null, StoryBookOpening? StoryBook = null, BeanstalkFeedResult? Beanstalk = null,
         LuckyBalloonBoxOpened? BalloonBox = null, GuessNumberDigitUse? GuessNumber = null, BingoNativeResult? BingoBox = null);

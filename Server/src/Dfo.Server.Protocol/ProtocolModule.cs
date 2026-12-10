@@ -419,6 +419,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddBossTowerTicketSlice();
         services.AddDailyBossTowerTicketsSlice();
         services.AddTauKingdomSlice();
+        Game.EpicRoad.EpicRoadRegistration.AddEpicRoadSlice(services);
         services.AddNotificationHandler<SaoTowerRefresh, SaoTowerRefreshHandler>();
         services.AddGameNotiMessageEncoder<DespairApcInfoNotification, DespairApcInfoEncoder>();
         services.AddRosterFollowUpSlice();

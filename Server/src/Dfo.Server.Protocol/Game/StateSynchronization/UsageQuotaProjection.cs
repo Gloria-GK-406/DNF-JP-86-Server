@@ -68,6 +68,7 @@ internal sealed class UsageQuotaViewChangedHandler(IUsageQuotaSnapshotDomainServ
             UsageQuotaFamily.GothicParty => [snapshot.GothicParty is { } gothic
                 ? new DungeonRemainingEntriesMessage(gothic.DungeonId, gothic.Remaining)
                 : throw new InvalidDataException("Missing Gothic Party quota snapshot.")],
+            UsageQuotaFamily.EpicRoad => [new EpicRoad.EpicRoadRemainingMessage(snapshot.EpicRoadRemaining ?? 0)],
             UsageQuotaFamily.LostLand => [new DungeonRemainingEntriesMessage(4000, checked((byte)Math.Min(byte.MaxValue,
                 (snapshot.LostLand ?? throw new InvalidDataException("Missing LostLand quota snapshot.")).Remaining)))],
             UsageQuotaFamily.ReviveCoin => [new DailyReviveCoinStateMessage(snapshot.ReviveCoinClaimed

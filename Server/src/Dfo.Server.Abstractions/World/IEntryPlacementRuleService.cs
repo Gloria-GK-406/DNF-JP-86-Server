@@ -37,6 +37,7 @@ public enum TownCrossingRefusal
     AdventurerTrainingEntry,
     FarmEntry,
     FarmExit,
+    EpicRoadEntry,
 }
 
 /// <summary>What crossing between two towns does to the session's household lease.</summary>

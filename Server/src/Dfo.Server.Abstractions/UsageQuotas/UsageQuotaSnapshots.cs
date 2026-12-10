@@ -17,6 +17,7 @@ public sealed record UsageQuotaSnapshot(DateTimeOffset At, IReadOnlyList<ItemUsa
     IReadOnlyList<ThreeKingdomsRemainingEntries>? ThreeKingdoms = null, ThreeKingdomsProgress? ThreeKingdomsProgress = null,
     GothicPartyQuotaSnapshot? GothicParty = null)
 {
+    public byte? EpicRoadRemaining { get; init; }
     public IReadOnlyList<(int DungeonId, int Remaining)> BattleshipGracia { get; init; } = [];
 }
 

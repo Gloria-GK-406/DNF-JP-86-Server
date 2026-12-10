@@ -17,7 +17,7 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
     IBattleshipGraciaDomainService battleship,
     IThreeKingdomsDungeonDomainService threeKingdoms,
     IGothicPartyDungeonDomainService gothicParty,
-    IDespairTowerDomainService despair, IDailyResetRuleService daily, IHerasQuotaDomainService heras, IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments, IGoldSilverHornDomainService goldSilverHorn, IReviveCoinDomainService reviveCoins) : IUsageQuotaSnapshotDomainService
+    IDespairTowerDomainService despair, IDailyResetRuleService daily, IHerasQuotaDomainService heras, IAltarDungeonDomainService altars, ITournamentDungeonDomainService tournaments, IGoldSilverHornDomainService goldSilverHorn, IReviveCoinDomainService reviveCoins, IEpicRoadAccessDomainService epicRoad) : IUsageQuotaSnapshotDomainService
 {
     public async ValueTask<UsageQuotaSnapshot> ReadAsync(AccountId accountId, CharacterId characterId,
         UsageQuotaFamily family, CancellationToken cancellationToken)
@@ -37,6 +37,10 @@ internal sealed class UsageQuotaSnapshotDomainService(IUsageQuotaDomainService q
             },
             UsageQuotaFamily.GothicParty => new(at, [], null, [], null, GothicParty:
                 await gothicParty.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
+            UsageQuotaFamily.EpicRoad => new(at, [], null, [], null)
+            {
+                EpicRoadRemaining = await epicRoad.RemainingAsync(accountId, at, cancellationToken).ConfigureAwait(false),
+            },
             UsageQuotaFamily.LostLand => new(at, [], null, [], null, LostLand:
                 await lostLand.ReadQuotaAtAsync(characterId, at, cancellationToken).ConfigureAwait(false)),
             UsageQuotaFamily.ReviveCoin => new(at, [], null, [], null, ReviveCoinClaimed:

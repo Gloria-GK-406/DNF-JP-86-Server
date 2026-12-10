@@ -48,6 +48,10 @@
     "hasParameters": true
   },
   {
+    "typeKey": "epic-road",
+    "hasParameters": false
+  },
+  {
     "typeKey": "fatigue-reward",
     "hasParameters": true
   },

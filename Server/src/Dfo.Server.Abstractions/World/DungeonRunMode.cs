@@ -53,6 +53,7 @@ public enum DungeonRunKind : byte
     YundyRun,
     TerraRace,
     AdventurerVacation,
+    EpicRoad,
 }
 
 /// <summary>
@@ -93,7 +94,7 @@ public abstract record DungeonRunMode
                     or DungeonRunKind.Tournament or DungeonRunKind.Altar or DungeonRunKind.Guardian
                     or DungeonRunKind.GiantDragon or DungeonRunKind.LostLand or DungeonRunKind.DarkElfRuins
                     or DungeonRunKind.AntonRaid or DungeonRunKind.GuildDungeon or DungeonRunKind.AncientGate
-                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun or DungeonRunKind.TerraRace or DungeonRunKind.AdventurerVacation => throw new ArgumentException(
+                    or DungeonRunKind.MoroLaboratory or DungeonRunKind.RoundTable or DungeonRunKind.BattleshipGracia or DungeonRunKind.GothicParty or DungeonRunKind.Kronos or DungeonRunKind.YundyRun or DungeonRunKind.TerraRace or DungeonRunKind.AdventurerVacation or DungeonRunKind.EpicRoad => throw new ArgumentException(
                         $"{kind} runs carry an entry plan.", nameof(kind)),
             };
         }
@@ -109,6 +110,11 @@ public abstract record DungeonRunMode
     public sealed record Dimension(ImmutableHashSet<CharacterId> OrdinaryEntrants) : DungeonRunMode
     {
         public override DungeonRunKind Kind => DungeonRunKind.Dimension;
+    }
+
+    public sealed record EpicRoad(bool DropsEquipment) : DungeonRunMode
+    {
+        public override DungeonRunKind Kind => DungeonRunKind.EpicRoad;
     }
 
     public sealed record MoroLaboratory(int DefenseMapId, int TowerObjectId, int DefenseSeconds,

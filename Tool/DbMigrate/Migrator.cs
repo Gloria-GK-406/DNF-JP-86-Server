@@ -125,6 +125,7 @@ public static class Migrator
             [98] = connection => CharacterDatabaseSchema.DeclarePairPuzzle(connection),
             [99] = connection => CharacterDatabaseSchema.DeclareSeriaCommission(connection),
             [100] = connection => CharacterDatabaseSchema.DeclareDiceBoard(connection),
+            [101] = connection => CharacterDatabaseSchema.DeclareAccountDailyCounters(connection, null),
         };
 
     private static void CompleteActivitySchema(SqliteConnection connection)

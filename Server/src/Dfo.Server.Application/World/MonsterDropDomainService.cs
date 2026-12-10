@@ -38,6 +38,14 @@ internal sealed partial class MonsterDropDomainService(
         var request = new MonsterDropRequest(monsterId, context);
         var result = new List<RolledDrop>();
         var multipliers = context.DrawMultipliers;
+        if (context.EpicRoadEquipmentDrops is { } equipment)
+        {
+            // Epic Road's PVF gives each of its three bosses the same independent coin and gear rolls.
+            if (monsterId is not (140019 or 140020 or 140021)) return [];
+            var drops = await IndependentAsync(request with { Context = context with { DrawMultipliers = DropDrawMultipliers.Default } },
+                0, cancellationToken).ConfigureAwait(false);
+            return equipment ? drops : drops.Where(drop => drop.ItemId == 490003519).ToArray();
+        }
         if (context.SourceType == IndependentDropSourceType.APC)
             return context.DeferIndependentDropsToDeath ? [] : ApplyDimensionEquipmentEligibility(context,
                 await IndependentAsync(request, 0, cancellationToken).ConfigureAwait(false));

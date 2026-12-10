@@ -19,7 +19,7 @@ namespace Dfo.Server.Persistence.Schema;
 internal static class CharacterDatabaseSchema
 {
     /// <summary>The shape this server reads and writes, as stamped in <c>user_version</c>.</summary>
-    public const int Version = 101;
+    public const int Version = 102;
 
     internal const string PcRoomTimePointDeclaration = """
         CREATE TABLE IF NOT EXISTS event_pcroom_timepoint (
@@ -217,6 +217,7 @@ internal static class CharacterDatabaseSchema
         DeclareBingoNative(connection, transaction);
         DeclarePairPuzzle(connection, transaction);
         DeclareSeriaCommission(connection, transaction);
+        DeclareAccountDailyCounters(connection, transaction);
         DeclareMainHudSettings(connection, transaction);
         DeclareConsumableCooldowns(connection, transaction);
         DeclareTimedItemEffects(connection, transaction);
@@ -454,6 +455,15 @@ internal static class CharacterDatabaseSchema
               points INTEGER NOT NULL CHECK(points > 0),
               recipient_id INTEGER,
               PRIMARY KEY(account_id, season_id, day));
+    internal static void DeclareAccountDailyCounters(SqliteConnection connection, SqliteTransaction? transaction) =>
+        Apply(connection, transaction,
+            ["""
+            CREATE TABLE IF NOT EXISTS account_daily_counters(
+                account_id INTEGER NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                counter_key TEXT NOT NULL,
+                period INTEGER NOT NULL,
+                value INTEGER NOT NULL CHECK(value >= 0),
+                PRIMARY KEY(account_id,counter_key,period));
             """]);
 
     internal static void DeclareEventConfiguration(SqliteConnection connection, SqliteTransaction? transaction) =>
