@@ -16,6 +16,7 @@ using Dfo.Server.Protocol.Game.LuckyPick;
 using Dfo.Server.Protocol.Game.DailyAttendance;
 using Dfo.Server.Protocol.Game.PcRoomTimePoint;
 using Dfo.Server.Protocol.Game.FatigueReward;
+using Dfo.Server.Protocol.Game.SeriaCommission;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.HotTime;
 using Dfo.Server.Protocol.Game.Altar;
@@ -265,6 +266,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddDailyAttendanceSlice();
         services.AddPcRoomTimePointSlice();
         services.AddFatigueRewardSlice();
+        services.AddSeriaCommissionSlice();
         services.AddMailboxSlice();
         services.AddMailRecipientRosterSlice();
         services.AddQuestProgressSlice();

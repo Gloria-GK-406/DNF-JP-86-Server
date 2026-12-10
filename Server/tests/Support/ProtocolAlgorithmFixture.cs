@@ -136,6 +136,9 @@ internal static class ProtocolAlgorithmFixture
             : parameter.ParameterType == typeof(ILuckyCharacterPlayerDomainService)
                 ? TestRequired.Absent<ILuckyCharacterPlayerDomainService>((method, _) =>
                     method.Name == "ReadRosterAsync" ? ValueTask.FromResult(LuckyCharacterPeriod.Closed) : null)
+            : parameter.ParameterType == typeof(ISeriaCommissionDomainService)
+                ? TestRequired.Absent<ISeriaCommissionDomainService>((method, _) =>
+                    method.Name == nameof(ISeriaCommissionDomainService.NeedsEntryAsync) ? ValueTask.FromResult(false) : null)
             : Default(parameter.ParameterType));
 
     /// <summary>

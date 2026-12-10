@@ -298,7 +298,7 @@
 | `0x0169` | `REFUND_CERA_ITEM` | 结构未知 | `—` | [0x0169.md](client-to-server/0x0169.md) |
 | `0x016A` | `PICKUP_CERA_ITEM` | 结构未知 | `—` | [0x016A.md](client-to-server/0x016A.md) |
 | `0x016B` | `CASH_INVENTORY` | 结构未知 | `—` | [0x016B.md](client-to-server/0x016B.md) |
-| `0x016C` | `BREAK_AWAY_QUEST_CHECK` | 布局已闭合 | `1` | [0x016C.md](client-to-server/0x016C.md) |
+| `0x016C` | `BREAK_AWAY_QUEST_CHECK` | ClientStatic（委托检查，待原帧） | `1` | [0x016C.md](client-to-server/0x016C.md) |
 | `0x016D` | `JOIN_GUILD_INFO` | 布局已闭合 | `0` | [0x016D.md](client-to-server/0x016D.md) |
 | `0x016E` | `SCAN_BOT_BY_DRV` | 布局已闭合 | `5` | [0x016E.md](client-to-server/0x016E.md) |
 | `0x016F` | `ASK_REMATCH` | 布局已闭合 | `1` | [0x016F.md](client-to-server/0x016F.md) |
@@ -1135,7 +1135,7 @@ NOTI 是单向推送通道，客户端从不发送。其 body 没有 CMD 的两�
 | `0x0111` | `UNITED_SERVER_FRIEND_INFO` | 布局部分可得 | `≥ 4` | [NOTI-0x0111.md](server-to-client/NOTI-0x0111.md) |
 | `0x0112` | `INOUT_UNITED_SERVER_FRIEND` | 布局部分可得 | `≥ 4` | [NOTI-0x0112.md](server-to-client/NOTI-0x0112.md) |
 | `0x0113` | `NCC` | 布局部分可得 | `≥ 4` | [NOTI-0x0113.md](server-to-client/NOTI-0x0113.md) |
-| `0x0114` | `BREAK_AWAY_REWARD` | 布局部分可得 | `≥ 1` | [NOTI-0x0114.md](server-to-client/NOTI-0x0114.md) |
+| `0x0114` | `BREAK_AWAY_REWARD` | ClientStatic（答谢礼提醒，待原帧） | 消费 `1` | [NOTI-0x0114.md](server-to-client/NOTI-0x0114.md) |
 | `0x0115` | `RENEWAL_LETHE_REWARD` | 结构未知 | `—` | [NOTI-0x0115.md](server-to-client/NOTI-0x0115.md) |
 | `0x0116` | `TRADE_PUNISH_END_TIME` | 结构未知 | `—` | [NOTI-0x0116.md](server-to-client/NOTI-0x0116.md) |
 | `0x0117` | `SECRET_SHOP_NPC` | 布局部分可得 | `≥ 4` | [NOTI-0x0117.md](server-to-client/NOTI-0x0117.md) |
@@ -1167,7 +1167,7 @@ NOTI 是单向推送通道，客户端从不发送。其 body 没有 CMD 的两�
 | `0x0134` | `JOIN_GUILD_INFO` | 布局部分可得 | `≥ 13` | [NOTI-0x0134.md](server-to-client/NOTI-0x0134.md) |
 | `0x0137` | `ACHIEVE_GUILD_ATTENDANCE` | 结构未知 | `—` | [NOTI-0x0137.md](server-to-client/NOTI-0x0137.md) |
 | `0x0138` | `COMPLETE_CONDITION_PASS_GATE` | 布局部分可得 | `≥ 5` | [NOTI-0x0138.md](server-to-client/NOTI-0x0138.md) |
-| `0x0139` | `BREAK_AWAY_QUEST_DATA` | 布局部分可得 | `≥ 5` | [NOTI-0x0139.md](server-to-client/NOTI-0x0139.md) |
+| `0x0139` | `BREAK_AWAY_QUEST_DATA` | ClientStatic（委托状态，待原帧） | 消费 `5` | [NOTI-0x0139.md](server-to-client/NOTI-0x0139.md) |
 | `0x013A` | `ANSWER_REMATCH` | 布局部分可得 | `≥ 3` | [NOTI-0x013A.md](server-to-client/NOTI-0x013A.md) |
 | `0x013B` | `SPECIFIC_EVENT_NOTIFICATION` | 结构未知 | `—` | [NOTI-0x013B.md](server-to-client/NOTI-0x013B.md) |
 | `0x013C` | `CASH_INVENTORY` | 结构未知 | `—` | [NOTI-0x013C.md](server-to-client/NOTI-0x013C.md) |

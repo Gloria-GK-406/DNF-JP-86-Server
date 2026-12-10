@@ -14,6 +14,7 @@ import { MahjongParameters, initialMahjong } from './MahjongParameters';
 import { HotTimeParameters, hotTimeParameters } from './HotTimeParameters';
 import type { EventEntry, ParameterEditorProps } from './eventModels';
 import { GuessNumberParameters, initialGuessNumber } from './GuessNumberParameters';
+import { SeriaCommissionParameters, initialSeriaCommission, prepareSeriaCommission } from './SeriaCommissionParameters';
 
 type ActivityView = {
   label: string;
@@ -52,6 +53,11 @@ export const activityViews: Readonly<Record<string, ActivityView>> = {
   bingo: {
     label: '数字揭秘赢好礼',
     parameters: { Editor: BingoParameters, initialValue: initialBingoRules },
+  },
+  'seria-commission': {
+    label: '赛丽亚特殊委托',
+    parameters: { Editor: SeriaCommissionParameters, initialValue: initialSeriaCommission, prepare: prepareSeriaCommission },
+    configureNotice: '每账号每天首次达标进城抽一次，每期最多中签一次。新概率适用于尚未抽签的账号。',
   },
   'weekly-attendance': { label: '累计周签到', Settings: WeeklyAttendanceSettings },
   'lucky-balloon': {

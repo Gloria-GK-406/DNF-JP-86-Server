@@ -215,6 +215,8 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot Town { get; } = new(nameof(Town), SessionEntryStage.PostPublication,
         projectionAccess: SessionEntryProjectionAccess.Projections);
     public static SessionEntrySlot HotDealAnnouncement { get; } = new(nameof(HotDealAnnouncement), SessionEntryStage.PostPublication);
+    public static SessionEntrySlot SeriaCommission { get; } = new(nameof(SeriaCommission), SessionEntryStage.PostPublication,
+        SessionEntryBoundary.Steps, SessionEntryProtection.Recipient, tolerant: true);
     public static SessionEntrySlot AntonArrival { get; } = new(nameof(AntonArrival), SessionEntryStage.PostPublication);
     public static SessionEntrySlot RelationPresence { get; } = new(nameof(RelationPresence), SessionEntryStage.PostPublication);
     public static SessionEntrySlot GuildPresence { get; } = new(nameof(GuildPresence), SessionEntryStage.PostPublication);
@@ -282,6 +284,7 @@ internal static class SessionEntrySlots
         Hotkeys,
         Town,
         HotDealAnnouncement,
+        SeriaCommission,
         AntonArrival,
         RelationPresence,
         GuildPresence,

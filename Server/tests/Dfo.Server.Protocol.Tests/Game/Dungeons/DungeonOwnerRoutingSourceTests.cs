@@ -190,6 +190,8 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
             "0x0268 discards a replay before sending the current season's rankings"),
         new(Rule.Stale, "Game/CharacterMood/CharacterMoodSlice.cs", "HandleAsync", 1,
             "0x00FE character mood: an old selection cannot overwrite the current setting"),
+        new(Rule.Stale, "Game/SeriaCommission/SeriaCommissionSlice.cs", "HandleAsync", 1,
+            "0x016C drops an old result before resolving the current selected character"),
         new(Rule.Stale, "Game/TownDisguise/TownDisguiseSlice.cs",
             "HandleAsync(CommandExecutionContext, GameCancelTownDisguiseCommand, CancellationToken)", 1,
             "0x00D4 cannot cancel a disguise applied after a replayed frame"),

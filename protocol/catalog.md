@@ -102,6 +102,9 @@ CurrentImplementation。DGN 3706 复用 [033F](game/server-to-client/NOTI-0x033F
 | `0x01` | `0x04D5` | `GuessNumberDecoder` / `GameGuessNumberCommandHandler` | 隔离 TCP | [提交与领奖](game/client-to-server/0x04D5.md) |
 | `0x01` CMD | `0x04D5` | `GuessNumberReply` | 隔离 TCP | [回执](game/client-to-server/0x04D5.md) |
 | `0x00` NOTI | `0x049D` | `GuessNumberStateMessage` | 隔离 TCP | [状态](game/server-to-client/NOTI-0x049D.md) |
+## 赛丽亚特殊委托（#537，日服启用待证）
+
+**ClientStatic / ContentStatic / CurrentImplementation**。A21 [NOTI 0x0139](game/server-to-client/NOTI-0x0139.md) 以剩余秒数和已通关次数打开委托说明。[CMD 0x016C](game/client-to-server/0x016C.md) 在城镇更新时报告到期或期限内达标并消费同号结果。[NOTI 0x0114](game/server-to-client/NOTI-0x0114.md) 单独提示答谢礼。普通频道选角入场进行每日账号抽签，中签后由普通副本有效结算推进进度。初始礼和完成礼分别由邮件投递。活动初始停用。**ClientVerified** 覆盖初版入口、三次有效结算和完成礼领取，双向完成检查帧和到期弹窗待采样。[规则与演练](../Document/tasks/a21-activity-537/evidence-and-acceptance.md)
 
 ## 适正地下城通关条件活动（#530）
 
@@ -2018,6 +2021,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` | `0x0134` | `WarehouseDecoder` | 仅证明 decoder 已注册 | [0x0134](game/client-to-server/0x0134.md) |
 | `0x01` | `0x013B` | `MailboxSendMultiDecoder` | 仅证明 decoder 已注册 | [0x013B](game/client-to-server/0x013B.md) |
 | `0x01` | `0x013D` | `AltarDifficultyDecoder` | 仅证明 decoder 已注册 | [0x013D](game/client-to-server/0x013D.md) |
+| `0x01` | `0x016C` | `SeriaCommissionCheckDecoder` | CurrentImplementation，委托检查候选 | [0x016C](game/client-to-server/0x016C.md) |
 | `0x01` | `0x0144` | `MailboxQueryDecoder` | 仅证明 decoder 已注册 | [0x0144](game/client-to-server/0x0144.md) |
 | `0x01` | `0x014B` | `CustomizeSkillCommandsDecoder` | 仅证明 decoder 已注册 | [0x014B](game/client-to-server/0x014B.md) |
 | `0x01` | `0x014C` | `ResetSkillCommandsDecoder` | 仅证明 decoder 已注册 | [0x014C](game/client-to-server/0x014C.md) |
@@ -2229,6 +2233,7 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x01` CMD | `0x0144` | `MailboxQueryResponse` | 仅证明 encoder 可产生该 identity | [0x0144](game/client-to-server/0x0144.md) |
 | `0x01` CMD | `0x014B` | `CustomizeSkillCommandsResponse` | 仅证明 encoder 可产生该 identity | [0x014B](game/client-to-server/0x014B.md) |
 | `0x01` CMD | `0x014C` | `ResetSkillCommandsResponse` | 仅证明 encoder 可产生该 identity | [0x014C](game/client-to-server/0x014C.md) |
+| `0x01` CMD | `0x016C` | `SeriaCommissionCheckResponse` | CurrentImplementation，委托结果确认 | [0x016C](game/client-to-server/0x016C.md) |
 | `0x01` CMD | `0x0198` | `CargoCapacityUpgradeMessage`、`WarehouseResponse` | 仅证明 encoder 可产生该 identity | [0x0198](game/client-to-server/0x0198.md) |
 | `0x01` CMD | `0x019C` | `TitleBookMutationResponse` | 仅证明 encoder 可产生该 identity | [0x019C](game/client-to-server/0x019C.md) |
 | `0x01` CMD | `0x019D` | `TitleBookMutationResponse` | 仅证明 encoder 可产生该 identity | [0x019D](game/client-to-server/0x019D.md) |
@@ -2401,9 +2406,11 @@ seq 只在真正发送时递增（第五次会话少发一帧，其后每个 seq
 | `0x00` NOTI | `0x0105` | `EplpRechallengeNotification` | 仅证明 encoder 可产生该 identity | [0x0105](game/server-to-client/NOTI-0x0105.md) |
 | `0x00` NOTI | `0x0111` | `FriendListMessage`、`FriendRemovedMessage`、`FriendListStateMessage` | 仅证明 encoder 可产生该 identity | [0x0111](game/server-to-client/NOTI-0x0111.md) |
 | `0x00` NOTI | `0x0112` | `FriendPresenceMessage` | 仅证明 encoder 可产生该 identity | [0x0112](game/server-to-client/NOTI-0x0112.md) |
+| `0x00` NOTI | `0x0114` | `SeriaCommissionWelcomeMessage` | CurrentImplementation，首次答谢礼提示 | [0x0114](game/server-to-client/NOTI-0x0114.md) |
 | `0x00` NOTI | `0x0117` | `SecretShopNpcNotification` | 仅证明 encoder 可产生该 identity | [0x0117](game/server-to-client/NOTI-0x0117.md) |
 | `0x00` NOTI | `0x0129` | `AltarDifficultyPromptMessage`、`AltarDifficultyResolvedMessage` | 仅证明 encoder 可产生该 identity | [0x0129](game/server-to-client/NOTI-0x0129.md) |
 | `0x00` NOTI | `0x0138` | `DungeonEntranceConditionPassedNotification` | 仅证明 encoder 可产生该 identity | [0x0138](game/server-to-client/NOTI-0x0138.md) |
+| `0x00` NOTI | `0x0139` | `SeriaCommissionStateMessage` | CurrentImplementation，进城恢复状态 | [0x0139](game/server-to-client/NOTI-0x0139.md) |
 | `0x00` NOTI | `0x0158` | `PvpMissionStateMessage` | 仅证明 encoder 可产生该 identity | [0x0158](game/server-to-client/NOTI-0x0158.md) |
 | `0x00` NOTI | `0x015B` | `DespairApcInfoNotification` | 仅证明 encoder 可产生该 identity | [0x015B](game/server-to-client/NOTI-0x015B.md) |
 | `0x00` NOTI | `0x015C` | `DespairClearRewardNotification` | 仅证明 encoder 可产生该 identity | [0x015C](game/server-to-client/NOTI-0x015C.md) |
