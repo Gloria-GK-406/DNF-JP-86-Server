@@ -19,8 +19,7 @@ public interface IDailyBossTowerDomainService
         DateTimeOffset at, CancellationToken ct);
 
     /// <summary>Records one eligible character's verified, uniquely claimed ordinary settlement.</summary>
-    ValueTask RecordRecommendedClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        int level, DateTimeOffset at, CancellationToken ct);
+    ValueTask RecordRecommendedClearAsync(DungeonClearSettled clear, CancellationToken ct);
 
     /// <summary>Checks eligibility for the day's extra reward within the tower settlement transaction.</summary>
     ValueTask RewardTowerCompletionAsync(AccountId account, CharacterId character, TowerCompletion completion, CancellationToken ct);

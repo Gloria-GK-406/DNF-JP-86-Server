@@ -71,10 +71,8 @@ internal sealed class BingoRuleService(IDungeonDefinitionSource dungeons)
         progress.Earned >= Read(configuration).DailyCubes ? null
             : progress with { Earned = progress.Earned + 1, Cubes = progress.Cubes + 1 };
 
-    internal bool IsEligibleClear(DungeonRunState run, AccountId account, CharacterId character) =>
-        run.RunId.Value != Guid.Empty && run.ClearOpen
-        && run.Layout is { ConsumesFatigue: true, IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary }
-        && run.ClearParticipants.Any(member => member.AccountId == account && member.CharacterId == character);
+    internal bool IsEligibleClear(DungeonClearSettled clear) =>
+        clear is { IsOrdinaryClear: true, ConsumesFatigue: true, Participated: true };
 
     public async ValueTask<bool> IsRecommendedAsync(int dungeonId, int level, CancellationToken ct) =>
         await dungeons.GetAsync(dungeonId, ct) is { } dungeon && DungeonRecommendation.IsRecommended(dungeon, level);

@@ -23,7 +23,7 @@ Dfo.Server.Application/World/BeanstalkDungeonDomainService.cs: BeanstalkDomainSe
 Dfo.Server.Application/World/BossTower/BossTowerDomainService.cs: BossTowerEntranceEvent
 Dfo.Server.Application/World/BossTower/DailyBossTowerDomainService.cs: DailyBossTowerEvent
 Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
-Dfo.Server.Application/World/DungeonClearSettlementDomainService.cs: IBeanstalkDomainService, IBingoDomainService, IFarmDomainService, IGrowthEquipmentDomainService, IHugePumpkinDomainService, IPhoenixWeaponDomainService, IRecommendedClearDomainService, ISeriaCommissionDomainService
+Dfo.Server.Application/World/DungeonClearSettlementDomainService.cs: IFarmDomainService, IHugePumpkinDomainService
 Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs: AdventurerTrainingRuleService, IAdventurerTrainingDomainService
 Dfo.Server.Application/World/DungeonFatigueCosts.cs: HotTimeRuleService
 Dfo.Server.Application/World/EntryPlacementRuleService.cs: FarmEvent, IAdventurerTrainingDomainService

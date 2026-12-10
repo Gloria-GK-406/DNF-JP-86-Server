@@ -78,12 +78,11 @@ internal sealed class BeanstalkDomainService(IEventPersistence events, IEventPer
         return new(plan.NextStage, debit.Debits.Single());
     }
 
-    public async ValueTask AwardLeavesAsync(AccountId account, CharacterId character, DungeonRunState run, int level,
-        DateTimeOffset at, CancellationToken ct)
+    public async ValueTask AwardLeavesAsync(DungeonClearSettled clear, CancellationToken ct)
     {
-        if (await ActiveAsync(at, ct).ConfigureAwait(false) is null) return;
-        if (await rules.LeafRewardAsync(run, level, ct).ConfigureAwait(false) is { } grant)
-            await delivery.GrantByMailAsync(account, character, [grant], "魔豆藤叶",
-                ct, new(null, $"beanstalk-leaves:{run.RunId.Value:N}:{character.Value}")).ConfigureAwait(false);
+        if (await ActiveAsync(clear.SettledAt, ct).ConfigureAwait(false) is null) return;
+        if (await rules.LeafRewardAsync(clear, ct).ConfigureAwait(false) is { } grant)
+            await delivery.GrantByMailAsync(clear.Account, clear.Character, [grant], "魔豆藤叶",
+                ct, new(null, $"beanstalk-leaves:{clear.RunId.Value:N}:{clear.Character.Value}")).ConfigureAwait(false);
     }
 }

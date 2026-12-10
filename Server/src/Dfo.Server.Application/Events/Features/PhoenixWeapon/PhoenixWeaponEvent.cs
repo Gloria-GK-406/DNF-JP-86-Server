@@ -42,6 +42,7 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
     internal static void Register(IServiceCollection services)
     {
         services.AddManagedEvent<PhoenixWeaponEvent>();
+        services.AddManagedEventClearProgress<PhoenixWeaponEvent, PhoenixWeaponClearSubscriber>();
         services.AddSingleton<PhoenixWeaponRuleService>();
         services.AddSingleton<IPhoenixWeaponDomainService, PhoenixWeaponDomainService>();
         services.AddSingleton<IPackageOpeningParticipant, PhoenixStarterOpeningParticipant>();

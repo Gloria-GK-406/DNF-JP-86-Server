@@ -74,8 +74,9 @@ internal sealed class GrowthEquipmentClientParticipant(IGrowthEquipmentDomainSer
         var ownLifecycle = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged changed }
             && changed.EventId == GrowthEquipmentEvent.Definition.EventId;
         var ownScore = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal signal }
-            && signal.EventId == GrowthEquipmentEvent.Definition.EventId && signal.Kind == GrowthEquipmentEvent.ScoreRefreshKind;
-        if (context is ManagedEventClientContext.Refresh { Reason: not EventRefreshReason.DungeonClear } && !ownLifecycle && !ownScore)
+            && signal.EventId == GrowthEquipmentEvent.Definition.EventId
+            && signal.Kind is GrowthEquipmentEvent.ScoreRefreshKind or ManagedEventProgressChanged.DungeonClearKind;
+        if (context is ManagedEventClientContext.Refresh && !ownLifecycle && !ownScore)
             return [];
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }) return [];
 

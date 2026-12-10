@@ -319,21 +319,20 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
         }
     }
 
-    public async ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        int level, DateTimeOffset now, CancellationToken ct)
+    public async ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct)
     {
-        if (!rules.CountsTowardProgress(run, level)
-            || !run.ClearParticipants.Any(member => member.CharacterId == character && member.AccountId == account)
+        var (account, character, level, now) = (clear.Account, clear.Character, clear.SettlementLevel, clear.SettledAt);
+        if (!rules.CountsTowardProgress(clear)
             || !await events.IsOpenAsync<PhoenixWeaponEvent>(now, ct).ConfigureAwait(false)) return;
 
         await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(now, ct).ConfigureAwait(false) is not { } configuration
             || await progress.FindAsync(configuration.SeasonId, account, ct).ConfigureAwait(false) is not { Exchanged: false } saved
             || saved.Character != character || !rules.CanRecordClear(DailyClears(saved, now))
-            || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false)
+            || !await rules.IsRecommendedAsync(clear.DungeonId, level, ct).ConfigureAwait(false)
             || await equipment.Of(character).FindAsync(saved.WeaponIdentity.Value, ct).ConfigureAwait(false) is not { } registered
             || !rules.IsRegistered((await registered.ReadAsync(ct).ConfigureAwait(false)).Snapshot, saved, now)
-            || !await progress.TryRecordRunAsync(Definition.EventId, configuration.SeasonId, account, run.RunId.Value, ct)
+            || !await progress.TryRecordRunAsync(Definition.EventId, configuration.SeasonId, account, clear.RunId.Value, ct)
                 .ConfigureAwait(false)) return;
 
         await SaveAsync(configuration, account, rules.RecordClear(saved, days.PeriodDay(now).DayNumber, DailyClears(saved, now)),

@@ -679,6 +679,7 @@ internal sealed partial class ManagedEventBaselineHost
         var request = new SetPlayResultRequest(new(1, 0x002E, 0, 1), ClientRankPoint: 80);
         Assert.True(await Get<ICommandBus>().SendAsync(new GameSetPlayResultCommand(new(Connection), request)));
         if (repeat) await Get<ICommandBus>().SendAsync(new GameSetPlayResultCommand(new(Connection), request));
+        await DeliverClearFactsAsync();
         Assert.True(await WriteAsync(() => Get<IDungeonRunDepartureDomainService>().EndAsync(Session.CharacterId, run.RunId)));
     }
 }

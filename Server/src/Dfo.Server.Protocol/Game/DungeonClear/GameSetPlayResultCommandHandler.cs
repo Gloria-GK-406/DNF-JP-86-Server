@@ -35,7 +35,6 @@ internal sealed partial class GameSetPlayResultCommandHandler(
     IGameCommandOutbox outbox,
     ILogger<GameSetPlayResultCommandHandler> logger,
     IDungeonCardPresentationControl cardPresentation,
-    Dfo.Server.Abstractions.DomainEvents.ICommandProjections eventNotices,
     IDarkElfRuinsDomainService ruins,
     IPartyHellInterestDomainService partyInterest,
     IPartyAncientGateInterestDomainService gateInterest)
@@ -200,9 +199,6 @@ internal sealed partial class GameSetPlayResultCommandHandler(
 
             settlements.Finish(attempt);
             settlementCommitted = true;
-            if (paid.GrowthEquipmentChanged)
-                await eventNotices.ProjectAsync(new Dfo.Server.Abstractions.Notifications.NotificationAudience.TheseSessions([session]),
-                    new Dfo.Server.Abstractions.Events.EventsChanged(new Dfo.Server.Abstractions.Events.EventRefreshReason.DungeonClear()),cancellationToken);
             var level = currentProgress.Level;
             var total = currentProgress.Experience;
             var gauge = award?.GrowthCapsuleExperience

@@ -74,6 +74,7 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration, IManagedEve
     {
         services.TryAddSingleton<GrowthEquipmentRuleService>();
         services.AddManagedEvent<GrowthEquipmentEvent>();
+        services.AddManagedEventClearProgress<GrowthEquipmentEvent, GrowthEquipmentClearSubscriber>();
         services.TryAddSingleton<IGrowthEquipmentDomainService, GrowthEquipmentDomainService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPackageOpeningParticipant, GrowthEquipmentOpeningParticipant>());
         services.AddDomainSubscriber<CharacterLevelChanged, GrowthEquipmentLevelSubscriber>(

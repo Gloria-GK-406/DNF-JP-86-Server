@@ -13,8 +13,7 @@ public interface ISeriaCommissionDomainService
     ValueTask<SeriaCommissionEntry?> EnterAsync(AccountId account, CharacterId character, int level,
         DateTimeOffset now, CancellationToken ct);
 
-    ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        DateTimeOffset now, CancellationToken ct);
+    ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct);
 
     ValueTask<bool> CheckAsync(AccountId account, CharacterId character, bool completed,
         DateTimeOffset now, CancellationToken ct);

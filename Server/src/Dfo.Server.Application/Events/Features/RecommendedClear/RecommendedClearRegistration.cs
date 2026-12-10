@@ -21,6 +21,7 @@ internal static class RecommendedClearRegistration
         services.AddSingleton<RecommendedClearRuleService>();
         services.AddSingleton<IRecommendedClearDomainService, RecommendedClearDomainService>();
         services.AddManagedEvent<RecommendedClearEvent>();
+        services.AddManagedEventClearProgress<RecommendedClearEvent, RecommendedClearSubscriber>();
         services.AddDomainEvent<RecommendedClearTierEarned>("event.recommended-clear-tier-earned", 1);
         services.AddDomainSubscriber<RecommendedClearTierEarned, RecommendedClearMailSubscriber>(
             MailSubscriberId, DomainEventDeliveryPolicy.Reliable);

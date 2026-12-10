@@ -21,8 +21,7 @@ public interface IBeanstalkDomainService
     ValueTask<BeanstalkFeedResult?> FeedAsync(SelectedSessionIdentity session, BusinessSlot slot, CancellationToken ct);
     ValueTask<BeanstalkStackableResult> UseStackableAsync(SelectedSessionIdentity session, BusinessSlot slot,
         DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct);
-    ValueTask AwardLeavesAsync(AccountId account, CharacterId character, DungeonRunState run, int level,
-        DateTimeOffset at, CancellationToken ct);
+    ValueTask AwardLeavesAsync(DungeonClearSettled clear, CancellationToken ct);
 }
 
 public sealed record BeanstalkFeedResult(int Stage, MaterialDebit Debit);

@@ -65,11 +65,10 @@ internal sealed class DailyBossTowerDomainService(IEventManagementDomainService 
         return receipt;
     }
 
-    public async ValueTask RecordRecommendedClearAsync(AccountId account, CharacterId character,
-        DungeonRunState run, int level, DateTimeOffset at, CancellationToken ct)
+    public async ValueTask RecordRecommendedClearAsync(DungeonClearSettled clear, CancellationToken ct)
     {
-        if (run is not { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }
-            || !run.ClearParticipants.Any(member => member.AccountId == account && member.CharacterId == character)
+        var (character, at) = (clear.Character, clear.SettledAt);
+        if (clear is not { IsOrdinaryClear: true, Participated: true }
             || !await activity.IsOpenAsync<DailyBossTowerEvent>(at, ct).ConfigureAwait(false))
             return;
 
@@ -79,7 +78,7 @@ internal sealed class DailyBossTowerDomainService(IEventManagementDomainService 
             .ConfigureAwait(false);
         var recorded = previous?.UsedCount ?? 0;
         if (!rules.CanRecordAnotherClear(legacy + recorded)
-            || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct).ConfigureAwait(false))
+            || !await rules.IsRecommendedAsync(clear.DungeonId, clear.SettlementLevel, ct).ConfigureAwait(false))
             return;
 
         await events.DirectAsync(new DailyBossTowerProgressRecorded(character, period, PageClears, previous, recorded + 1), ct)
