@@ -50,6 +50,7 @@ public sealed class HotTimeActivityTests
         Assert.Contains("本段离下一阶段还差 X 点", description);
         Assert.Contains("累计超过 6 点", description);
         Assert.Contains("第 5 段（累计 5 点） 通关经验 +20%", description);
+        Assert.DoesNotContain("四维", description);
         Assert.Contains("本期测试说明", description);
 
         await server.EnterFatigueRewardDungeonAsync(consumes: true);
@@ -129,6 +130,10 @@ public sealed class HotTimeActivityTests
         Assert.Null(await server.ReadHotTimeProgressAsync());
         await server.ReconcileAsync(Type, start);
         Assert.Equal("active", (await server.ReadAsync(Type)).Status);
+        var description = server.SelectedMessages.OfType<EventInformationMessage>().Single().Information
+            .Single(info => info.EventId == Id).Description;
+        Assert.Contains("第 5 段（累计 211 点） 通关经验 +100%，四维 +100，技能等级 +2，技能冷却 −30%，达到时恢复 112 点疲劳",
+            description);
 
         await server.SpendForHotTimeAsync(8);
         Assert.Equal(0, (await server.ReadHotTimeAsync()).Stage);

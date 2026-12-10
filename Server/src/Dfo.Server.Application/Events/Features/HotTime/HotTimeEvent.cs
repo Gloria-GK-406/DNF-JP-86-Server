@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
-using Dfo.Server.Data.Events.Features.HotTime;
 
 namespace Dfo.Server.Application.Events.Features.HotTime;
 
@@ -38,16 +37,14 @@ public sealed class HotTimeEvent(HotTimeRuleService rules) : IManagedEventDeclar
         };
         if (nativeProgress)
             lines.Add("在屏幕底部疲劳条附近查看当前阶段。X/Y 表示本段离下一阶段还差 X 点，本段共需消耗 Y 点。");
-        for (var index = 0; index < rule.Stages.Length; index++)
+        foreach (var (number, stage, attributes) in HotTimeRuleService.DescribeStages(rule))
         {
-            var stage = rule.Stages[index];
-            var line = $"第 {index + 1} 段（累计 {stage.Threshold} 点） 通关经验 +{stage.ExperiencePercent}%";
-            if (rule.AttributeBuffs)
+            var line = $"第 {number} 段（累计 {stage.Threshold} 点） 通关经验 +{stage.ExperiencePercent}%";
+            if (attributes is { } effect)
             {
-                var attributes = HotTimeAttributes.Stages[index];
-                line += $"，四维 +{attributes.AllStats}";
-                if (attributes.SkillLevels > 0) line += $"，技能等级 +{attributes.SkillLevels}";
-                if (attributes.CooldownReduction > 0) line += $"，技能冷却 −{attributes.CooldownReduction}%";
+                line += $"，四维 +{effect.AllStats}";
+                if (effect.SkillLevels > 0) line += $"，技能等级 +{effect.SkillLevels}";
+                if (effect.CooldownReduction > 0) line += $"，技能冷却 −{effect.CooldownReduction}%";
             }
             if (stage.Restore > 0) line += $"，达到时恢复 {stage.Restore} 点疲劳";
             lines.Add(line);

@@ -40,14 +40,25 @@ public sealed class HotTimeRuleService(IHotTimeNativeContentSource nativeContent
     internal static bool AppliesTo(DungeonLayout layout) =>
         layout is { IsPractice: false, ConsumesFatigue: true, Mode.Kind: DungeonRunKind.Ordinary };
 
+    internal static IEnumerable<(int Number, HotTimeStage Stage, HotTimeAttributes? Attributes)> DescribeStages(HotTimeRule rule) =>
+        rule.Stages.Select((stage, index) =>
+        {
+            var number = index + 1;
+            return (number, stage, rule.AttributeBuffs ? AttributesForStage(number) : null);
+        });
+
     internal HotTimeBuffState AttributeBuffFor(HotTimePlayerState state, bool isPvp, bool returningToTown, DungeonLayout? layout)
     {
         if (!state.HasAttributeProgress || isPvp) return default;
-        var active = !returningToTown && (uint)(state.AttributeStage - 1) < (uint)BuffIds.Length
-            && layout is not null && AppliesTo(layout) ? BuffIds[state.AttributeStage - 1] : 0;
+        var active = !returningToTown && layout is not null && AppliesTo(layout)
+            ? AttributesForStage(state.AttributeStage)?.BuffId ?? 0
+            : 0;
         // Reconcile only the reserved hot-time IDs; the active one is replaced by ID on the client.
         return new(active, active == 0 ? BuffIds : [.. BuffIds.Where(id => id != active)]);
     }
+
+    private static HotTimeAttributes? AttributesForStage(int stage) =>
+        stage > 0 && stage <= HotTimeAttributes.Stages.Count ? HotTimeAttributes.Stages[stage - 1] : null;
 }
 
 internal sealed record HotTimeRule(int Limit, bool AttributeBuffs, ImmutableArray<HotTimeStage> Stages, bool NativeProgress = false)
