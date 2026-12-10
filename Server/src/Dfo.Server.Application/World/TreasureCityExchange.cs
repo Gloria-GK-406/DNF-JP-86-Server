@@ -1,14 +1,24 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class TreasureCityExchangeEvent : IManagedEventDeclaration
+internal sealed class TreasureCityEvent(TreasureCityRuleService rules)
+    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(10532, "treasure-city-exchange",
-        new(0, "initial", false, "Treasure City Exchange", "Treasure City Exchange", "", "", "", null, null),
+        new(0, "initial", false, "壕罐的财宝之城", "财宝之城",
+            "单人携邀请函从暗黑城山麓进入财宝之城。击败首领获得神秘袋子，可在暗黑城活动广场向壕罐兑换。",
+            "", "", null, null),
         SupportsNewSeason: false);
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
+
+    public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
+        bool prepareState, CancellationToken ct) => ValueTask.FromResult(
+            new ManagedEventAvailability(rules.Enabled ? null : "此服务端未启用财宝之城。"));
 }
 
 internal sealed class TreasureCityExchange(TreasureCityRuleService rules, ITownDefinitionSource towns,
@@ -32,7 +42,7 @@ internal sealed class TreasureCityExchange(TreasureCityRuleService rules, ITownD
                 return null;
         }
 
-        var visible = await events.IsOpenAsync<TreasureCityExchangeEvent>(now, ct).ConfigureAwait(false);
+        var visible = await events.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false);
         return new(new(townId, areaId, new(560, 265) { NpcId = NpcId }, FacesLeft: true), visible);
     }
 }

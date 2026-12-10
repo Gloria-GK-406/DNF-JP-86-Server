@@ -114,7 +114,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if (options.BingoEnabled && (changedEventId is null || changedEventId == BingoEvent.Definition.EventId)
             && await bingo.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } bingoNpc)
             displays.Add(new(bingoNpc, await events.IsOpenAsync<BingoEvent>(now, ct).ConfigureAwait(false)));
-        if ((changedEventId is null || changedEventId == TreasureCityExchangeEvent.Definition.EventId)
+        if ((changedEventId is null || changedEventId == TreasureCityEvent.Definition.EventId)
             && await treasureCityExchange.ReadDisplayAsync(townId, areaId, now, ct).ConfigureAwait(false) is { } exchange)
             displays.Add(exchange);
         return displays;

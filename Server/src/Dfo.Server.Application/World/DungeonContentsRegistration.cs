@@ -211,7 +211,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<ITreasureCityDomainService, TreasureCityDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<ITreasureCityDomainService>());
         services.TryAddSingleton<TreasureCityExchange>();
-        services.AddManagedEvent<TreasureCityExchangeEvent>();
+        services.AddManagedEvent<TreasureCityEvent>();
         services.TryAddSingleton<ISealedTreasureDomainService, SealedTreasureDomainService>();
         services.TryAddSingleton<ISouthernDaleDomainService, SouthernDaleDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<ISouthernDaleDomainService>());

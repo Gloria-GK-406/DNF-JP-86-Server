@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.UsageQuotas;
@@ -15,7 +16,8 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
     IDungeonVisitDomainService visits, IDungeonStructureRuleService layouts, IDungeonRunCombatDomainService runs,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
     ICharacterDomainService characters, IDailyResetRuleService daily, IUsageQuotaDomainService quotas,
-    IItemDeliveryDomainService delivery, IEventService events, TimeProvider clock) : ITreasureCityDomainService
+    IItemDeliveryDomainService delivery, IEventService events, IEventManagementDomainService management,
+    TimeProvider clock) : ITreasureCityDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.TreasureCity;
     public bool Supports(int dungeonId) => dungeonId == TreasureCityRuleService.DungeonId;
@@ -29,7 +31,8 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
             || context.MirrorQuestId is not null || !selectedFromGate
             || context.Participants.Count != 1)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (!rules.Enabled)
+        var now = clock.GetUtcNow();
+        if (!await management.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
         TreasureCityDefinition? content;
@@ -46,7 +49,7 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
         return await admission.ExecuteAsync(context, new()
         {
             RequireMinimumLevel = true,
-            Quota = new(UsageQuotaFamily.TreasureCity, daily.PeriodDay(clock.GetUtcNow()), rules.DailyEntries),
+            Quota = new(UsageQuotaFamily.TreasureCity, daily.PeriodDay(now), rules.DailyEntries),
         }, async (receipt, token) =>
         {
             var progress = await characters.Get(player.CharacterId).ProgressAsync(token).ConfigureAwait(false);
@@ -75,9 +78,10 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
     public async ValueTask RecordRecommendedClearAsync(DungeonRunState run, DungeonClearParticipant player,
         int level, DateTimeOffset clearedAt, CancellationToken ct)
     {
-        if (!rules.Enabled || rules.LastMilestone == 0
-            || daily.PeriodDay(clearedAt) != daily.PeriodDay(clock.GetUtcNow())
-            || !TreasureCityRuleService.CountsClearsOf(run.Layout))
+        var now = clock.GetUtcNow();
+        if (rules.LastMilestone == 0 || daily.PeriodDay(clearedAt) != daily.PeriodDay(now)
+            || !TreasureCityRuleService.CountsClearsOf(run.Layout)
+            || !await management.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false))
             return;
         TreasureCityDefinition? content;
         try { content = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

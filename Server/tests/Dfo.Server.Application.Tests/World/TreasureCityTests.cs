@@ -141,11 +141,11 @@ public sealed class TreasureCityTests
     }
 
     [SkippableFact]
-    public async Task Exchange_visibility_controls_real_shop_and_commits_pvf_material_cost()
+    public async Task Calendar_and_exchange_follow_the_same_switch_and_period()
     {
         await TestGameplay.RunAsync(async () =>
         {
-            await using var f = await CreateFixtureAsync();
+            await using var f = await CreateFixtureAsync(open: false);
             var now = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.FromHours(8));
             var visibility = f.Services.GetRequiredService<IActivityTownNpcDomainService>();
             var management = f.Services.GetRequiredService<IEventManagementDomainService>();
@@ -153,7 +153,7 @@ public sealed class TreasureCityTests
             var runtime = f.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>();
             const int product = 10004687;
             const int bags = 14;
-            var eventId = TreasureCityExchangeEvent.Definition.EventId;
+            var eventId = TreasureCityEvent.Definition.EventId;
             runtime.Begin(f.Session, new(1, 2, 2), new(2, 2, 560, 265, 0), true, 100);
 
             async Task<NpcShopPurchaseResult> BuyAsync()
@@ -170,17 +170,21 @@ public sealed class TreasureCityTests
                 display => display.Placement.Position.NpcId == TreasureCityExchange.NpcId).Visible;
 
             Assert.False(await IsVisibleAsync());
+            Assert.DoesNotContain(await management.GetEventInfoListAsync(Player.AccountId, now, default), info => info.EventId == eventId);
             Assert.Equal(NpcShopRejection.ShopUnavailable, (await BuyAsync()).Rejection);
             await using (var tx = f.Scope.Begin())
             {
-                await management.ChangeAsync(new(eventId, 0, "configure", Title: "Treasure City Exchange", ShortName: "Exchange",
-                    Description: "", StartNotice: "", EndNotice: "", StartsAt: now.AddMinutes(-1), EndsAt: now.AddDays(1)), "test", now, default);
-                await management.ChangeAsync(new(eventId, 1, "enable"), "test", now, default);
+                await EnableAsync(management, now);
                 await f.Services.GetRequiredService<IItemGrantDomainService>()
                     .GrantAllPersistentAsync(Character, RewardId, bags, default);
                 await tx.CommitAsync(default);
             }
             Assert.True(await IsVisibleAsync());
+            var row = Assert.Single(await management.GetEventInfoListAsync(Player.AccountId, now, default), info => info.EventId == eventId);
+            Assert.True(row.HasDetail);
+            Assert.Equal("壕罐的财宝之城", row.Title);
+            Assert.Contains("暗黑城山麓", row.Description);
+            Assert.DoesNotContain(await management.GetEventInfoListAsync(Player.AccountId, row.EndsAt, default), info => info.EventId == eventId);
             Assert.Empty(await visibility.ReadDisplaysAsync(2, 11, eventId, now, default));
             Assert.Empty(await visibility.ReadDisplaysAsync(2, 2, eventId + 1, now, default));
             Assert.NotNull((await BuyAsync()).Receipt);
@@ -194,6 +198,7 @@ public sealed class TreasureCityTests
                 await tx.CommitAsync(default);
             }
             Assert.False(await IsVisibleAsync());
+            Assert.DoesNotContain(await management.GetEventInfoListAsync(Player.AccountId, now, default), info => info.EventId == eventId);
             Assert.Equal(NpcShopRejection.ShopUnavailable, (await BuyAsync()).Rejection);
         });
     }
@@ -333,10 +338,13 @@ public sealed class TreasureCityTests
     {
         await TestGameplay.RunAsync(async () =>
         {
-            await using var f = await CreateFixtureAsync(s => s.AddSingleton(new TreasureCityOptions(false, 4, [3, 6, 9])));
+            await using var f = await CreateFixtureAsync();
             StandAtGate(f);
             await using (var tx = f.Scope.Begin())
             {
+                var management = f.Services.GetRequiredService<IEventManagementDomainService>();
+                await management.ChangeAsync(new(TreasureCityEvent.Definition.EventId, 2, "disable"),
+                    "test", f.Services.GetRequiredService<TimeProvider>().GetUtcNow(), default);
                 await f.Services.GetRequiredService<IItemGrantDomainService>()
                     .GrantAllPersistentAsync(Character, TicketId, 1, default);
                 var refused = await f.Services.GetRequiredService<IDungeonEntryRoutingDomainService>().EnterAsync(Entry, default);
@@ -461,7 +469,7 @@ public sealed class TreasureCityTests
         });
     }
 
-    private static async Task<LearningFixture> CreateFixtureAsync(Action<IServiceCollection>? configure = null)
+    private static async Task<LearningFixture> CreateFixtureAsync(Action<IServiceCollection>? configure = null, bool open = true)
     {
         Skip.IfNot(ContentArchive.Available, ContentArchive.SkipReason);
         using var content = ContentArchive.CreateContentProvider();
@@ -484,6 +492,13 @@ public sealed class TreasureCityTests
             services.GetRequiredService<IExtraDropRuleService>().Initialize();
             services.GetRequiredService<IMonsterDeclaredDropRuleService>().Initialize();
             services.GetRequiredService<IWorldDropRuleService>().Initialize();
+            if (open)
+            {
+                await using var tx = fixture.Scope.Begin();
+                await EnableAsync(services.GetRequiredService<IEventManagementDomainService>(),
+                    services.GetRequiredService<TimeProvider>().GetUtcNow());
+                await tx.CommitAsync(default);
+            }
             return fixture;
         }
         catch
@@ -491,6 +506,15 @@ public sealed class TreasureCityTests
             await fixture.DisposeAsync();
             throw;
         }
+    }
+
+    private static async Task EnableAsync(IEventManagementDomainService management, DateTimeOffset now)
+    {
+        var definition = TreasureCityEvent.Definition;
+        var text = definition.InitialConfiguration;
+        await management.ChangeAsync(new(definition.EventId, 0, "configure", text.Title, text.ShortName,
+            text.Description, text.StartNotice, text.EndNotice, now.AddMinutes(-1), now.AddDays(1)), "test", now, default);
+        await management.ChangeAsync(new(definition.EventId, 1, "enable"), "test", now, default);
     }
 
     private static async Task<int> TicketCountAsync(LearningFixture fixture) =>
