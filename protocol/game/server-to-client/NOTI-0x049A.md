@@ -70,7 +70,7 @@ BodyLength = 未知（字段集合已知不完整）
 
 **Upstream / Unknown**。ServerS4A21 `5ea893b60` 和第三方 v3.3 另列 NOTI `0x04A2` `YUNDY_DUNGEON_INCOUNT`，当前 A21 的 NOTI 注册普查无该项。相同数字的 [CMD `0x04A2`](../client-to-server/0x04A2.md) 用于图像资源优化。依实际方向和样本确定次数投影，玩家路径见 [#504](../../../Document/tasks/a21-activity-504/README.md)。
 
-## #538 ????
+## #538 史诗之路
 
 **上游参照**。ServerS4A21 `5ea893b60` 只有该身份枚举。第三方 S4A21 v3.3 的 `EpicRoadEntryCountBodyBuilder` 和 `EpicRoadEntryCountNotifier` 会发送此通知，来源是材料和配额共同计算的余量。参照端的发包条件与当前 dev PVF 的差异见 [#538 证据](../../../Document/tasks/a21-activity-538/README.md#版本参照)。
 

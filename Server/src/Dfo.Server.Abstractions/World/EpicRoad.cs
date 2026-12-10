@@ -7,6 +7,8 @@ public interface IEpicRoadDomainService
 {
     const int DungeonId = 6004;
     const int EventId = 286;
+    const int ShopNpcId = 1126;
+    const int ShopId = 174;
     const byte TownId = 28;
     const byte GateArea = 0;
 

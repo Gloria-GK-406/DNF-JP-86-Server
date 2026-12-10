@@ -278,3 +278,9 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 **ClientStatic / Confirmed**。RVA `0x01019EE2–0x01019F2B` 查活动身份 `0x91`（145），命中时初始化签到骰子模块。RVA `0x00F9C995–0x00F9C9B7` 同样检查 145，维护游戏活动栏图标 `0x3D`。该模块按需登记 [CMD 0x0276](../client-to-server/0x0276.md#97-原生棋盘候选) 等接收处理器。
 
 **CurrentImplementation**。启用后投影无详情身份 145 供客户端初始化。管理编号 9797 提供活动日历说明。停用后移除两条投影。
+
+## 史诗之路静态入口（#538）
+
+**ContentStatic / Confirmed**。现行 dev PVF 的赛丽亚房间地图已有湍流 1125。其 NPC 定义声明 `[open visible event] 286`，菜单余次读取 DGN6004。
+
+**CurrentImplementation**。托管活动开放时在 `0x006C` 投影原生事件 286 的无详情行，停用时从活动列表移除该行。余次走共用 [0x049A](NOTI-0x049A.md#538-史诗之路) 编码，关闭刷新发送 0。静态 NPC 点位仍由 PVF 提供。自动验证覆盖在线启停的服务端投影，当前 A21 客户端何时重算实体显隐待实机确认。[实机路径](../../../Document/tasks/a21-activity-538/README.md#实机步骤)

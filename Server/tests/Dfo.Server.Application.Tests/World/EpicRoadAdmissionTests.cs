@@ -111,7 +111,9 @@ public sealed class EpicRoadAdmissionTests
                 await transit.RefuseCrossingAsync(session, seria, 28, 0, default));
             await InTransaction(() => management.ChangeAsync(Configure(clock.Now), "test", clock.Now, default));
             await InTransaction(async () => await management.ChangeAsync(new EventChange(286, 1, "enable"), "test", clock.Now, default));
-            Assert.Contains(await management.GetEventInfoListAsync(session.AccountId, clock.Now, default), x => x.EventId == 286);
+            var nativeEvent = Assert.Single(await management.GetEventInfoListAsync(session.AccountId, clock.Now, default),
+                x => x.EventId == 286);
+            Assert.False(nativeEvent.HasDetail);
             Assert.Equal(DungeonEntryFailure.MissingPrerequisite, (await Enter()).Failure);
             Assert.Null(await transit.RefuseCrossingAsync(session, seria, 28, 0, default));
             Assert.NotNull(await transit.CrossAsync(session, 1, 28, 0, 300, 200, true, default));
@@ -150,8 +152,18 @@ public sealed class EpicRoadAdmissionTests
             Assert.Null(await clear.TryOpenClearAsync(session.AccountId, session.CharacterId, run.RunId, run.RoomVersion, default));
             var pickup = services.GetRequiredService<IGroundPickupDomainService>();
             foreach (var coin in coins)
-                Assert.Equal(GroundPickupStatus.PickedUp, (await InTransaction(() => pickup.PickUpAsync(
-                    new(session.AccountId, session.CharacterId, coin.Number, run.RunId, run.RoomVersion), default))).Status);
+            {
+                var request = new GroundPickupRequest(session.AccountId, session.CharacterId, coin.Number, run.RunId, run.RoomVersion);
+                Assert.Equal(GroundPickupStatus.PickedUp, (await InTransaction(() => pickup.PickUpAsync(request, default))).Status);
+                Assert.Equal(GroundPickupStatus.NothingThere, (await InTransaction(() => pickup.PickUpAsync(request, default))).Status);
+            }
+            var coinPlacement = await services.GetRequiredService<IItemPlacementRuleService>().PlacementForAsync(490003519, default);
+            Assert.NotNull(coinPlacement);
+            var coinSpace = coinPlacement.Destination.Space;
+            var coinBag = services.GetRequiredService<ICharacterBusinessInventoryDomainService>()
+                .GetStore(session.CharacterId, BusinessInventoryOwnership.StoreOf(coinSpace)).FindContainer(coinSpace);
+            Assert.NotNull(coinBag);
+            Assert.Equal(3, (await coinBag.GetAllAsync(default)).Where(x => x.ItemId == 490003519).Sum(x => x.Count));
             var cleared = runs.Find(session.CharacterId)!;
             Assert.True(cleared.ClearOpen);
             Assert.Equal(3, (await services.GetRequiredService<ICharacterFatigueDomainService>()
@@ -159,9 +171,10 @@ public sealed class EpicRoadAdmissionTests
             runs.End(session.CharacterId, cleared.RunId);
             Assert.Single(await transit.ReturnToTownAsync([new(session, 1, new(28, 0, 300, 200, 0))], default));
             const int ticket = 490002303;
-            var grant = await InTransaction(() => services.GetRequiredService<IItemGrantDomainService>()
-                .GrantAllPersistentAsync(session.CharacterId, ticket, 1, default));
-            var slot = Assert.Single(grant.Items).Slot;
+            var grant = await InTransaction(() => services.GetRequiredService<IItemDeliveryDomainService>()
+                .GrantToInventoryAsync(session.AccountId, session.CharacterId, [new(ticket, 1)], "epic-road-test", default,
+                    mailOverflow: false, ItemDeliveryOptions.FullInventory));
+            var slot = Assert.Single(grant.Inventory).Slot;
             var bag = services.GetRequiredService<IBusinessInventorySlotDomainService>().Get(session.CharacterId, slot).Container;
             Assert.Equal(ticket, (await bag.GetAsync(slot.Index, default))?.ItemId);
             await InTransaction(() => TestEffectFootprints.Run(session, foot => services

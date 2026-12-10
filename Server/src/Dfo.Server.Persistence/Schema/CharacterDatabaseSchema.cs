@@ -455,6 +455,8 @@ internal static class CharacterDatabaseSchema
               points INTEGER NOT NULL CHECK(points > 0),
               recipient_id INTEGER,
               PRIMARY KEY(account_id, season_id, day));
+            """]);
+
     internal static void DeclareAccountDailyCounters(SqliteConnection connection, SqliteTransaction? transaction) =>
         Apply(connection, transaction,
             ["""

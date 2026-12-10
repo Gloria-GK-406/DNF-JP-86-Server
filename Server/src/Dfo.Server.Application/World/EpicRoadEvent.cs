@@ -11,5 +11,6 @@ internal sealed class EpicRoadEvent : IManagedEventDeclaration, IManagedEventInf
         new(0, "initial", false, "史诗之路", "破碎森林", "前往祥瑞溪谷挑战破碎森林。", "", "", null, null),
         SupportsNewSeason: false);
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
+    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
+        [Definition.DetailedInfo(configuration, "") with { HasDetail = false }];
 }

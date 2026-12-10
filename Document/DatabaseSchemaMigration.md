@@ -100,7 +100,7 @@ dotnet run --project Tool/DbMigrate -- <数据库路径>
 - 版本 61 → 62 为 `character_relations` 增加可空的 `dungeon_id`，由近期同玩关系保存最近共同通关的地下城。好友、黑名单及原时间字段保持原值，新列初始化为 NULL。
 - 版本 62 → 63（`ManagedEventConfigurationUpgrade.cs`）重建活动配置 `event_configuration` 并清空 `event_activation_state`。
 - 版本 63 → 64 为分段热时创建空的 `hot_time_progress`，保留现有疲劳账本和活动配置。
-- 版本 63 → 64 新增 `account_daily_counters`，按账号、计数键和游戏日记录史诗之路的入场与券加成。新表初始为空，现行账号、角色、活动配置及装备数据保持原样。
+- 版本 99 → 100 新增 `account_daily_counters`，按账号、计数键和游戏日记录史诗之路的入场与券加成。新表初始为空，现行账号、角色、活动配置及装备数据保持原样。
   旧 `activity.configuration-changed`、`activity.activation-changed` 依赖已重置的配置，先删除它们在
   `domain_event_deliveries` 中的投递记录，再删除对应 `domain_events` 行。其他领域事件和投递记录、周签到进度及通关去重原样保留。
   调度运行时间只存于进程内，任务注册改名无需迁移。
