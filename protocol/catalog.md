@@ -15,7 +15,7 @@
 
 **ClientStatic**。A21 [CMD `0x01E6`](game/client-to-server/0x01E6.md#a21-开局与应答) 从背包定位抓取材料，成功应答读取六个展示条目值。[CMD `0x01E7`](game/client-to-server/0x01E7.md#a21-抓取结果) 接收结果后推进窗口状态。**WireCaptured（入场）**。[NOTI `0x01A8`](game/server-to-client/NOTI-0x01A8.md#a21-娃娃机兑换材料档位) 有 1 字节、值 0 的 A21 样本。**CurrentImplementation（候选）**。开局和抓取分别接入 `CraneStartDecoder`／`CraneStartEncoder` 与 `CranePickupDecoder`／`CranePickupEncoder`。启用后按槽位扣币、匹配当局奖池、以邮件发放命中奖品，兑换档位与商店报价共用。原生动画、兑换界面和邮件提示待实机。 [流程、三方证据与验收](../Document/tasks/a21-activity-93/evidence-and-acceptance.md)
 
-## A21 拼块放置与翻牌配对（#516，翻牌首版待实机）
+## A21 拼块放置与翻牌配对（#516）
 
 **CurrentImplementation（候选）**。活动 `2200` 在启用期发布活动条目与 [NOTI 0x0420](game/server-to-client/NOTI-0x0420.md#516-翻牌配对盘面)，游戏日切换向在线玩家刷新盘面，按 [CMD 0x0436](game/client-to-server/0x0436.md#516-翻牌选择) 结算配对，按 [CMD 0x0437](game/client-to-server/0x0437.md#516-配对奖励按钮) 扣点和寄信。隔离宿主通过，用户已打开 A21 窗口，翻牌效果及邮件待实机。**ClientStatic**。活动 `229` 的物品窗口对应 [CMD 0x02EE](game/client-to-server/0x02EE.md#516-拼块放置入口与提交) 和 [NOTI 0x02C1](game/server-to-client/NOTI-0x02C1.md#516-拼块板序与进度)，未接入。[NOTI 0x0393](game/server-to-client/NOTI-0x0393.md#516-独立拼图状态候选) 归属待定。 [候选规则与取证](../Document/tasks/a21-activity-516/README.md)
 
