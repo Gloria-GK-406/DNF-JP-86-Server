@@ -24,7 +24,13 @@ internal sealed partial class ManagedEventBaselineHost
     internal Task ReplayRecommendedClearAsync() => WriteAsync(async () =>
     {
         var run = Get<IDungeonRunQueryDomainService>().Find(Session.CharacterId)!;
-        await Get<IRecommendedClearDomainService>().RecordAsync(Session.AccountId, Session.CharacterId, run, 86, Now, default);
+        var clear = new DungeonClearSettled(Session.AccountId, Session.CharacterId, run.RunId, run.Layout.DungeonId,
+            run.Difficulty, run.Layout.Mode.Kind, 86, Now)
+        {
+            ClearOpen = run.ClearOpen, ClearedAt = run.ClearedAt, IsPractice = run.Layout.IsPractice,
+            ConsumesFatigue = run.Layout.ConsumesFatigue, Participated = true, Awarded = true,
+        };
+        await Get<IRecommendedClearDomainService>().RecordAsync(clear, default);
         return true;
     });
 

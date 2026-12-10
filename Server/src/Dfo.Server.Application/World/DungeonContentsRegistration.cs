@@ -84,6 +84,7 @@ internal static class DungeonContentsRegistration
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<GothicPartyDungeonDomainService>());
         services.AddManagedEvent<BossTowerEntranceEvent>();
         services.AddManagedEvent<DailyBossTowerEvent>();
+        services.AddManagedEventClearProgress<DailyBossTowerEvent, DailyBossTowerClearSubscriber>();
         services.AddManagedEvent<SaoTowerEntranceEvent>();
         services.AddManagedEvent<FriendshipHellEvent>();
         services.AddManagedEvent<RoundTableEntranceEvent>();
@@ -104,6 +105,7 @@ internal static class DungeonContentsRegistration
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IRoundTableDungeonDomainService>());
 
         services.AddManagedEvent<BeanstalkEvent>();
+        services.AddManagedEventClearProgress<BeanstalkEvent, BeanstalkClearSubscriber>();
         services.TryAddSingleton(new BeanstalkRewardPolicy(
             Math.Clamp(configuration.GetValue("Beanstalk:LeavesPerClear", 4), 1, 100),
             Math.Clamp(configuration.GetValue("Beanstalk:NormalEggs", 1), 1, 100),

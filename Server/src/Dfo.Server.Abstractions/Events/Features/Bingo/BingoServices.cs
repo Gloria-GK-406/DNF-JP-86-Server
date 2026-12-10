@@ -9,7 +9,7 @@ namespace Dfo.Server.Abstractions.Events;
 public interface IBingoDomainService
 {
     ValueTask<BingoResult> PlayAsync(SelectedSessionIdentity player, BingoAction action, int number, CancellationToken ct);
-    ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run, int level, DateTimeOffset at, CancellationToken ct);
+    ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npcId, DateTimeOffset at, CancellationToken ct);
 }
 

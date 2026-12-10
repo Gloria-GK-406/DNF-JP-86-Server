@@ -53,9 +53,8 @@ public sealed class PhoenixWeaponRuleService(IPhoenixWeaponDefinitionSource defi
         level >= ReinforcementLevel && ReinforcementsAvailable(progress) > 0 && weapon.ReinforcementLevel < ExchangeLevel
             ? (byte)Math.Min(ExchangeLevel, weapon.ReinforcementLevel + ReinforcementStep) : null;
 
-    internal bool CountsTowardProgress(DungeonRunState run, int level) =>
-        CanProgress(level) && run.RunId.Value != Guid.Empty && run.ClearOpen
-        && run.Layout is { IsPractice: false, ConsumesFatigue: true, Mode.Kind: DungeonRunKind.Ordinary };
+    internal bool CountsTowardProgress(DungeonClearSettled clear) =>
+        CanProgress(clear.SettlementLevel) && clear is { IsOrdinaryClear: true, ConsumesFatigue: true, Participated: true };
 
     internal bool CanRecordClear(int dailyClears) => dailyClears < DailyLimit;
 

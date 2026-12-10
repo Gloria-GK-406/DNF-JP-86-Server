@@ -58,15 +58,15 @@ internal sealed class BingoDomainService(IEventPersistence events, IBingoPersist
         return new(status, view, drawn);
     }
 
-    public async ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        int level, DateTimeOffset at, CancellationToken ct)
+    public async ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct)
     {
-        if (!rules.IsEligibleClear(run, account, character)) return;
+        if (!rules.IsEligibleClear(clear)) return;
+        var (account, at) = (clear.Account, clear.SettledAt);
         await events.AcquireWriteAsync(ct);
         var configuration = await events.ConfigurationAsync(EventId, ct);
         if (configuration is null || !periods.IsActive(configuration, at)
-            || !await rules.IsRecommendedAsync(run.Layout.DungeonId, level, ct)
-            || !await events.TryRecordConsumedRunAsync(EventId, configuration.SeasonId, account, run.RunId.Value, ct))
+            || !await rules.IsRecommendedAsync(clear.DungeonId, clear.SettlementLevel, ct)
+            || !await events.TryRecordConsumedRunAsync(EventId, configuration.SeasonId, account, clear.RunId.Value, ct))
             return;
         if (nativeSettings.Enabled)
         {

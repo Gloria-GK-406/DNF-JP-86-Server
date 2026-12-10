@@ -64,11 +64,11 @@ internal sealed class BeanstalkRuleService(IDungeonDefinitionSource dungeons, Be
         };
     }
 
-    internal async ValueTask<ItemDeliveryGrant?> LeafRewardAsync(DungeonRunState run, int level, CancellationToken ct) =>
-        run is { ClearOpen: true, Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary } }
-        && run.Layout.DungeonId != DungeonId
-        && await dungeons.GetAsync(run.Layout.DungeonId, ct).ConfigureAwait(false) is { } dungeon
-        && DungeonRecommendation.IsRecommended(dungeon, level) && rewards.LeavesPerClear > 0 ? new(LeafId, rewards.LeavesPerClear) : null;
+    internal async ValueTask<ItemDeliveryGrant?> LeafRewardAsync(DungeonClearSettled clear, CancellationToken ct) =>
+        clear is { IsOrdinaryClear: true, ClearedAt: not null } && clear.DungeonId != DungeonId
+        && await dungeons.GetAsync(clear.DungeonId, ct).ConfigureAwait(false) is { } dungeon
+        && DungeonRecommendation.IsRecommended(dungeon, clear.SettlementLevel) && rewards.LeavesPerClear > 0
+            ? new(LeafId, rewards.LeavesPerClear) : null;
 
     internal ItemDeliveryGrant? EggReward(int monsterCode) => monsterCode switch
     {

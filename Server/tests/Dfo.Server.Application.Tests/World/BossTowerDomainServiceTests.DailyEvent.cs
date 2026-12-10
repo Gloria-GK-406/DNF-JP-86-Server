@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
 using Dfo.Server.Application.DomainEvents;
@@ -129,6 +130,11 @@ public sealed partial class BossTowerDomainServiceTests
             });
         await DungeonExitLifecycleTests.WireOn(f, f.Connection, 0x002E, new byte[53]);
         await DungeonExitLifecycleTests.WireOn(f, f.Connection, 0x002E, new byte[53]);
+        // The tower counts the clear in its own subscriber transaction after the settlement commits.
+        var dispatcher = f.Services.GetRequiredService<DomainEventDispatcher>();
+        foreach (var (group, subscribers) in f.Services.GetRequiredService<DomainEventRegistry>().Groups)
+            if (subscribers.Any(subscriber => subscriber.PayloadType == typeof(DungeonClearSettled)))
+                await dispatcher.DrainOnceAsync(group);
         await DungeonExitLifecycleTests.WireOn(f, f.Connection, 0x0048, [1, 2]);
     }
 

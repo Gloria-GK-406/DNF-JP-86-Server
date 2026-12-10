@@ -55,12 +55,10 @@ internal sealed class SeriaCommissionDomainService(IEventPersistence events, IEv
         return new((uint)Math.Ceiling((start.Deadline - now).TotalSeconds), 0, true);
     }
 
-    public async ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        DateTimeOffset now, CancellationToken ct)
+    public async ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct)
     {
-        if (!rules.CountsRun(run)
-            || !run.ClearParticipants.Any(member => member.AccountId == account && member.CharacterId == character))
-            return;
+        if (!rules.CountsRun(clear)) return;
+        var (account, character, now) = (clear.Account, clear.Character, clear.SettledAt);
 
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
         var configuration = await ConfigurationAsync(ct).ConfigureAwait(false);
@@ -71,7 +69,7 @@ internal sealed class SeriaCommissionDomainService(IEventPersistence events, IEv
         var clearTarget = rules.ClearTarget;
         if (current is null || current.Character != character || current.Clears >= clearTarget || current.Deadline <= now)
             return;
-        if (await progress.CountClearAsync(season, account, run.RunId.Value, clearTarget, ct).ConfigureAwait(false)
+        if (await progress.CountClearAsync(season, account, clear.RunId.Value, clearTarget, ct).ConfigureAwait(false)
             && current.Clears == clearTarget - 1)
             await DeliverAsync(season, account, character, current.CompletionItemId, "complete", "赛丽亚委托完成礼", ct)
                 .ConfigureAwait(false);

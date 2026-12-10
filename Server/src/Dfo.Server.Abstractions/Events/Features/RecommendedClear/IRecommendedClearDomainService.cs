@@ -6,6 +6,5 @@ namespace Dfo.Server.Abstractions.Events;
 
 public interface IRecommendedClearDomainService
 {
-    ValueTask RecordAsync(AccountId account, CharacterId character, DungeonRunState run,
-        int level, DateTimeOffset settledAt, CancellationToken ct);
+    ValueTask RecordAsync(DungeonClearSettled clear, CancellationToken ct);
 }

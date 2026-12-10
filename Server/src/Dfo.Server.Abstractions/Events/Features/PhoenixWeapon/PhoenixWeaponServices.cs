@@ -58,8 +58,7 @@ public interface IPhoenixWeaponDomainService
     ValueTask<bool> ExchangeRequiemAsync(SelectedSessionIdentity session, BusinessSlot target, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixWeaponResult> ActAsync(SelectedSessionIdentity session, PhoenixWeaponAction action,
         DateTimeOffset now, CancellationToken ct, byte targetReinforcement = 0);
-    ValueTask RecordClearAsync(AccountId account, CharacterId character, DungeonRunState run,
-        int level, DateTimeOffset now, CancellationToken ct);
+    ValueTask RecordClearAsync(DungeonClearSettled clear, CancellationToken ct);
 }
 
 public sealed record PhoenixWeaponProgress(CharacterId Character, ItemIdentity WeaponIdentity, int TemporaryTemplate,

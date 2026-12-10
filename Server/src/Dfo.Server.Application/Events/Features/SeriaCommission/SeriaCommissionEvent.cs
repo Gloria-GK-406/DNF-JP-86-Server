@@ -28,6 +28,7 @@ internal static class SeriaCommissionRegistration
     internal static IServiceCollection AddSeriaCommission(this IServiceCollection services)
     {
         services.AddManagedEvent<SeriaCommissionEvent>();
+        services.AddManagedEventClearProgress<SeriaCommissionEvent, SeriaCommissionClearSubscriber>();
         services.TryAddSingleton<SeriaCommissionRuleService>();
         services.TryAddSingleton<ISeriaCommissionDomainService, SeriaCommissionDomainService>();
         return services;
