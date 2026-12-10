@@ -41,7 +41,7 @@ internal static class BingoNativeRules
     }
 }
 
-internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBingoNativeDefinitionSource content,
+internal sealed class BingoNativeDomainService(BingoNativeSettings settings, BingoNativeRuleService rules,
     IBingoNativePersistence persistence, IEventPersistence events, IEventPeriodRuleService periods,
     IDailyResetRuleService days, ICharacterBusinessInventoryDomainService inventory, IOpeningInventoryDomainService opening,
     IItemDeliveryDomainService delivery, ITownAreaDomainService town, ICharacterActivityAdmission admission, TimeProvider clock)
@@ -66,7 +66,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
         footprint.DemandEffects(new(player.AccountId, player.CharacterId, player));
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { } config
-            || await content.ReadAsync(ct).ConfigureAwait(false) is not { } definition)
+            || await rules.ReadRoundAsync(ct).ConfigureAwait(false) is not { } round)
             return new(BingoNativeStatus.Unavailable);
         if (action == BingoNativeAction.Open)
         {
@@ -75,7 +75,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
             var item = (await inventory.FindCarriedItemsAsync(player.CharacterId, itemId, ct).ConfigureAwait(false))
                 ?.FirstOrDefault(item => IsUsableBox(item, at));
             return item?.BusinessSlot is { } slot
-                ? await OpenAsync(player, config, definition, slot, item, at, footprint, ct).ConfigureAwait(false)
+                ? await OpenAsync(player, config, round, slot, item, at, footprint, ct).ConfigureAwait(false)
                 : new(BingoNativeStatus.NoBox);
         }
 
@@ -87,7 +87,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
             case BingoNativeAction.Quiz:
                 if (state.Marks[BingoNativeContent.Center] != 0 || RoundComplete(state))
                     return new(BingoNativeStatus.AlreadyDone);
-                if (operand != definition.Answers[(byte)day.Day]) return new(BingoNativeStatus.WrongAnswer);
+                if (!round.MatchesAnswer(day, operand)) return new(BingoNativeStatus.WrongAnswer);
                 var quiz = (byte[])state.Marks.Clone();
                 quiz[BingoNativeContent.Center] = 1;
                 state = state with { Marks = quiz };
@@ -101,7 +101,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
                 if (rewardThrough <= state.ClaimedThrough) return new(BingoNativeStatus.AlreadyDone);
                 for (var stage = state.ClaimedThrough + 1; stage <= rewardThrough; stage++)
                 {
-                    var reward = definition.Rewards[stage - 1];
+                    var reward = round.RewardForStage(stage);
                     var key = $"bingo-native:{config.SeasonId}:{player.AccountId.Value}:{BingoNativeRules.Week(day)}:{(state.ResetUsed ? 1 : 0)}:{stage}";
                     var receipt = await delivery.GrantByMailAsync(player.AccountId, player.CharacterId,
                         [new(reward.ItemId, reward.Count)], "数字揭秘赢好礼奖励", ct,
@@ -141,10 +141,10 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
             return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
         await events.AcquireWriteAsync(ct).ConfigureAwait(false);
         if (await ActiveAsync(at, ct).ConfigureAwait(false) is not { } config
-            || await content.ReadAsync(ct).ConfigureAwait(false) is not { } definition)
+            || await rules.ReadRoundAsync(ct).ConfigureAwait(false) is not { } round)
             return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
 
-        var opened = await OpenAsync(player, config, definition, slot, item, at, footprint, ct).ConfigureAwait(false);
+        var opened = await OpenAsync(player, config, round, slot, item, at, footprint, ct).ConfigureAwait(false);
         if (opened.Status != BingoNativeStatus.Ok)
             return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
         return new(ItemUsability.Allowed, item.ItemId, item.Count - 1) { BingoNative = opened };
@@ -153,7 +153,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
     internal async ValueTask RecordClearAsync(AccountId account, EventConfiguration config,
         DateTimeOffset at, CancellationToken ct)
     {
-        if (await content.ReadAsync(ct).ConfigureAwait(false) is null) return;
+        if (!await rules.HasBoardAsync(ct).ConfigureAwait(false)) return;
         var day = days.PeriodDay(at);
         var state = await LoadAsync(account, config.SeasonId, day, ct).ConfigureAwait(false);
         if (!state.ResetUsed && state.Clears < BingoNativeRules.ResetClears)
@@ -162,7 +162,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
     }
 
     private async ValueTask<BingoNativeResult> OpenAsync(SelectedSessionIdentity player, EventConfiguration config,
-        BingoNativeContent definition, BusinessSlot slot, ItemReference item, DateTimeOffset at,
+        BingoNativeRoundRules round, BusinessSlot slot, ItemReference item, DateTimeOffset at,
         IEffectFootprintRecorder footprint, CancellationToken ct)
     {
         // The item and account board are settled in the caller's one write work unit.
@@ -171,12 +171,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
         // The native board freezes at eight lines. Late clicks must not spend boxes or reset the
         // client's completion animation with a new snapshot.
         if (RoundComplete(state)) return new(BingoNativeStatus.AlreadyDone);
-        var band = item.ItemId - BingoNativeContent.FirstBoxItemId;
-        var drawn = (byte)(band * BingoNativeRules.NumberBandWidth + Random.Shared.Next(1, BingoNativeRules.NumberBandWidth + 1));
-        var board = definition.Boards[state.BoardKey];
-        var marks = (byte[])state.Marks.Clone();
-        for (var index = 0; index < board.Length; index++)
-            if (board[index] == drawn) marks[index] = 1;
+        var (drawn, marks) = round.OpenBox(state, item.ItemId);
         var debit = await opening.ApplyAsync(player, [new ConsumeFromContainerEffect(slot, item.ItemId, 1)], at, footprint, ct)
             .ConfigureAwait(false);
         var before = state;
@@ -235,7 +230,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, IBi
     {
         if (!settings.Enabled) return null;
         var config = await events.ConfigurationAsync(BingoEvent.Definition.EventId, ct).ConfigureAwait(false);
-        return config is not null && periods.IsActive(config, at) && await content.ReadAsync(ct).ConfigureAwait(false) is not null
+        return config is not null && periods.IsActive(config, at) && await rules.HasBoardAsync(ct).ConfigureAwait(false)
             ? config : null;
     }
 }

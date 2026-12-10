@@ -1,17 +1,13 @@
 using System.Text.Json;
-using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
-using Dfo.Server.Data.Inventory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoEvent(BingoNativeSettings native, IBingoNativeDefinitionSource content,
-    IStackableActionDefinitionSource actions, IItemPlacementRuleService placement)
+internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleService rules)
     : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(9696, "bingo",
@@ -28,23 +24,10 @@ internal sealed class BingoEvent(BingoNativeSettings native, IBingoNativeDefinit
             : [calendar];
     }
 
-    public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
-        bool prepareState, CancellationToken ct)
-    {
-        if (!native.Enabled) return new(null);
-        if (await content.ReadAsync(ct).ConfigureAwait(false) is not { } definition)
-            return new("PVF is missing the native Bingo board or reward table.");
-        for (var band = 0; band < BingoNativeContent.BoxBands; band++)
-            if (await actions.GetAsync(BingoNativeContent.FirstBoxItemId + band, ct).ConfigureAwait(false)
-                is not { Action: StackableActionDefinition.BingoAction, IsReadable: true, BingoMaximumNumber: { } maximum }
-                || maximum != (band + 1) * BingoNativeRules.NumberBandWidth)
-                return new("PVF is missing a native Bingo cube.");
-        foreach (var itemId in definition.Rewards.Select(reward => reward.ItemId).Distinct())
-            if (await placement.PlacementForAsync(itemId, ct).ConfigureAwait(false) is not
-                { WorldClass: ItemWorldClass.Interchangeable, Destination.Space: not (BusinessInventorySpace.VirtualResource or BusinessInventorySpace.TowerQuickSlot) })
-                return new($"PVF is missing native Bingo reward item {itemId}.");
-        return new(null);
-    }
+    public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
+        bool prepareState, CancellationToken ct) => native.Enabled
+        ? rules.CheckAvailabilityAsync(ct)
+        : ValueTask.FromResult(new ManagedEventAvailability(null));
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => BingoRules.ToParameters(BingoRules.Read(submitted));
 
@@ -82,6 +65,7 @@ internal static class BingoRegistration
     internal static IServiceCollection AddBingo(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(new BingoNativeSettings(configuration.GetValue("Bingo:EnableNativeBoard", false)));
+        services.AddSingleton<BingoNativeRuleService>();
         services.AddSingleton<BingoNativeDomainService>();
         services.AddSingleton<IBingoNativeDomainService>(sp => sp.GetRequiredService<BingoNativeDomainService>());
         services.AddManagedEvent<BingoEvent>();
