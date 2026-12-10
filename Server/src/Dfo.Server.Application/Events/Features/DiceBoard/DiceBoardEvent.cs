@@ -5,11 +5,17 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class DiceBoardEvent : IManagedEventDeclaration, IManagedEventParameters
+internal sealed class DiceBoardEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution
 {
     public static ManagedEventDefinition Definition { get; } = new(9797, "dice-board",
         new(0, "initial", false, "骰子棋盘", "骰子棋盘", "在城镇普通聊天输入 !dice 查看棋盘。", "", "", null, null)
         { Parameters = DiceBoardRewards.Default.ToParameters() }, SupportsNewSeason: true);
+
+    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
+        [Definition.DetailedInfo(configuration, "") with
+        {
+            Description = $"{configuration.Description} 在城镇普通聊天输入 !dice open 打开棋盘。".Trim(),
+        }];
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => DiceBoardRewards.Read(submitted).ToParameters();
 

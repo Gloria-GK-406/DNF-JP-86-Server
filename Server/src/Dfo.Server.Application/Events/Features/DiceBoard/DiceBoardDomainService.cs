@@ -52,7 +52,7 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         var allowance = 2 + 2 * (int)(Math.Clamp(consumed, 0, 90) / 30);
         DiceBoardView View(DiceBoardProgress current) => new(current.Position, current.Laps,
             Math.Max(0, allowance - current.UsedRolls), current.BonusSession is not null,
-            FormattableString.Invariant($"{configuration.Revision}.{current.GameDay}.{current.Turn}"));
+            FormattableString.Invariant($"{configuration.Revision}.{current.GameDay}.{current.Turn}"), allowance);
 
         var view = View(progress);
         if (action == DiceBoardAction.Show)
@@ -61,7 +61,7 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
             return new(DiceBoardStatus.Ready, view);
         }
         if (saved is null) return new(DiceBoardStatus.Help);
-        if (!string.Equals(turnCode, view.TurnCode, StringComparison.Ordinal)) return new(DiceBoardStatus.StaleTurn, view);
+        if (action == DiceBoardAction.Roll && !string.Equals(turnCode, view.TurnCode, StringComparison.Ordinal)) return new(DiceBoardStatus.StaleTurn, view);
         if (view.Rolls == 0 && !view.Bonus) return new(DiceBoardStatus.NoRolls, view);
 
         var rewards = DiceBoardRewards.Read(configuration.Parameters);
@@ -88,10 +88,10 @@ internal sealed class DiceBoardDomainService(IEventPersistence events, IEventMan
         var tile = DiceBoardLayout.Tiles[position];
         var gold = (tile == DiceBoardTile.Gold ? rewards.TileGold : 0) + (completedLap ? rewards.LapGold : 0);
         var usingBonus = progress.BonusSession is not null;
-        var additionalRoll = !usingBonus && (first == second || tile == DiceBoardTile.ExtraRoll);
+        var additionalRoll = !usingBonus && first == second;
         var next = progress with
         {
-            Position = tile == DiceBoardTile.StepBack ? position - 1 : position,
+            Position = position,
             Laps = progress.Laps + (completedLap ? 1 : 0),
             UsedRolls = progress.UsedRolls + (usingBonus ? 0 : 1),
             BonusSession = additionalRoll ? session : null,

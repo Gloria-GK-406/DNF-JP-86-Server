@@ -1620,6 +1620,8 @@ public sealed class SchemaVersionTests
             Assert.Equal((100L, (long)CharacterDatabaseSchema.Version), (result.From, result.To));
             Assert.Equal(1L, Scalar(path, "SELECT COUNT(*) FROM accounts WHERE account_id=7 AND m_id='kept'"));
             Assert.Equal(0L, Scalar(path, "SELECT COUNT(*) FROM event_dice_board"));
+            Execute(path, "INSERT INTO event_dice_board VALUES(7, 'initial', 700000, 27, 2, 3, 19, NULL);");
+            Assert.Throws<SqliteException>(() => Execute(path, "UPDATE event_dice_board SET position=28;"));
             _ = Unversioned.Open(path);
         }
         finally

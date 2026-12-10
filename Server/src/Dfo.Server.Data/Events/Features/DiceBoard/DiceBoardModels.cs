@@ -4,23 +4,27 @@ namespace Dfo.Server.Data.Events;
 
 public sealed record DiceBoardProgress(int GameDay, int Position, int Laps, int UsedRolls, long Turn, string? BonusSession);
 
-public enum DiceBoardAction { Show, Roll, Leave, Help }
+public enum DiceBoardAction { Show, Roll, NativeRoll, Leave, Help }
 
 public enum DiceBoardStatus { Ready, Closed, TownOnly, StaleTurn, NoRolls, Rolled, Left, Help }
 
-public enum DiceBoardTile { Start, Ordinary, Gold, ExtraRoll, StepBack }
+public enum DiceBoardTile { Start, Ordinary, Gold }
 
 public static class DiceBoardLayout
 {
     public static ImmutableArray<DiceBoardTile> Tiles { get; } =
     [
         DiceBoardTile.Start, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Gold,
-        DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.ExtraRoll, DiceBoardTile.Ordinary,
-        DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.StepBack, DiceBoardTile.Ordinary,
+        DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
+        DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
+        DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
+        DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
+        DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
+        DiceBoardTile.Ordinary, DiceBoardTile.Gold, DiceBoardTile.Ordinary, DiceBoardTile.Ordinary,
     ];
 }
 
-public sealed record DiceBoardView(int Position, int Laps, int Rolls, bool Bonus, string TurnCode);
+public sealed record DiceBoardView(int Position, int Laps, int Rolls, bool Bonus, string TurnCode, int Allowance);
 
 public sealed record DiceBoardRoll(int First, int Second, DiceBoardTile Tile, bool CompletedLap, int MailedGold);
 

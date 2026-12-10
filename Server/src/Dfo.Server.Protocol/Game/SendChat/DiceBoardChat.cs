@@ -3,6 +3,8 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.DiceBoard;
 
 namespace Dfo.Server.Protocol.Game.SendChat;
 
@@ -14,8 +16,6 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
         DiceBoardTile.Start => 'S',
         DiceBoardTile.Ordinary => '.',
         DiceBoardTile.Gold => 'G',
-        DiceBoardTile.ExtraRoll => '+',
-        DiceBoardTile.StepBack => '<',
         _ => throw new ArgumentOutOfRangeException(nameof(tile)),
     }));
 
@@ -27,9 +27,11 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
         if (args.Length == 0 || !args[0].Equals("!dice", StringComparison.OrdinalIgnoreCase)) return false;
         if (GameRequestFreshness.IsStale(request.Metadata)) return true;
 
+        var open = args.Length == 2 && args[1].Equals("open", StringComparison.OrdinalIgnoreCase);
         var action = args.Length switch
         {
             1 => DiceBoardAction.Show,
+            2 when open => DiceBoardAction.Show,
             2 when args[1].Equals("leave", StringComparison.OrdinalIgnoreCase) => DiceBoardAction.Leave,
             3 when args[1].Equals("roll", StringComparison.OrdinalIgnoreCase) => DiceBoardAction.Roll,
             _ => DiceBoardAction.Help,
@@ -39,7 +41,10 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
             (_, token) => diceBoard.PlayAsync(recipient.Session, action, turn, token), ct).ConfigureAwait(false);
 
         var message = new ChatLineMessage(request.Mode, recipient.Session.WireUserId, Encoding.ASCII.GetBytes(Format(result)));
-        await outbox.RegisterExplicitAsync(recipient.Session.ConnectionId, new([message], []), ct).ConfigureAwait(false);
+        IReadOnlyList<IGameServerMessage> frames = open && result.Status == DiceBoardStatus.Ready
+            ? [new DiceBoardNativeReply(ServerMessageType.GameDiceBoardInfo, result), message]
+            : [message];
+        await outbox.RegisterSessionExplicitAsync(recipient.Session, new(frames, []), ct).ConfigureAwait(false);
         return true;
     }
 
@@ -47,14 +52,14 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
     {
         var action = result.Status switch
         {
-            DiceBoardStatus.Ready => $"Board: {Board} (gold, extra roll, step back).",
+            DiceBoardStatus.Ready => $"Board: {Board} (G: gold).",
             DiceBoardStatus.Closed => "Event closed.",
             DiceBoardStatus.TownOnly => "Enter town to play.",
             DiceBoardStatus.StaleTurn => "Turn expired. Use the current code.",
             DiceBoardStatus.NoRolls => "No rolls. Spend fatigue or wait for the daily reset.",
             DiceBoardStatus.Rolled => FormatRoll(result.Roll!),
             DiceBoardStatus.Left => "Board closed. !dice to resume.",
-            DiceBoardStatus.Help => "!dice | !dice roll <code> | !dice leave",
+            DiceBoardStatus.Help => "!dice open | !dice | !dice roll <code> | !dice leave",
             _ => throw new ArgumentOutOfRangeException(nameof(result)),
         };
         if (result.View is not { } view) return $"[Dice] {action}";
@@ -62,15 +67,9 @@ internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandW
         return FormattableString.Invariant($"[Dice] {action} | spot {view.Position}/{DiceBoardLayout.Tiles.Length - 1} | laps {view.Laps} | rolls {view.Rolls}{bonus} | !dice roll {view.TurnCode}");
     }
 
-    private static string FormatRoll(DiceBoardRoll roll)
+    internal static string FormatRoll(DiceBoardRoll roll)
     {
-        var effect = roll.Tile switch
-        {
-            DiceBoardTile.Gold => " Gold tile.",
-            DiceBoardTile.ExtraRoll => " Extra-roll tile.",
-            DiceBoardTile.StepBack => " Moved back one.",
-            _ => "",
-        };
+        var effect = roll.Tile == DiceBoardTile.Gold ? " Gold tile." : "";
         var lap = roll.CompletedLap ? " Lap completed." : "";
         var mail = roll.MailedGold > 0 ? FormattableString.Invariant($" Mailed {roll.MailedGold} gold.") : "";
         return FormattableString.Invariant($"Rolled {roll.First}+{roll.Second}.{effect}{lap}{mail}");
