@@ -49,8 +49,11 @@ BodyLength = 未知（字段集合已知不完整）
 
 <!-- 人工区：重新生成不会触碰本节及其之后的一切内容。 -->
 
-本协议尚无观察记录。取得样本后按 `<type>-<日期>-<序号>.hex` 存入同级 `samples/`，
-并在此说明产生它的客户端动作。证据规则见 [evidence.md](../../evidence.md)。
+## A21 静态复核
+
+**ClientStatic / Confirmed（结构）**。RVA `0x00B2E677` 一次读 `u8 state + u32 timestamp`。在 `0x00B2E6F4/0x00B2E6FA` 将状态是否非零及时间值写入小池塘窗口 `0x1CB` 的 `+0x264/+0x268`。后续分支还区分状态是否等于 1。RVA `0x0209F468` 经 getter `0x00B2E650` 取该时间值，减客户端当前时间基准并将正差换算为分钟，用 DSTR `0x11CF5/0x11CF6` 展示护符剩余时间。时间字段为增益截止值（**High**），线上的时基和状态值含义仍待证。
+
+使用 [0x01B2 复核](../client-to-server/0x01B2.md#a21-静态复核c2s-cmd-0x01b2) 的登记镜像及 dev DSTR。同号 [CMD 0x03FD](../client-to-server/0x03FD.md) 属婚房。本通知暂无归档实帧或实机确认。
 
 ## 待实机补全
 

@@ -132,3 +132,7 @@ CurrentImplementation。黑猫 `20079` 在暗黑城 NPC 广场 `2/4` 莱诺右�
 **ClientStatic / Confirmed**。两份 A21 镜像的 handler 均在 RVA `0x004A2967` 消费一个 `u8`，将其与 2 比较，随后在 `0x004A2987` 调用 DSTR helper `0x0234FCB0`，再处理动态 NPC 定义。
 
 **第三方参照**。S4A21 商业端 v3.3 的 `AdventurerMakerEntrance` 对 NPC `3093` 写入地图/NPC 脚本，使用 `1/2` 作显示／隐藏，通过 `KronosNpcBodyBuilder` 投影到本号。两份 PVF 均有该 NPC 与活动镇 `29`。NPC 投影在日服 A21 的启停与进出房间线序、状态字节、坐标及和通用 [NOTI 0x006C](NOTI-0x006C.md) 活动表的关系仍待原生样本。[入口和验证](../../../Document/tasks/a21-activity-502/README.md)
+
+## 钓鱼池塘（#95）
+
+**ContentStatic / CurrentImplementation。** dev PVF 的池塘 NPC 20205 声明显隐事件 2155。隔离服开启 `Fishing:EnableTownNpc` 后，GM 活动 60095 控制暗黑城活动广场 `2:2` 的候选点位 `(2050,240)`。隔离 TCP 核对关闭只撤下、开放先撤后摆、离开不重发与重进再次投影，并校验 [NOTI 0x006C](NOTI-0x006C.md) 的 2155 开关。原生模式同时摆放钓鱼精灵 20204（候选坐标 1940,240），为制饵窗口和商店提供入口。真实客户端渲染与点击结果仍待验收。见 [#95 原生实机步骤](../../../Document/tasks/a21-activity-95/native-ui.md#1123-原生隔离服)。

@@ -41,7 +41,7 @@ internal sealed class NpcShopDomainService(
     ISnorkelingDomainService snorkeling,
     IAdventurerTrainingDomainService training,
     IGuessNumberDomainService guessNumber,
-    IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle,
+    IMahjongDomainService mahjong, IJewelryBattleDomainService jewelryBattle, IFishingDomainService fishing,
     ICraneExchangeRuleService crane) : INpcShopDomainService
 {
     public async ValueTask<NpcShopPurchaseResult> PurchaseAsync(
@@ -70,7 +70,8 @@ internal sealed class NpcShopDomainService(
             || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await mahjong.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await fishing.CanAccessShopAsync(session, npcId, shopId, now, cancellationToken).ConfigureAwait(false))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
         if (crane.RestrictsShopAccess(npcId, shopId, onlineCharacters.StandingOf(session)?.Area))
             return NpcShopPurchaseResult.Refused(NpcShopRejection.ShopUnavailable);
@@ -225,7 +226,8 @@ internal sealed class NpcShopDomainService(
             || !await snorkeling.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await training.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
             || !await guessNumber.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
-            || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false))
+            || !await jewelryBattle.CanAccessShopAsync(session, npcId, now, cancellationToken).ConfigureAwait(false)
+            || !await fishing.CanAccessShopAsync(session, npcId, null, now, cancellationToken).ConfigureAwait(false))
             return new(NpcShopRejection.ShopUnavailable, []);
         var identity = await characters.Get(session.CharacterId).IdentityAsync(cancellationToken).ConfigureAwait(false);
         if (identity is null)
