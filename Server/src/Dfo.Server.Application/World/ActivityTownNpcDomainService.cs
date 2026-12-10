@@ -23,7 +23,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     TerraRaceTownRuleService terraRaceTown, SlotMachineTownNpcRuleService slotMachine,
     AdventurerTrainingTownNpcRuleService adventurerTraining, LuckyPickTownNpcRuleService luckyPick,
     FishingTownNpcRuleService fishing, FarmTownNpcRuleService farm,
-    BingoTownNpcRuleService bingo, TreasureCityExchange treasureCityExchange) : IActivityTownNpcDomainService
+    BingoTownNpcRuleService bingo, TreasureCityExchange treasureCityExchange,
+    ManagedEventTownNpcDomainService declared) : IActivityTownNpcDomainService
 {
     public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
         int? changedEventId, DateTimeOffset? at, CancellationToken ct)
@@ -117,6 +118,7 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
         if ((changedEventId is null || changedEventId == TreasureCityEvent.Definition.EventId)
             && await treasureCityExchange.ReadDisplayAsync(townId, areaId, now, ct).ConfigureAwait(false) is { } exchange)
             displays.Add(exchange);
+        displays.AddRange(await declared.ReadDisplaysAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false));
         return displays;
 
         bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>

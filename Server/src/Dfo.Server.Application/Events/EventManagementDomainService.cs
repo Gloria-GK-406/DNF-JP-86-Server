@@ -78,11 +78,13 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
         if (account.Value > 0)
             foreach (var managedEvent in events)
             {
-                if (managedEvent.Information is null && managedEvent.Definition.ScheduledTargets is null) continue;
+                if (managedEvent.Information is null && managedEvent.Definition.ScheduledTargets is null
+                    && managedEvent.Definition.Calendar.IsEmpty) continue;
                 var configuration = await configurations.ReadAsync(managedEvent.Definition, ct);
                 if (!await configurations.IsOpenAsync(managedEvent, configuration, now, ct)) continue;
                 open.Add(managedEvent.Definition.EventId);
                 if (managedEvent.Information is { } info) entries.AddRange(info.ProjectInfo(configuration));
+                entries.AddRange(ManagedEventCalendarProjection.Project(managedEvent, configuration));
             }
         foreach (var provider in infoEntries)
             entries.AddRange(await provider.GetEventInfoEntriesAsync(account, now, ct));
