@@ -131,8 +131,8 @@ internal sealed class TownTransitDomainService(
     }
 
     public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        destination.TownId == FarmEvent.TownId
-            ? (standing.TownId == FarmEvent.TownId ? null : standing)
+        destination.TownId is FarmEvent.TownId or IEpicRoadDomainService.TownId
+            ? (standing.TownId == destination.TownId ? null : standing)
             : placement.StoredPositionAfter(standing, destination);
 
     public async ValueTask<TownAreaMembershipChange?> CrossAsync(

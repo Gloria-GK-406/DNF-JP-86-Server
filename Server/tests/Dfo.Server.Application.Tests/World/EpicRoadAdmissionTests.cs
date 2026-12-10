@@ -116,7 +116,10 @@ public sealed class EpicRoadAdmissionTests
             Assert.False(nativeEvent.HasDetail);
             Assert.Equal(DungeonEntryFailure.MissingPrerequisite, (await Enter()).Failure);
             Assert.Null(await transit.RefuseCrossingAsync(session, seria, 28, 0, default));
-            Assert.NotNull(await transit.CrossAsync(session, 1, 28, 0, 300, 200, true, default));
+            var valley = new CharacterPositionState(28, 0, 300, 200, 0);
+            Assert.Equal(seria, transit.StoredPositionAfter(seria, valley));
+            Assert.Null(transit.StoredPositionAfter(valley, valley with { AreaId = 1 }));
+            Assert.NotNull(await transit.CrossAsync(session, 1, valley.TownId, valley.AreaId, valley.X, valley.Y, true, default));
             Assert.Single(transit.LeaveTown([session], TownAreaDepartureReason.DungeonSelection));
             Assert.Equal((byte)10, await domain.RemainingAsync(session.AccountId, clock.Now, default));
 

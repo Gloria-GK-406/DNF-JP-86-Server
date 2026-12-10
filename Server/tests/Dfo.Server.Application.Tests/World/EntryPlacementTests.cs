@@ -24,6 +24,20 @@ public sealed class EntryPlacementTests
         Assert.Equal(home, placement.StoredPositionAfter(house, home));
     }
 
+    [Fact]
+    public async Task Epic_road_gate_is_not_restored_from_a_legacy_saved_town()
+    {
+        var placement = Placement();
+        var channel = StubChannelEntryPolicy.GeneralChannel;
+        var result = await placement.ResolveAsync(channel, IEpicRoadDomainService.TownId, default);
+        Assert.True(await placement.CanEnterTownAsync(channel, IEpicRoadDomainService.TownId, default));
+        Assert.False(await placement.CanRememberInnAsync(IEpicRoadDomainService.TownId, default));
+        Assert.Equal(1, result.Spawn.TownId);
+        Assert.Equal(0, result.Spawn.AreaId);
+        var activityGate = new CharacterPositionState(IEpicRoadDomainService.TownId, 1, 474, 234, 5);
+        Assert.Null(placement.StoredPositionAfter(activityGate, activityGate));
+    }
+
     [Theory]
     [InlineData(1, true)]
     [InlineData(2, true)]
@@ -266,6 +280,7 @@ public sealed class EntryPlacementTests
                 Town(17, [Area(0, "saint-gate.map", TownAreaKind.Gate, 474, 234)]),
                 Town(10, [Area(0, "pvp-gate.map", TownAreaKind.Gate, 300, 200)]),
                 Town(19, [Area(0, "raid-gate.map", TownAreaKind.Gate, 400, 200)]),
+                Town(IEpicRoadDomainService.TownId, [Area(1, "activity-room.map", TownAreaKind.Gate, 474, 234)]),
             ], new Dictionary<string, MapGeometry>()),
             ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance);
 
