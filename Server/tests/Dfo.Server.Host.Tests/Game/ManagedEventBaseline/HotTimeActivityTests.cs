@@ -35,7 +35,7 @@ public sealed class HotTimeActivityTests
             services.AddSingleton<IHotTimeNativeContentSource, NativeLabContent>();
         });
         await server.SeedPlayerAsync();
-        var change = new EventChange(Id, 0, "configure", "疲劳燃烧", "热时", "", "", "",
+        var change = new EventChange(Id, 0, "configure", "疲劳燃烧", "热时", "本期测试说明", "", "",
             server.Now.AddMinutes(-1), server.Now.AddHours(1), Parameters(7));
         await Change(change);
         using (var unmatched = await server.ChangeAsGmAsync(new(Id, 1, "enable")))
@@ -44,6 +44,13 @@ public sealed class HotTimeActivityTests
         await Change(new(Id, 2, "enable"));
         await server.SelectCharacterAsync();
         AssertNative(true, 0);
+        var description = server.SelectedMessages.OfType<EventInformationMessage>().Single().Information
+            .Single(info => info.EventId == Id).Description;
+        Assert.Contains("屏幕底部疲劳条", description);
+        Assert.Contains("本段离下一阶段还差 X 点", description);
+        Assert.Contains("累计超过 6 点", description);
+        Assert.Contains("第 5 段（累计 5 点） 通关经验 +20%", description);
+        Assert.Contains("本期测试说明", description);
 
         await server.EnterFatigueRewardDungeonAsync(consumes: true);
         Assert.Equal((ushort)1, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);

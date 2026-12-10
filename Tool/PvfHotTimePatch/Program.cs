@@ -75,33 +75,28 @@ static void PatchNativeTable(Engine patch, NativeSettings settings)
 {
     const int width = HotTimeNativeTable.Columns;
     const int length = HotTimeNativeTable.Rows * width;
-    var colors = patch.Read("etc/(f)serverparameter.etc");
-    var templateStart = NativeStart(colors);
     var table = Enumerable.Repeat(Sym.Int(0), length).ToArray();
     for (var i = 0; i < settings.Stages.Length; i++)
     {
         var row = (i + 1) * width;
         table[row] = Sym.Int(settings.Stages[i].Threshold);
         table[row + 1] = Sym.Int(settings.Stages[i].ExperiencePercent);
-        colors.CopyTo(templateStart + row + 6, table, row + 6, 4);
     }
     table[^width] = Sym.Int(settings.Limit + 1);
 
     foreach (var path in HotTimeNativeTable.Paths)
     {
         var values = patch.Read(path);
-        var start = NativeStart(values);
-        values.RemoveRange(start, length);
+        var startTag = values.FindIndex(token => token.IsString && token.Text == HotTimeNativeTable.Section);
+        var endTag = startTag < 0 ? -1 : values.FindIndex(startTag + 1,
+            token => token.IsString && token.Text == HotTimeNativeTable.EndSection);
+        var originalLength = endTag - startTag - 1;
+        if (originalLength is not (70 or length))
+            throw new InvalidDataException($"Unexpected A21 hot-time table in {path}.");
+        var start = startTag + 1;
+        values.RemoveRange(start, originalLength);
         values.InsertRange(start, table);
         patch.Replace(path, values, "Align the A21 hot-time visual table with the managed season");
-    }
-
-    static int NativeStart(List<Sym> entries)
-    {
-        var tag = entries.FindIndex(token => token.IsString && token.Text == HotTimeNativeTable.Section);
-        if (tag < 0 || tag + length + 1 >= entries.Count || entries[tag + length + 1].Text != HotTimeNativeTable.EndSection)
-            throw new InvalidDataException("Expected the seven-row A21 hot-time table.");
-        return tag + 1;
     }
 }
 

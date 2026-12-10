@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Data.Events.Features.HotTime;
 
 namespace Dfo.Server.Application.Events.Features.HotTime;
 
@@ -16,10 +17,44 @@ public sealed class HotTimeEvent(HotTimeRuleService rules) : IManagedEventDeclar
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration)
     {
-        var calendar = Definition.DetailedInfo(configuration, "");
-        return rules.SupportsNativeProgress(rules.Read(configuration))
+        var rule = rules.Read(configuration);
+        var nativeProgress = rules.SupportsNativeProgress(rule);
+        var calendar = Definition.DetailedInfo(configuration, "") with
+        {
+            Description = Describe(rule, nativeProgress, configuration.Description),
+        };
+        return nativeProgress
             ? [calendar, calendar with { EventId = NativeBurningEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
             : [calendar];
+    }
+
+    private static string Describe(HotTimeRule rule, bool nativeProgress, string description)
+    {
+        var lines = new List<string>
+        {
+            "活动期间，普通地下城实际扣除的疲劳按角色累计。同一趟地下城重走已到过的房间，以及练习模式，都不会增加进度。",
+            "回城、换线和重登后可继续累计。恢复疲劳会增加可用余额，累计仍保留。",
+            $"单日累计超过 {rule.Limit} 点后热时结束，北京时间每日 06:00 重置。",
+        };
+        if (nativeProgress)
+            lines.Add("在屏幕底部疲劳条附近查看当前阶段。X/Y 表示本段离下一阶段还差 X 点，本段共需消耗 Y 点。");
+        for (var index = 0; index < rule.Stages.Length; index++)
+        {
+            var stage = rule.Stages[index];
+            var line = $"第 {index + 1} 段（累计 {stage.Threshold} 点） 通关经验 +{stage.ExperiencePercent}%";
+            if (rule.AttributeBuffs)
+            {
+                var attributes = HotTimeAttributes.Stages[index];
+                line += $"，四维 +{attributes.AllStats}";
+                if (attributes.SkillLevels > 0) line += $"，技能等级 +{attributes.SkillLevels}";
+                if (attributes.CooldownReduction > 0) line += $"，技能冷却 −{attributes.CooldownReduction}%";
+            }
+            if (stage.Restore > 0) line += $"，达到时恢复 {stage.Restore} 点疲劳";
+            lines.Add(line);
+        }
+        if (!string.IsNullOrWhiteSpace(description) && description != Definition.InitialConfiguration.Description)
+            lines.Add(description);
+        return string.Join('\n', lines);
     }
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => HotTimeRuleService.Configure(submitted);
