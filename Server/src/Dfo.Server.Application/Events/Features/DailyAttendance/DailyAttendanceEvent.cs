@@ -15,7 +15,8 @@ public sealed class DailyAttendanceEvent(IDailyAttendancePersistence progress, D
     public const string ClaimRefreshKind = "claim";
 
     public static ManagedEventDefinition Definition { get; } = new(2370, "daily-attendance",
-        new(0, "initial", false, "随时出席", "随时出席", "每天通关推荐地下城两次，日奖自动发送，累计奖通过活动窗口领取。",
+        new(0, "initial", false, "每日签到得好礼", "每日签到",
+            "Lv17 起，同账号每天通关 2 次推荐地下城即完成签到，日奖发至邮箱。累计签到满 5、15、20 天，可在活动窗口领取额外奖励。",
             "", "", null, null), SupportsNewSeason: true);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
