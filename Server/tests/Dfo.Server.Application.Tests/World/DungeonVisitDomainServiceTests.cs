@@ -57,6 +57,9 @@ public sealed class DungeonVisitDomainServiceTests
             var start = Open();
             Assert.NotNull(runs.TryMarkParticipantDead(member, start.RunId, start.RoomVersion));
             Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.TryMoveAsync(leader, start, plan.SuccessCell, default)).Failure);
+            Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.TryMoveAsync(leader, start, plan.FailureCell, default)).Failure);
+            Assert.Equal(start.RoomVersion, runs.Find(leader)!.RoomVersion);
+            Assert.Null(runs.Find(leader)!.ModeState);
             Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.FinishSeaChaseAsync(member, start, 1, default)).Failure);
             Assert.Equal(DungeonMoveFailure.StateRejected, (await visits.FinishSeaChaseAsync(leader, start, 3, default)).Failure);
             await using (var tx = scope.Begin())
@@ -82,7 +85,7 @@ public sealed class DungeonVisitDomainServiceTests
             var retry = Open();
             Assert.NotNull(runs.TryMarkParticipantDead(leader, retry.RunId, retry.RoomVersion));
             Assert.NotNull(runs.TryMarkParticipantDead(member, retry.RunId, retry.RoomVersion));
-            var failure = await TestUseCase.RunAsync(scope, () => visits.TryMoveAsync(leader, retry, plan.FailureCell, default));
+            var failure = await TestUseCase.RunAsync(scope, () => visits.FinishSeaChaseAsync(leader, retry, 0, default));
             Assert.Equal(failureMap, failure.Visit!.Run.CurrentRoomMapId);
             var afterFailure = runs.Find(leader)!;
             Assert.Empty(afterFailure.DeadParticipants);

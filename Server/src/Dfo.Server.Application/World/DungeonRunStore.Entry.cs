@@ -341,11 +341,9 @@ internal sealed partial class DungeonRunStore
             if (aggregate.Layout.IsSeaChaseOpening(aggregate.CurrentCell)
                 && aggregate.Layout.Mode is DungeonRunMode.SeaChase(var chase))
             {
-                var succeeded = target == chase.SuccessCell;
-                if (aggregate.ModeState is not null || !aggregate.ReadyParticipants.Contains(characterId)
-                    || (succeeded ? !seaChaseResult : target != chase.FailureCell))
+                if (!seaChaseResult || aggregate.ModeState is not null || !aggregate.ReadyParticipants.Contains(characterId))
                     return Refused("SeaChaseOpening", aggregate);
-                chaseOutcome = new(succeeded);
+                chaseOutcome = new(target == chase.SuccessCell);
                 reviveOnLanding = chase.ReviveOnLanding;
             }
             else if (seaChaseResult)

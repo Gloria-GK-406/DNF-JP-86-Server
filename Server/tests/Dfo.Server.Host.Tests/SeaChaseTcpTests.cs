@@ -9,6 +9,7 @@ public sealed class SeaChaseTcpTests
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
+    [InlineData(true, true)]
     public async Task Sea_chase_routes_and_clears_a_real_archive_run(bool success, bool moveBeforeReport)
     {
         await using var host = await EndToEndHostHarness.StartAsync();
@@ -79,10 +80,9 @@ internal sealed partial class EndToEndHostHarness
 
         var report = new byte[] { success ? (byte)1 : (byte)0, 0, 0, 0 };
         if (moveBeforeReport) await SendAsync(0x002D, MoveBody(1));
-        else await SendAsync(0x026D, report);
+        await SendAsync(0x026D, report);
         var landing = await ReadUntilAsync(stream, 0, 0x001D);
         AssertMap(landing, success ? (byte)6 : (byte)1, success ? 17079 : 17074);
-        if (moveBeforeReport) await SendAsync(0x026D, report);
         if (success)
         {
             foreach (var buff in new[] { 51, 52 })

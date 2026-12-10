@@ -233,8 +233,9 @@ internal sealed class DungeonVisitDomainService(
             return Refused(DungeonMoveFailure.StateRejected);
         if (!itemWarp && !trialWarp && !latest.Layout.CanTraverse(latest.CurrentCell, target))
             return Refused(DungeonMoveFailure.Disconnected);
-        if (latest.Layout.IsSeaChaseOpening(latest.CurrentCell) && latest.Layout.Mode is DungeonRunMode.SeaChase(var chase)
-            && (!latest.ReadyParticipants.Contains(characterId) || (!seaChaseResult && target == chase.SuccessCell)))
+        // A21 can request the near room before reporting either outcome.
+        if (latest.Layout.IsSeaChaseOpening(latest.CurrentCell)
+            && (!seaChaseResult || !latest.ReadyParticipants.Contains(characterId)))
             return Refused(DungeonMoveFailure.StateRejected);
 
         DungeonCellSeed? preparedCell = null;
