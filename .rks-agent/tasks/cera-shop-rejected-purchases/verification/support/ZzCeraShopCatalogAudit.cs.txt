@@ -1,0 +1,129 @@
+// Catalog audit harness, kept as a support file. To rerun, copy into
+// Server/tests/Dfo.Server.Application.Tests/Inventory/ as a .cs file, set
+// PVF_ARCHIVE_PATH and CERA_AUDIT_OUT, run it alone, then delete the copy.
+using System.Collections;
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Text;
+using Dfo.Pvf;
+using Dfo.Pvf.Tokens;
+using Dfo.Server.Abstractions.Content;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Data.Accounts;
+using Dfo.Server.Data.Content;
+using Dfo.Server.Data.Inventory;
+using Dfo.Server.Infrastructure.Content;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Dfo.Server.Application.Tests.Inventory;
+
+public sealed class ZzCeraShopCatalogAudit
+{
+    [SkippableFact]
+    public async Task Audit_all_catalog_products()
+    {
+        var output = Environment.GetEnvironmentVariable("CERA_AUDIT_OUT");
+        Skip.If(output is null || new PvfContentOptions().ResolveArchivePath() is null, "audit only");
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        using var shop = new CeraShopFixture(useArchive: true);
+        var catalog = shop.Host.Services.GetRequiredService<ICeraShopDefinitionSource>();
+        var rules = shop.Host.Services.GetRequiredService<ICeraShopRuleService>();
+        await catalog.GetProductAsync(0, default);
+        var rowsField = catalog.GetType().GetField("rows", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var ids = ((IDictionary)rowsField.GetValue(catalog)!).Keys.Cast<int>().OrderBy(x => x).ToArray();
+        using var archive = PvfArchive.Open(new PvfContentOptions().ResolveArchivePath()!);
+        var held = Enum.GetValues<BusinessInventorySpace>()
+            .ToDictionary(s => s, s => (IReadOnlyList<ItemReference>)Array.Empty<ItemReference>());
+        var now = CeraShopTestContent.Now;
+        var sb = new StringBuilder("product\tcategory\titem\tkind\tname\tsource\tcera\tgold\tperiod\tservice\tstage\trejection\tdetail\tgift\tlv1\n");
+        foreach (var id in ids)
+        {
+            var product = await catalog.GetProductAsync(id, default);
+            CeraShopItemDefinition? item = product is null ? null : await catalog.GetItemAsync(product.ItemId, default);
+            var (attribute, avatars, selections) = item is null ? ((byte)0, ImmutableArray<CeraShopAvatarChoice>.Empty, ImmutableArray<CeraShopSelection>.Empty)
+                : await ChoicesAsync(catalog, item);
+            var entry = new CeraShopPurchaseEntry(0, attribute, 0, id, avatars, selections);
+            var input = new CeraShopPurchaseInput(0, 0, 0, [entry]);
+            var quote = await rules.QuoteAsync(input, 85, now, default);
+            string stage = "quote", rejection = quote.Rejection.ToString(), detail = quote.Detail ?? "";
+            if (quote.Quote is { } q)
+            {
+                var plan = rules.Plan(q, held, int.MaxValue, new AccountCeraBalances(int.MaxValue / 2, 0, 0), 1);
+                stage = "plan"; rejection = plan.Rejection.ToString(); detail = plan.Detail ?? "";
+                if (plan.Rejection == CeraShopRejection.None)
+                {
+                    var restrictionPlan = rules.PlanRestrictions(q, new CeraShopRestrictionSnapshot([], []), now);
+                    if (restrictionPlan.Rejection != CeraShopRejection.None)
+                    { stage = "restriction"; rejection = restrictionPlan.Rejection.ToString(); detail = restrictionPlan.Detail ?? ""; }
+                }
+            }
+            var giftInput = new CeraShopPurchaseInput(0, 1, 0, [entry]) { GiftRecipientName = "x"u8.ToArray() };
+            var gift = await rules.QuoteAsync(giftInput, 85, now, default);
+            var low = await rules.QuoteAsync(input, 1, now, default);
+            var source = item?.Source ?? "";
+            sb.Append(id).Append('\t').Append(product?.Category).Append('\t').Append(product?.ItemId).Append('\t')
+              .Append(item?.Kind).Append('\t').Append(Clean(Name(archive, source))).Append('\t').Append(source).Append('\t')
+              .Append(product?.Price?.Cera).Append('\t').Append(product?.Price?.Gold).Append('\t').Append(product?.Price?.Period).Append('\t')
+              .Append(product?.IsService).Append('\t').Append(stage).Append('\t').Append(rejection).Append('\t')
+              .Append(Clean(detail)).Append('\t').Append(gift.Rejection).Append('\t').Append(low.Rejection).Append('\n');
+        }
+        await File.WriteAllTextAsync(output!, sb.ToString());
+    }
+
+    private static string Clean(string? s) => (s ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ');
+
+    private static async Task<(byte, ImmutableArray<CeraShopAvatarChoice>, ImmutableArray<CeraShopSelection>)> ChoicesAsync(
+        ICeraShopDefinitionSource catalog, CeraShopItemDefinition root)
+    {
+        if (root.Kind == CeraShopItemKind.Avatar)
+            return (root.Avatar is { SelectableAbilities.IsEmpty: false } a ? (byte)a.SelectableAbilities[0] : (byte)0, [], []);
+        if (root.Kind != CeraShopItemKind.Package) return (0, [], []);
+        var avatars = new Dictionary<int, byte>();
+        var selections = new List<CeraShopSelection>();
+        var anyAbility = false;
+        async Task Walk(CeraShopItemDefinition item, int depth)
+        {
+            if (depth > 8) return;
+            if (item.Kind == CeraShopItemKind.Avatar)
+            {
+                var abilities = item.Avatar?.SelectableAbilities ?? [];
+                if (!abilities.IsEmpty) anyAbility = true;
+                avatars.TryAdd(item.ItemId, abilities.IsEmpty ? (byte)0 : (byte)abilities[0]);
+                return;
+            }
+            if (item.Kind != CeraShopItemKind.Package) return;
+            var components = item.Components.ToList();
+            for (var g = 0; g < item.SelectionGroups.Length; g++)
+            {
+                if (selections.Any(s => s.PackageItemId == item.ItemId && s.GroupIndex == g)) continue;
+                selections.Add(new(item.ItemId, (ushort)g, 0));
+                if (!item.SelectionGroups[g].Choices.IsEmpty) components.Add(item.SelectionGroups[g].Choices[0]);
+            }
+            foreach (var c in components)
+                if (await catalog.GetItemAsync(c.ItemId, default) is { } child) await Walk(child, depth + 1);
+        }
+        await Walk(root, 0);
+        return (0, anyAbility ? avatars.Select(p => new CeraShopAvatarChoice(p.Key, p.Value)).ToImmutableArray() : [],
+            selections.ToImmutableArray());
+    }
+
+    private static string Name(PvfArchive archive, string source)
+    {
+        try
+        {
+            var path = source.Split(['#', ' '])[0];
+            var index = archive.FindFile(path);
+            if (index < 0) return "";
+            var reader = archive.OpenScript(index);
+            var take = false;
+            while (reader.Read(out var token))
+            {
+                var isText = token.Kind == PvfTokenKind.Identifier || token.IsString;
+                if (take && isText) return archive.ResolveString(token.Value);
+                take = token.Kind == PvfTokenKind.Identifier && archive.ResolveString(token.Value) == "[name]";
+            }
+        }
+        catch { }
+        return "";
+    }
+}
