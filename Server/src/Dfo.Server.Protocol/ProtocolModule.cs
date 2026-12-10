@@ -9,6 +9,7 @@ using Dfo.Server.Protocol.Game.GrowthSupport;
 using Dfo.Server.Protocol.Game.GuessNumber;
 using Dfo.Server.Protocol.Game.Bingo;
 using Dfo.Server.Protocol.Game.Mahjong;
+using Dfo.Server.Protocol.Game.DiceBoard;
 using Dfo.Server.Protocol.Game.SlotMachine;
 using Dfo.Server.Protocol.Game.AdventurerTraining;
 using Dfo.Server.Protocol.Game.Fishing;
@@ -260,6 +261,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddBingoNativeSlice();
         services.AddMahjongSlice();
         services.AddSlotMachineSlice();
+        services.AddDiceBoardSlice();
         services.AddAdventurerTrainingSlice();
         services.AddFishingSlice();
         services.AddLuckyPickSlice();

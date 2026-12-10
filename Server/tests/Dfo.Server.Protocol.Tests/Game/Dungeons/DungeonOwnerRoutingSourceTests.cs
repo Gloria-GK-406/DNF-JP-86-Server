@@ -64,6 +64,10 @@ public sealed class DungeonOwnerRoutingSourceTests(ITestOutputHelper output)
     private static readonly IReadOnlyList<Site> Allowed =
     [
         new(Rule.Stale, "Game/GameRequestFreshness.cs", "IsStale", 1, "the one definition of a stale frame"),
+        new(Rule.Stale, "Game/DiceBoard/DiceBoardNativeSlice.cs", "HandleAsync", 1,
+            "native dice commands reject replay before reading or changing the board"),
+        new(Rule.Stale, "Game/SendChat/DiceBoardChat.cs", "TryHandleAsync", 1,
+            "dice chat commands reject replay before reading or changing the board"),
         new(Rule.Stale, "Game/SendChat/BingoChat.cs", "TryHandleAsync", 1,
             "the bingo text entry cannot spend a new cube or replay native claim presentation on a stale area-chat frame"),
         new(Rule.Stale, "Game/Bingo/BingoNativeSlice.cs", "HandleAsync", 1,

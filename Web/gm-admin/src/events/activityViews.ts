@@ -3,6 +3,7 @@ import { WeeklyAttendanceSettings, type ActivitySettingsProps } from './WeeklyAt
 import { JoustSettings } from './JoustSettings';
 import { BingoParameters, initialBingoRules } from './BingoParameters';
 import { DropRateParameters, initialDropRates } from './DropRateParameters';
+import { DiceBoardParameters } from './DiceBoardParameters';
 import { GrowthEquipmentParameters, initialGrowthEquipment } from './GrowthEquipmentParameters';
 import { FatigueRewardParameters, initialFatigueReward } from './FatigueRewardParameters';
 import { LuckyCharacterParameters, initialLuckyCharacter, prepareLuckyCharacter } from './LuckyCharacterParameters';
@@ -37,6 +38,10 @@ function appliedNotice(entry: EventEntry) {
 export const activityViews: Readonly<Record<string, ActivityView>> = {
   'recommended-clear': { label: '适正地下城通关活动' },
   'pair-puzzle': { label: '翻牌配对' },
+  'dice-board': {
+    label: '骰子棋盘',
+    parameters: { Editor: DiceBoardParameters, initialValue: parameters => parameters },
+  },
   'phoenix-weapon': {
     label: '凤凰武器活动',
     parameters: { Editor: PhoenixWeaponParameters, initialValue: initialPhoenixWeapon },
