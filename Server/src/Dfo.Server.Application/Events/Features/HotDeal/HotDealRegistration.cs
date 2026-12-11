@@ -23,12 +23,15 @@ internal static class HotDealRegistration
 internal sealed class HotDealEvent(HotDealRuleService rules)
     : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
+    // The client opens its own hot deal window from this identity.
+    private const int NativePanelEventId = 2290;
+
     public static ManagedEventDefinition Definition { get; } = new(10540, "hot-deal",
         new(0, "first", false, "限时特卖", "限时特卖", "在暗黑城广场开放特惠专员和限量兑换。", "", "", null, null),
         SupportsNewSeason: false)
     {
         TownNpcs = [new(HotDealRuleService.EntranceNpc)],
-        Calendar = [new(), new() { ClientEventId = 2290, LinkKey = "hot deal event window/0/0" }],
+        Calendar = [new(), new() { ClientEventId = NativePanelEventId, LinkKey = "hot deal event window/0/0" }],
     };
 
     public ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => rules.CanPlaceEntranceNpcAsync(ct);

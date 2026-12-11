@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Accounts;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
@@ -77,6 +78,12 @@ public interface IManagedEventDynamicSurface
 {
     /// <summary>Adjusts or extends the declared calendar rows; called only while the event is open.</summary>
     EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) => declared;
+
+    /// <summary>
+    /// Whether the account belongs to the event's audience. Accounts outside it, such as accounts without PC room
+    /// eligibility, receive none of its calendar rows.
+    /// </summary>
+    bool ShowsCalendarTo(AccountId account) => true;
 
     /// <summary>Content prerequisites for placing this event's town NPCs, beyond the framework's map conflict check.</summary>
     ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => ValueTask.FromResult(true);

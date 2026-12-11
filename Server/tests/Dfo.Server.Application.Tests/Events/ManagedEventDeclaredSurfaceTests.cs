@@ -1,3 +1,4 @@
+using Dfo.Server.Data.Accounts;
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
@@ -198,6 +199,21 @@ public sealed class ManagedEventDeclaredSurfaceTests
         new(Configurations(events, saved),
             new ManagedEventDeploymentSwitches(new ConfigurationBuilder().AddInMemoryCollection(settings ?? new Dictionary<string, string?>()).Build()),
             new ManagedEventTownNpcRuleService(towns), TimeProvider.System);
+
+    [Fact]
+    public async Task Accounts_outside_the_audience_receive_no_calendar_rows()
+    {
+        var service = Calendar(new RegisteredManagedEvent(typeof(Audience), Definition(9001) with { Calendar = [new()] },
+            new Audience(new(2))));
+
+        Assert.Empty(await service.GetEventInfoListAsync(new(1), At, default));
+        Assert.Equal([9001], (await service.GetEventInfoListAsync(new(2), At, default)).Select(row => row.EventId));
+    }
+
+    private sealed class Audience(AccountId member) : IManagedEventDynamicSurface
+    {
+        public bool ShowsCalendarTo(AccountId account) => account == member;
+    }
 
     private sealed class DescribedCalendar : IManagedEventDynamicSurface
     {

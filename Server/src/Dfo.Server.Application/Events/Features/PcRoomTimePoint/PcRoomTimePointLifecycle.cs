@@ -65,7 +65,6 @@ internal static class PcRoomTimePointRegistration
         services.TryAddSingleton<IPcRoomTimePointEligibility>(sp => sp.GetRequiredService<PcRoomTimePointRuleService>());
         services.TryAddSingleton<PcRoomTimePointDomainService>();
         services.TryAddSingleton<IPcRoomTimePointDomainService>(sp => sp.GetRequiredService<PcRoomTimePointDomainService>());
-        services.AddSingleton<IEventInfoEntryDomainService>(sp => sp.GetRequiredService<PcRoomTimePointDomainService>());
         services.AddSessionDepartureParticipant<PcRoomTimePointDeparture>();
         services.AddScoped<PcRoomTimePointTick>();
         services.AddScheduledTask(new(PcRoomTimePointTick.TaskId, new IntervalTaskSchedule(TimeSpan.FromMinutes(1)), typeof(PcRoomTimePointTick))

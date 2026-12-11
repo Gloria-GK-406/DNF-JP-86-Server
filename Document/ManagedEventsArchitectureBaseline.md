@@ -92,7 +92,7 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 |---|---|---|---|---|---|---|
 | 活动开放判定 | 活动所属服务调用 `IsOpenAsync<T>` | 全部 | — | stable | confirmed | 各 `*DomainService` |
 | 生命周期、GM 配置 | E1 通用管理 | 全部 | — | stable | confirmed | `ManagedEvents.md` |
-| 日历、HUD 标记行、公告 | 声明 `Calendar`，依赖部署或参数的活动经 `ProjectCalendar` 选择、改写 | 全部 | PcRoomTimePoint 仍经 `IEventInfoEntryDomainService` | stable | confirmed | `ManagedEventSurfaceProjection.cs` |
+| 日历、HUD 标记行、公告 | 声明 `Calendar`，依赖部署或参数的活动经 `ProjectCalendar` 选择、改写 | 全部 | 非活动的主干行（安图恩团本频道标记）经 `ITrunkEventInfoDomainService` | stable | confirmed | `ManagedEventSurfaceProjection.cs` |
 | 活动专属客户端帧 | `IManagedEventClientParticipant` 锚点 | 33 处 | 约 8 个活动走 `ISessionEntryParticipant`；HotTime 直连 3 个 handler | migrating to 只走活动参与者锚点（默认） | likely | `Protocol/Game/<活动>` |
 | 活动 NPC 显隐 | E3 手写名册 | 全部 23 个 | — | migrating to 声明点位 + 可选动态提供者 | confirmed（方向为用户决定） | `ActivityTownNpcDomainService.cs` |
 | 活动参与主干时机 | 主干构造函数直接注入活动服务并逐个调用 | 多数（结算约 20、聊天 14、商店 13、完成券 7…） | 登记式：世界掉落贡献 4、Boss 通关钩子 12、礼包开启 2、客户端参与者 33 | migrating to 时机 owner 定义的登记接缝 | confirmed（方向为用户决定） | 见 Suspected |

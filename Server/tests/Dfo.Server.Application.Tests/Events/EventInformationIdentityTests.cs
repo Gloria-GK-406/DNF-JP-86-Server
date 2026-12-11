@@ -110,7 +110,7 @@ public sealed class EventInformationIdentityTests
         public ValueTask<bool> ReconcileAsync(int eventId, DateTimeOffset now, CancellationToken ct, bool notifyClients = true) => throw new NotSupportedException();
     }
 
-    private static EventManagementDomainService Create(RegisteredManagedEvent[] events, params IEventInfoEntryDomainService[] standalone) =>
+    private static EventManagementDomainService Create(RegisteredManagedEvent[] events, params ITrunkEventInfoDomainService[] standalone) =>
         new(new(events, TestRequired.Absent<IEventPersistence>((_, _) => ValueTask.FromResult<EventConfiguration?>(null)),
             new EventPeriodRuleService(), TestRequired.TransactionScope()), new UnusedLifecycle(), standalone);
 

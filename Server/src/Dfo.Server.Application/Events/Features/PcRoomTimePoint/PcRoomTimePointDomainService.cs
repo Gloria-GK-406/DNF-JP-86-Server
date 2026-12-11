@@ -11,13 +11,8 @@ namespace Dfo.Server.Application.Events;
 internal sealed class PcRoomTimePointDomainService(IEventPersistence events, IEventPeriodRuleService periods,
     IPcRoomTimePointEligibility eligibility, IPcRoomTimePointPersistence store, IDailyResetRuleService reset,
     PcRoomTimePointRuleService rules, IItemDeliveryDomainService delivery, SelectedSessionDomainService sessions)
-    : IPcRoomTimePointDomainService, IEventInfoEntryDomainService
+    : IPcRoomTimePointDomainService
 {
-    public async ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct) =>
-        await ActiveAsync(account, now, ct) is { } active
-            ? [PcRoomTimePointEvent.Definition.DetailedInfo(active.Configuration, "")]
-            : [];
-
     public async ValueTask<PcRoomTimePointState?> StateAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         if (await ActiveAsync(account, now, ct) is not { } active) return null;
