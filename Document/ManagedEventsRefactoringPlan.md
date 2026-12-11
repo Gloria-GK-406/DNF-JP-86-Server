@@ -253,6 +253,9 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 - Change closure after refactoring: 一个活动的所有代码位于其活动目录与协议切片
 - Decision needed before starting: none
 
+- 拆分：W10a 活动自有部分归位（魔豆副本、决斗回放、无限疲劳、爆率提升、同名类型）；W10b 副本入口类活动与幸运角色（每日首领塔、抓住安图妮、友情地狱、赫拉斯、刀剑塔、南谷、圆桌、幸运角色的选角与入场帧）；W10c 其余声明与契约纯移动并加守护；W10d 顺带项。
+- W10a：魔豆副本服务移入活动目录，改为 `IDungeonEntryRoute` 登记，删除 `IBeanstalkDungeonDomainService`；魔豆状态帧由魔豆切片登记。回放需求 `Joust` 改为通用的 `ManagedEventStates`，快照携带 `ManagedEventReplayState` 列表，决斗以回放参与者与回放帧登记。无限疲劳改为 `IFatigueConsumptionWaiver`，爆率提升把自己的全局掉落收益来源移入活动目录，玩法参数规则只保留倍率合成。成长胶囊心愿的命令处理器改名，避免与消息枚举同名。
+
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
 | 1 | migrate | 逐活动移动与拆分（纯移动提交，不夹带逻辑变化） | 全部 | 全量 Unit、Host、录制 | 每组提交 |

@@ -286,6 +286,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddPvpBattleSlice();
         services.AddStreetAssaultBattleSlice(configuration);
         services.AddGameMessageSending();
+        services.TryAddSingleton<Game.ManagedEvents.ManagedEventReplayFrames>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink, ReplayStateProjectionDelivery>();
         services.AddDungeonsSlice();
         services.AddCharacterDeathSlice(configuration);

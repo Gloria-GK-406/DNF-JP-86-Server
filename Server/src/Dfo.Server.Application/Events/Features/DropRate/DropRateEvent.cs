@@ -3,7 +3,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Events;
 
 // Identity 7 is the drop ratio slot of the 70 server (CItemDropRatioEvent); A21 is only known to list it.
 internal sealed class DropRateEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventDynamicSurface

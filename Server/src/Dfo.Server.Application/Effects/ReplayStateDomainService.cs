@@ -55,7 +55,7 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
     IHerasQuotaDomainService herasQuotas,
     IDimensionDungeonDomainService dimensionQuotas,
     IEpicBookDomainService epicBooks,
-    Dfo.Server.Abstractions.Events.IJoustProjectionDomainService jousts,
+    IEnumerable<IManagedEventReplayParticipant> eventStates,
     IIllusionTowerDomainService towers,
     IDungeonParticipationDomainService dungeonParticipation,
     ITownDisguiseDomainService disguises,
@@ -209,7 +209,17 @@ internal sealed class ReplayStateDomainService(IDomainTransactionAccessor transa
             ? (await epicBooks.GetBalancesAsync(session.AccountId, ct).ConfigureAwait(false)).ToImmutableArray() : default,
           StoryBook = needs.HasFlag(ReplayProjectionNeeds.StoryBook)
             ? await storyBooks.ReadAsync(session.AccountId, ct).ConfigureAwait(false) : null,
-          Joust = needs.HasFlag(ReplayProjectionNeeds.Joust)
-            ? await jousts.ReadAsync(session.CharacterId,at,ct).ConfigureAwait(false) : null };
+          EventStates = needs.HasFlag(ReplayProjectionNeeds.ManagedEventStates)
+            ? await ReadEventStatesAsync(session.CharacterId, at, ct).ConfigureAwait(false) : [] };
+    }
+
+    private async ValueTask<ImmutableArray<ManagedEventReplayState>> ReadEventStatesAsync(CharacterId character,
+        DateTimeOffset at, CancellationToken ct)
+    {
+        var states = ImmutableArray.CreateBuilder<ManagedEventReplayState>();
+        foreach (var participant in eventStates)
+            if (await participant.ReadAsync(character, at, ct).ConfigureAwait(false) is { } state)
+                states.Add(state);
+        return states.ToImmutable();
     }
 }

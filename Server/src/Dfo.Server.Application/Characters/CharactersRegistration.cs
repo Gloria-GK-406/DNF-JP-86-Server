@@ -31,7 +31,7 @@ internal static class CharactersRegistration
 {
     internal static IServiceCollection AddCharacters(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddManagedEvent<UnlimitedFatigueEvent>();
+        services.AddUnlimitedFatigue();
         services.AddManagedEvent<LuckyCharacterEvent>();
         services.TryAddSingleton<ILuckyCharacterEventQuery, LuckyCharacterEventQuery>();
         services.TryAddSingleton<LuckyCharacterBenefitRuleService>();

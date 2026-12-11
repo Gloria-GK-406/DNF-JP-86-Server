@@ -68,6 +68,8 @@ public interface IGmJoustDomainService
 
 public interface IJoustProjectionDomainService
 { ValueTask<JoustState> ReadAsync(CharacterId character, DateTimeOffset now, CancellationToken ct); }
+/// <summary>The joust board a replay snapshot carries for the joust slice to redraw.</summary>
+public sealed record JoustReplayState(JoustState State) : Dfo.Server.Abstractions.Effects.ManagedEventReplayState;
 public enum JoustLifecycleNotificationKind { RoundStarted, PhaseChanged, RoundEnded }
 public sealed record JoustLifecycleNotification(JoustState State, JoustLifecycleNotificationKind Kind)
     : Dfo.Server.Abstractions.Notifications.INotification<JoustLifecycleNotification>;

@@ -13,7 +13,6 @@ internal static class GameplayParametersRegistration
         services.TryAddSingleton<GameplayParameterRuleService>();
         services.TryAddSingleton<GameplayParametersDomainService>();
         services.TryAddSingleton<IFatigueConsumptionQuery>(p => p.GetRequiredService<GameplayParametersDomainService>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<GlobalDropBenefitContext>, DropDrawMultiplierBenefits>());
         services.TryAddSingleton<IDropDrawMultiplierDomainService, DropDrawMultiplierDomainService>();
         return services;
     }

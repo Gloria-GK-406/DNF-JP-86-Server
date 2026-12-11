@@ -71,6 +71,8 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 活动城镇 | 实现 `ITownAccessParticipant`，`AddTownAccess<T>(TownAccessRules)` 登记 | 按城镇 ID 唯一；参与者与规则成对登记，缺一或重复在构建登记表时失败 | 进入（含城内移动）与离开的准入，拒绝时给出提示文字；规则声明返回点、同城可见与按账号分实例 |
 | 活动任务规则 | 实现 `IQuestRuleParticipant`，`AddQuestRule<T>()` 登记 | 按任务 ID 唯一，重复登记在构建登记表时失败 | 是否可见（取代目录的 NPC 曝光）、接受地点、客户端上报、服务端事实推进与交付时的领取；登记的任务由服务端计数 |
 | 副本入场路由 | 实现 `IDungeonEntryRoute`，`TryAddEnumerable` 登记 | 按副本 ID 唯一，重复登记在构建路由时失败 | 城镇选择的授权与入场；路由排在主干自行处理的副本种类之后、遗迹之前 |
+| 回放状态 | 实现 `IManagedEventReplayParticipant`，`TryAddEnumerable` 登记；协议切片继承 `ManagedEventReplayStateFrames<TState>`，`AddManagedEventReplayFrames<T>()` 登记 | 按状态类型唯一，重复登记在构建登记表时失败；回放快照带出未登记帧的状态时投影失败 | 请求 `ReplayProjectionNeeds.ManagedEventStates` 时提供本活动的状态（`ManagedEventReplayState` 子类型），协议切片按它组帧 |
+| 疲劳消耗豁免 | 实现 `IFatigueConsumptionWaiver`，`TryAddEnumerable` 登记 | 不需唯一；任一豁免生效即不扣疲劳 | 自己的生效判定，例如活动期间 |
 | 装备强化 | 实现 `IEquipmentReinforcementParticipant`，`TryAddEnumerable` 登记 | 按登记顺序询问；第一个认领目标的参与者决定结果 | 在强化事务内认领自己的强化目标并按自己的规则结算，或拒绝某种材料用于该目标 |
 | 强化后进度 | 订阅 `EquipmentReinforced`（可靠投递） | 每个活动一个订阅者 | 提交后按物品标识重读装备并记录；需要刷新时发本活动的 `EventSignal` |
 | 活动强化券内容 | 实现 `IPvfUpgradeTicketReader`（Infrastructure），`TryAddEnumerable` 登记 | 按物品 ID 唯一，重复登记在构建强化内容源时失败 | 读取只有本活动内容描述的强化券定义 |

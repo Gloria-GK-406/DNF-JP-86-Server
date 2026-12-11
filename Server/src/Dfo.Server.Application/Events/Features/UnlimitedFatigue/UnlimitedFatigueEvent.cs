@@ -1,7 +1,7 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 
-namespace Dfo.Server.Application.Characters;
+namespace Dfo.Server.Application.Events;
 
 // Identity 1 is the unlimited fatigue slot of the 70 server (CEventManager); A21 is only known to list it.
 internal sealed class UnlimitedFatigueEvent : IManagedEventDeclaration
