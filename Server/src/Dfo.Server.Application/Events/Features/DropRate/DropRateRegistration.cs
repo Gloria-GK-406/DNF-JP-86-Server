@@ -10,6 +10,7 @@ internal static class DropRateRegistration
     internal static IServiceCollection AddDropRate(this IServiceCollection services)
     {
         services.AddManagedEvent<DropRateEvent>();
+        services.TryAddSingleton<DropRateRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<GlobalDropBenefitContext>, DropRateBenefits>());
         return services;
     }
