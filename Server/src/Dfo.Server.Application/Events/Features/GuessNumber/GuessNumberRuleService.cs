@@ -61,7 +61,7 @@ public sealed class GuessNumberRuleService(IItemPlacementRuleService placement, 
             for (var digit = -1; digit <= 9; digit++)
             {
                 var itemId = GuessNumberEvent.DigitItem(digit);
-                if (await actions.GetAsync(itemId, ct) is not { IsReadable: true, GuessNumberDigit: int operand } || operand != digit
+                if (DigitOperand(await actions.GetAsync(itemId, ct)) is not { } operand || operand != digit
                     || await placement.PlacementForAsync(itemId, ct) is not { WorldClass: ItemWorldClass.Interchangeable })
                     return new($"猜数道具 {itemId} 缺少可用的数字动作或物品定义。");
             }
@@ -78,12 +78,18 @@ public sealed class GuessNumberRuleService(IItemPlacementRuleService placement, 
         }
     }
 
+    /// <summary>The stackable action of a digit item: its operands are the digit (-1 for a random one) and 1.</summary>
+    internal const string DigitAction = "[guess number item]";
+
+    private static int? DigitOperand(StackableActionDefinition? definition) =>
+        definition is { IsReadable: true, Action: DigitAction, ActionOperands: [var digit and >= -1 and <= 9, 1] } ? digit : null;
+
     internal async ValueTask<int> ReadDigitOperandAsync(int itemId, int level, DateTimeOffset at, CancellationToken ct)
     {
-        if (await actions.GetAsync(itemId, ct).ConfigureAwait(false) is not { IsReadable: true, GuessNumberDigit: int operand } definition
-            || operand is < -1 or > 9 || itemId != GuessNumberEvent.DigitItem(operand))
+        var definition = await actions.GetAsync(itemId, ct).ConfigureAwait(false);
+        if (DigitOperand(definition) is not { } operand || itemId != GuessNumberEvent.DigitItem(operand))
             throw new OpeningRejectedException(OpeningRejection.WrongItem, "The source is not a guess-number digit item.");
-        if (level < definition.MinimumLevel || level > definition.MaximumLevel
+        if (level < definition!.MinimumLevel || level > definition.MaximumLevel
             || definition.ExpiresAtUnixSeconds > 0 && at.ToUnixTimeSeconds() >= definition.ExpiresAtUnixSeconds)
             throw new OpeningRejectedException(OpeningRejection.ItemUnusable, "Guess-number digit item is unavailable.");
         return operand;

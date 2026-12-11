@@ -66,12 +66,17 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 背包使用道具 | 实现 `IStackableUseParticipant`，`AddStackableUseParticipant<T>()` | 按物品 ID 全局唯一，重复登记在构建登记表时失败 | 使用效果与扣除；需要额外帧时返回自己的 `ItemUseOutcome` 子类型 |
 | 道具使用结果帧 | 实现 `IStackableUseOutcomeFrames`，在活动协议切片中 `AddStackableUseOutcomeFrames<T>()` | 按结果类型唯一；每个 `ItemUseOutcome` 子类型都必须有登记，由登记测试守护 | 回包之后的帧，可保留、追加或替换普通的背包帧 |
 | 堆叠动作（CMD 0x0204） | 实现 `IQuestClearCouponAction`，在活动协议切片中 `AddQuestClearCouponAction<T>()` | 按动作码唯一；共用动作码时由次要方按来源物品 ID 认领，物品认领优先；不得与主干自己判定的动作码重叠 | 写单元内的结算、操作数校验、失败错误码与提交后的回包 |
+| NPC 传送落点 | 实现 `INpcTeleportDestination`，`AddNpcTeleportDestination<T>()` | 按 NPC ID 全局唯一，重复登记在构建登记表时失败 | 在活动开放、NPC 可放置时给出 NPC 旁的落点，否则返回 null |
 
 聊天指令只处理不带物品链接的区域聊天。截获阶段在登记处声明：`BeforeChecks` 在会话、长度与发送前检查之前，指令自己检查会话，目前只有勇士酷跑使用；`AfterChecks` 在这些检查之后。分派按去掉首尾空白后的第一个词查表，各指令再按自己的语法解析。
 
 背包使用道具先问物品的登记方，再走复活币、入场券、经验道具等主干道具。登记方返回的 `ItemUseOutcome` 由主干原样带到协议层，再交给同类型的结果帧登记方；主干不读取其内容。
 
 堆叠动作在动作码分派之前先判定史诗之路入场券（按物品认领，仍在主干入场券服务中）。动作码有登记方时，操作数校验、写单元名、失败错误码与回包都由登记方决定；主干不再为这些动作码保留常量或分支。0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领。
+
+NPC 传送药水（`[npc teleport potion]`）属于原生传送机制：内容源接受所有此类物品，请求须带上 NPC 所在城镇与区域，落点由登记了该 NPC 的一方给出，区域不符或无登记方时拒绝。活动可按物品 ID 自行限定接受哪些药水。到达 NPC 旁时按活动到达时机投影，见下文客户端组帧中的城镇切区。
+
+堆叠物品内容记录只保留通用字段：`Action` 是 `[action type]` 的动作名，`ActionOperands` 是其后的整数操作数（含非整数时为空）。动作名与操作数的含义由使用它的规则服务解释，例如宾果盒的最大号码、猜数字道具的数字；内容记录不为活动设专属字段。
 
 商店准入同时用于购买和限购查询。一次访问交给拥有该 NPC 和该商店的登记方，每一方都准入才放行。限购查询不带商店 ID，只交给 NPC 的拥有方；需要商店 ID 才能判定的登记方按自己的商店回答。主干领域（如宝藏城、圆桌、娃娃机兑换）使用同一登记点。
 

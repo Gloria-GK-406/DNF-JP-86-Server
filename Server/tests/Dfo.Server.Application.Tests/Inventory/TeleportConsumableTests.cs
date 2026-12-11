@@ -3,6 +3,7 @@ using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Tests.Support;
 using Dfo.Server.Application.Tests.World;
 using Dfo.Server.Data.Characters;
@@ -39,8 +40,8 @@ public sealed class TeleportConsumableTests
         return f;
     }
     internal static ValueTask Send(ShopFixture f, ushort sequence = 7, short slot = 65, int item = 2000, byte town = 11,
-        byte reserved = 0, short x = short.MaxValue) => EffectRequestTransport.Send(f,
-            new TeleportRequest(new(1, 0x00ED, 0, sequence), slot, item, reserved, town, 0, x, short.MaxValue));
+        byte reserved = 0, short x = short.MaxValue, byte area = 0) => EffectRequestTransport.Send(f,
+            new TeleportRequest(new(1, 0x00ED, 0, sequence), slot, item, reserved, town, area, x, short.MaxValue));
 
     [Theory]
     [InlineData(65)]
@@ -201,6 +202,34 @@ public sealed class TeleportConsumableTests
         });
     }
 
+    [Theory]
+    [InlineData(NpcPotion, 3, true)]
+    [InlineData(NpcPotion, 4, false)]
+    [InlineData(NpcPotion, 0, false)]
+    [InlineData(UnplacedNpcPotion, 3, false)]
+    public async Task Npc_potion_lands_beside_its_registered_npc_only_when_asked_for_that_npcs_area(int item, byte area, bool lands)
+    {
+        using var f = Fixture(services => services.AddNpcTeleportDestination<NpcBesideGate>());
+        await f.Seed(65, item, 2);
+        await Send(f, item: item, area: area, x: area == 0 ? short.MaxValue : (short)1);
+        Assert.Equal(lands ? 1 : 2, f.Count(item));
+        TestGameplay.Run(f.Services, () =>
+        {
+            Assert.Equal(lands ? NpcBesideGate.Landing : Start,
+                f.Services.GetRequiredService<IOnlineCharacterRuntimeDomainService>().PositionOf(f.Session.CharacterId));
+            if (lands)
+                Assert.True(f.Services.GetRequiredService<ITownAreaDomainService>().Find(f.Session.CharacterId)!.SharesTownPresence);
+        });
+    }
+
+    [Fact]
+    public void An_npc_with_two_teleport_owners_fails_when_the_table_is_built()
+    {
+        var failure = Assert.Throws<InvalidOperationException>(() =>
+            new Dfo.Server.Application.Inventory.NpcTeleportDestinations([new NpcBesideGate(), new NpcBesideGate()]));
+        Assert.Contains($"NPC {NpcBesideGate.Npc}", failure.Message);
+    }
+
     [Fact]
     public async Task Destination_level_requirement_and_dungeon_state_refuse_without_consuming()
     {
@@ -256,10 +285,30 @@ public sealed class TeleportConsumableTests
         Assert.Empty(f.Sender.Messages);
     }
 
+    private const int NpcPotion = 3100;
+    private const int UnplacedNpcPotion = 3101;
+
     private sealed class Definitions : ITeleportConsumableDefinitionSource
     {
         public ValueTask<TeleportConsumableDefinition?> GetAsync(int itemId, CancellationToken ct) =>
-            ValueTask.FromResult<TeleportConsumableDefinition?>(itemId == 2000 ? new([11]) : null);
+            ValueTask.FromResult<TeleportConsumableDefinition?>(itemId switch
+            {
+                2000 => new([11]),
+                NpcPotion => new([11], NpcBesideGate.Npc),
+                UnplacedNpcPotion => new([11], NpcBesideGate.Npc + 1),
+                _ => null,
+            });
+    }
+
+    private sealed class NpcBesideGate : Dfo.Server.Application.Inventory.INpcTeleportDestination
+    {
+        internal const int Npc = 77;
+        internal static readonly CharacterPositionState Landing = new(11, 3, 500, 260, 0);
+
+        public int NpcId => Npc;
+
+        public ValueTask<CharacterPositionState?> DestinationAsync(int itemId, byte townId, DateTimeOffset at, CancellationToken ct) =>
+            ValueTask.FromResult<CharacterPositionState?>(townId == Landing.TownId ? Landing : null);
     }
     private sealed class UseRules(bool persistent = false) : IItemUseRuleDefinitionSource
     {

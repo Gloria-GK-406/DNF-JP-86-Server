@@ -17,6 +17,7 @@ internal static class PhantomAnvilRegistration
             provider.GetRequiredService<IPhantomAnvilContentSource>(), provider.GetRequiredService<ITownDefinitionSource>()));
         services.TryAddSingleton<IPhantomAnvilDomainService, PhantomAnvilDomainService>();
         services.AddManagedEvent<PhantomAnvilEvent>();
+        services.AddNpcTeleportDestination<PhantomAnvilTeleportDestination>();
         services.AddScoped<PhantomAnvilDailyRefresh>();
         services.AddScheduledTaskFactory(sp => new(PhantomAnvilDailyRefresh.TaskId,
             new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(PhantomAnvilDailyRefresh)));

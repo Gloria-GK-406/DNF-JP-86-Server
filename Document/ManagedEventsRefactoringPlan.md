@@ -133,9 +133,9 @@ Risks: 限购查询改为与购买同口径。原查询链缺少麻将、哥特�
 - Target:
   - `IStackableUseParticipant` 按物品 ID 登记。
   - `IQuestClearCouponAction` 按动作码登记，构建时校验唯一；0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领，物品认领优先。
-  - `ITeleportConsumableParticipant` 按物品 ID 登记。
+  - 传送药水按 NPC 登记落点：`INpcTeleportDestination` 按 NPC ID 唯一；内容源接受所有 NPC 传送药水，请求的区域须与落点一致。
   - 主干结果改为通用回执加活动自己的结果类型（`ItemUseOutcome`、`QuestClearCouponSettlement`），活动帧由活动登记的组帧方或动作方发出。帧仍用事务内的状态快照，不在提交后重读，回包内容与原先一致。
-  - 内容记录中的 `BingoMaximumNumber`、`"[bingo]"` 移入活动内容源。
+  - 内容记录中的 `BingoMaximumNumber`、`GuessNumberDigit` 等活动字段改为通用的 `ActionOperands`，动作名与操作数由活动规则服务解释。
   - 史诗之路入场券仍由主干入场券服务按物品判定，排在动作码分派之前；随入场券服务一起处理。
 - 拆分：W5a 道具使用与堆叠动作；W5b 传送与内容记录字段。
 - Variation shape: different behavior（每个道具效果不同），按键分派
@@ -145,7 +145,7 @@ Risks: 限购查询改为与购买同口径。原查询链缺少麻将、哥特�
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
 | 1 | expand | 三个登记接口与分派器，未命中走旧路径 | 不变 | Unit：键冲突 | 回退 |
-| 2 | migrate | 气球、宾果开盒；完成券 7 个活动；幻影铁砧传送 | 道具效果、扣除、回包与刷新帧 | 本包开头补齐的特征测试、Host、录制 | 每组提交 |
+| 2 | migrate | 气球、宾果开盒；完成券 7 个活动；幻影铁砧传送落点 | 道具效果、扣除、回包与刷新帧 | 本包开头补齐的特征测试、Host、录制 | 每组提交 |
 | 3 | contract | 删除串行尝试、主干结果活动字段、完成券 switch 活动分支与常量、内容记录活动字段；删白名单 | — | W0、Unit | 该提交 |
 
 ## W6 NPC 与日历表层声明化（D-03、D-12、D-13、D-17）

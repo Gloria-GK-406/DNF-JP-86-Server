@@ -46,10 +46,16 @@ public sealed record TeleportConsumableReceipt(SelectedSessionIdentity Session, 
     ItemSnapshot? RemainingCore, ItemIdentity? Identity)
 {
     public CharacterPositionState Position => Movement.After;
+
+    /// <summary>Whether the potion landed beside an NPC rather than at the town gate.</summary>
+    public bool ArrivedAtNpc { get; init; }
 }
+
+/// <summary>Where the client asked to go: a town gate, or the town and area of the NPC a potion names.</summary>
+public readonly record struct TeleportTarget(byte TownId, byte? NpcAreaId);
 public sealed record TeleportConsumableResult(ItemUsability Status, TeleportConsumableReceipt? Receipt = null);
 public interface ITeleportConsumableDomainService
 {
     ValueTask<TeleportConsumableResult> UseAsync(SelectedSessionIdentity session, BusinessSlot source,
-        int expectedItemId, byte townId, ChannelEntryIdentity channel, IEffectFootprintRecorder footprint, CancellationToken ct);
+        int expectedItemId, TeleportTarget target, ChannelEntryIdentity channel, IEffectFootprintRecorder footprint, CancellationToken ct);
 }
