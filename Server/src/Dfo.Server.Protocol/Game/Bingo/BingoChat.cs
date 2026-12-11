@@ -4,14 +4,21 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Events;
-using Dfo.Server.Protocol.Game.Bingo;
+using Dfo.Server.Protocol.Game.SendChat;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.Bingo;
 
 /// <summary>Private text entry for the bingo candidate through the existing area-chat route.</summary>
 internal sealed class BingoChat(IBingoDomainService bingo, IBingoNativeDomainService nativeBingo,
     ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock)
+    : IChatCommandParticipant
 {
+    public string Command => "!bingo";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct) =>
+        await TryHandleAsync(line.Execution, line.Recipient, line.Request, ct).ConfigureAwait(false) ? true : null;
+
     public async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
         SendChatRequest request, CancellationToken ct)
     {

@@ -8,6 +8,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.YundyRunActivity;
 
@@ -64,6 +65,7 @@ internal static class YundyRunRegistration
 {
     internal static void AddYundyRunSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<YundyRunChat>();
         services.AddGameCmdMessageDecoder<YundyRunDecoder>(ClientMessageType.GameYundyRunReport);
         services.AddManagedEventClientParticipant<YundyRunClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterSchedules, 65),

@@ -9,6 +9,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.PhoenixWeapon;
 
@@ -62,6 +63,7 @@ internal static class PhoenixWeaponRegistration
 {
     internal static void AddPhoenixWeaponSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<PhoenixWeaponChatEntry>();
         services.AddGameCmdMessageDecoder<PhoenixLevelRewardDecoder>(ClientMessageType.GamePhoenixLevelReward);
         services.AddGameCmdMessageEncoder<PhoenixLevelRewardAck, PhoenixLevelRewardAckEncoder>();
         services.AddGameCmdMessageDecoder<PhoenixPermanentDecoder>(ClientMessageType.GamePhoenixPermanent);

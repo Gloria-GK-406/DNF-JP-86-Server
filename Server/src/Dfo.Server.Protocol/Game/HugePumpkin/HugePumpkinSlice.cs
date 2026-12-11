@@ -7,6 +7,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.HugePumpkin;
 
@@ -89,6 +90,7 @@ internal static class HugePumpkinSlice
 {
     internal static IServiceCollection AddHugePumpkinSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<HugePumpkinChat>();
         services.AddGameCmdMessageDecoder<PumpkinInfoDecoder>(ClientMessageType.GameHugePumpkinInfo);
         services.AddGameCmdMessageDecoder<PumpkinHitDecoder>(ClientMessageType.GameHugePumpkinHit);
         services.AddGameCmdMessageEncoder<PumpkinResponse, PumpkinResponseEncoder>();

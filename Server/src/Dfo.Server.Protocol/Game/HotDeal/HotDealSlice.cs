@@ -6,6 +6,7 @@ using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.HotDeal;
 
@@ -103,6 +104,7 @@ internal static class HotDealSliceRegistration
 {
     internal static void AddHotDealSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<HotDealChat>();
         const ClientMessageType request = ClientMessageType.GameHotDeal;
         services.AddGameCmdMessageDecoder<HotDealDecoder>(request);
         services.AddGameCmdMessageEncoder<HotDealAck, HotDealAckEncoder>();

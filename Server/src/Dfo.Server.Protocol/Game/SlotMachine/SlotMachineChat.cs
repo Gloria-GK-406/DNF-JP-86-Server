@@ -3,11 +3,19 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Protocol.Game.SendChat;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.SlotMachine;
 
 internal sealed class SlotMachineChat(ISlotMachineDomainService slotMachine, ICommandWorkUnits units, IGameCommandOutbox outbox)
+    : IChatCommandParticipant
 {
+    public string Command => "!slot";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct) =>
+        await TryHandleAsync(line.Execution, line.Recipient, line.Request, ct).ConfigureAwait(false) ? true : null;
+
     private const string Help = "[Slot] !slot | !slot start | !slot stop";
 
     internal async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,

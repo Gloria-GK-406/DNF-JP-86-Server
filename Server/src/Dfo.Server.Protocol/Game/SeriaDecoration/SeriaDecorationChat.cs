@@ -4,11 +4,21 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SendChat;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.SeriaDecoration;
 
-internal sealed partial class GameSendChatCommandHandler
+internal sealed class SeriaDecorationChat(ISeriaDecorationDomainService decoration, ICommandWorkUnits units,
+    IGameCommandOutbox outbox, TimeProvider clock) : IChatCommandParticipant
 {
+    public string Command => "!deco";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct) =>
+        IsSeriaDecorationLine(line.Request.Text)
+            ? await HandleSeriaDecorationAsync(line.Execution, line.Recipient, line.Request.Text, ct).ConfigureAwait(false)
+            : null;
+
     private const string SeriaDecorationHelp = "每天登录后到邮箱领材料。右键使用，或输入 !deco use 当前阶段。";
 
     private static bool IsSeriaDecorationLine(ReadOnlySpan<byte> text) =>

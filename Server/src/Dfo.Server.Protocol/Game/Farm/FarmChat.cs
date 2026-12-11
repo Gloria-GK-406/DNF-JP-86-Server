@@ -4,12 +4,19 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Events;
-using Dfo.Server.Protocol.Game.Farm;
+using Dfo.Server.Protocol.Game.SendChat;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.Farm;
 
 internal sealed class FarmChat(IFarmDomainService farm, ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock)
+    : IChatCommandParticipant
 {
+    public string Command => "!farm";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct) =>
+        await TryHandleAsync(line.Execution, line.Recipient, line.Request, ct).ConfigureAwait(false) ? true : null;
+
     private const string Prefix = "!farm";
     private const string Instructions = "!farm plant <plot> | !farm tend <plot> <point> | !farm expand <level> | !farm feed";
     public async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,

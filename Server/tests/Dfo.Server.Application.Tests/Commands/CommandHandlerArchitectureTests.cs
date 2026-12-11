@@ -39,6 +39,8 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger)] = "仅在域离场单元返回后交出副本离开事实，由协议参与者执行既有登记表移除、Buff 清除与翻牌取消；不提供事务、发件箱或任意调度。",
             [typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator)] =
                 "选角进入编排方：执行选角固定步骤，并按唯一槽位表执行已登记进入参与者的固定入场阶段，持有其事务边界与帧登记；不授CMD事务、发件箱或任意调度，不认识具体功能，不派发其它CMD。",
+            [typeof(Dfo.Server.Protocol.Game.SendChat.ChatCommands)] =
+                "区域聊天指令分派表：按首词与固定截获阶段把当前聊天 CMD 交给已登记的指令参与者，在调用者的 CMD 中执行；不授事务、发件箱或任意调度，不认识具体活动，不派发其它 CMD；其后的每个参与者与 handler 受同一依赖守卫检查。",
             [typeof(TimeProvider)] =
                 "环境时钟。它不是这个游戏知道的任何东西，注入它是为了让时间在测试里可控。",
             [typeof(Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink)] = "仅Joust首次成功在独立当前态读取后登记Inventory与Joust快照；不嵌套派发或授raw。",
@@ -100,10 +102,46 @@ public sealed class CommandHandlerArchitectureTests
     public void TheSweepFindsTheCommandHandlers() =>
         Assert.NotEmpty(ProductionCommandHandlers());
 
+    /// <summary>
+    /// Chat command participants run a command's business action inside the send-chat CMD, so the
+    /// sweep covers them as well as the handlers.
+    /// </summary>
+    /// <remarks>
+    /// Moving an action out of a handler into a participant must not move it out of the dependency
+    /// rule: the dispatch table is exempt only because every participant behind it is checked here.
+    /// </remarks>
     [Fact]
-    public void ProductionCommandHandlers_OnlyTakeDomainShapes()
+    public void TheSweepFindsTheChatCommandParticipants()
     {
-        var violations = ProductionCommandHandlers()
+        var swept = ProductionCommandWorkflows().ToHashSet();
+        var participants = ChatCommandParticipants().ToArray();
+        Assert.NotEmpty(participants);
+        Assert.All(participants, participant => Assert.Contains(participant, swept));
+    }
+
+    [Fact]
+    public void ProductionCommandHandlers_OnlyTakeDomainShapes() =>
+        Assert.Empty(DependencyViolations(ProductionCommandWorkflows()));
+
+    /// <summary>A chat command participant that reaches past the vocabulary is reported like a handler would be.</summary>
+    [Fact]
+    public void AChatCommandParticipantOutsideTheVocabularyIsReported() =>
+        Assert.Equal(
+            ["ForbiddenChatParticipant(ICharacterTable characters)", "ForbiddenChatParticipant(ICommandBus bus)"],
+            DependencyViolations([typeof(ForbiddenChatParticipant)]));
+
+    private sealed class ForbiddenChatParticipant(ICommandBus bus, Dfo.Server.Abstractions.Persistence.ICharacterTable characters,
+        ICommandWorkUnits units) : Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant
+    {
+        public string Command => "!forbidden";
+        public Dfo.Server.Protocol.Game.SendChat.ChatCommandStage Stage => Dfo.Server.Protocol.Game.SendChat.ChatCommandStage.AfterChecks;
+        public ValueTask<bool?> HandleAsync(Dfo.Server.Protocol.Game.SendChat.ChatCommandLine line, CancellationToken ct) =>
+            ValueTask.FromResult<bool?>(bus is null || characters is null || units is null);
+    }
+
+    private static string[] DependencyViolations(IEnumerable<Type> workflows)
+    {
+        return workflows
             .SelectMany(handler => handler.GetConstructors()
                 .SelectMany(constructor => constructor.GetParameters())
                 .Select(parameter => (Handler: handler, Parameter: parameter)))
@@ -113,8 +151,6 @@ public sealed class CommandHandlerArchitectureTests
                     + $"{candidate.Parameter.Name})")
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();
-
-        Assert.Empty(violations);
     }
 
     /// <summary>
@@ -129,7 +165,7 @@ public sealed class CommandHandlerArchitectureTests
     [Fact]
     public void ProductionCommandHandlers_DoNotDependOnCommandBus()
     {
-        var violations = ProductionCommandHandlers()
+        var violations = ProductionCommandWorkflows()
             .Where(type => type.GetConstructors().Any(constructor =>
                 constructor.GetParameters().Any(parameter =>
                     parameter.ParameterType == typeof(ICommandBus))))
@@ -190,6 +226,10 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.SelectCharacterDeliveryOptions))]
     [InlineData(typeof(Dfo.Server.Application.Transactions.IParticipantTransactionFence))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.StateSynchronization.LotteryCounterExperimentOptions))]
+    // Participants are reached only through the dispatch table, never taken one by one.
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant))]
+    [InlineData(typeof(IEnumerable<Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant>))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.Fishing.FishingChat))]
     public void ATypeOutsideTheVocabularyIsRefused(Type type) => Assert.False(IsPermitted(type));
 
     [Theory]
@@ -197,6 +237,7 @@ public sealed class CommandHandlerArchitectureTests
     [InlineData(typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.Dungeons.DungeonRunDeliveryRegistry))]
     [InlineData(typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator))]
+    [InlineData(typeof(Dfo.Server.Protocol.Game.SendChat.ChatCommands))]
     [InlineData(typeof(ICharacterDomainService))]
     [InlineData(typeof(IPartyService))]
     [InlineData(typeof(Dfo.Server.Abstractions.Inventory.IItemDomainStore))]
@@ -241,7 +282,7 @@ public sealed class CommandHandlerArchitectureTests
 
     [Fact]
     public void ProductionCommandsOwnTheirWorkflowAndRequireCompleteCollaborations() =>
-        Assert.All(ProductionCommandHandlers(), handler => Assert.Empty(IncompleteCollaborations(handler)));
+        Assert.All(ProductionCommandWorkflows(), handler => Assert.Empty(IncompleteCollaborations(handler)));
 
     [Theory]
     [InlineData(typeof(InheritedWorkflow), "A command inherits a shared class.")]
@@ -297,6 +338,15 @@ public sealed class CommandHandlerArchitectureTests
             .Where(type => !type.IsAbstract && type.GetInterfaces().Any(contract =>
                 contract.IsGenericType
                 && contract.GetGenericTypeDefinition() == typeof(ICommandHandler<,>)));
+
+    /// <summary>The production types that carry out a command's business action.</summary>
+    private static IEnumerable<Type> ProductionCommandWorkflows() =>
+        ProductionCommandHandlers().Concat(ChatCommandParticipants()).Distinct();
+
+    private static IEnumerable<Type> ChatCommandParticipants() =>
+        typeof(Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract
+                && typeof(Dfo.Server.Protocol.Game.SendChat.IChatCommandParticipant).IsAssignableFrom(type));
 
     private static bool IsPermitted(Type type) => Exempt.ContainsKey(type) || IsDomainShape(type)
         || type == typeof(Microsoft.Extensions.Logging.ILogger)

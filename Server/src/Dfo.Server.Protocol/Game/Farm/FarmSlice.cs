@@ -11,6 +11,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.Farm;
 
@@ -106,6 +107,7 @@ internal static class FarmRegistration
 {
     internal static void AddFarmSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<FarmChat>();
         services.AddGameCmdMessageDecoder<FarmDecoder>(ClientMessageType.GameFarmEventAction);
         services.AddGameNotiMessageEncoder<FarmState, GameNotiStateSynchronizationEncoder<FarmState>>();
         services.AddProtocolCommandHandler<GameFarmCommand, bool, GameFarmCommandHandler>(new ProtocolCommandMessageBinding(ClientMessageType.GameFarmEventAction, typeof(FarmRequest)));

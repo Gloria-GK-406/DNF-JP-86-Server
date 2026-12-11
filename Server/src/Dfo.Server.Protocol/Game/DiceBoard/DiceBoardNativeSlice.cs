@@ -118,6 +118,7 @@ internal static class DiceBoardNativeRegistration
 {
     internal static void AddDiceBoardSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<DiceBoardChat>();
         ClientMessageType[] types = [ClientMessageType.GameDiceBoardInfo, ClientMessageType.GameDiceBoardRoll,
             ClientMessageType.GameDiceBoardExit];
         services.AddProtocolCommandHandler<DiceBoardNativeCommand, bool, DiceBoardNativeCommandHandler>(
