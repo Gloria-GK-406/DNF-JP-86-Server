@@ -176,10 +176,10 @@ internal sealed partial class GameTownMovementCommandHandler :
         }
 
         if (await transit.RefuseCrossingAsync(session, standing, message.TownId, message.AreaId, cancellationToken)
-                .ConfigureAwait(false) is { } refusal)
+                .ConfigureAwait(false) is { } denial)
         {
             await TownMovementProjection.TownRefuseTownChangeAsync(outbox, context.Connection.ConnectionId, session, result, standing,
-                refusal switch
+                denial.Reason switch
                 {
                     TownCrossingRefusal.CoupleRoomEntry => "请由已婚角色通过赛丽亚房间的婚房入口进入。",
                     TownCrossingRefusal.CoupleRoomExit => "请从婚房出口返回原来的城镇。",
@@ -188,11 +188,10 @@ internal sealed partial class GameTownMovementCommandHandler :
                     TownCrossingRefusal.GuildHallExit => "请从公会基地出口返回赛丽亚房间。",
                     TownCrossingRefusal.RoundTableEntry => "圆桌活动开放期间，请先完成赛丽亚房间梅林的引导任务。",
                     TownCrossingRefusal.ThreeKingdomsCampEntry => "活动开放时，50级及以上角色可从赛丽亚房间进入三国营地。",
-                    TownCrossingRefusal.FarmEntry => "活动开放时从赛丽亚房间进入牧场。",
-                    TownCrossingRefusal.FarmExit => "请从牧场返回赛丽亚房间。",
                     TownCrossingRefusal.KronosClosed => "众神之墓活动尚未开放。",
-                    TownCrossingRefusal.AdventurerTrainingEntry => "活动开放时，请由符合等级要求的角色从赛丽亚房间的「我的幸福小家」进入。",
-                    _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
+                    TownCrossingRefusal.TownAccess => denial.Explanation
+                        ?? throw new InvalidOperationException("A town access refusal carries its explanation."),
+                    _ => throw new ArgumentOutOfRangeException(nameof(denial), denial.Reason, null),
                 }, cancellationToken).ConfigureAwait(false);
             return false;
         }

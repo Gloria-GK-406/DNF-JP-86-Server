@@ -30,10 +30,10 @@ public sealed record TownDepartureResult(
 public interface ITownTransitDomainService
 {
     /// <summary>
-    /// Whether the couple-room rules refuse a character standing at <paramref name="standing"/>
-    /// crossing into this area; null when they allow it or do not apply.
+    /// Whether the town rules or the town's access participant refuse a character standing at
+    /// <paramref name="standing"/> crossing into this area; null when they allow it or do not apply.
     /// </summary>
-    ValueTask<TownCrossingRefusal?> RefuseCrossingAsync(
+    ValueTask<TownCrossingDenial?> RefuseCrossingAsync(
         SelectedSessionIdentity session,
         CharacterPositionState standing,
         byte townId,

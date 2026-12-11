@@ -33,11 +33,9 @@ public enum TownCrossingRefusal
     ThreeKingdomsCampEntry,
     /// <summary>Kronos is closed to new arrivals.</summary>
     KronosClosed,
-    /// <summary>The adventurer training house is restricted to the active event.</summary>
-    AdventurerTrainingEntry,
-    FarmEntry,
-    FarmExit,
     EpicRoadEntry,
+    /// <summary>A town access participant refused the crossing; the denial carries its explanation.</summary>
+    TownAccess,
 }
 
 /// <summary>What crossing between two towns does to the session's household lease.</summary>

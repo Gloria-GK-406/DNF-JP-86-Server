@@ -16,3 +16,21 @@ public interface IDungeonEntryRoutingDomainService
         bool raidChannel, bool mirror, DungeonEntryIntent? selection);
     ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct);
 }
+
+/// <summary>
+/// A dungeon whose entry an owner other than the routing's own dungeon kinds settles, such as an activity's own run,
+/// keyed by <see cref="DungeonId"/>; dungeon IDs are unique among routes. The routing asks it at one fixed place in
+/// its order, behind the dungeon kinds it settles itself.
+/// </summary>
+public interface IDungeonEntryRoute
+{
+    int DungeonId { get; }
+
+    /// <summary>
+    /// The selection a town request for this dungeon stands for, given the town area the session stands in; outside a
+    /// raid channel or mirror request only.
+    /// </summary>
+    DungeonEntryIntent? AuthorizeTownSelection(TownAreaKey? standing, DungeonEntryIntent? selection) => selection;
+
+    ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext entry, CancellationToken ct);
+}

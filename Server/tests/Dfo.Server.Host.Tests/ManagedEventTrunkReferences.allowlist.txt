@@ -12,14 +12,11 @@ Dfo.Server.Application/Settlement/QuestCompletionSettlementService.cs: GrowthSup
 Dfo.Server.Application/World/BeanstalkDungeonDomainService.cs: BeanstalkDomainService, BeanstalkRuleService, IBeanstalkPersistence
 Dfo.Server.Application/World/BossTower/DailyBossTowerDomainService.cs: DailyBossTowerEvent
 Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
-Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs: AdventurerTrainingRuleService, IAdventurerTrainingDomainService
-Dfo.Server.Application/World/EntryPlacementRuleService.cs: FarmEvent, IAdventurerTrainingDomainService
 Dfo.Server.Application/World/HellDungeonEntryDomainService.cs: FriendshipHellEvent
 Dfo.Server.Application/World/HerasRuleService.cs: HerasEntranceEvent
 Dfo.Server.Application/World/MonsterDeathDomainService.cs: GrowthSupportRescueRuleService
 Dfo.Server.Application/World/SaoTowerDomainService.cs: SaoTowerEntranceEvent
 Dfo.Server.Application/World/SouthernDaleRuleService.cs: SouthernDaleEntranceEvent
-Dfo.Server.Application/World/TownTransitDomainService.cs: AdventurerTrainingEvent, AdventurerTrainingRuleService, FarmEvent
 Dfo.Server.Application/World/WorldContentEntryDomainService.cs: GrowthSupportRescueQuest
 Dfo.Server.Data/Networking/NetworkMessages.cs: GameGrowthCapsuleWish
 Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent

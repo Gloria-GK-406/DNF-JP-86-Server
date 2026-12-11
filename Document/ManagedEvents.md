@@ -68,6 +68,8 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 道具使用结果帧 | 实现 `IStackableUseOutcomeFrames`，在活动协议切片中 `AddStackableUseOutcomeFrames<T>()` | 按结果类型唯一；每个 `ItemUseOutcome` 子类型都必须有登记，由登记测试守护 | 回包之后的帧，可保留、追加或替换普通的背包帧 |
 | 堆叠动作（CMD 0x0204） | 实现 `IQuestClearCouponAction`，在活动协议切片中 `AddQuestClearCouponAction<T>()` | 按动作码唯一；共用动作码时由次要方按来源物品 ID 认领，物品认领优先；不得与主干自己判定的动作码重叠 | 写单元内的结算、操作数校验、失败错误码与提交后的回包 |
 | NPC 传送落点 | 实现 `INpcTeleportDestination`，`AddNpcTeleportDestination<T>()` | 按 NPC ID 全局唯一，重复登记在构建登记表时失败 | 在活动开放、NPC 可放置时给出 NPC 旁的落点，否则返回 null |
+| 活动城镇 | 实现 `ITownAccessParticipant`，`AddTownAccess<T>(TownAccessRules)` 登记 | 按城镇 ID 唯一；参与者与规则成对登记，缺一或重复在构建登记表时失败 | 进入（含城内移动）与离开的准入，拒绝时给出提示文字；规则声明返回点、同城可见与按账号分实例 |
+| 副本入场路由 | 实现 `IDungeonEntryRoute`，`TryAddEnumerable` 登记 | 按副本 ID 唯一，重复登记在构建路由时失败 | 城镇选择的授权与入场；路由排在主干自行处理的副本种类之后、遗迹之前 |
 | 装备强化 | 实现 `IEquipmentReinforcementParticipant`，`TryAddEnumerable` 登记 | 按登记顺序询问；第一个认领目标的参与者决定结果 | 在强化事务内认领自己的强化目标并按自己的规则结算，或拒绝某种材料用于该目标 |
 | 强化后进度 | 订阅 `EquipmentReinforced`（可靠投递） | 每个活动一个订阅者 | 提交后按物品标识重读装备并记录；需要刷新时发本活动的 `EventSignal` |
 | 活动强化券内容 | 实现 `IPvfUpgradeTicketReader`（Infrastructure），`TryAddEnumerable` 登记 | 按物品 ID 唯一，重复登记在构建强化内容源时失败 | 读取只有本活动内容描述的强化券定义 |
@@ -77,6 +79,8 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 背包使用道具先问物品的登记方，再走复活币、入场券、经验道具等主干道具。登记方返回的 `ItemUseOutcome` 由主干原样带到协议层，再交给同类型的结果帧登记方；主干不读取其内容。
 
 堆叠动作在动作码分派之前先判定史诗之路入场券（按物品认领，仍在主干入场券服务中）。动作码有登记方时，操作数校验、写单元名、失败错误码与回包都由登记方决定；主干不再为这些动作码保留常量或分支。0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领。
+
+活动城镇的准入在主干城镇规则之前判定：落点在该城镇时问它的进入准入（含城内移动），从该城镇去别处时问它的离开准入，并传入角色已存的返回点。拒绝原因统一为 `TownCrossingRefusal.TownAccess`，提示文字由参与者给出。返回点、同城可见与分实例是不依赖任何服务的固定规则 `TownAccessRules`：入场落点规则被角色持久化依赖，只读这张规则表，不解析参与者，避免依赖循环。
 
 选角入场的槽位按时机与边界命名，不按活动命名：活动记录登录放在发布前的 `LoginRecords`，登录发放物品放在发布后各自开事务的 `LoginGrants`，登录寄信放在 `LoginMail`，城镇帧之后按需写入的步骤放在 `AfterTownSteps`。只展示的帧不占入场槽位，登记在客户端组帧的 `PublishedAfterTown`。槽位目录与边界规则见 `SessionEntrySlots`。
 
