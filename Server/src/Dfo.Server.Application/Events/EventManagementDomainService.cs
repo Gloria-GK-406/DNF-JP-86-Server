@@ -6,7 +6,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class EventManagementDomainService(ManagedEventConfigurationDomainService configurations,
-    IManagedEventLifecycleDomainService lifecycle, IEnumerable<IEventInfoEntryDomainService> infoEntries) : IEventManagementDomainService
+    IManagedEventLifecycleDomainService lifecycle, IEnumerable<ITrunkEventInfoDomainService> infoEntries) : IEventManagementDomainService
 {
     private readonly ImmutableArray<RegisteredManagedEvent> events =
         configurations.All.OrderBy(e => e.Definition.EventId).ToImmutableArray();
@@ -82,7 +82,8 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
                 var configuration = await configurations.ReadAsync(managedEvent.Definition, ct);
                 if (!await configurations.IsOpenAsync(managedEvent, configuration, now, ct)) continue;
                 open.Add(managedEvent.Definition.EventId);
-                entries.AddRange(ManagedEventCalendarProjection.Project(managedEvent, configuration));
+                if (managedEvent.DynamicSurface?.ShowsCalendarTo(account) != false)
+                    entries.AddRange(ManagedEventCalendarProjection.Project(managedEvent, configuration));
             }
         foreach (var provider in infoEntries)
             entries.AddRange(await provider.GetEventInfoEntriesAsync(account, now, ct));

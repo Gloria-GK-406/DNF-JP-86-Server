@@ -193,7 +193,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddActivities();
         services.TryAddSingleton<AntonRaidRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
-            Dfo.Server.Abstractions.Events.IEventInfoEntryDomainService, AntonRaidEventInfoDomainService>());
+            Dfo.Server.Abstractions.Events.ITrunkEventInfoDomainService, AntonRaidEventInfoDomainService>());
         services.TryAddSingleton<AntonRaidRewardRuleService>();
         services.TryAddSingleton<AntonRaidDomainService>();
         services.TryAddSingleton<IAntonRaidDomainService>(provider => provider.GetRequiredService<AntonRaidDomainService>());

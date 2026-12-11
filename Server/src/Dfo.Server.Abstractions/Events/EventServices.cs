@@ -2,7 +2,11 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Accounts;
 namespace Dfo.Server.Abstractions.Events;
 
-public interface IEventInfoEntryDomainService
+/// <summary>
+/// Calendar rows the trunk sends outside any managed event, such as the Anton raid channel marker. Managed events
+/// declare their rows instead (Document/ManagedEvents.md).
+/// </summary>
+public interface ITrunkEventInfoDomainService
 {
     ValueTask<EventInfo[]> GetEventInfoEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct);
 }

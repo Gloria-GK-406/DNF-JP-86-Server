@@ -23,7 +23,7 @@
 | `Definition.TownNpcsOpenWith` | 共用同一 NPC 的其他活动 ID。点位只由本活动声明，其中任一活动开放时显示，任一活动变更都会刷新；引用的活动必须已登记 |
 | `Definition.ControlledContent` | 随活动开放的副本、任务和城镇 ID。每个 ID 只属于一个活动；声明后，定时副本与定时任务必须在其中。目前只在宿主构建时校验归属 |
 | `Definition.Deployment` | 部署分节名（PascalCase，全局唯一）及可单独关闭的表层，开关键为 `<分节>:Enable<表层>`，未配置时关闭。`Fallbacks` 可为表层指定同分节的另一个键，主键未配置时读取它 |
-| `IManagedEventDynamicSurface` | 依赖配置或内容的表层部分：按部署或参数从声明的日历行中选择，并改写说明或客户端设置；城镇 NPC 的额外内容前提，以及从内容解析出的额外点位。会出现的客户端编号都在 `Calendar` 中声明，宿主构建时按声明校验归属 |
+| `IManagedEventDynamicSurface` | 依赖配置或内容的表层部分：按部署或参数从声明的日历行中选择，并改写说明或客户端设置；只对部分账号开放的活动（如网吧资格）用 `ShowsCalendarTo` 限定收到日历行的账号；城镇 NPC 的额外内容前提，以及从内容解析出的额外点位。会出现的客户端编号都在 `Calendar` 中声明，宿主构建时按声明校验归属 |
 | `ManagedEventEvidence` | 日历行、NPC 点位可选登记所依赖客户端信号的证据等级，等级定义见 [协议知识库](../protocol/README.md#证据等级)；未登记时为空 |
 
 ## 城镇活动 NPC 显隐
