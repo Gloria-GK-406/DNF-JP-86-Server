@@ -1,10 +1,9 @@
 using Dfo.Server.Abstractions.Events;
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Events;
 
-internal sealed class FriendshipHellEvent(IHellDungeonEntryRuleService rules)
+internal sealed class FriendshipHellEvent(FriendshipHellRuleService rules)
     : IManagedEventDeclaration, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(2526, "friendship-hell",
@@ -17,6 +16,6 @@ internal sealed class FriendshipHellEvent(IHellDungeonEntryRuleService rules)
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(
         EventConfiguration configuration, bool prepareState, CancellationToken ct) =>
-        new(await rules.HasUsableFriendshipCoinAsync(ct).ConfigureAwait(false)
+        new(await rules.HasUsableCoinAsync(ct).ConfigureAwait(false)
             ? null : "当前内容档案缺少可用的友情深渊硬币。");
 }

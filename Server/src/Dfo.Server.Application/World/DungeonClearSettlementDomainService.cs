@@ -31,8 +31,7 @@ internal sealed class DungeonClearSettlementDomainService(
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay,
-    IHellDungeonEntryRuleService hellRules,
-    IItemDeliveryDomainService itemDelivery, ICaptureObjectMissionDomainService captureMission,
+    ICaptureObjectMissionDomainService captureMission,
     ITerraRaceDomainService terraRace,
     ITreasureCityDomainService treasureCity,
     IEnumerable<IDungeonClearRewardContribution> rewardContributions) : IDungeonClearSettlementDomainService
@@ -188,10 +187,6 @@ internal sealed class DungeonClearSettlementDomainService(
             raceResult = await terraRace.SettleAsync(characterId, race, cancellationToken).ConfigureAwait(false);
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
-            if (hellRules.FriendshipClearReward(completed, accountId, characterId) is { } grant)
-                await itemDelivery.GrantByMailAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
-                    new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
-                    .ConfigureAwait(false);
             if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
                     Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.SeaChase } }
                 && completed.ClearParticipants.Length > 1
