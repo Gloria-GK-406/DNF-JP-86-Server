@@ -24,7 +24,8 @@ public sealed record JewelryBattleResult(JewelryBattleView? View = null, uint? S
 
 public interface IJewelryBattleDomainService : IOnlineTicketRefillDomainService
 {
-    bool SupportsFragmentUse(int itemId);
+    /// <summary>The fragments that compound through the stackable action instead of feeding the Beanstalk.</summary>
+    IReadOnlyCollection<int> FragmentItemIds { get; }
     ValueTask<OpeningInventoryReceipt> UseFragmentAsync(SelectedSessionIdentity session, BusinessSlot slot,
         DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct);
     ValueTask<JewelryBattleView?> ViewAsync(AccountId account, DateTimeOffset now, CancellationToken ct);

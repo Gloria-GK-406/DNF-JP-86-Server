@@ -20,7 +20,7 @@ internal sealed class JewelryBattleDomainService(IEventManagementDomainService e
     IOpeningInventoryDomainService opening, IRecipeCraftDomainService recipes,
     JewelryBattleRuleService rules, TimeProvider clock) : IJewelryBattleDomainService
 {
-    public bool SupportsFragmentUse(int itemId) => rules.IsFragment(itemId);
+    public IReadOnlyCollection<int> FragmentItemIds => rules.FragmentItemIds;
 
     public async ValueTask<OpeningInventoryReceipt> UseFragmentAsync(SelectedSessionIdentity session, BusinessSlot slot,
         DateTimeOffset now, IEffectFootprintRecorder footprint, CancellationToken ct)

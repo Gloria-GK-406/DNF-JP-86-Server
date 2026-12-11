@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Protocol.Game.QuestClearCoupon;
-using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Protocol.Game.JewelryBattle;
 
@@ -13,7 +12,7 @@ internal sealed class JewelryFragmentCoupon(IJewelryBattleDomainService jewelryB
 {
     public string Name => "MaterialCompound";
     public IReadOnlyCollection<uint> Actions => [Beanstalk.BeanstalkCoupon.Action];
-    public IReadOnlyCollection<int> SourceItemIds => [JewelryBattleView.FragmentItemId];
+    public IReadOnlyCollection<int> SourceItemIds => jewelryBattle.FragmentItemIds;
 
     public byte RefusalCode(Exception failure) => Beanstalk.BeanstalkCoupon.MissingMaterialCode(failure);
 

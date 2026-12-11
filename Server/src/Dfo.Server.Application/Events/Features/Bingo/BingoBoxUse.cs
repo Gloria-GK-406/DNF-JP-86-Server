@@ -2,17 +2,15 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Application.Inventory;
-using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
 /// <summary>Using a native Bingo box from the inventory opens it.</summary>
-internal sealed class BingoBoxUse(IBingoNativeDomainService bingo) : IStackableUseParticipant
+internal sealed class BingoBoxUse(IBingoNativeDomainService bingo, BingoNativeRuleService rules) : IStackableUseParticipant
 {
-    public IReadOnlyCollection<int> ItemIds { get; } =
-        Enumerable.Range(BingoNativeContent.FirstBoxItemId, BingoNativeContent.BoxBands).ToArray();
+    public IReadOnlyCollection<int> ItemIds => rules.BoxItemIds;
 
     public async ValueTask<ItemUseApplication> UseAsync(SelectedSessionIdentity session, BusinessSlot source, ItemReference item,
         IEffectFootprintRecorder footprint, CancellationToken ct) =>
