@@ -91,7 +91,7 @@ internal sealed class CardGameDailyRefresh(ISelectedSessionSnapshotQuery session
         var online = sessions.Snapshot();
         if (online.Count > 0 && await managed.IsOpenAsync<CardGameEvent>(clock.GetUtcNow(), ct))
             await projections.ProjectAsync(new NotificationAudience.TheseSessions(online),
-                new EventsChanged(new EventRefreshReason.EventSignal(CardGameEvent.Definition.EventId, "day-reset")), ct);
+                new EventsChanged(new EventRefreshReason.EventSignal(CardGameEvent.Definition.EventId, EventRefreshReason.EventSignal.DayResetKind)), ct);
         return ScheduledTaskBusinessResult.Success;
     }
 }

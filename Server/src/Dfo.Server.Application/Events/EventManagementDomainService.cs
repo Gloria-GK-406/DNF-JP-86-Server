@@ -38,9 +38,6 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
         return await configurations.IsOpenAsync(managedEvent, await configurations.ReadAsync(managedEvent.Definition, ct), now, ct);
     }
 
-    public async ValueTask<EventInfo[]> GetEventInfoListAsync(AccountId account, DateTimeOffset now, CancellationToken ct) =>
-        (await ReadContributionsAsync(account, now, ct)).Information;
-
     internal async ValueTask<PlayerEventContributions> ReadPlayerContributionsAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         var (information, open) = await ReadContributionsAsync(account, now, ct);

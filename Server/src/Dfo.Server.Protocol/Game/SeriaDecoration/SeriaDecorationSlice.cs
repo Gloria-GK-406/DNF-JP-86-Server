@@ -65,14 +65,7 @@ internal sealed class SeriaDecorationParticipant(ISeriaDecorationDomainService d
         if (room is not { } area || await decoration.ProjectionAsync(context.Session.CharacterId, area.Town, area.Area,
             context.At, ct).ConfigureAwait(false) is not { } stage)
             return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshTail,
-            ManagedEventClientMoment.TownAreaArrival => ManagedEventClientAnchor.AfterTownAreaArrival,
-            _ => ManagedEventClientAnchor.AfterTownReturn,
-        };
-        return [new(anchor, [new SeriaDecorationStage(checked((ushort)stage))])];
+        return [new([new SeriaDecorationStage(checked((ushort)stage))])];
     }
 }
 

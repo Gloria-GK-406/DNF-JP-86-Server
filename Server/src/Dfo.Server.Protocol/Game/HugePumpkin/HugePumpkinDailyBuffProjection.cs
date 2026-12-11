@@ -12,7 +12,7 @@ internal sealed class HugePumpkinDailyBuffProjection(IHugePumpkinDomainService p
         {
             ManagedEventClientContext.Entry => ManagedEventClientAnchor.EntryAfterSchedules,
             ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged { EventId: HugePumpkinDailyBuff.EventId }
-                or EventRefreshReason.EventSignal { EventId: HugePumpkinDailyBuff.EventId, Kind: HugePumpkinDailyBuff.ResetSignal } }
+                or EventRefreshReason.EventSignal { EventId: HugePumpkinDailyBuff.EventId, Kind: EventRefreshReason.EventSignal.DayResetKind } }
                 => ManagedEventClientAnchor.RefreshTail,
             _ => null,
         };

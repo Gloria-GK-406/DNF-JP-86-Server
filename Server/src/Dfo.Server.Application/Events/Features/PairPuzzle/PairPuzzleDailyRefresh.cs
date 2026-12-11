@@ -20,7 +20,7 @@ internal sealed class PairPuzzleDailyRefresh(ISelectedSessionSnapshotQuery sessi
         if (online.Count > 0 && await events.IsOpenAsync<PairPuzzleEvent>(scheduled.StartedAt, ct).ConfigureAwait(false))
         {
             await projections.ProjectAsync(new NotificationAudience.TheseSessions(online),
-                new EventsChanged(new EventRefreshReason.EventSignal(PairPuzzleEvent.Definition.EventId, "day-reset")), ct)
+                new EventsChanged(new EventRefreshReason.EventSignal(PairPuzzleEvent.Definition.EventId, EventRefreshReason.EventSignal.DayResetKind)), ct)
                 .ConfigureAwait(false);
         }
         return ScheduledTaskBusinessResult.Success;

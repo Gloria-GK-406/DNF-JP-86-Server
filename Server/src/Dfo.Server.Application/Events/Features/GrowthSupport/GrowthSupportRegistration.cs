@@ -15,7 +15,6 @@ internal static class GrowthSupportRegistration
     internal static IServiceCollection AddGrowthSupport(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddManagedEvent<GrowthSupportEvent>();
-        services.AddSingleton(new GrowthSupportCapsuleOptions(configuration.GetValue("GrowthSupport:EnableTownNpc", false)));
         var dungeonId = configuration.GetValue<int>("GrowthSupport:PlacementTestDungeonId");
         services.AddSingleton(new GrowthSupportPlacementTestOptions(dungeonId,
             configuration.GetValue<int>("GrowthSupport:PlacementTestMapId"),

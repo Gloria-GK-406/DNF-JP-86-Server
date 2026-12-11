@@ -260,6 +260,7 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 - W10b（幸运角色）：幸运角色是客户端原生机制，主干保留选角列表、入场与回城投影、福利与疲劳燃烧；期次查询改名为登记点 `ILuckyCharacterPeriodSource`，由活动实现。活动声明与期次来源移入 `Features/LuckyCharacterSchedule`；活动开关后的列表与技能刷新拆成活动协议目录的参与者，沿用原刷新顺序位。W0 白名单至此清空，改为纯禁止留给 W10c。
 - W10c（声明归位与守护）：World、Guilds 中其余 16 个活动声明移入活动目录，4 个与机制同文件的声明（泰拉竞速、财宝之城、哥特派对、三国）拆出；各有 `Add<活动>()`，登记位置不变，泰拉竞速与云迪赛跑的每日入场刷新随活动登记。借用副本机制的活动目录取 `<机制>Entrance`，避免与机制协议目录同名。泰拉竞速读取赛季改用机制自己的 `ITerraRaceDomainService.EventId`。`Abstractions/Events` 根下的钓鱼、热卖、幻影铁砧契约，两个存储与三个协议投影移入活动目录，`MisplacedActivityFiles` 删除。W0 守护改为纯禁止，白名单文件删除，并新增“活动声明只能位于活动目录”。已在活动目录、但登记仍写在 `ApplicationModule` 等处的 17 个活动留给下一个子 PR。
 - W10c（登记入口）：其余 17 个活动的登记从 Event 文件、`ApplicationModule` 拆到各自的 `<活动>Registration.cs`，凤凰武器、成长装备、翻牌配对的 `Register(services)` 与浮潜的逐行登记改为 `Add<活动>()`，登记顺序不变；登记方法统一返回 `IServiceCollection`。守护新增“每个活动目录都有自己的登记入口”。
+- W10d（顺带项）：每日重置信号统一为框架常量 `EventRefreshReason.EventSignal.DayResetKind`，幻影铁砧的 `daily-reset` 与巨型南瓜的自有常量并入（两者都没有按旧值判断的消费者）。13 个参与者删去按时机重算锚点的 switch，贡献省略锚点时由投影取该时机唯一登记的锚点；成长装备在入场时机登记两个锚点，保持显式。成长支援的城镇 NPC 开关改经 `ManagedEventDeploymentSwitches` 按声明读取，不再手写键名二次读取。`GetEventInfoListAsync` 从公开接口删除，测试改用同名扩展读取与入场相同的投影。配置分节保持不变：`SheepFarm` 与类型键 `sheep-farm` 一致，改名会破坏已部署配置；钓鱼原生开关未配置时继承 `EnableTownNpc` 是任务文档记录的行为。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|

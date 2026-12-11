@@ -25,7 +25,9 @@ internal sealed class ManagedEventClientProjection(IEnumerable<RegisteredManaged
             var contributions = await registration.Participant.ComposeAsync(context, cancellationToken).ConfigureAwait(false);
             foreach (var contribution in contributions)
             {
-                var anchor = contribution.Anchor;
+                var anchor = contribution.Anchor ?? (placements.Count == 1 ? placements.Keys.Single()
+                    : throw new InvalidOperationException(
+                        $"{registration.Registration.ParticipantType.Name} declared several anchors for {context.Moment} and must name one."));
                 if (!placements.TryGetValue(anchor, out var order))
                     throw new InvalidOperationException($"{registration.Registration.ParticipantType.Name} did not declare {anchor} for {context.Moment}.");
                 if (!frames.TryGetValue(anchor, out var ordered))

@@ -87,6 +87,21 @@ public sealed class ManagedEventClientParticipantTests
     }
 
     [Fact]
+    public async Task An_unnamed_anchor_is_refused_when_the_moment_has_several()
+    {
+        await using var server = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
+            services.AddManagedEventClientParticipant<UnnamedAnchorParticipant>(
+                new ManagedEventClientPlacement(ManagedEventClientAnchor.EntryBeforeSkills, 90),
+                new ManagedEventClientPlacement(ManagedEventClientAnchor.EntryAfterInformation, 90)));
+        await server.SeedPlayerAsync();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => server.EntryAsync());
+
+        Assert.Contains(nameof(UnnamedAnchorParticipant), error.Message);
+        Assert.Contains("must name one", error.Message);
+    }
+
+    [Fact]
     public async Task Town_return_without_a_snapshot_skips_activity_participants()
     {
         var trace = new ConcurrentQueue<ManagedEventClientContext>();
@@ -195,6 +210,13 @@ public sealed class ManagedEventClientParticipantTests
                 [new FatigueAccelerationStateMessage(0xF000, 0xA1)]);
             return ValueTask.FromResult<IReadOnlyList<ManagedEventClientContribution>>([contribution, contribution]);
         }
+    }
+
+    private sealed class UnnamedAnchorParticipant : IManagedEventClientParticipant
+    {
+        public ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context, CancellationToken ct) =>
+            ValueTask.FromResult<IReadOnlyList<ManagedEventClientContribution>>(
+                [new([new FatigueAccelerationStateMessage(0xF000, 0xA5)])]);
     }
 
     private sealed class EarlierMarkerParticipant : IManagedEventClientParticipant

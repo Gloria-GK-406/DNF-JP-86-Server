@@ -83,8 +83,15 @@ internal abstract record ManagedEventClientContext(SelectedSessionIdentity Sessi
         : ManagedEventClientContext(Session, At, ManagedEventClientMoment.Published);
 }
 
-internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor Anchor,
-    IReadOnlyList<IGameServerMessage> Frames);
+/// <param name="Anchor">
+/// Null places the frames at the one anchor the participant declared for the current moment, so a participant
+/// with one anchor per moment does not restate its registration.
+/// </param>
+internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor? Anchor,
+    IReadOnlyList<IGameServerMessage> Frames)
+{
+    public ManagedEventClientContribution(IReadOnlyList<IGameServerMessage> frames) : this(null, frames) { }
+}
 
 /// <summary>Runs once per declared moment and returns frames for its registered anchors.</summary>
 internal interface IManagedEventClientParticipant

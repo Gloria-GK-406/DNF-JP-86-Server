@@ -20,7 +20,6 @@ public sealed record HugePumpkinResult(HugePumpkinOutcome Outcome, int MaximumHp
 public static class HugePumpkinDailyBuff
 {
     public const int EventId = 2289;
-    public const string ResetSignal = "day-reset";
 }
 
 public sealed record HugePumpkinBuffState(int? ActiveId, IReadOnlyList<int> TierIds);
