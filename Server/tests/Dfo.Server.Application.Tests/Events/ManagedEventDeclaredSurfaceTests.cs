@@ -26,7 +26,7 @@ public sealed class ManagedEventDeclaredSurfaceTests
     {
         var (handwritten, definition) = name switch
         {
-            "kronos" => (new KronosEntranceEvent().ProjectInfo(Open), KronosEntranceEvent.Definition with
+            "kronos" => (new KronosEntranceEvent(null!).ProjectInfo(Open), KronosEntranceEvent.Definition with
             {
                 Calendar = [new() { ClientEventId = KronosEntranceEvent.ClientVisibilityEventId }, ManagedEventCalendarRow.Marker(69)],
             }),
@@ -123,21 +123,19 @@ public sealed class ManagedEventDeclaredSurfaceTests
     }
 
     [Theory]
-    [InlineData("plaza.map")]
-    [InlineData("other.map")]
-    public async Task Declared_guide_matches_the_handwritten_growth_support_rule(string staticMap)
+    [InlineData("plaza.map", false)]
+    [InlineData("(r)plaza.map", false)]
+    [InlineData("other.map", true)]
+    public async Task Growth_support_guide_is_placed_only_where_content_does_not_already_place_it(string staticMap, bool placed)
     {
         var towns = new Towns(staticMap, GrowthSupportEvent.Guide.Position.NpcId);
-        var handwritten = await new GrowthSupportTownNpcRuleService(towns).CanPlaceGuideAsync(default);
-        var registered = new RegisteredManagedEvent(typeof(object), GrowthSupportEvent.Definition with
-        {
-            TownNpcs = [new(GrowthSupportEvent.Guide)],
-        }, new object());
+        var registered = new RegisteredManagedEvent(typeof(object), GrowthSupportEvent.Definition, new object());
+        var settings = new Dictionary<string, string?> { ["GrowthSupport:EnableTownNpc"] = "true" };
 
-        var declared = await TownNpcs(towns, [registered]).ReadDisplaysAsync(
+        var declared = await TownNpcs(towns, [registered], settings).ReadDisplaysAsync(
             GrowthSupportEvent.Guide.TownId, GrowthSupportEvent.Guide.AreaId, null, At, default);
 
-        Assert.Equal(handwritten, declared.Count == 1);
+        Assert.Equal(placed ? [GrowthSupportEvent.Guide] : [], declared.Select(display => display.Placement));
     }
 
     private static readonly TownNpcPlacement Guide = new(2, 2, new(780, 210) { NpcId = 20076 }, FacesLeft: true);

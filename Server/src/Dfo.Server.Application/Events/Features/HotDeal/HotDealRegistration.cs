@@ -21,11 +21,16 @@ internal static class HotDealRegistration
 }
 
 internal sealed class HotDealEvent(HotDealRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck
+    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(10540, "hot-deal",
         new(0, "first", false, "限时特卖", "限时特卖", "在暗黑城广场开放特惠专员和限量兑换。", "", "", null, null),
-        SupportsNewSeason: false);
+        SupportsNewSeason: false)
+    {
+        TownNpcs = [new(HotDealRuleService.EntranceNpc)],
+    };
+
+    public ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => rules.CanPlaceEntranceNpcAsync(ct);
 
     internal static string ActivationId(EventConfiguration configuration) =>
         configuration.State?.GetString() ?? Definition.InitialConfiguration.SeasonId;

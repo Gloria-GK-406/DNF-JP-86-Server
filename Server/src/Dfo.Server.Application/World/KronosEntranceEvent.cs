@@ -3,7 +3,8 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class KronosEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class KronosEntranceEvent(KronosDungeonRuleService rules)
+    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventDynamicSurface
 {
     // Three Kingdoms already owns managed ID 2285. Hermes still reads that ID on the client.
     internal const int ClientVisibilityEventId = 2285;
@@ -16,7 +17,12 @@ internal sealed class KronosEntranceEvent : IManagedEventDeclaration, IManagedEv
         {
             Dungeons = new(85, [KronosDungeonRuleService.NormalDungeonId, KronosDungeonRuleService.GuildDungeonId]),
         },
+        TownNpcs = [new(KronosDungeonRuleService.EntranceNpc)],
+        Deployment = new("Kronos") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
     };
+
+    // Hermes leads into the council hall, so he stays away while content has no entrance for him.
+    public ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => rules.HasEntranceAsync(ct);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
     [

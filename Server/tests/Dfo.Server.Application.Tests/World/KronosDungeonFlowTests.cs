@@ -8,6 +8,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Characters;
+using Dfo.Server.Application.Events;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Tests.Inventory;
 using Dfo.Server.Application.Tests.Scheduling;
@@ -27,6 +28,7 @@ using Dfo.Server.Protocol.Game.DungeonEntry;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Testing;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dfo.Server.Application.Tests.World;
@@ -272,8 +274,8 @@ public sealed class KronosDungeonFlowTests
             services.AddSingleton<IItemPlacementDefinitionSource, PvfItemPlacementDefinitionSource>();
             services.AddSingleton<INpcShopDefinitionSource, PvfNpcShopDefinitionSource>();
             services.AddSingleton<ICharacterSkillPointDomainService, CharacterSkillPointDomainService>();
-            services.AddSingleton(new ActivityTownNpcOptions(MoroLaboratoryEnabled: false, RoundTableEnabled: false,
-                DailyBossTowerEnabled: false, KronosEnabled: true, LuckyBalloonEnabled: false, HugePumpkinEnabled: false));
+            services.AddSingleton(new ManagedEventDeploymentSwitches(new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["Kronos:EnableTownNpc"] = "true" }).Build()));
         }, useArchive: true);
         fixture.Services.GetRequiredService<IIndependentDropRuleService>().Initialize();
         fixture.Services.GetRequiredService<IExtraDropRuleService>().Initialize();

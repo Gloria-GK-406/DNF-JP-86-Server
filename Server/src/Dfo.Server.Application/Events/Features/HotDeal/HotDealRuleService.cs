@@ -47,17 +47,10 @@ internal sealed class HotDealRuleService(HotDealRuleService.Settings settings, I
     internal bool OwnsShop(int npcId) => npcId == EntranceNpcId;
     internal bool IsEntranceArea(byte townId, byte areaId) => townId == EntranceNpc.TownId && areaId == EntranceNpc.AreaId;
 
-    internal async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct)
-    {
-        var area = (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId);
-        if (area is null) return false;
-        var map = area.MapPath.Replace('\\', '/');
-        var nameStart = map.LastIndexOf('/') + 1;
-        foreach (var candidate in new[] { map, map.Insert(nameStart, "(r)"), map.Insert(nameStart, "(f)") })
-            if ((await towns.GetNpcIdsAsync(candidate, ct).ConfigureAwait(false)).Contains(EntranceNpcId))
-                return false;
-        return await towns.GetMapGeometryAsync(map, ct).ConfigureAwait(false) is { NpcPositions: not null };
-    }
+    // The specialist is placed only when deals are configured and the plaza map lists its NPCs.
+    internal async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct) =>
+        Enabled && (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId) is { } area
+        && await towns.GetMapGeometryAsync(area.MapPath.Replace('\\', '/'), ct).ConfigureAwait(false) is { NpcPositions: not null };
 
     internal sealed record Settings(IReadOnlyList<HotDealOffer> Offers, bool NativePanelEnabled);
 }

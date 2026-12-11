@@ -10,7 +10,8 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class GothicPartyEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class GothicPartyEntranceEvent(GothicPartyRuleService rules)
+    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(2256, "gothic-party-entrance",
         new(0, "permanent", false, "哥特萝莉派对", "哥特萝莉派对",
@@ -18,7 +19,10 @@ internal sealed class GothicPartyEntranceEvent : IManagedEventDeclaration, IMana
             new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
         ScheduledTargets = new() { Dungeons = new(80, [GothicPartyRuleService.DungeonId]) },
+        TownNpcs = [new(GothicPartyRuleService.EntranceNpc)],
     };
+
+    public ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => rules.IsCandidateAvailableAsync(ct);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 }

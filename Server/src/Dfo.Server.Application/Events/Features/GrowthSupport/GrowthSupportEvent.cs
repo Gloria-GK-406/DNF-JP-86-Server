@@ -17,7 +17,11 @@ internal sealed class GrowthSupportEvent(IItemPlacementRuleService items)
     public static ManagedEventDefinition Definition { get; } = new(2531, "growth-support",
         new(0, "initial", false, "全职业成长支援", "成长支援",
             "本期开始后新建的普通角色可参加。奖励绑定账号首个完成达档结算的角色，通过系统邮件送达。",
-            "", "", null, null), SupportsNewSeason: true);
+            "", "", null, null), SupportsNewSeason: true)
+    {
+        TownNpcs = [new(Guide)],
+        Deployment = new("GrowthSupport") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+    };
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>
         GrowthSupportLevelRewardRuleService.WriteRewards(GrowthSupportLevelRewardRuleService.ReadRewards(submitted));

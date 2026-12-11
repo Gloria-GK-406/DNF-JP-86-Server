@@ -1,25 +1,20 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.World.BossTower;
-using Dfo.Server.Application.Events.Features.HotDeal;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed record ActivityTownNpcOptions(bool MoroLaboratoryEnabled, bool RoundTableEnabled, bool DailyBossTowerEnabled,
-    bool KronosEnabled, bool LuckyBalloonEnabled, bool HugePumpkinEnabled, bool GrowthSupportEnabled = false,
+internal sealed record ActivityTownNpcOptions(bool LuckyBalloonEnabled, bool HugePumpkinEnabled,
     bool GuessNumberEnabled = false, bool TerraRaceEnabled = false, bool SlotMachineEnabled = false, bool LuckyPickEnabled = false, bool FarmEnabled = false,
     bool BingoEnabled = false);
 
 internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions options,
-    IEventManagementDomainService events, RoundTableDungeonRuleService roundTable, ICardGameDomainService cardGame,
-    DailyBossTowerRuleService bossTower, GothicPartyRuleService gothicParty, KronosDungeonRuleService kronos,
+    IEventManagementDomainService events, ICardGameDomainService cardGame,
     IEventPersistence configurations, CaptureAntonieRuleService captureAntonie, LuckyBalloonRuleService luckyBalloon,
-    HugePumpkinRuleService pumpkin, GrowthSupportTownNpcRuleService growthSupport, TimeProvider clock,
-    HotDealRuleService hotDeal, YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
-    PhantomAnvilRuleService phantomAnvil,
+    HugePumpkinRuleService pumpkin, TimeProvider clock,
+    YundyRunRuleService yundy, YundyRunTownRuleService yundyTown,
     GuessNumberRuleService guessNumber,
-    IMahjongDomainService mahjong, JewelryBattleTownNpcRuleService jewelryBattle,
+    IMahjongDomainService mahjong,
     TerraRaceTownRuleService terraRaceTown, SlotMachineTownNpcRuleService slotMachine,
     AdventurerTrainingTownNpcRuleService adventurerTraining, LuckyPickTownNpcRuleService luckyPick,
     FishingTownNpcRuleService fishing, FarmTownNpcRuleService farm,
@@ -31,26 +26,8 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
     {
         var now = at ?? clock.GetUtcNow();
         List<TownNpcDisplay> displays = [];
-        var monie = MoroLaboratoryRuleService.EntranceNpc;
-        if (options.MoroLaboratoryEnabled && Matches<MoroLaboratoryEvent>(monie))
-            displays.Add(new(monie, await events.IsOpenAsync<MoroLaboratoryEvent>(now, ct).ConfigureAwait(false)));
-        var merlin = RoundTableDungeonRuleService.EntranceNpc;
-        if (options.RoundTableEnabled && Matches<RoundTableEntranceEvent>(merlin)
-            && await roundTable.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
-            displays.Add(new(merlin, await events.IsOpenAsync<RoundTableEntranceEvent>(now, ct).ConfigureAwait(false)));
-        var hermes = KronosDungeonRuleService.EntranceNpc;
-        if (options.KronosEnabled && Matches<KronosEntranceEvent>(hermes)
-            && await kronos.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
-            displays.Add(new(hermes, await events.IsOpenAsync<KronosEntranceEvent>(now, ct).ConfigureAwait(false)));
         if (await cardGame.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } cardNpc)
             displays.Add(cardNpc);
-        var crea = DailyBossTowerRuleService.EventNpc;
-        if (options.DailyBossTowerEnabled && Matches<DailyBossTowerEvent>(crea)
-            && await bossTower.CanPlaceEventNpcAsync(ct).ConfigureAwait(false))
-            displays.Add(new(crea, await events.IsOpenAsync<DailyBossTowerEvent>(now, ct).ConfigureAwait(false)));
-        var cat = GothicPartyRuleService.EntranceNpc;
-        if (Matches<GothicPartyEntranceEvent>(cat) && await gothicParty.IsCandidateAvailableAsync(ct).ConfigureAwait(false))
-            displays.Add(new(cat, await events.IsOpenAsync<GothicPartyEntranceEvent>(now, ct).ConfigureAwait(false)));
         if ((changedEventId is null || changedEventId == CaptureAntonieEvent.EventId)
             && await configurations.ConfigurationAsync(CaptureAntonieEvent.EventId, ct).ConfigureAwait(false) is not null
             && await captureAntonie.ResolveEggJarAsync(townId, areaId, ct).ConfigureAwait(false) is { } eggJar)
@@ -68,28 +45,14 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             var open = await events.IsOpenAsync<HugePumpkinEvent>(now, ct).ConfigureAwait(false);
             displays.AddRange(placements.Select(npc => new TownNpcDisplay(npc, open)));
         }
-        var hotDealNpc = HotDealRuleService.EntranceNpc;
-        if (hotDeal.Enabled && Matches<HotDealEvent>(hotDealNpc)
-            && await hotDeal.CanPlaceEntranceNpcAsync(ct).ConfigureAwait(false))
-            displays.Add(new(hotDealNpc, await events.IsOpenAsync<HotDealEvent>(now, ct).ConfigureAwait(false)));
-        var guide = GrowthSupportEvent.Guide;
-        if (options.GrowthSupportEnabled && Matches<GrowthSupportEvent>(guide)
-            && await growthSupport.CanPlaceGuideAsync(ct).ConfigureAwait(false))
-            displays.Add(new(guide, await events.IsOpenAsync<GrowthSupportEvent>(now, ct).ConfigureAwait(false)));
         if (yundy.Enabled && (changedEventId is null || changedEventId == YundyRunEvent.Definition.EventId)
             && await yundyTown.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } cecil)
             displays.Add(new(cecil, await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false)));
-        var anvil = PhantomAnvilEvent.Entrance;
-        if (Matches<PhantomAnvilEvent>(anvil) && await phantomAnvil.CanPlaceNpcAsync(ct).ConfigureAwait(false))
-            displays.Add(new(anvil, await events.IsOpenAsync<PhantomAnvilEvent>(now, ct).ConfigureAwait(false)));
         if (options.GuessNumberEnabled && (changedEventId is null || changedEventId == GuessNumberEvent.Definition.EventId)
             && await guessNumber.ReadGuidePlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } robot)
             displays.Add(new(robot, await events.IsOpenAsync<GuessNumberEvent>(now, ct).ConfigureAwait(false)));
         if (await mahjong.ReadNpcDisplayAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false) is { } table)
             displays.Add(table);
-        var cashy = JewelryBattleTownNpcRuleService.Entrance;
-        if (Matches<JewelryBattleEvent>(cashy) && await jewelryBattle.CanPlaceAsync(ct).ConfigureAwait(false))
-            displays.Add(new(cashy, await events.IsOpenAsync<JewelryBattleEvent>(now, ct).ConfigureAwait(false)));
         if (options.TerraRaceEnabled && (changedEventId is null || changedEventId == TerraRaceEvent.Definition.EventId)
             && await terraRaceTown.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } dimensionGate)
             displays.Add(new(dimensionGate, await events.IsOpenAsync<TerraRaceEvent>(now, ct).ConfigureAwait(false)));
@@ -120,9 +83,5 @@ internal sealed class ActivityTownNpcDomainService(ActivityTownNpcOptions option
             displays.Add(exchange);
         displays.AddRange(await declared.ReadDisplaysAsync(townId, areaId, changedEventId, now, ct).ConfigureAwait(false));
         return displays;
-
-        bool Matches<TEvent>(TownNpcPlacement npc) where TEvent : class, IManagedEventDeclaration =>
-            townId == npc.TownId && areaId == npc.AreaId
-            && (changedEventId is null || changedEventId == TEvent.Definition.EventId);
     }
 }

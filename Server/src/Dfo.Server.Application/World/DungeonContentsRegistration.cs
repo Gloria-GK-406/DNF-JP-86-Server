@@ -57,13 +57,8 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<MoroLaboratoryRuleService>();
         services.TryAddSingleton<IMoroLaboratoryEntryDomainService, MoroLaboratoryEntryDomainService>();
         services.TryAddSingleton(new ActivityTownNpcOptions(
-            configuration.GetValue("MoroLaboratory:EnableTownNpc", false),
-            configuration.GetValue("RoundTable:EnableTownNpc", false),
-            configuration.GetValue("DailyBossTower:EnableTownNpc", false),
-            configuration.GetValue("Kronos:EnableTownNpc", false),
             configuration.GetValue("LuckyBalloon:EnableTownNpc", false),
             configuration.GetValue("HugePumpkin:EnableTownNpc", false),
-            configuration.GetValue("GrowthSupport:EnableTownNpc", false),
             configuration.GetValue("GuessNumber:EnableTownNpc", false),
             configuration.GetValue("TerraRace:EnableTownNpc", false),
             configuration.GetValue("SlotMachine:EnableTownNpc", false),
@@ -155,7 +150,7 @@ internal static class DungeonContentsRegistration
 
         var dailyBossTowerFragments = DailyBossTowerRuleService.ReadClearFragments(configuration);
         services.TryAddSingleton(sp => new DailyBossTowerRuleService(sp.GetRequiredService<IDungeonDefinitionSource>(),
-            sp.GetRequiredService<IBossTowerRuleService>(), sp.GetRequiredService<ITownDefinitionSource>(), dailyBossTowerFragments));
+            sp.GetRequiredService<IBossTowerRuleService>(), dailyBossTowerFragments));
         services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
 
         services.TryAddSingleton(CaptureAntonieOptions.Read(configuration));
