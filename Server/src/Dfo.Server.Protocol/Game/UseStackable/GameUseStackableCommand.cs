@@ -28,11 +28,11 @@ public sealed record GameUseStackableCommand(NetworkDispatchContext Dispatch, Us
     public ProtocolFrameMetadata Frame => new ProtocolFrameMetadata.Game(Input.Metadata);
 }
 
-public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService sessions, IBusinessInventorySlotDomainService inventory,
+internal sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService sessions, IBusinessInventorySlotDomainService inventory,
     IItemUseEffectDomainService effects, ICommandWorkUnits units, IGameCommandOutbox outbox,
     ILogger<GameUseStackableCommandHandler> logger, TimeProvider timeProvider,
     IExpertJobDomainService expertJobs, ISelectedCharacterCurrentViewDomainService views,
-    ICharacterVisibleSessionDomainService visibility, ICommandProjections projections)
+    ICharacterVisibleSessionDomainService visibility, ICommandProjections projections, StackableUseOutcomes outcomes)
     : ICommandHandler<GameUseStackableCommand, ItemUseResult>
 {
     public async ValueTask<ItemUseResult> HandleAsync(CommandExecutionContext context, GameUseStackableCommand command, CancellationToken cancellationToken)
@@ -77,26 +77,20 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
                     with { InventoryState = result.InventoryState };
             }
         }
-        List<IGameServerMessage> messages = [response];
-        if (result.LuckyBalloon is { } balloon && response.OpeningReceipt is { } boxReceipt)
-        {
-            messages.AddRange(GameInventoryDelivery.Notifications(boxReceipt));
-            messages.Add(new LuckyBalloon.LuckyBalloonBoardMessage(balloon.State));
-        }
-        else if (response.OpeningReceipt is { } receipt)
+        List<IGameServerMessage> standard = [];
+        if (response.OpeningReceipt is { } receipt)
             foreach (var update in receipt.Updates.Where(x => x.Slot.Space == BusinessInventorySpace.VirtualResource))
-                messages.Add(GameInventoryDelivery.Notification(new(InventoryContainerType.Main,
+                standard.Add(GameInventoryDelivery.Notification(new(InventoryContainerType.Main,
                     [new(update.Identity, update.Slot.Index, update.Core.ToCore(), update.Core.AvatarDetail)], receipt.PreparedAt)));
-        if (result.LuckyBalloon is null && response.InventoryState is { } state)
+        if (response.InventoryState is { } state)
         {
             // Absolute state follows the ACK so a native client decrement cannot subtract twice.
-            messages.Add(state.Item is { } item
+            standard.Add(state.Item is { } item
                 ? GameInventoryDelivery.Notification(new(response.Slot.Space,
                     [new(item.ItemUid, response.Slot.Index, item.ToCore(), item.AvatarDetail)], state.PreparedAt))
                 : GameInventoryDelivery.ClearedSlotNotification(response.Slot.Space, response.Slot.Index, state.PreparedAt));
         }
-        if (result.BingoNative is { } bingo)
-            messages.AddRange(Bingo.BingoNativeFrames.Opened(bingo));
+        List<IGameServerMessage> messages = [response, .. outcomes.Compose(result.Outcome, response, standard)];
         if (response.ExperienceAward is { } award && response.SkillPoints is { } points)
         {
             messages.Add(GameExperienceDelivery.Notification(award, points));
@@ -187,8 +181,7 @@ public sealed class GameUseStackableCommandHandler(ISelectedSessionDomainService
             ExperienceAward = applied.ExperienceAward,
             SkillPoints = applied.SkillPoints,
             OpeningReceipt = applied.OpeningReceipt,
-            LuckyBalloon = applied.LuckyBalloon,
-            BingoNative = applied.BingoNative,
+            Outcome = applied.Outcome,
             TownDisguiseChanged = applied.Applied?.Changes<TownDisguiseChange>().Any() == true,
         };
     }

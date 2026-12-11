@@ -1,3 +1,5 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
+using Dfo.Server.Protocol.Game.UseStackable;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -125,6 +127,8 @@ internal static class LuckyBalloonSliceRegistration
     internal static IServiceCollection AddLuckyBalloonSlice(this IServiceCollection services)
     {
         services.AddChatCommand<LuckyBalloonChat>();
+        services.AddStackableUseOutcomeFrames<LuckyBalloonBoxFrames>();
+        services.AddQuestClearCouponAction<LuckyBalloonBoxCoupon>();
         services.AddGameCmdMessageDecoder<LuckyBalloonDecoder>(ClientMessageType.GameLuckyBalloonAction);
         services.AddGameCmdMessageEncoder<LuckyBalloonAck, LuckyBalloonAckEncoder>();
         services.AddGameNotiMessageEncoder<LuckyBalloonDartState, LuckyBalloonDartStateEncoder>();

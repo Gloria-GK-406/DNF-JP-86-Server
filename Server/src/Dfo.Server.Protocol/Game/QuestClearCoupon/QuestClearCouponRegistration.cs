@@ -13,6 +13,7 @@ internal static class QuestClearCouponRegistration
 {
     internal static IServiceCollection AddQuestClearCouponSlice(this IServiceCollection services)
     {
+        services.AddScoped<QuestClearCouponActions>();
         services.AddGameCmdMessageDecoder<QuestClearCouponDecoder>(ClientMessageType.GameQuestClearCoupon);
         services.AddGameCmdMessageEncoder<QuestClearCouponResponse, QuestClearCouponEncoder>();
         services.AddProtocolCommandHandler<GameQuestClearCouponCommand, bool, GameQuestClearCouponCommandHandler>(

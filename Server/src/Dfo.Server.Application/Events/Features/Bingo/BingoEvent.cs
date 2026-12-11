@@ -43,6 +43,7 @@ internal static class BingoRegistration
         services.AddSingleton<BingoNativeRuleService>();
         services.AddSingleton<BingoNativeDomainService>();
         services.AddSingleton<IBingoNativeDomainService>(sp => sp.GetRequiredService<BingoNativeDomainService>());
+        services.AddStackableUseParticipant<BingoBoxUse>();
         services.AddManagedEvent<BingoEvent>();
         services.AddManagedEventClearProgress<BingoEvent, BingoClearSubscriber>();
         services.AddSingleton<BingoRuleService>();

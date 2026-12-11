@@ -63,8 +63,15 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | NPC 商店限购计数 | `INpcShopCounterScope` | 按 NPC ID 唯一 | 改写计数键，例如按期次分开 |
 | NPC 商店替代货币 | `INpcShopPriceContribution` | 按 NPC ID 与商店 ID 唯一 | 某种材料可由另一物品代付 |
 | 区域聊天指令 | 实现 `IChatCommandParticipant`，在活动协议切片中 `AddChatCommand<T>()` | 指令词（行首第一个词，不区分大小写）全局唯一，重复登记在构建分派表时失败 | 截获阶段与指令处理；不属于本指令的写法返回 null，按普通聊天发送 |
+| 背包使用道具 | 实现 `IStackableUseParticipant`，`AddStackableUseParticipant<T>()` | 按物品 ID 全局唯一，重复登记在构建登记表时失败 | 使用效果与扣除；需要额外帧时返回自己的 `ItemUseOutcome` 子类型 |
+| 道具使用结果帧 | 实现 `IStackableUseOutcomeFrames`，在活动协议切片中 `AddStackableUseOutcomeFrames<T>()` | 按结果类型唯一；每个 `ItemUseOutcome` 子类型都必须有登记，由登记测试守护 | 回包之后的帧，可保留、追加或替换普通的背包帧 |
+| 堆叠动作（CMD 0x0204） | 实现 `IQuestClearCouponAction`，在活动协议切片中 `AddQuestClearCouponAction<T>()` | 按动作码唯一；共用动作码时由次要方按来源物品 ID 认领，物品认领优先；不得与主干自己判定的动作码重叠 | 写单元内的结算、操作数校验、失败错误码与提交后的回包 |
 
 聊天指令只处理不带物品链接的区域聊天。截获阶段在登记处声明：`BeforeChecks` 在会话、长度与发送前检查之前，指令自己检查会话，目前只有勇士酷跑使用；`AfterChecks` 在这些检查之后。分派按去掉首尾空白后的第一个词查表，各指令再按自己的语法解析。
+
+背包使用道具先问物品的登记方，再走复活币、入场券、经验道具等主干道具。登记方返回的 `ItemUseOutcome` 由主干原样带到协议层，再交给同类型的结果帧登记方；主干不读取其内容。
+
+堆叠动作在动作码分派之前先判定史诗之路入场券（按物品认领，仍在主干入场券服务中）。动作码有登记方时，操作数校验、写单元名、失败错误码与回包都由登记方决定；主干不再为这些动作码保留常量或分支。0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领。
 
 商店准入同时用于购买和限购查询。一次访问交给拥有该 NPC 和该商店的登记方，每一方都准入才放行。限购查询不带商店 ID，只交给 NPC 的拥有方；需要商店 ID 才能判定的登记方按自己的商店回答。主干领域（如宝藏城、圆桌、娃娃机兑换）使用同一登记点。
 
