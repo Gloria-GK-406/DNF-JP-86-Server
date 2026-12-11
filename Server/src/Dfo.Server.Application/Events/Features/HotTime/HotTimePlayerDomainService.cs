@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Benefits;
 using Dfo.Server.Abstractions.Channel;
+using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
@@ -36,6 +37,7 @@ internal static class HotTimeRegistration
         services.TryAddSingleton<HotTimeRuleService>();
         services.TryAddSingleton<HotTimeProgressService>();
         services.TryAddSingleton<IHotTimePlayerDomainService, HotTimePlayerDomainService>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IFatigueSpendParticipant, HotTimeFatigue>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<DungeonExperienceBenefitContext>, HotTimeExperienceBenefits>());
     }
 }

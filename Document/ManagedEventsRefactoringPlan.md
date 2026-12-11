@@ -206,6 +206,7 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 - Change closure after refactoring: 新加成或掉落活动只在活动目录登记贡献
 - Decision needed before starting: none
 - 拆分：W8a 掉落与经验；W8b 疲劳与 HotTime 帧；W8c 强化三项；W8d 入场槽位。
+- W8b：疲劳领域新增同事务参与者 `IFatigueSpendParticipant`（返还点数、提供原生燃烧进度），疲劳余额字段改名为通用的 `NativeBurnProgress`，扣点标记改为主干事实 `InOrdinaryDungeon`。客户端框架新增 `FatigueProjected` 时机与 `AfterFatigue` 锚点，换房、疲劳刷新、副本入场三处发出疲劳帧后经框架取后续帧；HotTime 的 Buff 帧登记在该锚点，原有发送位置与顺序不变。
 - W8a：`IWorldDropContribution` 移到 `Abstractions/World` 公开，贡献只追加、各用自己的种子随机，按 `Position` 与登记顺序并入地面列表；幸运气球声明 `AfterMonsterDrops`，保持原来紧跟怪物自身掉落的位置，地面物品编号不变。HotTime 经验来源移到活动目录，在 HotTime 登记；收益按 `Order` 排序，登记位置不影响结果。四日挑战改为实现经验发放的同事务观察点 `IExperienceAwardObserver`，普通非练习副本的口径随之移入活动。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |

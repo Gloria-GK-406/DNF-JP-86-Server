@@ -134,6 +134,10 @@ GM、选角与入场，以及需要账号值本身（而非核对归属）的地
 Visit 在创建出生房时默认扣除 1 点；声明 `[use fatigue only start dungeon]` 的副本按本局冻结值仅入场扣除，后续房间不扣。入场凭证不含疲劳费用，避免重复扣除。其他副本首次进入新房间扣 1 点，重访不扣；
 不消耗疲劳的副本跳过这两步。当前实现和自动测试不等同于 A21 实机验收。
 
+活动经 `IFatigueSpendParticipant` 参与疲劳消耗：在扣点的同一事务内按实际扣除量记录自身进度、返还部分点数；
+普通、非练习副本的扣点在 `CharacterFatigueCharge.InOrdinaryDungeon` 上标明，由活动决定是否计入。
+疲劳帧 `0x0024 +8` 的原生燃烧进度 `NativeBurnProgress` 也由参与者提供，至多一个参与者驱动，无参与者时为空并写零。
+
 ## 客户端设置
 
 HUD 主菜单显隐由 `IClientSettingsDomainService` 按账号保存原生表。已保存的表在 Game 登录成功批次末尾回放，见 [CMD 0x034E](../protocol/game/client-to-server/0x034E.md#本服候选实现)。

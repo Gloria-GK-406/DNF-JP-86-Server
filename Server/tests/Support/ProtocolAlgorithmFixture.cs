@@ -317,6 +317,9 @@ internal static class ProtocolAlgorithmFixture
     internal static IOnlineUserQueryDomainService QueryFor(ISelectedSessionDomainService sessions, Func<NetworkConnectionId, NetworkConnectionContext>? physical = null) => new Users(sessions, physical);
     internal static object Default(Type type)
     {
+        if (type == typeof(Dfo.Server.Protocol.Game.ManagedEvents.ManagedEventClientProjection))
+            return new Dfo.Server.Protocol.Game.ManagedEvents.ManagedEventClientProjection([],
+                Default<Dfo.Server.Application.Transactions.IParticipantTransactionFence>());
         if (type == typeof(IHotTimePlayerDomainService))
             return TestRequired.Absent<IHotTimePlayerDomainService>((method, _) =>
                 method.Name == nameof(IHotTimePlayerDomainService.ReadBuffAsync)

@@ -12,6 +12,8 @@ internal enum ManagedEventClientMoment
     TownAreaEntering,
     TownAreaArrival,
     CarriedItemsChanged,
+    /// <summary>A fatigue frame was just projected: on a room move, a fatigue refresh or dungeon entry.</summary>
+    FatigueProjected,
 }
 
 internal enum ManagedEventClientAnchor
@@ -28,6 +30,7 @@ internal enum ManagedEventClientAnchor
     BeforeTownAreaArrival,
     AfterTownAreaArrival,
     AfterCarriedItemsChanged,
+    AfterFatigue,
 }
 
 internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAnchor Anchor, int Order)
@@ -43,6 +46,7 @@ internal readonly record struct ManagedEventClientPlacement(ManagedEventClientAn
         ManagedEventClientAnchor.BeforeTownAreaArrival => ManagedEventClientMoment.TownAreaEntering,
         ManagedEventClientAnchor.AfterTownAreaArrival => ManagedEventClientMoment.TownAreaArrival,
         ManagedEventClientAnchor.AfterCarriedItemsChanged => ManagedEventClientMoment.CarriedItemsChanged,
+        ManagedEventClientAnchor.AfterFatigue => ManagedEventClientMoment.FatigueProjected,
         _ => throw new ArgumentOutOfRangeException(nameof(Anchor)),
     };
 }
@@ -66,6 +70,9 @@ internal abstract record ManagedEventClientContext(SelectedSessionIdentity Sessi
 
     internal sealed record CarriedItemsChanged(SelectedSessionIdentity Session, DateTimeOffset At, IReadOnlyList<int> ItemIds)
         : ManagedEventClientContext(Session, At, ManagedEventClientMoment.CarriedItemsChanged);
+
+    internal sealed record FatigueProjected(SelectedSessionIdentity Session, DateTimeOffset At)
+        : ManagedEventClientContext(Session, At, ManagedEventClientMoment.FatigueProjected);
 }
 
 internal sealed record ManagedEventClientContribution(ManagedEventClientAnchor Anchor,

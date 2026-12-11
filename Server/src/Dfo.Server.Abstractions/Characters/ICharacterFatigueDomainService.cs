@@ -7,13 +7,26 @@ namespace Dfo.Server.Abstractions.Characters;
 public readonly record struct CharacterFatigueBalance(ushort Total, ushort Used)
 {
     public int ConsumedToday { get; init; }
-    public ushort? HotTimeConsumed { get; init; }
+    /// <summary>The client's burn field (<c>0x0024 +8</c>); null while no activity drives it.</summary>
+    public ushort? NativeBurnProgress { get; init; }
     public ushort Remaining => Used >= Total ? (ushort)0 : (ushort)(Total - Used);
 }
 
 public readonly record struct CharacterFatigueCharge(CharacterId Character, ushort Points, bool RequireFullCharge = false)
 {
-    public bool CountsForHotTime { get; init; }
+    /// <summary>Spent by an ordinary, non-practice dungeon run that consumes fatigue.</summary>
+    public bool InOrdinaryDungeon { get; init; }
+}
+
+/// <summary>
+/// An activity's share in fatigue spending, inside the spending transaction. At most one participant drives the
+/// client's burn field.
+/// </summary>
+public interface IFatigueSpendParticipant
+{
+    /// <summary>Points to give back from a debit that already happened; the participant records its own progress.</summary>
+    ValueTask<int> RestoreAsync(CharacterFatigueCharge charge, int spent, DateTimeOffset at, CancellationToken ct);
+    ValueTask<ushort?> ReadBurnProgressAsync(CharacterId character, DateTimeOffset at, CancellationToken ct);
 }
 
 public sealed record FatigueCostMultiplier(decimal Factor, bool RequireFullCharge = false) : IGameplayBenefitEffect;
