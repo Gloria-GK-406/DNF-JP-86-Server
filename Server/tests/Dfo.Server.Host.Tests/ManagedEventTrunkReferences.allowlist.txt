@@ -3,9 +3,4 @@ Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEve
 Dfo.Server.Application/World/BossTower/DailyBossTowerDomainService.cs: DailyBossTowerEvent
 Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
 Dfo.Server.Application/World/HellDungeonEntryDomainService.cs: FriendshipHellEvent
-Dfo.Server.Application/World/HerasRuleService.cs: HerasEntranceEvent
-Dfo.Server.Application/World/SaoTowerDomainService.cs: SaoTowerEntranceEvent
-Dfo.Server.Application/World/SouthernDaleRuleService.cs: SouthernDaleEntranceEvent
-Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent
 Dfo.Server.Protocol/Game/LuckyCharacter/LuckyCharacterClientParticipant.cs: LuckyCharacterEvent
-Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: SouthernDaleEntranceEvent

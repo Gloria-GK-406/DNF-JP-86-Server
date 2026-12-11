@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
@@ -9,7 +8,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class SaoTowerDomainService(ISaoTowerRuleService rules, ISaoTowerDomainStore store,
-    IEventManagementDomainService activities, IDungeonAdmissionDomainService admission,
+    IEnumerable<ISaoTowerSeasonSource> seasons, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits, IDungeonRunCombatDomainService runs,
     ICharacterDomainService characters, IItemDeliveryDomainService delivery, IEventService events,
     IDomainTransactionAccessor transactions, TimeProvider clock) : ISaoTowerDomainService
@@ -19,9 +18,10 @@ internal sealed class SaoTowerDomainService(ISaoTowerRuleService rules, ISaoTowe
     public async ValueTask<SaoTowerProgress?> ReadStatusAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (!await activities.IsOpenAsync<SaoTowerEntranceEvent>(now, ct).ConfigureAwait(false)) return null;
-        var activity = (await activities.ListAsync(now, ct).ConfigureAwait(false)).Entries.Single(x => x.EventId == SaoTowerEntranceEvent.Definition.EventId);
-        return await store.ReadAsync(activity.SeasonId, ct).ConfigureAwait(false);
+        foreach (var source in seasons)
+            if (await source.OpenSeasonAsync(now, ct).ConfigureAwait(false) is { } season)
+                return await store.ReadAsync(season, ct).ConfigureAwait(false);
+        return null;
     }
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)

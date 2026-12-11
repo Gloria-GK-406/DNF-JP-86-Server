@@ -419,6 +419,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddGameNotiMessageEncoder<SaoClearRewardNotification, SaoClearRewardEncoder>();
         services.AddDomainSubscriber<SaoTowerCleared, SaoTowerNotificationSubscriber>("sao-tower.notifications", DomainEventDeliveryPolicy.LiveOnly);
         services.AddSouthernDaleSlice();
+        Game.SouthernDaleEntrance.SouthernDaleEntranceSlice.AddSouthernDaleEntranceSlice(services);
+        Game.RoundTableEntrance.RoundTableEntranceSlice.AddRoundTableEntranceSlice(services);
         services.AddBossTowerTicketSlice();
         services.AddDailyBossTowerTicketsSlice();
         services.AddTauKingdomSlice();

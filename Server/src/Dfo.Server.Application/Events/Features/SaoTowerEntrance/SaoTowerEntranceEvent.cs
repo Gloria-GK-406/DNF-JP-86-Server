@@ -1,7 +1,7 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Events;
 
 // A21 filters SAO entrances unless EVENT_INFO contains this activity.
 internal sealed class SaoTowerEntranceEvent : IManagedEventDeclaration
