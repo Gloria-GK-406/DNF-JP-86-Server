@@ -15,7 +15,7 @@ internal sealed class BeanstalkRuleService(IDungeonDefinitionSource dungeons, Be
     private const int LeafId = 490001020;
     private const int EggId = 490001023;
     private const int MatureStage = 3;
-    private const int NpcId = 20145;
+    internal const int NpcId = 20145;
     private const int NormalFoot = 110252;
     private const int KronosFoot = 110253;
     private const int NormalMap = 25601;

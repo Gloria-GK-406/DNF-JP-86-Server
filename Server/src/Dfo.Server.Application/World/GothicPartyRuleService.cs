@@ -18,13 +18,13 @@ internal sealed class GothicPartyRuleService(ITownDefinitionSource towns, IDunge
     private const int AreaId = 65;
     private const int NpcAreaId = 4;
     private const int HallGuideNpcId = 20078;
-    private const int NpcId = 20079;
+    internal const int NpcId = 20079;
 
     private const int Captain = 64846;
     private const int Goblin = 64845;
     private const int Stone = 64852;
     private const int Heart = 10005031;
-    private const int ShopId = 1242;
+    internal const int ShopId = 1242;
     private const int DailyEntries = 3;
     private const DungeonDifficulty Difficulty = DungeonDifficulty.Tier2;
 

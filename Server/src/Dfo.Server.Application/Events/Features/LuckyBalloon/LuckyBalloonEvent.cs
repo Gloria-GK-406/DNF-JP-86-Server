@@ -5,6 +5,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
@@ -94,6 +95,8 @@ internal static class LuckyBalloonRegistration
         services.AddManagedEvent<LuckyBalloonEvent>();
         services.AddSingleton<LuckyBalloonRuleService>();
         services.AddSingleton<ILuckyBalloonDomainService, LuckyBalloonDomainService>();
+        services.AddNpcShopParticipant<ILuckyBalloonDomainService>([LuckyBalloonEvent.ShopNpcId], [],
+            (balloon, visit, ct) => balloon.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddManagedEventClearProgress<LuckyBalloonEvent, LuckyBalloonClearSubscriber>();
         return services;
     }

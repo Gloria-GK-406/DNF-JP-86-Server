@@ -31,7 +31,7 @@ internal sealed class FarmDomainService(IEventPersistence events, IEventManageme
     }
 
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity player, int npcId, DateTimeOffset now, CancellationToken ct) =>
-        npcId != 3036 || (town.Find(player.CharacterId) is { } member && member.Session == player
+        npcId != FarmEvent.ShopNpcId || (town.Find(player.CharacterId) is { } member && member.Session == player
             && member.Area.TownId == FarmEvent.TownId && member.Area.AreaId == 0 && await management.IsOpenAsync<FarmEvent>(now, ct));
 
     public async ValueTask<FarmResult> PlayAsync(SelectedSessionIdentity player, FarmMove move, CancellationToken ct)

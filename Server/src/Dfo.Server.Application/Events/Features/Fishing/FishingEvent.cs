@@ -4,6 +4,7 @@ using Dfo.Server.Data.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
@@ -42,6 +43,8 @@ internal static class FishingRegistration
         services.TryAddSingleton<FishingRuleService>();
         services.AddManagedEvent<FishingEvent>();
         services.TryAddSingleton<IFishingDomainService, FishingDomainService>();
+        services.AddNpcShopParticipant<IFishingDomainService>([FishingTownNpcRuleService.MerchantNpcId], [FishingTownNpcRuleService.MerchantShopId],
+            (fishing, visit, ct) => fishing.CanAccessShopAsync(visit.Session, visit.NpcId, visit.ShopId, visit.At, ct));
         services.AddScoped<FishingOnlineTask>();
         services.AddScheduledTask(new(FishingOnlineTask.TaskId,
             new IntervalTaskSchedule(FishingRuleService.OnlineSampleInterval), typeof(FishingOnlineTask)));

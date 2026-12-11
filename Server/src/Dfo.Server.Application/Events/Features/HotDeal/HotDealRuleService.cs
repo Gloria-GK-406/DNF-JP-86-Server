@@ -10,7 +10,7 @@ namespace Dfo.Server.Application.Events.Features.HotDeal;
 internal sealed class HotDealRuleService(HotDealRuleService.Settings settings, ITownDefinitionSource towns)
 {
     private const int HeartItemId = 490003226;
-    private const int EntranceNpcId = 20110;
+    internal const int EntranceNpcId = 20110;
     internal static TownNpcPlacement EntranceNpc { get; } = new(2, 2, new(1100, 190) { NpcId = EntranceNpcId }, FacesLeft: true);
 
     internal bool Enabled => settings.Offers.Count > 0;

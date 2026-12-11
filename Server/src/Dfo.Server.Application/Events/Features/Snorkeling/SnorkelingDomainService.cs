@@ -16,8 +16,6 @@ internal sealed class SnorkelingDomainService(IEventPersistence configuration, I
     IOnlineCharacterRuntimeDomainService characters, IOpeningInventoryDomainService inventory,
     IItemDeliveryDomainService delivery) : ISnorkelingDomainService
 {
-    public bool IsShopNpc(int npcId) => SnorkelingRuleService.IsShopNpc(npcId);
-
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId,
         DateTimeOffset now, CancellationToken ct) =>
         !SnorkelingRuleService.IsShopNpc(npcId)

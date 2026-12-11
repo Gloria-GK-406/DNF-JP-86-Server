@@ -6,6 +6,7 @@ using Dfo.Server.Data.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
@@ -46,6 +47,9 @@ internal static class AdventurerTrainingRegistration
         services.AddManagedEventClearProgress<AdventurerTrainingEvent, AdventurerTrainingClearSubscriber>();
         services.TryAddSingleton<AdventurerTrainingTownNpcRuleService>();
         services.TryAddSingleton<IAdventurerTrainingDomainService, AdventurerTrainingDomainService>();
+        services.AddNpcShopParticipant<IAdventurerTrainingDomainService>([IAdventurerTrainingDomainService.ShopNpc], [],
+            (training, visit, ct) => training.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
+        services.AddSingleton<INpcShopPriceContribution, AdventurerTrainingCoinPrice>();
         services.AddSingleton<IWorldDropContribution, AdventurerTrainingWorldDrop>();
         services.AddScoped<AdventurerTrainingOnlineTask>();
         services.AddScheduledTask(new(AdventurerTrainingOnlineTask.TaskId,

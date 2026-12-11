@@ -4,6 +4,7 @@ using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Application.World;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
@@ -46,6 +47,8 @@ internal static class GuessNumberRegistration
         services.AddSingleton<GuessNumberRuleService>();
         services.AddManagedEvent<GuessNumberEvent>();
         services.AddSingleton<IGuessNumberDomainService, GuessNumberDomainService>();
+        services.AddNpcShopParticipant<IGuessNumberDomainService>([GuessNumberEvent.GuideNpcId], [],
+            (guess, visit, ct) => guess.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddSingleton<IWorldDropContribution, GuessNumberWorldDrop>();
     }
 }

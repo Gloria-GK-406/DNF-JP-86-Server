@@ -97,6 +97,7 @@ internal static class InventoryRegistration
         services.TryAddSingleton<IInventorySortRuleService, InventorySortRuleService>();
         services.TryAddSingleton<Dfo.Server.Abstractions.Content.IItemTooltipRuleService, ItemTooltipRuleService>();
         services.TryAddSingleton<IInventorySortDomainService, InventorySortDomainService>();
+        services.TryAddSingleton<NpcShopParticipants>();
         services.TryAddSingleton<INpcShopRuleService, NpcShopRuleService>();
         services.TryAddSingleton<INpcShopDomainService, NpcShopDomainService>();
         services.TryAddSingleton<ICeraShopRuleService, CeraShopRuleService>();

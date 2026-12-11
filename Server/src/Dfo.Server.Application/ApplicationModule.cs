@@ -121,6 +121,7 @@ public sealed class ApplicationModule : IServerModule
         services.TryAddSingleton<SnorkelingRuleService>();
         services.AddManagedEvent<SnorkelingEvent>();
         services.TryAddSingleton<ISnorkelingDomainService, SnorkelingDomainService>();
+        services.AddSnorkelingShop();
         services.AddManagedEventClearProgress<SnorkelingEvent, SnorkelingClearSubscriber>();
         services.AddGuessNumber();
         services.AddMahjong();

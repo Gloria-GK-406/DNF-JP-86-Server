@@ -4,6 +4,7 @@ using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
@@ -48,6 +49,8 @@ internal static class BingoRegistration
         services.AddSingleton<IWorldDropContribution, BingoWorldDrop>();
         services.AddSingleton<BingoTownNpcRuleService>();
         services.AddSingleton<IBingoDomainService, BingoDomainService>();
+        services.AddNpcShopParticipant<IBingoDomainService>([BingoTownNpcRuleService.NpcId], [],
+            (bingo, visit, ct) => bingo.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         return services;
     }
 }

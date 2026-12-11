@@ -13,7 +13,7 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
 {
     private const int DailyEntries = 3;
     private const int CrestItemId = 490000132;
-    private const int EntranceNpc = 20118;
+    internal const int EntranceNpc = 20118;
     internal const int CampNpc = 20119;
     private const int MinimumLevel = 50;
     internal const int NormalRescue = 4115;
