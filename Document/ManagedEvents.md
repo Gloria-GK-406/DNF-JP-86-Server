@@ -73,6 +73,8 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 副本入场路由 | 实现 `IDungeonEntryRoute`，`TryAddEnumerable` 登记 | 按副本 ID 唯一，重复登记在构建路由时失败 | 城镇选择的授权与入场；路由排在主干自行处理的副本种类之后、遗迹之前 |
 | 回放状态 | 实现 `IManagedEventReplayParticipant`，`TryAddEnumerable` 登记；协议切片继承 `ManagedEventReplayStateFrames<TState>`，`AddManagedEventReplayFrames<T>()` 登记 | 按状态类型唯一，重复登记在构建登记表时失败；回放快照带出未登记帧的状态时投影失败 | 请求 `ReplayProjectionNeeds.ManagedEventStates` 时提供本活动的状态（`ManagedEventReplayState` 子类型），协议切片按它组帧 |
 | 疲劳消耗豁免 | 实现 `IFatigueConsumptionWaiver`，`TryAddEnumerable` 登记 | 不需唯一；任一豁免生效即不扣疲劳 | 自己的生效判定，例如活动期间 |
+| 首领塔结算 | 实现 `IBossTowerCompletionParticipant`，`AddSingleton` 登记 | 不需唯一；按登记顺序在每名成员的塔结算奖励之后调用 | 在塔结算事务内追加本活动的奖励；失败会回滚整次结算 |
+| SAO 塔期次 | 实现 `ISaoTowerSeasonSource`，`TryAddEnumerable` 登记 | 不需唯一；取第一个给出开放期次的来源，没有则塔关闭 | 当前开放的期次；塔的进度按期次保存，新期次从第一层开始 |
 | 装备强化 | 实现 `IEquipmentReinforcementParticipant`，`TryAddEnumerable` 登记 | 按登记顺序询问；第一个认领目标的参与者决定结果 | 在强化事务内认领自己的强化目标并按自己的规则结算，或拒绝某种材料用于该目标 |
 | 强化后进度 | 订阅 `EquipmentReinforced`（可靠投递） | 每个活动一个订阅者 | 提交后按物品标识重读装备并记录；需要刷新时发本活动的 `EventSignal` |
 | 活动强化券内容 | 实现 `IPvfUpgradeTicketReader`（Infrastructure），`TryAddEnumerable` 登记 | 按物品 ID 唯一，重复登记在构建强化内容源时失败 | 读取只有本活动内容描述的强化券定义 |

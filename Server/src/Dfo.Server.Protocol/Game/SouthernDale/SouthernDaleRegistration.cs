@@ -1,4 +1,3 @@
-using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Abstractions.World;
@@ -13,8 +12,6 @@ internal static class SouthernDaleRegistration
 {
     internal static IServiceCollection AddSouthernDaleSlice(this IServiceCollection services)
     {
-        services.AddManagedEventClientParticipant<SouthernDaleClientParticipant>(
-            new ManagedEventClientPlacement(ManagedEventClientAnchor.RefreshTail, 10));
         services.AddDomainSubscriber<SouthernDaleInventoryChanged, Dfo.Server.Protocol.Game.SouthernDale.SouthernInventoryNotificationSubscriber>(
             "southern-dale.inventory-notifications", DomainEventDeliveryPolicy.LiveOnly);
         services.AddDomainSubscriber<SouthernDaleDailyRefillCompleted, Dfo.Server.Protocol.Game.SouthernDale.SouthernDailyRefillNotificationSubscriber>(

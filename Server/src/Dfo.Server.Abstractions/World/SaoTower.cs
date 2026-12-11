@@ -31,6 +31,15 @@ public interface ISaoTowerRuleService
 /// <summary>One server-wide progression per activity season, never per character.</summary>
 public sealed record SaoTowerProgress(string Season, int Round = 1, int NextFloor = 1, long Revision = 0);
 public sealed record SaoTowerEntryPlan(SaoTowerProgress Progress);
+
+/// <summary>
+/// The season that opens the tower now. The tower keeps no schedule of its own: with no source registered, or none
+/// open, it reports no progress and refuses entry.
+/// </summary>
+public interface ISaoTowerSeasonSource
+{
+    ValueTask<string?> OpenSeasonAsync(DateTimeOffset at, CancellationToken ct);
+}
 public interface ISaoTowerDomainStore
 {
     ValueTask<SaoTowerProgress> ReadAsync(string season, CancellationToken ct);

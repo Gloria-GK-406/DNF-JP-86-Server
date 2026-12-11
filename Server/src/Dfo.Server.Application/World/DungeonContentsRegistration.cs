@@ -31,7 +31,7 @@ internal static class DungeonContentsRegistration
     internal static IServiceCollection AddDungeonContents(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddTerraRace(configuration);
-        services.AddManagedEvent<SouthernDaleEntranceEvent>();
+        services.AddSouthernDaleEntrance();
         services.AddManagedEvent<BattleshipGraciaEvent>();
         services.TryAddSingleton(new BattleshipGraciaRuleService(configuration));
         services.TryAddSingleton<IBattleshipGraciaDomainService, BattleshipGraciaDomainService>();
@@ -47,7 +47,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IEpicRoadDomainService, EpicRoadDomainService>();
         services.TryAddSingleton<IEpicRoadAccessDomainService, EpicRoadAccessDomainService>();
         services.AddSingleton<INpcShopParticipant, EpicRoadShopParticipant>();
-        services.AddManagedEvent<HerasEntranceEvent>();
+        services.AddHerasEntrance();
         services.AddManagedEvent<MoroLaboratoryEvent>();
         var defenseSeconds = configuration.GetValue("MoroLaboratory:DefenseSeconds", 120);
         var rewardFragments = configuration.GetValue("MoroLaboratory:RewardFragments", 4);
@@ -73,11 +73,10 @@ internal static class DungeonContentsRegistration
                 visit.ShopId ?? GothicPartyRuleService.ShopId, visit.At, ct));
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<GothicPartyDungeonDomainService>());
         services.AddManagedEvent<BossTowerEntranceEvent>();
-        services.AddManagedEvent<DailyBossTowerEvent>();
-        services.AddManagedEventClearProgress<DailyBossTowerEvent, DailyBossTowerClearSubscriber>();
-        services.AddManagedEvent<SaoTowerEntranceEvent>();
+        services.AddDailyBossTower(configuration);
+        services.AddSaoTowerEntrance();
         services.AddManagedEvent<FriendshipHellEvent>();
-        services.AddManagedEvent<RoundTableEntranceEvent>();
+        services.AddRoundTableEntrance();
         services.TryAddSingleton(new RoundTableQuestOptions(configuration.GetValue("RoundTable:EnableQuests", false)));
         services.TryAddSingleton<RoundTableQuestPolicy>();
         services.AddNpcShopParticipant<RoundTableQuestPolicy>([.. Dfo.Server.Data.World.RoundTableQuestIds.Summons.Select(quest => quest.NpcId).Distinct()], [],
@@ -124,10 +123,6 @@ internal static class DungeonContentsRegistration
             (kingdoms, visit, ct) => kingdoms.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IThreeKingdomsDungeonDomainService>());
 
-        var dailyBossTowerFragments = DailyBossTowerRuleService.ReadClearFragments(configuration);
-        services.TryAddSingleton(sp => new DailyBossTowerRuleService(sp.GetRequiredService<IDungeonDefinitionSource>(),
-            sp.GetRequiredService<IBossTowerRuleService>(), dailyBossTowerFragments));
-        services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
 
         services.TryAddSingleton(CaptureAntonieOptions.Read(configuration));
         services.AddManagedEvent<CaptureAntonieEvent>();

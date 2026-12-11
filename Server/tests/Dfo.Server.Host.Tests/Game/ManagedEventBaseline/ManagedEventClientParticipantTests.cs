@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Transactions;
 using System.Collections.Concurrent;
 using Dfo.Server.Abstractions.Events;

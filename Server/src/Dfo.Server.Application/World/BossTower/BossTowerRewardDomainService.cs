@@ -18,7 +18,7 @@ internal sealed class BossTowerRewardDomainService(IBossTowerRewardRuleService r
     IItemDeliveryDomainService delivery,
     IQuestProgressDomainService quests, IQuestEnemyDropDomainService questDrops,
     IQuestItemDropDomainService questItems,
-    IDomainTransactionAccessor transactions, TimeProvider clock, IDailyBossTowerDomainService dailyEvent)
+    IDomainTransactionAccessor transactions, TimeProvider clock, IEnumerable<IBossTowerCompletionParticipant> completionParticipants)
     : IBossTowerRewardDomainService
 {
     private void RequireTransaction()
@@ -117,7 +117,8 @@ internal sealed class BossTowerRewardDomainService(IBossTowerRewardRuleService r
                 ?? throw new InvalidDataException("Tower member has no progression.");
             var facts = new List<QuestProgressFact>();
             if (completion.Reason == TowerEndReason.Completed) facts.Add(new QuestDungeonCleared(run.DungeonId, DungeonDifficulty.Normal));
-            await dailyEvent.RewardTowerCompletionAsync(session.AccountId, session.CharacterId, completion, token).ConfigureAwait(false);
+            foreach (var participant in completionParticipants)
+                await participant.SettleAsync(session.AccountId, session.CharacterId, completion, token).ConfigureAwait(false);
             if (goldBalance != beforeGold || delivered.Count > 0) facts.Add(new QuestHoldingsChanged());
             footprint.DemandEffects(new(session.AccountId, session.CharacterId, session));
             var report = await quests.ReportAsync(session.AccountId, session.CharacterId, facts, token).ConfigureAwait(false);

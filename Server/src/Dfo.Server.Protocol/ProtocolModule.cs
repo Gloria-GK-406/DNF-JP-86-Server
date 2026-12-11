@@ -30,7 +30,7 @@ using Dfo.Server.Protocol.Game.RoomMechanisms;
 using Dfo.Server.Protocol.Game.EplpRechallenge;
 using Dfo.Server.Protocol.Game.SouthernDale;
 using Dfo.Server.Protocol.Game.BossTowerTicket;
-using Dfo.Server.Protocol.Game.DailyBossTowerTickets;
+using Dfo.Server.Protocol.Game.DailyBossTower;
 using Dfo.Server.Protocol.Game.TauKingdom;
 using Dfo.Server.Protocol.Game.ReviveCoin;
 using Dfo.Server.Protocol.Game.SaveHotkeys;
@@ -419,6 +419,8 @@ public sealed class ProtocolModule : IServerModule
         services.AddGameNotiMessageEncoder<SaoClearRewardNotification, SaoClearRewardEncoder>();
         services.AddDomainSubscriber<SaoTowerCleared, SaoTowerNotificationSubscriber>("sao-tower.notifications", DomainEventDeliveryPolicy.LiveOnly);
         services.AddSouthernDaleSlice();
+        Game.SouthernDaleEntrance.SouthernDaleEntranceSlice.AddSouthernDaleEntranceSlice(services);
+        Game.RoundTableEntrance.RoundTableEntranceSlice.AddRoundTableEntranceSlice(services);
         services.AddBossTowerTicketSlice();
         services.AddDailyBossTowerTicketsSlice();
         services.AddTauKingdomSlice();

@@ -8,7 +8,7 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
 
-namespace Dfo.Server.Protocol.Game.DailyBossTowerTickets;
+namespace Dfo.Server.Protocol.Game.DailyBossTower;
 
 internal sealed record DailyBossTowerTicketClaimRequest(GameMessageMetadata Metadata, uint Tier) : IClientNetworkMessage
 {
@@ -33,7 +33,7 @@ internal sealed class DailyBossTowerTicketClaimEncoder : GameCmdMessageEncoder<D
         OnePayload(message, message.Succeeded ? GameCmdEnvelope.Accept(new byte[4]) : GameCmdEnvelope.Refuse(0));
 }
 
-internal sealed record GameDailyBossTowerTicketClaim(NetworkDispatchContext Dispatch, DailyBossTowerTicketClaimRequest Input)
+internal sealed record GameDailyBossTowerTicketClaimCommand(NetworkDispatchContext Dispatch, DailyBossTowerTicketClaimRequest Input)
     : IProtocolCommand<bool>
 {
     public IClientNetworkMessage Message => Input;
@@ -41,17 +41,17 @@ internal sealed record GameDailyBossTowerTicketClaim(NetworkDispatchContext Disp
 }
 
 internal sealed class DailyBossTowerTicketClaimHandler(ICommandBus commands)
-    : ClientMessageHandler<DailyBossTowerTicketClaimRequest>, IProtocolCommandMessageHandler<GameDailyBossTowerTicketClaim>
+    : ClientMessageHandler<DailyBossTowerTicketClaimRequest>, IProtocolCommandMessageHandler<GameDailyBossTowerTicketClaimCommand>
 {
     protected override async ValueTask HandleMessageAsync(NetworkDispatchContext context, DailyBossTowerTicketClaimRequest message, CancellationToken ct) =>
-        _ = await commands.SendAsync(new GameDailyBossTowerTicketClaim(context, message), ct).ConfigureAwait(false);
+        _ = await commands.SendAsync(new GameDailyBossTowerTicketClaimCommand(context, message), ct).ConfigureAwait(false);
 }
 
 internal sealed class GameDailyBossTowerTicketClaimHandler(ISelectedSessionDomainService sessions,
     IDailyBossTowerDomainService activity, TimeProvider clock, ICommandWorkUnits units, ICommandProjections projections)
-    : ICommandHandler<GameDailyBossTowerTicketClaim, bool>
+    : ICommandHandler<GameDailyBossTowerTicketClaimCommand, bool>
 {
-    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameDailyBossTowerTicketClaim command, CancellationToken ct)
+    public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameDailyBossTowerTicketClaimCommand command, CancellationToken ct)
     {
         var connection = command.Dispatch.Connection;
         if (!sessions.TryGetInWorld(connection.ConnectionId, out var session))
