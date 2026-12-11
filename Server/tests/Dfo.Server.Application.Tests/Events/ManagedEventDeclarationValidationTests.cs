@@ -33,8 +33,8 @@ public sealed class ManagedEventDeclarationValidationTests
         AssertRejected<ContentOwner, ContentClash>("Controlled dungeon 700 belongs to both");
 
     [Fact]
-    public void A_scheduled_dungeon_must_be_controlled_content() =>
-        AssertRejected<UncontrolledSchedule>("Scheduled dungeon 701");
+    public void Scheduled_dungeon_rows_need_controlled_dungeons() =>
+        AssertRejected<UncontrolledSchedule>("schedules dungeon rows but controls no dungeon");
 
     [Fact]
     public void A_deployment_section_is_a_unique_pascal_case_name()
@@ -150,8 +150,8 @@ public sealed class ManagedEventDeclarationValidationTests
     {
         public static ManagedEventDefinition Definition { get; } = Fixture(9111, "uncontrolled") with
         {
-            ControlledContent = new() { Dungeons = [700] },
-            ScheduledTargets = new() { Dungeons = new(10, [700, 701]) },
+            ControlledContent = new() { Quests = [700] },
+            ScheduledTargets = new() { DungeonOrder = 10 },
         };
     }
 

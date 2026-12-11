@@ -12,6 +12,7 @@ public sealed class BattleshipGraciaEvent : IManagedEventDeclaration
             DateTimeOffset.UnixEpoch, new DateTimeOffset(2037, 12, 31, 15, 59, 59, TimeSpan.Zero)),
         SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [..BattleshipGraciaRuleService.Dungeons] },
         Calendar = [new()],
     };
 }

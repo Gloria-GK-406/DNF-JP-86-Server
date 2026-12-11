@@ -45,19 +45,23 @@ internal sealed class EventManagementDomainService(ManagedEventConfigurationDoma
     {
         var (information, open) = await ReadContributionsAsync(account, now, ct);
         return new(information,
-            ProjectScheduledRows(open, targets => targets.Dungeons, (id, isOpen) => new ScheduledDungeonState(id, isOpen)),
-            ProjectScheduledRows(open, targets => targets.Activities,
+            ProjectScheduledRows(open, definition => Controlled(definition.ScheduledTargets?.DungeonOrder,
+                definition.ControlledContent?.Dungeons), (id, isOpen) => new ScheduledDungeonState(id, isOpen)),
+            ProjectScheduledRows(open, definition => definition.ScheduledTargets?.Activities,
                 (target, isOpen) => new ScheduledActivityState(target.Category, target.ContentId, isOpen)),
-            ProjectScheduledRows(open, targets => targets.Quests, (id, isOpen) => new ScheduledQuestState(id, isOpen)));
+            ProjectScheduledRows(open, definition => Controlled(definition.ScheduledTargets?.QuestOrder,
+                definition.ControlledContent?.Quests), (id, isOpen) => new ScheduledQuestState(id, isOpen)));
+
+        static ManagedEventScheduledRows<int>? Controlled(int? order, ImmutableArray<int>? content) =>
+            order is { } position ? new(position, content ?? []) : null;
     }
 
     private TState[] ProjectScheduledRows<TTarget, TState>(HashSet<int> open,
-        Func<ManagedEventScheduledTargets, ManagedEventScheduledRows<TTarget>?> selectRows,
+        Func<ManagedEventDefinition, ManagedEventScheduledRows<TTarget>?> selectRows,
         Func<TTarget, bool, TState> project)
     {
         var contributions = events
-            .Select(managedEvent => (managedEvent.Definition.EventId, Rows: managedEvent.Definition.ScheduledTargets is { } targets
-                ? selectRows(targets) : null))
+            .Select(managedEvent => (managedEvent.Definition.EventId, Rows: selectRows(managedEvent.Definition)))
             .OrderBy(contribution => contribution.Rows?.Order);
         var states = new List<TState>();
         foreach (var (eventId, rows) in contributions)

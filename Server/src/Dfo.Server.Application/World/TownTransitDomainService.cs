@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Sessions;
@@ -31,7 +30,7 @@ internal sealed class TownTransitDomainService(
     IExpertStoreDomainService expertStores,
     IChannelEntryDomainService channels,
     RoundTableQuestPolicy roundTable,
-    IEventManagementDomainService events,
+    IContentGate gate,
     ICharacterDomainService characters,
     AdventurerTrainingRuleService training,
     TimeProvider clock,
@@ -57,7 +56,7 @@ internal sealed class TownTransitDomainService(
         if (townId == AdventurerTrainingEvent.ActivityTown && standing.TownId != townId
             && (areaId != 0 || !training.IsEntrySourceTown(standing.TownId)
                 || !await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
-                || !await events.IsOpenAsync<AdventurerTrainingEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+                || !await gate.IsAvailableAsync(GatedContent.Town(AdventurerTrainingEvent.ActivityTown), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false)
                 || await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false) is not { } character
                 || !training.MeetsMinimumLevel(character.Level)))
             return TownCrossingRefusal.AdventurerTrainingEntry;
@@ -66,7 +65,7 @@ internal sealed class TownTransitDomainService(
                 is not { } homePosition || homePosition.TownId != townId || homePosition.AreaId != areaId))
             return TownCrossingRefusal.AdventurerTrainingEntry;
         if (KronosDungeonRuleService.RequiresTownAdmission(standing.TownId, townId)
-            && !await events.IsOpenAsync<KronosEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
+            && !await gate.IsAvailableAsync(GatedContent.Town(townId), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
             return TownCrossingRefusal.KronosClosed;
         if (roundTable.Enabled && townId == RoundTableDungeonRuleService.ResearchTown
             && standing.TownId != townId && (!await roundTable.IsOpenAsync(cancellationToken).ConfigureAwait(false)
@@ -77,7 +76,7 @@ internal sealed class TownTransitDomainService(
             var fromSeriaRoom = onlineCharacters.StandingOf(session) is { Area: var source }
                 && await placement.IsSeriaRoomAsync(source.TownId, source.AreaId, cancellationToken).ConfigureAwait(false);
             var eventOpen = fromSeriaRoom
-                && await events.IsOpenAsync<ThreeKingdomsEntranceEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                && await gate.IsAvailableAsync(ThreeKingdomsDungeonRuleService.Activity, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             var progress = eventOpen
                 ? await characters.Get(session.CharacterId).ProgressAsync(cancellationToken).ConfigureAwait(false)
                 : null;
@@ -89,7 +88,7 @@ internal sealed class TownTransitDomainService(
         {
             if (areaId != 0 || (standing.TownId != FarmEvent.TownId
                 && (!await placement.IsSeriaRoomAsync(standing.TownId, standing.AreaId, cancellationToken).ConfigureAwait(false)
-                    || !await events.IsOpenAsync<FarmEvent>(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))))
+                    || !await gate.IsAvailableAsync(GatedContent.Town(FarmEvent.TownId), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))))
                 return TownCrossingRefusal.FarmEntry;
         }
         else if (standing.TownId == FarmEvent.TownId)

@@ -1,4 +1,3 @@
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Transactions;
@@ -9,7 +8,7 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class HalloweenTrainDomainService(
     IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits, HalloweenTrainRuleService rules,
-    IEventManagementDomainService activities, DungeonRunStore runs, IMailboxDomainService mailbox,
+    IContentGate gate, DungeonRunStore runs, IMailboxDomainService mailbox,
     IDomainTransactionAccessor transactions, TimeProvider clock) : IHalloweenTrainDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -18,7 +17,7 @@ internal sealed class HalloweenTrainDomainService(
     {
         if (rules.AdmissionRefusal(entry) is { } refusal)
             return DungeonEntryAttempt.Refused(refusal);
-        if (!await activities.IsOpenAsync<HalloweenTrainEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(entry.DungeonId), clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
         DungeonLayout layout;

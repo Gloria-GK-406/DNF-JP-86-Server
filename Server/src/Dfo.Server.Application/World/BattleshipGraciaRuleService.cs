@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.UsageQuotas;
@@ -30,6 +31,7 @@ internal sealed class BattleshipGraciaRuleService
             throw new InvalidDataException("BattleshipGracia requires daily entries 1–255 and reward quantities 0–1000.");
     }
 
+    internal static ImmutableArray<int> Dungeons { get; } = [..Enumerable.Range(Port, Bridge - Port + 1)];
     public static bool Supports(int dungeonId) => dungeonId is >= Port and <= Bridge;
 
     public IEnumerable<int> Stages => Enumerable.Range(Port, Bridge - Port + 1);

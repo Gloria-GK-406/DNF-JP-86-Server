@@ -13,6 +13,7 @@ internal sealed class YundyRunEvent(YundyRunRuleService rules, YundyRunTownRuleS
         new(0, "initial", false, "勇士酷跑", "勇士酷跑", "在赛丽亚房间找川师兄入场和兑换奖励。",
             "", "", null, null), SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [YundyRun.DungeonId] },
         Calendar = [ManagedEventCalendarRow.Marker(ClientEntryEventId)],
     };
 

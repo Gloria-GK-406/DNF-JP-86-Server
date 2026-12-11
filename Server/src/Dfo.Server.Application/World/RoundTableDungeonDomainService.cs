@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -14,7 +13,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleService rules,
-    IEventManagementDomainService events, IDailyResetRuleService daily, TimeProvider clock,
+    IContentGate gate, IDailyResetRuleService daily, TimeProvider clock,
     ISelectedSessionDomainService sessions, IDungeonEntryIntentDomainService intents,
     IOnlineCharacterRuntimeDomainService online, ICharacterDomainService characters,
     ICharacterFatigueDomainService fatigue, IGuildMembershipQueryDomainService guilds,
@@ -41,7 +40,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
 
         var now = clock.GetUtcNow();
-        if (!await events.IsOpenAsync<RoundTableEntranceEvent>(now, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
         var day = daily.PeriodDay(now);
@@ -112,7 +111,7 @@ internal sealed class RoundTableDungeonDomainService(RoundTableDungeonRuleServic
 
     public async ValueTask<RoundTableDungeonState?> ReadStateAsync(CharacterId character, DateTimeOffset at, CancellationToken ct)
     {
-        if (!await events.IsOpenAsync<RoundTableEntranceEvent>(at, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Town(RoundTableDungeonRuleService.ResearchTown), at, ct).ConfigureAwait(false))
             return null;
 
         var day = daily.PeriodDay(at);

@@ -24,6 +24,8 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
     internal static IReadOnlyList<int> DungeonIds { get; } = [NormalRescue, 4116, GuildRescue, GuildCastle];
 
     public bool Supports(int dungeonId) => DungeonIds.Contains(dungeonId);
+    /// <summary>The dungeons open together, so the first stands for the activity where no dungeon is being entered.</summary>
+    internal static GatedContent Activity { get; } = GatedContent.Dungeon(NormalRescue);
     public bool IsGuildVariant(int dungeonId) => dungeonId is GuildRescue or GuildCastle;
     public int? Prerequisite(int dungeonId) => dungeonId switch
     {
@@ -87,6 +89,7 @@ internal sealed class ThreeKingdomsEntranceEvent : IManagedEventDeclaration
         new(0, "first", false, Title, Title, "50级开放。公会模式可单人挑战，组队时须为同公会。", "", "",
             null, null), SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [..ThreeKingdomsDungeonRuleService.DungeonIds] },
         Calendar = [ManagedEventCalendarRow.Marker(NpcVisibilityEventId)],
     };
 

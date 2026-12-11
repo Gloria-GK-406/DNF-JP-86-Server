@@ -7,7 +7,10 @@ internal sealed class GuardianAltarRuleService(IGuardianAltarContentSource conte
 {
     public GuardianAltarCatalog Catalog => content.Catalog;
     public byte MinimumLevel => 50;
-    public bool Supports(int dungeonId) => dungeonId is >= 3511 and <= 3523;
+    internal static ImmutableArray<int> Dungeons { get; } = [..Enumerable.Range(3511, 13)];
+    public bool Supports(int dungeonId) => Dungeons.Contains(dungeonId);
+    /// <summary>The stages open together, so the first stands for the altar where no stage is being entered.</summary>
+    internal static GatedContent Activity { get; } = GatedContent.Dungeon(Dungeons[0]);
     public GuardianAltarProgress Initial(DateOnly period)
     {
         var purchases = Catalog.Shop.Where(x => x.RidableId == 1 && x.UnlockStageId == 0)

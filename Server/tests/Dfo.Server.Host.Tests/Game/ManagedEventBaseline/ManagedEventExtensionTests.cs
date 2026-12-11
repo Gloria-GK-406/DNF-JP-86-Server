@@ -206,7 +206,8 @@ public sealed class ManagedEventExtensionTests
                 Parameters = JsonSerializer.SerializeToElement(1),
             }, SupportsNewSeason: false)
         {
-            ScheduledTargets = new() { Dungeons = new(90, [DungeonId]) },
+            ControlledContent = new() { Dungeons = [DungeonId] },
+            ScheduledTargets = new() { DungeonOrder = 90 },
             Calendar = [new()],
         };
 

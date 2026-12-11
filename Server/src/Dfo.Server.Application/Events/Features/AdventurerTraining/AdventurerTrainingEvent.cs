@@ -20,6 +20,7 @@ internal sealed class AdventurerTrainingEvent(AdventurerTrainingRuleService rule
         new(0, "initial", false, "冒险家养成", "冒险家养成", "从赛丽亚房间的「我的幸福小家」进入。",
             "", "", null, null), SupportsNewSeason: true)
     {
+        ControlledContent = new() { Towns = [ActivityTown] },
         TownNpcsAwaitConfiguration = true,
         Calendar = [new() { ClientEventId = NativeEventId }],
     };

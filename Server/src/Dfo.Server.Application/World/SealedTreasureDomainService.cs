@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Activities;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Activities;
 using Dfo.Server.Data.World;
@@ -9,7 +8,7 @@ namespace Dfo.Server.Application.World;
 internal sealed class SealedTreasureDomainService(ISealedTreasureRuleService rules,
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
     IDungeonVisitDomainService visits,
-    IEventManagementDomainService activities, TimeProvider clock,
+    IContentGate gate, TimeProvider clock,
     CharacterActivityReading activityReading) : ISealedTreasureDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -19,7 +18,7 @@ internal sealed class SealedTreasureDomainService(ISealedTreasureRuleService rul
         if (!Supports(context.DungeonId) || context.RequestMode != 0 || context.PracticeMode != 0
             || context.MirrorQuestId is not null || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (!await activities.IsOpenAsync<SealedTreasureEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         Dfo.Server.Abstractions.Content.DungeonDefinition definition;
         try { definition = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

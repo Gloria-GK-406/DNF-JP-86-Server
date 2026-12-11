@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
@@ -10,7 +9,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class MoroLaboratoryEntryDomainService(IDungeonAdmissionDomainService admission,
-    MoroLaboratoryRuleService rules, IDungeonVisitDomainService visits, IEventManagementDomainService events,
+    MoroLaboratoryRuleService rules, IDungeonVisitDomainService visits, IContentGate gate,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService locations,
     ICharacterActivityAdmission activity, ICharacterDomainService characters, IUsageQuotaDomainService quotas,
     TimeProvider clock) : IMoroLaboratoryEntryDomainService
@@ -30,7 +29,7 @@ internal sealed class MoroLaboratoryEntryDomainService(IDungeonAdmissionDomainSe
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
 
         var now = clock.GetUtcNow();
-        if (!await events.IsOpenAsync<MoroLaboratoryEvent>(now, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
         byte enemyLevel = 1;

@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Characters;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -9,7 +8,7 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules, IEventManagementDomainService events,
+internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules, IContentGate gate,
     TimeProvider clock, ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService online,
     IGuildDomainStore guilds, ICharacterDomainService characters, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits, IDungeonRunCombatDomainService runs,
@@ -22,7 +21,7 @@ internal sealed class KronosDungeonDomainService(KronosDungeonRuleService rules,
     {
         if (!KronosDungeonRuleService.IsEntryRequest(context))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (!await events.IsOpenAsync<KronosEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         if (!KronosDungeonRuleService.AllowsDifficulty(context.DungeonId, context.Facts.Difficulty))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);

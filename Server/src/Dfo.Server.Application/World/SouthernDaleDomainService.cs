@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Activities;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.OnlineUsers;
 using Dfo.Server.Abstractions.Sessions;
@@ -14,7 +13,7 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
-    IDungeonVisitDomainService visits, IDungeonRunCombatDomainService runs, IEventManagementDomainService activities,
+    IDungeonVisitDomainService visits, IDungeonRunCombatDomainService runs, IContentGate gate,
     ISouthernDaleDomainStore store, IItemDeliveryDomainService delivery,
     IDailyRefillConfigurationDomainService refills, IDailyRefillDomainService refill,
     ISelectedSessionDomainService sessions,
@@ -30,7 +29,7 @@ internal sealed class SouthernDaleDomainService(ISouthernDaleRuleService rules,
         if (!Supports(context.DungeonId) || context.RequestMode != 0 || context.PracticeMode != 0
             || context.MirrorQuestId is not null || context.Facts.Intent.Kind == DungeonEntryIntentKind.Cycle)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
-        if (!await activities.IsOpenAsync<SouthernDaleEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         SouthernDaleDefinition definition;
         try { definition = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

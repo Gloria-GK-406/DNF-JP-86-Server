@@ -3,7 +3,6 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Effects;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Activities;
@@ -14,7 +13,7 @@ namespace Dfo.Server.Application.World;
 
 internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
-    ICharacterDomainService characters, IEventManagementDomainService activities, IHerasQuotaDomainService quotas,
+    ICharacterDomainService characters, IContentGate gate, IHerasQuotaDomainService quotas,
     TimeProvider clock, CharacterActivityReading activityReading, HerasTrialRuleService trial) : IHerasDungeonDomainService
 {
     public bool Supports(int dungeonId) => rules.Supports(dungeonId);
@@ -27,7 +26,7 @@ internal sealed class HerasDungeonDomainService(IHerasRuleService rules, IDungeo
         // A member is named by character alone and may have no current selection, so the row is asked by character.
         if (activityReading.ConflictOfCharacter(ActivityAdmission.RunKindEntry, player.CharacterId) is not null)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.AlreadyInDungeon);
-        if (!await activities.IsOpenAsync<HerasEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), clock.GetUtcNow(), ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         HerasDefinition definition;
         try { definition = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

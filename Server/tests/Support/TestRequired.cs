@@ -95,7 +95,7 @@ internal static class TestRequired
         new StructuralAdmissionRules(structures);
 
     public static RoundTableQuestPolicy DisabledRoundTableQuests() => new(
-        new(Enabled: false), Absent<IEventManagementDomainService>(), Absent<ICharacterQuestLogDomainService>(),
+        new(Enabled: false), Absent<Dfo.Server.Abstractions.World.IContentGate>(), Absent<ICharacterQuestLogDomainService>(),
         Absent<IOnlineCharacterRuntimeDomainService>(), Absent<ISelectedSessionDomainService>(), TimeProvider.System);
 
     public static Dfo.Server.Application.Events.GrowthSupportRescueQuest DisabledGrowthSupportRescue() => new(

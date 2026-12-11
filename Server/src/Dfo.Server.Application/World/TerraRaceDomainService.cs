@@ -24,6 +24,7 @@ internal sealed class TerraRaceEvent(TerraRaceTownRuleService town)
         new(0, "initial", false, "泰拉遗迹竞速", "泰拉遗迹竞速",
             "单人限时击破遗迹目标，个人最佳成绩进入本期排行榜。", "", "", null, null), SupportsNewSeason: true)
     {
+        ControlledContent = new() { Dungeons = [ITerraRaceDomainService.DungeonId] },
         Deployment = new("TerraRace") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
         Calendar = [new()],
     };
@@ -66,12 +67,12 @@ internal sealed record TerraRaceOptions(TimeSpan Limit, int EntryItem, int Rewar
     }
 }
 
-internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IEventManagementDomainService activities,
+internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IContentGate gate,
     IEventPersistence configurations, ITerraRaceDomainStore standings, IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits,
     IItemDeliveryDomainService delivery, IDailyDungeonEntryLedger entries, IDailyResetRuleService days, TimeProvider clock) : ITerraRaceDomainService
 {
     public ValueTask<bool> IsOpenAsync(DateTimeOffset at, CancellationToken ct) =>
-        activities.IsOpenAsync<TerraRaceEvent>(at, ct);
+        gate.IsAvailableAsync(GatedContent.Dungeon(ITerraRaceDomainService.DungeonId), at, ct);
 
     public async ValueTask<byte> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset at, CancellationToken ct) =>
         await IsOpenAsync(at, ct).ConfigureAwait(false)

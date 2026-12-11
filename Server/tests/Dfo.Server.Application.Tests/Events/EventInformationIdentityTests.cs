@@ -33,7 +33,7 @@ public sealed class EventInformationIdentityTests
     [Fact]
     public async Task A_scheduled_contribution_does_not_require_an_event_info_row()
     {
-        var service = Create([Scheduled(1_999_999, new() { Dungeons = new(10, [9999]) })]);
+        var service = Create([Scheduled(1_999_999, new() { DungeonOrder = 10 }, new() { Dungeons = [9999] })]);
 
         var open = await service.ReadPlayerContributionsAsync(new(1), At, default);
         Assert.Empty(open.Information);
@@ -51,16 +51,16 @@ public sealed class EventInformationIdentityTests
     {
         var first = Scheduled(9001, new()
         {
-            Dungeons = new(20, [101, 100]),
+            DungeonOrder = 20,
             Activities = new(10, [(4, 1)]),
-            Quests = new(20, [501]),
-        });
+            QuestOrder = 20,
+        }, new() { Dungeons = [101, 100], Quests = [501] });
         var second = Scheduled(9002, new()
         {
-            Dungeons = new(10, [200]),
+            DungeonOrder = 10,
             Activities = new(20, [(4, 2)]),
-            Quests = new(10, [502]),
-        });
+            QuestOrder = 10,
+        }, new() { Dungeons = [200], Quests = [502] });
         var service = Create(reverseRegistration ? [second, first] : [first, second]);
         var snapshot = await service.ReadPlayerContributionsAsync(new(1), At, default);
 
@@ -121,9 +121,10 @@ public sealed class EventInformationIdentityTests
             Calendar = [ManagedEventCalendarRow.Marker(contribution.EventId)],
         }, new Information(contribution));
 
-    private static RegisteredManagedEvent Scheduled(int id, ManagedEventScheduledTargets targets) =>
+    private static RegisteredManagedEvent Scheduled(int id, ManagedEventScheduledTargets targets,
+        ManagedEventControlledContent content) =>
         new(typeof(object), new(id, $"scheduled-{id}", new(0, "initial", true, "Scheduled", "Scheduled", "", "", "", At, At.AddDays(1)),
-            SupportsNewSeason: false) { ScheduledTargets = targets }, new object());
+            SupportsNewSeason: false) { ScheduledTargets = targets, ControlledContent = content }, new object());
 
     private sealed class Information(EventInfo contribution) : IManagedEventDynamicSurface
     {

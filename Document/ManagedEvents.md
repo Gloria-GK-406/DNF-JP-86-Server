@@ -4,7 +4,7 @@
 
 ## 新增托管活动
 
-1. 在玩法所属领域实现 `IManagedEventDeclaration`。在 `Definition` 中定义唯一的数字 `EventId`、稳定的 `TypeKey`、初始配置和 `SupportsNewSeason`。消费者通过 `Definition.EventId` 引用编号，玩法准入使用 `IEventManagementDomainService.IsOpenAsync<TDeclaration>`。
+1. 在玩法所属领域实现 `IManagedEventDeclaration`。在 `Definition` 中定义唯一的数字 `EventId`、稳定的 `TypeKey`、初始配置和 `SupportsNewSeason`。消费者通过 `Definition.EventId` 引用编号，活动自身玩法用 `IEventManagementDomainService.IsOpenAsync<TDeclaration>` 判定开放。随活动开放的副本、任务和城镇写进 `ControlledContent`，内容服务按内容 ID 查询 `IContentGate`，不引用活动。
 2. 仅实现所需的可选能力。宿主构建时读取声明、检查配置并验证 ID、类型键及各类定时行的顺序无冲突。
 3. 在该领域的 `*Registration.cs` 中调用一次 `services.AddManagedEvent<YourEvent>()`。公用列表、变更和基础投影从登记读取贡献。已有玩法若归在 Events 下，专属文件放入 `Events/Features/<玩法>`，公共文件留在守护自动扫描的框架目录。
 4. 需要专属协议帧时，在玩法对应的 Protocol 切片登记编码器和一个 `IManagedEventClientParticipant`，为所用锚点声明各自的顺序。
@@ -17,11 +17,11 @@
 | `IManagedEventActivationCheck` | 解释本活动能否启用，可提供启用时冻结的内部状态 |
 | `IManagedEventConfigurationConstraint` | 在当前期次改期前执行专属约束。可读取世界状态，例如签到进度 |
 | `Definition.Calendar` | 活动开放时可能发送的全部 EVENT_INFO 行，由框架生成：详细行可改写客户端编号、带链接键和客户端设置；无详情行不发送标题与说明；标记行（`ManagedEventCalendarRow.Marker`）只告诉客户端该编号开放，并清空公告。详细行编号只属于一个活动，标记行编号可由多个活动共用 |
-| `Definition.ScheduledTargets` | 按独立顺序声明定时副本、玩法或任务。关闭时仍发送关闭状态 |
+| `Definition.ScheduledTargets` | 定时行在各帧类型中的独立顺序。`DungeonOrder`、`QuestOrder` 按声明顺序发送 `ControlledContent` 中的全部副本或任务，ID 不再重复书写；`Activities` 列出（类别，内容）对。关闭时仍发送关闭状态 |
 | `Definition.TownNpcs` | 由框架经 `0x027F` 放置的城镇 NPC，按活动开放状态显隐。地图或其 `(r)`／`(f)` 变体已有同一静态点位时不放置。同一城镇区域的同一 NPC 只属于一个活动 |
 | `Definition.TownNpcsAwaitConfiguration` | 本活动及 `TownNpcsOpenWith` 中的活动都从未保存过 GM 配置时，框架不下发该活动的点位，保留 PVF 或客户端的原有显示 |
 | `Definition.TownNpcsOpenWith` | 共用同一 NPC 的其他活动 ID。点位只由本活动声明，其中任一活动开放时显示，任一活动变更都会刷新；引用的活动必须已登记 |
-| `Definition.ControlledContent` | 随活动开放的副本、任务和城镇 ID。每个 ID 只属于一个活动；声明后，定时副本与定时任务必须在其中。目前只在宿主构建时校验归属 |
+| `Definition.ControlledContent` | 随活动开放的副本、任务和城镇 ID，是服务端准入的唯一来源：内容服务经 `IContentGate.IsAvailableAsync` 查询，客户端定时行也从这里生成。每个 ID 只属于一个活动，宿主构建时校验；未被任何活动控制的内容始终开放。入场以外的查询（剩余次数、活动商店）用同一活动内任一受控内容代表，由内容所属规则服务提供 |
 | `Definition.Deployment` | 部署分节名（PascalCase，全局唯一）及可单独关闭的表层，开关键为 `<分节>:Enable<表层>`，未配置时关闭。`Fallbacks` 可为表层指定同分节的另一个键，主键未配置时读取它 |
 | `IManagedEventDynamicSurface` | 依赖配置或内容的表层部分：按部署或参数从声明的日历行中选择，并改写说明或客户端设置；只对部分账号开放的活动（如网吧资格）用 `ShowsCalendarTo` 限定收到日历行的账号；城镇 NPC 的额外内容前提，以及从内容解析出的额外点位。会出现的客户端编号都在 `Calendar` 中声明，宿主构建时按声明校验归属 |
 | `ManagedEventEvidence` | 日历行、NPC 点位可选登记所依赖客户端信号的证据等级，等级定义见 [协议知识库](../protocol/README.md#证据等级)；未登记时为空 |

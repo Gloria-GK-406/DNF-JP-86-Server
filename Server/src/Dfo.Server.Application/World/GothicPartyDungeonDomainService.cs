@@ -18,7 +18,8 @@ internal sealed class GothicPartyEntranceEvent(GothicPartyRuleService rules)
             "前往暗黑城活动大厅挑战，通关获得少女心。", "", "", DateTimeOffset.UnixEpoch,
             new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
-        ScheduledTargets = new() { Dungeons = new(80, [GothicPartyRuleService.DungeonId]) },
+        ControlledContent = new() { Dungeons = [GothicPartyRuleService.DungeonId] },
+        ScheduledTargets = new() { DungeonOrder = 80 },
         TownNpcs = [new(GothicPartyRuleService.EntranceNpc)],
         Calendar = [new()],
     };
@@ -27,7 +28,7 @@ internal sealed class GothicPartyEntranceEvent(GothicPartyRuleService rules)
 }
 
 internal sealed class GothicPartyDungeonDomainService(
-    IEventManagementDomainService events, TimeProvider clock, IUsageQuotaDomainService quotas,
+    IContentGate gate, TimeProvider clock, IUsageQuotaDomainService quotas,
     GothicPartyRuleService rules, ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService online,
     ICharacterDomainService characters, IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
     IDungeonVisitDomainService visits, IItemDeliveryDomainService items)
@@ -48,7 +49,7 @@ internal sealed class GothicPartyDungeonDomainService(
 
         var now = clock.GetUtcNow();
         if (!rules.IsInOpeningWindow(now)
-            || !await events.IsOpenAsync<GothicPartyEntranceEvent>(now, ct).ConfigureAwait(false))
+            || !await gate.IsAvailableAsync(GatedContent.Dungeon(GothicPartyRuleService.DungeonId), now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         if (!GothicPartyRuleService.AcceptsDifficulty(context.Facts.Difficulty))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.DifficultyNotUnlocked);
@@ -89,7 +90,7 @@ internal sealed class GothicPartyDungeonDomainService(
 
         return GothicPartyRuleService.MatchesShop(npcId, shopId, online.StandingOf(session)?.Position)
             && await rules.IsCandidateAvailableAsync(ct).ConfigureAwait(false)
-            && await events.IsOpenAsync<GothicPartyEntranceEvent>(at, ct).ConfigureAwait(false);
+            && await gate.IsAvailableAsync(GatedContent.Dungeon(GothicPartyRuleService.DungeonId), at, ct).ConfigureAwait(false);
     }
 
     public async ValueTask CompleteClearAsync(DungeonActorDeathClaim death,

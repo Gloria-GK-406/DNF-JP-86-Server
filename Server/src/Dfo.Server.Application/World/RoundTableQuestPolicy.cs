@@ -1,6 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
-using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Data.Characters;
@@ -10,14 +10,14 @@ namespace Dfo.Server.Application.World;
 
 internal sealed record RoundTableQuestOptions(bool Enabled);
 
-internal sealed class RoundTableQuestPolicy(RoundTableQuestOptions options, IEventManagementDomainService events,
+internal sealed class RoundTableQuestPolicy(RoundTableQuestOptions options, IContentGate gate,
     ICharacterQuestLogDomainService logs, IOnlineCharacterRuntimeDomainService online,
     ISelectedSessionDomainService sessions, TimeProvider clock)
 {
     public bool Enabled => options.Enabled;
 
     public ValueTask<bool> IsOpenAsync(CancellationToken ct) => Enabled
-        ? events.IsOpenAsync<RoundTableEntranceEvent>(clock.GetUtcNow(), ct)
+        ? gate.IsAvailableAsync(GatedContent.Town(RoundTableDungeonRuleService.ResearchTown), clock.GetUtcNow(), ct)
         : ValueTask.FromResult(false);
 
     public static bool Owns(QuestDefinition quest) =>
