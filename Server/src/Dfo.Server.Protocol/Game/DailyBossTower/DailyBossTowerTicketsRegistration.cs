@@ -9,15 +9,15 @@ using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Dfo.Server.Protocol.Game.DailyBossTowerTickets;
+namespace Dfo.Server.Protocol.Game.DailyBossTower;
 
 internal static class DailyBossTowerTicketsRegistration
 {
     internal static IServiceCollection AddDailyBossTowerTicketsSlice(this IServiceCollection services)
     {
         const ClientMessageType type = ClientMessageType.GameDailyBossTowerTicketClaim;
-        services.RegisterProtocolMessageHandler<DailyBossTowerTicketClaimHandler, DailyBossTowerTicketClaimRequest, GameDailyBossTowerTicketClaim>(type);
-        services.AddProtocolCommandHandler<GameDailyBossTowerTicketClaim, bool, GameDailyBossTowerTicketClaimHandler>(
+        services.RegisterProtocolMessageHandler<DailyBossTowerTicketClaimHandler, DailyBossTowerTicketClaimRequest, GameDailyBossTowerTicketClaimCommand>(type);
+        services.AddProtocolCommandHandler<GameDailyBossTowerTicketClaimCommand, bool, GameDailyBossTowerTicketClaimHandler>(
             new ProtocolCommandMessageBinding(type, typeof(DailyBossTowerTicketClaimRequest)));
         services.AddGameCmdMessageDecoder<DailyBossTowerTicketClaimDecoder>(type);
         services.AddGameCmdMessageEncoder<DailyBossTowerTicketClaimResponse, DailyBossTowerTicketClaimEncoder>();

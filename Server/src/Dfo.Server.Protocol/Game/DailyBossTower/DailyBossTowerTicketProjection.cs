@@ -9,7 +9,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 
-namespace Dfo.Server.Protocol.Game.DailyBossTowerTickets;
+namespace Dfo.Server.Protocol.Game.DailyBossTower;
 
 internal sealed record DailyBossTowerTicketProgressMessage(DailyBossTowerTicketProgress Progress)
     : GameStateSynchronizationMessage, IGameNotiMessage

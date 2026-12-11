@@ -1,8 +1,9 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World.BossTower;
+using Dfo.Server.Application.World.BossTower;
 using Dfo.Server.Data.Events;
 
-namespace Dfo.Server.Application.World.BossTower;
+namespace Dfo.Server.Application.Events;
 
 internal sealed class DailyBossTowerEvent(DailyBossTowerRuleService rules)
     : IManagedEventDeclaration, IManagedEventDynamicSurface

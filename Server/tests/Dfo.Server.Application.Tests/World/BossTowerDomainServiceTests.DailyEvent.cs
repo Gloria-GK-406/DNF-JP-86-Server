@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
@@ -13,7 +14,7 @@ using Dfo.Server.Application.World;
 using Dfo.Server.Application.World.BossTower;
 using Dfo.Server.Data.Mail;
 using Dfo.Server.Protocol.Game;
-using Dfo.Server.Protocol.Game.DailyBossTowerTickets;
+using Dfo.Server.Protocol.Game.DailyBossTower;
 using Dfo.Server.Testing;
 using Microsoft.Extensions.DependencyInjection;
 

@@ -73,8 +73,7 @@ internal static class DungeonContentsRegistration
                 visit.ShopId ?? GothicPartyRuleService.ShopId, visit.At, ct));
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<GothicPartyDungeonDomainService>());
         services.AddManagedEvent<BossTowerEntranceEvent>();
-        services.AddManagedEvent<DailyBossTowerEvent>();
-        services.AddManagedEventClearProgress<DailyBossTowerEvent, DailyBossTowerClearSubscriber>();
+        services.AddDailyBossTower(configuration);
         services.AddSaoTowerEntrance();
         services.AddManagedEvent<FriendshipHellEvent>();
         services.AddRoundTableEntrance();
@@ -124,10 +123,6 @@ internal static class DungeonContentsRegistration
             (kingdoms, visit, ct) => kingdoms.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IThreeKingdomsDungeonDomainService>());
 
-        var dailyBossTowerFragments = DailyBossTowerRuleService.ReadClearFragments(configuration);
-        services.TryAddSingleton(sp => new DailyBossTowerRuleService(sp.GetRequiredService<IDungeonDefinitionSource>(),
-            sp.GetRequiredService<IBossTowerRuleService>(), dailyBossTowerFragments));
-        services.TryAddSingleton<IDailyBossTowerDomainService, DailyBossTowerDomainService>();
 
         services.TryAddSingleton(CaptureAntonieOptions.Read(configuration));
         services.AddManagedEvent<CaptureAntonieEvent>();

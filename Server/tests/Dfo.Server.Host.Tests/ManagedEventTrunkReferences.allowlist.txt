@@ -1,6 +1,5 @@
 # 主干文件对具体活动的现存引用。只减不增，重构完成时为空。见 Document/ManagedEventsRefactoringPlan.md W0。
 Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEvent
-Dfo.Server.Application/World/BossTower/DailyBossTowerDomainService.cs: DailyBossTowerEvent
 Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
 Dfo.Server.Application/World/HellDungeonEntryDomainService.cs: FriendshipHellEvent
 Dfo.Server.Protocol/Game/LuckyCharacter/LuckyCharacterClientParticipant.cs: LuckyCharacterEvent

@@ -6,15 +6,16 @@ using Dfo.Server.Abstractions.UsageQuotas;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.World.BossTower;
 using Dfo.Server.Abstractions.World.IllusionTower;
+using Dfo.Server.Application.World.BossTower;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 
-namespace Dfo.Server.Application.World.BossTower;
+namespace Dfo.Server.Application.Events;
 
 internal sealed class DailyBossTowerDomainService(IEventManagementDomainService activity,
     IDailyResetRuleService day, IUsageQuotaDomainService progress, IEventService events,
     IItemDeliveryDomainService delivery, DailyBossTowerRuleService rules)
-    : IDailyBossTowerDomainService
+    : IDailyBossTowerDomainService, IBossTowerCompletionParticipant
 {
     private const string LegacyClears = "recommended-clears";
     private const string PageClears = "page-clears";
@@ -96,7 +97,8 @@ internal sealed class DailyBossTowerDomainService(IEventManagementDomainService 
         return (legacy + (current?.UsedCount ?? 0), rules.LegacyClaimFlags(legacy));
     }
 
-    public async ValueTask RewardTowerCompletionAsync(AccountId account, CharacterId character,
+    /// <summary>The day's first completed tower earns the extra reward, committed with the tower settlement.</summary>
+    public async ValueTask SettleAsync(AccountId account, CharacterId character,
         TowerCompletion completion, CancellationToken ct)
     {
         if (completion.Reason != TowerEndReason.Completed
