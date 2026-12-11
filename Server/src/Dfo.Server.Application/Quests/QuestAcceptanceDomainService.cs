@@ -4,7 +4,6 @@ using Dfo.Server.Abstractions.Marriage;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Inventory;
@@ -23,7 +22,7 @@ internal sealed class QuestAcceptanceDomainService(
     ISouthernDaleQuestDomainService southern,
     IGiantDragonCrystalExchangeDomainService crystalExchange, IQuestFactsDomainService questFacts,
     IQuestAvailabilityRuleService availability, QuestOfferDomainService questOffers,
-    RoundTableQuestPolicy roundTable, GrowthSupportRescueQuest rescue) : IQuestAcceptanceDomainService
+    RoundTableQuestPolicy roundTable, QuestRuleParticipants questRules) : IQuestAcceptanceDomainService
 {
     public async ValueTask<QuestAcceptanceResult> AcceptAsync(
         AccountId accountId, CharacterId characterId, ushort questId, CancellationToken cancellationToken)
@@ -32,8 +31,8 @@ internal sealed class QuestAcceptanceDomainService(
             .ConfigureAwait(false);
         if (definition is null || definition.IsStoryBookChapter)
             return QuestAcceptanceResult.Refuse(questId, QuestAcceptanceRefusal.NotAcceptable);
-        if (questId == GrowthSupportRescueRuleService.QuestId
-            && (!rescue.AtAcceptanceNpc(characterId) || !await availability.MeetsRequirementsAsync(definition,
+        if (questRules.Find(questId) is { } rule
+            && (!await rule.MayAcceptAsync(characterId, cancellationToken).ConfigureAwait(false) || !await availability.MeetsRequirementsAsync(definition,
                 await questFacts.SubjectAsync(accountId, characterId, cancellationToken).ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false)))
             return QuestAcceptanceResult.Refuse(questId, QuestAcceptanceRefusal.NotAcceptable);
