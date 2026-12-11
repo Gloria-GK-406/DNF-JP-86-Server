@@ -66,6 +66,11 @@ public sealed class RoundTableEntranceEvent : IManagedEventDeclaration
         new(0, "first", false, Title, Title, "50级开放。公会路线需要至少两名同公会队员。", "", "", null, null),
         SupportsNewSeason: false)
     {
+        ControlledContent = new()
+        {
+            Dungeons = [..RoundTableDungeonRuleService.NormalRoute, ..RoundTableDungeonRuleService.GuildRoute],
+            Towns = [RoundTableDungeonRuleService.ResearchTown],
+        },
         TownNpcs = [new(RoundTableDungeonRuleService.EntranceNpc)],
         Deployment = new("RoundTable") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
         Calendar = [new() { HasDetail = false, CarriesNotices = false }],

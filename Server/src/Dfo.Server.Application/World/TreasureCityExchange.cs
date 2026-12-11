@@ -15,6 +15,7 @@ internal sealed class TreasureCityEvent(TreasureCityRuleService rules)
             "", "", null, null),
         SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [TreasureCityRuleService.DungeonId] },
         Calendar = [new()],
     };
 

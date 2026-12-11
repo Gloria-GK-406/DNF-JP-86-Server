@@ -7,7 +7,8 @@ internal sealed class GuardianAltarRuleService(IGuardianAltarContentSource conte
 {
     public GuardianAltarCatalog Catalog => content.Catalog;
     public byte MinimumLevel => 50;
-    public bool Supports(int dungeonId) => dungeonId is >= 3511 and <= 3523;
+    internal static ImmutableArray<int> Dungeons { get; } = [..Enumerable.Range(3511, 13)];
+    public bool Supports(int dungeonId) => Dungeons.Contains(dungeonId);
     public GuardianAltarProgress Initial(DateOnly period)
     {
         var purchases = Catalog.Shop.Where(x => x.RidableId == 1 && x.UnlockStageId == 0)

@@ -13,6 +13,11 @@ internal sealed class KronosEntranceEvent(KronosDungeonRuleService rules)
         new(0, "initial", false, "众神之墓", "众神之墓", "带上邀请函，经赫尔墨斯前往众神议会厅。",
             "", "", null, null), SupportsNewSeason: false)
     {
+        ControlledContent = new()
+        {
+            Dungeons = [KronosDungeonRuleService.NormalDungeonId, KronosDungeonRuleService.GuildDungeonId],
+            Towns = [KronosDungeonRuleService.TownId],
+        },
         ScheduledTargets = new()
         {
             Dungeons = new(85, [KronosDungeonRuleService.NormalDungeonId, KronosDungeonRuleService.GuildDungeonId]),

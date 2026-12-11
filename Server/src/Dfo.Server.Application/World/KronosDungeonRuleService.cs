@@ -11,7 +11,7 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
 {
     public const int NormalDungeonId = 4112;
     public const int GuildDungeonId = 4113;
-    private const byte TownId = 108;
+    internal const byte TownId = 108;
     private const byte GateAreaId = 1;
     private const int WorldMapId = 113;
     private const byte MinimumLevel = 50;

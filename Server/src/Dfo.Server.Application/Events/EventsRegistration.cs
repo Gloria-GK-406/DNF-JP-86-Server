@@ -23,6 +23,7 @@ internal static class EventsRegistration
         services.TryAddSingleton<ManagedEventConfigurationDomainService>();
         services.TryAddSingleton<EventManagementDomainService>();
         services.TryAddSingleton<IEventManagementDomainService>(sp => sp.GetRequiredService<EventManagementDomainService>());
+        services.TryAddSingleton<IContentGate, ManagedContentGate>();
         services.TryAddSingleton<IEventPlayerProjectionDomainService, EventPlayerProjectionDomainService>();
         services.TryAddSingleton<IGmEventsDomainService, GmEventsDomainService>();
 

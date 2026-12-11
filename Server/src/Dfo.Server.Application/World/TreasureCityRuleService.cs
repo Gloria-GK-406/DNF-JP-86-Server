@@ -9,7 +9,7 @@ internal sealed record TreasureCityOptions(bool Enabled, int DailyEntries, IRead
 internal sealed class TreasureCityRuleService(ITreasureCityContentSource content, IDungeonStructureRuleService layouts,
     ITownDefinitionSource towns, TreasureCityOptions options)
 {
-    private const int DungeonId = 4107;
+    internal const int DungeonId = 4107;
     private const int TownId = 2;
     internal const int ExchangeNpcId = 20061;
     internal const int ExchangeShopId = 1231;

@@ -24,6 +24,7 @@ internal sealed class TerraRaceEvent(TerraRaceTownRuleService town)
         new(0, "initial", false, "泰拉遗迹竞速", "泰拉遗迹竞速",
             "单人限时击破遗迹目标，个人最佳成绩进入本期排行榜。", "", "", null, null), SupportsNewSeason: true)
     {
+        ControlledContent = new() { Dungeons = [ITerraRaceDomainService.DungeonId] },
         Deployment = new("TerraRace") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
         Calendar = [new()],
     };

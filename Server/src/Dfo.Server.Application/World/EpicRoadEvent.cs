@@ -11,6 +11,11 @@ internal sealed class EpicRoadEvent : IManagedEventDeclaration
         new(0, "initial", false, "史诗之路", "破碎森林", "前往祥瑞溪谷挑战破碎森林。", "", "", null, null),
         SupportsNewSeason: false)
     {
+        ControlledContent = new()
+        {
+            Dungeons = [IEpicRoadDomainService.DungeonId],
+            Towns = [IEpicRoadDomainService.TownId],
+        },
         Calendar = [new() { HasDetail = false }],
     };
 }

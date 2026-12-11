@@ -10,6 +10,7 @@ internal sealed class SealedTreasureEntranceEvent : IManagedEventDeclaration
         "单人探索封印，击败对应元素精灵打开通路；入场优先消耗免费导航人偶。", "", "", DateTimeOffset.UnixEpoch,
         new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [SealedTreasureRuleService.DungeonId] },
         ScheduledTargets = new()
         {
             Dungeons = new(40, [SealedTreasureRuleService.DungeonId]),

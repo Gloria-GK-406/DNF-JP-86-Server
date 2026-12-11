@@ -18,6 +18,7 @@ internal sealed class GothicPartyEntranceEvent(GothicPartyRuleService rules)
             "前往暗黑城活动大厅挑战，通关获得少女心。", "", "", DateTimeOffset.UnixEpoch,
             new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [GothicPartyRuleService.DungeonId] },
         ScheduledTargets = new() { Dungeons = new(80, [GothicPartyRuleService.DungeonId]) },
         TownNpcs = [new(GothicPartyRuleService.EntranceNpc)],
         Calendar = [new()],

@@ -10,6 +10,7 @@ internal sealed class HalloweenTrainEvent : IManagedEventDeclaration
             "单人持十张邀请函入场。躲避列车、收集糖果，赛后查收邮件。", "", "", null, null),
         SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [HalloweenTrainRuleService.DungeonId] },
         Calendar = [new()],
     };
 }

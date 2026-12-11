@@ -10,6 +10,7 @@ internal sealed class GuardianAltarEntranceEvent : IManagedEventDeclaration
         "50级以上单人挑战守护者祭坛，每日补充3次免费挑战，不消耗疲劳。", "", "", DateTimeOffset.UnixEpoch,
         new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [..GuardianAltarRuleService.Dungeons] },
         ScheduledTargets = new()
         {
             // A21 uses common schedule category 4, content 10 for the entrance.

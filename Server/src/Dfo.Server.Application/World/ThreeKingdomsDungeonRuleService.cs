@@ -87,6 +87,7 @@ internal sealed class ThreeKingdomsEntranceEvent : IManagedEventDeclaration
         new(0, "first", false, Title, Title, "50级开放。公会模式可单人挑战，组队时须为同公会。", "", "",
             null, null), SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [..ThreeKingdomsDungeonRuleService.DungeonIds] },
         Calendar = [ManagedEventCalendarRow.Marker(NpcVisibilityEventId)],
     };
 

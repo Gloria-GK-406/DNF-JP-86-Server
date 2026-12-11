@@ -11,6 +11,7 @@ internal sealed class HerasEntranceEvent : IManagedEventDeclaration
         "50级以上单人挑战，每游戏日基础3次，不消耗疲劳。", "", "",
         DateTimeOffset.UnixEpoch, new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
+        ControlledContent = new() { Dungeons = [HerasRuleService.Dungeon] },
         ScheduledTargets = new()
         {
             Dungeons = new(30, [HerasRuleService.Dungeon]),
