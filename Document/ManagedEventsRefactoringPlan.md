@@ -205,6 +205,8 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 - Variation shape: shared flow with variation points
 - Change closure after refactoring: 新加成或掉落活动只在活动目录登记贡献
 - Decision needed before starting: none
+- 拆分：W8a 掉落与经验；W8b 疲劳与 HotTime 帧；W8c 强化三项；W8d 入场槽位。
+- W8a：`IWorldDropContribution` 移到 `Abstractions/World` 公开，贡献只追加、各用自己的种子随机，按 `Position` 与登记顺序并入地面列表；幸运气球声明 `AfterMonsterDrops`，保持原来紧跟怪物自身掉落的位置，地面物品编号不变。HotTime 经验来源移到活动目录，在 HotTime 登记；收益按 `Order` 排序，登记位置不影响结果。四日挑战改为实现经验发放的同事务观察点 `IExperienceAwardObserver`，普通非练习副本的口径随之移入活动。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|

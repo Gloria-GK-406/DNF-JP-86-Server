@@ -1,6 +1,6 @@
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Inventory;
-using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

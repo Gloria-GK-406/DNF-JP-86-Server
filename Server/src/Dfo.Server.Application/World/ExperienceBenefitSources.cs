@@ -7,7 +7,6 @@ using Dfo.Server.Abstractions.Channel;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Guilds;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events.Features.HotTime;
 
 namespace Dfo.Server.Application.World;
 
@@ -105,23 +104,5 @@ internal sealed class RunExperienceBenefits(IDungeonRunQueryDomainService runs, 
         var run = occasion.RunId is not null ? runs.Find(occasion.Character) : null;
         return ValueTask.FromResult(new GameplayBenefitBatch(LuckyCharacterBenefitRuleService.RunSource,
             GameplayBenefitScope.For(occasion.Character), rules.RunExperience(occasion, run)));
-    }
-}
-
-internal sealed class HotTimeExperienceBenefits(IDungeonRunQueryDomainService runs, HotTimeProgressService hotTime)
-    : IGameplayBenefitSource<DungeonExperienceBenefitContext>
-{
-    public async ValueTask<GameplayBenefitBatch> DescribeAsync(
-        DungeonExperienceBenefitContext context, DateTimeOffset at, CancellationToken ct)
-    {
-        var occasion = context.Occasion;
-        var percent = 0;
-        if (occasion.Event == ExperienceEvent.DungeonClear && occasion.RunId is { } runId
-            && runs.Find(occasion.Character) is { } run && run.RunId == runId
-            && run.Layout.DungeonId == occasion.DungeonId && HotTimeRuleService.AppliesTo(run.Layout))
-            percent = (await hotTime.ReadAsync(occasion.Character, at, ct).ConfigureAwait(false)).ExperiencePercent;
-        return new("hot-time", GameplayBenefitScope.For(occasion.Character),
-            percent == 0 ? [] : [DungeonExperienceBenefits.Entry("experience", "疲劳燃烧", 710,
-                ExperienceEvent.DungeonClear, percent / 100d, ExperienceBonusKind.FatigueBurn)]);
     }
 }

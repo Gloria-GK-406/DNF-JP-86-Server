@@ -17,3 +17,12 @@ public interface ICharacterExperienceAwardDomainService
     ValueTask<ExperienceAward?> AwardAsync(ExperienceCalculationContext source, DateTimeOffset at,
         SelectedSessionIdentity? session, IEffectFootprintRecorder footprint, CancellationToken ct);
 }
+
+/// <summary>
+/// Sees each settled experience award inside the awarding transaction, after the character's level changed. Observers
+/// only record their own progress; the award itself is final.
+/// </summary>
+public interface IExperienceAwardObserver
+{
+    ValueTask ObserveAsync(ExperienceOccasion occasion, ExperienceAward award, DateTimeOffset at, CancellationToken ct);
+}

@@ -58,13 +58,13 @@ Identity in parent baseline: C20 托管活动（confirmed）。父基线称“�
 | E4 | 活动玩法实现 | 各活动核心玩法与进度 | C | 各活动进度与规则 | 每活动 `I<活动>DomainService` | confirmed | `Events/Features/<活动>` 31 个目录；`World/*Event.cs` 约 21 个；`Characters` 2 个；`Guilds` 1 个 |
 | E5 | 活动协议切片 | 每活动一个协议目录：消息、CMD、参与者 | C（协议侧） | 活动帧字节布局 | `Add<活动>Slice()` | confirmed | `Protocol/Game/<活动>/*Slice.cs` |
 | E6a | 副本通关结算 | 主干：副本通关事实结算 | 主干（接缝宿主） | 通关结算顺序 | `IDungeonClearSettlementDomainService` | confirmed | `World/DungeonClearSettlementDomainService.cs`；已有 `IDungeonBossClearHook` 12 处登记 |
-| E6b | 怪物与世界掉落 | 主干：掉落抽取与生成 | 接缝宿主 | 掉落抽取 | `IMonsterDropDomainService`、`IWorldDropContribution` | confirmed | `World/MonsterDropDomainService.cs`；4 个活动用贡献接口 |
+| E6b | 怪物与世界掉落 | 主干：掉落抽取与生成 | 接缝宿主 | 掉落抽取 | `IMonsterDropDomainService`、`IWorldDropContribution`（公开契约，贡献只追加，按声明位置与登记顺序并入地面列表） | confirmed | `World/MonsterDropDomainService.cs`；5 个活动用贡献接口 |
 | E6c | NPC 商店 | 主干：NPC 购买与出售 | 接缝宿主 | 商店交易 | `INpcShopDomainService` | confirmed | `Inventory/NpcShopDomainService.cs` |
 | E6d | 聊天 | 主干：聊天发送与路由 | 接缝宿主（协议侧） | 聊天路由 | `GameSendChatCommand` | confirmed | `Protocol/Game/SendChat/GameSendChatCommand.cs` |
 | E6e | 道具使用与任务完成券 | 主干：消耗品效果、完成券 | 接缝宿主 | 道具效果分派 | `ItemUseEffectDomainService`、`UseStackableSlice`、`GameQuestClearCouponCommand` | confirmed | 对应文件 |
 | E6f | 任务 | 主干：任务接受、进度、完成 | 接缝宿主 | 任务事实 | `Abstractions/Quests` | confirmed | `Quests/*.cs` |
 | E6g | 城镇切区、入场落点与入场路由 | 主干：移动与副本入场 | 接缝宿主 | 位置与入场顺序 | `TownTransitDomainService`、`EntryPlacementRuleService`、`DungeonEntryRoutingDomainService` | confirmed | 对应文件 |
-| E6h | 经验、疲劳、强化与玩法参数 | 主干：数值结算 | 接缝宿主 | 经验加成来源、疲劳消耗、强化结果、玩法参数 | `ExperienceBenefitSources`、`CharacterFatigueDomainService`、`EquipmentReinforcementDomainService`、`GameplayParameterRuleService` | confirmed | 对应文件 |
+| E6h | 经验、疲劳、强化与玩法参数 | 主干：数值结算 | 接缝宿主 | 经验加成来源、经验发放观察、疲劳消耗、强化结果、玩法参数 | `IGameplayBenefitSource`、`IExperienceAwardObserver`、`CharacterFatigueDomainService`、`EquipmentReinforcementDomainService`、`GameplayParameterRuleService` | confirmed | 对应文件 |
 | E6i | 副本运行与玩法种类 | 主干：普通引擎 run 及封闭的玩法种类集合 | 接缝宿主 | run 状态、`DungeonRunKind` | `DungeonRunStore`、`DungeonRunMode`、能力表 | confirmed | `DungeonRunKinds.md`（封闭枚举、穷尽 switch 为刻意设计） |
 | E6j | 礼包开启 | 主干：礼包开启 | 接缝宿主 | 开启流程 | `IPackageOpeningParticipant` | confirmed | 已是登记式 |
 | E6k | 选角、地图载入、状态刷新 handler | 主干：协议固定段 | 接缝宿主（协议侧） | 固定组帧 | 父基线 C12、C16 | confirmed | `GameMapLoadingCommandHandler.cs`、`SelectedSessionRefreshCommands.cs`、`GameSelectDungeonCommand.cs` |
@@ -73,13 +73,13 @@ Identity in parent baseline: C20 托管活动（confirmed）。父基线称“�
 Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 
 - E6a: 逐个注入并调用约 20 个活动服务，签名至少四种 — `DungeonClearSettlementDomainService.cs:21-44,191-276`
-- E6b: LuckyBalloon 写死在掉落服务，未走 `IWorldDropContribution` — `MonsterDropDomainService.cs:31,47`；掉率、无限疲劳活动经 `GameplayParameterRuleService` 直接引用
+- E6b: 掉率、无限疲劳活动经 `GameplayParameterRuleService` 直接引用
 - E6c: 注入 13 个以上活动服务 — `NpcShopDomainService.cs:35-40`
 - E6d: 注入 14 个活动服务，按活动拆 partial 与 `*Chat.cs`，按序 if 分派 — `GameSendChatCommand.cs:67-83,135-214`
 - E6e: 完成券注入 7 个活动服务；道具使用引用 Bingo、LuckyBalloon — `GameQuestClearCouponCommand.cs`、`ItemUseEffectDomainService.cs`、`UseStackableSlice.cs`
 - E6f: 成长支援救援任务渗入 7 个任务与结算文件 — `QuestProgressDomainService.cs` 等
 - E6g: 写死 Farm、AdventurerTraining、Kronos、ThreeKingdoms — `TownTransitDomainService.cs:51-129,277`、`EntryPlacementRuleService.cs`、`DungeonEntryRoutingDomainService.cs`
-- E6h: HotTime 写进疲劳与经验加成；FourDayChallenge 写进经验发放；GrowthEquipment、PhantomAnvil、Phoenix 写进强化 — 对应文件
+- E6h: HotTime 写进疲劳；GrowthEquipment、PhantomAnvil、Phoenix 写进强化 — 对应文件
 - E6i: `DungeonRunStore` 按活动拆 partial（YundyRun、Heras、HalloweenTrain、MoroLaboratory、AdventurerVacation）
 - E6k: HotTime 直接注入三个协议 handler，绕过参与者锚点
 - E3: 手写名册；部署开关来源有四种（配置记录、服务 `.Enabled`、配置行存在、无开关）
