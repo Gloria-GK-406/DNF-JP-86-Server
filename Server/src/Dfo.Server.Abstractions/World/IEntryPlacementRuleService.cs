@@ -33,11 +33,9 @@ public enum TownCrossingRefusal
     ThreeKingdomsCampEntry,
     /// <summary>Kronos is closed to new arrivals.</summary>
     KronosClosed,
-    /// <summary>The adventurer training house is restricted to the active event.</summary>
-    AdventurerTrainingEntry,
-    FarmEntry,
-    FarmExit,
     EpicRoadEntry,
+    /// <summary>A town access participant refused the crossing; the denial carries its explanation.</summary>
+    TownAccess,
 }
 
 /// <summary>What crossing between two towns does to the session's household lease.</summary>
@@ -127,10 +125,11 @@ public interface IEntryPlacementRuleService
     bool IsHouseholdTown(int townId);
 
     /// <summary>
-    /// The area instance a character stands in at this town: zero for an ordinary town, the
-    /// household's instance for the couple room, or null when the character has no household to enter.
+    /// The area instance a character stands in at this town: zero for an ordinary town, the account
+    /// itself for an activity town each account visits alone, the household's instance for the couple
+    /// room, or null when the character has no household to enter.
     /// </summary>
-    int? AreaInstance(int townId, int? householdInstance);
+    int? AreaInstance(int townId, Dfo.Server.Data.Accounts.AccountId account, int? householdInstance);
 
     /// <summary>Whether the couple-room rules refuse a crossing; null when they allow it or do not apply.</summary>
     TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts);
@@ -141,6 +140,14 @@ public interface IEntryPlacementRuleService
     /// A snapshot without a crossing supplies the same position for both arguments.
     /// </summary>
     CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination);
+
+    /// <summary>
+    /// The position to store when a character crosses from <paramref name="standing"/> to
+    /// <paramref name="destination"/>, or null to keep the saved one. A town left only for the place it
+    /// was entered from remembers that place on the way in; every other crossing follows
+    /// <see cref="StoredPositionAfter"/>.
+    /// </summary>
+    CharacterPositionState? StoredPositionAfterCrossing(CharacterPositionState standing, CharacterPositionState destination);
 
     /// <summary>What crossing from one town to another does to the session's household lease.</summary>
     TownHousingChange HousingChangeOf(int fromTownId, int toTownId);

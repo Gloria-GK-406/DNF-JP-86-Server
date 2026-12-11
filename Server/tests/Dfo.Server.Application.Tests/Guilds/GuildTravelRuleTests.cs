@@ -39,7 +39,7 @@ public sealed class GuildTravelRuleTests
                 _ => throw new InvalidOperationException(method.Name),
             };
         });
-        var placement = new EntryPlacementRuleService(definitions, ChannelEntryOptions.Legacy, NullLogger<EntryPlacementRuleService>.Instance);
+        var placement = new EntryPlacementRuleService(definitions, ChannelEntryOptions.Legacy, NullLogger<EntryPlacementRuleService>.Instance, TownAccessRuleTable.None);
         var rules = new GuildTravelRuleService(definitions, placement);
 
         var landing = await rules.TeleportDestinationAsync(new(townId, 1, 7, 9, 0), new(1, 10010, kind), currentChannel, default);

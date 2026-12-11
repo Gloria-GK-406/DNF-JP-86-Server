@@ -24,6 +24,8 @@ internal static class TownsRegistration
         services.TryAddSingleton<GuildTravelRuleService>();
         services.TryAddSingleton<NpcFavorRuleService>();
         services.TryAddSingleton<INpcFavorDomainService, NpcFavorDomainService>();
+        services.TryAddSingleton<TownAccessRuleTable>();
+        services.TryAddSingleton<TownAccessParticipants>();
         services.TryAddSingleton<ITownTransitDomainService, TownTransitDomainService>();
         services.TryAddSingleton<ITutorialRewardDomainService, TutorialRewardDomainService>();
         services.TryAddSingleton<OnlineCharacterLocationDomainService>();

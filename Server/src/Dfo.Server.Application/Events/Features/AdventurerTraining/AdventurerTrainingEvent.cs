@@ -52,6 +52,8 @@ internal static class AdventurerTrainingRegistration
         services.AddManagedEventClearProgress<AdventurerTrainingEvent, AdventurerTrainingClearSubscriber>();
         services.TryAddSingleton<AdventurerTrainingTownNpcRuleService>();
         services.TryAddSingleton<IAdventurerTrainingDomainService, AdventurerTrainingDomainService>();
+        services.AddTownAccess<AdventurerTrainingTownAccess>(AdventurerTrainingTownAccess.Rules);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonEntryRoute, AdventurerTrainingVacationRoute>());
         services.AddNpcShopParticipant<IAdventurerTrainingDomainService>([IAdventurerTrainingDomainService.ShopNpc], [],
             (training, visit, ct) => training.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddSingleton<INpcShopPriceContribution, AdventurerTrainingCoinPrice>();

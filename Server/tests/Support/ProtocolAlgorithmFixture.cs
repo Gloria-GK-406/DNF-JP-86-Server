@@ -207,9 +207,8 @@ internal static class ProtocolAlgorithmFixture
             Default<IOnlineCharacterRuntimeDomainService>(), Default<ISelectedSessionDomainService>(), TimeProvider.System),
         values.OfType<Dfo.Server.Abstractions.World.IContentGate>().LastOrDefault() ?? Default<Dfo.Server.Abstractions.World.IContentGate>(),
         values.OfType<ICharacterDomainService>().LastOrDefault() ?? Default<ICharacterDomainService>(),
-        new(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build().GetSection("AdventurerTraining"),
-            Default<Dfo.Server.Abstractions.Content.IDungeonDefinitionSource>(),
-            Default<Dfo.Server.Abstractions.Inventory.IItemPlacementRuleService>()),
+        new(values.OfType<Dfo.Server.Abstractions.World.ITownAccessParticipant>().ToArray(),
+            new(values.OfType<Dfo.Server.Abstractions.World.TownAccessRules>().ToArray())),
         values.OfType<TimeProvider>().LastOrDefault() ?? TimeProvider.System,
         values.OfType<IEpicRoadAccessDomainService>().LastOrDefault() ?? Default<IEpicRoadAccessDomainService>(),
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());
@@ -228,7 +227,8 @@ internal static class ProtocolAlgorithmFixture
     // rules are pure and answer without any.
     private static Dfo.Server.Application.World.EntryPlacementRuleService Placement(List<object> values) => new(
         values.OfType<Dfo.Server.Abstractions.Content.ITownDefinitionSource>().LastOrDefault() ?? Default<Dfo.Server.Abstractions.Content.ITownDefinitionSource>(),
-        values.OfType<Dfo.Server.Abstractions.Channel.ChannelEntryOptions>().LastOrDefault() ?? Dfo.Server.Abstractions.Channel.ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance);
+        values.OfType<Dfo.Server.Abstractions.Channel.ChannelEntryOptions>().LastOrDefault() ?? Dfo.Server.Abstractions.Channel.ChannelEntryOptions.Legacy, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.EntryPlacementRuleService>.Instance,
+        new Dfo.Server.Application.World.TownAccessRuleTable(values.OfType<Dfo.Server.Abstractions.World.TownAccessRules>().ToArray()));
     /// <summary>The town-move service a test's town projection was built beside.</summary>
     internal static Dfo.Server.Application.World.TownTransitDomainService TownTransit(object? town, params object?[] extra) =>
         Transit(Complete([.. town is not null && suppliedTo.TryGetValue(town, out var values) ? values : [], .. extra]).ToList());

@@ -1,6 +1,7 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -42,6 +43,7 @@ internal static class FarmRegistration
         services.AddNpcShopParticipant<IFarmDomainService>([FarmEvent.ShopNpcId], [],
             (farm, visit, ct) => farm.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonClearRewardContribution, FarmClearReward>());
+        services.AddTownAccess<FarmTownAccess>(FarmTownAccess.Rules);
         return services;
     }
 }
