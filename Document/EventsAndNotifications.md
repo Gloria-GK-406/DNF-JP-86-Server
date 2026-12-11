@@ -85,7 +85,7 @@ GM 配置事务提交 `ManagedEventConfigurationChanged`（`managed-event.config
 
 `managed-event.refresh` 和 `managed-event.activation-refresh` 是仅当前实例投递的订阅者。
 各自向精确在线会话投影 `EventsChanged`，通过 `EventRefreshReason.ConfigurationChanged` 或 `ActivationChanged`
-携带活动 ID。签到领取等活动专属触发使用 `EventSignal`，携带活动 ID 和由活动解释的种类；订阅通关事实的活动以种类 `dungeon-clear` 刷新；没有不带活动 ID 的通关刷新原因，通关结算 CMD 自身也不发活动刷新。通用处理器读取一次活动投影并调用活动
+携带活动 ID。签到领取等活动专属触发使用 `EventSignal`，携带活动 ID 和由活动解释的种类；订阅通关事实的活动以种类 `dungeon-clear` 刷新，每日重置后的刷新统一用种类 `day-reset`（`EventSignal.DayResetKind`）；没有不带活动 ID 的通关刷新原因，通关结算 CMD 自身也不发活动刷新。通用处理器读取一次活动投影并调用活动
 注册的参与者，参与者自行解释原因及会话；比武轮次等专用状态广播由玩法处理。
 
 可靠订阅者在未提交事务内不能投影。活动在自己的事务里改变某角色的进度后，记录
