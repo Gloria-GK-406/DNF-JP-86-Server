@@ -3,6 +3,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
+using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Channel;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
@@ -99,8 +100,10 @@ internal sealed class EntryPlacementRuleService(
 
     public bool IsHouseholdTown(int townId) => CoupleRoomRules.IsHouseholdTown(townId);
 
-    public int? AreaInstance(int townId, int? householdInstance) =>
-        CoupleRoomRules.AreaInstance(townId, householdInstance);
+    public int? AreaInstance(int townId, AccountId account, int? householdInstance) =>
+        townRules.Find(townId) is { InstancedPerAccount: true }
+            ? account.Value
+            : CoupleRoomRules.AreaInstance(townId, householdInstance);
 
     public TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts) => CoupleRoomRules.RefuseCrossing(facts);
 
@@ -109,6 +112,12 @@ internal sealed class EntryPlacementRuleService(
         destination.TownId == IEpicRoadDomainService.TownId
         || townRules.Find(destination.TownId) is { ReturnPoint: TownReturnPoint.Kept }
             ? null : CoupleRoomRules.StoredPositionAfter(standing, destination);
+
+    public CharacterPositionState? StoredPositionAfterCrossing(CharacterPositionState standing, CharacterPositionState destination) =>
+        destination.TownId == IEpicRoadDomainService.TownId
+        || townRules.Find(destination.TownId) is { ReturnPoint: TownReturnPoint.EnteredFrom }
+            ? (standing.TownId == destination.TownId ? null : standing)
+            : StoredPositionAfter(standing, destination);
 
     public TownHousingChange HousingChangeOf(int fromTownId, int toTownId) =>
         CoupleRoomRules.HousingChangeOf(fromTownId, toTownId);

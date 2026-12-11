@@ -80,7 +80,7 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 
 堆叠动作在动作码分派之前先判定史诗之路入场券（按物品认领，仍在主干入场券服务中）。动作码有登记方时，操作数校验、写单元名、失败错误码与回包都由登记方决定；主干不再为这些动作码保留常量或分支。0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领。
 
-活动城镇的准入在主干城镇规则之前判定：落点在该城镇时问它的进入准入（含城内移动），从该城镇去别处时问它的离开准入，并传入角色已存的返回点。拒绝原因统一为 `TownCrossingRefusal.TownAccess`，提示文字由参与者给出。返回点、同城可见与分实例是不依赖任何服务的固定规则 `TownAccessRules`：入场落点规则被角色持久化依赖，只读这张规则表，不解析参与者，避免依赖循环。
+活动城镇的准入在主干城镇规则之前判定：落点在该城镇时问它的进入准入（含城内移动），从该城镇去别处时问它的离开准入，并传入角色已存的返回点。拒绝原因统一为 `TownCrossingRefusal.TownAccess`，提示文字由参与者给出。返回点、同城可见与分实例是不依赖任何服务的固定规则 `TownAccessRules`，只由入场落点规则服务解释（`StoredPositionAfterCrossing`、`AreaInstance`、`SharesTownPresenceAsync`），城镇切换等业务服务只传入位置与账号并执行结果。入场落点规则被角色持久化依赖，只读这张规则表，不解析参与者，避免依赖循环。
 
 选角入场的槽位按时机与边界命名，不按活动命名：活动记录登录放在发布前的 `LoginRecords`，登录发放物品放在发布后各自开事务的 `LoginGrants`，登录寄信放在 `LoginMail`，城镇帧之后按需写入的步骤放在 `AfterTownSteps`。只展示的帧不占入场槽位，登记在客户端组帧的 `PublishedAfterTown`。槽位目录与边界规则见 `SessionEntrySlots`。
 

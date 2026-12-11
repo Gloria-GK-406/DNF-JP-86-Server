@@ -46,7 +46,7 @@ internal sealed class StubEntryPlacementRuleService(ChannelEntryPolicyState? sta
         CancellationToken cancellationToken) => ValueTask.FromResult(true);
     public bool IsHouseholdTown(int townId) => Dfo.Server.Application.World.CoupleRoomRules.IsHouseholdTown(townId);
 
-    public int? AreaInstance(int townId, int? householdInstance) =>
+    public int? AreaInstance(int townId, Dfo.Server.Data.Accounts.AccountId account, int? householdInstance) =>
         Dfo.Server.Application.World.CoupleRoomRules.AreaInstance(townId, householdInstance);
 
     public TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts) =>
@@ -55,6 +55,9 @@ internal sealed class StubEntryPlacementRuleService(ChannelEntryPolicyState? sta
     public Dfo.Server.Data.Characters.CharacterPositionState StoredPositionAfter(
         Dfo.Server.Data.Characters.CharacterPositionState standing, Dfo.Server.Data.Characters.CharacterPositionState destination) =>
         Dfo.Server.Application.World.CoupleRoomRules.StoredPositionAfter(standing, destination);
+    public Dfo.Server.Data.Characters.CharacterPositionState? StoredPositionAfterCrossing(
+        Dfo.Server.Data.Characters.CharacterPositionState standing, Dfo.Server.Data.Characters.CharacterPositionState destination) =>
+        StoredPositionAfter(standing, destination);
 
     public TownHousingChange HousingChangeOf(int fromTownId, int toTownId) =>
         Dfo.Server.Application.World.CoupleRoomRules.HousingChangeOf(fromTownId, toTownId);
@@ -91,7 +94,7 @@ internal sealed class FailingEntryPlacementRuleService : IEntryPlacementRuleServ
         CancellationToken cancellationToken) => ValueTask.FromResult(false);
     public bool IsHouseholdTown(int townId) => Dfo.Server.Application.World.CoupleRoomRules.IsHouseholdTown(townId);
 
-    public int? AreaInstance(int townId, int? householdInstance) =>
+    public int? AreaInstance(int townId, Dfo.Server.Data.Accounts.AccountId account, int? householdInstance) =>
         Dfo.Server.Application.World.CoupleRoomRules.AreaInstance(townId, householdInstance);
 
     public TownCrossingRefusal? RefuseCrossing(TownCrossingFacts facts) =>
@@ -100,6 +103,9 @@ internal sealed class FailingEntryPlacementRuleService : IEntryPlacementRuleServ
     public Dfo.Server.Data.Characters.CharacterPositionState StoredPositionAfter(
         Dfo.Server.Data.Characters.CharacterPositionState standing, Dfo.Server.Data.Characters.CharacterPositionState destination) =>
         Dfo.Server.Application.World.CoupleRoomRules.StoredPositionAfter(standing, destination);
+    public Dfo.Server.Data.Characters.CharacterPositionState? StoredPositionAfterCrossing(
+        Dfo.Server.Data.Characters.CharacterPositionState standing, Dfo.Server.Data.Characters.CharacterPositionState destination) =>
+        StoredPositionAfter(standing, destination);
 
     public TownHousingChange HousingChangeOf(int fromTownId, int toTownId) =>
         Dfo.Server.Application.World.CoupleRoomRules.HousingChangeOf(fromTownId, toTownId);

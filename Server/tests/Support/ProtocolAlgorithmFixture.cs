@@ -209,7 +209,6 @@ internal static class ProtocolAlgorithmFixture
         values.OfType<ICharacterDomainService>().LastOrDefault() ?? Default<ICharacterDomainService>(),
         new(values.OfType<Dfo.Server.Abstractions.World.ITownAccessParticipant>().ToArray(),
             new(values.OfType<Dfo.Server.Abstractions.World.TownAccessRules>().ToArray())),
-        new(values.OfType<Dfo.Server.Abstractions.World.TownAccessRules>().ToArray()),
         values.OfType<TimeProvider>().LastOrDefault() ?? TimeProvider.System,
         values.OfType<IEpicRoadAccessDomainService>().LastOrDefault() ?? Default<IEpicRoadAccessDomainService>(),
         values.OfType<Dfo.Server.Abstractions.World.ITownAreaChangeObserver>().ToArray());

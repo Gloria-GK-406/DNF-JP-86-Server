@@ -33,7 +33,6 @@ internal sealed class TownTransitDomainService(
     IContentGate gate,
     ICharacterDomainService characters,
     TownAccessParticipants townAccess,
-    TownAccessRuleTable townRules,
     TimeProvider clock,
     IEpicRoadAccessDomainService epicRoad,
     IEnumerable<ITownAreaChangeObserver> areaObservers) : ITownTransitDomainService
@@ -126,10 +125,7 @@ internal sealed class TownTransitDomainService(
     }
 
     public CharacterPositionState? StoredPositionAfter(CharacterPositionState standing, CharacterPositionState destination) =>
-        destination.TownId == IEpicRoadDomainService.TownId
-            || townRules.Find(destination.TownId) is { ReturnPoint: TownReturnPoint.EnteredFrom }
-            ? (standing.TownId == destination.TownId ? null : standing)
-            : placement.StoredPositionAfter(standing, destination);
+        placement.StoredPositionAfterCrossing(standing, destination);
 
     public async ValueTask<TownAreaMembershipChange?> CrossAsync(
         SelectedSessionIdentity session,
@@ -276,11 +272,10 @@ internal sealed class TownTransitDomainService(
     private async ValueTask<int?> AreaInstanceAsync(
         SelectedSessionIdentity session, int townId, CancellationToken cancellationToken)
     {
-        if (townRules.Find(townId) is { InstancedPerAccount: true }) return session.AccountId.Value;
         if (GuildHallTown.Is(townId))
             return await halls.InstanceForAsync(session.CharacterId, cancellationToken).ConfigureAwait(false);
 
-        return placement.AreaInstance(townId, placement.IsHouseholdTown(townId)
+        return placement.AreaInstance(townId, session.AccountId, placement.IsHouseholdTown(townId)
             ? await housing.InstanceAsync(session, cancellationToken).ConfigureAwait(false)
             : null);
     }
