@@ -21,7 +21,7 @@ public sealed record ClearExperienceResult(
 {
     public DespairTowerSettlement? Despair { get; init; }
     public IReadOnlyList<ItemDeliveryReceipt> ItemRewards { get; init; } = [];
-    public CaptureAntonieResult? CaptureAntonie { get; init; }
+    public CaptureObjectMissionResult? CaptureMission { get; init; }
     public TerraRaceResult? TerraRace { get; init; }
 }
 

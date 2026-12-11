@@ -6,10 +6,11 @@ using Dfo.Server.Abstractions.Mail;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.Mail;
+using Dfo.Server.Application.World;
 using Dfo.Server.Data.World;
 using Microsoft.Extensions.Configuration;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Events;
 
 internal sealed record CaptureAntonieOptions(int ChancePercent, int LimitSeconds,
     int RewardItemId, IReadOnlySet<int> DungeonIds)
@@ -49,7 +50,7 @@ internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, I
         && (options.DungeonIds.Count == 0 || options.DungeonIds.Contains(layout.DungeonId))
         && Rolls(layout, OfferSalt).Hits(options.ChancePercent, 100);
 
-    internal async ValueTask<CaptureAntoniePlan?> SelectAsync(DungeonLayout layout, IReadOnlyList<byte> levels,
+    internal async ValueTask<CaptureObjectMissionPlan?> SelectAsync(DungeonLayout layout, IReadOnlyList<byte> levels,
         DateTimeOffset startedAt, CancellationToken ct)
     {
         var rooms = layout.Cells.Keys.Where(cell => layout.KindOf(cell) == DungeonRoomKind.Ordinary
@@ -82,7 +83,7 @@ internal sealed class CaptureAntonieRuleService(CaptureAntonieOptions options, I
 
 internal sealed class CaptureAntonieDomainService(CaptureAntonieRuleService rules, ICharacterDomainService characters,
     IEventManagementDomainService activities, IMailboxDomainService mailbox, IOnlineCharacterRuntimeDomainService online)
-    : ICaptureAntonieDomainService
+    : ICaptureObjectMissionSource
 {
     public async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at,
         CancellationToken ct) => !rules.OwnsShop(npcId)
@@ -90,42 +91,28 @@ internal sealed class CaptureAntonieDomainService(CaptureAntonieRuleService rule
         && await activities.IsOpenAsync<CaptureAntonieEvent>(at, ct).ConfigureAwait(false)
         && await rules.IsEggJarAreaAsync(area.TownId, area.AreaId, ct).ConfigureAwait(false);
 
-    public async ValueTask<DungeonLayout> PrepareAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
+    public async ValueTask<CaptureObjectMissionPlan?> PlanAsync(DungeonLayout layout, IReadOnlyList<DungeonRunParticipant> participants,
         DateTimeOffset startedAt, CancellationToken ct)
     {
         if (!rules.OffersCapture(layout)
-            || !await activities.IsOpenAsync<CaptureAntonieEvent>(startedAt, ct).ConfigureAwait(false)) return layout;
+            || !await activities.IsOpenAsync<CaptureAntonieEvent>(startedAt, ct).ConfigureAwait(false)) return null;
 
         var levels = new List<byte>(participants.Count);
         foreach (var participant in participants)
         {
             var progress = await characters.Get(participant.CharacterId).ProgressAsync(ct).ConfigureAwait(false);
-            if (progress is null) return layout;
+            if (progress is null) return null;
             levels.Add(progress.Level);
         }
-        var plan = await rules.SelectAsync(layout, levels, startedAt, ct).ConfigureAwait(false);
-        return plan is null ? layout : layout with { CaptureAntonie = plan };
+        return await rules.SelectAsync(layout, levels, startedAt, ct).ConfigureAwait(false);
     }
 
-    public async ValueTask<CaptureAntonieResult?> SettleAsync(DungeonRunState run, CharacterId recipient, DateTimeOffset now,
-        CancellationToken ct)
-    {
-        if (run.Layout.CaptureAntonie is not { } plan || run.ClearedAt is not { } clearedAt
-            || !run.ClearParticipants.Any(member => member.CharacterId == recipient))
-            return null;
-
-        var captured = run.Kills.Any(kill => kill.IsCaptureAntonieTarget && kill.Actor.Cell == plan.Cell);
-        var succeeded = captured && (plan.Deadline is null || clearedAt <= plan.Deadline.Value);
-        if (succeeded)
-        {
-            await mailbox.SendAsync(MailBuilder.FromSystem(recipient)
-                .WithDeliveryKey($"capture-antonie:{run.RunId.Value:N}:{recipient.Value}")
-                .WithText("抓捕活动奖励", "本局抓捕任务已完成，请领取附件。")
-                .ExpiresAt(now.AddDays(3))
-                .AddStackable(plan.RewardItemId, plan.RewardCount)
-                .Build(), ct).ConfigureAwait(false);
-        }
-
-        return new(captured, succeeded, plan.RewardRow);
-    }
+    public async ValueTask RewardAsync(DungeonRunState run, CaptureObjectMissionPlan plan, CharacterId recipient, DateTimeOffset now,
+        CancellationToken ct) =>
+        await mailbox.SendAsync(MailBuilder.FromSystem(recipient)
+            .WithDeliveryKey($"capture-antonie:{run.RunId.Value:N}:{recipient.Value}")
+            .WithText("抓捕活动奖励", "本局抓捕任务已完成，请领取附件。")
+            .ExpiresAt(now.AddDays(3))
+            .AddStackable(plan.RewardItemId, plan.RewardCount)
+            .Build(), ct).ConfigureAwait(false);
 }

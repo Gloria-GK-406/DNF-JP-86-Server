@@ -75,6 +75,8 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 疲劳消耗豁免 | 实现 `IFatigueConsumptionWaiver`，`TryAddEnumerable` 登记 | 不需唯一；任一豁免生效即不扣疲劳 | 自己的生效判定，例如活动期间 |
 | 首领塔结算 | 实现 `IBossTowerCompletionParticipant`，`AddSingleton` 登记 | 不需唯一；按登记顺序在每名成员的塔结算奖励之后调用 | 在塔结算事务内追加本活动的奖励；失败会回滚整次结算 |
 | SAO 塔期次 | 实现 `ISaoTowerSeasonSource`，`TryAddEnumerable` 登记 | 不需唯一；取第一个给出开放期次的来源，没有则塔关闭 | 当前开放的期次；塔的进度按期次保存，新期次从第一层开始 |
+| 捕获目标任务 | 实现 `ICaptureObjectMissionSource`，`AddSingleton` 登记 | 至多一个来源，客户端只配置一个任务；多于一个时构建失败 | 普通副本开局时是否出任务及目标、奖励行；任务成功时在结算事务内发放奖励。目标投放、捕获判定、时限与 `0x0266`/`0x0267` 帧由副本机制负责 |
+| 手动地狱入场优惠 | 实现 `IHellEntryOfferSource`，`TryAddEnumerable` 登记 | 取第一个给出优惠的来源 | 一种额外门票（排在免费券之后）及是否减半邀请函；采用的优惠记在入场计划上，供结算时识别 |
 | 装备强化 | 实现 `IEquipmentReinforcementParticipant`，`TryAddEnumerable` 登记 | 按登记顺序询问；第一个认领目标的参与者决定结果 | 在强化事务内认领自己的强化目标并按自己的规则结算，或拒绝某种材料用于该目标 |
 | 强化后进度 | 订阅 `EquipmentReinforced`（可靠投递） | 每个活动一个订阅者 | 提交后按物品标识重读装备并记录；需要刷新时发本活动的 `EventSignal` |
 | 活动强化券内容 | 实现 `IPvfUpgradeTicketReader`（Infrastructure），`TryAddEnumerable` 登记 | 按物品 ID 唯一，重复登记在构建强化内容源时失败 | 读取只有本活动内容描述的强化券定义 |

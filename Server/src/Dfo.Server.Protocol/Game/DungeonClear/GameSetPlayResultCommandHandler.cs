@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.CaptureObjectMission;
 using Dfo.Server.Abstractions.DomainEvents;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Quests;
@@ -228,8 +229,8 @@ internal sealed partial class GameSetPlayResultCommandHandler(
             }
 
             List<IGameServerMessage> frames = [];
-            if (paid.CaptureAntonie is { } capture)
-                frames.Add(CaptureAntonie.CaptureAntonieProgress.Settled(capture));
+            if (paid.CaptureMission is { } capture)
+                frames.Add(CaptureObjectMissionProgress.Settled(capture));
             frames.AddRange([
                 new PlayResultNotification(
                     session.WireUserId,

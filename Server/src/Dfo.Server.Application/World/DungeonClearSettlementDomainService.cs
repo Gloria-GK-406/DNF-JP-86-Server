@@ -31,8 +31,7 @@ internal sealed class DungeonClearSettlementDomainService(
     TimeProvider clock, IGuildDungeonDomainService guildDungeons, IGuildContributionDomainService guildContributions,
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay,
-    IHellDungeonEntryRuleService hellRules,
-    IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie,
+    ICaptureObjectMissionDomainService captureMission,
     ITerraRaceDomainService terraRace,
     ITreasureCityDomainService treasureCity,
     IEnumerable<IDungeonClearRewardContribution> rewardContributions) : IDungeonClearSettlementDomainService
@@ -188,10 +187,6 @@ internal sealed class DungeonClearSettlementDomainService(
             raceResult = await terraRace.SettleAsync(characterId, race, cancellationToken).ConfigureAwait(false);
         if (award is not null && runs.Find(characterId) is { } completed && completed.RunId.Value == runId)
         {
-            if (hellRules.FriendshipClearReward(completed, accountId, characterId) is { } grant)
-                await itemDelivery.GrantByMailAsync(accountId, characterId, [grant], "友情深渊通关", cancellationToken,
-                    new(null, $"friendship-hell:{completed.RunId.Value:N}:{characterId.Value}"))
-                    .ConfigureAwait(false);
             if (completed is { ClearOpen: true, ClearedAt: { } partyClearedAt,
                     Layout: { IsPractice: false, Mode.Kind: DungeonRunKind.Ordinary or DungeonRunKind.SeaChase } }
                 && completed.ClearParticipants.Length > 1
@@ -214,7 +209,7 @@ internal sealed class DungeonClearSettlementDomainService(
         var unlocked = runs.Find(characterId)?.Layout.Mode.Capabilities.UnlocksDifficulty is false ? null
             : await difficulties.UnlockAfterClearAsync(characterId, dungeonId,
             (DungeonDifficulty)clear.Difficulty, cancellationToken).ConfigureAwait(false);
-        CaptureAntonieResult? capture = null;
+        CaptureObjectMissionResult? capture = null;
         if (runId != Guid.Empty && runs.Find(characterId) is { Layout.IsPractice: false, ClearedAt: { } clearedAt } run
             && run.RunId.Value == runId && run.ClearOpen && run.Layout.DungeonId == dungeonId)
         {
@@ -222,15 +217,15 @@ internal sealed class DungeonClearSettlementDomainService(
                 && member.AccountId == accountId) is { } participant)
                 await treasureCity.RecordRecommendedClearAsync(run, participant, settlementLevel, clearedAt, cancellationToken)
                     .ConfigureAwait(false);
-            if (run.Layout.CaptureAntonie is not null)
-                capture = await captureAntonie.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
+            if (run.Layout.CaptureMission is not null)
+                capture = await captureMission.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
         }
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0, unlocked)
         {
             Despair = tower,
             TerraRace = raceResult,
             ItemRewards = [.. new[] { contribution }.Concat(contributedRewards).OfType<ItemDeliveryReceipt>()],
-            CaptureAntonie = capture,
+            CaptureMission = capture,
         };
     }
 

@@ -1,7 +1,7 @@
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Events;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Events;
 
 internal sealed class CaptureAntonieEvent(CaptureAntonieRuleService rules) : IManagedEventDeclaration, IManagedEventDynamicSurface
 {
