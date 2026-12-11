@@ -13,7 +13,7 @@ internal static class GuildRegistration
 {
     public static void AddGuilds(this IServiceCollection services)
     {
-        services.AddManagedEvent<GuildRedPacketEntranceEvent>();
+        services.AddGuildRedPacketEntrance();
 
         services.TryAddSingleton<GuildDungeonRuleService>();
         services.TryAddSingleton<GuildRedPacketRuleService>();

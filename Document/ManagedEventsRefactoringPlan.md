@@ -258,6 +258,7 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 - W10b（入口与每日首领塔）：赫拉斯、南谷的规则服务持有各自 PVF `[schedule]` 指向的日程编号，活动声明反过来引用它；SAO 塔新增 `ISaoTowerSeasonSource`，由活动提供开放期次；南谷与圆桌的任务刷新参与者移入活动协议目录。四个活动声明移入 `Features/<活动>Entrance`。首领塔结算新增 `IBossTowerCompletionParticipant`，每日首领塔的首次通关奖励改由它登记，活动服务移入活动目录，协议目录改名为 `Game/DailyBossTower`，领取命令记录改名避免与消息枚举同名。抓住安图妮、友情地狱与幸运角色留给后续子 PR。
 - W10b（抓住安图妮与友情地狱）：客户端原生机制是 `MissionCaptureObject`，副本侧改名为捕获目标任务（布局计划、目标标记、结算结果、`0x0266`/`0x0267` 帧），新增 `ICaptureObjectMissionSource`；抓住安图妮作为唯一来源登记，规则、商店准入与声明移入活动目录。手动地狱入场新增 `IHellEntryOfferSource`，门票的计算与排序仍归地狱规则服务；入场计划的 `FriendshipParty` 改为通用的 `Offer`。友情硬币改由 `IDungeonClearRewardContribution` 邮寄，结算服务不再依赖地狱规则与发放服务。幸运角色留给下一个子 PR。
 - W10b（幸运角色）：幸运角色是客户端原生机制，主干保留选角列表、入场与回城投影、福利与疲劳燃烧；期次查询改名为登记点 `ILuckyCharacterPeriodSource`，由活动实现。活动声明与期次来源移入 `Features/LuckyCharacterSchedule`；活动开关后的列表与技能刷新拆成活动协议目录的参与者，沿用原刷新顺序位。W0 白名单至此清空，改为纯禁止留给 W10c。
+- W10c（声明归位与守护）：World、Guilds 中其余 16 个活动声明移入活动目录，4 个与机制同文件的声明（泰拉竞速、财宝之城、哥特派对、三国）拆出；各有 `Add<活动>()`，登记位置不变，泰拉竞速与云迪赛跑的每日入场刷新随活动登记。借用副本机制的活动目录取 `<机制>Entrance`，避免与机制协议目录同名。泰拉竞速读取赛季改用机制自己的 `ITerraRaceDomainService.EventId`。`Abstractions/Events` 根下的钓鱼、热卖、幻影铁砧契约，两个存储与三个协议投影移入活动目录，`MisplacedActivityFiles` 删除。W0 守护改为纯禁止，白名单文件删除，并新增“活动声明只能位于活动目录”。已在活动目录、但登记仍写在 `ApplicationModule` 等处的 17 个活动留给下一个子 PR。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|

@@ -5,65 +5,38 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Dfo.Server.Host.Tests;
 
 /// <summary>
-/// Ratchet for the managed events refactoring (Document/ManagedEventsRefactoringPlan.md, W0):
-/// trunk code must not name a concrete activity. Existing references are listed in the allowlist
-/// and may only disappear; the list is empty when the refactoring is complete.
+/// Trunk code must not name a concrete activity, and every managed event declaration lives in its activity home
+/// (Document/ManagedEvents.md). Activities reach trunk mechanisms through the registration points those provide.
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class ManagedEventTrunkIsolationArchitectureTests
 {
-    private const string AllowlistName = "ManagedEventTrunkReferences.allowlist.txt";
-    private const string UpdateVariable = "UPDATE_MANAGED_EVENT_TRUNK_ALLOWLIST";
+    private const string DeclarationHome = "Dfo.Server.Application/Events/Features/";
 
     private static readonly string[] ActivityHomePrefixes =
     [
-        "Dfo.Server.Application/Events/Features/",
+        DeclarationHome,
         "Dfo.Server.Abstractions/Events/Features/",
         "Dfo.Server.Persistence/Events/Features/",
         "Dfo.Server.GmWeb/ManagedEvents/Features/",
     ];
 
-    // Activity contracts and stores that still sit in a framework root; W10 moves them under Features.
-    private static readonly string[] MisplacedActivityFiles =
-    [
-        "Dfo.Server.Abstractions/Events/Fishing.cs",
-        "Dfo.Server.Abstractions/Events/HotDealContracts.cs",
-        "Dfo.Server.Abstractions/Events/PhantomAnvil.cs",
-        "Dfo.Server.Persistence/Events/SqliteHotDealPurchaseStore.cs",
-        "Dfo.Server.Persistence/Events/SqlitePhantomAnvilProgress.cs",
-        "Dfo.Server.Protocol/Game/HotDealPurchaseExecution.cs",
-        "Dfo.Server.Protocol/Game/LuckyBalloonPlayerProjection.cs",
-        "Dfo.Server.Protocol/Game/SeriaDecorationProjection.cs",
-    ];
+    [Fact]
+    public void Trunk_code_names_no_concrete_activity()
+    {
+        var references = Scan(SourceRoot());
+        Assert.True(references.Count == 0,
+            "Trunk code names concrete activities. Register through an extension point instead:" + Environment.NewLine
+            + string.Join(Environment.NewLine, references.Select(entry => $"{entry.Key}: {string.Join(", ", entry.Value)}")));
+    }
 
     [Fact]
-    public void Trunk_references_to_concrete_activities_only_shrink()
+    public void Managed_event_declarations_live_in_activity_homes()
     {
-        var source = SourceRoot();
-        var allowlistPath = Path.Combine(source, "..", "tests", "Dfo.Server.Host.Tests", AllowlistName);
-        var current = Scan(source);
-        var update = Environment.GetEnvironmentVariable(UpdateVariable) == "1";
-        if (!File.Exists(allowlistPath) && update)
-        {
-            File.WriteAllText(allowlistPath, Format(current));
-            return;
-        }
-
-        var allowed = Parse(File.ReadAllLines(allowlistPath));
-        var added = Pairs(current).Except(Pairs(allowed)).ToArray();
-        Assert.True(added.Length == 0,
-            "Trunk code gained references to concrete activities. Register through an extension point instead:"
-            + Environment.NewLine + string.Join(Environment.NewLine, added));
-
-        var stale = Pairs(allowed).Except(Pairs(current)).ToArray();
-        if (stale.Length > 0 && update)
-        {
-            File.WriteAllText(allowlistPath, Format(current));
-            return;
-        }
-        Assert.True(stale.Length == 0,
-            $"Allowlist entries no longer occur; remove them (or rerun with {UpdateVariable}=1):"
-            + Environment.NewLine + string.Join(Environment.NewLine, stale));
+        var misplaced = MisplacedDeclarations(SourceRoot());
+        Assert.True(misplaced.Length == 0,
+            $"Managed event declarations belong under {DeclarationHome}<activity>/:" + Environment.NewLine
+            + string.Join(Environment.NewLine, misplaced));
     }
 
     [Fact]
@@ -87,6 +60,7 @@ public sealed class ManagedEventTrunkIsolationArchitectureTests
             var references = Scan(root.FullName);
             Assert.Equal(["Dfo.Server.Application/World/DungeonClear.cs"], references.Keys);
             Assert.Equal(["IBingoDomainService", "KronosEntranceEvent"], references["Dfo.Server.Application/World/DungeonClear.cs"]);
+            Assert.Equal(["Dfo.Server.Application/World/KronosEntranceEvent.cs: KronosEntranceEvent"], MisplacedDeclarations(root.FullName));
         }
         finally
         {
@@ -94,12 +68,25 @@ public sealed class ManagedEventTrunkIsolationArchitectureTests
         }
     }
 
-    private static SortedDictionary<string, SortedSet<string>> Scan(string source)
-    {
-        var files = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
+    private static (string Path, SyntaxNode Tree)[] SourceFiles(string source) =>
+        Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
             .Select(file => (Path: Relative(source, file), Tree: CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetRoot()))
             .Where(file => !file.Path.Contains("/bin/", StringComparison.Ordinal) && !file.Path.Contains("/obj/", StringComparison.Ordinal))
             .ToArray();
+
+    private static string[] MisplacedDeclarations(string source) =>
+        SourceFiles(source).Where(file => !file.Path.StartsWith(DeclarationHome, StringComparison.Ordinal))
+            .SelectMany(file => Declarations(file.Tree).Select(name => $"{file.Path}: {name}"))
+            .Order(StringComparer.Ordinal).ToArray();
+
+    private static IEnumerable<string> Declarations(SyntaxNode tree) => TopLevelTypes(tree)
+        .Where(type => type.BaseList?.Types.Any(baseType =>
+            baseType.Type.GetLastToken().ValueText == "IManagedEventDeclaration") == true)
+        .Select(type => type.Identifier.ValueText);
+
+    private static SortedDictionary<string, SortedSet<string>> Scan(string source)
+    {
+        var files = SourceFiles(source);
         var featureNames = files
             .Where(file => file.Path.StartsWith(ActivityHomePrefixes[0], StringComparison.Ordinal))
             .Select(file => file.Path[ActivityHomePrefixes[0].Length..].Split('/')[0])
@@ -107,7 +94,6 @@ public sealed class ManagedEventTrunkIsolationArchitectureTests
 
         bool IsHome(string path) =>
             ActivityHomePrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal))
-            || MisplacedActivityFiles.Contains(path)
             || featureNames.Any(name => path.StartsWith($"Dfo.Server.Protocol/Game/{name}/", StringComparison.Ordinal)
                 || path.StartsWith($"Dfo.Server.Infrastructure/Content/Pvf{name}", StringComparison.Ordinal));
 
@@ -116,10 +102,7 @@ public sealed class ManagedEventTrunkIsolationArchitectureTests
             || path.EndsWith("Registration.cs", StringComparison.Ordinal)
             || path.EndsWith("Module.cs", StringComparison.Ordinal);
 
-        var declarations = files.SelectMany(file => TopLevelTypes(file.Tree)
-            .Where(type => type.BaseList?.Types.Any(baseType =>
-                baseType.Type.GetLastToken().ValueText == "IManagedEventDeclaration") == true)
-            .Select(type => type.Identifier.ValueText)).ToHashSet(StringComparer.Ordinal);
+        var declarations = files.SelectMany(file => Declarations(file.Tree)).ToHashSet(StringComparer.Ordinal);
         var outsideHomes = files.Where(file => !IsHome(file.Path))
             .SelectMany(file => TopLevelTypes(file.Tree).Select(type => type.Identifier.ValueText))
             .ToHashSet(StringComparer.Ordinal);
@@ -147,25 +130,6 @@ public sealed class ManagedEventTrunkIsolationArchitectureTests
     private static IEnumerable<BaseTypeDeclarationSyntax> TopLevelTypes(SyntaxNode tree) =>
         tree.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
             .OfType<BaseTypeDeclarationSyntax>();
-
-    private static IEnumerable<string> Pairs(SortedDictionary<string, SortedSet<string>> references) =>
-        references.SelectMany(entry => entry.Value.Select(name => $"{entry.Key}: {name}"));
-
-    private static string Format(SortedDictionary<string, SortedSet<string>> references) =>
-        "# 主干文件对具体活动的现存引用。只减不增，重构完成时为空。见 Document/ManagedEventsRefactoringPlan.md W0。\n"
-        + string.Concat(references.Select(entry => $"{entry.Key}: {string.Join(", ", entry.Value)}\n"));
-
-    private static SortedDictionary<string, SortedSet<string>> Parse(IEnumerable<string> lines)
-    {
-        var result = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
-        foreach (var line in lines.Where(line => line.Length > 0 && !line.StartsWith('#')))
-        {
-            var separator = line.IndexOf(": ", StringComparison.Ordinal);
-            result[line[..separator]] = new SortedSet<string>(
-                line[(separator + 2)..].Split(", ", StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
-        }
-        return result;
-    }
 
     private static void Write(DirectoryInfo root, string path, string content)
     {

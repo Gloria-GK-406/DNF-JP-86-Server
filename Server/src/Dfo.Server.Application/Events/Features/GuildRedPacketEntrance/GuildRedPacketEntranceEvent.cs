@@ -1,7 +1,8 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Application.Guilds;
 
-namespace Dfo.Server.Application.Guilds;
+namespace Dfo.Server.Application.Events;
 
 internal sealed class GuildRedPacketEntranceEvent : IManagedEventDeclaration
 {

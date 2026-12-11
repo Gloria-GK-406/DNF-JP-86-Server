@@ -4,9 +4,11 @@
 
 ## 新增托管活动
 
-1. 在玩法所属领域实现 `IManagedEventDeclaration`。在 `Definition` 中定义唯一的数字 `EventId`、稳定的 `TypeKey`、初始配置和 `SupportsNewSeason`。消费者通过 `Definition.EventId` 引用编号，活动自身玩法用 `IEventManagementDomainService.IsOpenAsync<TDeclaration>` 判定开放。随活动开放的副本、任务和城镇写进 `ControlledContent`，内容服务按内容 ID 查询 `IContentGate`，不引用活动。
+1. 在 `Application/Events/Features/<活动>/` 中实现 `IManagedEventDeclaration`。在 `Definition` 中定义唯一的数字 `EventId`、稳定的 `TypeKey`、初始配置和 `SupportsNewSeason`。消费者通过 `Definition.EventId` 引用编号，活动自身玩法用 `IEventManagementDomainService.IsOpenAsync<TDeclaration>` 判定开放。随活动开放的副本、任务和城镇写进 `ControlledContent`，内容服务按内容 ID 查询 `IContentGate`，不引用活动。
 2. 仅实现所需的可选能力。宿主构建时读取声明、检查配置并验证 ID、类型键及各类定时行的顺序无冲突。
-3. 在该领域的 `*Registration.cs` 中调用一次 `services.AddManagedEvent<YourEvent>()`。公用列表、变更和基础投影从登记读取贡献。已有玩法若归在 Events 下，专属文件放入 `Events/Features/<玩法>`，公共文件留在守护自动扫描的框架目录。
+3. 在活动目录的 `<活动>Registration.cs` 中提供 `Add<活动>()`，其中调用一次 `services.AddManagedEvent<YourEvent>()` 并登记活动服务；领域的登记文件只调用它。公用列表、变更和基础投影从登记读取贡献。活动的契约、存储、协议切片与内容源分别放在 `Abstractions/Events/Features/<活动>`、`Persistence/Events/Features/<活动>`、`Protocol/Game/<活动>` 与 `Infrastructure/Content/Pvf<活动>*`，公共文件留在框架目录。
+   - 活动借用副本等主干机制时，机制留在所属领域，活动只在机制的登记点上声明自己的部分（见下文登记点表）。活动目录不得与机制的协议目录同名，否则机制的协议文件会被当作活动文件；副本入口类活动的目录取 `<机制>Entrance`。
+   - `ManagedEventTrunkIsolationArchitectureTests` 守护两条规则：主干代码（活动目录、Host 与 `*Registration.cs`／`*Module.cs` 组合登记以外）不得引用具体活动；`IManagedEventDeclaration` 的实现只能位于 `Application/Events/Features/`。
 4. 需要专属协议帧时，在玩法对应的 Protocol 切片登记编码器和一个 `IManagedEventClientParticipant`，为所用锚点声明各自的顺序。
 5. 重新生成类型清单 `Web/gm-admin/src/events/managed-event-types.json` 并运行前端测试；每新增或修改一个声明都必须做这一步，清单过期时 `ManagedEventTypeManifestTests` 会失败。需要标签、专属设置页或参数编辑器时，再按类型键接入 GM 页面登记表。具体入口见 [GM 活动页面](gm-web-admin.md#托管活动)。比武轮次等玩法专属 HTTP 接口沿用现有 GM 路由方式，在 `GmWebModule` 登记玩法端点，并绑定相应的 `HttpRouteOperation`。玩法端点归入 `GmWeb/ManagedEvents/Features/<玩法>`。
 6. 用隔离宿主测试公共管理和专属贡献。最小示例见 [ManagedEventExtensionTests](../Server/tests/Dfo.Server.Host.Tests/Game/ManagedEventBaseline/ManagedEventExtensionTests.cs)，其中声明带一个 JSON 参数、一个定时副本和一个入场／刷新参与者。测试通过 GM HTTP 配置、拒绝非法参数和启停，经选角和刷新验证帧及锚点。

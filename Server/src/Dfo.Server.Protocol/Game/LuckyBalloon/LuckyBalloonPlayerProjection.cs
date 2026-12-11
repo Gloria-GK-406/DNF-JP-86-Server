@@ -2,7 +2,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.LuckyBalloon;
 
-namespace Dfo.Server.Protocol.Game;
+namespace Dfo.Server.Protocol.Game.LuckyBalloon;
 
 internal static class LuckyBalloonPlayerProjection
 {

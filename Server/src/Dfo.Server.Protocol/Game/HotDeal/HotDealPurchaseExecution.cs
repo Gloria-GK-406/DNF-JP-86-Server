@@ -7,7 +7,7 @@ using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 using Microsoft.Extensions.Logging;
 
-namespace Dfo.Server.Protocol.Game;
+namespace Dfo.Server.Protocol.Game.HotDeal;
 
 internal static class HotDealPurchaseExecution
 {
