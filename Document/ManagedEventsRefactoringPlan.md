@@ -232,6 +232,7 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 
 - 拆分：W9a 城镇与副本入场；W9b 任务（成长支援救援）。
 - W9a：新增 `ITownAccessParticipant` 与固定规则 `TownAccessRules`，牧场、冒险家养成迁入；拒绝原因改为通用的 `TownAccess` 加参与者提示，原提示文字不变。主干的城镇切换与入场落点不再引用这两个活动。活动城镇的准入现在先于主干其他城镇规则判定，只影响本就会被拒绝的边缘情况给出哪条提示。副本入场新增按副本 ID 的路由登记 `IDungeonEntryRoute`，假期副本迁入，仍排在原来的位置；假期副本运行本身（`DungeonRunStore` 的分部与运行模式）留给 W10。
+- W9b：新增 `IQuestRuleParticipant` 与按任务 ID 的分派，成长支援救援迁入。世界内容主体的 `GrowthSupportRescueAvailable` 改为通用的 `RegisteredQuestOffers`；进度事实 `GrowthSupportCapsuleRescued` 改为副本机制的 `QuestPlacedObjectDestroyed`，由怪物死亡结算对运行时放置的物件一律发出，是否算救援由参与者判断。任务接受、可见、目标权威、触发、进度、完成结算、怪物死亡、世界内容入场与回放状态不再引用该活动。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|

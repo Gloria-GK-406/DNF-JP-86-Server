@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 
@@ -15,7 +14,7 @@ internal sealed class QuestTriggerDomainService(
     ICharacterQuestLogDomainService logs,
     IDungeonRunQueryDomainService runs,
     IDungeonStructureRuleService structures, IDailyChallengeDomainService dailyChallenges,
-    GrowthSupportRescueQuest growthSupport) : IQuestTriggerDomainService
+    QuestRuleParticipants questRules) : IQuestTriggerDomainService
 {
     public async ValueTask<QuestAdvance> ApplyClientReportAsync(
         AccountId accountId,
@@ -40,9 +39,10 @@ internal sealed class QuestTriggerDomainService(
             return new QuestAdvance(QuestAdvanceVerdict.Unchanged, new QuestTrigger(checked((uint)value)));
         }
         var log = logs.LogOf(accountId, characterId);
-        if (GrowthSupportRescueRuleService.MatchesNativeReport(definition.QuestId, selector, isFresh, increment)
-            && await growthSupport.TryApplyNativeReportAsync(accountId, log, cancellationToken).ConfigureAwait(false))
-            return new QuestAdvance(QuestAdvanceVerdict.Advanced, new QuestTrigger(GrowthSupportRescueRuleService.CompletedProgress));
+        if (questRules.Find(definition.QuestId) is { } rule)
+            return await rule.ApplyClientReportAsync(accountId, log, selector, increment, isFresh, cancellationToken)
+                    .ConfigureAwait(false)
+                ?? await ServerCountedAnswerAsync(log, definition.QuestId, selector, cancellationToken).ConfigureAwait(false);
 
         var authority = QuestObjectives.AuthorityOver(definition, selector);
         if (authority == QuestObjectiveAuthority.Client
@@ -55,6 +55,14 @@ internal sealed class QuestTriggerDomainService(
         return await log
             .AdvanceAsync(definition, selector, increment, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>A server-counted quest answers a reportable client report with the value it already stores.</summary>
+    private static async ValueTask<QuestAdvance> ServerCountedAnswerAsync(
+        IQuestLog log, int questId, byte selector, CancellationToken cancellationToken) =>
+        !QuestTrigger.IsReportable(selector) ? QuestAdvance.Refused
+        : await log.FindCarriedAsync(questId, cancellationToken).ConfigureAwait(false) is { } carried
+            ? new QuestAdvance(QuestAdvanceVerdict.Unchanged, new QuestTrigger(unchecked((uint)carried.TriggerValue)))
+            : QuestAdvance.NotCarried;
 
     /// <remarks>
     /// The run that makes a passive-object report possible is the quest's own maze when the dungeon

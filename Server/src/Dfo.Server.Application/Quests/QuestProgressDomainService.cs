@@ -6,7 +6,6 @@ using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Raids;
-using Dfo.Server.Application.Events;
 
 namespace Dfo.Server.Application.Quests;
 
@@ -19,7 +18,7 @@ public sealed class QuestProgressDomainService(
     ICharacterQuestLogDomainService logs,
     IQuestTriggerDomainService clientReports,
     ISeekingQuestProgressDomainService seeking, IMirrorAradQuestDomainService mirror,
-    IAntonRaidRewardLedger raidLedger, IDailyResetRuleService daily) : IQuestProgressDomainService
+    IAntonRaidRewardLedger raidLedger, IDailyResetRuleService daily, QuestRuleParticipants questRules) : IQuestProgressDomainService
 {
     public async ValueTask<QuestProgressReport> ReportAsync(
         AccountId accountId,
@@ -67,13 +66,7 @@ public sealed class QuestProgressDomainService(
                     serverProgressChanged |= advanced.Count != 0;
                     break;
 
-                case GrowthSupportCapsuleRescued rescue:
-                    var rescued = await RecordGrowthSupportRescueAsync(log, rescue, cancellationToken).ConfigureAwait(false);
-                    if (rescued is not null)
-                    {
-                        changes.Add(rescued);
-                        serverProgressChanged = true;
-                    }
+                case QuestPlacedObjectDestroyed:
                     break;
 
                 case QuestDungeonCleared dungeonClear:
@@ -112,6 +105,13 @@ public sealed class QuestProgressDomainService(
                     throw new ArgumentOutOfRangeException(
                         nameof(facts), fact, "Unknown quest progress fact.");
             }
+            if (fact is ClientQuestTriggerReport) continue;
+            foreach (var rule in questRules.All)
+                if (await rule.ApplyFactAsync(log, fact, cancellationToken).ConfigureAwait(false) is { } change)
+                {
+                    changes.Add(change);
+                    serverProgressChanged = true;
+                }
         }
 
         if (clientFact is null)
@@ -122,15 +122,6 @@ public sealed class QuestProgressDomainService(
         if (snapshot is not null)
             snapshot = await mirror.MergeAsync(characterId, snapshot, cancellationToken).ConfigureAwait(false);
         return new QuestProgressReport(clientResponse, changes, snapshot);
-    }
-
-    private static async ValueTask<QuestProgressChange?> RecordGrowthSupportRescueAsync(
-        IQuestLog log, GrowthSupportCapsuleRescued rescue, CancellationToken ct)
-    {
-        if (await GrowthSupportRescueQuest.PendingInRunAsync(log, rescue.RunStartedAt, ct).ConfigureAwait(false) is not { } carried)
-            return null;
-        await GrowthSupportRescueQuest.RecordRescueAsync(log, carried, ct).ConfigureAwait(false);
-        return new(carried.QuestId, unchecked((uint)carried.TriggerValue), GrowthSupportRescueRuleService.CompletedProgress);
     }
 
     private async ValueTask<IReadOnlyList<QuestProgressChange>> AdvanceEnemyQuestsAsync(

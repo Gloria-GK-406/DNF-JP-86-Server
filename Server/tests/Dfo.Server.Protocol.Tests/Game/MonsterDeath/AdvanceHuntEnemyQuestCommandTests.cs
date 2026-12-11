@@ -457,7 +457,8 @@ public sealed class AdvanceHuntEnemyQuestCommandTests
             seeking ?? new NoSeekingProgress(),
             mirror: TestRequired.Absent<Dfo.Server.Abstractions.Quests.IMirrorAradQuestDomainService>(),
             raidLedger: TestRequired.Absent<Dfo.Server.Abstractions.Raids.IAntonRaidRewardLedger>(),
-            daily: TestRequired.Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>());
+            daily: TestRequired.Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>(),
+            questRules: TestRequired.DisabledQuestRules());
 
     private sealed class UnusedClientReports : IQuestTriggerDomainService
     {

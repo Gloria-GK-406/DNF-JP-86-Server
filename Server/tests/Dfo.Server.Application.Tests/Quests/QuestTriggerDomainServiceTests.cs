@@ -48,7 +48,7 @@ public sealed class QuestTriggerDomainServiceTests
                     [87, requiredDifficulty, 10199, HuntEnemyTargetTypes.PassiveObject, 1]),
             };
             var service = new QuestTriggerDomainService(
-                fixture.Services.GetRequiredService<ICharacterQuestLogDomainService>(), runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledGrowthSupportRescue());
+                fixture.Services.GetRequiredService<ICharacterQuestLogDomainService>(), runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledQuestRules());
             QuestAdvance result;
             await using (var transaction = ((DomainTransactionScope)fixture.Services
                 .GetRequiredService<IDomainTransactionAccessor>()).Begin())
@@ -74,7 +74,7 @@ public sealed class QuestTriggerDomainServiceTests
             runs.Begin(Character, Layout(DungeonRunPurpose.QuestLinked(
                 1776, DungeonQuestConnectionState.Active)), difficulty: 0);
             var logs = new RecordingLogs();
-            var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledGrowthSupportRescue());
+            var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledQuestRules());
 
             var result = await service.ApplyClientReportAsync(
                 Account, Character, Quest1776(), 0x10, increment: false, isFresh: true, CancellationToken.None);
@@ -92,7 +92,7 @@ public sealed class QuestTriggerDomainServiceTests
             var runs = TestParties.Runs();
             runs.Begin(Character, Layout(DungeonRunPurpose.Ordinary), difficulty: 0);
             var logs = new RecordingLogs();
-            var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledGrowthSupportRescue());
+            var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledQuestRules());
 
             var result = await service.ApplyClientReportAsync(
                 Account, Character, Quest1776(), 0x10, increment: false, isFresh: true, CancellationToken.None);
@@ -112,7 +112,7 @@ public sealed class QuestTriggerDomainServiceTests
             var runs = TestParties.Runs();
             runs.Begin(Character, Layout(DungeonRunPurpose.Ordinary) with { DungeonId = 2010 }, difficulty: (Dfo.Server.Data.World.DungeonDifficulty)1);
             var logs = new RecordingLogs();
-            var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledGrowthSupportRescue());
+            var service = new QuestTriggerDomainService(logs, runs, Structures(), TestRequired.Absent<IDailyChallengeDomainService>(), TestRequired.DisabledQuestRules());
             var rescue = Quest1776() with
             {
                 QuestId = 13503,

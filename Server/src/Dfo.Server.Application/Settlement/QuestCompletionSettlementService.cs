@@ -7,7 +7,6 @@ using Dfo.Server.Abstractions.Effects;
 using Dfo.Server.Abstractions.Quests;
 using Dfo.Server.Abstractions.Settlement;
 using Dfo.Server.Application.Quests;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 using Dfo.Server.Data.World;
@@ -19,7 +18,7 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
     IGiantDragonCrystalExchangeDomainService crystalExchange,
     IMirrorAradQuestDomainService mirror, Dfo.Server.Abstractions.World.ISouthernDaleQuestDomainService southern,
     IExpertJobDomainService expertJobs, IQuestFactsDomainService questFacts,
-    QuestOfferDomainService questOffers, GrowthSupportRescueQuest rescue) : IQuestCompletionSettlementDomainService
+    QuestOfferDomainService questOffers, QuestRuleParticipants questRules) : IQuestCompletionSettlementDomainService
 {
     public async ValueTask<QuestCompletionReceipt> FinishAsync(AccountId account, CharacterId character, ushort quest,
         ushort selection, ushort count, DateTimeOffset at, IEffectFootprintRecorder footprint, CancellationToken ct, SelectedSessionIdentity? session = null)
@@ -65,8 +64,8 @@ internal sealed class QuestCompletionSettlementService(IQuestCompletionDomainSer
         if (quest == IGiantDragonCrystalExchangeDomainService.QuestId
             && !await crystalExchange.TryCompleteAsync(character, ct).ConfigureAwait(false))
             return new(false, quest, null, null, null, ordinary.Projection, null);
-        if (quest == GrowthSupportRescueRuleService.QuestId
-            && !await rescue.TryHandInAsync(character, at, ct).ConfigureAwait(false))
+        if (questRules.Find(quest) is { } rule
+            && !await rule.TryHandInAsync(character, at, ct).ConfigureAwait(false))
             return new(false, quest, null, null, null, ordinary.Projection, null);
         var result = await apply.ApplyAsync(context, plan.Effects, ct).ConfigureAwait(false);
         footprint.DemandEffects(context.Owner);

@@ -24,7 +24,7 @@ internal sealed record QuestFinishOperation(AccountId AccountId,CharacterId Char
 // fixture does not supply are absent, so they refuse acceptance and leave progress unmerged.
 internal sealed class QuestAcceptOperationDriver(params object[] dependencies)
 {
-    private readonly object[] all=[..dependencies,QuestOperationDriver.Create(typeof(QuestAcceptanceDomainService),null,[..dependencies,new AbsentQuestKinds()])];
+    private readonly object[] all=[..dependencies,QuestOperationDriver.Create(typeof(QuestAcceptanceDomainService),null,[..dependencies,new AbsentQuestKinds(),Dfo.Server.Testing.TestRequired.DisabledQuestRules()])];
     internal ValueTask<QuestAcceptOutcome> HandleAsync(CommandExecutionContext context,QuestAcceptOperation input,CancellationToken ct) => QuestOperationDriver.Invoke<QuestAcceptOutcome>("QuestAcceptance","AcceptQuest","QuestAcceptanceInput","AcceptAsync",all,[input.AccountId,input.CharacterId,input.QuestId],context,null,ct);
 }
 internal sealed class AbsentQuestKinds:IMirrorAradQuestDomainService,IMarriageQuestDomainService,ICycleDungeonEntryDomainService,ISouthernDaleQuestDomainService,IGiantDragonCrystalExchangeDomainService
