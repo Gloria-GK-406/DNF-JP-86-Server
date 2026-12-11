@@ -78,7 +78,7 @@ internal sealed record PairPuzzleStateMessage(PairPuzzleState State, bool Refres
 
 internal sealed class PairPuzzleLoginParticipant(IPairPuzzleDomainService puzzle, TimeProvider clock) : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.PairPuzzleLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginRecords;
 
     public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
         puzzle.RecordLoginAsync(context.Account, context.Character.Progression.Level, clock.GetUtcNow(), ct);

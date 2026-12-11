@@ -162,7 +162,7 @@ internal sealed class TrainingHandler(ICommandBus commands) : ClientMessageHandl
 
 internal sealed class TrainingLoginParticipant(IAdventurerTrainingDomainService training) : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.AdventurerTrainingLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginGrants;
 
     public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
         training.RecordLoginAsync(context.Session, ct);

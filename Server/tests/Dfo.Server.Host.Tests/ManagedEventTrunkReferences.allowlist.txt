@@ -25,6 +25,5 @@ Dfo.Server.Data/Networking/NetworkMessages.cs: GameGrowthCapsuleWish
 Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent
 Dfo.Server.Protocol/Game/LuckyCharacter/LuckyCharacterClientParticipant.cs: LuckyCharacterEvent
 Dfo.Server.Protocol/Game/ReplayStateProjectionDelivery.cs: JoustPayloadCodec
-Dfo.Server.Protocol/Game/SelectCharacter/Entry/SessionEntrySlots.cs: HotDealAnnouncement
 Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: SouthernDaleEntranceEvent
 Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationMessages.cs: BeanstalkStageMessage

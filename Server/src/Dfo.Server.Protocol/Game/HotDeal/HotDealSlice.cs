@@ -4,7 +4,7 @@ using Dfo.Server.Abstractions.Networking;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Dispatching;
 using Dfo.Server.Data.Networking;
-using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
+using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
 using Dfo.Server.Protocol.Game.SendChat;
 
@@ -73,17 +73,16 @@ internal sealed class HotDealAckEncoder : GameCmdMessageEncoder<HotDealAck>
     }
 }
 
-internal sealed class HotDealEntryParticipant(IHotDealDomainService hotDeals) : ISessionEntryParticipant
+/// <summary>A selection that can use the native panel is shown the current hot deal right after the town frames.</summary>
+internal sealed class HotDealClientParticipant(IHotDealDomainService hotDeals) : IManagedEventClientParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.HotDealAnnouncement;
-
-    public async ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct)
+    public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(ManagedEventClientContext context,
+        CancellationToken ct)
     {
-        if (!context.SendsTrailingFrames || !hotDeals.CanUseNativePanel(context.Session)) return;
-        var quote = await hotDeals.QuoteAsync(context.Session.AccountId, context.Snapshot.World.PreparedAt, ct).ConfigureAwait(false);
-        if (quote is not null)
-            await context.Frames.RegisterExplicitAsync(
-                new GameExplicitMessageDelivery([new HotDealAnnouncement(quote.ItemId, quote.Quantity)], []), ct).ConfigureAwait(false);
+        if (context is not ManagedEventClientContext.Published || !hotDeals.CanUseNativePanel(context.Session)) return [];
+        return await hotDeals.QuoteAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false) is { } quote
+            ? [new(ManagedEventClientAnchor.PublishedAfterTown, [new HotDealAnnouncement(quote.ItemId, quote.Quantity)])]
+            : [];
     }
 }
 
@@ -109,7 +108,7 @@ internal static class HotDealSliceRegistration
         services.AddGameCmdMessageDecoder<HotDealDecoder>(request);
         services.AddGameCmdMessageEncoder<HotDealAck, HotDealAckEncoder>();
         services.AddGameNotiMessageEncoder<HotDealAnnouncement, HotDealAnnouncementEncoder>();
-        services.AddSessionEntryParticipant<HotDealEntryParticipant>();
+        services.AddManagedEventClientParticipant<HotDealClientParticipant>(new ManagedEventClientPlacement(ManagedEventClientAnchor.PublishedAfterTown, 100));
         services.AddProtocolCommandHandler<GameHotDealCommand, bool, GameHotDealCommandHandler>(new ProtocolCommandMessageBinding(request, typeof(HotDealRequest)));
         services.RegisterProtocolMessageHandler<HotDealHandler, HotDealRequest, GameHotDealCommand>(request);
     }

@@ -5,7 +5,7 @@ namespace Dfo.Server.Protocol.Game.SeriaDecoration;
 
 internal sealed class SeriaDecorationLoginParticipant(ISeriaDecorationDomainService decoration) : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.SeriaDecorationLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginGrants;
 
     public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken cancellationToken) =>
         decoration.IssueLoginMaterialAsync(context.Session, cancellationToken);
