@@ -1,3 +1,5 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
+using Dfo.Server.Protocol.Game.UseStackable;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -228,6 +230,8 @@ internal static class BingoNativeRegistration
 {
     internal static void AddBingoNativeSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<BingoBoxCoupon>();
+        services.AddStackableUseOutcomeFrames<BingoBoxFrames>();
         services.AddChatCommand<BingoChat>();
         ClientMessageType[] types =
         [

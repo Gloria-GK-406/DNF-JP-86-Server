@@ -216,8 +216,8 @@ public enum ItemUseStatus
 public sealed record ItemUseResult(ItemUseStatus Status, int ItemId, int RemainingCount,
     CreatureRuntimeChange? CreatureChange = null)
 {
-    public Dfo.Server.Abstractions.Events.LuckyBalloonBoxOpened? LuckyBalloon { get; init; }
-    public Dfo.Server.Abstractions.Events.BingoNativeResult? BingoNative { get; init; }
+    /// <summary>What the item's registered owner settled, presented by the frames that owner registered.</summary>
+    public ItemUseOutcome? Outcome { get; init; }
     public ItemUseSlotState? InventoryState { get; init; }
     public OpeningInventoryReceipt? OpeningReceipt { get; init; }
     public ExperienceAward? ExperienceAward { get; init; }

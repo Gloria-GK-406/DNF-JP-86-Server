@@ -69,7 +69,7 @@ internal sealed class LuckyBalloonDomainService(IEventPersistence events, Manage
         return new(ItemUsability.Allowed, item.ItemId, debit.RemainingCount, settled.Applied)
         {
             OpeningReceipt = settled.Inventory,
-            LuckyBalloon = new(rules.Snapshot(player.AccountId, active, current, rules.DartBalances(current, darts))),
+            Outcome = new LuckyBalloonBoxOpened(rules.Snapshot(player.AccountId, active, current, rules.DartBalances(current, darts))),
         };
     }
 

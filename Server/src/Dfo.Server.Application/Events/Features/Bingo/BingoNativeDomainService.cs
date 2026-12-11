@@ -86,7 +86,7 @@ internal sealed class BingoNativeDomainService(BingoNativeSettings settings, Bin
         var opened = await OpenAsync(player, config, round, slot, item, at, footprint, ct).ConfigureAwait(false);
         if (opened.Status != BingoNativeStatus.Ok)
             return new(ItemUsability.PlaceNotAllowed, item.ItemId, item.Count);
-        return new(ItemUsability.Allowed, item.ItemId, item.Count - 1) { BingoNative = opened };
+        return new(ItemUsability.Allowed, item.ItemId, item.Count - 1) { Outcome = new BingoBoxOpened(opened) };
     }
 
     internal async ValueTask RecordClearAsync(AccountId account, EventConfiguration config,

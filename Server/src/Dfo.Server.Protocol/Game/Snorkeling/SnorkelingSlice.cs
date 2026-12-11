@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -97,6 +98,7 @@ internal static class SnorkelingRegistration
 {
     internal static IServiceCollection AddSnorkelingSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<SnorkelingTicketCoupon>();
         services.AddManagedEventClientParticipant<SnorkelingClientParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 35),
             new(ManagedEventClientAnchor.RefreshAfterInformation, 35),

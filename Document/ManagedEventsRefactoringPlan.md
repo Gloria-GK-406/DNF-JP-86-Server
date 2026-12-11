@@ -132,10 +132,12 @@ Risks: 限购查询改为与购买同口径。原查询链缺少麻将、哥特�
 - Disposition: create a home（E6e 登记点，形态同 `IPackageOpeningParticipant`）
 - Target:
   - `IStackableUseParticipant` 按物品 ID 登记。
-  - `IQuestClearCouponParticipant` 按动作码登记，构建时校验唯一；0x83 拆成按物品 ID 的二级键，由登记表达。
+  - `IQuestClearCouponAction` 按动作码登记，构建时校验唯一；0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领，物品认领优先。
   - `ITeleportConsumableParticipant` 按物品 ID 登记。
-  - 主干结果改为通用回执加“需刷新的活动 ID”，活动帧由活动参与者发出。
+  - 主干结果改为通用回执加活动自己的结果类型（`ItemUseOutcome`、`QuestClearCouponSettlement`），活动帧由活动登记的组帧方或动作方发出。帧仍用事务内的状态快照，不在提交后重读，回包内容与原先一致。
   - 内容记录中的 `BingoMaximumNumber`、`"[bingo]"` 移入活动内容源。
+  - 史诗之路入场券仍由主干入场券服务按物品判定，排在动作码分派之前；随入场券服务一起处理。
+- 拆分：W5a 道具使用与堆叠动作；W5b 传送与内容记录字段。
 - Variation shape: different behavior（每个道具效果不同），按键分派
 - Change closure after refactoring: 新道具或动作码只在活动目录登记
 - Decision needed before starting: none

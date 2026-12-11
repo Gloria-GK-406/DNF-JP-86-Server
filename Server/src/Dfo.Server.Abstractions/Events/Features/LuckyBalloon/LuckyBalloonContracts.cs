@@ -24,7 +24,7 @@ public readonly record struct LuckyBalloonAction(LuckyBalloonActionKind Kind, in
 public enum LuckyBalloonOutcome { Status, Hit, Reset, Closed, NotInTown, NoDart, NoTarget, ResetUnavailable, Duplicate, Invalid }
 public sealed record LuckyBalloonResult(LuckyBalloonOutcome Outcome, LuckyBalloonState? State = null,
     int Popped = 0, int RewardedColors = 0, OpeningInventoryReceipt? Inventory = null);
-public sealed record LuckyBalloonBoxOpened(LuckyBalloonState State);
+public sealed record LuckyBalloonBoxOpened(LuckyBalloonState State) : ItemUseOutcome;
 
 public interface ILuckyBalloonDomainService
 {

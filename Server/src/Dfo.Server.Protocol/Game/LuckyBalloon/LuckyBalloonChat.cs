@@ -30,7 +30,7 @@ internal sealed class LuckyBalloonChat(ILuckyBalloonDomainService balloons, ICom
                 execution, new("LuckyBalloonOpenBox", [recipient], Footprint: CommandFootprintMode.NonRequest), async (unit, token) =>
             {
                 var result = await balloons.OpenCarriedBoxAsync(recipient.Session, unit.Footprint, token).ConfigureAwait(false);
-                if (result is not { LuckyBalloon: { } box, OpeningReceipt: { } receipt }) return (false, null);
+                if (result is not { Outcome: LuckyBalloonBoxOpened box, OpeningReceipt: { } receipt }) return (false, null);
                 return (true, new([.. GameInventoryDelivery.Notifications(receipt), new LuckyBalloonBoardMessage(box.State)], []));
             }, ct).ConfigureAwait(false);
             await outbox.RegisterSessionExplicitAsync(recipient.Session, opened.Delivery ??

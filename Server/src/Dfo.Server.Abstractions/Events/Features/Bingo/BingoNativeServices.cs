@@ -24,6 +24,9 @@ public sealed record BingoNativeCompletionStart(BingoNativeProgress Progress, in
 public sealed record BingoNativeResult(BingoNativeStatus Status, BingoNativeView? View = null, byte Drawn = 0,
     OpeningInventoryReceipt? Inventory = null, BingoNativeCompletionStart? CompletionStart = null);
 
+/// <summary>A native Bingo box opened from the inventory.</summary>
+public sealed record BingoBoxOpened(BingoNativeResult Result) : ItemUseOutcome;
+
 public interface IBingoNativeDomainService
 {
     ValueTask<BingoNativeView?> ViewAsync(SelectedSessionIdentity player, DateTimeOffset at, CancellationToken ct);

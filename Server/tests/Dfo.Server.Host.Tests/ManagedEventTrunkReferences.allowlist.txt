@@ -1,12 +1,10 @@
 # 主干文件对具体活动的现存引用。只减不增，重构完成时为空。见 Document/ManagedEventsRefactoringPlan.md W0。
-Dfo.Server.Abstractions/Inventory/IItemUseEffects.cs: BingoNativeResult, LuckyBalloonBoxOpened
 Dfo.Server.Application/Characters/CharacterExperienceAwardDomainService.cs: IFourDayChallengeDomainService
 Dfo.Server.Application/Characters/CharacterFatigueDomainService.cs: HotTimeProgressService
 Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEvent
 Dfo.Server.Application/Effects/ReplayStateDomainService.cs: GrowthSupportRescueQuest, IJoustProjectionDomainService
 Dfo.Server.Application/GameplayParameters/GameplayParameterRuleService.cs: DropRateEvent, UnlimitedFatigueEvent
 Dfo.Server.Application/Inventory/EquipmentReinforcementDomainService.cs: GrowthEquipmentRuleService, IGrowthEquipmentDomainService, IPhantomAnvilDomainService, PhantomAnvilOutcome
-Dfo.Server.Application/Inventory/ItemUseEffectDomainService.cs: IBingoNativeDomainService, ILuckyBalloonDomainService
 Dfo.Server.Application/Inventory/TeleportConsumableDomainService.cs: IPhantomAnvilDomainService
 Dfo.Server.Application/Quests/QuestAcceptanceDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
 Dfo.Server.Application/Quests/QuestAvailabilityRuleService.cs: GrowthSupportRescueRuleService
@@ -60,7 +58,6 @@ Dfo.Server.Protocol/Game/DungeonEntry/GameSelectDungeonCommand.cs: IHotTimePlaye
 Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent
 Dfo.Server.Protocol/Game/GameMapLoadingCommandHandler.cs: HotTimeClientProjection, IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/LuckyCharacter/LuckyCharacterClientParticipant.cs: LuckyCharacterEvent
-Dfo.Server.Protocol/Game/QuestClearCoupon/GameQuestClearCouponCommand.cs: BeanstalkFeedProjection, BeanstalkFeedResult, BeanstalkStackableResult, BingoNativeFrames, BingoNativeResult, GuessNumberDigitUse, GuessNumberNotice, GuessNumberStateMessage, IBeanstalkDomainService, IBingoNativeDomainService, IGrowthEquipmentDomainService, IGuessNumberDomainService, IJewelryBattleDomainService, ILuckyBalloonDomainService, ISnorkelingDomainService, LuckyBalloonBoardMessage, LuckyBalloonBoxOpened, SnorkelingSnapshot, SnorkelingStateMessage
 Dfo.Server.Protocol/Game/ReinforceItem/GameReinforceItemCommand.cs: IPhoenixWeaponDomainService, PhoenixWeaponPanel, PhoenixWeaponPanelMessage
 Dfo.Server.Protocol/Game/ReplayStateProjectionDelivery.cs: JoustPayloadCodec
 Dfo.Server.Protocol/Game/SelectCharacter/Entry/SessionEntrySlots.cs: HotDealAnnouncement
@@ -68,5 +65,3 @@ Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: Southern
 Dfo.Server.Protocol/Game/StateSynchronization/SelectedSessionRefreshCommands.cs: HotTimeClientProjection, IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationMessages.cs: BeanstalkStageMessage
 Dfo.Server.Protocol/Game/Teleport/TeleportSlice.cs: PhantomAnvilClient
-Dfo.Server.Protocol/Game/UseStackable/GameUseStackableCommand.cs: BingoNativeFrames, LuckyBalloonBoardMessage
-Dfo.Server.Protocol/Game/UseStackable/UseStackableSlice.cs: BingoNativeResult, LuckyBalloonBoxOpened

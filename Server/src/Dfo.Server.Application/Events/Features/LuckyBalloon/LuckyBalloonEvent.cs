@@ -95,6 +95,7 @@ internal static class LuckyBalloonRegistration
         services.AddManagedEvent<LuckyBalloonEvent>();
         services.AddSingleton<LuckyBalloonRuleService>();
         services.AddSingleton<ILuckyBalloonDomainService, LuckyBalloonDomainService>();
+        services.AddStackableUseParticipant<LuckyBalloonBoxUse>();
         services.AddNpcShopParticipant<ILuckyBalloonDomainService>([LuckyBalloonEvent.ShopNpcId], [],
             (balloon, visit, ct) => balloon.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
         services.AddManagedEventClearProgress<LuckyBalloonEvent, LuckyBalloonClearSubscriber>();

@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -116,6 +117,7 @@ internal static class BeanstalkRegistration
 {
     internal static void AddBeanstalkSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<BeanstalkCoupon>();
         services.AddGameCmdMessageDecoder<FeedBeanstalkDecoder>(ClientMessageType.GameFeedBeanstalk);
         services.AddGameCmdMessageEncoder<FeedBeanstalkResponse, FeedBeanstalkEncoder>();
         services.AddManagedEventClientParticipant<BeanstalkParticipant>(

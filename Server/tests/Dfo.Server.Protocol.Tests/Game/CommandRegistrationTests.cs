@@ -724,6 +724,48 @@ public sealed class CommandRegistrationTests : IDisposable
             .Select(word => word.Key));
     }
 
+    [Fact]
+    public void Item_use_owners_and_their_outcome_frames_register_once_each()
+    {
+        using var provider = BuildProductionGraph();
+        _ = provider.GetRequiredService<Dfo.Server.Application.Inventory.StackableUseParticipants>();
+        _ = provider.GetRequiredService<Dfo.Server.Protocol.Game.UseStackable.StackableUseOutcomes>();
+        var owned = provider.GetServices<Dfo.Server.Application.Inventory.IStackableUseParticipant>()
+            .SelectMany(participant => participant.ItemIds).Order().ToArray();
+        Assert.Equal([10000104, 10000105, 10000106, 10000107, 10000108, 490002057], owned);
+
+        // Every outcome an owner can settle has frames to present it, or the use would fail after its commit.
+        var presented = provider.GetServices<Dfo.Server.Protocol.Game.UseStackable.IStackableUseOutcomeFrames>()
+            .Select(frames => frames.OutcomeType).ToHashSet();
+        var outcomes = typeof(Dfo.Server.Abstractions.Inventory.ItemUseOutcome).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(Dfo.Server.Abstractions.Inventory.ItemUseOutcome)))
+            .ToHashSet();
+        Assert.NotEmpty(outcomes);
+        Assert.Equal(outcomes.OrderBy(type => type.FullName), presented.OrderBy(type => type.FullName));
+    }
+
+    [Fact]
+    public void Stackable_action_codes_register_one_owner_each_outside_the_trunk_codes()
+    {
+        using var provider = BuildProductionGraph();
+        using var scope = provider.CreateScope();
+        var table = scope.ServiceProvider.GetRequiredService<Dfo.Server.Protocol.Game.QuestClearCoupon.QuestClearCouponActions>();
+        var owners = scope.ServiceProvider.GetServices<Dfo.Server.Protocol.Game.QuestClearCoupon.IQuestClearCouponAction>()
+            .ToDictionary(owner => owner.Name, owner => (Actions: owner.Actions.Order().ToArray(), Items: owner.SourceItemIds.ToArray()));
+
+        Assert.Equal(["Beanstalk", "BingoBox", "GrowthWeaponDuration", "GuessNumberDigit", "LuckyBalloonBox", "MaterialCompound",
+            "Snorkeling"], owners.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal([0x83u], owners["MaterialCompound"].Actions);
+        Assert.Equal([Dfo.Server.Data.Events.JewelryBattleView.FragmentItemId], owners["MaterialCompound"].Items);
+        Assert.Equal("MaterialCompound", table.OwnerOf(0x83, Dfo.Server.Data.Events.JewelryBattleView.FragmentItemId)!.Name);
+        Assert.Equal("Beanstalk", table.OwnerOf(0x83, 1)!.Name);
+        Assert.Equal("Beanstalk", table.OwnerOf(0x83, null)!.Name);
+
+        // The command still decides these codes itself, so an owner registered on one would never be asked.
+        uint[] trunk = [58, 77, 99, 101, 105, 107, 123, 126, 0x87, 0x90, 151];
+        Assert.Empty(table.RegisteredActions.Intersect(trunk));
+    }
+
     private ServiceProvider BuildProductionGraph()
     {
         var services = new ServiceCollection();

@@ -1,3 +1,4 @@
+using Dfo.Server.Protocol.Game.QuestClearCoupon;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Networking;
@@ -131,6 +132,7 @@ internal static class GuessNumberRegistration
 {
     internal static void AddGuessNumberSlice(this IServiceCollection services)
     {
+        services.AddQuestClearCouponAction<GuessNumberDigitCoupon>();
         services.AddGameCmdMessageDecoder<GuessNumberDecoder>(ClientMessageType.GameGuessNumber);
         services.AddGameCmdMessageEncoder<GuessNumberReply, GuessNumberReplyEncoder>();
         services.AddGameNotiMessageEncoder<GuessNumberStateMessage, GameNotiStateSynchronizationEncoder<GuessNumberStateMessage>>();

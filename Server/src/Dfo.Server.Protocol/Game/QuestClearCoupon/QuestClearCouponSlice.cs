@@ -26,19 +26,12 @@ public sealed record QuestClearCouponRequest(GameMessageMetadata Metadata, short
     uint Reserved1, uint Action, uint Reserved2, uint Reserved3, bool Complete) : IEffectSettlementRequest
 {
     internal const uint StoryBookAction = 0x87;
-    internal const uint BingoBoxAction = 55;
-    internal const uint GrowthWeaponDurationAction = 0x58;
     internal const uint LuckyStarAction = 105;
     internal const uint RandomFatiguePotionAction = 107;
     internal const uint AuraSkinSlotAction = 123;
     internal const uint ListedQuestClearAction = 126;
-    internal const uint BeanstalkStackableAction = 0x83;
     internal const uint GuildDungeonExtensionAction = 0x90;
-    internal const uint LuckyBalloonBoxAction = 149;
     internal const uint DimensionEntryAction = 151;
-    internal const uint SnorkelingChanceAction = 154;
-    internal const uint SnorkelingUpgradeAction = 155;
-    internal const uint GuessNumberDigitAction = 150;
 
     public ReplayProjectionNeeds MinimumReplayNeeds => ReplayProjectionNeeds.Inventory | ReplayProjectionNeeds.ItemUsage | (Action switch
     {
