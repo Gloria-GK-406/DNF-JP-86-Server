@@ -60,7 +60,7 @@ internal sealed record GrowthEquipmentStateMessage(GrowthEquipmentState? State) 
 internal sealed class GrowthEquipmentLoginParticipant(IGrowthEquipmentDomainService activity, TimeProvider clock)
     : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.GrowthEquipmentLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginRecords;
 
     public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
         activity.RecordLoginAsync(context.Account, context.Character.Identity.CharacterId, clock.GetUtcNow(), ct);

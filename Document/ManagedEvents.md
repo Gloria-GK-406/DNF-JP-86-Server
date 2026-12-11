@@ -78,6 +78,8 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 
 堆叠动作在动作码分派之前先判定史诗之路入场券（按物品认领，仍在主干入场券服务中）。动作码有登记方时，操作数校验、写单元名、失败错误码与回包都由登记方决定；主干不再为这些动作码保留常量或分支。0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领。
 
+选角入场的槽位按时机与边界命名，不按活动命名：活动记录登录放在发布前的 `LoginRecords`，登录发放物品放在发布后各自开事务的 `LoginGrants`，登录寄信放在 `LoginMail`，城镇帧之后按需写入的步骤放在 `AfterTownSteps`。只展示的帧不占入场槽位，登记在客户端组帧的 `PublishedAfterTown`。槽位目录与边界规则见 `SessionEntrySlots`。
+
 装备强化先确认目标存在、未锁定且是请求的物品，再依次询问参与者：认领目标的一方（如幻影铁砧的本期武器）自己结算，回执沿用强化回执；其余尝试读取材料后，由参与者逐个准入材料（如成长强化券只用于登记的成长武器），之后才报价与扣除。提交的强化只要目标仍在，主干就发出 `EquipmentReinforced`，携带物品标识与本次前后等级；观察者不在强化事务内写入，也不在强化回包中追加帧。
 
 NPC 传送药水（`[npc teleport potion]`）属于原生传送机制：内容源接受所有此类物品，请求须带上 NPC 所在城镇与区域，落点由登记了该 NPC 的一方给出，区域不符或无登记方时拒绝。活动可按物品 ID 自行限定接受哪些药水。到达 NPC 旁时按活动到达时机投影，见下文客户端组帧中的城镇切区。
@@ -93,6 +95,7 @@ NPC 传送药水（`[npc teleport potion]`）属于原生传送机制：内容�
 | 时机 | 输入和锚点 | 事务边界 |
 |---|---|---|
 | 选角入场 | 使用选角快照及其 `PreparedAt`。`EntryBeforeSkills` 在技能帧之前，`EntryAfterInformation` 在日历之后，`EntryAfterSchedules` 在定时行之后，`EntryFatigueAcceleration` 可用一个加速状态帧覆盖默认帧 | 参与者随发布前写事务读取，框架事务栅栏跨异步调用，阻止参与者另开事务。提交后按入场槽位登记 |
+| 选角发布 | 会话发布、城镇帧发出后，且本次入场发送完成标记后的帧时运行；传入精确会话和选角的 `PreparedAt`，帧接在 `PublishedAfterTown` | 由主干的 `AfterTown` 入场槽位组帧，不开事务，帧按显式投递登记 |
 | 在线刷新 | 共享投影一次取时，传入精确会话及刷新原因。锚点是 `RefreshAfterInformation`、`RefreshAfterSchedules`、`RefreshTail` | 投递侧按收件人组帧，开始及返回前核对会话。通知处理遵循只读边界 |
 | 回城 | 用调用方交付的角色快照、其采样时间和会话。帧接在 `AfterTownReturn`，缺活动快照时跳过 | 复用回城命令的投影及交付边界 |
 | 随身库存变动 | 邮件附件成功入包后，按精确会话交付变动的物品 ID；活动按需在 `AfterCarriedItemsChanged` 补发自身帧 | 保持领取 ACK 在前，不重发活动日历 |

@@ -36,7 +36,7 @@ internal static class LuckyPickRegistration
 
 internal sealed class LuckyPickLoginParticipant(ILuckyPickDomainService picks, TimeProvider clock) : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.LuckyPickLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginRecords;
 
     public ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct) =>
         context.Channel.Kind == ChannelEntryKind.General

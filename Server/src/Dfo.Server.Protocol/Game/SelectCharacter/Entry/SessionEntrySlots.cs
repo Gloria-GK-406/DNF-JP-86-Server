@@ -161,9 +161,12 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot AchievementPreparation { get; } = new(nameof(AchievementPreparation), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot TitlePreparation { get; } = new(nameof(TitlePreparation), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot DailyChallengePreparation { get; } = new(nameof(DailyChallengePreparation), SessionEntryStage.BeforeSnapshot);
-    public static SessionEntrySlot LuckyPickLogin { get; } = new(nameof(LuckyPickLogin), SessionEntryStage.BeforeSnapshot);
-    public static SessionEntrySlot GrowthEquipmentLogin { get; } = new(nameof(GrowthEquipmentLogin), SessionEntryStage.BeforeSnapshot);
-    public static SessionEntrySlot PairPuzzleLogin { get; } = new(nameof(PairPuzzleLogin), SessionEntryStage.BeforeSnapshot);
+
+    /// <summary>
+    /// Logins features record in the shared pre-publication transaction, such as an activity's daily login. They hand
+    /// over no frames, so their order carries no meaning.
+    /// </summary>
+    public static SessionEntrySlot LoginRecords { get; } = new(nameof(LoginRecords), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot ExpertSkillReconciliation { get; } = new(nameof(ExpertSkillReconciliation), SessionEntryStage.BeforeSnapshot);
     public static SessionEntrySlot SkillGroupInitialization { get; } = new(nameof(SkillGroupInitialization), SessionEntryStage.BeforeSnapshot);
 
@@ -200,22 +203,25 @@ internal static class SessionEntrySlots
     public static SessionEntrySlot TicketRefill { get; } = new(nameof(TicketRefill), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Steps, SessionEntryProtection.Recipient);
 
-    public static SessionEntrySlot SeriaDecorationLogin { get; } = new(nameof(SeriaDecorationLogin), SessionEntryStage.PostPublication,
+    /// <summary>
+    /// What a login grants on the selected connection, such as an activity's login material or starter item, each in a
+    /// transaction of its own; a failure loses only that grant. Frames follow each commit.
+    /// </summary>
+    public static SessionEntrySlot LoginGrants { get; } = new(nameof(LoginGrants), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Write, SessionEntryProtection.Recipient, tolerant: true);
 
-    public static SessionEntrySlot AdventurerTrainingLogin { get; } = new(nameof(AdventurerTrainingLogin), SessionEntryStage.PostPublication,
-        SessionEntryBoundary.Write, SessionEntryProtection.Recipient, tolerant: true);
-
-    public static SessionEntrySlot FishingLogin { get; } = new(nameof(FishingLogin), SessionEntryStage.PostPublication,
-        SessionEntryBoundary.Write, SessionEntryProtection.Recipient, tolerant: true);
-
-    public static SessionEntrySlot PhoenixStarterMail { get; } = new(nameof(PhoenixStarterMail), SessionEntryStage.PostPublication,
+    /// <summary>Mail a login sends to the selected session, such as an activity's starter box; it hands over no frames.</summary>
+    public static SessionEntrySlot LoginMail { get; } = new(nameof(LoginMail), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Write, SessionEntryProtection.Session, tolerant: true);
     public static SessionEntrySlot Hotkeys { get; } = new(nameof(Hotkeys), SessionEntryStage.PostPublication);
     public static SessionEntrySlot Town { get; } = new(nameof(Town), SessionEntryStage.PostPublication,
         projectionAccess: SessionEntryProjectionAccess.Projections);
-    public static SessionEntrySlot HotDealAnnouncement { get; } = new(nameof(HotDealAnnouncement), SessionEntryStage.PostPublication);
-    public static SessionEntrySlot SeriaCommission { get; } = new(nameof(SeriaCommission), SessionEntryStage.PostPublication,
+
+    /// <summary>Frames right after the town frames; the managed-event framework places its activities' frames here.</summary>
+    public static SessionEntrySlot AfterTown { get; } = new(nameof(AfterTown), SessionEntryStage.PostPublication);
+
+    /// <summary>Writes that follow the town frames only when they apply, each step in a transaction of its own.</summary>
+    public static SessionEntrySlot AfterTownSteps { get; } = new(nameof(AfterTownSteps), SessionEntryStage.PostPublication,
         SessionEntryBoundary.Steps, SessionEntryProtection.Recipient, tolerant: true);
     public static SessionEntrySlot AntonArrival { get; } = new(nameof(AntonArrival), SessionEntryStage.PostPublication);
     public static SessionEntrySlot RelationPresence { get; } = new(nameof(RelationPresence), SessionEntryStage.PostPublication);
@@ -253,9 +259,7 @@ internal static class SessionEntrySlots
         AchievementPreparation,
         TitlePreparation,
         DailyChallengePreparation,
-        GrowthEquipmentLogin,
-        LuckyPickLogin,
-        PairPuzzleLogin,
+        LoginRecords,
         ExpertSkillReconciliation,
         SkillGroupInitialization,
 
@@ -277,14 +281,12 @@ internal static class SessionEntrySlots
 
         Ruins,
         TicketRefill,
-        SeriaDecorationLogin,
-        AdventurerTrainingLogin,
-        FishingLogin,
-        PhoenixStarterMail,
+        LoginGrants,
+        LoginMail,
         Hotkeys,
         Town,
-        HotDealAnnouncement,
-        SeriaCommission,
+        AfterTown,
+        AfterTownSteps,
         AntonArrival,
         RelationPresence,
         GuildPresence,

@@ -1,5 +1,6 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Notifications;
+using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Dfo.Server.Protocol.Game.StateSynchronization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,6 +12,7 @@ internal static class ManagedEventsRegistration
     internal static IServiceCollection AddManagedEventsSlice(this IServiceCollection services)
     {
         services.TryAddSingleton<ManagedEventClientProjection>();
+        services.AddSessionEntryParticipant<ManagedEventPublishedEntryParticipant>();
         services.AddNotificationHandler<EventsChanged, EventsChangedHandler>();
         services.AddNotificationHandler<TownAreaEntered, EventsChangedHandler>();
         services.AddNotificationHandler<ManagedEventCarriedItemsChanged, EventsChangedHandler>();

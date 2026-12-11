@@ -213,7 +213,7 @@ internal sealed class FishingHandler(ICommandBus commands) : ClientMessageHandle
 
 internal sealed class FishingLoginParticipant(IFishingDomainService fishing, TimeProvider clock) : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.FishingLogin;
+    public SessionEntrySlot Slot => SessionEntrySlots.LoginGrants;
 
     public async ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct)
     {

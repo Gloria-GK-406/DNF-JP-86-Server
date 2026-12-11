@@ -97,7 +97,7 @@ internal sealed class GameSeriaCommissionCommandHandler(ISelectedSessionDomainSe
 internal sealed class SeriaCommissionEntryParticipant(ISeriaCommissionDomainService commission, TimeProvider clock)
     : ISessionEntryParticipant
 {
-    public SessionEntrySlot Slot => SessionEntrySlots.SeriaCommission;
+    public SessionEntrySlot Slot => SessionEntrySlots.AfterTownSteps;
 
     public async ValueTask EnterAsync(ISessionEntryContext context, CancellationToken ct)
     {
