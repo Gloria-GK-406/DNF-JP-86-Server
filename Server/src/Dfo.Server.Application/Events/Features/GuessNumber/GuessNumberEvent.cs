@@ -26,7 +26,11 @@ public sealed class GuessNumberEvent(GuessNumberRuleService rules)
 
     public static ManagedEventDefinition Definition { get; } = new(2359, "guess-number",
         new(0, "initial", false, "决战人工智能", "猜数", "从城镇底部活动入口打开猜数窗口。",
-            "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GuessNumberSettings()) }, SupportsNewSeason: true);
+            "", "", null, null) { Parameters = JsonSerializer.SerializeToElement(new GuessNumberSettings()) }, SupportsNewSeason: true)
+    {
+        TownNpcs = [new(Guide)],
+        Deployment = new("GuessNumber") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+    };
 
     internal static int DigitItem(int digit) => digit == -1 ? DigitalBox : FirstDigit + digit;
 

@@ -27,12 +27,14 @@
 
 ## 动态点位刷新
 
-需要独立部署开关时，在声明的 `Deployment` 中登记分节名并把 `TownNpc` 列为可关闭表层，开关键为 `<分节>:EnableTownNpc`（如莫妮的 `MoroLaboratory:EnableTownNpc`），由宿主配置决定是否启用动态点位。已启用点位的运营开闭由同一个 GM 活动控制。
+需要独立部署开关时，在声明的 `Deployment` 中登记分节名并把 `TownNpc` 列为可关闭表层，开关键为 `<分节>:EnableTownNpc`（如莫妮的 `MoroLaboratory:EnableTownNpc`），由宿主配置决定是否启用动态点位。已启用点位的运营开闭由同一个 GM 活动控制。NPC 开关未配置时需沿用同分节另一个开关的，在 `Deployment.Fallbacks` 中登记该回落键（宾果 `Bingo:EnableNativeBoard`、钓鱼 `Fishing:EnableNative`）；活动自身需要读取同一开关时，经 `ManagedEventDeploymentSwitches` 按声明读取，不再手写键名。
 
 - 从托管活动的当前有效状态和会话所在区域读取点位。选角进城、切入目标区域及回城时按当前状态组帧。接入 GM 启停和有效期边界的在线刷新，投影发给当前位于目标区域的会话。 [托管活动通知](EventsAndNotifications.md#托管活动通知)
 - 复用 `0x027F` 的已验证刷新顺序。开放时先撤下同一动态点位再显示，关闭时只撤下。重复刷新后同一处仍只有一个实体。
 - 同一区域有多个活动的点位时，框架按活动 ID 升序组帧，同一活动内先声明的点位、后内容解析的点位。各点位的帧互相独立。
-- 放置还依赖内容条件时（如入口副本存在、房间类型、玩法内容可读），由活动在 `IManagedEventDynamicSurface.CanPlaceTownNpcsAsync` 中判定；条件不满足时不发该活动的点位。 [动态显隐协议](../protocol/game/server-to-client/NOTI-0x027F.md)
+- 放置还依赖内容条件时（如入口副本存在、房间类型、玩法内容可读），由活动在 `IManagedEventDynamicSurface.CanPlaceTownNpcsAsync` 中判定；条件不满足时不发该活动的点位。框架先读取内容解析的点位再判定前提，解析本身依赖部署开关以外的服务端开关时，由 `ReadTownNpcsAsync` 自行返回空（如勇士酷跑）。 [动态显隐协议](../protocol/game/server-to-client/NOTI-0x027F.md)
+- 首次保存 GM 配置前不应接管 PVF 或客户端原有显示的点位（金蛋罐、冒险家小屋、卡片游戏入口），声明 `TownNpcsAwaitConfiguration`。
+- 多个活动共用一个 NPC 时（卡片游戏对局与合成），点位只由一个活动声明，并在 `TownNpcsOpenWith` 中列出其他活动；任一活动开放即显示，全部关闭才撤下。
 
 ## 验收
 

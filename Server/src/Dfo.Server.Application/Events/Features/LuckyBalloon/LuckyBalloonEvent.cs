@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.World;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dfo.Server.Abstractions.Content;
@@ -9,8 +10,9 @@ using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-public sealed class LuckyBalloonEvent(IItemPlacementRuleService items) :
-    IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck
+public sealed class LuckyBalloonEvent(IItemPlacementRuleService items, LuckyBalloonRuleService rules) :
+    IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck,
+    IManagedEventDynamicSurface
 {
     internal const int WeeklyResetLimit = 3;
     internal const int CoinItemId = 490002056;
@@ -18,7 +20,13 @@ public sealed class LuckyBalloonEvent(IItemPlacementRuleService items) :
     private const ushort ShopVisibilityEventId = 10002;
     public static ManagedEventDefinition Definition { get; } = new(2356, "lucky-balloon",
         new(0, "initial", false, "8周年幸运气球", "幸运气球", "击败推荐地下城的怪物可获得飞镖礼盒。打完一种颜色获得周年硬币。",
-            "", "", null, null), SupportsNewSeason: true);
+            "", "", null, null), SupportsNewSeason: true)
+    {
+        Deployment = new("LuckyBalloon") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+    };
+
+    public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        rules.ReadEntranceNpcsAsync(townId, areaId, ct);
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration)
     {

@@ -17,11 +17,18 @@ using Dfo.Server.Application.Scheduling;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class TerraRaceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class TerraRaceEvent(TerraRaceTownRuleService town)
+    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(ITerraRaceDomainService.EventId, "terra-race",
         new(0, "initial", false, "泰拉遗迹竞速", "泰拉遗迹竞速",
-            "单人限时击破遗迹目标，个人最佳成绩进入本期排行榜。", "", "", null, null), SupportsNewSeason: true);
+            "单人限时击破遗迹目标，个人最佳成绩进入本期排行榜。", "", "", null, null), SupportsNewSeason: true)
+    {
+        Deployment = new("TerraRace") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+    };
+
+    public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        await town.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } gate ? [gate] : [];
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 }

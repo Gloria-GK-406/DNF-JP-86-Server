@@ -1,11 +1,11 @@
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed record FishingTownNpcOptions(bool Enabled);
-
-internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, FishingTownNpcOptions options, FishingRuleService rules)
+internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, ManagedEventDeploymentSwitches switches,
+    FishingRuleService rules)
 {
     internal const int VisibilityEventId = 2155;
     internal const byte TownId = 2;
@@ -14,7 +14,7 @@ internal sealed class FishingTownNpcRuleService(ITownDefinitionSource towns, Fis
     internal const int MerchantNpcId = 20204;
     internal const int MerchantShopId = 101215;
 
-    internal bool Enabled => options.Enabled;
+    internal bool Enabled => switches.IsEnabled(FishingEvent.Definition, ManagedEventSurface.TownNpc);
 
     internal async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadPlacementsAsync(byte townId, byte areaId, CancellationToken ct)
     {

@@ -20,8 +20,10 @@
 | `IManagedEventInfoContribution` | 开放时在代码中提供 EVENT_INFO 条目。与 `Calendar` 二选一，宿主构建时拒绝同时使用 |
 | `Definition.ScheduledTargets` | 按独立顺序声明定时副本、玩法或任务。关闭时仍发送关闭状态 |
 | `Definition.TownNpcs` | 由框架经 `0x027F` 放置的城镇 NPC，按活动开放状态显隐。地图或其 `(r)`／`(f)` 变体已有同一静态点位时不放置。同一城镇区域的同一 NPC 只属于一个活动 |
+| `Definition.TownNpcsAwaitConfiguration` | 本活动及 `TownNpcsOpenWith` 中的活动都从未保存过 GM 配置时，框架不下发该活动的点位，保留 PVF 或客户端的原有显示 |
+| `Definition.TownNpcsOpenWith` | 共用同一 NPC 的其他活动 ID。点位只由本活动声明，其中任一活动开放时显示，任一活动变更都会刷新；引用的活动必须已登记 |
 | `Definition.ControlledContent` | 随活动开放的副本、任务和城镇 ID。每个 ID 只属于一个活动；声明后，定时副本与定时任务必须在其中。目前只在宿主构建时校验归属 |
-| `Definition.Deployment` | 部署分节名（PascalCase，全局唯一）及可单独关闭的表层，开关键为 `<分节>:Enable<表层>`，未配置时关闭 |
+| `Definition.Deployment` | 部署分节名（PascalCase，全局唯一）及可单独关闭的表层，开关键为 `<分节>:Enable<表层>`，未配置时关闭。`Fallbacks` 可为表层指定同分节的另一个键，主键未配置时读取它 |
 | `IManagedEventDynamicSurface` | 依赖配置或内容的表层部分：调整或追加声明的日历行，城镇 NPC 的额外内容前提，以及从内容解析出的额外点位 |
 | `ManagedEventEvidence` | 日历行、NPC 点位可选登记所依赖客户端信号的证据等级，等级定义见 [协议知识库](../protocol/README.md#证据等级)；未登记时为空 |
 

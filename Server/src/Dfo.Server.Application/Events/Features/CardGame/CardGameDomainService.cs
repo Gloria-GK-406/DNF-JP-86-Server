@@ -20,23 +20,6 @@ internal sealed class CardGameDomainService(CardGameRuleService rules, CardGameE
     IItemPlacementRuleService placements, IItemLifecycleDomainService lifecycle, IItemDeliveryDomainService delivery,
     IDailyResetRuleService days, TimeProvider clock) : ICardGameDomainService
 {
-    public async ValueTask<TownNpcDisplay?> ReadNpcDisplayAsync(byte town, byte area, int? changedEventId,
-        DateTimeOffset at, CancellationToken ct)
-    {
-        if (entrance.Town != town || entrance.Area != area
-            || changedEventId is not null && changedEventId != CardGameEvent.Definition.EventId
-                && changedEventId != CardGameCompoundEvent.Definition.EventId)
-            return null;
-
-        var game = await events.ConfigurationAsync(CardGameEvent.Definition.EventId, ct);
-        var compound = await events.ConfigurationAsync(CardGameCompoundEvent.Definition.EventId, ct);
-        if (game is null && compound is null) return null;
-
-        var visible = (game is not null && await managed.IsOpenAsync<CardGameEvent>(at, ct))
-            || (compound is not null && await managed.IsOpenAsync<CardGameCompoundEvent>(at, ct));
-        return new(new(town, area, new(entrance.X, entrance.Y) { NpcId = CardGameEntrance.NativeNpcId }, FacesLeft: false), visible);
-    }
-
     public async ValueTask<CardGameStatus?> ReadStatusAsync(AccountId account, DateTimeOffset at, CancellationToken ct)
     {
         if (await events.ConfigurationAsync(CardGameEvent.Definition.EventId, ct) is not { } game

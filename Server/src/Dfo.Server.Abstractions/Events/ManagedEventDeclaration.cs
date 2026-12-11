@@ -19,6 +19,13 @@ public sealed record ManagedEventDefinition(int EventId, string TypeKey, EventCo
     /// <summary>Replaces <see cref="IManagedEventInfoContribution"/>; an event uses one or the other.</summary>
     public ImmutableArray<ManagedEventCalendarRow> Calendar { get; init; } = [];
     public ImmutableArray<ManagedEventTownNpc> TownNpcs { get; init; } = [];
+    /// <summary>
+    /// The town NPCs stay with content until the GM first saves this event (or a linked one): the framework sends no
+    /// placement or removal for them before that.
+    /// </summary>
+    public bool TownNpcsAwaitConfiguration { get; init; }
+    /// <summary>Other managed events whose open state also shows this event's town NPCs, for an NPC that serves both.</summary>
+    public ImmutableArray<int> TownNpcsOpenWith { get; init; } = [];
     public ManagedEventDeployment? Deployment { get; init; }
 
     public EventInfo DetailedInfo(EventConfiguration configuration, string linkKey) =>

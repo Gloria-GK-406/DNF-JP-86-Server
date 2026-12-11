@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Events;
@@ -49,6 +50,20 @@ public sealed class ManagedEventDeclarationValidationTests
     [Fact]
     public void A_switched_town_npc_surface_needs_a_placement() =>
         AssertRejected<SwitchWithoutNpc>("switches town NPCs but places none");
+
+    [Fact]
+    public void A_deployment_fallback_is_another_key_for_a_switched_surface()
+    {
+        AssertRejected<FallbackWithoutSwitch>("must be another PascalCase key");
+        AssertRejected<FallbackToItself>("must be another PascalCase key");
+    }
+
+    [Fact]
+    public void Town_npc_qualifiers_need_placements_and_other_events()
+    {
+        AssertRejected<AwaitWithoutNpc>("qualifies town NPCs but places none");
+        AssertRejected<OpenWithItself>("Invalid or repeated linked event");
+    }
 
     private static void AssertRejected<T>(string message) where T : class, IManagedEventDeclaration
     {
@@ -170,6 +185,48 @@ public sealed class ManagedEventDeclarationValidationTests
         public static ManagedEventDefinition Definition { get; } = Fixture(9115, "switch-without-npc") with
         {
             Deployment = new("Switched") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        };
+    }
+
+    private sealed class FallbackWithoutSwitch : IManagedEventDeclaration
+    {
+        public static ManagedEventDefinition Definition { get; } = Fixture(9116, "fallback-without-switch") with
+        {
+            TownNpcs = [new(Npc)],
+            Deployment = new("Unswitched")
+            {
+                Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNative"),
+            },
+        };
+    }
+
+    private sealed class FallbackToItself : IManagedEventDeclaration
+    {
+        public static ManagedEventDefinition Definition { get; } = Fixture(9117, "fallback-to-itself") with
+        {
+            TownNpcs = [new(Npc)],
+            Deployment = new("Looped")
+            {
+                SwitchedSurfaces = [ManagedEventSurface.TownNpc],
+                Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableTownNpc"),
+            },
+        };
+    }
+
+    private sealed class AwaitWithoutNpc : IManagedEventDeclaration
+    {
+        public static ManagedEventDefinition Definition { get; } = Fixture(9118, "await-without-npc") with
+        {
+            TownNpcsAwaitConfiguration = true,
+        };
+    }
+
+    private sealed class OpenWithItself : IManagedEventDeclaration
+    {
+        public static ManagedEventDefinition Definition { get; } = Fixture(9119, "open-with-itself") with
+        {
+            TownNpcs = [new(Npc)],
+            TownNpcsOpenWith = [9119],
         };
     }
 }

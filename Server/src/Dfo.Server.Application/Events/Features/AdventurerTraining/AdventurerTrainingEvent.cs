@@ -10,15 +10,21 @@ using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class AdventurerTrainingEvent(AdventurerTrainingRuleService rules)
-    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution
+internal sealed class AdventurerTrainingEvent(AdventurerTrainingRuleService rules, AdventurerTrainingTownNpcRuleService town)
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution, IManagedEventDynamicSurface
 {
     internal const int NativeEventId = 284;
     internal const byte ActivityTown = IAdventurerTrainingDomainService.ActivityTown;
     // Local calendar entry. Native event 284 has a separate client flow.
     public static ManagedEventDefinition Definition { get; } = new(IAdventurerTrainingDomainService.EventId, "adventurer-training",
         new(0, "initial", false, "冒险家养成", "冒险家养成", "从赛丽亚房间的「我的幸福小家」进入。",
-            "", "", null, null), SupportsNewSeason: true);
+            "", "", null, null), SupportsNewSeason: true)
+    {
+        TownNpcsAwaitConfiguration = true,
+    };
+
+    public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        await town.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } house ? [house] : [];
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
         [Definition.DetailedInfo(configuration, "") with { EventId = NativeEventId }];

@@ -22,6 +22,10 @@ internal sealed class ManagedEventConfigurationDomainService(IEnumerable<Registe
     public async ValueTask<EventConfiguration> ReadAsync(ManagedEventDefinition definition, CancellationToken ct) =>
         await store.ConfigurationAsync(definition.EventId, ct) ?? definition.InitialConfiguration;
 
+    /// <summary>Whether the GM has saved this event at least once; until then it runs on its initial configuration.</summary>
+    public async ValueTask<bool> HasSavedAsync(int eventId, CancellationToken ct) =>
+        await store.ConfigurationAsync(eventId, ct) is not null;
+
     public async ValueTask<ManagedEventEntry> DescribeAsync(RegisteredManagedEvent managedEvent, DateTimeOffset now, CancellationToken ct)
     {
         var c = await ReadAsync(managedEvent.Definition, ct);

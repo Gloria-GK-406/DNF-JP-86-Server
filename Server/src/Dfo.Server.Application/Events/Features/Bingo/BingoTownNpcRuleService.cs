@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.World;
@@ -5,13 +6,13 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoTownNpcRuleService(ITownDefinitionSource towns, ActivityTownNpcOptions options,
+internal sealed class BingoTownNpcRuleService(ITownDefinitionSource towns, ManagedEventDeploymentSwitches switches,
     IEntryPlacementRuleService rooms)
 {
     internal const int NpcId = 3022;
 
     internal bool IsGuide(int npcId) => npcId == NpcId;
-    internal bool Enabled => options.BingoEnabled;
+    internal bool Enabled => switches.IsEnabled(BingoEvent.Definition, ManagedEventSurface.TownNpc);
 
     internal async ValueTask<bool> AllowsShopAsync(byte town, byte area, bool eventOpen, CancellationToken ct) =>
         eventOpen && await rooms.IsSeriaRoomAsync(town, area, ct).ConfigureAwait(false);
