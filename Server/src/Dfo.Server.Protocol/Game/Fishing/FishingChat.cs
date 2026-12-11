@@ -2,12 +2,43 @@ using System.Text;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SendChat;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.Fishing;
 
-internal static class FishingChat
+internal sealed class FishingChat(ISelectedSessionDomainService sessions, IFishingDomainService fishing, ICommandWorkUnits units,
+    IGameCommandOutbox outbox, TimeProvider clock) : IChatCommandParticipant
 {
+    public string Command => "!fish";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct)
+    {
+        if (TryParse(line.Request.Text) is not { } input) return null;
+        if (GameRequestFreshness.IsStale(line.Request.Metadata)) return false;
+        var speaker = line.Recipient.Session;
+        var result = await units.WriteAsync(line.Execution, new("Fishing", [line.Recipient]), async (unit, token) =>
+        {
+            try
+            {
+                return await fishing.PlayAsync(speaker, input.Action, input.Tier, clock.GetUtcNow(), token).ConfigureAwait(false);
+            }
+            catch (ContainerAdditionException ex) when (ex.Reason == ContainerAdditionFailure.NoRoom)
+            {
+                unit.RequireRollback();
+                return new FishingResult("背包空间不足，未扣除鱼饵或鱼获。");
+            }
+        }, ct).ConfigureAwait(false);
+        if (sessions.IsInWorld(speaker))
+            await outbox.RegisterExplicitAsync(line.Dispatch.Connection.ConnectionId, new(Replies(result, clock.GetUtcNow()), []), ct)
+                .ConfigureAwait(false);
+        return true;
+    }
+
     internal static (FishingAction Action, int Tier)? TryParse(ReadOnlySpan<byte> text)
     {
         if (!text.StartsWith("!fish"u8) || (text.Length > 5 && text[5] != (byte)' ')) return null;

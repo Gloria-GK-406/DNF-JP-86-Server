@@ -4,13 +4,20 @@ using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
-using Dfo.Server.Protocol.Game.DiceBoard;
+using Dfo.Server.Protocol.Game.SendChat;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.DiceBoard;
 
 /// <summary>Player entry for the candidate board through the existing ordinary chat messages.</summary>
 internal sealed class DiceBoardChat(IDiceBoardDomainService diceBoard, ICommandWorkUnits units, IGameCommandOutbox outbox)
+    : IChatCommandParticipant
 {
+    public string Command => "!dice";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct) =>
+        await TryHandleAsync(line.Execution, line.Recipient, line.Request, ct).ConfigureAwait(false) ? true : null;
+
     public async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
         SendChatRequest request, CancellationToken ct)
     {

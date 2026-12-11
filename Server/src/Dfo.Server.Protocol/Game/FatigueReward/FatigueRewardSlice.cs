@@ -8,6 +8,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.FatigueReward;
 
@@ -111,6 +112,7 @@ internal static class FatigueRewardRegistration
 {
     internal static void AddFatigueRewardSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<FatigueRewardChat>();
         const ClientMessageType type = ClientMessageType.GameClaimFatigueReward;
         services.AddGameCmdMessageDecoder<ClaimFatigueRewardDecoder>(type);
         services.AddGameCmdMessageEncoder<ClaimFatigueRewardResponse, ClaimFatigueRewardEncoder>();

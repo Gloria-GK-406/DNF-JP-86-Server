@@ -39,6 +39,8 @@ public sealed class CommandHandlerArchitectureTests
             [typeof(Dfo.Server.Abstractions.World.IDungeonDepartureTrigger)] = "仅在域离场单元返回后交出副本离开事实，由协议参与者执行既有登记表移除、Buff 清除与翻牌取消；不提供事务、发件箱或任意调度。",
             [typeof(Dfo.Server.Protocol.Game.SelectCharacter.Entry.SessionEntryCoordinator)] =
                 "选角进入编排方：执行选角固定步骤，并按唯一槽位表执行已登记进入参与者的固定入场阶段，持有其事务边界与帧登记；不授CMD事务、发件箱或任意调度，不认识具体功能，不派发其它CMD。",
+            [typeof(Dfo.Server.Protocol.Game.SendChat.ChatCommands)] =
+                "区域聊天指令分派表：按首词与固定截获阶段把当前聊天 CMD 交给已登记的指令参与者，在调用者的 CMD 中执行；不授事务、发件箱或任意调度，不认识具体活动，不派发其它 CMD。",
             [typeof(TimeProvider)] =
                 "环境时钟。它不是这个游戏知道的任何东西，注入它是为了让时间在测试里可控。",
             [typeof(Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink)] = "仅Joust首次成功在独立当前态读取后登记Inventory与Joust快照；不嵌套派发或授raw。",

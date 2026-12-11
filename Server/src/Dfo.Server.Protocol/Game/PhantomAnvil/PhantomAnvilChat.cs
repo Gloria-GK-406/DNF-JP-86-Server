@@ -7,13 +7,26 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SendChat;
+using Microsoft.Extensions.DependencyInjection;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.PhantomAnvil;
 
 /// <summary>The candidate's player entrance through the existing area chat and system line frames.</summary>
 internal sealed class PhantomAnvilChat(IPhantomAnvilDomainService anvil, ICommandWorkUnits units, IGameCommandOutbox outbox,
     TimeProvider clock)
+    : IChatCommandParticipant
 {
+    public string Command => Prefix;
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct)
+    {
+        if (!Handles(line.Request)) return null;
+        await HandleAsync(line.Execution, line.Recipient, line.Request.Text, ct).ConfigureAwait(false);
+        return true;
+    }
+
     private const string Prefix = "!anvil";
     private const string Help = "幻影铁砧　!anvil 查看　!anvil weapon 编号 领武器　!anvil daily 领锤　!anvil up 当前强化级 确认";
 
@@ -85,4 +98,9 @@ internal sealed class PhantomAnvilChat(IPhantomAnvilDomainService anvil, IComman
 
     private static string Reward(PhantomAnvilResult result) =>
         result.Mailed is { } reward ? $"奖励 {reward.ItemId} × {reward.Count} 已寄出。" : "";
+}
+
+internal static class PhantomAnvilSlice
+{
+    internal static void AddPhantomAnvilSlice(this IServiceCollection services) => services.AddChatCommand<PhantomAnvilChat>();
 }

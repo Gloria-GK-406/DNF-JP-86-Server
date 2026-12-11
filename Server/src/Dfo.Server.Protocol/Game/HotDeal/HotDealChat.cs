@@ -2,11 +2,22 @@ using System.Text;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SendChat;
+using Microsoft.Extensions.Logging;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.HotDeal;
 
-internal sealed partial class GameSendChatCommandHandler
+internal sealed class HotDealChat(IHotDealDomainService hotDeals, ICommandWorkUnits units, IGameCommandOutbox outbox,
+    TimeProvider clock, ILogger<HotDealChat> logger) : IChatCommandParticipant
 {
+    public string Command => "!hotdeal";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct) =>
+        hotDeals.Enabled && IsHotDealLine(line.Request.Text)
+            ? await HandleHotDealAsync(line.Execution, line.Recipient, line.Request, ct).ConfigureAwait(false)
+            : null;
+
     private static bool IsHotDealLine(ReadOnlySpan<byte> text) =>
         text.SequenceEqual("!hotdeal"u8) || text.StartsWith("!hotdeal "u8);
 

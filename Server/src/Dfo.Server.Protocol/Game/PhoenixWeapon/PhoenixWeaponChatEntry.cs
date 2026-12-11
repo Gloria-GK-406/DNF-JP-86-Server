@@ -5,12 +5,20 @@ using Dfo.Server.Application.Commands;
 using Dfo.Server.Data.Game;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
+using Dfo.Server.Protocol.Game.SendChat;
 
-namespace Dfo.Server.Protocol.Game.SendChat;
+namespace Dfo.Server.Protocol.Game.PhoenixWeapon;
 
 internal sealed class PhoenixWeaponChatEntry(IPhoenixWeaponDomainService activity, ICommandWorkUnits units,
     IGameCommandOutbox outbox, TimeProvider clock)
+    : IChatCommandParticipant
 {
+    public string Command => "!phoenix";
+    public ChatCommandStage Stage => ChatCommandStage.AfterChecks;
+
+    public async ValueTask<bool?> HandleAsync(ChatCommandLine line, CancellationToken ct) =>
+        await TryHandleAsync(line.Execution, line.Recipient, line.Request.Text, ct).ConfigureAwait(false) ? true : null;
+
     public async ValueTask<bool> TryHandleAsync(CommandExecutionContext execution, SelectedSessionRecipient recipient,
         ReadOnlyMemory<byte> input, CancellationToken ct)
     {

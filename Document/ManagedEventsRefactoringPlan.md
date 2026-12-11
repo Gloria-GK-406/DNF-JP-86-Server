@@ -116,7 +116,7 @@ Risks: 限购查询改为与购买同口径。原查询链缺少麻将、哥特�
 ## W4 聊天指令认领（D-04）
 
 - Disposition: create a home（E6d 登记点）
-- Target: `IChatCommandParticipant`，按“频道范围 + 指令前缀”登记，构建时校验前缀不重叠。登记时声明截获阶段（通用检查之前或之后），由聊天 CMD 在固定阶段统一分派。删除活动 partial 与散落的 `*Chat.cs` 入口，它们移入各活动协议切片。
+- Target: `IChatCommandParticipant`，按指令词（行首第一个词，不区分大小写）登记，构建分派表时校验唯一；所有指令只读区域聊天。登记时声明截获阶段（通用检查之前或之后），由聊天 CMD 在固定阶段统一分派。删除活动 partial 与散落的 `*Chat.cs` 入口，它们移入各活动协议切片。巨型南瓜原先位于会话检查之后、会话窗口检查之前；区域聊天不经过会话窗口检查，并入“之后”阶段不改变行为。
 - Variation shape: shared flow with variation points
 - Change closure after refactoring: 新指令只在活动切片登记，截获阶段在登记处可见
 - Decision needed before starting: none

@@ -8,6 +8,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.SlotMachine;
 
@@ -127,6 +128,7 @@ internal static class SlotMachineRegistration
 {
     internal static void AddSlotMachineSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<SlotMachineChat>();
         ClientMessageType[] types = [ClientMessageType.GameSlotMachineStart, ClientMessageType.GameSlotMachineExecute];
         services.AddProtocolCommandHandler<SlotMachineCommand, bool, SlotMachineCommandHandler>(
             [..types.Select(type => new ProtocolCommandMessageBinding(type, typeof(SlotMachineRequest)))]);

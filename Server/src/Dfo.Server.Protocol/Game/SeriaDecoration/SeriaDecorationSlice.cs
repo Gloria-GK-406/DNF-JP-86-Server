@@ -10,6 +10,7 @@ using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Dfo.Server.Protocol.Game.SelectCharacter.Entry;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.SeriaDecoration;
 
@@ -86,6 +87,7 @@ internal static class SeriaDecorationRegistration
 {
     internal static IServiceCollection AddSeriaDecorationSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<SeriaDecorationChat>();
         services.AddSessionEntryParticipant<SeriaDecorationLoginParticipant>();
         services.AddGameCmdMessageDecoder<SeriaDecorationDecoder>(ClientMessageType.GameSeriaDecoration);
         services.AddGameCmdMessageEncoder<SeriaDecorationResponse, SeriaDecorationEncoder>();

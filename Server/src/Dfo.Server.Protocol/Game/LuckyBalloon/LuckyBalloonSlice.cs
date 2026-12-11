@@ -7,6 +7,7 @@ using Dfo.Server.Application.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.LuckyBalloon;
 
@@ -123,6 +124,7 @@ internal static class LuckyBalloonSliceRegistration
 {
     internal static IServiceCollection AddLuckyBalloonSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<LuckyBalloonChat>();
         services.AddGameCmdMessageDecoder<LuckyBalloonDecoder>(ClientMessageType.GameLuckyBalloonAction);
         services.AddGameCmdMessageEncoder<LuckyBalloonAck, LuckyBalloonAckEncoder>();
         services.AddGameNotiMessageEncoder<LuckyBalloonDartState, LuckyBalloonDartStateEncoder>();

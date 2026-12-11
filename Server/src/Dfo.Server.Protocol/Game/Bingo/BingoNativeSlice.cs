@@ -8,6 +8,7 @@ using Dfo.Server.Data.Events;
 using Dfo.Server.Data.Networking;
 using Dfo.Server.Protocol.Game.ManagedEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Dfo.Server.Protocol.Game.SendChat;
 
 namespace Dfo.Server.Protocol.Game.Bingo;
 
@@ -227,6 +228,7 @@ internal static class BingoNativeRegistration
 {
     internal static void AddBingoNativeSlice(this IServiceCollection services)
     {
+        services.AddChatCommand<BingoChat>();
         ClientMessageType[] types =
         [
             ClientMessageType.GameBingoMark, ClientMessageType.GameBingoQuiz,

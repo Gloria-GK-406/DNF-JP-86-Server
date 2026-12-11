@@ -64,16 +64,6 @@ Dfo.Server.Protocol/Game/QuestClearCoupon/GameQuestClearCouponCommand.cs: Beanst
 Dfo.Server.Protocol/Game/ReinforceItem/GameReinforceItemCommand.cs: IPhoenixWeaponDomainService, PhoenixWeaponPanel, PhoenixWeaponPanelMessage
 Dfo.Server.Protocol/Game/ReplayStateProjectionDelivery.cs: JoustPayloadCodec
 Dfo.Server.Protocol/Game/SelectCharacter/Entry/SessionEntrySlots.cs: HotDealAnnouncement
-Dfo.Server.Protocol/Game/SendChat/BingoChat.cs: BingoNativeFrames, BingoNativeSnapshotMessage, IBingoDomainService, IBingoNativeDomainService
-Dfo.Server.Protocol/Game/SendChat/DiceBoardChat.cs: DiceBoardNativeReply, IDiceBoardDomainService
-Dfo.Server.Protocol/Game/SendChat/FarmChat.cs: FarmProjection, IFarmDomainService
-Dfo.Server.Protocol/Game/SendChat/FishingChat.cs: FishingAction, FishingResult
-Dfo.Server.Protocol/Game/SendChat/GameSendChatCommand.HotDeal.cs: HotDealPurchaseExecution, HotDealStatus
-Dfo.Server.Protocol/Game/SendChat/GameSendChatCommand.SeriaDecoration.cs: SeriaDecorationOutcome, SeriaDecorationProjection, SeriaDecorationResult
-Dfo.Server.Protocol/Game/SendChat/GameSendChatCommand.cs: FatigueRewardPlayerAction, FishingResult, HugePumpkinCommandFlow, IBingoDomainService, IBingoNativeDomainService, IDiceBoardDomainService, IFarmDomainService, IFatigueRewardDomainService, IFishingDomainService, IHotDealDomainService, IHugePumpkinDomainService, ILuckyBalloonDomainService, IPhantomAnvilDomainService, IPhoenixWeaponDomainService, ISeriaDecorationDomainService, ISlotMachineDomainService, LuckyBalloonAction, LuckyBalloonActionKind, LuckyBalloonBoardMessage, LuckyBalloonOutcome, LuckyBalloonPlayerProjection, LuckyBalloonResult
-Dfo.Server.Protocol/Game/SendChat/PhantomAnvilChat.cs: IPhantomAnvilDomainService, PhantomAnvilAction, PhantomAnvilOutcome, PhantomAnvilResult
-Dfo.Server.Protocol/Game/SendChat/PhoenixWeaponChatEntry.cs: IPhoenixWeaponDomainService, PhoenixWeaponAction, PhoenixWeaponResult
-Dfo.Server.Protocol/Game/SendChat/SlotMachineChat.cs: ISlotMachineDomainService
 Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: SouthernDaleEntranceEvent
 Dfo.Server.Protocol/Game/StateSynchronization/SelectedSessionRefreshCommands.cs: HotTimeClientProjection, IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationMessages.cs: BeanstalkStageMessage
