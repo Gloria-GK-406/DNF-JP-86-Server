@@ -573,7 +573,8 @@ internal sealed partial class ManagedEventBaselineHost
         var previous = (await weapon.ReadAsync(default)).Snapshot.ReinforcementLevel;
         var upgraded = await weapon.SetReinforcementLevelAsync(level, default);
         if (observe)
-            await Get<IPhoenixWeaponDomainService>().ObserveUpgradeRewardAsync(Session, upgraded.Snapshot, previous, Now, default);
+            await Get<IPhoenixWeaponDomainService>().RecordReinforcementAsync(new(Session.AccountId, Session.CharacterId,
+                upgraded.Snapshot.ItemUid!.Value, upgraded.Snapshot.ItemId, previous, upgraded.Snapshot.ReinforcementLevel, Now), default);
         return true;
     });
 

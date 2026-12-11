@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
@@ -51,8 +52,11 @@ public interface IPhoenixWeaponDomainService
     ValueTask<PhoenixLevelRewardResult> ClaimLevelAsync(SelectedSessionIdentity session, int tier, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixLevelRewardResult> ClaimClearAsync(SelectedSessionIdentity session, int tier, DateTimeOffset now, CancellationToken ct);
     ValueTask<PhoenixLevelRewardResult> ClaimUpgradeRewardAsync(SelectedSessionIdentity session, DateTimeOffset now, CancellationToken ct);
-    ValueTask<bool> ObserveUpgradeRewardAsync(SelectedSessionIdentity session, ItemSnapshot item, byte previousLevel,
-        DateTimeOffset now, CancellationToken ct);
+    /// <summary>
+    /// Makes the upgrade reward claimable when a committed reinforcement took the registered weapon to its level.
+    /// Returns whether the reward became claimable now, so the panel must be refreshed.
+    /// </summary>
+    ValueTask<bool> RecordReinforcementAsync(EquipmentReinforced reinforced, CancellationToken ct);
     ValueTask<PhoenixPermanentResult> RedeemPermanentAsync(SelectedSessionIdentity session, BusinessSlot target,
         BusinessSlot voucher, DateTimeOffset now, CancellationToken ct);
     ValueTask<bool> ExchangeRequiemAsync(SelectedSessionIdentity session, BusinessSlot target, DateTimeOffset now, CancellationToken ct);

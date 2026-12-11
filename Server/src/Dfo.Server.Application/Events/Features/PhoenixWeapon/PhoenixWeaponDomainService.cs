@@ -102,16 +102,28 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
             ? PhoenixUpgradeRewardState.Available : PhoenixUpgradeRewardState.Unavailable;
     }
 
-    public async ValueTask<bool> ObserveUpgradeRewardAsync(SelectedSessionIdentity session, ItemSnapshot item,
-        byte previousLevel, DateTimeOffset now, CancellationToken ct)
+    public async ValueTask<bool> RecordReinforcementAsync(EquipmentReinforced reinforced, CancellationToken ct)
+    {
+        await configurations.AcquireWriteAsync(ct).ConfigureAwait(false);
+        return await equipment.Of(reinforced.Character).FindAsync(reinforced.Item.Value, ct).ConfigureAwait(false) is { } weapon
+            && await ObserveUpgradeRewardAsync(reinforced.Account, reinforced.Character,
+                (await weapon.ReadAsync(ct).ConfigureAwait(false)).Snapshot,
+                Math.Max(reinforced.PreviousLevel, reinforced.NewLevel), reinforced.At, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The highest level an attempt reached counts, so a later failure that lowered the weapon keeps the reward.
+    /// </summary>
+    private async ValueTask<bool> ObserveUpgradeRewardAsync(AccountId account, CharacterId character, ItemSnapshot item,
+        int reachedLevel, DateTimeOffset now, CancellationToken ct)
     {
         if (item.ItemUid is null || await ActiveAsync(now, ct).ConfigureAwait(false) is not { } active
-            || await progress.FindAsync(active.SeasonId, session.AccountId, ct).ConfigureAwait(false) is not { Exchanged: false } saved
-            || saved.Character != session.CharacterId || !rules.IsRegistered(item, saved, now)
+            || await progress.FindAsync(active.SeasonId, account, ct).ConfigureAwait(false) is not { Exchanged: false } saved
+            || saved.Character != character || !rules.IsRegistered(item, saved, now)
             || rules.UpgradeReward() is not { } reward
-            || !rules.ReachedUpgradeReward(reward, Math.Max(previousLevel, item.ReinforcementLevel)))
+            || !rules.ReachedUpgradeReward(reward, reachedLevel))
             return false;
-        return await progress.TryAdvanceUpgradeRewardAsync(active.SeasonId, session.AccountId,
+        return await progress.TryAdvanceUpgradeRewardAsync(active.SeasonId, account,
             PhoenixUpgradeRewardState.Available, ct).ConfigureAwait(false);
     }
 
@@ -296,8 +308,8 @@ internal sealed class PhoenixWeaponDomainService(IEventPersistence configuration
                     return new("强化需达到 30 级、每次消耗三次有效通关的强化资格，最高 +15。");
                 if (targetReinforcement != next) return new($"当前强化为 +{held.Snapshot.ReinforcementLevel}，下一档请输入 !phoenix upgrade {next}。");
                 var reinforced = await piece.SetReinforcementLevelAsync(next, ct).ConfigureAwait(false);
-                await ObserveUpgradeRewardAsync(session, reinforced.Snapshot, held.Snapshot.ReinforcementLevel, now, ct)
-                    .ConfigureAwait(false);
+                await ObserveUpgradeRewardAsync(session.AccountId, session.CharacterId, reinforced.Snapshot,
+                    Math.Max(held.Snapshot.ReinforcementLevel, reinforced.Snapshot.ReinforcementLevel), now, ct).ConfigureAwait(false);
                 await SaveAsync(configuration, session.AccountId, saved with { Reinforcements = saved.Reinforcements + 1 }, ct)
                     .ConfigureAwait(false);
                 return new($"凤凰武器已强化至 +{next}。", slot, reinforced.Snapshot);

@@ -7,12 +7,13 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Infrastructure.Content;
 
 /// <summary>Reads separate reinforcement and amplification declarations, without applying a roll.</summary>
-internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchiveProvider provider)
+internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchiveProvider provider,
+    IEnumerable<IPvfUpgradeTicketReader>? ownedTickets = null)
     : IEquipmentReinforcementDefinitionSource, Dfo.Server.Abstractions.Content.IContentWarmup
 {
     private const string MedalTableName = "flag_upgrade_table";
 
-    private static class Fields
+    internal static class Fields
     {
         internal static readonly PvfField<EquipmentUpgradeTicketDefinition> ReinforcementTicket =
             PvfField.Custom("[equipment reinforcement ticket]", (archive, values, path) =>
@@ -43,7 +44,7 @@ internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchi
         internal static readonly PvfField<bool> CloseDisjointField = PvfField.Marker("[/disjoint]", optional: true);
     }
 
-    private static readonly IReadOnlyDictionary<string, int> Rarities = new Dictionary<string, int>(
+    internal static readonly IReadOnlyDictionary<string, int> Rarities = new Dictionary<string, int>(
         StringComparer.OrdinalIgnoreCase)
     {
         ["common"] = 0,
@@ -56,6 +57,8 @@ internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchi
     };
 
     private readonly Lock gate = new();
+    private readonly IReadOnlyDictionary<int, IPvfUpgradeTicketReader> ownedTicketReaders =
+        (ownedTickets ?? []).ToDictionary(reader => reader.ItemId);
     private EquipmentReinforcementTable? table;
     private bool tableRead;
     private EquipmentReinforcementTable? amplificationTable;
@@ -99,8 +102,8 @@ internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchi
             var root = document.AtRoot();
             var normal = root.TryRead(Fields.ReinforcementTicket, out var reinforcement);
             var amplify = root.TryRead(Fields.AmplificationTicket, out var amplification);
-            var random = itemId == PhoenixUpgradeToolId
-                ? ReadPhoenixTool(archive, scriptPath, document.Sections) : ReadRandomTicket(archive, scriptPath);
+            var random = ownedTicketReaders.TryGetValue(itemId, out var owned)
+                ? owned.Read(archive, scriptPath, document.Sections) : ReadRandomTicket(archive, scriptPath);
             if ((normal ? 1 : 0) + (amplify ? 1 : 0) + (random is null ? 0 : 1) > 1)
                 throw new InvalidDataException($"PVF 'stackable/{path}': multiple upgrade ticket kinds are declared.");
             return ValueTask.FromResult(ticketCache[itemId] = normal ? reinforcement : amplify ? amplification : random);
@@ -410,7 +413,7 @@ internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchi
         return values;
     }
 
-    private static bool TryInt(PvfToken token, out int value)
+    internal static bool TryInt(PvfToken token, out int value)
     {
         value = token.Value;
         return token.Kind == PvfTokenKind.Int32;
@@ -427,7 +430,7 @@ internal sealed partial class PvfEquipmentReinforcementDefinitionSource(PvfArchi
         return double.IsFinite(value);
     }
 
-    private static bool TryName(PvfArchive archive, PvfToken token, out string name)
+    internal static bool TryName(PvfArchive archive, PvfToken token, out string name)
     {
         name = token.IsString
             ? archive.ResolveString(token.Value).Trim().Trim('`').Trim().Trim('[', ']').ToLowerInvariant()

@@ -42,9 +42,13 @@ internal sealed class PhoenixWeaponClientParticipant(IPhoenixWeaponDomainService
     public async ValueTask<IReadOnlyList<ManagedEventClientContribution>> ComposeAsync(
         ManagedEventClientContext context, CancellationToken ct)
     {
-        var ownRefresh = context is ManagedEventClientContext.Refresh
-            { Reason: EventRefreshReason.ManagedEventChanged change }
-            && change.EventId == PhoenixWeaponEvent.Definition.EventId;
+        var ownRefresh = context is ManagedEventClientContext.Refresh { Reason: var reason } && reason switch
+        {
+            EventRefreshReason.ManagedEventChanged change => change.EventId == PhoenixWeaponEvent.Definition.EventId,
+            EventRefreshReason.EventSignal signal => signal.EventId == PhoenixWeaponEvent.Definition.EventId
+                && signal.Kind == PhoenixWeaponEvent.UpgradeRewardKind,
+            _ => false,
+        };
         var anchor = context switch
         {
             ManagedEventClientContext.Entry => ManagedEventClientAnchor.EntryAfterInformation,
