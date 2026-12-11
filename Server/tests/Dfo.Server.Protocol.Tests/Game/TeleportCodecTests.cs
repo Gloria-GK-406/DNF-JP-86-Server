@@ -17,6 +17,19 @@ public sealed class TeleportCodecTests
         Assert.Throws<InvalidDataException>(() => new TeleportDecoder().Decode(GameMessageMetadata.Empty, body[..12]));
         Assert.Throws<InvalidDataException>(() => new TeleportDecoder().Decode(GameMessageMetadata.Empty, new byte[14]));
     }
+    [Theory]
+    [InlineData(0, short.MaxValue, short.MaxValue, true, null)]
+    [InlineData(2, 100, 200, true, (byte)2)]
+    [InlineData(0, 100, short.MaxValue, false, null)]
+    [InlineData(0, short.MaxValue, 100, false, null)]
+    public void A_request_asks_for_a_town_gate_or_for_the_area_of_the_npc_its_potion_names(byte area, short x, short y,
+        bool supported, byte? npcArea)
+    {
+        var request = new TeleportRequest(GameMessageMetadata.Empty, 3, 490000661, 0, 2, area, x, y);
+        Assert.Equal(supported, request.IsSupported);
+        if (supported) Assert.Equal(new Dfo.Server.Abstractions.Inventory.TeleportTarget(2, npcArea), request.Target);
+    }
+
     [Fact]
     public void Cooldown_is_one_counted_item_and_seconds_as_read_by_A21()
     {

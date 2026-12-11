@@ -16,6 +16,9 @@ internal sealed record BingoNativePlayDecision(BingoNativeStatus Status, BingoNa
 internal sealed class BingoNativeRuleService(IBingoNativeDefinitionSource source,
     IStackableActionDefinitionSource actions, IItemPlacementRuleService placement)
 {
+    /// <summary>The stackable action of a box; its one operand is the highest number the box can draw.</summary>
+    internal const string BoxAction = "[bingo]";
+
     internal IReadOnlyList<int> BoxItemIds { get; } =
         Array.AsReadOnly(Enumerable.Range(BingoNativeContent.FirstBoxItemId, BingoNativeContent.BoxBands).ToArray());
 
@@ -55,8 +58,8 @@ internal sealed class BingoNativeRuleService(IBingoNativeDefinitionSource source
         if (await source.ReadAsync(ct).ConfigureAwait(false) is not { } definition)
             return new("PVF is missing the native Bingo board or reward table.");
         for (var band = 0; band < BingoNativeContent.BoxBands; band++)
-            if (await actions.GetAsync(BingoNativeContent.FirstBoxItemId + band, ct).ConfigureAwait(false)
-                is not { Action: StackableActionDefinition.BingoAction, IsReadable: true, BingoMaximumNumber: { } maximum }
+            if (await actions.GetAsync(BoxItemIds[band], ct).ConfigureAwait(false)
+                is not { Action: BoxAction, IsReadable: true, ActionOperands: [var maximum] }
                 || maximum != (band + 1) * BingoNativeRules.NumberBandWidth)
                 return new("PVF is missing a native Bingo cube.");
         foreach (var itemId in definition.Rewards.Select(reward => reward.ItemId).Distinct())

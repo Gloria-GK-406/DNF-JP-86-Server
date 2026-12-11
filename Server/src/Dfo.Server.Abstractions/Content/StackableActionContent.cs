@@ -8,12 +8,12 @@ public sealed record StackableActionDefinition(
     public const string DimensionEntryAction = "[add dimension dungeon enter count]";
     public const string PartnerTeleportAction = "[teleport to partner]";
     public const string StoryBookAction = "[story book]";
-    public const string BingoAction = "[bingo]";
-    public const string GuessNumberAction = "[guess number item]";
 
     public int? StoryBookChapter { get; init; }
-    public int? GuessNumberDigit { get; init; }
-    public int? BingoMaximumNumber { get; init; }
+
+    /// <summary>The integer operands after the action name, empty when any operand is not an integer.</summary>
+    /// <remarks>Actions the trunk does not interpret are read by their owner, which decides what shape it accepts.</remarks>
+    public IReadOnlyList<int> ActionOperands { get; init; } = [];
 
     public int FatigueRecovery { get; init; }
     public int RandomFatigueDefaultRecovery { get; init; }

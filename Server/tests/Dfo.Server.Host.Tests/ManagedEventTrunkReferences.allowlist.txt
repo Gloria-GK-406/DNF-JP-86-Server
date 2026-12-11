@@ -5,7 +5,6 @@ Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEve
 Dfo.Server.Application/Effects/ReplayStateDomainService.cs: GrowthSupportRescueQuest, IJoustProjectionDomainService
 Dfo.Server.Application/GameplayParameters/GameplayParameterRuleService.cs: DropRateEvent, UnlimitedFatigueEvent
 Dfo.Server.Application/Inventory/EquipmentReinforcementDomainService.cs: GrowthEquipmentRuleService, IGrowthEquipmentDomainService, IPhantomAnvilDomainService, PhantomAnvilOutcome
-Dfo.Server.Application/Inventory/TeleportConsumableDomainService.cs: IPhantomAnvilDomainService
 Dfo.Server.Application/Quests/QuestAcceptanceDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
 Dfo.Server.Application/Quests/QuestAvailabilityRuleService.cs: GrowthSupportRescueRuleService
 Dfo.Server.Application/Quests/QuestFactsDomainService.cs: GrowthSupportRescueQuest
@@ -52,7 +51,6 @@ Dfo.Server.Application/World/YundyRunDomainService.cs: YundyRunEvent
 Dfo.Server.Application/World/YundyRunShopAccessDomainService.cs: YundyRunEvent
 Dfo.Server.Data/Networking/NetworkMessages.cs: GameGrowthCapsuleWish
 Dfo.Server.Infrastructure/Content/PvfEquipmentReinforcementDefinitionSource.Portable.cs: PvfPhoenixWeaponDefinitionSource
-Dfo.Server.Infrastructure/Content/PvfTeleportConsumableDefinitionSource.cs: PhantomAnvilClient
 Dfo.Server.Protocol/Game/DungeonEntry/DungeonEntryCommandPhases.cs: HotTimeClientProjection
 Dfo.Server.Protocol/Game/DungeonEntry/GameSelectDungeonCommand.cs: IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent
@@ -64,4 +62,3 @@ Dfo.Server.Protocol/Game/SelectCharacter/Entry/SessionEntrySlots.cs: HotDealAnno
 Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: SouthernDaleEntranceEvent
 Dfo.Server.Protocol/Game/StateSynchronization/SelectedSessionRefreshCommands.cs: HotTimeClientProjection, IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationMessages.cs: BeanstalkStageMessage
-Dfo.Server.Protocol/Game/Teleport/TeleportSlice.cs: PhantomAnvilClient

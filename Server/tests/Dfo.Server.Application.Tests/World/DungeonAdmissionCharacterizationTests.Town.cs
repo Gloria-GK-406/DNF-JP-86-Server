@@ -219,7 +219,7 @@ public sealed partial class DungeonAdmissionCharacterizationTests
             {
                 await using var tx = Scope(f).Begin();
                 return (await TestEffectFootprints.Run(f.Session, footprint => teleports.UseAsync(f.Session,
-                    new(BusinessInventorySpace.Consumable, 0), 2000, 11, new ChannelEntryIdentity(1, 10011, ChannelEntryKind.General),
+                    new(BusinessInventorySpace.Consumable, 0), 2000, new TeleportTarget(11, null), new ChannelEntryIdentity(1, 10011, ChannelEntryKind.General),
                     footprint, default))).Status;
             }
             // The slot is empty, so a teleport that gets past the character state stops at the item.
