@@ -100,19 +100,3 @@ internal sealed record LuckyBalloonParameters
         return parameters with { DartsPerColorPerClear = null, DailyDartClears = null };
     }
 }
-
-internal static class LuckyBalloonRegistration
-{
-    internal static IServiceCollection AddLuckyBalloon(this IServiceCollection services)
-    {
-        services.AddManagedEvent<LuckyBalloonEvent>();
-        services.AddSingleton<LuckyBalloonRuleService>();
-        services.AddSingleton<ILuckyBalloonDomainService, LuckyBalloonDomainService>();
-        services.AddSingleton<IWorldDropContribution, LuckyBalloonWorldDrop>();
-        services.AddStackableUseParticipant<LuckyBalloonBoxUse>();
-        services.AddNpcShopParticipant<ILuckyBalloonDomainService>([LuckyBalloonEvent.ShopNpcId], [],
-            (balloon, visit, ct) => balloon.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
-        services.AddManagedEventClearProgress<LuckyBalloonEvent, LuckyBalloonClearSubscriber>();
-        return services;
-    }
-}

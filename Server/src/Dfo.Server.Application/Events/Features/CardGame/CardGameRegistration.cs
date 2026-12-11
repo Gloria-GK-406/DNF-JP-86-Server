@@ -1,10 +1,10 @@
-using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Scheduling;
 using Dfo.Server.Abstractions.Sessions;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.Commands;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Scheduling;
@@ -62,7 +62,7 @@ internal abstract class CardGameEventAvailability(CardGameRuleService rules) : I
 
 internal static class CardGameRegistration
 {
-    internal static void AddCardGame(this IServiceCollection services, IConfiguration config)
+    internal static IServiceCollection AddCardGame(this IServiceCollection services, IConfiguration config)
     {
         var town = byte.Parse(config["CardGame:Town"] ?? "2", System.Globalization.CultureInfo.InvariantCulture);
         var area = byte.Parse(config["CardGame:Area"] ?? "0", System.Globalization.CultureInfo.InvariantCulture);
@@ -78,6 +78,7 @@ internal static class CardGameRegistration
         services.AddScoped<CardGameDailyRefresh>();
         services.AddScheduledTaskFactory(sp => new("card-game.daily-refresh",
             new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(CardGameDailyRefresh)));
+        return services;
     }
 }
 

@@ -33,14 +33,3 @@ public sealed class DailyAttendanceEvent(IDailyAttendancePersistence progress, D
             throw new ArgumentException("已有签到进度的期次不能改期，请创建新期次。");
     }
 }
-
-internal static class DailyAttendanceRegistration
-{
-    internal static void AddDailyAttendance(this IServiceCollection services)
-    {
-        services.AddManagedEvent<DailyAttendanceEvent>();
-        services.TryAddSingleton<DailyAttendanceRuleService>();
-        services.TryAddSingleton<IDailyAttendanceDomainService, DailyAttendanceDomainService>();
-        services.AddManagedEventClearProgress<DailyAttendanceEvent, DailyAttendanceClearSubscriber>();
-    }
-}

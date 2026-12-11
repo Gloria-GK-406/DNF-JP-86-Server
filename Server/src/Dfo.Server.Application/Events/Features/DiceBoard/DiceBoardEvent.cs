@@ -30,14 +30,3 @@ internal sealed class DiceBoardEvent : IManagedEventDeclaration, IManagedEventPa
 
     public JsonElement? DescribeParameters(EventConfiguration configuration) => DiceBoardRuleService.DescribeParameters(configuration);
 }
-
-internal static class DiceBoardRegistration
-{
-    internal static IServiceCollection AddDiceBoard(this IServiceCollection services)
-    {
-        services.AddManagedEvent<DiceBoardEvent>();
-        services.AddSingleton<DiceBoardRuleService>();
-        services.AddSingleton<IDiceBoardDomainService, DiceBoardDomainService>();
-        return services;
-    }
-}

@@ -36,16 +36,3 @@ internal sealed class FourDayChallengeEvent(FourDayChallengeRuleService rules, I
     private static bool FitsSeasonLength(DateTimeOffset start, DateTimeOffset end) =>
         end - start <= TimeSpan.FromDays(MaxDurationDays);
 }
-
-internal static class FourDayChallengeRegistration
-{
-    internal static IServiceCollection AddFourDayChallenge(this IServiceCollection services)
-    {
-        services.AddManagedEvent<FourDayChallengeEvent>();
-        services.AddSingleton<FourDayChallengeRuleService>();
-        services.AddSingleton<IFourDayChallengeDomainService, FourDayChallengeDomainService>();
-        services.AddSingleton<IExperienceAwardObserver, FourDayChallengeExperience>();
-        services.AddManagedEventClearProgress<FourDayChallengeEvent, FourDayChallengeClearSubscriber>();
-        return services;
-    }
-}

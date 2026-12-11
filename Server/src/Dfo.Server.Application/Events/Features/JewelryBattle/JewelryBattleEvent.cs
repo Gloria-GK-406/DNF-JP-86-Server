@@ -26,23 +26,3 @@ internal sealed class JewelryBattleEvent(JewelryBattleRuleService rules)
 }
 
 internal sealed record JewelryBattleOptions(bool DailyTicketMail, bool RewardsEnabled, int FragmentDropPercent);
-
-internal static class JewelryBattleRegistration
-{
-    internal static void AddJewelryBattle(this IServiceCollection services, IConfiguration configuration)
-    {
-        var fragmentDropPercent = configuration.GetValue("JewelryBattle:FragmentDropPercent", 15);
-        ArgumentOutOfRangeException.ThrowIfNegative(fragmentDropPercent, "JewelryBattle:FragmentDropPercent");
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(fragmentDropPercent, 100, "JewelryBattle:FragmentDropPercent");
-        services.AddSingleton(new JewelryBattleOptions(configuration.GetValue("JewelryBattle:DailyTicketMail", true),
-            configuration.GetValue("JewelryBattle:RewardsEnabled", true), fragmentDropPercent));
-        services.AddManagedEvent<JewelryBattleEvent>();
-        services.AddSingleton<JewelryBattleRuleService>();
-        services.AddSingleton<IJewelryBattleDomainService, JewelryBattleDomainService>();
-        services.AddNpcShopParticipant<IJewelryBattleDomainService>([JewelryBattleRuleService.NpcId], [],
-            (jewelry, visit, ct) => jewelry.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
-        services.AddSingleton<IWorldDropContribution, JewelryBattleWorldDrop>();
-        services.AddOnlineTicketRefill<IJewelryBattleDomainService, JewelryBattleRuleService>(
-            "jewelry-battle.ticket-refill.selection", 4, "RefillJewelryBattleTicketOnSelection", refillOnDailyReset: false);
-    }
-}

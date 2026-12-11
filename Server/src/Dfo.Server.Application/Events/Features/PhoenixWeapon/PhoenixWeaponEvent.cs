@@ -44,15 +44,4 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
             && await progress.HasProgressAsync(current.SeasonId, ct).ConfigureAwait(false))
             throw new ArgumentException("已寄出的凤凰武器礼盒及武器使用本期截止时间。改期请新建期次。");
     }
-
-    internal static void Register(IServiceCollection services)
-    {
-        services.AddManagedEvent<PhoenixWeaponEvent>();
-        services.AddManagedEventClearProgress<PhoenixWeaponEvent, PhoenixWeaponClearSubscriber>();
-        services.AddDomainSubscriber<EquipmentReinforced, PhoenixWeaponReinforcementSubscriber>(
-            $"{Definition.TypeKey}.equipment-reinforced", DomainEventDeliveryPolicy.Reliable);
-        services.AddSingleton<PhoenixWeaponRuleService>();
-        services.AddSingleton<IPhoenixWeaponDomainService, PhoenixWeaponDomainService>();
-        services.AddSingleton<IPackageOpeningParticipant, PhoenixStarterOpeningParticipant>();
-    }
 }

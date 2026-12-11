@@ -42,16 +42,3 @@ public sealed class GuessNumberEvent(GuessNumberRuleService rules)
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => rules.CheckAvailabilityAsync(configuration, ct);
 }
-
-internal static class GuessNumberRegistration
-{
-    internal static void AddGuessNumber(this IServiceCollection services)
-    {
-        services.AddSingleton<GuessNumberRuleService>();
-        services.AddManagedEvent<GuessNumberEvent>();
-        services.AddSingleton<IGuessNumberDomainService, GuessNumberDomainService>();
-        services.AddNpcShopParticipant<IGuessNumberDomainService>([GuessNumberEvent.GuideNpcId], [],
-            (guess, visit, ct) => guess.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
-        services.AddSingleton<IWorldDropContribution, GuessNumberWorldDrop>();
-    }
-}

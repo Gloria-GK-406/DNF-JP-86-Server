@@ -3,10 +3,10 @@ using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Application.DomainEvents;
+using Dfo.Server.Application.Inventory;
 using Dfo.Server.Application.Quests;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
