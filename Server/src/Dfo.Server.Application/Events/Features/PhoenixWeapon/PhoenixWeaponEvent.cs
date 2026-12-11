@@ -1,5 +1,8 @@
 using System.Text.Json;
+using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
+using Dfo.Server.Abstractions.Inventory;
+using Dfo.Server.Application.DomainEvents;
 using Dfo.Server.Application.Inventory;
 using Dfo.Server.Data.Events;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +16,8 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
     internal const int ShortSword = 401000003;
     internal const int Katana = 401010003;
     internal const int RequiemBox = 10005172;
+    /// <summary>The progress signal sent when a reinforcement made the upgrade reward claimable.</summary>
+    public const string UpgradeRewardKind = "upgrade-reward";
 
     public static ManagedEventDefinition Definition { get; } = new(30542, "phoenix-weapon",
         new(0, "initial", false, "凤凰武器活动", "凤凰武器",
@@ -44,6 +49,8 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
     {
         services.AddManagedEvent<PhoenixWeaponEvent>();
         services.AddManagedEventClearProgress<PhoenixWeaponEvent, PhoenixWeaponClearSubscriber>();
+        services.AddDomainSubscriber<EquipmentReinforced, PhoenixWeaponReinforcementSubscriber>(
+            $"{Definition.TypeKey}.equipment-reinforced", DomainEventDeliveryPolicy.Reliable);
         services.AddSingleton<PhoenixWeaponRuleService>();
         services.AddSingleton<IPhoenixWeaponDomainService, PhoenixWeaponDomainService>();
         services.AddSingleton<IPackageOpeningParticipant, PhoenixStarterOpeningParticipant>();

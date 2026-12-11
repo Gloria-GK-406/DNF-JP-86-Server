@@ -2,7 +2,6 @@
 Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEvent
 Dfo.Server.Application/Effects/ReplayStateDomainService.cs: GrowthSupportRescueQuest, IJoustProjectionDomainService
 Dfo.Server.Application/GameplayParameters/GameplayParameterRuleService.cs: DropRateEvent, UnlimitedFatigueEvent
-Dfo.Server.Application/Inventory/EquipmentReinforcementDomainService.cs: GrowthEquipmentRuleService, IGrowthEquipmentDomainService, IPhantomAnvilDomainService, PhantomAnvilOutcome
 Dfo.Server.Application/Quests/QuestAcceptanceDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
 Dfo.Server.Application/Quests/QuestAvailabilityRuleService.cs: GrowthSupportRescueRuleService
 Dfo.Server.Application/Quests/QuestFactsDomainService.cs: GrowthSupportRescueQuest
@@ -23,10 +22,8 @@ Dfo.Server.Application/World/SouthernDaleRuleService.cs: SouthernDaleEntranceEve
 Dfo.Server.Application/World/TownTransitDomainService.cs: AdventurerTrainingEvent, AdventurerTrainingRuleService, FarmEvent
 Dfo.Server.Application/World/WorldContentEntryDomainService.cs: GrowthSupportRescueQuest
 Dfo.Server.Data/Networking/NetworkMessages.cs: GameGrowthCapsuleWish
-Dfo.Server.Infrastructure/Content/PvfEquipmentReinforcementDefinitionSource.Portable.cs: PvfPhoenixWeaponDefinitionSource
 Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent
 Dfo.Server.Protocol/Game/LuckyCharacter/LuckyCharacterClientParticipant.cs: LuckyCharacterEvent
-Dfo.Server.Protocol/Game/ReinforceItem/GameReinforceItemCommand.cs: IPhoenixWeaponDomainService, PhoenixWeaponPanel, PhoenixWeaponPanelMessage
 Dfo.Server.Protocol/Game/ReplayStateProjectionDelivery.cs: JoustPayloadCodec
 Dfo.Server.Protocol/Game/SelectCharacter/Entry/SessionEntrySlots.cs: HotDealAnnouncement
 Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: SouthernDaleEntranceEvent

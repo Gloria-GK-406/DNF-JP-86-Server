@@ -68,12 +68,17 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 | 道具使用结果帧 | 实现 `IStackableUseOutcomeFrames`，在活动协议切片中 `AddStackableUseOutcomeFrames<T>()` | 按结果类型唯一；每个 `ItemUseOutcome` 子类型都必须有登记，由登记测试守护 | 回包之后的帧，可保留、追加或替换普通的背包帧 |
 | 堆叠动作（CMD 0x0204） | 实现 `IQuestClearCouponAction`，在活动协议切片中 `AddQuestClearCouponAction<T>()` | 按动作码唯一；共用动作码时由次要方按来源物品 ID 认领，物品认领优先；不得与主干自己判定的动作码重叠 | 写单元内的结算、操作数校验、失败错误码与提交后的回包 |
 | NPC 传送落点 | 实现 `INpcTeleportDestination`，`AddNpcTeleportDestination<T>()` | 按 NPC ID 全局唯一，重复登记在构建登记表时失败 | 在活动开放、NPC 可放置时给出 NPC 旁的落点，否则返回 null |
+| 装备强化 | 实现 `IEquipmentReinforcementParticipant`，`TryAddEnumerable` 登记 | 按登记顺序询问；第一个认领目标的参与者决定结果 | 在强化事务内认领自己的强化目标并按自己的规则结算，或拒绝某种材料用于该目标 |
+| 强化后进度 | 订阅 `EquipmentReinforced`（可靠投递） | 每个活动一个订阅者 | 提交后按物品标识重读装备并记录；需要刷新时发本活动的 `EventSignal` |
+| 活动强化券内容 | 实现 `IPvfUpgradeTicketReader`（Infrastructure），`TryAddEnumerable` 登记 | 按物品 ID 唯一，重复登记在构建强化内容源时失败 | 读取只有本活动内容描述的强化券定义 |
 
 聊天指令只处理不带物品链接的区域聊天。截获阶段在登记处声明：`BeforeChecks` 在会话、长度与发送前检查之前，指令自己检查会话，目前只有勇士酷跑使用；`AfterChecks` 在这些检查之后。分派按去掉首尾空白后的第一个词查表，各指令再按自己的语法解析。
 
 背包使用道具先问物品的登记方，再走复活币、入场券、经验道具等主干道具。登记方返回的 `ItemUseOutcome` 由主干原样带到协议层，再交给同类型的结果帧登记方；主干不读取其内容。
 
 堆叠动作在动作码分派之前先判定史诗之路入场券（按物品认领，仍在主干入场券服务中）。动作码有登记方时，操作数校验、写单元名、失败错误码与回包都由登记方决定；主干不再为这些动作码保留常量或分支。0x83 由豆茎拥有，宝石对战按碎片物品 ID 认领。
+
+装备强化先确认目标存在、未锁定且是请求的物品，再依次询问参与者：认领目标的一方（如幻影铁砧的本期武器）自己结算，回执沿用强化回执；其余尝试读取材料后，由参与者逐个准入材料（如成长强化券只用于登记的成长武器），之后才报价与扣除。提交的强化只要目标仍在，主干就发出 `EquipmentReinforced`，携带物品标识与本次前后等级；观察者不在强化事务内写入，也不在强化回包中追加帧。
 
 NPC 传送药水（`[npc teleport potion]`）属于原生传送机制：内容源接受所有此类物品，请求须带上 NPC 所在城镇与区域，落点由登记了该 NPC 的一方给出，区域不符或无登记方时拒绝。活动可按物品 ID 自行限定接受哪些药水。到达 NPC 旁时按活动到达时机投影，见下文客户端组帧中的城镇切区。
 
