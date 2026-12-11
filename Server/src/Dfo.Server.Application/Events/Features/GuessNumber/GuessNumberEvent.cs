@@ -9,7 +9,7 @@ using Dfo.Server.Application.Inventory;
 namespace Dfo.Server.Application.Events;
 
 public sealed class GuessNumberEvent(GuessNumberRuleService rules)
-    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck
 {
     public const int DigitalBox = 490001893;
     internal const int MinimumLevel = 17;
@@ -30,11 +30,10 @@ public sealed class GuessNumberEvent(GuessNumberRuleService rules)
     {
         TownNpcs = [new(Guide)],
         Deployment = new("GuessNumber") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new()],
     };
 
     internal static int DigitItem(int digit) => digit == -1 ? DigitalBox : FirstDigit + digit;
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => rules.ConfigureParameters(submitted);
 

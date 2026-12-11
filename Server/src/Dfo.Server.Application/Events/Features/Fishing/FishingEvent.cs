@@ -11,7 +11,7 @@ using Dfo.Server.Application.Inventory;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class FishingEvent(FishingRuleService rules, FishingTownNpcRuleService pond, TimeProvider clock)
-    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution, IManagedEventDynamicSurface
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     // GM owns this local identity. The client-visible flag is the one declared in the pond NPC script.
     public static ManagedEventDefinition Definition { get; } = new(60095, "fishing",
@@ -24,18 +24,18 @@ internal sealed class FishingEvent(FishingRuleService rules, FishingTownNpcRuleS
             SwitchedSurfaces = [ManagedEventSurface.TownNpc],
             Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNative"),
         },
+        Calendar = [new(), new() { ClientEventId = FishingTownNpcRuleService.VisibilityEventId }],
     };
 
     public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
         pond.ReadPlacementsAsync(townId, areaId, ct);
 
-    public EventInfo[] ProjectInfo(EventConfiguration c) => rules.Native
-        ? [Definition.DetailedInfo(c with { Description = "从活动图标领取鱼饵，在暗黑城活动广场的池塘钓鱼。" }, "")
-            with { EventId = FishingTownNpcRuleService.VisibilityEventId }]
+    // Native play shows only the native identity; the dynamic pond needs that identity open beside the managed row.
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) => rules.Native
+        ? [declared[1] with { Description = "从活动图标领取鱼饵，在暗黑城活动广场的池塘钓鱼。" }]
         : pond.Enabled
-        ? [Definition.DetailedInfo(c, ""), Definition.DetailedInfo(c, "") with
-            { EventId = FishingTownNpcRuleService.VisibilityEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
-        : [Definition.DetailedInfo(c, "")];
+        ? [declared[0], declared[1] with { HasDetail = false, StartNotice = "", EndNotice = "" }]
+        : [declared[0]];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(
         EventConfiguration configuration, bool prepareState, CancellationToken ct) =>

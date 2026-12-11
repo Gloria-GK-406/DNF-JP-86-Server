@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Dfo.Server.Application.Events;
 
 public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
-    IPhoenixWeaponPersistence progress) : IManagedEventDeclaration, IManagedEventInfoContribution,
+    IPhoenixWeaponPersistence progress) : IManagedEventDeclaration,
     IManagedEventParameters, IManagedEventActivationCheck, IManagedEventConfigurationConstraint
 {
     internal const int ShortSword = 401000003;
@@ -17,9 +17,10 @@ public sealed class PhoenixWeaponEvent(PhoenixWeaponRuleService rules,
     public static ManagedEventDefinition Definition { get; } = new(30542, "phoenix-weapon",
         new(0, "initial", false, "凤凰武器活动", "凤凰武器",
             "本期首次进入游戏时，武器礼盒寄给当前角色。城镇聊天输入 !phoenix 查看活动进度。", "", "", null, null)
-        { Parameters = PhoenixWeaponRuleService.DefaultParameters }, SupportsNewSeason: true);
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
+        { Parameters = PhoenixWeaponRuleService.DefaultParameters }, SupportsNewSeason: true)
+    {
+        Calendar = [new()],
+    };
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => rules.ConfigureParameters(submitted);
 

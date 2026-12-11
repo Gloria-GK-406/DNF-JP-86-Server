@@ -3,7 +3,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class SealedTreasureEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class SealedTreasureEntranceEvent : IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(2331,
         "sealed-treasure-entrance", new(0, "permanent", true, "封印的藏宝地", "封印的藏宝地",
@@ -14,7 +14,6 @@ internal sealed class SealedTreasureEntranceEvent : IManagedEventDeclaration, IM
         {
             Dungeons = new(40, [SealedTreasureRuleService.DungeonId]),
         },
+        Calendar = [new()],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "")];
 }

@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class JewelryBattleEvent(JewelryBattleRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck, IManagedEventDynamicSurface
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(JewelryBattleView.EventId, "jewelry-battle",
         new(0, "initial", false, "宝石争夺战", "宝石争夺战", "在赛丽亚房间向卡西提交悬赏令参加。", "", "", null, null),
@@ -16,12 +16,10 @@ internal sealed class JewelryBattleEvent(JewelryBattleRuleService rules)
     {
         TownNpcs = [new(JewelryBattleRuleService.Entrance)],
         Deployment = new("JewelryBattle") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new() { HasDetail = false }],
     };
 
     public ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => rules.CanPlaceEntranceAsync(ct);
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-        [Definition.DetailedInfo(configuration, "") with { HasDetail = false }];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => rules.CheckAvailabilityAsync(ct);

@@ -12,7 +12,7 @@ namespace Dfo.Server.Application.Events;
 
 internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleService nativeRules, BingoRuleService rules,
     BingoTownNpcRuleService town)
-    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck,
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck,
       IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(9696, "bingo",
@@ -25,6 +25,7 @@ internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleServ
             SwitchedSurfaces = [ManagedEventSurface.TownNpc],
             Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNativeBoard"),
         },
+        Calendar = [new(), ManagedEventCalendarRow.Marker(NativeHudEventId)],
     };
 
     public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
@@ -32,13 +33,8 @@ internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleServ
 
     private const int NativeHudEventId = 106;
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
-    {
-        var calendar = Definition.DetailedInfo(configuration, "");
-        return native.Enabled
-            ? [calendar, calendar with { EventId = NativeHudEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
-            : [calendar];
-    }
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) =>
+        native.Enabled ? declared : [declared[0]];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => native.Enabled

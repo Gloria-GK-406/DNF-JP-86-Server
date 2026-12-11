@@ -3,7 +3,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World.BossTower;
 
-internal sealed class BossTowerEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class BossTowerEntranceEvent : IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(2329,
         "boss-tower-entrance", new(0, "permanent", true, "领主之塔", "领主之塔",
@@ -14,7 +14,6 @@ internal sealed class BossTowerEntranceEvent : IManagedEventDeclaration, IManage
         {
             Dungeons = new(60, [BossTowerRuleService.DungeonId]),
         },
+        Calendar = [new()],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "")];
 }

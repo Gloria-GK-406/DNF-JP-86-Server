@@ -13,13 +13,14 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class PairPuzzleEvent(PairPuzzleRuleService rules, IPairPuzzlePersistence progress)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck, IManagedEventConfigurationConstraint
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventConfigurationConstraint
 {
     public static ManagedEventDefinition Definition { get; } = new(2200, "pair-puzzle",
         new(0, "initial", false, "翻牌配对", "翻牌配对", "通关适正地下城获得翻牌机会。", "", "", null, null),
-        SupportsNewSeason: true);
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
+        SupportsNewSeason: true)
+    {
+        Calendar = [new()],
+    };
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct)

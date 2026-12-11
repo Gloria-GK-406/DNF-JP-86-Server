@@ -9,7 +9,7 @@ using Dfo.Server.Application.Inventory;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class FarmEvent(FarmRuleService rules, FarmTownNpcRuleService town)
-    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution, IManagedEventDynamicSurface
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     internal const int TownId = 23;
     internal const int ShopNpcId = 3036;
@@ -19,12 +19,11 @@ internal sealed class FarmEvent(FarmRuleService rules, FarmTownNpcRuleService to
         SupportsNewSeason: true)
     {
         Deployment = new("SheepFarm") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new()],
     };
 
     public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
         await town.ReadGuideAsync(townId, areaId, ct).ConfigureAwait(false) is { } shepherd ? [shepherd] : [];
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => ValueTask.FromResult(new ManagedEventAvailability(

@@ -4,7 +4,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.World;
 
 // Heras has no confirmed detail-string parser.
-internal sealed class HerasEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class HerasEntranceEvent : IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(2367,
         "heras-entrance", new(0, "permanent", true, "赫拉斯研究所", "赫拉斯研究所",
@@ -15,8 +15,6 @@ internal sealed class HerasEntranceEvent : IManagedEventDeclaration, IManagedEve
         {
             Dungeons = new(30, [HerasRuleService.Dungeon]),
         },
+        Calendar = [new() { HasDetail = false, CarriesNotices = false }],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) =>
-        [new(Definition.EventId, "", "", "", "", "", c.StartsAt!.Value, c.EndsAt!.Value, "") { HasDetail = false }];
 }

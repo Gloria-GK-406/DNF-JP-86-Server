@@ -3,7 +3,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class GuardianAltarEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class GuardianAltarEntranceEvent : IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(119,
         "guardian-altar-entrance", new(0, "permanent", true, "守护者祭坛", "守护者祭坛",
@@ -15,7 +15,6 @@ internal sealed class GuardianAltarEntranceEvent : IManagedEventDeclaration, IMa
             // A21 uses common schedule category 4, content 10 for the entrance.
             Activities = new(10, [(4, 10)]),
         },
+        Calendar = [new()],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "")];
 }

@@ -7,7 +7,5 @@ internal sealed class TauKingdomRuleService(ITauKingdomContentSource source) : I
     internal const int DungeonId = 3700;
     public bool Supports(int dungeonId) => dungeonId == DungeonId;
     public int TicketItemId => 690001556;
-    // ClientStatic: the generic event parser requires tag/int/int. Admission checks the event ID only.
-    public string ActivityLink => "taukingdom/0/0";
     public ValueTask<TauKingdomDefinition> DefinitionAsync(CancellationToken ct) => source.ReadAsync(ct);
 }

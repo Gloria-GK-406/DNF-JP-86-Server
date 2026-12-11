@@ -19,38 +19,6 @@ public sealed class ManagedEventDeclaredSurfaceTests
     private static readonly EventConfiguration Open =
         new(3, "season", true, "标题", "简称", "说明", "开始公告", "结束公告", At.AddDays(-1), At.AddDays(1));
 
-    public static TheoryData<string> HandwrittenCalendars => ["kronos", "heras", "epic-road", "sao-tower"];
-
-    [Theory]
-    [MemberData(nameof(HandwrittenCalendars))]
-    public void Declared_calendar_rows_encode_like_the_handwritten_contribution(string name)
-    {
-        var (handwritten, definition) = name switch
-        {
-            "kronos" => (new KronosEntranceEvent(null!).ProjectInfo(Open), KronosEntranceEvent.Definition with
-            {
-                Calendar = [new() { ClientEventId = KronosEntranceEvent.ClientVisibilityEventId }, ManagedEventCalendarRow.Marker(69)],
-            }),
-            "heras" => (new HerasEntranceEvent().ProjectInfo(Open), HerasEntranceEvent.Definition with
-            {
-                Calendar = [new() { HasDetail = false, CarriesNotices = false }],
-            }),
-            "epic-road" => (new EpicRoadEvent().ProjectInfo(Open), EpicRoadEvent.Definition with
-            {
-                Calendar = [new() { HasDetail = false }],
-            }),
-            "sao-tower" => (new SaoTowerEntranceEvent().ProjectInfo(Open), SaoTowerEntranceEvent.Definition with
-            {
-                Calendar = [new() { LinkKey = "sao aincrad event/0/0" }],
-            }),
-            _ => throw new ArgumentOutOfRangeException(nameof(name)),
-        };
-
-        var declared = ManagedEventCalendarProjection.Project(new(typeof(object), definition, new object()), Open);
-
-        Assert.Equal(EventInformationPayloadCodec.Encode(handwritten), EventInformationPayloadCodec.Encode(declared));
-    }
-
     [Fact]
     public async Task Declared_calendar_rows_follow_the_open_state_and_the_dynamic_surface()
     {

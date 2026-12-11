@@ -6,7 +6,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class MahjongEvent(MahjongRuleService rules)
-    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck,
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck,
       IManagedEventDynamicSurface
 {
     internal const int WindowEventId = 458;
@@ -15,16 +15,16 @@ internal sealed class MahjongEvent(MahjongRuleService rules)
         new EventConfiguration(0, "initial", false, "麻将挑战", "麻将", "在城镇参加活动，摸牌和弃牌以完成牌组。", "", "", null, null)
         {
             Parameters = MahjongRuleService.ConfigureParameters(null),
-        }, SupportsNewSeason: true);
+        }, SupportsNewSeason: true)
+    {
+        Calendar = [
+            new() { HasDetail = false },
+            new() { ClientEventId = WindowEventId, LinkKey = "chn mahjong event window/0/0" },
+        ],
+    };
 
     public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
         await rules.HasPlazaAsync(townId, areaId, ct).ConfigureAwait(false) ? [MahjongRuleService.TableAt(townId, areaId)] : [];
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-    [
-        Definition.DetailedInfo(configuration, "") with { HasDetail = false },
-        Definition.DetailedInfo(configuration, "chn mahjong event window/0/0") with { EventId = WindowEventId },
-    ];
 
     public JsonElement ConfigureParameters(JsonElement? submitted) => MahjongRuleService.ConfigureParameters(submitted);
 

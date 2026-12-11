@@ -5,7 +5,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 public sealed class FatigueRewardEvent(FatigueRewardRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     // A21 maps this EVENT_INFO identity to HUD button 0x42. The managed entry remains separate.
     private const int NativeHudEventId = 156;
@@ -15,20 +15,21 @@ public sealed class FatigueRewardEvent(FatigueRewardRuleService rules)
         new(0, "initial", false, "消耗疲劳累计领奖", "疲劳奖励", "", "", "", null, null)
         {
             Parameters = JsonSerializer.SerializeToElement(FatigueRewardParameters.Default),
-        }, SupportsNewSeason: true);
+        }, SupportsNewSeason: true)
+    {
+        Calendar = [new() { LinkKey = NativeCalendarLink }, ManagedEventCalendarRow.Marker(NativeHudEventId)],
+    };
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared)
     {
         var rule = rules.Read(configuration);
         var play = $"账号每日实际消耗 {rule.RequiredFatigue} 点疲劳后，可在城镇普通聊天输入 !fatigue claim，奖励寄给当前角色。输入 !fatigue 查询进度。";
         if (rule.MatchesNativeContent)
             play = $"点击底部疲劳活动图标或活动日历中的本活动可打开领奖窗口。{play}";
         var details = string.IsNullOrEmpty(configuration.Description) ? play : $"{play}\n{configuration.Description}";
-        var calendar = Definition.DetailedInfo(configuration, rule.MatchesNativeContent ? NativeCalendarLink : "")
-            with { Description = details };
-        return rule.MatchesNativeContent
-            ? [calendar, calendar with { EventId = NativeHudEventId, HasDetail = false, LinkKey = "", StartNotice = "", EndNotice = "" }]
-            : [calendar];
+        // Without the native window the calendar row has nothing to open.
+        var calendar = declared[0] with { Description = details, LinkKey = rule.MatchesNativeContent ? declared[0].LinkKey : "" };
+        return rule.MatchesNativeContent ? [calendar, declared[1]] : [calendar];
     }
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>

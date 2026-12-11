@@ -5,7 +5,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 public sealed class SeriaDecorationEvent(SeriaDecorationRuleService rules,
-    ISeriaDecorationPersistence progress) : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution,
+    ISeriaDecorationPersistence progress) : IManagedEventDeclaration, IManagedEventActivationCheck,
     IManagedEventConfigurationConstraint, IManagedEventSeasonReset
 {
     public const int EventId = 3519;
@@ -14,9 +14,8 @@ public sealed class SeriaDecorationEvent(SeriaDecorationRuleService rules,
         SupportsNewSeason: true)
     {
         DefaultNewSeasonDurationDays = 21,
+        Calendar = [new()],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct)

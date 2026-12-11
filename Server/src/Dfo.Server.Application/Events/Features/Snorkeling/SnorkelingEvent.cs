@@ -5,13 +5,16 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 public sealed class SnorkelingEvent(SnorkelingRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(SnorkelingContent.EventId, "snorkeling",
         new(0, "initial", false, "夏日海底大冒险", "浮潜", "", "", "", null, null)
         {
             Parameters = JsonSerializer.SerializeToElement(new { phase = 1 }),
-        }, SupportsNewSeason: true);
+        }, SupportsNewSeason: true)
+    {
+        Calendar = [new()],
+    };
 
     internal static int Phase(EventConfiguration configuration) =>
         configuration.Parameters?.GetProperty("phase").GetInt32() ?? 1;
@@ -29,8 +32,8 @@ public sealed class SnorkelingEvent(SnorkelingRuleService rules)
     public JsonElement? DescribeParameters(EventConfiguration configuration) =>
         JsonSerializer.SerializeToElement(new { phase = Phase(configuration) });
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-        [Definition.DetailedInfo(configuration, "") with
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) =>
+        [declared[0] with
         {
             ClientSettings = [(uint)SnorkelingContent.Milestone, (uint)Phase(configuration), (uint)SnorkelingContent.MilestoneItem],
         }];

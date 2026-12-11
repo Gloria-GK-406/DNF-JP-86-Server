@@ -4,9 +4,8 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-public sealed class SouthernDaleEntranceEvent(ISouthernDaleRuleService rules) : IManagedEventDeclaration, IManagedEventInfoContribution
+public sealed class SouthernDaleEntranceEvent : IManagedEventDeclaration
 {
-
     public static ManagedEventDefinition Definition { get; } = new(2330,
         "southern-dale-entrance", new(0, "permanent", true, "南部溪谷", "南部溪谷",
         "每次入场消耗一张神秘邀请函，通关获得封印钥匙。", "", "", DateTimeOffset.UnixEpoch,
@@ -17,8 +16,6 @@ public sealed class SouthernDaleEntranceEvent(ISouthernDaleRuleService rules) : 
             Dungeons = new(10, [SouthernDaleRuleService.DungeonId]),
             Quests = new(10, [ISouthernDaleQuestDomainService.QuestId]),
         },
+        Calendar = [new(), SharedEntranceEventInfo.Marker],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) =>
-        [Definition.DetailedInfo(c, rules.ActivityLink), SharedEntranceEventInfo.Project(c)];
 }

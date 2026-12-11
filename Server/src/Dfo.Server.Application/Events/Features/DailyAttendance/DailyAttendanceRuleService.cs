@@ -14,7 +14,6 @@ public sealed class DailyAttendanceRuleService(IDailyAttendanceDefinitionSource 
     private const int MinimumLevel = 17;
     private const int MaximumDays = 28;
 
-    internal uint ClientClearTarget => DailyAttendanceRule.RequiredClears;
     internal bool MeetsMinimumLevel(int level) => level >= MinimumLevel;
 
     internal async ValueTask<bool> IsRecommendedAsync(int dungeon, int level, CancellationToken ct) =>

@@ -9,8 +9,8 @@ using Dfo.Server.Data.Inventory;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class GrowthSupportEvent(IItemPlacementRuleService items)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters,
-      IManagedEventActivationCheck, IManagedEventConfigurationConstraint
+    : IManagedEventDeclaration, IManagedEventParameters,
+      IManagedEventActivationCheck, IManagedEventConfigurationConstraint, IManagedEventDynamicSurface
 {
     internal static TownNpcPlacement Guide { get; } = new(2, 2, new(780, 210) { NpcId = 20076 }, FacesLeft: true);
 
@@ -21,6 +21,7 @@ internal sealed class GrowthSupportEvent(IItemPlacementRuleService items)
     {
         TownNpcs = [new(Guide)],
         Deployment = new("GrowthSupport") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new()],
     };
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>
@@ -29,12 +30,11 @@ internal sealed class GrowthSupportEvent(IItemPlacementRuleService items)
     public JsonElement? DescribeParameters(EventConfiguration configuration) =>
         configuration.State ?? configuration.Parameters ?? ConfigureParameters(null);
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared)
     {
-        var info = Definition.DetailedInfo(configuration, "");
         var rewards = GrowthSupportLevelRewardRuleService.ReadRewards(configuration.State ?? configuration.Parameters);
         var levels = string.Join("、", rewards.Select(row => row.Level));
-        return [info with { Description = $"{info.Description} 奖励等级：{levels}。" }];
+        return [declared[0] with { Description = $"{declared[0].Description} 奖励等级：{levels}。" }];
     }
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(
