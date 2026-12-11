@@ -114,16 +114,19 @@ public sealed class EventInformationIdentityTests
         new(new(events, TestRequired.Absent<IEventPersistence>((_, _) => ValueTask.FromResult<EventConfiguration?>(null)),
             new EventPeriodRuleService(), TestRequired.TransactionScope()), new UnusedLifecycle(), standalone);
 
+    // The dynamic surface stands in for an owner whose marker row differs from the declared one.
     private static RegisteredManagedEvent Owner(int id, EventInfo contribution) =>
-        new(typeof(Information), new(id, $"owner-{id}", new(0, "initial", true, "Owner", "Owner", "", "", "", At, contribution.EndsAt), false),
-            new Information(contribution));
+        new(typeof(Information), new(id, $"owner-{id}", new(0, "initial", true, "Owner", "Owner", "", "", "", At, contribution.EndsAt), false)
+        {
+            Calendar = [ManagedEventCalendarRow.Marker(contribution.EventId)],
+        }, new Information(contribution));
 
     private static RegisteredManagedEvent Scheduled(int id, ManagedEventScheduledTargets targets) =>
         new(typeof(object), new(id, $"scheduled-{id}", new(0, "initial", true, "Scheduled", "Scheduled", "", "", "", At, At.AddDays(1)),
             SupportsNewSeason: false) { ScheduledTargets = targets }, new object());
 
-    private sealed class Information(EventInfo contribution) : IManagedEventInfoContribution
+    private sealed class Information(EventInfo contribution) : IManagedEventDynamicSurface
     {
-        public EventInfo[] ProjectInfo(EventConfiguration configuration) => [contribution];
+        public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) => [contribution];
     }
 }

@@ -4,7 +4,7 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class HugePumpkinEvent(HugePumpkinRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck
+    : IManagedEventDeclaration, IManagedEventActivationCheck
 {
     public static ManagedEventDefinition Definition { get; } = new(HugePumpkinDailyBuff.EventId, "huge-pumpkin",
         new(0, "initial", false, "巨型南瓜", "巨型南瓜",
@@ -13,9 +13,8 @@ internal sealed class HugePumpkinEvent(HugePumpkinRuleService rules)
     {
         TownNpcs = [..HugePumpkinRuleService.TownNpcs.Select(npc => new ManagedEventTownNpc(npc))],
         Deployment = new("HugePumpkin") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new() { LinkKey = "chn hit huge pumpkin/0/0" }],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "chn hit huge pumpkin/0/0")];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration c, bool prepareState, CancellationToken ct) =>
         rules.CheckAvailabilityAsync(c, prepareState, ct);

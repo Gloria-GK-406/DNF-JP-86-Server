@@ -14,7 +14,6 @@ public interface ITauKingdomContentSource
 public interface ITauKingdomRuleService : IOnlineRefilledTicketRule
 {
     bool Supports(int dungeonId);
-    string ActivityLink { get; }
     ValueTask<TauKingdomDefinition> DefinitionAsync(CancellationToken ct);
 }
 public interface ITauKingdomDomainService : IOnlineTicketRefillDomainService

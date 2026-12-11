@@ -278,7 +278,7 @@ CurrentImplementation：活动声明的条目由 [EventManagementDomainService](
 **ClientStatic / CurrentImplementation（日历入口）**。RVA `0x0100FEC3–0x0100FEEE` 注册 `fatigue use reward window` 到内部键 `0x222`，后续查找由 `0x01012C28` 经跳表回到 `0x0100FEB2`，完成初始化后转向 `0x01012C68` 返回窗口 `0xE4`。默认参数的活动条目 `30523` 发送 `fatigue use reward window/0/0`，用于达标后从日历重新打开窗口。领取状态和 HUD 原生条件不变，日历点击效果待实机。
 ## #508 牧场公共活动信息
 
-**CurrentImplementation（候选）**：托管活动 9508 开放时由 `FarmEvent.ProjectInfo` 投递已有公共详细活动项，停用或到期时不再投递。隔离宿主验证首次选角、在线停用、重开。9508 为本服管理编号，原生牧场日历身份及其对入场的影响仍为 Unknown，不能据此认为原生入场条件已通过。见[牧场候选](../../../Document/tasks/a21-activity-508/README.md#入场活动信息投影)。
+**CurrentImplementation（候选）**：托管活动 9508 开放时由 `FarmEvent` 声明的日历行投递已有公共详细活动项，停用或到期时不再投递。隔离宿主验证首次选角、在线停用、重开。9508 为本服管理编号，原生牧场日历身份及其对入场的影响仍为 Unknown，不能据此认为原生入场条件已通过。见[牧场候选](../../../Document/tasks/a21-activity-508/README.md#入场活动信息投影)。
 ### 骰子棋盘（#97）
 
 **ClientStatic / Confirmed**。RVA `0x01019EE2–0x01019F2B` 查活动身份 `0x91`（145），命中时初始化签到骰子模块。RVA `0x00F9C995–0x00F9C9B7` 同样检查 145，维护游戏活动栏图标 `0x3D`。该模块按需登记 [CMD 0x0276](../client-to-server/0x0276.md#97-原生棋盘候选) 等接收处理器。

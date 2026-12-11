@@ -5,15 +5,16 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 public sealed class WeeklyAttendanceEvent(IWeeklyAttendancePersistence store, IWeeklyAttendanceRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck,
+    : IManagedEventDeclaration, IManagedEventActivationCheck,
       IManagedEventConfigurationConstraint
 {
     public const string ClaimRefreshKind = "claim";
 
     public static ManagedEventDefinition Definition { get; } = new(2208, "weekly-attendance",
-        new(0, "initial", false, "累计周签到", "周签到", "", "", "", null, null), SupportsNewSeason: true);
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "total attendance check event/0/0")];
+        new(0, "initial", false, "累计周签到", "周签到", "", "", "", null, null), SupportsNewSeason: true)
+    {
+        Calendar = [new() { LinkKey = "total attendance check event/0/0" }],
+    };
 
     public async ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration c, bool prepareState, CancellationToken ct)
     {

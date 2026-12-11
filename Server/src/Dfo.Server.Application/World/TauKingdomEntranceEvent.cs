@@ -4,7 +4,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class TauKingdomEntranceEvent(ITauKingdomRuleService rules) : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class TauKingdomEntranceEvent : IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(2215,
         "tau-kingdom-entrance", new(0, "permanent", true, "牛头怪乐园", "牛头怪乐园",
@@ -15,8 +15,7 @@ internal sealed class TauKingdomEntranceEvent(ITauKingdomRuleService rules) : IM
         {
             Dungeons = new(20, [TauKingdomRuleService.DungeonId]),
         },
+        // ClientStatic: the generic event parser requires tag/int/int. Admission checks the event ID only.
+        Calendar = [new() { LinkKey = "taukingdom/0/0" }, SharedEntranceEventInfo.Marker],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) =>
-        [Definition.DetailedInfo(c, rules.ActivityLink), SharedEntranceEventInfo.Project(c)];
 }

@@ -17,8 +17,10 @@ internal static class ManagedEventCalendarProjection
         return managedEvent.DynamicSurface?.ProjectCalendar(configuration, declared) ?? declared;
     }
 
+    // A detail-less row never transmits its text, so owners sharing a marker project the same row.
     private static EventInfo Project(ManagedEventDefinition definition, ManagedEventCalendarRow row, EventConfiguration c) =>
-        new(row.ClientEventId ?? definition.EventId, c.Title, c.ShortName, c.Description,
+        new(row.ClientEventId ?? definition.EventId, row.HasDetail ? c.Title : "", row.HasDetail ? c.ShortName : "",
+            row.HasDetail ? c.Description : "",
             row.CarriesNotices ? c.StartNotice : "", row.CarriesNotices ? c.EndNotice : "",
             c.StartsAt!.Value, c.EndsAt!.Value, row.LinkKey)
         {

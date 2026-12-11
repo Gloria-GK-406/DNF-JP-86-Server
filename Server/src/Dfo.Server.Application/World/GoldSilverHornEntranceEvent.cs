@@ -3,7 +3,7 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class GoldSilverHornEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class GoldSilverHornEntranceEvent : IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(2332,
         "gold-silver-horn-entrance", new(0, "permanent", true, "新·金角银角", "新·金角银角",
@@ -14,7 +14,6 @@ internal sealed class GoldSilverHornEntranceEvent : IManagedEventDeclaration, IM
         {
             Dungeons = new(50, [GoldSilverHornRuleService.Dungeon]),
         },
+        Calendar = [new()],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration c) => [Definition.DetailedInfo(c, "")];
 }

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class FourDayChallengeEvent(FourDayChallengeRuleService rules, IFourDayChallengePersistence progress)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck,
+    : IManagedEventDeclaration, IManagedEventActivationCheck,
     IManagedEventConfigurationConstraint
 {
     private const int MaxDurationDays = FourDayChallengeRule.RoundDays * 7;
@@ -15,10 +15,8 @@ internal sealed class FourDayChallengeEvent(FourDayChallengeRuleService rules, I
         SupportsNewSeason: true)
     {
         DefaultNewSeasonDurationDays = MaxDurationDays,
+        Calendar = [new() { LinkKey = "choice and focus event/0/0" }],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-        [Definition.DetailedInfo(configuration, "choice and focus event/0/0")];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration, bool prepareState, CancellationToken ct) =>
         configuration is { StartsAt: { } start, EndsAt: { } end } && !FitsSeasonLength(start, end)

@@ -16,7 +16,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class CardGameEvent(CardGameRuleService rules, CardGameEntrance entrance)
-    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventDynamicSurface
+    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventDynamicSurface
 {
     // One native NPC serves both the match and the compound event.
     public static ManagedEventDefinition Definition { get; } = new(2311, "card-game",
@@ -24,25 +24,23 @@ internal sealed class CardGameEvent(CardGameRuleService rules, CardGameEntrance 
     {
         TownNpcsAwaitConfiguration = true,
         TownNpcsOpenWith = [CardGameCompoundEvent.Definition.EventId],
+        Calendar = [new() { HasDetail = false }],
     };
 
     public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
         ValueTask.FromResult<IReadOnlyList<TownNpcPlacement>>(entrance.Town == townId && entrance.Area == areaId
             ? [new(townId, areaId, new(entrance.X, entrance.Y) { NpcId = CardGameEntrance.NativeNpcId }, FacesLeft: false)]
             : []);
-
-    public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [Definition.DetailedInfo(config, "") with { HasDetail = false }];
 }
 
 internal sealed class CardGameCompoundEvent(CardGameRuleService rules)
-    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventInfoContribution
+    : CardGameEventAvailability(rules), IManagedEventDeclaration
 {
     public static ManagedEventDefinition Definition { get; } = new(2312, "card-game-compound",
-        new(0, "initial", false, "三国英豪卡牌合成", "卡牌合成", "", "", "", null, null), SupportsNewSeason: false);
-
-    public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [Definition.DetailedInfo(config, "") with { HasDetail = false }];
+        new(0, "initial", false, "三国英豪卡牌合成", "卡牌合成", "", "", "", null, null), SupportsNewSeason: false)
+    {
+        Calendar = [new() { HasDetail = false }],
+    };
 }
 
 internal abstract class CardGameEventAvailability(CardGameRuleService rules) : IManagedEventActivationCheck

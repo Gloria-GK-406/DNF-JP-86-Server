@@ -11,7 +11,7 @@ using Dfo.Server.Application.Inventory;
 namespace Dfo.Server.Application.Events;
 
 public sealed class LuckyBalloonEvent(IItemPlacementRuleService items, LuckyBalloonRuleService rules) :
-    IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters, IManagedEventActivationCheck,
+    IManagedEventDeclaration, IManagedEventParameters, IManagedEventActivationCheck,
     IManagedEventDynamicSurface
 {
     internal const int WeeklyResetLimit = 3;
@@ -23,19 +23,24 @@ public sealed class LuckyBalloonEvent(IItemPlacementRuleService items, LuckyBall
             "", "", null, null), SupportsNewSeason: true)
     {
         Deployment = new("LuckyBalloon") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [
+            new() { LinkKey = "lucky balloon/0/0" },
+            new() { ClientEventId = ShopVisibilityEventId, HasDetail = false },
+        ],
     };
 
     public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
         rules.ReadEntranceNpcsAsync(townId, areaId, ct);
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
-    {
-        var parameters = LuckyBalloonParameters.Parse(configuration.Parameters);
-        return [Definition.DetailedInfo(configuration, "lucky balloon/0/0") with
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) =>
+    [
+        declared[0] with
         {
-            ClientSettings = [490002058, 490002059, 490002060, 490002061, WeeklyResetLimit, (uint)parameters.ClearsPerReset, 1],
-        }, Definition.DetailedInfo(configuration, "") with { EventId = ShopVisibilityEventId, HasDetail = false }];
-    }
+            ClientSettings = [490002058, 490002059, 490002060, 490002061, WeeklyResetLimit,
+                (uint)LuckyBalloonParameters.Parse(configuration.Parameters).ClearsPerReset, 1],
+        },
+        declared[1],
+    ];
 
     public JsonElement ConfigureParameters(JsonElement? submitted) =>
         JsonSerializer.SerializeToElement(LuckyBalloonParameters.Parse(submitted), LuckyBalloonParameters.Json);

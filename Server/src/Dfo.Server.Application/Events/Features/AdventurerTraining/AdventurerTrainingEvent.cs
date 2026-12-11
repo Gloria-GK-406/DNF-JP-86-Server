@@ -11,7 +11,7 @@ using Dfo.Server.Application.Inventory;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class AdventurerTrainingEvent(AdventurerTrainingRuleService rules, AdventurerTrainingTownNpcRuleService town)
-    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution, IManagedEventDynamicSurface
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     internal const int NativeEventId = 284;
     internal const byte ActivityTown = IAdventurerTrainingDomainService.ActivityTown;
@@ -21,13 +21,11 @@ internal sealed class AdventurerTrainingEvent(AdventurerTrainingRuleService rule
             "", "", null, null), SupportsNewSeason: true)
     {
         TownNpcsAwaitConfiguration = true,
+        Calendar = [new() { ClientEventId = NativeEventId }],
     };
 
     public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
         await town.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } house ? [house] : [];
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
-        [Definition.DetailedInfo(configuration, "") with { EventId = NativeEventId }];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => rules.CheckAvailabilityAsync(ct);

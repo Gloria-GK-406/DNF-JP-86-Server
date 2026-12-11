@@ -21,13 +21,14 @@ internal static class HotDealRegistration
 }
 
 internal sealed class HotDealEvent(HotDealRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck, IManagedEventDynamicSurface
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(10540, "hot-deal",
         new(0, "first", false, "限时特卖", "限时特卖", "在暗黑城广场开放特惠专员和限量兑换。", "", "", null, null),
         SupportsNewSeason: false)
     {
         TownNpcs = [new(HotDealRuleService.EntranceNpc)],
+        Calendar = [new(), new() { ClientEventId = 2290, LinkKey = "hot deal event window/0/0" }],
     };
 
     public ValueTask<bool> CanPlaceTownNpcsAsync(CancellationToken ct) => rules.CanPlaceEntranceNpcAsync(ct);
@@ -39,11 +40,7 @@ internal sealed class HotDealEvent(HotDealRuleService rules)
         ValueTask.FromResult(new ManagedEventAvailability(null, prepareState && !configuration.Enabled
             ? JsonSerializer.SerializeToElement(Guid.NewGuid().ToString("N")) : null));
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
-    {
-        var info = Definition.DetailedInfo(configuration, "");
-        return rules.NativePanelEnabled
-            ? [info with { EventId = 2290, LinkKey = "hot deal event window/0/0" }]
-            : [info];
-    }
+    // The native panel replaces the managed row with the client's own window identity.
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared) =>
+        [rules.NativePanelEnabled ? declared[1] : declared[0]];
 }

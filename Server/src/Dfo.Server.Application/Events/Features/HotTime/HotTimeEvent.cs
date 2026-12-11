@@ -4,27 +4,25 @@ using Dfo.Server.Data.Events;
 
 namespace Dfo.Server.Application.Events.Features.HotTime;
 
-public sealed class HotTimeEvent(HotTimeRuleService rules) : IManagedEventDeclaration, IManagedEventInfoContribution,
-    IManagedEventParameters, IManagedEventActivationCheck, IManagedEventConfigurationConstraint
+public sealed class HotTimeEvent(HotTimeRuleService rules) : IManagedEventDeclaration,
+    IManagedEventParameters, IManagedEventActivationCheck, IManagedEventConfigurationConstraint, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(509, "hot-time",
         new(0, "initial", false, "疲劳燃烧", "热时", "活动期间，在普通地下城消耗疲劳可提升燃烧阶段。",
             "", "", null, null) { Parameters = HotTimeRuleService.DefaultParameters },
-        SupportsNewSeason: true);
+        SupportsNewSeason: true)
+    {
+        Calendar = [new(), ManagedEventCalendarRow.Marker(NativeBurningEventId)],
+    };
 
     public const int NativeBurningEventId = 15;
 
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared)
     {
         var rule = rules.Read(configuration);
         var nativeProgress = rules.SupportsNativeProgress(rule);
-        var calendar = Definition.DetailedInfo(configuration, "") with
-        {
-            Description = Describe(rule, nativeProgress, configuration.Description),
-        };
-        return nativeProgress
-            ? [calendar, calendar with { EventId = NativeBurningEventId, HasDetail = false, StartNotice = "", EndNotice = "" }]
-            : [calendar];
+        var calendar = declared[0] with { Description = Describe(rule, nativeProgress, configuration.Description) };
+        return nativeProgress ? [calendar, declared[1]] : [calendar];
     }
 
     private static string Describe(HotTimeRule rule, bool nativeProgress, string description)

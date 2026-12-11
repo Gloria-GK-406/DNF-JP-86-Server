@@ -22,7 +22,7 @@ Identity in parent baseline: C20 托管活动（confirmed）。父基线称“�
 
 | Layer | Purpose | May depend on | Confidence | Evidence |
 |---|---|---|---|---|
-| A 声明层 | 活动身份与表层数据：ID、类型键、初始配置、日历链接与客户端身份、HUD 标记行、额外行、定时行、NPC 点位、全局掉落表、部署开关键。纯数据为默认，每种表层可附一个可选动态提供者 | Data、Abstractions 契约 | confirmed（目标）／现状部分实现 | `ManagedEventDeclaration.cs`（身份、初始配置、`ScheduledTargets` 已是数据）；日历仍是 40 处手写 `ProjectInfo` |
+| A 声明层 | 活动身份与表层数据：ID、类型键、初始配置、日历链接与客户端身份、HUD 标记行、额外行、定时行、NPC 点位、全局掉落表、部署开关键。纯数据为默认，每种表层可附一个可选动态提供者 | Data、Abstractions 契约 | confirmed（目标）／现状部分实现 | `ManagedEventDeclaration.cs`（身份、初始配置、`ScheduledTargets` 已是数据）；日历已是 `Calendar` 声明，依赖配置的行在 `ProjectCalendar` 中选择或改写 |
 | B 接缝层 | ① 活动框架按开放判定统一执行声明层（日历、NPC、掉落、定时行）；② 主干时机 owner 定义的参与者接口，主干只遍历登记，不认识具体活动 | Abstractions | confirmed（目标）／likely（现状覆盖率低） | 已有：`IManagedEventClientParticipant`、`IWorldDropContribution`、`IDungeonBossClearHook`、`IPackageOpeningParticipant` |
 | C 核心层 | 每个活动一个独立领域服务接口，自有规则、存储与协议切片，内部结构自由 | A、B 契约；主干领域契约（活动 → 主干方向调用允许） | confirmed（目标） | `Events/Features/<活动>` 现有形态 |
 
@@ -53,7 +53,7 @@ Identity in parent baseline: C20 托管活动（confirmed）。父基线称“�
 | ID | Component | Identity (majority role) | Layer | Owns information | Public interface | Confidence | Evidence |
 |---|---|---|---|---|---|---|---|
 | E1 | 活动管理框架 | 声明登记、通用配置、期次、启停、开放判定、通知协调、GM 通用 | B① | 活动身份、通用配置、有效期、通知水位 | `IManagedEventDeclaration`、`AddManagedEvent<T>`、`IEventManagementDomainService` | confirmed | `Abstractions/Events/ManagedEventDeclaration.cs`、`Application/Events/*.cs`；`ManagedEvents.md` |
-| E2 | 活动客户端投影框架 | 日历 `0x006C`、定时行 `0x033F` 组帧，参与者按锚点编排 | B① | 投影顺序、锚点 | `IManagedEventInfoContribution`、`IManagedEventClientParticipant` | confirmed | `Protocol/Game/ManagedEvents/ManagedEventsRegistration.cs`；33 处参与者、约 40 处日历贡献 |
+| E2 | 活动客户端投影框架 | 日历 `0x006C`、定时行 `0x033F` 组帧，参与者按锚点编排 | B① | 投影顺序、锚点 | `Definition.Calendar` 与 `IManagedEventDynamicSurface.ProjectCalendar`、`IManagedEventClientParticipant` | confirmed | `Protocol/Game/ManagedEvents/ManagedEventsRegistration.cs`；33 处参与者 |
 | E3 | 城镇活动 NPC 显隐 | 活动 NPC 显隐的唯一回答者，`0x027F` 组帧 | B①（目标）；现为手写名册 | 活动 NPC 显示集合 | `IActivityTownNpcDomainService` | confirmed（身份）／结构偏离 | `Application/World/ActivityTownNpcDomainService.cs`：23 段活动逻辑、27 个依赖、`ActivityTownNpcOptions` 13 个开关；`TownEventNpcVisibility.md` |
 | E4 | 活动玩法实现 | 各活动核心玩法与进度 | C | 各活动进度与规则 | 每活动 `I<活动>DomainService` | confirmed | `Events/Features/<活动>` 31 个目录；`World/*Event.cs` 约 21 个；`Characters` 2 个；`Guilds` 1 个 |
 | E5 | 活动协议切片 | 每活动一个协议目录：消息、CMD、参与者 | C（协议侧） | 活动帧字节布局 | `Add<活动>Slice()` | confirmed | `Protocol/Game/<活动>/*Slice.cs` |
@@ -84,7 +84,7 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 - E6k: HotTime 直接注入三个协议 handler，绕过参与者锚点
 - E3: 手写名册；部署开关来源有四种（配置记录、服务 `.Enabled`、配置行存在、无开关）
 - E2: 日历贡献约 40 处手写，形态重复（详细行 + 链接常量、身份改写、无详情标记行、附加设置、按参数改写说明）
-- E1/E2: 标题与说明在 `ProjectInfo` 内被改写 — `DropRateEvent.cs`、`DailyBossTowerEvent.cs`、`GrowthSupportEvent.cs`、`FishingEvent.cs`
+- E1/E2: 标题与说明在 `ProjectCalendar` 内被改写 — `DropRateEvent.cs`、`DailyBossTowerEvent.cs`、`GrowthSupportEvent.cs`、`FishingEvent.cs`
 
 ## Trunk Paths
 
@@ -92,7 +92,7 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 |---|---|---|---|---|---|---|
 | 活动开放判定 | 活动所属服务调用 `IsOpenAsync<T>` | 全部 | — | stable | confirmed | 各 `*DomainService` |
 | 生命周期、GM 配置 | E1 通用管理 | 全部 | — | stable | confirmed | `ManagedEvents.md` |
-| 日历、HUD 标记行、公告 | 每活动手写 `IManagedEventInfoContribution.ProjectInfo` | 约 40 个活动 | — | migrating to 声明数据 + 可选动态提供者 | confirmed（方向为用户决定） | 抽样见 Suspected |
+| 日历、HUD 标记行、公告 | 声明 `Calendar`，依赖部署或参数的活动经 `ProjectCalendar` 选择、改写 | 全部 | PcRoomTimePoint 仍经 `IEventInfoEntryDomainService` | stable | confirmed | `ManagedEventSurfaceProjection.cs` |
 | 活动专属客户端帧 | `IManagedEventClientParticipant` 锚点 | 33 处 | 约 8 个活动走 `ISessionEntryParticipant`；HotTime 直连 3 个 handler | migrating to 只走活动参与者锚点（默认） | likely | `Protocol/Game/<活动>` |
 | 活动 NPC 显隐 | E3 手写名册 | 全部 23 个 | — | migrating to 声明点位 + 可选动态提供者 | confirmed（方向为用户决定） | `ActivityTownNpcDomainService.cs` |
 | 活动参与主干时机 | 主干构造函数直接注入活动服务并逐个调用 | 多数（结算约 20、聊天 14、商店 13、完成券 7…） | 登记式：世界掉落贡献 4、Boss 通关钩子 12、礼包开启 2、客户端参与者 33 | migrating to 时机 owner 定义的登记接缝 | confirmed（方向为用户决定） | 见 Suspected |

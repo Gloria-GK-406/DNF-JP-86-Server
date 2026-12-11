@@ -72,10 +72,6 @@ internal static partial class ManagedEventRegistration
     private static void ValidateSurfaces(Type declarationType, ManagedEventDefinition definition)
     {
         var key = definition.TypeKey;
-        if (!definition.Calendar.IsEmpty && typeof(IManagedEventInfoContribution).IsAssignableFrom(declarationType))
-            throw new InvalidOperationException(
-                $"Managed event '{key}' declares calendar rows and also contributes them in code; keep one source.");
-
         var calendarIds = new HashSet<int>();
         foreach (var row in definition.Calendar)
         {
@@ -183,6 +179,5 @@ internal sealed class RegisteredManagedEvent(Type declarationType, ManagedEventD
     public IManagedEventActivationCheck? Activation { get; } = behavior as IManagedEventActivationCheck;
     public IManagedEventConfigurationConstraint? ConfigurationConstraint { get; } = behavior as IManagedEventConfigurationConstraint;
     public IManagedEventSeasonReset? SeasonReset { get; } = behavior as IManagedEventSeasonReset;
-    public IManagedEventInfoContribution? Information { get; } = behavior as IManagedEventInfoContribution;
     public IManagedEventDynamicSurface? DynamicSurface { get; } = behavior as IManagedEventDynamicSurface;
 }

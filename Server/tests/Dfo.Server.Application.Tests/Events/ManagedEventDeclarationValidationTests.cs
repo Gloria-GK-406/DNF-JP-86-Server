@@ -11,10 +11,6 @@ namespace Dfo.Server.Application.Tests.Events;
 public sealed class ManagedEventDeclarationValidationTests
 {
     [Fact]
-    public void Declared_and_contributed_calendars_cannot_coexist() =>
-        AssertRejected<CalendarAndContribution>("keep one source");
-
-    [Fact]
     public void A_marker_cannot_carry_a_link() => AssertRejected<LinkedMarker>("cannot carry a link");
 
     [Fact]
@@ -83,12 +79,6 @@ public sealed class ManagedEventDeclarationValidationTests
         new(id, $"fixture-{key}", new(0, "initial", false, "fixture", "fixture", "", "", "", null, null), SupportsNewSeason: false);
 
     private static readonly TownNpcPlacement Npc = new(2, 2, new(780, 210) { NpcId = 20076 }, FacesLeft: true);
-
-    private sealed class CalendarAndContribution : IManagedEventDeclaration, IManagedEventInfoContribution
-    {
-        public static ManagedEventDefinition Definition { get; } = Fixture(9101, "both") with { Calendar = [new()] };
-        public EventInfo[] ProjectInfo(EventConfiguration configuration) => [];
-    }
 
     private sealed class LinkedMarker : IManagedEventDeclaration
     {

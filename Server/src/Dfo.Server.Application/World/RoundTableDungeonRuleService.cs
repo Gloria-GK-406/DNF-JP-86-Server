@@ -58,7 +58,7 @@ internal sealed class RoundTableDungeonRuleService(RoundTableRewardPolicy reward
         || (kills.Contains(WestGatekeeper) && kills.Contains(EastGatekeeper));
 }
 
-public sealed class RoundTableEntranceEvent : IManagedEventDeclaration, IManagedEventInfoContribution
+public sealed class RoundTableEntranceEvent : IManagedEventDeclaration
 {
     private const string Title = "圆桌骑士";
 
@@ -68,8 +68,6 @@ public sealed class RoundTableEntranceEvent : IManagedEventDeclaration, IManaged
     {
         TownNpcs = [new(RoundTableDungeonRuleService.EntranceNpc)],
         Deployment = new("RoundTable") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+        Calendar = [new() { HasDetail = false, CarriesNotices = false }],
     };
-
-    public EventInfo[] ProjectInfo(EventConfiguration config) =>
-        [new(Definition.EventId, "", "", "", "", "", config.StartsAt!.Value, config.EndsAt!.Value, "") { HasDetail = false }];
 }

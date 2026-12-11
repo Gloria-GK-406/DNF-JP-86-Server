@@ -6,16 +6,19 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.World;
 
 // Identity 7 is the drop ratio slot of the 70 server (CItemDropRatioEvent); A21 is only known to list it.
-internal sealed class DropRateEvent : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventParameters
+internal sealed class DropRateEvent : IManagedEventDeclaration, IManagedEventParameters, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(7, "drop-rate",
         new(0, "initial", false, "爆率提升", "爆率提升", "活动期间地面掉落的抽取次数增加。", "", "", null, null),
-        SupportsNewSeason: false);
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration)
+        SupportsNewSeason: false)
     {
-        var info = Definition.DetailedInfo(configuration, "");
-        if (Rate(DropDrawMultiplierParameters.Read(configuration.Parameters)) is not { } rate) return [info];
+        Calendar = [new()],
+    };
+
+    public EventInfo[] ProjectCalendar(EventConfiguration configuration, EventInfo[] declared)
+    {
+        if (Rate(DropDrawMultiplierParameters.Read(configuration.Parameters)) is not { } rate) return declared;
+        var info = declared[0];
         return [info with { Title = $"{rate}爆率活动", ShortName = $"{rate}爆率", Description = $"爆率{rate}。{info.Description}" }];
     }
 

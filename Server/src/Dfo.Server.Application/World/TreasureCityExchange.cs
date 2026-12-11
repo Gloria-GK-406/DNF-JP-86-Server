@@ -7,18 +7,19 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class TreasureCityEvent(TreasureCityRuleService rules)
-    : IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventActivationCheck, IManagedEventDynamicSurface
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(10532, "treasure-city-exchange",
         new(0, "initial", false, "壕罐的财宝之城", "财宝之城",
             "单人携邀请函从暗黑城山麓进入财宝之城。击败首领获得神秘袋子，可在暗黑城活动广场向壕罐兑换。",
             "", "", null, null),
-        SupportsNewSeason: false);
+        SupportsNewSeason: false)
+    {
+        Calendar = [new()],
+    };
 
     public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
         await rules.ReadExchangePlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } exchange ? [exchange] : [];
-
-    public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 
     public ValueTask<ManagedEventAvailability> CheckAvailabilityAsync(EventConfiguration configuration,
         bool prepareState, CancellationToken ct) => ValueTask.FromResult(

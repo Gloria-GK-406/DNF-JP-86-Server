@@ -16,7 +16,10 @@ public sealed record ManagedEventDefinition(int EventId, string TypeKey, EventCo
     public ManagedEventScheduledTargets? ScheduledTargets { get; init; }
     public int? DefaultNewSeasonDurationDays { get; init; }
     public ManagedEventControlledContent? ControlledContent { get; init; }
-    /// <summary>Replaces <see cref="IManagedEventInfoContribution"/>; an event uses one or the other.</summary>
+    /// <summary>
+    /// Every <c>0x006C</c> row the event can send while open; <see cref="IManagedEventDynamicSurface.ProjectCalendar"/>
+    /// may choose among them or adjust their text and settings.
+    /// </summary>
     public ImmutableArray<ManagedEventCalendarRow> Calendar { get; init; } = [];
     public ImmutableArray<ManagedEventTownNpc> TownNpcs { get; init; } = [];
     /// <summary>
@@ -58,12 +61,6 @@ public interface IManagedEventConfigurationConstraint
 public interface IManagedEventSeasonReset
 {
     ValueTask ResetSeasonAsync(CancellationToken ct);
-}
-
-public interface IManagedEventInfoContribution
-{
-    /// <summary>The managed event is open and the configuration has a complete period.</summary>
-    EventInfo[] ProjectInfo(EventConfiguration configuration);
 }
 
 public sealed record ManagedEventScheduledTargets
