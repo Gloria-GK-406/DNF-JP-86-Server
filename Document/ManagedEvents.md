@@ -6,12 +6,13 @@
 
 1. 在 `Application/Events/Features/<活动>/` 中实现 `IManagedEventDeclaration`。在 `Definition` 中定义唯一的数字 `EventId`、稳定的 `TypeKey`、初始配置和 `SupportsNewSeason`。消费者通过 `Definition.EventId` 引用编号，活动自身玩法用 `IEventManagementDomainService.IsOpenAsync<TDeclaration>` 判定开放。随活动开放的副本、任务和城镇写进 `ControlledContent`，内容服务按内容 ID 查询 `IContentGate`，不引用活动。
 2. 仅实现所需的可选能力。宿主构建时读取声明、检查配置并验证 ID、类型键及各类定时行的顺序无冲突。
-3. 在活动目录的 `<活动>Registration.cs` 中提供 `Add<活动>()`，其中调用一次 `services.AddManagedEvent<YourEvent>()` 并登记活动服务；领域的登记文件只调用它。公用列表、变更和基础投影从登记读取贡献。活动的契约、存储、协议切片与内容源分别放在 `Abstractions/Events/Features/<活动>`、`Persistence/Events/Features/<活动>`、`Protocol/Game/<活动>` 与 `Infrastructure/Content/Pvf<活动>*`，公共文件留在框架目录。
-   - 活动借用副本等主干机制时，机制留在所属领域，活动只在机制的登记点上声明自己的部分（见下文登记点表）。活动目录不得与机制的协议目录同名，否则机制的协议文件会被当作活动文件；副本入口类活动的目录取 `<机制>Entrance`。
+3. 主干事实发生后才记的进度，订阅主干发布的事实，在提交后的独立事务中处理：通关后进度用 `AddManagedEventClearProgress<TEvent, TSubscriber>()`，其他事实订阅对应的领域事件（可靠投递）。需要在主干流程中参与时，在机制的登记点上登记，见 [扩展点](#扩展点)。
+4. 在活动目录的 `<活动>Registration.cs` 中提供 `Add<活动>()`，其中调用一次 `services.AddManagedEvent<YourEvent>()` 并登记活动服务；领域的登记文件只调用它。公用列表、变更和基础投影从登记读取贡献。活动的契约、存储、协议切片与内容源分别放在 `Abstractions/Events/Features/<活动>`、`Persistence/Events/Features/<活动>`、`Protocol/Game/<活动>` 与 `Infrastructure/Content/Pvf<活动>*`，公共文件留在框架目录。
+   - 活动借用副本等主干机制时，机制留在所属领域，活动只在机制的登记点上声明自己的部分（见 [扩展点](#扩展点)）。活动目录不得与机制的协议目录同名，否则机制的协议文件会被当作活动文件；副本入口类活动的目录取 `<机制>Entrance`。
    - `ManagedEventTrunkIsolationArchitectureTests` 守护三条规则：主干代码（活动目录、Host 与 `*Registration.cs`／`*Module.cs` 组合登记以外）不得引用具体活动；`IManagedEventDeclaration` 的实现只能位于 `Application/Events/Features/`；该目录下每个活动目录都有 `<活动>Registration.cs`，其中声明扩展方法 `Add<活动>(this IServiceCollection …)`。
-4. 需要专属协议帧时，在玩法对应的 Protocol 切片登记编码器和一个 `IManagedEventClientParticipant`，为所用锚点声明各自的顺序。
-5. 重新生成类型清单 `Web/gm-admin/src/events/managed-event-types.json` 并运行前端测试；每新增或修改一个声明都必须做这一步，清单过期时 `ManagedEventTypeManifestTests` 会失败。需要标签、专属设置页或参数编辑器时，再按类型键接入 GM 页面登记表。具体入口见 [GM 活动页面](gm-web-admin.md#托管活动)。比武轮次等玩法专属 HTTP 接口沿用现有 GM 路由方式，在 `GmWebModule` 登记玩法端点，并绑定相应的 `HttpRouteOperation`。玩法端点归入 `GmWeb/ManagedEvents/Features/<玩法>`。
-6. 用隔离宿主测试公共管理和专属贡献。最小示例见 [ManagedEventExtensionTests](../Server/tests/Dfo.Server.Host.Tests/Game/ManagedEventBaseline/ManagedEventExtensionTests.cs)，其中声明带一个 JSON 参数、一个定时副本和一个入场／刷新参与者。测试通过 GM HTTP 配置、拒绝非法参数和启停，经选角和刷新验证帧及锚点。
+5. 需要专属协议帧时，在玩法对应的 Protocol 切片登记编码器和一个 `IManagedEventClientParticipant`，为所用锚点声明各自的顺序。
+6. 重新生成类型清单 `Web/gm-admin/src/events/managed-event-types.json` 并运行前端测试；每新增或修改一个声明都必须做这一步，清单过期时 `ManagedEventTypeManifestTests` 会失败。需要标签、专属设置页或参数编辑器时，再按类型键接入 GM 页面登记表。具体入口见 [GM 活动页面](gm-web-admin.md#托管活动)。比武轮次等玩法专属 HTTP 接口沿用现有 GM 路由方式，在 `GmWebModule` 登记玩法端点，并绑定相应的 `HttpRouteOperation`。玩法端点归入 `GmWeb/ManagedEvents/Features/<玩法>`。
+7. 用隔离宿主测试公共管理和专属贡献。最小示例见 [ManagedEventExtensionTests](../Server/tests/Dfo.Server.Host.Tests/Game/ManagedEventBaseline/ManagedEventExtensionTests.cs)，其中声明带一个 JSON 参数、一个定时副本和一个入场／刷新参与者。测试通过 GM HTTP 配置、拒绝非法参数和启停，经选角和刷新验证帧及锚点。
 
 | 声明能力 | 提供内容 |
 |---|---|
@@ -54,35 +55,51 @@ UPDATE_MANAGED_EVENT_BASELINE=1 dotnet test Server/tests/Dfo.Server.Host.Tests -
 
 `IEventPeriodRuleService` 计算包含开始、排除结束的有效区间。开放判断还检查声明是否可用。通知协调进度与玩法实际生效分开，见 [托管活动通知](EventsAndNotifications.md#托管活动通知)。
 
-## 借用原生机制的登记点
+## 扩展点
 
-活动借用原生机制时，在该机制提供的登记点上声明自己的部分，原生机制不引用具体活动。登记写在活动自己的 `*Registration.cs` 中，与活动服务的登记放在一起。
+活动接入主干只有四类方式，主干不引用具体活动：
 
-| 机制 | 登记点 | 键与唯一性 | 活动提供 |
-|---|---|---|---|
-| 通关结算奖励 | `IDungeonClearRewardContribution` | 按 `Order` 排序 | 结算事务内发放并返回物品回执 |
-| 通关后进度 | `AddManagedEventClearProgress<TEvent, TSubscriber>()` | 每个活动一个可靠订阅者 | 接受条件与记录，见 [托管活动通知](EventsAndNotifications.md#托管活动通知) |
-| NPC 商店准入 | `AddNpcShopParticipant<TOwner>(npcIds, shopIds, admits)`，或实现 `INpcShopParticipant` | NPC ID 与商店 ID 各自全局唯一，重复登记在构建登记表时失败 | 准入判定；需要时声明拒绝过期请求 |
-| NPC 商店限购计数 | `INpcShopCounterScope` | 按 NPC ID 唯一 | 改写计数键，例如按期次分开 |
-| NPC 商店替代货币 | `INpcShopPriceContribution` | 按 NPC ID 与商店 ID 唯一 | 某种材料可由另一物品代付 |
-| 区域聊天指令 | 实现 `IChatCommandParticipant`，在活动协议切片中 `AddChatCommand<T>()` | 指令词（行首第一个词，不区分大小写）全局唯一，重复登记在构建分派表时失败 | 截获阶段与指令处理；不属于本指令的写法返回 null，按普通聊天发送 |
-| 背包使用道具 | 实现 `IStackableUseParticipant`，`AddStackableUseParticipant<T>()` | 按物品 ID 全局唯一，重复登记在构建登记表时失败 | 使用效果与扣除；需要额外帧时返回自己的 `ItemUseOutcome` 子类型 |
-| 道具使用结果帧 | 实现 `IStackableUseOutcomeFrames`，在活动协议切片中 `AddStackableUseOutcomeFrames<T>()` | 按结果类型唯一；每个 `ItemUseOutcome` 子类型都必须有登记，由登记测试守护 | 回包之后的帧，可保留、追加或替换普通的背包帧 |
-| 堆叠动作（CMD 0x0204） | 实现 `IQuestClearCouponAction`，在活动协议切片中 `AddQuestClearCouponAction<T>()` | 按动作码唯一；共用动作码时由次要方按来源物品 ID 认领，物品认领优先；不得与主干自己判定的动作码重叠 | 写单元内的结算、操作数校验、失败错误码与提交后的回包 |
-| NPC 传送落点 | 实现 `INpcTeleportDestination`，`AddNpcTeleportDestination<T>()` | 按 NPC ID 全局唯一，重复登记在构建登记表时失败 | 在活动开放、NPC 可放置时给出 NPC 旁的落点，否则返回 null |
-| 活动城镇 | 实现 `ITownAccessParticipant`，`AddTownAccess<T>(TownAccessRules)` 登记 | 按城镇 ID 唯一；参与者与规则成对登记，缺一或重复在构建登记表时失败 | 进入（含城内移动）与离开的准入，拒绝时给出提示文字；规则声明返回点、同城可见与按账号分实例 |
-| 活动任务规则 | 实现 `IQuestRuleParticipant`，`AddQuestRule<T>()` 登记 | 按任务 ID 唯一，重复登记在构建登记表时失败 | 是否可见（取代目录的 NPC 曝光）、接受地点、客户端上报、服务端事实推进与交付时的领取；登记的任务由服务端计数 |
-| 副本入场路由 | 实现 `IDungeonEntryRoute`，`TryAddEnumerable` 登记 | 按副本 ID 唯一，重复登记在构建路由时失败 | 城镇选择的授权与入场；路由排在主干自行处理的副本种类之后、遗迹之前 |
-| 回放状态 | 实现 `IManagedEventReplayParticipant`，`TryAddEnumerable` 登记；协议切片继承 `ManagedEventReplayStateFrames<TState>`，`AddManagedEventReplayFrames<T>()` 登记 | 按状态类型唯一，重复登记在构建登记表时失败；回放快照带出未登记帧的状态时投影失败 | 请求 `ReplayProjectionNeeds.ManagedEventStates` 时提供本活动的状态（`ManagedEventReplayState` 子类型），协议切片按它组帧 |
-| 疲劳消耗豁免 | 实现 `IFatigueConsumptionWaiver`，`TryAddEnumerable` 登记 | 不需唯一；任一豁免生效即不扣疲劳 | 自己的生效判定，例如活动期间 |
-| 首领塔结算 | 实现 `IBossTowerCompletionParticipant`，`AddSingleton` 登记 | 不需唯一；按登记顺序在每名成员的塔结算奖励之后调用 | 在塔结算事务内追加本活动的奖励；失败会回滚整次结算 |
-| SAO 塔期次 | 实现 `ISaoTowerSeasonSource`，`TryAddEnumerable` 登记 | 不需唯一；取第一个给出开放期次的来源，没有则塔关闭 | 当前开放的期次；塔的进度按期次保存，新期次从第一层开始 |
-| 捕获目标任务 | 实现 `ICaptureObjectMissionSource`，`AddSingleton` 登记 | 至多一个来源，客户端只配置一个任务；多于一个时构建失败 | 普通副本开局时是否出任务及目标、奖励行；任务成功时在结算事务内发放奖励。目标投放、捕获判定、时限与 `0x0266`/`0x0267` 帧由副本机制负责 |
-| 手动地狱入场优惠 | 实现 `IHellEntryOfferSource`，`TryAddEnumerable` 登记 | 取第一个给出优惠的来源 | 一种额外门票（排在免费券之后）及是否减半邀请函；采用的优惠记在入场计划上，供结算时识别 |
-| 幸运角色期次 | 实现 `ILuckyCharacterPeriodSource`，`TryAddSingleton` 登记 | 恰好一个来源 | 当前期次的修订号与幸运职业；选角列表、入场与回城的投影、福利与疲劳燃烧由幸运角色机制负责 |
-| 装备强化 | 实现 `IEquipmentReinforcementParticipant`，`TryAddEnumerable` 登记 | 按登记顺序询问；第一个认领目标的参与者决定结果 | 在强化事务内认领自己的强化目标并按自己的规则结算，或拒绝某种材料用于该目标 |
-| 强化后进度 | 订阅 `EquipmentReinforced`（可靠投递） | 每个活动一个订阅者 | 提交后按物品标识重读装备并记录；需要刷新时发本活动的 `EventSignal` |
-| 活动强化券内容 | 实现 `IPvfUpgradeTicketReader`（Infrastructure），`TryAddEnumerable` 登记 | 按物品 ID 唯一，重复登记在构建强化内容源时失败 | 读取只有本活动内容描述的强化券定义 |
+| 类型 | 用途 | 契约 |
+|---|---|---|
+| 纯声明 | 身份、日历、定时行、城镇 NPC、受控内容、部署开关 | 写在声明的 `Definition` 中，框架按开放状态执行，见上文声明能力表 |
+| 事件吸收（观察型） | 主干事实发生后记本活动的进度 | 主干发布判定好的事实，活动在提交后的独立事务中处理；活动失败不回滚主干 |
+| 登记贡献型 | 往主干结果中追加（奖励、掉落、收益、豁免、期次） | 在主干事务内返回通用贡献，合成与顺序由机制规定 |
+| 登记认领型 | 认领一个请求（指令、物品、NPC、任务、城镇、副本） | 按键登记，键全局唯一，重复登记多数在宿主构建时失败；认领方负责完整处理。装备强化没有键，按登记顺序询问，第一个认领目标的参与者处理 |
+
+活动借用原生机制时，在该机制提供的登记点上声明自己的部分。登记写在活动自己的 `<活动>Registration.cs` 中，与活动服务的登记放在一起。
+
+| 机制 | 类型 | 登记点 | 键与唯一性 | 活动提供 |
+|---|---|---|---|---|
+| 通关结算奖励 | 贡献 | `IDungeonClearRewardContribution` | 按 `Order` 排序 | 结算事务内发放并返回物品回执 |
+| 通关后进度 | 观察 | `AddManagedEventClearProgress<TEvent, TSubscriber>()` | 每个活动一个可靠订阅者 | 接受条件与记录，见 [托管活动通知](EventsAndNotifications.md#托管活动通知) |
+| NPC 商店准入 | 认领 | `AddNpcShopParticipant<TOwner>(npcIds, shopIds, admits)`，或实现 `INpcShopParticipant` | NPC ID 与商店 ID 各自全局唯一，重复登记在构建登记表时失败 | 准入判定；需要时声明拒绝过期请求 |
+| NPC 商店限购计数 | 认领 | `INpcShopCounterScope` | 按 NPC ID 唯一 | 改写计数键，例如按期次分开 |
+| NPC 商店替代货币 | 认领 | `INpcShopPriceContribution` | 按 NPC ID 与商店 ID 唯一 | 某种材料可由另一物品代付 |
+| 区域聊天指令 | 认领 | 实现 `IChatCommandParticipant`，在活动协议切片中 `AddChatCommand<T>()` | 指令词（行首第一个词，不区分大小写）全局唯一，重复登记在构建分派表时失败 | 截获阶段与指令处理；不属于本指令的写法返回 null，按普通聊天发送 |
+| 背包使用道具 | 认领 | 实现 `IStackableUseParticipant`，`AddStackableUseParticipant<T>()` | 按物品 ID 全局唯一，重复登记在构建登记表时失败 | 使用效果与扣除；需要额外帧时返回自己的 `ItemUseOutcome` 子类型 |
+| 道具使用结果帧 | 认领 | 实现 `IStackableUseOutcomeFrames`，在活动协议切片中 `AddStackableUseOutcomeFrames<T>()` | 按结果类型唯一；每个 `ItemUseOutcome` 子类型都必须有登记，由登记测试守护 | 回包之后的帧，可保留、追加或替换普通的背包帧 |
+| 堆叠动作（CMD 0x0204） | 认领 | 实现 `IQuestClearCouponAction`，在活动协议切片中 `AddQuestClearCouponAction<T>()` | 按动作码唯一；共用动作码时由次要方按来源物品 ID 认领，物品认领优先；不得与主干自己判定的动作码重叠 | 写单元内的结算、操作数校验、失败错误码与提交后的回包 |
+| NPC 传送落点 | 认领 | 实现 `INpcTeleportDestination`，`AddNpcTeleportDestination<T>()` | 按 NPC ID 全局唯一，重复登记在构建登记表时失败 | 在活动开放、NPC 可放置时给出 NPC 旁的落点，否则返回 null |
+| 活动城镇 | 认领 | 实现 `ITownAccessParticipant`，`AddTownAccess<T>(TownAccessRules)` 登记 | 按城镇 ID 唯一；参与者与规则成对登记，缺一或重复在构建登记表时失败 | 进入（含城内移动）与离开的准入，拒绝时给出提示文字；规则声明返回点、同城可见与按账号分实例 |
+| 活动任务规则 | 认领 | 实现 `IQuestRuleParticipant`，`AddQuestRule<T>()` 登记 | 按任务 ID 唯一，重复登记在构建登记表时失败 | 是否可见（取代目录的 NPC 曝光）、接受地点、客户端上报、服务端事实推进与交付时的领取；登记的任务由服务端计数 |
+| 副本入场路由 | 认领 | 实现 `IDungeonEntryRoute`，`TryAddEnumerable` 登记 | 按副本 ID 唯一，重复登记在构建路由时失败 | 城镇选择的授权与入场；路由排在主干自行处理的副本种类之后、遗迹之前 |
+| 回放状态 | 认领 | 实现 `IManagedEventReplayParticipant`，`TryAddEnumerable` 登记；协议切片继承 `ManagedEventReplayStateFrames<TState>`，`AddManagedEventReplayFrames<T>()` 登记 | 按状态类型唯一，重复登记在构建登记表时失败；回放快照带出未登记帧的状态时投影失败 | 请求 `ReplayProjectionNeeds.ManagedEventStates` 时提供本活动的状态（`ManagedEventReplayState` 子类型），协议切片按它组帧 |
+| 疲劳消耗豁免 | 贡献 | 实现 `IFatigueConsumptionWaiver`，`TryAddEnumerable` 登记 | 不需唯一；任一豁免生效即不扣疲劳 | 自己的生效判定，例如活动期间 |
+| 首领塔结算 | 贡献 | 实现 `IBossTowerCompletionParticipant`，`AddSingleton` 登记 | 不需唯一；按登记顺序在每名成员的塔结算奖励之后调用 | 在塔结算事务内追加本活动的奖励；失败会回滚整次结算 |
+| SAO 塔期次 | 贡献 | 实现 `ISaoTowerSeasonSource`，`TryAddEnumerable` 登记 | 不需唯一；取第一个给出开放期次的来源，没有则塔关闭 | 当前开放的期次；塔的进度按期次保存，新期次从第一层开始 |
+| 捕获目标任务 | 贡献 | 实现 `ICaptureObjectMissionSource`，`AddSingleton` 登记 | 至多一个来源，客户端只配置一个任务；多于一个时构建失败 | 普通副本开局时是否出任务及目标、奖励行；任务成功时在结算事务内发放奖励。目标投放、捕获判定、时限与 `0x0266`/`0x0267` 帧由副本机制负责 |
+| 手动地狱入场优惠 | 贡献 | 实现 `IHellEntryOfferSource`，`TryAddEnumerable` 登记 | 取第一个给出优惠的来源 | 一种额外门票（排在免费券之后）及是否减半邀请函；采用的优惠记在入场计划上，供结算时识别 |
+| 幸运角色期次 | 贡献 | 实现 `ILuckyCharacterPeriodSource`，`TryAddSingleton` 登记 | 恰好一个来源 | 当前期次的修订号与幸运职业；选角列表、入场与回城的投影、福利与疲劳燃烧由幸运角色机制负责 |
+| 装备强化 | 认领 | 实现 `IEquipmentReinforcementParticipant`，`TryAddEnumerable` 登记 | 按登记顺序询问；第一个认领目标的参与者决定结果 | 在强化事务内认领自己的强化目标并按自己的规则结算，或拒绝某种材料用于该目标 |
+| 强化后进度 | 观察 | 订阅 `EquipmentReinforced`（可靠投递） | 每个活动一个订阅者 | 提交后按物品标识重读装备并记录；需要刷新时发本活动的 `EventSignal` |
+| 活动强化券内容 | 认领 | 实现 `IPvfUpgradeTicketReader`（Infrastructure），`TryAddEnumerable` 登记 | 按物品 ID 唯一，重复登记在构建强化内容源时失败 | 读取只有本活动内容描述的强化券定义 |
+| 世界掉落 | 贡献 | 实现 `IWorldDropContribution`，`AddSingleton` 登记 | 不需唯一；按声明的 `Position` 与登记顺序并入地面掉落 | 本活动的掉落，各自使用独立种子；只追加，不改动其他来源 |
+| 玩法收益 | 贡献 | 实现 `IGameplayBenefitSource<TContext>`，`TryAddEnumerable` 登记 | 不需唯一；收益按上下文类型合成 | 从自有状态读出的收益，例如副本经验加成、全局掉率 |
+| 疲劳消耗 | 贡献 | 实现 `IFatigueSpendParticipant`，`TryAddEnumerable` 登记 | 不需唯一；至多一个参与者给出客户端的燃烧进度 | 在扣除事务内返还部分疲劳并记录自己的进度 |
+| 经验发放 | 观察 | 实现 `IExperienceAwardObserver`，`AddSingleton` 登记 | 不需唯一 | 在发放事务内、等级变化之后记录自己的进度，不改动发放结果 |
+| 礼包开启 | 认领 | 实现 `IPackageOpeningParticipant`，`AddSingleton` 登记 | 按来源物品 ID 唯一；重复时开启该礼包失败 | 在开启写单元内改写发放内容与投递方式，并按实际回执完成自己的记录 |
+| 副本首领通关 | 贡献 | 实现 `IDungeonBossClearHook`，`AddSingleton` 登记 | 按 `DungeonRunKind` 至多一个，种类集合见 [地下城玩法种类](DungeonRunKinds.md) | 该玩法种类的首领通关奖励，与击杀同事务提交或回滚 |
+| 选角入场 | 贡献 | 实现 `ISessionEntryParticipant`，按 `SessionEntrySlots` 选槽位登记 | 按槽位编排，见下文选角入场说明 | 登录记录、登录发放与寄信等入场写入；只展示的帧改用客户端参与者 |
 
 聊天指令只处理不带物品链接的区域聊天。截获阶段在登记处声明：`BeforeChecks` 在会话、长度与发送前检查之前，指令自己检查会话，目前只有勇士酷跑使用；`AfterChecks` 在这些检查之后。分派按去掉首尾空白后的第一个词查表，各指令再按自己的语法解析。
 

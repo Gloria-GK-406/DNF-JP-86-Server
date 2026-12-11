@@ -78,7 +78,7 @@ Change-frequency hubs（决策 D2：频繁改动即失衡信号，全部纳入�
 - C7 建表 `CharacterDatabaseSchema.cs` 等 `Schema/`（约 39 次）
 - C11 组合模块 `ProtocolModule.cs`、`ApplicationModule.cs`、`InfrastructureModule.cs` 及注册文件（约 72 次）
 - C12、C16 的选角入口、入场固定协议段和会话生命周期槽位表
-- C20 的活动扩展分布在各领域声明、协议切片参与者和 GM 页面登记。通用活动管理、入场组帧、刷新处理及 GM 通用页面只消费登记，添加活动无需继续改动这些集中接入点。
+- C20 的活动扩展分布在活动目录的声明与登记入口、协议切片参与者和 GM 页面登记。通用活动管理、入场组帧、刷新处理及 GM 通用页面只消费登记；活动借用的玩法时机由机制 owner 提供登记点与领域事件，主干不引用具体活动。细化见 [托管活动基线](ManagedEventsArchitectureBaseline.md)。
 
 Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 
