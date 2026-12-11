@@ -32,22 +32,6 @@ internal sealed class FarmEvent(FarmRuleService rules, FarmTownNpcRuleService to
             rules.ReadFeedSeconds() is null ? "PVF 缺少有效的牧场计时时长（event/farmevent.evt）。" : null));
 }
 
-internal static class FarmRegistration
-{
-    internal static IServiceCollection AddFarm(this IServiceCollection services)
-    {
-        services.AddManagedEvent<FarmEvent>();
-        services.TryAddSingleton<FarmRuleService>();
-        services.TryAddSingleton<FarmTownNpcRuleService>();
-        services.TryAddSingleton<IFarmDomainService, FarmDomainService>();
-        services.AddNpcShopParticipant<IFarmDomainService>([FarmEvent.ShopNpcId], [],
-            (farm, visit, ct) => farm.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonClearRewardContribution, FarmClearReward>());
-        services.AddTownAccess<FarmTownAccess>(FarmTownAccess.Rules);
-        return services;
-    }
-}
-
 internal sealed class FarmTownNpcRuleService(IEntryPlacementRuleService entry, ITownDefinitionSource towns)
 {
     internal async ValueTask<TownNpcPlacement?> ReadGuideAsync(byte townId, byte areaId, CancellationToken ct)

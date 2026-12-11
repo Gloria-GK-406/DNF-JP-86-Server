@@ -108,7 +108,7 @@ public sealed class ApplicationModule : IServerModule
         services.AddWeeklyAttendance();
         services.AddFishing(configuration);
         services.AddRecommendedClear(configuration);
-        PairPuzzleEvent.Register(services);
+        services.AddPairPuzzle();
         services.AddDiceBoard();
         services.AddFourDayChallenge();
         services.AddCardGame(configuration);
@@ -116,13 +116,9 @@ public sealed class ApplicationModule : IServerModule
         services.AddHugePumpkin(configuration);
         services.AddPhantomAnvil(configuration);
         services.AddGrowthSupport(configuration);
-        PhoenixWeaponEvent.Register(services);
-        GrowthEquipmentEvent.Register(services);
-        services.TryAddSingleton<SnorkelingRuleService>();
-        services.AddManagedEvent<SnorkelingEvent>();
-        services.TryAddSingleton<ISnorkelingDomainService, SnorkelingDomainService>();
-        services.AddSnorkelingShop();
-        services.AddManagedEventClearProgress<SnorkelingEvent, SnorkelingClearSubscriber>();
+        services.AddPhoenixWeapon();
+        services.AddGrowthEquipment();
+        services.AddSnorkeling();
         services.AddGuessNumber();
         services.AddMahjong();
         services.AddJewelryBattle(configuration);

@@ -70,22 +70,6 @@ public sealed class GrowthEquipmentEvent : IManagedEventDeclaration,
             && await progress.HasProgressAsync(current.SeasonId, ct).ConfigureAwait(false))
             throw new ArgumentException("已有装备采用本期截止时间，改期请新建期次。");
     }
-
-    internal static IServiceCollection Register(IServiceCollection services)
-    {
-        services.TryAddSingleton<GrowthEquipmentRuleService>();
-        services.AddManagedEvent<GrowthEquipmentEvent>();
-        services.AddManagedEventClearProgress<GrowthEquipmentEvent, GrowthEquipmentClearSubscriber>();
-        services.TryAddSingleton<IGrowthEquipmentDomainService, GrowthEquipmentDomainService>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPackageOpeningParticipant, GrowthEquipmentOpeningParticipant>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEquipmentReinforcementParticipant, GrowthEquipmentReinforcement>());
-        services.AddDomainSubscriber<CharacterLevelChanged, GrowthEquipmentLevelSubscriber>(
-            "growth-equipment.level", DomainEventDeliveryPolicy.Reliable);
-        services.AddDomainEvent<GrowthEquipmentScoreChanged>("growth-equipment.score-changed", 1);
-        services.AddDomainSubscriber<GrowthEquipmentScoreChanged, GrowthEquipmentScoreNotificationSubscriber>(
-            "growth-equipment.score-notification", DomainEventDeliveryPolicy.LiveOnly);
-        return services;
-    }
 }
 
 internal sealed record GrowthEquipmentParameters([property: JsonPropertyName("pointsPerClear")] int PointsPerClear = 1);

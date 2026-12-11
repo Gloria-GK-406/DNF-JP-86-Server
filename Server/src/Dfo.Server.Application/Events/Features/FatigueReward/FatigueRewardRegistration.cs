@@ -8,12 +8,13 @@ namespace Dfo.Server.Application.Events;
 
 internal static class FatigueRewardRegistration
 {
-    internal static void AddFatigueReward(this IServiceCollection services)
+    internal static IServiceCollection AddFatigueReward(this IServiceCollection services)
     {
         services.AddManagedEvent<FatigueRewardEvent>();
         services.TryAddSingleton<FatigueRewardRuleService>();
         services.TryAddSingleton<FatigueRewardDomainService>();
         services.TryAddSingleton<IFatigueRewardDomainService>(sp => sp.GetRequiredService<FatigueRewardDomainService>());
         services.AddRuntimeEventSubscriber<CharacterFatigueSpent, FatigueRewardDomainService>();
+        return services;
     }
 }

@@ -35,17 +35,6 @@ internal sealed class PairPuzzleEvent(PairPuzzleRuleService rules, IPairPuzzlePe
         if (current.StartsAt != startsAt && await progress.HasProgressAsync(current.SeasonId, ct).ConfigureAwait(false))
             throw new ArgumentException("已有翻牌进度的期次不能改变开始时间，请创建新期次。");
     }
-
-    internal static void Register(IServiceCollection services)
-    {
-        services.AddManagedEvent<PairPuzzleEvent>();
-        services.AddSingleton<PairPuzzleRuleService>();
-        services.AddSingleton<IPairPuzzleDomainService, PairPuzzleDomainService>();
-        services.AddManagedEventClearProgress<PairPuzzleEvent, PairPuzzleClearSubscriber>();
-        services.AddScoped<PairPuzzleDailyRefresh>();
-        services.AddScheduledTaskFactory(sp => new(PairPuzzleDailyRefresh.TaskId,
-            new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(PairPuzzleDailyRefresh)));
-    }
 }
 
 internal sealed class PairPuzzleRuleService(IPairPuzzleDefinitionSource source, IItemPlacementRuleService items,

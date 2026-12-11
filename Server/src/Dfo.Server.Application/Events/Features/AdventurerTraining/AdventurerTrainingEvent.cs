@@ -39,28 +39,3 @@ internal sealed class AdventurerTrainingTownNpcRuleService(AdventurerTrainingRul
             ? new TownNpcPlacement(townId, areaId, new(600, 300) { NpcId = 3093 }, FacesLeft: true)
             : null;
 }
-
-internal static class AdventurerTrainingRegistration
-{
-    internal static IServiceCollection AddAdventurerTraining(this IServiceCollection services, IConfiguration configuration)
-    {
-        var section = configuration.GetSection("AdventurerTraining");
-        services.TryAddSingleton(provider => new AdventurerTrainingRuleService(section,
-            provider.GetRequiredService<Dfo.Server.Abstractions.Content.IDungeonDefinitionSource>(),
-            provider.GetRequiredService<Dfo.Server.Abstractions.Inventory.IItemPlacementRuleService>()));
-        services.AddManagedEvent<AdventurerTrainingEvent>();
-        services.AddManagedEventClearProgress<AdventurerTrainingEvent, AdventurerTrainingClearSubscriber>();
-        services.TryAddSingleton<AdventurerTrainingTownNpcRuleService>();
-        services.TryAddSingleton<IAdventurerTrainingDomainService, AdventurerTrainingDomainService>();
-        services.AddTownAccess<AdventurerTrainingTownAccess>(AdventurerTrainingTownAccess.Rules);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDungeonEntryRoute, AdventurerTrainingVacationRoute>());
-        services.AddNpcShopParticipant<IAdventurerTrainingDomainService>([IAdventurerTrainingDomainService.ShopNpc], [],
-            (training, visit, ct) => training.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
-        services.AddSingleton<INpcShopPriceContribution, AdventurerTrainingCoinPrice>();
-        services.AddSingleton<IWorldDropContribution, AdventurerTrainingWorldDrop>();
-        services.AddScoped<AdventurerTrainingOnlineTask>();
-        services.AddScheduledTask(new(AdventurerTrainingOnlineTask.TaskId,
-            new IntervalTaskSchedule(TimeSpan.FromSeconds(30)), typeof(AdventurerTrainingOnlineTask)));
-        return services;
-    }
-}

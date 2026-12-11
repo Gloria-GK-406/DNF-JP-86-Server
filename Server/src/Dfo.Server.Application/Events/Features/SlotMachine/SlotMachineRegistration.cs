@@ -9,7 +9,7 @@ namespace Dfo.Server.Application.Events;
 
 internal static class SlotMachineRegistration
 {
-    internal static void AddSlotMachine(this IServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection AddSlotMachine(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton(provider => new SlotMachineRuleService(configuration.GetSection("SlotMachine"),
             provider.GetRequiredService<IItemPlacementRuleService>(), provider.GetRequiredService<IDungeonDefinitionSource>()));
@@ -17,5 +17,6 @@ internal static class SlotMachineRegistration
         services.AddManagedEventClearProgress<SlotMachineEvent, SlotMachineClearSubscriber>();
         services.TryAddSingleton<SlotMachineTownNpcRuleService>();
         services.TryAddSingleton<ISlotMachineDomainService, SlotMachineDomainService>();
+        return services;
     }
 }

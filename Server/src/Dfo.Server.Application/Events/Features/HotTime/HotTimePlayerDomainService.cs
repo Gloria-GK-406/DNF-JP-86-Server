@@ -28,16 +28,3 @@ internal sealed class HotTimePlayerDomainService(HotTimeProgressService progress
         return rules.AttributeBuffFor(state, channel.IsPvp, returningToTown, layout);
     }
 }
-
-internal static class HotTimeRegistration
-{
-    public static void AddHotTime(this IServiceCollection services)
-    {
-        services.AddManagedEvent<HotTimeEvent>();
-        services.TryAddSingleton<HotTimeRuleService>();
-        services.TryAddSingleton<HotTimeProgressService>();
-        services.TryAddSingleton<IHotTimePlayerDomainService, HotTimePlayerDomainService>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IFatigueSpendParticipant, HotTimeFatigue>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameplayBenefitSource<DungeonExperienceBenefitContext>, HotTimeExperienceBenefits>());
-    }
-}
