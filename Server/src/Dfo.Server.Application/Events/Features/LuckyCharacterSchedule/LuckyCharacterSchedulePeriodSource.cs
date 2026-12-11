@@ -3,9 +3,9 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 
-namespace Dfo.Server.Application.Characters;
+namespace Dfo.Server.Application.Events;
 
-internal sealed class LuckyCharacterEventQuery(IEventPersistence store, IEventPeriodRuleService periods) : ILuckyCharacterEventQuery
+internal sealed class LuckyCharacterSchedulePeriodSource(IEventPersistence store, IEventPeriodRuleService periods) : ILuckyCharacterPeriodSource
 {
     public async ValueTask<LuckyCharacterPeriod> ReadAtAsync(DateTimeOffset at, CancellationToken cancellationToken)
     {

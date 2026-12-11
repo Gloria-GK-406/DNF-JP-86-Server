@@ -3,7 +3,11 @@ using Dfo.Server.Data.World;
 
 namespace Dfo.Server.Abstractions.Characters;
 
-public interface ILuckyCharacterEventQuery
+/// <summary>
+/// Which jobs are lucky now. The lucky character mechanism keeps no schedule of its own; exactly one source, registered by
+/// the activity that schedules the jobs, answers. A period with revision 0 has never been configured.
+/// </summary>
+public interface ILuckyCharacterPeriodSource
 {
     ValueTask<LuckyCharacterPeriod> ReadAtAsync(DateTimeOffset at, CancellationToken cancellationToken);
 }

@@ -8,7 +8,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Characters;
 
 internal sealed class LuckyCharacterPlayerDomainService(
-    ILuckyCharacterEventQuery events, ILuckyCharacterBurning burning, IChannelEntryDomainService channels,
+    ILuckyCharacterPeriodSource events, ILuckyCharacterBurning burning, IChannelEntryDomainService channels,
     IOnlineCharacterRuntimeDomainService runtime, ICharacterDomainService characters, ICharacterFatigueDomainService fatigue,
     IDungeonEntryIntentDomainService entryIntents, ICharacterActivityAdmission activityAdmission,
     LuckyCharacterBenefitRuleService rules, TimeProvider clock) : ILuckyCharacterPlayerDomainService

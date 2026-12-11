@@ -32,7 +32,7 @@ public sealed class LuckyCharacterEventTests
             await claim.CommitAsync(CancellationToken.None);
         });
         var player = new LuckyCharacterPlayerDomainService(
-            TestRequired.Absent<ILuckyCharacterEventQuery>(), TestRequired.Absent<ILuckyCharacterBurning>(),
+            TestRequired.Absent<ILuckyCharacterPeriodSource>(), TestRequired.Absent<ILuckyCharacterBurning>(),
             TestRequired.Absent<IChannelEntryDomainService>(), TestRequired.Absent<IOnlineCharacterRuntimeDomainService>(),
             TestRequired.Absent<ICharacterDomainService>(), TestRequired.Absent<ICharacterFatigueDomainService>(),
             TestRequired.Absent<IDungeonEntryIntentDomainService>(),
@@ -51,7 +51,7 @@ public sealed class LuckyCharacterEventTests
         await TestGameplay.RunAsync(async () =>
         {
             await using var fixture = new LearningFixture();
-            var query = fixture.Services.GetRequiredService<ILuckyCharacterEventQuery>();
+            var query = fixture.Services.GetRequiredService<ILuckyCharacterPeriodSource>();
             var now = DateTimeOffset.UtcNow;
             var begin = now.AddHours(1);
             var end = begin.AddHours(2);
@@ -83,7 +83,7 @@ public sealed class LuckyCharacterEventTests
             var now = DateTimeOffset.UtcNow;
             await Assert.ThrowsAsync<ArgumentException>(() =>
                 Change(fixture, Configure(now, now.AddHours(1), allJobs, first, second), now));
-            var query = fixture.Services.GetRequiredService<ILuckyCharacterEventQuery>();
+            var query = fixture.Services.GetRequiredService<ILuckyCharacterPeriodSource>();
             Assert.Equal(LuckyCharacterPeriod.Closed, await query.ReadAtAsync(now, default));
         });
 

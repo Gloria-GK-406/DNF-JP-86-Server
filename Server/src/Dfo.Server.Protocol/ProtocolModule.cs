@@ -457,6 +457,7 @@ public sealed class ProtocolModule : IServerModule
         services.AddResetSkillCommandsSlice();
         services.AddDarkKnightComboSlice();
         services.AddLuckyCharacterSlice();
+        Game.LuckyCharacterSchedule.LuckyCharacterScheduleSlice.AddLuckyCharacterScheduleSlice(services);
         services.AddMagicBoxBatchOpeningSlice();
         services.AddMagicBoxSingleOpeningSlice();
         services.AddVendingMachineSlice();

@@ -10,7 +10,7 @@ namespace Dfo.Server.Application.Quests;
 
 internal readonly record struct QuestExperienceBenefitContext(CharacterIdentityState Character, QuestDefinition Quest);
 
-internal sealed class QuestExperienceBenefits(ILuckyCharacterEventQuery luckyCharacters, LuckyCharacterBenefitRuleService rules)
+internal sealed class QuestExperienceBenefits(ILuckyCharacterPeriodSource luckyCharacters, LuckyCharacterBenefitRuleService rules)
     : IGameplayBenefitSource<QuestExperienceBenefitContext>
 {
     public async ValueTask<GameplayBenefitBatch> DescribeAsync(
