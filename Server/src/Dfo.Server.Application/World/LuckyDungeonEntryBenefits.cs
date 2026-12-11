@@ -14,7 +14,7 @@ internal interface ILuckyDungeonEntryBenefits
         DungeonLayout layout, DateTimeOffset now, CancellationToken ct);
 }
 
-internal sealed class LuckyDungeonEntryBenefits(ILuckyCharacterEventQuery events, ILuckyCharacterBurning burning,
+internal sealed class LuckyDungeonEntryBenefits(ILuckyCharacterPeriodSource events, ILuckyCharacterBurning burning,
     ICharacterDomainService characters, IFatigueConsumptionQuery consumption,
     LuckyCharacterBenefitRuleService rules)
     : ILuckyDungeonEntryBenefits

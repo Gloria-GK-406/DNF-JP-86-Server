@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
 
-namespace Dfo.Server.Application.Characters;
+namespace Dfo.Server.Application.Events;
 
 public sealed class LuckyCharacterEvent : IManagedEventDeclaration, IManagedEventParameters
 {

@@ -95,7 +95,7 @@ internal static class LuckyCharacterRegistration
     {
         services.AddManagedEventClientParticipant<LuckyCharacterClientParticipant>(
             new(ManagedEventClientAnchor.EntryBeforeSkills, 10), new(ManagedEventClientAnchor.EntryFatigueAcceleration, 10),
-            new(ManagedEventClientAnchor.RefreshTail, 20), new(ManagedEventClientAnchor.AfterTownReturn, 10));
+            new(ManagedEventClientAnchor.AfterTownReturn, 10));
         const ClientMessageType type = ClientMessageType.GameLuckyCharacterBurning;
         services.AddGameCmdMessageDecoder<LuckyCharacterBurningDecoder>(type);
         services.AddGameCmdMessageEncoder<LuckyCharacterBurningResponse, LuckyCharacterBurningEncoder>();
