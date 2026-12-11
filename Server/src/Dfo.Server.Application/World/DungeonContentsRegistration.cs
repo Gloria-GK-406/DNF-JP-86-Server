@@ -96,21 +96,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<IRoundTableDungeonDomainService, RoundTableDungeonDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IRoundTableDungeonDomainService>());
 
-        services.AddManagedEvent<BeanstalkEvent>();
-        services.AddManagedEventClearProgress<BeanstalkEvent, BeanstalkClearSubscriber>();
-        services.TryAddSingleton(new BeanstalkRewardPolicy(
-            Math.Clamp(configuration.GetValue("Beanstalk:LeavesPerClear", 4), 1, 100),
-            Math.Clamp(configuration.GetValue("Beanstalk:NormalEggs", 1), 1, 100),
-            Math.Clamp(configuration.GetValue("Beanstalk:KronosEggs", 2), 1, 100)));
-        services.TryAddSingleton<BeanstalkRuleService>();
-        services.TryAddSingleton<BeanstalkDomainService>();
-        services.TryAddSingleton<Dfo.Server.Abstractions.Events.IBeanstalkDomainService>(
-            sp => sp.GetRequiredService<BeanstalkDomainService>());
-        services.AddNpcShopParticipant<Dfo.Server.Abstractions.Events.IBeanstalkDomainService>([BeanstalkRuleService.NpcId], [],
-            (beanstalk, visit, ct) => beanstalk.CanAccessShopAsync(visit.Session, visit.NpcId, ct));
-        services.TryAddSingleton<BeanstalkDungeonDomainService>();
-        services.TryAddSingleton<IBeanstalkDungeonDomainService>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
-        services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<BeanstalkDungeonDomainService>());
+        services.AddBeanstalk(configuration);
         services.AddManagedEvent<KronosEntranceEvent>();
         var kronosNormalReward = configuration.GetValue("Kronos:NormalClearFragments", 3);
         var kronosGuildReward = configuration.GetValue("Kronos:GuildClearFragments", 6);

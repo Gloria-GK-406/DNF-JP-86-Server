@@ -10,7 +10,7 @@ namespace Dfo.Server.Application.Events;
 
 internal sealed class BeanstalkRuleService(IDungeonDefinitionSource dungeons, BeanstalkRewardPolicy rewards)
 {
-    private const int DungeonId = 4122;
+    internal const int DungeonId = 4122;
     private const int PotionId = 490001021;
     private const int LeafId = 490001020;
     private const int EggId = 490001023;

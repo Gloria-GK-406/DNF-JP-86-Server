@@ -3,7 +3,7 @@ using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Inventory;
 using Dfo.Server.Data.Networking;
 
-namespace Dfo.Server.Protocol.Game;
+namespace Dfo.Server.Protocol.Game.Beanstalk;
 
 internal static class BeanstalkFeedProjection
 {

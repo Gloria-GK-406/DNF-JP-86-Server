@@ -61,7 +61,7 @@ internal sealed class GrowthCapsuleWishHandler(ICommandBus commands) : ClientMes
         CancellationToken ct) => _ = await commands.SendAsync(new GameGrowthCapsuleWishCommand(context, message), ct);
 }
 
-internal sealed class GameGrowthCapsuleWish(ISelectedSessionDomainService sessions, IGrowthSupportCapsuleDomainService capsule,
+internal sealed class GameGrowthCapsuleWishCommandHandler(ISelectedSessionDomainService sessions, IGrowthSupportCapsuleDomainService capsule,
     ICommandWorkUnits units, IGameCommandOutbox outbox, TimeProvider clock) : ICommandHandler<GameGrowthCapsuleWishCommand, bool>
 {
     public async ValueTask<bool> HandleAsync(CommandExecutionContext execution, GameGrowthCapsuleWishCommand command, CancellationToken ct)
@@ -104,7 +104,7 @@ internal static class GrowthCapsuleWishSlice
     {
         services.AddGameCmdMessageDecoder<GrowthCapsuleWishDecoder>(ClientMessageType.GameGrowthCapsuleWish);
         services.AddGameCmdMessageEncoder<GrowthCapsuleWishResponse, GrowthCapsuleWishEncoder>();
-        services.AddProtocolCommandHandler<GameGrowthCapsuleWishCommand, bool, GameGrowthCapsuleWish>(
+        services.AddProtocolCommandHandler<GameGrowthCapsuleWishCommand, bool, GameGrowthCapsuleWishCommandHandler>(
             new ProtocolCommandMessageBinding(ClientMessageType.GameGrowthCapsuleWish, typeof(GrowthCapsuleWishRequest)));
         services.RegisterProtocolMessageHandler<GrowthCapsuleWishHandler, GrowthCapsuleWishRequest, GameGrowthCapsuleWishCommand>(
             ClientMessageType.GameGrowthCapsuleWish);

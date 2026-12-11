@@ -16,6 +16,7 @@ internal static class JoustRegistration
         services.TryAddSingleton<JoustDomainService>();
         services.TryAddSingleton<IJoustDomainService>(sp => sp.GetRequiredService<JoustDomainService>());
         services.TryAddSingleton<IJoustProjectionDomainService>(sp => sp.GetRequiredService<JoustDomainService>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dfo.Server.Abstractions.Effects.IManagedEventReplayParticipant, JoustReplayParticipant>());
         services.TryAddSingleton<IGmJoustDomainService, GmJoustDomainService>();
         services.TryAddSingleton<IJoustMaintenanceDomainService, JoustMaintenanceDomainService>();
         services.AddRuntimeEventSubscriber<JoustLifecycleChanged, JoustLifecycleNotificationSubscriber>();

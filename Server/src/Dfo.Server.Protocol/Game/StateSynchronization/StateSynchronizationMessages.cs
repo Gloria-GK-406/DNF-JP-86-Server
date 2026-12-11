@@ -569,7 +569,6 @@ internal static class StateSynchronizationEncoderRegistration
         AddNoti<QuestVisibilityMessage>(services);
         AddNoti<DailyChallengeStateMessage>(services);
         AddNoti<DailyChallengeClearMessage>(services);
-        AddNoti<BeanstalkStageMessage>(services);
         AddNoti<AccountGameOptionsMessage>(services);
         AddNoti<HotkeyStateMessage>(services);
         AddNoti<LoginHotkeyStateMessage>(services);

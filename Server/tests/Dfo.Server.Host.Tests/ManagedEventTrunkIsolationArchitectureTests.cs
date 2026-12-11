@@ -31,7 +31,6 @@ public sealed class ManagedEventTrunkIsolationArchitectureTests
         "Dfo.Server.Abstractions/Events/PhantomAnvil.cs",
         "Dfo.Server.Persistence/Events/SqliteHotDealPurchaseStore.cs",
         "Dfo.Server.Persistence/Events/SqlitePhantomAnvilProgress.cs",
-        "Dfo.Server.Protocol/Game/BeanstalkFeedProjection.cs",
         "Dfo.Server.Protocol/Game/HotDealPurchaseExecution.cs",
         "Dfo.Server.Protocol/Game/LuckyBalloonPlayerProjection.cs",
         "Dfo.Server.Protocol/Game/SeriaDecorationProjection.cs",

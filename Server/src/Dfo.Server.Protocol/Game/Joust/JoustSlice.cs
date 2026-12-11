@@ -128,7 +128,7 @@ public sealed record JoustQueryRequest(GameMessageMetadata Metadata):IClientNetw
 internal sealed class JoustQueryDecoder:IGameMessageDecoder
 {public IClientNetworkMessage Decode(GameMessageMetadata m,ReadOnlySpan<byte> b)=>b.Length==14?new JoustQueryRequest(m):throw new InvalidDataException("Joust query requires 14 opaque bytes.");}
 public sealed record JoustBetRequest(GameMessageMetadata Metadata,byte KnightIndex,int MaterialSlotIndex,int Amount):IEffectSettlementRequest
-{public ClientMessageType MessageType=>ClientMessageType.GameJoustBet;public ReplayProjectionNeeds MinimumReplayNeeds=>ReplayProjectionNeeds.Inventory|ReplayProjectionNeeds.Joust;}
+{public ClientMessageType MessageType=>ClientMessageType.GameJoustBet;public ReplayProjectionNeeds MinimumReplayNeeds=>ReplayProjectionNeeds.Inventory|ReplayProjectionNeeds.ManagedEventStates;}
 internal sealed class JoustBetDecoder:IGameMessageDecoder
 {public IClientNetworkMessage Decode(GameMessageMetadata m,ReadOnlySpan<byte> b)=>b.Length==23?new JoustBetRequest(m,b[14],BinaryPrimitives.ReadInt32LittleEndian(b[15..]),BinaryPrimitives.ReadInt32LittleEndian(b[19..])):throw new InvalidDataException("Joust bet requires 23 bytes.");}
 public sealed record JoustResponse(ushort Type,uint Result,JoustHistoryEntry[]? History=null):IGameCmdMessage

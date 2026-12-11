@@ -121,6 +121,7 @@ internal static class BeanstalkRegistration
         services.AddQuestClearCouponAction<BeanstalkCoupon>();
         services.AddGameCmdMessageDecoder<FeedBeanstalkDecoder>(ClientMessageType.GameFeedBeanstalk);
         services.AddGameCmdMessageEncoder<FeedBeanstalkResponse, FeedBeanstalkEncoder>();
+        services.AddGameNotiMessageEncoder<BeanstalkStageMessage, GameNotiStateSynchronizationEncoder<BeanstalkStageMessage>>();
         services.AddManagedEventClientParticipant<BeanstalkParticipant>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 23), new(ManagedEventClientAnchor.RefreshAfterInformation, 23),
             new(ManagedEventClientAnchor.AfterTownReturn, 23));

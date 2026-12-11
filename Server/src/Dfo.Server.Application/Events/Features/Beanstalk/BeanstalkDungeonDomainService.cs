@@ -3,19 +3,18 @@ using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
-using Dfo.Server.Application.Events;
 using Dfo.Server.Data.World;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Events;
 
 internal sealed class BeanstalkDungeonDomainService(BeanstalkDomainService beanstalk, BeanstalkRuleService rules,
     IBeanstalkPersistence state, ISelectedSessionDomainService sessions, ICharacterDomainService characters,
     IDungeonAdmissionDomainService admission, IDungeonStructureRuleService layouts,
     IDungeonVisitDomainService visits, IItemDeliveryDomainService delivery, TimeProvider clock)
-    : IBeanstalkDungeonDomainService, IDungeonBossClearHook
+    : IDungeonEntryRoute, IDungeonBossClearHook
 {
     public DungeonRunKind Kind => DungeonRunKind.Beanstalk;
-    public bool Supports(int dungeonId) => rules.Supports(dungeonId);
+    public int DungeonId => BeanstalkRuleService.DungeonId;
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {

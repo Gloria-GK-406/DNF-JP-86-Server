@@ -31,7 +31,7 @@ public sealed class DungeonEntryRoutingDomainService(
     IDimensionDungeonDomainService dimensions,
     IHellDungeonEntryDomainService hell, IDarkElfRuinsDomainService ruins,
     IAntonRaidDomainService raids, IGuildDungeonDomainService guildDungeons,
-    IBeanstalkDungeonDomainService beanstalk, IBattleshipGraciaDomainService carrier,
+    IBattleshipGraciaDomainService carrier,
     IThreeKingdomsDungeonDomainService threeKingdoms, IGothicPartyDungeonDomainService gothicParty, IKronosDungeonDomainService kronos,
     IYundyRunDomainService yundyRun,
     ITerraRaceDomainService terraRace,
@@ -62,7 +62,6 @@ public sealed class DungeonEntryRoutingDomainService(
         : BattleshipGraciaRuleService.Supports(entry.DungeonId) ? carrier.EnterAsync(entry, ct)
         : guildDungeons.Supports(entry.DungeonId) ? guildDungeons.EnterAsync(entry, ct)
         : entry.DungeonId == MoroLaboratory.DungeonId ? laboratory.EnterAsync(entry, ct)
-        : beanstalk.Supports(entry.DungeonId) ? beanstalk.EnterAsync(entry, ct)
         : entry.DungeonId == GothicPartyRuleService.DungeonId ? gothicParty.EnterAsync(entry, ct)
         : kronos.Supports(entry.DungeonId) ? kronos.EnterAsync(entry, ct)
         : entry.DungeonId == YundyRun.DungeonId ? yundyRun.EnterAsync(entry, ct)

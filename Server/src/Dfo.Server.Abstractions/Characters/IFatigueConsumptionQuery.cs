@@ -5,3 +5,9 @@ public interface IFatigueConsumptionQuery
 {
     ValueTask<bool> ShouldConsumeAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>A source that suspends fatigue consumption while it is in force; fatigue is consumed when none is.</summary>
+public interface IFatigueConsumptionWaiver
+{
+    ValueTask<bool> WaivesAsync(DateTimeOffset at, CancellationToken ct);
+}

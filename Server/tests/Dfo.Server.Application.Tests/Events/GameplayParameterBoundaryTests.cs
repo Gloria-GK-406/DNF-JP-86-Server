@@ -16,7 +16,7 @@ public sealed class GameplayParameterBoundaryTests
     [Trait("Category", "Unit")]
     public void Draw_multiplier_rules_compose_per_entry_and_cap_the_product()
     {
-        var rules = new GameplayParameterRuleService(new EventPeriodRuleService());
+        var rules = new GameplayParameterRuleService();
         var first = new DropDrawMultipliers(new Dictionary<DropDrawEntry, int>
         {
             [DropDrawEntry.World] = 50,
