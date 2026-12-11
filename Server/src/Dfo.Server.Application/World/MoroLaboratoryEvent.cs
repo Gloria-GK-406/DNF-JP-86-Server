@@ -11,7 +11,7 @@ internal sealed class MoroLaboratoryEvent : IManagedEventDeclaration
             null, null), SupportsNewSeason: false)
     {
         ControlledContent = new() { Dungeons = [MoroLaboratory.DungeonId] },
-        ScheduledTargets = new() { Dungeons = new(70, [MoroLaboratory.DungeonId]) },
+        ScheduledTargets = new() { DungeonOrder = 70 },
         TownNpcs = [new(MoroLaboratoryRuleService.EntranceNpc)],
         Deployment = new("MoroLaboratory") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
     };

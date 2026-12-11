@@ -67,12 +67,12 @@ internal sealed record TerraRaceOptions(TimeSpan Limit, int EntryItem, int Rewar
     }
 }
 
-internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IEventManagementDomainService activities,
+internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IContentGate gate,
     IEventPersistence configurations, ITerraRaceDomainStore standings, IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits,
     IItemDeliveryDomainService delivery, IDailyDungeonEntryLedger entries, IDailyResetRuleService days, TimeProvider clock) : ITerraRaceDomainService
 {
     public ValueTask<bool> IsOpenAsync(DateTimeOffset at, CancellationToken ct) =>
-        activities.IsOpenAsync<TerraRaceEvent>(at, ct);
+        gate.IsAvailableAsync(GatedContent.Dungeon(ITerraRaceDomainService.DungeonId), at, ct);
 
     public async ValueTask<byte> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset at, CancellationToken ct) =>
         await IsOpenAsync(at, ct).ConfigureAwait(false)

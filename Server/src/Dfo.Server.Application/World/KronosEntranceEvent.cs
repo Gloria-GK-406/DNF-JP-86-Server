@@ -18,10 +18,7 @@ internal sealed class KronosEntranceEvent(KronosDungeonRuleService rules)
             Dungeons = [KronosDungeonRuleService.NormalDungeonId, KronosDungeonRuleService.GuildDungeonId],
             Towns = [KronosDungeonRuleService.TownId],
         },
-        ScheduledTargets = new()
-        {
-            Dungeons = new(85, [KronosDungeonRuleService.NormalDungeonId, KronosDungeonRuleService.GuildDungeonId]),
-        },
+        ScheduledTargets = new() { DungeonOrder = 85 },
         TownNpcs = [new(KronosDungeonRuleService.EntranceNpc)],
         Deployment = new("Kronos") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
         Calendar = [new() { ClientEventId = ClientVisibilityEventId }, SharedEntranceEventInfo.Marker],

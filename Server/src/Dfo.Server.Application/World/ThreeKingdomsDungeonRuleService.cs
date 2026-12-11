@@ -24,6 +24,8 @@ internal sealed class ThreeKingdomsDungeonRuleService(ThreeKingdomsRewardPolicy 
     internal static IReadOnlyList<int> DungeonIds { get; } = [NormalRescue, 4116, GuildRescue, GuildCastle];
 
     public bool Supports(int dungeonId) => DungeonIds.Contains(dungeonId);
+    /// <summary>The dungeons open together, so the first stands for the activity where no dungeon is being entered.</summary>
+    internal static GatedContent Activity { get; } = GatedContent.Dungeon(NormalRescue);
     public bool IsGuildVariant(int dungeonId) => dungeonId is GuildRescue or GuildCastle;
     public int? Prerequisite(int dungeonId) => dungeonId switch
     {

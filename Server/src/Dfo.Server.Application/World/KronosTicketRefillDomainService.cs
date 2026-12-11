@@ -1,6 +1,5 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.World;
@@ -10,7 +9,7 @@ namespace Dfo.Server.Application.World;
 
 internal interface IKronosTicketRefillDomainService : IOnlineTicketRefillDomainService;
 
-internal sealed class KronosTicketRefillDomainService(KronosDungeonRuleService rules, IEventManagementDomainService activity,
+internal sealed class KronosTicketRefillDomainService(KronosDungeonRuleService rules, IContentGate gate,
     ISelectedSessionDomainService sessions, ICharacterDomainService characters, IDailyRefillDomainService refill,
     IEventService events, TimeProvider clock) : IKronosTicketRefillDomainService
 {
@@ -18,7 +17,7 @@ internal sealed class KronosTicketRefillDomainService(KronosDungeonRuleService r
     {
         if (!sessions.IsInWorld(session)) return false;
         var at = clock.GetUtcNow();
-        if (!await activity.IsOpenAsync<KronosEntranceEvent>(at, ct).ConfigureAwait(false)
+        if (!await gate.IsAvailableAsync(GatedContent.Town(KronosDungeonRuleService.TownId), at, ct).ConfigureAwait(false)
             || !await rules.HasEntranceAsync(ct).ConfigureAwait(false))
             return false;
         var progress = await characters.Get(session.CharacterId).ProgressAsync(ct).ConfigureAwait(false);

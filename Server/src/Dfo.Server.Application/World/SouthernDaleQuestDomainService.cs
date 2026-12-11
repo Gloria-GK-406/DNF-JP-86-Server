@@ -1,5 +1,4 @@
 using Dfo.Server.Abstractions.Configuration;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Transactions;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Characters;
@@ -7,13 +6,13 @@ using Dfo.Server.Data.Characters;
 namespace Dfo.Server.Application.World;
 
 internal sealed class SouthernDaleQuestDomainService(ISouthernDaleDomainStore store,
-    IEventManagementDomainService activities,
+    IContentGate gate,
     IDailyResetRuleService reset, TimeProvider clock, IDomainTransactionAccessor transactions) : ISouthernDaleQuestDomainService
 {
     private DateOnly Period => reset.PeriodDay(clock.GetUtcNow());
 
     public async ValueTask<bool> CanAcceptAsync(CharacterId character, CancellationToken ct) =>
-        await activities.IsOpenAsync<SouthernDaleEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false)
+        await gate.IsAvailableAsync(GatedContent.Quest(ISouthernDaleQuestDomainService.QuestId), clock.GetUtcNow(), ct).ConfigureAwait(false)
         && !await store.HasCompletedDailyQuestAsync(character, Period, ct).ConfigureAwait(false);
 
     public async ValueTask<bool> TryCompleteAsync(CharacterId character, CancellationToken ct)

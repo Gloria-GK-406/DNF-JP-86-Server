@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.UsageQuotas;
@@ -12,7 +11,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.World;
 
 internal sealed class BattleshipGraciaDomainService(
-    BattleshipGraciaRuleService rules, IEventManagementDomainService activities, IDailyResetRuleService daily,
+    BattleshipGraciaRuleService rules, IContentGate gate, IDailyResetRuleService daily,
     TimeProvider clock, IUsageQuotaDomainService quotas, IEventService events,
     IDungeonAdmissionDomainService admission, ICharacterDomainService characters,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits,
@@ -25,7 +24,7 @@ internal sealed class BattleshipGraciaDomainService(
     public async ValueTask<IReadOnlyList<(int DungeonId, int Remaining)>> RemainingAsync(
         CharacterId character, DateTimeOffset at, CancellationToken ct)
     {
-        if (!await activities.IsOpenAsync<BattleshipGraciaEvent>(at, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(BattleshipGraciaRuleService.Port), at, ct).ConfigureAwait(false))
             return [];
         var day = daily.PeriodDay(at);
         var remaining = new List<(int DungeonId, int Remaining)>();
@@ -40,7 +39,7 @@ internal sealed class BattleshipGraciaDomainService(
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
         var at = clock.GetUtcNow();
-        if (!await activities.IsOpenAsync<BattleshipGraciaEvent>(at, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), at, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
         if (rules.EntryRefusal(context) is { } refusal)

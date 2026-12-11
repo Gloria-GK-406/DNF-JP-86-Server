@@ -12,42 +12,21 @@ Dfo.Server.Application/Quests/QuestObjectiveAuthority.cs: GrowthSupportRescueRul
 Dfo.Server.Application/Quests/QuestProgressDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
 Dfo.Server.Application/Quests/QuestTriggerDomainService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
 Dfo.Server.Application/Settlement/QuestCompletionSettlementService.cs: GrowthSupportRescueQuest, GrowthSupportRescueRuleService
-Dfo.Server.Application/World/BattleshipGraciaDomainService.cs: BattleshipGraciaEvent
 Dfo.Server.Application/World/BeanstalkDungeonDomainService.cs: BeanstalkDomainService, BeanstalkRuleService, IBeanstalkPersistence
-Dfo.Server.Application/World/BossTower/BossTowerDomainService.cs: BossTowerEntranceEvent
 Dfo.Server.Application/World/BossTower/DailyBossTowerDomainService.cs: DailyBossTowerEvent
 Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
 Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs: AdventurerTrainingRuleService, IAdventurerTrainingDomainService
 Dfo.Server.Application/World/DungeonFatigueCosts.cs: HotTimeRuleService
 Dfo.Server.Application/World/EntryPlacementRuleService.cs: FarmEvent, IAdventurerTrainingDomainService
-Dfo.Server.Application/World/EpicRoadAccessDomainService.cs: EpicRoadEvent
 Dfo.Server.Application/World/ExperienceBenefitSources.cs: HotTimeProgressService, HotTimeRuleService
-Dfo.Server.Application/World/GoldSilverHornDomainService.cs: GoldSilverHornEntranceEvent
-Dfo.Server.Application/World/GuardianAltarDomainService.cs: GuardianAltarEntranceEvent
-Dfo.Server.Application/World/HalloweenTrainDomainService.cs: HalloweenTrainEvent
 Dfo.Server.Application/World/HellDungeonEntryDomainService.cs: FriendshipHellEvent
-Dfo.Server.Application/World/HerasDungeonDomainService.cs: HerasEntranceEvent
 Dfo.Server.Application/World/HerasRuleService.cs: HerasEntranceEvent
-Dfo.Server.Application/World/KronosDungeonDomainService.cs: KronosEntranceEvent
-Dfo.Server.Application/World/KronosTicketRefillDomainService.cs: KronosEntranceEvent
 Dfo.Server.Application/World/MonsterDeathDomainService.cs: GrowthSupportRescueRuleService
 Dfo.Server.Application/World/MonsterDropDomainService.cs: ILuckyBalloonDomainService
-Dfo.Server.Application/World/MoroLaboratoryEntryDomainService.cs: MoroLaboratoryEvent
-Dfo.Server.Application/World/MoroLaboratoryTestEntrance.cs: MoroLaboratoryEvent
-Dfo.Server.Application/World/RoundTableDungeonDomainService.cs: RoundTableEntranceEvent
-Dfo.Server.Application/World/RoundTableQuestPolicy.cs: RoundTableEntranceEvent
 Dfo.Server.Application/World/SaoTowerDomainService.cs: SaoTowerEntranceEvent
-Dfo.Server.Application/World/SealedTreasureDomainService.cs: SealedTreasureEntranceEvent
-Dfo.Server.Application/World/SouthernDaleDomainService.cs: SouthernDaleEntranceEvent
-Dfo.Server.Application/World/SouthernDaleQuestDomainService.cs: SouthernDaleEntranceEvent
 Dfo.Server.Application/World/SouthernDaleRuleService.cs: SouthernDaleEntranceEvent
-Dfo.Server.Application/World/TauKingdomDomainService.cs: TauKingdomEntranceEvent
-Dfo.Server.Application/World/ThreeKingdomsDungeonDomainService.cs: ThreeKingdomsEntranceEvent
-Dfo.Server.Application/World/TownTransitDomainService.cs: AdventurerTrainingEvent, AdventurerTrainingRuleService, FarmEvent, KronosEntranceEvent, ThreeKingdomsEntranceEvent
-Dfo.Server.Application/World/TreasureCityDomainService.cs: TreasureCityEvent
+Dfo.Server.Application/World/TownTransitDomainService.cs: AdventurerTrainingEvent, AdventurerTrainingRuleService, FarmEvent
 Dfo.Server.Application/World/WorldContentEntryDomainService.cs: GrowthSupportRescueQuest
-Dfo.Server.Application/World/YundyRunDomainService.cs: YundyRunEvent
-Dfo.Server.Application/World/YundyRunShopAccessDomainService.cs: YundyRunEvent
 Dfo.Server.Data/Networking/NetworkMessages.cs: GameGrowthCapsuleWish
 Dfo.Server.Infrastructure/Content/PvfEquipmentReinforcementDefinitionSource.Portable.cs: PvfPhoenixWeaponDefinitionSource
 Dfo.Server.Protocol/Game/DungeonEntry/DungeonEntryCommandPhases.cs: HotTimeClientProjection

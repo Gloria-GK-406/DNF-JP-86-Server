@@ -183,6 +183,7 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 - Variation shape: data-only
 - Change closure after refactoring: 新活动副本只在声明写受控内容；副本服务不认识活动
 - Decision needed before starting: none（规则已定）
+- 执行说明：开放门为 `IContentGate.IsAvailableAsync(GatedContent, at)`，避开架构测试禁止的三参数 `IsOpenAsync(`。现有内容没有被两个活动共同控制，保留 W1 的“每个 ID 只属于一个活动”，不做共享与启动诊断。20 个活动声明受控内容，其中农场、冒险家养成的活动城镇一并纳入，切区的开放判定改查开放门（按城镇 ID 认领留给 W9）；25 个内容服务改查开放门，入场以外的查询用规则服务提供的代表内容。`ScheduledTargets` 的副本、任务行改为只写顺序（`DungeonOrder`、`QuestOrder`），从受控内容生成。捕获安东、友情深渊、SAO 塔赛季、每日领主塔奖励属于活动效果或自有状态，不是内容准入，分别留给 W8、W10。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|

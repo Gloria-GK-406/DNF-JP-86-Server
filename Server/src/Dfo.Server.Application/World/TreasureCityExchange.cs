@@ -27,7 +27,7 @@ internal sealed class TreasureCityEvent(TreasureCityRuleService rules)
             new ManagedEventAvailability(rules.Enabled ? null : "此服务端未启用财宝之城。"));
 }
 
-internal sealed class TreasureCityExchange(IEventManagementDomainService events,
+internal sealed class TreasureCityExchange(IContentGate gate,
     IOnlineCharacterRuntimeDomainService onlineCharacters)
 {
     internal async ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, int? shopId,
@@ -35,5 +35,5 @@ internal sealed class TreasureCityExchange(IEventManagementDomainService events,
         || (TreasureCityRuleService.MatchesExchangeShop(npcId, shopId)
             && onlineCharacters.StandingOf(session)?.Position is { } position
             && TreasureCityRuleService.IsExchangeArea(position.TownId, position.AreaId)
-            && await events.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false));
+            && await gate.IsAvailableAsync(GatedContent.Dungeon(TreasureCityRuleService.DungeonId), now, ct).ConfigureAwait(false));
 }

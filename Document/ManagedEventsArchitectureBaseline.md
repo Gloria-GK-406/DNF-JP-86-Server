@@ -11,7 +11,7 @@
 |---|---|---|---|
 | offered outward | GM 管理页 | 托管活动通用配置、启停、期次、专属参数 | `GmWeb/ManagedEvents`、`Web/gm-admin/src/events` |
 | offered outward | A21 客户端 | `0x006C` 日历与 HUD 标记行、`0x033F` 定时行、`0x027F` 动态 NPC、各活动专属帧 | `Protocol/Game/ManagedEvents`、`Protocol/Game/<活动>` |
-| offered outward | 主干玩法 | 开放判定 `IEventManagementDomainService.IsOpenAsync<T>` | `Abstractions/Events/EventServices.cs` |
+| offered outward | 主干玩法 | 受控内容开放门 `IContentGate`；活动自身玩法的开放判定 `IEventManagementDomainService.IsOpenAsync<T>` | `Abstractions/World/ContentGate.cs`、`Abstractions/Events/EventServices.cs` |
 | depended on | 主干领域（物品发放、邮件、角色、副本、任务、经验疲劳） | 各领域 `Abstractions` 契约 | `Abstractions/<领域>` |
 | depended on | PVF | 活动内容源（`Pvf*DefinitionSource`） | `Infrastructure/Content` |
 | depended on | SQLite | `event_configuration`、`event_activation_state` 与各活动进度表 | `Persistence/Events` |
@@ -90,7 +90,7 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 
 | Instruction class | Dominant path | Rough share | Other observed paths | Direction | Confidence | Evidence |
 |---|---|---|---|---|---|---|
-| 活动开放判定 | 活动所属服务调用 `IsOpenAsync<T>` | 全部 | — | stable | confirmed | 各 `*DomainService` |
+| 活动开放判定 | 受控副本、任务、城镇的准入经 `IContentGate` 按内容 ID 查询；活动自身玩法调用 `IsOpenAsync<T>` | 全部 | — | stable | confirmed | `ManagedContentGate.cs`、各 `*DomainService` |
 | 生命周期、GM 配置 | E1 通用管理 | 全部 | — | stable | confirmed | `ManagedEvents.md` |
 | 日历、HUD 标记行、公告 | 声明 `Calendar`，依赖部署或参数的活动经 `ProjectCalendar` 选择、改写 | 全部 | 非活动的主干行（安图恩团本频道标记）经 `ITrunkEventInfoDomainService` | stable | confirmed | `ManagedEventSurfaceProjection.cs` |
 | 活动专属客户端帧 | `IManagedEventClientParticipant` 锚点 | 33 处 | 约 8 个活动走 `ISessionEntryParticipant`；HotTime 直连 3 个 handler | migrating to 只走活动参与者锚点（默认） | likely | `Protocol/Game/<活动>` |
@@ -113,7 +113,6 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 | Area | Observation | Hypothesis | Needed decision |
 |---|---|---|---|
 | E4 安放位置 | 31 个在 `Events/Features/<活动>`，约 21 个副本入场型声明散在 224 个文件的 `World/`，另有 3 个在 `Characters`、`Guilds` | 两种结构并存，新活动无法判断照哪种写 | 已决定：副本是游戏机制留在副本体系；活动声明与外壳统一进活动目录（D-ME3） |
-| 副本开放门的事实 | 9 个入场活动在声明 `ScheduledTargets.Dungeons` 里列出受控副本（供客户端定时行），对应副本服务又各自调用 `IsOpenAsync<具体活动>` 做服务端准入 | 同一事实“哪个活动控制哪个副本”存了两份，且副本服务因此认识具体活动 | 默认：活动声明受控内容一次，客户端投影与服务端准入同读这一份 |
 | E7 登记形态 | 至少五种：独立 `*Registration.cs`、`XxxEvent.Register`、`AddXxx()`、`ApplicationModule` 内联、`DungeonContentsRegistration` 集中 | 无统一入口约定 | 默认：每活动一个登记入口，由模块自动发现或单行登记 |
 
 ## Open Questions

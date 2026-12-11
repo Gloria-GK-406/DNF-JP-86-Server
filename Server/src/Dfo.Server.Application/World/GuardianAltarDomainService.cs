@@ -5,7 +5,6 @@ using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Execution;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Parties;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
@@ -20,7 +19,7 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     GuardianAltarRuntimeStore state, ISelectedSessionDomainService sessions, ICharacterDomainService characters,
     IDungeonAdmissionDomainService admission, IDungeonVisitDomainService visits, IDungeonRunCombatDomainService runs,
     IDungeonEntryIntentDomainService intents, IItemDeliveryDomainService delivery, IDailyResetRuleService daily,
-    IDomainTransactionAccessor transactions, TimeProvider clock, IEventManagementDomainService events, IPartyService parties,
+    IDomainTransactionAccessor transactions, TimeProvider clock, IContentGate gate, IPartyService parties,
     IOnlineCharacterRuntimeDomainService onlineCharacters, ICharacterActivityAdmission activityAdmission) : IGuardianAltarDomainService,
     IDomainEventSubscriber<DungeonParticipantLeft>
 {
@@ -29,7 +28,7 @@ internal sealed class GuardianAltarDomainService(IGuardianAltarRuleService rules
     public GuardianAltarSpawnView DescribeSpawn(GuardianAltarSpawn spawn) => rules.DescribeSpawn(spawn);
     private async ValueTask<bool> IsOpenAsync(SelectedSessionIdentity session, CancellationToken ct) =>
         session.AccountId.Value > 0
-        && await events.IsOpenAsync<GuardianAltarEntranceEvent>(clock.GetUtcNow(), ct).ConfigureAwait(false);
+        && await gate.IsAvailableAsync(GuardianAltarRuleService.Activity, clock.GetUtcNow(), ct).ConfigureAwait(false);
     private DateOnly Period() => DateOnly.FromDateTime(daily.PeriodStart(clock.GetUtcNow()).ToOffset(TimeSpan.FromHours(8)).DateTime);
     private static void Writing(string method) => GameplayWriteAssertion.Writing(nameof(GuardianAltarDomainService) + "." + method);
     public async ValueTask<GuardianAltarProgress> ReadProgressAsync(CharacterId character, CancellationToken ct) =>

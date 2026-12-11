@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.Effects;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
@@ -13,13 +12,13 @@ namespace Dfo.Server.Application.World;
 internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonAdmissionDomainService admission,
     IDungeonStructureRuleService layouts, IDungeonVisitDomainService visits, IDailyDungeonEntryLedger entries,
     DungeonRunStore.YundyRunService runs, IItemDeliveryDomainService delivery,
-    IDailyResetRuleService days, TimeProvider clock, IEventManagementDomainService events,
+    IDailyResetRuleService days, TimeProvider clock, IContentGate gate,
     INpcShopDomainService shops) : IYundyRunDomainService
 {
     public async ValueTask<byte?> ReadRemainingEntriesAsync(AccountId account, DateTimeOffset now, CancellationToken ct)
     {
         if (!rules.Enabled) return null;
-        if (!await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false)) return 0;
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(YundyRun.DungeonId), now, ct).ConfigureAwait(false)) return 0;
         var consumed = await entries.ReadConsumedAsync(YundyRun.DungeonId, account, days.PeriodDay(now), ct).ConfigureAwait(false);
         return rules.RemainingEntries(consumed);
     }
@@ -27,7 +26,7 @@ internal sealed class YundyRunDomainService(YundyRunRuleService rules, IDungeonA
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (!await events.IsOpenAsync<YundyRunEvent>(now, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(YundyRun.DungeonId), now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
         if (await rules.PlanEntryAsync(context, ct).ConfigureAwait(false) is not { } plan)
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);

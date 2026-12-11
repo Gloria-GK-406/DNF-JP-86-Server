@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Sessions;
 using Dfo.Server.Abstractions.UsageQuotas;
@@ -16,7 +15,7 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
     IDungeonVisitDomainService visits, IDungeonStructureRuleService layouts, IDungeonRunCombatDomainService runs,
     ISelectedSessionDomainService sessions, IOnlineCharacterRuntimeDomainService runtime,
     ICharacterDomainService characters, IDailyResetRuleService daily, IUsageQuotaDomainService quotas,
-    IItemDeliveryDomainService delivery, IEventService events, IEventManagementDomainService management,
+    IItemDeliveryDomainService delivery, IEventService events, IContentGate gate,
     TimeProvider clock) : ITreasureCityDomainService
 {
     public DungeonRunKind Kind => DungeonRunKind.TreasureCity;
@@ -27,7 +26,7 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
         if (!rules.AcceptsEntryRequest(context))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.MissingPrerequisite);
         var now = clock.GetUtcNow();
-        if (!await management.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false))
+        if (!await gate.IsAvailableAsync(GatedContent.Dungeon(context.DungeonId), now, ct).ConfigureAwait(false))
             return DungeonEntryAttempt.Refused(DungeonEntryFailure.OutsideOpeningHours);
 
         TreasureCityDefinition? content;
@@ -75,7 +74,7 @@ internal sealed class TreasureCityDomainService(TreasureCityRuleService rules, I
         var now = clock.GetUtcNow();
         if (rules.LastMilestone == 0 || daily.PeriodDay(clearedAt) != daily.PeriodDay(now)
             || !TreasureCityRuleService.CountsClearsOf(run.Layout)
-            || !await management.IsOpenAsync<TreasureCityEvent>(now, ct).ConfigureAwait(false))
+            || !await gate.IsAvailableAsync(GatedContent.Dungeon(TreasureCityRuleService.DungeonId), now, ct).ConfigureAwait(false))
             return;
         TreasureCityDefinition? content;
         try { content = await rules.DefinitionAsync(ct).ConfigureAwait(false); }

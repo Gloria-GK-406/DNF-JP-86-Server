@@ -18,8 +18,8 @@ public sealed class SouthernDaleEntranceEvent : IManagedEventDeclaration
         },
         ScheduledTargets = new()
         {
-            Dungeons = new(10, [SouthernDaleRuleService.DungeonId]),
-            Quests = new(10, [ISouthernDaleQuestDomainService.QuestId]),
+            DungeonOrder = 10,
+            QuestOrder = 10,
         },
         Calendar = [new(), SharedEntranceEventInfo.Marker],
     };

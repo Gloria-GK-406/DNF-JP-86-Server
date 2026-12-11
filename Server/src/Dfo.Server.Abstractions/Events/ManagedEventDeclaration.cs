@@ -63,11 +63,15 @@ public interface IManagedEventSeasonReset
     ValueTask ResetSeasonAsync(CancellationToken ct);
 }
 
+/// <summary>
+/// Client schedule rows. Dungeon and quest rows list the controlled content in declared order, so each ID is written
+/// once; their value is the rows' position among the same frame kind.
+/// </summary>
 public sealed record ManagedEventScheduledTargets
 {
-    public ManagedEventScheduledRows<int>? Dungeons { get; init; }
+    public int? DungeonOrder { get; init; }
     public ManagedEventScheduledRows<(int Category, int ContentId)>? Activities { get; init; }
-    public ManagedEventScheduledRows<int>? Quests { get; init; }
+    public int? QuestOrder { get; init; }
 }
 
 /// <summary>A contribution's position among rows of the same frame kind. Preserve the declared order within Targets.</summary>

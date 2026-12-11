@@ -12,10 +12,7 @@ internal sealed class HerasEntranceEvent : IManagedEventDeclaration
         DateTimeOffset.UnixEpoch, new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
         ControlledContent = new() { Dungeons = [HerasRuleService.Dungeon] },
-        ScheduledTargets = new()
-        {
-            Dungeons = new(30, [HerasRuleService.Dungeon]),
-        },
+        ScheduledTargets = new() { DungeonOrder = 30 },
         Calendar = [new() { HasDetail = false, CarriesNotices = false }],
     };
 }

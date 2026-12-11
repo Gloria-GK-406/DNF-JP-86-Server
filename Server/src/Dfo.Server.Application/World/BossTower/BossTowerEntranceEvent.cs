@@ -11,10 +11,7 @@ internal sealed class BossTowerEntranceEvent : IManagedEventDeclaration
         new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
         ControlledContent = new() { Dungeons = [BossTowerRuleService.DungeonId] },
-        ScheduledTargets = new()
-        {
-            Dungeons = new(60, [BossTowerRuleService.DungeonId]),
-        },
+        ScheduledTargets = new() { DungeonOrder = 60 },
         Calendar = [new()],
     };
 }

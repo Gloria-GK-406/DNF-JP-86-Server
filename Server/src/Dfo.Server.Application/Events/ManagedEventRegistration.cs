@@ -57,9 +57,9 @@ internal static partial class ManagedEventRegistration
     {
         if (registered.ScheduledTargets is not { } previous || incoming.ScheduledTargets is not { } current) return;
 
-        RequireUnique("scheduled dungeon", previous.Dungeons?.Order, current.Dungeons?.Order);
+        RequireUnique("scheduled dungeon", previous.DungeonOrder, current.DungeonOrder);
         RequireUnique("scheduled activity", previous.Activities?.Order, current.Activities?.Order);
-        RequireUnique("scheduled quest", previous.Quests?.Order, current.Quests?.Order);
+        RequireUnique("scheduled quest", previous.QuestOrder, current.QuestOrder);
 
         void RequireUnique(string frameKind, int? previousOrder, int? currentOrder)
         {
@@ -100,11 +100,11 @@ internal static partial class ManagedEventRegistration
             RequireContent("dungeon", content.Dungeons);
             RequireContent("quest", content.Quests);
             RequireContent("town", content.Towns);
-            if (definition.ScheduledTargets?.Dungeons?.Targets.Except(content.Dungeons).FirstOrDefault() is > 0 and var dungeon)
-                throw new InvalidOperationException($"Scheduled dungeon {dungeon} of '{key}' is not controlled content.");
-            if (definition.ScheduledTargets?.Quests?.Targets.Except(content.Quests).FirstOrDefault() is > 0 and var quest)
-                throw new InvalidOperationException($"Scheduled quest {quest} of '{key}' is not controlled content.");
         }
+        if (definition.ScheduledTargets?.DungeonOrder is not null && definition.ControlledContent?.Dungeons is not { IsEmpty: false })
+            throw new InvalidOperationException($"Managed event '{key}' schedules dungeon rows but controls no dungeon.");
+        if (definition.ScheduledTargets?.QuestOrder is not null && definition.ControlledContent?.Quests is not { IsEmpty: false })
+            throw new InvalidOperationException($"Managed event '{key}' schedules quest rows but controls no quest.");
 
         if (definition.Deployment is { } deployment)
         {

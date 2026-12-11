@@ -18,6 +18,7 @@ internal sealed class FarmEvent(FarmRuleService rules, FarmTownNpcRuleService to
         new(0, "initial", false, "小羊牧场", "牧场", "从赛丽亚房间进入牧场，培养小羊并累计积分。", "", "", null, null),
         SupportsNewSeason: true)
     {
+        ControlledContent = new() { Towns = [TownId] },
         Deployment = new("SheepFarm") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
         Calendar = [new()],
     };

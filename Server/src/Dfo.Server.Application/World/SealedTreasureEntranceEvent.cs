@@ -11,10 +11,7 @@ internal sealed class SealedTreasureEntranceEvent : IManagedEventDeclaration
         new DateTimeOffset(2037, 12, 31, 23, 59, 59, TimeSpan.FromHours(8))), SupportsNewSeason: false)
     {
         ControlledContent = new() { Dungeons = [SealedTreasureRuleService.DungeonId] },
-        ScheduledTargets = new()
-        {
-            Dungeons = new(40, [SealedTreasureRuleService.DungeonId]),
-        },
+        ScheduledTargets = new() { DungeonOrder = 40 },
         Calendar = [new()],
     };
 }
