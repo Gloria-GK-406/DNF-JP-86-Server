@@ -100,7 +100,7 @@ public sealed class HotTimeActivityTests
             services.RemoveAll<IGameplayBenefitSource<DungeonExperienceBenefitContext>>();
             services.AddSingleton<IExperienceCalculationDomainService, ExperienceCalculationDomainService>();
             services.AddSingleton<IExperienceValuationDomainService, FixedExperience>();
-            services.AddSingleton<IGameplayBenefitSource<DungeonExperienceBenefitContext>, HotTimeExperienceBenefits>();
+            services.AddSingleton<IGameplayBenefitSource<DungeonExperienceBenefitContext>, Dfo.Server.Application.Events.Features.HotTime.HotTimeExperienceBenefits>();
             services.AddSingleton(TestRequired.Absent<IGuildMonthlyContributionDomainService>((method, _) =>
                 method.Name == nameof(IGuildMonthlyContributionDomainService.RecordClearAsync) ? ValueTask.CompletedTask : null));
         });

@@ -93,6 +93,23 @@ public sealed record MonsterDropContext(
     public int PartyMemberCount => this.Participants.Length;
 }
 
+/// <summary>Where a contribution's drops join the ground list. The list order numbers the ground items on the wire.</summary>
+public enum WorldDropPosition
+{
+    AfterMonsterDrops,
+    AfterWorldTable,
+}
+
+/// <summary>
+/// Drops an activity adds to a monster's ground loot while the run allows activity drops. Contributions only add:
+/// each draws from its own seeded random and its drops join at its position, in registration order.
+/// </summary>
+public interface IWorldDropContribution
+{
+    WorldDropPosition Position => WorldDropPosition.AfterWorldTable;
+    ValueTask<IReadOnlyList<RolledDrop>> DrawAsync(MonsterDropRequest request, CancellationToken ct);
+}
+
 /// <summary>Input shared by drop sources behind the generation boundary.</summary>
 public sealed record MonsterDropRequest(int MonsterCode, MonsterDropContext Context)
 {

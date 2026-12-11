@@ -1,5 +1,4 @@
 # 主干文件对具体活动的现存引用。只减不增，重构完成时为空。见 Document/ManagedEventsRefactoringPlan.md W0。
-Dfo.Server.Application/Characters/CharacterExperienceAwardDomainService.cs: IFourDayChallengeDomainService
 Dfo.Server.Application/Characters/CharacterFatigueDomainService.cs: HotTimeProgressService
 Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEvent
 Dfo.Server.Application/Effects/ReplayStateDomainService.cs: GrowthSupportRescueQuest, IJoustProjectionDomainService
@@ -18,11 +17,9 @@ Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
 Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs: AdventurerTrainingRuleService, IAdventurerTrainingDomainService
 Dfo.Server.Application/World/DungeonFatigueCosts.cs: HotTimeRuleService
 Dfo.Server.Application/World/EntryPlacementRuleService.cs: FarmEvent, IAdventurerTrainingDomainService
-Dfo.Server.Application/World/ExperienceBenefitSources.cs: HotTimeProgressService, HotTimeRuleService
 Dfo.Server.Application/World/HellDungeonEntryDomainService.cs: FriendshipHellEvent
 Dfo.Server.Application/World/HerasRuleService.cs: HerasEntranceEvent
 Dfo.Server.Application/World/MonsterDeathDomainService.cs: GrowthSupportRescueRuleService
-Dfo.Server.Application/World/MonsterDropDomainService.cs: ILuckyBalloonDomainService
 Dfo.Server.Application/World/SaoTowerDomainService.cs: SaoTowerEntranceEvent
 Dfo.Server.Application/World/SouthernDaleRuleService.cs: SouthernDaleEntranceEvent
 Dfo.Server.Application/World/TownTransitDomainService.cs: AdventurerTrainingEvent, AdventurerTrainingRuleService, FarmEvent
