@@ -17,22 +17,6 @@ using Dfo.Server.Application.Scheduling;
 
 namespace Dfo.Server.Application.World;
 
-internal sealed class TerraRaceEvent(TerraRaceTownRuleService town)
-    : IManagedEventDeclaration, IManagedEventDynamicSurface
-{
-    public static ManagedEventDefinition Definition { get; } = new(ITerraRaceDomainService.EventId, "terra-race",
-        new(0, "initial", false, "泰拉遗迹竞速", "泰拉遗迹竞速",
-            "单人限时击破遗迹目标，个人最佳成绩进入本期排行榜。", "", "", null, null), SupportsNewSeason: true)
-    {
-        ControlledContent = new() { Dungeons = [ITerraRaceDomainService.DungeonId] },
-        Deployment = new("TerraRace") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
-        Calendar = [new()],
-    };
-
-    public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
-        await town.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } gate ? [gate] : [];
-}
-
 internal sealed class TerraRaceTownRuleService(ITownDefinitionSource towns)
 {
     private const int EntranceNpcId = 207;
@@ -81,7 +65,7 @@ internal sealed class TerraRaceDomainService(TerraRaceRuleService rules, IConten
 
     private async ValueTask<EventConfiguration?> OpenConfigurationAsync(DateTimeOffset at, CancellationToken ct) =>
         await IsOpenAsync(at, ct).ConfigureAwait(false)
-            ? await configurations.ConfigurationAsync(TerraRaceEvent.Definition.EventId, ct).ConfigureAwait(false)
+            ? await configurations.ConfigurationAsync(ITerraRaceDomainService.EventId, ct).ConfigureAwait(false)
             : null;
 
     public async ValueTask<DungeonEntryAttempt> EnterAsync(DungeonEntryContext context, CancellationToken ct)
@@ -159,13 +143,10 @@ internal static class TerraRaceRegistration
 {
     internal static void AddTerraRace(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddManagedEvent<TerraRaceEvent>();
+        services.AddTerraRaceEntrance();
         services.TryAddSingleton(TerraRaceOptions.From(configuration));
         services.TryAddSingleton<TerraRaceRuleService>();
         services.TryAddSingleton<ITerraRaceDomainService, TerraRaceDomainService>();
         services.TryAddSingleton<TerraRaceTownRuleService>();
-        services.AddScoped<DailyDungeonEntryRefresh<TerraRaceEvent>>();
-        services.AddScheduledTaskFactory(sp => new("terra-race.daily-refresh",
-            new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(DailyDungeonEntryRefresh<TerraRaceEvent>)));
     }
 }

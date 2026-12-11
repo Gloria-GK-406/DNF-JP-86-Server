@@ -32,23 +32,23 @@ internal static class DungeonContentsRegistration
     {
         services.AddTerraRace(configuration);
         services.AddSouthernDaleEntrance();
-        services.AddManagedEvent<BattleshipGraciaEvent>();
+        services.AddBattleshipGraciaEntrance();
         services.TryAddSingleton(new BattleshipGraciaRuleService(configuration));
         services.TryAddSingleton<IBattleshipGraciaDomainService, BattleshipGraciaDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IBattleshipGraciaDomainService>());
-        services.AddManagedEvent<TauKingdomEntranceEvent>();
-        services.AddManagedEvent<HalloweenTrainEvent>();
+        services.AddTauKingdomEntrance();
+        services.AddHalloweenTrainEntrance();
         services.TryAddSingleton(new HalloweenTrainOptions(configuration.GetValue("HalloweenTrain:MaxCandyCartBonus", 10)));
         services.TryAddSingleton<HalloweenTrainRuleService>();
         services.TryAddSingleton<IHalloweenTrainDomainService, HalloweenTrainDomainService>();
-        services.AddManagedEvent<EpicRoadEvent>();
+        services.AddEpicRoadEntrance();
         services.TryAddSingleton(new EpicRoadLootOptions(configuration.GetValue("EpicRoad:EquipmentDrops", true)));
         services.TryAddSingleton<EpicRoadRuleService>();
         services.TryAddSingleton<IEpicRoadDomainService, EpicRoadDomainService>();
         services.TryAddSingleton<IEpicRoadAccessDomainService, EpicRoadAccessDomainService>();
         services.AddSingleton<INpcShopParticipant, EpicRoadShopParticipant>();
         services.AddHerasEntrance();
-        services.AddManagedEvent<MoroLaboratoryEvent>();
+        services.AddMoroLaboratoryEntrance();
         var defenseSeconds = configuration.GetValue("MoroLaboratory:DefenseSeconds", 120);
         var rewardFragments = configuration.GetValue("MoroLaboratory:RewardFragments", 4);
         if (defenseSeconds is < 1 or > 600 || rewardFragments is < 1 or > 1_000)
@@ -60,9 +60,9 @@ internal static class DungeonContentsRegistration
             ? new CharacterId(testCharacterId) : (CharacterId?)null;
         services.TryAddSingleton(new MoroLaboratoryTestEntranceOptions(testCharacter));
         services.TryAddSingleton<ISelectCharacterSpawnOverrideDomainService, MoroLaboratoryTestEntrance>();
-        services.AddManagedEvent<SealedTreasureEntranceEvent>();
-        services.AddManagedEvent<GoldSilverHornEntranceEvent>();
-        services.AddManagedEvent<GothicPartyEntranceEvent>();
+        services.AddSealedTreasureEntrance();
+        services.AddGoldSilverHornEntrance();
+        services.AddGothicPartyEntrance();
         services.TryAddSingleton(GothicPartyRuleService.ReadSettings(configuration));
         services.TryAddSingleton<GothicPartyRuleService>();
         services.TryAddSingleton<GothicPartyDungeonDomainService>();
@@ -72,7 +72,7 @@ internal static class DungeonContentsRegistration
             (party, visit, ct) => party.CanAccessShopAsync(visit.Session, visit.NpcId,
                 visit.ShopId ?? GothicPartyRuleService.ShopId, visit.At, ct));
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<GothicPartyDungeonDomainService>());
-        services.AddManagedEvent<BossTowerEntranceEvent>();
+        services.AddBossTowerEntrance();
         services.AddDailyBossTower(configuration);
         services.AddSaoTowerEntrance();
         services.AddFriendshipHell();
@@ -96,7 +96,7 @@ internal static class DungeonContentsRegistration
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IRoundTableDungeonDomainService>());
 
         services.AddBeanstalk(configuration);
-        services.AddManagedEvent<KronosEntranceEvent>();
+        services.AddKronosEntrance();
         var kronosNormalReward = configuration.GetValue("Kronos:NormalClearFragments", 3);
         var kronosGuildReward = configuration.GetValue("Kronos:GuildClearFragments", 6);
         services.TryAddSingleton(sp => new KronosDungeonRuleService(
@@ -110,7 +110,7 @@ internal static class DungeonContentsRegistration
             "kronos.ticket-refill.online", 3, "RefillOnlineKronosTickets");
         services.AddDomainEvent<KronosTicketsRefilled>("kronos.tickets-refilled", 1);
 
-        services.AddManagedEvent<ThreeKingdomsEntranceEvent>();
+        services.AddThreeKingdomsEntrance();
 
         var normalCrests = configuration.GetValue("ThreeKingdoms:NormalCrests", 2);
         var guildCrests = configuration.GetValue("ThreeKingdoms:GuildCrests", 4);
@@ -143,7 +143,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<ILostLandConsumableRuleService, LostLandConsumableRuleService>();
         services.TryAddSingleton<ILostLandConsumableDomainService, LostLandConsumableDomainService>();
         var yundy = configuration.GetSection("YundyRun");
-        services.AddManagedEvent<YundyRunEvent>();
+        services.AddYundyRunEntrance(yundy.GetValue<bool>("Enabled"));
         services.TryAddSingleton(new YundyRunOptions(yundy.GetValue<bool>("Enabled"),
             yundy.GetValue("DailyEntries", 3), yundy.GetValue("LimitSeconds", 60),
             yundy.GetValue("MaxPickups", 240), yundy.GetValue("FinishBonus", 50), yundy.GetValue<bool>("GrantRewards")));
@@ -153,12 +153,6 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<YundyRunShopAccessDomainService>();
         services.AddNpcShopParticipant<YundyRunShopAccessDomainService>([YundyRun.ShopNpcId], [],
             (yundy, visit, ct) => yundy.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
-        if (yundy.GetValue<bool>("Enabled"))
-        {
-            services.AddScoped<DailyDungeonEntryRefresh<YundyRunEvent>>();
-            services.AddScheduledTaskFactory(sp => new("yundy-run.daily-refresh",
-                new DailyResetTaskSchedule(sp.GetRequiredService<IDailyResetRuleService>()), typeof(DailyDungeonEntryRefresh<YundyRunEvent>)));
-        }
         services.TryAddSingleton<IHerasDungeonDomainService, HerasDungeonDomainService>();
         services.TryAddSingleton<IHerasQuotaDomainService, HerasQuotaDomainService>();
         services.TryAddSingleton<IGiantDragonRuleService, GiantDragonRuleService>();
@@ -192,7 +186,7 @@ internal static class DungeonContentsRegistration
         services.TryAddSingleton<TreasureCityExchange>();
         services.AddNpcShopParticipant<TreasureCityExchange>([TreasureCityRuleService.ExchangeNpcId], [TreasureCityRuleService.ExchangeShopId],
             (exchange, visit, ct) => exchange.CanAccessShopAsync(visit.Session, visit.NpcId, visit.ShopId, visit.At, ct));
-        services.AddManagedEvent<TreasureCityEvent>();
+        services.AddTreasureCityEntrance();
         services.TryAddSingleton<ISealedTreasureDomainService, SealedTreasureDomainService>();
         services.TryAddSingleton<ISouthernDaleDomainService, SouthernDaleDomainService>();
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<ISouthernDaleDomainService>());

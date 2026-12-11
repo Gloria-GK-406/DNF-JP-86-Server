@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using System.Buffers.Binary;
 using System.Text.Json;
 using Dfo.Server.Abstractions.World;

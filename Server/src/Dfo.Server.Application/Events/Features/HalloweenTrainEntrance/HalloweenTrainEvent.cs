@@ -1,7 +1,8 @@
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
+using Dfo.Server.Application.World;
 
-namespace Dfo.Server.Application.World;
+namespace Dfo.Server.Application.Events;
 
 internal sealed class HalloweenTrainEvent : IManagedEventDeclaration
 {

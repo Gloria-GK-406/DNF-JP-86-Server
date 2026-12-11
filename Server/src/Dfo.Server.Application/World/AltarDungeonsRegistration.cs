@@ -22,7 +22,7 @@ internal static class AltarDungeonsRegistration
 {
     internal static IServiceCollection AddAltarDungeons(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddManagedEvent<GuardianAltarEntranceEvent>();
+        services.AddGuardianAltarEntrance();
 
         services.TryAddSingleton(AltarPolicyFrom(configuration));
         services.TryAddSingleton<IAltarDungeonRuleService, AltarDungeonRuleService>();
