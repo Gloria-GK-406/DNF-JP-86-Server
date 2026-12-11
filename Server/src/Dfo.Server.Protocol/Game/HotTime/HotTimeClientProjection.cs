@@ -24,6 +24,7 @@ internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTim
                 when change.EventId == HotTimeEvent.Definition.EventId => ManagedEventClientAnchor.RefreshTail,
             ManagedEventClientContext.TownReturn { OwnState: true } =>
                 ManagedEventClientAnchor.AfterTownReturn,
+            ManagedEventClientContext.FatigueProjected => ManagedEventClientAnchor.AfterFatigue,
             _ => (ManagedEventClientAnchor?)null,
         };
         if (anchor is null) return [];
@@ -31,7 +32,7 @@ internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTim
         if (context.Moment is ManagedEventClientMoment.Entry or ManagedEventClientMoment.Refresh)
         {
             var balance = await fatigue.BalanceAtAsync(context.Session.CharacterId, context.At, ct).ConfigureAwait(false);
-            if (balance.HotTimeConsumed.HasValue) frames.Add(new FatigueNotification(balance));
+            if (balance.NativeBurnProgress.HasValue) frames.Add(new FatigueNotification(balance));
         }
         if (context.Moment != ManagedEventClientMoment.Entry)
         {
@@ -42,7 +43,7 @@ internal sealed class HotTimeClientProjection(IHotTimePlayerDomainService hotTim
         return frames.Count == 0 ? [] : [new(anchor.Value, frames)];
     }
 
-    internal static IReadOnlyList<CharacterBuffStateMessage> Frames(HotTimeBuffState state)
+    private static IReadOnlyList<CharacterBuffStateMessage> Frames(HotTimeBuffState state)
     {
         if (state.ActiveBuffId == 0 && state.RemovedBuffIds.IsDefaultOrEmpty) return [];
         var frames = new List<CharacterBuffStateMessage>();
@@ -59,5 +60,5 @@ internal static class HotTimeProtocolRegistration
     public static void AddHotTimeSlice(this IServiceCollection services) =>
         services.AddManagedEventClientParticipant<HotTimeClientProjection>(
             new(ManagedEventClientAnchor.EntryAfterInformation, 509), new(ManagedEventClientAnchor.RefreshTail, 509),
-            new(ManagedEventClientAnchor.AfterTownReturn, 509));
+            new(ManagedEventClientAnchor.AfterTownReturn, 509), new(ManagedEventClientAnchor.AfterFatigue, 509));
 }

@@ -91,6 +91,7 @@ NPC 传送药水（`[npc teleport potion]`）属于原生传送机制：内容�
 | 在线刷新 | 共享投影一次取时，传入精确会话及刷新原因。锚点是 `RefreshAfterInformation`、`RefreshAfterSchedules`、`RefreshTail` | 投递侧按收件人组帧，开始及返回前核对会话。通知处理遵循只读边界 |
 | 回城 | 用调用方交付的角色快照、其采样时间和会话。帧接在 `AfterTownReturn`，缺活动快照时跳过 | 复用回城命令的投影及交付边界 |
 | 随身库存变动 | 邮件附件成功入包后，按精确会话交付变动的物品 ID；活动按需在 `AfterCarriedItemsChanged` 补发自身帧 | 保持领取 ACK 在前，不重发活动日历 |
+| 疲劳投影 | 换房、疲劳刷新与副本入场发出疲劳帧后，传入精确会话和本次采样时间；帧紧接在 `AfterFatigue`，须是通知帧 | 沿用调用方的发送边界，刷新侧与疲劳帧同批登记 |
 | 城镇切区 | 切区成功后传入目的区域和本次切区时间，仅运行登记了 `AfterTownAreaArrival` 的参与者 | 共享显隐从 `IActivityTownNpcDomainService` 读取，玩法状态由对应参与者读取。通知按精确会话组帧 |
 
 活动可发出 `EventRefreshReason.EventSignal`，携带本活动 ID 和由活动定义的种类。处理该信号的参与者按 ID 与种类选择是否返回专属帧。刷新原因与通关后的刷新见 [托管活动通知](EventsAndNotifications.md#托管活动通知)。

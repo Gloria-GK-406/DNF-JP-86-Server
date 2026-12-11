@@ -1,5 +1,4 @@
 # 主干文件对具体活动的现存引用。只减不增，重构完成时为空。见 Document/ManagedEventsRefactoringPlan.md W0。
-Dfo.Server.Application/Characters/CharacterFatigueDomainService.cs: HotTimeProgressService
 Dfo.Server.Application/Characters/LuckyCharacterEventQuery.cs: LuckyCharacterEvent
 Dfo.Server.Application/Effects/ReplayStateDomainService.cs: GrowthSupportRescueQuest, IJoustProjectionDomainService
 Dfo.Server.Application/GameplayParameters/GameplayParameterRuleService.cs: DropRateEvent, UnlimitedFatigueEvent
@@ -15,7 +14,6 @@ Dfo.Server.Application/World/BeanstalkDungeonDomainService.cs: BeanstalkDomainSe
 Dfo.Server.Application/World/BossTower/DailyBossTowerDomainService.cs: DailyBossTowerEvent
 Dfo.Server.Application/World/CaptureAntonieDomainService.cs: CaptureAntonieEvent
 Dfo.Server.Application/World/DungeonEntryRoutingDomainService.cs: AdventurerTrainingRuleService, IAdventurerTrainingDomainService
-Dfo.Server.Application/World/DungeonFatigueCosts.cs: HotTimeRuleService
 Dfo.Server.Application/World/EntryPlacementRuleService.cs: FarmEvent, IAdventurerTrainingDomainService
 Dfo.Server.Application/World/HellDungeonEntryDomainService.cs: FriendshipHellEvent
 Dfo.Server.Application/World/HerasRuleService.cs: HerasEntranceEvent
@@ -26,14 +24,10 @@ Dfo.Server.Application/World/TownTransitDomainService.cs: AdventurerTrainingEven
 Dfo.Server.Application/World/WorldContentEntryDomainService.cs: GrowthSupportRescueQuest
 Dfo.Server.Data/Networking/NetworkMessages.cs: GameGrowthCapsuleWish
 Dfo.Server.Infrastructure/Content/PvfEquipmentReinforcementDefinitionSource.Portable.cs: PvfPhoenixWeaponDefinitionSource
-Dfo.Server.Protocol/Game/DungeonEntry/DungeonEntryCommandPhases.cs: HotTimeClientProjection
-Dfo.Server.Protocol/Game/DungeonEntry/GameSelectDungeonCommand.cs: IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/DungeonEntry/RoundTableQuestOfferParticipant.cs: RoundTableEntranceEvent
-Dfo.Server.Protocol/Game/GameMapLoadingCommandHandler.cs: HotTimeClientProjection, IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/LuckyCharacter/LuckyCharacterClientParticipant.cs: LuckyCharacterEvent
 Dfo.Server.Protocol/Game/ReinforceItem/GameReinforceItemCommand.cs: IPhoenixWeaponDomainService, PhoenixWeaponPanel, PhoenixWeaponPanelMessage
 Dfo.Server.Protocol/Game/ReplayStateProjectionDelivery.cs: JoustPayloadCodec
 Dfo.Server.Protocol/Game/SelectCharacter/Entry/SessionEntrySlots.cs: HotDealAnnouncement
 Dfo.Server.Protocol/Game/SouthernDale/SouthernDaleClientParticipant.cs: SouthernDaleEntranceEvent
-Dfo.Server.Protocol/Game/StateSynchronization/SelectedSessionRefreshCommands.cs: HotTimeClientProjection, IHotTimePlayerDomainService
 Dfo.Server.Protocol/Game/StateSynchronization/StateSynchronizationMessages.cs: BeanstalkStageMessage

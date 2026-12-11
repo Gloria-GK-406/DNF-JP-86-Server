@@ -54,13 +54,13 @@ public sealed class HotTimeActivityTests
         Assert.Contains("本期测试说明", description);
 
         await server.EnterFatigueRewardDungeonAsync(consumes: true);
-        Assert.Equal((ushort)1, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        Assert.Equal((ushort)1, (await server.ReadHotTimeFatigueAsync()).NativeBurnProgress);
         await server.SpendForHotTimeAsync(5);
         Assert.Equal(5, (await server.ReadHotTimeAsync()).Stage);
-        Assert.Equal((ushort)6, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        Assert.Equal((ushort)6, (await server.ReadHotTimeFatigueAsync()).NativeBurnProgress);
         await server.SpendForHotTimeAsync(2);
         Assert.Equal(0, (await server.ReadHotTimeAsync()).Stage);
-        Assert.Equal((ushort)7, (await server.ReadHotTimeFatigueAsync()).HotTimeConsumed);
+        Assert.Equal((ushort)7, (await server.ReadHotTimeFatigueAsync()).NativeBurnProgress);
 
         await Change(new(Id, 3, "disable"));
         AssertNative(false, 0);
@@ -257,7 +257,7 @@ internal sealed partial class ManagedEventBaselineHost
     internal Task<bool> SpendForHotTimeAsync(ushort points, bool rollBack = false) => WriteAsync(async () =>
     {
         await Get<ICharacterFatigueDomainService>().SpendBatchAsync(
-            [new CharacterFatigueCharge(Session.CharacterId, points) { CountsForHotTime = true }], default);
+            [new CharacterFatigueCharge(Session.CharacterId, points) { InOrdinaryDungeon = true }], default);
         if (rollBack) throw new InvalidOperationException("Rollback the activity and debit together.");
         return true;
     });

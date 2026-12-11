@@ -1,7 +1,6 @@
 using Dfo.Server.Abstractions.Accounts;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.DomainEvents;
-using Dfo.Server.Abstractions.Events.Features.HotTime;
 using Dfo.Server.Abstractions.Inventory;
 using Dfo.Server.Abstractions.Notifications;
 using Dfo.Server.Abstractions.Sessions;
@@ -26,7 +25,7 @@ internal sealed class SelectedSessionRefreshCommandHandler(ISelectedSessionRefre
     IItemUsageDomainService items, ICharacterFatigueDomainService fatigue,
     Dfo.Server.Abstractions.World.ILostLandDungeonDomainService lostLand,
     ICommandWorkUnits units, ICommandProjections projections, IGameCommandOutbox outbox,
-    IHotTimePlayerDomainService hotTime,
+    ManagedEvents.ManagedEventClientProjection events,
     TimeProvider clock, ILogger<SelectedSessionRefreshCommandHandler> logger)
     : ICommandHandler<CaptureSelectedSessionRefreshCommand, SelectedSessionRefreshScan>,
       ICommandHandler<RefreshQuotaSessionCommand, bool>, ICommandHandler<RefreshPremiumSessionCommand, bool>,
@@ -130,8 +129,7 @@ internal sealed class SelectedSessionRefreshCommandHandler(ISelectedSessionRefre
         var state = new FatigueRefreshState(balance);
         if (!refresh.IsCurrent(topic, command.Period, session) || !refresh.NeedsRefresh(topic, session, state)) return false;
         var accepted = await outbox.RegisterSessionNotiWithOutcomeAsync(session, new FatigueNotification(balance), token).ConfigureAwait(false);
-        var buffs = HotTime.HotTimeClientProjection.Frames(
-            await hotTime.ReadBuffAsync(session, clock.GetUtcNow(), token).ConfigureAwait(false));
+        var buffs = await events.AfterFatigueAsync(session, clock.GetUtcNow(), token).ConfigureAwait(false);
         foreach (var buff in buffs)
             accepted &= await outbox.RegisterSessionNotiWithOutcomeAsync(session, buff, token).ConfigureAwait(false);
         return accepted && refresh.MarkRegistered(topic, command.Period, session, state);

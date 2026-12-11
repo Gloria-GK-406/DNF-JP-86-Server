@@ -64,7 +64,7 @@ Identity in parent baseline: C20 托管活动（confirmed）。父基线称“�
 | E6e | 道具使用与任务完成券 | 主干：消耗品效果、完成券 | 接缝宿主 | 道具效果分派 | `ItemUseEffectDomainService`、`UseStackableSlice`、`GameQuestClearCouponCommand` | confirmed | 对应文件 |
 | E6f | 任务 | 主干：任务接受、进度、完成 | 接缝宿主 | 任务事实 | `Abstractions/Quests` | confirmed | `Quests/*.cs` |
 | E6g | 城镇切区、入场落点与入场路由 | 主干：移动与副本入场 | 接缝宿主 | 位置与入场顺序 | `TownTransitDomainService`、`EntryPlacementRuleService`、`DungeonEntryRoutingDomainService` | confirmed | 对应文件 |
-| E6h | 经验、疲劳、强化与玩法参数 | 主干：数值结算 | 接缝宿主 | 经验加成来源、经验发放观察、疲劳消耗、强化结果、玩法参数 | `IGameplayBenefitSource`、`IExperienceAwardObserver`、`CharacterFatigueDomainService`、`EquipmentReinforcementDomainService`、`GameplayParameterRuleService` | confirmed | 对应文件 |
+| E6h | 经验、疲劳、强化与玩法参数 | 主干：数值结算 | 接缝宿主 | 经验加成来源、经验发放观察、疲劳消耗、强化结果、玩法参数 | `IGameplayBenefitSource`、`IExperienceAwardObserver`、`IFatigueSpendParticipant`、`CharacterFatigueDomainService`、`EquipmentReinforcementDomainService`、`GameplayParameterRuleService` | confirmed | 对应文件 |
 | E6i | 副本运行与玩法种类 | 主干：普通引擎 run 及封闭的玩法种类集合 | 接缝宿主 | run 状态、`DungeonRunKind` | `DungeonRunStore`、`DungeonRunMode`、能力表 | confirmed | `DungeonRunKinds.md`（封闭枚举、穷尽 switch 为刻意设计） |
 | E6j | 礼包开启 | 主干：礼包开启 | 接缝宿主 | 开启流程 | `IPackageOpeningParticipant` | confirmed | 已是登记式 |
 | E6k | 选角、地图载入、状态刷新 handler | 主干：协议固定段 | 接缝宿主（协议侧） | 固定组帧 | 父基线 C12、C16 | confirmed | `GameMapLoadingCommandHandler.cs`、`SelectedSessionRefreshCommands.cs`、`GameSelectDungeonCommand.cs` |
@@ -79,9 +79,8 @@ Suspected out-of-role behaviors（交给偏离审查，不进身份）:
 - E6e: 完成券注入 7 个活动服务；道具使用引用 Bingo、LuckyBalloon — `GameQuestClearCouponCommand.cs`、`ItemUseEffectDomainService.cs`、`UseStackableSlice.cs`
 - E6f: 成长支援救援任务渗入 7 个任务与结算文件 — `QuestProgressDomainService.cs` 等
 - E6g: 写死 Farm、AdventurerTraining、Kronos、ThreeKingdoms — `TownTransitDomainService.cs:51-129,277`、`EntryPlacementRuleService.cs`、`DungeonEntryRoutingDomainService.cs`
-- E6h: HotTime 写进疲劳；GrowthEquipment、PhantomAnvil、Phoenix 写进强化 — 对应文件
+- E6h: GrowthEquipment、PhantomAnvil、Phoenix 写进强化 — 对应文件
 - E6i: `DungeonRunStore` 按活动拆 partial（YundyRun、Heras、HalloweenTrain、MoroLaboratory、AdventurerVacation）
-- E6k: HotTime 直接注入三个协议 handler，绕过参与者锚点
 - E3: 手写名册；部署开关来源有四种（配置记录、服务 `.Enabled`、配置行存在、无开关）
 - E2: 日历贡献约 40 处手写，形态重复（详细行 + 链接常量、身份改写、无详情标记行、附加设置、按参数改写说明）
 - E1/E2: 标题与说明在 `ProjectCalendar` 内被改写 — `DropRateEvent.cs`、`DailyBossTowerEvent.cs`、`GrowthSupportEvent.cs`、`FishingEvent.cs`

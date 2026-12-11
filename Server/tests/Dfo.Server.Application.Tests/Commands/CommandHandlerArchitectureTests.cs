@@ -45,6 +45,8 @@ public sealed class CommandHandlerArchitectureTests
                 "堆叠动作码分派表：按动作码（共用动作码再按物品）把当前 CMD 的写单元与回包交给登记的动作方，在调用者的 CMD 中执行；不授事务、发件箱或任意调度，不认识具体活动，不派发其它 CMD；其后的每个动作方受同一依赖守卫检查。",
             [typeof(Dfo.Server.Protocol.Game.SendChat.ChatCommands)] =
                 "区域聊天指令分派表：按首词与固定截获阶段把当前聊天 CMD 交给已登记的指令参与者，在调用者的 CMD 中执行；不授事务、发件箱或任意调度，不认识具体活动，不派发其它 CMD；其后的每个参与者与 handler 受同一依赖守卫检查。",
+            [typeof(Dfo.Server.Protocol.Game.ManagedEvents.ManagedEventClientProjection)] =
+                "托管活动客户端组帧：按登记的时机与锚点向参与者取帧，参与者只读领域事实；不授事务、发件箱或任意调度，不认识具体活动，帧由调用的 CMD 登记。",
             [typeof(TimeProvider)] =
                 "环境时钟。它不是这个游戏知道的任何东西，注入它是为了让时间在测试里可控。",
             [typeof(Dfo.Server.Abstractions.Effects.IReplayStateProjectionSink)] = "仅Joust首次成功在独立当前态读取后登记Inventory与Joust快照；不嵌套派发或授raw。",

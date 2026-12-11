@@ -35,7 +35,7 @@ internal sealed class TimerRefreshFixture : IDisposable
         services.AddSingleton(DispatchProxy.Create<IPremiumServiceDomainService, Empty>());
         services.AddSingleton(items ?? DispatchProxy.Create<IItemUsageDomainService, Empty>());
         services.AddSingleton(DispatchProxy.Create<ICharacterFatigueDomainService, Empty>());
-        services.AddSingleton(ProtocolAlgorithmFixture.Default<Dfo.Server.Abstractions.Events.Features.HotTime.IHotTimePlayerDomainService>());
+        services.AddSingleton(ProtocolAlgorithmFixture.Default<Dfo.Server.Protocol.Game.ManagedEvents.ManagedEventClientProjection>());
         services.AddSingleton(lostLand ?? DispatchProxy.Create<Dfo.Server.Abstractions.World.ILostLandDungeonDomainService, Empty>());
         services.AddSingleton<ICommandProjections>(new Projections(events));
         services.AddSingleton<IGameCommandOutbox>(sender is null ? DispatchProxy.Create<IGameCommandOutbox, Empty>() : new GameOutboxFixture(sender));
