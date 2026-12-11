@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using Dfo.Server.Abstractions.World;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.World;
@@ -8,12 +10,25 @@ using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleService nativeRules, BingoRuleService rules)
-    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
+internal sealed class BingoEvent(BingoNativeSettings native, BingoNativeRuleService nativeRules, BingoRuleService rules,
+    BingoTownNpcRuleService town)
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck,
+      IManagedEventDynamicSurface
 {
     public static ManagedEventDefinition Definition { get; } = new(9696, "bingo",
         new(0, "initial", false, "数字揭秘赢好礼", "数字揭秘赢好礼", "在活动图标打开数字棋盘；文字模式可在普通聊天输入 !bingo。", "", "", null, null)
-        { Parameters = BingoRuleService.DefaultParameters }, SupportsNewSeason: true);
+        { Parameters = BingoRuleService.DefaultParameters }, SupportsNewSeason: true)
+    {
+        // The native board is opened from this NPC, so enabling it also places the NPC unless configured otherwise.
+        Deployment = new("Bingo")
+        {
+            SwitchedSurfaces = [ManagedEventSurface.TownNpc],
+            Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNativeBoard"),
+        },
+    };
+
+    public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        await town.ReadPlacementAsync(townId, areaId, ct).ConfigureAwait(false) is { } guide ? [guide] : [];
 
     private const int NativeHudEventId = 106;
 

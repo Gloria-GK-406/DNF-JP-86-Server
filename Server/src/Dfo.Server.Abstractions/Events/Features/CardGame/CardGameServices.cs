@@ -20,7 +20,6 @@ public interface ICardGamePersistence
 
 public interface ICardGameDomainService
 {
-    ValueTask<TownNpcDisplay?> ReadNpcDisplayAsync(byte town, byte area, int? changedEventId, DateTimeOffset at, CancellationToken ct);
     ValueTask<CardGameStatus?> ReadStatusAsync(AccountId account, DateTimeOffset at, CancellationToken ct);
     ValueTask<CardGameStatus?> ReadArrivalStatusAsync(SelectedSessionIdentity session, byte town, byte area, DateTimeOffset at, CancellationToken ct);
     ValueTask<CardGameTurnReceipt?> PlayAsync(SelectedSessionIdentity session, CardGameMove move, CancellationToken ct);

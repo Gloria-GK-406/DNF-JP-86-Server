@@ -18,8 +18,6 @@ public interface IMahjongPersistence
 
 public interface IMahjongDomainService
 {
-    ValueTask<TownNpcDisplay?> ReadNpcDisplayAsync(byte town, byte area, int? changedEventId, DateTimeOffset at,
-        CancellationToken cancellationToken);
     ValueTask<bool> CanAccessShopAsync(SelectedSessionIdentity session, int npcId, DateTimeOffset at,
         CancellationToken cancellationToken);
     ValueTask<MahjongAvailability?> AvailabilityAsync(SelectedSessionIdentity session, DateTimeOffset at, CancellationToken cancellationToken);

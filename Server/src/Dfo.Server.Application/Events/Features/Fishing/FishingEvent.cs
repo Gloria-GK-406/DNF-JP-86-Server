@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Application.Scheduling;
 using Dfo.Server.Data.Events;
@@ -9,12 +11,23 @@ using Dfo.Server.Application.Inventory;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class FishingEvent(FishingRuleService rules, FishingTownNpcRuleService pond, TimeProvider clock)
-    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution, IManagedEventDynamicSurface
 {
     // GM owns this local identity. The client-visible flag is the one declared in the pond NPC script.
     public static ManagedEventDefinition Definition { get; } = new(60095, "fishing",
         new(0, "initial", false, "钓鱼", "钓鱼", "在活动城镇的区域聊天输入 !fish 查看玩法。",
-            "", "", null, null), SupportsNewSeason: true);
+            "", "", null, null), SupportsNewSeason: true)
+    {
+        // The native mode needs the pond, so enabling it also places the pond NPCs unless configured otherwise.
+        Deployment = new("Fishing")
+        {
+            SwitchedSurfaces = [ManagedEventSurface.TownNpc],
+            Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNative"),
+        },
+    };
+
+    public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        pond.ReadPlacementsAsync(townId, areaId, ct);
 
     public EventInfo[] ProjectInfo(EventConfiguration c) => rules.Native
         ? [Definition.DetailedInfo(c with { Description = "从活动图标领取鱼饵，在暗黑城活动广场的池塘钓鱼。" }, "")
@@ -38,7 +51,6 @@ internal static class FishingRegistration
             section.GetValue("WaitSeconds", 3), section.GetValue("ReelSeconds", 30), section.GetValue("DailyBait", 5),
             section.GetValue("DailyAttempts", 20), section.GetValue("ExchangeCost", 3), section.GetValue("ExchangeBait", 1),
             section.GetValue("EnableNative", section.GetValue("EnableTownNpc", false))));
-        services.TryAddSingleton(new FishingTownNpcOptions(section.GetValue("EnableTownNpc", section.GetValue("EnableNative", false))));
         services.TryAddSingleton<FishingTownNpcRuleService>();
         services.TryAddSingleton<FishingRuleService>();
         services.AddManagedEvent<FishingEvent>();

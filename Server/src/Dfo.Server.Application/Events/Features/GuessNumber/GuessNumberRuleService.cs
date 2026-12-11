@@ -11,7 +11,7 @@ using Dfo.Server.Data.World;
 namespace Dfo.Server.Application.Events;
 
 public sealed class GuessNumberRuleService(IItemPlacementRuleService placement, IStackableActionDefinitionSource actions,
-    ITownDefinitionSource towns, IDungeonDefinitionSource dungeons)
+    IDungeonDefinitionSource dungeons)
 {
     internal bool CanPlay(int level) => level >= GuessNumberEvent.MinimumLevel;
 
@@ -19,15 +19,6 @@ public sealed class GuessNumberRuleService(IItemPlacementRuleService placement, 
 
     internal bool IsGuideArea(byte townId, byte areaId) =>
         townId == GuessNumberEvent.Guide.TownId && areaId == GuessNumberEvent.Guide.AreaId;
-
-    internal async ValueTask<TownNpcPlacement?> ReadGuidePlacementAsync(byte townId, byte areaId, CancellationToken ct)
-    {
-        if (!IsGuideArea(townId, areaId)
-            || (await towns.GetAsync(townId, ct).ConfigureAwait(false))?.AreaAt(areaId) is not { } area)
-            return null;
-        var npc = GuessNumberEvent.Guide;
-        return (await towns.GetNpcIdsAsync(area.MapPath, ct).ConfigureAwait(false)).Contains(npc.Position.NpcId) ? null : npc;
-    }
 
     internal JsonElement ConfigureParameters(JsonElement? submitted)
     {

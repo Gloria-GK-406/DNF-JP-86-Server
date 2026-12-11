@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dfo.Server.Abstractions.Content;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
@@ -138,6 +139,75 @@ public sealed class ManagedEventDeclaredSurfaceTests
         Assert.Equal(placed ? [GrowthSupportEvent.Guide] : [], declared.Select(display => display.Placement));
     }
 
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData(null, "true", true)]
+    [InlineData("false", "true", false)]
+    [InlineData("true", null, true)]
+    public async Task An_unset_switch_takes_its_declared_fallback(string? own, string? fallback, bool shown)
+    {
+        var switched = new RegisteredManagedEvent(typeof(object), Placed(9001).Definition with
+        {
+            Deployment = new("Fixture")
+            {
+                SwitchedSurfaces = [ManagedEventSurface.TownNpc],
+                Fallbacks = ImmutableDictionary<ManagedEventSurface, string>.Empty.Add(ManagedEventSurface.TownNpc, "EnableNative"),
+            },
+        }, new object());
+        var settings = new Dictionary<string, string?> { ["Fixture:EnableTownNpc"] = own, ["Fixture:EnableNative"] = fallback };
+
+        Assert.Equal(shown ? 1 : 0, (await TownNpcs(new Towns(), [switched], settings).ReadDisplaysAsync(2, 2, null, At, default)).Count);
+    }
+
+    [Theory]
+    [InlineData(false, false, 0)]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 1)]
+    public async Task Town_npcs_awaiting_configuration_wait_for_the_event_or_a_linked_one(bool ownSaved, bool linkedSaved,
+        int count)
+    {
+        var owner = new RegisteredManagedEvent(typeof(object), Placed(9001).Definition with
+        {
+            TownNpcsAwaitConfiguration = true,
+            TownNpcsOpenWith = [9002],
+        }, new object());
+        var linked = new RegisteredManagedEvent(typeof(object), Definition(9002), new object());
+        var saved = new Dictionary<int, EventConfiguration>();
+        if (ownSaved) saved[9001] = Open with { Enabled = false };
+        if (linkedSaved) saved[9002] = Open with { Enabled = false };
+
+        Assert.Equal(count, (await TownNpcs(new Towns(), [owner, linked], saved: saved)
+            .ReadDisplaysAsync(2, 2, null, At, default)).Count);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    public async Task A_shared_npc_shows_while_its_event_or_a_linked_one_is_open(bool ownOpen, bool linkedOpen, bool visible)
+    {
+        var owner = new RegisteredManagedEvent(typeof(object), Placed(9001).Definition with { TownNpcsOpenWith = [9002] }, new object());
+        var linked = new RegisteredManagedEvent(typeof(object), Definition(9002), new object());
+        var saved = new Dictionary<int, EventConfiguration>
+        {
+            [9001] = Open with { Enabled = ownOpen },
+            [9002] = Open with { Enabled = linkedOpen },
+        };
+        var npcs = TownNpcs(new Towns(), [owner, linked], saved: saved);
+
+        Assert.Equal(visible, Assert.Single(await npcs.ReadDisplaysAsync(2, 2, null, At, default)).Visible);
+        Assert.Single(await npcs.ReadDisplaysAsync(2, 2, 9002, At, default));
+    }
+
+    [Fact]
+    public void A_shared_npc_needs_its_linked_event_registered()
+    {
+        var owner = new RegisteredManagedEvent(typeof(object), Placed(9001).Definition with { TownNpcsOpenWith = [9002] }, new object());
+
+        Assert.Contains("unregistered managed event 9002",
+            Assert.Throws<InvalidOperationException>(() => TownNpcs(new Towns(), [owner])).Message);
+    }
+
     private static readonly TownNpcPlacement Guide = new(2, 2, new(780, 210) { NpcId = 20076 }, FacesLeft: true);
 
     private static ManagedEventDefinition Definition(int id) =>
@@ -146,18 +216,20 @@ public sealed class ManagedEventDeclaredSurfaceTests
     private static RegisteredManagedEvent Placed(int id) =>
         new(typeof(object), Definition(id) with { TownNpcs = [new(Guide)] }, new object());
 
-    private static ManagedEventConfigurationDomainService Configurations(RegisteredManagedEvent[] events) =>
-        new(events, TestRequired.Absent<IEventPersistence>((_, _) => ValueTask.FromResult<EventConfiguration?>(null)),
+    private static ManagedEventConfigurationDomainService Configurations(RegisteredManagedEvent[] events,
+        IReadOnlyDictionary<int, EventConfiguration>? saved = null) =>
+        new(events, TestRequired.Absent<IEventPersistence>((_, args) =>
+                ValueTask.FromResult(saved?.GetValueOrDefault((int)args![0]!))),
             new EventPeriodRuleService(), TestRequired.TransactionScope());
 
     private static EventManagementDomainService Calendar(params RegisteredManagedEvent[] events) =>
         new(Configurations(events), new UnusedLifecycle(), []);
 
     private static ManagedEventTownNpcDomainService TownNpcs(ITownDefinitionSource towns, RegisteredManagedEvent[] events,
-        IDictionary<string, string?>? settings = null) =>
-        new(Configurations(events),
+        IDictionary<string, string?>? settings = null, IReadOnlyDictionary<int, EventConfiguration>? saved = null) =>
+        new(Configurations(events, saved),
             new ManagedEventDeploymentSwitches(new ConfigurationBuilder().AddInMemoryCollection(settings ?? new Dictionary<string, string?>()).Build()),
-            new ManagedEventTownNpcRuleService(towns));
+            new ManagedEventTownNpcRuleService(towns), TimeProvider.System);
 
     private sealed class DescribedCalendar : IManagedEventDynamicSurface
     {

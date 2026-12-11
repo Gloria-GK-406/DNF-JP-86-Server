@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.World;
 using System.Globalization;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
@@ -17,7 +18,7 @@ internal static class EventsRegistration
     {
         services.TryAddSingleton(new ManagedEventDeploymentSwitches(configuration));
         services.TryAddSingleton<ManagedEventTownNpcRuleService>();
-        services.TryAddSingleton<ManagedEventTownNpcDomainService>();
+        services.TryAddSingleton<IActivityTownNpcDomainService, ManagedEventTownNpcDomainService>();
         services.TryAddSingleton<IEventPeriodRuleService, EventPeriodRuleService>();
         services.TryAddSingleton<ManagedEventConfigurationDomainService>();
         services.TryAddSingleton<EventManagementDomainService>();

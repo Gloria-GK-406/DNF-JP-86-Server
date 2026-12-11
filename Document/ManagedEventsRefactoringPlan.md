@@ -161,7 +161,7 @@ Risks: 限购查询改为与购买同口径。原查询链缺少麻将、哥特�
 - Change closure after refactoring: 新活动的 NPC、图标、日历只写声明
 - Decision needed before starting: 部署开关键改名会影响现有部署配置。推荐：新键为准、旧键兼容读取一个版本并在启动日志告警
 - 拆分：W6a 固定点位 NPC（莫妮、梅林、赫尔墨斯、克蕾雅、哥特派对、特卖专员、成长引导、幻影铁砧、卡西）；W6b 内容解析点位与自组帧 NPC，删除手写名册与 `ActivityTownNpcOptions`；W6c 日历；W6d 标题改写与客户端编号命名。
-- 现有开关键已是 `<分节>:EnableTownNpc`，W6a 不改键；W6b 处理宾果的旧键 `Bingo:EnableNativeBoard` 与钓鱼的 `EnableNative` 回落。
+- 现有开关键已是 `<分节>:EnableTownNpc`，W6a 不改键。W6b 中宾果、钓鱼的 NPC 开关由声明读取 `<分节>:EnableTownNpc`，未配置时经 `Deployment.Fallbacks` 回落到同分节的原生玩法开关 `Bingo:EnableNativeBoard`、`Fishing:EnableNative`，与原行为一致；原以配置行存在为前提或共用 NPC 的活动改用 `TownNpcsAwaitConfiguration`、`TownNpcsOpenWith`。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|

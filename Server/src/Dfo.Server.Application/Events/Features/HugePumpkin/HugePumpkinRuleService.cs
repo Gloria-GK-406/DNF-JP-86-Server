@@ -10,7 +10,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, IItemPlacementRuleService items, ITownDefinitionSource towns)
+internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, IItemPlacementRuleService items)
 {
     private const int MinimumLevel = 20;
     private const int Axe = 10006460;
@@ -23,7 +23,7 @@ internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, II
         | CharacterActivity.PrivateStall | CharacterActivity.ExpertStoreOfSession;
 
     private static IReadOnlyList<int> BuffTiers { get; } = Array.AsReadOnly(new[] { 1093, 1094, 1095, 1096 });
-    private static readonly TownNpcPlacement[] TownNpcs =
+    internal static readonly TownNpcPlacement[] TownNpcs =
     [
         new(PlazaTown, PlazaArea, new(680, 210) { NpcId = FarmerNpcId }, FacesLeft: false),
         new(PlazaTown, PlazaArea, new(800, 210) { NpcId = 20109 }, FacesLeft: true),
@@ -87,15 +87,6 @@ internal sealed class HugePumpkinRuleService(HugePumpkinSeasonRules defaults, II
         return new(BuffTiers[last - bandFromLeft], BuffTiers);
     }
 
-    internal async ValueTask<IReadOnlyList<TownNpcPlacement>> DynamicPlacementsAsync(CancellationToken ct)
-    {
-        var town = await towns.GetAsync(PlazaTown, ct).ConfigureAwait(false);
-        if (town?.AreaAt(PlazaArea) is not { } plaza) return [];
-
-        // Underfoot's plaza has a single map script. GetNpcIdsAsync also follows map imports.
-        var staticNpcs = await towns.GetNpcIdsAsync(plaza.MapPath, ct).ConfigureAwait(false);
-        return TownNpcs.Where(npc => !staticNpcs.Contains(npc.Position.NpcId)).ToArray();
-    }
 }
 
 internal sealed record HugePumpkinSeasonRules(int MaximumHp, int StageCandy);

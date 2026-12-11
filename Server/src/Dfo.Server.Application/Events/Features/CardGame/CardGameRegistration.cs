@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.World;
 using Dfo.Server.Abstractions.Configuration;
 using Dfo.Server.Abstractions.DomainEvents;
 using Dfo.Server.Abstractions.Events;
@@ -14,11 +15,21 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class CardGameEvent(CardGameRuleService rules)
-    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventInfoContribution
+internal sealed class CardGameEvent(CardGameRuleService rules, CardGameEntrance entrance)
+    : CardGameEventAvailability(rules), IManagedEventDeclaration, IManagedEventInfoContribution, IManagedEventDynamicSurface
 {
+    // One native NPC serves both the match and the compound event.
     public static ManagedEventDefinition Definition { get; } = new(2311, "card-game",
-        new(0, "initial", false, "三国英豪卡牌对局", "卡牌对局", "", "", "", null, null), SupportsNewSeason: true);
+        new(0, "initial", false, "三国英豪卡牌对局", "卡牌对局", "", "", "", null, null), SupportsNewSeason: true)
+    {
+        TownNpcsAwaitConfiguration = true,
+        TownNpcsOpenWith = [CardGameCompoundEvent.Definition.EventId],
+    };
+
+    public ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        ValueTask.FromResult<IReadOnlyList<TownNpcPlacement>>(entrance.Town == townId && entrance.Area == areaId
+            ? [new(townId, areaId, new(entrance.X, entrance.Y) { NpcId = CardGameEntrance.NativeNpcId }, FacesLeft: false)]
+            : []);
 
     public EventInfo[] ProjectInfo(EventConfiguration config) =>
         [Definition.DetailedInfo(config, "") with { HasDetail = false }];

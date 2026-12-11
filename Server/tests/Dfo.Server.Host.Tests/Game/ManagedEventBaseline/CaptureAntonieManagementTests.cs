@@ -15,7 +15,7 @@ public sealed class CaptureAntonieManagementTests
         await using var host = await ManagedEventBaselineHost.StartAsync(configureServices: services =>
         {
             ManagedEventBaselineHost.RegisterIsolatedSelection(services);
-            services.AddSingleton<ITownDefinitionSource, SeriaTownContent>();
+            services.AddSingleton<ITownDefinitionSource, ManagedEventBaselineHost.DarkCitySeriaRoomTown>();
         });
         await host.SeedPlayerAsync();
         await host.SelectCharacterAsync();
@@ -50,19 +50,5 @@ public sealed class CaptureAntonieManagementTests
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
             Assert.Equal(1, await host.DrainConfigurationRefreshAsync());
         }
-    }
-
-    private sealed class SeriaTownContent : ITownDefinitionSource
-    {
-        private static readonly TownDefinition DarkCity = new(2, "Underfoot", [new(0, "Gate", TownAreaKind.Gate, 474, 234)]);
-
-        public ValueTask<IReadOnlyList<TownDefinition>> GetAllAsync(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<IReadOnlyList<TownDefinition>>([DarkCity]);
-
-        public ValueTask<TownDefinition?> GetAsync(int townId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<TownDefinition?>(townId == DarkCity.TownId ? DarkCity : null);
-
-        public ValueTask<MapGeometry?> GetMapGeometryAsync(string mapPath, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<MapGeometry?>(null);
     }
 }

@@ -31,23 +31,41 @@ internal sealed class ManagedEventDeploymentSwitches(IConfiguration configuratio
 {
     public bool IsEnabled(ManagedEventDefinition definition, ManagedEventSurface surface) =>
         definition.Deployment is not { } deployment || !deployment.SwitchedSurfaces.Contains(surface)
-        || configuration.GetValue(deployment.SwitchKey(surface), false);
+        || configuration.GetValue(deployment.SwitchKey(surface),
+            deployment.FallbackKey(surface) is { } fallback && configuration.GetValue(fallback, false));
 }
 
 /// <summary>Dynamic <c>0x027F</c> placements declared by managed events (Document/TownEventNpcVisibility.md).</summary>
-internal sealed class ManagedEventTownNpcDomainService(ManagedEventConfigurationDomainService configurations,
-    ManagedEventDeploymentSwitches switches, ManagedEventTownNpcRuleService rules)
+internal sealed class ManagedEventTownNpcDomainService : IActivityTownNpcDomainService
 {
-    public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
-        int? changedEventId, DateTimeOffset now, CancellationToken ct)
+    private readonly ManagedEventConfigurationDomainService configurations;
+    private readonly ManagedEventDeploymentSwitches switches;
+    private readonly ManagedEventTownNpcRuleService rules;
+    private readonly TimeProvider clock;
+
+    public ManagedEventTownNpcDomainService(ManagedEventConfigurationDomainService configurations,
+        ManagedEventDeploymentSwitches switches, ManagedEventTownNpcRuleService rules, TimeProvider clock)
     {
+        (this.configurations, this.switches, this.rules, this.clock) = (configurations, switches, rules, clock);
+        foreach (var managedEvent in configurations.All)
+            if (managedEvent.Definition.TownNpcsOpenWith.FirstOrDefault(id => configurations.Find(id) is null) is > 0 and var missing)
+                throw new InvalidOperationException(
+                    $"Town NPCs of '{managedEvent.Definition.TypeKey}' open with unregistered managed event {missing}.");
+    }
+
+    public async ValueTask<IReadOnlyList<TownNpcDisplay>> ReadDisplaysAsync(byte townId, byte areaId,
+        int? changedEventId, DateTimeOffset? at, CancellationToken ct)
+    {
+        var now = at ?? clock.GetUtcNow();
         List<TownNpcDisplay> displays = [];
         foreach (var managedEvent in configurations.All.OrderBy(e => e.Definition.EventId))
         {
             var definition = managedEvent.Definition;
-            if (changedEventId is { } changed && changed != definition.EventId) continue;
+            if (changedEventId is { } changed && changed != definition.EventId
+                && !definition.TownNpcsOpenWith.Contains(changed)) continue;
             if (definition.TownNpcs.IsEmpty && managedEvent.DynamicSurface is null) continue;
             if (!switches.IsEnabled(definition, ManagedEventSurface.TownNpc)) continue;
+            if (definition.TownNpcsAwaitConfiguration && !await AnySavedAsync(definition, ct).ConfigureAwait(false)) continue;
 
             List<TownNpcPlacement> candidates = [..definition.TownNpcs
                 .Select(npc => npc.Placement).Where(npc => npc.TownId == townId && npc.AreaId == areaId)];
@@ -62,11 +80,23 @@ internal sealed class ManagedEventTownNpcDomainService(ManagedEventConfiguration
                 if (!await rules.IsPlacedByContentAsync(npc, ct).ConfigureAwait(false)) placeable.Add(npc);
             if (placeable.Count == 0) continue;
 
-            var configuration = await configurations.ReadAsync(definition, ct).ConfigureAwait(false);
-            var open = await configurations.IsOpenAsync(managedEvent, configuration, now, ct).ConfigureAwait(false);
+            var open = await OpensAtAsync(managedEvent, now, ct).ConfigureAwait(false);
+            foreach (var linked in definition.TownNpcsOpenWith)
+                open = open || await OpensAtAsync(configurations.Find(linked)!, now, ct).ConfigureAwait(false);
             displays.AddRange(placeable.Select(npc => new TownNpcDisplay(npc, open)));
         }
         return displays;
+    }
+
+    private async ValueTask<bool> OpensAtAsync(RegisteredManagedEvent managedEvent, DateTimeOffset now, CancellationToken ct) =>
+        await configurations.IsOpenAsync(managedEvent,
+            await configurations.ReadAsync(managedEvent.Definition, ct).ConfigureAwait(false), now, ct).ConfigureAwait(false);
+
+    private async ValueTask<bool> AnySavedAsync(ManagedEventDefinition definition, CancellationToken ct)
+    {
+        foreach (var id in definition.TownNpcsOpenWith.Prepend(definition.EventId))
+            if (await configurations.HasSavedAsync(id, ct).ConfigureAwait(false)) return true;
+        return false;
     }
 }
 

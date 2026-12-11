@@ -1,3 +1,4 @@
+using Dfo.Server.Abstractions.World;
 using System.Text.Json;
 using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Data.Events;
@@ -5,7 +6,8 @@ using Dfo.Server.Data.Events;
 namespace Dfo.Server.Application.Events;
 
 internal sealed class MahjongEvent(MahjongRuleService rules)
-    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck
+    : IManagedEventDeclaration, IManagedEventParameters, IManagedEventInfoContribution, IManagedEventActivationCheck,
+      IManagedEventDynamicSurface
 {
     internal const int WindowEventId = 458;
 
@@ -14,6 +16,9 @@ internal sealed class MahjongEvent(MahjongRuleService rules)
         {
             Parameters = MahjongRuleService.ConfigureParameters(null),
         }, SupportsNewSeason: true);
+
+    public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        await rules.HasPlazaAsync(townId, areaId, ct).ConfigureAwait(false) ? [MahjongRuleService.TableAt(townId, areaId)] : [];
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
     [

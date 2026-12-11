@@ -8,15 +8,21 @@ using Dfo.Server.Application.Inventory;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class FarmEvent(FarmRuleService rules)
-    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution
+internal sealed class FarmEvent(FarmRuleService rules, FarmTownNpcRuleService town)
+    : IManagedEventDeclaration, IManagedEventActivationCheck, IManagedEventInfoContribution, IManagedEventDynamicSurface
 {
     internal const int TownId = 23;
     internal const int ShopNpcId = 3036;
 
     public static ManagedEventDefinition Definition { get; } = new(9508, "sheep-farm",
         new(0, "initial", false, "小羊牧场", "牧场", "从赛丽亚房间进入牧场，培养小羊并累计积分。", "", "", null, null),
-        SupportsNewSeason: true);
+        SupportsNewSeason: true)
+    {
+        Deployment = new("SheepFarm") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+    };
+
+    public async ValueTask<IReadOnlyList<TownNpcPlacement>> ReadTownNpcsAsync(byte townId, byte areaId, CancellationToken ct) =>
+        await town.ReadGuideAsync(townId, areaId, ct).ConfigureAwait(false) is { } shepherd ? [shepherd] : [];
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) => [Definition.DetailedInfo(configuration, "")];
 

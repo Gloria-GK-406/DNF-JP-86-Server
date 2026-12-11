@@ -92,6 +92,12 @@ internal static partial class ManagedEventRegistration
         foreach (var npc in definition.TownNpcs)
             if (!placements.Add(NpcKey(npc)))
                 throw new InvalidOperationException($"Repeated town NPC {npc.Placement.Position.NpcId} in managed event '{key}'.");
+        var placesNpcs = !definition.TownNpcs.IsEmpty || typeof(IManagedEventDynamicSurface).IsAssignableFrom(declarationType);
+        if ((definition.TownNpcsAwaitConfiguration || !definition.TownNpcsOpenWith.IsEmpty) && !placesNpcs)
+            throw new InvalidOperationException($"Managed event '{key}' qualifies town NPCs but places none.");
+        if (definition.TownNpcsOpenWith.Any(id => id <= 0 || id == definition.EventId)
+            || definition.TownNpcsOpenWith.Distinct().Count() != definition.TownNpcsOpenWith.Length)
+            throw new InvalidOperationException($"Invalid or repeated linked event for the town NPCs of '{key}'.");
 
         if (definition.ControlledContent is { } content)
         {
@@ -110,9 +116,13 @@ internal static partial class ManagedEventRegistration
                 throw new InvalidOperationException($"Deployment section '{deployment.Section}' of '{key}' must be a PascalCase name.");
             if (deployment.SwitchedSurfaces.Distinct().Count() != deployment.SwitchedSurfaces.Length)
                 throw new InvalidOperationException($"Repeated deployment switch in managed event '{key}'.");
-            if (deployment.SwitchedSurfaces.Contains(ManagedEventSurface.TownNpc) && definition.TownNpcs.IsEmpty
-                && !typeof(IManagedEventDynamicSurface).IsAssignableFrom(declarationType))
+            if (deployment.SwitchedSurfaces.Contains(ManagedEventSurface.TownNpc) && !placesNpcs)
                 throw new InvalidOperationException($"Managed event '{key}' switches town NPCs but places none.");
+            foreach (var (surface, name) in deployment.Fallbacks)
+                if (!deployment.SwitchedSurfaces.Contains(surface) || !SectionName().IsMatch(name)
+                    || name == $"Enable{surface}")
+                    throw new InvalidOperationException(
+                        $"Deployment fallback '{name}' of '{key}' must be another PascalCase key for a switched surface.");
         }
 
         void RequireContent(string kind, ImmutableArray<int> ids)
