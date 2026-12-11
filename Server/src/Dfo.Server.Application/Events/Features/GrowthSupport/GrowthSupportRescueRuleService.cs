@@ -1,12 +1,13 @@
 using System.Globalization;
 using Dfo.Server.Abstractions.Configuration;
+using Dfo.Server.Abstractions.Events;
 using Dfo.Server.Abstractions.World;
 using Dfo.Server.Data.Accounts;
 using Dfo.Server.Data.Characters;
 
 namespace Dfo.Server.Application.Events;
 
-internal sealed class GrowthSupportRescueRuleService(GrowthSupportCapsuleOptions townOptions,
+internal sealed class GrowthSupportRescueRuleService(ManagedEventDeploymentSwitches switches,
     GrowthSupportPlacementTestOptions placementOptions, IDailyResetRuleService reset)
 {
     internal const int QuestId = 8520;
@@ -14,7 +15,7 @@ internal sealed class GrowthSupportRescueRuleService(GrowthSupportCapsuleOptions
     internal const int CompletedProgress = 0;
     private const byte RescueSelector = 0x10;
 
-    public bool IsConfigured => townOptions.Enabled && placementOptions.DungeonId > 0;
+    public bool IsConfigured => switches.IsEnabled(GrowthSupportEvent.Definition, ManagedEventSurface.TownNpc) && placementOptions.DungeonId > 0;
 
     public string Period(DateTimeOffset at) => reset.PeriodDay(at).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

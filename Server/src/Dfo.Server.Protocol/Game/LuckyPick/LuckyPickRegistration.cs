@@ -56,12 +56,6 @@ internal sealed class LuckyPickClientParticipant(ILuckyPickDomainService picks) 
 
         var board = await picks.ReadAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
         if (board is null) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => ManagedEventClientAnchor.RefreshAfterInformation,
-        };
-        return [new(anchor, [new LuckyPickBoardMessage(board)])];
+        return [new([new LuckyPickBoardMessage(board)])];
     }
 }

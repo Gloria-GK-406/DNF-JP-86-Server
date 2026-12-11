@@ -89,22 +89,15 @@ internal sealed class FatigueRewardClientParticipant(IFatigueRewardDomainService
         var changed = context is ManagedEventClientContext.Refresh { Reason: EventRefreshReason.ManagedEventChanged change }
             && change.EventId == FatigueRewardEvent.Definition.EventId;
         if (!state.NativeWindow && !changed) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
         var progress = new FatigueRewardProgressMessage(state);
-        if (anchor == ManagedEventClientAnchor.AfterTownReturn && state.Active
+        if (context.Moment == ManagedEventClientMoment.TownReturn && state.Active
             && !state.Progress.Claimed && state.Progress.Points >= state.Required)
         {
-            return [new(anchor, [progress, new GameServerNoticeMessage(
+            return [new([progress, new GameServerNoticeMessage(
                 "疲劳奖励已达标。点击底部疲劳活动图标领取，也可从活动日历打开领奖窗口。",
                 GameServerNoticeModes.ChatLine)])];
         }
-        return [new(anchor, [progress])];
+        return [new([progress])];
     }
 }
 

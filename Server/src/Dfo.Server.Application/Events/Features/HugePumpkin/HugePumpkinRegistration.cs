@@ -41,7 +41,7 @@ internal sealed class HugePumpkinDailyRefresh(ISelectedSessionSnapshotQuery sess
         var online = sessions.Snapshot();
         if (online.Count > 0 && await managed.IsOpenAsync<HugePumpkinEvent>(clock.GetUtcNow(), ct))
             await projections.ProjectAsync(new NotificationAudience.TheseSessions(online),
-                new EventsChanged(new EventRefreshReason.EventSignal(HugePumpkinDailyBuff.EventId, HugePumpkinDailyBuff.ResetSignal)), ct);
+                new EventsChanged(new EventRefreshReason.EventSignal(HugePumpkinDailyBuff.EventId, EventRefreshReason.EventSignal.DayResetKind)), ct);
         return ScheduledTaskBusinessResult.Success;
     }
 }

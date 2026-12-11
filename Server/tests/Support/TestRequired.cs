@@ -102,7 +102,9 @@ internal static class TestRequired
     public static Dfo.Server.Application.Quests.QuestRuleParticipants DisabledQuestRules() => new([DisabledGrowthSupportRescue()]);
 
     private static Dfo.Server.Application.Events.GrowthSupportRescueQuest DisabledGrowthSupportRescue() => new(
-        new(new(Enabled: false), new(0, 0, 0, 0), Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>()),
+        new(new Dfo.Server.Application.Events.ManagedEventDeploymentSwitches(
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()),
+            new(0, 0, 0, 0), Absent<Dfo.Server.Abstractions.Configuration.IDailyResetRuleService>()),
         Absent<IEventManagementDomainService>(),
         Absent<ITownAreaDomainService>(), Absent<Dfo.Server.Abstractions.Persistence.ICharacterDailyCounterTable>(),
         Absent<IDungeonRunCombatDomainService>(), TimeProvider.System);

@@ -137,16 +137,7 @@ internal sealed class FourDayChallengeParticipant(IFourDayChallengeDomainService
             return [];
         var state = await challenge.StateAsync(context.Session.AccountId, context.At, ct);
         if (state is null) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            ManagedEventClientMoment.TownAreaEntering or ManagedEventClientMoment.TownAreaArrival
-                or ManagedEventClientMoment.CarriedItemsChanged or ManagedEventClientMoment.FatigueProjected or ManagedEventClientMoment.Published =>
-                throw new InvalidOperationException(),
-        };
-        return [new(anchor, [new FourDayChallengeStateMessage(state)])];
+        return [new([new FourDayChallengeStateMessage(state)])];
     }
 }
 

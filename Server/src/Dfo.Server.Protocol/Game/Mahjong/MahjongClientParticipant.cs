@@ -15,14 +15,8 @@ internal sealed class MahjongClientParticipant(IMahjongDomainService mahjong) : 
             return [];
 
         var availability = await mahjong.AvailabilityAsync(context.Session, context.At, ct).ConfigureAwait(false);
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => ManagedEventClientAnchor.RefreshTail,
-        };
         if (availability is null)
-            return context.Moment == ManagedEventClientMoment.Refresh ? [new(anchor, [new MahjongCountMessage(0)])] : [];
+            return context.Moment == ManagedEventClientMoment.Refresh ? [new([new MahjongCountMessage(0)])] : [];
 
         var attempts = availability.Attempts;
         List<GameStateSynchronizationMessage> frames = [];
@@ -31,6 +25,6 @@ internal sealed class MahjongClientParticipant(IMahjongDomainService mahjong) : 
             frames.Add(new MahjongCountMessage(1, Prompt: true));
         if (frames.Count == 0 || attempts != 1)
             frames.Add(new MahjongCountMessage(attempts));
-        return [new(anchor, frames)];
+        return [new(frames)];
     }
 }

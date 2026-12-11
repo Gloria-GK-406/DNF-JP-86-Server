@@ -15,5 +15,10 @@ public abstract record EventRefreshReason
     public abstract record ManagedEventChanged(int EventId) : EventRefreshReason;
     public sealed record ConfigurationChanged(int EventId) : ManagedEventChanged(EventId);
     public sealed record ActivationChanged(int EventId) : ManagedEventChanged(EventId);
-    public sealed record EventSignal(int EventId, string Kind) : EventRefreshReason;
+    /// <summary>An activity's own refresh; <paramref name="Kind"/> tells its participants what changed.</summary>
+    public sealed record EventSignal(int EventId, string Kind) : EventRefreshReason
+    {
+        /// <summary>The daily reset passed and the activity's per-day state rolled over.</summary>
+        public const string DayResetKind = "day-reset";
+    }
 }

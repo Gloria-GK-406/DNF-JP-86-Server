@@ -83,14 +83,7 @@ internal sealed class SnorkelingClientParticipant(ISnorkelingDomainService snork
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }) return [];
         var state = await snorkeling.ReadAsync(context.Session.AccountId, context.At, ct).ConfigureAwait(false);
         if (state is null) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, [new SnorkelingStateMessage(state)])];
+        return [new([new SnorkelingStateMessage(state)])];
     }
 }
 

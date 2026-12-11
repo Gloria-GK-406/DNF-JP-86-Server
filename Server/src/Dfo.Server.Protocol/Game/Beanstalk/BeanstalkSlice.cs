@@ -101,16 +101,7 @@ internal sealed class BeanstalkParticipant(IBeanstalkDomainService beanstalk) : 
             or ManagedEventClientContext.Refresh { Reason: EventRefreshReason.EventSignal }) return [];
         var stage = await beanstalk.ReadStageAsync(context.Session.CharacterId, context.At, ct).ConfigureAwait(false);
         if (stage is null) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            ManagedEventClientMoment.TownAreaEntering or ManagedEventClientMoment.TownAreaArrival
-                or ManagedEventClientMoment.CarriedItemsChanged or ManagedEventClientMoment.FatigueProjected or ManagedEventClientMoment.Published
-                => throw new InvalidOperationException(),
-        };
-        return [new(anchor, [new BeanstalkStageMessage(stage.Value)])];
+        return [new([new BeanstalkStageMessage(stage.Value)])];
     }
 }
 

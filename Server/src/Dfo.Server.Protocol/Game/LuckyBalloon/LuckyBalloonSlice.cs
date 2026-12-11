@@ -98,14 +98,7 @@ internal sealed class LuckyBalloonClientParticipant(ILuckyBalloonDomainService b
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }) return [];
         var state = await balloons.StateAsync(context.Session, context.At, ct).ConfigureAwait(false);
         if (state is null) return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, [new LuckyBalloonBoardMessage(state)])];
+        return [new([new LuckyBalloonBoardMessage(state)])];
     }
 }
 

@@ -173,15 +173,7 @@ internal sealed class BingoNativeClientParticipant(IBingoNativeDomainService gam
         if (context is ManagedEventClientContext.TownReturn { OwnState: false }
             || await game.ViewAsync(context.Session, context.At, ct).ConfigureAwait(false) is not { } state)
             return [];
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            ManagedEventClientMoment.CarriedItemsChanged => ManagedEventClientAnchor.AfterCarriedItemsChanged,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, BingoNativeFrames.Synchronize(state))];
+        return [new(BingoNativeFrames.Synchronize(state))];
     }
 }
 

@@ -119,14 +119,7 @@ internal sealed class DailyAttendanceClientParticipant(IDailyAttendanceDomainSer
         if (state is null && eventId is null)
             return [];
 
-        var anchor = context.Moment switch
-        {
-            ManagedEventClientMoment.Entry => ManagedEventClientAnchor.EntryAfterInformation,
-            ManagedEventClientMoment.Refresh => ManagedEventClientAnchor.RefreshAfterInformation,
-            ManagedEventClientMoment.TownReturn => ManagedEventClientAnchor.AfterTownReturn,
-            _ => throw new ArgumentOutOfRangeException(nameof(context)),
-        };
-        return [new(anchor, [new DailyAttendanceStateMessage(state)])];
+        return [new([new DailyAttendanceStateMessage(state)])];
     }
 }
 
