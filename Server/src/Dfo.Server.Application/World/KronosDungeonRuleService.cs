@@ -54,14 +54,6 @@ internal sealed class KronosDungeonRuleService(ITownDefinitionSource towns, IIte
         (await towns.GetAsync(TownId, ct).ConfigureAwait(false))?.AreaAt(GateAreaId) is
             { Kind: TownAreaKind.DungeonGate, Operand1: WorldMapId };
 
-    public async ValueTask<bool> CanPlaceEntranceNpcAsync(CancellationToken ct)
-    {
-        if (!await HasEntranceAsync(ct).ConfigureAwait(false)) return false;
-        var plaza = (await towns.GetAsync(EntranceNpc.TownId, ct).ConfigureAwait(false))?.AreaAt(EntranceNpc.AreaId);
-        return plaza is not null && !(await towns.GetNpcIdsAsync(plaza.MapPath, ct).ConfigureAwait(false))
-            .Contains(EntranceNpc.Position.NpcId);
-    }
-
     public ItemDeliveryGrant Reward(int dungeonId) => dungeonId == GuildDungeonId ? guild : normal;
 
     public async ValueTask<IReadOnlyList<DailyRefillRule>> TicketRefillsAsync(CancellationToken ct)

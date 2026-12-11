@@ -11,7 +11,11 @@ internal sealed class DailyBossTowerEvent(DailyBossTowerRuleService rules)
     public static ManagedEventDefinition Definition { get; } = new(DailyBossTowerTicketProgress.EventId, "daily-boss-tower",
         new(0, "initial", false, "每日首领塔", "每日首领塔",
             DailyBossTowerRuleService.TicketEligibilityDescription, "", "", null, null),
-        SupportsNewSeason: false);
+        SupportsNewSeason: false)
+    {
+        TownNpcs = [new(DailyBossTowerRuleService.EventNpc)],
+        Deployment = new("DailyBossTower") { SwitchedSurfaces = [ManagedEventSurface.TownNpc] },
+    };
 
     public EventInfo[] ProjectInfo(EventConfiguration configuration) =>
     [

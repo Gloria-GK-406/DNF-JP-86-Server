@@ -32,7 +32,6 @@ internal static class GrowthSupportRegistration
         services.AddSingleton<IGrowthSupportCapsuleDomainService, GrowthSupportCapsuleDomainService>();
         services.AddNpcShopParticipant<IGrowthSupportCapsuleDomainService>([GrowthSupportEvent.Guide.Position.NpcId], [],
             (capsules, visit, ct) => capsules.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
-        services.AddSingleton<GrowthSupportTownNpcRuleService>();
         services.AddDomainSubscriber<CharacterLevelChanged, GrowthSupportLevelSubscriber>(
             "growth-support.level-rewards", DomainEventDeliveryPolicy.Reliable);
         return services;
