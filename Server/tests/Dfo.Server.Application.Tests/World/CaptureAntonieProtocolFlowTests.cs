@@ -1,3 +1,4 @@
+using Dfo.Server.Application.Events;
 using System.Buffers.Binary;
 using Dfo.Server.Abstractions.Characters;
 using Dfo.Server.Abstractions.Content;
@@ -37,7 +38,7 @@ public sealed class CaptureAntonieProtocolFlowTests
         using var fixture = CreateFixture(logs, Dungeon, expire);
         await EnterAsync(fixture, logs, Dungeon, 55, 1, enabled: true);
         var run = CurrentRun(fixture);
-        var plan = Assert.IsType<CaptureAntoniePlan>(run.Layout.CaptureAntonie);
+        var plan = Assert.IsType<CaptureObjectMissionPlan>(run.Layout.CaptureMission);
         Assert.InRange(plan.MonsterCode, 120120, 120123);
         Assert.Equal(Egg, plan.RewardItemId);
         Assert.Equal(plan.MonsterCode - 120120, plan.RewardRow);
@@ -56,7 +57,7 @@ public sealed class CaptureAntonieProtocolFlowTests
         run = await Climb(fixture, run);
         Assert.Equal(plan.Cell, run.CurrentCell);
         Assert.Equal(DungeonRoomKind.Ordinary, run.CurrentRoomKind);
-        var target = Assert.Single(run.CurrentCellState.Actors, actor => actor.IsCaptureAntonieTarget);
+        var target = Assert.Single(run.CurrentCellState.Actors, actor => actor.IsCaptureMissionTarget);
         Assert.False(target.BlocksClear);
         var room = Notifications(fixture, 0x1D).Last();
         Assert.Contains(Enumerable.Range(0, room[18]), index =>
@@ -124,7 +125,7 @@ public sealed class CaptureAntonieProtocolFlowTests
         var logs = new RecordingLoggerProvider();
         using var fixture = CreateFixture(logs, 104, expire: false);
         await EnterAsync(fixture, logs, 104, 86, 0, enabled);
-        Assert.Equal(enabled, CurrentRun(fixture).Layout.CaptureAntonie is not null);
+        Assert.Equal(enabled, CurrentRun(fixture).Layout.CaptureMission is not null);
         await Wire(fixture, 0x25, new byte[8]);
         Assert.Equal(enabled ? 1 : 0, Notifications(fixture, 0x266).Count);
     }

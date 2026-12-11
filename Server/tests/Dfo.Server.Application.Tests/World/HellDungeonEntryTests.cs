@@ -746,7 +746,7 @@ public sealed class HellDungeonEntryTests
         var fatigue = Fatigue(f);
         var visits = new DungeonVisitDomainService(structures, runs, new Selection(), new Cells(failureBoundary), fatigue, admission, luckyCharacters: new Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.NoLuckyCharacters(), fatigueCosts: Dfo.Server.Application.Tests.Support.DungeonVisitTestFactory.WithoutFatigueBenefits(fatigue), clock: TimeProvider.System, logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<Dfo.Server.Application.World.DungeonVisitDomainService>.Instance, tower: TestRequired.Absent<Dfo.Server.Abstractions.World.IllusionTower.IIllusionTowerDomainService>(),
             ancientGate: DungeonVisitTestFactory.CreateAncientGateEntry(structures, f.Scope),
-            captureAntonie: f.Services.GetRequiredService<ICaptureAntonieDomainService>(),
+            captureMission: f.Services.GetRequiredService<ICaptureObjectMissionDomainService>(),
             placements: new([], TimeProvider.System));
         return (new HellDungeonEntryDomainService(new FaultingHellRules(RuleService(new Content { Rules = rules ?? Rules }), failureBoundary),
             structures, visits, admission, TestRequired.Absent<IDimensionDungeonDomainService>(),

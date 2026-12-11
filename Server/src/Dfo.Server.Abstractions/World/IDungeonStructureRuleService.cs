@@ -167,7 +167,7 @@ public sealed record DungeonLayout(
     public ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard> GiantDragonCardsAtEntry { get; init; } =
         ImmutableDictionary<Dfo.Server.Data.Characters.CharacterId, GiantDragonEntryCard>.Empty;
     public bool IsPractice { get; init; }
-    public CaptureAntoniePlan? CaptureAntonie { get; init; }
+    public CaptureObjectMissionPlan? CaptureMission { get; init; }
     public int ContentDungeonId => Mode is DungeonRunMode.AncientGate gate
         ? gate.Plan.VariantDungeonId : DungeonId;
     public ushort? EntryOnlyFatigue { get; init; }

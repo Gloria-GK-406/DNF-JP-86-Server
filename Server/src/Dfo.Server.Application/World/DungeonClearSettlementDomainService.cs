@@ -32,7 +32,7 @@ internal sealed class DungeonClearSettlementDomainService(
     IGuildMonthlyContributionDomainService monthlyContributions, IEventService events,
     ICharacterRelationDomainService relations, ICharacterGameplayFactDomainService gameplay,
     IHellDungeonEntryRuleService hellRules,
-    IItemDeliveryDomainService itemDelivery, ICaptureAntonieDomainService captureAntonie,
+    IItemDeliveryDomainService itemDelivery, ICaptureObjectMissionDomainService captureMission,
     ITerraRaceDomainService terraRace,
     ITreasureCityDomainService treasureCity,
     IEnumerable<IDungeonClearRewardContribution> rewardContributions) : IDungeonClearSettlementDomainService
@@ -214,7 +214,7 @@ internal sealed class DungeonClearSettlementDomainService(
         var unlocked = runs.Find(characterId)?.Layout.Mode.Capabilities.UnlocksDifficulty is false ? null
             : await difficulties.UnlockAfterClearAsync(characterId, dungeonId,
             (DungeonDifficulty)clear.Difficulty, cancellationToken).ConfigureAwait(false);
-        CaptureAntonieResult? capture = null;
+        CaptureObjectMissionResult? capture = null;
         if (runId != Guid.Empty && runs.Find(characterId) is { Layout.IsPractice: false, ClearedAt: { } clearedAt } run
             && run.RunId.Value == runId && run.ClearOpen && run.Layout.DungeonId == dungeonId)
         {
@@ -222,15 +222,15 @@ internal sealed class DungeonClearSettlementDomainService(
                 && member.AccountId == accountId) is { } participant)
                 await treasureCity.RecordRecommendedClearAsync(run, participant, settlementLevel, clearedAt, cancellationToken)
                     .ConfigureAwait(false);
-            if (run.Layout.CaptureAntonie is not null)
-                capture = await captureAntonie.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
+            if (run.Layout.CaptureMission is not null)
+                capture = await captureMission.SettleAsync(run, characterId, now, cancellationToken).ConfigureAwait(false);
         }
         return new(award, award?.Breakdown.Base ?? 0, award?.Breakdown.ClearRank ?? 0, unlocked)
         {
             Despair = tower,
             TerraRace = raceResult,
             ItemRewards = [.. new[] { contribution }.Concat(contributedRewards).OfType<ItemDeliveryReceipt>()],
-            CaptureAntonie = capture,
+            CaptureMission = capture,
         };
     }
 

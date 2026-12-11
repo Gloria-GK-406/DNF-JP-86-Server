@@ -284,7 +284,7 @@ public readonly record struct DungeonKillRecord(
     int MonsterLevel,
     MonsterRank Rank)
 {
-    public bool IsCaptureAntonieTarget { get; init; }
+    public bool IsCaptureMissionTarget { get; init; }
 }
 
 /// <summary>One immutable projection of a run's exact kill records.</summary>

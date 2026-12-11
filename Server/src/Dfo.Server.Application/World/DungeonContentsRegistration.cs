@@ -124,12 +124,8 @@ internal static class DungeonContentsRegistration
         services.AddSingleton<IDungeonBossClearHook>(sp => sp.GetRequiredService<IThreeKingdomsDungeonDomainService>());
 
 
-        services.TryAddSingleton(CaptureAntonieOptions.Read(configuration));
-        services.AddManagedEvent<CaptureAntonieEvent>();
-        services.TryAddSingleton<CaptureAntonieRuleService>();
-        services.TryAddSingleton<ICaptureAntonieDomainService, CaptureAntonieDomainService>();
-        services.AddNpcShopParticipant<ICaptureAntonieDomainService>([CaptureAntonieRuleService.EggJarNpcId], [],
-            (capture, visit, ct) => capture.CanAccessShopAsync(visit.Session, visit.NpcId, visit.At, ct));
+        services.TryAddSingleton<ICaptureObjectMissionDomainService, CaptureObjectMissionDomainService>();
+        services.AddCaptureAntonie(configuration);
 
         services.TryAddSingleton<CoupleDungeonRule>();
         services.TryAddSingleton<ICoupleDungeonDomainService, CoupleDungeonDomainService>();

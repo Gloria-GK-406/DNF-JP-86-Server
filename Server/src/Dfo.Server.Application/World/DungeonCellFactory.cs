@@ -52,7 +52,7 @@ internal sealed class DungeonCellFactory(
 
         var extras = await placements.ForCellAsync(context, cancellationToken).ConfigureAwait(false);
         var declaredActors = contents.Actors;
-        var captureHere = context.Layout.CaptureAntonie?.Cell == context.Cell;
+        var captureHere = context.Layout.CaptureMission?.Cell == context.Cell;
         if (extras.Count != 0)
         {
             var actorSlots = Math.Max(0, byte.MaxValue - declaredActors.Count - (captureHere ? 1 : 0));
@@ -165,13 +165,13 @@ internal sealed class DungeonCellFactory(
                     ObjectTemplateOwner = described.ObjectTemplateOwner, ObjectTemplateIndex = described.ObjectTemplateIndex });
         }
 
-        if (context.Layout.CaptureAntonie is { } capture && context.Cell == capture.Cell
+        if (context.Layout.CaptureMission is { } capture && context.Cell == capture.Cell
             && actors.Count < byte.MaxValue)
         {
             // Keep the ordinary map indices in place and give the event actor its own death identity.
             var sequence = checked((ushort)(contents.FirstActorSequence + actors.Count));
             actors.Add(new(sequence, new DungeonRoomActor(capture.MonsterCode, context.Layout.BasisLevel,
-                ActorType: 0, RandomDropCount: 0), false, false, []) { IsCaptureAntonieTarget = true });
+                ActorType: 0, RandomDropCount: 0), false, false, []) { IsCaptureMissionTarget = true });
         }
 
         var hellGroups = new List<DungeonCellHellGroupState>();
