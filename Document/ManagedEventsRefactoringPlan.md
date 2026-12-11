@@ -256,6 +256,7 @@ Risks: 部署开关改名。以录制和启动告警兜底。框架的静态点�
 - 拆分：W10a 活动自有部分归位（魔豆副本、决斗回放、无限疲劳、爆率提升、同名类型）；W10b 副本入口类活动与幸运角色（每日首领塔、抓住安图妮、友情地狱、赫拉斯、刀剑塔、南谷、圆桌、幸运角色的选角与入场帧）；W10c 其余声明与契约纯移动并加守护；W10d 顺带项。
 - W10a：魔豆副本服务移入活动目录，改为 `IDungeonEntryRoute` 登记，删除 `IBeanstalkDungeonDomainService`；魔豆状态帧由魔豆切片登记。回放需求 `Joust` 改为通用的 `ManagedEventStates`，快照携带 `ManagedEventReplayState` 列表，决斗以回放参与者与回放帧登记。无限疲劳改为 `IFatigueConsumptionWaiver`，爆率提升把自己的全局掉落收益来源移入活动目录，玩法参数规则只保留倍率合成。成长胶囊心愿的命令处理器改名，避免与消息枚举同名。
 - W10b（入口与每日首领塔）：赫拉斯、南谷的规则服务持有各自 PVF `[schedule]` 指向的日程编号，活动声明反过来引用它；SAO 塔新增 `ISaoTowerSeasonSource`，由活动提供开放期次；南谷与圆桌的任务刷新参与者移入活动协议目录。四个活动声明移入 `Features/<活动>Entrance`。首领塔结算新增 `IBossTowerCompletionParticipant`，每日首领塔的首次通关奖励改由它登记，活动服务移入活动目录，协议目录改名为 `Game/DailyBossTower`，领取命令记录改名避免与消息枚举同名。抓住安图妮、友情地狱与幸运角色留给后续子 PR。
+- W10b（抓住安图妮与友情地狱）：客户端原生机制是 `MissionCaptureObject`，副本侧改名为捕获目标任务（布局计划、目标标记、结算结果、`0x0266`/`0x0267` 帧），新增 `ICaptureObjectMissionSource`；抓住安图妮作为唯一来源登记，规则、商店准入与声明移入活动目录。手动地狱入场新增 `IHellEntryOfferSource`，门票的计算与排序仍归地狱规则服务；入场计划的 `FriendshipParty` 改为通用的 `Offer`。友情硬币改由 `IDungeonClearRewardContribution` 邮寄，结算服务不再依赖地狱规则与发放服务。幸运角色留给下一个子 PR。
 
 | Step | Phase | Change | Protected behavior | Check | Rollback point |
 |---|---|---|---|---|---|
